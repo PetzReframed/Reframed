@@ -186,6 +186,8 @@ def verify(game, platform, target, output, updater_config=None, *, check_windows
             exe = application / 'Contents' / 'MacOS' / binary
             run('lipo', exe, '-verify_arch', 'arm64', 'x86_64')
             run(exe, *smoke)
+            if game == 'petz':
+                run(exe, '--desktop-overlay-smoke', timeout=60)
         else:
             run('sudo', 'apt-get', 'install', '-y', package, timeout=420)
             exe = Path('/usr/bin') / binary

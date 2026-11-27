@@ -4,13 +4,14 @@ use axum::{
     routing::post,
     Router,
 };
+#[cfg(target_os = "linux")]
 use gtk::{cairo::{RectangleInt, Region}, prelude::*};
 use serde::Deserialize;
 use std::sync::{Arc, Mutex, atomic::{AtomicU64, Ordering}};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 #[derive(Clone, Default)]
-pub struct LinuxInput {
+pub struct DesktopInput {
     generation: Arc<AtomicU64>,
     previous_topmost: Arc<Mutex<Option<bool>>>,
 }
@@ -31,24 +32,50 @@ impl InputRegion {
             })
     }
 
-    fn apply(&self, window: &gtk::ApplicationWindow) {
-        let width = i64::from(window.allocated_width());
-        let height = i64::from(window.allocated_height());
+    fn scaled(&self, width: i64, height: i64) -> Vec<[i32; 4]> {
         let viewport_width = i64::from(self.width);
         let viewport_height = i64::from(self.height);
-        let rects = self.rects.iter().map(|&[x, y, w, h]| {
+        self.rects.iter().map(|&[x, y, w, h]| {
             let left = i64::from(x) * width / viewport_width;
             let top = i64::from(y) * height / viewport_height;
             let right = (i64::from(x + w) * width + viewport_width - 1) / viewport_width;
             let bottom = (i64::from(y + h) * height + viewport_height - 1) / viewport_height;
-            RectangleInt::new(left as i32, top as i32, (right - left) as i32, (bottom - top) as i32)
-        }).collect::<Vec<_>>();
-        window.input_shape_combine_region(Some(&Region::create_rectangles(&rects)));
+            [left as i32, top as i32, right as i32, bottom as i32]
+        }).collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    fn apply(&self, window: &WebviewWindow) -> bool {
+        let Ok(gtk) = window.gtk_window() else { return false };
+        let rects = self.scaled(gtk.allocated_width().into(), gtk.allocated_height().into())
+            .into_iter().map(|[l,t,r,b]| RectangleInt::new(l,t,r-l,b-t)).collect::<Vec<_>>();
+        gtk.input_shape_combine_region(Some(&Region::create_rectangles(&rects)));
+        true
+    }
+
+    #[cfg(windows)]
+    fn apply(&self, window: &WebviewWindow) -> bool {
+        let Ok(size) = window.inner_size() else { return false };
+        crate::background::apply(window, &self.scaled(size.width.into(), size.height.into())).is_ok()
     }
 }
 
-impl LinuxInput {
-    pub fn transition(&self, window: &WebviewWindow, active: bool) -> tauri::Result<()> {
+impl DesktopInput {
+    pub fn set_scene(&self, window: &WebviewWindow, fullscreen: &Mutex<Option<bool>>, active: bool) -> tauri::Result<()> {
+        let mut fullscreen = fullscreen.lock().unwrap_or_else(|e| e.into_inner());
+        if active {
+            // Fullscreen can change the window's stacking order on Windows.
+            self.transition(window, true)?;
+        }
+        let result = crate::desktop_fullscreen::transition(&mut fullscreen, active,
+            || window.is_fullscreen(), |value| window.set_fullscreen(value));
+        if !active || result.is_err() {
+            self.transition(window, false)?;
+        }
+        result
+    }
+
+    fn transition(&self, window: &WebviewWindow, active: bool) -> tauri::Result<()> {
         let mut previous = self.previous_topmost.lock().unwrap_or_else(|e| e.into_inner());
         if active && previous.is_none() {
             let topmost = window.is_always_on_top()?;
@@ -57,7 +84,10 @@ impl LinuxInput {
             self.generation.fetch_add(1, Ordering::AcqRel);
         } else if !active {
             if let Some(topmost) = *previous {
+                #[cfg(target_os = "linux")]
                 window.gtk_window()?.input_shape_combine_region(None);
+                #[cfg(windows)]
+                crate::background::clear(window)?;
                 window.set_always_on_top(topmost)?;
                 self.generation.fetch_add(1, Ordering::AcqRel);
                 *previous = None;
@@ -82,8 +112,7 @@ impl LinuxInput {
                 let dispatch = app.run_on_main_thread(move || {
                     let status = if generation.load(Ordering::Acquire) != request {
                         StatusCode::CONFLICT
-                    } else if let Ok(gtk) = window.gtk_window() {
-                        shape.apply(&gtk);
+                    } else if shape.apply(&window) {
                         StatusCode::NO_CONTENT
                     } else {
                         StatusCode::INTERNAL_SERVER_ERROR

@@ -45,6 +45,35 @@ def pet_reader(predicate):
 # own.
 PET = pet_reader("name(a.execution.field3696)===" + CAT_NAME)
 
+# Read the displayed canvas after the frame presenter has composited the active pet.
+DESKTOP_PET_BOUNDS = """R=>{
+ const {world,manager}=R.owners;
+ const actor=manager.actors.slice(0,manager.actorCount).find(a=>a?.execution?.field3b64===world.global66a820&&(""" + IS_CAT + """)(a));
+ if(!actor)return null;
+ const s=actor.execution;return [s.field140,s.field144,s.field148,s.field14c];
+}"""
+DESKTOP_PIXELS = """bounds=>{
+ const stage=document.querySelector('[data-petz-main-window] canvas');
+ const {width,height}=stage, copy=document.createElement('canvas');
+ copy.width=width;copy.height=height;
+ const ctx=copy.getContext('2d',{willReadFrequently:true});
+ ctx.drawImage(stage,0,0);
+ const pixels=ctx.getImageData(0,0,width,height).data;
+ let keyed=0,visible=0,petPixels=0;
+ const colours=new Set();
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const i=(y*width+x)*4;
+   if(!pixels[i+3])continue;
+   const rgb=(pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2];
+   if(rgb===0x01fe03){keyed++;continue;}
+   visible++;
+   if(x>=bounds[0]&&x<bounds[2]&&y>=bounds[1]&&y<bounds[3]){
+     petPixels++;colours.add(rgb);
+   }
+ }
+ return {width,height,keyed,visible,petPixels,petColours:colours.size};
+}"""
+
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 # app.js publishes its session only after its own awaited loads: until then it is null (phase None here), and it stays
 # null when the bootstrap failed (the status line is then an alert, reported as the error).
@@ -350,6 +379,13 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                                   before_select=require_active_cat)
                     require_active_cat()
                     out[destination] = {'area': trip['area'], 'tick': trip['tick']}
+                    if destination == 'Desktop':
+                        bounds = native(page, DESKTOP_PET_BOUNDS)
+                        assert bounds and bounds[0] < bounds[2] and bounds[1] < bounds[3], bounds
+                        frame = page.evaluate(DESKTOP_PIXELS, bounds)
+                        out[destination]['frame'] = frame
+                        assert frame['keyed'] > frame['width'] * frame['height'] // 4, frame
+                        assert frame['petPixels'] > 0 and frame['petColours'] > 1, (bounds, frame)
                 assert background_events == ['enter', 'leave'], background_events
                 assert not errors, errors
                 return out

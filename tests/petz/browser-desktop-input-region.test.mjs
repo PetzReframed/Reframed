@@ -55,3 +55,21 @@ test('Linux sends only changed regions, waits for a reply and cancels on scene e
   await second;
   assert.equal(timer, null);
 });
+
+test('Windows refreshes its visual region faster and includes scaled movement headroom', async () => {
+  const pixels = new Uint8ClampedArray(320 * 240 * 4);
+  pixels[(120 * 320 + 160) * 4 + 3] = 255;
+  const sample = {getContext: () => ({clearRect() {}, drawImage() {}, getImageData: () => ({data: pixels})})};
+  const doc = {querySelectorAll: () => [], createElement: () => sample};
+  const stage = {width: 320, height: 240, getBoundingClientRect: () => ({left: 0, top: 0, width: 640, height: 480})};
+  const workspace = {ownerDocument: doc, querySelector: () => stage};
+  let timer, delay, payload;
+  const view = {__REFRAMED_WIN32_WINDOW_REGION__: true, innerWidth: 640, innerHeight: 480,
+    setTimeout(fn, ms) { timer = fn; delay = ms; return 1; }, clearTimeout() {},
+    async fetch(_, request) { payload = JSON.parse(request.body); return {ok: true}; }};
+  const stop = startDesktopInputRegion(workspace, view);
+  await timer();
+  assert.deepEqual([sample.width, sample.height, delay], [320, 240, 24]);
+  assert.deepEqual(payload.rects, [[304, 224, 34, 34]]);
+  stop();
+});

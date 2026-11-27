@@ -3032,6 +3032,8 @@ dependencies = [
  "gtk",
  "http-body-util",
  "libc",
+ "objc2",
+ "objc2-app-kit",
  "open",
  "reqwest",
  "same-file",

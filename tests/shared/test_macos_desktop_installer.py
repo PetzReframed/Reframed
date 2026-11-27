@@ -43,7 +43,7 @@ class MacOSDesktopInstallerTests(TestCase):
             package.touch()
             commands = []
 
-            def run(*args):
+            def run(*args, **kwargs):
                 commands.append(args)
                 if args[:2] == ('hdiutil', 'attach'):
                     volume = args[args.index('-mountpoint') + 1]
@@ -68,6 +68,7 @@ class MacOSDesktopInstallerTests(TestCase):
                 ('hdiutil', 'detach', mount),
                 ('lipo', binary, '-verify_arch', 'arm64', 'x86_64'),
                 (binary, '--smoke-test'),
+                (binary, '--desktop-overlay-smoke'),
             ])
 
     def test_detach_failure_preserves_missing_bundle_error(self):

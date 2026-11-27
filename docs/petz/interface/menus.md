@@ -298,7 +298,7 @@ and while it stands open a ghost now and then floats up out of it with a giggle
 or a groan (at most three at a time); another click shuts it.
 In the Kitchen the cabinets open and shut, the taps turn the sink on and the
 windows open with the mouse.
-The installed Petz app can enter the Desktop scene from Go To. The browser hides that entry by default. The Editor can be entered: its original initial
+In the installed Petz app, choose **Go To > Desktop** to play with your pets over your open windows. Click the Toy Case or a pet to interact with it. Click an empty spot to use the app underneath. Choose another room from the Toy Case to return to the game window. The browser hides Desktop by default. The Editor can be entered: its original initial
 page paints, Advanced opens and closes, and both runtimes complete 22 further
 ordinary updates. This does not establish later wizard pages, custom-file
 loading, scene editing/export or complete Editor shutdown. Its initial

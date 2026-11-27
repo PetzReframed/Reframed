@@ -6,9 +6,10 @@ mod rehoming;
 mod voice;
 #[cfg(windows)]
 mod background;
-#[cfg(any(not(windows), test))]
 mod desktop_fullscreen;
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "macos")]
+mod macos_overlay_smoke;
+#[cfg(any(target_os = "linux", windows))]
 mod desktop_input;
 #[cfg(windows)]
 mod screensaver;
@@ -68,7 +69,7 @@ fn report_smoke_failure(message: &str) {
 }
 
 fn main() {
-    let overlay_smoke = cfg!(windows) && std::env::args().any(|arg| arg == "--desktop-overlay-smoke");
+    let overlay_smoke = cfg!(any(windows, target_os = "macos")) && std::env::args().any(|arg| arg == "--desktop-overlay-smoke");
     let smoke = overlay_smoke || std::env::args().any(|arg| arg == "--smoke-test");
     let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     if !updates::PUBLIC_KEY.trim().is_empty() {
@@ -114,7 +115,11 @@ fn main() {
         let smoke_exit_ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let mut routes = Router::new();
         if overlay_smoke {
-            routes = routes.route("/__desktop_overlay_smoke", get(|| async {
+            routes = routes.route("/__desktop_overlay/browser-desktop-scene.js", get(|| async {
+                ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/petz/browser-desktop-scene.js"))
+            })).route("/__desktop_overlay/browser-desktop-input-region.js", get(|| async {
+                ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/petz/browser-desktop-input-region.js"))
+            })).route("/__desktop_overlay_smoke", get(|| async {
                 axum::response::Html(include_str!("overlay-smoke.html"))
             }));
         } else if smoke {
@@ -144,9 +149,9 @@ fn main() {
         let handoff = std::sync::Arc::new(tokio::sync::Notify::new());
         #[cfg(windows)]
         let routes = if game == "petz" && !smoke { screensaver::serve(routes, app.handle().clone(), saver.map(|_| handoff.clone()))? } else { routes };
-        #[cfg(target_os = "linux")]
-        let input = desktop_input::LinuxInput::default();
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
+        let input = desktop_input::DesktopInput::default();
+        #[cfg(any(target_os = "linux", windows))]
         let routes = if game == "petz" { input.serve(routes, app.handle().clone(), origin.clone()) } else { routes };
         let service = routes
             .route("/", get(redirect))
@@ -180,7 +185,6 @@ fn main() {
             return Ok(());
         }
         let nav_app = app.handle().clone();
-        #[cfg(not(windows))]
         let previous_fullscreen = std::sync::Arc::new(std::sync::Mutex::new(None));
         #[cfg(target_os = "macos")]
         let mac_overlay = previous_fullscreen.clone();
@@ -204,6 +208,13 @@ fn main() {
                 if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port() != Some(port) {
                     return false;
                 }
+                #[cfg(target_os = "macos")]
+                if overlay_smoke && url.path() == "/__desktop/overlay-probe" {
+                    if let Some(window) = nav_app.get_webview_window("main") {
+                        macos_overlay_smoke::start(window);
+                    }
+                    return false;
+                }
                 if url.path() == "/__desktop/close" {
                     // The installer recognizes 73 only after the checks and the real File > Exit.
                     let code = if !smoke { 0 }
@@ -215,17 +226,15 @@ fn main() {
                 if game == "petz" && matches!(url.path(), "/__desktop/background/enter" | "/__desktop/background/leave") {
                     let active = url.path().ends_with("/enter");
                     if let Some(window) = nav_app.get_webview_window("main") {
-                        #[cfg(windows)]
-                        let result = background::set(&window, active);
                         #[cfg(target_os = "macos")]
                         let result = desktop_fullscreen::macos(&window, &previous_fullscreen, active);
-                        #[cfg(not(any(windows, target_os = "macos")))]
+                        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
                         let result = desktop_fullscreen::transition(
                             &mut previous_fullscreen.lock().unwrap_or_else(|e| e.into_inner()),
                             active, || window.is_fullscreen(), |value| window.set_fullscreen(value),
                         );
-                        #[cfg(target_os = "linux")]
-                        let result = result.and_then(|_| input.transition(&window, active));
+                        #[cfg(any(target_os = "linux", windows))]
+                        let result = input.set_scene(&window, &previous_fullscreen, active);
                         if let Err(error) = result {
                             eprintln!("Desktop scene window: {error}");
                         }
@@ -243,11 +252,10 @@ fn main() {
                 true
             });
         if game == "petz" {
+            window = window.transparent(true);
             #[cfg(windows)]
-            { window = window.initialization_script("window.__REFRAMED_WIN32_COLOR_KEY__=true;"); }
-            #[cfg(not(windows))]
-            { window = window.transparent(true); }
-            #[cfg(target_os = "linux")]
+            { window = window.initialization_script("window.__REFRAMED_WIN32_WINDOW_REGION__=true;"); }
+            #[cfg(any(target_os = "linux", windows))]
             { window = window.initialization_script("window.__REFRAMED_DESKTOP_INPUT_REGION__=true;"); }
             window = window.initialization_script("window.__REFRAMED_PETZ_DESKTOP_SCENE__=true;");
             #[cfg(windows)]

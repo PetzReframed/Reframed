@@ -1,8 +1,5 @@
-// Linux window input regions use logical viewport pixels, including on scaled displays.
-const columns = 160;
-const rows = 120;
+// Window regions use logical viewport pixels, including on scaled displays.
 const maxRects = 512;
-const interval = 125;
 const controls = '[role="menubar"],[role="menu"],[role="dialog"],[role="alertdialog"],[data-native-popup],'
   + '[data-native-track-popup],[data-native-submenu-panel],[data-native-window-class]:not([data-petz-main-window]),'
   + 'button,input,select,textarea,a[href],[role="button"]';
@@ -66,6 +63,11 @@ export function desktopInputRects(pixels, width, height, viewWidth, viewHeight, 
 export function startDesktopInputRegion(workspace, view) {
   const doc = workspace.ownerDocument;
   const sample = doc.createElement('canvas');
+  // Windows clips the displayed window to the same shape that receives input.
+  // Track moving sprites at presentation speed and allow a small margin between updates.
+  const clipsDrawing = view.__REFRAMED_WIN32_WINDOW_REGION__ === true;
+  const columns = clipsDrawing ? 320 : 160, rows = clipsDrawing ? 240 : 120;
+  const interval = clipsDrawing ? 24 : 125;
   sample.width = columns;
   sample.height = rows;
   const ctx = sample.getContext('2d', {willReadFrequently: true});
@@ -89,6 +91,18 @@ export function startDesktopInputRegion(workspace, view) {
       }
       const pixels = ctx.getImageData(0, 0, columns, rows).data;
       const rects = desktopInputRects(pixels, columns, rows, width, height, elements);
+      if (clipsDrawing) {
+        // Keep eight source pixels around moving art at every presentation scale.
+        // The transparency filter still clears keyed pixels inside this margin.
+        const margin = Math.ceil(8 * Math.max(stageBox.width / stage.width, stageBox.height / stage.height));
+        for (const rect of rects) {
+          const [x, y, w, h] = rect;
+          rect[0] = Math.max(0, x - margin);
+          rect[1] = Math.max(0, y - margin);
+          rect[2] = Math.min(width, x + w + margin) - rect[0];
+          rect[3] = Math.min(height, y + h + margin) - rect[1];
+        }
+      }
       const body = JSON.stringify({width, height, rects});
       if (body !== lastBody) {
         const reply = await view.fetch('/__desktop/background/input', {
