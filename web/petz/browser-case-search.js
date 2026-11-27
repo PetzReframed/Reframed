@@ -112,6 +112,7 @@ const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.
 const MAGNIFIER=glyph(['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX']);
 const CLEAR=glyph(['XX...XX','XXX.XXX','.XXXXX.','..XXX..','.XXXXX.','XXX.XXX','XX...XX']);
 const GEAR=glyph(['.....XXX.....','.XX..XXX..XX.','.XXXXXXXXXXX.','..XXX...XXX..','XXX.X...X.XXX','XXXX.....XXXX','XXXX.....XXXX','XXX.X...X.XXX','..XXX...XXX..','.XXXXXXXXXXX.','.XX..XXX..XX.','.....XXX.....']);
+const caseButtonLeft=gridRight=>gridRight+4;
 const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
 const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
 export function createCaseStyleButton(doc,gear=false){
@@ -171,7 +172,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   // GAP pixels above the Case's bounds (+144), or below them (+14c) when that would leave the client.
   place(left,top,right,upper,lower,actor){
    if(!root)return;x=left-2;y=top-5;const w=(right-left-1)|0,at=(upper-ROW-GAP>=0?upper-ROW-GAP:lower+GAP)-y;let styles;
-   if(w!==width){width=w;styles=[];styles.push([field,'width',`${w}px`],[button,'left',`${w+7}px`]);}
+   if(w!==width){width=w;styles=[];styles.push([field,'width',`${w}px`],[button,'left',`${caseButtonLeft(right)-x}px`]);}
    if(at!==fieldTop){fieldTop=at;styles??=[];styles.push([field,'top',`${at}px`]);}
    styles=shadeStyles(styles);hiddenNow=false;placedActor=actor;
    overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles});
@@ -179,7 +180,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
  });
  world.nativeCaseSearch=search;return search;
 }
-// The gear follows the lower-left of every drawn Case, including the closed Case.
+// The gear follows the lower-right of every drawn Case, including the closed Case.
 // Its actor travels with its frame so dragging and interpolated frames stay in step.
 export function createBrowserCaseMenuToggle({client,button,overlay}){
  let root,gear,actor=null,x=0,y=0,seq=0,seen=false,level=8;
@@ -200,7 +201,8 @@ export function createBrowserCaseMenuToggle({client,button,overlay}){
     Object.assign(root.style,{position:'absolute',width:'0',height:'0',pointerEvents:'none',zIndex:'0'});
     root.appendChild(gear);host.appendChild(root);
    }
-   const left=s.field140+3,top=s.field14c-ROW-3;
+   const left=s.field3c60===1?caseButtonLeft(s.field3df0):s.field148-BUTTON-3;
+   const top=s.field14c-ROW-3;
    if(actor===next&&x===left&&y===top)return;
    const first=actor===null;
    actor=next;x=left;y=top;publish(first?[[gear,'filter',shade(level)]]:[]);

@@ -345,6 +345,12 @@ def withdraw_desktop_treat_box(page, poll, tick):
         press(page, poll, tick, 'global66ab54', 0x3cc4)
         wait(10)
     assert native(page, CASE)['size'] == 1
+    search_box = page.locator('[data-case-search-button]').bounding_box()
+    gear_box = page.locator('[data-case-menu] > [data-petz-menu-toggle]').bounding_box()
+    assert search_box and gear_box
+    for key in ('x', 'width', 'height'):
+        assert abs(search_box[key] - gear_box[key]) < 1, (search_box, gear_box)
+    assert gear_box['y'] >= search_box['y'] + search_box['height']
     field = page.locator('[data-case-search-field=true] input')
     if not field.is_visible():
         page.locator('[data-case-search-button=true]').click()
