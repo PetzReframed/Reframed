@@ -72,6 +72,6 @@ class AuthoredPlaypenRouteTests(unittest.TestCase):
                        '--test-reporter=./tools/shared/required-node-test.mjs', '--test-reporter-destination=stderr',
                        'tests/oddballz/oddballz-authored-hatching.test.mjs']
             env = {**os.environ, 'ODDBALLZ_FIXTURE_ORIGIN': origin, 'REQUIRED_NODE_TEST': '.+',
-                   'REQUIRED_NODE_TEST_COUNT': '10'}
+                   'REQUIRED_NODE_TEST_COUNT': '11'}
             probe = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=25)
             self.assertEqual(probe.returncode, 0, probe.stdout + probe.stderr)

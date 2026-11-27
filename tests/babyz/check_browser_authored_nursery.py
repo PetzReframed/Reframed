@@ -138,7 +138,7 @@ def check_input(browser, url, touch):
         window = right if touch else left
         other = left if touch else right
         if touch:
-            window.tap()
+            page.get_by_text("Right window", exact=True).tap()
         else:
             window.press("Space")
         expect(window).to_be_checked()
@@ -146,9 +146,10 @@ def check_input(browser, url, touch):
         expect(window).to_be_checked()
         expect(other).not_to_be_checked()
         if touch:
-            window.tap()
+            page.get_by_text("Right window", exact=True).tap()
         else:
             window.press("Space")
+        expect(window).not_to_be_checked()
         page.reload()
         expect(window).not_to_be_checked()
         expect(other).not_to_be_checked()
