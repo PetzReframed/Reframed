@@ -54,7 +54,7 @@
     },
     {
       "type": "fix",
-      "message": "The backup reminder and other dialogs keep their compact controls in narrow desktop windows when using a mouse."
+      "message": "Desktop menu rows use the same compact spacing as the web game. The backup reminder and other dialogs keep their compact controls in narrow desktop windows when using a mouse."
     },
     {
       "type": "tweak",
