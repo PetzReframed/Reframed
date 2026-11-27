@@ -79,6 +79,10 @@
     {
       "type": "tweak",
       "message": "Petz skips the Great Gifts advertisement at startup and when revisiting Startup Screens. Desktop skips the intro by default. Clear Skip the intro in General Options to show Welcome at launch."
+    },
+    {
+      "type": "fix",
+      "message": "In the desktop app, your Petz can play over your open windows. Click a pet or the Toy Case to interact, or click the space between them to use another app."
     }
   ]
 }

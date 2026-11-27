@@ -11,11 +11,11 @@ class NativeAreaPermissionsTests(unittest.TestCase):
  def read(self,a,n):return self.pe.get_data(a-0x400000,n)
  def test_getter_and_inherited_tables(self):
   self.assertEqual(hashlib.sha256(self.read(0x4ad510,22)).hexdigest(),'2821a944f9b9431385f6e85dd3f6036ab8384ba425ed2ffca8a0ef07a6a648c5')
-  for table in [0x5b590c,0x5b7c54,0x5b5a7c]:
+  for table in [0x5b590c,0x5b7b10,0x5b7c54,0x5b5a7c]:
    self.assertEqual(struct.unpack('<I',self.read(table+0xb0,4))[0],0x4ad510)
  def test_climbing_gate_and_inherited_tables(self):
   self.assertEqual(self.read(0x4b2670,3),bytes.fromhex('32c0c3'))
-  for table in [0x5b590c,0x5b7c54,0x5b5a7c]:
+  for table in [0x5b590c,0x5b7b10,0x5b7c54,0x5b5a7c]:
    self.assertEqual(struct.unpack('<I',self.read(table+0xec,4))[0],0x4b2670)
  def test_canonical_env_inherits_exact_getter(self):
   for name,table in [('Adoption Center.env',0x5cc0),('Family Room.env',0x73e0)]:

@@ -12,7 +12,7 @@ export function nativeSurfaceBrightnessIndex(bits){const d=new DataView(new Arra
 export const NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS=transforms;
 export function createNativeSurfaceBrightness(world){
  const fail=n=>{throw Error(`Native surface brightness requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},drawing=createNativeTextureDrawing(world);
- function adjust(surface,bits){
+ function adjust(surface,bits,preserveDesktopKey=false){
   const heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared surface');const bytes=call('getNativeSurfaceBrightnessStackBytes',8);if(!(bytes instanceof Uint8Array)||bytes.length!==8)fail('8-byte automatic storage');
   const raw=heap.registerStackStorage(bytes),scratch=new DataView(bytes.buffer,bytes.byteOffset,8),views=createNativeHeapRecordViews(heap,heap.owner(surface)),offset=heap.bytes(surface).byteOffset-heap.owner(surface).byteOffset;views.pointers.add(offset);const s=views.record(offset,0x20);
   const input=new DataView(new ArrayBuffer(4));input.setInt32(0,bits,true);const level=input.getFloat32(0,true);scratch.setFloat32(0,1,true);let selected=-1;
@@ -20,8 +20,22 @@ export function createNativeSurfaceBrightness(world){
   try{
    for(let i=0;i<levels.length;i++){const distance=Math.abs(level-levels[i]),minimum=scratch.getFloat32(0,true);if(Number.isNaN(distance)||Number.isNaN(minimum)||distance<minimum){scratch.setFloat32(0,distance,true);selected=i;}}
    if(selected<0){heap.releaseStackStorage(raw);return 0;}
-   const pointer=virtual(4);scratch.setInt32(0,s.field14,true);scratch.setInt32(4,s.field18,true);const height=scratch.getInt32(4,true),count=Math.imul(virtual(0x10),height)>>>0;
-   if(selected!==8&&count!==0){const memory=nativeRuntimeMemoryFor(pointer),pixels=memory?memory.bytes(pointer):pointer;if(!(pixels instanceof Uint8Array)||pixels.length<count)fail('complete height times stride pixel storage');const transform=transforms[selected];for(let i=0;i<count;i++)pixels[i]=transform[pixels[i]];}
+   const pointer=virtual(4);scratch.setInt32(0,s.field14,true);scratch.setInt32(4,s.field18,true);const width=scratch.getInt32(0,true),height=scratch.getInt32(4,true),stride=virtual(0x10),count=Math.imul(stride,height)>>>0;
+   if(selected!==8&&count!==0){const memory=nativeRuntimeMemoryFor(pointer),pixels=memory?memory.bytes(pointer):pointer;if(!(pixels instanceof Uint8Array)||pixels.length<count)fail('complete height times stride pixel storage');const transform=transforms[selected];
+    if(preserveDesktopKey && s.field8===24){
+     // The native compositor removes exact BGR(3,254,1). Shading that color would cover the real desktop.
+     for(let row=0;row<count;row+=stride){
+      let i=row;
+      for(const end=row+width*3;i<end;i+=3){
+       if(pixels[i]===3&&pixels[i+1]===254&&pixels[i+2]===1)continue;
+       pixels[i]=transform[pixels[i]];
+       pixels[i+1]=transform[pixels[i+1]];
+       pixels[i+2]=transform[pixels[i+2]];
+      }
+      for(;i<row+stride;i++)pixels[i]=transform[pixels[i]];
+     }
+    }else for(let i=0;i<count;i++)pixels[i]=transform[pixels[i]];
+   }
    virtual(8);heap.releaseStackStorage(raw);return 1;
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }

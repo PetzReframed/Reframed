@@ -1,3 +1,4 @@
+import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeOberonStorage,nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';import {createNativeOberonMenuBitmap} from '../../web/petz/native-oberon-menu-bitmap.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),str=b=>Buffer.from(b).toString().split('\0')[0];
@@ -6,3 +7,12 @@ function areas(f,names){const raw=f.alloc(names.length*16),rows=nativeOberonScen
 test('Oberon translates lookup and falls back to Crib while icon receives original requested label',()=>{const f=fixture();areas(f,['Crib','Real']);f.world.translateNativeOberonAreaName=(_s,b)=>{if(str(b)==='Localized')b.set(ansi('Real'));};assert.deepEqual(f.api.lookup(f.manager,ansi('Localized')),{bitmap:true});assert.equal(f.calls[0][1],'\\Art\\Sprites\\Area\\Icon_Localized.bmp');f.calls.length=0;f.api.lookup(f.manager,ansi('Home Scenes'));assert.deepEqual(f.calls,[['load','\\Art\\Sprites\\Area\\Icon_Home_Scenes.bmp',null,1],['replace',253,231],['delete',1]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('DownloadArea icon uses resource1002 module stem and original library, not requested scene name',()=>{const f=fixture(),area=createNativeAreaStorage(f.heap,f.alloc(0xc78),'download');area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;area.fieldaec=null;const module={};f.world.global663324=[module];f.world.loadStringA=(m,id,out,size)=>{assert.equal(m,module);assert.equal(id,1002);assert.equal(size,50);out.set(ansi('Family'));return 6;};f.api.icon(area,ansi('Ignored'));assert.equal(f.calls[0][1],'\\Art\\Sprites\\Area\\Family\\Icon_Family.bmp');area.field53c=4;assert.equal(f.api.predicate(area),1);area.field53c=0;assert.equal(f.api.predicate(area),0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('missing Crib remains an explicit original null-receiver boundary',()=>{const f=fixture();areas(f,['Other']);assert.throws(()=>f.api.lookup(f.manager,ansi('Missing')),/native null dereference4ce836/);assert.equal(f.calls.length,0);});
+
+test('Go To uses the requested label for the Desktop icon', () => {
+  const f = fixture();
+  const area = areas(f, ['Fullscreen'])[0].fieldc;
+  area.field0 = NATIVE_SPECIAL_AREA_TABLES.transitory;
+  assert.equal(f.api.predicate(area), 1);
+  f.api.icon(area, ansi('Desktop'));
+  assert.deepEqual(f.calls[0], ['load', '\\Art\\Sprites\\Area\\Icon_Desktop.bmp', null, 1]);
+});

@@ -178,7 +178,7 @@ def travel(page, poll, tick, global_name, offset, destination, avoid=None, befor
         before_select()
     page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
-    arrive(page, poll, tick, destination)
+    arrive(page, poll, tick, "Fullscreen" if destination == "Desktop" else destination)
     return {'rows': rows, 'groups': groups, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,
             'area': native(page, AREA), 'shell554After': native(page, "R=>R.owners.world.getShlGlobals().flag554"), 'tick': tick()}
 
@@ -272,15 +272,23 @@ def check_waiting_case_travel(page, poll, tick, cat_id):
     return {'area': trip['area'], 'saveCount': len(saves), 'slotCleared': True, 'reloaded': True}
 
 
-def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=None):
+def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=None, desktop_travel=False):
     """pet: the file of the cat to travel with (built_cat), which with_pet needs."""
     assert pet or not with_pet, 'with_pet travels with a built cat: pass its file'
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
+        background_events = []
+        if desktop_travel:
+            context.add_init_script("window.__REFRAMED_PETZ_DESKTOP_SCENE__ = true")
+            def background(route):
+                # The desktop host consumes these navigations without replacing the game page.
+                background_events.append(route.request.url.rsplit('/', 1)[-1])
+                route.fulfill(status=204)
+            context.route('**/__desktop/background/*', background)
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+        page.goto(origin + '/petz/' + ('?runtime=main' if runtime == 'main' else ''))
+        page.evaluate("async()=>{window.entryModule=await import(document.querySelector('script[type=module][src]').src);}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout
@@ -333,6 +341,18 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                 page.wait_for_timeout(200)
             out['admissions'] = admissions
             out['petInFamilyRoom'] = native(page, PET)
+            if desktop_travel:
+                def require_active_cat():
+                    pets = native(page, PET)
+                    assert len(pets) == 1 and pets[0]['inCurrentArea'], pets
+                for destination in ('Desktop', 'Family Room'):
+                    trip = travel(page, poll, tick, 'global66ab54', 0x3ca4, destination,
+                                  before_select=require_active_cat)
+                    require_active_cat()
+                    out[destination] = {'area': trip['area'], 'tick': trip['tick']}
+                assert background_events == ['enter', 'leave'], background_events
+                assert not errors, errors
+                return out
             out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
             out['petInAdoptionCenter'] = native(page, PET)
             out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
@@ -389,9 +409,11 @@ def main():
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--with-pet', action='store_true', help='travel with a male cat built for the run in the Family Room')
     parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'goto', help='folder for the cat built for the run')
-    parser.add_argument('--case-door-travel', action='store_true', help='check the closed Case Door save across travel and page reload in an isolated context')
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument('--desktop-travel', action='store_true', help='take an active cat to Desktop and back through the Case Go To menu')
+    route.add_argument('--case-door-travel', action='store_true', help='check the closed Case Door save across travel and page reload in an isolated context')
     args = parser.parse_args()
-    if args.case_door_travel:
+    if args.case_door_travel or args.desktop_travel:
         args.with_pet = True
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet})
 
@@ -404,7 +426,7 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
-                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet, args.case_door_travel, built_cat(args.out) if args.with_pet else None)), flush=True)
+                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet, args.case_door_travel, built_cat(args.out) if args.with_pet else None, args.desktop_travel)), flush=True)
             finally:
                 browser.close()
     finally:

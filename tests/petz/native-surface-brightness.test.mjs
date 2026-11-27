@@ -19,3 +19,19 @@ test('nativeSurfaceBrightnessIndex picks the level adjust applies (Case search s
  }
  assert.equal(nativeSurfaceBrightnessIndex(bits(1)),8);assert.equal(nativeSurfaceBrightnessIndex(bits(.5)),4);
 });
+
+test('Desktop shading preserves the exact key in padded BGR rows and shades the pets',()=>{
+ const pixels=[3,254,1,3,253,1,33,44,30,40,50,3,254,1,55,66];
+ const f=fixture(pixels);
+ f.surface.field8=24;
+ f.surface.field14=2;
+ f.surface.field1c=8;
+ f.api.adjust(f.surface,bits(.5),true);
+ assert.deepEqual([...f.pixels],[3,254,1,1,126,0,16,22,15,20,25,3,254,1,27,33]);
+ const room=fixture(pixels);
+ room.surface.field8=24;
+ room.surface.field14=2;
+ room.surface.field1c=8;
+ room.api.adjust(room.surface,bits(.5));
+ assert.deepEqual([...room.pixels],pixels.map(value=>value>>>1));
+});

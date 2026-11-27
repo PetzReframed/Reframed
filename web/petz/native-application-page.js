@@ -497,7 +497,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   const watch=()=>{if(own!==building)return;if(phase!=='playing'||typeof tick!=='number'||application.currentTick()!==tick){watching=false;if(!roomWait)hideProgress();}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
  }
  function awaitFirstUpdate(){const first=application.snapshot();awaitUpdate(first?.scene,first?.tick);}
- let desktopSceneActive=false;const presentDesktop=createDesktopScenePresentation(page,view);
+ let desktopSceneActive=false;const presentDesktop=createDesktopScenePresentation(workspace,view);
  function setDesktopWindow(active){if(!uiConfiguration.desktopScene||active===desktopSceneActive)return;desktopSceneActive=active;presentDesktop(active);view.location.assign('/__desktop/background/'+(active?'enter':'leave'));}
  function sceneLoad({scene,tick,desktopMode}){if(typeof desktopMode==='boolean'){setDesktopWindow(desktopMode);return;}if(phase==='playing')awaitUpdate(scene,tick);}
  // Load on demand (native-asset-store.js): a room's files are fetched in the update that builds it (or, for the saved room, before the start); the world is held meanwhile.

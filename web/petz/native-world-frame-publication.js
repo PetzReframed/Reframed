@@ -1,3 +1,4 @@
+import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
 import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
@@ -159,7 +160,8 @@ export function createNativeWorldFramePublication(world) {
         if ((state.fieldb8 >>> 0) !== 0x3f800000 || !equalOrUnordered(float(state.fieldb8), float(world.global6443bc))) {
           if (nil(shell()) || shell().flag2b === 0) {
             world.global6443bc = state.fieldb8;
-            call('scaleNativeFramePublicationSurface', state.fieldc, state.fieldb8); //43e770 raw float bits
+            const desktop = world.desktopSceneAvailable && world.global66a820?.field0 === NATIVE_SPECIAL_AREA_TABLES.transitory;
+            call('scaleNativeFramePublicationSurface', state.fieldc, state.fieldb8, desktop); //43e770 raw float bits
             // Port addition: the Case search (browser-case-search.js) is shaded as this frame is.
             world.nativeCaseSearch?.shade(state.fieldb8);
             world.nativeClothesClosetFilter?.shade(state.fieldb8); // the clothes closet's search row (browser-clothes-closet-filter.js)

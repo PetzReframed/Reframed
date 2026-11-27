@@ -1,3 +1,4 @@
+import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -26,3 +27,9 @@ test('the Editor Area answers the surface of a release as DownloadArea does: sur
  const point={field0:5,field4:5};assert.equal(f.api.areaVirtual(area,area.field0,0xb4,point),0);assert.equal(f.api.areaVirtual(area,area.field0,0xb8,point),3);f.api.surface(f.actor);assert.deepEqual(f.events,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
  pixels[0]=12;assert.equal(f.api.areaVirtual(area,area.field0,0xb4,point),12);assert.equal(f.api.areaVirtual(area,area.field0,0xb8,point),0);f.api.surface(f.actor);assert.deepEqual(f.events,['rand',79]); // the inherited bodies, not a constant
  assert.throws(()=>f.api.areaVirtual(area,{module:area.field0.module,rva:1},0xb8,point),/invokeUnknownNativeAlpoEventSoundAreaVirtual/);});
+
+test('Desktop contact uses surface adjective 3', () => {
+  const {api} = fixture();
+  const area = {field0: NATIVE_SPECIAL_AREA_TABLES.transitory};
+  assert.equal(api.areaVirtual(area, area.field0, 0xb8, {field0: 10, field4: 20}), 3);
+});
