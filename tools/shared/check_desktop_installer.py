@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -41,15 +42,27 @@ def verify(game, platform, target, output):
             exe = only(installed.rglob(binary + '.exe'), 'installed game executable')
             run(exe, '--smoke-test')
         elif platform == 'macos-universal':
-            volume = directory / 'mount'
+            # macOS exposes its temporary folder under /var, a symlink. Tauri's
+            # executable-path check requires a launch path with no symlink components.
+            installed = directory.resolve()
+            volume = installed / 'mount'
             volume.mkdir()
             run('hdiutil', 'attach', '-readonly', '-nobrowse', '-mountpoint', volume, package)
             try:
-                exe = only(volume.glob(f'*.app/Contents/MacOS/{binary}'), 'bundled game executable')
-                run('lipo', exe, '-verify_arch', 'arm64', 'x86_64')
-                run(exe, '--smoke-test')
+                bundle = only(volume.glob('*.app'), 'game application bundle')
+                application = installed / bundle.name
+                run('ditto', bundle, application)
             finally:
-                run('hdiutil', 'detach', volume)
+                pending = sys.exception()
+                try:
+                    run('hdiutil', 'detach', volume)
+                except subprocess.SubprocessError as cleanup:
+                    if pending is None:
+                        raise
+                    pending.add_note(f'Could not detach the installer: {cleanup}')
+            exe = application / 'Contents' / 'MacOS' / binary
+            run('lipo', exe, '-verify_arch', 'arm64', 'x86_64')
+            run(exe, '--smoke-test')
         else:
             run('sudo', 'apt-get', 'install', '-y', package, timeout=420)
             exe = Path('/usr/bin') / binary
