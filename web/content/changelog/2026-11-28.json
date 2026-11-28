@@ -23,6 +23,10 @@
     {
       "type": "fix",
       "message": "Help > Report a Bug... shows its opening line again, which says what the report includes besides your answers."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed the game stopping when a pet caught a thrown toy while playing fetch, such as a puppy leaping for a Flying Disk."
     }
   ]
 }

@@ -376,7 +376,10 @@ State 32, entered through `+6e8`, was already dispatched.
     `rand2(1, 3)` on `+418`, which is a bare `RET 12`.
   - **Each update:** on `+3068` bit 2, an unflagged pet with the target within
     `+38c(target, ball, 50)` attaches it (`+394`), notifies the target's `+274`
-    and ends with 3. A finished script ends with 4.
+    and ends with 3. A finished script ends with 4. The `+274` reaches the toy's
+    own SetUsed for every toy class the play selection offers, as State 81's catch
+    does: Family Room toys, both Boxes, the balls and Flying Disks, the starter toys
+    and the Picture Frames.
     Canonical Enchanted and Haunted Boxes reach their original no-op
     `+274` callback here; the port's target gate previously omitted them.
     This does not establish natural selection of Boxes for fetch.
@@ -839,5 +842,6 @@ natural sleep-together interaction still requires original-resource evidence.
 - [Throwing a pet reads garbage first](bugs/original/throwing-a-pet-reads-garbage-first.md) (original game): State 65 reads an uninitialized floor point before its first script.
 - [A catch attachment stopped the game at an unimplemented hook](bugs/port/pickup-attachment-stopped-at-an-unimplemented-hook.md) (port): The attachment test asked an unimplemented hook for a pet target's state.
 - [A thrown pet with the Case in its room stopped the game](bugs/port/thrown-pet-near-the-case-stopped-the-game.md) (port): The Case z-sort did not route +21c for a pet in state 65.
+- [Catching a fetched toy stopped the game](bugs/port/catching-a-fetched-toy-stopped-the-game.md) (port): State 20 had no route for the caught toy's +274 when it was a ball, a Flying Disk or another module toy.
 - [Two dogs playing catch stopped the game](bugs/port/two-dogs-playing-catch-stopped-the-game.md) (port): State 80, the nip states and the catch attachment read a pet's state machine through the execution record's +3d00 slot, which holds the machine's table, and State 81 had no +274 route for balls and starter toys.
 - [A catch beside the Case can miss the toy](bugs/original/a-catch-beside-the-case-can-miss-the-toy.md) (original game): AttachSprite refuses a catch when the toy and the catching dog are not both on the Case or both off it.
