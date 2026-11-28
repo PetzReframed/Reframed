@@ -62,9 +62,10 @@ Discard pilot and Guide pilot.
 
 Both runtimes pass.
 Each run ends with a Close with no owners and
-disposed input. Tab/Shift-Tab visits footer IDs 1→2→1; Escape and focused
-Cancel-Space preserve the original Mouse Holes byte, default Enter commits
-0→1, focused OK-Space restores 1→0, and focused Help-Space opens existing Help
+disposed input. Tab/Shift-Tab visits footer IDs 1→2→1; focused Cancel-Space
+preserves the original Mouse Holes byte, Escape keeps the change as OK does
+(the port's rule for General Options), default Enter commits 0→1, focused
+OK-Space restores 1→0, and focused Help-Space opens existing Help
 while General remains open. Screenshots retain visible short labels.
 
 Focused tests cover exact module/procedure/resource/control identity, English
@@ -86,8 +87,9 @@ tests pass; local original-resource inventory validation covers all 21 tuples.
 
 The extended check passes on both runtimes. Short overrides display Burrows
 closed, Clear, Case pilot and Help pilot while native buffers retain the
-original checkbox and Reset text. Keyboard Cancel/Escape preserves the Mouse
-Holes byte; Enter and OK-Space commit 0→1 then 1→0. Public Reset-Space leaves
+original checkbox and Reset text. Keyboard Cancel preserves the Mouse Holes
+byte, Escape keeps the change as OK does; Enter and OK-Space commit 0→1 then
+1→0. Public Reset-Space leaves
 all nine original warning flags enabled, and Help remains reachable. The
 explicit WM_SETTEXT episode writes a literal checkbox label through the native
 adapter, checks native/display readback after a Space toggle, then Cancels;

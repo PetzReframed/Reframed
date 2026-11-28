@@ -372,7 +372,7 @@ def run_idle(browser, origin, out):
     context = browser.new_context(viewport={'width': 1200, 'height': 850}, accept_downloads=True); page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     try:
-        page.goto(origin); idle(page); verify_replaced_thumbnail(page)
+        page.goto(origin + '/petz/'); idle(page); verify_replaced_thumbnail(page)
         seeds = page.evaluate(SEED); png = bytes(seeds['png'])
         for row in [['petz91.bmp', 60], ['petz92.bmp', 120]]: page.evaluate(ADD, row)
         window = gallery_from_file(page)
@@ -410,7 +410,7 @@ def run_idle(browser, origin, out):
     context = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1, accept_downloads=True); page = context.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)))
     try:
-        page.goto(origin); TOUCH[page] = page.context.new_cdp_session(page); idle(page); page.evaluate(SEED)
+        page.goto(origin + '/petz/'); TOUCH[page] = page.context.new_cdp_session(page); idle(page); page.evaluate(SEED)
         window = gallery_from_file(page, touch=True); cell(window, 'photo', 'petz0.png').wait_for(timeout=60000)
         rows = []
         for width, height, columns in [(390, 844, 3), (844, 390, 4)]:

@@ -266,7 +266,7 @@ wait failed on a loaded machine.
 ## Worker runtime checks
 
 The worker runtime is the page default. The page, persistence and close checks
-take `--worker` to open `/`; otherwise they open `?runtime=main`. The page
+take `--worker` to open `/petz/`; otherwise they open `/petz/?runtime=main`. The page
 check also accepts `--skip-pregame`. The checks ignore dialogs without a
 native dialog id, because the splash window is visible while a worker
 Application loads. They also wait for the stopped snapshot that the worker

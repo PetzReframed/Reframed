@@ -1,4 +1,4 @@
-import {createBrowserRehomeSetting,createBrowserOnlineOptions} from '../../web/shared/browser-online-options.js';
+import {createBrowserRehomeSetting,createBrowserReportSetting,createBrowserOnlineOptions,REPORTS_KEY,REPORTS_SERVER_KEY} from '../../web/shared/browser-online-options.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserHostSettings} from '../../web/petz/browser-host-options.js';
 import test from 'node:test';
@@ -538,4 +538,40 @@ test('Online Options says why a Rehome server is refused in the page catalog and
  assert.throws(()=>english.setServerUrl('https://site.example/path'),{message:'Enter an HTTP or HTTPS server origin.'});
  assert.throws(()=>english.setServerUrl('http://site.example'),{message:'Enter a compatible server origin without credentials.'});
  assert.equal(createBrowserRehomeSetting({defaultServer:'https://game.example',desktop:true}).normalize('http://site.example/'),'http://site.example');
+});
+
+// Crash and bug reports (Petz 5's Send report, web/petz/browser-report-server.js): a switch and a server of their own,
+// on by default, kept under their own keys and checked as Rehome's are.
+test('Online Options keeps the report switch and server as Rehome\'s, under keys of their own',async()=>{
+ const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+ assert.deepEqual([REPORTS_KEY,REPORTS_SERVER_KEY],['petz-port.reports-enabled','petz-port.reports-server']);
+ const options={storage,defaultServer:'https://game.example'},rehome=createBrowserRehomeSetting(options),reports=createBrowserReportSetting(options);
+ assert.deepEqual([reports.enabled,reports.serverUrl,reports.usesCustomServer],[true,'https://game.example',false],'on, at the default server');
+ const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,reports});
+ const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
+ const resets=()=>all().filter(e=>e.textContent==='Reset'),alert=()=>container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert');
+ await panels.open('online');
+ assert.equal(input('Allow sending reports').checked,true);assert.equal(input('Report server').value,'https://game.example');assert.equal(resets().length,2,'Rehome\'s and the reports\'');
+ input('Allow sending reports').checked=false;input('Report server').value='https://reports.example/';button('OK').fire('click');await settle();
+ assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'false',[REPORTS_SERVER_KEY]:'https://reports.example'});
+ assert.deepEqual([rehome.enabled,rehome.serverUrl],[true,'https://game.example'],'Rehome keeps its own');
+ const reopened=createBrowserReportSetting(options);assert.deepEqual([reopened.enabled,reopened.serverUrl,reopened.usesCustomServer],[false,'https://reports.example',true]);
+ // Cancel discards; Reset puts the default server back and OK keeps it, which forgets the stored server.
+ await panels.open('online');input('Allow sending reports').checked=true;resets()[1].fire('click');await settle();assert.equal(input('Report server').value,'https://game.example');
+ button('Cancel').fire('click');await settle();assert.deepEqual([reports.enabled,reports.serverUrl],[false,'https://reports.example']);
+ await panels.open('online');input('Allow sending reports').checked=true;resets()[1].fire('click');await settle();button('OK').fire('click');await settle();
+ assert.deepEqual([reports.enabled,reports.serverUrl,reports.usesCustomServer],[true,'https://game.example',false]);assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'true'});
+ // A refused report server says why and keeps every setting as it was, Rehome's included.
+ await panels.open('online');input('Enable Rehome').checked=false;
+ for(const [server,said]of [['https://user@reports.example','Enter an HTTP or HTTPS server origin.'],['https://reports.example/send','Enter an HTTP or HTTPS server origin.'],['http://reports.example','Enter a compatible server origin without credentials.']]){
+  input('Report server').value=server;button('OK').fire('click');await settle();
+  assert.equal(alert().textContent,said);assert.equal(input('Report server').value,server);assert.equal(rehome.enabled,true);assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'true'});
+ }
+ panels.close();
+ // Each setting reads its own keys only; the desktop game may name a plain HTTP server.
+ const theirs=new Map([['petz-port.rehome-enabled','false'],['petz-port.rehome-server','https://pool.example']]);
+ const apart=createBrowserReportSetting({storage:{getItem:k=>theirs.get(k)??null},defaultServer:'https://game.example'});assert.deepEqual([apart.enabled,apart.serverUrl],[true,'https://game.example']);
+ assert.equal(createBrowserReportSetting({defaultServer:'https://reframed.petzonline.party',desktop:true}).normalize('http://127.0.0.1:8000/'),'http://127.0.0.1:8000');
+ // Without a report setting (Oddballz sends no reports) the window has no such section.
+ const other=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome});await other.open('online');assert.equal(input('Allow sending reports'),undefined);assert.equal(resets().length,1);other.close();
 });

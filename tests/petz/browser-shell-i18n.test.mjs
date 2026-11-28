@@ -83,6 +83,50 @@ test('failed page offers identical Copy/Download report and uploads only after m
 });
 
 
+// Online Options' Crash and bug reports switched off (web/petz/browser-report-server.js): the crash window is the one of
+// a server that takes no reports. Copy and Download work; Send is not offered and nothing reaches any server.
+test('a failed page with sending reports turned off offers Copy and Download but no Send, and asks no server',async()=>{
+ const f=page(),view=f.root.ownerDocument.defaultView;let copied,requests=0;view.location={reload(){}};
+ f.saved.set('petz-port.reports-enabled','false');
+ view.console={error(){}};view.AudioContext=class{constructor(){throw Error('Startup test failure');}};
+ view.navigator.clipboard={writeText:async text=>{copied=text;}};view.navigator.userAgent='test-browser';
+ let id=0;const timers=new Map();view.setTimeout=fn=>{timers.set(++id,fn);return id;};view.clearTimeout=id=>timers.delete(id);
+ view.fetch=async()=>{requests++;return{status:201,json:async()=>({id:'not_sent'})};};
+ const session=mountNativeApplicationPage(f.root,{uiConfiguration:{buildId:'stable-build',crashReports:{enabled:true,maxBytes:65536,screenshotEnabled:true,savedDataEnabled:true}}});
+ await session.start();assert.equal(session.snapshot().phase,'failed');
+ const button=label=>f.elements.find(e=>e.tag==='button'&&e.textContent===label),text=f.elements.find(e=>e.tag==='textarea').value;
+ assert.equal(button('Send report').hidden,true);
+ assert.equal(f.elements.some(e=>['Include a screenshot of the game','Include saved game data (ZIP)'].includes(e.textContent)),false,'no attachment choice');
+ await button('Copy error report').events.click();assert.equal(copied,text);
+ await button('Send report').events.click();assert.equal(requests,0);
+});
+
+// The installed game has no report server of its own: its crash window asks the public site for its settings through
+// the desktop app's forwarder routes (desktop/src/reports.rs), offers Send with that answer, and sends there, pinned.
+test('the desktop page\'s crash window asks the public site through the forwarder and sends its report there',async()=>{
+ const f=page(),view=f.root.ownerDocument.defaultView,calls=[],site='https://reframed.petzonline.party';view.__REFRAMED_DESKTOP__=true;view.location={reload(){}};
+ view.console={error(){}};view.AudioContext=class{constructor(){throw Error('Startup test failure');}};view.navigator.userAgent='test-browser';
+ let id=0;const timers=new Map();view.setTimeout=fn=>{timers.set(++id,fn);return id;};view.clearTimeout=id=>timers.delete(id);
+ view.fetch=async(url,options={})=>{calls.push([url,options]);
+  if(url==='/__desktop/reports/origin')return{ok:true,status:200,json:async()=>JSON.parse(options.body)};
+  if(url==='/api/crash-reports'&&options.method==='POST')return{ok:true,status:201,json:async()=>({id:'desktop_report'})};
+  if(url==='/api/crash-reports')return{ok:true,status:200,json:async()=>({enabled:true,maxBytes:65536,maxRequestBytes:3194252,screenshotEnabled:true,savedDataEnabled:false,maxScreenshotBytes:2097152,maxSavedDataBytes:8388608})};
+  return{ok:false,status:404,json:async()=>({})};};
+ // The desktop page starts by itself; its start fails at once, before any game file is asked for.
+ const session=mountNativeApplicationPage(f.root,{uiConfiguration:{buildId:'desktop-build'}});assert.equal(session.snapshot().phase,'failed');
+ const button=label=>f.elements.find(e=>e.tag==='button'&&e.textContent===label),send=button('Send report');
+ assert.equal(send.hidden,true,'not before the server answers');assert.ok(f.elements.some(e=>e.tag==='p'&&e.textContent===`Asking ${site} whether it takes reports…`));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(send.hidden,false);assert.ok(f.elements.some(e=>e.textContent==='Include a screenshot of the game'),'the server\'s attachment switch');
+ assert.equal(f.elements.some(e=>e.textContent==='Include saved game data (ZIP)'),false);
+ await send.events.click();assert.equal(send.disabled,true);
+ const reported=calls.filter(([url])=>url==='/__desktop/reports/origin'||url==='/api/crash-reports');
+ assert.deepEqual(reported.map(([url,options])=>[url,options.method??'GET']),[['/__desktop/reports/origin','POST'],['/api/crash-reports','GET'],['/api/crash-reports','POST']]);
+ assert.deepEqual(JSON.parse(reported[0][1].body),{origin:site});
+ for(const [,options]of reported.slice(1))assert.equal(options.headers['X-Reframed-Report-Origin'],site);
+ const sent=JSON.parse(reported[2][1].body);assert.deepEqual(Object.keys(sent),['code','report']);assert.ok(sent.report.includes('\nBuild: desktop-build\n'));
+});
+
 test('preload File menu omits Save Petz and Local Files while keeping localized backup and restore',()=>{
  const f=page(),i18n=createBrowserI18n({messages:{'action.save':'Keep Petz','action.backup':'Archive','action.restore':'Recover','menu.file.title':'My files','picturePicker.gallery':'My photos'}}),session=mountNativeApplicationPage(f.root,{i18n});
  assert.ok(!f.elements.some(e=>e.dataset.uiControl==='toolbar.save_pets'));

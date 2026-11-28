@@ -38,7 +38,7 @@ def run(browser, origin, runtime, pets):
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('worker', lambda wk: wk.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource:') else None)
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         status = page.locator('[data-game-status][role=status]')  # the game's status box (createBrowserGameStatus), inside the game viewport
 

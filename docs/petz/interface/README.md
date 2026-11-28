@@ -61,4 +61,5 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [The Case search button and field stayed over the Adoption Center](bugs/port/case-search-controls-stayed-over-the-adoption-center.md) | The search controls were not closed with the Case. |
 | [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) | The search button was not placed with the Case's frame. |
 | [Pet pictures and photos had a black background](bugs/port/pet-pictures-had-a-black-background.md) | XFillRect read a palette copy that stayed zero. |
+| [Report a Bug... showed no introduction](bugs/port/report-a-bug-showed-no-introduction.md) | The statement that adds it sat inside a comment. |
 | [Portraits were drawn without the native full depth sort](bugs/port/portraits-drawn-without-the-full-depth-sort.md) | The renderer read +78e8 as zero during portrait capture. |

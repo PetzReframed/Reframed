@@ -227,7 +227,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         pregame(True)
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'", timeout=60000)
         page.get_by_role('button', name='Run', exact=True).click()

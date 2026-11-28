@@ -526,7 +526,10 @@ as typed, without control characters. **Report details** shows the text
 exactly as it is copied, downloaded and sent. **Copy report**, **Download
 report (.log)** (`petz-bug-BUG-….log`) and **Send report** first need an
 answer to What happened? ("Please say what happened first."). Send report
-appears only where the server collects reports, as on the crash popup, and
+appears only where the report server collects reports, as on the crash popup
+(the server and whether to send at all are chosen in
+[Online Options](options-windows.md#online-options), and another server is asked
+for its settings as the dialog opens), and
 nothing is sent before it is pressed; the dialog then says "Thank you. Your
 bug report was received. Reference: …" with the server's name for the
 stored report, which contains the `BUG-` code, and Cancel goes: nothing is left to cancel, and the close box closes
@@ -535,9 +538,14 @@ Where collection and its attachment settings are on, two boxes, both
 unticked, offer a picture of the game as it was when the dialog opened
 (shown small beside the box) and the saved game data ZIP the crash popup
 offers, with its size ("ZIP, 61 KB"; it is measured as the dialog opens,
-and that ZIP is the one sent). Without collection the dialog says "This
+and that ZIP is the one sent). With another report server both come once it
+answers, and the picture is taken then. Without collection the dialog says "This
 server does not take reports. You can copy or download the report
 instead, and paste it where the people who run this site ask for bug reports."
+With sending turned off in Online Options it says "Sending reports is turned off
+in Options > Online Options. You can copy or download the report instead.", and
+when another report server cannot be reached or takes no report from it, it says
+so, as Online Options describes.
 Cancel, the close box or Escape closes it, except while it sends.
 Its size grip makes it larger: What happened? takes the added height, and the
 dialog keeps its top-left corner where the grip leaves it.
@@ -931,3 +939,4 @@ before the menu appeared. See
 ## Bugs
 
 - [About Area leaks its icon bitmap on every paint](bugs/original/about-area-leaks-its-icon.md) (original game): Every paint of About Area leaks its icon bitmap.
+- [Report a Bug... showed no introduction](bugs/port/report-a-bug-showed-no-introduction.md) (port, fixed): The statement that adds it sat inside a comment.

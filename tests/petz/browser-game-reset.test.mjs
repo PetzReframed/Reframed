@@ -9,6 +9,13 @@ test('room/settings reset removes the autosave preference and the Jukebox Loop c
  const f=fixture();f.values.set('petz-port.pet-autosave','{"enabled":false,"intervalSeconds":300}');f.values.set('petz-port.jukebox-loop','false');f.values.set('petz-port.rehome-share','true');
  assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);assert.equal(f.values.has('petz-port.pet-autosave'),false);assert.equal(f.values.has('petz-port.jukebox-loop'),false);assert.equal(f.values.has('petz-port.rehome-share'),false);assert.equal(f.values.get('unrelated'),'keep');
 });
+// Online Options' report switch and server go with Rehome's: sending is on again, to the default server.
+test('room/settings reset removes the report switch and server with the Rehome choices',async()=>{
+ const f=fixture();for(const [key,value]of [['petz-port.rehome-enabled','false'],['petz-port.rehome-server','https://pool.example'],['petz-port.reports-enabled','false'],['petz-port.reports-server','https://reports.example']])f.values.set(key,value);
+ assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);
+ for(const key of ['petz-port.rehome-enabled','petz-port.rehome-server','petz-port.reports-enabled','petz-port.reports-server'])assert.equal(f.values.has(key),false,key);
+ assert.equal(f.values.get('unrelated'),'keep');
+});
 test('room/settings reset removes custom key bindings only after a successful Close',async()=>{
  const f=fixture();f.values.set('petz-port.keybinds','custom');let reloaded=false;
  assert.equal(await resetBrowserGame({...f,close:async()=>false,reload(){reloaded=true;}}),false);assert.equal(f.values.get('petz-port.keybinds'),'custom');assert.equal(reloaded,false);

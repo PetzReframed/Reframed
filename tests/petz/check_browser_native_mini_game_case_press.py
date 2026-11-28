@@ -29,7 +29,7 @@ def main(runtime):
     with sync_playwright() as p:
         b = p.chromium.launch(channel='msedge', headless=True); page = b.new_context(viewport={'width': 1200, 'height': 900}).new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(f'http://127.0.0.1:{srv.server_port}/' + ('?runtime=main' if runtime == 'main' else ''))
+        page.goto(f'http://127.0.0.1:{srv.server_port}/petz/' + ('?runtime=main' if runtime == 'main' else ''))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         def poll(expr, arg=None, timeout=240):
             until = time.monotonic() + timeout

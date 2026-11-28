@@ -85,7 +85,7 @@ def welcome(browser,origin,runtime,changelog=None,seed=False,**options):
  page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  def idle():
   page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000)
- page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));idle()
+ page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));idle()
  if seed:page.evaluate(SEED,[base64.b64encode(build_pet()).decode(),base64.b64encode(wav()).decode(),pet_name()+'.pet']);page.reload();idle()  # the player's files, stored before Run
  assert page.get_by_role('link').count()==0 and 'Discord' not in page.locator('main').inner_text(),'the Run overlay must not carry the Discord link'
  run=page.get_by_role('button',name='Run',exact=True)

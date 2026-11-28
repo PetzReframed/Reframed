@@ -17,7 +17,7 @@ def run(browser,origin,runtime,pet,out):
  original=hashlib.sha256(pet.read_bytes()).hexdigest();context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1);page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));result={'runtime':runtime,'inputPet':pet.name,'originalSha256':original,'scope':'Chromium emulation; keyboard input is not an OS soft-keyboard test'}
  def save():(out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
  try:
-  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js')}");cdp=context.new_cdp_session(page)
+  page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js')}");cdp=context.new_cdp_session(page)
   def touch(kind,points):cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'id':i,'x':x,'y':y}for i,x,y in points]})
   def tap_point(x,y):touch('touchStart',[(1,x,y)]);page.wait_for_timeout(100);touch('touchEnd',[])
   def tap(locator):locator.wait_for(state='visible');locator.scroll_into_view_if_needed();page.wait_for_timeout(80);r=locator.bounding_box();tap_point(r['x']+r['width']/2,r['y']+r['height']/2)

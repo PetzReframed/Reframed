@@ -24,11 +24,17 @@ export function createBrowserCrashDialog({document:doc,t,configuration,area=null
  if(calm)dialog.dataset.recoveredError='true';else{dialog.setAttribute('aria-modal','true');dialog.setAttribute('closedby','none');dialog.addEventListener('cancel',event=>event.preventDefault());}
  actions.className='petz-crash-actions';status.setAttribute('role','status');text.readOnly=true;text.rows=10;text.setAttribute('aria-label',t('aria.errorReport'));
  for(const button of [reloadGame,copy,download,send])button.type='button';
- const choices={},body=node('div');body.className='petz-crash-body';title.className=calm?'nd-caption nd-has-close':'nd-caption';for(const button of [reloadGame,copy,download,send])button.className='nd-push';text.className='nd-edit nd-sunken';
+ const choices={},rows=[],offered=node('div'),body=node('div');body.className='petz-crash-body';title.className=calm?'nd-caption nd-has-close':'nd-caption';for(const button of [reloadGame,copy,download,send])button.className='nd-push';text.className='nd-edit nd-sunken';
  // The calm window's X: the port's caption close box (browser-classic-dialog-style.js classicPortPanel), out of the Tab order.
  const closer=calm?node('button'):null;if(closer){closer.type='button';closer.className='nd-close';closer.tabIndex=-1;closer.setAttribute('aria-label',t('dialog.closeWindow'));title.append(closer);}
- dialog.append(title,body);body.append(message);browserCaptionMove(title,dialog,{area:()=>browserDialogArea(doc,()=>area),buttons:closer?[closer]:[]}); //moved by its caption, as the port's other windows
- for(const [key,flag,label]of [['screenshot','screenshotEnabled','error.includeScreenshot'],['savedData','savedDataEnabled','error.includeSavedData']])if(configuration?.enabled===true&&configuration[flag]===true){const row=node('label'),input=node('input');input.type='checkbox';input.checked=false;row.append(input,node('span',t(label)));body.append(row);choices[key]=input;}
+ dialog.append(title,body);body.append(message,offered);browserCaptionMove(title,dialog,{area:()=>browserDialogArea(doc,()=>area),buttons:closer?[closer]:[]}); //moved by its caption, as the port's other windows
+ // The attachment choices the report server takes, unticked: made with the window from configuration, or made again
+ // by offer() when the page learns another server's settings after the window opened (web/petz/browser-report-server.js).
+ function offer(settings){
+  for(const row of rows.splice(0))row.remove();for(const key of Object.keys(choices))delete choices[key];
+  for(const [key,flag,label]of [['screenshot','screenshotEnabled','error.includeScreenshot'],['savedData','savedDataEnabled','error.includeSavedData']])if(settings?.enabled===true&&settings[flag]===true){const row=node('label'),input=node('input');input.type='checkbox';input.checked=false;row.append(input,node('span',t(label)));offered.append(row);rows.push(row);choices[key]=input;}
+ }
+ offer(configuration);
  actions.append(...(calm?[]:[reloadGame]),copy,download,send);details.append(summary,text);
  // What this browser offers the game, for a player to open and send (diagnostics.html).
  const diagnostics=node('a',t('capability.diagnostics'));diagnostics.href='/petz/diagnostics.html';diagnostics.target='_blank';diagnostics.rel='noopener';
@@ -61,7 +67,7 @@ export function createBrowserCrashDialog({document:doc,t,configuration,area=null
  return Object.freeze({dialog,reload:calm?null:reloadGame,closer,copy,download,send,status,details,text,
   show(report,description){for(const input of Object.values(choices))input.checked=false;message.textContent=description;text.value=report.text;status.textContent='';details.open=false;open();},
   setPending(value){for(const input of Object.values(choices))input.disabled=value===true;},
-  open,close:calm?close:null,selections:()=>Object.freeze({screenshot:choices.screenshot?.checked===true,savedData:choices.savedData?.checked===true}),
+  open,close:calm?close:null,offer,selections:()=>Object.freeze({screenshot:choices.screenshot?.checked===true,savedData:choices.savedData?.checked===true}),
   dispose
  });
 }

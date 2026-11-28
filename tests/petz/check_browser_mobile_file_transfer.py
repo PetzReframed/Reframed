@@ -84,7 +84,7 @@ def run(browser,origin,out):
  result={'scope':'Chromium touch emulation; set_input_files bypasses physical OS picker; no running-game/native Close or physical-phone claim','geometry':[],'status':'running'};requests=[];errors=[];touches=[]
  def watch(page):
   page.expose_function("__recordTransferTouch",lambda row:touches.append(row));page.add_init_script("addEventListener('pointerdown',e=>{if(e.pointerType==='touch')__recordTransferTouch({trusted:e.isTrusted,type:e.pointerType});},true);");page.on('pageerror',lambda e:errors.append(str(e)));page.on('request',lambda r:requests.append(r.url))
-  page.goto(origin);TOUCH[page]=page.context.new_cdp_session(page);return idle(page)
+  page.goto(origin+'/petz/');TOUCH[page]=page.context.new_cdp_session(page);return idle(page)
  def save(): (out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1,accept_downloads=True);page=context.new_page()
  try:

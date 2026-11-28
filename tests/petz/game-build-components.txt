@@ -155,6 +155,8 @@ tests/petz/browser-cursor-platform.test.mjs
 tests/petz/browser-device-platform.test.mjs
 tests/petz/browser-directory-watch-platform.test.mjs
 tests/petz/browser-error-report.test.mjs
+tests/petz/browser-report-server.test.mjs
+tests/petz/browser-rehome-transport.test.mjs
 tests/petz/browser-general-options-extension.test.mjs
 tests/petz/browser-goto-scene-list-graphics.test.mjs
 tests/petz/browser-goto-scene-list-policy.test.mjs
@@ -747,3 +749,4 @@ tests/oddballz/oddballz-tricks.test.mjs
 tests/oddballz/oddballz-slime-food.test.mjs
 tests/shared/desktop-local-files.test.mjs
 tests/petz/desktop-native-save-store.test.mjs
+tests/petz/native-pet-bump-set-used-routing.test.mjs

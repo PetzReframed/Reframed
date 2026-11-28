@@ -29,9 +29,11 @@ from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_m
 from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
-# Only routes needed by the game, not the server-side research renderers.
+# Only routes needed by the game, not the server-side research renderers. /api/crash-reports: the report settings a game
+# that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
 GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
-                       '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules'))
+                       '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
+                       '/api/crash-reports'))
 
 
 def allowed_get(path):

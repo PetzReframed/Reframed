@@ -113,9 +113,9 @@ def watched(context):
     return page, problems
 
 
-def playing(context, origin, runtime):
-    """Petz 5 started by the shared helper at origin, playing and still advancing; the page is left open."""
-    page, errors, poll, tick = start(context, origin, runtime)
+def playing(context, origin, runtime, path='/petz/'):
+    """Petz 5 started by the shared helper at origin + path, playing and still advancing; the page is left open."""
+    page, errors, poll, tick = start(context, origin, runtime, path)
     before = tick()
     poll("at=>entryModule.applicationSession.snapshot().application.tick>=at", before + 20)
     assert not errors, errors
@@ -205,7 +205,8 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
           return typeof wave.createOddballzWaveDevice==='function' && typeof shelf.loadOddballzShelfWaves==='function';}""")
         page.wait_for_function(READY)
         shell = page.evaluate(SHELL)
-        assert shell == {'title': 'Oddballz', 'isolated': True, 'titleArea': False, 'storage': 'ready', 'notice': None, 'back': '/games/', 'start': [False, True],
+        # The page's own title (web/oddballz/index.html) until the playpen names its window (bindOddballzPlaypenTitle).
+        assert shell == {'title': 'Oddballz Reframed', 'isolated': True, 'titleArea': False, 'storage': 'ready', 'notice': None, 'back': '/games/', 'start': [False, True],
                          'background': 'rgb(247, 245, 239)', 'milestone': None, 'scroll': [SIZES[size]['viewport']['width']] * 2}, shell
         # Nothing of the playpen is loaded before the start button is pressed; the press starts it, as on Petz 5's page.
         assert page.evaluate("()=>document.getElementById('oddballz-playpen').hidden&&document.getElementById('oddballz-playpen-note').textContent===''")
@@ -214,8 +215,9 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert stored['record'] == RECORD and oddballz(stored['names']) == ['oddballz.game.v1'] and not petz(stored['names'] + stored['keys'] + stored['cacheNames']), stored
         page.wait_for_function(PLAYPEN_DONE, timeout=120000); playpen = page.evaluate(PLAYPEN); width, height = SIZES[size]['viewport']['width'], SIZES[size]['viewport']['height']
         if HAS_TREE:
-            # The stage is the space the page gives the playpen (the browser window below the menu bar); its pixels are Node's for that stage at that update.
-            stage = list(layout(*playpen['area'])[0]); want = pins(folder, [{'civilTime': playpen['civilTime'], 'startupSeed': playpen['startupSeed'], 'sizes': [stage], 'looks': [[0, playpen['updates']]], 'trayOneGlyph': tray_one_glyph(page)}])[0]['steps'][0]
+            # The stage is the space the page gives the playpen (the browser window below the menu bar); its pixels are Node's for that stage at that update,
+            # made with the bundle's brain defaults as the page makes it (brain: tests/oddballz/oddballz_stage_pins.mjs).
+            stage = list(layout(*playpen['area'])[0]); want = pins(folder, [{'civilTime': playpen['civilTime'], 'startupSeed': playpen['startupSeed'], 'sizes': [stage], 'looks': [[0, playpen['updates']]], 'trayOneGlyph': tray_one_glyph(page), 'brain': True}])[0]['steps'][0]
             assert (playpen['hidden'], playpen['size'], playpen['background'], playpen['note'], playpen['rendering']) == (False, stage, 'PLAIN', '', 'pixelated'), playpen
             # A first start (milestone 6): the eggs in their crate, one to drag out.
             assert playpen['label'] == 'The Oddballz playpen: drag an egg out of the crate on the shelf to hatch it' and playpen['sha256'] == want['sha256'], (playpen, want)
@@ -241,7 +243,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         if HAS_TREE:
             # Another background, by its name in the address.
             other, more = watched(context); other.goto(origin + '/oddballz/?background=ODD_MOON'); other.locator(START).click(); other.wait_for_function(PLAYPEN_DONE, timeout=120000)
-            moon = other.evaluate(PLAYPEN); want = pins(folder, [{'civilTime': moon['civilTime'], 'startupSeed': moon['startupSeed'], 'sizes': [moon['size']], 'background': 'ODD_MOON', 'looks': [[0, moon['updates']]], 'trayOneGlyph': tray_one_glyph(other)}])[0]
+            moon = other.evaluate(PLAYPEN); want = pins(folder, [{'civilTime': moon['civilTime'], 'startupSeed': moon['startupSeed'], 'sizes': [moon['size']], 'background': 'ODD_MOON', 'looks': [[0, moon['updates']]], 'trayOneGlyph': tray_one_glyph(other), 'brain': True}])[0]
             assert (moon['background'], moon['sha256'], moon['hidden']) == ('ODD_MOON', want['steps'][0]['sha256'], False) and want['background'] == 'ODD_MOON', (moon, want)
             if out: other.locator('#oddballz-playpen').screenshot(path=str(out / f'playpen-moon-{size}.png'))
             other.close(); assert not more, more
@@ -311,7 +313,7 @@ def no_bundle(browser, origin):
 def chooser_off(browser, origin, runtime, size):
     context = browser.new_context(**SIZES[size])
     try:
-        game, played = playing(context, origin, runtime)
+        game, played = playing(context, origin, runtime, '/')  # through the site root, which redirects to /petz/
         assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
         absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/sound-wave.js','/oddballz/shelf-sound.js','/oddballz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, absent.values())) == {(404, '{"error": "Not found"}')}, absent

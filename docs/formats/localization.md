@@ -174,8 +174,9 @@ does browser-owned text of these kinds:
 
 - The Windows texts of the Playscene Editor's Open window (Look in, File name,
   Files of type, Open and Cancel), its Uploads folder name, the port's Add Files...
-  button and its two status lines. They are part of a dialog template the port
-  builds, so changing them would also change the text the game can read back.
+  button and its two status lines stay literal by design. They are part of a dialog
+  template the port builds, and the game can read that text back, so a translation
+  would change what the game reads.
 - The checks of a backup archive itself (a file that is not a player backup,
   members that do not match `backup.json`, sizes, checksums and file times) and
   the store messages behind them, which reach the player as the reason inside
@@ -296,7 +297,8 @@ separate work.
 - **Online Options server check** (`tests/petz/browser-options-panels.test.mjs`). Injected refusals in the panel's
   error line for a server with a path, with credentials and with plain HTTP; the typed server stays in its field,
   and the kept server and storage stay unchanged. Without the page catalog the refusals are the English ones, and
-  the desktop game still accepts plain HTTP.
+  the desktop game still accepts plain HTTP. The report server's refusals are checked in English, with Rehome's
+  choice and the stored report preferences unchanged.
 - **Help and About fallbacks** (`tests/petz/browser-help-content.test.mjs`). English and injected About caption,
   group labels and load-failure line, the Licence window's own group title, the failure line of a port Help topic,
   an authored front-matter title that still wins, and a reason that stays literal, braces and markup included.
@@ -489,12 +491,18 @@ without one uses the English catalog.
 
 ## Online Options server check
 
-Online Options refuses a Rehome server that is not a bare HTTP or HTTPS origin or that carries credentials. In the
-browser it also refuses plain HTTP while the game's own server uses HTTPS. The two refusals are
+Online Options refuses a Rehome server or a report server that is not a bare HTTP or HTTPS origin or that carries
+credentials. In the browser it also refuses plain HTTP while the game's own server uses HTTPS. The two refusals are
 `online.serverInvalid` and `online.serverIncompatible`, shown in the window's error line. The typed server stays in
-its field as typed, and the kept server and its stored preference do not change. The page passes its catalog to the
-Rehome setting ([browser-online-options.js](../../web/shared/browser-online-options.js)); the copy of the setting in
-the worker uses the English catalog.
+its field as typed, and the kept servers and their stored preferences do not change. The page passes its catalog to
+both settings ([browser-online-options.js](../../web/shared/browser-online-options.js)); the copy of the Rehome
+setting in the worker uses the English catalog.
+
+The window's Crash and bug reports section has its legend, check box and field (`online.reports`,
+`online.reportsEnabled`, `online.reportServer`). A report window says `error.reportServerAsking` while another report
+server is asked for its settings and `error.reportServerUnavailable` when that server takes no report from it, each
+with the server's origin as kept. Report a Bug... says `bugReport.reportsOff` when sending is turned off
+([web/petz/browser-report-server.js](../../web/petz/browser-report-server.js)).
 
 ## Help and About fallbacks
 

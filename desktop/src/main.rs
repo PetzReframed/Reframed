@@ -3,6 +3,7 @@ mod updates;
 mod update_settings;
 mod resources;
 mod rehoming;
+mod reports;
 mod voice;
 #[cfg(windows)]
 mod background;
@@ -47,7 +48,8 @@ fn server_headers(response: &mut Response, path: &str) {
     headers.insert("cross-origin-embedder-policy", HeaderValue::from_static("require-corp"));
     headers.insert("cross-origin-resource-policy", HeaderValue::from_static("same-origin"));
     headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
-    let private = path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin";
+    let private = path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin"
+        || path == "/api/crash-reports" || path == "/__desktop/reports/origin";
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(if private { "no-store" } else { "no-cache" }));
     let content_type = match path {
         "/api/health" | "/api/runtime-config" | "/api/native-help" |
@@ -158,6 +160,8 @@ fn main() {
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
         let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
+        // Petz 5's Send report goes to the server chosen in Online Options; Oddballz sends no reports.
+        let routes = if game == "petz" && !smoke { reports::serve(routes, &origin) } else { routes };
         let routes = if game == "petz" {
             let cache = probe_profile.clone().unwrap_or(app.path().app_cache_dir()?);
             voice::serve(routes, &root, cache.join("voice-packages"), &origin)?

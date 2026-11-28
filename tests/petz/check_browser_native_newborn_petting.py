@@ -49,7 +49,7 @@ def start(context, origin, runtime, timeout=900):
     """check_browser_native_options.start with a longer startup wait for a loaded machine."""
     page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-    page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'), timeout=timeout * 1000)
+    page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'), timeout=timeout * 1000)
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     def poll(expression, arg=None, timeout=timeout):
         until = time.monotonic() + timeout

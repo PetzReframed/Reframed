@@ -96,6 +96,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A cold pet stopped the game](bugs/port/a-cold-pet-stopped-the-game.md) | ActCold's MapTraitToRange went down unrouted chains. |
 | [A stronger goal over an Enchanted Box goal stopped the game](bugs/port/stronger-goal-over-an-enchanted-box-goal-stopped-the-game.md) | The box's goal descriptors hid the bytes AddGoal reads. |
 | [A pet picking up at the Enchanted Box or Haunted Box stopped the game](bugs/port/picking-up-at-the-enchanted-or-haunted-box-stopped-the-game.md) | The pickup states had no route for the two box classes. |
+| [Catching a fetched toy stopped the game](bugs/port/catching-a-fetched-toy-stopped-the-game.md) | State 20 had no route for a ball's or Flying Disk's +274. |
 | [A cat catching the Mouse while pouncing stopped the game](bugs/port/cat-catching-the-mouse-while-pouncing-stopped-the-game.md) | The bounce-dock router lacked the Mouse table. |
 | [Drawing a caught Mouse stopped the game](bugs/port/drawing-a-caught-mouse-stopped-the-game.md) | The +70 drawing router lacked the Mouse table. |
 | [A biorhythm event in the Adoption Center stopped the game](bugs/port/biorhythm-event-in-the-adoption-center-stopped-the-game.md) | The biorhythm router lacked +790. |

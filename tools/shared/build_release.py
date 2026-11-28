@@ -38,6 +38,7 @@ import json
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +46,7 @@ WEB_ROOT = ROOT / "web"
 RELEASE_ROOT = ROOT / "build" / "web-release"
 MANIFEST = "release-manifest.json"
 BUILD_VERSION = 1
+RENAME_ATTEMPTS = 20
 
 
 class BuildError(RuntimeError):
@@ -282,7 +284,17 @@ def build(web_root: Path = WEB_ROOT, out: Path = RELEASE_ROOT, passes=None) -> d
     (staging / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     if out.exists():
         shutil.rmtree(out)
-    staging.rename(out)
+    # On Windows the freshly written tree can stay locked for a moment (a virus scanner or the search indexer reading
+    # the new files), and the rename is then refused with "Access is denied". It is tried again for about two seconds
+    # before that error stands.
+    for attempt in range(RENAME_ATTEMPTS):
+        try:
+            staging.rename(out)
+            break
+        except PermissionError:
+            if attempt == RENAME_ATTEMPTS - 1:
+                raise
+            time.sleep(0.1)
     return manifest
 
 

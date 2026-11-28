@@ -20,7 +20,7 @@ import secrets
 import threading
 import time
 
-from server.shared.runtime_config import ENV_PATH, load_environment_values
+from server.shared.runtime_config import ENV_PATH, exact_origins, load_environment_values
 
 ROOT = ENV_PATH.parent
 LOG = logging.getLogger('petz')
@@ -35,7 +35,7 @@ KEYS = ('PETZ_CRASH_REPORTS_ENABLED', 'PETZ_CRASH_REPORTS_DIR',
         'PETZ_CRASH_REPORT_MAX_TOTAL_BYTES', 'PETZ_CRASH_REPORTS_PER_IP_10_MIN',
         'PETZ_CRASH_REPORTS_PER_MINUTE', 'PETZ_CRASH_SCREENSHOT_ENABLED',
         'PETZ_CRASH_SCREENSHOT_MAX_BYTES', 'PETZ_CRASH_SAVED_DATA_ENABLED',
-        'PETZ_CRASH_SAVED_DATA_MAX_BYTES')
+        'PETZ_CRASH_SAVED_DATA_MAX_BYTES', 'PETZ_CRASH_REPORTS_ALLOWED_ORIGINS')
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,9 @@ class CrashReportConfig:
     saved_data_enabled: bool = True
     max_screenshot_bytes: int = 2097152
     max_saved_data_bytes: int = 8388608
+    # Game pages of other origins that may read this server's report settings and send it reports (CORS), as
+    # PETZ_REHOMING_ALLOWED_ORIGINS does for Rehome. Empty: browsers send reports from this server's own page only.
+    allowed_origins: tuple = ()
 
     @property
     def max_request_bytes(self):
@@ -86,7 +89,8 @@ def load_crash_report_config(path=ENV_PATH, environ=None):
         integer('PETZ_CRASH_REPORTS_PER_MINUTE', 20, 1, 120),
         boolean('PETZ_CRASH_SCREENSHOT_ENABLED'), boolean('PETZ_CRASH_SAVED_DATA_ENABLED'),
         integer('PETZ_CRASH_SCREENSHOT_MAX_BYTES', 2097152, 1024, 8388608),
-        integer('PETZ_CRASH_SAVED_DATA_MAX_BYTES', 8388608, 1024, 33554432))
+        integer('PETZ_CRASH_SAVED_DATA_MAX_BYTES', 8388608, 1024, 33554432),
+        exact_origins(values.get('PETZ_CRASH_REPORTS_ALLOWED_ORIGINS', ''), 'PETZ_CRASH_REPORTS_ALLOWED_ORIGINS'))
 
 
 class ReportRejected(Exception):

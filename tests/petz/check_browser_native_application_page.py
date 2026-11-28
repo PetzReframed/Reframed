@@ -35,7 +35,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
    try:
     page=browser.new_page(viewport={'width':viewport_width,'height':viewport_height});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(str(e)));page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
     page.add_init_script(f'({LOADING_TEXTS})()')
-    response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
+    response=page.goto(origin+('/petz/' if worker else '/petz/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     if not skip:page.get_by_role('button',name='Run',exact=True).click()
     else:page.evaluate("()=>{window.seenDialogs=[];new MutationObserver(()=>{for(const d of document.querySelectorAll('[role=dialog]'))if(d.dataset.nativeDialogId&&!seenDialogs.includes(d.dataset.nativeDialogId))seenDialogs.push(d.dataset.nativeDialogId);}).observe(document.body,{childList:true,subtree:true});}")

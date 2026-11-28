@@ -91,6 +91,18 @@ test('invalid success, network failure and oversized payload remain copyable and
  let calls=0;const small=uploadFixture(()=>calls++,{enabled:true,maxBytes:10});await small.button.click();assert.equal(calls,0);assert.equal(small.status.textContent,'error.sendRejected');
 });
 
+// A window that learns another report server's settings after it opened (web/petz/browser-report-server.js) gives
+// a function: Send stays hidden until refresh() finds settings that take reports, and then keeps to their limits.
+test('Send follows settings learned after it was bound: hidden until refresh() finds them, then within their limits',async()=>{
+ let settings=null,calls=0;const f=uploadFixture(async()=>{calls++;return{status:201,json:async()=>({id:'later'})};},()=>settings);
+ assert.equal(f.button.hidden,true);await f.button.click();assert.equal(calls,0);
+ settings={enabled:false};f.api.refresh();assert.equal(f.button.hidden,true);
+ settings={enabled:true,maxBytes:10};f.api.refresh();assert.equal(f.button.hidden,false);
+ await f.button.click();assert.equal(calls,0);assert.equal(f.status.textContent,'error.sendRejected','the learned text limit');
+ settings={enabled:true,maxBytes:65536};await f.button.click();assert.equal(calls,1);assert.equal(f.status.textContent,'error.sent:later');
+ settings=null;f.api.refresh();assert.equal(f.button.hidden,false,'a sent report keeps its window as it is');
+});
+
 test('lone UTF-16 surrogates become valid UTF-8 text without losing complete astral characters',()=>{
  const r=createBrowserErrorReport({message:'bad \uD800 pair \uDC00 and \uD83D\uDC08'});
  assert.ok(r.text.includes('bad \uFFFD pair \uFFFD and \uD83D\uDC08'));

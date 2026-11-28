@@ -12,6 +12,7 @@ import {createBrowserPetLimitSetting,BROWSER_PET_LIMIT_CONTROL} from '../shared/
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload} from './browser-error-report.js';
 import {createBrowserRecoveredErrorReporter} from './browser-recovered-error-report.js';
+import {createBrowserReportServer} from './browser-report-server.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
@@ -39,7 +40,7 @@ import {resetBrowserGame} from './browser-game-reset.js';
 import {createBrowserPicturePicker} from './browser-picture-picker.js';
 import {createBrowserOpenFilePicker} from './browser-open-file-picker.js';
 import {createBrowserRehoming} from './browser-rehoming.js';
-import {createBrowserRehomeSetting,createBrowserOnlineOptions,PUBLIC_REHOME_ORIGIN} from '../shared/browser-online-options.js';
+import {createBrowserRehomeSetting,createBrowserReportSetting,createBrowserOnlineOptions,PUBLIC_REHOME_ORIGIN} from '../shared/browser-online-options.js';
 import {createBrowserVaseSend} from './browser-vase-send.js';
 import {createBrowserModBoot} from './browser-mod-boot.js';
 import {createBrowserSavedData,BROWSER_SAVED_DATA_CONTROL} from './browser-saved-data.js';
@@ -103,17 +104,23 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  Object.assign(interrupted.style,{position:'absolute',left:'50%',top:'64px',transform:'translateX(-50%)',boxSizing:'border-box',width:'max-content',maxWidth:'90%',margin:'0',padding:'8px 14px',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center',pointerEvents:'auto',zIndex:'21'});
  if(startRecord?.previous){const link=doc.createElement('a');link.href='/petz/diagnostics.html';link.textContent=t('capability.diagnostics');link.style.color='#9cf';interrupted.append(t('start.interrupted',{step:startRecord.previous.step}),' ',link);}
  viewport.append(interrupted);
- const crashDialog=createBrowserCrashDialog({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,reload:()=>view.location.reload()}),crashAttachments=createBrowserCrashAttachments({document:doc,t,configuration:uiConfiguration.crashReports});
+ // Online Options' Crash and bug reports (port addition): whether Send report is offered and the server it sends to, the
+ // page's own on the web by default and the public site on desktop, as Rehome's (browser-report-server.js). Each report
+ // window asks it as it opens; the crash window's attachment choices and Send come with its answer.
+ const onlineDefault=uiConfiguration.desktopBuild?PUBLIC_REHOME_ORIGIN:view.location?.origin??PUBLIC_REHOME_ORIGIN;
+ const reportSetting=createBrowserReportSetting({storage:optionStorage,desktop:uiConfiguration.desktopBuild,defaultServer:onlineDefault,i18n});
+ const reports=createBrowserReportServer({setting:reportSetting,configuration:uiConfiguration.crashReports,desktop:uiConfiguration.desktopBuild,fetch:(...args)=>view.fetch(...args),t});
+ const crashDialog=createBrowserCrashDialog({document:doc,t,area:workspace,reload:()=>view.location.reload()});let crashTarget=null,crashAttachments=null;
  const {copy:copyError,download:downloadError,send:sendError,status:copyStatus,details:errorDetails,text:errorText}=crashDialog;
  let currentErrorReport=null;
- bindBrowserErrorReportUpload({button:sendError,status:copyStatus,t,configuration:uiConfiguration.crashReports,getReport:()=>currentErrorReport,onPending:value=>crashDialog.setPending(value),getAttachments:({signal}={})=>{const selected=crashDialog.selections();return crashAttachments.prepare(selected,{signal});},fetch:(...args)=>view.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
+ const crashUpload=bindBrowserErrorReportUpload({button:sendError,status:copyStatus,t,configuration:()=>crashTarget?.configuration,getReport:()=>currentErrorReport,onPending:value=>crashDialog.setPending(value),getAttachments:({signal}={})=>{const selected=crashDialog.selections();return crashAttachments.prepare(selected,{signal});},fetch:(...args)=>crashTarget.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
  downloadError.addEventListener('click',()=>{if(currentErrorReport)downloadFile({name:`petz-error-${currentErrorReport.code}.log`,bytes:new TextEncoder().encode(currentErrorReport.text)});});
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent=t('error.copied');}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent=t('error.copyManual');}});
  // An error the game recovered from (port addition; browser-recovered-error-report.js): the crash window's calm form,
  // once for each kind of error, one at a time and never over the crash window. recovered(reason, where): a port error
  // caught while the game goes on; outside play the page's error handlers below send theirs too, and the game and its
  // asset loading send theirs (onRecoveredError; from the game worker in a message of its own, recovered).
- const recoveredErrors=createBrowserRecoveredErrorReporter({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,context:()=>reportContext(phase),crashed:()=>phase==='failed',download:file=>downloadFile(file),fetch:(...args)=>view.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
+ const recoveredErrors=createBrowserRecoveredErrorReporter({document:doc,t,reports,area:workspace,context:()=>reportContext(phase),crashed:()=>phase==='failed',download:file=>downloadFile(file),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
  const recovered=(reason,where)=>{view.console.error(reason);recoveredErrors.report(reason,where);};
  const touchControls=doc.createElement('div'),idleMenu=doc.createElement('nav'),gameControls=doc.createElement('div');
  // Page-owned controls survive native workspace replacement. The idle File menu
@@ -313,8 +320,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const jukeboxPanel=createBrowserMusicBoxJukebox({container:viewport,runtime:()=>application.jukebox,sound:()=>soundLevels,i18n});
  // Rehoming (port addition): the Adoption Center's Rehome a Pet and Petz Looking for a Home dialogs.
  const desktopOnline=view.__REFRAMED_DESKTOP__===true;
- const rehomeSetting=createBrowserRehomeSetting({storage:optionStorage,desktop:desktopOnline,defaultServer:desktopOnline?PUBLIC_REHOME_ORIGIN:view.location?.origin??PUBLIC_REHOME_ORIGIN,i18n});
- const onlineOptions=createBrowserOnlineOptions({container:workspace,i18n,rehome:rehomeSetting,desktopFetch:desktopOnline?(...args)=>view.fetch(...args):null});
+ const rehomeSetting=createBrowserRehomeSetting({storage:optionStorage,desktop:desktopOnline,defaultServer:onlineDefault,i18n});
+ const onlineOptions=createBrowserOnlineOptions({container:workspace,i18n,rehome:rehomeSetting,reports:reportSetting,desktopFetch:desktopOnline?(...args)=>view.fetch(...args):null});
  const rehomingPanel=createBrowserRehoming({container:workspace,playerSetting:rehomeSetting,origin:view.location?.origin,desktop:view.__REFRAMED_DESKTOP__===true,runtime:()=>phase==='playing'&&!saving&&!importing?application?.rehoming??null:null,uiConfiguration,i18n,fetch:(...args)=>view.fetch(...args),storage:optionStorage,notify:(text,role='status')=>text===null?gameStatus.hide():gameStatus.show(text,role,{duration:role==='alert'?0:9000}),setInterval:(...args)=>view.setInterval(...args),clearInterval:id=>view.clearInterval(id)});
  view.addEventListener?.('pagehide',()=>rehomingPanel.endVisit({keepalive:true})); //a visitor's claim is released as the page goes
  view.addEventListener?.('pagehide',()=>startRecord?.leave()); //a page the player leaves or reloads did not end by itself
@@ -328,11 +335,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const vaseSendPanel=createBrowserVaseSend({container:workspace,runtime:()=>phase==='playing'&&!saving&&!importing?application?.vaseSend??null:null,i18n,notify:text=>gameStatus.show(text,'status',{duration:6000})});
  // Help > Report a Bug... (port addition, browser-bug-report-dialog.js): the crash report's content, taken as it opens, with
  // the player's answers; the game keeps running under the dialog, whose module loads at the first opening. The picture it
- // may attach is held by its own attachments owner, so a crash meanwhile still has the crash popup's.
- const bugAttachments=createBrowserCrashAttachments({document:doc,t,configuration:uiConfiguration.crashReports});let bugReport=null;
+ // may attach is held by an attachments owner of its own, made for each opening with the report server's settings, so a
+ // crash meanwhile still has the crash popup's.
+ let bugReport=null;
  function openBugReport(){
   if(!['playing','stopped'].includes(phase))return;const context={...reportContext(phase),now:new Date()};
-  bugReport??=import('./browser-bug-report-dialog.js').then(m=>m.createBrowserBugReportDialog({document:doc,i18n,configuration:uiConfiguration.crashReports,area:workspace,attachments:bugAttachments,download:downloadFile,fetch:(...args)=>view.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController}));
+  bugReport??=import('./browser-bug-report-dialog.js').then(m=>m.createBrowserBugReportDialog({document:doc,i18n,reports,area:workspace,attachments:settings=>createBrowserCrashAttachments({document:doc,t,configuration:settings??{}}),download:downloadFile,setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController}));
   void bugReport.then(dialog=>{if(['playing','stopped'].includes(phase))dialog.open(context);}).catch(reason=>{bugReport=null;gameStatus.show(t('bugReport.openFailed',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});
  }
  function requestHelpContent(item){
@@ -537,7 +545,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function reportContext(state){const snapshot=sampleErrorContext(),environment={};for(const [key,read]of Object.entries({userAgent:()=>view.navigator.userAgent,platform:()=>view.navigator.platform,pixelRatio:()=>view.devicePixelRatio,crossOriginIsolated:()=>view.crossOriginIsolated===true,wasm:()=>typeof view.WebAssembly==='object',capabilities:()=>capabilityApi?capabilityApi.summary(capabilityApi.probe(view)):undefined,deviceMemory:()=>view.navigator.deviceMemory,previousStart:()=>startRecord?.previous?.step,storagePersisted:()=>savedData.recorded()?.state})){try{environment[key]=read();}catch{}}
   return{phase:state,runtime:application?.runtime??(application?'main':'starting'),snapshot,viewport:{width:view.innerWidth,height:view.innerHeight},buildId:uiConfiguration.buildId??uiConfiguration.crashReports?.buildId,environment,elapsedMs:Date.now()-mountedAt,fps:frameRate.fps,frameInterpolation:uiConfiguration.frameInterpolation,loadingStage,breadcrumbs:[...breadcrumbs]};}
  function failed(reason){setDesktopWindow(false);if(phase==='failed')return;recoveredErrors.close();closeModWindows();backupReminder.close();mobileControls.releaseArrows();audioUnlock?.dispose();const previous=phase;error=reason;phase='failed';start.disabled=true;progress.hidden=true;gameStatus.hide();const context=reportContext(previous);startRecord?.finish();interrupted.hidden=true;savedData.hide();void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});
-  const report=createBrowserErrorReport(reason,context);currentErrorReport=report;status.textContent=reason?.unsupported===true?report.message:t('error.failed',{code:report.code,message:report.message});errorText.value=report.text;copyStatus.textContent='';if(uiConfiguration.crashReports?.enabled===true&&uiConfiguration.crashReports.screenshotEnabled===true)crashAttachments.capture(workspace);crashDialog.show(report,status.textContent);view.console.error(reason);controls();}
+  const report=createBrowserErrorReport(reason,context);currentErrorReport=report;status.textContent=reason?.unsupported===true?report.message:t('error.failed',{code:report.code,message:report.message});errorText.value=report.text;copyStatus.textContent='';crashDialog.show(report,status.textContent);
+  // The report server's answer brings the attachment choices, the frozen game's picture and Send (browser-report-server.js).
+  reports.lookup(target=>{crashTarget=target;crashAttachments=createBrowserCrashAttachments({document:doc,t,configuration:target.configuration??{}});crashDialog.offer(target.configuration);crashUpload.refresh();if(target.configuration?.enabled===true&&target.configuration.screenshotEnabled===true)crashAttachments.capture(workspace);},said=>{copyStatus.textContent=said;});
+  view.console.error(reason);controls();}
  // Petz Profile Copy: the pet file's exact bytes as a browser download.
  function downloadFile({name,bytes}){const url=view.URL.createObjectURL(new view.Blob([bytes],{type:'application/octet-stream'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);}
  function activateAudio(){const attempt=audioUnlock.resume();void attempt.then(running=>{if(!running&&phase==='awaiting-audio'){label.textContent=t('audio.retry');}});return attempt;}

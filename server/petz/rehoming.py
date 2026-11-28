@@ -39,11 +39,10 @@ import re
 import secrets
 import threading
 import time
-from urllib.parse import urlsplit
 
 from server.petz.name_filter import load_name_filter
 from server.petz.pet_file import HEADER, PetFileError, read_pet, sanitize, shared_texts
-from server.shared.runtime_config import ENV_PATH, load_environment_values
+from server.shared.runtime_config import ENV_PATH, exact_origins, load_environment_values
 
 ROOT = ENV_PATH.parent
 KEYS = ('PETZ_REHOMING_ENABLED', 'PETZ_REHOMING_DIR', 'PETZ_REHOMING_MAX_PETS', 'PETZ_REHOMING_MAX_TOTAL_BYTES',
@@ -94,23 +93,7 @@ class RehomingConfig:
 
 def load_rehoming_config(path=ENV_PATH, environ=None):
     values = load_environment_values(KEYS, path, environ)
-    origins = []
-    for item in values.get('PETZ_REHOMING_ALLOWED_ORIGINS', '').split(','):
-        item = item.strip()
-        if not item:
-            continue
-        match = re.fullmatch(r'https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?', item)
-        if not match:
-            raise ValueError('PETZ_REHOMING_ALLOWED_ORIGINS requires exact HTTP(S) origins')
-        parsed = urlsplit(item)
-        port = parsed.port
-        if port == 0:
-            raise ValueError('Invalid port in PETZ_REHOMING_ALLOWED_ORIGINS')
-        host = parsed.hostname
-        if ':' in host:
-            host = '[' + host + ']'
-        default_port = 443 if parsed.scheme == 'https' else 80
-        origins.append(f'{parsed.scheme}://{host}' + (f':{port}' if port and port != default_port else ''))
+    origins = exact_origins(values.get('PETZ_REHOMING_ALLOWED_ORIGINS', ''), 'PETZ_REHOMING_ALLOWED_ORIGINS')
     enabled = values.get('PETZ_REHOMING_ENABLED', 'false').lower()
     if enabled not in ('true', 'false'):
         raise ValueError('PETZ_REHOMING_ENABLED must be true or false')
@@ -136,7 +119,7 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
         integer('PETZ_REHOMING_ADOPTIONS_PER_IP_DAY', 5, 1, 100),
         integer('PETZ_REHOMING_VISIT_SECONDS', 60, 30, 1800),
         integer('PETZ_REHOMING_VISITS_PER_IP_DAY', 20, 1, 500), name_filter == 'true',
-        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'), tuple(dict.fromkeys(origins)))
+        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'), origins)
 
 
 def load_breeds(web_root):

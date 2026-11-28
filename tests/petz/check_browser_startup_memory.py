@@ -13,8 +13,11 @@ own server appends one statement to the app.js it serves (in memory; the file is
 /__startup-memory at the game's first update, which is how the check knows the game began. It then reads the renderer
 process's own counters from Windows: its peak private commit since it started, and its private commit 15 seconds
 after the game began. The peak may be at most 1.5 times the settled figure. Chromium figures: WebKit accounts
-differently, so this guards the shape of the start, not an iPhone's exact numbers. Windows only (the counters come
-from psapi, the browser is Edge at its usual place); elsewhere it skips.
+differently, so this guards the shape of the start, not an iPhone's exact numbers. Installed Edge may start the
+browser again in a process of its own and end the process the check started, so the check follows the browser by its
+profile folder (--user-data-dir, in the output folder) and ends every process that uses that folder when it finishes
+or fails, and before it starts. Windows only (the counters come from psapi, the browser is Edge at its usual place);
+elsewhere it skips.
 """
 import sys
 from pathlib import Path
@@ -42,11 +45,25 @@ def counters(pid):
   return {'private':c.PrivateUsage,'peak':c.PeakPagefileUsage} if psapi.GetProcessMemoryInfo(handle,ctypes.byref(c),c.cb) else None
  finally:k32.CloseHandle(handle)
 
-def renderers(profile):
- """Process ids of the renderer processes of the browser that uses this profile folder (from their command lines)."""
+def browser_processes(profile):
+ """(id, command line) of every msedge.exe process that uses this profile folder (from their command lines): the
+ browser the check started, the one installed Edge may start again in a process of its own, and their children."""
  script="Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }"
  text=subprocess.run(['powershell','-NoProfile','-Command',script],capture_output=True,text=True).stdout;key=str(profile).lower()
- return [int(line.split('\t',1)[0]) for line in text.splitlines() if '\t' in line and key in line.lower() and '--type=renderer' in line]
+ return [(int(pid),line) for pid,line in (row.split('\t',1) for row in text.splitlines() if '\t' in row) if key in line.lower()]
+
+def renderers(profile):
+ """Process ids of the renderer processes of the browser that uses this profile folder."""
+ return [pid for pid,line in browser_processes(profile) if '--type=renderer' in line]
+
+def end_browser(profile,seconds=30):
+ """Ends every process that uses this profile folder; returns the ids of those still running after that many seconds."""
+ until=time.monotonic()+seconds
+ while left:=browser_processes(profile):
+  if time.monotonic()>until:return [pid for pid,_ in left]
+  for pid,_ in left:subprocess.run(['taskkill','/F','/T','/PID',str(pid)],capture_output=True)
+  time.sleep(1)
+ return []
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path)
@@ -72,14 +89,23 @@ def main():
    if urlsplit(self.path).path=='/petz/app.js':self.send_data(200,instrumented_app,content_type);return
    super().send_file(path,content_type)
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
- profile=out/'profile';shutil.rmtree(profile,ignore_errors=True);process=None
+ profile=out/'profile'
  try:
+  # A browser an earlier run left on this profile folder would be taken for this run's.
+  stale=end_browser(profile);assert not stale,f'processes of an earlier run still use the profile folder: {stale}'
+  shutil.rmtree(profile,ignore_errors=True)
   # Never the real GPU; a debugging port nobody connects to keeps a headless browser running.
-  process=subprocess.Popen([str(edge),'--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/'+('?runtime=main' if args.runtime=='main' else '')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-  until=time.monotonic()+240
+  process=subprocess.Popen([str(edge),'--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/petz/'+('?runtime=main' if args.runtime=='main' else '')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+  until=time.monotonic()+240;alone=None
   while 'at' not in began:
    assert time.monotonic()<until,'the game did not begin within 240 seconds'
-   assert process.poll() is None,'the browser ended before the game began'
+   # Installed Edge may start the browser again in a process of its own and end the one started here, so the browser
+   # is followed by its profile folder: it has ended when no process has used the folder for 5 seconds.
+   if process.poll() is not None:
+    if browser_processes(profile):alone=None
+    else:
+     alone=alone or time.monotonic()
+     assert time.monotonic()-alone<5,'the browser ended before the game began'
    time.sleep(.2)
   if 'failed' in began['query']:raise RuntimeError('the game failed to start: '+began['query']['failed'][0])
   time.sleep(max(0,began['at']+15-time.monotonic()));rows=[(pid,counters(pid)) for pid in renderers(profile)];rows=[(pid,c) for pid,c in rows if c]
@@ -91,9 +117,10 @@ def main():
  except BaseException as error:
   result.update(status='failed',error=repr(error));raise
  finally:
-  if process is not None:
-   subprocess.run(['taskkill','/F','/T','/PID',str(process.pid)],capture_output=True);time.sleep(1)
-   for pid in renderers(profile):subprocess.run(['taskkill','/F','/PID',str(pid)],capture_output=True)
+  # No process of the browser outlives the check, whichever process Edge ran it in.
+  left=end_browser(profile)
+  if left:result.update(status='failed',browserLeftRunning=left)
   server.shutdown();server.server_close();shutil.rmtree(profile,ignore_errors=True);(out/'evidence.json').write_text(json.dumps(result,indent=1,default=str),encoding='utf-8')
+  if left and sys.exc_info()[0] is None:raise AssertionError(f'browser processes still use the profile folder: {left}')
  print(json.dumps(result))
 if __name__=='__main__':main()

@@ -130,9 +130,9 @@ check and the gates passed.
 
 ## Options: General Options and Screen Saver Options
 
-`tests/petz/check_browser_native_options.py` runs both items on the production page
-with real input. It uses the default worker runtime, or the main thread with
-`--runtime main`.
+`tests/petz/check_browser_native_options.py` runs General Options on the production page
+with real input and checks that the page offers no Screen Saver Options. It uses the
+default worker runtime, or the main thread with `--runtime main`.
 
 ```powershell
 $env:PYTHONPATH='.'; python tests/petz/check_browser_native_options.py
@@ -155,9 +155,11 @@ The check runs these steps:
    sound bytes must not change.
 4. **Check the effects.** The bytes, the stored option values and the Family
    Room's day/night controller (state 5, Always Night) must follow.
-5. **Screen Saver Options.** It chooses Screen Saver Options... and requires
-   the original error message naming Display Properties and rundll32.exe. It
-   closes the message with OK and requires the game to keep ticking.
+5. **No Screen Saver Options.** It opens Options and requires that the menu has
+   no Screen Saver Options... row: the page shows it only in Petz for Windows,
+   whose host has the screen saver (see
+   [Screen Saver Options](../interface/options-windows.md#options-screen-saver-options)).
+   It closes the menu with Escape and requires the game to keep ticking.
 6. **Second page.** It stores "Start in Fullscreen" as 1, then opens a second
    page in the same browser context. That page must still start in the normal
    scene (the Adoption Center) with `+3f3` set. It must have the saved
@@ -175,10 +177,10 @@ showed them, and the preview held 139 colours. After OK, sound was off, mouse
 holes closed, weather off and Always Night (mode 3), and the controller moved
 from state 2 to 5. The stored values were Play Sound Effects 0, Cover Mouse
 Hole 1, Weather Enabled 0, Day-Night Mode 3 and Playpen Wallpaper "Logo".
-Screen Saver Options showed "Error Opening Screen Saver Options / Error trying
-to open the Display Properties Control Panel: File Not Found ... File =
-rundll32.exe". The second page started with the saved bytes and Weather
-Effects back on.
+The second page started with the saved bytes and Weather Effects back on. In
+the current check, in both runtimes, the Options menu has no Screen Saver
+Options row and no command 20012, and the game goes on updating after the menu
+closes.
 
 The Weather preference passes on both runtimes: the check stores `WEATHER ENABLED=[0]`,
 opens a fresh page with native `+4f8=0`, verifies the reopened General Options

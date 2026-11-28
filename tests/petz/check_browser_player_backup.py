@@ -148,7 +148,7 @@ def save_playscene(page,poll):
 
 
 def play(page,poll,runtime,origin):
- page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+ page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
  assert ('worker' if application_worker(page) else 'main')==runtime
  return native(page,AREA)

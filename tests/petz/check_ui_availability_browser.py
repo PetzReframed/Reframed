@@ -87,7 +87,7 @@ def main():
                     page.on('request', lambda request: requests.append(request.url))
                     page.on('pageerror', lambda error: errors.append(str(error)))
                     origin = f'http://127.0.0.1:{server.server_port}'
-                    page.goto(origin)
+                    page.goto(origin + '/petz/')
                     expect(page.get_by_role('button', name='Run', exact=True)).to_be_disabled(timeout=LOAD)
                     session = page.evaluate("async()=>(await import('/petz/app.js')).applicationSession.snapshot()")
                     assert session['phase'] == 'idle' and session['loading'] is None and session['application'] is None, session
@@ -145,7 +145,7 @@ def main():
                     assert asked() == ['save', 'save-now'], asked()
                     assert not errors, errors
                     page.route('**/api/runtime-config', lambda route: route.fulfill(status=503, body='unavailable'))
-                    page.goto(origin)
+                    page.goto(origin + '/petz/')
                     status = page.get_by_role('alert')
                     expect(status).to_have_text('The game could not load. Check the server configuration and reload. Cannot load deployment settings. Browser diagnostics', timeout=LOAD)
                     expect(status.get_by_role('link', name='Browser diagnostics')).to_have_attribute('href', '/petz/diagnostics.html')
