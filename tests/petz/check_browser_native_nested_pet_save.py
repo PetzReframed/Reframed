@@ -49,7 +49,7 @@ def child(a):
     travel(s.page,s.poll,s.tick,'global66aacc',0x3c90,'Family Room')
     open_general(s.page);door=s.page.locator(DIALOG+' [data-native-control-id="1028"]')
     if door.get_attribute('aria-checked')!='true':door.click()
-    s.page.locator(DIALOG+' [data-native-control-id="1"]').click();s.page.locator(DIALOG).wait_for(state='detached')
+    s.page.locator(DIALOG).get_by_label('Close window',exact=True).click();s.page.locator(DIALOG).wait_for(state='detached')
     e['admission']=admit_native_case_pet(s.page,s.poll,pid);save('admitted')
     end=time.monotonic()+30
     while time.monotonic()<end:

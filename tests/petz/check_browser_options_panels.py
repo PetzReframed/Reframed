@@ -147,14 +147,15 @@ def run(browser,origin,runtime):
         assert {k:during[k] for k in ('settings','gain','channels','flags')}=={k:before[k] for k in ('settings','gain','channels','flags')},(before,during)
 
         # General Options does not show the group; its hidden boxes are set from the bytes at
-        # WM_INITDIALOG, so OK writes the stored values back unchanged.
+        # WM_INITDIALOG, so the original OK step (IDOK: the caption's X, as the window has no OK button) writes the
+        # stored values back unchanged.
         open_general(page)
         startup=control(page,1023)
         assert startup.is_disabled() and not checked(page,1023)
         result['windowsStartup']={'disabled':startup.is_disabled(),'checked':checked(page,1023)}
         assert not any(control(page,i).is_visible() for i in (0x3f8,0x401,0x403))
         assert page.locator(DIALOG).get_by_role('group',name='Sound Effects',exact=True).count()==0
-        control(page,1).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
+        page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+10)
         result['afterGeneralOk']=native(page,SOUND)['flags'];assert result['afterGeneralOk']==flags,result['afterGeneralOk']
         sound=panel('sound')
@@ -187,13 +188,13 @@ def run(browser,origin,runtime):
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',stepped['runtime']['tick']+10)
         resumed=native(page,DEBUG);assert resumed['running'] and not resumed['paused'],resumed
         result['debug']['resumedTick']=resumed['runtime']['tick'];close(debug)
-        # Presentation FPS: the port panel in General Options previews a choice at once; OK keeps it, Cancel restores the one the dialog opened with.
+        # Presentation FPS: the port panel in General Options applies a choice at once; the X keeps it, Cancel restores the one the dialog opened with.
         open_general(page);opening=page.locator(PORT).get_by_label('Presentation FPS',exact=True).input_value();assert opening!='40',opening
         page.locator(PORT).get_by_label('Presentation FPS',exact=True).select_option('40')
         poll("()=>localStorage.getItem('petz-port.frame-rate')==='40'");control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         poll("v=>localStorage.getItem('petz-port.frame-rate')===v",opening)
         open_general(page);assert page.locator(PORT).get_by_label('Presentation FPS',exact=True).input_value()==opening;page.locator(PORT).get_by_label('Presentation FPS',exact=True).select_option('40')
-        poll("()=>localStorage.getItem('petz-port.frame-rate')==='40'");control(page,1).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
+        poll("()=>localStorage.getItem('petz-port.frame-rate')==='40'");page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         # Options has no port Frame Rate submenu any more: General Options is the one place to choose.
         page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click()
         page.get_by_role('menubar').get_by_role('menuitem',name='Cleanup',exact=True).wait_for(state='visible')

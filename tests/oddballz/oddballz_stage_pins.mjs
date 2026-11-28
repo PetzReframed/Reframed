@@ -11,12 +11,14 @@
 // A run with brain: true makes its playpen with the bundle's brain defaults, as the page does whenever the bundle
 // carries them (web/oddballz/app.js). With them the stage makes the Shelf's retail owners (web/oddballz/world.js), and
 // the Lollipop's making paints the Shelf's Lollipop picture, so a browser check compares such a run. Without it the
-// stage is the one oddballz-walret-hatch-reference.mjs draws.
+// stage is the one oddballz-walret-hatch-reference.mjs draws. Every run's Shelf has the menu bar's gear on its button 3,
+// as the page's has (web/oddballz/shelf-gear.js, painted by mountOddballzPlaypen before the Shelf is made).
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzBrainDefaults,ODDBALLZ_BUNDLE_ROUTE} from '../../web/oddballz/bundle.js';
 import {createOddballzPlaypen,oddballzSurfaceRgba} from '../../web/oddballz/playpen.js';
+import {oddballzShelfWithGear} from '../../web/oddballz/shelf-gear.js';
 import {bindOddballzShelfWaves,createOddballzPlaypenWaveOutput,loadOddballzShelfWaves} from '../../web/oddballz/shelf-sound.js';
 import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
 import {expectedWalretPixels} from './oddballz-walret-hatch-reference.mjs';
@@ -42,6 +44,7 @@ try{
   Object.assign(scene,await loadOddballzHatching(bundle,scene,startupSeed)??{randomState:startupSeed});
   bindOddballzShelfWaves(scene,waves,()=>createOddballzPlaypenWaveOutput(null));
   if(trayOneGlyph!==undefined)scene.textPlatform=trayOneTextPlatform(trayOneGlyph);
+  scene.shelf=oddballzShelfWithGear(scene.shelf);
   const [width,height]=sizes[0],playpen=createOddballzPlaypen(scene,{width,height},{readLocalTime:()=>new Date(time)}),steps=[];playpen.draw();
   const give=n=>{for(const [after,what,x,y] of inputs)if(after===n){if(what==='move')playpen.pointer.moveTo(x,y);else if(ACTIONS.has(what))playpen.pointer[what]();else throw Error(`No pointer input ${what}.`);}};
   for(const [size,updates] of looks){

@@ -87,7 +87,7 @@ function generalOptions(dialog,width,height,menuRow,scale,style,scroll){
   y+=48;placed.add(row);
  };
  for(const group of groups){
-  const members=rows.filter(r=>!placed.has(r)&&r.x>=group.x&&r.x<group.x+group.w&&r.y>=group.y&&r.y<group.y+group.h).sort((a,b)=>a.y-b.y||a.x-b.x),top=y;y+=26;
+  const members=rows.filter(r=>!placed.has(r)&&r.x>=group.x&&r.x<group.x+group.w&&r.y>=group.y&&r.y<group.y+group.h).sort((a,b)=>a.y+a.h/2-b.y-b.h/2||a.x-b.x),top=y;y+=26;
   for(const row of members)placeRow(row);
   style(group.node,{left:'2px',top:top+'px',width:innerWidth+'px',height:(y-top)+'px',overflow:'visible',fontSize:'16px',lineHeight:'20px'});y+=12;
  }

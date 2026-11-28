@@ -168,13 +168,13 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
   assert.match(path,/^\.\/[a-z0-9-]+\.js$/,name);assert.ok(modules.includes(path.slice(2)),`${name} imports missing ${path}`);
  }
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
-  ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-back-up-now.js',
-   'app.js ../shared/browser-game-page.js',
+  ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-menu-bar-gear.js','app.js ../shared/browser-back-up-now.js',
+   'app.js ../shared/browser-rate-overlay.js','app.js ../shared/browser-game-page.js',
    'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-name-tags.js',
-   'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js',
+   'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js','backup-page.js ../shared/browser-back-up-now.js',
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
    'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-packet-form.js','bundle.js ../shared/browser-sound-flac.js',
-   'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',
+   'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-i18n.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',
    'help.js ../shared/browser-help-viewer.js','help.js ../shared/browser-help-pages.js','help.js ../shared/browser-help-find.js',
    'local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-local-files-store-core.js','local-files-page.js ../shared/browser-classic-dialog-style.js',
    'local-files-runtime.js ../shared/browser-local-files-store-core.js','local-files-runtime.js ../shared/browser-local-files-core.js','local-files-runtime.js ../shared/browser-picture-keep.js',
@@ -188,7 +188,7 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    // The reports both games make: the crash popup, the calm window, Report a Bug... and Online Options' Crash and bug reports.
    'reports-page.js ../shared/browser-error-report.js','reports-page.js ../shared/browser-recovered-error-report.js','reports-page.js ../shared/browser-report-server.js',
    'reports-page.js ../shared/browser-report-attachments.js','reports-page.js ../shared/browser-online-options.js','reports-page.js ../shared/ui-availability.js','reports-page.js ../shared/browser-back-up-now.js',
-   'shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
+   'shelf-gear.js ../shared/browser-menu-bar-gear.js','shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
    'welcome-page.js ../shared/browser-intro-welcome.js','welcome-page.js ../shared/browser-classic-dialog-layout.js','welcome-page.js ../shared/ui-availability.js']);
  assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js','../shared/browser-game-page.js']);
  // Desktop opens and resets its profile store lazily. Every other dependency is listed above.

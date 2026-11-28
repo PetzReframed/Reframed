@@ -23,6 +23,8 @@ import {ODDBALLZ_PALETTE_PREFERENCE,oddballzTickedPalette,ODDBALLZ_PICTURES_PREF
 import {createBrowserSoundOutput,createBrowserBackgroundMute} from '../../web/shared/browser-sound-output.js';
 import {BROWSER_JUKEBOX_REPEAT_KEY,jukeboxRepeatMode} from '../../web/shared/browser-music-box-jukebox.js';
 import {createBrowserReportSetting,REPORTS_KEY,REPORTS_SERVER_KEY,PUBLIC_REHOME_ORIGIN} from '../../web/shared/browser-online-options.js';
+import {createBrowserMenuBarSwitch,BROWSER_MENU_BAR_VISIBLE_KEY} from '../../web/shared/browser-menu-bar-gear.js';
+import {createBrowserRateOverlaySetting,BROWSER_RATE_OVERLAY_KEY} from '../../web/shared/browser-rate-overlay.js';
 
 const kept=win=>oddballzPreferenceStorage(win);
 // Sound Options' levels as the playpen's output keeps them (shelf-sound.js createOddballzPlaypenWaveOutput: the key
@@ -38,6 +40,9 @@ const photo=(key,initial,set,get)=>({key:'petz-port.photo-'+key,initial,changed:
 const gallery=(key,value)=>({key:'petz-port.gallery-'+key,initial:null,changed:value,
  change(win){try{oddballzLocalPreferences(win).set('petz-port.gallery-'+key,value);}catch{}},
  read(win){try{return oddballzLocalPreferences(win).get('petz-port.gallery-'+key);}catch{return null;}}});
+// The menu bar's switch as the page makes it (app.js bindOddballzMenubar: both games' switch, handed these preferences),
+// on a bar that is only its style.
+const menuBar=win=>createBrowserMenuBarSwitch({style:{}},{storage:kept(win)});
 
 // option: the control a player changes. key: its name after "oddballz.". change(win) sets it on a page with that
 // window; read(win) is what a page that starts on the same storage has.
@@ -50,8 +55,12 @@ const PREFERENCES=[
  {option:'Sound Options: Mute when the game is in the background',key:'petz-port.background-mute',initial:false,changed:true,change:win=>backgroundMute(win).set(true),read:win=>backgroundMute(win).enabled},
  {option:'Sound Options: Mute Oddballz in their eggs',key:'sound-no-creature-mute',initial:false,changed:true,change:win=>createOddballzNoCreatureMute(kept(win),()=>null).set(true),read:win=>createOddballzNoCreatureMute(kept(win),()=>null).enabled},
  {option:'Options > Game Speed',key:'game-speed',initial:'original',changed:'double',change:win=>createOddballzGameSpeed(kept(win)).choose('double'),read:win=>createOddballzGameSpeed(kept(win)).speed},
- {option:'Options > Draw name tags on Oddballz',key:'name-tags',initial:false,changed:true,change:win=>createOddballzNameTagsSetting(kept(win)).set(true),read:win=>createOddballzNameTagsSetting(kept(win)).enabled},
- {option:'Options > Backup reminders (and the reminder\'s "Don\'t show this again")',key:'backup-reminders',initial:true,changed:false,change:win=>createOddballzBackupRemindersSetting(kept(win)).set(false),read:win=>createOddballzBackupRemindersSetting(kept(win)).enabled},
+ // The Shelf's gear (button 3: app.js bindOddballzMenuBarCommand) shows or hides the menu bar; a start shows it as kept.
+ {option:'The Shelf\'s gear: the menu bar shown or hidden',key:BROWSER_MENU_BAR_VISIBLE_KEY,initial:true,changed:false,change:win=>menuBar(win).toggle(),read:win=>menuBar(win).kept},
+ // Petz 5's setting (shared/browser-rate-overlay.js), handed these preferences (app.js oddballzRateOverlayOf).
+ {option:'General Options: Show FPS / TPS overlay',key:BROWSER_RATE_OVERLAY_KEY,initial:false,changed:true,change:win=>createBrowserRateOverlaySetting({storage:kept(win)}).set(true),read:win=>createBrowserRateOverlaySetting({storage:kept(win)}).enabled},
+ {option:'General Options: Draw name tags on Oddballz',key:'name-tags',initial:false,changed:true,change:win=>createOddballzNameTagsSetting(kept(win)).set(true),read:win=>createOddballzNameTagsSetting(kept(win)).enabled},
+ {option:'General Options: Backup reminders (and the reminder\'s "Don\'t show this again")',key:'backup-reminders',initial:true,changed:false,change:win=>createOddballzBackupRemindersSetting(kept(win)).set(false),read:win=>createOddballzBackupRemindersSetting(kept(win)).enabled},
  // The reminder window keeps its time through the storage it is handed (shared/browser-backup-reminder.js; Oddballz hands it these preferences).
  {option:'Backup reminder: Remind me again in',key:ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY,initial:60,changed:120,change:win=>createBackupReminderInterval({storage:kept(win),key:ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY}).set(120),read:win=>createBackupReminderInterval({storage:kept(win),key:ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY}).minutes},
  // When the reminder's countdown last started: kept so that it carries on while the game is closed, and this browser's

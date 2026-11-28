@@ -9,7 +9,7 @@ from tests.petz.check_browser_native_room_daynight import (
  handler_for,PetzHTTPServer,start,open_general,control,AREA,travel,STATE,validate,
  close_game,native,application_worker,ROOT,MEDIA,observe_checkpoint_source,
  observe_media_source,settled_area_fade)
-from tests.petz.check_browser_native_options import checked
+from tests.petz.check_browser_native_options import checked, close_general
 
 def wall(hour,minute):
     return int(datetime(2026,11,5,hour,minute,tzinfo=timezone.utc).timestamp()*1000)
@@ -28,7 +28,7 @@ def run(browser,origin,runtime,out,clock):
         assert ('worker' if application_worker(page) else 'main')==runtime
         open_general(page)
         if checked(page,0x40b):control(page,0x40b).click()
-        control(page,0x4fa).click();control(page,1).click() # Always Night
+        control(page,0x4fa).click();close_general(page) # Always Night
         def acknowledge_area_notice():
             deadline=time.monotonic()+30
             while time.monotonic()<deadline:
@@ -70,7 +70,7 @@ def run(browser,origin,runtime,out,clock):
                     save('incomplete',status='incomplete',last=row);raise AssertionError('Media transition did not settle: '+label)
                 page.wait_for_timeout(150)
         settled('always-night',1,3)
-        open_general(page);control(page,0x4f8).click();control(page,1).click()
+        open_general(page);control(page,0x4f8).click();close_general(page)
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+3)
         settled('compressed-at-1250',1,1,10)
         for label,night,deadline in [('before',1,10),('first',0,30),('second',1,50)]:

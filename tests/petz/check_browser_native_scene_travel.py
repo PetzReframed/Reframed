@@ -49,7 +49,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.native_application_context import native
+from tests.petz.native_application_context import native, goto_row
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_goto import built_cat, IS_CAT, PET, AREA, SNAPSHOT, ROWS, travel, press, arrive
 
@@ -165,7 +165,7 @@ def leave(page, poll, tick, destination, avoid, hold, held):
     press(page, poll, tick, 'global66ab54', 0x3ca4, avoid)
     poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
     rows = page.evaluate(ROWS); taken = native(page, HOLD, hold if isinstance(hold, str) else None)
-    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
+    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(destination)}")').click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
     arrive(page, poll, tick, destination)
     if taken['module']:

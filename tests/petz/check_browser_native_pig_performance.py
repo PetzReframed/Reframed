@@ -39,7 +39,7 @@ def disable_autosave_public(page):
   assert time.monotonic()<until,'Autosave General control did not hydrate'
   page.wait_for_timeout(50)
  checkbox.set_checked(False)
- page.locator(DIALOG+' [data-native-control-id="1"]').click()
+ page.locator(DIALOG).get_by_label('Close window',exact=True).click()
  page.locator(DIALOG).wait_for(state='detached')
  page.wait_for_function("()=>{const a=entryModule.applicationSession.snapshot().application.autosave;return a&&!a.enabled&&a.state!=='saving';}")
  committed=autosave_snapshot(page)
@@ -156,7 +156,7 @@ def child(a):
       row['firstAdmission']={'attempts':[]}
       row['initial']=ready(s,name,first_admission=row['firstAdmission']);s.rest();s.wait(20)
       for fps in a.fps:
-       ready(s,name);open_general(s.page);s.page.get_by_label('Presentation FPS',exact=True).select_option(str(fps));s.page.locator('[data-native-dialog-id="128"] [data-native-control-id="1"]').click();s.wait(10);s.rest()
+       ready(s,name);open_general(s.page);s.page.get_by_label('Presentation FPS',exact=True).select_option(str(fps));s.page.locator('[data-native-dialog-id="128"]').get_by_label('Close window',exact=True).click();s.wait(10);s.rest()
        autosave_before=autosave_snapshot(s.page)
        phase={'fps':fps,'before':native(s.page,OBS),'pageBefore':s.page.evaluate(PAGE),'samples':[]};row['phases'].append(phase);save(f'{name} {fps} begin');start=time.monotonic()
        while time.monotonic()-start<a.seconds:

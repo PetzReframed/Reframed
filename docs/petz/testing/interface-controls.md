@@ -155,8 +155,8 @@ the body's blue row above the native buttons, to the bottom of the second slot
 row; `PANEL` in `tests/petz/native_case_motion_observer.py`) with its settled
 native-frame template during
 public handle dragging in both directions at 20, 40 and 60 FPS, each rate
-chosen in General Options and kept with OK (Cancel would restore the rate the
-dialog opened with). The search
+chosen in General Options and kept with the window's X (it has no OK button;
+Cancel would restore the rate the dialog opened with). The search
 button must follow the same presented position. Each interpolated rate needs
 at least three distinct moving publications per direction and every expected
 intermediate phase. At 20 FPS the complete visible canvas must also match the
@@ -164,7 +164,9 @@ published native pixels exactly. The observer handles both direct main-thread
 publication and worker snapshots, and asserts the actual runtime selected.
 
 Both runtimes pass with no panel/search mismatch, no runtime errors, unchanged
-source/assets and zero native owners after Close. These empty-roster, default-skin
+source/assets and zero native owners after Close (taken while the check closed
+General Options by an OK button, which the window does not have; the check as
+it is, closing it by its X, has not been run). These empty-roster, default-skin
 checks establish alignment on the exercised trajectory, not sustained
 populated-session performance or coverage of every custom skin.
 
@@ -525,7 +527,7 @@ rows), the Go To cases in `browser-native-popup-platform.test.mjs` and the
 `frames()` case in `browser-frame-presenter.test.mjs`.
 `check_browser_options_panels` also checks that Presentation FPS 40 chosen in
 General Options and cancelled is restored to the opening value (the control
-and `petz-port.frame-rate`), and that 40 confirmed with OK is shown when the
+and `petz-port.frame-rate`), and that 40 kept with the window's X is shown when the
 dialog is opened again and survives a reload.
 
 The classic look of the port's settings panels and the General Options port
@@ -585,7 +587,7 @@ scroll area and in view; dragged far up and left, it must be back at its
 opening size (the Help viewer at 320 by 240), its lists and footer as they
 opened; dragged far right and down, it must stay inside its area. Options >
 General Options and Help > About..., original dialogs, are dragged by 120 and
-90 too: General Options' OK, Cancel and Help keep their distance from the
+90 too: General Options' Cancel and Help (it has no OK) keep their distance from the
 bottom edge and their places across, its Play Scenes group, Reset and the
 port's groups stay; About's credits list and its "Petz 5 Original" frame take
 the added height, its Version line and OK keep their distance from the bottom

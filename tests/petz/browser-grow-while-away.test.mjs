@@ -129,13 +129,14 @@ test('General Options no longer has the box, and the dialog is back to its heigh
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
  const node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:service(),growWhileAway:grow,petAutosave:createBrowserPetAutosaveSettings()})(doc);
  for(const label of [...NEIGHBOURS,LABEL])assert.equal(find(node,label),undefined,label);
- assert.deepEqual(Object.fromEntries(node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.top,c.style.height]])),{'pet autosave':['189px','46px']});
- assert.deepEqual(['Automatically save active pets','Save every'].map(label=>rowOf(node,find(node,label)).style.top),['200px','218px']);
+ assert.deepEqual(Object.fromEntries(node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.top,c.style.height]])),{'pet autosave':['223px','39px']});
+ assert.deepEqual(['Automatically save active pets','Save every'].map(label=>rowOf(node,find(node,label)).style.top),['233px','246px']);
  grow.set(true);node.finish(2);assert.equal(grow.enabled,true,'closing the dialog does not touch the setting');
- // The footer and the dialog's height no longer depend on the pet switches: 317, and 62 more with the room downloads group.
+ // The footer and the dialog's height do not depend on the pet switches: 289, and 64 more with the room downloads group
+ // (60 high and 4 apart) under the columns.
  const template={controls:[{id:1},{id:2},{id:9}]},footer=options=>{const out=browserGeneralOptionsLayout(template,options);return[out.height,...out.controls.map(c=>c.y)];};
- for(const options of [undefined,{catsEatMice:service()},{growWhileAway:service()},{catsEatMice:service(),growWhileAway:service()}])assert.deepEqual(footer(options),[317,294,294,294]);
- assert.deepEqual(footer({catsEatMice:service(),growWhileAway:service(),roomDownloads:{}}),[379,356,356,356],'with the room downloads group (62) under it');
+ for(const options of [undefined,{catsEatMice:service()},{growWhileAway:service()},{catsEatMice:service(),growWhileAway:service()}])assert.deepEqual(footer(options),[289,266,266,266]);
+ assert.deepEqual(footer({catsEatMice:service(),growWhileAway:service(),roomDownloads:{}}),[353,330,330,330],'with the room downloads group under it');
 });
 
 test('the control key is Behavior Options\'',()=>{

@@ -20,8 +20,8 @@
 // in the footer's row. No window gets a row for Help alone: a panel whose footer has no other button gives its own
 // last row of buttons (footer(p, {help, row}), a flex row such as Refresh's), which footer puts after the error
 // line, with Help at its right end. A game that gives no help (Oddballz) gets no Help button.
-// footer(p, {start}) puts a panel's own button (one made with button()) at the row's left end, apart from Cancel and
-// OK (Online Options' Disable online).
+// footer(p, {start}) puts a panel's own control (an element holding, for example, a check box made with input()) at the
+// row's left end, apart from Cancel and OK (Online Options' Disable online check box).
 // The footer's row (or the panel's own last row) is the body's last element and is marked as the window's footer:
 // when the size grip makes the window taller, it stays at the window's bottom (browser-window-resize.js).
 import {createBrowserI18n} from './browser-i18n.js';

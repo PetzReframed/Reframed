@@ -20,6 +20,13 @@ export function createNativeApplicationSettingsSave(world){
  const field=(p,name,offset,size)=>write(name,memory(p).bytes(p,offset,size),size);
  const string=(p,name,offset)=>{const b=memory(p).bytes(p).subarray(offset),end=b.indexOf(0);if(end<0)fail('terminated settings string');return write(name,b.subarray(0,end+1),end+1,1);};
  function saveOptions(p){for(const[name,offset,size]of options)field(p,name,offset,size);}
+ // Port addition: the one write saveShell makes for the active option at Shell +offset, under saveShell's own condition
+ // (a live retail Shell, +2c set). General Options makes it when one of its boxes changes (native-general-options.js),
+ // as its OK step would through saveShell.
+ function saveShellOption(p,offset){
+  const entry=active.find(([,at])=>at===offset);if(!entry)fail(`an active option at Shell +${offset.toString(16)}`);
+  const live=shell();if(!nil(live)&&!nil(live.field30)&&live.flag2c)field(p,...entry);
+ }
  function saveScreensaver(p){field(p,'SSV Num Adopted',0x14,4);field(p,'SSV Showcase Msg',0x11,1);}
  function saveShell(p){
   const heap=memory(p),scratch=call('getNativeApplicationSettingsSaveStackBytes',16);if(!(scratch instanceof Uint8Array)||scratch.length!==16)fail('16 automatic bytes');const raw=heap.registerStackStorage(scratch);
@@ -66,5 +73,5 @@ export function createNativeApplicationSettingsSave(world){
    release();heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(active)frames.destroyPredicate(predicate);if(owned)release();heap.releaseStackStorage(raw);}throw error;}
  }
- return{saveShell,saveOptions,saveScreensaver,savePlaypen,hostServices:{nativeApplicationCleanup479ed0:saveShell,nativeApplicationCleanup47a8a0:saveOptions,nativeApplicationCleanup47a420:saveScreensaver}};
+ return{saveShell,saveShellOption,saveOptions,saveScreensaver,savePlaypen,hostServices:{nativeApplicationCleanup479ed0:saveShell,nativeApplicationCleanup47a8a0:saveOptions,nativeApplicationCleanup47a420:saveScreensaver}};
 }

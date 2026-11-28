@@ -21,7 +21,8 @@ behind it. See [the Tools menu and the Breed window](tools-menu.md).
 **Oddballz uses this bar.** The Oddballz page's menu bar is this
 same code (`createBrowserApplicationMenuPlatform().attachMenu` with `main: true`
 in `web/shared/browser-application-menu-platform.js`), given Oddballz's own
-menu content, with the Full screen icon and without the download and save icons:
+menu content, with this Web menu before Help and, at its right end, the FPS / TPS readout, the download icon and the
+Full screen icon, without the save icon:
 see [the menu bar](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). Oddballz's
 Shelf has the original's Fullscreen button, which calls the icon's own
 function (`toggleBrowserFullScreen`), so the icon's pressed state and the
@@ -29,6 +30,20 @@ button's picture always agree. One option
 was added for it, `originalOrder`, which leaves the Options menu's rows and
 separators as the resource has them; it is off for Petz 5, whose bar, menus and
 grouping are unchanged.
+
+Three more pieces of this code serve both games. The Web menu's rows are `BROWSER_WEB_LINKS` (commands 20044, 20047
+and 20048 with the names and addresses of the links Reframed, GitHub and Discord), which Oddballz's menu content is made
+of. A link opens in a new tab, or, in a window of the installed game (`__REFRAMED_DESKTOP__`, which the host gives every
+window of both games), the page goes to its address and `desktop/src/main.rs` hands it to the system browser, for
+both games. The option `backUpNow` (`{label, press}`), given instead of `playerFiles`, puts the download icon alone on
+the main bar, its name the catalogue's `label` and its press the game's, with no save icon and none of the File rows
+`playerFiles` brings: Oddballz's File menu has Back Up... of its own, and Oddballz saves by itself.
+`applyBrowserFileIcon` takes a game's own pair of names for an icon (Oddballz's download icon is "Download a backup of
+your Oddballz"). The FPS / TPS readout's module, `browser-rate-overlay.js`, moved from `web/petz/` to `web/shared/`
+unchanged, and Oddballz's General Options has Petz 5's box for it. Petz 5's bar, its icons, its readout and its links
+behave as before. Checked by node component tests only, not run when written:
+`tests/petz/browser-application-menu-platform.test.mjs` (`backUpNow`, the Web links in the browser and the installed
+game) and the Oddballz tests named on [its page](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page).
 
 **The game page is shared too.** The page's frame is
 `createBrowserGameFrame` in `web/shared/browser-game-page.js`: the column, the
@@ -77,7 +92,7 @@ still throws on a failed write as before; that was not changed. No node test
 reaches the game's first scene, so the Petz 5 line itself was not run by its
 writer; the probe is tested in `tests/shared/browser-game-page-fill.test.mjs`.
 
-Press **M** to show or hide the menu bar. The medium and large Toy Case also have a gear below Search for the same action. The gear is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The FPS, TPS and GPU display sits in the menu bar beside the game controls.
+Press **M** to show or hide the menu bar. The medium and large Toy Case also have a gear below Search for the same action. The gear is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The gear's glyph and the switch that shows or hides the bar are both games' (`web/shared/browser-menu-bar-gear.js`): Oddballz's Shelf has the same gear on its button 3 ([The Shelf's gear](../../oddballz/page-and-storage.md#the-shelfs-gear)). The FPS, TPS and GPU display sits in the menu bar beside the game controls.
 
 ### Download and save icons
 
@@ -205,7 +220,7 @@ the original Go To menu as a popup inside the game container, with the
 original rows and enabled states; the current scene's row is disabled. One
 deliberate change of order: the Fantasy Castle and the
 Haunted Mansion are shown in the second group with the travel scenes
-(Arabia, AsianTemple, Circus, Fantasy Castle, Haunted Mansion, Snow Scene,
+(Arabia, Asian Temple, Circus, Fantasy Castle, Haunted Mansion, Snow Scene,
 South Seas, Wild West) instead of the first group with the home scenes
 (Adoption Center, Back Yard, Beach, Family Room, Kitchen, Salon). The
 original menu has two separator lines in a row between the travel group and
@@ -213,7 +228,7 @@ Editor; the page draws them as one line, while the native menu still builds
 both and every row keeps its command ID (port presentation change). See [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1).
 Escape or a click outside closes it. The game world holds still while it is
 open, as in the original. Choosing Family Room, Back Yard, Fantasy Castle,
-Kitchen, Arabia, AsianTemple or Adoption Center travels there; the Family
+Kitchen, Arabia, Asian Temple or Adoption Center travels there; the Family
 Room's pets come along to the Back Yard, the Fantasy Castle, the Kitchen,
 Arabia and AsianTemple. The Back Yard has its blinds, wind-blown leaves
 and ambient sounds; its Watering Can and flowers are not built yet. The first visit to Arabia shows its help message ("Click on the vase

@@ -24,6 +24,9 @@ function popupLabel(w){
   if(!hit(shelf.contents?layout.buttons[i]:shelf.staticButtons?.entries[i]?.rect))continue;
   // 1150:48c2 reads Shell +2b8; the port's full screen is the browser's (shell.fullScreen: shelf-contents.js).
   if(i===2)return strings.get(shell.fullScreen?9404:9403);
+  // Port addition: where button 3 is the menu bar's gear (app.js bindOddballzMenuBarCommand), what a press does to the
+  // bar now; string 9405, Create Starter Kit, names the original's command.
+  if(i===3&&w.scene?.menuBarLabel)return w.scene.menuBarLabel();
   if(i===6)return strings.get(shelf.field7f73?9408:9409);
   if(i===9)return strings.get(shelf.field7f77?9413:9414);
   if((i===12&&w.retail)||((i===10||i===11)&&!w.retail))return;

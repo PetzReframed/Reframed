@@ -217,13 +217,14 @@ fn main() {
             .initialization_script("window.__REFRAMED_DESKTOP_RESOURCES__ = true;")
             .incognito(smoke && !saver_probe)
             .on_navigation(move |url| {
-                if game == "petz" && matches!(url.as_str(),
+                // The Web menu's links, which both games' menu bars have (web/shared/browser-application-menu-platform.js).
+                if matches!(url.as_str(),
                     "https://reframed.petzonline.party/" |
                     "https://github.com/PetzReframed/Reframed" |
                     "https://discord.com/invite/6YS8SAqZsV"
                 ) {
                     if let Err(error) = open::that_detached(url.as_str()) {
-                        eprintln!("Could not open the Petz Web link in the system browser: {error}");
+                        eprintln!("Could not open the Web link in the system browser: {error}");
                     }
                     return false;
                 }

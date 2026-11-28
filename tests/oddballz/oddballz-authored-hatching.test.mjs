@@ -1081,9 +1081,10 @@ test('a compact hatchling keeps playing when the player changes the background a
   let ready=new Promise(resolve=>{finishPreview=resolve;});
   open.dispatchEvent(new Event('click'));assert.equal(dialog.open,true);await ready;
   ready=new Promise(resolve=>{finishPreview=resolve;});
+  // The window has no OK: the background the slider moves to shows in the playpen as soon as its picture has loaded.
   range.value='0';range.dispatchEvent(new Event('input'));await ready;
-  assert.deepEqual(floor(),[5,5]);
-  form.dispatchEvent(new Event('submit',{cancelable:true}));tick();
+  assert.deepEqual(floor(),[40,41]);
+  dialog.close();tick(); // the caption's X keeps it
   assert.deepEqual(floor(),[40,41]);assert.equal(cat.active,1);assert.equal(world.crate.out.length,1);
   await Promise.all(writes);
   const fresh=await loadOddballzPlaypen(assets);
@@ -1342,7 +1343,7 @@ test('Auto-feed opens the compact Liqui-Food dispenser for the hatchling while t
   await captureBundleSamples(played)(scene,bundle);
   scene.writeToyOptions=rows=>writes.push([...rows]);
  }});
- const open=new EventTarget(),form=new EventTarget(),feed={focus(){}},cancel=new EventTarget();
+ const open=new EventTarget(),form=new EventTarget(),feed=Object.assign(new EventTarget(),{focus(){}}),cancel=new EventTarget();
  const dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
  const nodes={'oddballz-general':open,'odd-general-dialog':dialog,'odd-general-feed':feed,'odd-general-feed-row':{hidden:true},
   'odd-general-tips-row':{},'odd-general-cancel':cancel};
@@ -1352,9 +1353,10 @@ test('Auto-feed opens the compact Liqui-Food dispenser for the hatchling while t
  const closed=edge();
  played.length=0;writes.length=0;
  assert.equal(nodes['odd-general-feed-row'].hidden,false);
+ // The box applies as it is changed; Enter (the form's submit) closes the window and keeps it.
  const toggle=value=>{
   open.dispatchEvent(new Event('click'));assert.equal(dialog.open,true);
-  feed.checked=value;form.dispatchEvent(new Event('submit',{cancelable:true}));
+  feed.checked=value;feed.dispatchEvent(new Event('change'));form.dispatchEvent(new Event('submit',{cancelable:true}));
  };
  toggle(true);
  for(let n=1;n<=6;n++){tick();assert.equal(world.shelf.field8265,n);assert.equal(world.shell.field43c,1);}

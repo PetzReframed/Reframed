@@ -650,6 +650,7 @@ tests/oddballz/oddballz-toy-sound-stop.test.mjs
 tests/oddballz/oddballz-sound-options.test.mjs
 tests/oddballz/oddballz-photo-background-transparent.test.mjs
 tests/oddballz/oddballz-shelf-full-screen.test.mjs
+tests/oddballz/oddballz-shelf-gear.test.mjs
 tests/oddballz/oddballz-welcome-page.test.mjs
 tests/shared/browser-picture-keep-fallback.test.mjs
 tests/oddballz/oddballz-load-hardening.test.mjs
@@ -748,6 +749,7 @@ tests/oddballz/oddballz-photo-shared-options.test.mjs
 tests/oddballz/oddballz-postcards.test.mjs
 tests/oddballz/oddballz-menubar.test.mjs
 tests/oddballz/oddballz-classic-dialogs.test.mjs
+tests/oddballz/oddballz-general-options.test.mjs
 tests/oddballz/oddballz-tricks.test.mjs
 tests/oddballz/oddballz-slime-food.test.mjs
 tests/shared/desktop-local-files.test.mjs

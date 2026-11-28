@@ -181,7 +181,7 @@ Python's [HTTP server documentation](https://docs.python.org/3/library/http.serv
 describes the base development server's deployment limits. Tests and their scope
 are recorded in [Testing](../testing/crash-and-bug-reports.md#crash-report-storage-and-upload).
 
-Petz’s **Web** menu opens Reframed, GitHub and Discord in a new browser tab or, in the installed desktop game, the system browser. The Carrying Case’s **Go To** menu keeps **www.petz.com** and **Petz Publisher** disabled in both builds. Deployments can still hide those rows using `goto.www_petz_com` and `goto.petz_publisher`.
+Petz’s **Web** menu opens Reframed, GitHub and Discord in a new browser tab or, in the installed desktop game, the system browser. Oddballz’s menu bar has the same Web menu, which takes no deployment keys: `menu.web` does not hide it ([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)). The Carrying Case’s **Go To** menu keeps **www.petz.com** and **Petz Publisher** disabled in both builds. Deployments can still hide those rows using `goto.www_petz_com` and `goto.petz_publisher`.
 
 ```dotenv
 PETZ_UI_HIDDEN=menu.web,toolbar.import_pet

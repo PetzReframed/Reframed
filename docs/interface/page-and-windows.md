@@ -419,7 +419,10 @@ their Close did, and Cancel puts them back. Report a Bug keeps Cancel until the 
 the close box closes. Kept, with the reason: Restore keeps Close (it has no close box);
 Backup and the backup reminder already had the close box alone; Oddballz's gallery holder keeps Close while its
 pictures are read or could not be (it has no close box then); and every dialog of the original games keeps its own
-buttons. Escape closes each window as before. A definition the Help opens (a popup link, WinHelp's popup window) has
+buttons, but General Options in both games: its options apply as they are changed, so it has no OK, keeps Cancel and
+Help, and its close box, Escape and Enter keep the changes
+([Petz 5](../petz/interface/options-windows.md#options-general-options),
+[Oddballz](../oddballz/page-and-storage.md#general-options)). Escape closes each window as before. A definition the Help opens (a popup link, WinHelp's popup window) has
 neither caption nor button: Escape, a press outside it or its link again closes it.
 
 Port windows whose explanation ran past a couple of lines keep one short line and have a **Help** button that opens

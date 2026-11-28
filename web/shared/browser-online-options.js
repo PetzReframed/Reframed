@@ -69,11 +69,23 @@ export function createBrowserOnlineOptions({container,i18n,rehome=null,reports=n
    if(reports){reports.setServerUrl(reportServer);reports.set(sending.checked);}
    close();
   });
-  // Disable online (port addition): every online switch of this window off at once (Rehome, sending reports and, on the
-  // desktop game, automatic updates once read). OK keeps it and Cancel puts it back, as for any change here; the servers
-  // stay as they are, so a switch turned on again uses the same server.
+  // Disable online (port addition): a check box at the left of Cancel and OK over every online switch of this window
+  // (Rehome, sending reports and, on the desktop game, automatic updates once read). It is ticked while every switch is
+  // off. Ticking it turns them all off; clearing it puts back the switches as they were before it was ticked (all on when
+  // none was). OK keeps it and Cancel puts it back, as for any change here; the servers stay as they are.
   const switches=[share,sending,initialUpdates?automatic:null].filter(Boolean);
-  const offline=switches.length?button(p,t('online.disableAll'),()=>{for(const box of switches)box.checked=false;}):null;
+  let offline=null;
+  if(switches.length){
+   offline=node('span');offline.style.display='flex';
+   const box=input(p,t('online.disableAll'),'checkbox',offline);box.parentElement.style.margin='0';box.dataset.onlineDisable='true';
+   let before=null;const sync=()=>{box.checked=switches.every(s=>!s.checked);};sync();
+   box.addEventListener('change',()=>{
+    if(box.checked){before=switches.map(s=>s.checked);for(const s of switches)s.checked=false;}
+    else{const back=before?.some(Boolean)?before:switches.map(()=>true);switches.forEach((s,i)=>{s.checked=back[i];});before=null;}
+    sync();
+   });
+   for(const s of switches)s.addEventListener('change',()=>{before=null;sync();});
+  }
   p.dismiss=()=>{if(!p.busy)close();};footer(p,{cancel:true,cancelLabel:t('behavior.cancel'),keepLabel:t('behavior.ok'),start:offline});
  }}}});
 }

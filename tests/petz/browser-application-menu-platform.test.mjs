@@ -73,12 +73,12 @@ test('Petz screen saver commands require the Windows desktop host',()=>{
 });
 
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
-function fixture(nativeMenuLoop=false,configuration={},editorFileMenu=false){
+function fixture(nativeMenuLoop=false,configuration={},editorFileMenu=false,attach={}){
  const doc={...target(),defaultView:target()};
  doc.createElement=tag=>({...target(),tag,ownerDocument:doc,style:{},dataset:{},children:[],disabled:false,offsetLeft:0,setAttribute(){},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){this.parentElement.children=this.parentElement.children.filter(c=>c!==this);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children[p.children.indexOf(this)]=other;},contains(node){return node===this||this.children.some(c=>c.contains(node));},querySelector(){return null;},focus(){doc.fire('focusin',{target:this});}});
  const root=doc.createElement('div');root.parentElement={clientHeight:500};
  const menu={},help={},options={},file={},sub={},hwnd={},sent=[],rows=new Map([[menu,[{text:'Help',children:help,flags:0},{text:'Options',children:options,flags:0},{text:editorFileMenu?'Save':'File',children:file,flags:0}]],[file,[{text:editorFileMenu?'Save Now':'Exit',id:editorFileMenu?20054:9,flags:0}]],[help,[{text:'About...',id:1,flags:0}]],[options,[{text:'Nested',children:sub,flags:0}]],[sub,[{text:'Setting',id:2,flags:0}]]]);
- const platform=createBrowserApplicationMenuPlatform({menuItems:h=>rows.get(h)},{...configuration,sendMessage:(...args)=>sent.push(args)}),binding=platform.attachMenu(menu,root,hwnd,{nativeMenuLoop,editorFileMenu});
+ const platform=createBrowserApplicationMenuPlatform({menuItems:h=>rows.get(h)},{...configuration,sendMessage:(...args)=>sent.push(args)}),binding=platform.attachMenu(menu,root,hwnd,{nativeMenuLoop,editorFileMenu,...attach});
  const panel=()=>root.children.find(e=>e.tag==='div'),open=()=>{root.children[0].fire('click');return panel();};
  return{doc,root,sent,binding,open,panel};
 }
@@ -124,6 +124,8 @@ test('native MENU120 display labels preserve readbacks, policies, command IDs an
  root.children[3].fire('click');assert.equal(f.panel().children[0].textContent,'Authored Help <literal>');f.panel().children[0].fire('click');assert.equal(requests.length,1);
  binding.dispose();h.destroyMenu(handle);assert.deepEqual(api.diagnostics(),{menus:0});
 });
+// The installed game's window, of either game, has __REFRAMED_DESKTOP__ (desktop/src/main.rs), whose navigation handler
+// hands these three addresses to the system browser.
 test('Petz Web opens the three community sites in the browser or desktop handler',async t=>{
  const {api,handle}=await menuResourceFixture(t);
  const destinations=['https://reframed.petzonline.party','https://github.com/PetzReframed/Reframed','https://discord.com/invite/6YS8SAqZsV'];
@@ -131,7 +133,7 @@ test('Petz Web opens the three community sites in the browser or desktop handler
   const f=fixture(),calls=[],sent=[],hwnd={};
   f.binding.dispose();
   const win=f.doc.defaultView;
-  win.__REFRAMED_DESKTOP_PETZ__=desktop;
+  win.__REFRAMED_DESKTOP__=desktop;
   win.open=(...args)=>calls.push(args);
   win.location={assign:url=>calls.push([url])};
   const platform=createBrowserApplicationMenuPlatform(api,{sendMessage:(...args)=>sent.push(args)});
@@ -148,6 +150,23 @@ test('Petz Web opens the three community sites in the browser or desktop handler
   binding.dispose();
  }
  api.hostServices.destroyMenu(handle);
+});
+// A game that gives backUpNow instead of playerFiles (Oddballz, whose File menu has Back Up... of its own and which saves
+// by itself): its main bar has the download icon alone, named by the game's label, and a press is the game's; it has no
+// save icon, and its File menu gets none of the rows playerFiles brings.
+test('a main bar given backUpNow has the download icon alone, and no save icon or File rows of its own',()=>{
+ const presses=[],i18n=createBrowserI18n({messages:{'oddballz.backup.now':'Download a backup of this game'}});
+ const f=fixture(false,{i18n,backUpNow:{label:'oddballz.backup.now',press:(...args)=>presses.push(args)}},false,{main:true});
+ const icons=f.root.children.filter(node=>node.dataset.portCommand);
+ assert.deepEqual(icons.map(node=>[node.dataset.portCommand,node.dataset.uiControl,node.title,node.disabled]),[['back-up-now','menu.back_up_now','Download a backup of this game',false]]);
+ icons[0].fire('click');assert.deepEqual(presses,[[]]);
+ f.root.children.find(node=>node.dataset.uiControl==='menu.file').fire('click');
+ assert.deepEqual(f.panel().children.map(node=>node.dataset.uiCommand),['9'],'Exit alone: no Save Petz, Back Up... or Restore...');
+ assert.ok(!f.sent.some(([,message,id])=>message===0x111&&id!==9));
+ // Not the main bar: no icon. Neither playerFiles nor backUpNow: no icon either.
+ f.binding.dispose();
+ assert.deepEqual(fixture(false,{i18n,backUpNow:{label:'oddballz.backup.now',press(){}}}).root.children.filter(node=>node.dataset.portCommand),[]);
+ assert.deepEqual(fixture(false,{},false,{main:true}).root.children.filter(node=>node.dataset.portCommand),[]);
 });
 test('original Import From and Select Skinz captions follow their MENU120 rows',async t=>{
  const {api,handle}=await menuResourceFixture(t),h=api.hostServices,f=fixture(),hwnd={},sent=[];

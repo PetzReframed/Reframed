@@ -1,17 +1,17 @@
-// Port addition (not an original feature): the FPS / TPS overlay, switched in
-// Options > General Settings and off by default. The readout sits in the
-// main window's menu bar beside the file and fullscreen actions. Off, nothing
-// is created and no timer runs. On, a timer
+// Port addition (not an original feature): the FPS / TPS overlay of both games, switched in Options > General Options
+// and off by default. The readout sits in the main window's menu bar beside the file and fullscreen actions. Off,
+// nothing is created and no timer runs. On, a timer
 // samples counters() ({frames, ticks}) twice a second and updates one text
-// node when the displayed rates or note change. FPS is the frame presenter's count of animation frames that showed a
-// published frame or a new in-between phase, TPS the native update counter
-// (Shell +368), each as a rate over the last second of samples. counters() may
-// add note, a short text shown after the rates (the drawing backend while
+// node when the displayed rates or note change. FPS is the count of frames the game presented, TPS of its updates,
+// each as a rate over the last second of samples: in Petz 5 the frame presenter's animation frames that showed a
+// published frame or a new in-between phase and the native update counter (Shell +368), in Oddballz the pictures the
+// playpen put on its canvas and its updates (oddballz/app.js mountOddballzPlaypen). counters() may
+// add note, a short text shown after the rates (Petz 5's drawing backend while
 // General Options' Use GPU drawing is on). The choice is
-// kept per browser under its own storage key, like the presented frame rate.
+// kept per browser under its own storage key, like the presented frame rate (Oddballz's through its own preferences).
 // The readout's words are the page catalog's (overlay.rates, and overlay.ratesNote with a note); without the page's
 // i18n, the English catalog's.
-import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {createBrowserI18n} from './browser-i18n.js';
 export const BROWSER_RATE_OVERLAY_KEY='petz-port.fps-overlay';
 export function createBrowserRateOverlaySetting({storage=null}={}){
  let enabled=false;try{enabled=storage?.getItem(BROWSER_RATE_OVERLAY_KEY)==='true';}catch{}

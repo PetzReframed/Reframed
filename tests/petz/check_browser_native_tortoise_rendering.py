@@ -11,7 +11,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
-from tests.petz.check_browser_native_options import start,open_general,control,DIALOG
+from tests.petz.check_browser_native_options import start,open_general,close_general,control,DIALOG
 from tests.petz.check_browser_native_goto import travel,AREA,SNAPSHOT
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_snow_decoration import close_observed
@@ -78,7 +78,7 @@ try:
    save('trace-installed',traceInitial=native(page,INSTALL))
    if not args.retire_only:
     for fps in [args.fps]:
-     open_general(page);page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).select_option(str(fps));control(page,1).click();page.locator(DIALOG).wait_for(state='detached');wait(8)
+     open_general(page);page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).select_option(str(fps));close_general(page);page.locator(DIALOG).wait_for(state='detached');wait(8)
      for i in range(4):capture(f'fps{fps}-natural-{i}');wait(10)
      row=native(page,STATE);r=row['tortoise']['rect'];t=row['transform'];page.mouse.move(t['left']+(r[0]+r[2])/2*t['sx'],t['top']+(r[1]+r[3])/2*t['sy']);page.mouse.down();wait(3);pressed=native(page,STATE)
      if pressed['tortoise']['held']:

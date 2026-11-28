@@ -33,7 +33,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.native_application_context import native, application_worker
+from tests.petz.native_application_context import native, application_worker, goto_row
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, ROWS, press, arrive
 from tests.petz.check_browser_native_scene_travel import MINI_GAME
 from tests.petz.check_browser_native_dressing import CLOSET
@@ -248,7 +248,7 @@ class Session:
         press(self.page, self.poll, self.tick, 'global66ab54', 0x3ca4, avoid)
         self.poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
         rows = [r['text'] for r in self.page.evaluate(ROWS)]
-        self.page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
+        self.page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(destination)}")').click()
         self.poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
         arrive(self.page, self.poll, self.tick, destination)
         return rows

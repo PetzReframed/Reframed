@@ -69,8 +69,8 @@ try:
    if native(page,AREA)!='Family Room':travel(page,session.poll,session.tick,'global66ab54',0x3ca4,'Family Room')
    admit_native_case_pet(page,session.poll,PET_ID)
    travel(page,session.poll,session.tick,'global66ab54',0x3ca4,'Wild West')
-   from tests.petz.check_browser_native_options import open_general,control,DIALOG
-   open_general(page);page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).select_option('60');assert page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).input_value()=='60';control(page,1).click();page.locator(DIALOG).wait_for(state='detached')
+   from tests.petz.check_browser_native_options import open_general,close_general,control,DIALOG
+   open_general(page);page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).select_option('60');assert page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).input_value()=='60';close_general(page);page.locator(DIALOG).wait_for(state='detached')
    initial=native(page,INSTALL);save('entered',initial=initial);
    floor_columns=native(page,"async R=>{const {createNativePetRestoredAdmission}=await import('/petz/native-pet-restored-admission.js'),w=R.owners.world,a=w.global66a820,api=createNativePetRestoredAdmission(w);return Array.from({length:28},(_,i)=>[96+i*8,api.floor(a,a.field0,{field0:96+i*8,field4:450})]);}");assert all(y==344 for x,y in floor_columns),floor_columns;save('floor-columns',floorColumns=floor_columns);page.screenshot(path=str(OUT/'initial.png'))
    case_js="R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,b=h.bytes(a,0x3bb0,16),d=new DataView(b.buffer,b.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,paintIndex:s.field3b74};}"

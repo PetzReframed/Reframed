@@ -123,12 +123,19 @@ Kitchen, Editor, Custom Scenes (submenu with the disabled "No custom scenes"
 row), Desktop, www.petz.com, Petz Publisher, Exit. Nursery is never listed.
 With the current bundle `408db0` builds the rows Adoption Center, Back Yard,
 Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon,
-separator, Arabia, AsianTemple, Circus, Snow Scene, South Seas, Wild West,
+separator, Arabia, Asian Temple, Circus, Snow Scene, South Seas, Wild West,
 separator, separator (two in a row, as built), Editor, Custom Scenes,
 separator, Desktop, separator, www.petz.com, Petz Publisher, separator,
 Exit. The browser shows the Fantasy Castle and the Haunted Mansion in the
 second group (see step 3; observed by `tests/petz/check_browser_native_goto.py`
 in both runtimes).
+A row shows the scene's name translated through `\Resource\TranslationKit.txt`
+(Shell `47b0a0`); the row's command and icon come from the catalog row. The
+original kit names the AsianTemple scene "AsianTemple"; the kit the port bundles
+names it "Asian Temple", as the other scenes are written (port presentation change,
+[native_application_resources.py](../../../server/petz/native_application_resources.py)).
+The scene keeps its own name, so only the row's text and its deployment key
+(`goto.asian_temple`) change.
 The rows come from the Area catalog (`66a578`), which the startup scan
 (`4bb5e0`, type 4) fills from every `\Resource\Area\*.env` the deployment
 ships; a row with LoadInfo flag `0x40` is a travel scene (command

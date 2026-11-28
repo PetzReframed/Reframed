@@ -142,7 +142,7 @@ test('Options > Online Options...: the Crash and bug reports section and Disable
  reports.openOnline();const panel=await until(()=>options(f));
  assert.equal(field(panel,'Allow sending reports').checked,true);assert.equal(field(panel,'Report server').value,'https://game.example','the page\'s own origin by default');
  assert.equal(field(panel,'Enable Rehome'),undefined,'Oddballz has no rehoming');assert.equal(field(panel,'Update server'),undefined,'no update settings in a browser');
- await press(find(panel,'button','Disable online'));await settle();assert.equal(field(panel,'Allow sending reports').checked,false);
+ {const off=field(panel,'Disable online');assert.equal(off.type,'checkbox');off.checked=true;await Promise.all((off.map.get('change')??[]).map(fn=>fn({type:'change',target:off})));}await settle();assert.equal(field(panel,'Allow sending reports').checked,false);
  field(panel,'Report server').value='https://reports.example/';await press(find(panel,'button','OK'));await settle();
  assert.equal(options(f),undefined,'OK keeps the choices and closes the window');
  assert.deepEqual(origin.snapshot().keys,[['oddballz.petz-port.reports-enabled','false'],['oddballz.petz-port.reports-server','https://reports.example']]);
@@ -163,7 +163,7 @@ test('the installed game: Online Options adds its update settings, and Send repo
  await until(()=>field(panel,'Update server').value);
  assert.deepEqual([field(panel,'Check for updates automatically').checked,field(panel,'Update server').value],[true,'https://updates.example']);
  assert.equal(field(panel,'Report server').value,PUBLIC_REHOME_ORIGIN,'the public site by default');assert.equal(field(panel,'Enable Rehome'),undefined);
- assert.ok(find(panel,'button','Disable online'));await press(find(panel,'button','Cancel'));
+ assert.equal(field(panel,'Disable online').type,'checkbox');await press(find(panel,'button','Cancel'));
  const popup=reports.fail(Error('The playpen stopped'),'The playpen stopped.');
  assert.equal(popup.status.textContent,t('error.reportServerAsking',{server:PUBLIC_REHOME_ORIGIN}));assert.equal(popup.send.hidden,true);
  await until(()=>!popup.send.hidden);assert.equal(popup.status.textContent,'');

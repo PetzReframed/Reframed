@@ -18,7 +18,7 @@ GENERAL=r'''async extra=>{
  for(const [i,id,text]of [[0,1028,'Petz Door Locked'],[1,1019,'Mouse Holes Closed'],[2,1035,'Enabled']]){
   const group=make('div',client,{position:'absolute',left:'6px',top:(6+i*65)+'px',width:'255px',height:'60px'});group.className='nd-group';group.setAttribute('role','group');group.textContent=['Supply Case','Play Scenes','Weather Effects'][i];button(id,text,12,25+i*65);
  }
- button(1139,'Reset',12,210);button(1,'OK',195,420);button(2,'Cancel',270,420);button(9,'Help',345,420);
+ button(1139,'Reset',12,210);button(1,'OK',195,420).style.display='none';button(2,'Cancel',270,420);button(9,'Help',345,420); //OK is hidden, as the port's layout hides it
  if(extra){const e=make('div',client,{position:'absolute',inset:'0',pointerEvents:'none'});e.dataset.portGeneralOptions='true';const row=make('label',e,{position:'absolute',left:'12px',top:'65px',width:'240px',height:'18px'});row.textContent='Optional browser setting';}
  f.general={overlay,d,caption,client};f.layout.refresh();
 }'''

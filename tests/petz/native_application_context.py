@@ -10,6 +10,11 @@ WORKER_SCRIPT='browser-native-application-worker.js'
 FIXTURES='/tests/petz/native-application-persistence-fixture.js'
 RUNTIME_STOPPED="()=>entryModule.applicationSession.snapshot().application?.loop?.running===false"
 
+def goto_row(area):
+    """The Go To row of a room: its TranslationKit name, which for the AsianTemple room is the port's
+    'Asian Temple' (server/petz/native_application_resources.py PORT_ROOM_NAMES)."""
+    return {'AsianTemple':'Asian Temple'}.get(area,area)
+
 def application_worker(page):
     return next((w for w in page.workers if w.url.split('?')[0].endswith('/'+WORKER_SCRIPT)),None)
 

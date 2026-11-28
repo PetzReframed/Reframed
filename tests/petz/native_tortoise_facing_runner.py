@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 from tests.petz.native_tortoise_facing_oracle import stationary_window
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
-from tests.petz.check_browser_native_options import open_general,control,DIALOG
+from tests.petz.check_browser_native_options import open_general,close_general,control,DIALOG
 from tests.petz.check_browser_native_salon_towel import activated_start as start
 from tests.petz.check_browser_native_pig_environment import strict_close
 from tests.petz.check_browser_native_goto import travel,AREA,SNAPSHOT
@@ -74,7 +74,7 @@ try:
    initial=native(page,STATE);assert initial['tortoise'] and initial['tortoise']['module']=='Toyz/Desert Tortoise.toy',initial
    original_token=initial['tortoise']['token'];original_rva=initial['tortoise']['rva'];save('spawned',initial=initial,originalToken=original_token)
    for fps in [20,40,60]:
-    open_general(page);page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).select_option(str(fps));control(page,1).click();page.locator(DIALOG).wait_for(state='detached');wait(8)
+    open_general(page);page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).select_option(str(fps));close_general(page);page.locator(DIALOG).wait_for(state='detached');wait(8)
     row=native(page,STATE);r=row['tortoise']['rect'];t=row['transform'];page.mouse.move(t['left']+(r[0]+r[2])/2*t['sx'],t['top']+(r[1]+r[3])/2*t['sy']);page.mouse.down();wait(3)
     assert native(page,STATE)['tortoise']['held'],'One public pickup missed; no retry'
     try:

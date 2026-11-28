@@ -15,7 +15,8 @@ For each: its rectangle (getBoundingClientRect) lies inside the frame; its title
 them, are inside the frame and on top; its scroll box, when the content is taller, is inside the frame and at its top
 shows the first content uncut (a native paint surface, which an Intro page offsets to show its picture box, aside); its
 last button is scrolled into view, lies inside the frame, is on top there and is pressed with a touch, which closes it
-(General Options: Help is brought into view, then OK, and Cancel is pressed; Startup Screens: Done; How To Order: OK).
+(General Options: Help is brought into view, then Cancel, which is pressed; it has no OK, as its options apply as they
+are changed; Startup Screens: Done; How To Order: OK).
 General Options, scrolled to its buttons, keeps that place when the page is fitted again (a node added to the game area
 and removed); its Cancel is the page's first touch, at which the page asks the touch bar's rule again and so is fitted
 as well.
@@ -206,8 +207,8 @@ def check_dialog(page, size, case, out, findings, phone):
             s = m['scroll']
             if not inside(s, frame): finding('its scroll box is outside the game frame', {'beyond': beyond(s, frame)})
             if s['firstTop'] is not None and s['firstTop'] < s['top'] - EDGE: finding('its content is cut at the top', {'firstTop': s['firstTop'], 'boxTop': s['top']})
-    # General Options: OK is reachable as well as its last button, Help.
-    buttons = [last_css] + (['[data-native-control-id="1"]'] if name == 'general-options' else [])
+    # General Options: Cancel is reachable as well as its last button, Help (the window has no OK button).
+    buttons = [last_css] + (['[data-native-control-id="2"]'] if name == 'general-options' else [])
     for css in buttons:
         b = page.evaluate('([s,c])=>phoneFrame.reach(s,c)', [selector, css]); row.setdefault('buttons', []).append(b)
         if not b: finding('no last button', {}); continue

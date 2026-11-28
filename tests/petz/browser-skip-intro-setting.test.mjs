@@ -35,18 +35,18 @@ test('desktop skips by default and remembers both restoring and skipping Welcome
  launch().set(true);assert.equal(launch().enabled,true);
 });
 
-test('General Options has the box in an Intro group under Pet autosave; Cancel puts it back and OK keeps it',()=>{
+test('General Options has the box in an Intro group under Name Tags, beside Startup; Cancel puts it back and a close that keeps leaves it',()=>{
  const t=createBrowserI18n().t;assert.equal(t('general.skipIntro'),LABEL);assert.equal(t('general.intro.title'),'Intro');
  const setting=createBrowserSkipIntroSetting(),node=createBrowserGeneralOptionsExtension({skipIntro:setting})(doc),box=find(node,LABEL);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  const group=node.children.find(c=>c.dataset.optionsGroup==='intro'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Intro','182px','237px','170px','25px']);
- assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['intro','190px','247px','154px',LABEL]);
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Intro','182px','176px','170px','26px']);
+ assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['intro','190px','186px','154px',LABEL]);
  assert.deepEqual(node.focusable(),[box]);
- // Between Pet autosave (189 to 235) and Name Tags (264) in the right column.
+ // 4 under Name Tags (146 to 172) in the right column.
  const both=createBrowserGeneralOptionsExtension({skipIntro:createBrowserSkipIntroSetting(),nameTags:createBrowserNameTagsSetting()})(doc);
  const groups=Object.fromEntries(both.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[parseInt(c.style.top),parseInt(c.style.height)]]));
- assert.ok(groups.intro[0]>=235&&groups.intro[0]+groups.intro[1]<groups.nameTags[0],JSON.stringify(groups));
+ assert.equal(groups.intro[0],groups.nameTags[0]+groups.nameTags[1]+4,JSON.stringify(groups));
  box.checked=true;box.fire('change');assert.equal(setting.enabled,true);
  node.finish(2,null,{commandId:2});assert.equal(setting.enabled,false,'Cancel puts back what the dialog opened with');
  const kept=createBrowserSkipIntroSetting(),again=createBrowserGeneralOptionsExtension({skipIntro:kept})(doc),tick=find(again,LABEL);

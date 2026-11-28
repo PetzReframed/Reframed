@@ -352,8 +352,8 @@ and close button, where it has them, are inside the frame and on top there
 (`elementFromPoint`); its scroll box, when the content is taller than the
 frame, is inside the frame and scrolled to its top shows the first content
 uncut; its last button is scrolled into view, is inside the frame and on top,
-and a touch on it closes the dialog (General Options: Help and OK are brought
-into view and Cancel is touched; Startup Screens: Done; How To Order: OK).
+and a touch on it closes the dialog (General Options: Help and Cancel are brought
+into view and Cancel is touched, as the window has no OK; Startup Screens: Done; How To Order: OK).
 General Options, scrolled to its buttons, must keep that place when the page is
 fitted again (a node added to the game area and removed); its Cancel is the
 page's first touch, at which the page asks the touch bar's rule again and so

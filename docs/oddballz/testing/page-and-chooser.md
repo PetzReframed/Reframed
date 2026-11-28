@@ -385,8 +385,9 @@ of its own) and Node.js, not the Petz 5 assets: its server has the chooser on an
 - **Resizes.** With the clock paused the desktop window is made 900 by 600, 1500 by 950 and 420 by 330: the stage
   follows the box, and the shelf is not placed again but kept inside by its top strip.
 - **Window grips.** On a desktop page with the real clock, Options > General Options... and Help > About... are
-  dragged by their size grip 120 pixels right and 90 down: General Options' OK, Cancel and Help keep their distance
-  from the bottom edge and their places across while its rows and background picker stay; About's credits list takes
+  dragged by their size grip 120 pixels right and 90 down: General Options' Cancel and Help (it has no OK) keep their
+  distance from the bottom edge and their places across while its rows (the Name Tags and Backups ones too) and
+  background picker stay; About's credits list takes
   the added height and its Version line and OK keep their distance from the bottom edge; the caption then moves the
   larger window without changing its size, and the grip takes it back to its opening size (step `window_grips`; the
   scope "Window grips" with `--include-food`).
@@ -455,6 +456,50 @@ in the production handler with a synthetic versioned release.
 
 Not verified here: a deployment behind the proxy and CDN; a browser other than Edge and the workflow's Chromium; a
 real phone; the pace of the animation on a real display (the playpen check drives the page's clock).
+
+## The Shelf's gear
+
+What was built is described in [The Shelf's gear](../page-and-storage.md#the-shelfs-gear).
+
+```text
+node --test tests/oddballz/oddballz-shelf-gear.test.mjs tests/oddballz/oddballz-kept-settings.test.mjs tests/oddballz/oddballz-shell.test.mjs
+node --test tests/oddballz/oddballz-menubar.test.mjs tests/oddballz/oddballz-shelf-popup.test.mjs tests/oddballz/oddballz-shelf-full-screen.test.mjs
+node --test tests/petz/browser-application-window-platform.test.mjs tests/petz/browser-case-search.test.mjs tests/petz/browser-case-controls.test.mjs
+python -m unittest tests.shared.test_game_chooser
+python tests/oddballz/check_browser_oddballz_shelf_gear.py --browser chromium --out <new folder>
+```
+
+- `tests/oddballz/oddballz-shelf-gear.test.mjs`, on a stand-in Shelf with the original's rectangles and colours:
+  the gear is Petz 5's glyph from the shared module, twice as large (its 24 rows pinned), and Petz 5's Case and main
+  window take the glyph and the switch from that module. Painted, ShlfA, ShlfB, ShlfC and the button's first frame show
+  the gear up and the frame after it the gear pressed, with no pixel of the gift left, the face's shading kept and every
+  other pixel as it was. The other frames are the strip's own and the decoded frames are unchanged. A strip without the
+  original's button keeps its pictures. The retail and the compact Shelf draw the gear up, and pressed while the button
+  is down. A press goes down, comes up when the hand leaves and goes down again, and a release inside tells event 12,
+  leaves command 5 and clicks with one random number. Command 5 hides the bar, keeps `false`, and shows it again with
+  `true`, and another command is left alone. Popup Help says "Hide Menu Bar" or "Show Menu Bar". A release outside is no
+  press. Without a bar the button does not go down and Popup Help is the original's. In the code of `web/oddballz/`
+  only `app.js` reads command 5, only `shelf-contents.js` sets it, and nothing names the Starter Kit maker. The bar
+  shows as kept from its binding on, a hidden bar takes no Alt keys and hiding it closes an open menu. A browser that
+  keeps nothing shows the bar at each start. The choice is the one key written, is kept for the next start, carried
+  by the settings backup, cleared by Reset and brought back by a restore. The page paints the Shelf before the
+  playpen is made and answers command 5 after each update, and the browser checks' stages are drawn with the gear.
+- `tests/oddballz/oddballz-kept-settings.test.mjs`: the menu bar's row among the preferences, kept for the next start,
+  under its own key, carried by Back Up and defaulting to shown where storage is denied.
+  `tests/oddballz/oddballz-shell.test.mjs`: `app.js` and `shelf-gear.js` import the shared `browser-menu-bar-gear.js`.
+- `tests/oddballz/oddballz-menubar.test.mjs`, `oddballz-shelf-popup.test.mjs`, `oddballz-shelf-full-screen.test.mjs`
+  and Petz 5's `browser-application-window-platform.test.mjs` (the gear restores the room preference after each Desktop
+  visit), `browser-case-search.test.mjs` and `browser-case-controls.test.mjs` are unchanged and cover what the change
+  left as it was. `tests.shared.test_game_chooser` checks that `web/oddballz/shelf-gear.js` has its route.
+- `tests/oddballz/check_browser_oddballz_shelf_gear.py` (Chromium or Edge, its own development server, the served
+  bundle with food written from the tree): on a desktop with the mouse and on a phone upright with one finger, the
+  gear's pixels in the canvas are the gear's colours up and pressed, a press hides the bar and the stage takes its 22
+  rows with the Shelf where it was, the key is `false`, the next start (a new context with the kept storage) has no bar
+  from its mounted page on and its Shelf placed for the taller stage, and a press there shows the bar again with
+  `true`. `--out` keeps a screenshot of each moment.
+
+These checks were written with the change, and their results are recorded here once they have run. Not covered: the
+installed game and a physical phone, and Popup Help's text as the browser draws it.
 
 ## Recorded hatch and page-input runs
 

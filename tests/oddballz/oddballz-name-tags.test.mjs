@@ -1,11 +1,12 @@
-// Options > Draw name tags on Oddballz and the Photo dialog's Name tags box (port additions, web/oddballz/name-tags.js):
-// the option (off by default, kept, told at once), the menu row that ticks it, the creature's tag above its head key
-// ball, and a photo with and without its tag. The drawing itself is tests/shared/browser-name-tags.test.mjs.
+// General Options' Draw name tags on Oddballz and the Photo dialog's Name tags box (port additions,
+// web/oddballz/name-tags.js): the option (off by default, kept, told at once), the creature's tag above its head key
+// ball, and a photo with and without its tag. Its box in General Options is tests/oddballz/oddballz-general-options.test.mjs;
+// the drawing itself is tests/shared/browser-name-tags.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {ODDBALLZ_NAME_TAGS_KEY,createOddballzNameTagsSetting,oddballzCreatureName,oddballzHeadTop,oddballzNameTags,oddballzPhotoTag,tagOddballzPhoto} from '../../web/oddballz/name-tags.js';
-import {ODDBALLZ_MENU,bindOddballzMenubar,bindOddballzNameTags,oddballzNameTagsOf} from '../../web/oddballz/app.js';
+import {ODDBALLZ_MENU,oddballzNameTagsOf} from '../../web/oddballz/app.js';
 import {captureOddballzPhoto,oddballzPhotoPng,renderOddballzPhoto} from '../../web/oddballz/camera.js';
 import {oddballzPreferenceStorage} from '../../web/oddballz/storage.js';
 import {createOddballzDrawState} from '../../web/oddballz/draw.js';
@@ -13,7 +14,6 @@ import {emptyOddballzLnzModel} from '../../web/oddballz/lnz.js';
 import {createOddballzRandom,createOddballzSpanTables} from '../../web/oddballz/raster.js';
 import {BROWSER_NAME_TAG_ROOM} from '../../web/shared/browser-name-tags.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
-import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
 
 const colours={index:c=>c,lookup:Uint8Array.of(9)};
 const tile={width:3,height:2,stride:4,pixels:Uint8Array.of(14,15,16,0, 11,12,13,0)};
@@ -85,40 +85,15 @@ test('a tag only for a named creature the stage is drawing: not in its egg, not 
  const held=catWorld();held.cat.sm.state=0x23;held.cat.holder={};assert.equal(oddballzNameTags(held).length,1);
 });
 
-test('the Options menu has the row after the original\'s rows; it is ticked while the option is on and a press turns it over',()=>{
- const options=ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows;
- assert.deepEqual(options.slice(-3,-1),[[0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags']]); // Backup reminders (61610) follows it
+test('the option is a box of General Options, not a row of the Options menu, and its words are the catalogue\'s',()=>{
+ const rows=list=>list.flatMap(row=>Array.isArray(row)?[row]:rows(row.rows));
+ assert.equal(rows(ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows).some(row=>row[0]===61609||row[2]==='oddballz-name-tags'),false);
  const html=fs.readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
- assert.match(html,/<button id="oddballz-name-tags" type="button" aria-pressed="false" data-i18n="oddballz\.nameTags" hidden>Draw name tags on Oddballz<\/button>/);
+ assert.doesNotMatch(html,/id="oddballz-name-tags"/,'no command button for a menu row');
+ assert.match(html,/<label id="odd-general-name-tags-row"><input type="checkbox" id="odd-general-name-tags"> <span data-i18n="oddballz\.nameTags">Draw name tags on Oddballz<\/span><\/label>/);
  const t=createBrowserI18n().t;assert.equal(t('oddballz.nameTags'),'Draw name tags on Oddballz');
- // The shared bar on a small document (oddballz-menubar.test.mjs's), with every command's button.
- const nodes=new Map(),sourcesOf=rows=>rows.flatMap(row=>Array.isArray(row)?(row[2]?[row[2]]:[]):sourcesOf(row.rows));
- const doc=Object.assign(listeners(),{activeElement:null,defaultView:listeners(),fullscreenEnabled:false,fullscreenElement:null,getElementById:id=>nodes.get(id)??null,querySelector:()=>null});
- doc.createElement=tag=>menuElement(doc,tag.toUpperCase());
- const add=(id,tag='BUTTON',props={})=>{const node=menuElement(doc,tag,{id,...props});nodes.set(id,node);return node;};
- for(const id of new Set(sourcesOf(ODDBALLZ_MENU)))add(id,'BUTTON',{textContent:id==='oddballz-name-tags'?t('oddballz.nameTags'):id,hidden:id==='oddballz-name-tags'});
- add('odd-restore-colors','DIV');add('oddballz-back','A');add('oddballz-playpen','CANVAS');
- const bar=add('oddballz-menubar','NAV',{hidden:true});bar.parentElement={clientHeight:600};
- bindOddballzMenubar(doc,t);
- const open=()=>{bar.children.find(node=>node.dataset.uiControl==='menu.options').click();return bar.children.find(node=>node.getAttribute('role')==='menu');};
- const row=menu=>menu.children.find(node=>node.dataset.uiCommand==='61609');
- // Until the playpen binds the command its button is not shown, and neither are the row and its separator.
- assert.equal(row(open()),undefined);
- const values=new Map(),setting=createOddballzNameTagsSetting({getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}),control=nodes.get('oddballz-name-tags');
- bindOddballzNameTags(doc,setting);
- assert.deepEqual([control.hidden,control.getAttribute('aria-pressed')],[false,'false']);
- let menu=open(),item=row(menu);
- assert.deepEqual([item.textContent,item.getAttribute('role'),item.getAttribute('aria-checked'),item.disabled],['Draw name tags on Oddballz','menuitem',null,false]);
- assert.equal(menu.children[menu.children.indexOf(item)-1].tagName,'HR','its own separator');
- // Choosing the row presses the button: the option is on and kept, and the menu closes (nothing else opens).
- item.click();
- assert.deepEqual([setting.enabled,control.getAttribute('aria-pressed'),values.get('name-tags')],[true,'true','true']);
- assert.equal(bar.children.some(node=>node.getAttribute('role')==='menu'),false);
- menu=open();item=row(menu);
- assert.deepEqual([item.textContent,item.getAttribute('role'),item.getAttribute('aria-checked')],['✓ Draw name tags on Oddballz','menuitemcheckbox','true']);
- item.click();assert.deepEqual([setting.enabled,control.getAttribute('aria-pressed'),values.get('name-tags')],[false,'false','false']);
- // A change made elsewhere (another listener of the same setting) shows on the button too.
- setting.set(true);assert.equal(control.getAttribute('aria-pressed'),'true');
+ // One setting for a page, kept in Oddballz's preferences under the key it always had.
+ const doc={};assert.equal(oddballzNameTagsOf(doc,null),oddballzNameTagsOf(doc,null));assert.equal(ODDBALLZ_NAME_TAGS_KEY,'name-tags');
 });
 
 test('the playpen draws tags only while the option is on, on a canvas of the page made at the first tag',()=>{

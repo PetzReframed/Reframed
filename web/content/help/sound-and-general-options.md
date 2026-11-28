@@ -14,4 +14,6 @@ You hear each change at once. Click on the X in the title bar, or press Esc, to 
 
 General Options has the options of the original game, which the Options Menu page of the original Help describes, and a few settings for playing in the browser, such as Pet autosave and Presentation FPS.
 
+Each change takes effect at once, so the window has no OK button. Click on the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every option back as it was when you opened the window.
+
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.

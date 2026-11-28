@@ -24,6 +24,7 @@
 // Deployment key case.search: PETZ_UI_HIDDEN or PETZ_UI_DISABLED
 // (a disabled search is not shown either) leaves no button.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {BROWSER_GEAR_GLYPH} from '../shared/browser-menu-bar-gear.js';
 import {browserCaseControls} from './browser-case-controls.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
@@ -114,7 +115,6 @@ const ROW=23,BUTTON=20,GAP=2,FILL=0x0b609e,RIM=0x58c2f3,SHADE=0x0d2f3f,css=colou
 // 1-pixel span (the page's content policy allows no data: images).
 const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px #fff`);shade.push(`${x+1}px ${y+1}px ${css(SHADE)}`);}});return white.concat(shade).join(',');};
 const MAGNIFIER_ROWS=['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX'];
-const GEAR_ROWS=['.....XXX.....','.XX..XXX..XX.','.XXXXXXXXXXX.','..XXX...XXX..','XXX.X...X.XXX','XXXX.....XXXX','XXXX.....XXXX','XXX.X...X.XXX','..XXX...XXX..','.XXXXXXXXXXX.','.XX..XXX..XX.','.....XXX.....'];
 const MAGNIFIER=glyph(MAGNIFIER_ROWS);
 const CLEAR=glyph(['XX...XX','XXX.XXX','.XXXXX.','..XXX..','.XXXXX.','XXX.XXX','XX...XX']);
 // The magnifier's or the gear's picture in the Case's picture (browser-case-controls.js): BUTTON × ROW pixels, rows
@@ -126,7 +126,8 @@ function buttonPicture(rows){
  for(const [d,colour]of[[1,SHADE],[0,0xffffff]])rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X')put(4+x+d,6+y+d,colour);});
  return picture;
 }
-const MAGNIFIER_PICTURE=buttonPicture(MAGNIFIER_ROWS),GEAR_PICTURE=buttonPicture(GEAR_ROWS);
+// The gear's glyph is both games' (shared/browser-menu-bar-gear.js): Oddballz's Shelf draws it too.
+const MAGNIFIER_PICTURE=buttonPicture(MAGNIFIER_ROWS),GEAR_PICTURE=buttonPicture(BROWSER_GEAR_GLYPH);
 const caseButtonLeft=gridRight=>gridRight+4;
 const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
 const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};

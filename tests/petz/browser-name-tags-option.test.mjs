@@ -34,24 +34,24 @@ test('the setting is off by default; a stored choice overrides the deployment de
  assert.equal(createBrowserNameTagsSetting({storage}).enabled,true,'kept for the next start');
 });
 
-test('General Options has the box in a Name Tags group beside Backups; ticking applies at once and Cancel puts it back',()=>{
+test('General Options has the box in a Name Tags group under Day-Night Effects; ticking applies at once and Cancel puts it back',()=>{
  const t=createBrowserI18n().t;assert.equal(t('general.nameTags'),LABEL);assert.equal(t('general.nameTags.title'),'Name Tags');
  assert.equal(createBrowserGeneralOptionsExtension({})(doc),null);
  const setting=createBrowserNameTagsSetting(),heard=[];setting.subscribe(value=>heard.push(value));
  const node=createBrowserGeneralOptionsExtension({nameTags:setting})(doc),box=find(node,LABEL);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  const group=node.children.find(c=>c.dataset.optionsGroup==='nameTags'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Name Tags','182px','264px','170px','26px']);
- assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['nameTags','190px','274px','154px',LABEL]);
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Name Tags','182px','146px','170px','26px']);
+ assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['nameTags','190px','156px','154px',LABEL]);
  assert.deepEqual(node.focusable(),[box]);
- // The same row as Backups' group, in the other column, above the dialog's buttons (294).
+ // In the right column with Backups, which ends it above the dialog's buttons (266).
  const both=createBrowserGeneralOptionsExtension({nameTags:createBrowserNameTagsSetting(),backupReminders:createBrowserNameTagsSetting()})(doc);
  const tops=Object.fromEntries(both.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.left,c.style.top,c.style.height]]));
- assert.deepEqual(tops,{backups:['4px','264px','26px'],nameTags:['182px','264px','26px']});
- assert.equal(browserGeneralOptionsLayout({controls:[{id:1}]}).controls[0].y,294,'the dialog is no taller for it');
+ assert.deepEqual(tops,{backups:['182px','236px','26px'],nameTags:['182px','146px','26px']});
+ assert.equal(browserGeneralOptionsLayout({controls:[{id:2}]}).controls[0].y,266,'the dialog is no taller for it');
  box.checked=true;box.fire('change');assert.equal(setting.enabled,true);assert.deepEqual(heard,[true],'applies at once');
  node.finish(2,null,{commandId:2});assert.equal(setting.enabled,false,'Cancel puts back what the dialog opened with');assert.deepEqual(heard,[true,false]);
- // OK (and the close box, which is OK here) keeps the change.
+ // The close box, Escape and Enter (IDOK here; the window has no OK button) keep the change.
  const kept=createBrowserNameTagsSetting(),again=createBrowserGeneralOptionsExtension({nameTags:kept})(doc),tick=find(again,LABEL);
  tick.checked=true;tick.fire('change');again.finish(1,null,{commandId:1});assert.equal(kept.enabled,true);
  // A setting that is on shows ticked, and a change made elsewhere while the dialog is open shows too.

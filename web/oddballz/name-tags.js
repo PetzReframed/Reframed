@@ -1,4 +1,4 @@
-// Options > Draw name tags on Oddballz (port addition, after PetzA's "Draw name tags on pets";
+// Options > General Options > Draw name tags on Oddballz (port addition, after PetzA's "Draw name tags on pets";
 // off by default). On, the name the player gave the creature (Egg Info's Name) floats above its head. The drawing is
 // Petz 5's (shared/browser-name-tags.js); this module gives it Oddballz's one tag. Presentation only: the tag is on a
 // canvas of the page over the playpen's, never in the stage's pixels, and nothing here is read by an update.

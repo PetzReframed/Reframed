@@ -7,6 +7,9 @@ const petzWebLinks=new Map([
  [20047,{text:'GitHub',url:'https://github.com/PetzReframed/Reframed'}],
  [20048,{text:'Discord',url:'https://discord.com/invite/6YS8SAqZsV'}],
 ]);
+// The Web menu's rows (menu.web: the original's commands 20044, 20047 and 20048), each with the name and address of the
+// port's link it shows (rows below). Oddballz's bar has the same Web menu, made of these rows.
+export const BROWSER_WEB_LINKS=Object.freeze([...petzWebLinks].map(([id,link])=>Object.freeze({id,...link})));
 // Keep the original menu graph and indices intact; restrictions affect rendering
 // and dispatch, including commands arriving through native accelerators.
 // Port additions: File > Import From > Petz 5... (command 61100) asks the page to
@@ -74,6 +77,8 @@ export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS
 // the page keeps their state and look. Each icon's own key restricts it together with every key of its File action. The
 // save icon takes the place of File > Save Petz, so that row is in a File menu only where its bar has no save icon a press
 // can use (a deployment hides or disables the icon, or the bar is not the main window's), which keeps one way to save.
+// A game that gives backUpNow ({label, press()}) instead of playerFiles (Oddballz, whose File menu has Back Up... of its
+// own and which saves by itself) has the download icon alone, its tooltip the catalogue's label, and a press is press().
 // The full screen icon (port addition): the game's page fills the screen, and leaves it again, where the browser lets a
 // page do that (not on an iPhone). It sits after the save icon in the menu bar, and in the touch bar's line in phone mode.
 export const BROWSER_FULL_SCREEN=Object.freeze({kind:'full-screen',key:'menu.full_screen'});
@@ -111,7 +116,7 @@ const nativeMenuLabels=[
  ['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],
  ['1.3','menu.options',20014,'&Cleanup','command.20014'],
 ];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,backUpNow=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -286,7 +291,8 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
       if(b.disabled||!allowsCommand(hwnd,item.id))return;
       close();anchor.focus();
       const win=doc.defaultView;
-      if(win.__REFRAMED_DESKTOP_PETZ__)win.location.assign(link.url);
+      // The installed game (either game's window) hands these addresses to the system browser (desktop/src/main.rs).
+      if(win.__REFRAMED_DESKTOP__===true)win.location.assign(link.url);
       else win.open(link.url,'_blank','noopener,noreferrer');
      });
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();if(item.id===0x4e23&&exitPaused?.(hwnd)===true)return;send(hwnd,0x111,item.id,0);});
@@ -320,10 +326,12 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   if(!toolsPlaced)toolsHeader();
   // The download and save icons (BROWSER_BACK_UP_NOW, BROWSER_SAVE_NOW) on the main window's bar, after its menus and in
-  // that order: each made whole, then added.
-  if(main&&typeof playerFiles==='function')for(const [icon,keys,text]of [[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now')],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save')]]){
+  // that order: each made whole, then added. With backUpNow, the download icon alone.
+  const fileIcons=!main?[]:typeof playerFiles==='function'?[[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now'),playerFiles],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save'),playerFiles]]
+   :typeof backUpNow?.press==='function'?[[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t(backUpNow.label),()=>backUpNow.press()]]:[];
+  for(const [icon,keys,text,press]of fileIcons){
    if(keys.some(policy.hidden))continue;const b=doc.createElement('button'),glyph=doc.createElement('span'),allowed=()=>keys.every(policy.allowed);b.type='button';b.setAttribute('role','menuitem');b.dataset.uiControl=icon.key;b.dataset.portCommand=icon.kind;b.title=text;b.setAttribute('aria-label',text);b.disabled=!allowed();glyph.setAttribute('aria-hidden','true');b.appendChild(glyph);
-   b.addEventListener('click',()=>{if(b.disabled||!allowed())return;close();playerFiles(icon.kind);});container.appendChild(b);bindings.push(b);}
+   b.addEventListener('click',()=>{if(b.disabled||!allowed())return;close();press(icon.kind);});container.appendChild(b);bindings.push(b);}
   let stopFullScreen=()=>{};
   // The full screen icon (BROWSER_FULL_SCREEN), last in the corner, where the browser lets a page fill the screen.
   if(main&&browserFullScreenAvailable(doc)&&!policy.hidden(BROWSER_FULL_SCREEN.key)){
