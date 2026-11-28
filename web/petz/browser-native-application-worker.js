@@ -13,7 +13,7 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.js';
 import {createBrowserRateOverlaySetting} from './browser-rate-overlay.js';
-import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
+import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null;
 const closeRequests=new Map();let nextCloseRequest=1;
@@ -53,7 +53,7 @@ function fatalRuntimeFailure(error){
 }
 
 
-async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,rehomeEnabled=true,rehomeDefault,rehomeServer}){
+async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,widescreenPlayrooms:wide=true,rehomeEnabled=true,rehomeDefault,rehomeServer}){
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post});
@@ -81,6 +81,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const nameTags=createBrowserNameTagsSetting({storage:{getItem:()=>String(tagsOn===true),setItem(){}}});nameTags.subscribe(value=>post({k:'nameTags',v:value}));
  // General Options' Skip the intro (port setting, off by default): the page persists it; the game here reads it when it starts.
  const rehome=createBrowserRehomeSetting({fallback:rehomeEnabled,defaultServer:rehomeDefault,desktop:true});if(rehomeServer)rehome.setServerUrl(rehomeServer);workerRehomeSetting=rehome;
+ const widescreenPlayrooms=createBrowserWidescreenPlayroomsSetting({fallback:wide});widescreenPlayrooms.subscribe(value=>post({k:'widescreenPlayrooms',v:value}));
  const skipIntro=createBrowserSkipIntroSetting({storage:{getItem:()=>String(skip===true),setItem(){}}});skipIntro.subscribe(value=>post({k:'skipIntro',v:value}));
  // Cached local preference; only explicit writes cross to the page's persistent owner.
  const photoFormat=createBrowserPhotoFormatSettings({storage:{getItem:key=>photoStored?.[key]??photoPreference,setItem:(key,value)=>post({k:'photoFormat',v:value,key})}}); // the Toyz and Transparent boxes by their keys (photoStored), else the format
@@ -89,7 +90,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,rehome,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,rehome,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
   onRecoveredError:recovered,
@@ -130,6 +131,8 @@ const commands={
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),
+ setWideRoom:(key,wings)=>application.setWideRoom(key,wings),
+ setWideRoomForegroundScale:value=>application.setWideRoomForegroundScale(value),
  setTouchArrow:(code,held)=>application.setTouchArrow(code,held),
  jukeboxSnapshot:id=>application.jukebox.snapshot(id),
  jukeboxCommand:(id,action,index)=>application.jukebox.command(id,action,index),

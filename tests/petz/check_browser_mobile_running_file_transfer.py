@@ -98,7 +98,7 @@ def run(browser,origin,out):
   context.expose_function('__closedSnapshot',lambda s:closed.append(s));context.expose_function('__trustedTouch',lambda s:touches.append(s));context.add_init_script(WATCH)
   try:
    page=context.new_page();page.on('pageerror',lambda error:errors.append(str(error)))
-   TOUCH[page]=context.new_cdp_session(page);page.goto(origin)
+   TOUCH[page]=context.new_cdp_session(page);page.goto(origin+'/petz/')
    wait_mobile_playing(page,errors,result['audioActivations']);assert application_worker(page) is not None
    if stage=='source':
     page.locator('input[type=file][accept=".pet"]').set_input_files(CAT_FILE)

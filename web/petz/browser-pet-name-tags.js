@@ -22,6 +22,7 @@
 import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from '../shared/native-runtime-memory.js';
 import {nativeAnsiDisplay} from './native-ansi-text.js';
 import {renderBrowserPhotoNameTags,BROWSER_NAME_TAG_ROOM} from '../shared/browser-name-tags.js';
+import {wideRoomActorProjection,wideRoomProjectPoint} from './wide-room-actor-projection.js';
 const HEAD_AREA=8,NAME_UPDATES=20;
 const nil=x=>x===null||x===0||x===undefined;
 const data=p=>nativeRuntimeByteDataView(p)??nativeByteDataView(nativeRuntimeMemoryFor(p).bytes(p));
@@ -162,7 +163,8 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
   for(const actor of roster()){
    const at=headOf(actor);if(!at)continue;
    const name=nameOf(actor);if(!name)continue;
-   const origin=surface.bitmapOriginForSurface(at.destination),x=at.x+origin.x+blit.dx,y=at.y+origin.y+blit.dy;
+   const origin=surface.bitmapOriginForSurface(at.destination),head=wideRoomProjectPoint(wideRoomActorProjection(world,actor),at.x,at.y);
+   const x=Math.round(head.x)+origin.x+blit.dx,y=Math.round(head.y)+origin.y+blit.dy;
    if(x<0||x>=target.width||y>=target.height)continue;
    let id=ids.get(actor);if(id===undefined)ids.set(actor,id=nextId++);
    const prior=published[count];

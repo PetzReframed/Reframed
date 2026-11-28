@@ -1,3 +1,4 @@
+import {wideRoomDrawingPlacement} from './wide-room-geometry.js';
 // Pose-level in-between frames for Ballz pets. Presentation only.
 //
 // observe() and drawn() bracket each native Ballz draw (read-only). observe
@@ -314,7 +315,8 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const frameSource=frame.bytes,privateFrame=away?reportsWorkerCopies&&privateWorkerSlice(frameSource):ordinarySlice(frameSource),frameCopy=frameSource.slice(0,FRAME_BYTES);
   const privatePoints=privateFrame&&(away?privateWorkerSlice(points):ordinarySlice(points)),pointCopy=points.slice(0,count*POINT_BYTES);
   const stateSource=heap.bytes(state),privateState=!away&&privatePoints&&ordinarySlice(stateSource),stateCopy=stateSource.slice(0,STATE_BYTES);
-  const snapshot={epoch,ballz,destination,count,surfaceBefore,ox:m.ox,oy:m.oy,replica:null,
+  const placement=wideRoomDrawingPlacement(destination);
+  const snapshot={epoch,ballz,destination,count,surfaceBefore,ox:placement?.ox??m.ox,oy:placement?.oy??m.oy,projection:placement?.projection,replica:null,
    frame:frameCopy,points:pointCopy,state:stateCopy,bounds:{field0:bounds.field0,field4:bounds.field4,field8:bounds.field8,fieldc:bounds.fieldc},
    action:actor.execution?.field302c,ballzBefore:away?null:heap.bytes(ballz).slice(),texturesBefore:away?null:snapshotDrawingStorage(ballz,count),draws:[],area:null,under:null,native:null};
   if(privateState)privateLocalSnapshots.add(snapshot);
@@ -379,7 +381,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   return owned?poseWordView(buffer,0,buffer.byteLength,true):new DataView(buffer);
  }
  function continuous(a,b){
-  if(!a||!b||a.epoch!==b.epoch||a.ballz!==b.ballz||a.count!==b.count||a.action!==b.action||a.destination!==b.destination)return false;
+  if(!a||!b||a.epoch!==b.epoch||a.ballz!==b.ballz||a.count!==b.count||a.action!==b.action||a.destination!==b.destination||a.projection?.scale!==b.projection?.scale)return false;
   if(hasExposedSnapshots&&(missingPoints(a)||missingPoints(b)))return false;
   const ownA=privateLocalSnapshots.has(a)&&!exposed.has(a),ownB=privateLocalSnapshots.has(b)&&!exposed.has(b);
   const frameA=continuityView(a.state.buffer,ownA).getInt32(0xa0,true),frameB=continuityView(b.state.buffer,ownB).getInt32(0xa0,true);
@@ -520,7 +522,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   },
   continuous:actor=>{const entry=poses.get(actor);return entryContinuous(entry,entry?.previous,entry?.current);},
   // The current pose's area, underlay and native pixels (regression checks).
-  current:actor=>{const c=poses.get(actor)?.current;if(!c?.area)return null;return {...c.area,under:c.under,native:c.native,destination:c.destination,ox:c.ox,oy:c.oy,local:c.ballzBefore!==null};},
+  current:actor=>{const entry=poses.get(actor),c=entry?.current;if(!c?.area)return null;const prev=entry.previous?.projection;return {...c.area,...(c.projection?{projection:{...c.projection,previousX:prev?.x,previousY:prev?.y}}:{}),under:c.under,native:c.native,destination:c.destination,ox:c.ox,oy:c.oy,local:c.ballzBefore!==null};},
   // Milliseconds the capture took since the previous call (the pose drawing worker's budget rule).
   captureSpent(){const value=spent;spent=0;return value;},
   // Recent native Ballz draw cost in milliseconds, or null before the first draw.

@@ -160,7 +160,7 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
         ticks = lambda n: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
 
         def start(import_pet):
-            page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+            page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
             page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             if import_pet:
                 page.locator('input[type=file]').set_input_files(pet)

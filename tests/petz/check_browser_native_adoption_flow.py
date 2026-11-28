@@ -80,7 +80,7 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-        page.goto(origin + ('/' if worker else '/?runtime=main'))
+        page.goto(origin + ('/petz/' if worker else '/petz/?runtime=main'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
         snapshot = "()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 

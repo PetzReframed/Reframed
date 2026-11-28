@@ -94,7 +94,7 @@ def run(browser, origin, idle_origin, runtime):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}, accept_downloads=True)
     try:
         page, errors, poll = session(context)
-        page.goto(idle_origin + ('/?runtime=main' if runtime == 'main' else '/')); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+        page.goto(idle_origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/')); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.get_by_role('button', name='Run', exact=True).wait_for()
         asked = []; page.on('dialog', lambda d: (asked.append([d.type, d.message]), d.dismiss()))
         restore(page, data); out['restoreReloaded'] = page.evaluate("entryModule.applicationSession.snapshot().phase") == 'idle'

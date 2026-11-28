@@ -3,6 +3,7 @@ mod updates;
 mod update_settings;
 mod resources;
 mod rehoming;
+mod reports;
 mod voice;
 #[cfg(windows)]
 mod background;
@@ -47,7 +48,8 @@ fn server_headers(response: &mut Response, path: &str) {
     headers.insert("cross-origin-embedder-policy", HeaderValue::from_static("require-corp"));
     headers.insert("cross-origin-resource-policy", HeaderValue::from_static("same-origin"));
     headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
-    let private = path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin";
+    let private = path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin"
+        || path == "/api/crash-reports" || path == "/__desktop/reports/origin";
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(if private { "no-store" } else { "no-cache" }));
     let content_type = match path {
         "/api/health" | "/api/runtime-config" | "/api/native-help" |
@@ -158,6 +160,8 @@ fn main() {
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
         let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
+        // Petz 5's Send report goes to the server chosen in Online Options; Oddballz sends no reports.
+        let routes = if game == "petz" && !smoke { reports::serve(routes, &origin) } else { routes };
         let routes = if game == "petz" {
             let cache = probe_profile.clone().unwrap_or(app.path().app_cache_dir()?);
             voice::serve(routes, &root, cache.join("voice-packages"), &origin)?
@@ -260,10 +264,14 @@ fn main() {
                     }
                     return false;
                 }
-                if game == "petz" && matches!(url.path(), "/__desktop/menu/hidden" | "/__desktop/menu/visible") {
+                if game == "petz" && matches!(url.path(), "/__desktop/menu/hidden" | "/__desktop/menu/visible" | "/__desktop/room-layout/wide" | "/__desktop/room-layout/classic") {
                     if let Some(window) = nav_app.get_webview_window("main") {
                         let mut state = navigation_menu_size.lock().unwrap_or_else(|e| e.into_inner());
-                        state.hidden = url.path().ends_with("/hidden");
+                        if url.path().starts_with("/__desktop/menu/") {
+                            state.hidden = url.path().ends_with("/hidden");
+                        } else {
+                            state.wide = url.path().ends_with("/wide");
+                        }
                         if let Err(error) = state.apply(&window) {
                             eprintln!("Petz menu window size: {error}");
                         }
@@ -291,7 +299,7 @@ fn main() {
             if !smoke || saver_probe { window = window.initialization_script("window.__REFRAMED_WINDOWS_PETZ_SAVER__=true;window.__REFRAMED_INLINE_PETZ_SAVER__=true;"); }
             // Native 1024 x 768 frame with the original 26-pixel caption cropped.
             window = window.inner_size(1024.0, 742.0)
-                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true;");
+                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true; window.__REFRAMED_PETZ_ROOM_RESIZE__ = true;");
         } else {
             window = window.inner_size(1280.0, 800.0);
         }

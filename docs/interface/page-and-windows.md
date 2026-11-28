@@ -51,7 +51,11 @@ development-status sentence.
   **Download report (.log)** saves the same bounded text locally. Deployments
   with [crash-report collection](../setup/deployment-settings.md#crash-report-collection)
   enabled also offer **Send report**; sending requires a click and shows a
-  receipt on success. Reports include a build identifier, selected runtime
+  receipt on success. In Petz 5 the report server and whether to send at all
+  are the player's choice in
+  [Online Options](../petz/interface/options-windows.md#online-options): another
+  server is asked for its settings as the popup opens, and Send report and the
+  boxes come with its answer. Reports include a build identifier, selected runtime
   counters, last known scene/tick and recent numeric input actions. Optional
   screenshot and saved-data ZIP checkboxes start unchecked. They appear only
   when reporting and the corresponding attachment flags are enabled; see the

@@ -36,7 +36,8 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuselect
  const highlighted=(element,index,mouse)=>{const entry=active;if(!entry?.track||entry.closing)return;const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m)return;
   const flags=0x80|(mouse?0x8000:0)|(m.row.state&0xb)|(m.row.type&0x104)|(m.row.children?0x10:0);send(entry.hwnd,0x11f,((flags&0xffff)<<16)|((m.row.children?m.index:m.row.id)&0xffff),entry.handles.get(element));};
- const look=createBrowserNativePopupLook({doc,readBitmap,readPetPortraitCoverage,pendingPetPortraitCoverage:world.pendingPetPortraitCoverage,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted});
+ const menuScale=()=>world.wideRoomForegroundScale?.()??1;
+ const look=createBrowserNativePopupLook({doc,readBitmap,readPetPortraitCoverage,pendingPetPortraitCoverage:world.pendingPetPortraitCoverage,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted,menuScale});
  // The open TrackPopupMenu windows (#32768: no text, no parent, the game's thread), innermost first as their Z order
  // is; menuWindow.bind(rect) gives each a window handle while EnumWindows looks at it.
  function menuWindows(){const entry=active;if(!entry?.track||entry.closing||!menuWindow)return[];releaseMenuWindows(entry);const panels=[];for(let level=entry.panel;level;level=look.state(level)?.sub)panels.unshift(level);
@@ -91,7 +92,11 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  function panelAt(x,y,kind){return look.panel(kind,container,x,y);}
  // Measure after insertion: popups stay inside the native desktop even when
  // the browser is taller, and long lists scroll without compressing their rows.
- function fit(panel,x,y){const left=Math.max(0,Math.min(x,container.clientWidth-panel.offsetWidth)),top=Math.max(0,Math.min(y,container.clientHeight-panel.offsetHeight));panel.style.left=`${left}px`;panel.style.top=`${top}px`;look.moved(panel,left,top);}
+ function fit(panel,x,y){
+  const scale=menuScale(),left=Math.max(0,Math.min(x,container.clientWidth-panel.offsetWidth*scale));
+  const top=Math.max(0,Math.min(y,container.clientHeight-panel.offsetHeight*scale));
+  panel.style.left=`${left}px`;panel.style.top=`${top}px`;look.moved(panel,left,top);
+ }
  function rowButton(row){const button=look.row(row,label(row.text));
   if(Number.isInteger(row.paintColor)&&row.paintColor>=0&&row.paintColor<14){
    //407408..407507 draws all ten original palette shades, not one flat RGB.

@@ -183,7 +183,7 @@ def run_intro(browser, origin, runtime):
     try:
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.get_by_role('button', name='Run', exact=True).click()
         selector = '[data-native-dialog-id="2006"]'
         page.locator(selector).wait_for(state='visible', timeout=300000); page.wait_for_timeout(500)

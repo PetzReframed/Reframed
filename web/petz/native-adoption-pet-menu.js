@@ -1,3 +1,4 @@
+import {projectWideRoomPopupPoint} from './native-wide-room-input.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
@@ -57,7 +58,7 @@ export function createNativeAdoptionPetMenu(world){
    heap.writePointer(raw,at(0x3c),null);heap.writePointer(raw,at(0x40),null);heap.writePointer(raw,at(0x48),randomLabel);d.setUint32(at(0x4c),randomLabel.indexOf(0),true);
    call('insertMenuItemA',menu,0,1,span(0x24,44));
    const button=s.field3d04!==0?16:0;d.setInt32(at(0x14),s['field'+(0x3c68+button).toString(16)],true);d.setInt32(at(0x18),s['field'+(0x3c64+button).toString(16)],true);
-   call('clientToScreen',shell().field540,span(0x14,8));
+   call('clientToScreen',shell().field540,projectWideRoomPopupPoint(world,actor,span(0x14,8)));
    const current=shell().field75c,x=d.getInt32(at(0x14),true),y=d.getInt32(at(0x18),true);d.setInt32(at(0x50),9,true);
    const position=shell();position.field504=x;position.field508=y;shell().flag50c=1;heap.writePointer(raw,at(0x54),current);
    use('queueNativeAreaNotice',(o,r)=>createNativeApplicationNotice(world).queue(o,r),global('global6587e0'),span(0x50,20));

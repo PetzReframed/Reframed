@@ -1,6 +1,7 @@
 // General Options keeps native controls/procedure and groups browser controls
 // in the same client area. Changes apply live; OK keeps them, and so do the caption's X and Escape, which this
 // dialog gets as IDOK (the dialog platform's closeCommand); the Cancel button puts back what the dialog opened with.
+import {browserMobileDevice} from '../shared/browser-picture-codec-slots.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {BROWSER_LOCALES,createBrowserI18n} from '../shared/browser-i18n.js';
 import {BROWSER_PET_AUTOSAVE_INTERVALS} from './browser-pet-autosave-settings.js';
@@ -146,6 +147,11 @@ export const createBrowserNameTagsSetting=options=>booleanSetting(BROWSER_NAME_T
 export const BROWSER_SKIP_INTRO_CONTROL='menu.options.general_options.skip_intro';
 export const BROWSER_SKIP_INTRO_KEY='petz-port.skip-intro';
 export const createBrowserSkipIntroSetting=options=>booleanSetting(BROWSER_SKIP_INTRO_KEY,options);
+export const BROWSER_WIDESCREEN_PLAYROOMS_CONTROL='menu.options.general_options.widescreen_playrooms';
+export const BROWSER_WIDESCREEN_PLAYROOMS_KEY='petz-port.widescreen-playrooms';
+export function createBrowserWidescreenPlayroomsSetting({storage=null,navigator=null,desktopBuild=false,fallback=desktopBuild||!browserMobileDevice(navigator)}={}){
+ return booleanSetting(BROWSER_WIDESCREEN_PLAYROOMS_KEY,{storage,fallback});
+}
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={}}={}){
@@ -165,16 +171,17 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,widescreenPlayrooms=null,nameTags=null,skipIntro=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
   const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy);
   const autosave=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),autosaveInterval=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);
   const showLanguage=language&&!policy.hidden(BROWSER_LANGUAGE_CONTROL);
+  const widescreen=widescreenPlayrooms&&!policy.hidden(BROWSER_WIDESCREEN_PLAYROOMS_CONTROL);
   const reminders=backupReminders&&!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),tags=nameTags&&!policy.hidden(BROWSER_NAME_TAGS_CONTROL),intro=skipIntro&&!policy.hidden(BROWSER_SKIP_INTRO_CONTROL);
   const roomBox=roomDownloads&&!policy.hidden(roomBackgroundKey),roomButton=roomDownloads&&!policy.hidden(roomDownloadKey);
-  if(!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval)return null;
+  if(!widescreen&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -200,6 +207,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
   };
   if(overlay)check(rateOverlay,BROWSER_FPS_OVERLAY_CONTROL,i18n.t('general.fpsOverlay'),'display',190,gpu?31:37);
   if(gpu)check(gpuDrawing,BROWSER_GPU_DRAWING_CONTROL,i18n.t('general.gpuDrawing'),'display',190,45,154,i18n.t('general.gpuDrawing.unavailable'),i18n.t('general.gpuDrawing.unavailableHelp'));
+  if(widescreen)check(widescreenPlayrooms,BROWSER_WIDESCREEN_PLAYROOMS_CONTROL,i18n.t('general.widescreenPlayrooms'),'Play Scenes',8,57,160);
   if(feedback)check(voiceFeedback,BROWSER_VOICE_FEEDBACK_CONTROL,i18n.t('general.voiceFeedback'),'help',8,108,160);
   if(reminders){
    group('backups',i18n.t('general.backups.title'),4,264,170,26);

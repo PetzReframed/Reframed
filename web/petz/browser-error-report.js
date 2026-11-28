@@ -88,10 +88,15 @@ export function createBrowserErrorReport(reason,{kind='crash',bug=null,caught=nu
 // Bound to a button, never called by failure handling. Failure permits another
 // explicit click; success disables sending this report again. ready() may refuse a
 // click first (a bug report without its required answer); sentMessage says the receipt.
+// configuration is the server's (a runtime configuration's crashReports), or a function that gives the one known now:
+// a window learns another server's as it opens (browser-report-server.js) and then calls refresh(), which offers Send
+// where that server takes reports.
 export function bindBrowserErrorReportUpload({button,status,t,configuration,getReport,getAttachments=null,onPending=()=>{},ready=()=>true,sentMessage='error.sent',fetch:send,setTimeout:schedule=globalThis.setTimeout,clearTimeout:cancel=globalThis.clearTimeout,AbortController:Controller=globalThis.AbortController}){
- button.hidden=configuration?.enabled!==true;button.disabled=false;let pending=false,sent=false;
+ const current=typeof configuration==='function'?configuration:()=>configuration;
+ button.hidden=current()?.enabled!==true;button.disabled=false;let pending=false,sent=false;
  async function upload(){
-  if(button.hidden||pending||sent||!ready())return;
+  const configuration=current();
+  if(button.hidden||pending||sent||configuration?.enabled!==true||!ready())return;
   const report=getReport(),encoder=new TextEncoder(),textLimit=configuration.maxBytes??65536,requestLimit=configuration.maxRequestBytes??65536;
   const kind=Object.values(BROWSER_REPORT_KINDS).find(row=>new RegExp(`^${row.prefix}-[0-9A-F]{8}$`).test(report?.code??''));
   if(!kind||typeof report?.text!=='string'||!report.text.startsWith(kind.title+'\n')||encoder.encode(report.text).length>textLimit){status.textContent=t('error.sendRejected');return;}
@@ -126,5 +131,6 @@ export function bindBrowserErrorReportUpload({button,status,t,configuration,getR
   }catch(error){status.textContent=timeout?t('error.sendTimeout'):preparing?t('error.attachmentFailed',{message:String(error?.message??error)}):t('error.sendFailed');}
   finally{cancel(timer);pending=false;button.disabled=sent;onPending(false);}
  }
- button.addEventListener('click',upload);return Object.freeze({upload});
+ button.addEventListener('click',upload);
+ return Object.freeze({upload,refresh(){if(!pending&&!sent)button.hidden=current()?.enabled!==true;}});
 }

@@ -118,7 +118,7 @@ def run(browser, origin, runtime):
             page.mouse.move(p['x'], p['y'], steps=steps)
 
         def start(import_pet, playing=None):
-            page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+            page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
             page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             if import_pet:
                 page.locator('input[type=file]').set_input_files(CAT_FILE)

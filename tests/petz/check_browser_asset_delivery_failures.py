@@ -56,7 +56,7 @@ def start(context, origin, runtime, query=''):
     page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     parts = [part for part in ('runtime=main' if runtime == 'main' else '', query) if part]
-    page.goto(origin + '/' + ('?' + '&'.join(parts) if parts else ''))
+    page.goto(origin + '/petz/' + ('?' + '&'.join(parts) if parts else ''))
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     end = time.monotonic() + 400
     while True:

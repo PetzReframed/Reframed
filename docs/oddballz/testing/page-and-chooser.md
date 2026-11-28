@@ -357,7 +357,7 @@ name.
 Welcome page has a Games button after Discord, the size of the others (with
 the default keys seven buttons share the row, evenly apart), and a click on
 the desktop or a tap on the phone opens `/games/` in the same tab, whose Petz 5
-tile is `/`. Off (the default of the check, whatever a local `.env` says), the
+tile is `/petz/`. Off (the default of the check, whatever a local `.env` says), the
 page has no Games element and every other assertion of the check holds as
 before.
 

@@ -52,7 +52,7 @@ def download(page):
 def idle_page(browser,origin,result):
  def seeded(values,**options):
   context=browser.new_context(viewport={'width':900,'height':850},**options);page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
-  page.goto(origin);page.evaluate("v=>{localStorage.clear();for(const [k,x] of Object.entries(v))localStorage.setItem(k,x);}",values);page.goto(origin);idle(page);return context,page
+  page.goto(origin+'/petz/');page.evaluate("v=>{localStorage.clear();for(const [k,x] of Object.entries(v))localStorage.setItem(k,x);}",values);page.goto(origin+'/petz/');idle(page);return context,page
  def restore(page,data):
   panel=transfer(page,'restore');panel.locator('input[type=file]').set_input_files({'name':'backup.zip','mimeType':'application/zip','buffer':data})
   with page.expect_navigation(wait_until='domcontentloaded',timeout=30000):panel.get_by_role('button',name='Restore and reload',exact=True).click()

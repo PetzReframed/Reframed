@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.shared import build_release
 from tools.shared.build_release import BuildError, build, build_current, field_names
@@ -106,6 +107,43 @@ class ReleaseBuildInputTests(unittest.TestCase):
             self.assertTrue(build_current(web, out))
             binary.rename(web / "renamed.bin")
             self.assertFalse(build_current(web, out))
+
+    def test_a_refused_rename_is_tried_again_until_the_lock_clears(self):
+        # Windows refuses the rename while another process still reads the new files.
+        with tempfile.TemporaryDirectory() as directory:
+            web = Path(directory) / "web"
+            (web / "petz").mkdir(parents=True)
+            (web / "petz" / "app.js").write_bytes(b"export const frame = 1;\n")
+            out = Path(directory) / "out"
+            rename, refusals = Path.rename, []
+
+            def locked(source, target):
+                if len(refusals) < 2:
+                    refusals.append(source)
+                    raise PermissionError(13, "Access is denied", str(source))
+                return rename(source, target)
+
+            with mock.patch.object(Path, "rename", locked), mock.patch.object(build_release.time, "sleep") as sleep:
+                build(web, out, passes=[])
+            self.assertEqual(len(refusals), 2)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertTrue(build_current(web, out))
+
+    def test_a_rename_that_stays_refused_fails_with_its_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            web = Path(directory) / "web"
+            (web / "petz").mkdir(parents=True)
+            (web / "petz" / "app.js").write_bytes(b"export const frame = 1;\n")
+            out = Path(directory) / "out"
+
+            def locked(source, target):
+                raise PermissionError(13, "Access is denied", str(source))
+
+            with mock.patch.object(Path, "rename", locked), mock.patch.object(build_release.time, "sleep") as sleep:
+                with self.assertRaises(PermissionError):
+                    build(web, out, passes=[])
+            self.assertEqual(sleep.call_count, build_release.RENAME_ATTEMPTS - 1)
+            self.assertFalse(out.exists())
 
     def test_changed_source_snippet_fails_the_build(self):
         with tempfile.TemporaryDirectory() as directory:

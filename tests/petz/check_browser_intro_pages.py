@@ -60,7 +60,7 @@ def walk(browser, origin, runtime, files, order):
         page = context.new_page(); errors = []; warnings = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('console', lambda m: warnings.append(m.text) if m.type == 'warning' else None)
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.get_by_role('button', name='Run', exact=True).click()
         shown = {'files': page.evaluate(FILES)}
 

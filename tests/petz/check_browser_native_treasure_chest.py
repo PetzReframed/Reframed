@@ -49,7 +49,7 @@ def run(browser, origin, runtime):
                 if (native(page,expression,arg) if where=='native' else page.evaluate(expression,arg)):return
                 page.wait_for_timeout(75)
             raise AssertionError({'timeout':expression,'snapshot':page.evaluate(SNAPSHOT),'chest':native(page,STATE)})
-        page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
+        page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main')==runtime

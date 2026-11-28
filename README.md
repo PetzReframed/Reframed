@@ -54,4 +54,4 @@ Before contributing, read the [project guidelines](AGENTS.md). For a change play
 
 ## Licence
 
-Reframed’s code uses the [MIT licence](LICENSE). The original games, artwork, sounds, and other game content belong to their respective rights holders.
+Reframed’s code and its documentation in `docs/` use the [MIT licence](LICENSE). The original games, artwork, sounds, and other game content belong to their respective rights holders.

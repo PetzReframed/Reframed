@@ -236,7 +236,7 @@ def run(browser,origin,runtime,relaunch=False):
                 page.wait_for_timeout(100)
             raise AssertionError(s)
         tick=lambda:page.evaluate(SNAPSHOT)['tick']
-        page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
+        page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main')==runtime
@@ -321,7 +321,7 @@ def run(browser,origin,runtime,relaunch=False):
             page=context.new_page()
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.on('response',lambda r:errors.append(f'HTTP{r.status}: {r.url}') if r.status>=400 and not r.url.endswith('/favicon.ico') else None)
-            page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
+            page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'))
             assert page.evaluate(ROOM_STORAGE)==stored,'Fresh page must retain exact native room option bytes'
             page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")

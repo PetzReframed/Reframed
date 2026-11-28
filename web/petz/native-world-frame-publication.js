@@ -1,3 +1,5 @@
+import {wideRoomActorProjection} from './wide-room-actor-projection.js';
+import {WIDE_ROOM_WING,WIDE_ROOM_WIDTH} from './wide-room-geometry.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
 import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from '../shared/native-runtime-memory.js';
@@ -71,6 +73,15 @@ export function createNativeWorldFramePublication(world) {
     return memory.pointerWords(allocation)[index];
   }
   const actorRecord = actor => record(actor, 0, 0x1c8);
+  function appendActorDamage(target,actor,offset){
+    const changed=region(actor,offset);
+    append(target,changed);
+    if(world.wideRoomForegroundScale?.()<1&&count(changed)&&wideRoomActorProjection(world,actor)){
+      // A button can dirty a small native rectangle far from its shrunken location.
+      // Both projected footprints lie inside the old and current native bounds.
+      add(target,rectangle(actor,offset===0x194?0x150:0x140));
+    }
+  }
   function publish(renderer, vector) {
     const memory = nativeRuntimeMemoryFor(renderer); if (!memory) fail('renderer storage');
     const state = record(renderer, 0, 0xbc, rendererPointers, rendererBit);
@@ -78,7 +89,7 @@ export function createNativeWorldFramePublication(world) {
     const scratchRect = rectangle(stack, 0xc);
     try {
       const mode = world.global668e20, surface = state.fieldc;
-      virtual(surface, 0x20, mode, mode);
+      virtual(surface, 0x20, mode+(world.wideRoomActive?.()?WIDE_ROOM_WING:0), mode);
       for (let i = 0; i < vector.field4; i++) {
         let actor = entry(vector, i), s = actorRecord(actor);
         if (s.field140 !== s.field150 || s.field144 !== s.field154 || s.field148 !== s.field158 || s.field14c !== s.field15c)
@@ -94,20 +105,25 @@ export function createNativeWorldFramePublication(world) {
         const hasBuffer = state.field8;
         state.flag11 = 1; state.flag10 = 0;
         if (!nil(hasBuffer)) {
-          clear(current); add(current, virtual(state.field8, 0xc, scratchRect));
-          clear(background); add(background, virtual(state.field8, 0xc, scratchRect));
+          const fullBounds=()=>{
+            const bounds=virtual(state.field8,0xc,scratchRect);
+            if(world.wideRoomActive?.()){bounds.field0=-WIDE_ROOM_WING;bounds.field8=WIDE_ROOM_WIDTH-WIDE_ROOM_WING;}
+            return bounds;
+          };
+          clear(current);add(current,fullBounds());
+          clear(background);add(background,fullBounds());
         }
       } else {
         clear(background);
         for (let i = 0; i < vector.field4; i++) {
           let actor = entry(vector, i), s = actorRecord(actor);
           if (s.flag137 === 0 || s.flag136 === 0) continue;
-          append(current, region(actor, 0x194));
-          actor = entry(vector, i); append(current, region(actor, 0x160));
+          appendActorDamage(current, actor, 0x194);
+          actor = entry(vector, i); appendActorDamage(current, actor, 0x160);
           actor = entry(vector, i); s = actorRecord(actor);
           if (s.flag13d !== 0) {
-            append(background, region(actor, 0x194));
-            append(background, region(entry(vector, i), 0x160));
+            appendActorDamage(background, actor, 0x194);
+            appendActorDamage(background, entry(vector, i), 0x160);
           }
         }
       }
@@ -133,12 +149,12 @@ export function createNativeWorldFramePublication(world) {
         for (let i = 0; i < vector.field4; i++) {
           let actor = entry(vector, i);
           if (actorRecord(actor).flag137 === 0) continue;
-          append(pending, region(actor, 0x194));
-          append(pending, region(entry(vector, i), 0x160));
+          appendActorDamage(pending, actor, 0x194);
+          appendActorDamage(pending, entry(vector, i), 0x160);
           actor = entry(vector, i);
           if (actorRecord(actor).flag13d !== 0) {
-            append(background, region(actor, 0x194));
-            append(background, region(entry(vector, i), 0x160));
+            appendActorDamage(background, actor, 0x194);
+            appendActorDamage(background, entry(vector, i), 0x160);
           }
         }
       }

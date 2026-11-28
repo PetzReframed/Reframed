@@ -1,9 +1,10 @@
-// Only custom web origins use this worker. Its CSP allows Rehome requests
-// across origins while the game page keeps its own connection policy.
+// Only custom web origins use this worker: Rehome's requests, and a report's settings and Send when Online Options names
+// another report server (browser-report-server.js). Its CSP allows these requests across origins while the game page
+// keeps its own connection policy.
 export async function fetchRemoteRehome({origin,path,body},send=fetch){
  const url=new URL(origin);
  if(!['https:','http:'].includes(url.protocol)||url.origin!==origin||
-    !/^\/api\/rehoming\/(?:pets|name-rules|pets\/[a-f0-9]{24}\/(?:preview|claim|renew|adopted|release|withdraw))$/.test(path)){
+    !/^\/api\/(?:rehoming\/(?:pets|name-rules|pets\/[a-f0-9]{24}\/(?:preview|claim|renew|adopted|release|withdraw))|crash-reports)$/.test(path)){
   throw new Error('Invalid Rehome endpoint.');
  }
  const response=await send(origin+path,{

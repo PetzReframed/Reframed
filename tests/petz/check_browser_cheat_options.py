@@ -361,7 +361,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
         if grow:
             def reopen():
                 p=context.new_page();errs=[];p.on('pageerror',lambda e:errs.append(getattr(e,'stack',None) or str(e)))
-                p.goto(origin+('/?runtime=main' if runtime=='main' else '/'));p.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+                p.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));p.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
                 def p_poll(expression,arg=None,timeout=240):
                     until=time.monotonic()+timeout
                     while time.monotonic()<until:

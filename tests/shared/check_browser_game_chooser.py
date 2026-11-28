@@ -113,9 +113,9 @@ def watched(context):
     return page, problems
 
 
-def playing(context, origin, runtime):
-    """Petz 5 started by the shared helper at origin, playing and still advancing; the page is left open."""
-    page, errors, poll, tick = start(context, origin, runtime)
+def playing(context, origin, runtime, path='/petz/'):
+    """Petz 5 started by the shared helper at origin + path, playing and still advancing; the page is left open."""
+    page, errors, poll, tick = start(context, origin, runtime, path)
     before = tick()
     poll("at=>entryModule.applicationSession.snapshot().application.tick>=at", before + 20)
     assert not errors, errors
@@ -311,7 +311,7 @@ def no_bundle(browser, origin):
 def chooser_off(browser, origin, runtime, size):
     context = browser.new_context(**SIZES[size])
     try:
-        game, played = playing(context, origin, runtime)
+        game, played = playing(context, origin, runtime, '/')  # through the site root, which redirects to /petz/
         assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
         absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/sound-wave.js','/oddballz/shelf-sound.js','/oddballz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, absent.values())) == {(404, '{"error": "Not found"}')}, absent

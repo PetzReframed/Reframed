@@ -44,6 +44,18 @@ class CrashReportTests(unittest.TestCase):
             CrashReportStore(self.config, served_roots=[self.directory.parent])
         self.assertFalse(self.directory.exists())
 
+    def test_other_game_origins_are_exact_http_origins_and_none_by_default(self):
+        # PETZ_CRASH_REPORTS_ALLOWED_ORIGINS: game pages of other sites that may send reports here, read as Rehome's list is.
+        missing = Path(self.temp.name) / 'missing.env'
+        def origins(value):
+            return load_crash_report_config(missing, {'PETZ_CRASH_REPORTS_ALLOWED_ORIGINS': value}).allowed_origins
+        self.assertEqual(load_crash_report_config(missing, {}).allowed_origins, ())
+        self.assertEqual(origins(''), ())
+        self.assertEqual(origins('https://Game.Example:443, http://[::1]:8080, https://game.example'), ('https://game.example', 'http://[::1]:8080'))
+        for value in ('*', 'null', 'https://user@host', 'https://example/path', 'https://example?x', 'https://*.example', 'https://example:0', 'ftp://example'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                origins(value)
+
     def test_disabled_never_creates_directory(self):
         self.reject(404, self.make_store(enabled=False).save, self.report())
         self.assertFalse(self.directory.exists())

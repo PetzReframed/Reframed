@@ -28,7 +28,7 @@ try:
    print('bare',result['bare'],flush=True);read('probeAudio.close()');ctx.close()
    if result['bare']['state']!='suspended':raise AssertionError('Policy did not suspend bare AudioContext')
    ctx=browser.new_context();page=ctx.new_page();cdp=ctx.new_cdp_session(page);errors=[];console=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:console.append({'type':m.type,'text':m.text}))
-   page.goto(f'http://127.0.0.1:{server.server_port}/'+('?runtime=main' if args.runtime=='main' else ''));read("import('/petz/app.js').then(m=>{window.entryModule=m;return true;})")
+   page.goto(f'http://127.0.0.1:{server.server_port}/petz/'+('?runtime=main' if args.runtime=='main' else ''));read("import('/petz/app.js').then(m=>{window.entryModule=m;return true;})")
    snapshot='(()=>{const s=entryModule.applicationSession?.snapshot();return{phase:s?.phase,tick:s?.application?.tick,error:s?.error?.stack??String(s?.error??""),loading:s?.loading,application:s?.application??null,activation:navigator.userActivation.hasBeenActive};})()'
    state=read(snapshot);assert state['phase']=='awaiting-audio' and state['application'] is None and not state['activation'],state
    page.wait_for_timeout(1000);assert read(snapshot)==state,'native startup must remain gated';result['waiting']=state;page.screenshot(path=str(out/'waiting.png'))

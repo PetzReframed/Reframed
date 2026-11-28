@@ -41,7 +41,7 @@ async def check(origin, runtime, seconds):
     results=[]
     for warmth in ['cold','warm']:
      packets.clear();started=time.monotonic()
-     if warmth=='cold':await page.goto(origin+'/?runtime='+runtime,wait_until='domcontentloaded',timeout=60000)
+     if warmth=='cold':await page.goto(origin+'/petz/?runtime='+runtime,wait_until='domcontentloaded',timeout=60000)
      else:await page.reload(wait_until='domcontentloaded',timeout=60000)
      await page.evaluate("void import([...document.scripts].find(s=>s.type==='module'&&new URL(s.src).pathname.endsWith('/petz/app.js')).src).then(m=>window.loadingEntry=m)")
      state={}

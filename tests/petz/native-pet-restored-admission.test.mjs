@@ -17,3 +17,16 @@ test('native random range handles signed equal/reversed bounds without consuming
 test('canonical Family Room uses the original SurfaceMap floor for restored pet placement',()=>{
  const f=fixture(),map=f.alloc(32),rows=f.alloc(260),table=nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}).root;f.put(map,0x14,10);f.heap.writePointer(map,0x18,rows);f.put(rows,4,301);const area={field0:table,fieldc28:map};assert.equal(f.api.floor(area,table,{field0:10,field4:20}),301);assert.throws(()=>f.api.floor(area,{...table},{field0:10,field4:20}),/invokeUnknownNativeRestoredAreaVirtual/);
 });
+
+test('pet placement can select either wing and samples the current room edge horizon',()=>{
+ const f=fixture(),table=nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}).root;
+ const map=f.alloc(32),rows=f.alloc(128*4),area={field0:table,fieldc28:map};
+ f.put(map,0x14,8);f.heap.writePointer(map,0x18,rows);f.put(rows,0,320);f.put(rows,127*4,368);
+ f.put(f.shell,0x2ac,-171);f.put(f.shell,0x2b4,1195);
+ for(const [sample,expectedX,horizon] of [[0,-121,320],[1265,1144,368]]){
+  f.values.push(sample*4,0);
+  const point=f.api.haul({});
+  assert.equal(point.field0,expectedX);
+  assert.equal(f.api.floor(area,table,point),horizon);
+ }
+});

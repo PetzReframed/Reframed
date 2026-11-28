@@ -213,7 +213,7 @@ def run(browser, origin, runtime, order_box_after_snacks=False, upgrade_from=Non
     observed_hourly = set()
     inventory = lambda s: check_inventory(s, observed_hourly)
     try:
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):

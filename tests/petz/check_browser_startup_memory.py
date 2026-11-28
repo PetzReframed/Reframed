@@ -75,7 +75,7 @@ def main():
  profile=out/'profile';shutil.rmtree(profile,ignore_errors=True);process=None
  try:
   # Never the real GPU; a debugging port nobody connects to keeps a headless browser running.
-  process=subprocess.Popen([str(edge),'--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/'+('?runtime=main' if args.runtime=='main' else '')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+  process=subprocess.Popen([str(edge),'--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--window-size=390,844',f'--user-data-dir={profile}',f'http://127.0.0.1:{server.server_port}/petz/'+('?runtime=main' if args.runtime=='main' else '')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   until=time.monotonic()+240
   while 'at' not in began:
    assert time.monotonic()<until,'the game did not begin within 240 seconds'

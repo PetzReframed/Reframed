@@ -4,7 +4,7 @@ title: Licence
 
 ## Reframed
 
-Reframed’s own code, the code of Petz 5 Reframed and Oddballz Reframed, is licensed under the [MIT License](https://opensource.org/license/mit), Copyright (c) 2026 PetzReframed contributors. This does not relicense original game content, third-party components, user files or the project's documentation (the repository's `docs` folder).
+Reframed’s own code and documentation, the code of Petz 5 Reframed and Oddballz Reframed and the pages of the repository's `docs` folder, are licensed under the [MIT License](https://opensource.org/license/mit), Copyright (c) 2026 PetzReframed contributors. This does not relicense original game content, third-party components or user files.
 
 ## Original game and imported content
 

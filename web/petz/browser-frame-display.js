@@ -1,3 +1,4 @@
+import {projectWideRoomPlane} from './wide-room-geometry.js';
 // Presentation only. A native window display is a game-owned backing canvas:
 // native drawing, text readback and regression hashes use that backing. Each
 // animation frame copies backings written since the previous presentation to
@@ -67,7 +68,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  // Pose headers that came before their frame, and poses that came before their header (by pet key).
  const early=new Map(),waiting=new Map();
  const poseKey=pose=>pose.key??pose.pet+':'+pose.sequence;
- const placedPose=(pet,pose)=>({t:pose.t,x:pose.left+pet.dx,y:pose.top+pet.dy,width:pose.width,height:pose.height,pixels:pose.pixels,mask:pose.mask});
+ const placedPose=(pet,raw)=>{const pose=projectWideRoomPlane(raw,pet.projection,raw.t);return {t:pose.t,x:pose.left+pet.dx,y:pose.top+pet.dy,width:pose.width,height:pose.height,pixels:pose.pixels,mask:pose.mask};};
  // A new header with the pose added (the canvas and the GPU path compose a header they have not seen).
  function withPose(header,key,pose){
   let pets=null;

@@ -157,7 +157,7 @@ def run(browser, origin, runtime, prefix, capture_only=False):
     try:
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'), timeout=300000)
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'), timeout=300000)
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):

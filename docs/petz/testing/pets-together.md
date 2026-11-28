@@ -121,11 +121,7 @@ shared-helper bindings are verified (`tests/petz/native-pet-state-cat-fight-init
 - **Circling.** `tests/petz/native-goal-circle-together.test.mjs`, `tests/petz/native-plan-circle-together.test.mjs`,
   `tests/petz/test_native_circle_together.py`; `tests/petz/native-goal-circle-together-owned-original.test.mjs`
   (owned): reciprocal Goal 16 and Plan 17 and ordered progress from phase 1 to phase 5 with action 471 for both
-  owners. `tests/petz/compare_browser_circle_texture.py` compares frozen source variants of the circle texture
-  adapter in ABBA order with a male cat admitted, converted fonts, native rendering and a controlled platform
-  clock; each measured window holds 100 writable pet updates and 7,300 circle preparations, and all four arms
-  must match in pixels, random draws, actor census, publications and final owners. Results and limits are under
-  [circle texture adapter reuse](../engine/rendering.md#circle-texture-adapter-reuse).
+  owners.
 - **Secondary restart.** `tests/petz/native-secondary-restart-shared.test.mjs` covers the shared secondary and
   layered restart.
 - **Pre-stalk and pouncing contact.** Pet +6ec and State 30 (`tests/petz/native-pet-state-pre-stalking.test.mjs`);

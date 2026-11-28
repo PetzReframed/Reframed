@@ -63,10 +63,11 @@ def checked(page, id):
     return control(page, id).get_attribute('aria-checked') == 'true'
 
 
-def start(context, origin, runtime):
+def start(context, origin, runtime, path='/petz/'):
+    # path: Petz 5's page, or '/' for a check of the site root's redirect (tests/shared/check_browser_game_chooser.py).
     page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-    page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+    page.goto(origin + path + ('?runtime=main' if runtime == 'main' else ''))
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
     def poll(expression, arg=None, timeout=240):

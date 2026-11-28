@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Petz has widescreen playrooms with more space on both sides for pets and toys. Scenery fills large windows while pets, loose toys, the Toy Case and menus keep their Classic size. Switch layouts in General Options. Computers start in widescreen and phones start in Classic."
+    },
+    {
       "type": "fix",
       "message": "Returning a pet to the Toy Case clears its name from the door in Desktop mode and in rooms."
     },
@@ -15,6 +19,14 @@
     {
       "type": "add",
       "message": "File > Local Files shows how much space your files take, the browser's estimate for the whole game site, and whether the browser keeps your saved data. You can ask the browser again from there, and the window reminds you to keep a copy with File > Backup... when storage is private or nearly full."
+    },
+    {
+      "type": "add",
+      "message": "Options > Online Options has a Crash and bug reports section: turn sending reports off, or choose the server they go to. The installed Petz 5 game can now send crash and bug reports too, to the Reframed site unless you choose another server."
+    },
+    {
+      "type": "fix",
+      "message": "Help > Report a Bug... shows its opening line again, which says what the report includes besides your answers."
     }
   ]
 }

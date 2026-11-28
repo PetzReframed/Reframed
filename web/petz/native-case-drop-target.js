@@ -1,3 +1,4 @@
+import {wideRoomActorProjection,wideRoomProjectPoint,wideRoomUnprojectPoint} from './wide-room-actor-projection.js';
 import {isNativeFrameActorTable} from './native-world-frame-actor-drawing.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -30,8 +31,14 @@ export function createNativeCaseDropTarget(world,childVirtual){
  function areaCast(host){const heap=nativeRuntimeMemoryFor(host);if(heap&&heap.bytes(host).byteOffset-heap.bytes(heap.owner(host)).byteOffset===0x3430)return call('castNativeHost',createNativeActorStorage(heap,heap.owner(host)),host,'Area');return castNativeStartupArea(host,world);}
  function accept(actor,target){const heap=nativeRuntimeMemoryFor(actor);if(!heap)throw Error('Native Case drop requires shared actor.');const raw=heap.registerStackStorage(new Uint8Array(8)),point=createNativeHeapRecordViews(heap,raw).record(0,8),s=actor.execution,mouse=shell=>({get field0(){return shell.field2f8;},get field4(){return shell.field2fc;}}),rect={};for(const n of[0,4,8,12])Object.defineProperty(rect,'field'+n.toString(16),{get:()=>s['field'+(0x3de8+n).toString(16)]});
   const done=r=>{heap.releaseStackStorage(raw);return r;};
-  try{const returned=child(target,target.execution.field0,0x34,point);let hit=inside(returned,child(actor,s.field0,0x28));if(!hit){const shell=call('getShlGlobals');hit=inside(mouse(shell),child(actor,s.field0,0x28));}if(!hit)return done(0);
-   if((low(child(target,target.execution.field0,0x144))||nativeCasePutsAwayLoosePart(target.execution,world))&&!nativeCaseRefusesToy(target.execution)&&!low(child(target,target.execution.field0,0x210))){ /*port fix: the crab is not caseable; deviation: loose Eggs and Xmas decorations go in (native-case-host-add.js)*/const next=child(target,target.execution.field0,0x34,point);if(inside(next,rect)||inside(mouse(call('getShlGlobals')),rect))return done(2);}
+  function targetCenter(){
+   const native=child(target,target.execution.field0,0x34,point);
+   if(!(world.wideRoomForegroundScale?.()<1))return native;
+   const scene=wideRoomProjectPoint(wideRoomActorProjection(world,target),coordinate(native,0),coordinate(native,4));
+   return wideRoomUnprojectPoint(wideRoomActorProjection(world,actor),scene.x,scene.y);
+  }
+  try{const returned=targetCenter();let hit=inside(returned,child(actor,s.field0,0x28));if(!hit){const shell=call('getShlGlobals');hit=inside(mouse(shell),child(actor,s.field0,0x28));}if(!hit)return done(0);
+   if((low(child(target,target.execution.field0,0x144))||nativeCasePutsAwayLoosePart(target.execution,world))&&!nativeCaseRefusesToy(target.execution)&&!low(child(target,target.execution.field0,0x210))){ /*port fix: the crab is not caseable; deviation: loose Eggs and Xmas decorations go in (native-case-host-add.js)*/const next=targetCenter();if(inside(next,rect)||inside(mouse(call('getShlGlobals')),rect))return done(2);}
    const host=s.field3b64;if(nil(host))return done(0);const area=areaCast(host);return done(nil(area)?0:1);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }

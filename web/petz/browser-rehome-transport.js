@@ -1,14 +1,16 @@
-// Pin each operation to its selected origin, including release and rollback.
-export function createRehomeTransport({fetch,origin,desktop,worker=()=>new Worker(new URL('./browser-rehome-network-worker.js',import.meta.url),{type:'module'})}){
+// Pin each operation to its selected origin, including release and rollback. Rehome's requests take the defaults; a
+// report sent to another server (browser-report-server.js) takes its own desktop selection and header
+// (desktop/src/reports.rs), so the two services keep separate servers.
+export function createRehomeTransport({fetch,origin,desktop,select='/__desktop/rehoming/origin',header='X-Reframed-Rehome-Origin',worker=()=>new Worker(new URL('./browser-rehome-network-worker.js',import.meta.url),{type:'module'})}){
  let selected=null,desktopRequests=Promise.resolve();
  async function desktopRequest(server,path,options){
   if(selected!==server){
-   const result=await fetch('/__desktop/rehoming/origin',{method:'POST',credentials:'same-origin',redirect:'error',
+   const result=await fetch(select,{method:'POST',credentials:'same-origin',redirect:'error',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:server})});
    if(!result.ok)throw Error('Could not select the Rehome server.');
    selected=server;
   }
-  return fetch(path,{...options,headers:{...options.headers,'X-Reframed-Rehome-Origin':server}});
+  return fetch(path,{...options,headers:{...options.headers,[header]:server}});
  }
  return async function request(server,path,options={}){
   if(!desktop&&(!server||server===origin))return fetch(path,options);

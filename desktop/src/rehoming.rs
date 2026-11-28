@@ -16,10 +16,17 @@ const MAX_RESPONSE: usize = 16 * 1024 * 1024;
 static CLIENT: OnceLock<Result<reqwest::Client, reqwest::Error>> = OnceLock::new();
 const SELECTION: &str = "x-reframed-rehome-origin";
 
+// The local game origin and the origin the page selected. Rehome and the reports (reports.rs) each keep their own.
 #[derive(Clone)]
-struct Settings {
+pub(crate) struct Settings {
     local: String,
     selected: Arc<RwLock<String>>,
+}
+
+impl Settings {
+    pub(crate) fn new(local: &str) -> Self {
+        Self { local: local.to_owned(), selected: Arc::new(RwLock::new(SITE.to_owned())) }
+    }
 }
 
 fn selected_origin(input: &str, local: &str) -> Option<String> {
@@ -34,7 +41,7 @@ fn selected_origin(input: &str, local: &str) -> Option<String> {
 }
 
 pub fn serve(router: Router, origin: &str) -> Router {
-    let state = Settings { local: origin.to_owned(), selected: Arc::new(RwLock::new(SITE.to_owned())) };
+    let state = Settings::new(origin);
     let routes = Router::new().route("/api/rehoming/{*path}", any(forward))
         .route("/__desktop/rehoming/origin", post(select)).with_state(state);
     router.merge(routes)
@@ -76,7 +83,7 @@ fn json_request(headers: &HeaderMap) -> bool {
         .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"))
 }
 
-async fn select(State(settings): State<Settings>, request: Request) -> Response {
+pub(crate) async fn select(State(settings): State<Settings>, request: Request) -> Response {
     #[derive(serde::Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Selection { origin: String }
@@ -100,16 +107,24 @@ async fn read_body(body: Body, limit: usize) -> Result<axum::body::Bytes, Respon
 }
 
 async fn forward(State(settings): State<Settings>, request: Request) -> Response {
+    let limit = body_limit(request.method(), request.uri().path());
+    relay(&settings, request, limit, SELECTION, MAX_RESPONSE).await
+}
+
+// One request of the game page to the selected origin, with the same rules for Rehome and the reports: limit is the
+// most body bytes its route takes (None: no such route), pin names the request header that must repeat the selected
+// origin, max_response bounds the answer.
+pub(crate) async fn relay(settings: &Settings, request: Request, limit: Option<usize>, pin: &str, max_response: usize) -> Response {
     let path = request.uri().path().to_owned();
     let method = request.method().clone();
-    let Some(limit) = body_limit(&method, &path).filter(|_| request.uri().query().is_none()) else {
+    let Some(limit) = limit.filter(|_| request.uri().query().is_none()) else {
         return failure(StatusCode::NOT_FOUND, "Not found");
     };
     if !local_request(&settings.local, &method, request.headers()) {
         return failure(StatusCode::FORBIDDEN, "Use the game page");
     }
     let selected = settings.selected.read().unwrap_or_else(|err| err.into_inner()).clone();
-    let expected = request.headers().get_all(SELECTION);
+    let expected = request.headers().get_all(pin);
     if expected.iter().count() != 1 || !expected.iter().any(|v| v.as_bytes() == selected.as_bytes()) {
         return failure(StatusCode::CONFLICT, "origin-changed");
     }
@@ -134,7 +149,7 @@ async fn forward(State(settings): State<Settings>, request: Request) -> Response
     let mut bytes = Vec::new();
     loop {
         match answer.chunk().await {
-            Ok(Some(chunk)) if chunk.len() <= MAX_RESPONSE - bytes.len() => bytes.extend_from_slice(&chunk),
+            Ok(Some(chunk)) if chunk.len() <= max_response - bytes.len() => bytes.extend_from_slice(&chunk),
             Ok(None) => break,
             _ => return failure(StatusCode::BAD_GATEWAY, "network"),
         }

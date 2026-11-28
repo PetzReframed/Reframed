@@ -799,6 +799,14 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/desktop-screen-saver.js": ("petz/desktop-screen-saver.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-input-region.js": ("petz/browser-desktop-input-region.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-pixels.js": ("petz/browser-desktop-pixels.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-room-recovery.js": ("petz/native-wide-room-recovery.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-room-actor-drawing.js": ("petz/native-wide-room-actor-drawing.js", "text/javascript; charset=utf-8"),
+          "/petz/wide-room-actor-projection.js": ("petz/wide-room-actor-projection.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-room-fixture.js": ("petz/native-wide-room-fixture.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-room-input.js": ("petz/native-wide-room-input.js", "text/javascript; charset=utf-8"),
+          "/petz/wide-room-geometry.js": ("petz/wide-room-geometry.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-room.js": ("petz/native-wide-room.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-wide-room.js": ("petz/browser-wide-room.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-scene.js": ("petz/browser-desktop-scene.js", "text/javascript; charset=utf-8"),
           "/petz/desktop-screen-saver-host.js": ("petz/desktop-screen-saver-host.js", "text/javascript; charset=utf-8"),
           "/petz/desktop-screen-saver-page.js": ("petz/desktop-screen-saver-page.js", "text/javascript; charset=utf-8"),
@@ -1565,6 +1573,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-recovered-error-report.js": ("petz/browser-recovered-error-report.js", "text/javascript; charset=utf-8"),
           "/petz/browser-crash-attachments.js": ("petz/browser-crash-attachments.js", "text/javascript; charset=utf-8"),
           "/petz/browser-bug-report-dialog.js": ("petz/browser-bug-report-dialog.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-report-server.js": ("petz/browser-report-server.js", "text/javascript; charset=utf-8"),
           "/petz/native-case-null-watch.js":("petz/native-case-null-watch.js", "text/javascript; charset=utf-8"),
           "/petz/native-editor-timer.js": ("petz/native-editor-timer.js", "text/javascript; charset=utf-8"),
           "/petz/native-pirate-flag.js": ("petz/native-pirate-flag.js", "text/javascript; charset=utf-8"),
@@ -2236,14 +2245,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
     # PETZ_VOICE_ENGINE_DIR, else voice_root, and none at all for a prepared runtime, which does not contain them.
+    from server.petz.runtime_assets import RuntimeAssets, WIDESCREEN_FILES, WIDESCREEN_SOURCE
     if (store is None) == (prepared_runtime is None):
         raise ValueError('Supply either imported source assets or a prepared runtime')
+    widescreen_art = WIDESCREEN_SOURCE
     if prepared_runtime is not None:
-        from server.petz.runtime_assets import RuntimeAssets
         if not isinstance(prepared_runtime, RuntimeAssets):
             raise TypeError('Expected validated RuntimeAssets')
         if application_bundle_root is not None:
             raise ValueError('Prepared runtime owns its application bundle path')
+        widescreen_art = prepared_runtime.root / 'widescreen'
         application_bundle_root = prepared_runtime.application_bundle_root
         help_packet = prepared_runtime.help_packet
         voice_root = prepared_runtime.voice_root
@@ -2396,15 +2407,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     status = 304
             self.send_response(status)
             self.send_header("Content-Type", content_type)
-            if rehoming.config.enabled and rehoming.config.allowed_origins and self.rehome_cors_route():
+            cors = self.cors_answer()
+            if cors is not None:
+                route, origin = cors
                 vary = ', '.join(filter(None, (vary, 'Origin')))
                 if self.command == 'OPTIONS':
                     vary += ', Access-Control-Request-Method, Access-Control-Request-Headers'
-                origin = self.rehome_cors_origin()
                 if origin and (self.command != 'OPTIONS' or status == 204):
                     self.send_header('Access-Control-Allow-Origin', origin)
                     if self.command == 'OPTIONS':
-                        self.send_header('Access-Control-Allow-Methods', self.rehome_cors_route())
+                        self.send_header('Access-Control-Allow-Methods', route)
                         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
             if content_encoding is not None:
                 self.send_header("Content-Encoding", content_encoding)
@@ -2435,9 +2447,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                              + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             # Only this origin may ask for the microphone (voice commands, off by default).
             self.send_header("Permissions-Policy", "microphone=(self)")
-            self.end_headers()
-            if status not in (204, 304):
-                self.wfile.write(body)
+            try:
+                self.end_headers()
+                if status not in (204, 304):
+                    self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                # A room change can cancel a background download while it is being sent.
+                self.close_connection = True
 
         def send_json(self, status: int, payload: dict) -> None:
             self.send_data(status, json.dumps(payload).encode(), "application/json")
@@ -2564,7 +2580,12 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 if len(origins) != 1 or len(hosts) != 1:
                     raise ReportRejected(403, 'Use the game page to send a report')
                 origin = urlsplit(origins[0])
-                if (origin.scheme not in ('http', 'https') or origin.netloc.lower() != hosts[0].lower()
+                # This server's own page, or a game page of an origin it lists (PETZ_CRASH_REPORTS_ALLOWED_ORIGINS). The
+                # desktop game's forwarder (desktop/src/reports.rs) names this server's origin, as its Rehome one does.
+                # A report keeps the build it was made by: another deployment or a desktop release has its own, and the
+                # stored file adds this server's (Server build).
+                if not self.report_cors_origin() and (
+                        origin.scheme not in ('http', 'https') or origin.netloc.lower() != hosts[0].lower()
                         or origin.username or origin.password or origin.path or origin.query or origin.fragment
                         or self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin')):
                     raise ReportRejected(403, 'Use the game page to send a report')
@@ -2603,11 +2624,35 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     and 'Authorization' not in self.headers and 'Cookie' not in self.headers):
                 return next((origin for origin in rehoming.config.allowed_origins if origin == origins[0]), None)
 
+        def report_cors_route(self):
+            # Reports from a page of another origin: their server's settings (GET) and Send (POST), on one address.
+            method = self.headers.get('Access-Control-Request-Method') if self.command == 'OPTIONS' else self.command
+            return method if method in ('GET', 'POST') and self.path == '/api/crash-reports' else None
+
+        def report_cors_origin(self):
+            origins = self.headers.get_all('Origin', [])
+            if (len(origins) == 1 and self.report_cors_route()
+                    and 'Authorization' not in self.headers and 'Cookie' not in self.headers):
+                return next((origin for origin in reports.config.allowed_origins if origin == origins[0]), None)
+
+        def cors_answer(self):
+            """(method, origin) of a request a page of another origin may make here, Rehome's or a report's, with origin
+            None when that page's origin is not listed; None for every other request."""
+            if rehoming.config.enabled and rehoming.config.allowed_origins and self.rehome_cors_route():
+                return self.rehome_cors_route(), self.rehome_cors_origin()
+            if reports.config.enabled and reports.config.allowed_origins and self.report_cors_route():
+                return self.report_cors_route(), self.report_cors_origin()
+            return None
+
         def do_OPTIONS(self):
-            if not rehoming.config.enabled or not self.rehome_cors_route():
+            if rehoming.config.enabled and self.rehome_cors_route():
+                allowed = self.rehome_cors_origin
+            elif reports.config.enabled and self.report_cors_route():
+                allowed = self.report_cors_origin
+            else:
                 return self.send_json(404, {'error': 'Not found'})
             requested = ','.join(self.headers.get_all('Access-Control-Request-Headers', [])).strip()
-            if (not self.rehome_cors_origin() or len(self.headers.get_all('Access-Control-Request-Method', [])) != 1
+            if (not allowed() or len(self.headers.get_all('Access-Control-Request-Method', [])) != 1
                     or requested and requested.lower() != 'content-type'):
                 return self.send_json(403, {'error': 'Use the game page'})
             self.send_data(204, b'', 'text/plain')
@@ -2683,7 +2728,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 # used without the deployment wrapper, never enter research
                 # handlers that require an imported source AssetStore.
                 public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                    '/api/voice-engine', '/api/voice-vocabulary'} or re.fullmatch(
+                    '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports'} or re.fullmatch(
                     r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin'
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
@@ -2713,8 +2758,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         return
                     self.send_data(200, path.read_bytes(), "text/markdown; charset=utf-8")
                 elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|jxl))", parsed.path, re.I):
-                    # Port addition: pictures of the editable Intro pages (web/content/intro-page-<n>.md).
-                    path = listed_file(content_images, image.group(1))
+                    filename = image.group(1)
+                    path = listed_file(widescreen_art if filename in WIDESCREEN_FILES else content_images, filename)
                     if path is None:
                         self.send_json(404, {"error": "Image not found"})
                         return
@@ -2775,6 +2820,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         self.send_json(error.status, {'error': str(error)})
                     except OSError:
                         self.send_json(503, {'error': 'Rehomed pet storage is unavailable'})
+                elif parsed.path == "/api/crash-reports":
+                    # What this server takes in a report, as its runtime configuration's crashReports says it, for a game
+                    # that sends its reports here from elsewhere: the desktop game, a page of another origin
+                    # (web/petz/browser-report-server.js). 404 while reporting is off.
+                    if parsed.query:
+                        self.send_json(400, {'error': 'Crash reports do not accept query parameters'})
+                    elif 'crashReports' in runtime_config:
+                        self.send_json(200, runtime_config['crashReports'])
+                    else:
+                        self.send_json(404, {'error': 'Crash reporting is disabled'})
                 elif parsed.path == "/api/health":
                     self.send_json(200, {"status": "ok", "mode": "native-browser"})
                 elif parsed.path == "/api/voice-vocabulary":

@@ -46,7 +46,7 @@ def run(browser,origin,runtime):
       if button.count() and button.is_enabled():intro.append(identity);button.click();break
     page.wait_for_timeout(100)
    raise AssertionError({'stage':label,'timeout':page.evaluate('()=>entryModule.applicationSession.snapshot()')})
-  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+  page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   for name in NAMES:
    page.locator('input[type=file]').set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':original})
    page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000);page.evaluate("()=>{for(const n of document.querySelectorAll('[role=status]'))n.textContent='';}")

@@ -1,3 +1,4 @@
+import {wideRoomActorProjection,wideRoomProjectPoint} from './wide-room-actor-projection.js';
 import {createNativeAlpoPhysics} from './native-alpo-physics.js';
 import {createNativeAdoptionStarterToyInitialization} from './native-adoption-starter-toy-initialization.js';
 import {createNativeAlpoDropTargets} from './native-alpo-drop-targets.js';
@@ -189,7 +190,7 @@ export function createNativeCasePhases(world,updateScenePhase){
      else use('setNativeCaseArea4ceb10',(manager,name)=>createNativeOberonInitialization(world).request(manager,name),world.global66a810,Uint8Array.from([...'Adoption Center'].map(c=>c.charCodeAt(0)).concat(0))); //0x63ac10
      sound(actor,s.field0,0x7c);
     }else if(i===2)notice(0x68,5);
-    else if(i===3||i===4){const offset=i===3?0x3ca8:0x3cb8,second=read(offset),first=read(offset+4);call('switchNativeCaseScene4cec20',world.global66a810,first,second);sound(actor,s.field0,i===3?0xb8:0xcc);}
+    else if(i===3||i===4){const offset=i===3?0x3ca8:0x3cb8,second=read(offset),first=read(offset+4);const anchor=wideRoomProjectPoint(wideRoomActorProjection(world,actor),first,second);call('switchNativeCaseScene4cec20',world.global66a810,Math.round(anchor.x),Math.round(anchor.y));sound(actor,s.field0,i===3?0xb8:0xcc);}
     else if(i===5){
      createNativeCaseSize(world).size(actor,s.field3c60===0?1:0);
      const random=call('nextRandom')>>2;

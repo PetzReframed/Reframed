@@ -185,7 +185,7 @@ def phases(browser, origin, runtime):
     context, page, errors = open_page(browser, origin, runtime)
     try:
         capture = None
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         if browser.headed:
             page.bring_to_front()
@@ -294,7 +294,7 @@ def phases(browser, origin, runtime):
 def hidden(browser, origin, runtime):
     context, page, errors = open_page(browser, origin, runtime)
     try:
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         trace = trace_late_loading(page) if runtime == 'main' else None
         traced_from = page.evaluate('performance.now()') if trace else None
@@ -318,7 +318,7 @@ def hidden(browser, origin, runtime):
 def error_building(browser, origin, runtime):
     context, page, errors = open_page(browser, origin, runtime, init='window.failOnBuilding=true;')
     try:
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.wait_for_function("()=>entryModule.applicationSession.snapshot().phase==='failed'", timeout=400000)
         states = page.evaluate('loadingStates'); at = next(i for i, s in enumerate(states) if (s['text'] or '').startswith('Building '))
@@ -339,7 +339,7 @@ def error_loading(browser, origin, runtime):
         route.continue_()
     try:
         context.route(lambda url: '/native-application/' in url and not url.endswith('manifest.json'), abort)
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.wait_for_function("()=>entryModule.applicationSession.snapshot().phase==='failed'", timeout=200000)
         states = page.evaluate('loadingStates')

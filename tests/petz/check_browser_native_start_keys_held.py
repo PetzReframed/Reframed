@@ -20,7 +20,7 @@ def run(browser, origin, runtime):
     page = browser.new_page(viewport={'width': 1200, 'height': 900}); errors = []
     try:
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.mouse.click(600, 450); page.keyboard.down('Control'); page.keyboard.down('Shift')
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         until = time.monotonic() + 240

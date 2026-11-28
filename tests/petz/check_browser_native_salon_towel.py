@@ -233,7 +233,7 @@ def activated_start(context, origin, runtime):
     console = []
     page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
     page.on('console', lambda message: console.append(message.text) if message.type == 'error' else None)
-    page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+    page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     # app.js publishes its session only after its own awaited loads: until then it is null, and it stays null when
     # the bootstrap failed (app.js then leaves its status line as an alert and logs the error).

@@ -113,7 +113,7 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
    poll("(R,C,G,name)=>C.inspectFamily(R).actors.some(a=>a.name===name&&!a.preview)",pet_name,where='native')
   def reload():
    page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");start()
-  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+  page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   page.locator('input[type=file]').set_input_files(str(source))
   page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
   start();assert ('worker' if application_worker(page) else 'main')==runtime

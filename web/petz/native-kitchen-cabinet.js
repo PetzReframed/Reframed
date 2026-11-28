@@ -1,3 +1,4 @@
+import {drawWideRoomChild} from './native-wide-room-actor-drawing.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoConstruction} from './native-alpo-construction.js';
@@ -251,7 +252,7 @@ export function createNativeKitchenCabinet(world){
  function draw(actor,clip,bounds,destination,flags){actor=view(actor);const s=actor.execution;return withVector(actor,vector=>{
   if(s.field353c!==2)return;
   use('drawNativeKitchenCabinetAlpo4ac7e0',(...a)=>createNativeToyDrawing(world).drawAlpo(...a),actor,clip,bounds,destination,flags); //AlpoSprite::Draw 4ac7e0
-  list(actor,TOYZ_MATCH,vector,rows=>{for(let i=0;i<s.field3c98;i++){const toy=rows(i);if(nil(toy))continue;const spans=doorSpans(actor,toy);if(spans)drawBehindDoor(spans,destination,()=>child(toy,0x2d4,destination));else child(toy,0x2d4,destination);}});
+  list(actor,TOYZ_MATCH,vector,rows=>{for(let i=0;i<s.field3c98;i++){const toy=rows(i);if(nil(toy))continue;const spans=doorSpans(actor,toy);const paint=()=>world.wideRoomForegroundScale?.()<1?drawWideRoomChild(world,toy,destination,drawRect(toy),()=>child(toy,0x2d4,destination)):child(toy,0x2d4,destination);if(spans)drawBehindDoor(spans,destination,paint);else paint();}});
  });}
  // Original-game fix: the y,x0,x1 spans of a stored toy's draw rect on the door side of DOOR_EDGES, or null.
  function doorSpans(actor,toy){const e=DOOR_EDGES[actor.execution.field3cc0];if(!e)return null;const c=drawRect(actor),t=drawRect(toy),out=[];let y=(c.field4+e[1])|0;

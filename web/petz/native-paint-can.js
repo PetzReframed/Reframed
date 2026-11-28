@@ -1,3 +1,4 @@
+import {projectWideRoomPopupPoint} from './native-wide-room-input.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativePaintActorView} from './native-paint-lifecycle.js';
@@ -38,7 +39,7 @@ export function createNativePaintCan(world,virtual){
   const row=h.bytes(raw,32,44),d=new DataView(row.buffer,row.byteOffset,row.length);row.fill(0);const insert=world.insertMenuItemA;if(typeof insert!=='function')fail('insertMenuItemA');
   for(let i=0;i<14;i++){for(const[o,n]of[[0,44],[4,0x13],[8,0x100],[12,0],[16,100+i],[20,0],[24,0],[28,0],[32,0],[36,0],[40,0]])d.setUint32(o,n,true);insert.call(world,menu,i,1,row);}
   const actor=h.readPointer(raw,0),point=views.record(4,8);point.field0=(v(actor,0x28).field8-3)|0;const bottomRect=v(actor,0x28),topRect=v(actor,0x28),bottom=bottomRect.fieldc,top=topRect.field4;point.field4=Math.trunc(((bottom+top)|0)/2);
-  call('clientToScreen',call('getShlGlobals').field540,h.bytes(raw,4,8));const x=point.field0,y=point.field4;views.record(12,4).field0=9;const position=call('getShlGlobals');position.field504=x;position.field508=y;call('getShlGlobals').flag50c=0;call('getShlGlobals').field510=actor;h.writePointer(raw,16,call('getShlGlobals').field75c);
+  call('clientToScreen',call('getShlGlobals').field540,projectWideRoomPopupPoint(world,actor,h.bytes(raw,4,8)));const x=point.field0,y=point.field4;views.record(12,4).field0=9;const position=call('getShlGlobals');position.field504=x;position.field508=y;call('getShlGlobals').flag50c=0;call('getShlGlobals').field510=actor;h.writePointer(raw,16,call('getShlGlobals').field75c);
   return use('queueNativeAreaNotice',(app,r)=>createNativeApplicationNotice(world).queue(app,r),world.global6587e0,h.bytes(raw,12,20));
  });}
  function initializeHost(a){return createNativeHostInitialization(a,world).init(a.execution.field3430,2,0,0);}
