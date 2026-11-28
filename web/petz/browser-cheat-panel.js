@@ -1,7 +1,7 @@
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {classicTabs} from '../shared/browser-classic-dialog-style.js';
 import {BROWSER_PET_LIMIT_CONTROL,BROWSER_PET_LIMIT_DEFAULT_CAP} from '../shared/browser-pet-limit-setting.js';
-import {browserCheatControlKey} from './browser-cheat-options.js';
+import {browserCheatControlKey,browserCheatWords} from './browser-cheat-options.js';
 import {browserCheatConfirm} from './browser-cheat-confirm.js';
 import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
 import {buildBrowserCheatRoomItemSection} from './browser-cheat-room-items-panel.js';
@@ -13,8 +13,13 @@ import {buildBrowserCheatRoomItemSection} from './browser-cheat-room-items-panel
 // window keeps one line, Save Petz's. The caption's X and Escape close it.
 const NEEDS=['energy','fullness','fatness','sickness','catnip','fleas','breeding','neglect'];
 const STEPS=[[3600,'hour1'],[21600,'hour6'],[43200,'hour12'],[86400,'day1']];
-export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n=cheats.i18n??createBrowserI18n()}){
+export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats:service,i18n=service.i18n??createBrowserI18n()}){
  const {t}=i18n;
+ // What the game says (browser-cheat-options.js) is said in this window's words: a result or a reason by its record,
+ // and a refusal, which arrives as an error, before the error line shows it; a sentence without a record as it is.
+ const words=(object,field)=>browserCheatWords(object,field,i18n);
+ const ask=name=>async(...args)=>{try{return await service[name](...args);}catch(error){throw error?.said?.message?Error(words(error,'message'),{cause:error}):error;}};
+ const cheats={...service,snapshot:ask('snapshot'),apply:ask('apply')};
  const control=action=>cheats.control?.(browserCheatControlKey(action))??{hidden:false,allowed:true};
  const add=(parent,element)=>{parent.appendChild(element);return element;};
  const act=(parent,label,action,handler,allowed)=>{const gate=control(action),b=button(p,label,handler,()=>gate.allowed&&allowed());if(gate.hidden){b.hidden=true;return b;}return add(parent,b);};
@@ -54,7 +59,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  const hostSection=buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive,visible:()=>!panels.rooms.hidden,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state),refresh:()=>refresh()});
  const itemSection=buildBrowserCheatRoomItemSection(p,{node,button,enabled,isActive,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state)});
  function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
-  for(const [kind,{select,note}]of Object.entries(roomFields)){const value=room?.[kind];options(select,(value?.choices??[]).map(choice=>[choice.value,t('cheats.'+kind+'.'+choice.value)]),false);select.value=value?.mode??'';for(const option of select.children)option.disabled=value?.enabled===false&&option.value!=='natural';note.textContent=value?.reason??(kind==='weather'&&value?.active?t('cheats.weather.current',{weather:t('cheats.weather.'+value.active)}):'');}
+  for(const [kind,{select,note}]of Object.entries(roomFields)){const value=room?.[kind];options(select,(value?.choices??[]).map(choice=>[choice.value,t('cheats.'+kind+'.'+choice.value)]),false);select.value=value?.mode??'';for(const option of select.children)option.disabled=value?.enabled===false&&option.value!=='natural';note.textContent=words(value,'reason')??(kind==='weather'&&value?.active?t('cheats.weather.current',{weather:t('cheats.weather.'+value.active)}):'');}
   hostSection.show();itemSection.show();
  }
  const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
@@ -115,7 +120,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   if(row?.needs)details.textContent=t('cheats.detailsWithNeeds',{details:details.textContent,needs:NEEDS.map((name,i)=>t('cheats.needValue',{need:t('cheats.need.'+name),value:row.needs[i]})).join(t('list.separator'))});
   const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?t('cheats.notPregnant'):time?t('cheats.pregnancyProgress',{elapsed:Math.floor(time.elapsedSeconds/3600),due:time.dueSeconds/3600}):row.pregnant?t('cheats.incompletePregnancy'):'';
  }
- const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();showRoom();const counts=(label,value)=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)?t('cheats.inventoryCount',{label,available:value.available,total:value.total}):'';inventorySummary.textContent=counts(t('cheats.tab.toys'),state.inventory?.toys);roomAccessSummary.textContent=counts(t('cheats.travelRooms'),state.inventory?.rooms);if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)roomAccessSummary.textContent+=t('cheats.allRooms');if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=state.inventory.reason;summary.textContent=state.message||(state.ready?t('cheats.summary'):state.reason||t('cheats.unavailable'));
+ const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();showRoom();const counts=(label,value)=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)?t('cheats.inventoryCount',{label,available:value.available,total:value.total}):'';inventorySummary.textContent=counts(t('cheats.tab.toys'),state.inventory?.toys);roomAccessSummary.textContent=counts(t('cheats.travelRooms'),state.inventory?.rooms);if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)roomAccessSummary.textContent+=t('cheats.allRooms');if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=words(state.inventory,'reason');summary.textContent=words(state,'message')||(state.ready?t('cheats.summary'):words(state,'reason')||t('cheats.unavailable'));
   const rows=[...(state.pets??[]),...(state.awayPets??[])];options(pet,[['',rows.length?t('cheats.choosePet'):t('cheats.noPets')],...rows.map(row=>[row.id,row.away?t('cheats.petInCase',{name:row.name}):row.name])],false);pet.value=rows.some(row=>String(row.id)===previous)?previous:'';
   if(gone)options(gone,state.leftPets?.length?state.leftPets.map(row=>[row.id,t(row.kind==='returned'?'cheats.leftReturned':'cheats.leftRunaway',{name:row.name})]):[['',t('cheats.noLeftPets')]]);refill();
  };

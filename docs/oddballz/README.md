@@ -12,7 +12,7 @@ For test coverage, see the [game chooser and page](testing/page-and-chooser.md),
 | [Oddballz: formats and the bundle](formats-and-bundle.md) | Oddballz file formats, their relationship to Petz 5 formats and the bundle the browser loads. |
 | [Oddballz: the page and what it stores](page-and-storage.md) | Game selection, dialogs, the Welcome page, Local Files, backups, persistent storage and browser support. |
 | [Oddballz: the playpen and the creature](playpen-and-creature-drawing.md) | How the game draws the playpen and its creatures, and how scripts animate them. |
-| [Oddballz: hatching, hands and behaviour](creature-behaviour.md) | Hatching, hand interactions, creature responses from the original program, transformation coats and natural play. |
+| [Oddballz: hatching, hands and behaviour](creature-behaviour.md) | Hatching, hand interactions, creature responses from the original program, the creatures' food preferences, transformation coats and natural play. |
 | [Oddballz: the camera and the Pop Box](camera-and-pop-box.md) | Camera and gallery features shared with Petz 5, the Photo window, postcards and the Pop Box panel. |
 | [Oddballz: sound](sound.md) | The original sound model, a defect in its sound-start cache, and how the playpen loads sounds. |
 | [Oddballz: several creatures out](several-creatures-out.md) | How the port runs several creatures in one playpen, including how they notice each other, OddLove, egg copies and duplicate Shelf toys and Pop Boxes. |

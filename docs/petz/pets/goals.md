@@ -539,6 +539,12 @@ The Filmstrip process cache follows the same rule: actor-factory proxies and
 `Object.create` adapters reach the one cache initialized at startup and cannot
 initialize another.
 
+## The lureMouse goal
+
+Only the periodic search in context 2 can offer lureMouse (filter `5425c0`): about once in 2,680 updates for a cat
+with a current goal. How that search comes about, what the filter asks and how long a cat with a Cheese in the room
+waits is in [Luring a mouse](lure-mouse.md).
+
 ## Bugs
 
 - [Approaching the Tug Toy stopped the game](bugs/port/tug-toy-mouth-distance.md)

@@ -11,6 +11,7 @@ import {selectedSavedModSkin} from './browser-mod-saved-references.js';
 import {createBrowserOptionCheckpoint} from './browser-option-checkpoint.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath} from './browser-local-files-store.js';
 import {browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,BROWSER_PICTURE_BACKUP_VERSION,BROWSER_PICTURE_BACKUP_UPLOADS_VERSION,framePictureBackupLimits} from './browser-picture-storage.js';
+import {createBrowserI18n} from '../shared/browser-i18n.js';
 // One player backup (port addition) of every stored pet, Editor playscene and photo,
 // in the file library's bounded ZIP container (browser-file-backup.js). The page
 // loads this module only when its Back up or Restore control is used. Each pet
@@ -46,11 +47,13 @@ import {browserPictureBackupEntries,browserPictureBackupPath,browserPictureBacku
 // normalized BMP) is Frame Pictures/Uploads/<the picture's SHA-256>.bmp, with the bytes he chose, listed in the section's
 // uploads; the section is then version 2. Every picture, photo, skin and upload in a backup is the old-format file:
 // the stores unpack what they keep as JPEG XL (browser-picture-keep.js).
+// A refusal that tells the player what to do is in the page's words (i18n, the page catalog: backup.reason.* for Back
+// Up, restore.reason.* for Restore); without the page's i18n, in the English catalog's.
 export const BROWSER_PLAYER_BACKUP_FORMAT='petz-player-backup',BROWSER_PLAYER_BACKUP_VERSION=1,BROWSER_PLAYER_BACKUP_LIST='backup.json';
 export const BROWSER_SETTINGS_BACKUP_MEMBER='Settings/storage.json',BROWSER_SETTINGS_BACKUP_FORMAT='petz-browser-settings';
 const MOD_LOCK_MEMBER='Mods/lock.json';
-// Oddballz makes backups of its own in the same container (../shared/browser-backup-core.js): Restore says whose it is.
-const OTHER_GAME='This is a backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore... there.';
+// Oddballz makes backups of its own in the same container (../shared/browser-backup-core.js): Restore says whose it is
+// (restore.reason.otherGame).
 const MEMBER=/^(?:backup\.json|Pets\/(?:[^/\\\x00-\x1f]+\/)?[^/\\\x00-\x1f]+|Playscenes\/[^/\\\x00-\x1f]+|Photos\/[^/\\\x00-\x1f]+|Uploads\/[^/\\\x00-\x1f]+|Playscene Editor\/[^/\\\x00-\x1f]+|Local Files\/[A-Za-z]+\/[^/\\\x00-\x1f]+|Frame Pictures\/(?:Uploads\/)?[0-9a-f]{64}\.bmp|Settings\/storage\.json|Mods\/lock\.json)$/;
 const petMember=(directory,name)=>'Pets/'+(directory==='Adopted Petz'?'':directory+'/')+name,sceneMember=name=>'Playscenes/'+name,photoMember=name=>'Photos/'+name,uploadMember=(folder,name)=>folder+'/'+name,localMember=(folder,name)=>{const path=browserLocalFileBackupPath(folder,name).split('\\');return'Local Files/'+path.at(-2)+'/'+path.at(-1);};
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -73,7 +76,7 @@ function selectedPackSkin(entries){
  const effective=createBrowserOptionCheckpoint({storage:stored,namespace:SETTINGS_NAMESPACE}).storage;
  return selectedSavedModSkin(effective,SETTINGS_NAMESPACE);
 }
-export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,loadModLock=null,readPortraitCoverage=readPetPortraitCoverage,maxBytes=null,maxFiles=4096,signal=null}){
+export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,loadModLock=null,readPortraitCoverage=readPetPortraitCoverage,maxBytes=null,maxFiles=4096,signal=null,i18n=createBrowserI18n()}){
  if(maxBytes!==null&&(!Number.isSafeInteger(maxBytes)||maxBytes<=0))throw Error('Saved game attachment requires a positive byte limit.');
  if(!Number.isSafeInteger(maxFiles)||maxFiles<1||maxFiles>4096)throw Error('Saved game attachment requires a valid file count limit.');
  signal?.throwIfAborted();
@@ -92,7 +95,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
  // member, so no file's bytes are held whole. A file deleted meanwhile is not in the backup.
  const local=[];
  for(const row of localFiles?await localFiles.list():[]){
-  signal?.throwIfAborted();let file;try{file=await localFiles.backupEntry(row.key);}catch(error){if(error?.code==='store')throw Error('A local file could not be read just now: '+row.name+'. Nothing was changed. Back up again.');throw Error('A local file is damaged: '+row.name+'. Delete it in File > Local Files..., then back up again.');} //store: the browser's storage or the codec, not the file
+  signal?.throwIfAborted();let file;try{file=await localFiles.backupEntry(row.key);}catch(error){throw Error(i18n.t(error?.code==='store'?'backup.reason.localFileUnreadable':'backup.reason.localFileDamaged',{name:row.name}));} //store: the browser's storage or the codec, not the file
   if(!file)continue;local.push({id:file.id,path:browserLocalFileBackupPath(file.folder,file.name),size:file.size,ctime:file.stat.ctime,mtime:file.stat.mtime});add(localMember(file.folder,file.name),{blob:file.blob,size:file.size,crc:file.crc});
  }
  // The frame pictures one at a time too (backupEntry: checked, with its CRC-32, as a Blob), newest first. The store has
@@ -148,8 +151,8 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
 // other section does.
 // A frame pictures section is checked whole like the others (browserPictureBackupEntries); its pictures are added
 // before the settings that name them, and a picture this browser already stores is kept as it is.
-export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,confirmSettings=async()=>true,hasPackSkin=async()=>false,confirmFilesOnly=async()=>false,prepareMods=null,writePortraitCoverage=writePetPortraitCoverage,activePackRooms=async()=>[],file,beforeRestore=async()=>true}){
- const {manifest,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===GAME_BACKUP_FORMATS.oddballz?OTHER_GAME:null);
+export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,confirmSettings=async()=>true,hasPackSkin=async()=>false,confirmFilesOnly=async()=>false,prepareMods=null,writePortraitCoverage=writePetPortraitCoverage,activePackRooms=async()=>[],file,beforeRestore=async()=>true,i18n=createBrowserI18n()}){
+ const {manifest,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===GAME_BACKUP_FORMATS.oddballz?i18n.t('restore.reason.otherGame'):null);
  const withMasks=Object.hasOwn(manifest??{},'portraitMasks'),withMods=Object.hasOwn(manifest??{},'mods');
  const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings'),withLocal=Object.hasOwn(manifest??{},'localFiles'),withFramed=Object.hasOwn(manifest??{},'framePictures');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withMasks?['portraitMasks']:[]),...(withMods?['mods']:[]),...(withUploads?['uploads']:[]),...(withLocal?['localFiles']:[]),...(withFramed?['framePictures']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw Error('This file is not a supported player backup.');
  // Every member but a local file or a frame picture is small and is read now, by its content ID. Those are read and
@@ -180,7 +183,7 @@ export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads
  if(uploadEntries.length&&!uploads)throw Error('This backup has uploaded files, which need the uploads store.');
  // A stored member is handed over as its slice of the backup with its CRC-32, checked a piece at a time; a compressed
  // one (another ZIP tool's) is inflated whole.
- const localEntries=withLocal?await browserLocalFileBackupEntries(manifest.localFiles,async member=>{const found=members.get(member);if(!found)return null;const blob=found.blob();return blob?{blob,crc:found.crc}:{bytes:await found.read(),blob:null};},localFiles?.limits):[];
+ const localEntries=withLocal?await browserLocalFileBackupEntries(manifest.localFiles,async member=>{const found=members.get(member);if(!found)return null;const blob=found.blob();return blob?{blob,crc:found.crc}:{bytes:await found.read(),blob:null};},localFiles?.limits,i18n):[];
  if(localEntries.length&&!localFiles)throw Error('This backup has local files, which need the local files store.');
  for(const e of [...localEntries,...(localEntries.skipped??[])])ids.set(e.member,e.id); //each checked against its content ID as it was read
  const framedEntries=withFramed?await browserPictureBackupEntries(manifest.framePictures,member=>members.get(member)??null):[];
@@ -193,7 +196,7 @@ export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads
  // File > Restore closes the running Application only after all validation.
  // A cancelled native close leaves every store untouched.
  // The local files must fit this browser's store beside the ones it holds: found out now, while nothing has changed.
- if(localEntries.length){try{await localFiles.fits(localEntries);}catch{throw Error('This browser has no room for the local files of this backup. Delete some in File > Local Files..., then restore again.');}}
+ if(localEntries.length){try{await localFiles.fits(localEntries);}catch{throw Error(i18n.t('restore.reason.noRoom'));}}
  const skippedPlayscenes=sceneSkipped.map(({name,reason})=>({name,reason}));
  let replaceSettings=withSettings&&await confirmSettings({skippedPlayscenes})===true;
  const incomingLocalBreeds=localFiles?.incomingBreedInventory&&localEntries.some(entry=>entry.folder==='catz'||entry.folder==='dogz')

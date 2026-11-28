@@ -16,8 +16,9 @@ function dom(){
 }
 
 
-const messages={'licence.title':'Licence','licence.ok':'OK','licence.loading':'Loading licence…','dialog.closeWindow':'Close window'};
-const i18n={t:key=>{assert.ok(Object.hasOwn(messages,key),key);return messages[key];}};
+const messages={'licence.title':'Licence','licence.ok':'OK','licence.loading':'Loading licence…','dialog.closeWindow':'Close window',
+ 'helpPage.loadError':'This page could not be loaded ({error}).'};
+const i18n={t:(key,values={})=>{assert.ok(Object.hasOwn(messages,key),key);return messages[key].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]));}};
 const nodes=n=>[n,...n.children.flatMap(nodes)];
 test('the concise editable licence preserves component credits and authoritative links',async()=>{
  const source=await readFile(new URL('../../web/content/licence.md',import.meta.url),'utf8'),f=dom();

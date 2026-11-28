@@ -2,11 +2,13 @@ import { decodeLnzText, encodeLnzText } from "./lnz-text.js";
 import { inspectLnzFields, changeLnzNumbers } from "./lnz-fields.js";
 import { rotateRawPoint } from "../texture-orientation.js";
 import { actorBasis, viewPoint } from "./view-basis.js";
+import { PetEditorRefusal } from "./pet-editor-refusal.js";
 
 // Tools > Editor (port addition): edits of an LNZ definition's ball and line tables, made as text changes that keep
 // every other byte, and the geometry that turns a drag on the preview into native whole-number offsets. Added balls
 // keep their IDs, parents precede children, omissions are native [Omissions] rows, and a removed line is commented
-// out, never deleted.
+// out, never deleted. Its refusals are the catalog's (pet-editor-refusal.js); a number out of range is refused in the
+// sentence of its field (petEditor.refusal.number.<field>).
 
 function sectionRange(text, name) {
   const headings = [...text.matchAll(/^[ \t]*\[([^\]\r\n]+)\][^\r\n]*(?:\r\n|\r|\n|$)/gm)];
@@ -19,7 +21,7 @@ export function ballEditContext(bytes, baseCount, ballCount) {
   const fields = inspectLnzFields(bytes, { allowVariations: true });
   const base = fields.sections.get("ballz info") ?? [];
   if (base.length !== baseCount || fields.balls.length !== ballCount) {
-    throw new Error("Ball editing requires the complete local ball tables. Select their defining LNZ resource.");
+    throw new PetEditorRefusal("ball.tables");
   }
   return fields;
 }
@@ -27,7 +29,7 @@ export function ballEditContext(bytes, baseCount, ballCount) {
 function editableSection(text, name) {
   const range = sectionRange(text, name);
   if (range && text.slice(range.start, range.end).split(/\r\n|\r|\n/).some(line => line.trimStart().startsWith("#"))) {
-    throw new Error(`Random branches in [${name}] must be resolved before changing its ball records.`);
+    throw new PetEditorRefusal("ball.branches", { section: name });
   }
   return range;
 }
@@ -53,17 +55,17 @@ function appendRows(text, name, rows) {
     (range ? "" : `[${name}]${newline}`) + rows.join(newline) + newline + after;
 }
 
-function integer(value, min, max, label) {
+function integer(value, min, max, field) {
   if (!Number.isInteger(value) || value < min || value > max) {
-    throw new Error(`${label} must be a whole number from ${min} through ${max}.`);
+    throw new PetEditorRefusal(`number.${field}`, { min, max });
   }
 }
 
 export function appendBall(bytes, baseCount, ballCount, parent, color) {
   ballEditContext(bytes, baseCount, ballCount);
-  integer(ballCount, baseCount, 511, "Existing ball count");
-  integer(parent, 0, ballCount - 1, "Parent");
-  integer(color, 0, 255, "Color");
+  integer(ballCount, baseCount, 511, "ballCount");
+  integer(parent, 0, ballCount - 1, "parent");
+  integer(color, 0, 255, "color");
   const text = decodeLnzText(bytes);
   // Append only: existing IDs, reference fields and connection rows never move.
   const row = `${parent} 0 -20 0 ${color} -1 -1 0 0 -1 12 0 0 -1 -1`;
@@ -73,28 +75,28 @@ export function appendBall(bytes, baseCount, ballCount, parent, color) {
 export function positionBall(bytes, baseCount, ballCount, id, parent, offsets) {
   const fields = ballEditContext(bytes, baseCount, ballCount);
   editableSection(fields.text, "add ball");
-  integer(id, baseCount, ballCount - 1, "Added ball");
-  integer(parent, 0, id - 1, "Parent (must precede this ball)");
-  if (!Array.isArray(offsets) || offsets.length !== 3) throw new Error("Position requires three local XYZ offsets.");
-  offsets.forEach(value => integer(value, -32768, 32767, "Local offset"));
+  integer(id, baseCount, ballCount - 1, "addedBall");
+  integer(parent, 0, id - 1, "parentBefore");
+  if (!Array.isArray(offsets) || offsets.length !== 3) throw new PetEditorRefusal("ball.offsets");
+  offsets.forEach(value => integer(value, -32768, 32767, "offset"));
   return changeLnzNumbers(bytes, [parent, ...offsets].map((value, column) =>
     ({ token: fields.token("add ball", id - baseCount, column), value })));
 }
 
 export function omitBalls(bytes, baseCount, ballCount, ids, hide, inheritedHidden = []) {
   const fields = ballEditContext(bytes, baseCount, ballCount);
-  if (!Array.isArray(ids) || !ids.length || typeof hide !== "boolean") throw new Error("Select balls to hide or restore.");
-  ids.forEach(id => integer(id, 0, ballCount - 1, "Ball ID"));
+  if (!Array.isArray(ids) || !ids.length || typeof hide !== "boolean") throw new PetEditorRefusal("ball.select");
+  ids.forEach(id => integer(id, 0, ballCount - 1, "ball"));
   if (ids.some(id => id >= baseCount)) editableSection(fields.text, "add ball");
   const selected = new Set(ids), range = editableSection(fields.text, "omissions");
   if (hide) {
     const existing = new Set((fields.sections.get("omissions") ?? []).map(row => row.tokens[0]?.value));
     const preserve = range ? [] : inheritedHidden;
-    preserve.forEach(id => integer(id, 0, ballCount - 1, "Inherited omitted ID"));
+    preserve.forEach(id => integer(id, 0, ballCount - 1, "omitted"));
     return encodeLnzText(appendRows(fields.text, "Omissions",
       [...new Set([...preserve, ...ids])].filter(id => !existing.has(id)).map(String)));
   }
-  if (!range) throw new Error("No local omissions to restore; select the definition containing the omission.");
+  if (!range) throw new PetEditorRefusal("ball.noOmissions");
   let changed = false;
   const section = fields.text.slice(range.start, range.end).replace(/(^|[\r\n])([^\r\n]+)/g, (match, newline, row) => {
     const value = row.split(";")[0].trim().match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s|,|$)/);
@@ -102,7 +104,7 @@ export function omitBalls(bytes, baseCount, ballCount, ids, hide, inheritedHidde
     changed = true;
     return `${newline}; restored: ${row}`;
   });
-  if (!changed) throw new Error("Selected balls have no local omissions. Inactive add groups cannot be restored this way.");
+  if (!changed) throw new PetEditorRefusal("ball.notOmitted");
   return encodeLnzText(fields.text.slice(0, range.start) + section + fields.text.slice(range.end));
 }
 
@@ -113,15 +115,15 @@ export function ballManipulation(bytes, base, id, mode) {
 
 function manipulationPlan(bytes, base, id, mode, fields) {
   const count = base.baseBallCount, added = id >= count;
-  integer(id, 0, fields.balls.length - 1, "Ball ID");
-  if (!["move", "resize"].includes(mode)) throw new Error("Choose Move or Resize.");
+  integer(id, 0, fields.balls.length - 1, "ball");
+  if (!["move", "resize"].includes(mode)) throw new PetEditorRefusal("ball.mode");
   if (added || mode === "resize") editableSection(fields.text, added ? "add ball" : "ballz info");
   let values, token, moveIndex = -1, localMoves;
   if (mode === "resize") {
     editableSection(fields.text, "ball size override");
     token = fields.ballToken(id, "size");
     const effective = added ? base.attachments.balls[id - count].sizeValue : base.sizing.sizeOffsets[id];
-    if (token.value !== effective) throw new Error("Size is inherited or overridden elsewhere; select its defining resource.");
+    if (token.value !== effective) throw new PetEditorRefusal("ball.size");
     values = [token.value];
   } else if (added) {
     values = [1, 2, 3].map(column => fields.token("add ball", id - count, column).value);
@@ -132,14 +134,14 @@ function manipulationPlan(bytes, base, id, mode, fields) {
       return row.tokens[0]?.value !== move.target ||
         (row.tokens[4]?.value ?? row.tokens[0]?.value) !== move.reference ||
         move.offset.some((value, axis) => value !== row.tokens[axis + 1]?.value);
-    }))) throw new Error("Resolved Move rows do not match this definition.");
+    }))) throw new PetEditorRefusal("ball.moves");
     moveIndex = base.moves.findLastIndex(move => move.target === id && move.reference === id);
     values = moveIndex < 0 ? [0, 0, 0] : [...base.moves[moveIndex].offset];
-    if (moveIndex < 0 && base.moves.length >= 512) throw new Error("Move already contains 512 rules.");
+    if (moveIndex < 0 && base.moves.length >= 512) throw new PetEditorRefusal("ball.moveLimit");
   }
   function validate(next) {
-    if (!Array.isArray(next) || next.length !== values.length) throw new Error("Invalid drag values.");
-    next.forEach(value => integer(value, -32768, 32767, "Drag value"));
+    if (!Array.isArray(next) || next.length !== values.length) throw new PetEditorRefusal("ball.drag");
+    next.forEach(value => integer(value, -32768, 32767, "drag"));
   }
   function movedRows(next) {
     const rows = base.moves.map(row => ({ ...row, offset: [...row.offset] }));
@@ -158,7 +160,7 @@ function manipulationPlan(bytes, base, id, mode, fields) {
     } else if (added) model.attachments.balls[id - count].offset = [...next];
     else if (moveIndex >= 0) model.moves[moveIndex].offset = [...next];
     else if (next.some((value, axis) => value !== values[axis])) {
-      if (model.moves.length >= 512) throw new Error("Move already contains 512 rules.");
+      if (model.moves.length >= 512) throw new PetEditorRefusal("ball.moveLimit");
       model.moves.push({ target: id, reference: id, offset: [...next] });
     }
   }
@@ -201,12 +203,12 @@ function syncManipulationModel(model) {
 
 export function groupManipulation(bytes, base, ids, mode) {
   if (!Array.isArray(ids) || ids.length < 2 || ids.length > 512 || new Set(ids).size !== ids.length) {
-    throw new Error("Select two or more distinct balls for group editing.");
+    throw new PetEditorRefusal("group.select");
   }
   const fields = ballEditContext(bytes, base.baseBallCount, base.baseBallCount + base.attachments.balls.length);
   const plans = ids.map(id => manipulationPlan(bytes, base, id, mode, fields));
   const validate = values => {
-    if (!Array.isArray(values) || values.length !== plans.length) throw new Error("Group values do not match the selection.");
+    if (!Array.isArray(values) || values.length !== plans.length) throw new PetEditorRefusal("group.values");
   };
   return {
     values: plans.map(plan => plan.values),
@@ -234,7 +236,7 @@ function solveSystem(coefficients, values) {
   const count = values.length;
   const rows = coefficients.map((row, index) => [...row, values[index]]);
   if (rows.length !== count || rows.some(row => row.length !== count + 1 || row.some(value => !Number.isFinite(value)))) {
-    throw new Error("Group movement requires finite, matching geometry constraints.");
+    throw new PetEditorRefusal("group.constraints");
   }
   const pivots = [];
   for (let column = 0; column < count; column++) {
@@ -255,7 +257,7 @@ function solveSystem(coefficients, values) {
     pivots.push(column);
   }
   if (rows.slice(pivots.length).some(row => Math.abs(row[count]) > 1e-7)) {
-    throw new Error("These projected balls cannot move together with this selection. Include their projection anchors.");
+    throw new PetEditorRefusal("group.anchors");
   }
   const result = Array(count).fill(0);
   for (let row = pivots.length - 1; row >= 0; row--) {
@@ -265,7 +267,7 @@ function solveSystem(coefficients, values) {
   }
   if (coefficients.some((row, i) =>
     Math.abs(row.reduce((sum, value, j) => sum + value * result[j], 0) - values[i]) > 1e-6)) {
-    throw new Error("Group projection constraints are numerically unstable; adjust the selection or projection.");
+    throw new PetEditorRefusal("group.unstable");
   }
   return result;
 }
@@ -273,13 +275,13 @@ function solveSystem(coefficients, values) {
 function groupGeometry(base, ids, frame) {
   const count = base.baseBallCount, added = base.attachments.balls;
   if (!Array.isArray(ids) || ids.length < 2 || ids.length > 512 || new Set(ids).size !== ids.length) {
-    throw new Error("Group transforms require two or more distinct selected balls.");
+    throw new PetEditorRefusal("group.balls");
   }
   ids.forEach(id => {
-    integer(id, 0, count + added.length - 1, "Selected ball");
-    if (id >= count && added[id - count].addGroup !== 0) throw new Error("Inactive utility balls cannot be moved as a group.");
+    integer(id, 0, count + added.length - 1, "selected");
+    if (id >= count && added[id - count].addGroup !== 0) throw new PetEditorRefusal("group.inactive");
   });
-  integer(frame, 0, base.frameRotations.length - 1, "Animation frame");
+  integer(frame, 0, base.frameRotations.length - 1, "frame");
   const columns = new Map(ids.map((id, column) => [id, column]));
   const influences = Array.from({ length: count + added.length }, (_, id) => {
     const row = Array(ids.length).fill(0);
@@ -295,7 +297,7 @@ function groupGeometry(base, ids, frame) {
   const rotations = [...base.frameRotations[frame]];
   added.forEach((ball, index) => {
     const id = count + index;
-    if (!Number.isInteger(ball.parent) || ball.parent < 0 || ball.parent >= id) throw new Error("Invalid attachment parent chain.");
+    if (!Number.isInteger(ball.parent) || ball.parent < 0 || ball.parent >= id) throw new PetEditorRefusal("group.parents");
     influences[id] = [...influences[ball.parent]];
     if (columns.has(id)) influences[id][columns.get(id)] += 1;
     rotations[id] = rotations[ball.parent];
@@ -314,8 +316,8 @@ function groupGeometry(base, ids, frame) {
 // unit of a ball's offsets.
 export function groupMovement(base, ids, frame, rotation, scale, active) {
   const geometry = groupGeometry(base, ids, frame);
-  if (!ids.includes(active)) throw new Error("Choose a selected active ball.");
-  if (!Number.isFinite(scale) || scale <= 0) throw new Error("Group movement requires a positive view scale.");
+  if (!ids.includes(active)) throw new PetEditorRefusal("group.active");
+  if (!Number.isFinite(scale) || scale <= 0) throw new PetEditorRefusal("group.scale");
   // Solve the ordered native projection/parent graph so every selected point translates once.
   const weights = solveSystem(geometry.influences, ids.map(() => 1));
   const activeBasis = geometry.basis(active), view = actorBasis(rotation);
@@ -326,9 +328,9 @@ export function groupMovement(base, ids, frame, rotation, scale, active) {
     if (axis === "screen") world = solveSystem(view, [dx / scale, dy / scale, 0]);
     else {
       const index = ["x", "y", "z"].indexOf(axis);
-      if (index < 0) throw new Error("Unknown movement axis.");
+      if (index < 0) throw new PetEditorRefusal("move.axis");
       const direction = activeBasis[index], [x, y] = screen(direction), length = x * x + y * y;
-      if (length < .0001) throw new Error("This local axis points into the view. Rotate the camera before dragging.");
+      if (length < .0001) throw new PetEditorRefusal("move.intoView");
       const amount = (x * dx + y * dy) / length;
       world = direction.map(value => value * amount);
     }
@@ -340,12 +342,12 @@ export function groupMovement(base, ids, frame, rotation, scale, active) {
 }
 
 export function groupPivot(model, ids, frame, active, pivotMode) {
-  if (!ids.length || !ids.includes(active)) throw new Error("Choose a selected active ball.");
+  if (!ids.length || !ids.includes(active)) throw new PetEditorRefusal("group.active");
   const points = ids.map(id => model.frames[frame][id]);
   const pivot = pivotMode === "active" ? [...model.frames[frame][active]]
     : pivotMode === "origin" ? [0, 0, 0]
       : pivotMode === "center" ? [0, 1, 2].map(axis => points.reduce((sum, point) => sum + point[axis], 0) / points.length) : null;
-  if (!pivot) throw new Error("Choose a selection-center, active-ball or model-origin pivot.");
+  if (!pivot) throw new PetEditorRefusal("layout.pivot");
   return pivot;
 }
 
@@ -356,16 +358,16 @@ export function groupLayout(base, model, ids, frame, active, pivotMode, rotation
   const geometry = groupGeometry(base, ids, frame);
   const pivot = groupPivot(model, ids, frame, active, pivotMode);
   const points = ids.map(id => [...model.frames[frame][id]]), scale = model.scaleStats.points / 256;
-  if (!Number.isFinite(scale) || scale <= 0) throw new Error("Layout transforms require a positive model scale and a valid view.");
+  if (!Number.isFinite(scale) || scale <= 0) throw new PetEditorRefusal("layout.scale");
   const view = actorBasis(rotation), turned = vector => viewPoint(vector, view);
   return {
     pivot,
     transform(kind, amount, axis = "screen") {
-      if (!["rotate", "scale", "mirror"].includes(kind) || !Number.isFinite(amount)) throw new Error("Invalid layout transformation.");
-      if (kind === "scale" && amount <= 0) throw new Error("Layout scale must be greater than zero.");
+      if (!["rotate", "scale", "mirror"].includes(kind) || !Number.isFinite(amount)) throw new PetEditorRefusal("layout.transform");
+      if (kind === "scale" && amount <= 0) throw new PetEditorRefusal("layout.zero");
       const axisIndex = ["x", "y", "z"].indexOf(axis);
-      if (kind === "mirror" && axisIndex < 0) throw new Error("Choose a world X, Y or Z mirror axis.");
-      if (axis !== "screen" && axisIndex < 0) throw new Error("Choose a screen or local rotation axis.");
+      if (kind === "mirror" && axisIndex < 0) throw new PetEditorRefusal("layout.mirror");
+      if (axis !== "screen" && axisIndex < 0) throw new PetEditorRefusal("layout.axis");
       const vector = kind === "mirror" ? turned([0, 1, 2].map(i => i === axisIndex ? 1 : 0))
         : axis === "screen" ? [0, 0, 1] : turned(geometry.basis(active)[axisIndex]);
       const length = Math.hypot(...vector), unit = vector.map(value => value / length);
@@ -392,16 +394,16 @@ export function groupLayout(base, model, ids, frame, active, pivotMode, rotation
 export function screenMovement(basis, dx, dy, axis = "screen") {
   if (axis !== "screen") {
     const index = ["x", "y", "z"].indexOf(axis);
-    if (index < 0) throw new Error("Unknown movement axis.");
+    if (index < 0) throw new PetEditorRefusal("move.axis");
     const [x, y] = basis[index], length = x * x + y * y;
-    if (length < 0.0001) throw new Error("This local axis points into the view. Rotate the camera before dragging.");
+    if (length < 0.0001) throw new PetEditorRefusal("move.intoView");
     return basis.map((_, i) => i === index ? (x * dx + y * dy) / length : 0);
   }
   const xx = basis.reduce((sum, [x]) => sum + x * x, 0);
   const xy = basis.reduce((sum, [x, y]) => sum + x * y, 0);
   const yy = basis.reduce((sum, [, y]) => sum + y * y, 0);
   const determinant = xx * yy - xy * xy;
-  if (determinant < 0.0001) throw new Error("This ball cannot move freely in this view; choose a local axis or edit its projection.");
+  if (determinant < 0.0001) throw new PetEditorRefusal("move.free");
   const a = (yy * dx - xy * dy) / determinant, b = (xx * dy - xy * dx) / determinant;
   return basis.map(([x, y]) => x * a + y * b);
 }
@@ -411,15 +413,15 @@ export function lineEditContext(bytes, baseCount, ballCount, lineCount) {
   const rows = fields.sections.get("linez") ?? [];
   if (rows.length !== lineCount ||
       (!fields.sections.has("linez") && fields.sections.has("default linez file"))) {
-    throw new Error("Linez are inherited. Select their defining LNZ resource before editing connections.");
+    throw new PetEditorRefusal("line.inherited");
   }
   return { fields, rows };
 }
 
 function lineEndpoints(fields, baseCount, ballCount, start, end) {
-  integer(start, 0, ballCount - 1, "Line start");
-  integer(end, 0, ballCount - 1, "Line end");
-  if (start === end) throw new Error("A line needs two different balls.");
+  integer(start, 0, ballCount - 1, "lineStart");
+  integer(end, 0, ballCount - 1, "lineEnd");
+  if (start === end) throw new PetEditorRefusal("line.same");
   if (start >= baseCount || end >= baseCount) editableSection(fields.text, "add ball");
 }
 
@@ -430,7 +432,7 @@ export function connectBalls(bytes, baseCount, ballCount, lineCount, start, end)
     const [a, b] = row.tokens.map(token => token.value);
     return (a === start && b === end) || (a === end && b === start) ? [index] : [];
   });
-  if (matches.length > 1) throw new Error("Several common lines connect these balls. Choose the specific row in Linez.");
+  if (matches.length > 1) throw new PetEditorRefusal("line.several");
   if (matches.length) return { bytes, index: matches[0] };
   return { bytes: encodeLnzText(appendRows(fields.text, "Linez",
     [`${start} ${end} 0 -1 -1 -1 100 100`])), index: rows.length };
@@ -438,21 +440,21 @@ export function connectBalls(bytes, baseCount, ballCount, lineCount, start, end)
 
 export function editLine(bytes, baseCount, ballCount, lineCount, index, values) {
   const { fields, rows } = lineEditContext(bytes, baseCount, ballCount, lineCount);
-  integer(index, 0, rows.length - 1, "Line row");
-  if (!Array.isArray(values) || values.length !== 8) throw new Error("A line requires eight native fields.");
+  integer(index, 0, rows.length - 1, "lineRow");
+  if (!Array.isArray(values) || values.length !== 8) throw new PetEditorRefusal("line.fields");
   lineEndpoints(fields, baseCount, ballCount, values[0], values[1]);
-  integer(values[2], -2147483648, 2147483647, "Line fuzz");
-  for (const value of values.slice(3, 6)) integer(value, -1, 255, "Line palette index");
-  for (const value of values.slice(6)) integer(value, 0, 2147483647, "Line taper percentage");
+  integer(values[2], -2147483648, 2147483647, "lineFuzz");
+  for (const value of values.slice(3, 6)) integer(value, -1, 255, "linePalette");
+  for (const value of values.slice(6)) integer(value, 0, 2147483647, "lineTaper");
   return changeLnzNumbers(bytes, values.map((value, column) =>
     ({ token: fields.token("linez", index, column), value })));
 }
 
 export function removeLine(bytes, baseCount, ballCount, lineCount, index) {
   const { fields, rows } = lineEditContext(bytes, baseCount, ballCount, lineCount);
-  integer(index, 0, rows.length - 1, "Line row");
+  integer(index, 0, rows.length - 1, "lineRow");
   const start = rows[index].tokens[0]?.start;
-  if (start === undefined) throw new Error("The selected line has no editable record.");
+  if (start === undefined) throw new PetEditorRefusal("line.record");
   const rowStart = Math.max(fields.text.lastIndexOf("\n", start - 1), fields.text.lastIndexOf("\r", start - 1)) + 1;
   return encodeLnzText(fields.text.slice(0, rowStart) + "; removed line: " + fields.text.slice(rowStart));
 }

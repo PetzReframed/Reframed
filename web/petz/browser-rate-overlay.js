@@ -9,6 +9,9 @@
 // add note, a short text shown after the rates (the drawing backend while
 // General Options' Use GPU drawing is on). The choice is
 // kept per browser under its own storage key, like the presented frame rate.
+// The readout's words are the page catalog's (overlay.rates, and overlay.ratesNote with a note); without the page's
+// i18n, the English catalog's.
+import {createBrowserI18n} from '../shared/browser-i18n.js';
 export const BROWSER_RATE_OVERLAY_KEY='petz-port.fps-overlay';
 export function createBrowserRateOverlaySetting({storage=null}={}){
  let enabled=false;try{enabled=storage?.getItem(BROWSER_RATE_OVERLAY_KEY)==='true';}catch{}
@@ -23,7 +26,7 @@ export function createBrowserRateOverlaySetting({storage=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-export function createBrowserRateOverlay({container,counters,menuBar=()=>container,interval=500}){
+export function createBrowserRateOverlay({container,counters,menuBar=()=>container,interval=500,i18n=createBrowserI18n()}){
  const doc=container?.ownerDocument,view=doc?.defaultView;
  if(!view||typeof counters!=='function')throw TypeError('Rate overlay requires a DOM container and counters.');
  let element=null,text=null,timer=0,samples=[],mountedBar=null;
@@ -40,7 +43,7 @@ export function createBrowserRateOverlay({container,counters,menuBar=()=>contain
   const {frames=null,ticks=null,note=''}=counters()??{};
   const t=view.performance.now(),entry=samples.length===3?samples.shift():{};
   entry.t=t;entry.frames=frames;entry.ticks=ticks;samples.push(entry);
-  const label=`FPS ${rate('frames')}  TPS ${rate('ticks')}`+(note?`  ${note}`:'');
+  const rates=i18n.t('overlay.rates',{fps:rate('frames'),tps:rate('ticks')}),label=note?i18n.t('overlay.ratesNote',{rates,note}):rates;
   if(text.nodeValue!==label)text.nodeValue=label;
  }
  return Object.freeze({

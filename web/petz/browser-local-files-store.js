@@ -39,6 +39,7 @@ const pictured=folder=>['skin','palette'].includes(localFileFolder(folder)?.acce
 // The folder whose files are sounds, kept as packages where those are smaller.
 const sounded=folder=>localFileFolder(folder)?.accepts==='music';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_HEAD_BYTES,localFileLimits,LocalFileError,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,identifyLocalFile,localFileFolder,localFilesOff,localFileOffKey,loadLocalBreedTools,localFolderNeedsBreedTools} from './browser-local-files-types.js';
+import {createBrowserI18n} from '../shared/browser-i18n.js';
 export const BROWSER_LOCAL_FILES_DATABASE='petz-local-files.v1',BROWSER_LOCAL_FILES_ACTIVE_KEY='petz-local-files.active';
 const hash=localFileIdValid,digest=localFileDigest,timestamps=localFileTimes;
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
@@ -70,14 +71,15 @@ export const browserLocalFileBackupPath=(folder,name)=>localFileFolder(folder).b
 // Checks a backup's local files before anything is written (browser-player-backup.js), one file at a time:
 // read(member) answers the bytes of that backup member ('Local Files/<folder>/<name>') and the Blob to store them as
 // (a slice of the backup where it can be), or null. limits: the store's (the deployment's); a backup with more files,
-// or whose files take more, is refused whole, saying both, before any file is read. Each entry keeps its Blob, not its
+// or whose files take more, is refused whole, saying both, before any file is read (in the page's words, i18n:
+// restore.reason.localFileCount and localFileSize; without it, the English catalog's). Each entry keeps its Blob, not its
 // bytes, and its member and checked content ID; a breed or palette file the game cannot use is in skipped, by name.
 export const browserLocalFileBackupMember=(folder,name)=>{const path=browserLocalFileBackupPath(folder,name).split('\\');return'Local Files/'+path.at(-2)+'/'+path.at(-1);};
-export async function browserLocalFileBackupEntries(list,read,limits=localFileLimits()){
+export async function browserLocalFileBackupEntries(list,read,limits=localFileLimits(),i18n=createBrowserI18n()){
  if(!Array.isArray(list))throw Error('Local files backup has missing or malformed entries.');
- if(list.length>limits.files)throw Error(`It has ${list.length} local files, and this game keeps at most ${limits.files} of them.`);
- const listed=list.reduce((n,e)=>n+(Number.isSafeInteger(e?.size)&&e.size>0?e.size:0),0);
- if(listed>limits.totalBytes)throw Error(`Its local files take ${(listed/1048576).toFixed(1)} MB together, and this game keeps at most ${limits.totalBytes/1048576} MB of them.`);
+ if(list.length>limits.files)throw Error(i18n.t('restore.reason.localFileCount',{count:list.length,limit:limits.files}));
+ const listed=list.reduce((n,e)=>n+(Number.isSafeInteger(e?.size)&&e.size>0?e.size:0),0),over=()=>Error(i18n.t('restore.reason.localFileSize',{size:(listed/1048576).toFixed(1),limit:limits.totalBytes/1048576}));
+ if(listed>limits.totalBytes)throw over();
  const entries=[],keys=new Set(),skipped=[];let total=0;
  if(list.some(entry=>typeof entry?.path==='string'&&LOCAL_FILE_FOLDERS.some(f=>f.prepared&&entry.path.startsWith(f.backup+'\\'))))await loadLocalBreedTools();
  for(const entry of list){
@@ -98,7 +100,7 @@ export async function browserLocalFileBackupEntries(list,read,limits=localFileLi
   let checked;
   try{if(bytes)checked=checkStoredLocalFile(folder.id,name,bytes);else try{checkLocalFileHead(folder.id,name,new Uint8Array(await found.blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),size);}catch{checkLocalFile(folder.id,name,new Uint8Array(await found.blob.arrayBuffer()));}}
   catch(error){if(folder.prepared){skipped.push({folder:folder.id,name,id:entry.id,member});continue;} /*a breed or palette file the game cannot use is left out by name; the rest is restored*/throw Error('Local files backup holds a file the game cannot use: '+name+' ('+(error?.code??'unreadable')+').');}
-  if((total+=size)>limits.totalBytes)throw Error(`Its local files take ${(listed/1048576).toFixed(1)} MB together, and this game keeps at most ${limits.totalBytes/1048576} MB of them.`);
+  if((total+=size)>limits.totalBytes)throw over();
   const blob=found.blob??new Blob([bytes]);
   if((folder.id==='catz'||folder.id==='dogz')&&(!found.blob||!found.bytes)){
    const {fileName,listedName,id}=checked.info;

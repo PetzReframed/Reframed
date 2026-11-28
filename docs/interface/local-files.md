@@ -65,7 +65,8 @@ a list says what happened to each added file, and a line gives the number and to
 size of the player's files against the most the deployment lets a player keep here,
 1024 MB unless `PETZ_LOCAL_FILES_MAX_MB` says otherwise (playscenes are kept with the
 ones the Editor saves and are not counted there; the most files is 1,000 unless
-`PETZ_LOCAL_FILES_MAX_FILES` says otherwise). At the bottom is **Reload game**, on
+`PETZ_LOCAL_FILES_MAX_FILES` says otherwise). Below that line, in Petz 5, the
+[storage summary](#the-storage-summary) says what this browser keeps. At the bottom is **Reload game**, on
 the left (Petz 5 only). The window has no Close button: the title-bar X and Escape
 close it.
 
@@ -73,8 +74,8 @@ The desktop apps show the file count and space used. Their Local Files libraries
 
 **One size.** The window is 760 pixels wide and keeps one size whatever folder is
 chosen and whatever it shows: both lists have a fixed height, the note's place is
-as tall as the longest note of any folder, the status lines and the list of added
-files have fixed heights and scroll inside, the notice of changes waiting for a
+as tall as the longest note of any folder, the status lines, the list of added
+files and the storage summary have fixed heights and scroll inside, the notice of changes waiting for a
 reload shares the first line's place, and a question or the rename box lies over
 the top of the lists instead of pushing them down. Reload game therefore never
 moves.
@@ -546,6 +547,41 @@ the game closes and in a notice after the reload
 Options > Debug Options > Reset does not remove local files; delete them in the window. It does turn
 switched-off content on again.
 
+### The storage summary
+
+Below the usage line, Petz 5's window says in three lines what this browser keeps of the game's site. Each part
+names where its figure comes from, so a size the game measured is never mixed with the browser's estimate
+(`createBrowserStorageSummary` in [`browser-saved-data.js`](../../web/petz/browser-saved-data.js), placed by
+[`browser-local-files-panel.js`](../../web/petz/browser-local-files-panel.js)). Nothing is sent anywhere: the page only
+asks the browser what it says of itself.
+
+- **Measured by the game.** The size of the player's files that the window lists, by folder: "Measured by the game:
+  Petz 45 KB, Skinz 2.7 MB, Songz 12.0 MB and Playscenes 300 KB." Local files are counted from the store's records,
+  whose sizes a write checks together with the bytes' SHA-256. Pets and playscenes come from the running game's
+  folders. Before Run and after Close the window lists neither the game's pets nor its playscenes, and this part
+  counts only what the window lists.
+- **The browser's estimate.** The usage and quota that `navigator.storage.estimate()` gives for the whole site, the
+  game's own downloaded files included: "The browser's estimate for this whole site, game files included: 768.0 MB
+  used of 120.0 GB allowed." The figure is the browser's: it counts every database and cache of the site, as each
+  browser rounds or pads it. It is asked for again whenever the window reads its files again, after an upload or a
+  deletion. A browser without the call says nothing here.
+- **Whether the browser keeps the data.** From `navigator.storage.persisted()` and the answer of the last request
+  (the key `petz-port.storage-persist`, [saved data on phones](../setup/browser-dependencies.md#saved-data-on-phones)):
+  the browser keeps the site's data until the player clears it, it refused when last asked, it has not agreed, or it
+  cannot be asked (it has no `persist()`). In the two middle cases **Ask the browser** asks again with the request the
+  page makes at a start and keeps the answer in the same key. The window stays usable and the game goes on while the
+  browser answers.
+- **Keep a copy.** One sentence that points to File > Backup...: where Local Files could not be opened ("This
+  browser's storage cannot be used now"), where the storage looks private, meaning not kept and with room for under
+  1 GiB by the browser's estimate ("This browser may keep nothing once it is closed (private browsing)"), and where
+  the estimate's usage is at least 90% of its quota ("This site's storage is nearly full"). The private test is the
+  one the iPhone note uses (`storageKind` in `browser-capabilities.js`). The 90% is the project's judgment, not a
+  figure any browser gives.
+
+Sizes are said as the window says a file's size: KB below 1 MiB, MB with one decimal below 1 GiB, and GB with one
+decimal from 1 GiB (`localFilesSize` in the shared window). The desktop games keep their files on disk and have no
+summary. What is checked is in [Local Files: the storage summary](../testing/local-files.md#local-files-the-storage-summary).
+
 ## How local files are stored
 
 How the files of the window are stored and how the game takes them.
@@ -676,7 +712,7 @@ the folder list with its counts, the file list with the check box column, the he
 Upload..., Download, Rename and Delete and when each can be pressed, files dropped on the window, the read of each
 added file with its size bound and the limit of 32 files in one go, the Replace / Skip and Delete questions and the
 rename box, the one-operation-at-a-time rule with its progress line, the status line and its refusal code, the
-results list, the notes' place, the usage line's place, Reload game with its reason and the place it carries, the
+results list, the notes' place, the usage line's place and the place below it for a game's own summary, Reload game with its reason and the place it carries, the
 keys, the Tab order, the fixed layout and the return of the keyboard. `web/petz/browser-local-files-panel.js` keeps
 its three exports and is Petz 5's part, handed to the window as a session of hooks: which rows a folder has (the
 player's files with the game's, pets, the pig and the bunny, hosts, mod skins, the worn skin, the Voice Commands
@@ -712,7 +748,8 @@ the window.
 
 `tests/petz/browser-local-files.test.mjs`, `tests/petz/browser-local-files-menu.test.mjs`,
 `tests/shared/browser-local-files-window.test.mjs` and `tests/petz/check_browser_local_files.py --runtime main|worker`;
-what they cover is in [Local Files checks](../testing/local-files.md#local-files).
+what they cover is in [Local Files checks](../testing/local-files.md#local-files). The storage summary's tests are in
+`tests/petz/browser-saved-data.test.mjs` ([what they cover](../testing/local-files.md#local-files-the-storage-summary)).
 
 ## Bugs
 

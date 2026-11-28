@@ -11,6 +11,10 @@
     {
       "type": "tweak",
       "message": "Each game on the chooser has a Play in browser button and direct downloads for Windows, macOS and Linux."
+    },
+    {
+      "type": "add",
+      "message": "File > Local Files shows how much space your files take, the browser's estimate for the whole game site, and whether the browser keeps your saved data. You can ask the browser again from there, and the window reminds you to keep a copy with File > Backup... when storage is private or nearly full."
     }
   ]
 }

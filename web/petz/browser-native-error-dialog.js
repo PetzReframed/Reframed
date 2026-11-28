@@ -1,6 +1,7 @@
 import {smallGameControlsMedia} from '../shared/browser-game-area.js';
 import {createNativeErrorMessage} from './native-error-message.js';
 import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
+import {createBrowserI18n} from '../shared/browser-i18n.js';
 const responsiveDocuments=new WeakSet();
 function installErrorDialogStyle(doc){
  installClassicDialogStyle(doc);if(responsiveDocuments.has(doc))return;
@@ -29,7 +30,9 @@ function installErrorDialogStyle(doc){
 // Windows sends WM_CANCELMODE to the active window when a message box is displayed, which ends its mouse
 // capture (https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-cancelmode). cancelMode does that
 // before the box is shown: a press that opened the box no longer routes the clicks on its buttons to the game.
-export function createBrowserNativeErrorDialog({world,container=globalThis.document?.body,area=container,cancelMode=null}){
+// Windows, not the game, supplies the button captions, so they come from the page catalog (messageBox.*); the title
+// and the text are the caller's and stay as given. Without the page's i18n the captions are the English catalog's.
+export function createBrowserNativeErrorDialog({world,container=globalThis.document?.body,area=container,cancelMode=null,i18n=createBrowserI18n()}){
  const doc=container?.ownerDocument;if(!doc)throw Error('Native error dialog requires DOM owner.');
  let active=null;
  const decode=b=>typeof b==='string'?b:new TextDecoder('windows-1252').decode(b.subarray(0,b.indexOf(0)));
@@ -39,7 +42,7 @@ export function createBrowserNativeErrorDialog({world,container=globalThis.docum
   const previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),close=doc.createElement('button'),content=doc.createElement('div'),body=doc.createElement('p'),buttons=doc.createElement('div'),retry=doc.createElement('button'),cancel=doc.createElement('button'),icon=classicMessageIcon(intent.flags);
   const titleId='native-error-title',bodyId='native-error-detail';title.id=titleId;body.id=bodyId;title.textContent=decode(intent.title);body.textContent=decode(intent.message);dialog.setAttribute('aria-labelledby',titleId);dialog.setAttribute('aria-describedby',bodyId);dialog.setAttribute('role','alertdialog');
   dialog.className='nd-window nd-frame3';dialog.dataset.nativeErrorDialog='true';title.className='nd-caption nd-has-close';title.style.position='relative';close.type='button';close.className='nd-close';close.tabIndex=-1;close.disabled=yesNo;close.setAttribute('aria-hidden','true');title.appendChild(close);content.className='nd-msg-body';body.className='nd-msg-text';if(icon){const picture=doc.createElement('div');picture.className=icon;content.appendChild(picture);}content.appendChild(body);buttons.className='nd-msg-buttons';
-  retry.type=cancel.type='button';retry.className='nd-push nd-default';cancel.className='nd-push';retry.textContent=yesNo?'Yes':retryCancel?'Retry':'OK';cancel.textContent=yesNo?'No':'Cancel';buttons.append(retry);if(retryCancel||yesNo||okCancel)buttons.append(cancel);buttons.addEventListener('focusin',event=>{for(const b of [retry,cancel])b.classList.toggle('nd-default',b===event.target);});installErrorDialogStyle(doc);dialog.append(title,content,buttons);browserCaptionMove(title,dialog,{area:()=>area,buttons:[close]});container.appendChild(dialog);
+  retry.type=cancel.type='button';retry.className='nd-push nd-default';cancel.className='nd-push';retry.textContent=i18n.t(yesNo?'messageBox.yes':retryCancel?'messageBox.retry':'messageBox.ok');cancel.textContent=i18n.t(yesNo?'messageBox.no':'messageBox.cancel');buttons.append(retry);if(retryCancel||yesNo||okCancel)buttons.append(cancel);buttons.addEventListener('focusin',event=>{for(const b of [retry,cancel])b.classList.toggle('nd-default',b===event.target);});installErrorDialogStyle(doc);dialog.append(title,content,buttons);browserCaptionMove(title,dialog,{area:()=>area,buttons:[close]});container.appendChild(dialog);
   return new Promise((resolve,reject)=>{active=dialog;const finish=result=>{if(active!==dialog)return;active=null;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(result);};retry.addEventListener('click',()=>finish(accept));cancel.addEventListener('click',()=>finish(dismiss));close.addEventListener('click',()=>{if(!yesNo)finish(dismiss);});dialog.addEventListener('cancel',event=>{event.preventDefault();if(!yesNo||(intent.owner==='editor-delete'&&intent.cancelResult===7))finish(dismiss);});dialog.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();finish(event.target===cancel?dismiss:accept);}});try{cancelMode?.();dialog.showModal();browserDialogInGameArea(dialog,()=>area);((retryCancel||yesNo||okCancel)&&(intent.flags&0x300)===0x100?cancel:retry).focus();}catch(error){active=null;dialog.remove();reject(error);}});
  }
  async function resolveRetry(intent){

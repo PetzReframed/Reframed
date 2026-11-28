@@ -11,6 +11,9 @@
 //   dismisses; the dismissal is remembered in a settings key (where settings do not survive, it is told again).
 //   Nothing is shown on any other device, as a Home Screen app, where the browser agreed to keep the data, or where
 //   the deployment hides notice.saved_data.
+// File > Local Files' storage summary (createBrowserStorageSummary below, placed by browser-local-files-panel.js) reads
+// what the browser says of the site's storage (readBrowserStorageState), asks again with the same request and keeps
+// that answer in the same key.
 import {classicPortPanel,classicPushButton} from '../shared/browser-classic-dialog-style.js';
 export const BROWSER_SAVED_DATA_CONTROL='notice.saved_data';
 const RECORD='petz-port.storage-persist',DISMISSED='petz-port.saved-data-note';
@@ -40,6 +43,65 @@ export function browserSavedDataRisk({platform,state,kind}){
 // The stored answer of the last request: {state,time} or null.
 export function browserStoragePersistenceRecord(storage){
  try{const value=JSON.parse(storage.getItem(RECORD)??'null');return ['yes','no','unsupported'].includes(value?.state)?{state:value.state,time:typeof value.time==='number'?value.time:0}:null;}catch{return null;}
+}
+// Keeps the answer of a request (state 'yes', 'no' or 'unsupported', time in milliseconds) where the diagnostics page
+// and the error report read it. Settings that cannot be written keep nothing.
+export function keepBrowserStoragePersistence(storage,state,time){try{storage.setItem(RECORD,JSON.stringify({state,time}));}catch{}}
+// What the browser says of the site's storage, asking it nothing: estimate, its estimate of the whole site's usage and
+// quota in bytes (estimate(); null where it gives none or a figure that is not one), kept, whether it keeps the site's
+// data (persisted(); false where it does not say), askable, whether it can be asked to (persist()). A call that is
+// missing or throws counts as unanswered. Resolves, never rejects.
+export async function readBrowserStorageState(view){
+ let manager=null,askable=false;try{manager=view.navigator?.storage??null;askable=typeof manager?.persist==='function';}catch{}
+ const call=async name=>{try{return typeof manager?.[name]==='function'?await manager[name]():undefined;}catch{return undefined;}};
+ const [kept,estimate]=await Promise.all([call('persisted'),call('estimate')]),usage=estimate?.usage,quota=estimate?.quota;
+ return{estimate:Number.isFinite(usage)&&Number.isFinite(quota)&&usage>=0&&quota>0?{usage,quota}:null,kept:kept===true,askable};
+}
+// The storage summary (port addition), which File > Local Files places below its usage line
+// (browser-local-files-panel.js, which also gives the window's size format, size): what this browser keeps of the site,
+// in parts that never mix their figures.
+// - What the game measured: the bytes of the player's files the window lists, by folder (files(rows) from the
+//   window's session: the store's records, whose size a write checked with the bytes' SHA-256, and the running game's
+//   pets and playscenes). Before Run and after Close the window lists neither the game's pets nor its playscenes, and
+//   the summary counts what the window lists.
+// - The browser's estimate for the whole site, the game's own downloaded files included: estimate()'s usage and
+//   quota, said as the browser's; nothing where it gives none.
+// - Whether the browser keeps the site's data (persisted()): it does; it refused when last asked (the stored answer,
+//   browserStoragePersistenceRecord); it has not agreed; or it cannot be asked (no persist()). Where it can be asked
+//   and does not keep the data, Ask the browser asks again with the page's own request, whose answer is kept where the
+//   page keeps it. The window stays usable and the game goes on while the browser answers.
+// - One sentence that says to keep a copy with File > Backup... where the store could not be opened (unavailable()),
+//   where the storage looks private (browser-capabilities.js storageKind 'temporary': not kept, room for under
+//   1 GiB) or where the estimate's usage is at least STORAGE_NEARLY_FULL of its quota (a judgment, not a figure of
+//   any browser's).
+// Nothing is sent anywhere: the browser is only asked what it says of itself. The place keeps one height whatever it
+// says (three lines, scrolling inside), and the button keeps its place while it is hidden.
+const STORAGE_NEARLY_FULL=0.9;
+export function createBrowserStorageSummary(doc,{view,storage,capabilities,i18n,size}){
+ const {t}=i18n,place=doc.createElement('div'),text=doc.createElement('p'),ask=classicPushButton(doc,t('localFiles.storage.ask'));
+ const shown={files:null,unavailable:false,browser:null,asking:false};
+ place.dataset.localFilesStorage='true';Object.assign(place.style,{display:'flex',flexWrap:'wrap',alignItems:'flex-start',gap:'6px',margin:'6px 0 0',color:'#404040'});
+ Object.assign(text.style,{flex:'1 1 240px',minWidth:'0',margin:'0',boxSizing:'content-box',height:'3lh',overflowY:'auto',overflowWrap:'anywhere'}); //a narrow window puts the button below
+ text.id='local-files-storage-text';ask.dataset.localFilesStorageAsk='true';ask.setAttribute('aria-describedby',text.id);ask.style.flex='none';
+ function draw(){
+  const {files,browser}=shown,parts=[];
+  if(files)parts.push(files.length?t('localFiles.storage.measured',{sizes:i18n.list(files.map(f=>t('localFiles.storage.folder',{folder:t('localFiles.folder.'+f.folder),size:size(f.bytes)})))}):t('localFiles.storage.measuredNone'));
+  if(browser?.estimate)parts.push(t('localFiles.storage.estimate',{usage:size(browser.estimate.usage),quota:size(browser.estimate.quota)}));
+  const kept=!browser?'':browser.kept?'kept':!browser.askable?'unsupported':browserStoragePersistenceRecord(storage)?.state==='no'?'refused':'notKept';
+  if(kept)parts.push(t('localFiles.storage.'+kept));
+  const risk=shown.unavailable?'unavailable':browser&&capabilities?.storageKind?.(browser.kept,browser.estimate?.quota)==='temporary'?'private':browser?.estimate&&browser.estimate.usage>=browser.estimate.quota*STORAGE_NEARLY_FULL?'full':'';
+  if(risk)parts.push(t('localFiles.storage.risk.'+risk));
+  text.textContent=parts.join(' ');place.dataset.kept=kept;place.dataset.risk=risk;
+  const offered=kept==='refused'||kept==='notKept';ask.style.visibility=offered?'visible':'hidden';ask.disabled=!offered||shown.asking;
+ }
+ // The browser is asked again whenever the window reads its files again, so that its estimate follows an added or
+ // deleted file; only the latest answer is shown.
+ let readings=0;const read=async()=>{const mine=++readings,state=await readBrowserStorageState(view);if(mine===readings){shown.browser=state;draw();}};
+ // The button is disabled while the browser answers, which takes the keyboard from it: it is given back, to the button
+ // or, once that is hidden, to the window.
+ ask.addEventListener('click',()=>{if(ask.disabled)return;const focused=doc.activeElement===ask;shown.asking=true;draw();void requestBrowserStoragePersistence(view).then(answer=>{keepBrowserStoragePersistence(storage,answer.state,Date.now());return read();}).finally(()=>{shown.asking=false;draw();if(focused&&place.isConnected)(ask.disabled?place.closest('[role=dialog]'):ask)?.focus();});});
+ place.append(text,ask);draw();void read();
+ return{element:place,files(rows){shown.files=rows;draw();void read();},unavailable(){shown.unavailable=true;draw();}};
 }
 // The panel: the stage's lower edge, inside it and never wider or taller than it (upright phone: below the fitted game;
 // sideways: over the game's lower part). area: the game view. Returns the function that removes it.
@@ -77,7 +139,7 @@ export function createBrowserSavedData({view,storage=null,capabilities=view.petz
  }
  async function ask(){
   const answer=await requestBrowserStoragePersistence(view);
-  try{storage.setItem(RECORD,JSON.stringify({state:answer.state,time:now()}));}catch{}
+  keepBrowserStoragePersistence(storage,answer.state,now());
   const platform=capabilities?.platform(view)??null,kind=capabilities?.storageKind(answer.state==='yes',answer.quota)??'unknown',risk=browserSavedDataRisk({platform,state:answer.state,kind});
   result={...answer,kind,risk};if(risk)show(risk);return result;
  }

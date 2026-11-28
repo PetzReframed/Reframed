@@ -419,7 +419,8 @@ answers something the player did. In Chromium and Safari nothing appears and
 nothing else changes. The answer is stored in the settings key
 `petz-port.storage-persist` as `yes`, `no` or `unsupported`, with the time;
 the diagnostics page shows it ("Asked to keep saved data: …; storage: …") and
-an error report carries it as `storagePersisted`.
+an error report carries it as `storagePersisted`. File > Local Files shows it too and
+can ask the browser again ([the storage summary](../interface/local-files.md#the-storage-summary)).
 
 **Who is told.** Safari deletes the data a site's scripts stored when the
 site has had no touch or click in seven days of browser use (MDN, same page;

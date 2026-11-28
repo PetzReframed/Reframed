@@ -3,6 +3,7 @@ import {createBrowserCheatRoomTime} from './browser-cheat-room-time.js';
 import {createBrowserCheatRoomWeather} from './browser-cheat-room-weather.js';
 import {createBrowserCheatHosts} from './browser-cheat-hosts.js';
 import {createBrowserCheatRoomItems} from './browser-cheat-room-items.js';
+import {BrowserCheatRefusal} from './browser-cheat-options.js';
 
 export function createBrowserCheatRooms(world,{storage=null}={}){
  const time=createBrowserCheatRoomTime(world,{storage}),weather=createBrowserCheatRoomWeather(world,{storage}),hosts=createBrowserCheatHosts(world),items=createBrowserCheatRoomItems(world,{hosts});
@@ -10,7 +11,7 @@ export function createBrowserCheatRooms(world,{storage=null}={}){
  return Object.freeze({
   snapshot(){const room=browserCheatCurrentRoom(world);if(!room)return null;const visiting=hosts.status(room);return{id:room.key,name:room.label,time:time.snapshot(),weather:weather.snapshot(),hosts:visiting,items:items.status(room,visiting)};},
   apply(request){
-   const room=browserCheatCurrentRoom(world);if(!room||room.key!==request.roomId)throw Error('The current room changed. Refresh the room controls and try again.');
+   const room=browserCheatCurrentRoom(world);if(!room||room.key!==request.roomId)throw new BrowserCheatRefusal('cheats.refusal.roomChanged');
    if(request.action==='set-room-weather')return weather.apply({mode:request.mode});
    if(request.action==='set-room-time')return time.apply({mode:request.mode});
    if(request.action==='call-host')return hosts.call(room,request.hostId);

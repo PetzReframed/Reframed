@@ -71,7 +71,7 @@ test('the Editor is wired: the page\'s gate and services, the game\'s service, t
  // puts the copy back through the session (Put back into the game).
  assert.match(page,/mountPetEditor\(\{document:doc,name,bytes,t,download:downloadFile,onBack,preview:request=>application\.petEditor\.preview\(request\),kind:source,putBack:onPutBack\}\)/);
  assert.match(page,/close:\(\)=>closeGame\(null,\{reset:true\}\),storage:\(\)=>openBrowserNativePetStorage\(\),download:downloadFile,/);
- for(const name of ['browser-pet-editor-options.js','browser-pet-editor-tool.js','browser-pet-editor-panel.js','browser-pet-editor-session.js','editor/pet-editor.js','editor/pet-editor-markup.js','editor/pet-editor-style.js','editor/visual-editor.js','editor/ball-editor.js','editor/lnz-fields.js','editor/lnz-text.js','editor/view-basis.js','editor/preview-model.js'])
+ for(const name of ['browser-pet-editor-options.js','browser-pet-editor-tool.js','browser-pet-editor-panel.js','browser-pet-editor-session.js','editor/pet-editor.js','editor/pet-editor-markup.js','editor/pet-editor-style.js','editor/visual-editor.js','editor/ball-editor.js','editor/lnz-fields.js','editor/lnz-text.js','editor/pet-editor-refusal.js','editor/view-basis.js','editor/preview-model.js'])
   assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
  for(const name of ['browser-pet-editor-panel.js','browser-pet-editor-options.js','browser-pet-editor-session.js'])assert.doesNotMatch(source('petz/'+name),/browser-pet-editor-tool\.js'|native-/,name);
  assert.doesNotMatch(source('oddballz/app.js'),/editor:\s*\(\)\s*=>/);

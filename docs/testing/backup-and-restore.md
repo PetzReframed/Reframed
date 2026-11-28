@@ -3,7 +3,7 @@
 [Documentation](../README.md) | [Testing](README.md)
 
 What is verified about the player backup (File > Back Up... and Restore...), the two icons of the menu bar, the
-backup reminder and frame pictures in a backup. The feature is described in
+backup reminder, frame pictures in a backup, and the storage failures a backup recovers from. The feature is described in
 [backup and restore](../interface/backup-and-restore.md). Unless a section says otherwise, the browser checks run
 the production page in headless Edge with their own server and fresh profiles and make their own pets and files;
 they are Chromium only.
@@ -408,6 +408,90 @@ stay, and the same restore can be run again), as when the picked file changes or
 becomes unavailable while it is read; a download of the made backup that the browser
 does not complete; the browser process's memory, which holds the made backup's
 pictures until the download.
+
+## Storage failures and recovery
+
+What is verified of the failures a Petz 5 player's browser storage can meet, case by case, and what is not. Component
+tests run in Node over stand-ins or an in-memory IndexedDB model. Browser checks use real IndexedDB in Chromium or
+Edge. A check that injects a `QuotaExceededError` or aborts a transaction shows the store's own rule. None of them
+fills a real browser until it refuses, and none ran in Firefox or Safari. The browser files that the list names
+without a folder are in `tests/petz/`. `browser-file-library.test.js` and `browser-file-backup.test.js` run in
+Chromium through `check_browser_file_backup.py`.
+
+- **Private or unavailable storage.**
+  - Covered, in Node: `browser-saved-data.test.mjs` (storage under 1 GiB that is not kept counts as private, for the
+    iPhone note and for the [storage summary](../interface/local-files.md#the-storage-summary), as do settings that
+    cannot be read or written and a browser without a storage manager), `tests/shared/browser-local-files-store-core.test.mjs`
+    (no IndexedDB), `tests/shared/browser-local-files-window.test.mjs` (a Local Files store that cannot be opened),
+    `browser-local-files.test.mjs` (a start whose store cannot be opened leaves the game as it is) and
+    `browser-voice-engine-store.test.mjs` (denied or full storage). In a browser: `browser-file-library.test.js`
+    (denied storage opening), `check_browser_capabilities.py` (localStorage denied), `check_browser_saved_data_note.py`
+    (a stand-in storage manager in Edge).
+  - Not covered: a real private window. A check would start the game in a private window of each browser, adopt and
+    save a pet, and read what the summary and the iPhone note say.
+- **Quota exhaustion.**
+  - Covered, by an injected `QuotaExceededError`: `check_browser_native_pet_storage.py` (a pet save, a move and a
+    restore batch), `browser-file-library.test.js` and `browser-file-backup.test.js` (the pet library and its
+    restore). In Node: `browser-local-files-limits.test.mjs` (a Local Files write the browser refuses changes nothing,
+    besides the deployment's own bounds), `browser-player-backup.test.mjs` (a settings write and a store that run out
+    of room), `browser-option-file-platform.test.mjs`, `browser-option-checkpoint.test.mjs` and
+    `browser-world-checkpoint-storage.test.mjs` (option files and the room checkpoint in localStorage).
+  - Not covered: a browser that really runs out. A check would give a profile a small quota (a small disk image or
+    a browser's storage pressure settings), fill the site, then save a pet, add a local file and restore a backup.
+- **Competing tabs.**
+  - Covered, in a browser: `check_browser_native_pet_storage.py` (compare and swap of a save, a move and a rename
+    across two connections, a destination taken by another tab), `check_browser_native_pet_retention.py` (Web Locks
+    between readers, writers, collection and Reset, in a window and a worker), `browser-file-backup.test.js` (two
+    restores at once, an export while another connection deletes). In Node: `browser-native-pet-persistence.test.mjs`
+    (a cross-tab collision of a move), `browser-native-pet-storage-bytes.test.mjs` (a save staging in another tab),
+    `tests/shared/browser-restore-files.test.mjs` (a pet name taken or freed during a restore),
+    `browser-picture-keep.test.mjs` (Local Files and picture restores while another tab changes a file),
+    `browser-picture-gallery-two-tabs.test.mjs`, `browser-mod-store.test.mjs`.
+  - Not covered: two tabs each running the game on the same pets. A check would open two game pages in one profile
+    and save the same pet from both.
+- **Blocked upgrades.**
+  - Covered, in a browser: `browser-file-library.test.js` (a blocked opening, version changes, a newer version kept),
+    `check_browser_native_pet_retention.py` (a blocked upgrade from version 1 keeps that version's file, and an old
+    tab closes at the version barrier), `browser-file-backup.test.js` (a version change during a restore). In Node:
+    `tests/shared/browser-local-files-store-core.test.mjs` (a blocked Local Files opening is refused, and its late
+    opening makes nothing and is closed).
+  - Not covered: the Local Files, playscene, photo and upload databases have one version each, so no upgrade of
+    theirs can be blocked yet. A check would hold an older connection open in a second page while the first upgrades.
+- **Interrupted restores.**
+  - Covered, in a browser: `browser-file-backup.test.js` (one write transaction, an abort rolls everything back,
+    closing during a restore), `check_browser_native_pet_storage.py` (a restore batch that runs out of room keeps
+    neither pet, and a retry restores both). In Node: `browser-player-backup.test.mjs` (everything is checked before
+    the game closes, a cancelled close writes nothing, a store that stops leaves this browser's settings and the
+    later stores as they were and the same backup restored again completes it, a settings write that fails puts the
+    previous keys back), `browser-picture-keep.test.mjs` (a codec failure partway leaves the batch untouched).
+  - Not covered: a page closed or reloaded in the middle of a restore. A check would end the page between two stores
+    in a real browser and restore the same ZIP again.
+- **Corrupt data.**
+  - Covered, in a browser: `check_browser_local_files.py` (a stored song changed in IndexedDB is left out with code
+    `stored`), `browser-file-library.test.js` (bad metadata, Blob shape, digest and schema), `browser-file-backup.test.js`
+    (bad manifests, corrupt stored originals, a digest collision). In Node: `browser-file-backup-codec.test.mjs`
+    (CRC, truncation, archive bombs), `browser-local-files-lazy.test.mjs` (a wrong record, size or header),
+    `tests/shared/browser-local-files-store-core.test.mjs`, `browser-native-pet-storage-bytes.test.mjs` (digest),
+    `browser-player-backup.test.mjs` (malformed archives and settings).
+  - Not covered: data that the browser itself damaged, for example in a power loss with relaxed durability
+    ([known limits](../petz/interface/file-storage.md#known-limits-when-the-page-goes-away)). A check cannot cause it
+    on purpose.
+- **The previous readable revision survives.**
+  - Covered, in a browser: `check_browser_native_pet_storage.py` (a failed head write keeps the previous save, which
+    reopens with its bytes and times), `check_browser_native_pet_persistence.py` (an injected head failure, then
+    Retry), `browser-file-library.test.js` (aborted writes and deletions). In Node:
+    `browser-native-pet-persistence.test.mjs` (a failed commit keeps the mounted bytes),
+    `browser-local-files-limits.test.mjs` (a replacement refused for want of room keeps the earlier file),
+    `browser-player-backup.test.mjs` (this browser's settings).
+  - Not covered: the same after a real full disk, which the quota check above would show.
+- **Restore into a fresh origin.**
+  - Covered, in a fresh profile of the same origin: `check_browser_local_files.py` (stage 7, local files and
+    settings), `check_browser_idle_file_transfer_menu.py` (a photo before Run), `check_browser_settings_backup.py`
+    (settings and the Case's toys) and `check_browser_file_transfer_menu.py`, which `check_browser_player_backup.py`
+    runs (a pet and a photo with their exact bytes, during play). `check_browser_native_pet_storage.py` finds the
+    saves again after the page's path changed.
+  - Not covered: another origin (another host name or port, or a Home Screen app on an iPhone). A check would back up
+    at one origin and restore at a second one served by the same server.
 
 ## Bugs
 

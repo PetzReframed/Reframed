@@ -77,7 +77,9 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
  const worker=new view.Worker(workerUrl,{type:'module'});
  let latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
- const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined},Number.isInteger(e.nativeCode)?{nativeCode:e.nativeCode}:{});
+ // said: the record of a Cheat Options refusal's sentence (browser-native-application-worker.js failure), which the
+ // Cheat Options window says in its own words.
+ const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined},Number.isInteger(e.nativeCode)?{nativeCode:e.nativeCode}:{},e.said?{said:e.said}:{});
  function fail(reason){if(terminated)return;latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
  let bridge=null,unsubscribeFrameRate=null,unsubscribeReminders=null,unsubscribeRehome=null,unsubscribeRehomeServer=null,remindersFromWorker=false;
  function release(reason=Error('Worker Application has ended.')){

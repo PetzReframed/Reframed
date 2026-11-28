@@ -1,4 +1,5 @@
 import {helpParagraphs} from './browser-help-find.js';
+import {createBrowserI18n} from './browser-i18n.js';
 // The port's own help pages (port addition), both games: each a Markdown file <folder>/<name>.md, named in the order of
 // its game's book by <folder>/contents.json (loadBrowserHelpPages; Petz 5's folder is /content/help, Oddballz's
 // /oddballz/content/help). Each becomes one more topic of the original help window (browser-help-viewer.js
@@ -97,8 +98,9 @@ export function browserHelpStyles(help){
 // their bullet rows (each row's mark is what comes before the model row's tab: none for a row without a tab) and a
 // paragraph that starts with "Note:" as their notes. Bold and italic text take the body font's bold and italic forms,
 // and a link to a web address is a JumpHtml link, as the default topic's www.petz.com link is. name: the page's name,
-// by which a window's Help button opens it, and the title of a page without one.
-export function browserHelpPortTopic(source,help,name,style=browserHelpStyles(help)){
+// by which a window's Help button opens it, and the title of a page without one. A page that could not be read is one
+// paragraph, the page catalog's helpPage.loadError with the reason as given (the English catalog's without i18n).
+export function browserHelpPortTopic(source,help,name,style=browserHelpStyles(help),i18n=createBrowserI18n()){
  const fonts=help.fonts,font=p=>p.runs.find(r=>r.t==='text')?.font??0,body=font(style.text);
  const metrics=p=>({align:p.align,spaceAbove:p.spaceAbove,spaceBelow:p.spaceBelow,leftIndent:p.leftIndent,rightIndent:p.rightIndent,firstIndent:p.firstIndent,tabs:[...p.tabs]});
  const variant=change=>{const want={...fonts[body],...change};let i=fonts.findIndex(f=>Object.keys(want).every(k=>f[k]===want[k]));if(i<0){i=fonts.length;fonts.push(want);}return i;};
@@ -106,7 +108,7 @@ export function browserHelpPortTopic(source,help,name,style=browserHelpStyles(he
  // base: the one font of a heading's or a note's text.
  const runs=(list,base=null)=>list.map(x=>x.t==='link'?{t:'link',kind:'macro',topic:null,macro:`JumpHtml(\`${x.url}')`,runs:[{t:'text',text:x.text,font:link}],anchor:null}:{t:'text',text:x.text,font:base??fontOf[x.t]});
  const paragraph=(p,list)=>({...metrics(p),runs:list}),blank=()=>paragraph(style.text,[]);
- let {title,rest}=typeof source==='string'?titled(source):{title:null,rest:[{type:'paragraph',inlines:[{t:'text',text:`This page could not be loaded (${source?.message??source}).`}]}]};
+ let {title,rest}=typeof source==='string'?titled(source):{title:null,rest:[{type:'paragraph',inlines:[{t:'text',text:i18n.t('helpPage.loadError',{error:source?.message??source})}]}]};
  title??=name;
  const out=[blank()];
  rest.forEach((b,at)=>{

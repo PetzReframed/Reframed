@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
+import {BrowserCheatRefusal} from '../../web/petz/browser-cheat-options.js';
 // Cheat Options > Rooms > Room items (browser-cheat-room-items-panel.js): the drop-down of the room's items, Bring with
 // the reason it is off, the request it sends, the worded refusals and the control key. The DOM double is the one of
 // browser-cheat-hosts-panel.test.mjs.
@@ -81,6 +82,8 @@ test('a refusal from the game is worded; other errors keep their words',async()=
  for(const [code,text]of [['present','The room has one Longhorn Skull at a time, and it is here.'],['changing','The room is changing.'],['changed','The room’s items changed. Try again.'],['unavailable','The item could not be made.'],
    ['host.noArrival','A host brings this item. The host could not come.'],['host.present','A host brings this item. One host visits at a time (Most hosts at once is 1 in Hosts Options).'],['The game is busy. Try again when the current operation finishes.','The game is busy. Try again when the current operation finishes.']]){
   f.cheats.apply=async()=>{throw Error(code);};await f.button('Bring').fire('click');await settle();assert.equal(f.said('alert'),text,code);}
+ // A refusal of the cheat service itself is said by its record (browser-cheat-options.js).
+ f.cheats.apply=async()=>{throw new BrowserCheatRefusal('cheats.refusal.busy');};await f.button('Bring').fire('click');await settle();assert.equal(f.said('alert'),'The game is busy. Try again when the current operation finishes.');
  f.api.dispose();
 });
 

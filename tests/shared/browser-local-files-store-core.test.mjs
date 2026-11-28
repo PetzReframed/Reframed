@@ -62,6 +62,23 @@ test('a store that is only looked for makes no database; one that is opened to w
  keeper.close();
 });
 
+test('an opening another tab blocks is refused, and the late opening neither makes the database nor stays open',async()=>{
+ const keeper=testKeeper();
+ for(const late of ['upgrade','success']){
+  let aborted=false,closed=false;
+  // The browser says the opening is blocked, then, once the other tab let go, goes on: with the upgrade, or to the database.
+  const indexedDB={open(){const request={};queueMicrotask(()=>{request.onblocked?.();queueMicrotask(()=>{
+   request.result={createObjectStore:()=>assert.fail('a refused opening makes nothing'),close(){closed=true;}};
+   if(late==='upgrade'){request.transaction={abort(){aborted=true;}};request.onupgradeneeded?.();request.error=Object.assign(Error('The upgrade was aborted.'),{name:'AbortError'});request.onerror?.({preventDefault(){}});}
+   else request.onsuccess?.();
+  });});return request;}};
+  await assert.rejects(openLocalFilesStoreCore({name:NAME,indexedDB,limits:LOCAL_FILE_LIMITS,keeper,kinds:kinds()}),localFileCode('store','blocked'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([aborted,closed],late==='upgrade'?[true,false]:[false,true],late);
+ }
+ keeper.close();
+});
+
 test('a file comes back as the bytes that were given; a sound is kept as its package where that is smaller, else as its file',async()=>{
  const origin=localFilesOrigin({name:NAME}),keeper=testKeeper(),store=await opener(origin,keeper)();
  const note=Uint8Array.of(1,2,3,4,5),quiet=pcmWave({frames:4000,level:3}),tiny=pcmWave({bits:8,frames:1,level:1});

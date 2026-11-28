@@ -1,6 +1,7 @@
 import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
+import {BrowserCheatRefusal} from '../../web/petz/browser-cheat-options.js';
 // Cheat Options > Rooms > Hosts (browser-cheat-hosts-panel.js): the line, the drop-down, Call and Send back with
 // their reasons, the control keys and the live line. The DOM double is the one of browser-cheat-panel.test.mjs.
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -60,6 +61,8 @@ test('Call sends the chosen host of the current room; Send back sends the room; 
  f.cheats.apply=async()=>{throw Error('arriving');};await f.button('Send back').fire('click');await settle();
  const alert=f.container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert');assert.equal(alert.textContent,'Pharoah (Siamese) is still arriving.');
  f.cheats.apply=async()=>{throw Error('noArrival');};f.set({ready:true,pets:[],inventory:{},room:arabia()});await f.button('Refresh').fire('click');await settle();await f.button('Call').fire('click');await settle();assert.equal(alert.textContent,'The host could not come.');
+ // A refusal of the cheat service itself is said by its record (browser-cheat-options.js).
+ f.cheats.apply=async()=>{throw new BrowserCheatRefusal('cheats.refusal.roomChanged');};await f.button('Call').fire('click');await settle();assert.equal(alert.textContent,'The current room changed. Refresh the room controls and try again.');
  f.api.dispose();
 });
 

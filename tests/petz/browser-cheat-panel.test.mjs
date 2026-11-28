@@ -2,6 +2,7 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
+import {BrowserCheatRefusal,browserCheatSaid} from '../../web/petz/browser-cheat-options.js';
 import {TEST_PETS} from './test-pets.js';
 // The Cheat Options panel's groups, per-action control keys and exact requests
 // (browser-cheat-panel.js); the DOM double is the one of browser-options-panels.test.mjs.
@@ -186,6 +187,37 @@ test('translated Cheat status formats preserve service messages and escaped-look
  const texts=()=>{const out=[];function visit(n){out.push(n.textContent);for(const c of n.children)visit(c);}visit(f.container);return out;};
  assert.ok(texts().includes('2/8 Toys'));assert.ok(texts().includes('3/3 Destinations (complete)'));assert.ok(texts().some(s=>s.includes('<script>{age}</script>')&&s.includes('Age 40: Adult {age}')&&s.includes('Energy=1')));assert.ok(texts().includes('2/48 hours'));
  state.message='native <message> {elapsed}';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes(state.message));state.message='';state.ready=false;state.reason='';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes('Tools unavailable'));state.reason='native reason {age}';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes(state.reason));f.api.dispose();
+});
+
+// What the game says (browser-cheat-options.js) is shown from its record in the window's words: a result in the
+// summary line, a reason there, in the Toy Case and beside the room's lighting and weather, and a refusal in the error
+// line, whether it arrives as the refusal itself (the main runtime) or as an error with the record (the worker).
+test('what the game says is in the window\'s words: results, reasons and refusals by their records, English for what the catalog leaves out, names as given',async()=>{
+ const name=maleCat.name+' <b>{value}</b>',kept=key=>browserCheatSaid('message','cheats.result.keep',{result:{key,values:{name}}});
+ const messages={'cheats.result.healed':'Cured: {name}.','cheats.refusal.start':'Play first.','cheats.refusal.notOut':'Not out now.','cheats.refusal.noLighting':'No light here.'};
+ const room={id:'arabia',name:'Arabia',time:{supported:false,mode:'default',choices:[],...browserCheatSaid('reason','cheats.refusal.noLighting')},weather:{supported:false,mode:'natural',choices:[],...browserCheatSaid('reason','cheats.refusal.noWeather')}};
+ const ready={ready:true,pets:[row('a',name,false)],inventory:{ready:false,...browserCheatSaid('reason','cheats.refusal.caseNotReady')},room};
+ const texts=f=>{const out=[];const visit=n=>{out.push(n.textContent);for(const c of n.children)visit(c);};visit(f.container);return out;};
+ const line=(f,role)=>f.container.querySelectorAll('p').find(e=>e.getAttribute('role')===role).textContent;
+ for(const [i18n,words]of [[createBrowserI18n({messages}),{healed:`Cured: ${name}. Use File > Save Petz to keep the change.`,start:'Play first.',notOut:'Not out now.',lighting:'No light here.'}],
+  [undefined,{healed:`${name}'s sickness has been cleared. Use File > Save Petz to keep the change.`,start:'Start the game before using cheats.',notOut:'Choose a pet that is currently out in the game.',lighting:'This room does not support day/night lighting.'}]]){
+  let state={ready:false,pets:[],inventory:{},...browserCheatSaid('reason','cheats.refusal.start')};
+  const f=fixture([],{i18n});f.cheats.snapshot=async()=>state;
+  f.cheats.apply=async request=>{f.calls.push(request);
+   if(request.action==='heal')return{...ready,...kept('cheats.result.healed')};
+   if(request.action==='satisfy-needs')throw new BrowserCheatRefusal('cheats.refusal.notOut');
+   // As the worker's error reaches the page: its message as the game wrote it, and the record.
+   if(request.action==='reset-neglect')throw Object.assign(Error('as written'),{name:'BrowserCheatRefusal',said:{message:{key:'cheats.refusal.notOwned',values:{}}}});
+   throw Error('native <b>{name}</b>');};
+  await f.api.open('cheat');assert.equal(line(f,'status'),words.start);
+  state=ready;f.button('Refresh').fire('click');await settle();
+  assert.ok(texts(f).includes('The native toy Case is not ready.'),'a reason the injected catalog leaves out is English');assert.ok(texts(f).includes(words.lighting));assert.ok(texts(f).includes('This room has no supported weather effects.'));
+  f.choose('Pet','a');f.button('Heal pet').fire('click');await settle();assert.equal(line(f,'status'),words.healed);assert.ok(texts(f).includes(name),'the name in the pet list');
+  f.button('Satisfy needs').fire('click');await settle();assert.equal(line(f,'alert'),words.notOut);
+  f.button('Reset neglect').fire('click');await settle();assert.equal(line(f,'alert'),'Choose a pet you have, out in the game or in the Case.','the record, not the written message');
+  f.button('Retake picture').fire('click');await settle();assert.equal(line(f,'alert'),'native <b>{name}</b>','an error without a record keeps its words');
+  assert.deepEqual(f.calls.map(r=>r.action),['heal','satisfy-needs','reset-neglect','retake-picture']);f.api.dispose();
+ }
 });
 
 test('Cheat Options has no Close button and keeps one line: the caption\'s X closes it, and Help, on the Refresh row, opens its Help page',async()=>{

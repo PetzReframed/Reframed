@@ -61,6 +61,17 @@ test('General Options weather-off stops forced effects and still permits Natural
  f.api.apply({mode:'natural'});assert.equal(f.api.snapshot().mode,'natural');assert.deepEqual(JSON.parse(f.saved.get(BROWSER_ROOM_WEATHER_KEY)).rooms,{});
 });
 
+// What it says is a sentence of the catalog (browser-cheat-options.js): the English one and its record.
+test('the weather results, reasons and refusals carry the record of their catalog sentence',()=>{
+ const f=fixture();
+ assert.deepEqual(f.api.apply({mode:'rain'}),{message:'Rain selected for this room.',said:{message:{key:'cheats.result.weather.rain',values:{}}}});
+ assert.deepEqual(f.api.apply({mode:'natural'}),{message:'Natural weather restored.',said:{message:{key:'cheats.result.weather.natural',values:{}}}});
+ f.shell.field4f8=0;assert.deepEqual(f.api.snapshot().said,{reason:{key:'cheats.refusal.weatherOff',values:{}}});
+ assert.throws(()=>f.api.apply({mode:'snow'}),error=>error.message==='Enable Weather Effects in General Options first.'&&error.said.message.key==='cheats.refusal.weatherOffFirst');
+ f.a.area.field9b8=null;assert.deepEqual(f.api.snapshot().said,{reason:{key:'cheats.refusal.noWeather',values:{}}});
+ assert.throws(()=>f.api.apply({mode:'rain'}),error=>error.message==='Choose weather supported by the current room.'&&error.said.message.key==='cheats.refusal.weatherUnsupported');
+});
+
 test('failed storage leaves policy and native effect unchanged; corrupt stored data is ignored',()=>{
  const f=fixture();f.api.apply({mode:'rain'});const before=f.a.raw.slice();f.storage.setItem=()=>{throw Error('quota');};assert.throws(()=>f.api.apply({mode:'snow'}),/quota/);assert.deepEqual(f.a.raw,before);assert.equal(f.api.snapshot().mode,'rain');
  const api=createBrowserCheatRoomWeather(f.world,{storage:{getItem:()=>'{broken'}});assert.equal(api.snapshot().mode,'natural');

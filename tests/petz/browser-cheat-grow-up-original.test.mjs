@@ -85,7 +85,7 @@ test('Grow up takes a cheat-born litter to independence through the game, with t
   try{await runNativeOriginalPregnancyReload(context,async(owners,pregnancy,completion)=>{
    const{world,companionActor:mother}=owners,info=mother.execution.field4b64;
    const s=await session(context,owners,resources,pregnancy.conceptionTime+3600,async(intent,now)=>{await completion.commitNativeWrite(intent);if(intent.relativePath===motherFile&&descendants)family={bytes:intent.bytes.slice(),savedAt:now};});
-   const her=s.api.snapshot().find(r=>r.female);assert.match(s.api.apply({action:'finish-pregnancy',petId:her.id}),/now due/);
+   const her=s.api.snapshot().find(r=>r.female);assert.match(s.api.apply({action:'finish-pregnancy',petId:her.id}).message,/now due/);
    let ticks=0;while(ticks<20&&(info.field5bb90||world.global66a810.field4.fieldc!==s.nursery.room)){await s.finish(s.update.updateTask());s.advance(100);ticks++;}assert.ok(ticks<20,'the due litter is born in the Nursery');
    const kittens=s.api.snapshot().filter(r=>r.dependent);assert.equal(kittens.length,info.field5bb8c);
    for(const k of kittens){assert.deepEqual([k.age,k.stage,k.mother,k.growUp.map(t=>t.value)],[0,'Newborn',FEMALE.name,[6,12]]);assert.throws(()=>s.api.apply({action:'set-age',petId:k.id,value:12}),/Use Grow up/);}
@@ -107,7 +107,7 @@ test('Grow up takes a cheat-born litter to independence through the game, with t
    const children=s.pets().filter(a=>a.execution.field4b64.flag5bbb2);assert.equal(children.length,born.children.length);assert.ok(!notices(messages).includes(0x864));
    for(const child of children){
     const info=child.execution.field4b64,before=Uint8Array.from(heap.bytes(info)),row=s.api.snapshot().find(r=>r.name===text(info.field5bbb4.field8));assert.equal(row.age,0);
-    assert.match(s.api.apply({action:'grow-up',petId:row.id,value:12}),new RegExp(`old enough to be independent \\(growth 12\\).*${FEMALE.name}'s family.*Save Petz`));
+    assert.match(s.api.apply({action:'grow-up',petId:row.id,value:12}).message,new RegExp(`old enough to be independent \\(growth 12\\).*${FEMALE.name}'s family.*Save Petz`));
     const after=Uint8Array.from(heap.bytes(info));assert.equal(age(info),12);assert.equal(info.flag5bbb2,1);
     const changed=[];for(let i=0;i<after.length;i++)if(after[i]!==before[i])changed.push(i);assert.deepEqual(changed,[],'growth lives in the trait allocation; PetzInfo itself is unchanged');
     assert.notEqual(child.execution.field3e44,12,'the size waits for the game');

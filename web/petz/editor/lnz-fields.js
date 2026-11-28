@@ -1,9 +1,10 @@
 import { decodeLnzText, encodeLnzText } from "./lnz-text.js";
+import { PetEditorRefusal } from "./pet-editor-refusal.js";
 
 // Tools > Editor (port addition): the numbers of an LNZ definition with their byte positions, for guided edits that
 // change one number and keep every other byte. The runtime's own LNZ readers (native-lnz-*.js) build the original's
 // records instead and keep no positions. [Color Info Override] codes 0, 255, 8 and 9 stand for palette entries 244,
-// 245, 248 and 7 (overrideColorIndex).
+// 245, 248 and 7 (overrideColorIndex). Its refusals are the catalog's (pet-editor-refusal.js).
 const overrideColors = new Map([[0, 244], [255, 245], [8, 248], [9, 7]]);
 
 export function overrideColorIndex(value) {
@@ -12,7 +13,7 @@ export function overrideColorIndex(value) {
 
 export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
   if (!(bytes instanceof Uint8Array) || bytes.length > 262144) {
-    throw new Error("Visual editing supports definitions up to 262144 bytes; larger resources remain available in Advanced.");
+    throw new PetEditorRefusal("fields.size");
   }
   const text = decodeLnzText(bytes), sections = new Map(), conditionalSections = new Set();
   let section = null, sectionName = null, inVariation = false, hasVariations = false;
@@ -20,7 +21,7 @@ export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
     const content = match[0].split(";")[0];
     if (!content.trim()) continue;
     if (content.trimStart().startsWith("#")) {
-      if (!allowVariations) throw new Error("This definition contains random variation blocks. Visual editing needs a resolved definition; the advanced byte editor remains available.");
+      if (!allowVariations) throw new PetEditorRefusal("fields.variations");
       hasVariations = true;
       if (sectionName) conditionalSections.add(sectionName);
       inVariation = content.trim() !== "##";
@@ -31,7 +32,7 @@ export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
       inVariation = false;
       const name = heading[1].trim().toLowerCase();
       sectionName = name;
-      if (sections.has(name)) throw new Error(`Repeated [${heading[1]}] sections are not supported by visual editing.`);
+      if (sections.has(name)) throw new PetEditorRefusal("fields.repeated", { section: heading[1] });
       section = [];
       sections.set(name, section);
     } else if (section && !inVariation) {
@@ -46,7 +47,7 @@ export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
   }
   function token(name, row, column) {
     const value = sections.get(name)?.[row]?.tokens[column];
-    if (!value || !Number.isFinite(value.value)) throw new Error(`No supported value at [${name}], row ${row + 1}, column ${column + 1}.`);
+    if (!value || !Number.isFinite(value.value)) throw new PetEditorRefusal("fields.value", { section: name, row: row + 1, column: column + 1 });
     return value;
   }
   const base = sections.get("ballz info") ?? [], added = sections.get("add ball") ?? [];
@@ -66,7 +67,7 @@ export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
   }
   function findBallToken(id, field) {
     if (!Number.isInteger(id) || id < 0 || !["color", "outline", "size", "texture"].includes(field)) {
-      throw new Error("Unsupported body-part field.");
+      throw new PetEditorRefusal("fields.partField");
     }
     const override = overrideToken(id, field);
     if (override) return override;
@@ -75,14 +76,14 @@ export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
   }
   function ballToken(id, field) {
     const value = findBallToken(id, field);
-    if (!value || !Number.isFinite(value.value)) throw new Error("This body-part field is inherited or unavailable in the selected definition.");
+    if (!value || !Number.isFinite(value.value)) throw new PetEditorRefusal("fields.inherited");
     return value;
   }
   return { text, sections, balls, token, ballToken, findBallToken, overrideToken, hasVariations, conditionalSections };
 }
 
 export function lnzRecordAt(fields, normalizedOffset) {
-  if (!Number.isSafeInteger(normalizedOffset) || normalizedOffset < 0) throw new Error("Invalid source position.");
+  if (!Number.isSafeInteger(normalizedOffset) || normalizedOffset < 0) throw new PetEditorRefusal("fields.position");
   let position = 0, normalized = 0;
   while (position < fields.text.length && normalized < normalizedOffset) {
     if (fields.text[position] === "\r" && fields.text[position + 1] === "\n") position++;
@@ -92,7 +93,7 @@ export function lnzRecordAt(fields, normalizedOffset) {
     const index = rows.findIndex(row => position >= row.start && position <= row.end);
     if (index >= 0) return { section, index, row: rows[index] };
   }
-  throw new Error("Choose a supported common numeric record, not a heading, comment or random branch.");
+  throw new PetEditorRefusal("fields.record");
 }
 
 export function changeLnzNumber(bytes, token, value) {
@@ -101,22 +102,22 @@ export function changeLnzNumber(bytes, token, value) {
 
 export function changeLnzNumbers(bytes, changes) {
   const text = decodeLnzText(bytes);
-  if (!Array.isArray(changes) || changes.length > 4096) throw new Error("A guided batch supports up to 4096 field changes.");
+  if (!Array.isArray(changes) || changes.length > 4096) throw new PetEditorRefusal("fields.batch");
   const ordered = changes.map(change => {
     const { token, value } = change ?? {};
     if (!token || !Number.isSafeInteger(token.start) || !Number.isSafeInteger(token.end) ||
         token.start < 0 || token.end <= token.start || token.end > bytes.length ||
         !Number.isSafeInteger(value) || value < -2147483648 || value > 2147483647) {
-      throw new Error("A guided field change requires a valid token and a signed 32-bit integer.");
+      throw new PetEditorRefusal("fields.change");
     }
-    if (text.slice(token.start, token.end) !== token.text) throw new Error("The selected field is stale; select it again.");
-    if (!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(token.text)) throw new Error("The selected field is not a numeric token.");
+    if (text.slice(token.start, token.end) !== token.text) throw new PetEditorRefusal("fields.stale");
+    if (!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(token.text)) throw new PetEditorRefusal("fields.numeric");
     return { token, value };
   }).sort((a, b) => a.token.start - b.token.start);
   const chunks = [];
   let position = 0;
   for (const { token, value } of ordered) {
-    if (token.start < position) throw new Error("Guided field changes overlap or repeat a token.");
+    if (token.start < position) throw new PetEditorRefusal("fields.overlap");
     chunks.push(text.slice(position, token.start), Number(token.text) === value ? token.text : String(value));
     position = token.end;
   }

@@ -6,6 +6,7 @@ import { actorBasis, viewRounding } from "./view-basis.js";
 import { createPreviewModels } from "./preview-model.js";
 import { appendBall, positionBall, omitBalls, ballManipulation, screenMovement,
   connectBalls, editLine, removeLine, groupManipulation, groupMovement, groupLayout, groupPivot } from "./ball-editor.js";
+import { PetEditorRefusal, petEditorErrorText } from "./pet-editor-refusal.js";
 
 // Tools > Editor (port addition): the visual editor of one LNZ definition of the pet that is open (pet-editor.js).
 // The preview is the repository's individual preview (individual-model.js individualRenderer over texture-body.js and
@@ -24,6 +25,8 @@ import { appendBall, positionBall, omitBalls, ballManipulation, screenMovement,
 // cache that individualRenderer attaches to the model it loaded: a gesture's step has a new model and can only be built
 // that way, and one path for all keeps the drawing, the hit test and the gesture measurements in agreement. Added balls
 // then follow their parents with fixed offsets, as the editor always drew them.
+// A refusal of an edit or of its preview is a PetEditorRefusal (pet-editor-refusal.js), which the error line shows in the
+// page's words; the preview model's checks of a definition are shown as they are written.
 // One editor window is open at a time: the element lookups below use the root of the window that is open.
 let scope = null, tr = null;
 const $ = id => scope.querySelector(`#visual-${id}`);
@@ -206,7 +209,7 @@ export class VisualPetEditor {
     $("resize-selection").addEventListener("click", () => {
       try {
         const delta = Number($("size-delta").value || NaN);
-        if (!Number.isSafeInteger(delta)) throw new Error("Resize selection requires a whole-number adjustment.");
+        if (!Number.isSafeInteger(delta)) throw new PetEditorRefusal("visual.resize");
         const changes = [...this.parts].map(id => {
           const token = this.fields.ballToken(id, "size");
           return { token, value: token.value + delta };
@@ -387,7 +390,7 @@ export class VisualPetEditor {
     try {
       if (selection) {
         this.fields = inspectLnzFields(selection.bytes);
-        if (!this.fields.balls.length) throw new Error("Select a complete LNZ definition with [Ballz Info] to use visual editing.");
+        if (!this.fields.balls.length) throw new PetEditorRefusal("visual.ballz");
       }
       if (selection && this.prepared?.key === selection.key &&
           this.prepared.bytes.length === selection.bytes.length &&
@@ -517,7 +520,7 @@ export class VisualPetEditor {
   }
 
   fail(cause) {
-    $("error").textContent = cause instanceof Error ? cause.message : String(cause);
+    $("error").textContent = petEditorErrorText(cause, tr);
     $("error").hidden = false;
     $("status").textContent = tr(this.preview ? "petEditor.fail.withPreview" : "petEditor.fail.noPreview");
   }
@@ -527,7 +530,7 @@ export class VisualPetEditor {
     if (this.catalog) return;
     const answer = await this.source();
     signal.throwIfAborted();
-    if (!answer?.ready || !Array.isArray(answer.breeds)) throw new Error("The game did not list its breeds for the preview.");
+    if (!answer?.ready || !Array.isArray(answer.breeds)) throw new PetEditorRefusal("preview.breeds");
     this.catalog = answer.breeds;
     for (const breed of this.catalog) {
       const option = document.createElement("option");
@@ -545,7 +548,7 @@ export class VisualPetEditor {
       if (matches.length === 1) $("breed").value = matches[0].id;
       else {
         const compatible = this.catalog.find(breed => breed.species === this.selection.species);
-        if (!compatible) throw new Error("Choose installed preview assets for this definition in Preview settings.");
+        if (!compatible) throw new PetEditorRefusal("preview.assets");
         $("breed").value = compatible.id;
         this.assetWarning = tr("petEditor.warning.assets", { breed: compatible.name });
       }
@@ -564,7 +567,7 @@ export class VisualPetEditor {
     };
     if (!Array.isArray(result.base.palette) || result.base.palette.length < 1 || result.base.palette.length > 256 ||
         result.base.palette.some(color => !/^#[0-9a-f]{6}$/i.test(color))) {
-      throw new Error("The preview requires a valid breed palette (1-256 entries).");
+      throw new PetEditorRefusal("preview.palette");
     }
     if (this.assetWarning) result.warnings.push(this.assetWarning);
     result.renderer = this.makeRenderer(result);
@@ -775,7 +778,7 @@ export class VisualPetEditor {
 
   requireTargets(ids) {
     if (ids.some(id => !this.targetAllowed(id))) {
-      throw new Error("This action targets a hidden, locked or unavailable part. Use Show all / Unlock all or recover it in Parts first.");
+      throw new PetEditorRefusal("visual.target");
     }
   }
 
@@ -850,18 +853,18 @@ export class VisualPetEditor {
   }
 
   topologyAllowed() {
-    if (!this.enabled || !this.preview || this.pending || !$("consent").checked) throw new Error("Load an editable preview first.");
+    if (!this.enabled || !this.preview || this.pending || !$("consent").checked) throw new PetEditorRefusal("visual.load");
     if (this.result.previewState.mode !== "definition") {
-      throw new Error("Use Selected definition preview to edit ball records in one life stage.");
+      throw new PetEditorRefusal("visual.definition");
     }
   }
 
   addBall(withLine = false) {
     try {
       this.topologyAllowed();
-      if (this.parts.size !== 1) throw new Error("Select one attachment parent.");
+      if (this.parts.size !== 1) throw new PetEditorRefusal("visual.parent");
       const id = this.preview.model.balls.length;
-      if (this.preview.model.balls[this.part].addGroup > 0) throw new Error("Select a parent outside an inactive utility add group.");
+      if (this.preview.model.balls[this.part].addGroup > 0) throw new PetEditorRefusal("visual.parentGroup");
       const color = this.preview.model.balls[this.part].colorIndex;
       let bytes = appendBall(this.selection.bytes, this.base.baseBallCount, id, this.part, color), line = null;
       if (withLine) {
@@ -886,7 +889,7 @@ export class VisualPetEditor {
   positionBall(axis = null, delta = 0) {
     try {
       this.topologyAllowed();
-      if (this.parts.size !== 1) throw new Error("Select one added ball.");
+      if (this.parts.size !== 1) throw new PetEditorRefusal("visual.added");
       const offsets = ["x", "y", "z"].map(name => $("offset-" + name).value.trim() === ""
         ? NaN : Number($("offset-" + name).value));
       if (axis !== null) offsets[axis] += delta;
@@ -937,7 +940,7 @@ export class VisualPetEditor {
   updateLine(remove = false) {
     try {
       this.topologyAllowed();
-      if (this.lineIndex === null) throw new Error("Choose a common line row first.");
+      if (this.lineIndex === null) throw new PetEditorRefusal("visual.line");
       this.requireTargets(this.fields.sections.get("linez")[this.lineIndex].tokens.slice(0, 2).map(token => token.value));
       const args = [this.selection.bytes, this.base.baseBallCount, this.preview.model.balls.length,
         this.preview.model.lines.length, this.lineIndex];
@@ -952,19 +955,19 @@ export class VisualPetEditor {
 
   editPart(field, value) {
     try {
-      if (!this.parts.size) throw new Error("Select at least one part to edit.");
+      if (!this.parts.size) throw new PetEditorRefusal("visual.part");
       if (field === "color" && (value < 0 || value >= this.base.palette.length)) {
-        throw new Error(`Choose a native palette index from 0 to ${this.base.palette.length - 1}.`);
+        throw new PetEditorRefusal("visual.palette", { max: this.base.palette.length - 1 });
       }
       if (field === "texture" && (value < -1 || value >= (this.fields.sections.get("texture list")?.length ?? 0))) {
-        throw new Error("Choose an existing texture or no texture.");
+        throw new PetEditorRefusal("visual.texture");
       }
       const changes = [...this.parts].map(id => {
         const token = this.partToken(id, field);
-        if (!token) throw new Error("This field is inherited or unavailable; select its defining LNZ resource.");
+        if (!token) throw new PetEditorRefusal("visual.field");
         if (field === "color" && this.fields.overrideToken(id, field)) {
           if (overrideColorIndex(value) !== value) {
-            throw new Error(`Native override code ${value} means palette ${overrideColorIndex(value)}; choose the effective palette index.`);
+            throw new PetEditorRefusal("visual.override", { code: value, palette: overrideColorIndex(value) });
           }
           return { token, value: overrideColorIndex(token.value) === value ? token.value : value };
         }
@@ -1173,7 +1176,7 @@ export class VisualPetEditor {
   }
 
   revealSource(record) {
-    if (!record || !this.enabled || this.pending) throw new Error("No committed local record is available for this selection.");
+    if (!record || !this.enabled || this.pending) throw new PetEditorRefusal("source.none");
     const text = editorElement("text");
     const start = this.fields.text.slice(0, record.start).replace(/\r\n|\r/g, "\n");
     editorElement("advanced").open = true;
@@ -1184,30 +1187,30 @@ export class VisualPetEditor {
 
   showSourceRecord(offset) {
     if (!this.enabled || this.pending || !this.fields || !this.preview) {
-      throw new Error("Finish preview validation and apply or discard the text draft before navigating.");
+      throw new PetEditorRefusal("source.busy");
     }
     const { section, index, row } = lnzRecordAt(this.fields, offset);
     if (["ballz info", "add ball", "linez"].includes(section) && this.fields.conditionalSections.has(section)) {
-      throw new Error("Resolve the random branches before mapping this section's record IDs.");
+      throw new PetEditorRefusal("source.branches");
     }
     let ids;
     if (section === "ballz info") {
       if (this.fields.sections.get(section).length !== this.base.baseBallCount) {
-        throw new Error("Inherited/incomplete Ballz Info cannot be mapped safely in this resource.");
+        throw new PetEditorRefusal("source.ballz");
       }
       ids = [index];
     } else if (section === "add ball") {
-      if (this.fields.balls.length !== this.preview.model.balls.length) throw new Error("Inherited added-ball IDs cannot be mapped safely here.");
+      if (this.fields.balls.length !== this.preview.model.balls.length) throw new PetEditorRefusal("source.added");
       ids = [this.base.baseBallCount + index];
     } else if (["move", "color info override", "ball size override", "outline color override"].includes(section)) {
       ids = [row.tokens[0]?.value];
     } else if (section === "linez") {
       if (this.preview.model.lines.length !== this.fields.sections.get(section).length) {
-        throw new Error("Inherited Linez cannot be mapped safely in this resource.");
+        throw new PetEditorRefusal("source.linez");
       }
       ids = row.tokens.slice(0, 2).map(token => token.value);
-      if (ids.length !== 2) throw new Error("Choose a complete Linez record.");
-    } else throw new Error("This record has no supported ball/line mapping. Source bytes are unchanged.");
+      if (ids.length !== 2) throw new PetEditorRefusal("source.line");
+    } else throw new PetEditorRefusal("source.mapping");
     this.requireTargets(ids);
     this.cancelGesture(); this.stopPlayback();
     this.parts = new Set(ids); this.part = ids.at(-1); this.lineStart = null;
@@ -1231,7 +1234,7 @@ export class VisualPetEditor {
       button.dataset.asset = String(index); button.dataset.kind = kind;
       const canvas = document.createElement("canvas"); canvas.width = 44; canvas.height = 44;
       const target = canvas.getContext("2d");
-      if (!target) throw new Error("Canvas 2D is required for asset thumbnails.");
+      if (!target) throw new PetEditorRefusal("preview.thumbnails");
       let description;
       if (kind === "color") {
         target.fillStyle = name; target.fillRect(0, 0, 44, 44);
@@ -1241,7 +1244,7 @@ export class VisualPetEditor {
         if (match) {
           const [key, source] = match, image = new OffscreenCanvas(source.width, source.height);
           const ctx = image.getContext("2d");
-          if (!ctx) throw new Error("Canvas 2D is required for asset thumbnails.");
+          if (!ctx) throw new PetEditorRefusal("preview.thumbnails");
           ctx.putImageData(new ImageData(source.data, source.width, source.height), 0, 0);
           target.imageSmoothingEnabled = false; target.drawImage(image, 0, 0, 44, 44);
           description = tr("petEditor.asset.textureInfo", { name, width: source.width, height: source.height, palette: key.split(":")[1] });
@@ -1506,7 +1509,7 @@ export class VisualPetEditor {
         if (ids.some(id => Math.hypot(projected[id].x - origin[id].x - delta.screen[0],
           projected[id].y - origin[id].y - delta.screen[1]) > tolerance)) {
           renderer.dispose();
-          throw new Error("Native rounding or coordinate wrapping prevents this group translation. Use a smaller move or adjust its projections.");
+          throw new PetEditorRefusal("gesture.move");
         }
         return { values, renderer };
       };
@@ -1515,11 +1518,11 @@ export class VisualPetEditor {
       const up = Math.min(32, ...edit.values.map(row => 32767 - row[0]));
       const down = Math.min(32, ...edit.values.map(row => row[0] + 32768));
       const step = up > 0 ? up : -down;
-      if (!step) throw new Error("No shared size adjustment fits the selected balls' native limits.");
+      if (!step) throw new PetEditorRefusal("gesture.sizeLimit");
       const probe = render(edit.values.map(row => [row[0] + step]));
       const factor = (radius(probe) - radius(this.preview)) / step;
       probe.dispose();
-      if (Math.abs(factor) < .001) throw new Error("The grabbed ball's size is clamped; grab a different selected ball or use Resize selection.");
+      if (Math.abs(factor) < .001) throw new PetEditorRefusal("gesture.clamped");
       gesture.advance = (dx, dy) => {
         const delta = Math.round((dx - dy) / factor);
         const values = edit.values.map(row => [row[0] + delta]);
@@ -1554,7 +1557,7 @@ export class VisualPetEditor {
         if (ids.some((id, index) => Math.hypot(...renderer.model.frames[frame][id]
           .map((value, axis) => value - result.targets[index][axis])) > tolerance)) {
           renderer.dispose();
-          throw new Error("Native rounding or coordinate wrapping prevents this layout transform. Use a smaller transform or adjust the projections.");
+          throw new PetEditorRefusal("gesture.layout");
         }
         return { values, renderer };
       },
@@ -1576,7 +1579,7 @@ export class VisualPetEditor {
     const layout = this.layoutEdit(), axis = $("axis").value;
     const start = { x: this.pointer.x - layout.pivotScreen.x, y: this.pointer.y - layout.pivotScreen.y };
     if (mode === "group-rotate" && axis === "screen" && Math.hypot(start.x, start.y) < 8) {
-      throw new Error("Grab a selected ball farther from the pivot, or use the rotation angle control.");
+      throw new PetEditorRefusal("gesture.pivot");
     }
     return {
       edit: layout.edit, values: layout.edit.values, renderer: this.preview, pivotScreen: layout.pivotScreen,
@@ -1613,7 +1616,7 @@ export class VisualPetEditor {
         let delta;
         if (mode === "move") delta = screenMovement(basis, dx, dy, axis);
         else {
-          if (Math.abs(basis[0]) < .001) throw new Error("This size is clamped or has no visible effect; use the numeric size control.");
+          if (Math.abs(basis[0]) < .001) throw new PetEditorRefusal("gesture.size");
           delta = [(dx - dy) / basis[0]];
         }
         const values = edit.values.map((value, axis) => Math.round(value + delta[axis]));

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserCheatOptions,runBrowserCheatOperation,BROWSER_CHEAT_CONTROLS,browserCheatControlKey} from '../../web/petz/browser-cheat-options.js';
+import {readFileSync} from 'node:fs';
+import {createBrowserCheatOptions,runBrowserCheatOperation,BROWSER_CHEAT_CONTROLS,browserCheatControlKey,BrowserCheatRefusal,browserCheatSaid,browserCheatText,browserCheatWords} from '../../web/petz/browser-cheat-options.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {ADOPTION_NAMES} from './test-pets.js';
 function fixture(){
  const calls=[],state={state:'initialized',phase:2},rows=[{id:'pet-1',name:ADOPTION_NAMES.adopted}],gates={allowed:true,busy:false};
@@ -85,4 +87,68 @@ test('room cheats require exact room arguments, route without pet identity, and 
  for(const request of [{action:'set-room-time',mode:'day'},{action:'set-room-weather',roomId:'arabia',mode:'rain',petId:'pet-1'}])assert.throws(()=>api.apply(request),TypeError);
  const request={action:'set-room-time',roomId:'arabia',mode:'day'},pending=api.apply(request);request.mode='night';await assert.rejects(api.apply({action:'set-room-time',roomId:'arabia',mode:'night'}),/busy/);await operation();assert.equal((await pending).room.id,'arabia');assert.deepEqual(calls,[{action:'set-room-time',roomId:'arabia',mode:'day'}]);assert.deepEqual(f.calls,[]);
  const denied=api.apply({action:'set-room-weather',roomId:'arabia',mode:'rain'});enabled=false;await operation();await assert.rejects(denied,/disabled/);assert.equal(calls.length,1);
+});
+
+// What a cheat says is a sentence of the catalog (cheats.result.*, cheats.refusal.*): its record beside the English
+// sentence, which a log keeps; the window says the record in its own words.
+test('a result, a reason and a refusal carry the record of their catalog sentence beside the English one',async()=>{
+ const f=fixture(),name=ADOPTION_NAMES.adopted+' <b>{name}</b>';
+ f.pets.apply=r=>{f.calls.push(['pet',r]);return browserCheatSaid('message','cheats.result.healed',{name});};
+ const result=await f.api.apply({action:'heal',petId:'pet-1'});
+ assert.equal(result.message,`${name}'s sickness has been cleared.`);assert.deepEqual(result.said,{message:{key:'cheats.result.healed',values:{name}}});
+ f.gates.busy=true;
+ await assert.rejects(f.api.snapshot(),error=>{assert.ok(error instanceof BrowserCheatRefusal);assert.equal(error.message,'The game is busy. Try again when the current operation finishes.');assert.deepEqual(error.said,{message:{key:'cheats.refusal.busy',values:{}}});return true;});
+ f.gates.busy=false;f.state.state='closed';
+ const idle=await f.api.snapshot();assert.equal(idle.reason,'Start the game before using cheats.');assert.deepEqual(idle.said,{reason:{key:'cheats.refusal.start',values:{}}});assert.equal(idle.message,undefined);
+ await assert.rejects(f.api.apply({action:'heal',petId:'pet-1'}),error=>error.message==='Start the game before using cheats.'&&error.said.message.key==='cheats.refusal.start');
+ // A service's sentence without a record reaches the window as it is.
+ f.state.state='initialized';f.pets.apply=()=>'Pet updated.';const plain=await f.api.apply({action:'heal',petId:'pet-1'});assert.equal(plain.message,'Pet updated.');assert.equal(plain.said,undefined);
+});
+
+test('a record is said in the words of the catalog given: English by default, injected text, English for an entry it leaves out, values as given',()=>{
+ const name=ADOPTION_NAMES.adopted+' <i>{value}</i>',english=createBrowserI18n(),injected=createBrowserI18n({messages:{'cheats.result.healed':'Cured: {name}.','list.separator':' / '}});
+ const kept={key:'cheats.result.keep',values:{result:{key:'cheats.result.healed',values:{name}}}};
+ assert.equal(browserCheatText(kept,english),`${name}'s sickness has been cleared. Use File > Save Petz to keep the change.`);
+ assert.equal(browserCheatText(kept,injected),`Cured: ${name}. Use File > Save Petz to keep the change.`,'the Save Petz sentence it leaves out stays English');
+ // A count is a record of its own; a list of names is joined as list.separator joins them.
+ assert.equal(browserCheatText({key:'cheats.result.retook',values:{count:2,pets:{key:'count.pet',values:{count:1}}}},english),'Retook 2 pictures and saved 1 pet. Pets in the Case get a new picture when they are next taken out and put away.');
+ const {secondAdopted:first,thirdAdopted:second,fourthAdopted:mother}=ADOPTION_NAMES,litter={key:'cheats.result.independentLitter',values:{name,value:12,names:[first,second],mother}};
+ assert.equal(browserCheatText(litter,english),`${name} is now old enough to be independent (growth 12). Grow up ${first}, ${second} too: when the whole litter is old enough, ${mother}'s family comes out again and the game makes them independent.`);
+ assert.ok(browserCheatText(litter,injected).includes(`Grow up ${first} / ${second} too`));
+ // The window's words: a record in the catalog's, a sentence without one as it is.
+ assert.equal(browserCheatWords(new BrowserCheatRefusal('cheats.refusal.notOut'),'message',createBrowserI18n({messages:{'cheats.refusal.notOut':'Not out now.'}})),'Not out now.');
+ assert.equal(browserCheatWords({message:'native <b>{name}</b>'},'message',injected),'native <b>{name}</b>');assert.equal(browserCheatWords(undefined,'reason',injected),undefined);
+});
+
+// Every sentence of the Cheat Options service is an entry of the catalog and every entry is said. The English left in
+// its modules is what the window never shows: a request it checks before it asks, a guard of the deployment's keys
+// that also hide or disable the control, Love and Make pregnant (no control since Tools > Breed), a fault of the port.
+test('every cheat sentence names an entry of the catalog, and the English left in the modules is what the window never shows',()=>{
+ const source=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8'),catalog=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'));
+ const modules=['browser-cheat-options.js','browser-cheat-pets.js','browser-cheat-neglect.js','browser-cheat-inventory.js','browser-cheat-rooms.js','browser-cheat-room-time.js','browser-cheat-room-weather.js'];
+ const named=modules.flatMap(name=>[...source(name).matchAll(/'(cheats\.(?:refusal|result)\.[A-Za-z.-]*[A-Za-z])'/g)].map(m=>m[1]));
+ // The keys a module completes as it runs: a need (as the window names it), a stage of growth, a weather, a sex.
+ const needs=JSON.parse(source('browser-cheat-pets.js').match(/NEED_KEYS=Object\.freeze\((\[[^\]]*\])\)/)[1].replaceAll("'",'"'));
+ assert.ok(source('browser-cheat-panel.js').includes('const NEEDS='+JSON.stringify(needs).replaceAll('"',"'")+';'),'the window\'s needs');
+ const completed=[...needs.map(need=>'cheats.result.need.'+need),...['infant','juvenile','puppy','kitten','piglet','baby-bunny','adult'].map(stage=>'cheats.result.grown.'+stage),
+  ...['natural','clear','rain','snow'].map(mode=>'cheats.result.weather.'+mode),...['nowFemale','nowMale','nowFemaleStopped','nowMaleStopped'].map(key=>'cheats.result.'+key)];
+ assert.ok(named.length>70,'the sentences were found');
+ for(const key of [...named,...completed])assert.equal(typeof(catalog[key]?.other??catalog[key]),'string',key);
+ const said=new Set([...named,...completed]);
+ for(const key of Object.keys(catalog).filter(key=>/^cheats\.(?:refusal|result)\./.test(key)))assert.ok(said.has(key),key+' is said by a cheat');
+ const english=name=>[...source(name).matchAll(/(?:Type)?Error\((['`])((?:\\.|(?!\1)[^\\])*)\1/g)].map(m=>m[2]);
+ assert.deepEqual(english('browser-cheat-options.js'),['Cheat options requires ${name}.','Cheat options requires ${name} controls.','Cheat Options is disabled for this game.','Cheat Options is disabled for this game.',
+  'Choose a cheat action.','Unknown cheat action.','Choose a host of the current room.','Unsupported cheat argument.','Select a pet first.','Enter a whole-number age / growth value.','Choose a litter size from 1 to 4, or natural.',
+  'This cheat is disabled for this game.','Room controls are unavailable.']);
+ assert.deepEqual(english('browser-cheat-pets.js'),['A newborn has no registry row.','${label} must be a whole number from ${min} to ${max}.',
+  'Choose a partner that is currently out in the game.','Choose two different pets.','${x.row.name} is not an adult (age / growth 30 or more).','${purpose} needs a female and a male.','${x.row.name} is spayed or neutered.',
+  '${mother.row.name} is already pregnant.','${mother.row.name} is still raising a litter.',"A pregnancy needs the game\\'s pet storage, which is not available.",
+  'Choose a litter size from 1 to 4, or natural.','Age / growth must be a whole number from 0 to 100.','Pregnancy requires the native signed game clock.','Choose how far to advance the pregnancy.','Unknown pet cheat action.']);
+ assert.deepEqual(english('browser-cheat-neglect.js'),['Neglect cheats require ${n}.']);
+ assert.deepEqual(english('browser-cheat-inventory.js'),['Cheat inventory requires terminated native names.','Unknown inventory cheat action.']);
+ assert.deepEqual(english('browser-cheat-rooms.js'),['Unknown room cheat action.']);
+ assert.deepEqual(english('browser-cheat-room-time.js'),['Choose a supported room lighting mode.']);
+ assert.deepEqual(english('browser-cheat-room-weather.js'),[]);
+ // What the pet cheats return in English is Love's and Make pregnant's alone.
+ assert.equal([...source('browser-cheat-pets.js').matchAll(/return `/g)].length,2);
 });

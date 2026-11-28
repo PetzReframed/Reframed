@@ -10,6 +10,7 @@ import {browserPngToBmp} from '../../web/shared/browser-picture-png.js';
 import {encodePhotoPng,encodePhotoGif} from '../../web/shared/browser-photo-encoding.js';
 import {createBrowserApplicationMenuPlatform,BROWSER_PICTURE_GALLERY_COMMAND,browserPictureGalleryKeys,BROWSER_LOCAL_FILES_COMMAND} from '../../web/shared/browser-application-menu-platform.js';
 import {TEST_PETS} from './test-pets.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 // The Picture Gallery's data (browser-picture-gallery.js) over the real frame picture and photo stores on a small
 // in-memory IndexedDB, a keeper that packs on the calling thread, and the File menu's row. The window, the game's side
 // and real IndexedDB are tests/petz/check_browser_picture_gallery.py's. Every picture is made here.
@@ -29,6 +30,24 @@ test('transparent gallery JPEG XL downloads encode the decoded rows without temp
  }finally{globalThis.Uint8Array=Bytes;}
  assert.equal(download.extension,'png');assert.deepEqual(download.bytes,expected);assert.deepEqual(rgba,copy);
  assert.deepEqual(allocated,[]);
+});
+// A picture changed or deleted in another tab, a GIF photo without the page's decoder and a picture that cannot be read
+// are refused in the page's words (i18n), else in the English catalog's. The first keeps its code, and an entry the
+// page's catalog leaves out stays English.
+test('the gallery\'s refusals are the catalog\'s, in the page\'s words when the page gives them',async()=>{
+ const english=createBrowserI18n(),i18n=createBrowserI18n({messages:{'pictureGallery.gone':'Gone elsewhere.','pictureGallery.unreadable':'<b>Unreadable.</b>'}});
+ const photo=name=>({kind:'photo',key:name,name,id:'owned'}),stores=found=>({photos:{read:async()=>found}}),keeper={pixels:async()=>null};
+ const refusal=async(options,work)=>{try{await work(createBrowserPictureGallery({keeper,...options}));}catch(error){return error;}assert.fail('not refused');};
+ for(const [given,words] of [[{},english],[{i18n},i18n]]){
+  const gone=await refusal({...given,stores:stores(null)},gallery=>gallery.file(photo('petz0.bmp')));
+  assert.equal(gone.code,'gone');assert.equal(gone.message,words.t('pictureGallery.gone'));
+  const gif=await refusal({...given,stores:stores({id:'owned',bytes:Uint8Array.of(0x47,0x49,0x46)})},gallery=>gallery.bmp(photo('petz1.gif')));
+  assert.equal(gif.message,'GIF photos cannot be converted here.');
+  const unreadable=await refusal({...given,stores:stores({id:'owned',bytes:Uint8Array.of(0xff,0x0a)})},gallery=>gallery.pixels(photo('petz2.jxl')));
+  assert.equal(unreadable.message,words.t('pictureGallery.unreadable'));
+ }
+ assert.deepEqual(['pictureGallery.gone','pictureGallery.unreadable'].map(key=>english.t(key)),['That picture was changed or deleted in another tab.','The picture cannot be read.']);
+ assert.equal(i18n.t('pictureGallery.unreadable'),'<b>Unreadable.</b>');
 });
 function memoryIndexedDB(){
  const stores=new Map();let made=false;

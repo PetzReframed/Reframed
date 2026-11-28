@@ -34,6 +34,7 @@
 //   port's own.
 // The page and the Local Files window load this module for the choice alone; the ZIP writer is fetched when files
 // for Petz 4 are made.
+import {createBrowserI18n} from '../shared/browser-i18n.js';
 export const BROWSER_EXPORT_TARGETS=Object.freeze(['petz5','petz4']),BROWSER_EXPORT_TARGET_KEY='petz-port.export-target';
 export const readBrowserExportTarget=storage=>{try{const value=storage?.getItem(BROWSER_EXPORT_TARGET_KEY);return BROWSER_EXPORT_TARGETS.includes(value)?value:'petz5';}catch{return'petz5';}};
 export function writeBrowserExportTarget(storage,target){if(!BROWSER_EXPORT_TARGETS.includes(target))return;try{if(target==='petz5')storage?.removeItem(BROWSER_EXPORT_TARGET_KEY);else storage?.setItem(BROWSER_EXPORT_TARGET_KEY,target);}catch{}}
@@ -250,9 +251,10 @@ export function exportTargetFile(target,folder,file,{force=false}={}){
 // File > Back Up... for Petz 4: one ZIP in the folders of a Petz 4 installation (Adopted Petz, PetzPix,
 // Resource\Songz), for the player to copy there. It has no backup.json: this game does not restore it. The stores are
 // the ones a backup reads (browser-player-backup.js). Answers {file (null when nothing can be given), pets, photos,
-// songs, leftOut: [{code, name, detail} for a pet, {code, count} for a kind], lost: [{code, name}]}.
+// songs, leftOut: [{code, name, detail} for a pet, {code, count} for a kind], lost: [{code, name}]}. A song that cannot
+// be read stops it, in the page's words (i18n: exportTarget.localFileUnreadable; without it, the English catalog's).
 const LOCAL_KINDS=Object.freeze({skinz:'skins',catz:'breeds',dogz:'breeds',palettes:'palettes'});
-export async function exportBrowserFilesForPetz4({pets,playscenes,photos,uploads=null,localFiles=null,framePictures=null,settings=null,loadModLock=null}){
+export async function exportBrowserFilesForPetz4({pets,playscenes,photos,uploads=null,localFiles=null,framePictures=null,settings=null,loadModLock=null,i18n=createBrowserI18n()}){
  const {createBackupArchiveWriter,backupArchiveFilename}=await import('../shared/browser-file-backup.js'),writer=createBackupArchiveWriter(),names=new Set(),leftOut=[],lost=[],kinds=new Map();let petCount=0,photoCount=0,songCount=0;
  const add=(member,part)=>{const key=member.toLowerCase();if(names.has(key))throw Error('Two files for Petz 4 are named '+member+'.');names.add(key);writer.add(member,part);};
  const leave=(code,count=1)=>{if(count>0)kinds.set(code,(kinds.get(code)??0)+count);};
@@ -265,7 +267,7 @@ export async function exportBrowserFilesForPetz4({pets,playscenes,photos,uploads
  for(const f of await photos.loadFiles()){if(/\.bmp$/i.test(f.name)){add('PetzPix/'+f.name,{bytes:f.bytes});photoCount++;}else leave('photos');}
  for(const row of localFiles?await localFiles.list():[]){
   if(row.folder!=='songz'){leave(LOCAL_KINDS[row.folder]??'files');continue;}
-  let file;try{file=await localFiles.backupEntry(row.key);}catch{throw Error('A local file could not be read: '+row.name+'. Nothing was changed.');}
+  let file;try{file=await localFiles.backupEntry(row.key);}catch{throw Error(i18n.t('exportTarget.localFileUnreadable',{name:row.name}));}
   if(file){add('Resource/Songz/'+file.name,{blob:file.blob,size:file.size,crc:file.crc});songCount++;}
  }
  leave('playscenes',(await playscenes.listNames()).length);

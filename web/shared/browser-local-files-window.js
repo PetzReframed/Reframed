@@ -3,8 +3,8 @@
 // file explorer inside the game area. Left, the folders; right, the rows of the chosen folder, one line each (a check
 // box column, Name, Type, Size and a status column), under a header. Above them Upload..., Download, Rename and
 // Delete; below them the chosen folder's note, a status line (which a progress line replaces while something runs),
-// the drop area, the list of what happened to each added file, the usage line, and, for a game that has one, the
-// footer with Reload game. The caption's X and Escape close the window.
+// the drop area, the list of what happened to each added file, the usage line, the game's own summary where it gives
+// one, and, for a game that has one, the footer with Reload game. The caption's X and Escape close the window.
 // What the window does by itself:
 // - Upload... and files dropped anywhere on the window are read one at a time, at most LOCAL_FILES_AT_ONCE in one go,
 //   each bounded by bounds.fileBytes, and handed to the game (addFile); a refusal becomes a line of the results list.
@@ -38,6 +38,8 @@
 // - download({name, bytes}), or null for no downloads.
 // - topTool(doc): an element of the game's own for the first line's right end (Petz 5: the game a download is made
 //   for), or nothing. tool(doc): one for the toolbar's right end, opposite the four buttons (Petz 5: "Ignore errors").
+//   summary(doc): one for the place below the usage line, which keeps one height by itself (Petz 5: what this browser
+//   keeps of the site's data), or nothing.
 // - reload: false for a game without Reload game. restart(place): its restart, or null (the button then says that the
 //   game cannot be reloaded from here). running(): whether a game runs.
 // - place(value): checks and bounds what a Reload game left, answering {folder, chosen, list, folders, results} or null.
@@ -66,13 +68,16 @@ import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
 import {LocalFileError} from './browser-local-files-core.js';
-const MiB=1024*1024;
+const MiB=1024*1024,GiB=1024*MiB;
 export const LOCAL_FILES_AT_ONCE=32,LOCAL_FILES_RESULTS_KEPT=16;
-export function createLocalFilesWindow({container,folders:listed=[],bounds,openStore,download=null,tool=null,topTool=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
+// A size as the window says it: KB below 1 MiB (at least 1 for a file, which is never empty), MB with one decimal below
+// 1 GiB, and GB with one decimal from there, which no file comes near and a browser's quota does.
+export const localFilesSize=(t,n)=>n<MiB?t('localFiles.size.kb',{size:n>0?Math.max(1,Math.round(n/1024)):0}):n<GiB?t('localFiles.size.mb',{size:(n/MiB).toFixed(1)}):t('localFiles.size.gb',{size:(n/GiB).toFixed(1)});
+export function createLocalFilesWindow({container,folders:listed=[],bounds,openStore,download=null,tool=null,topTool=null,summary=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
- const megabytes=n=>(Math.max(0,n)/MiB).toFixed(1),size=n=>n<MiB?t('localFiles.size.kb',{size:Math.max(1,Math.round(n/1024))}):t('localFiles.size.mb',{size:megabytes(n)});
+ const megabytes=n=>(Math.max(0,n)/MiB).toFixed(1),size=n=>localFilesSize(t,n);
  function close(){const p=active;if(!p)return true;active=null;try{p.store?.close();}catch{}p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
  // place: what a Reload game left, to open the window as it was; null for a plain open.
  async function open(place=null){
@@ -140,6 +145,7 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   const statusArea=stack(status,progress);statusArea.style.margin='6px 0 0';
   results.dataset.localFilesResults='true';results.setAttribute('role','log');results.setAttribute('aria-label',t('localFiles.results'));results.className='nd-scroll';Object.assign(results.style,{margin:'6px 0 0',padding:'2px 4px',background:'#fff',border:'1px solid #808080'});
   lines(results,4);usage.dataset.localFilesUsage='true';Object.assign(usage.style,{margin:'6px 0 0',color:'#404040'});lines(usage,2);
+  const below=summary?.(doc)??null;if(below)below.dataset.localFilesSummary='true'; //the game's own place below the usage line
   // Reload game, at the left: always there in a game that has it; while it cannot be pressed, its reason stands
   // beside it. A game without it has no footer. The caption's X and Escape close the window.
   const footer=node('div'),reloadButton=reloads?button(t('localFiles.action.reload'),()=>reload(),()=>reloadWhy()===''):null,reloadReason=node('span');reloadReason.dataset.localFilesReloadReason='true';
@@ -150,7 +156,7 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   const above=topTool?.(doc)??null;let first=top;if(above){first=row(top,above);first.dataset.localFilesTop='true';first.style.margin='0 0 6px';Object.assign(top.style,{margin:'0',flex:'1 1 200px'});above.style.marginLeft='auto';}
   // A taller window (its size grip, browser-window-resize.js) gives the two lists its room; the footer stays at the bottom.
   folders.dataset.windowGrow=list.dataset.windowGrow=footer.dataset.windowFooter='true';
-  body.append(first,toolbar,panes,noteArea,statusArea,drop,results,usage,...(reloadButton?[footer]:[]));
+  body.append(first,toolbar,panes,noteArea,statusArea,drop,results,usage,...(below?[below]:[]),...(reloadButton?[footer]:[]));
   overlay.addEventListener('keydown',e=>{e.stopPropagation();
    if(e.key==='Escape'){e.preventDefault();if(p.question&&!p.busy)answer(false);else if(p.renaming){p.renaming=null;render();focusList();}else close();return;}
    if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&!x.hidden&&x.tabIndex!==-1&&x.offsetParent!==null&&view.getComputedStyle(x).visibility!=='hidden');if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});

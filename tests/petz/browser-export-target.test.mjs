@@ -268,6 +268,18 @@ authored('files for Petz 4: pets in Petz 4\'s form, BMP photos and songs in the 
  await assert.rejects(exportBrowserFilesForPetz4(stores({pets:[{directory:'Adopted Petz',name:FIRST+'.pet',bytes:cat5},{directory:'Adopted Petz',name:FIRST.toUpperCase()+'.pet',bytes:cat5}]})),/Two files/);
 });
 
+// A song that cannot be read stops the files for Petz 4, said in the page's words (i18n), else in the English
+// catalog's; the song's name stays as it is, braces too.
+test('files for Petz 4 stop at a song that cannot be read, in the catalog\'s words',async()=>{
+ const source=stores({local:[{folder:'songz',name:'Tune {name}.wav',bytes:enc('RIFF....WAVE')}]});
+ source.localFiles.backupEntry=async()=>{throw Error('IndexedDB closed');};
+ const refusal=async options=>{try{await exportBrowserFilesForPetz4({...source,...options});}catch(error){return error.message;}assert.fail('the files were made');};
+ assert.equal(await refusal({}),'A local file could not be read: Tune {name}.wav. Nothing was changed.');
+ assert.equal(await refusal({}),createBrowserI18n().t('exportTarget.localFileUnreadable',{name:'Tune {name}.wav'}));
+ assert.equal(await refusal({i18n:createBrowserI18n({messages:{'exportTarget.localFileUnreadable':'Unread: {name}'}})}),'Unread: Tune {name}.wav');
+ assert.equal(await refusal({i18n:createBrowserI18n({messages:{'exportTarget.none':'Nothing.'}})}),'A local file could not be read: Tune {name}.wav. Nothing was changed.');
+});
+
 // Petz 4's own pet files, read as data: each walks in Petz 4's layout to its last byte with its checksums, the port's
 // reader of Petz 3 and Petz 4 pets takes it, and the writer gives it back byte for byte, both as it is and from the
 // same pet laid out as Petz 5 lays it (the three spans put in with zeros, which is what Petz 5's reader makes of one).

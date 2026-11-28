@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay,BROWSER_RATE_OVERLAY_KEY} from '../../web/petz/browser-rate-overlay.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 
 const store=(initial={})=>{const m=new Map(Object.entries(initial));return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),map:m};};
 function dom(){
@@ -73,6 +74,14 @@ test('the readout attaches to the main menu before its actions and follows a rep
  const old=bar;bar=menu();f.advance(500);
  assert.deepEqual(old.children,[action]);assert.equal(bar.children[0],readout);
  overlay.stop();assert.equal(bar.children.length,1);
+});
+// The readout's words are the page catalog's (overlay.rates, overlay.ratesNote); without the page's i18n, the English
+// catalog's. The note stays as given, braces and markup too, and an entry the catalog leaves out stays English.
+test('the readout is said in the page catalog\'s words',()=>{
+ const shown=(note,options={})=>{const f=dom();let frames=0,ticks=0;const overlay=createBrowserRateOverlay({container:f.container,counters:()=>({frames,ticks,note}),...options});overlay.start();frames=30;ticks=10;f.advance(500);const text=f.container.children[0].children[0].nodeValue;overlay.stop();return text;};
+ assert.equal(shown(''),'FPS 60  TPS 20');assert.equal(shown('GPU on',{i18n:createBrowserI18n()}),'FPS 60  TPS 20  GPU on');
+ assert.equal(shown('{gpu} <b>',{i18n:createBrowserI18n({messages:{'overlay.rates':'IPS {fps} / MAJ {tps}'}})}),'IPS 60 / MAJ 20  {gpu} <b>');
+ assert.equal(shown('GPU on',{i18n:createBrowserI18n({messages:{'overlay.ratesNote':'{note} | {rates}'}})}),'GPU on | FPS 60  TPS 20');
 });
 test('an unknown counter shows a dash',()=>{
  const f=dom();let ticks=null;const overlay=createBrowserRateOverlay({container:f.container,counters:()=>({frames:0,ticks})});overlay.start();ticks=null;f.advance(500);

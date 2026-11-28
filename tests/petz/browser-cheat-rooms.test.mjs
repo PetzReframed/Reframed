@@ -14,6 +14,7 @@ test('room aggregate rejects stale targets and keeps persisted lighting independ
  assert.equal(api.snapshot().id,'arabia');assert.equal(api.snapshot().weather.supported,false);
  api.apply({action:'set-room-time',roomId:'arabia',mode:'night'});assert.equal(f.world.nativeRoomTimeMode(f.a),3);
  f.world.global66a810.field4.fieldc=f.b;const before=[...f.saved];assert.throws(()=>api.apply({action:'set-room-time',roomId:'arabia',mode:'day'}),/room changed/);assert.deepEqual([...f.saved],before);
+ assert.throws(()=>api.apply({action:'set-room-time',roomId:'arabia',mode:'day'}),error=>error.said.message.key==='cheats.refusal.roomChanged','the sentence of the catalog (browser-cheat-options.js)');
  api.apply({action:'set-room-time',roomId:'wildWest',mode:'day'});assert.equal(f.world.nativeRoomTimeMode(f.a),3);assert.equal(f.world.nativeRoomTimeMode(f.b),0);
  const restored=createBrowserCheatRooms(f.world,{storage:f.storage});assert.equal(restored.snapshot().time.mode,'day');f.world.global66a810.field4.fieldc=f.a;assert.equal(restored.snapshot().time.mode,'night');
  assert.throws(()=>api.apply({action:'unknown',roomId:'arabia'}),/Unknown/);

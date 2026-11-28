@@ -373,6 +373,8 @@ keeps the saved-plan-ID guard and the signed phase%4 tail.
   that pefile could not name. The port uses the base lair vector, which area
   activation also uses.
 
+How a cat comes to choose the goal that runs Plan 49 is in [Luring a mouse](lure-mouse.md).
+
 **Plan 70 `putToBed`** (table `5beea8`, execute `5650c0..5655af`, byte map
 `5655e4` for phases 0..26). A parent puts a youngster to bed.
 - **Status 0:** any role other than 1 jumps to phase 24. Role 1 inserts Goal 74

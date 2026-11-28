@@ -3,8 +3,8 @@
 [Documentation](../README.md) | [Testing](README.md)
 
 What is verified about the File > Local Files window: its folders (songs, skins, pets, breeds, playscenes), the
-focus and readiness of the window, the limits on stored files with their memory measurements, and backup and
-restore of what it holds. The window is described in [Local Files](../interface/local-files.md).
+focus and readiness of the window, the limits on stored files with their memory measurements, the storage summary,
+and backup and restore of what it holds. The window is described in [Local Files](../interface/local-files.md).
 
 Browser checks run the published page in headless Edge with `--disable-gpu`, their own server and storage and
 real input, and need a new folder for `--out`.
@@ -189,8 +189,10 @@ Browser check (`tests/petz/check_browser_local_files.py`), added to the stages a
 - **One size.** The window's rectangle and its Reload game button's are recorded for each
   of the ten folders and with a status line, then with upload results and the
   reload notice showing, with a skin ticked and with songs switched off: always
-  760 × 517 with Reload game at the same place. At 390 × 844 it is 358 × 756 and at
-  844 × 390 it is 480 × 358, again the same for every folder and with a skin ticked.
+  760 × 579 with Reload game at the same place, with the
+  [storage summary](#local-files-the-storage-summary) below the usage line. At 390 × 844 it is 358 × 734 and at
+  844 × 390 it is 480 × 336, again the same for every folder and with a skin ticked. Without the summary the window
+  was 760 × 517.
 - **One line.** Every row of every folder is 15 pixels high (44 at the phone sizes),
   no cell wraps, no name of the game's 169 toys, 196 clothes, 16 breeds of each kind,
   16 playscenes and 19 songs is cut, and the header's columns start where the rows'
@@ -806,6 +808,44 @@ reporting a refusal, passed, as did runs at 31 MiB and 301 MiB. Not covered: a r
 phone, WebKit (FileReaderSync and IndexedDB's Blobs there), the main-thread start
 with a large store (it reads every file that is on), and how long a phone takes to
 download or choose a 1 GB file.
+
+### Local Files: the storage summary
+
+The [storage summary](../interface/local-files.md#the-storage-summary) is checked by Node component tests only, run
+with `node --test`. The Petz 5 window is opened in the small document of the window's tests
+(`tests/shared/local-files-window-dom.mjs`), over a store of records and, in some cases, a running game's snapshot.
+Its browser is a stand-in `navigator.storage`, and the page's `fetch` fails the test if anything is sent.
+
+- `tests/petz/browser-saved-data.test.mjs`:
+  - `readBrowserStorageState` asks for nothing: it calls `persisted()` and `estimate()` and never `persist()`. A
+    missing or throwing call counts as unanswered. An estimate whose usage is not a number, below zero, or whose quota
+    is zero gives no estimate, and a hostile object gives nothing. An answer is kept in `petz-port.storage-persist`
+    and read back as the page's own is.
+  - The window shows the sizes the game measured by folder, from the store's records and the game's pets and
+    playscenes ("Petz 45 KB, Skinz 2.7 MB, Songz 12.0 MB and Playscenes 300 KB"), then the browser's estimate
+    (768.0 MB of 120.0 GB), then whether the browser keeps the data. Opening the window calls only `persisted()` and
+    `estimate()`. The summary lies right below the unchanged usage line and above Reload game, with a height of three
+    lines. Without a running game it lists no pets or playscenes, and with no files it says none are listed. After a
+    song is deleted in the window, it measures again and shows the browser's new estimate.
+  - The four answers about keeping the data: kept (no button), refused when last asked (the stored answer says no),
+    not agreed, and cannot be asked (no `persist()`, or no storage manager at all, with no button). A `persisted()`
+    that throws reads as not kept, and an `estimate()` that throws leaves the estimate out.
+  - Ask the browser: while a slow `persist()` is pending the button is disabled, the window is not busy and Upload...
+    can still be pressed. The grant is kept as `yes`, after which the summary says the data is kept and hides the
+    button. A refusal is kept as `no` and the button stays, so a second press asks again. A `persist()` that throws
+    is kept as a refusal. No case makes a request.
+  - The sentence that points to File > Backup...: a store that cannot be opened (with the window's own status line),
+    a storage that is not kept with a quota of 300 MB (none when the browser keeps it, and none without the capability
+    check), and a usage of 90% and 99% of the quota (none at 89%).
+  - The words come from the catalog: an unsupported language shows the same English text, and one replaced message
+    shows while the others stay English. The desktop games show no summary and ask the browser nothing.
+- `tests/shared/browser-local-files-window.test.mjs`: a game's own summary stands right below the usage line and
+  above the footer, a new one for each window opened, and none without one. Sizes are said in KB below 1 MiB, MB
+  below 1 GiB and GB from there.
+
+Not covered: no browser check runs the summary. Its look and the window's one size at desktop and phone sizes, the
+answers of real browsers (Chromium's own decision, Firefox's question, Safari's rules), a real private window, a disk
+that is really full, and the figures a browser's estimate gives are not checked.
 
 ### Desktop resources
 

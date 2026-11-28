@@ -743,8 +743,8 @@ its path. The server offers no proxy for other addresses.
 
 **What the browser keeps.** Installed packs, the enabled set and its lockfile are in
 the IndexedDB database `petz-mods.packs.v1`, the last good catalog index in
-`petz-mods.catalog-cache.v1`, and two small settings keys (`petz-port.mods-active`,
-`petz-port.mods-boot`) in localStorage. They are separate from pets, playscenes,
+`petz-mods.catalog-cache.v1`, and two small settings keys (`petz-mods.active`,
+`petz-mods.boot`) in localStorage. They are separate from pets, playscenes,
 photos and uploads. Back Up does not include packs or the lockfile, and Debug
 Options' resets do not remove them.
 

@@ -41,12 +41,12 @@ test('Retake pictures takes the picture the game takes when a pet is put away, s
   for(const actor of [male,female]){const x=heap.readPointer(actor.execution.field4b64,0x1404),h=heap.readPointer(x,4),b=world.globalLock(h);assert.ok(b.length>=40+W*H*3);for(let i=40;i<40+W*H*3;i+=3)if(b[i]===0x80&&b[i+1]===0&&b[i+2]===0)b[i]=0;world.globalUnlock(h);}
   assert.deepEqual(corners(live(world,heap,male.execution.field4b64)),corners(live(world,heap,male.execution.field4b64)).map(()=>[0,0,0]));
   const him=api.snapshot().find(r=>!r.female);
-  assert.match(await api.apply({action:'retake-picture',petId:him.id}),/Retook 1 picture and saved 1 pet/);
+  assert.match((await api.apply({action:'retake-picture',petId:him.id})).message,/Retook 1 picture and saved 1 pet/);
   assert.deepEqual(writes.map(w=>w.path),[MALE_FILE]);
   const retaken=live(world,heap,male.execution.field4b64);for(const c of corners(retaken))assert.deepEqual(c,[0x80,0,0],'palette index 4 background');
   assert.deepEqual(stored(writes[0].bytes),retaken,'the saved file holds the new picture');
   assert.deepEqual(retaken,natural,'the same picture the game takes when the pet is put away (4d0220)');
-  assert.match(await api.apply({action:'retake-pictures'}),/Retook 2 pictures and saved 2 pets/);
+  assert.match((await api.apply({action:'retake-pictures'})).message,/Retook 2 pictures and saved 2 pets/);
   assert.deepEqual(writes.slice(1).map(w=>w.path).sort(),[FEMALE_FILE,MALE_FILE].sort());
   for(const c of corners(live(world,heap,female.execution.field4b64)))assert.deepEqual(c,[0x80,0,0]);
   context.diagnostic(JSON.stringify({writes:writes.map(w=>({path:w.path,bytes:w.bytes.length}))}));

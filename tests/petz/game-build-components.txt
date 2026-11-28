@@ -628,6 +628,7 @@ tests/oddballz/oddballz-sweep-fixes.test.mjs
 tests/oddballz/oddballz-download-toys.test.mjs
 tests/oddballz/oddballz-soak.test.mjs
 tests/oddballz/oddballz-gaps-growth-ladder.test.mjs
+tests/oddballz/oddballz-food-preferences.test.mjs
 tests/petz/native-pet-case-z-sort-state65.test.mjs
 tests/petz/native-goal-candidate-filters.test.mjs
 tests/shared/browser-animation-package.test.mjs

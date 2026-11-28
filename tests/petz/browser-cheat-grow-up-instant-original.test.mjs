@@ -73,7 +73,7 @@ test('instant Grow up makes a litter born in this session independent through th
    const pets=()=>heap.pointerWords(registry.field4c).slice(0,registry.field50).filter(a=>a&&isNativeBreedVtable(a.execution?.field0)),live=a=>{try{heap.bytes(a);return true;}catch{return false;}};
    const update=createNativeWorldUpdate(shell,world),api=createBrowserCheatPets(world,{pets:owners.petRegistry,manager,drive:task=>finish(task)}),motherId=mother.execution.field3694&65535;
    // 1. Birth: Finish current pregnancy, then ordinary updates deliver the litter in the Nursery.
-   const her=api.snapshot().find(r=>r.female);assert.match(api.apply({action:'finish-pregnancy',petId:her.id}),/now due/);
+   const her=api.snapshot().find(r=>r.female);assert.match(api.apply({action:'finish-pregnancy',petId:her.id}).message,/now due/);
    let ticks=0;while(ticks<20&&(info.field5bb90||registry.field4.fieldc!==nursery.room)){await finish(update.updateTask());nowMs+=100;ticks++;}assert.ok(ticks<20,'the due litter is born in the Nursery');
    const slots=[0,1,2,3].map(i=>info['field'+(0x5bc10+i*16).toString(16)]).filter(Boolean),names=slots.map(c=>text(c.field5bbb4.field8));assert.equal(slots.length,info.field5bb8c);assert.ok(slots.length>=2,'a litter of siblings');
    const guids=slots.map(c=>hex(heap.bytes(c.field5bbb4,0x1c,16)));assert.equal(new Set(guids).size,1,'child creation (57eb70) gives the litter one GUID until the next launch');
@@ -82,10 +82,10 @@ test('instant Grow up makes a litter born in this session independent through th
    drain(box.messages);
    // 2. Grow up every kitten to 12: the family comes out again only once the whole litter is of age.
    const kittens=api.snapshot().filter(r=>r.dependent);assert.deepEqual(kittens.map(k=>k.name).sort(),[...names].sort());
-   for(const k of kittens.slice(0,-1)){assert.deepEqual(k.growUp.map(t=>t.value),[6,12]);assert.match(api.apply({action:'grow-up',petId:k.id,value:12}),/Grow up .* too: when the whole litter is old enough/);}
+   for(const k of kittens.slice(0,-1)){assert.deepEqual(k.growUp.map(t=>t.value),[6,12]);assert.match(api.apply({action:'grow-up',petId:k.id,value:12}).message,/Grow up .* too: when the whole litter is old enough/);}
    assert.equal(pets().filter(a=>a===mother||(a.execution.field4902&65535)===motherId).length,slots.length+1,'growth alone changes nobody\'s sprite');
    const writes=[],tracked=finish;finish=async task=>{const seen=[];const result=await tracked({next:v=>{const step=task.next(v);if(!step.done)seen.push(step.value.relativePath);return step;}});writes.push(...seen);return result;};
-   const last=kittens.at(-1),message=await api.apply({action:'grow-up',petId:last.id,value:12});
+   const last=kittens.at(-1),{message}=await api.apply({action:'grow-up',petId:last.id,value:12});
    assert.match(message,new RegExp(`${FEMALE.name}'s family went back into the Case and ${FEMALE.name} came out again.*${names.join('.*')}.* grew up, went into the Case and were saved.*${slots.length-1} newborn${slots.length===2?'':'s'} of the litter got ${slots.length===2?'its':'their'} own GUID`,'s'));
    // 1. Put away with her litter (4ce070, 4d0220); 2.-3. out of the Case, restored (4d1590); 4. the grown kittens put away and saved.
    assert.equal(writes[0],motherFile);assert.deepEqual(writes.slice(1).sort(),[motherFile,...names.map(n=>'\\Adopted Petz\\'+n+'.pet')].sort());
