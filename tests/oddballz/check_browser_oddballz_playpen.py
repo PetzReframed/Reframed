@@ -3739,7 +3739,8 @@ def main():
                     context.close()
             finally:
                 browser.close()
-        # Node draws the same stages from the same bundle with the same inputs at the same updates.
+        # Node draws the same stages from the same bundle with the same inputs at the same updates, with the bundle's
+        # brain defaults as the page loads them (brain: tests/oddballz/oddballz_stage_pins.mjs).
         names = list(SIZES)
         runs = []
         for name in names:
@@ -3747,7 +3748,8 @@ def main():
             for look in seen[name]:
                 if look['size'] not in sizes: sizes.append(look['size'])
                 look_at.append([sizes.index(look['size']), look['updates']])
-            runs.append({'startupSeed': seen[name][0]['startupSeed'], 'sizes': sizes, 'inputs': inputs[name], 'looks': look_at, 'trayOneGlyph': tray_ink[name]})
+            runs.append({'startupSeed': seen[name][0]['startupSeed'], 'sizes': sizes, 'inputs': inputs[name], 'looks': look_at, 'trayOneGlyph': tray_ink[name],
+                         'brain': True})
         expected = pins(folder, runs)
         for name, run in zip(names, expected):
             looks = seen[name]

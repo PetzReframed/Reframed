@@ -13,6 +13,9 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 ROOT = Path(__file__).parents[2]
+WEB = (ROOT / 'web').resolve()
+# The kinds of file the page loads: modules, the English catalog (a JSON module) and the WebAssembly kernels.
+TYPES = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm'}
 RUNTIME = """
 import {runMouseShiftFixture} from '/tests/petz/native-mouse-shift-fixture.js';
 export async function createBrowserNativeApplication(){
@@ -42,10 +45,13 @@ def main():
    elif path=='/petz/browser-native-pet-storage.js':body=b'export async function openBrowserNativePetStorage(){return {};}'
    elif path=='/tests/petz/native-mouse-shift-fixture.js':body=(ROOT/path[1:]).read_bytes()
    else:
-    name=path.removeprefix('/web/').removeprefix('/')
-    if '/' not in name and (ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).is_file():
-     body=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_bytes()
-     if self.server.old_gate and name=='native-shift-sprite-update.js':
+    # A file of web/, at the address the site gives it (/petz/, /shared/, /vendor/ and /content/ are web/'s folders, as
+    # the page's and the worker's imports name them) or under /web/ (the fixture's ../../web/ imports). Nothing outside
+    # web/ is served.
+    file=(WEB/path.removeprefix('/web/').removeprefix('/')).resolve()
+    if file.is_relative_to(WEB) and file.suffix in TYPES and file.is_file():
+     kind,body=TYPES[file.suffix],file.read_bytes()
+     if self.server.old_gate and file==WEB/'petz'/'native-shift-sprite-update.js':
       # A gate that does not know the Mouse root table (0x5b7124), as before the MouseSprite class was verified.
       gate=b'if (!isNativeFrameActorTable(table)) fail('
       assert body.count(gate)==1,'Expected precise canonical AlpoSprite gate'

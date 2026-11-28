@@ -940,7 +940,13 @@ Online Options." **Report server** takes an origin by Rehome's rules above and h
 in a browser, `https://reframed.petzonline.party` in the installed game, whose own local server takes no reports.
 **Reset** restores it. OK keeps both choices and Cancel discards them. A refused server keeps every choice of the window
 as it was. The choices are kept per browser (`petz-port.reports-enabled`, `petz-port.reports-server`), and Reset rooms
-and settings clears them with Rehome's. Oddballz sends no reports, so its window has no such section.
+and settings clears them with Rehome's. Oddballz's window has the same section, with choices of its own, kept in its
+preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-storage.md#reports-and-online-options)).
+
+**Disable online** (port addition), at the left end of the row of Cancel and OK, turns off every online switch of the
+window at once: Enable Rehome, Allow sending reports and, in the installed game, the automatic update check once its
+settings are read. OK keeps it and Cancel puts it back, as for any change in the window. The servers stay as they are,
+so a switch turned on again uses the same server. A window without any online switch has no such button.
 
 With the current site, Send report works as it always did: the page's own `POST /api/crash-reports` with the settings
 of its runtime configuration. With another server, each report window asks that server for its settings as it opens
@@ -961,7 +967,7 @@ Rehome's so that a browser page keeps sending to its own server unless the playe
 game, which has no report server, sends to the public site. Checks:
 [sending to another report server](../../testing/crash-and-bug-reports.md#sending-to-another-report-server).
 
-Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Desktop Oddballz displays only the update settings.
+Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Oddballz's window has no Rehome section: Oddballz has no rehoming.
 
 Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome and report preferences when settings are included. Desktop update preferences are stored by the installed application.
 

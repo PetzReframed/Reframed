@@ -502,7 +502,7 @@ The window's Crash and bug reports section has its legend, check box and field (
 `online.reportsEnabled`, `online.reportServer`). A report window says `error.reportServerAsking` while another report
 server is asked for its settings and `error.reportServerUnavailable` when that server takes no report from it, each
 with the server's origin as kept. Report a Bug... says `bugReport.reportsOff` when sending is turned off
-([web/petz/browser-report-server.js](../../web/petz/browser-report-server.js)).
+([web/shared/browser-report-server.js](../../web/shared/browser-report-server.js)).
 
 ## Help and About fallbacks
 

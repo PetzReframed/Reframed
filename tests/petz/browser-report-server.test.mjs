@@ -1,9 +1,9 @@
-// Where Send report takes a report (web/petz/browser-report-server.js): Online Options' report switch and server decide,
+// Where Send report takes a report (web/shared/browser-report-server.js): Online Options' report switch and server decide,
 // as each report window opens, whether Send is offered and with which server's settings. The windows' side of it is in
 // the tests of the crash window, the calm window and Help > Report a Bug....
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserReportServer,browserReportSettings,browserReportServerOf} from '../../web/petz/browser-report-server.js';
+import {createBrowserReportServer,browserReportSettings,browserReportServerOf} from '../../web/shared/browser-report-server.js';
 import {createBrowserReportSetting,PUBLIC_REHOME_ORIGIN,REPORTS_KEY,REPORTS_SERVER_KEY} from '../../web/shared/browser-online-options.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 

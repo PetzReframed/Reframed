@@ -84,15 +84,21 @@ export const browserSaveNowKeys=()=>[...browserPlayerFileKeys('save'),BROWSER_SA
 export const BROWSER_BACK_UP_NOW=Object.freeze({kind:'back-up-now',key:'menu.back_up_now'});
 export const browserBackUpNowKeys=()=>[...browserPlayerFileKeys('backup'),BROWSER_BACK_UP_NOW.key];
 const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
-export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery,online}){
+// The page's menu before Run and after Close. Its rows are Local Files (when the page gives localFiles: a player whose files
+// keep the game from starting deletes or switches them off there), the Picture Gallery, Back Up and Restore, and Online
+// Options. Nothing a row does may stop the page: each action is guarded, and a throw or a rejected promise goes to onError
+// (the page's calm window for an error it recovered from) while the menu stays usable.
+export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery,online,localFiles=null,onError=()=>{}}){
+ const report=reason=>{try{onError(reason);}catch{}};
+ const guard=action=>typeof action==='function'?(...args)=>{try{const result=action(...args);return result&&typeof result.then==='function'?Promise.resolve(result).catch(reason=>{report(reason);return null;}):result;}catch(reason){report(reason);return null;}}:action;
  const root={},file={},options={};
  const policy=createUiAvailability(uiConfiguration);
  const headers=[{text:'File',displayText:i18n.t('menu.file.title'),children:file,flags:0}];
  if(typeof online==='function'&&![...onlineKeys,'menu.options.online_options'].some(policy.hidden))headers.push({text:'Options',displayText:i18n.t('menu.options.title'),children:options,flags:0});
  const resources={menuItems:handle=>handle===root?headers:[]};
- const hidden=[...(uiConfiguration.hidden??[]),'menu.file.save_petz','menu.file.local_files'];
+ const hidden=[...(uiConfiguration.hidden??[]),'menu.file.save_petz',...(typeof localFiles==='function'?[]:['menu.file.local_files'])];
  const menus=createBrowserApplicationMenuPlatform(resources,{i18n,uiConfiguration:{...uiConfiguration,hidden},
-  sendMessage:()=>0,playerFiles,optionsPanels:{pictureGallery,online}});
+  sendMessage:()=>0,playerFiles:guard(playerFiles),optionsPanels:{pictureGallery:guard(pictureGallery),online:guard(online),localFiles:guard(localFiles)}});
  return menus.attachMenu(root,container,root,{idle:true});
 }
 const nativeMenuLabels=[
@@ -293,10 +299,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.online'){
-    const b=button({displayText:i18n.t('online.command'),id:61210,flags:0},{key:'menu.online.online_options',allowed:onlineKeys.every(policy.allowed)});
-    b.addEventListener('click',()=>{if(b.disabled||!onlineKeys.every(policy.allowed))return;close();anchor.focus();optionsPanels.online();});panel.appendChild(b);
-   }else if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);
+   if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);
    for(const item of [activateSaver,fileExit]){
     if(!item)continue;
     if(panel.children.length)separator(panel);
@@ -316,10 +319,6 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
   if(!toolsPlaced)toolsHeader();
-  if(originalOrder&&main&&typeof optionsPanels?.online==='function'&&!onlineKeys.some(policy.hidden)){
-   const b=button({displayText:i18n.t('online.menu'),children:true,flags:0,id:0},{key:'menu.online',allowed:policy.allowed('menu.online')});b.setAttribute('aria-haspopup','menu');b.accessKey='n';
-   b.addEventListener('click',()=>{if(!b.disabled)open(null,b,-1,'menu.online');});container.appendChild(b);bindings.push(b);
-  }
   // The download and save icons (BROWSER_BACK_UP_NOW, BROWSER_SAVE_NOW) on the main window's bar, after its menus and in
   // that order: each made whole, then added.
   if(main&&typeof playerFiles==='function')for(const [icon,keys,text]of [[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now')],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save')]]){

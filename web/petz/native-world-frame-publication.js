@@ -151,12 +151,16 @@ export function createNativeWorldFramePublication(world) {
             call('drawNativeFramePublicationBackground', renderer, state.fieldc, rect);
           else virtual(state.fieldc, 0x18, rect, state.fieldb0);
         }
+        // Port addition: the part of each of the Case's port controls that this frame shows (browser-case-controls.js).
+        const caseControls = world.nativeCaseControls;
+        caseControls?.composing(state.fieldc);
         for (let i = 0; i < vector.field4; i++) {
           const actor = entry(vector, i);
           if (actorRecord(actor).flag136 === 0) call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending);
         }
         // Port addition (Fast weather): the AfterDraw each parked weather particle missed here.
         world.nativeWeatherDormancy?.afterDraw();
+        caseControls?.composed(state.fieldc);
         if ((state.fieldb8 >>> 0) !== 0x3f800000 || !equalOrUnordered(float(state.fieldb8), float(world.global6443bc))) {
           if (nil(shell()) || shell().flag2b === 0) {
             world.global6443bc = state.fieldb8;
@@ -164,7 +168,6 @@ export function createNativeWorldFramePublication(world) {
             call('scaleNativeFramePublicationSurface', state.fieldc, state.fieldb8, desktop); //43e770 raw float bits
             // Port addition: the Case search (browser-case-search.js) is shaded as this frame is.
             world.nativeCaseSearch?.shade(state.fieldb8);
-            world.nativeCaseMenuToggle?.shade(state.fieldb8);
             world.nativeClothesClosetFilter?.shade(state.fieldb8); // the clothes closet's search row (browser-clothes-closet-filter.js)
           }
         }

@@ -77,7 +77,7 @@ still throws on a failed write as before; that was not changed. No node test
 reaches the game's first scene, so the Petz 5 line itself was not run by its
 writer; the probe is tested in `tests/shared/browser-game-page-fill.test.mjs`.
 
-Press **M** to show or hide the menu bar. The medium and large Toy Case also have a gear below Search for the same action. You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The FPS, TPS and GPU display sits in the menu bar beside the game controls.
+Press **M** to show or hide the menu bar. The medium and large Toy Case also have a gear below Search for the same action. The gear is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The FPS, TPS and GPU display sits in the menu bar beside the game controls.
 
 ### Download and save icons
 
@@ -1311,3 +1311,4 @@ unchanged, and a press in the game still goes to the game. See
 - [A Bunny cat or Pig dog stopped the game where its icon is shown](bugs/port/bunny-cat-or-pig-dog-icon-stopped-the-game.md) (port): LoadBitmapA served only the executable's bitmaps.
 - [Page menu clicks were lost while the game held the mouse capture](bugs/port/page-menu-clicks-lost-while-the-game-held-the-capture.md) (port): Clicks on the page's menus went to the window holding the capture.
 - [Growing up part of a litter stopped the game at the Growing Up message](bugs/port/growing-up-part-of-a-litter-stopped-the-game.md) (port): Grow up grew one dependent at a time, and a litter restored with its first kitten still young left the dialog's first portrait at index -1.
+- [The port's Case buttons were drawn over toys and pets in front of the Case](bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The magnifier and the gear were page elements over the whole game picture.

@@ -22,6 +22,7 @@ import {ODDBALLZ_SOUND_CHANNELS} from '../../web/oddballz/shelf-sound.js';
 import {ODDBALLZ_PALETTE_PREFERENCE,oddballzTickedPalette,ODDBALLZ_PICTURES_PREFERENCE,oddballzTickedPictures} from '../../web/oddballz/local-files-runtime.js';
 import {createBrowserSoundOutput,createBrowserBackgroundMute} from '../../web/shared/browser-sound-output.js';
 import {BROWSER_JUKEBOX_REPEAT_KEY,jukeboxRepeatMode} from '../../web/shared/browser-music-box-jukebox.js';
+import {createBrowserReportSetting,REPORTS_KEY,REPORTS_SERVER_KEY,PUBLIC_REHOME_ORIGIN} from '../../web/shared/browser-online-options.js';
 
 const kept=win=>oddballzPreferenceStorage(win);
 // Sound Options' levels as the playpen's output keeps them (shelf-sound.js createOddballzPlaypenWaveOutput: the key
@@ -68,6 +69,10 @@ const PREFERENCES=[
  {option:'Picture Gallery: sort',...gallery('sort','oldest')},
  {option:'Picture Gallery: download format',...gallery('download','png')},
  {option:'Picture Gallery: details',...gallery('details','off')},
+ // Online Options' Crash and bug reports: the shared setting keeps them in the storage it is handed (reports-page.js
+ // hands it these preferences); the keys are the setting's. The default server here is the installed game's.
+ {option:'Online Options: Allow sending reports',key:REPORTS_KEY,initial:true,changed:false,change:win=>createBrowserReportSetting({storage:kept(win)}).set(false),read:win=>createBrowserReportSetting({storage:kept(win)}).enabled},
+ {option:'Online Options: Report server',key:REPORTS_SERVER_KEY,initial:PUBLIC_REHOME_ORIGIN,changed:'https://reports.example',change:win=>createBrowserReportSetting({storage:kept(win)}).setServerUrl('https://reports.example/'),read:win=>createBrowserReportSetting({storage:kept(win)}).serverUrl},
 ];
 
 test('every preference of Oddballz is kept as it is changed and read by the page that starts next',()=>{

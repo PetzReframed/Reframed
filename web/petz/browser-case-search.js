@@ -24,6 +24,7 @@
 // Deployment key case.search: PETZ_UI_HIDDEN or PETZ_UI_DISABLED
 // (a disabled search is not shown either) leaves no button.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {browserCaseControls} from './browser-case-controls.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
@@ -87,7 +88,10 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
 // 0d2f3f shadow, sampled from the drawn Go To and Pick a Pet buttons) and in
 // line with the Go To row. The left column has no room under Pick a Pet (the
 // door picture starts 4 pixels below it), so the button sits in the Case's
-// yellow right margin, beside the shelves. The field
+// yellow right margin, beside the shelves. The button is part of the Case's
+// picture, as the Case's own buttons are: each Case drawing paints it, so a toy
+// or pet drawn after the Case covers it and its page button takes the pointer only
+// where the frame shows it (browser-case-controls.js). The field
 // covers none of the Case: it is as wide as the shelves and in line with them,
 // just above the Case's bounds (its handle included), or just below them when the
 // Case is too near the top of the game area. Both are inside the game client at
@@ -105,25 +109,36 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
 // at stack level 0 in the game client, over its canvas only, so every window, menu
 // and panel over the game (dialog layers, message boxes, popup and menu bar menus,
 // the help viewer, port panels) is drawn over them and a modal one takes the pointer.
-const ROW=23,BUTTON=20,GAP=2,BLUE='#0b609e',EDGE='1px solid #58c2f3';
+const ROW=23,BUTTON=20,GAP=2,FILL=0x0b609e,RIM=0x58c2f3,SHADE=0x0d2f3f,css=colour=>'#'+colour.toString(16).padStart(6,'0'),BLUE=css(FILL),EDGE=`1px solid ${css(RIM)}`;
 // A white pixel glyph with its shadow one pixel right and down: the box shadows of a
 // 1-pixel span (the page's content policy allows no data: images).
-const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px #fff`);shade.push(`${x+1}px ${y+1}px #0d2f3f`);}});return white.concat(shade).join(',');};
-const MAGNIFIER=glyph(['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX']);
+const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px #fff`);shade.push(`${x+1}px ${y+1}px ${css(SHADE)}`);}});return white.concat(shade).join(',');};
+const MAGNIFIER_ROWS=['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX'];
+const GEAR_ROWS=['.....XXX.....','.XX..XXX..XX.','.XXXXXXXXXXX.','..XXX...XXX..','XXX.X...X.XXX','XXXX.....XXXX','XXXX.....XXXX','XXX.X...X.XXX','..XXX...XXX..','.XXXXXXXXXXX.','.XX..XXX..XX.','.....XXX.....'];
+const MAGNIFIER=glyph(MAGNIFIER_ROWS);
 const CLEAR=glyph(['XX...XX','XXX.XXX','.XXXXX.','..XXX..','.XXXXX.','XXX.XXX','XX...XX']);
-const GEAR=glyph(['.....XXX.....','.XX..XXX..XX.','.XXXXXXXXXXX.','..XXX...XXX..','XXX.X...X.XXX','XXXX.....XXXX','XXXX.....XXXX','XXX.X...X.XXX','..XXX...XXX..','.XXXXXXXXXXX.','.XX..XXX..XX.','.....XXX.....']);
+// The magnifier's or the gear's picture in the Case's picture (browser-case-controls.js): BUTTON × ROW pixels, rows
+// top-down, BGR. The fill with the edge colour along the top row and the left column, and the glyph 4 pixels in and
+// 6 down, white over its shadow one pixel right and down, as in the search field.
+function buttonPicture(rows){
+ const picture=new Uint8Array(BUTTON*ROW*3),put=(x,y,colour)=>picture.set([colour&255,(colour>>8)&255,colour>>16],(y*BUTTON+x)*3);
+ for(let y=0;y<ROW;y++)for(let x=0;x<BUTTON;x++)put(x,y,x===0||y===0?RIM:FILL);
+ for(const [d,colour]of[[1,SHADE],[0,0xffffff]])rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X')put(4+x+d,6+y+d,colour);});
+ return picture;
+}
+const MAGNIFIER_PICTURE=buttonPicture(MAGNIFIER_ROWS),GEAR_PICTURE=buttonPicture(GEAR_ROWS);
 const caseButtonLeft=gridRight=>gridRight+4;
 const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
 const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
-export function createCaseStyleButton(doc,gear=false){
+// The page button over the magnifier or the gear, whose picture is in the Case's: BUTTON × ROW, drawing nothing.
+export function createCaseButtonZone(doc){
  const button=doc.createElement('button');button.type='button';
- Object.assign(button.style,flat,{width:`${BUTTON}px`,height:`${ROW}px`,padding:'0'});
- button.appendChild(icon(doc,gear?GEAR:MAGNIFIER,3,5));
+ Object.assign(button.style,{position:'absolute',boxSizing:'border-box',width:`${BUTTON}px`,height:`${ROW}px`,margin:'0',padding:'0',border:'0',borderRadius:'0',background:'transparent',outline:'none',pointerEvents:'auto'});
  return button;
 }
 export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay,i18n}){
  const policy=createUiAvailability(uiConfiguration);if(!policy.allowed('case.search'))return null;
- let root=null,button=null,field=null,edit=null,host=null,shown=false,pressedShown=null,width=-1,fieldTop=null,seq=0,x=0,y=0;
+ let root=null,button=null,field=null,edit=null,host=null,shown=false,pressedShown=null,width=-1,fieldTop=null,seq=0,x=0,y=0,buttonLeft=0;
  function setShown(open){shown=open;field.hidden=!open;button.setAttribute('aria-expanded',String(open));}
  function close(focusGame){setShown(false);edit.value='';search.setText('');if(focusGame)host.focus({preventScroll:true});}
  function build(){
@@ -131,7 +146,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   const labels=i18n??createBrowserI18n(),findLabel=labels.t('caseSearch.find');
   root=doc.createElement('div');root.dataset.caseSearch='true';root.setAttribute('role','search');
   Object.assign(root.style,{position:'absolute',zIndex:'0',width:'0',height:'0',pointerEvents:'none'});
-  button=createCaseStyleButton(doc);button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
+  button=createCaseButtonZone(doc);button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
   button.style.top='0';policy.apply(button,'case.search');
   field=doc.createElement('div');field.dataset.caseSearchField='true';Object.assign(field.style,{position:'absolute',left:'0',top:'0',height:`${ROW}px`,pointerEvents:'none'});
   edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',findLabel);
@@ -154,13 +169,14 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   field.appendChild(edit);field.appendChild(icon(doc,MAGNIFIER,4,6));field.appendChild(clear);root.appendChild(field);root.appendChild(button);
   setShown(false);root.hidden=true;host.appendChild(root);return true;
  }
- // The shade: the game picture's brightness level (43e770) on the button and the field (browserSurfaceShade below).
+ // The shade: the game picture's brightness level (43e770) on the field (browserSurfaceShade below). The button's
+ // picture is in the game picture, which 43e770 shades itself.
  const noStyles=Object.freeze([]);
  let applied='',placedActor=null,hiddenNow=true;const filterFor=browserSurfaceShade(()=>root,'case');
  function shadeStyles(styles){
   const f=filterFor(search.level());
   if(f===applied)return styles??noStyles;
-  applied=f;styles??=[];styles.push([button,'filter',f],[field,'filter',f]);return styles;
+  applied=f;styles??=[];styles.push([field,'filter',f]);return styles;
  }
  const search=createNativeCaseSearch(world,{
   show(){if(!root)build();},
@@ -171,22 +187,27 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   // of its right edge, the button is 4 pixels right of it and 5 pixels above its top. The field is
   // GAP pixels above the Case's bounds (+144), or below them (+14c) when that would leave the client.
   place(left,top,right,upper,lower,actor){
-   if(!root)return;x=left-2;y=top-5;const w=(right-left-1)|0,at=(upper-ROW-GAP>=0?upper-ROW-GAP:lower+GAP)-y;let styles;
-   if(w!==width){width=w;styles=[];styles.push([field,'width',`${w}px`],[button,'left',`${caseButtonLeft(right)-x}px`]);}
+   if(!root)return;x=left-2;y=top-5;buttonLeft=caseButtonLeft(right);const w=(right-left-1)|0,at=(upper-ROW-GAP>=0?upper-ROW-GAP:lower+GAP)-y;let styles;
+   if(w!==width){width=w;styles=[];styles.push([field,'width',`${w}px`],[button,'left',`${buttonLeft-x}px`]);}
    if(at!==fieldTop){fieldTop=at;styles??=[];styles.push([field,'top',`${at}px`]);}
    styles=shadeStyles(styles);hiddenNow=false;placedActor=actor;
    overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles});
   },
  });
+ // The magnifier's picture, on the Case this search was placed on; its button takes the pointer where the frame shows it.
+ browserCaseControls(world).add({picture:MAGNIFIER_PICTURE,area:actor=>root&&!hiddenNow&&placedActor===actor?[buttonLeft,y,buttonLeft+BUTTON,y+ROW]:null,
+  covered(path){overlay({seq:++seq,element:root,x,y,hidden:hiddenNow,actor:placedActor,styles:[[button,'clipPath',path]]});}});
  world.nativeCaseSearch=search;return search;
 }
 // The gear follows the lower-right of the medium Case (0) and the open toy grid (1).
 // Its actor travels with its frame so dragging and interpolated frames stay in step.
-export function createBrowserCaseMenuToggle({client,button,overlay}){
- let root,gear,actor=null,x=0,y=0,seq=0,seen=false,level=8;
- const shade=browserSurfaceShade(()=>root,'case-menu');
+// Its picture is in the Case's picture, as the magnifier's is; its button (button()) takes the pointer where the
+// frame shows it (browser-case-controls.js).
+export function createBrowserCaseMenuToggle(world,{client,button,overlay}){
+ let root,gear,actor=null,x=0,y=0,seq=0,seen=false;
  function publish(styles=[]){overlay({seq:++seq,element:root,x,y,actor,hidden:actor===null,styles});}
  function close(){if(actor){actor=null;publish();}}
+ browserCaseControls(world).add({picture:GEAR_PICTURE,area:a=>a===actor?[x,y,x+BUTTON,y+ROW]:null,covered:path=>publish([[gear,'clipPath',path]])});
  return{
   input(){seen=true;},
   endUpdate(){if(!seen)close();seen=false;},
@@ -204,13 +225,7 @@ export function createBrowserCaseMenuToggle({client,button,overlay}){
    const left=s.field3c60===1?caseButtonLeft(s.field3df0):s.field148-BUTTON-3;
    const top=s.field14c-ROW-9;
    if(actor===next&&x===left&&y===top)return;
-   const first=actor===null;
-   actor=next;x=left;y=top;publish(first?[[gear,'filter',shade(level)]]:[]);
-  },
-  shade(bits){
-   const next=nativeSurfaceBrightnessIndex(bits);
-   if(next<0||next===level)return;
-   level=next;if(actor)publish([[gear,'filter',shade(level)]]);
+   actor=next;x=left;y=top;publish();
   },
  };
 }

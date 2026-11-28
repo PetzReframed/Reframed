@@ -42,6 +42,7 @@ only `web/`, the servers, the tools and the test files, nothing fails.
 | `node --test tests/petz/browser-intro-pages.test.mjs` | `web/` only |
 | `node --test tests/oddballz/oddballz-help.test.mjs tests/shared/browser-help-viewer.test.mjs` | `web/` only ([Help](../page-and-storage.md#help): the requests, the book, the bundle's item, the viewer's tables, hotspots and popups) |
 | `python -m unittest tests.shared.test_help_resources` | `resources/oddballz/help/ODDZHELP.HLP` (and `resources/petz/help/` for the Petz 5 case) |
+| `node --test tests/shared/browser-report-games.test.mjs tests/oddballz/oddballz-reports.test.mjs`, `python -m unittest tests.oddballz.test_oddballz_reports` | `web/` and the servers only ([reports and Online Options](../page-and-storage.md#reports-and-online-options); what they check: [Oddballz reports](../../testing/crash-and-bug-reports.md#oddballz-reports)) |
 
 `tests/shared/game-chooser.test.mjs`, `tests/oddballz/oddballz-shell.test.mjs` and
 `tests/petz/browser-intro-pages.test.mjs` are in the asset-free list of the GitHub build; the Oddballz workflow runs
@@ -322,13 +323,15 @@ Chooser on:
 - `/oddballz/`, titled "Oddballz Reframed", shows no development status (no "Oddballz is being built." and no
   milestone line) and marks its game window `data-storage="ready"`; the browser's own IndexedDB then holds
   `oddballz.game.v1` with the version record and no Petz 5 name.
-- The playpen: the canvas holds the stage the page's box gives by the size
-  rule (1280 by 757 at the desktop size, 390 by 781 on the phone), inside the
-  window, without smoothing, with its label (naming the creature, "passing the
-  time") and no note, and the page does not scroll sideways. The SHA-256 of its
-  pixels, read back from the canvas (the creature with it), and the shelf's
-  place are those Node draws from the same bundle for that stage at the update
-  count the canvas states (`data-updates`, read in the same step as the pixels;
+- The playpen: the canvas holds the stage the size rule gives for the space the
+  page gives the playpen, the browser window below the menu bar (1280 by 778 at
+  the desktop size, 390 by 822 on the phone), inside the window, without
+  smoothing, with the label of a first start ("The Oddballz playpen: drag an egg
+  out of the crate on the shelf to hatch it") and no note, and the page does not
+  scroll sideways. The SHA-256 of its pixels, read back from the canvas, and the
+  shelf's place are those Node draws from the same bundle, with the bundle's
+  brain defaults as the page loads them, for that stage at the update count the
+  canvas states (`data-updates`, read in the same step as the pixels;
   `tests/oddballz/oddballz_stage_pins.mjs`); so is the hash of
   `/oddballz/?background=ODD_MOON`.
 - The "Games" link returns to the chooser. The browser check follows the Petz 5 tile to the game and checks
@@ -388,7 +391,8 @@ of its own) and Node.js, not the Petz 5 assets: its server has the chooser on an
   larger window without changing its size, and the grip takes it back to its opening size (step `window_grips`; the
   scope "Window grips" with `--include-food`).
 - **Comparison.** Node replays the same inputs at the same updates from the same bundle with the page's own modules
-  (`tests/oddballz/oddballz_stage_pins.mjs`): every canvas looked at, read back, is byte for byte Node's picture,
+  and the bundle's brain defaults, as the page loads them (`tests/oddballz/oddballz_stage_pins.mjs`, `brain`): every
+  canvas looked at, read back, is byte for byte Node's picture,
   and the egg out, the states and the cursor (`data-cursor`) are Node's. Each viewport passes its mounted canvas's
   `data-startup-seed` to the Node replay with the civil time used for the profile; resizing does not reseed the
   game.

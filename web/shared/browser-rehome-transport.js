@@ -1,6 +1,6 @@
-// Pin each operation to its selected origin, including release and rollback. Rehome's requests take the defaults; a
-// report sent to another server (browser-report-server.js) takes its own desktop selection and header
-// (desktop/src/reports.rs), so the two services keep separate servers.
+// Pin each operation to its selected origin, including release and rollback. Rehome's requests (Petz 5's) take the
+// defaults; a report sent to another server (browser-report-server.js, both games) takes its own desktop selection and
+// header (desktop/src/reports.rs), so the two services keep separate servers.
 export function createRehomeTransport({fetch,origin,desktop,select='/__desktop/rehoming/origin',header='X-Reframed-Rehome-Origin',worker=()=>new Worker(new URL('./browser-rehome-network-worker.js',import.meta.url),{type:'module'})}){
  let selected=null,desktopRequests=Promise.resolve();
  async function desktopRequest(server,path,options){

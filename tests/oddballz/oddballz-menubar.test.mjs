@@ -12,14 +12,17 @@ const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddb
 const element=menuElement;
 const CAPTIONS={'oddballz-local-files':'Local Files...','oddballz-photos-open':'Picture Gallery...','oddballz-sound':'Sound Options...','oddballz-backup':t('oddballz.file.backUp'),'oddballz-restore':'Restore...','oddballz-name-tags':'Draw name tags on Oddballz','oddballz-backup-reminders':'Backup reminders'};
 const sourcesOf=rows=>rows.flatMap(row=>Array.isArray(row)?(row[2]?[row[2]]:[]):sourcesOf(row.rows));
-function fixture({fullScreen=true,hidden=[],win}={}){
+// Options > Online Options... and Help > Report a Bug... (reports-page.js): their buttons stay hidden until the page's
+// reports show them, so a fixture has them only where a test shows them.
+const REPORT_ROWS=['oddballz-online','oddballz-report-bug'];
+function fixture({fullScreen=true,hidden=[],shown=[],win}={}){
  const nodes=new Map(),clicked=[],state={modal:false,departures:0,fullScreen:0};
  const doc=Object.assign(listeners(),{activeElement:null,defaultView:listeners(),fullscreenEnabled:fullScreen,fullscreenElement:null,
   documentElement:{requestFullscreen(){state.fullScreen++;return Promise.resolve();}},exitFullscreen:()=>Promise.resolve(),
   getElementById:id=>nodes.get(id)??null,querySelector:selector=>{assert.equal(selector,'dialog:modal');return state.modal?{}:null;}});
  doc.createElement=tag=>element(doc,tag.toUpperCase());
  const add=(id,tag='BUTTON',props={})=>{const node=element(doc,tag,{id,...props});nodes.set(id,node);return node;};
- for(const id of sourcesOf(ODDBALLZ_MENU)){const button=add(id,'BUTTON',{textContent:CAPTIONS[id]??'',hidden:hidden.includes(id)});button.addEventListener('click',()=>clicked.push(id));}
+ for(const id of sourcesOf(ODDBALLZ_MENU)){const button=add(id,'BUTTON',{textContent:CAPTIONS[id]??'',hidden:hidden.includes(id)||REPORT_ROWS.includes(id)&&!shown.includes(id)});button.addEventListener('click',()=>clicked.push(id));}
  add('odd-restore-colors','DIV',{hidden:hidden.includes('odd-restore-colors')});
  add('oddballz-back','A',{click(){state.departures++;}});
  const stage=add('oddballz-playpen','CANVAS'),bar=add('oddballz-menubar','NAV',{hidden:true});
@@ -40,17 +43,28 @@ function fixture({fullScreen=true,hidden=[],win}={}){
  return{doc,nodes,bar,stage,binding,clicked,state,panel,texts,heading,open,row,key,add};
 }
 
-test('Oddballz offers Online Options on desktop with its deployment and keyboard rules',async()=>{
- assert.equal(fixture().heading('menu.online'),undefined);
- for(const [policy,visible,enabled] of [[{},true,true],[{hidden:['command.61210']},false,false],[{disabled:['menu.online']},true,false]]){
-  let answer,begin;const response=new Promise(resolve=>answer=resolve),started=new Promise(resolve=>begin=resolve);
-  const f=fixture({win:{__REFRAMED_DESKTOP__:true,fetch:()=>{begin();return response;}}});
-  assert.equal(f.heading('menu.online').hidden,true);
-  await started;answer(Response.json(policy));await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(!f.heading('menu.online').hidden,visible);assert.equal(!f.heading('menu.online').disabled,enabled);
-  assert.equal(f.key('n',{altKey:true}),enabled);
-  if(enabled)assert.deepEqual(f.texts(f.panel()),['Online Options...']);
- }
+// Options > Online Options... (61611) and Help > Report a Bug... (61612), port additions placed as Petz 5's: rows of their
+// buttons (reports-page.js decides when they are shown), with their deployment keys as their control keys. The bar has
+// no Online heading of its own, in the browser or the installed game.
+test('Online Options... follows Toy Options and Report a Bug... follows Help..., each a row of its button with a letter of its own',()=>{
+ for(const win of [undefined,{__REFRAMED_DESKTOP__:true}])assert.equal(fixture({win}).heading('menu.online'),undefined);
+ const f=fixture({shown:REPORT_ROWS});
+ f.nodes.get('oddballz-online').textContent='Online Options...';f.nodes.get('oddballz-report-bug').textContent='Report a Bug...';
+ const options=f.open('menu.options');
+ assert.deepEqual(f.texts(options).slice(0,5),['General Options...','Sound Options...','Toy Options...','Online Options...','-']);
+ assert.deepEqual(options.children.map(node=>node.dataset.uiCommand).filter(Boolean).slice(0,4),['111','61603','112','61611']);
+ assert.equal(f.row(options,'Online Options...').dataset.uiControl,'menu.options.online_options');
+ f.row(options,'Online Options...').click();assert.deepEqual(f.clicked,['oddballz-online']);assert.equal(oddballzMenuOpen(f.bar),false);
+ const help=f.open('menu.help');
+ assert.deepEqual(f.texts(help).slice(0,3),['Help...','Report a Bug...','-']);
+ assert.equal(f.row(help,'Report a Bug...').dataset.uiControl,'menu.help.report_a_bug');assert.equal(f.row(help,'Report a Bug...').dataset.uiCommand,'61612');
+ f.row(help,'Report a Bug...').click();assert.deepEqual(f.clicked,['oddballz-online','oddballz-report-bug']);
+ // The letters the original's menus leave free: O in Options, R in Help.
+ assert.ok(f.key('o',{altKey:true}));assert.ok(f.key('o'));assert.deepEqual(f.clicked.at(-1),'oddballz-online');
+ assert.ok(f.key('h',{altKey:true}));assert.ok(f.key('r'));assert.deepEqual(f.clicked.at(-1),'oddballz-report-bug');
+ // A deployment that disables a row greys it, and choosing it then does nothing.
+ f.nodes.get('oddballz-report-bug').disabled=true;const greyed=f.row(f.open('menu.help'),'Report a Bug...');
+ assert.equal(greyed.disabled,true);greyed.fire('click');assert.equal(f.clicked.length,4);
 });
 
 test('the Oddballz bar is the shared bar with the original menu 1000 rows the port has, in their order',()=>{
@@ -63,11 +77,12 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
  assert.deepEqual(f.bar.children.slice(3).map(node=>node.dataset.portCommand),['full-screen']);
  f.bar.children[3].click();assert.equal(f.state.fullScreen,1);
  // Local Files... with Picture Gallery... right under it, as Petz 5's File menu has them (port additions 61601, 61600).
- // Back Up... and Restore... end the menu after a separator, as they end Petz 5's (port additions 61604, 61605).
- assert.deepEqual(f.texts(f.open('menu.file')),['Local Files...','Picture Gallery...','Exit','-',t('oddballz.file.backUp'),'Restore...']);
- assert.deepEqual(f.panel().children.map(node=>node.dataset.uiCommand).filter(Boolean),['61601','61600','109','61604','61605']);
- // Their separator is theirs: without the two commands the menu ends with Exit.
- const bare=fixture({hidden:['oddballz-backup','oddballz-restore']});assert.deepEqual(bare.texts(bare.open('menu.file')),['Local Files...','Picture Gallery...','Exit']);
+ // Back Up... and Restore... follow after a separator, as in Petz 5's (port additions 61604, 61605). The browser page has
+ // no Exit: a page is closed by its tab (the installed game's File menu ends with it, below).
+ assert.deepEqual(f.texts(f.open('menu.file')),['Local Files...','Picture Gallery...','-',t('oddballz.file.backUp'),'Restore...']);
+ assert.deepEqual(f.panel().children.map(node=>node.dataset.uiCommand).filter(Boolean),['61601','61600','61604','61605']);
+ // Their separator is theirs: without the two commands the menu ends with Picture Gallery....
+ const bare=fixture({hidden:['oddballz-backup','oddballz-restore']});assert.deepEqual(bare.texts(bare.open('menu.file')),['Local Files...','Picture Gallery...']);
  assert.equal(f.panel().style.background,'ButtonFace');assert.equal(f.panel().style.top,'22px');
  const options=f.open('menu.options');
  // Sound Options... (a port addition, command 61603) follows General Options, as in Petz 5's Options menu.
@@ -99,6 +114,8 @@ test('desktop Shelf Quit and File Exit wait for one final save before closing th
  oddballzBackupPlaypen(f.doc,{finish(drain){assert.equal(drain,true);checkpoints++;return saved.promise;}});
  const quit=bindOddballzQuitCommand(world,f.nodes.get('odd-file-exit'));
  assert.equal(quit(),true);
+ // The installed game's File menu ends with Exit, after a separator of its own.
+ assert.deepEqual(f.texts(f.open('menu.file')).slice(-2),['-','Exit']);
  f.row(f.open('menu.file'),'Exit').click();
  assert.equal(checkpoints,1);
  assert.deepEqual(destinations,[]);
@@ -140,8 +157,10 @@ test('a row is its command button: shown, greyed, chosen and its heading with it
  assert.deepEqual(f.clicked,[]);assert.ok(oddballzMenuOpen(f.bar));
  f.row(options,'General Options...').click();
  assert.deepEqual(f.clicked,['oddballz-general']);assert.equal(oddballzMenuOpen(f.bar),false);assert.equal(f.doc.activeElement,f.heading('menu.options'));
- // File > Exit leaves by the Games link, as the original's command 109 closes the program.
- f.row(f.open('menu.file'),'Exit').click();assert.equal(f.state.departures,1);
+ // No File > Exit on the browser page, but the Shelf's Quit, which presses the same hidden button, still leaves by the
+ // Games link, as the original's command 109 closes the program.
+ assert.equal(f.texts(f.open('menu.file')).includes('Exit'),false);assert.equal(f.nodes.get('odd-file-exit').hidden,true);
+ f.nodes.get('odd-file-exit').click();assert.equal(f.state.departures,1);
  // A command shown later (How To Order waits for the deployment's settings) puts its heading on the bar.
  f.nodes.get('oddballz-about').hidden=false;syncOddballzMenubar(f.doc);
  assert.equal(f.heading('menu.help').hidden,false);assert.deepEqual(f.texts(f.open('menu.help')),['About...']);
@@ -181,8 +200,8 @@ test('the original menu keys work on the shared bar: Alt letters, arrows, row le
   assert.equal(f.doc.activeElement.textContent,'Everything');
   assert.ok(f.key(letter));assert.equal(f.clicked.at(-1),'odd-restore-'+id);assert.equal(oddballzMenuOpen(f.bar),false);
  }
- assert.ok(f.key('f',{altKey:true}));assert.ok(f.key('X',{repeat:true}));assert.equal(f.state.departures,0);
- assert.ok(f.key('x'));assert.equal(f.state.departures,1);
+ // The browser page has no File > Exit, so its letter leaves nothing.
+ assert.ok(f.key('f',{altKey:true}));f.key('x');assert.equal(f.state.departures,0);if(oddballzMenuOpen(f.bar))f.key('Escape');
  // No menu key while a modal dialog is open or the focus is in a dialog or a field.
  f.state.modal=true;assert.equal(f.key('f',{altKey:true}),false);f.state.modal=false;
  f.doc.activeElement={closest:()=>true};assert.equal(f.key('f',{altKey:true}),false);assert.equal(oddballzMenuOpen(f.bar),false);

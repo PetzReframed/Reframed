@@ -24,12 +24,18 @@ from server.shared.runtime_config import ENV_PATH, exact_origins, load_environme
 
 ROOT = ENV_PATH.parent
 LOG = logging.getLogger('petz')
-# The first line of each kind of report, by its code's prefix (web/petz/browser-error-report.js): a crash report (RF-), a
-# bug report the player wrote in Help > Report a Bug... (BUG-) or the report of an error the game recovered from (ERR-,
-# the crash window's calm form). A crash report made by a page still running the code from before the display name
-# became "Petz 5 Reframed" has the old first line and is accepted too.
+# The first line of each kind of report, by its code's prefix (web/shared/browser-error-report.js): a crash report (RF-),
+# a bug report the player wrote in Help > Report a Bug... (BUG-) or the report of an error the game recovered from (ERR-,
+# the crash window's calm form). REPORT_TITLES are Petz 5's: a crash report made by a page still running the code from
+# before the display name became "Petz 5 Reframed" has the old first line and is accepted too.
 REPORT_TITLES = {'RF': ('Petz 5 Reframed error report', 'Petz5Reframed error report'), 'BUG': ('Petz 5 Reframed bug report',),
                  'ERR': ('Petz 5 Reframed recovered error report',)}
+# Oddballz's (port addition): the same kinds and codes, a first line that names the game and, after the code, the line
+# ODDBALLZ_REPORT_LINE, required here. The report bot posts a report from its third line on, so that line tells its
+# readers the game; the stored file is named and closed as any other report's, so the bot reads it as it reads Petz 5's.
+ODDBALLZ_REPORT_TITLES = {'RF': ('Oddballz Reframed error report',), 'BUG': ('Oddballz Reframed bug report',),
+                          'ERR': ('Oddballz Reframed recovered error report',)}
+ODDBALLZ_REPORT_LINE = 'Game: Oddballz'
 KEYS = ('PETZ_CRASH_REPORTS_ENABLED', 'PETZ_CRASH_REPORTS_DIR',
         'PETZ_CRASH_REPORT_MAX_BYTES', 'PETZ_CRASH_REPORT_MAX_FILES',
         'PETZ_CRASH_REPORT_MAX_TOTAL_BYTES', 'PETZ_CRASH_REPORTS_PER_IP_10_MIN',
@@ -419,8 +425,10 @@ class CrashReportStore:
                 or not isinstance(payload['report'], str)):
             raise ReportRejected(400, 'Expected a generated game error report')
         report = payload['report'].replace('\r\n', '\n')
-        titles = REPORT_TITLES[payload['code'].split('-')[0]]
-        if (not any(report.startswith(f"{title}\nCode: {payload['code']}\n") for title in titles)
+        prefix = payload['code'].split('-')[0]
+        heads = ([f"{title}\nCode: {payload['code']}\n" for title in REPORT_TITLES[prefix]]
+                 + [f"{title}\nCode: {payload['code']}\n{ODDBALLZ_REPORT_LINE}\n" for title in ODDBALLZ_REPORT_TITLES[prefix]])
+        if (not any(report.startswith(head) for head in heads)
                 or any(ord(c) < 32 and c not in '\n\t' or ord(c) == 127 for c in report)):
             raise ReportRejected(400, 'Invalid game error report text')
         try:

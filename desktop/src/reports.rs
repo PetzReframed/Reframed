@@ -1,5 +1,5 @@
-// Crash and bug reports of the desktop game (Petz 5's Send report, web/petz/browser-report-server.js). The desktop
-// app's own server takes no reports, so the page asks the report server the player chose in Online Options for its
+// Crash and bug reports of both desktop games (Send report, web/shared/browser-report-server.js). The desktop app's own
+// server takes no reports, so the page asks the report server the player chose in Online Options for its
 // settings (GET) and sends a report there (POST), both through this forwarder, with Rehome's rules (rehoming.rs): only
 // the local game page, a selection of its own (POST /__desktop/reports/origin, an HTTP(S) origin without credentials,
 // the public site by default) repeated in every request, bounded bodies and answers, no redirects, no cookies, and the

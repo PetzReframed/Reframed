@@ -260,6 +260,39 @@ python tests/petz/check_browser_case_search_shade.py
 python tests/petz/check_browser_case_search_shade.py --runtime main
 ```
 
+### Case buttons and sprites in front of the Case
+
+The magnifier and the gear are drawn in the Case's picture, and the page buttons over them and the camera zone take
+the pointer only where the frame shows the Case's own pixels
+([the port's Case buttons were drawn over toys and pets](../interface/bugs/port/case-buttons-drawn-over-toys-and-pets.md)).
+`tests/petz/browser-case-controls.test.mjs` draws one control into a screen surface between sprites drawn before and
+after the Case, and checks the surface and the clip-path that each frame gives the control. A sprite drawn after the
+Case covers the control's pixels and leaves them out of the clip-path. One drawn before the Case stays behind it, and
+no clip-path is set. With nothing over the control nothing changes, and a covered part comes back when the Case is
+drawn again where the sprite was. Pixels outside a drawing's clip keep their part, and a Case drawing outside a frame
+publication (a photo's redrawn room) changes no part. The camera zone, which has no picture, follows the Case's own
+pixels, and a zone covered whole gets an empty clip. The last test runs the gear through the frame producer, its
+motion capture and the page presenter at 60 FPS while the Case moves 6 pixels and a toy drawn after it moves 3. In
+the phase 1/3 the drawn gear has moved with the Case, the toy is in front of it, and the gear's button is at the drawn
+gear's place with that frame's clip-path; the frame itself follows.
+`tests/petz/browser-worker-frame-retirement.test.mjs` sends the gear's clip-path through both worker bridges to the
+page. `tests/petz/native-world-frame-publication.test.mjs` checks that the publication names its screen surface to
+the controls before its first sprite and again after its last, before `43e770`, and
+`tests/petz/native-case-drawing.test.mjs` that the Case drawing hands its destination and clip to the controls after
+its door.
+
+`tests/petz/check_browser_case_controls_cover.py` drives the production page with an empty roster. In the Family Room
+with the toys unlocked and the Case open, neither page button draws anything and each takes the pointer at every
+pixel. A toy taken from the Case is then held over part of the gear, and then of the magnifier: where it changed the
+button's pixels in the presented canvas, `document.elementFromPoint` gives no button, and at the other pixels it gives
+the button. With the toy back in the Case, both buttons take every pixel again. No run of it is recorded yet.
+
+```powershell
+$env:PYTHONPATH='.;tests'; python tests/petz/check_browser_case_controls_cover.py
+python tests/petz/check_browser_case_controls_cover.py --runtime main
+python tests/petz/check_browser_case_controls_cover.py --fps 20
+```
+
 ## Clothes closet wheel, search and kinds
 
 `tests/petz/native-clothes-closet-filter.test.mjs` (12 required Node tests) covers the
@@ -764,3 +797,4 @@ is asserted for these fixes.
 
 - [A window resize after a sound's mixer was deleted stopped the game](../engine/bugs/port/resize-after-a-mixer-was-deleted-stopped-the-game.md) (port): XSoundPauseAll dereferenced a stale mixer word.
 - [Part of the Case panel was drawn outside its sliding layer](../performance/bugs/port/case-panel-drawn-outside-its-sliding-layer.md) (port): Motion capture clipped without the native surface origin.
+- [The port's Case buttons were drawn over toys and pets in front of the Case](../interface/bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The magnifier and the gear were page elements over the whole game picture.

@@ -11,10 +11,10 @@ import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing
 // admitted to one Family Room; the runner's own updates run before the companion is admitted, so one of those is
 // asked for and the world then runs LIVED_IN_UPDATES updates here with both cats in the room. Nothing is set in
 // either pet: the updates are the game's, and the male cat's live state is then synchronised and framed as a save
-// (4d9d20), whose bytes are the pet. After 2,000 updates that save held one history record of type PLAY, association
-// counts 7, 1, 7, 7 and 1, and no key without an identity. The female cat's save is framed the same way after his, from
-// the same world (livedInPetBytes('femaleCat')): the two have lived together. The male dog lives the same way with the
-// female dog (livedInPetBytes('maleDog'), livedInPetBytes('femaleDog')).
+// (4d9d20), whose bytes are the pet. After 2,000 updates that save holds one history record of type PLAY and
+// association counts 4, 1, 4, 4 and 1 (native-petz-info-reading.test.mjs). The female cat's save is framed the same
+// way after his, from the same world (livedInPetBytes('femaleCat')): the two have lived together. The male dog lives
+// the same way with the female dog (livedInPetBytes('maleDog'), livedInPetBytes('femaleDog')).
 export const LIVED_IN_UPDATES=2000;
 export const LIVED_IN_PET_REQUIRED='Imported originals and project Python required';
 const ansi=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));

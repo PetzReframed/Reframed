@@ -4,7 +4,7 @@ import {browserCaptionDrag,moveBrowserNativeWindow} from '../shared/browser-capt
 import {installClassicDialogStyle,classicPushButton,CLASSIC_MESSAGE_FONT} from '../shared/browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
-import {createCaseStyleButton} from './browser-case-search.js';
+import {createCaseButtonZone} from './browser-case-search.js';
 // Copies original WNDCLASS before native scratch expires. Window handles own
 // actual contained DOM, placement and message records. Main-window chrome is
 // browser-owned; client geometry uses its real caption/menu/border insets.
@@ -70,7 +70,8 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   const key='petz-port.menu-bar-visible',normalDisplay=bar.style.display??'';
   let roomVisible=true,visible;
   try{roomVisible=optionStorage?.getItem(key)!=='false';}catch{/* Storage can be unavailable in a private browser. */}
-  const button=createCaseStyleButton(container.ownerDocument,true);
+  // The gear's page button; its picture is drawn in the Case's picture (browser-case-search.js createBrowserCaseMenuToggle).
+  const button=createCaseButtonZone(container.ownerDocument);
   button.dataset.petzMenuToggle='true';
   Object.assign(button.style,{left:'0',top:'0'});
   bar.id='petz-main-menubar';

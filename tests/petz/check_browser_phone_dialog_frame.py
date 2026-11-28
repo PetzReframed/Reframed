@@ -20,8 +20,9 @@ General Options, scrolled to its buttons, keeps that place when the page is fitt
 and removed); its Cancel is the page's first touch, at which the page asks the touch bar's rule again and so is fitted
 as well.
 The File, Options and Help menus lie inside the stage below the bar and their last row can be brought into view.
-The page's own modal dialogs (File > Back Up..., the Screen Saver Options message, Help > Report a Bug...) cover the
-page by design; they are held to the screen instead.
+The page's own modal dialogs (File > Back Up..., the error box of Web > Web Fun Pack, whose command is posted to the
+game's main window because the page's Web menu shows links of its own, and Help > Report a Bug...) cover the page by
+design; they are held to the screen instead.
 The Go To popup is then opened once at each phone size, by the Adoption Center's Go To button in that room and by the
 Case's in the others: every row is at least 44 pixels high on the screen; the popup lies inside the frame; where its list
 is taller a finger moved up over it scrolls it and it keeps its place; every row, brought into view, lies inside the
@@ -78,12 +79,16 @@ CASES = [
     ('about', 'Help', 'About...', '[data-native-dialog-id="129"]', None, None),
     ('licence', 'Help', 'Licence...', '[data-licence] [role=dialog]', None, None),
 ]
-# The page's own modal dialogs: held to the screen, not to the game frame.
+# The page's own modal dialogs: held to the screen, not to the game frame. A row without a menu is a command posted to
+# the game's main window (POST): Web > Web Fun Pack (0x4e4f, 4050b0) ends in the original error box (ErrorMessage
+# 401380), because ShellExecuteA finds no program in a browser. The page's Web menu shows links of its own in place of
+# Web's rows, so the row's WM_COMMAND is posted, as tests/petz/check_browser_panel_under_dialog.py does.
 PAGE_DIALOGS = [
     ('back-up', 'File', json.loads((ROOT / 'web' / 'content' / 'ui-en.json').read_text(encoding='utf-8'))['action.backup'] + '...', 'dialog[data-player-transfer]', '.nd-close'),  # File > Backup..., by its text's key; its last button is Download, so it is closed by the caption's X
-    ('screen-saver-message', 'Options', 'Screen Saver Options...', 'dialog[data-native-error-dialog]'),
+    ('web-fun-pack-message', None, 0x4e4f, 'dialog[data-native-error-dialog]'),
     ('report-a-bug', 'Help', 'Report a Bug...', 'dialog[data-bug-report]'),
 ]
+POST = """(R,C,G,id)=>{const{world,messages}=R.owners;return messages.hostServices.postMessageA(world.getShlGlobals().field540,0x111,id,0);}"""
 MENUS = ['File', 'Options', 'Help']
 # The Go To popup, once at each phone size: the row touched there. It is opened by the Adoption Center's own Go To button
 # from that room and by the Case's from the others; Wild West's row is below the fold sideways.
@@ -228,7 +233,9 @@ def check_dialog(page, size, case, out, findings, phone):
 def check_page_dialog(page, size, case, out, findings):
     name, menu, item, selector, *closer = case
     label = f'{size[0]}x{size[1]} {name}'; row = {}
-    choose(page, menu, item); settle(page, selector)
+    if menu: choose(page, menu, item)
+    else: assert native(page, POST, item), (label, 'WM_COMMAND not posted')
+    settle(page, selector)
     m = page.evaluate('s=>phoneFrame.measure(s)', selector); row['opened'] = m; page.screenshot(path=str(out / f'{name}.png'))
     if not inside(m['dialog'], m['screen']): findings.append(f'{label}: outside the screen'); row['beyond'] = beyond(m['dialog'], m['screen'])
     b = page.evaluate('([s,c])=>phoneFrame.reach(s,c)', [selector, None]); row['pressed'] = b

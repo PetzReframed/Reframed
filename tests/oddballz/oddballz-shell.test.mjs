@@ -169,7 +169,7 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
  }
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
   ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-back-up-now.js',
-   'app.js ../shared/browser-game-page.js','app.js ../shared/browser-crash-dialog.js','app.js ../shared/browser-recovered-errors.js',
+   'app.js ../shared/browser-game-page.js',
    'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-name-tags.js',
    'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js',
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
@@ -184,7 +184,11 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
    'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
    'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','photo-page.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-postcards.js',
-   'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js','shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
+   'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js',
+   // The reports both games make: the crash popup, the calm window, Report a Bug... and Online Options' Crash and bug reports.
+   'reports-page.js ../shared/browser-error-report.js','reports-page.js ../shared/browser-recovered-error-report.js','reports-page.js ../shared/browser-report-server.js',
+   'reports-page.js ../shared/browser-report-attachments.js','reports-page.js ../shared/browser-online-options.js','reports-page.js ../shared/ui-availability.js','reports-page.js ../shared/browser-back-up-now.js',
+   'shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
    'welcome-page.js ../shared/browser-intro-welcome.js','welcome-page.js ../shared/browser-classic-dialog-layout.js','welcome-page.js ../shared/ui-availability.js']);
  assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js','../shared/browser-game-page.js']);
  // Desktop opens and resets its profile store lazily. Every other dependency is listed above.

@@ -1,4 +1,4 @@
-import {createRehomeTransport} from './browser-rehome-transport.js';
+import {createRehomeTransport} from '../shared/browser-rehome-transport.js';
 import {readPetPortraitCoverage,writePetPortraitCoverage} from './browser-pet-portrait-store.js';
 import {clearPetPortraitBackdrop,applyPetPortraitCoverage} from './browser-pet-portrait.js';
 // Port addition: the page's rehoming dialogs. The Adoption

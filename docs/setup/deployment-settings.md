@@ -32,9 +32,10 @@ unchecked. Both choices appear only when `PETZ_CRASH_REPORTS_ENABLED=true` and
 their individual attachment flags are enabled. Restart the server and reload
 the page after changing these settings; reporting remains disabled by default. Selecting them sends nothing until Send report is pressed. Oversized
 or unavailable attachments produce an error; uncheck them to send text alone.
-Players choose in Options > Online Options whether Send report is offered and which server takes their reports. In a
-browser that is this server unless they name another, and the installed desktop game sends to the public site
-([Online Options](../petz/interface/options-windows.md#online-options)).
+Players choose in Options > Online Options whether Send report is offered and which server takes their reports, in
+both games. In a browser that is this server unless they name another, and the installed desktop game sends to the
+public site ([Online Options](../petz/interface/options-windows.md#online-options),
+[Oddballz's](../oddballz/page-and-storage.md#reports-and-online-options)).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -1059,6 +1060,12 @@ agree:
 | Crash | `Petz 5 Reframed error report` (or the former `Petz5Reframed error report`) | `RF-` and 8 hex digits, from the error message and failure site | `<UTC time>-RF-XXXXXXXX-<24 hex digits>.log` |
 | Bug | `Petz 5 Reframed bug report` | `BUG-` and 8 hex digits, from the time the dialog opened, the game's update count and the browser | `<UTC time>-BUG-XXXXXXXX-<24 hex digits>.log` |
 | Recovered error | `Petz 5 Reframed recovered error report` | `ERR-` and 8 hex digits, from the error message and failure site, as a crash's | `<UTC time>-ERR-XXXXXXXX-<24 hex digits>.log` |
+
+Oddballz's reports (port addition) are the same three kinds with the same codes and names. Their first line names
+the game (`Oddballz Reframed error report`, `Oddballz Reframed bug report`, `Oddballz Reframed recovered error
+report`), and the server also requires the line after the code to be `Game: Oddballz`. The report bot posts a report
+from that third line on, so its post says the game; a report without the line is Petz 5's
+(`server/shared/crash_reports.py` `ODDBALLZ_REPORT_TITLES`, `ODDBALLZ_REPORT_LINE`).
 
 A report with attachments is a folder of that name holding its `.log` with the
 `.png` and/or `.zip`. The name is also the reference the player is shown, so

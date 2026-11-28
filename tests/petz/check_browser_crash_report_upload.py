@@ -25,7 +25,7 @@ from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = ['web/petz/browser-error-report.js', 'web/petz/native-application-page.js',
+SOURCES = ['web/shared/browser-error-report.js', 'web/petz/native-application-page.js',
            'web/content/ui-en.json', 'server/shared/crash_reports.py', 'server/shared/server.py',
            'server/shared/runtime_config.py', 'tests/petz/check_browser_crash_report_upload.py']
 
@@ -166,9 +166,10 @@ def scenario(browser, output, enabled):
                 assert len(posts) == 0 and not directory.exists()
             assert not errors, errors
             for source in ('browser-error-report.js', 'native-application-page.js'):
-                served = context.request.get(origin + '/' + source)
+                folder = 'shared' if (ROOT / 'web' / 'shared' / source).is_file() else 'petz'
+                served = context.request.get(f'{origin}/{folder}/{source}')
                 assert served.status == 200
-                assert hashlib.sha256(served.body()).hexdigest() == hashlib.sha256((ROOT / 'web'/('shared' if (ROOT/'web'/'shared'/source).is_file() else 'petz')/source).read_bytes()).hexdigest()
+                assert hashlib.sha256(served.body()).hexdigest() == hashlib.sha256((ROOT / 'web' / folder / source).read_bytes()).hexdigest()
             page.screenshot(path=str(output / 'failure-panel.png'), full_page=True)
             evidence = {'status': 'passed', 'layout':layout, 'bodyRoot':True, 'enabled': enabled, 'controlledFailure': 'AudioContext constructor before game loading',
                         'runtimeConfig': result['configuration'], 'reportBytes': len(report.encode('utf-8')),

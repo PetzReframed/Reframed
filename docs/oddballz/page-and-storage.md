@@ -10,7 +10,7 @@ The desktop playpen reads and writes `Profiles/Oddballz.json` in its resource fo
 
 A missing profile file starts a fresh playpen. Back Up, Restore and Reset use this same live file. The Egg Profiles panel also imports and exports an individual egg’s original INI fields. Learned behaviors, paint and shared toy settings are carried by the JSON file.
 
-File > Exit, Shelf Quit and the desktop window's close button wait for the final egg and toy writes. If a write fails, the playpen stays open and displays the error. Closing again retries the checkpoint.
+In the installed game, File > Exit, Shelf Quit and the window's close button wait for the final egg and toy writes. If a write fails, the playpen stays open and displays the error. Closing again retries the checkpoint.
 
 ## The chooser and the Oddballz page
 
@@ -46,8 +46,8 @@ same Content-Security-Policy and cross-origin isolation as Petz 5's page) are it
 | The loading line with its turning ring, in the button's place | the same function | the text: "Loading game engine and files…", then "Loading game files… N of M · X MB" from the bundle loader's `onProgress` |
 | Notices over the game | `createBrowserGameStatus`, same module | saved-data failures and an unavailable saved background, 12 seconds each |
 | The fit to a window narrower than 1056 pixels | `web/shared/browser-mobile-layout.js` (moved from `web/petz/`) | not used: in fill mode the playpen follows the window's size itself, on a phone too (the stage is the screen below the bar) |
-| The failure window | `web/shared/browser-crash-dialog.js` (moved from `web/petz/`) | the reason and a plain-text report to copy by hand; Copy, Download and Send are not shown (Oddballz sends no report) |
-| The calm window for an error the page recovers from (port addition) | the same module's calm form and `web/shared/browser-recovered-errors.js` ([the page and its windows](../interface/page-and-windows.md)) | opened by an uncaught error or unhandled rejection outside the playpen's own updates, which go on; "Something went wrong, but the playpen went on" with the reason and the same text to copy by hand; its X closes it |
+| The failure window (the crash popup) | `web/shared/browser-crash-dialog.js` (moved from `web/petz/`), made with its report by `web/shared/browser-recovered-error-report.js` | the page's sentence with the reason, and Oddballz's report with Copy, Download and Send ([Reports and Online Options](#reports-and-online-options)) |
+| The calm window for an error the page recovers from (port addition) | the same module's calm form and `web/shared/browser-recovered-errors.js` ([the page and its windows](../interface/page-and-windows.md)) | opened by an uncaught error or unhandled rejection outside the playpen's own updates, which go on; Petz 5's sentence that the game went on, with Oddballz's report and the same Copy, Download and Send; its X closes it |
 | The menu bar on the game's top edge | `web/shared/browser-application-menu-platform.js` | its content (below) |
 
 **States** (`mountOddballzPage` in `web/oddballz/app.js`). Mounted: the game window with its bar (File alone, with
@@ -60,8 +60,9 @@ bundle at once with nothing on screen to show it: on a first visit the game wind
 appeared.
 
 **No title area.** The header strip (the Games link, the icon, the name, "Saved data: ready.") is gone, with its
-fixed-height rule. What it carried: the way back is File > Exit (the original's command 109, which presses the
-never-shown `#oddballz-back` link, as the Shelf's Quit button does); the readiness of the saved data is a mark that
+fixed-height rule. What it carried: the way back is the Shelf's Quit button, which presses the never-shown
+`#oddballz-back` link, and the browser's own Back. File > Exit (the original's command 109) is the installed game's
+alone, last in the File menu after a separator: a browser page is closed by its tab; the readiness of the saved data is a mark that
 nothing shows, `#oddballz-window[data-storage="ready"]` (a failure leaves its catalogue key in
 `data-storage-notice` and is said over the game), which the browser checks wait for; `#oddballz-bundle-status` and
 `#oddballz-background-status` are kept among the never-shown commands for the checks that read them. The catalogue
@@ -82,8 +83,9 @@ Not yet looked at in a browser when written: no test, build, server or browser w
 
 **Not shared, and why.** Petz 5's start does more than the page frame: the browser capability probe and the
 interrupted-start record (`browser-capabilities.js`), the "Start game" second press when the browser refuses sound
-(`browser-audio-unlock.js`), the idle File menu with Backup and Restore, the touch bar and the magnified view, the
-crash report upload. These belong to the Petz runtime and its stores and stayed in `web/petz/`. Oddballz's sound
+(`browser-audio-unlock.js`), the idle File menu with Backup and Restore, the touch bar and the magnified view. These
+belong to the Petz runtime and its stores and stayed in `web/petz/`. The crash report upload once did too; it is now
+both games' ([Reports and Online Options](#reports-and-online-options)). Oddballz's sound
 output asks again at the next press if the start press was refused.
 
 **The menu bar** (the same top menu as Petz 5 Reframed). The page's menu bar is
@@ -103,13 +105,15 @@ colours of the page.
   Restore Original Colors with Everything (117), a separator, Oddballz (113), Grubz (114), Liqui-Food (115) and
   Locopop (116). Help: Help... (108), a separator, How To Order... (100), Startup Screens... (101), a separator,
   Get Oddballz Info... (102), About... (107). The port's File additions stand before Exit under numbers of the
-  port's own: Local Files (61601), Picture Gallery (61600), in Petz 5's order. The original's screen saver
+  port's own: Local Files (61601), Picture Gallery (61600), in Petz 5's order. Options has Online Options... (61611)
+  after Toy Options..., and Help has Report a Bug... (61612) after Help..., where Petz 5 has them
+  ([Reports and Online Options](#reports-and-online-options)). The original's screen saver
   and Starter Kit rows (110, 104, 103) are out of scope and absent. Headings and original rows show the original
   English captions; the additions show their catalogue text.
 - **Commands.** Each row's command is a button in `#oddballz-commands`, a part of the page that is never shown
   (the buttons the old menus held, with the same ids). A row is in its menu while its button is shown (its
   binder decides, as before), greyed while the button is disabled (a deployment's `menu.help.how_to_order` or
-  `menu.help.startup_screens`), and choosing it clicks the button. A heading is on the bar while its menu has a
+  `menu.help.startup_screens`, or the keys of Online Options... and Report a Bug...), and choosing it clicks the button. A heading is on the bar while its menu has a
   row. A dialog opened from a menu gives the focus back to that menu's heading. The bar itself is given no
   deployment restrictions: Petz 5's menu keys (`menu.file`, `menu.options`, ...) do not hide Oddballz's menus.
 - **Same as Petz 5, and not.** A submenu (Restore Original Colors) opens in place of its row, as Import From
@@ -501,8 +505,9 @@ a portrait; the port generates it on its own timer.
 The first return after hatching clears profile row 99 even when the naming dialog is unavailable. The Walret funnel test checks that the cleared flag survives reopening that day and on the following day.
 
 Nothing is still held. Limits: a native file picker (Import, adding a song) and the browser's own
-dialogs take the window's focus as any other program would; the hand lets go, the game goes on. The failure window is
-the one modal window left, and the game has stopped when it shows. A dialog dragged over the menu bar lies under an
+dialogs take the window's focus as any other program would; the hand lets go, the game goes on. Two windows are
+modal: the failure window, over a game that has stopped, and Help > Report a Bug..., Petz 5's own dialog, under which
+the playpen runs on and takes no input ([Reports and Online Options](#reports-and-online-options)). A dialog dragged over the menu bar lies under an
 opened drop-down. Leaving the page with dialogs open saves as without them (the leave-time writes do not look at
 dialogs). Checks (not run when written): `oddballz-frame-buffer.test.mjs` (the stage ticks on under every dialog that
 once paused it), `oddballz-page-input.test.mjs` (a dialog owns the input over it and the playpen beside it plays on;
@@ -510,6 +515,42 @@ the manager's order, Escape and outside press), `oddballz-egg-info-page.test.mjs
 prompt waits), `oddballz-toy-options-page.test.mjs` (the question without the browser's box), and every page double in
 `tests/oddballz` now has `show()` where it had `showModal()`. Browser checks: the startup walkthrough, the camera
 notice and Cleanup are asserted open and not modal, and one update runs behind the walkthrough.
+
+## Reports and Online Options
+
+The crash popup, the calm window of an error the page went on after, Help > Report a Bug... and Options > Online
+Options... are Petz 5's (port additions), made by the same code ([the page and its windows](../interface/page-and-windows.md)).
+`web/oddballz/reports-page.js` hands the shared modules what is Oddballz's:
+
+| Part | Code (both games) | Oddballz's own |
+| --- | --- | --- |
+| The crash popup (Reload game, Copy, Download, Send) | `openBrowserReportWindow` in `web/shared/browser-recovered-error-report.js` | opened by the page frame's `fail` when the start or the playpen fails, and by a start that fails before the page is up (`showOddballzStartFailure`), with the page's sentence ("The playpen stopped. ...", "The playpen could not be drawn. ...") |
+| The calm window | `createBrowserRecoveredErrorReporter`, same module | an uncaught error or unhandled rejection outside the playpen's updates, and a Help picture that does not rebuild |
+| Help > Report a Bug... (61612, after Help...) | `web/shared/browser-bug-report-dialog.js` | its introduction (`oddballz.bugReport.intro`: the playpen's update count, no room); offered while the playpen runs, as Petz 5 offers it in the running game only |
+| The report | `web/shared/browser-error-report.js` (`BROWSER_REPORT_GAMES`) | the first line "Oddballz Reframed error report", "... bug report" or "... recovered error report", then the code and "Game: Oddballz"; downloaded as `oddballz-error-<code>.log` or `oddballz-bug-<code>.log` |
+| What a report says of the game | the builder's lines | the page's phase (for a failure, the phase it failed in), `Runtime: main`, the playpen's update count as `Tick`, the browser and its window, the time since the page was mounted, the server's build, and the last 24 presses on the game area and menu commands (a place, a command number); no egg's name, notes or values |
+| The attachments | `web/shared/browser-report-attachments.js` (the picture of the game area's canvases) | the saved game data is the ZIP File > Back Up... makes (`exportOddballzBackup`), of what is stored when Send asks for it or Report a Bug... measures it; no checkpoint of the playpen is made and no older photo album is moved for it |
+| Where Send report goes | `web/shared/browser-report-server.js`, with `web/shared/browser-rehome-transport.js` and its network worker (moved from `web/petz/`) | the page's own server's settings come from its runtime configuration, read once at mount; the report server waits for them |
+| Options > Online Options... (61611, after Toy Options...) | `createBrowserOnlineOptions` in `web/shared/browser-online-options.js` | the Crash and bug reports section and Disable online in a browser and in the installed game, Desktop updates in the installed game; no Rehome section, as Oddballz has no rehoming |
+
+**The choices are Oddballz's own.** Allow sending reports and Report server are kept in Oddballz's preferences under
+the shared setting's names: `oddballz.petz-port.reports-enabled` (on unless `false`) and
+`oddballz.petz-port.reports-server` (absent for the default server). So Back Up
+carries them with the other settings, Restore puts them back, `resetOddballzStorage` removes them, and Petz 5's own
+choices (`petz-port.reports-enabled`, `petz-port.reports-server`) stay apart. The default server follows Petz 5's rule:
+the page's own origin in a browser, `https://reframed.petzonline.party` in the installed game, whose own server takes no
+reports. There, a report window asks the chosen server through the desktop app's forwarder (`desktop/src/reports.rs`,
+mounted for both games), as Petz 5's does. Nothing is sent before Send report is pressed, the boxes start unticked,
+and a server that cannot be reached is said in the window.
+
+**The rows' deployment keys are Petz 5's** (`ODDBALLZ_ONLINE_KEYS`, `ODDBALLZ_REPORT_BUG_KEYS`): `menu.options`,
+`menu.options.online_options`, `menu.online`, `menu.online.online_options` and `command.61210` for Online Options...,
+`menu.help.report_a_bug` and `command.61312` for Report a Bug.... A key a deployment hides takes the row away, one it
+disables greys it (a key also covers the keys under it: `menu.help` hidden takes Report a Bug... away). Neither row
+is shown before the runtime configuration is read, or where it cannot be. The bar has no Online heading of its own, in
+a browser or the installed game: Online Options... is a row of Options in both.
+
+Checks: [Oddballz reports](../testing/crash-and-bug-reports.md#oddballz-reports).
 
 ## File → Local Files
 
@@ -870,6 +911,7 @@ countdown stamp, which is this browser's own).
 | Repeat | the Pop Box panel | preference `petz-port.jukebox-loop` | at the press | when the panel opens |
 | Ticked palette; ticked Skinz and Toyz pictures | File → Local Files | preferences `palette`, `pictures` | at the tick | `oddballzTickedPalette`, `oddballzTickedPictures`, before the scene is loaded (a change shows from the next start) |
 | Sort, download format, details | the Picture Gallery | preferences `petz-port.gallery-sort`, `-download`, `-details` | at the change | when the gallery opens |
+| Allow sending reports; Report server | Options → Online Options | preferences `petz-port.reports-enabled` (on unless `false`), `petz-port.reports-server` (none for the default server) | on OK (Cancel keeps the old values) | `createBrowserReportSetting`, when the page is mounted (`reports-page.js`) |
 | Background; the Grub, feeding, pop-up text and text tips boxes | Options → General Options | rows `toy/46`, `toy/47`, `toy/48`, `toy/58`, `toy/96` | on OK (the original's dialog 613 publishes on OK; Cancel, or a page closed with the dialog open, keeps the old values) | `createOddballzWorld`, `restoreOddballzBackground` |
 | Transformer, Seismo-Ball, Gravitron (four), Atomic Ball, Robo Pogo | Options → Toy Options | rows `toy/100` to `toy/106`, `toy/108` | on OK (the dialog previews; Cancel puts the opening values back) | `bindOddballzToySettings` |
 | Song Length | the Pop Box panel | row `toy/107` | at the choice | `bindOddballzToySettings` |
@@ -1091,7 +1133,7 @@ no option is in the kept-settings file and in `tests/shared/browser-game-page-fi
 - **Transfers (`oddballz/bundle.js`).** The manifest and each bundle file are asked again, twice at most, after 0.4 and 0.8 seconds, when the network fails or the server answers 408, 429 or 5xx. A 4xx and bytes that do not match the manifest are never asked for again. The final error names the file and the reason (`Cannot load <name> of the Oddballz bundle: <network error>` or `(HTTP <status>)`). Petz 5's loader already retried three times on the same statuses (`web/petz/native-application-loader.js`) and was left alone.
 - **Saved rows (`oddballz/storage.js` `readCreatureProfiles`).** A row of `oddballz.game.v1` that this build cannot read (a slot's values that are not pairs, a value that is not a whole number, what an egg learned that is no object, a coat that is no text, an option of another type, Pop Box rows of another shape, an egg name or notes that are no text, a row without a text name) is passed over with a console warning and the game uses that item's default. The row stays in the database: nothing is deleted or rewritten to recover, and a slot whose values cannot be read refuses writes for the visit, so a leave-time checkpoint cannot overwrite it. Before this, one such row made the whole read fail (saved progress unavailable for the visit), and a coat of the wrong type could throw later, at a hatch. A database of a newer version still gives the "Saved progress is unavailable" notice and a playpen. The other readers on the start were checked and already tolerant: the sound levels (`oddballz.sound-output`, a parse failure falls back to defaults), the background mute and the other `localStorage` keys (access wrapped), the Egg Info portrait cache (a record is validated before use), the photo and gallery databases (opened only on demand), and the retired installed-egg database (failures swallowed).
 - **Text metrics (`oddballz/text-tips-canvas.js`).** A canvas that gives no finite font metrics gets the usual proportions of the font's pixel size, with one console warning, instead of the "Invalid TextTips font height" error that stopped the start. No browser is known to do this.
-- **The reason always reaches the player.** A failure of the start opens the failure window with the message followed by the reason; its report (Error details) now always has the error's name and message, because Firefox's stack does not contain them, then the stack, each cause, the browser's user agent and the page address. A start that throws before the playpen can report it, a failure window that cannot be opened, and a page that fails while it is being mounted are said the same way, in the last two cases as plain text on the page. Petz 5's bootstrap message ("The game could not load...") is now followed by the reason; its in-game failure window already showed it.
+- **The reason always reaches the player.** A failure of the start opens the failure window with the message followed by the reason. Its report (Error details) is the one both games make ([Reports and Online Options](#reports-and-online-options)): the error's name and message on its own line, because Firefox's stack does not contain them, then the stack and the first cause, cleaned of addresses and local paths as Petz 5's are, and the browser's user agent. A start that throws before the playpen can report it, a failure window that cannot be opened, and a page that fails while it is being mounted are said the same way, in the last two cases as plain text on the page, which also names each cause and the page address (`oddballzFailureReport`). Petz 5's bootstrap message ("The game could not load...") is now followed by the reason; its in-game failure window already showed it.
 
 **What remains unknown.** Which of these, if any, was the reported failure. Whether the worker in fact fails in that Firefox (the hosted Firefox run of the image check, above, should tell). Whether decoding on the page thread is fast enough there to be pleasant. Stored rows of the right type but with a meaning this build does not expect cannot be enumerated; a private window still separates saved data from the engine. The one-ulp `Math.pow` difference between engines was left alone: nothing shows it can occur on the load path. After the next deploy a failure in Firefox shows its reason in the failure window; that text is the next step.
 

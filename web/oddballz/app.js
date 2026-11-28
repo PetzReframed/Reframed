@@ -2,7 +2,7 @@
 // the start button with the game's icon, the loading line), in its fill mode: the game area is the whole browser
 // window (Oddballz always uses the full size its browser window has), the menu bar its top edge
 // and the playpen everything below, so the playpen follows the window's size as the original's window does. A failure
-// opens shared/browser-crash-dialog.js. The build's milestone goes to its version
+// opens the crash popup both games share (reports-page.js). The build's milestone goes to its version
 // record only (content/status.json; the page shows no development status), in its own saved-data
 // namespace (storage.js). Pressing the start button loads the Oddballz bundle (bundle.js, playpen.js, world.js) and
 // makes the playpen in the game window, below the menu bar: the eggs in their crate, one taken out with the pointer,
@@ -11,8 +11,6 @@ import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserApplicationMenuPlatform,browserFullScreenAvailable,toggleBrowserFullScreen} from '../shared/browser-application-menu-platform.js';
 import {installBrowserBackUpNowStyle,startBrowserBackupDownload} from '../shared/browser-back-up-now.js';
 import {createBrowserGameFrame,createBrowserGameStatus} from '../shared/browser-game-page.js';
-import {createBrowserCrashDialog} from '../shared/browser-crash-dialog.js';
-import {createBrowserRecoveredErrors} from '../shared/browser-recovered-errors.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 import {createBrowserOptionsPanels} from '../shared/browser-options-panels.js';
 import {createBrowserBackgroundMute} from '../shared/browser-sound-output.js';
@@ -47,6 +45,7 @@ import {bindOddballzWelcome} from './welcome-page.js';
 import {hasOddballzPhotoResources} from './camera.js';
 import {bindOddballzPhotoLibrary} from './photo-library.js';
 import {createOddballzTextCanvas} from './text-tips-canvas.js';
+import {createOddballzReports,bindOddballzReportRows} from './reports-page.js';
 // What the page says over the game (mountOddballzPage gives each document its notices: the game page's status box).
 const oddballzNotices=new WeakMap();
 // A failure of the saved data: said over the game for a while, and kept on the game window (data-storage-notice: its key).
@@ -944,15 +943,19 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
 // #oddballz-commands, which is never shown: the row is in its menu while its button is shown (its binder decides), greyed
 // while the button is disabled (a deployment's restriction), and choosing the row clicks the button. A heading is on the
 // bar while its menu has a row. A separator with a button's name ([0,'',name]) is there while that button is shown.
-// Back Up... and Restore... (61604, 61605: backup-page.js) end the File menu after a separator, as they end Petz 5's.
+// Online Options... (61611) follows Toy Options..., the last of the options windows, as Petz 5's ends its group of
+// windows, and Report a Bug... (61612) follows Help..., as in Petz 5's Help menu (both: reports-page.js).
+// Back Up... and Restore... (61604, 61605: backup-page.js) follow after a separator, as in Petz 5's File menu, and Exit
+// ends it after a separator of its own. Exit is in the installed game only: a browser page is closed by its tab, so its
+// row and its separator are hidden there, and the Shelf's Quit, which presses the same button, still leaves by Back.
 // Backup reminders (61610: backup-page.js), an option on or off, ends the Options menu's own rows after Draw name tags on Oddballz.
 // Oddballz saves by itself, so the bar has no save icon, and it has no Back up now icon.
 export const ODDBALLZ_MENU=Object.freeze([
- {text:'&File',rows:[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[109,'E&xit','odd-file-exit'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore']]},
- {text:'&Options',rows:[[111,'&General Options...','oddballz-general'],[61603,'&Sound Options...','oddballz-sound'],[112,'&Toy Options...','oddballz-toys'],[0],[106,'&Cleanup','oddballz-cleanup'],
+ {text:'&File',rows:[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]},
+ {text:'&Options',rows:[[111,'&General Options...','oddballz-general'],[61603,'&Sound Options...','oddballz-sound'],[112,'&Toy Options...','oddballz-toys'],[61611,'&Online Options...','oddballz-online'],[0],[106,'&Cleanup','oddballz-cleanup'],
   {text:'&Restore Original Colors',group:'odd-restore-colors',rows:[[117,'&Everything','odd-restore-everything'],[0],[113,'&Oddballz','odd-restore-oddball'],[114,'&Grubz','odd-restore-grubz'],[115,'Liqui-&Food','odd-restore-tube'],[116,'&Locopop','odd-restore-lollipop']]},
   [0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags'],[61610,'&Backup reminders','oddballz-backup-reminders']]},
- {text:'&Help',rows:[[108,'&Help...','oddballz-help-topics'],[0],[100,'How To &Order...','oddballz-order'],[101,'&Startup Screens...','oddballz-startup'],[0],[102,'&Get Oddballz Info...','oddballz-get-info'],[107,'&About...','oddballz-about']]}]);
+ {text:'&Help',rows:[[108,'&Help...','oddballz-help-topics'],[61612,'&Report a Bug...','oddballz-report-bug'],[0],[100,'How To &Order...','oddballz-order'],[101,'&Startup Screens...','oddballz-startup'],[0],[102,'&Get Oddballz Info...','oddballz-get-info'],[107,'&About...','oddballz-about']]}]);
 const menuChildren=node=>Array.from(node.children??[]);
 const isOddballzMenu=node=>node.getAttribute?.('role')==='menu';
 // Whether one of the bar's menus is open (the menu platform keeps an open menu as a child of its bar).
@@ -1041,40 +1044,24 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
   }
   });
  }
- else if(exit&&typeof back?.click==='function')exit.addEventListener('click',()=>back.click());
- else if(exit)exit.hidden=true;
+ else if(exit){if(typeof back?.click==='function')exit.addEventListener('click',()=>back.click());exit.hidden=true;} //the browser page: no Exit row
  // The press that dismisses an open menu belongs to the menu, including its mouse compatibility event: it does nothing
  // in the playpen. Bound before the bar, whose own listener then closes the menu.
  doc.addEventListener('pointerdown',event=>{
   if(stage&&event.target===stage&&oddballzMenuOpen(bar)){event.preventDefault();event.stopPropagation();stage.focus({preventScroll:true});}
  },true);
  const resources=createOddballzMenuResources(doc),{letters}=resources;
- const desktopOnline=win?.__REFRAMED_DESKTOP__===true;
- let onlinePanel=null,onlinePolicy=null;
- const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
- const online=desktopOnline?async()=>{if(!onlinePolicy||!onlineKeys.every(onlinePolicy.allowed))return;
-  const {createBrowserOnlineOptions}=await import('../shared/browser-online-options.js');
-  onlinePanel??=createBrowserOnlineOptions({container:doc.body,i18n:{t},desktopFetch:(...args)=>win.fetch(...args)});void onlinePanel.open('online');}:undefined;
- // Each command's source button already reflects deployment availability, including How To Order.
- const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},optionsPanels:{online},i18n:{t},sendMessage:(_hwnd,message,id)=>{
+ // Each command's source button already reflects deployment availability, including How To Order and Online Options.
+ const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},i18n:{t},sendMessage:(_hwnd,message,id)=>{
   if(message===0x111)resources.source(id)?.click();
   return 0;
  },gameSpeed:oddballzGameSpeedOf(doc,win)});
  installBrowserBackUpNowStyle(doc);
  const binding=platform.attachMenu(resources.root,bar,bar,{main:true,originalOrder:true});
- const onlineHeader=desktopOnline?menuChildren(bar).find(item=>item.dataset?.uiControl==='menu.online'):null;
- if(onlineHeader){
-  onlineHeader.hidden=true;
-  void import('../shared/ui-availability.js').then(async({createUiAvailability,loadUiConfiguration})=>{
-   onlinePolicy=createUiAvailability(await loadUiConfiguration((...args)=>win.fetch(...args)));
-   onlineHeader.hidden=onlineKeys.some(onlinePolicy.hidden);onlineHeader.disabled=!onlineKeys.every(onlinePolicy.allowed);
-  }).catch(()=>{onlineHeader.hidden=true;});
- }
- const tops=resources.menuItems(resources.root),nativeHeadings=menuChildren(bar).slice(0,tops.length),headings=onlineHeader?[...nativeHeadings,onlineHeader]:nativeHeadings;
- if(onlineHeader){letters.set('menu.online','n');letters.set('menu.online.online_options','o');}
+ const tops=resources.menuItems(resources.root),headings=menuChildren(bar).slice(0,tops.length);
  let current=null;
  for(const heading of headings)heading.addEventListener('click',()=>{current=heading;});
- const sync=()=>{for(const [index,heading] of nativeHeadings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
+ const sync=()=>{for(const [index,heading] of headings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
  const rowsOf=menu=>menuChildren(menu).filter(node=>node.dataset?.uiControl&&!node.disabled);
  // Oddballz's own keys on that bar, as on the original's Windows menu: Alt with a heading's underlined letter opens its
  // menu; in an open menu the up and down arrows move along its rows, left and right open the next heading's menu, and a
@@ -2022,30 +2009,24 @@ export function manageOddballzDialogs(doc){
  return{raise,order:order_,watch:join};
 }
 // The game page's own parts for a document: the frame (shared/browser-game-page.js, filling the browser window) with
-// the game window in its game area, the notices over the game, and the failure window (shared/browser-crash-dialog.js, with the
-// report as text to copy by hand: Oddballz sends no report, so the window's Copy, Download and Send buttons are left out).
-// recovered(error, where): an error the page went on after (port addition) opens that window's calm form, with its X
-// and the same report to copy by hand, under the shared rules (shared/browser-recovered-errors.js: once for each kind
-// of error, one at a time, never over the failure window, which closes it).
-function createOddballzPageFrame(doc,t,win){
+// the game window in its game area, the notices over the game, and the report windows both games share
+// (reports-page.js): fail(error, text) opens the crash popup over the stopped playpen with that sentence and the
+// report's Copy, Download and Send; recovered(error, where), an error the page went on after (port addition), opens its
+// calm form under the shared rules (once for each kind of error, one at a time, never over the crash popup, which closes
+// it). Options > Online Options... and Help > Report a Bug... are bound here; playing() says the playpen is up, which
+// offers Report a Bug.... phase(): the page's phase, for a failure the one it failed in.
+function createOddballzPageFrame(doc,t,win,{fetch,phase}={}){
  const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',fill:true}),game=doc.getElementById('oddballz-window');
  frame.workspace.append(game);game.hidden=false;frame.page.append(frame.viewport);doc.body.prepend(frame.page);
  const notices=createBrowserGameStatus({status:doc.createElement('p'),viewport:frame.viewport});notices.hide();
- let crash=null;
- const recovered=createBrowserRecoveredErrors({document:doc,open:error=>{
-  const calm=createBrowserCrashDialog({document:doc,t,area:frame.workspace,calm:true});
-  for(const button of [calm.copy,calm.download,calm.send])button.hidden=true;
-  calm.show({text:oddballzFailureReport(win,error)},t('oddballz.recovered',{reason:String(error?.message??error)}));return calm;}});
- return{...frame,notice:notices.show,recovered:recovered.report,
-  fail(error,text){
-   recovered.close();
-   crash??=createBrowserCrashDialog({document:doc,t,area:frame.workspace,reload:()=>win.location.reload()});
-   for(const button of [crash.copy,crash.download,crash.send])button.hidden=true;
-   crash.show({text:oddballzFailureReport(win,error)},text);
-  }};
+ const reports=createOddballzReports(doc,{t,win,storage:oddballzPreferenceStorage(win),area:frame.workspace,fetch,phase,notice:notices.show});
+ const rows=bindOddballzReportRows(doc,reports,{changed:()=>syncOddballzMenubar(doc)});
+ frame.start.addEventListener('click',()=>reports.breadcrumb('run'));
+ return{...frame,notice:notices.show,recovered:reports.recovered,fail:reports.fail,playing:rows.playing};
 }
-// The report a player copies from the failure window: the game, the time, the browser, the page, and the error with its
-// message, its stack and what caused it. Firefox's stack holds no message, so the message is always written out.
+// The page's plain text of a failure, where no failure window can be made (showOddballzPlainFailure): the game, the
+// time, the browser, the page, and the error with its message, its stack and what caused it. Firefox's stack holds no
+// message, so the message is always written out.
 export function oddballzFailureReport(win,error){
  const lines=['Oddballz',new Date().toISOString(),String(win?.navigator?.userAgent??''),String(win?.location?.href??'')];
  for(let cause=error,depth=0;cause!=null&&depth<4;cause=cause.cause,depth++){
@@ -2055,15 +2036,14 @@ export function oddballzFailureReport(win,error){
  }
  return lines.join('\n');
 }
-// A start that fails before the page is up (mountOddballzPage throws): said in the failure window with the reason
-// and, where that window cannot be made either, as plain text on the page. Never in the console alone.
+// A start that fails before the page is up (mountOddballzPage throws): said in the crash popup with the reason and its
+// report (reports-page.js) and, where that popup cannot be made either, as plain text on the page. Never in the console
+// alone.
 export function showOddballzStartFailure(doc,error,{t=null,win=globalThis.window??null}={}){
  globalThis.console?.error(error);
  try{
   t??=createBrowserI18n().t;
-  const crash=createBrowserCrashDialog({document:doc,t,reload:()=>win.location.reload()});
-  for(const button of [crash.copy,crash.download,crash.send])button.hidden=true;
-  crash.show({text:oddballzFailureReport(win,error)},t('oddballz.playpenError')+' '+String(error?.message??error));
+  createOddballzReports(doc,{t,win,storage:oddballzPreferenceStorage(win),phase:()=>'starting'}).fail(error,t('oddballz.playpenError')+' '+String(error?.message??error));
  }catch{showOddballzPlainFailure(doc,error,win);}
 }
 function showOddballzPlainFailure(doc,error,win){
@@ -2086,9 +2066,10 @@ export async function mountOddballzPage(doc,options={}){
  dressOddballzDialogs(doc,t);
  manageOddballzDialogs(doc);
  const welcome=bindOddballzWelcome(doc,{t,win,fetch:options.fetch});
- const frame=options.frame??createOddballzPageFrame(doc,t,win),{start,progress,label,overlay}=frame;
+ // The page's phase; a report of a failure names the phase it failed in (failedFrom).
+ let phase='idle',failedFrom='idle';
+ const frame=options.frame??createOddballzPageFrame(doc,t,win,{fetch:options.fetch,phase:()=>phase==='failed'?failedFrom:phase}),{start,progress,label,overlay}=frame;
  oddballzNotices.set(doc,frame.notice);
- let phase='idle';
  // An uncaught error outside the playpen's own updates (those stop it: onFailure below) leaves the page running: the
  // failure window's calm form says it (frame.recovered). An error event without an error (the browser's ResizeObserver
  // loop notice, a script of another origin) has nothing to report.
@@ -2102,7 +2083,7 @@ export async function mountOddballzPage(doc,options={}){
   if(phase!=='idle')return;
   phase='loading';showProgress(t('progress.files'));
   const onFailure=(error,duringPlay)=>{
-   phase='failed';progress.hidden=true;controls();
+   failedFrom=phase;phase='failed';progress.hidden=true;controls();
    if(error?.missing)return;
    // A failure window that cannot be opened leaves the reason on the page as plain text.
    try{frame.fail(error,duringPlay?t('oddballz.playpenStopped',{reason:String(error?.message??error)}):t('oddballz.playpenError')+' '+String(error?.message??error));}
@@ -2124,7 +2105,7 @@ export async function mountOddballzPage(doc,options={}){
    if(phase!=='failed')onFailure(error,false);
    return;
   }
-  if(phase==='loading'){phase='playing';progress.hidden=true;controls();void welcome?.open();}
+  if(phase==='loading'){phase='playing';progress.hidden=true;controls();frame.playing?.();void welcome?.open();}
  }
  // File > Back Up... and Restore... are there from the first picture, as Petz 5's are before Run.
  bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});

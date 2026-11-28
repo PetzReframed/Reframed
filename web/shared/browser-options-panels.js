@@ -20,6 +20,8 @@
 // in the footer's row. No window gets a row for Help alone: a panel whose footer has no other button gives its own
 // last row of buttons (footer(p, {help, row}), a flex row such as Refresh's), which footer puts after the error
 // line, with Help at its right end. A game that gives no help (Oddballz) gets no Help button.
+// footer(p, {start}) puts a panel's own button (one made with button()) at the row's left end, apart from Cancel and
+// OK (Online Options' Disable online).
 // The footer's row (or the panel's own last row) is the body's last element and is marked as the window's footer:
 // when the size grip makes the window taller, it stays at the window's bottom (browser-window-resize.js).
 import {createBrowserI18n} from './browser-i18n.js';
@@ -50,7 +52,7 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
   overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(p.keep)p.keep();else close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
   overlay.appendChild(dialog);container.appendChild(overlay);active=p;dialog.focus();return p;
  }
- function footer(p,{cancel=false,keepLabel=null,cancelLabel='Cancel',help:page=null,row:last=null}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}if(keepLabel!==null){const b=classicPushButton(doc,keepLabel);b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);}
+ function footer(p,{cancel=false,keepLabel=null,cancelLabel='Cancel',help:page=null,row:last=null,start=null}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(start){start.style.marginRight='auto';row.appendChild(start);}if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}if(keepLabel!==null){const b=classicPushButton(doc,keepLabel);b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);}
   if(page&&typeof help==='function'){const b=classicPushButton(doc,t('dialog.help'));b.dataset.windowHelp=page;b.addEventListener('click',()=>help(page,p.dialog));if(last){b.style.marginLeft='auto';last.appendChild(b);}else row.appendChild(b);}
   for(const bottom of [row.children.length?row:null,last])if(bottom){bottom.dataset.windowFooter='true';p.body.appendChild(bottom);}}
  async function open(kind){

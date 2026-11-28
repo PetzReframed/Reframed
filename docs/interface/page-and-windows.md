@@ -51,7 +51,7 @@ development-status sentence.
   **Download report (.log)** saves the same bounded text locally. Deployments
   with [crash-report collection](../setup/deployment-settings.md#crash-report-collection)
   enabled also offer **Send report**; sending requires a click and shows a
-  receipt on success. In Petz 5 the report server and whether to send at all
+  receipt on success. In both games the report server and whether to send at all
   are the player's choice in
   [Online Options](../petz/interface/options-windows.md#online-options): another
   server is asked for its settings as the popup opens, and Send report and the
@@ -64,9 +64,21 @@ development-status sentence.
   without trying to save or close the failed runtime; committed browser data
   remains. Copy and Download remain available if
   collection is disabled, busy, rate-limited or full. A report's first line
-  is "Petz 5 Reframed error report". Help > Report a Bug... makes the same
-  report while the game runs, with the player's own words and a `BUG-` code
-  (see [Help menu](../petz/interface/help-and-profile.md#help-menu)).
+  names its game: "Petz 5 Reframed error report", or in Oddballz "Oddballz
+  Reframed error report", whose report says "Game: Oddballz" on the line after
+  its code, where the report bot's post of it begins (a report without that line
+  is Petz 5's, as every report was before Oddballz sent any). Help > Report a
+  Bug... makes the same report while the game runs, with the player's own words
+  and a `BUG-` code (see [Help menu](../petz/interface/help-and-profile.md#help-menu)).
+  The popup, its report, its attachments, the report server and the bug report
+  dialog are both games' (`web/shared/`: `browser-crash-dialog.js`,
+  `browser-error-report.js` with `BROWSER_REPORT_GAMES`,
+  `browser-report-attachments.js`, `browser-report-server.js` with
+  `browser-rehome-transport.js`, `browser-recovered-error-report.js`,
+  `browser-bug-report-dialog.js`); each game gives its saved data (Petz 5's
+  player backup through `web/petz/browser-crash-attachments.js`, Oddballz's
+  own backup) and what its report says of the game
+  ([Oddballz's reports](../oddballz/page-and-storage.md#reports-and-online-options)).
 - **Errors the game recovers from.** Port addition, both games. An error that
   the port catches while the game goes on opens the same popup in a calm form
   (`web/shared/browser-crash-dialog.js` with `calm`): the caption "The game ran
@@ -82,12 +94,12 @@ development-status sentence.
   (an error that comes while one is open is not shown and can open it later),
   and never over the crash popup (nothing opens once the game has failed or a
   crash popup is open, and a failure closes the calm one first). `AbortError`
-  and `QuotaExceededError` never open it. In Petz 5 its report is a recovered
-  error report: first line "Petz 5 Reframed recovered error report", an `ERR-`
+  and `QuotaExceededError` never open it. Its report is a recovered error
+  report: first line "Petz 5 Reframed recovered error report" (in Oddballz
+  "Oddballz Reframed recovered error report", with its `Game:` line), an `ERR-`
   code made as a crash's is, a `Kind:` line that says the game did not stop and
-  a `Caught:` line that says where (`web/petz/browser-recovered-error-report.js`);
-  the server stores it like the other two kinds. Oddballz sends no report, so its
-  calm popup, like its failure popup, has the text to copy by hand.
+  a `Caught:` line that says where (`web/shared/browser-recovered-error-report.js`);
+  the server stores it like the other two kinds.
 
   What opens it: in Petz 5, an uncaught error or unhandled rejection while the
   game is not playing (before Start, while it loads or shows its Intro pages,
@@ -108,7 +120,7 @@ development-status sentence.
   same reporter directly. In Oddballz, an uncaught error or unhandled
   rejection outside the playpen's own updates (those stop the playpen). In both
   games, a picture of the Help whose JPEG XL package does not rebuild it (the
-  shared viewer's `onError`; the Help says it cannot be loaded, and Petz 5's
+  shared viewer's `onError`; the Help says it cannot be loaded, and the
   report names `Caught: Help viewer`). What does not: an error event without an error object (a script of another
   origin's "Script error.", the browser's ResizeObserver loop notice), the
   original game's own diagnostics, which it sends to its debug
@@ -550,8 +562,8 @@ and About Area) is drawn as a classic Windows dialog, in the Windows 2000
   original MS Sans Serif, set 0.25 pixel tighter per letter so the original
   texts fit their places as they did with the bitmap font. Glyph shapes are
   not identical to MS Sans Serif's.
-- The game's message boxes (save errors, Screen Saver Options, the close
-  confirmation, Arabia's notices) are classic message boxes too: caption and
+- The game's message boxes (save errors, the close confirmation, Arabia's
+  notices) are classic message boxes too: caption and
   close button (disabled when the box has Yes and No), its icon, the text and
   75 by 23 buttons. The icons are simple drawings in the style of the Windows
   ones, which are not part of the game files.

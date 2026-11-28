@@ -57,8 +57,8 @@ function parts({made=null,restored=null,refuse=null,fail=null}={}){
 const FILE={name:'made.zip'},MADE={file:FILE,rows:13,songs:2,songBytes:10,photos:1,settings:3,leftOut:{rows:0,songs:0}};
 const RESTORED={songs:{imported:2,duplicates:0,kept:0,total:2},photos:{imported:0,duplicates:1,kept:0,total:1},rows:13,settings:3};
 
-test('Back Up... and Restore... end the File menu after a separator, as Petz 5\'s do, and their commands are on the page',()=>{
- assert.deepEqual(ODDBALLZ_MENU[0].rows.slice(-4),[[109,'E&xit','odd-file-exit'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore']]);
+test('Back Up... and Restore... follow a separator in the File menu and Exit ends it, as Petz 5\'s do, and their commands are on the page',()=>{
+ assert.deepEqual(ODDBALLZ_MENU[0].rows.slice(-5),[[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]);
  const html=read('index.html'),commands=html.match(/<div id="oddballz-commands" hidden>([\s\S]*?)\n  <\/div>/)[1];
  assert.match(commands,/<button type="button" id="oddballz-backup" aria-haspopup="dialog" data-i18n="oddballz\.file\.backUp" hidden>Backup\.\.\.<\/button>\s*<button type="button" id="oddballz-restore" aria-haspopup="dialog" data-i18n="oddballz\.file\.restore" hidden>Restore\.\.\.<\/button>/);
  // Worded as Petz 5 words its rows (the action's name and three full stops).

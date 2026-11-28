@@ -1,6 +1,18 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Options > Online Options has a Disable online button that turns off Rehome, sending reports and automatic updates at once."
+    },
+    {
+      "type": "tweak",
+      "message": "File > Local Files... is available before you press Run, so files that keep the game from starting can be removed or switched off there."
+    },
+    {
+      "type": "fix",
+      "message": "A toy or pet in front of the Toy Case now covers its search and menu gear buttons, as it covers the Case's own buttons, and a click on the covered part goes to the toy or pet."
+    },
+    {
       "type": "fix",
       "message": "Returning a pet to the Toy Case clears its name from the door in Desktop mode and in rooms."
     },

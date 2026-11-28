@@ -296,6 +296,12 @@ and the saved settings do not change. A deployment can hide the button with the
 `case.search` key, hidden or disabled alike (see
 [Deployment settings](../../setup/deployment-settings.md)).
 
+The button is part of the suitcase's own picture, as its Go To and Pick a Pet
+buttons are: a toy or pet in front of the suitcase covers it wherever it is
+drawn over it, in every frame shown, and a click on the covered part goes to
+that toy or pet, not to the button. The gear below it works the same way (see
+[Menus](menus.md#menus)).
+
 The button and its field are part of the game picture. Every window, menu and
 panel shown over the game (General Options and the other game dialogs, message
 boxes, the Petz Profile and Family Tree, the menu bar's menus, the game's
@@ -450,7 +456,12 @@ back, through the original Case code.
   style changes. The full-panel browser checks are described in
   [Testing](../../testing/README.md). The Case search controls use
   the drawn Case buttons' colours (fill `0b609e`, a 1-pixel
-  `58c2f3` top and left edge, white glyphs with a `0d2f3f` shadow). The field's
+  `58c2f3` top and left edge, white glyphs with a `0d2f3f` shadow). The
+  button's picture is part of the Case's: each Case drawing paints it after
+  everything the Case draws, and its page button, which draws nothing, takes
+  the pointer only where the frame shows that picture, so a sprite drawn after
+  the Case covers it and takes the press there
+  (`web/petz/browser-case-controls.js`). The field's
   input event only records the text; Case input
   (`4e17a0`, before the wheel) applies it at its next update and redraws the
   Case through `+4c`, so the text reaches the game in order with other input.
@@ -590,4 +601,5 @@ The coordinator verified four focused fixtures for browser rendering, player-bac
 - [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md)
 - [The Case search button and field stayed over the Adoption Center](bugs/port/case-search-controls-stayed-over-the-adoption-center.md) (port): The search controls were not closed with the Case.
 - [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) (port): The search button was not placed with the Case's frame.
+- [The port's Case buttons were drawn over toys and pets in front of the Case](bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The magnifier and the gear were page elements over the whole game picture.
 - [Part of the Case panel was drawn outside its sliding layer](../performance/bugs/port/case-panel-drawn-outside-its-sliding-layer.md) (port): Motion capture clipped without the native surface origin.

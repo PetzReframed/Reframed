@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../web/petz/browser-capabilities.js';
 import {createBrowserSavedData,requestBrowserStoragePersistence,readBrowserStorageState,keepBrowserStoragePersistence,browserSavedDataRisk,browserStoragePersistenceRecord,BROWSER_SAVED_DATA_CONTROL} from '../../web/petz/browser-saved-data.js';
-import {createBrowserErrorReport} from '../../web/petz/browser-error-report.js';
+import {createBrowserErrorReport} from '../../web/shared/browser-error-report.js';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {LocalFileError} from '../../web/petz/browser-local-files-types.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';

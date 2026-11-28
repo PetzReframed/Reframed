@@ -3,9 +3,10 @@
 The search must not glow when a popup darkens the screen (the Certificate of Birth).
 The darkening is the game's own: the Area's day/night backdrop fade (4ad7c0) sets the renderer's
 brightness (+b8) and each frame publication (48e350) applies it to the whole game picture
-through 43e770 (one of nine levels, a byte shift transform). The search (browser-case-search.js,
-a port addition) gets the same level with that frame and the same byte transform as an SVG
-table filter. Real input on the production page, isolated storage, both built test cats:
+through 43e770 (one of nine levels, a byte shift transform). The search's button (browser-case-search.js,
+a port addition) is drawn in the Case's picture, so 43e770 shades it with the game; its field gets the
+same level with that frame and the same byte transform as an SVG table filter.
+Real input on the production page, isolated storage, both built test cats:
 the cheat service's Love and Make pregnant, then Cheat Options' Finish current pregnancy; the game takes the mother to
 the Nursery and shows the Certificate of Birth (dialog 188); the fade runs on behind it, as in
 the original (its modal loop still dispatches WM_TIMER). At the first dark level in the Nursery the check stops
