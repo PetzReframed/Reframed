@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Widescreen playrooms give pets and toys more space on both sides and across the floor below. The original 1024 × 768 room stays at native size inside a 1920 × 1080 playfield. Switch layouts in General Options. Computers start in widescreen and phones start in Classic."
+    },
+    {
       "type": "fix",
       "message": "Returning a pet to the Toy Case clears its name from the door in Desktop mode and in rooms."
     },

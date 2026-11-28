@@ -68,7 +68,7 @@ jobs:
           odd_work=$(mktemp -d "$RUNNER_TEMP/oddballz-bundle-XXXXXXXX")
           trap 'rm -rf -- "$odd_work"' EXIT
           python3 -m tools.oddballz.assets bundle --include-food --out "$odd_work"
-          python3 -m server.petz.runtime_assets --assets-dir "$PETZ_ASSETS_DIR" --out "$RUNTIME_CONTEXT/assets" --oddballz-bundle "$odd_work"
+          python3 -m server.petz.runtime_assets --assets-dir "$PETZ_ASSETS_DIR" --out "$RUNTIME_CONTEXT/assets" --oddballz-bundle "$odd_work" --widescreen-art resources/shared/widescreen
           python3 -m tools.shared.prepare_http_compression --kind bundle --root "$RUNTIME_CONTEXT/assets/native-application" --out "$RUNTIME_CONTEXT/http-compression"
           python3 -m tools.shared.prepare_http_compression --kind help --root "$RUNTIME_CONTEXT/assets/help" --out "$RUNTIME_CONTEXT/http-compression/help"
           python3 -m tools.shared.prepare_http_compression --kind oddballz --root "$RUNTIME_CONTEXT/assets/oddballz/bundle" --out "$RUNTIME_CONTEXT/http-compression/oddballz"

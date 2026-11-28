@@ -1,3 +1,4 @@
+import {WIDE_ROOM_WING,WIDE_ROOM_WIDTH} from './wide-room-geometry.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
 import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from '../shared/native-runtime-memory.js';
@@ -78,7 +79,7 @@ export function createNativeWorldFramePublication(world) {
     const scratchRect = rectangle(stack, 0xc);
     try {
       const mode = world.global668e20, surface = state.fieldc;
-      virtual(surface, 0x20, mode, mode);
+      virtual(surface, 0x20, mode+(world.wideRoomActive?.()?WIDE_ROOM_WING:0), mode);
       for (let i = 0; i < vector.field4; i++) {
         let actor = entry(vector, i), s = actorRecord(actor);
         if (s.field140 !== s.field150 || s.field144 !== s.field154 || s.field148 !== s.field158 || s.field14c !== s.field15c)
@@ -94,8 +95,13 @@ export function createNativeWorldFramePublication(world) {
         const hasBuffer = state.field8;
         state.flag11 = 1; state.flag10 = 0;
         if (!nil(hasBuffer)) {
-          clear(current); add(current, virtual(state.field8, 0xc, scratchRect));
-          clear(background); add(background, virtual(state.field8, 0xc, scratchRect));
+          const fullBounds=()=>{
+            const bounds=virtual(state.field8,0xc,scratchRect);
+            if(world.wideRoomActive?.()){bounds.field0=-WIDE_ROOM_WING;bounds.field8=WIDE_ROOM_WIDTH-WIDE_ROOM_WING;}
+            return bounds;
+          };
+          clear(current);add(current,fullBounds());
+          clear(background);add(background,fullBounds());
         }
       } else {
         clear(background);

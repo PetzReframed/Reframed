@@ -188,3 +188,11 @@ body:has([role=dialog]:is([data-native-dialog-id="2006"],[data-native-dialog-id=
 [data-petz-showcase] :is([data-desktop-caption],[data-desktop-menu],[data-game-controls],[data-touch-bar],[data-rate-overlay],[data-petz-menu-toggle]){display:none!important}
 [data-petz-showcase] [data-petz-main-window]{border:0!important;background:black!important}
 [data-petz-showcase] [data-desktop-client]{top:0!important}
+
+[data-wide-room=true] [data-desktop-menu]{position:relative;z-index:1}
+
+/* Keep native sprite edges sharp at fractional operating-system display scales. */
+[data-wide-room=true] [data-petz-main-window] [data-desktop-client] > canvas {image-rendering:pixelated}
+
+/* Native overlays publish world coordinates and can stay still across a layout change. */
+[data-wide-room=true] :is([data-case-search],[data-case-menu],[data-camera-options],[data-closet-filter]){translate:var(--room-origin-x) 0}

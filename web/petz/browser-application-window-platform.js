@@ -1,3 +1,4 @@
+import {WIDE_ROOM_WIDTH,WIDE_ROOM_HEIGHT} from './wide-room-geometry.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {browserCaptionDrag,moveBrowserNativeWindow} from '../shared/browser-caption-drag.js';
@@ -237,5 +238,8 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  function setWindowLongA(hwnd,index,value){const w=windows.get(hwnd);if(!w)return 0;if(index!==-21||!Number.isInteger(value))fail('GWL_USERDATA DWORD');const old=w.userData;w.userData=value|0;return old;}
  function setWindowTextA(hwnd,text){if(!windows.has(hwnd))return false;return Boolean(send(hwnd,12,0,text));}
  function getSystemMetrics(index){const value={4:24,15:22,32:2,33:2}[index];if(value===undefined)fail('implemented contained-window metric');return value;}
- return{setDesktopBounds,caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
+ return{setDesktopBounds,setWideRoom(hwnd,active){
+  const {insets}=windows.get(hwnd);
+  windowPlatform.setDesktopBounds(hwnd,active?{left:0,top:0,right:WIDE_ROOM_WIDTH+insets.left+insets.right,bottom:WIDE_ROOM_HEIGHT+insets.top+insets.bottom}:null);
+ },caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
 }

@@ -1,28 +1,93 @@
+use tauri::{PhysicalPosition, PhysicalSize};
+
+type Size = PhysicalSize<u32>;
+type Position = PhysicalPosition<i32>;
+
 #[derive(Default)]
 pub struct RoomMenuSize {
     pub hidden: bool,
     applied_hidden: bool,
-    previous_height: Option<(tauri::PhysicalSize<u32>, u32)>,
+    pub wide: bool,
+    applied_wide: bool,
+    previous_height: Option<(Size, u32)>,
+    classic_window: Option<(Position, Size, bool)>,
+}
+
+fn menu_height(size: Size, wide: bool, hidden: bool, dpi: f64) -> u32 {
+    let scale = if wide {
+        dpi
+    } else {
+        let base_height = 720.0 + if hidden { 0.0 } else { 22.0 };
+        (size.width as f64 / 1024.0).min(size.height as f64 / base_height)
+    };
+    (22.0 * scale).round() as u32
+}
+
+fn wide_size(dpi: f64, hidden: bool) -> Size {
+    Size::new((1920.0 * dpi).round() as u32, ((1080.0 + if hidden { 0.0 } else { 22.0 }) * dpi).round() as u32)
+}
+
+// Monitor and window rectangles are physical pixels. Leave space for the OS
+// frame and title bar; the webview crops only the added scenery to this client.
+fn fit_window(position: Position, size: Size, frame: Size, origin: Position, work: Size) -> (Position, Size) {
+    let size = Size::new(size.width.min(work.width.saturating_sub(frame.width)).max(1),
+                         size.height.min(work.height.saturating_sub(frame.height)).max(1));
+    let edge = |start: i32, span: u32, client: u32, trim: u32, old: i32| {
+        let spare = span.saturating_sub(client).saturating_sub(trim);
+        i64::from(old).clamp(i64::from(start), i64::from(start) + i64::from(spare)) as i32
+    };
+    (Position::new(edge(origin.x, work.width, size.width, frame.width, position.x),
+                   edge(origin.y, work.height, size.height, frame.height, position.y)), size)
 }
 
 impl RoomMenuSize {
     pub fn apply(&mut self, window: &tauri::WebviewWindow) -> tauri::Result<()> {
-        if self.hidden == self.applied_hidden || window.is_maximized()? || window.is_fullscreen()? || window.is_minimized()? {
+        if (self.hidden == self.applied_hidden && self.wide == self.applied_wide) || window.is_maximized()? || window.is_fullscreen()? || window.is_minimized()? {
             return Ok(());
         }
         let size = window.inner_size()?;
-        let from_height = if self.hidden { 742.0 } else { 720.0 };
-        let scale = (size.width as f64 / 1024.0).min(size.height as f64 / from_height);
-        let menu = (22.0 * scale).round() as u32;
-        let height = if self.hidden {
-            size.height.saturating_sub(menu).max(1)
-        } else if let Some((_, original)) = self.previous_height.filter(|(hidden, _)| *hidden == size) {
-            original
+        let position = window.outer_position()?;
+        let dpi = window.scale_factor()?;
+        let layout_changed = self.wide != self.applied_wide;
+        let mut target_position = position;
+        let mut target_size;
+
+        if layout_changed && self.wide {
+            target_size = wide_size(dpi, self.hidden);
         } else {
-            size.height.saturating_add(menu)
-        };
-        window.set_size(tauri::PhysicalSize::new(size.width, height))?;
-        self.previous_height = self.hidden.then_some((tauri::PhysicalSize::new(size.width, height), size.height));
+            let (original, old_hidden) = if layout_changed {
+                let (saved_position, saved_size, saved_hidden) = self.classic_window.unwrap_or((position, size, self.applied_hidden));
+                target_position = saved_position;
+                (saved_size, saved_hidden)
+            } else {
+                (size, self.applied_hidden)
+            };
+            target_size = original;
+            if self.hidden != old_hidden {
+                let menu = menu_height(original, self.wide, old_hidden, dpi);
+                target_size.height = if self.hidden {
+                    original.height.saturating_sub(menu).max(1)
+                } else if let Some((_, height)) = self.previous_height.filter(|(hidden, _)| !layout_changed && *hidden == original) {
+                    height
+                } else {
+                    original.height.saturating_add(menu)
+                };
+            }
+        }
+
+        if let Some(monitor) = window.current_monitor()? {
+            let outer = window.outer_size()?;
+            let frame = Size::new(outer.width.saturating_sub(size.width), outer.height.saturating_sub(size.height));
+            let work = monitor.work_area();
+            (target_position, target_size) = fit_window(target_position, target_size, frame, work.position, work.size);
+        }
+        if target_position != position { window.set_position(target_position)?; }
+        if target_size != size { window.set_size(target_size)?; }
+        if layout_changed {
+            self.classic_window = self.wide.then_some((position, size, self.applied_hidden));
+        }
+        self.applied_wide = self.wide;
+        self.previous_height = (self.hidden && !layout_changed).then_some((target_size, size.height));
         self.applied_hidden = self.hidden;
         Ok(())
     }
@@ -115,6 +180,27 @@ pub fn watch_space_transition(
 mod tests {
     use super::transition;
     use std::cell::Cell;
+
+    #[test]
+    fn native_room_and_menu_use_logical_pixels_under_display_scaling() {
+        assert_eq!(super::wide_size(1.0, false), super::Size::new(1920, 1102));
+        assert_eq!(super::wide_size(1.0, true), super::Size::new(1920, 1080));
+        assert_eq!(super::wide_size(1.5, false), super::Size::new(2880, 1653));
+    }
+
+    #[test]
+    fn smaller_monitor_crops_width_and_height_independently_and_keeps_the_os_frame_visible() {
+        use super::{fit_window, wide_size, Position, Size};
+        let origin = Position::new(-1600, 30);
+        let (position, size) = fit_window(Position::new(-900, 80), wide_size(1.0, false),
+            Size::new(16, 39), origin, Size::new(1600, 900));
+        assert_eq!(position, origin);
+        assert_eq!(size, Size::new(1584, 861));
+        let (position, size) = fit_window(Position::new(200, 30), wide_size(1.0, false),
+            Size::new(16, 39), Position::new(0, 0), Size::new(2560, 1440));
+        assert_eq!(position, Position::new(200, 30));
+        assert_eq!(size, Size::new(1920, 1102));
+    }
 
     #[test]
     fn restores_windowed_and_fullscreen_after_repeated_scene_requests() {

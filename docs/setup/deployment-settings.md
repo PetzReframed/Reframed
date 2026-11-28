@@ -1313,6 +1313,7 @@ for inspecting a runtime-generated option.
 | Options > Keybind Options... | `menu.options.keybind_options` | `command.61206` |
 | Petz Photo dialog: Toyz, Transparent, Gallery | `photo.toys`, `photo.transparent`, `photo.gallery` | — |
 | Options > General Options: FPS / TPS overlay switch | `menu.options.general_options.fps_overlay` | — |
+| Options > General Options > Play Scenes > Widescreen playrooms | `menu.options.general_options.widescreen_playrooms` | — |
 | Options > General Options: Use GPU drawing switch | `menu.options.general_options.gpu_drawing` | — |
 | Options > General Options: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
 | Options > General Options: Skip the intro switch | `menu.options.general_options.skip_intro` | — |

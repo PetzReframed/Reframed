@@ -353,7 +353,14 @@ export function setNativeAlpoHolder(actor,world,holderArg,pendingArg){
      const cursor=world.global66a338,previous=s.field3c38,globalRef=world.global66a088,bytes=nativeRuntimeMemoryFor(actor).bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
      if(cursor===undefined||globalRef===undefined)throw Error('Native toy holder requires live cursor and owning interaction reference.');
      const clear=ref=>{if(ref.field4!==ref)links.detach(ref);ref.fieldc=null;};
+     // SetHoldPoint moves some carried sprites without passing through SetDrawPt.
+     // Record the cursor placement before its holder reference is released.
+     if(cursor&&previous===cursor&&holder!==cursor&&world.wideRoomActive?.()){
+      const x=Math.trunc((s.field140+s.field148)/2),y=Math.trunc((s.field144+s.field14c)/2);
+      world.noteWideRoomMove(actor,x,y,x,y);
+     }
      if(previous===cursor&&!nil(globalRef.fieldc))clear(globalRef);
+     if(holder!==null&&holder!==previous)world.forgetWideRoomLanding?.(actor);
      if(holder===world.global66a338){
       if(globalRef.fieldc!==actor)links.assign(globalRef,actor);
       const old=s.field3b6c;data.setUint8(0x3bc0,0);s.field3b70=old;s.field3b6c=10000;data.setUint8(0x3b78,1);

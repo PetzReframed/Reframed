@@ -14,4 +14,6 @@ You hear each change at once. Click on the X in the title bar, or press Esc, to 
 
 General Options has the options of the original game, which the Options Menu page of the original Help describes, and a few settings for playing in the browser, such as Pet autosave and Presentation FPS.
 
+Under Play Scenes, tick **Widescreen playrooms** to use the extra space beside supported rooms. Clear it to use the original room view. This setting starts on in the desktop app and desktop browsers and off on mobile devices. The game remembers your choice.
+
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.
