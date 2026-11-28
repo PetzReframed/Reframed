@@ -1,3 +1,5 @@
+import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import {isNativeCaseTable} from './native-case-construction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {wideRoomProjectedEdge as projectedEdge,wideRoomDrawingPlacement,setWideRoomDrawingPlacement} from './wide-room-geometry.js';
 import {wideRoomActorProjection} from './wide-room-actor-projection.js';
@@ -13,6 +15,33 @@ const sample=(value,anchor,scale)=>Math.floor(anchor+(value+.5-anchor)/scale);
 function reserve(buffers,key,size){
  if(!buffers[key]||buffers[key].length<size)buffers[key]=new Uint8Array(size);
  return buffers[key];
+}
+
+// Pixel art lettering includes one-pixel stems. Integrate the ink from each
+// native pixel over its projected area; transparent samples leave the actual
+// screen pixel alone, even over a sharply patterned room.
+function filterPanel({bytes,seed,out,sx,sy,sw,sh,left,top,l,t,tw,cl,cr,ct,cb,p,row}){
+ const s=p.scale,area=s*s,xEdge=p.x+(l-p.x)/s-left,yEdge=p.y+(t-p.y)/s-top;
+ for(let y=ct-t;y<cb-t;y++){
+  const y0=yEdge+y/s,y1=yEdge+(y+1)/s;
+  const firstY=Math.max(0,Math.floor(y0)),endY=Math.min(sh,Math.ceil(y1));
+  for(let x=cl-l;x<cr-l;x++){
+   const x0=xEdge+x/s,x1=xEdge+(x+1)/s;
+   const firstX=Math.max(0,Math.floor(x0)),endX=Math.min(sw,Math.ceil(x1));
+   const dest=(y*tw+x)*3,b=out[dest],g=out[dest+1],r=out[dest+2];
+   let db=0,dg=0,dr=0;
+   for(let j=firstY;j<endY;j++){
+    const weightY=(Math.min(y1,j+1)-Math.max(y0,j))*area;
+    let src=row(sy+j)+(sx+firstX)*3,base=(j*sw+firstX)*3;
+    for(let i=firstX;i<endX;i++,src+=3,base+=3){
+     if(bytes[src]===seed[base]&&bytes[src+1]===seed[base+1]&&bytes[src+2]===seed[base+2])continue;
+     const weight=weightY*(Math.min(x1,i+1)-Math.max(x0,i));
+     db+=(bytes[src]-b)*weight;dg+=(bytes[src+1]-g)*weight;dr+=(bytes[src+2]-r)*weight;
+    }
+   }
+   out[dest]=Math.round(b+db);out[dest+1]=Math.round(g+dg);out[dest+2]=Math.round(r+dr);
+  }
+ }
 }
 
 // Only a fixture drawn during scene publication projects its loose children.
@@ -48,6 +77,9 @@ export function drawWideRoomActor(world,actor,surface,bounds,clip,paint){
  const row=y=>(h-1-y)*stride,tw=r-l,th=b-t;
  let pool=buffers.get(surface);
  if(!pool){pool={};buffers.set(surface,pool);}
+ const table=actor.execution?.field0??nativeRuntimeMemoryFor(actor)?.readPointer(actor,0);
+ const panel=isNativeCaseTable(table)||isNativeAdoptionSpriteTable(table);
+ const seed=panel?reserve(pool,'seed',sw*sh*3):null;
  const saved=reserve(pool,'saved',sw*sh*3),out=reserve(pool,'output',tw*th*3);
  for(let y=0;y<th;y++){
   const start=row(t+y+oy)+(l+ox)*3;
@@ -61,12 +93,14 @@ export function drawWideRoomActor(world,actor,surface,bounds,clip,paint){
    const src=(ty+Math.min(tw-1,Math.max(0,Math.floor(p.x+(left+x+.5-p.x)*s)-l)))*3,at=start+x*3;
    bytes[at]=out[src];bytes[at+1]=out[src+1];bytes[at+2]=out[src+2];
   }
+  if(seed)seed.set(bytes.subarray(start,start+sw*3),y*sw*3);
  }
  d.setInt32(12,sx-left,true);d.setInt32(16,sy-top,true);
  setWideRoomDrawingPlacement(surface,{projection:p,ox,oy});
  try{
   paint(bounds);
-  for(let y=0;y<th;y++){
+  if(seed)filterPanel({bytes,seed,out,sx,sy,sw,sh,left,top,l,t,tw,cl,cr,ct,cb,p,row});
+  else for(let y=0;y<th;y++){
    const srcRow=row(sy+sample(t+y,p.y,s)-top);
    for(let x=0;x<tw;x++){
     const src=srcRow+(sx+sample(l+x,p.x,s)-left)*3,at=(y*tw+x)*3;

@@ -235,6 +235,18 @@ test('Petz Profile shows every Petz Info value of the test pets and keeps OK com
  profile.procedure(dialog,0x111,2,0);draws=[0,0,0,0];profile.procedure(dialog,0x110,0,1);
  assert.equal(profile.procedure(dialog,0x111,0x4a3,{button:0x4a3}),1);assert.deepEqual(shown.at(-1),['track',shell.field75c,0,180+pf,200+pt,0,dialog,0]);
  assert.equal(infos[1].field5bbb4.field2c,1);assert.deepEqual(menus.get(shell.field75c).map(r=>[r.id,r.state,r.text]),[[28000,3,'No Family History']]);
+ // A Profile button is in desktop coordinates, so a widened room's 171-pixel origin
+ // is irrelevant. Scaling the dialog around its center moves the popup with it.
+ const getRect=world.getWindowRect,oldOrigin=shell.field2bc;
+ try{
+  shell.field2bc=171;world.wideRoomActive=()=>true;
+  world.getWindowRect=(c,out)=>{if(c!==dialog)return getRect(c,out);const d=new DataView(out.buffer,out.byteOffset,16);[40,100,360,380].forEach((n,i)=>d.setInt32(i*4,n,true));return 1;};
+  for(const [scale,x,y] of [[1,180,200],[0.5,190,220]]){
+   world.wideRoomForegroundScale=()=>scale;
+   profile.procedure(dialog,0x111,0x4a2,button);assert.deepEqual(shown.at(-1),['pf',world.global658868,shell.field75c,0,x,y,0,dialog,0]);
+   profile.procedure(dialog,0x111,0x4a3,{button:0x4a3});assert.deepEqual(shown.at(-1),['track',shell.field75c,0,x,y,0,dialog,0]);
+  }
+ }finally{shell.field2bc=oldOrigin;delete world.wideRoomActive;delete world.wideRoomForegroundScale;world.getWindowRect=getRect;}
  const generations=infos[1].field5bbb4.field2c;for(const [n,rows] of [[3,[[28001,0,'2 Generations'],[28002,0,'3 Generations']]],[12,Array.from({length:7},(_,k)=>[28001+k,0,`${k+2} Generations`])]]){
   infos[1].field5bbb4.field2c=n;profile.procedure(dialog,0x111,0x4a3,{button:0x4a3});assert.deepEqual(menus.get(shell.field75c).map(r=>[r.id,r.state,r.text]),rows);}
  infos[1].field5bbb4.field2c=generations;profile.procedure(dialog,0x111,2,0);

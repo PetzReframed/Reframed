@@ -413,12 +413,23 @@ export function createNativePetzProfile(world){
   d.setUint32(0,0x2c,true);d.setUint32(4,0x3b,true);d.setUint32(8,0,true);d.setUint32(0xc,state,true);d.setInt32(0x10,id,true);d.setUint32(0x14,0,true);
   memory.writePointer(raw,0x18,picture);memory.writePointer(raw,0x1c,icon);d.setUint32(0x20,data,true);memory.writePointer(raw,0x24,text);d.setUint32(0x28,length(text),true);
  }
- function menuPlace(memory,raw,base,button){call('getWindowRect',button,memory.bytes(raw,base+0x2c,16));const b=memory.bytes(raw,base+0x2c,16),d=new DataView(b.buffer,b.byteOffset,16),s=shell();s.field504=d.getInt32(8,true);s.field508=d.getInt32(4,true);}
+ function menuPlace(memory,raw,base,button,dialog){
+  const rect=memory.bytes(raw,base+0x2c,16),d=new DataView(rect.buffer,rect.byteOffset,16),s=shell();
+  call('getWindowRect',button,rect);s.field504=d.getInt32(8,true);s.field508=d.getInt32(4,true);
+  if(!world.wideRoomActive?.())return {x:(s.field504+s.field2bc)|0,y:(s.field508+s.field2c0)|0};
+  // The button's RECT is already in workspace coordinates. Its dialog is
+  // scaled about its center by style.css, independently of the room origin.
+  const scale=world.wideRoomForegroundScale();
+  if(scale===1)return {x:s.field504,y:s.field508};
+  call('getWindowRect',dialog,rect);
+  const cx=(d.getInt32(0,true)+d.getInt32(8,true))/2,cy=(d.getInt32(4,true)+d.getInt32(12,true))/2;
+  return {x:Math.round(cx+(s.field504-cx)*scale),y:Math.round(cy+(s.field508-cy)*scale)};
+ }
  function newMenu(){const s=shell();if(!nil(s.field75c))call('destroyMenu',s.field75c);const menu=call('createPopupMenu');s.field75c=menu;return menu;}
  // 412e50(dialog, button): every adopted pet as "%s the %s" (1b59) with its
  // LoadInfo id, picture (+1404) and species icon (4d70a0); item data 4, +1 for a
  // runaway (4db3b0), +2 for a female. Frame 0x170: row +0, format +3c, text +70.
- function pickMenu(button){
+ function pickMenu(button,dialog){
   const labelCapacity=nativePetPopupLabelCapacity(world);
   const memory=heap(),raw=memory.registerStackStorage(new Uint8Array(0x70+labelCapacity)),format=memory.bytes(raw,0x3c,0x34),text=memory.bytes(raw,0x70,labelCapacity),popup=createNativeCasePetPopup(world);
   try{
@@ -431,20 +442,20 @@ export function createNativePetzProfile(world){
     menuRow(memory,raw,rowData(i).getInt16(0,true),0,bitmap,icon,((Number(runaway)&255)?1:0)+4+(pet.flag5bbb0?2:0),text);
     call('insertMenuItemA',menu,i,1,memory.bytes(raw,0,0x2c));
    }
-   menuPlace(memory,raw,0,button);memory.releaseStackStorage(raw);
+   const point=menuPlace(memory,raw,0,button,dialog);memory.releaseStackStorage(raw);return point;
   }catch(e){if(Number.isInteger(e?.nativeCode))memory.releaseStackStorage(raw);throw e;}
  }
  // 413000(dialog, button, index): "No Family History" (1b5c, grayed, 28000), then
  // "%d Generations" (1b5d) from 2, for min(AncestryInfo +2c, 5a7750 = 8) rows;
  // with more than one row the first is removed. Frame 0x178: row +8, format +44, text +78.
- function treeMenu(button,index){
+ function treeMenu(button,index,dialog){
   const memory=heap(),raw=memory.registerStackStorage(new Uint8Array(0x178)),format=memory.bytes(raw,0x44,0x34),text=memory.bytes(raw,0x78,0x100);
   try{
    const menu=newMenu(),rowRaw=memory.bytes(raw,8,0x30);rowRaw.fill(0,0,0x2c);load(0x1b5c,text,0x100);load(0x1b5d,format,0x32);
    const count=Math.min(info(index).field5bbb4.field2c|0,8); //AncestryInfo +2c generations
    for(let item=0;item<count;item++){menuRow(memory,rowRaw,item+28000,item!==0?0:3,null,null,0,text);call('insertMenuItemA',menu,item,1,memory.bytes(raw,8,0x2c));call('sprintf',text,format,item+2);}
    if(count>1)call('removeMenu',menu,0,0x400);
-   menuPlace(memory,raw,8,button);memory.releaseStackStorage(raw);
+   const point=menuPlace(memory,raw,8,button,dialog);memory.releaseStackStorage(raw);return point;
   }catch(e){if(Number.isInteger(e?.nativeCode))memory.releaseStackStorage(raw);throw e;}
  }
  // 40d370 DoCopyPetDialog. Frame 0x7c4: default extension +0 ("XXX", then
@@ -508,12 +519,12 @@ export function createNativePetzProfile(world){
   if(id===0x4a2){ //BM_GETSTATE, then the popup at the button's right/top
    if(call('sendMessageA',item(h,0x4a2),0xf2,0,0)===0)return 1;
    if(!nil(world.global659544))call('destroyWindow',world.global659544);
-   pickMenu(lp);const s=shell();call('showNativeBrowserPopup407cc0',world.global658868,s.field75c,0,(s.field504+s.field2bc)|0,(s.field508+s.field2c0)|0,0,h,0);return 1;
+   const {x,y}=pickMenu(lp,h),s=shell();call('showNativeBrowserPopup407cc0',world.global658868,s.field75c,0,x,y,0,h,0);return 1;
   }
   if(id===0x4a3){
    if(!nil(world.global659544)){call('showWindow',world.global659544,1);call('setForegroundWindow',world.global659544);return 1;}
    if(call('sendMessageA',item(h,0x4a3),0xf2,0,0)===0)return 1;
-   treeMenu(lp,global('global658a94'));const s=shell();call('trackPopupMenu',s.field75c,0,(s.field504+s.field2bc)|0,(s.field508+s.field2c0)|0,0,h,0);return 1;
+   const {x,y}=treeMenu(lp,global('global658a94'),h),s=shell();call('trackPopupMenu',s.field75c,0,x,y,0,h,0);return 1;
   }
   if(id===0x4a0){if((wp>>>16)===0x300)world.global65954c=1;return 1;} //EN_CHANGE
   if(id===9){const help=world.invokeNativeIntroHelp40a080;if(help===undefined)createNativeApplicationHelp(world,heap()).run(0);else call('invokeNativeIntroHelp40a080',0);return 0;} //DoHelpThing(false)

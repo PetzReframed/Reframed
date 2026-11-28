@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {drawWideRoomActor,wideRoomDrawingPlacement} from '../../web/petz/native-wide-room-actor-drawing.js';
 import {projectWideRoomPlane} from '../../web/petz/wide-room-geometry.js';
@@ -48,4 +49,20 @@ test('native frame, erase and pose planes use the same bottom-centred transform 
  assert.deepEqual([...output.native.slice(0,3)],[27,28,29]);
  const mid=projectWideRoomPlane({left:-2,top:0,width:8,height:8,mask},{...p,previousX:-2},.5);
  assert.equal(mid.left,-1);
+});
+
+test('a one-pixel Case label stroke between sample centres survives on a patterned backdrop',()=>{
+ const {world,actor,surface,bounds,pixels,d,at}=scene();
+ actor.execution.field0=NATIVE_CASE_TABLES.root;
+ const expected=pixels.slice();
+ // At 2:1 the centre sample misses native x=0. It covers exactly half of
+ // output column 1, and the transparent half retains the original background.
+ drawWideRoomActor(world,actor,surface,bounds,bounds,()=>{
+  const ox=d.getInt32(12,true),oy=d.getInt32(16,true);
+  for(let y=0;y<8;y++)pixels.fill(252,at(ox,y+oy),at(ox,y+oy)+3);
+ });
+ for(let y=4;y<8;y++)for(let c=0;c<3;c++){
+  const i=at(1,y)+c;expected[i]=Math.round((expected[i]+252)/2);
+ }
+ assert.deepEqual(pixels,expected);
 });

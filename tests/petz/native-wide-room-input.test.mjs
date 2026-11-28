@@ -1,3 +1,5 @@
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createNativeApplicationPopup} from '../../web/petz/native-application-popup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -53,4 +55,27 @@ test('actor hits and popup share their projection, nested Hosts restore scene tr
  leave();
  assert.deepEqual(values(),[140,190,130,174]);
  assert.equal(enterWideRoomActorInput({wideRoomForegroundScale:()=>1},panel),null);
+});
+
+test('queued Case menus add the client position and room origin once, including at scale one',()=>{
+ const {heap,actor}=scene(),panel=actor(NATIVE_CASE_TABLES.root);
+ const windows=createBrowserWindowPlatform(heap),hwnd={},menu={};
+ const rect={left:35,top:45,right:1435,bottom:845};
+ windows.bindWindow(hwnd,{element:{style:{}},rect,viewport:()=>rect,repaint:()=>{},
+  clientInsets:()=>({left:3,top:25,right:3,bottom:3})});
+ const record=heap.registerStackStorage(new Uint8Array(20));
+ const buffer=heap.registerStackStorage(new Uint8Array(8)),d=new DataView(buffer.buffer,buffer.byteOffset,8);
+ new DataView(record.buffer,record.byteOffset,20).setInt32(0,9,true);heap.writePointer(record,4,menu);
+ for(const [scale,expectedX,expectedY] of [[0.5,349,260],[1,339,250]]){
+  const shell={field540:hwnd,field2bc:171,field2c0:0,field274:0,flag50c:1};
+  let placed;
+  const world={getShlGlobals:()=>shell,wideRoomActive:()=>true,wideRoomForegroundScale:()=>scale,
+   showNativeBrowserPopup407cc0:(_owner,_menu,_flags,x,y)=>{placed={x,y};}};
+  d.setInt32(0,130,true);d.setInt32(4,180,true);
+  windows.hostServices.clientToScreen(hwnd,projectWideRoomPopupPoint(world,panel,buffer));
+  shell.field504=d.getInt32(0,true);shell.field508=d.getInt32(4,true);
+  createNativeApplicationPopup(world).show({},record);
+  assert.deepEqual(placed,{x:expectedX,y:expectedY});
+ }
+ heap.releaseStackStorage(buffer);heap.releaseStackStorage(record);
 });
