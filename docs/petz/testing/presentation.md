@@ -343,7 +343,7 @@ and one source view for a longer row, with exact destination bytes and untouched
 delegating `Uint8Array.prototype.subarray` observer counts only the fixture's buffers, restores itself in
 `finally` and runs without concurrency; further controls cover custom views under the conservative eligibility
 guard. Both files are in the source gate's Node list. This does not close the
-[pig slowdown report](../../project/reported-bugs.md).
+[pig slowdown report](https://github.com/PetzReframed/Reframed/issues/20).
 
 The preceding source audit confirmed that the hot Ballz kernel already reuses
 its checked fallback factories and includes earlier scalar/span and pen/paint

@@ -10,7 +10,7 @@ Play **Petz 5** and **Oddballz** in your browser or on your desktop. Reframed is
 
 **Oddballz** starts with a crate of eggs. Hatch a creature, feed it, and try the toys on the shelf to see how it reacts. The port includes the six downloadable eggs and lets several creatures share the playpen.
 
-**Babyz** is in development. You can follow the work in the [Babyz plan](docs/project/babyz.md).
+**Babyz** is in development. You can follow the work in the [Babyz documentation](docs/babyz/README.md).
 
 Both games run on your device. When you play on the web, your saves stay in that browser. Use **File → Backup** in Petz to keep a copy or move your pets to another computer. See the [backup and restore guide](docs/interface/backup-and-restore.md) for what the backup includes.
 
@@ -38,7 +38,7 @@ For a hosted game, the project provides a Docker image and a Compose file. The [
 
 The game code lives in `web/petz/` and `web/oddballz/`. They share menus, dialogs, photos, and backups through `web/shared/`. The desktop apps use Tauri and live in `desktop/`. Petz runs its simulation at 20 updates per second, and can draw at a higher frame rate.
 
-- [Project status](docs/project/implementation-status.md) and [development plan](docs/project/completion-plan.md)
+- [Roadmap](https://github.com/orgs/PetzReframed/projects/1) and [open issues](https://github.com/PetzReframed/Reframed/issues)
 - [Petz 5 notes](docs/petz/README.md) and [Oddballz notes](docs/oddballz/README.md)
 - [Setup and game assets](docs/setup/assets-and-running.md)
 - [Tests](docs/testing/README.md) and [CI builds](docs/setup/ci.md)

@@ -645,3 +645,15 @@ Versions were read from the registries themselves (GitHub tags, PyPI, npm, the M
 | fflate (vendored) | 0.8.2 | 0.8.3 | the photo, backup, archive and mod tests give the same bytes |
 | acorn, esbuild, AssemblyScript, pefile, @jsquash/jxl | | unchanged | already the newest release |
 | Python | 3.12 | 3.15 (image base by Dependabot PR #2; workflows, the image check's expected text and the licence page followed) | Not run locally: this PC has Python 3.11. Proven only by hosted runs. |
+
+## November 2026 hosted timing samples
+
+The November 2026 rehoming and desktop packaging changes provide baselines for image-producing runs. Wall time includes queueing. Summed job time includes parallel jobs and uses unweighted runner seconds.
+
+| Run | Wall time | Summed job time | Source | Container |
+| --- | ---: | ---: | ---: | ---: |
+| [Rehoming PR 11](https://github.com/PetzReframed/Reframed/actions/runs/45911388558) | 22m 34s | 22m 24s | 7m 59s | 14m 21s |
+| [PR 13](https://github.com/PetzReframed/Reframed/actions/runs/45915843981) | 25m 05s | 24m 56s | 9m 59s | 14m 53s |
+| [Main at 72ce2735](https://github.com/PetzReframed/Reframed/actions/runs/45915886422) | 53m 31s | 63m 07s | 11m 26s | 16m 13s |
+
+The retail Oddballz interaction and profile step took 192–258 seconds over three runs before batching (median 223 seconds) and 130–202 seconds over three runs after batching (median 162 seconds). The runs used different commits and runners. [Earlier run](https://github.com/PetzReframed/Reframed/actions/runs/45911388370) · [Batched run](https://github.com/PetzReframed/Reframed/actions/runs/46010826187) · [Workflow measurement issue](https://github.com/PetzReframed/Reframed/issues/29)

@@ -418,3 +418,7 @@ The natural-hunt measurement in
 [Cats eat mice](../pets/cats-eat-mice.md#cats-eat-mice-port-addition-deliberate-deviation-off-by-default) was made
 with one-off scripts of 6,000 updates each that are not tracked tests; their counters read the game through its
 own seams and add no random draw.
+
+## Saved relationships and family observations
+
+The two-pet sessions distinguish changes made by ordinary autonomous interactions from results reached through selected mating or fight states. The family runs record the source of conception, saved pregnancy, independent readback and retirement separately. [Two-pet observations](https://github.com/PetzReframed/Reframed/blob/db7251a7ccc4f9acec5b5dd025ba5185dff0386b/docs/project/completion-plan.md#public-two-pet-checkpoint) · [Family and appearance evidence](https://github.com/PetzReframed/Reframed/blob/db7251a7ccc4f9acec5b5dd025ba5185dff0386b/docs/project/implementation-status.md#appearance-composition-and-diagnostic-limits)

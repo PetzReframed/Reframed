@@ -6,6 +6,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 | Page | Contents |
 | --- | --- |
+| [Browser storage design](browser-storage-design.md) | How local data, breed dependencies and backups fit together. |
 | [Browser pet storage](file-storage.md) | Where the game keeps pets, pictures, sounds, playscenes and breed files in the browser, and how saving works. |
 | [The Help menu and Petz Profile](help-and-profile.md) | The Help menu's topics and windows, and the Petz Profile window and command. |
 | [Menus and the pointer](menus.md) | The game's menus as the port shows them: the menu bar, popup menus and their keyboard, the native Go To and Options page menus, Select Skinz and the pointer. |
