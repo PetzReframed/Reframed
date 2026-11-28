@@ -77,18 +77,27 @@ fn report(app: &AppHandle, error: impl std::fmt::Display) {
     app.dialog().message(error.to_string()).title("Petz 5 Screen Saver").show(|_| {});
 }
 
-// Only the in-game menu reuses the running game's WebView2 controller and profile.
-static GAME_SAVER: std::sync::Mutex<Option<(bool, bool)>> = std::sync::Mutex::new(None);
+// The menu and Windows /s share the running game's controller and profile.
+// Dropping this activation's sender releases every .scr waiting for dismissal.
+struct GameSaver {
+    fullscreen: bool,
+    topmost: bool,
+    minimized: bool,
+    dismissed: tokio::sync::watch::Sender<()>,
+}
+static GAME_SAVER: std::sync::Mutex<Option<GameSaver>> = std::sync::Mutex::new(None);
 
-fn game_saver(app: &AppHandle, show: bool) -> tauri::Result<()> {
-    let Some(window) = app.get_webview_window("main") else { return Ok(()) };
+fn game_saver(app: &AppHandle, show: bool) -> tauri::Result<Option<tokio::sync::watch::Receiver<()>>> {
+    let Some(window) = app.get_webview_window("main") else { return Ok(None) };
     let mut state = GAME_SAVER.lock().unwrap_or_else(|e| e.into_inner());
     if show {
-        if state.is_some() { return Ok(()); }
+        if let Some(active) = state.as_ref() { return Ok(Some(active.dismissed.subscribe())); }
         let fullscreen = window.is_fullscreen()?;
         let topmost = window.is_always_on_top()?;
-        if !fullscreen { window.set_fullscreen(true)?; }
+        let minimized = window.is_minimized()?;
         let opened = (|| {
+            if minimized { window.unminimize()?; }
+            if !fullscreen { window.set_fullscreen(true)?; }
             if !topmost { window.set_always_on_top(true)?; }
             crate::background::saver(&window, true)?;
             window.eval("window.dispatchEvent(new Event('petz-show-screen-saver'))")
@@ -97,18 +106,22 @@ fn game_saver(app: &AppHandle, show: bool) -> tauri::Result<()> {
             let _ = crate::background::saver(&window, false);
             if !topmost { let _ = window.set_always_on_top(false); }
             if !fullscreen { let _ = window.set_fullscreen(false); }
+            if minimized { let _ = window.minimize(); }
             return Err(error);
         }
-        *state = Some((fullscreen, topmost));
-    } else if let Some((fullscreen, topmost)) = *state {
-        window.eval("window.dispatchEvent(new Event('petz-hide-screen-saver'))")?;
-        if !fullscreen { window.set_fullscreen(false)?; }
-        if !topmost { window.set_always_on_top(false)?; }
-        crate::background::saver(&window, false)?;
-        *state = None;
-        window.set_focus()?;
+        let (dismissed, wait) = tokio::sync::watch::channel(());
+        *state = Some(GameSaver { fullscreen, topmost, minimized, dismissed });
+        return Ok(Some(wait));
     }
-    Ok(())
+    if let Some(active) = state.as_ref() {
+        window.eval("window.dispatchEvent(new Event('petz-hide-screen-saver'))")?;
+        if !active.fullscreen { window.set_fullscreen(false)?; }
+        if !active.topmost { window.set_always_on_top(false)?; }
+        crate::background::saver(&window, false)?;
+        if active.minimized { window.minimize()?; } else { window.set_focus()?; }
+        *state = None;
+    }
+    Ok(None)
 }
 
 pub fn menu(app: AppHandle, path: &str) -> bool {
@@ -222,6 +235,22 @@ pub fn serve(router: Router, app: AppHandle, handoff: Option<std::sync::Arc<toki
                 Some(text) => match preview_handle(text) { Some(h) => Mode::Preview(h), None => return StatusCode::BAD_REQUEST },
                 None => return StatusCode::BAD_REQUEST,
             };
+            if mode == Mode::Show && app.get_webview_window("main").is_some() {
+                let (send, receive) = tokio::sync::oneshot::channel();
+                let owner = app.clone();
+                if app.run_on_main_thread(move || { let _ = send.send(game_saver(&owner, true)); }).is_err() {
+                    return StatusCode::INTERNAL_SERVER_ERROR;
+                }
+                match receive.await {
+                    Ok(Ok(Some(mut dismissed))) => {
+                        let _ = dismissed.changed().await;
+                        return StatusCode::NO_CONTENT;
+                    }
+                    Ok(Err(error)) => report(&app, error),
+                    _ => {}
+                }
+                return StatusCode::INTERNAL_SERVER_ERROR;
+            }
             match show(&app, mode, false).await {
                 Ok(window) => {
                     let (closed, wait) = tokio::sync::watch::channel(false);

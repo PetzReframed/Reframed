@@ -7,6 +7,15 @@ import {createNativeScreenSurface} from './native-screen-surface.js';
 //48dd40 renderer surface setup,4641c0/43d840 surface constructor,464330
 //geometry. Surface platform43d970 and screen companion464790 are explicit:
 //constructing bytes never claims a successfully acquired bitmap/window/DC.
+export function resizeFullscreenStage(world, active, viewportMode) {
+ if (!world.setDesktopSceneViewport) return;
+ const shell = world.getShlGlobals();
+ const width = shell.field290 - shell.field288, height = shell.field294 - shell.field28c;
+ world.setDesktopSceneViewport(active, viewportMode);
+ if (width === shell.field290 - shell.field288 && height === shell.field294 - shell.field28c) return;
+ createNativeWorldRendererSurfaces(world).initialize(world.global668e30, !shell.flag2a, true);
+}
+
 export function createNativeWorldRendererSurfaces(world){
  const platform={...createNativeSurfacePlatform(world).hostServices,...createNativeScreenSurface(world).hostServices,...createNativeSurfaceDestruction(world).hostServices};
  const call=(name,...args)=>{const service=world[name]===undefined?platform[name]:world[name];if(typeof service!=='function')throw new Error(`Native renderer surfaces requires ${name}.`);const v=service.call(world,...args);if(v?.then)throw new Error(`Native renderer surfaces requires synchronous ${name}.`);return v;};

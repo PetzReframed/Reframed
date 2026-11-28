@@ -1,3 +1,4 @@
+import {surfaceMapMaterial} from './native-area-surface-map.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
@@ -56,7 +57,9 @@ export function createNativeAlpoEventSound(world,invokeVirtual){
  const scalar=(value,offset)=>{const heap=nativeRuntimeMemoryFor(value);if(heap){const b=heap.bytes(value);return new DataView(b.buffer,b.byteOffset,b.byteLength).getInt32(offset,true);}return value['field'+offset.toString(16)];};
  function areaVirtual(area,table,slot,point){
   if(world.invokeNativeAlpoEventSoundAreaVirtual!==undefined)return call('invokeNativeAlpoEventSoundAreaVirtual',area,table,slot,point);
-  if(slot===0xb8&&(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||table===NATIVE_SPECIAL_AREA_TABLES.transitory))return 3;
+  if(slot===0xb8&&(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||
+     table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.fullscreen||
+     table===NATIVE_SPECIAL_AREA_TABLES.transitory))return 3;
   // The Editor Area's table (Editor.env 100202dc) holds import thunks for both slots: +b4 1001a82e to DownloadArea::GetSurfaceAt
   // 4afc60 and +b8 1001a828 to GetSurfaceAdjAt 4b04e0. An Editor room's SurfaceMap cells stay zero (only its horizon is set,
   // 10003aa3), so a custom playscene answers surface 0, whose DownloadArea default +c2c is 0: adjective 3, no contact sound.
@@ -64,7 +67,8 @@ export function createNativeAlpoEventSound(world,invokeVirtual){
    if(slot===0xb8){const index=areaVirtual(area,area.field0,0xb4,point),value=scalar(area,(0xc2c+Math.imul(index,4))|0);return value===3?0:[1,2,4].includes(value)?1:value===5?2:3;}
    if(slot===0xb4){const map=area.fieldc28,y0=point.field4,x0=point.field0,first=call('getShlGlobals');let x=x0<=scalar(first,0x2ac)?scalar(first,0x2ac):x0;x=x>=scalar(first,0x2b4)?scalar(first,0x2b4):x;let y=y0<=scalar(first,0x2b0)?scalar(first,0x2b0):y0;y=y>=scalar(first,0x2b8)?scalar(first,0x2b8):y;
     if(x===scalar(call('getShlGlobals'),0x2b4))x=(x-1)|0;if(y===scalar(call('getShlGlobals'),0x2b8))y=(y-1)|0;
-    const size=scalar(map,0x14);if(size===0)throw Error('Native Alpo event sound division by zero.');const row=Math.trunc(y/size)|0,width=scalar(map,0x10),column=Math.trunc(x/size)|0,heap=nativeRuntimeMemoryFor(map),data=heap.readPointer(map,8),index=(Math.imul(row,width)+column)|0;return heap.bytes(data,index,1)[0];
+    const size=scalar(map,0x14);if(size===0)throw Error('Native Alpo event sound division by zero.');const heap=nativeRuntimeMemoryFor(map),pixels=heap.bytes(heap.readPointer(map,8));
+    return surfaceMapMaterial(pixels,scalar(map,0x10),size,x,y);
    }
   }
   return call('invokeUnknownNativeAlpoEventSoundAreaVirtual',area,table,slot,point);

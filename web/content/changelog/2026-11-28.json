@@ -6,11 +6,11 @@
     },
     {
       "type": "fix",
-      "message": "On Windows, Activate Screen Saver Now opens the saver over your game. Dismiss it to return to the same session."
+      "message": "Fixed Windows Showcase stopping before the first pet appeared on large monitors. Press Escape to return to your game."
     },
     {
       "type": "tweak",
-      "message": "Download Petz 5 and Oddballz for Windows, macOS or Linux directly from the game chooser."
+      "message": "Each game on the chooser has a Play in browser button and direct downloads for Windows, macOS and Linux."
     }
   ]
 }

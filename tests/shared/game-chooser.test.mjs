@@ -39,6 +39,8 @@ test('each game has a playable tile and three static installer links',()=>{
   }
  }
  assert.equal(tags(html).filter(e=>['button','input','select','form','iframe'].includes(e.tag)).length,0);
+ assert.doesNotMatch(html,/<header\b/);
+ assert.match(html,/<h1 hidden id="chooser-title"/);
  assert.match(html,/<nav aria-labelledby="chooser-title">/);
  assert.doesNotMatch(html,/tabindex/);
 });
@@ -52,7 +54,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
  assert.deepEqual(elements.filter(e=>e.tag==='script').map(e=>e.attributes),[{type:'module',src:'/games/chooser.js'}]);
  const css=read('games/chooser.css');
  assert.doesNotMatch(css,/url\(|@import|https?:/);
- assert.match(css,/a:focus-visible\{outline:3px solid/);assert.match(css,/flex-wrap:wrap/);assert.match(css,/\.tile\{width:clamp\(112px,36vw,160px\)/);assert.match(css,/image-rendering:pixelated/);
+ assert.match(css,/a:focus-visible\s*\{\s*outline:\s*3px solid/);assert.match(css,/image-rendering:\s*pixelated/);
 });
 
 test('a link preview of the chooser is the site\'s: its own title and description, the picture, card and colour of Petz 5\'s',()=>{

@@ -34,7 +34,10 @@ export function createNativePetRestoredAdmission(world){
   const map=area.fieldc28;let x=point.field0;const y=point.field4;void y;
   const first=shell(),left=scalar(first,0x2ac);if(x<=left)x=scalar(first,0x2ac);const right=scalar(first,0x2b4);if(x>=right)x=scalar(first,0x2b4);
   if(x===scalar(shell(),0x2b4))x=(x-1)|0;shell();
-  const h=nativeRuntimeMemoryFor(map);if(!h)fail('shared SurfaceMap');const values=h.readPointer(map,0x18),column=divide(x,scalar(map,0x14));return scalar(values,Math.imul(column,4));
+  const h=nativeRuntimeMemoryFor(map);if(!h)fail('shared SurfaceMap');const values=h.readPointer(map,0x18),column=divide(x,scalar(map,0x14));
+  // Fullscreen coordinates can extend beyond the authored horizon columns.
+  const columns=h.bytes(values).byteLength/4;
+  return scalar(values,Math.imul(Math.min(Math.max(column,0),columns-1),4));
  }
  function child(actor,table,slot,...args){
   if(world.invokeNativePetRestoredAdmissionVirtual!==undefined)return call('invokeNativePetRestoredAdmissionVirtual',actor,table,slot,...args);

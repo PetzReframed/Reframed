@@ -14,7 +14,8 @@ export function createNativeAreaPermissions(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Area permissions require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Area permissions require synchronous ${name}.`);return r;};
  // The Editor Area (Editor.env Area_Editor 202dc) is known: its +b0 thunk 1001a834 is Area::GetAdjRegion 4ad510 and its
  // +ec thunk 1001a7ec is Area::GetHasClimbableWalls 4b2670 (pinned by tests/petz/test_native_editor_media.py).
- const known=t=>isNativeAdoptionAreaTable(t)||isNativeEditorAreaTable(t)||(isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t)))||[0x5b590c,0x5b7b10,0x5b7c54,0x5b5a7c].includes(t?.address);
+ // Screen Saver (5b5d84) and Fullscreen (5b5ec0) inherit both base methods.
+ const known=t=>isNativeAdoptionAreaTable(t)||isNativeEditorAreaTable(t)||(isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t)))||[0x5b590c,0x5b5d84,0x5b5ec0,0x5b7b10,0x5b7c54,0x5b5a7c].includes(t?.address);
  function invoke(area,table,slot,index){
   // Area+ec4b2670..4b2673: base/Crib/Download/Adoption/Family Room/Editor Areas (Editor.env 202dc
   // keeps both exe bodies through its thunks 1001a834/1001a7ec) do not

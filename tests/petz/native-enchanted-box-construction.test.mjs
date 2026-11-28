@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
-import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables,isNativeEnchantedBoxTable,isNativeEnchantedBoxHostTable,isNativeEnchantedBoxBannerTable,allocateNativeEnchantedBox} from '../../web/petz/native-enchanted-box-construction.js';
+import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables,nativeEnchantedBoxLayout,isNativeEnchantedBoxTable,isNativeEnchantedBoxHostTable,isNativeEnchantedBoxBannerTable,allocateNativeEnchantedBox} from '../../web/petz/native-enchanted-box-construction.js';
 import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
 import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},raw=world.allocateNativePetConstruction(0x3cfc);return{heap,world,raw,api:createNativeEnchantedBoxConstruction(world)};}
 test('Enchanted Box owns real ToySprite storage, relocated head, song vector and canonical module tables',()=>{
  const {heap,world,raw,api}=fixture(),allocations=[],allocate=world.allocateNativePetConstruction;world.allocateNativePetConstruction=n=>{allocations.push(n);return allocate(n);};const actor=api.construct(raw,inventory[0]),s=actor.execution,t=nativeEnchantedBoxTables(inventory[0]);
@@ -31,4 +32,13 @@ test('noninitializing Enchanted Box view preserves live native bytes and the ori
 
 test('constructor EH projects each live raw saved receiver without replacing its virtual head',()=>{
  const f=fixture(),otherRaw=f.world.allocateNativePetConstruction(0x3cfc);f.heap.token(otherRaw);const other=f.api.construct(otherRaw,inventory[0]),head=other.execution.field3cf0,allocate=f.world.allocateNativePetConstruction,error={nativeCode:4};let frame,seen=false;f.world.getNativeEnchantedBoxConstructionStackBytes=(_a,n)=>{frame=new Uint8Array(n);return frame;};f.world.allocateNativePetConstruction=n=>{if(n===1){f.heap.writePointer(frame,4,otherRaw);throw error;}return allocate(n);};f.world.destroyNativeEnchantedBoxToyBase=a=>{assert.equal(a,other);seen=true;};assert.throws(()=>f.api.construct(f.raw,inventory[0]),e=>e===error);assert.equal(seen,true);assert.equal(other.execution.field3cf0,head);assert.equal(head.field0,NATIVE_REFERENCE_LINK_BASE_VTABLE);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('Showcase can retire either stock box after the pet drops it',()=>{
+ for(const module of inventory){
+  const {world,api}=fixture(),raw=world.allocateNativePetConstruction(nativeEnchantedBoxLayout(module).size);
+  const actor=api.construct(raw,module),virtual=createNativeToyUpdateVirtuals(world);
+  actor.execution.flag3b68=0;
+  virtual(actor,actor.execution.field0,0x6c,1);
+  assert.equal(actor.execution.flag1c8,1,module.container);
+ }
 });

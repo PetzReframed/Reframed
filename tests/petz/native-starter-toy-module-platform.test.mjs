@@ -24,14 +24,18 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeResourceLibrary,createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
 import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
 import {createNativeDownloadLoading} from '../../web/petz/native-download-loading.js';
+import {createNativeRuntimeModulePlatform} from '../../web/petz/native-runtime-module-platform.js';
 test('original packets parse then acquire and construct all four native actors through the actual loader',async()=>{
  const provider=await createNativeToyResourcesFromPayload({payload}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),error={code:0,parameter:''},world={...heap.hostServices,...provider.hostServices,global66a348:null,global66a34c:0,global66a350:0,getNativeLoadInfoStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>null,updateInitGasGuage(){},getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic:()=>assert.fail('native failure'),nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};
- const factory=createNativeStarterToyFactory(world,heap),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'.\\Resource'});Object.assign(world,platform.hostServices,factory.hostServices);
+ const factory=createNativeStarterToyFactory(world,heap),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'.\\Resource'});Object.assign(world,createNativeRuntimeModulePlatform([platform]).hostServices);
  const libraries=createNativeResourceLibrary(world);world.getRawMemoryLibrary=value=>libraries.clone(value);world.getRawMemoryLibraryHandles=value=>libraries.handles(value);
  const registry=createNativeDownloadRegistry(world,heap),loader=createNativeDownloadLoading(world,heap);
  for(const module of provider.modules.slice(0,4)){
   const path=`\\Resource\\${module.container.replaceAll('/','\\')}`,library=libraries.clone(createBorrowedNativeResourceLibrary([module]));registry.getToyLoadInfo(module,path,library);
   const actor=loader.load(2,path,0);assert.equal(actor.execution.field0.module,module);assert.equal(actor.execution.field4.field10,module);assert.equal(factory.castDownload(actor),actor);assert.equal(actor.execution.field4.field14,null);
+  assert.equal(world.castNativeScreensaverDownloadToy(actor),actor);
+  const auxiliary=world.invokeNativeDownloadExport(module,world.getProcAddress(module,'GetSprite'),{field308:1},actor.execution.field4);
+  assert.equal(world.castNativeScreensaverDownloadToy(auxiliary),null);
  }
  assert.equal(world.global66a34c,4);assert.equal(platform.diagnostics().outstandingModules,4);assert.equal(provider.diagnostics().outstandingLoads,0);
  // These actors and their native Small libraries intentionally remain alive.

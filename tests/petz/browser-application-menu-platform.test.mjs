@@ -25,6 +25,19 @@ test('Petz screen saver Settings commits only on OK and keeps mode-specific cont
  assert.deepEqual(assigned,['/__desktop/close','/__desktop/close']);
 });
 
+test('a Showcase crash report can be copied before Escape dismisses the saver',async()=>{
+ const storage=new Map([['petz-native.application.v1:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00',
+  JSON.stringify({values:[{name:'SSV NUM ADOPTED',type:3,bytes:[1]}]})]]);
+ const listeners=new Map(),assigned=[];
+ const view={localStorage:{getItem:key=>storage.get(key)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},location:{search:'?screensaver=1',assign:path=>assigned.push(path)},addEventListener:(name,fn)=>listeners.set(name,fn)};
+ const doc={querySelector:selector=>{assert.equal(selector,'dialog.petz-crash-dialog[open]');return {};}};
+ assert.equal(await startDesktopScreenSaver(view,doc),'showcase');
+ for(const type of ['pointerdown','pointermove','wheel','keydown'])listeners.get(type)({type,key:type==='keydown'?'Enter':undefined});
+ assert.deepEqual(assigned,[]);
+ listeners.get('keydown')({type:'keydown',key:'Escape',preventDefault(){},stopImmediatePropagation(){}});
+ assert.deepEqual(assigned,['/__desktop/close']);
+});
+
 test('Petz screen saver reads eligible count from the game checkpoint and retains separate settings',()=>{
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,v)=>values.set(key,v),removeItem:key=>values.delete(key)};
  const key='petz-native.application.v1:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00';

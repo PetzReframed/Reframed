@@ -45,9 +45,11 @@ function settingsDialog(view,doc,settings){
  doc.body.replaceChildren(form);mode.focus();
 }
 
-function dismissOnInput(view){
+function dismissOnInput(view,doc){
  let first,closing=false;
  function dismiss(event){
+  // Keep the report available for copying and downloading. Escape still returns to Petz.
+  if(event.key!=='Escape'&&doc.querySelector('dialog.petz-crash-dialog[open]'))return;
   if(event.type==='pointermove'){
    first??=[event.screenX,event.screenY];
    if(Math.abs(event.screenX-first[0])+Math.abs(event.screenY-first[1])<=4)return;
@@ -131,7 +133,7 @@ export async function startDesktopScreenSaver(view,doc){
  if(query.get('screensaver')==='settings'){settingsDialog(view,doc,settings);return 'handled';}
  const mode=selectedMode(settings,Math.random),presentation=screenSaverPresentation({...settings,mode});
  const notice=mode===0&&settings.adopted===0&&(nativeOptions(view.localStorage).get('SSV SHOWCASE MSG')??1)!==0;
- if(!notice)dismissOnInput(view);
+ if(!notice)dismissOnInput(view,doc);
  if(presentation==='slides')await slides(view,doc,settings.delay);
  if(notice)fallbackNotice(view,doc);
  return presentation;

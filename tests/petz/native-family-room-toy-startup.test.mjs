@@ -9,8 +9,9 @@ import {createNativeDownloadRegistry} from '../../web/petz/native-download-regis
 import {createNativeDownloadLoading} from '../../web/petz/native-download-loading.js';
 import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
 import {createNativeAdoptionStarterToyInitialization} from '../../web/petz/native-adoption-starter-toy-initialization.js';
+import {createNativeRuntimeModulePlatform} from '../../web/petz/native-runtime-module-platform.js';
 
-test('original Family Room Pillow pair, Post and Brush complete descriptor loading and full InitToy',context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell})=>{
+test('original Family Room pillows, post and brush initialize and Showcase loads the Gray Dog Food Bowl',context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell})=>{
  const toys=await createNativeFamilyRoomToyResourcesFromPayload({payload:loadNativeFamilyRoomToyPacket(),moduleRegistry:provider.moduleRegistry});
  // The shared registry is already routed alongside the actual EXE resources.
  world.global66a348=null;world.global66a34c=0;world.global66a350=0;
@@ -31,4 +32,12 @@ test('original Family Room Pillow pair, Post and Brush complete descriptor loadi
   assert.equal(toys.diagnostics().outstandingLoads,0);
  }
  assert.equal(world.global66a810.field50,originalCount+4);assert.equal(heap.stackDiagnostics().frames,0);
+ // The Showcase's random BringProp action reached this exact LoadInfo entry.
+ Object.assign(world,createNativeRuntimeModulePlatform([platform]).hostServices);
+ const bowl=toys.modules.find(module=>module.container==='Toyz/Gray Dog Food Bowl.toy');
+ const path='\\Resource\\Toyz\\Gray Dog Food Bowl.toy';
+ registry.getToyLoadInfo(bowl,path,libraries.clone(createBorrowedNativeResourceLibrary([bowl])));
+ const actor=loader.load(2,path,0);
+ assert.equal(actor.execution.field3692,10013);
+ assert.equal(world.castNativeScreensaverDownloadToy(actor),actor);
 }));

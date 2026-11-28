@@ -5,6 +5,7 @@ import {createNativeWorldBackdrop} from './native-world-backdrop.js';
 import {createNativeApplicationSceneWindow} from './native-application-scene-window.js';
 import {createNativeApplicationSplashDialog} from './native-application-splash-dialog.js';
 import {createNativeWorldCursor} from './native-world-cursor.js';
+import {resizeFullscreenStage} from './native-world-renderer-surfaces.js';
 
 // Standalone desktop showcase. The launcher owns the full-screen window and its
 // input/exit lifecycle. The existing game canvas owns the stage's display surface.
@@ -24,6 +25,7 @@ export function invokeNativeScreenSaverArea(world,area,slot,...args){
    if(world.resetNativeAlpoInputCursor)world.resetNativeAlpoInputCursor(world.global663238,-100,1);
    else createNativeWorldCursor(world).resetInput(world.global663238,-100,1);
    createNativeAreaRegistration(world).assign(area.fieldae8,world.global66a840);
+   resizeFullscreenStage(world,true,'showcase');
    if(world.enterNativeArea4aefd0)world.enterNativeArea4aefd0(area);
    else activation().enter(area);
    shell().flag2b=1;
@@ -43,6 +45,7 @@ export function invokeNativeScreenSaverArea(world,area,slot,...args){
    shell().flag2b=0;
    if(world.exitNativeArea4af3c0)world.exitNativeArea4af3c0(area);
    else activation().exit(area);
+   resizeFullscreenStage(world,false,'showcase');
    area.fieldb20=shell().field368;
    area.flagb24=1;
    return;
@@ -54,11 +57,8 @@ export function invokeNativeScreenSaverArea(world,area,slot,...args){
   case 0x9c:return createNativeWorldBackdrop(world).clear(world.global668e30); // 4ae1b0, +fc returns zero
   case 0x48:case 0x50:{
    const [width,height]=args;
-   width.field0=560;height.field0=440;
-   if(slot===0x48){
-    width.field0=Math.min(width.field0,shell().field2a4-shell().field29c);
-    height.field0=Math.min(height.field0,shell().field2a8-shell().field2a0);
-   }
+   width.field0=slot===0x48?shell().field2a4-shell().field29c:560;
+   height.field0=slot===0x48?shell().field2a8-shell().field2a0:440;
    return;
   }
   default:throw Error('Unknown Screen Saver Area slot +'+slot.toString(16));

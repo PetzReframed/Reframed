@@ -14,3 +14,27 @@ test('discard null and adjective100 gates perform no drop or removal',()=>{const
 
 test('action initialization resets before action publication and detaches actual reference before state25',()=>{const f=fixture();Object.assign(f.actor,{kind:'pet',id:1,guidHex:'0'.repeat(32)});const ref=f.actor.execution.field4b20;ref.field0={address:0x5b57ec};ref.field4=ref;ref.field8=ref;ref.fieldc=null;f.actor.execution.field4b30=9;const trace=[];f.world.invokeNativeScreensaverSpriteVirtual=(a,t,s,...args)=>{trace.push(s);assert.equal(s,0x84);assert.deepEqual(args,[0,5]);assert.equal(a.execution.field4b30,9);};f.world.petStateMachineNewState=(a,state)=>{trace.push(state);assert.equal(a.execution.field4b30,78);assert.equal(ref.fieldc,null);assert.equal(a.execution.field4b2c,null);};f.api.invoke(f.actor,f.actor.execution.field0,0x678,78,0);assert.deepEqual(trace,[0x84,25]);assert.equal(new DataView(f.heap.bytes(f.actor,0x4b30,4).buffer,f.heap.bytes(f.actor,0x4b30,4).byteOffset,4).getInt32(0,true),78);});
 test('reset failure leaves action and reference untouched',()=>{const f=fixture();f.actor.execution.field4b30=9;const ref=f.actor.execution.field4b20;ref.field4=ref;ref.field8=ref;ref.fieldc=null;const error={nativeCode:3};f.world.invokeNativeScreensaverSpriteVirtual=()=>{throw error;};assert.throws(()=>f.api.initializeAction(f.actor,78,0),e=>e===error);assert.equal(f.actor.execution.field4b30,9);assert.equal(ref.field4,ref);});
+
+test('an accepted Showcase toy is attached to the selected mouth ball with the original pickup options',()=>{
+ const f=fixture(),toy=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');
+ const loadInfo=f.world.allocateNativePetConstruction(0x430);
+ f.heap.bytes(loadInfo,0x202,260).set(new TextEncoder().encode('Bone.toy\0'));
+ f.world.global66a348=loadInfo;f.world.global66a34c=1;f.world.nextRandom=()=>0;
+ f.world.loadNativeHostToyDownload=()=>toy;f.world.castNativeScreensaverDownloadToy=value=>value;
+ f.world.global66a810={field4:{fieldc:null}};
+ toy.execution.field3b58.fieldc=null;
+ const calls=[];
+ f.world.invokeNativeScreensaverSpriteVirtual=(receiver,table,slot,...args)=>{
+  if(receiver===toy){
+   if(slot===0x18c)return args[0]===0?6:0;
+   if(slot===0x274)calls.push([receiver,slot,...args]);
+   return 0;
+  }
+  assert.equal(receiver,f.actor);
+  if(slot===0x10)return 1;
+  calls.push([receiver,slot,...args]);
+  if(slot===0xe8)return 17;
+ };
+ assert.equal(f.api.acquire(f.actor),toy);
+ assert.deepEqual(calls,[[f.actor,0xe8,3],[f.actor,0x394,toy,17,0,-1,0,1,0],[toy,0x274,f.actor]]);
+});
