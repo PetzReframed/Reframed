@@ -37,7 +37,7 @@ export function createBrowserWindowPlatform(memory){
  // A window bound with shownTop is drawn no higher than that row of the workspace, which the page shows from
  // there down (browser-game-area.js); its rectangle, the one the game reads, is unchanged.
  function render(w){
-  const r=current(w),s=w.element.style;s.position='absolute';s.left=`${r.left}px`;s.top=`${Math.max(r.top,w.shownTop)}px`;s.width=`${r.right-r.left}px`;s.height=`${r.bottom-r.top}px`;
+  const r=current(w),s=w.element.style;s.position='absolute';s.left=`${r.left}px`;s.top=`${w.desktopBounds?r.top:Math.max(r.top,w.shownTop)}px`;s.width=`${r.right-r.left}px`;s.height=`${r.bottom-r.top}px`;
   s.display=w.visible&&w.showCmd!==2?w.display:'none';w.element.setAttribute?.('aria-hidden',w.visible&&w.showCmd!==2?'false':'true');
  }
  function bindWindow(hwnd,{element,rect,viewport,repaint,visible=true,showCmd=1,maximizeRectangle,resized,positionChanged,clientInsets=()=>({left:0,top:0,right:0,bottom:0}),shownTop=-Infinity}={}){

@@ -219,8 +219,8 @@ export function createNativeSceneMembership(world) {
   function sceneNotification(scene, offset, actor, paintBase=false) {
     if (world?.notifyNativeSceneMembership !== undefined) return call("notifyNativeSceneMembership", scene, offset, actor);
     if (scene.field0?.address === 0x5b6930) return; // 4ad580 RET4
-    // Desktop (Area_Transitory) inherits the Area add/remove callbacks.
-    if ([0x5b590c, 0x5b7b10, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||(isNativeNurseryAreaTable(scene.field0)||isNativeSceneAreaTable(scene.field0))) || isNativeEditorAreaTable(scene.field0)) {
+    // Screen Saver, Fullscreen and Desktop inherit the Area add/remove callbacks.
+    if ([0x5b590c, 0x5b5d84, 0x5b5ec0, 0x5b7b10, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||(isNativeNurseryAreaTable(scene.field0)||isNativeSceneAreaTable(scene.field0))) || isNativeEditorAreaTable(scene.field0)) {
       if (offset === 0x28) return; // Area/Crib4ad580 RET4
       if (offset === 0x2c) {
         const current = object(world?.global66a810, "canonical global66a810").field4.fieldc;

@@ -1,7 +1,7 @@
 """The game chooser, Petz 5 from the chooser and the Oddballz page, in a browser at a desktop and a phone size.
 
-Chooser on (PETZ_GAME_CHOOSER=true, given to the server here): /games/ shows two tiles (cream rounded squares on dark
-teal, each with its game's icon and name), inside the window without sideways scrolling, isolated like the game page
+Chooser on (PETZ_GAME_CHOOSER=true, given to the server here): /games/ shows two game cards, side by side on desktop
+and stacked on a phone, without sideways scrolling. The chooser is isolated like the game page
 and without a console error. The keyboard reaches both tiles and opens one; on the phone they are tapped. The
 Oddballz tile opens /oddballz/: the page shows no development status, writes its version record to
 its own database (read back here from the browser's IndexedDB), and its link goes back to the chooser. With the
@@ -18,6 +18,7 @@ Oddballz reset removes Oddballz's and leaves Petz 5's.
 Chooser off (PETZ_GAME_CHOOSER=false): / redirects to /petz/, where Petz 5 starts and plays; /games/, /oddballz/ and
 the chooser's files are not served. /petz5/ is not an address in either state.
 
+--chooser-only checks both card layouts, links and navigation without starting either game.
 --runtime main pins Petz 5's main-thread runtime; --server production puts the production handler (deploy/server.py:
 its route filter and caching) in front of the same pages; --out DIR keeps screenshots of the chooser, the Oddballz
 page (oddballz-<size>.png) and the playpen alone (playpen-<size>.png).
@@ -47,8 +48,8 @@ CHOOSER = """()=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.ro
  return{title:document.title,lang:document.documentElement.lang,isolated:crossOriginIsolated,heading:document.querySelector('h1').textContent,background:getComputedStyle(document.body).backgroundColor,
   view:[innerWidth,innerHeight],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],
   tiles:[...document.querySelectorAll('a[data-game]')].map(a=>{const tile=a.querySelector('.tile'),img=a.querySelector('img'),style=getComputedStyle(tile);
-   return{game:a.dataset.game,href:a.getAttribute('href'),name:a.querySelector('.name').textContent,link:box(a),tile:box(tile),icon:box(img),picture:[img.naturalWidth,img.naturalHeight,img.complete],
-    background:style.backgroundColor,radius:parseFloat(style.borderTopLeftRadius),shadow:style.boxShadow!=='none',rendering:getComputedStyle(img).imageRendering};})};}"""
+   return{game:a.dataset.game,href:a.getAttribute('href'),name:a.querySelector('.name').textContent,link:box(a),card:box(a.closest('li')),tile:box(tile),icon:box(img),picture:[img.naturalWidth,img.naturalHeight,img.complete],
+    background:style.backgroundColor,rendering:getComputedStyle(img).imageRendering};})};}"""
 FOCUS = "()=>{const a=document.activeElement;return{href:a?.getAttribute('href'),ring:a?getComputedStyle(a).outlineStyle+' '+getComputedStyle(a).outlineWidth:null};}"
 # The Oddballz page before its start button is pressed: no title area (no header strip, name or status line), the mark
 # on the game window that its version record is kept (a failure of the saved data leaves its key instead), the way back
@@ -122,43 +123,55 @@ def playing(context, origin, runtime):
                   'isolated': page.evaluate('()=>crossOriginIsolated'), 'chooserTiles': page.locator('a[data-game]').count()}
 
 
-def chooser_on(browser, origin, runtime, size, out, folder):
+def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
     touch = size == 'phone'
     context = browser.new_context(**SIZES[size])
     try:
         page, problems = watched(context)
+        if chooser_only:
+            # Navigate to each real landing document, leaving its game runtime unloaded.
+            for game in ('petz', 'oddballz'):
+                page.route(f'**/{game}/app.js*', lambda route: route.fulfill(content_type='text/javascript',body=''))
         response = page.goto(origin + '/games/'); page.wait_for_function("()=>document.querySelectorAll('a[data-game] img').length===2&&[...document.images].every(i=>i.complete)")
         headers = response.headers
         assert (headers['cross-origin-opener-policy'], headers['cross-origin-embedder-policy']) == ('same-origin', 'require-corp'), headers
         assert "script-src 'self' 'wasm-unsafe-eval'; style-src 'self'" in headers['content-security-policy'], headers
-        look = page.evaluate(CHOOSER); width, height = look['view']
+        look = page.evaluate(CHOOSER); width = look['view'][0]
         assert look['title'] == 'Reframed' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
-        assert look['background'] == 'rgb(12, 74, 77)', look
         assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz 5'), ('oddballz', '/oddballz/', 'Oddballz')], look
-        assert look['scroll'][0] <= width and look['scroll'][1] <= height, look  # nothing to scroll to, either way
+        assert look['scroll'][0] == width, look
+        assert look['tiles'][0]['background'] != look['tiles'][1]['background'], look
         for t in look['tiles']:
             x, y, w, h = t['tile']
-            assert abs(w - h) <= 1 and 112 <= w <= 160 and t['background'] == 'rgb(247, 245, 239)' and t['radius'] >= 20 and t['shadow'], t
+            cx, cy, cw, ch = t['card']
+            assert 0 <= cx and cx + cw <= width and 0 <= cy and cy + ch <= look['scroll'][1], t
+            assert w > h and abs(cw - w) <= 2, t
             assert t['picture'] == [192, 192, True] and t['rendering'] == 'pixelated', t
             ix, iy, iw, ih = t['icon']
             assert abs((ix + iw / 2) - (x + w / 2)) <= 1 and abs((iy + ih / 2) - (y + h / 2)) <= 1 and abs(iw - ih) <= 1, t  # the icon in the tile's middle
             lx, ly, lw, lh = t['link']
-            assert 0 <= lx and lx + lw <= width and 0 <= ly and ly + lh <= height and lw >= 44 and lh >= 44, t
+            assert 0 <= lx and lx + lw <= width and 0 <= ly and ly + lh <= look['scroll'][1] and lw >= 44 and lh >= 44, t
         release = f'https://github.com/{REPOSITORY}/releases/latest/download/'
         hrefs = []
         for i, tile in enumerate(look['tiles']):
             card = page.locator('nav li').nth(i)
+            play = card.get_by_role('link', name=f"{tile['name']} Play in browser", exact=True)
+            assert play.is_visible() and play.get_attribute('href') == tile['href'], tile
             hrefs.append(tile['href'])
             for platform, file in zip(('Windows', 'macOS', 'Linux'), ASSETS[i * 3:i * 3 + 3], strict=True):
                 link = card.get_by_role('link', name=f"Download {tile['name']} {platform}", exact=True)
                 assert link.is_visible() and link.get_attribute('href') == release + file, file
                 box = link.bounding_box()
                 assert box and box['y'] >= tile['link'][1] + tile['link'][3] - 1, (tile, box)
+                assert box['height'] >= 44 and 0 <= box['x'] and box['x'] + box['width'] <= width, box
                 hrefs.append(release + file)
         assert page.locator('nav a').count() == len(hrefs)
-        first, second = (t['link'] for t in look['tiles'])
-        assert first[0] + first[2] <= second[0] and first[1] == second[1], look
-        if out: page.screenshot(path=str(out / f'chooser-{size}.png'))
+        first, second = (t['card'] for t in look['tiles'])
+        if touch:
+            assert first[1] + first[3] < second[1] and first[0] == second[0] and first[2] == second[2], look
+        else:
+            assert first[0] + first[2] < second[0] and first[1] == second[1] and abs(first[2] - second[2]) <= 1, look
+        if out: page.screenshot(path=str(out / f'chooser-{size}.png'), full_page=True)
         tiles = page.locator('a[data-game]')
         result = {'chooser': look}
         if not touch:
@@ -177,6 +190,17 @@ def chooser_on(browser, origin, runtime, size, out, folder):
             with page.expect_navigation(): tiles.nth(1).tap()
         # The Oddballz page.
         assert page.url == origin + '/oddballz/', page.url
+        linked, more = watched(context); linked.goto(origin + '/games/?runtime=main&assets=all')
+        linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')==='/petz/?runtime=main&assets=all'")
+        assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/']
+        assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS]
+        linked.close(); assert not more, more
+        if chooser_only:
+            page.go_back()
+            with page.expect_navigation(): tiles.first.tap() if touch else tiles.first.click()
+            assert page.url == origin + '/petz/' and page.title() == 'Petz 5 Reframed', page.url
+            assert not problems, problems
+            return result
         assert page.evaluate("""async()=>{const wave=await import('/oddballz/sound-wave.js'),shelf=await import('/oddballz/shelf-sound.js');
           return typeof wave.createOddballzWaveDevice==='function' && typeof shelf.loadOddballzShelfWaves==='function';}""")
         page.wait_for_function(READY)
@@ -226,11 +250,6 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         with page.expect_navigation(): tiles.nth(0).tap() if touch else tiles.nth(0).click()
         assert page.url == origin + '/petz/' and page.title() == 'Petz 5 Reframed', (page.url, page.title())
         page.close()
-        linked, more = watched(context); linked.goto(origin + '/games/?runtime=main&assets=all')
-        linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')==='/petz/?runtime=main&assets=all'")
-        assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/']
-        assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS]
-        linked.close(); assert not more, more
         game, played = playing(context, origin, runtime)
         assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0, played
         gone = game.evaluate("async()=>{const out={};for(const path of ['/petz5/','/chooser.js','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
@@ -304,6 +323,7 @@ def chooser_off(browser, origin, runtime, size):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--chooser-only', action='store_true', help='check both chooser layouts and links without starting a game')
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--server', choices=['development', 'production'], default='development')
     parser.add_argument('--out', type=Path, help='a folder for screenshots of the chooser and the Oddballz page')
@@ -311,22 +331,26 @@ def main():
     if args.out: args.out.mkdir(parents=True, exist_ok=True)
     # The Oddballz bundle, written from the asset tree into a folder of this run; the off server is given it too.
     scratch = tempfile.TemporaryDirectory(); folder = Path(scratch.name) / 'bundle'
-    if HAS_TREE: bundle(TREE_ROOT, folder)
-    on, off, bare = (serve(chooser, args.server == 'production', root) for chooser, root in ((True, folder), (False, folder), (True, Path(scratch.name) / 'none')))
+    if HAS_TREE and not args.chooser_only: bundle(TREE_ROOT, folder)
+    targets = [(True, folder)]
+    if not args.chooser_only: targets.extend([(False, folder), (True, Path(scratch.name) / 'none')])
+    servers = [serve(chooser, args.server == 'production', root) for chooser, root in targets]
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
                 result = {'runtime': args.runtime, 'server': args.server, 'on': {}, 'off': {}}
                 for size in SIZES:
-                    result['on'][size] = chooser_on(browser, f'http://127.0.0.1:{on.server_port}', args.runtime, size, args.out, folder)
-                    result['off'][size] = chooser_off(browser, f'http://127.0.0.1:{off.server_port}', args.runtime, size)
-                result['noBundle'] = no_bundle(browser, f'http://127.0.0.1:{bare.server_port}')
+                    result['on'][size] = chooser_on(browser, f'http://127.0.0.1:{servers[0].server_port}', args.runtime, size, args.out, folder, args.chooser_only)
+                    if not args.chooser_only:
+                        result['off'][size] = chooser_off(browser, f'http://127.0.0.1:{servers[1].server_port}', args.runtime, size)
+                if not args.chooser_only:
+                    result['noBundle'] = no_bundle(browser, f'http://127.0.0.1:{servers[2].server_port}')
                 print(json.dumps(result), flush=True)
             finally:
                 browser.close()
     finally:
-        for server in (on, off, bare): server.shutdown(); server.server_close()
+        for server in servers: server.shutdown(); server.server_close()
         scratch.cleanup()
 
 

@@ -81,3 +81,13 @@ test('bounce query samples original column stride and all eight material cases',
  assert.equal(f.api.bounceAt(f.map,{field0:999,field4:999},60),0.6);
  assert.equal(f.api.bounceAt(f.map,{field0:-99,field4:-99},60),0.3);
 });
+
+test('a client wider and taller than the authored map samples its edge material and horizon',()=>{
+ const f=physicsMap([1,2,3,4,5,6,7,8],[15,37,22,49]);
+ f.world.getShlGlobals=()=>({field2ac:{left:0,top:0,right:2560,bottom:1440}});
+ assert.equal(f.api.lowestHorizon(f.map,20,1280),49);
+ assert.equal(f.api.lowestHorizon(f.map,1280,2559),49);
+ // Column 4 would wrap into material 5 on the next row. The last cell on row 0 is material 4.
+ assert.equal(f.api.bounceAt(f.map,{field0:40,field4:0},100),0);
+ assert.equal(f.api.bounceAt(f.map,{field0:1280,field4:720},100),1);
+});

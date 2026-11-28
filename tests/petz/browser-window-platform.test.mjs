@@ -115,6 +115,9 @@ test('a window bound with shownTop is drawn no higher than that row while the ga
  platform.bindWindow(hwnd,{element,rect:{left:40,top:0,right:340,bottom:200},viewport,repaint:()=>{},shownTop:26});assert.equal(element.style.top,'26px');assert.equal(element.style.height,'200px');
  const out=heap.registerStaticStorage(new Uint8Array(16));host.getWindowRect(hwnd,out);assert.deepEqual(Array.from(new Int32Array(out.buffer,out.byteOffset,4)),[40,0,340,200]);
  host.setWindowPos(hwnd,0,40,100,0,0,0x15);assert.equal(element.style.top,'100px');host.setWindowPos(hwnd,0,40,-30,0,0,0x15);assert.equal(element.style.top,'26px');
+ platform.setDesktopBounds(hwnd,{left:0,top:0,right:2560,bottom:1440});
+ assert.deepEqual([element.style.left,element.style.top,element.style.width,element.style.height],['0px','0px','2560px','1440px']);
+ platform.setDesktopBounds(hwnd,null);assert.equal(element.style.top,'26px');
  const other={},plain={style:{}};platform.bindWindow(other,{element:plain,rect:{left:0,top:0,right:10,bottom:10},viewport,repaint:()=>{}});assert.equal(plain.style.top,'0px');
 });
 

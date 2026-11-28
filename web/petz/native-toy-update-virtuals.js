@@ -165,6 +165,7 @@ export function createNativeToyUpdateVirtuals(world){
    if(slot===0x2b8){const n=call('nextRandom');return ((n>>2)%100)<args[0]?1:0;} //percentChance 420b90
   }
   if(isNativeEnchantedBoxTable(table)){
+   if(slot===0x6c)return createNativeActorRemoval(world).removeAlpo(actor,...args); // Both box modules import AlpoSprite::SetDeleted 4a85e0.
    if(slot===0x274)return; //both boxes' own +274 (10002300/10002860) is ret 4
    if(slot===0x2a8)return createNativeAlpoEventSound(world,virtual).handle(actor,...args); //Enchanted Box imports PlayFoleySound 4a8ce0 (ordinal 5666)
    if(slot===0x2ac)return createNativeAlpoEventSound(world,virtual).surface(actor); //and PlaySurfaceContactSound 4a9320 (ordinal 5678)

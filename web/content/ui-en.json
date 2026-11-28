@@ -1772,6 +1772,7 @@
   "customBreeds.refused.palette-format": "A palette file must be an uncompressed 256-colour (8-bit) Windows bitmap.",
   "customBreeds.refused.palette-colours": "A palette file must carry all 256 colours.",
   "chooser.download": "Download",
+  "chooser.play": "Play in browser",
   "chooser.title": "Choose a game",
   "chooser.game.petz5": "Petz 5",
   "chooser.game.oddballz": "Oddballz",

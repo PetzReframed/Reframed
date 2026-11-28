@@ -183,3 +183,8 @@ body.game-window{background:#202020;color:#222}
 @media (max-width:1055.98px) and (any-pointer:coarse) and (orientation:landscape){#bootstrap-status{left:calc(8px + min(512px,(100vw - 172px) / 2,(100vh - 16px) * 0.6900));top:calc(8px + min(371px,(100vw - 172px) * 0.3623,(100vh - 16px) / 2))}}
 /* Port: the start-up Intro pages minimize the main window, as the original does; its taskbar-style restore button (window.restore_minimized) is not shown while an Intro page is open. */
 body:has([role=dialog]:is([data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"])) [data-native-taskbar-button]{display:none!important}
+
+/* Showcase has its own full-screen window. The regular game keeps its toolbar settings. */
+[data-petz-showcase] :is([data-desktop-caption],[data-desktop-menu],[data-game-controls],[data-touch-bar],[data-rate-overlay],[data-petz-menu-toggle]){display:none!important}
+[data-petz-showcase] [data-petz-main-window]{border:0!important;background:black!important}
+[data-petz-showcase] [data-desktop-client]{top:0!important}

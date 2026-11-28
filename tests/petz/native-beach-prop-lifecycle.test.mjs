@@ -70,11 +70,12 @@ test('authored Beach entry loads its temporary props and starts a fresh wave on 
   manager.field34 = [{fieldc: area}, {fieldc: crib}];
   manager.field38 = 2;
 
-  // A flat, four-column horizon lets the normal Beach entry calculate its fill rectangle.
+  // Four 256-pixel columns cover the authored room even when the saver client is wider.
   const map = heap.registerStaticStorage(new Uint8Array(32));
   const horizon = heap.registerStaticStorage(new Uint8Array(16));
   const height = new DataView(horizon.buffer);
-  for (let column = 0; column < 4; column++) height.setInt32(column * 4, 310, true);
+  for (let column = 0; column < 4; column++) height.setInt32(column * 4, 310 + column, true);
+  new DataView(map.buffer).setInt32(0x10, 4, true);
   new DataView(map.buffer).setInt32(0x14, 256, true);
   heap.writePointer(map, 0x18, horizon);
   area.fieldc28 = map;
@@ -122,7 +123,12 @@ test('authored Beach entry loads its temporary props and starts a fresh wave on 
     return actors;
   }
 
-  const first = visit(), second = visit();
+  const first = visit();
+  shell.field2ac.right = 2560;
+  shell.field2ac.bottom = 1440;
+  const second = visit();
+  assert.equal(dispatcher.invoke(area, area.field0, 0xbc, {field0: 1280, field4: 720}), 313);
+  assert.equal(dispatcher.invoke(area, area.field0, 0xbc, {field0: 512, field4: 720}), 312);
   assert.ok(second.every(actor => !first.includes(actor)));
   assert.deepEqual(toyRequests, ['\\Resource\\Toyz\\Beach Ball.toy', '\\Resource\\Toyz\\Fish Bone.toy']);
   assert.deepEqual(loaded, [...resources.keys(), ...resources.keys()]);

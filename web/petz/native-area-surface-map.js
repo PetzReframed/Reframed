@@ -5,6 +5,14 @@ import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
 export const NATIVE_AREA_SURFACE_MAP_TABLE=Object.freeze({address:0x5bc124});
 
+// Extended display coordinates sample the closest cell in the original room artwork.
+export function surfaceMapMaterial(pixels,columns,cellSize,x,y){
+ const rows=Math.trunc(pixels.length/columns);
+ const column=Math.min(Math.max(Math.trunc(x/cellSize),0),columns-1);
+ const row=Math.min(Math.max(Math.trunc(y/cellSize),0),rows-1);
+ return new DataView(pixels.buffer,pixels.byteOffset,pixels.byteLength).getUint8(row*columns+column);
+}
+
 //SurfaceMap4eaff0 binary constructor, XMemory fread4914c0 and4eae90 deletion.
 //Header order: field14, widthfieldc, heightfield10 (signed DWORDs), then
 //width*height bytes, then two height-DWORD arrays. No image format is inferred.
@@ -61,7 +69,8 @@ export function createNativeAreaSurfaceMap(world){
   const s=storage(value),r=call('getShlGlobals').field2ac;
   const clamp=x=>Math.min(Math.max(x|0,r.field0??r.left),(r.field8??r.right)-1);
   const divisor=s.field14;if(divisor===0)fail('nonzero native signed DIV divisor');
-  const first=Math.trunc(clamp(left)/divisor),last=Math.trunc(clamp(right)/divisor),rows=view(s.field18);let result=-1;
+  const column=x=>Math.max(0,Math.min(Math.trunc(clamp(x)/divisor),s.field10-1));
+  const first=column(left),last=column(right),rows=view(s.field18);let result=-1;
   for(let i=first;i<=last;i++)result=Math.max(result,rows.getInt32(i*4,true));
   return result;
  }
@@ -78,8 +87,7 @@ export function createNativeAreaSurfaceMap(world){
   let x=Math.min(Math.max(point.field0,left),right),y=Math.min(Math.max(point.field4,top),bottom);
   if(x===right)x--;if(y===bottom)y--;
   const divisor=s.field14;if(divisor===0)fail('nonzero native signed DIV divisor');
-  const index=(Math.imul(Math.trunc(y/divisor),s.field10)+Math.trunc(x/divisor))|0;
-  const material=view(s.field8).getUint8(index);
+  const material=surfaceMapMaterial(bytes(s.field8),s.field10,divisor,x,y);
   if(material===1||material===2||material===5)return amount*0.005;
   if(material===3||material===8)return amount*0.01;
   return 0;
