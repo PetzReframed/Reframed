@@ -6,7 +6,7 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 
 | Page | Contents |
 | --- | --- |
-| [Backup and restore](backup-and-restore.md) | Backup contents, how the game restores them and when it reminds players to save a backup. |
+| [Backup and restore](backup-and-restore.md) | Backup contents, how the game restores them, the choice of making files for an original game instead, and when it reminds players to save a backup. |
 | [File > Local Files](local-files.md) | Files players import and files the game saves. |
 | [The Music Box Jukebox](music-box-jukebox.md) | Playback controls, track selection and limits of the Music Box Jukebox. |
 | [The page around the game and its windows](page-and-windows.md) | The browser page, shared window controls and how the port draws game dialogs. |

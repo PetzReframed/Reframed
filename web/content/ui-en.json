@@ -328,11 +328,13 @@
   "transfer.file": "Backup ZIP ",
   "transfer.restoreReload": "Restore and reload",
   "exportTarget.label": "Make files for:",
+  "exportTarget.reframed": "Reframed",
   "exportTarget.petz5": "Petz 5",
   "exportTarget.petz4": "Petz 4",
   "exportTarget.force": "Ignore errors",
   "exportTarget.force.title": "Download a file for Petz 4 even when this game would refuse to make one. Petz 4 may not read such a file as this game does.",
-  "exportTarget.note.petz4": "This download is a set of files for Petz 4, not a backup: your pets written the way Petz 4 writes them, your BMP photos and your songs, in the folders of the Petz 4 folder. This game cannot restore it, so keep a Petz 5 backup too. The pet files have not been tried in Petz 4 itself yet.",
+  "exportTarget.note.petz5": "This download is a set of files for the original Petz 5, not a backup: your pets, your photos as BMP pictures, your playscenes, your songs, Case skins and breeds, and the sounds you added to the Playscene Editor, in the folders of the Petz 5 folder. This game cannot restore it, so keep a Reframed backup too. The files have not been tried in the original Petz 5 itself yet.",
+  "exportTarget.note.petz4": "This download is a set of files for Petz 4, not a backup: your pets written the way Petz 4 writes them, your BMP photos and your songs, in the folders of the Petz 4 folder. This game cannot restore it, so keep a Reframed backup too. The pet files have not been tried in Petz 4 itself yet.",
   "exportTarget.ready": "Your files for Petz 4 are ready: {items}.",
   "exportTarget.none": "Nothing here can be given to Petz 4.",
   "exportTarget.complete": "Made files for Petz 4: {items}. This is not a backup.",
@@ -384,6 +386,41 @@
   },
   "exportTarget.left.settings": "Game settings, room contents and Case toys: Petz 4 keeps its own.",
   "exportTarget.left.mods": "The mod pack selection: Petz 4 has no mod packs.",
+  "exportTarget.petz5.ready": "Your files for the original Petz 5 are ready: {items}.",
+  "exportTarget.petz5.none": "Nothing here can be given to the original Petz 5.",
+  "exportTarget.petz5.complete": "Made files for the original Petz 5: {items}. This is not a backup.",
+  "exportTarget.petz5.files": {
+    "one": "{count} other file",
+    "other": "{count} other files"
+  },
+  "exportTarget.petz5.left.pet": "{name}: {reason}",
+  "exportTarget.petz5.pet.hosted": "it is a pig or a bunny, which only this game lets you adopt.",
+  "exportTarget.petz5.left.photos": {
+    "one": "{count} photo that could not be read.",
+    "other": "{count} photos that could not be read."
+  },
+  "exportTarget.petz5.left.breeds": {
+    "one": "{count} breed file made from a Petz 4 breed: its program is Petz 4's, which the original Petz 5 cannot load.",
+    "other": "{count} breed files made from Petz 4 breeds: their programs are Petz 4's, which the original Petz 5 cannot load."
+  },
+  "exportTarget.petz5.left.palettes": {
+    "one": "{count} palette: the original Petz 5 draws every pet with the game's own colours.",
+    "other": "{count} palettes: the original Petz 5 draws every pet with the game's own colours."
+  },
+  "exportTarget.petz5.left.files": {
+    "one": "{count} other local file: the original Petz 5 has no such file.",
+    "other": "{count} other local files: the original Petz 5 has no such files."
+  },
+  "exportTarget.petz5.left.uploads": {
+    "one": "{count} file you chose from your computer: the original Petz 5 opens such a file where it is on your computer.",
+    "other": "{count} files you chose from your computer: the original Petz 5 opens such files where they are on your computer."
+  },
+  "exportTarget.petz5.left.framePictures": {
+    "one": "{count} frame picture: this game keeps it in its own way.",
+    "other": "{count} frame pictures: this game keeps them in its own way."
+  },
+  "exportTarget.petz5.left.settings": "Game settings, room contents and Case toys: the original Petz 5 keeps its own.",
+  "exportTarget.petz5.left.mods": "The mod pack selection: the original Petz 5 has no mod packs.",
   "mobile.controls": "Touch controls",
   "mobile.lift": "Lift / right-click",
   "mobile.zoom": "Zoom",
@@ -2053,6 +2090,55 @@
     "one": "{count} old song could not be read and is not in the backup.",
     "other": "{count} old songs could not be read and are not in the backup."
   },
+  "oddballz.exportTarget.reframed": "Reframed",
+  "oddballz.exportTarget.original": "Original",
+  "oddballz.exportTarget.note.original": "This download is a set of files for the original Oddballz, not a backup: each egg's saved values in that egg's own file, and your Pop Box songs, in the folders of the Oddballz folder. This game cannot restore it, so keep a Reframed backup too. The files have not been tried in the original Oddballz itself yet.",
+  "oddballz.exportTarget.ready": "Your files for the original Oddballz are ready: {items}.",
+  "oddballz.exportTarget.none": "Nothing here can be given to the original Oddballz.",
+  "oddballz.exportTarget.complete": "Made files for the original Oddballz: {items}. This is not a backup.",
+  "oddballz.exportTarget.eggs": {
+    "one": "{count} egg file",
+    "other": "{count} egg files"
+  },
+  "oddballz.exportTarget.leftTitle": "Left out:",
+  "oddballz.exportTarget.left.eggs": {
+    "one": "{count} egg whose saved values the original's egg file cannot hold.",
+    "other": "{count} eggs whose saved values the original's egg file cannot hold."
+  },
+  "oddballz.exportTarget.left.learned": {
+    "one": "What {count} Oddball has learned: this game keeps it in a form of its own.",
+    "other": "What {count} Oddballz have learned: this game keeps it in a form of its own."
+  },
+  "oddballz.exportTarget.left.coats": {
+    "one": "The colours of {count} Oddball: this game keeps them in a form of its own.",
+    "other": "The colours of {count} Oddballz: this game keeps them in a form of its own."
+  },
+  "oddballz.exportTarget.left.notes": {
+    "one": "{count} page of Egg Info notes: this game keeps it in a form of its own.",
+    "other": "{count} pages of Egg Info notes: this game keeps them in a form of its own."
+  },
+  "oddballz.exportTarget.left.options": "Your options, the playpen as you left it and the Pop Box's ticked tunes: they belong with the original's own settings, which a download does not replace.",
+  "oddballz.exportTarget.left.copies": {
+    "one": "{count} copy of an egg: only this game makes copies of eggs.",
+    "other": "{count} copies of eggs: only this game makes copies of eggs."
+  },
+  "oddballz.exportTarget.left.palettes": {
+    "one": "{count} palette: the original Oddballz reads no palette file.",
+    "other": "{count} palettes: the original Oddballz reads no palette file."
+  },
+  "oddballz.exportTarget.left.pictures": {
+    "one": "{count} picture for the Shelf or a toy: only this game takes such a picture.",
+    "other": "{count} pictures for the Shelf and the toys: only this game takes such pictures."
+  },
+  "oddballz.exportTarget.left.files": {
+    "one": "{count} other local file: the original Oddballz has no such file.",
+    "other": "{count} other local files: the original Oddballz has no such files."
+  },
+  "oddballz.exportTarget.left.photos": {
+    "one": "{count} photo: the original keeps its photos as 8-bit BMP pictures, which this game does not make. File > Picture Gallery... downloads it.",
+    "other": "{count} photos: the original keeps its photos as 8-bit BMP pictures, which this game does not make. File > Picture Gallery... downloads them."
+  },
+  "oddballz.exportTarget.left.settings": "This game's own preferences (sound, speed, name tags and the like): the original keeps its own.",
   "oddballz.import.value": "{field} = {value}",
   "oddballz.import.name": "Saved name: {name}.",
   "oddballz.import.clearName": "The file clears the saved name.",

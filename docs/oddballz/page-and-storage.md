@@ -298,9 +298,16 @@ button.
 
 **The press** keeps the original's handling. `pointOddballzShelfButtons` (`shelf-contents.js`) arms the button where
 the scene says the gear is there (`menuBarAvailable`), and the press, the frames, the drag off and back, event 12,
-command 5 and the click are the original's. The page answers command 5 after the update, as it answers the Shelf's
-other commands (`bindOddballzMenuBarCommand` in `app.js`): it shows or hides the bar and clears the command. Nothing
-else of the port reads command 5, so no confirmation or Starter Kit maker is ever reached.
+command 5 and the click are the original's. On the retail Shelf, the one the game is served with, the gear takes
+presses from the playpen's second update on, like the Shelf's other buttons. The Shelf is made with an empty handle
+(`+7e4b`, cleared by `1130:0000`), and each update gives it its handle, its top 30 rows, after the pointer handling
+(`1150:1cf4`, in the port `world.js`). A press that the first update samples is therefore tested against the whole Shelf
+(`1130:0ed6`: `pointOddballzPhysicalToy` in `grub-jar.js`, which `pointOddballzShelf` runs before the buttons), and
+the Shelf takes it. That update runs once the page's animation frames have counted a Game Speed period from the first
+one, so only a press sent as the playpen appears, as a browser check can send one, reaches it. The page answers
+command 5 after the update, as it answers the Shelf's other commands (`bindOddballzMenuBarCommand` in `app.js`): it
+shows or hides the bar and clears the command. Nothing else of the port reads command 5, so no confirmation or Starter
+Kit maker is ever reached.
 
 **The bar.** The switch is Petz 5's (`createBrowserMenuBarSwitch` in `web/shared/browser-menu-bar-gear.js`, which Petz
 5's main window uses for its gear and its M key), on `#oddballz-menubar`. Hidden, the bar is not shown, an open menu of
@@ -331,8 +338,10 @@ Options, so no M key, and no Desktop, where Petz 5 hides the bar for the visit.
 takes the bar's row. Petz 5's installed game asks its host to resize the window instead (`/__desktop/menu/hidden`),
 because that window is sized to Petz 5's fixed game area (1024 by 742 with the bar). Oddballz's playpen fills whatever
 window it has, so it asks the host nothing. With the bar hidden, File > Exit is out of sight, and the window's close button and Shelf Quit still
-leave. On a phone a tap on the gear is the left button's press and release, and the bar's row goes to the stage. The
-bar's readout and icons are hidden with the bar, and the Shelf's Fullscreen button still enters and leaves full screen.
+leave. On a phone a finger is the left button, as on the Shelf's other buttons: the gear stays down while the finger
+rests on it, the lift shows or hides the bar, a tap is the press and the release, and the bar's row goes to the stage.
+The bar's readout and icons are hidden with the bar, and the Shelf's Fullscreen button still enters and leaves full
+screen.
 
 The tests and the browser check are in
 [Oddballz: chooser and page checks](testing/page-and-chooser.md#the-shelfs-gear).
@@ -976,9 +985,10 @@ ends with **Backup...** and **Restore...** (commands 61604 and 61605, buttons `o
 before the start button is pressed, as Petz 5 has them before Run, and while the playpen runs. The separator is a
 row of its own kind, `[0, '', 'oddballz-backup']`: it is in the menu only while that button is shown.
 
-- **The window** is Petz 5's transfer window (`web/shared/browser-player-transfer-panel.js`): the description, the
-  status line and the Download button at the bottom (the window has no Close button and closes by
-  its caption's close box or Escape; Oddballz has no Petz 4 / Petz 5 choice); for Restore the file box, Restore and
+- **The window** is Petz 5's transfer window (`web/shared/browser-player-transfer-panel.js`): the description, Petz 5's
+  drop-down **Make files for:** with *Reframed* and *Original* ([files for the original Oddballz](#files-for-the-original-oddballz)),
+  the status line and the Download button at the bottom (the window has no Close button and closes by
+  its caption's close box or Escape); for Restore the file box, Restore and
   reload and Close. Through the same shared code as Petz 5: the menu row and the window are
   named **Backup**; nothing is made when the window opens, a press of Download makes the backup ("Preparing
   backup…", Download disabled meanwhile) and the page then starts its download; when making it outlasted the press's
@@ -992,7 +1002,7 @@ row of its own kind, `[0, '', 'oddballz-backup']`: it is in the menu only while 
 - **Backup** makes `oddballz-player-backup-<timestamp>.zip`: the saved eggs and options, the Pop Box songs, the
   photos and the preferences. While the playpen runs it first saves what is in play, so the eggs are in the backup
   as they are now; nothing is paused. With nothing saved the window says so and offers no file.
-- **Restore** checks the archive first. A refusal (a Petz 5 backup, a damaged file) is said in the window and as a
+- **Restore** checks the archive first. A refusal (a backup of Petz 5, a damaged file) is said in the window and as a
   notice, nothing is changed and the game plays on. Once the archive is good the playpen makes its last save and
   writes nothing more, the songs and photos are added, the eggs, options and preferences are replaced, and the page
   loads again; the page that starts next says what was restored. If a write fails after the playpen stopped saving,
@@ -1002,6 +1012,62 @@ row of its own kind, `[0, '', 'oddballz-backup']`: it is in the menu only while 
 - **The menu bar's download icon** makes Backup's ZIP in one press, as Petz 5's does
   ([the download icon](#the-chooser-and-the-oddballz-page)).
 - **Not done:** no deployment key hides the two rows or the icon (the Oddballz bar takes no deployment restrictions).
+
+### Files for the original Oddballz
+
+Port addition, not run when written (its tests are listed at the end of this section). The Backup window has Petz 5's
+drop-down, **Make files for:** ([`browser-game-files.js`](../../web/shared/browser-game-files.js), and in Petz 5
+[the choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for)), with two choices:
+**Reframed**, the default, which is the backup above and the one download Restore reads, and **Original**. The choice is
+the preference `export-target` (`oddballz.export-target`, no key for Reframed: `ODDBALLZ_EXPORT_CHOICE` of
+[`backup-page.js`](../../web/oddballz/backup-page.js)). With Original chosen a note under the drop-down says that the
+download is a set of files for the original Oddballz, not a backup, and that the files have not been tried in the
+original itself. A press of Download then makes `oddballz-original-files-<timestamp>.zip`
+([`original-files.js`](../../web/oddballz/original-files.js)): the files the original keeps for a player, in its
+formats, laid out as the folders of an Oddballz installation for the player to copy there. It has no `backup.json`.
+While the playpen runs it first saves what is in play, as Back Up does. It does not start the backup reminder's
+countdown anew, and the reminder's Download is always the Reframed backup.
+
+What the original keeps was read from the program's strings (`ODDBALLZ.WAD`, through the decompilation used as a
+reading aid, with the segment and offset of each string):
+
+| In the ZIP | From | The original's own |
+| --- | --- | --- |
+| `EGGZ/<folder>/<name>.INI` | each egg of the crate that has saved values: its slot's row and its name | an egg's preference file, `%s%s%s.INI` (`1118:2701`, `1118:2804`): the installation's folder, the egg's folder and the egg's file name, beside the egg's `.ODD` (the bundle's `sourceModule`, `EGGZ/<folder>/<name>.ODD`). The text is the one Egg Profiles' Download writes ([Egg Profiles](#egg-profiles)), with every field the file has: the fifteen sliders, the name, the last visit and the two first-time flags |
+| `songs/<name>.wav` | each of the player's Pop Box songs, the file the Local Files store gives | the Pop Box's songs, `%s\songs\*.wav` (`11b0:0593`) |
+
+Left out, each counted in the window's list with its reason:
+
+| Left out | Why |
+| --- | --- |
+| an egg whose values no such file can hold (a value outside its field's range, a name with a character windows-1252 lacks), or whose bundle names no module | no such file can be written for it |
+| copies of eggs (row `toy/203`) | only this game makes them ([egg copies](several-creatures-out.md#egg-copies)) |
+| what the Oddballz learned (`brain/<code>`), their colours (`paint/<code>`), the Egg Info notes (`egg-notes/<page>`) | kept in this game's own form. The original keeps them in files of its own, whose forms this game does not write |
+| the options, the playpen as it was left and the ticked tunes (`toy/<id>`, `pop-box/excluded`) | they belong with the original's own settings, which this game does not write: where the program keeps these rows was not traced (its strings name a profile of its own, `%s\ODDBALLZ.INI` at `11b0:0abb`), and a file that replaced the installation's own could undo what that installation keeps there |
+| palettes and the Shelf and toy pictures of Local Files | only this game reads them ([Palettes](#palettes), [Skinz and Toyz](#skinz-and-toyz)) |
+| photos | the original's camera writes 8-bit BMP files, `.\photos\oddz%d.bmp` (`11b8:5c23`). This game keeps JPEG XL photos and makes no 8-bit picture of them. File > Picture Gallery... downloads them |
+| this game's preferences | the original keeps its own |
+
+A song that cannot be read stops the download with its name (`exportTarget.localFileUnreadable`). The ZIP, its names
+compared as Windows compares them, and the list are the parts Petz 5's files for the original Petz 5 and for Petz 4
+use (`createBrowserGameFiles`, `browserGameFilesLines`). The crate's eggs come from the server's bundle manifest
+(`openOddballzBundle`, `oddballzBackupStores` `eggs`), read when the files are made, so the download is the same before
+the start and while the playpen runs.
+
+**Not established.** Nothing of it has been tried in the original Oddballz. The order of an INI's lines has no original
+save fixture ([Egg Profiles](#egg-profiles)). A downloadable egg's folder is the one this game installs it in,
+`EGGZ/<NAME>/`. Which folder the original's egg installer chose is not known
+([verification limits](milestones-and-limits.md#verification-limits)). The forms of the original's learned and colour
+files, and where it keeps the notes, were not read. A song an older build's row still holds, not yet moved into the
+Local Files store (about 20 seconds after a start), is not in the download.
+
+Tests (not run by their writer): `tests/oddballz/oddballz-original-files.test.mjs` (each egg's INI read back by the
+game's own reader, the songs, every kind left out and its line, a store that is not there, rows of another shape, a song
+that cannot be read), the Original test of `tests/oddballz/oddballz-backup-page.test.mjs` (the choice in the window, the
+note, the save first, the list, no new countdown, Reframed again), its row in
+`tests/oddballz/oddballz-kept-settings.test.mjs`, and in a browser the Original download of the step
+`local_files_backup` of `tests/oddballz/check_browser_oddballz_playpen.py`
+([files for another game](../testing/backup-and-restore.md#files-for-another-game)).
 
 ### The backup reminder
 
@@ -1065,6 +1131,7 @@ countdown stamp, which is this browser's own).
 | Backup reminders | Options → General Options; the backup reminder's "Don't show this again" (off only) | preference `backup-reminders` (on unless `false`) | at the change (Cancel writes the opening value back), or when the reminder closes with its box ticked | `createOddballzBackupRemindersSetting`, in `bindOddballzBackup` |
 | Remind me again in | the backup reminder | preference `backup-reminder-interval` (minutes; an hour without it) | at the choice | `createBackupReminderInterval`, in `bindOddballzBackup` |
 | The backup reminder's countdown (no option: when it last started) | closing the reminder, a backup, turning the reminders on, the first start | preference `backup-reminder-started` (milliseconds; **not in a backup**) | at each of those | `createBackupReminderClock`, when the playpen starts |
+| Make files for: Reframed or Original | File → Backup... | preference `export-target` (`original`, no key for Reframed) | at the choice | `readBrowserExportChoice` (`ODDBALLZ_EXPORT_CHOICE`), when the Backup window opens and when Download is pressed |
 | Background, Toyz, Transparent, Name tags | the Photo window | preferences `petz-port.photo-background`, `-toys`, `-transparent`, `-name-tags` | at the tick | `oddballzPhotoOptions`, when the camera is bound |
 | Repeat | the Pop Box panel | preference `petz-port.jukebox-loop` | at the press | when the panel opens |
 | Ticked palette; ticked Skinz and Toyz pictures | File → Local Files | preferences `palette`, `pictures` | at the tick | `oddballzTickedPalette`, `oddballzTickedPictures`, before the scene is loaded (a change shows from the next start) |
@@ -1442,7 +1509,9 @@ the window is Petz 5's transfer window, moved to
 | --- | --- | --- |
 | Shared | `web/shared/browser-backup-core.js` | `openGameBackupArchive` (an archive opened under a game's member rule; another game's backup told apart by its mark), `createBackupSettingsStore`, `backupSettingsBytes` and `readBackupSettingsMember` (a game's localStorage keys as one set), `localFileBackupEntries` (a backup's Local Files list checked against its members, the game's folders handed in) |
 | Shared | `web/shared/browser-player-transfer-panel.js` | The Backup / Restore window. `modal` (a value, or a function asked at each showing) says whether it opens over the page or beside a running game, `titles` gives the game's own sentences, `onDialog` tells the page of its element, `area` gives the game area it opens in the middle of and is moved in. Download makes the backup when it is pressed, in Oddballz as in Petz 5 ([Backing up and restoring](../interface/backup-and-restore.md#backing-up-and-restoring)). `web/petz/browser-player-transfer-panel.js` re-exports it |
+| Shared | `web/shared/browser-game-files.js` | The drop-down **Make files for:** of the Backup window and the parts of a set of files for an original game (the ZIP, what is left out, the window's lines), which Petz 5's files for the original Petz 5 and for Petz 4 use too ([files for the original Oddballz](#files-for-the-original-oddballz)) |
 | Oddballz | `web/oddballz/backup.js` | `exportOddballzBackup`, `restoreOddballzBackup`, the row check and the sentences. Touches no browser storage; loaded when a row is first used |
+| Oddballz | `web/oddballz/original-files.js` | `exportOddballzOriginalFiles`, the files for the original Oddballz. Touches no browser storage; loaded when they are first made |
 | Oddballz | `web/oddballz/backup-page.js` | The two commands, the page's stores, the running playpen's part, the reload |
 | Oddballz | `web/oddballz/storage.js` | `readOddballzBackupRows`, `replaceOddballzBackupRows`, `oddballzBackupRowName`, `oddballzDatabaseExists`, `oddballzSettingsKey`, `oddballzSettingsBackupStore`, `oddballzRestoreNotice` |
 
@@ -1491,7 +1560,7 @@ with any ZIP tool):
 **Each game refuses the other's backup.** Both manifests are `backup.json`, and
 `format` is the mark. Petz 5's Restore answers an Oddballz backup with "This is a
 backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore...
-there." Oddballz's answers a Petz 5 backup the other way round, and any other
+there." Oddballz's answers a backup of Petz 5 the other way round, and any other
 archive, one without a mark included, with "This file is not an Oddballz backup."
 A file that is no ZIP keeps the container's own refusal. A backup with a higher
 `version` is refused as made by a newer game.

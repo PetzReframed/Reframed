@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "File > Backup... now offers Make files for: Reframed, Petz 5 or Petz 4. Reframed is your backup, as before, and the only one Restore can bring back. Petz 5 makes a set of files for the original Petz 5 game, laid out as its folders: your pets, your photos as BMP pictures, your playscenes, songs, Case skins and breeds, and the sounds you added to the Playscene Editor. The window lists what it left out and why. Petz 4 works as before, and the download icon always makes the Reframed backup."
+    }
+  ]
+}

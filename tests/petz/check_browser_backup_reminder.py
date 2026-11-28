@@ -13,7 +13,7 @@ Its own server on a free port (skipPregame: a fresh profile in the Adoption Cent
 - Asked for again while it is open (Debug Options once more), there is still one window, where it was moved to.
 - A changed choice (30 minutes) is kept at once (petz-port.backup-reminder-interval) and is the one chosen after the
   page is reloaded.
-- Download downloads a Petz 5 backup ZIP (backup.json in it) in the press and closes the window; a second press is
+- Download downloads a Reframed backup ZIP (backup.json in it) in the press and closes the window; a second press is
   made only if the window asks for it (the press's activation ran out while the backup was made).
 - General Options' "Backup reminders" is ticked; "Don't show this again" and X untick it (petz-port.backup-reminders is
   "false"), also in the worker runtime, where General Options lives in the worker. Debug Options still opens the

@@ -1,3 +1,4 @@
+// Lines stay long in this module. CodeQL's JavaScript extractor leaves out a file whose average line is longer than 200 characters, and two of CodeQL's default security queries do not finish when this module is analysed (docs setup/ci.md, "Code scanning"). tests/petz/browser-native-application-line-length.test.mjs checks the average.
 import {prepareLocalPetImportFiles} from './browser-local-pet-upload.js';
 import {createNativeEditorSceneName,NATIVE_EDITOR_SCENE_NAME_DIALOG} from './native-editor-scene-name.js';
 import {createBrowserPhotoFormatSettings,createBrowserPhotoFormatExtension,browserPhotoDialogLayout} from './browser-photo-format-settings.js';
@@ -230,15 +231,11 @@ const zeroDelay=(()=>{let channel=null,next=0;const due=new Map();
  return{schedule(fn){if(!channel){channel=new MessageChannel();channel.port1.onmessage=receive;}const id=`zero-delay:${++next}`;due.set(id,fn);channel.port1.ref?.();channel.port2.postMessage(id);return id;},
   cancel(id){if(due.delete(id)&&!due.size)channel.port1.unref?.();}};})();
 const normalRoomViewport=()=>({left:0,top:0,right:1024,bottom:768});
-
 export async function createBrowserNativeApplication({payload,payloadOwned=false,assets=null,saveData,container,optionStorage,audioContext,filesystem,petStorage,playsceneStorage=null,photoStorage=null,uploadStorage=null,
  onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,onSceneLoad=null,onRecoveredError=null,helpMenu=null,framePresenter=null,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,growWhileAway=null,nameTags=null,skipIntro=null,rehome=null,uiConfiguration={},viewport:readViewport=normalRoomViewport,storageNamespace='petz-native.application.v1',
  automaticBytes=allocateNativeAutomaticBytes,unixMilliseconds=()=>Date.now(),monotonicMilliseconds=()=>performance.now(),scheduleTimeout=(fn,ms)=>ms>0?setTimeout(fn,ms):zeroDelay.schedule(fn),cancelTimeout=id=>typeof id==='string'?zeroDelay.cancel(id):clearTimeout(id)}={}){
  let desktopViewport=null;
- // Showcase can open the last saved room before its dedicated full-monitor Area.
- // Stock room backdrops and collision maps use the normal game coordinates.
- const roomViewport=uiConfiguration.desktopSaverMode==='showcase'?normalRoomViewport:readViewport;
- const viewport=()=>desktopViewport??roomViewport();
+ const roomViewport=uiConfiguration.desktopSaverMode==='showcase'?normalRoomViewport:readViewport;const viewport=()=>desktopViewport??roomViewport(); // Showcase can open the last saved room before its dedicated full-monitor Area. Stock room backdrops and collision maps use the normal game coordinates.
  if(!payload||!container?.ownerDocument||!optionStorage?.getItem||!audioContext||typeof readViewport!=='function')throw Error('Native application requires preloaded resources, DOM container, option storage and caller-owned AudioContext.');
  const optionCheckpoint=createBrowserOptionCheckpoint({storage:optionStorage,namespace:storageNamespace});optionStorage=optionCheckpoint.storage;
  let checkpointWorld=null,petAutosaveController=null;

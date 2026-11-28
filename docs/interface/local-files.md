@@ -93,6 +93,12 @@ inside the window, and Escape leaves a question or the rename box first and then
 closes the window. The game's own files cannot be renamed, deleted or downloaded;
 trying says so. For a playscene these are done by the running game, which may
 refuse one that is in use ([the folders](#the-folders)); Download gives the stored file's exact bytes.
+In Petz 5 the first line ends with the Backup window's drop-down, **Make files for:**
+([the choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for)): with
+*Reframed* or *Petz 5* Download gives the file as this game holds it, which is the original's own form
+already. With *Petz 4* it gives a pet in Petz 4's form and a song as it is, and refuses any other kind with its
+reason unless **Ignore errors** is ticked ([files for Petz 4](../petz/interface/file-storage.md#files-for-petz-4)).
+Oddballz's window has no such line.
 
 **Phone mode.** On a small screen the window is reflowed like the other port
 panels: the folder list above the file list, 44-pixel buttons, rows and rename box,

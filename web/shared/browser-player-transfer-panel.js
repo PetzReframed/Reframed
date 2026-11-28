@@ -110,7 +110,9 @@ export function browserBackupDownloadFlow({view,t,status,backup,download=startBr
 // restore.title and backup.none). onDialog(dialog): told of the
 // window's element once it is in the page (a page that orders its windows).
 // choice(doc, changed): a game's choice in Backup's window, {element, select, note()} (note: the sentence under it,
-// '' for none), which calls changed() when the player changes it; Oddballz gives none and has no such row.
+// '' for none), which calls changed() when the player changes it. Both games give the same drop-down
+// (browser-game-files.js: Petz 5's Reframed, Petz 5 or Petz 4, Oddballz's Reframed or Original); a page that gives
+// none has no such row.
 export function createBrowserPlayerTransferPanel({container,backup,restore,i18n,modal=true,titles=null,onDialog=null,choice=null,area=null,download=startBrowserBackupDownload}){
  const doc=container.ownerDocument,view=doc.defaultView,{t}=i18n;let active=null;
  function open(kind,prepared=null){
@@ -127,7 +129,7 @@ export function createBrowserPlayerTransferPanel({container,backup,restore,i18n,
   cancel.addEventListener('click',finish);dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});show();
   if(kind==='backup'){
    const get=doc.createElement('button');get.type='button';get.className='nd-push';get.textContent=t('transfer.download');buttons.append(get);get.focus();
-   // A game's choice of what the download is made for (Petz 5: browser-export-target.js), under the description with
+   // A game's choice of what the download is made for (browser-game-files.js), under the description with
    // its note; a backup already made has none. Changing it makes nothing: a file made for the other choice and what
    // was said of it go, and the next press of Download makes the file for the new one. A result may say its own line
    // (said), give no file, and list lines under a title (notes, notesTitle: what was left out and why).

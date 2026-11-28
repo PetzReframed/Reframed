@@ -274,7 +274,7 @@ test('opening it at once (Debug Options) ignores the clock, the setting and what
 
 test('both games show this one window, the hourly notice is gone, and the module is served',()=>{
  const strip=text=>text.replace(/^\s*\/\/.*$/gm,''),page=strip(source('web/petz/native-application-page.js')),oddballz=strip(source('web/oddballz/backup-page.js'));
- // Petz 5: the full Petz 5 backup (not the window's Petz 4 choice), asked while the game plays, its countdown kept, restarted by a backup (not by a start), closed with the game.
+ // Petz 5: the Reframed backup (not the files for Petz 5 or Petz 4 of the window's choice), asked while the game plays, its countdown kept, restarted by a backup (not by a start), closed with the game.
  // It waits while Tools > Editor covers the page (the session's editing), so it never opens under the editor's window.
  assert.match(page,/import \{createBrowserBackupReminder,createBackupReminderInterval\} from '\.\.\/shared\/browser-backup-reminder\.js';/);
  assert.match(page,/createBrowserBackupReminder\(\{container:workspace,i18n,setting:backupReminders,interval:createBackupReminderInterval\(\{storage:optionStorage,key:BROWSER_BACKUP_REMINDER_INTERVAL_KEY\}\),backup:\(\)=>backUpPlayer\(\),allowed:canShowBackupReminder,storage:optionStorage,startedKey:BROWSER_BACKUP_REMINDER_STARTED_KEY\}\)/);

@@ -27,6 +27,7 @@ function page({controls=true}={}){
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,hidden:false,textContent:'',parentElement:null,opened:[],
   append(...children){for(const child of children)this.appendChild(child);},appendChild(child){child.parentElement=this;this.children.push(child);return child;},
   insertBefore(child,before){child.parentElement=this;this.children.splice(this.children.indexOf(before),0,child);return child;},
+  replaceChildren(...children){for(const child of this.children)child.parentElement=null;this.children=[];this.append(...children);},
   remove(){const list=this.parentElement?.children;if(list)list.splice(list.indexOf(this),1);this.parentElement=null;},
   showModal(){this.open=true;this.opened.push('modal');},show(){this.open=true;this.opened.push('beside');},close(){this.open=false;},
   setAttribute(key,value){this.attributes[key]=value;},getAttribute(key){return this.attributes[key];},contains(node){for(let n=node;n;n=n.parentElement)if(n===this)return true;return false;},
@@ -42,7 +43,7 @@ function page({controls=true}={}){
 // The page's stores and backup.js, as stand-ins that say what was asked of them.
 function parts({made=null,restored=null,refuse=null,fail=null}={}){
  const log=[];
- const stores={game:{name:'game'},songs:{name:'songs'},photos:{name:'photos'},settings:create=>{log.push(['settings',create===createBackupSettingsStore]);return{name:'settings'};},prepare:async()=>{log.push(['prepare']);}};
+ const stores={game:{name:'game'},songs:{name:'songs'},photos:{name:'photos'},eggs:async()=>[],settings:create=>{log.push(['settings',create===createBackupSettingsStore]);return{name:'settings'};},prepare:async()=>{log.push(['prepare']);}};
  const backup={oddballzBackupEmpty,oddballzBackupItems,oddballzBackupLeftOut,oddballzRestoreSaid,
   async exportOddballzBackup(given){log.push(['export',given.game===stores.game,given.songs===stores.songs,given.photos===stores.photos,given.settings?.name]);if(fail)throw fail;return made;},
   async restoreOddballzBackup(given){
@@ -93,11 +94,15 @@ test('the page shows the two commands and opens Petz 5\'s transfer window beside
  // Nothing is made when the window opens: nothing is read and no line says so.
  await settle();assert.deepEqual(p.log,[]);assert.equal(f.all().some(node=>node.textContent===english['transfer.preparing']),false);
  // The one bottom button is "Download", a classic push button; the window has no "Close" button
- // (its caption's close box and Escape close it) and no choice of game to export for. Its caption moves it.
+ // (its caption's close box and Escape close it). Under the description is Petz 5's choice of the game the download is
+ // made for, the same classic drop-down: Reframed, the default, or Original. Its caption moves it.
  const download=f.all().find(node=>node.textContent===english['transfer.download']);
  assert.deepEqual([download.tag,download.type,download.className,download.disabled,download.parentElement.className],['button','button','nd-push',false,'nd-msg-buttons']);
  assert.deepEqual(f.all().filter(node=>node.tag==='button').map(node=>[node.className,node.attributes['aria-label']??node.textContent]),[['nd-close',english['transfer.close']],['nd-push',english['transfer.download']]]);
- assert.equal(f.all().some(node=>node.tag==='select'||node.tag==='a'),false);
+ const choice=f.all().find(node=>node.tag==='select');
+ assert.deepEqual([choice.className,choice.parentElement.tag,choice.parentElement.dataset.exportTarget,choice.parentElement.textContent,choice.value,choice.children.map(option=>[option.value,option.textContent])],
+  ['nd-combo','label','true',english['exportTarget.label']+' ','reframed',[['reframed','Reframed'],['original','Original']]]);
+ assert.equal(f.all().some(node=>node.tag==='a'),false);
  assert.deepEqual([dialog.children[0].className,dialog.children[0].listeners.get('pointerdown')?.length],['nd-caption nd-has-close',1]);
  // The press makes the backup (Download waits meanwhile), and the page then starts its download.
  download.click();assert.ok(f.all().some(node=>node.textContent===english['transfer.preparing']));assert.equal(download.disabled,true);
@@ -189,6 +194,50 @@ test('backUpNow makes Back Up...\'s backup and downloads it, or offers it in Bac
  const failing=bindOddballzBackup(broken.doc,t,{...q,notice:noted(told)});
  await failing.backUpNow();assert.deepEqual(told,[['The backup could not be made: A song is damaged: Bell.wav.','alert']]);
  broken.nodes.get('oddballz-backup').disabled=true;q.log.length=0;await failing.backUpNow();assert.deepEqual(q.log,[]);
+});
+
+// Back Up's choice (web/shared/browser-game-files.js), kept in Oddballz's preferences, and the files for the original
+// Oddballz (web/oddballz/original-files.js, here a stand-in that says what it was given; what it makes is
+// tests/oddballz/oddballz-original-files.test.mjs).
+test('with Original chosen, Download makes the files for the original Oddballz: the playpen saves first, the window lists what was left out, and the reminder\'s countdown stays',async()=>{
+ const f=page(),p=parts({made:MADE}),said=[],values=new Map(),asked=[],given=[];
+ const preferences={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
+ const FILES={name:'oddballz-original-files.zip'};let made={file:FILES,target:'original',eggs:2,songs:1,leftOut:[{code:'learned',count:2},{code:'options',count:1}],lost:[]};
+ const original=async()=>({async exportOddballzOriginalFiles(stores){asked.push('export');given.push(stores);return made;}});
+ bindOddballzBackup(f.doc,t,{...p,notice:noted(said),preferences,original});
+ oddballzBackupPlaypen(f.doc,{checkpoint:()=>asked.push('checkpoint'),finish(){}});
+ const stamp=values.get('backup-reminder-started');assert.ok(stamp);
+ f.nodes.get('oddballz-backup').click();
+ const choice=f.all().find(node=>node.tag==='select'),noteOf=()=>f.all().find(node=>node.textContent===english['oddballz.exportTarget.note.original']);
+ assert.equal(noteOf(),undefined,'Reframed has no note');
+ // Choosing Original makes nothing: it is kept (oddballz.export-target), and its note shows.
+ choice.value='original';choice.fire('change');await settle();
+ assert.deepEqual([values.get('export-target'),noteOf()?.hidden,asked,p.log],['original',false,[],[]]);
+ const download=f.all().find(node=>node.textContent===english['transfer.download']);download.click();await settle();
+ assert.deepEqual(asked,['checkpoint','export'],'the playpen saves what is in play first');
+ assert.deepEqual([given[0].game,given[0].eggs,given[0].songs,given[0].photos,given[0].settings.name,given[0].i18n.t],[p.stores.game,p.stores.eggs,p.stores.songs,p.stores.photos,'settings',t]);
+ assert.deepEqual([f.downloads,p.log.map(row=>row[0])],[[['oddballz-original-files.zip','blob:made']],['settings']],'no backup is made');
+ assert.deepEqual(said,[['Made files for the original Oddballz: 2 egg files, 1 song. This is not a backup.','status',{duration:6000}]]);
+ assert.ok(f.all().some(node=>node.textContent==='Your files for the original Oddballz are ready: 2 egg files, 1 song. '+english['transfer.started']));
+ const lines=f.all().filter(node=>node.tag==='li').map(node=>node.textContent);
+ assert.ok(f.all().some(node=>node.textContent===english['oddballz.exportTarget.leftTitle']));
+ assert.deepEqual(lines,['What 2 Oddballz have learned: this game keeps it in a form of its own.',english['oddballz.exportTarget.left.options']]);
+ assert.equal(values.get('backup-reminder-started'),stamp,'files for another game are no backup: the reminder\'s countdown does not start anew');
+ // Nothing the original can hold: no file, and the list still says why.
+ made={file:null,target:'original',eggs:0,songs:0,leftOut:[{code:'photos',count:3}],lost:[]};said.length=0;f.downloads.length=0;
+ download.click();await settle();
+ assert.deepEqual([f.downloads,said],[[],[[english['oddballz.exportTarget.none'],'status',{duration:6000}]]]);
+ assert.deepEqual(f.all().filter(node=>node.tag==='li').map(node=>node.textContent),['3 photos: the original keeps its photos as 8-bit BMP pictures, which this game does not make. File > Picture Gallery... downloads them.']);
+ // Nothing at all: the sentence of a backup with nothing to back up.
+ made={file:null,target:'original',eggs:0,songs:0,leftOut:[],lost:[]};said.length=0;
+ download.click();await settle();assert.deepEqual(said,[[english['oddballz.backup.none']]]);
+ // Reframed again: no key, and Download makes the backup.
+ choice.value='reframed';choice.fire('change');asked.length=0;p.log.length=0;
+ download.click();await settle();
+ assert.deepEqual([values.has('export-target'),asked,p.log.map(row=>row[0])],[false,['checkpoint'],['prepare','settings','export']]);
+ // The words of the choice and the note.
+ assert.deepEqual([english['oddballz.exportTarget.reframed'],english['oddballz.exportTarget.original']],['Reframed','Original']);
+ assert.match(english['oddballz.exportTarget.note.original'],/not a backup.*keep a Reframed backup too/);
 });
 
 test('a restore stops the playpen\'s saving once the archive is good, reloads the page, and the next start says what was restored',async()=>{

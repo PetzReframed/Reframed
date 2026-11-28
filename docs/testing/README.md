@@ -34,7 +34,7 @@ The table covers shared systems. For checks specific to a game, see [Petz 5 test
 | Page | Contents |
 | --- | --- |
 | [Test environment](environment.md) | Python and Node setup, browser launch options, WebAssembly build checks, the cat-pair check and harness troubleshooting. |
-| [Backup and restore checks](backup-and-restore.md) | Player backups, restoration, file transfers, icons, backup reminders, and storage failures and recovery. |
+| [Backup and restore checks](backup-and-restore.md) | Player backups, restoration, file transfers, files for another game, icons, backup reminders, and storage failures and recovery. |
 | [Crash and bug report checks](crash-and-bug-reports.md) | Crash-report storage and upload, the crash window and Help > Report a Bug. |
 | [Local Files checks](local-files.md) | The Local Files window. |
 | [Localization checks](localization.md) | The English catalog, resource labels and the Language preference. |
