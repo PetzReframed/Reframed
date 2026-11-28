@@ -10,8 +10,8 @@ python -m tests.oddballz.check_browser_oddballz_reports [--browser msedge|chromi
    and the .zip, which is Oddballz's own backup (its backup.json says oddballz-player-backup).
 2. An error thrown from a timer of the page, outside the playpen's updates, opens the calm window: not modal, an ERR-
    report naming the game, caught as a page error; the playpen's updates go on; Send stores it; its X closes it.
-3. Options > Online Options...: the Crash and bug reports section and Disable online, no Rehome section. Disable online
-   and OK keep the switch off under Oddballz's own key; Report a Bug... then says sending is turned off and has no Send.
+3. Options > Online Options...: the Crash and bug reports section and Disable online, no Rehome section. Ticking Disable
+   online and OK keep the switch off under Oddballz's own key; Report a Bug... then says sending is turned off and has no Send.
 4. A fresh page whose bundle is refused (HTTP 403): the crash popup, modal, with Reload game and an RF- report naming the
    game and the phase it failed in; Send stores it. Three reports were posted in all.
 --out DIR (a new folder) keeps evidence.json and screenshots.
@@ -159,7 +159,9 @@ def online_options(page, origin, out):
     assert panel.locator(f'input[aria-label="{ENGLISH["online.rehomeEnabled"]}"]').count() == 0, 'no Rehome section'
     if out:
         page.screenshot(path=str(out / 'online-options.png'))
-    panel.get_by_role('button', name=ENGLISH['online.disableAll'], exact=True).click()
+    offline = panel.get_by_role('checkbox', name=ENGLISH['online.disableAll'], exact=True)
+    assert not offline.is_checked(), 'Disable online starts clear while sending is on'
+    offline.check()
     assert not sending.is_checked()
     panel.get_by_role('button', name=ENGLISH['behavior.ok'], exact=True).click()
     panel.wait_for(state='detached', timeout=5000)
