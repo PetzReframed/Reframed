@@ -249,6 +249,11 @@ def run(browser, origin, runtime, out, pet, compare=False):
             from tests.petz.widescreen_scale_browser import compare_scale
             named = admit_pet() if pet else None
             compare_scale(page, runtime, out, ticks, toggle, grab_pet, named, report)
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Kitchen')
+            wait_mode(True)
+            ticks(16)
+            page.mouse.move(5, 5)
+            page.screenshot(path=str(out/f'{runtime}-kitchen-widescreen.png'))
             assert not errors, errors
             return report
         candidates = [a for a in state['items'] if a['room'] and not a['held'] and a['kind'].startswith('Toyz/')]
