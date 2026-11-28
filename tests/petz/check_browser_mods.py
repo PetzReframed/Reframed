@@ -90,7 +90,10 @@ class CatalogHost:
 
     def __init__(self, root):
         host = self
-        self.root, self.log, self.down = Path(root).resolve(), [], False
+        root = Path(root).resolve()
+        files = {'/' + p.relative_to(root).as_posix(): p.resolve() for p in root.rglob('*')
+                 if p.is_file() and p.resolve().is_relative_to(root)}
+        self.log, self.down = [], False
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args):
@@ -98,8 +101,8 @@ class CatalogHost:
 
             def do_GET(self):
                 host.log.append(self.path)
-                path = (host.root / self.path.lstrip('/')).resolve()
-                if host.down or not path.is_relative_to(host.root) or not path.is_file():
+                path = files.get(self.path)
+                if host.down or path is None or not path.is_file() or not path.resolve().is_relative_to(root):
                     self.send_response(503 if host.down else 404)
                     self.send_header('Access-Control-Allow-Origin', '*')
                     self.send_header('Content-Length', '0')

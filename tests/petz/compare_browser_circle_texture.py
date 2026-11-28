@@ -195,6 +195,8 @@ def main():
     bundle_folder = tempfile.TemporaryDirectory(prefix='petz-circle-bundle-')
     bundle = Path(bundle_folder.name)
     manifest = export_application_bundle(payload, bundle)
+    packets = {'/api/native-application/' + file.name: file for file in bundle.iterdir()
+               if file.is_file() and re.fullmatch(r'manifest\.json|[a-f0-9]{64}\.(?:json|bin)', file.name)}
     size = sum(entry['size'] for entry in manifest['entries'])+manifest['strings']['size']+manifest.get('bytes', {'size': 0})['size']
     print('Application bundle:', len(manifest['entries']), 'packets,', size, 'bytes; breed providers:', breed_ids, flush=True)
     source_hash = hashlib.sha256(json.dumps(modules, sort_keys=True).encode()).hexdigest()
@@ -205,8 +207,9 @@ def main():
             path = self.path.split('?', 1)[0]
             if path == '/':
                 mime, body = 'text/html', b'<div id="game" style="width:1024px;height:768px;position:relative"></div>'
-            elif re.fullmatch(r'/api/native-application/(?:manifest\.json|[a-f0-9]{64}\.(?:json|bin))', path) and (bundle/path.rsplit('/', 1)[1]).is_file():
-                mime, body = 'application/octet-stream' if path.endswith('.bin') else 'application/json', (bundle/path.rsplit('/', 1)[1]).read_bytes()
+            elif path in packets:
+                packet = packets[path]
+                mime, body = 'application/octet-stream' if packet.suffix == '.bin' else 'application/json', packet.read_bytes()
             elif path in content:
                 mime, body = 'application/json', content[path]
             elif path in modules:

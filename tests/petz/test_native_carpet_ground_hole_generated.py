@@ -3,13 +3,13 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 import unittest,subprocess,tempfile
 from pathlib import Path
-from tests.petz.native_carpet_ground_hole_source import transformed,ROOT
+from tests.petz.native_carpet_ground_hole_source import transformed,ROOT,URL
 HERE=Path(__file__).resolve().parent
 class ExactServed(unittest.TestCase):
  def test_actual_component_uses_transformed_source_and_observer(self):
   temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);generated=Path(temporary.name)
   module=generated/'generated-carpet.mjs';test=generated/'generated-component.test.mjs'
-  s=transformed().replace("from './","from '"+(ROOT/'web'/'petz').as_uri()+"/").replace("from '../shared/","from '"+(ROOT/'web'/'shared').as_uri()+"/").replace("'/tests/petz/native-carpet-ground-hole-observer.mjs'",repr((HERE/'native-carpet-ground-hole-observer.mjs').as_uri()))
+  s=transformed().replace("from './","from '"+(ROOT/'web'/'petz').as_uri()+"/").replace("from '../shared/","from '"+(ROOT/'web'/'shared').as_uri()+"/").replace(repr(URL+'native-carpet-ground-hole-observer.mjs'),repr((HERE/'native-carpet-ground-hole-observer.mjs').as_uri()))
   module.write_text(s,encoding='utf-8')
   t=(ROOT/'tests/petz/native-carpet-hole-interaction.test.mjs').read_text(encoding='utf-8').replace("from '../../web/", "from '"+(ROOT/'web').as_uri()+"/")
   t=t.replace((ROOT/'web/petz/native-sprite-carpet.js').as_uri(),module.as_uri())

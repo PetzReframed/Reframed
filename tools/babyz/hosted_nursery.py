@@ -2,9 +2,52 @@
 
 from base64 import b64decode
 from hashlib import sha256
+from html.parser import HTMLParser
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
+
+
+class _InlineAssets(HTMLParser):
+    """Locate the authored inline assets, preserving all surrounding HTML verbatim."""
+
+    def __init__(self, page):
+        super().__init__(convert_charrefs=False)
+        self.page = page
+        self.lines = [0, *(match.end() for match in re.finditer("\n", page))]
+        self.active = None
+        self.blocks = []
+
+    def source_offset(self):
+        line, column = self.getpos()
+        return self.lines[line - 1] + column
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'script' and (not attrs or attrs == [('type', 'module')]):
+            kind = 'mjs' if attrs else 'js'
+        elif tag == 'style' and not attrs:
+            kind = 'css'
+        else:
+            return
+        start = self.source_offset()
+        self.active = (tag, kind, start, start + len(self.get_starttag_text()))
+
+    def handle_endtag(self, tag):
+        if self.active and self.active[0] == tag:
+            _, kind, start, content = self.active
+            close = self.source_offset()
+            self.blocks.append((start, self.page.index('>', close) + 1, kind, self.page[content:close]))
+            self.active = None
+
+    def fragments(self):
+        self.feed(self.page)
+        self.close()
+        offset = 0
+        for start, end, kind, body in self.blocks:
+            yield 'html', self.page[offset:start]
+            yield kind, body
+            offset = end
+        yield 'html', self.page[offset:]
 
 
 def write_hosted_nursery(page: str, output: Path) -> None:
@@ -23,19 +66,12 @@ def write_hosted_nursery(page: str, output: Path) -> None:
                 target.write_bytes(content)
             return f"./assets/{filename}"
 
-        def script(match):
-            module, body = match.groups()
-            url = asset(body.encode(), "mjs" if module else "js")
-            return f'<script{module or ""} src="{url}"></script>'
-
-        page = re.sub(r'<script( type="module")?>(.*?)</script>', script, page, flags=re.S)
         # The renderer emits quoted image src values and JSON strings for its audio bank.
         def media(match):
             mime, encoded = match.groups()
             url = asset(b64decode(encoded, validate=True), "png" if mime == "image/png" else "wav")
             return f'"{url}"'
 
-        page = re.sub(r'"data:(image/png|audio/wav);base64,([A-Za-z0-9+/=]+)"', media, page)
         placements = {}
 
         def placement(match):
@@ -43,14 +79,24 @@ def write_hosted_nursery(page: str, output: Path) -> None:
             index = placements.setdefault(rule, len(placements))
             return f' data-nursery-style="{index}"'
 
-        page = re.sub(r' style="([^"]+)"', placement, page)
+        parts = []
+        styles = []
+        for kind, body in _InlineAssets(page).fragments():
+            if kind in ('js', 'mjs'):
+                url = asset(body.encode(), kind)
+                module = ' type="module"' if kind == 'mjs' else ''
+                parts.append(f'<script{module} src="{url}"></script>')
+                continue
+            body = re.sub(r'"data:(image/png|audio/wav);base64,([A-Za-z0-9+/=]+)"', media, body)
+            body = re.sub(r' style="([^"]+)"', placement, body)
+            if kind == 'css':
+                styles.append(len(parts))
+            parts.append(body)
 
-        def stylesheet(match):
-            rules = [match[1], *(f'[data-nursery-style="{index}"] {{ {rule} }}'
-                                 for rule, index in placements.items())]
+        for index in styles:
+            rules = [parts[index], *(f'[data-nursery-style="{i}"] {{ {rule} }}'
+                                     for rule, i in placements.items())]
             url = asset("\n".join(rules).encode(), "css")
-            return f'<link rel="stylesheet" href="{url}">'
-
-        page = re.sub(r"<style>(.*?)</style>", stylesheet, page, flags=re.S)
-        (stage / "index.html").write_text(page, encoding="utf-8")
+            parts[index] = f'<link rel="stylesheet" href="{url}">'
+        (stage / "index.html").write_text("".join(parts), encoding="utf-8")
         stage.rename(output)
