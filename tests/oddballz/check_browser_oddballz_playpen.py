@@ -1292,8 +1292,9 @@ def phone_menu_geometry(page):
     for width, height in [(390, 844), (320, 240)]:
         page.set_viewport_size({'width': width, 'height': height})
         result = {}
-        # Each menu's last row: Exit, Restore Original Colors > Locopop, About (MENU 1000 commands).
-        for name, last in [('file', 109), ('options', 116), ('help', 107)]:
+        # Each menu's last row: Restore... (Exit, after it, is the installed game's only), Restore Original Colors >
+        # Locopop, About (MENU 1000 commands, and the port's Restore... 61605).
+        for name, last in [('file', 61605), ('options', 116), ('help', 107)]:
             tap_heading(name)
             menu = page.locator('#oddballz-menubar > [role=menu]')
             if name == 'options':

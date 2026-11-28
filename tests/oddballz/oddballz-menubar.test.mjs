@@ -292,9 +292,16 @@ test('Web, before Help, has Petz 5\'s three links: a new tab on the web, the sys
  // Its rows are always there, whatever the page's command buttons are.
  const bare=fixture({hidden:sourcesOf(ODDBALLZ_MENU)});
  assert.deepEqual([bare.heading('menu.web').hidden,bare.texts(bare.open('menu.web'))],[false,['Reframed','GitHub','Discord']]);
- // The links are Petz 5's, and the installed game's handler takes them from both games' windows.
+ // The links are Petz 5's.
  assert.deepEqual(BROWSER_WEB_LINKS.map(({id,text,url})=>[id,text,url]),[[20044,'Reframed','https://reframed.petzonline.party'],[20047,'GitHub','https://github.com/PetzReframed/Reframed'],[20048,'Discord','https://discord.com/invite/6YS8SAqZsV']]);
- const host=fs.readFileSync(new URL('../../desktop/src/main.rs',import.meta.url),'utf8');
+});
+
+// The installed game's navigation handler (desktop/src/main.rs) hands the three links to the system browser from both
+// games' windows. The source gate's sparse checkout has no desktop/src, so there this test skips.
+test('the installed game opens the Web links of both games in the system browser',t=>{
+ const file=new URL('../../desktop/src/main.rs',import.meta.url);
+ if(!fs.existsSync(file))return t.skip('desktop/src/main.rs is not in this checkout.');
+ const host=fs.readFileSync(file,'utf8');
  for(const {url} of BROWSER_WEB_LINKS)assert.ok(host.includes(`"${new URL(url).href}"`),url);
  assert.doesNotMatch(host,/game == "petz" && matches!\(url\.as_str\(\)/);
 });
