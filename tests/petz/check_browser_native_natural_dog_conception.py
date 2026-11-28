@@ -86,7 +86,7 @@ def child(args):
     travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
     open_general(page);door=page.locator(DIALOG+' [data-native-control-id="1028"]')
     if door.get_attribute('aria-checked')!='true':door.click()
-    page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached')
+    page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached')
     assert native(page,ACTORS)['doorLocked']
     for entry in inputs.values():admit_pair_member(page,poll,tick,entry['id'],record)
     family=lambda:native(page,'(R,C)=>C.inspectFamily(R)',fixtures=FAMILY)

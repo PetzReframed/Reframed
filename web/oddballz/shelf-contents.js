@@ -203,7 +203,9 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
   const camera=i===4&&(w.crate?.out?.length?w.scene?.cameraAvailable:w.scene?.showEmptyCamera);
   const quit=i===5&&w.scene?.quitAvailable;
   const size=i===2&&w.retail&&w.scene?.fullScreenAvailable;
-  if(i<6&&!help&&!(i===1&&w.scene?.eggInfoAvailable)&&!camera&&!quit&&!size&&shelf.pressedButton!==i)continue;
+  // Port addition: button 3 is the menu bar's gear where the page has a bar (app.js bindOddballzMenuBarCommand).
+  const menuBar=i===3&&w.scene?.menuBarAvailable;
+  if(i<6&&!help&&!(i===1&&w.scene?.eggInfoAvailable)&&!camera&&!quit&&!size&&!menuBar&&shelf.pressedButton!==i)continue;
   const r=staticButtons?staticButtons.entries[i].rect:shelf.contents.buttons[i],x=shell.x[0],y=shell.y[0];
   const inside=x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
   const tab=i===6||i===9;
@@ -236,6 +238,10 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
      if(offsets[i]===0){shell.field4=10;tellOddballzCreatures(w,8);w.shelfSound?.setFullScreen(false);}
      else{shell.field4=9;w.shelfSound?.setFullScreen(true);tellOddballzCreatures(w,7);w.resolveSprite(30)?.showTip?.(0x2349);}
     }
+   }else if(i===3){
+    // 1150:166f..16dd, in both editions: event 12, Shell command 5, then a button click (0x7c or 0x25 by one random
+    // number). The original's command 5 makes a Starter Kit; the page answers it with the menu bar instead.
+    if(inside&&menuBar){tellOddballzCreatures(w,12);shell.field4=5;w.shelfSound?.buttonClick(w.random.next()%2===0);}
    }else if(i===4){
     if(inside&&camera)shell.field4=7;
    }else if(i===5){

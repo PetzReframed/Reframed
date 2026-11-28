@@ -12,7 +12,7 @@ from tests.petz.check_browser_native_room_daynight import (
     handler_for,PetzHTTPServer,start,open_general,control,AREA,travel,STATE,validate,
     saved_box,close_game,FIELDS,native,application_worker,ROOT,MEDIA,
     observe_checkpoint_source,observe_media_source,settled_area_fade)
-from tests.petz.check_browser_native_options import checked
+from tests.petz.check_browser_native_options import checked, close_general
 CLOCKS={'day':1793897990000} # 2026-11-05 16:59:50 UTC
 def observe_weather_draw_source(source):
     # Sprite_AT_Weather's Draw (10001780 of AsianTemple.env) draws only while +3c60 and then runs Alpo's Draw (4ac7e0,
@@ -49,7 +49,7 @@ def run(browser,origin,runtime,out,clock):
         assert ('worker' if application_worker(page) else 'main')==runtime
         open_general(page)
         if checked(page,0x40b):control(page,0x40b).click()
-        control(page,0x4fb).click();control(page,1).click()
+        control(page,0x4fb).click();close_general(page)
         poll("()=>document.querySelector('[data-native-dialog-id=\"128\"]')===null")
         def acknowledge_area_notice():
             deadline=time.monotonic()+30
@@ -105,7 +105,7 @@ def run(browser,origin,runtime,out,clock):
         def options(weather_on,night):
             open_general(page)
             if checked(page,0x40b)!=weather_on:control(page,0x40b).click()
-            control(page,0x4fa if night else 0x4fb).click();control(page,1).click()
+            control(page,0x4fa if night else 0x4fb).click();close_general(page)
             poll("()=>document.querySelector('[data-native-dialog-id=\"128\"]')===null")
         initial_tick=tick()
         def settle(label,night,active):

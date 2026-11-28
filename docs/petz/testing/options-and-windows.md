@@ -148,13 +148,18 @@ The check runs these steps:
    ShlGlobals byte, and the wallpaper scroll bar, label and group must be
    hidden. Startup in Desktop Mode must be disabled (Desktop mode is not
    available in the browser port). The logo preview frame (0x405) must not be
-   shown (port layout). The world must not tick while the dialog is open.
+   shown (port layout). OK must not be shown while Cancel and Help are, and the
+   keyboard must start on Cancel (the window has no OK button: its options apply
+   as they are changed). The world must keep updating while the dialog is open.
 3. **Change the options.** The Sound Effects check boxes must be hidden (port
    layout) and still mirror their bytes. With real clicks it toggles Mouse
-   Holes Closed and Weather Effects, chooses Always Night and presses OK; the
-   sound bytes must not change.
-4. **Check the effects.** The bytes, the stored option values and the Family
-   Room's day/night controller (state 5, Always Night) must follow.
+   Holes Closed and Weather Effects and chooses Always Night: with the dialog
+   still open the bytes, the mode and the Family Room's day/night controller
+   (state 5, Always Night) must follow, and no other byte may move. Cancel must
+   put them all back.
+4. **Keep the effects.** The same clicks, then Escape (IDOK for this dialog):
+   the bytes, the mode and the controller must keep the change; the sound bytes
+   must not change.
 5. **No Screen Saver Options.** It opens Options and requires that the menu has
    no Screen Saver Options... row: the page shows it only in Petz for Windows,
    whose host has the screen saver (see
@@ -170,7 +175,9 @@ The check runs these steps:
    title-bar Close button. The options must stay unchanged and the warnings
    must be on.
 
-The earlier runs, before the Weather preference correction, passed in both
+The results below were taken while the window had an OK button, which the
+check pressed; the check as it is now (Escape keeps, the X in step 7) has not
+been run. The earlier runs, before the Weather preference correction, passed in both
 runtimes. Before OK, the options were sound on,
 environment sounds on, tips on, weather on and Compressed Time; the dialog
 showed them, and the preview held 139 colours. After OK, sound was off, mouse
@@ -211,7 +218,8 @@ no `+208` route in the scene-entry finalize (`4ce3a0`). It now uses Alpo
 
 Component coverage: `tests/petz/native-general-options.test.mjs` and the byte
 evidence in `tests/petz/test_native_general_options.py` (see
-[Options: General Options](../interface/options-windows.md#options-general-options)).
+[Options: General Options](../interface/options-windows.md#options-general-options)), and the layout and window
+tests of [General Options without OK](#general-options-without-ok).
 `tests/petz/native-application-ui-resources.test.mjs` and
 `tests/petz/test_native_application_ui_resources.py` cover UI bundle v5 (dialog 128
 and bitmap 244). `tests/petz/browser-runtime-filesystem.test.mjs` covers absolute
@@ -1047,7 +1055,10 @@ stop still comes first; and the dialog platform's `closeCommand` default and its
 `browser-cats-eat-mice-setting.test.mjs`, `browser-grow-while-away.test.mjs`,
 `browser-general-options-extension.test.mjs` (General Options has none of the four boxes and no Pets group; Pet
 autosave is at 189; the dialog is 317 or 379 units high), `browser-application-menu-platform.test.mjs` (the new
-row), `tests/petz/test_runtime_config.py` (the four earlier control names map to the new ones).
+row), `tests/petz/test_runtime_config.py` (the four earlier control names map to the new ones). The positions and
+heights given here are those of that layout. The current layout is in
+[Options: General Options](../interface/options-windows.md#options-general-options), and its tests in
+[General Options without OK](#general-options-without-ok).
 
 Browser checks changed, to run on GitHub or an approved machine: `check_browser_native_options` (the three clicks
 apply with the dialog open, the controller follows, Cancel puts back, the title-bar X keeps),
@@ -1060,3 +1071,53 @@ Day-Night change of picture and the Mouse going back to its hole as seen by a pl
 relies on Escape or X cancelling General Options (the checks that open it were searched for both and none was
 found). `check_browser_general_options_port_settings` also asserts a list of Options menu rows that was already out
 of step with the menu before this change (it has no Keybind Options row) and was left as it is.
+
+## General Options without OK
+
+General Options applies every option as it is changed and has no OK button, in both games
+([Petz 5](../interface/options-windows.md#options-general-options),
+[Oddballz](../../oddballz/page-and-storage.md#general-options)): Cancel puts back what the window opened with, and the
+caption's X, Escape and Enter keep everything. In Petz 5 an original option's click makes the writes the original OK
+makes for that control, and the window is laid out on one grid. None of the following has been run yet.
+
+Component tests (Node):
+
+- `tests/petz/native-general-options.test.mjs`: each shown box writes its ShlGlobals byte and then its stored option
+  (Cover Mouse Hole, Want Banner Help, Want Door Locked, Start in Fullscreen, Weather Enabled) at once, and back on the
+  next click; a box the layout hides writes nothing, and neither does any box before the game runs (Shell `+2c`
+  clear); Cancel puts back every changed byte with its stored option, in Shell order, then the mode, and stores the
+  opening value again for a clicked box the game turned back.
+- `tests/petz/native-application-settings-save.test.mjs`: the one write for a byte is the write the Shell save makes
+  for it, under the same condition.
+- `tests/petz/browser-general-options-extension.test.mjs`: on the rows of dialog 128, OK hidden and still the default
+  button, every other ID kept; every group and row on the grid, groups 4 apart, Display across the top, the columns'
+  groups in their order and both ending at 262; a deployment's hidden voice commands closing Help's gap; no Display
+  rows; Room downloads under the columns; and the window on the actual dialog platform: the keyboard starting on
+  Cancel, Tab passing over OK, Escape, Enter and the X sending IDOK and Cancel IDCANCEL.
+- The positions of the port's rows in `browser-name-tags-option`, `browser-skip-intro-setting`,
+  `browser-cats-eat-mice-setting`, `browser-grow-while-away`, `browser-frame-gpu` and `browser-photo-format-settings`.
+- `tests/oddballz/oddballz-general-options.test.mjs`: every box applying at once, Cancel putting back only what still
+  differs in one save, the X, Escape and Enter keeping, a failed save made again with the next change or at a close
+  that keeps, and Draw name tags on Oddballz and Backup reminders as boxes with their settings and keys and no rows of
+  the Options menu; the template with the two groups.
+- Oddballz binder tests that used OK now change a box and close: `oddballz-creature-storage`, `oddballz-frame-buffer`
+  (the Playpen Background shown and saved when its picture has loaded, Cancel putting the opening one back),
+  `oddballz-authored-hatching`, `oddballz-shelf-frame-drawing`, `oddballz-stage-contents`, `oddballz-photo-page`,
+  `oddballz-toy-options-page`; `oddballz-classic-dialogs` (no OK, the two groups at 91 and 121, the window 168 units
+  high), `oddballz-menubar`, `oddballz-name-tags`, `oddballz-backup-page` and `oddballz-kept-settings` (the Options
+  menu without rows for the two options).
+
+Browser checks changed to close General Options by its X (or Escape, or Cancel) instead of OK:
+`check_browser_native_options`, `check_browser_native_resource_labels` (the X as a fourth closing way; Tab from
+Cancel), `check_browser_classic_panels`, `check_browser_mobile_general_options`, `check_browser_mobile_general_layout`,
+`check_browser_phone_dialog_frame`, `check_browser_window_resize`, `check_browser_caption_drag`,
+`check_browser_general_options_port_settings`, `check_browser_gpu_drawing`, `check_browser_voice_feedback`,
+`check_browser_backup_reminder`, `check_browser_game_reset`, `check_browser_options_panels`,
+`check_browser_native_photo_formats`, and the checks that only use General Options on their way (room day/night,
+compressed time, temple and salon precipitation, the salon weather refresh, the night light, tortoise, the case and
+pig checks, the marble vase, the music box, the jukebox, the enchanted box, the snow checks, the autosave and save
+checks, the natural dog conception and the general hosts acceptance); for Oddballz,
+`tests/oddballz/check_browser_oddballz_playpen.py` (the two options through General Options, the grip with no OK).
+
+Not established: any run of these; a real browser in either runtime or on a phone; the Oddballz background picture
+applied while its window is open as a player sees it.

@@ -1,6 +1,7 @@
 // General Options keeps native controls/procedure and groups browser controls
-// in the same client area. Changes apply live; OK keeps them, and so do the caption's X and Escape, which this
-// dialog gets as IDOK (the dialog platform's closeCommand); the Cancel button puts back what the dialog opened with.
+// in the same client area. Every option applies as it is changed and the window has no OK button: the caption's X,
+// Escape and Enter keep the changes (this dialog gets X and Escape as IDOK, the dialog platform's closeCommand, and
+// Enter presses the hidden default OK), and the Cancel button puts back what the dialog opened with.
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {BROWSER_LOCALES,createBrowserI18n} from '../shared/browser-i18n.js';
 import {BROWSER_PET_AUTOSAVE_INTERVALS} from './browser-pet-autosave-settings.js';
@@ -64,7 +65,7 @@ export function createBrowserPigsBunniesSetting({storage=null,fallback=true,init
 }
 export const browserVoiceFeedbackHidden=policy=>[BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.voice_commands','command.61203'].some(key=>policy.hidden(key));
 const FPS_CONTROL='menu.options.frame_rate',rateCommand=n=>'command.'+(61000+n);
-// Coordinates are dialog units; native IDs and control procedures stay intact.
+// Coordinates are dialog units; native IDs and control procedures stay intact (generalOptionsPlan below).
 export const BROWSER_GENERAL_OPTIONS_RAISED=Object.freeze([0x527,0x40b,0x528,0x4f8,0x4f9,0x4fa,0x4fb]);
 export const BROWSER_GENERAL_OPTIONS_LOGO=0x405;
 export const BROWSER_GENERAL_OPTIONS_SOUND=Object.freeze([0x3f8,0x401,0x403]);
@@ -148,99 +149,149 @@ export const BROWSER_SKIP_INTRO_KEY='petz-port.skip-intro';
 export const createBrowserSkipIntroSetting=options=>booleanSetting(BROWSER_SKIP_INTRO_KEY,options);
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
+// The port's arrangement of dialog 128, in dialog units: one plan for the native controls (browserGeneralOptionsLayout:
+// by ID, and by title for the anonymous group boxes and the Warnings text) and for the port's own groups and rows (the
+// extension), so that the two always agree. It reads the deployment's keys only (shown): a row the deployment hides is
+// left out, its group with it when that was the group's only row, and what stands below it in its column moves up.
+// - One grid for every row: a group's first row stands 10 units under the group's top edge, each further row 13 lower,
+//   and the group ends 4 units under its last row, so a group of n rows is 13n+13 high (26 for one row, as the
+//   original's Supply Case is). Groups are 4 units apart. A row is 12 high (the original's check box) and 154 wide, 8
+//   units in from its group's left edge; Reset keeps its 28 by 13, with its text beside it.
+// - Display spans both columns at the top: its first row (Presentation FPS) at the left, its other rows at the right.
+// - The left column has the original's left groups in their order (Supply Case, Play Scenes, Help with voice command
+//   feedback, Startup, Warnings and Confirmations), then Pet autosave. The right column has the original's right ones
+//   (Weather Effects, Day-Night Effects), then Name Tags, Intro (beside Startup), Language and Backups (beside Pet
+//   autosave). With every row shown, both columns hold nine rows in six groups and end together.
+// - Room downloads spans both columns under them; Cancel and Help stand at the right under everything, with the hidden
+//   OK before them (the options apply as they are changed, above).
+function generalOptionsPlan(policy,roomDownloads){
+ const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
+ const shown={fps:!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay:!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu:!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),
+  feedback:!browserVoiceFeedbackHidden(policy),autosave:!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),interval:!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL),
+  tags:!policy.hidden(BROWSER_NAME_TAGS_CONTROL),skipIntro:!policy.hidden(BROWSER_SKIP_INTRO_CONTROL),locale:!policy.hidden(BROWSER_LANGUAGE_CONTROL),
+  reminders:!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),roomBox:Boolean(roomDownloads)&&!policy.hidden(roomBackgroundKey),roomButton:Boolean(roomDownloads)&&!policy.hidden(roomDownloadKey)};
+ const places=new Map(),put=(key,x,y,width,height)=>places.set(key,[x,y,width,height]),high=rows=>13*rows+13;
+ let top=4;
+ const display=['fps','overlay','gpu'].filter(key=>shown[key]);
+ if(display.length){
+  const height=high(Math.max(1,display.length-1));put('display',4,top,348,height);
+  display.forEach((key,i)=>put(key,i?190:12,top+10+13*Math.max(0,i-1),154,12));
+  top+=height+4;
+ }
+ // Each group by its key (a native ID, a template title or the port's name for it) with the keys of its rows: a native
+ // ID is always there, a port row is there while shown names it. Groups and rows share one map of places, so a row's key
+ // is never its group's (the Intro group's row is skipIntro, the Language group's locale).
+ const column=(x,groups)=>{
+  let y=top;
+  for(const [key,keys] of groups){
+   const rows=keys.filter(row=>typeof row==='number'||shown[row]);if(!rows.length)continue;
+   put(key,x,y,170,high(rows.length));
+   rows.forEach((row,i)=>put(row,x+8,y+10+13*i,row===0x473?28:154,row===0x473?13:12));
+   y+=high(rows.length)+4;
+  }
+  return y;
+ };
+ const left=column(4,[['Supply Case',[0x404]],[0x406,[0x3fb]],['Help',[0x3fd,'feedback']],['Startup',[0x3ff,0x400]],['Warnings and Confirmations',[0x473]],['pet autosave',['autosave','interval']]]);
+ const right=column(182,[[0x527,[0x40b]],[0x528,[0x4f8,0x4f9,0x4fa,0x4fb]],['nameTags',['tags']],['intro',['skipIntro']],['language',['locale']],['backups',['reminders']]]);
+ const [x,y]=places.get(0x473);put('Turn All Warnings && Confirmations On',x+32,y+3,122,11);
+ let bottom=Math.max(left,right);
+ if(shown.roomBox||shown.roomButton){
+  put('roomDownloads',4,bottom,348,60);put('roomBox',12,bottom+10,177,12);put('roomButton',194,bottom+8,150,17);put('roomBytes',12,bottom+28,332,13);put('roomStatus',12,bottom+42,332,14);
+  bottom+=64;
+ }
+ put(1,130,bottom,70,15);put(2,206,bottom,70,15);put(9,282,bottom,70,15);
+ return{shown,places,width:360,height:bottom+23};
+}
 export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={}}={}){
- const policy=createUiAvailability(uiConfiguration);
- const extra=roomDownloads&&(!policy.hidden(roomBackgroundKey)||!policy.hidden(roomDownloadKey))?62:0;
- const hide=c=>({...c,style:(c.style&~0x10000000)>>>0});
- const positions=new Map([[0x527,[182,64,170,50]],[0x40b,[190,75,154,12]],[0x528,[182,118,170,67]],
-  [0x4f8,[190,130,154,12]],[0x4f9,[190,143,154,12]],[0x4fa,[190,157,154,12]],[0x4fb,[190,170,154,12]],
-  [0x3ff,[8,147,160,12]],[0x400,[8,160,160,12]],
-  [0x473,[8,191,28,13]],[1,[130,294+extra,70,15]],[2,[206,294+extra,70,15]],[9,[282,294+extra,70,15]],
-  [0x406,[4,34,170,39]]]);
- const groups=new Map([['Supply Case',[4,4,170,26]],['Help',[4,77,170,56]],['Startup',[4,137,170,39]],['Warnings and Confirmations',[4,180,170,27]],['Turn All Warnings && Confirmations On',[40,194,128,11]]]);
- return{...template,width:360,height:317+extra,controls:template.controls.map(c=>{
-  if(c.id===BROWSER_GENERAL_OPTIONS_LOGO)return{...hide(c),y:343};
+ const plan=generalOptionsPlan(createUiAvailability(uiConfiguration),roomDownloads);
+ const hide=c=>({...c,style:(c.style&~0x10000000)>>>0}),move=(c,[x,y,width,height])=>({...c,x,y,width,height});
+ return{...template,width:plan.width,height:plan.height,controls:template.controls.map(c=>{
+  if(c.id===BROWSER_GENERAL_OPTIONS_LOGO)return{...hide(c),y:plan.height};
+  // No OK button: the options apply as they are changed. The control stays, hidden, for the IDOK that the caption's X,
+  // Escape and Enter send: the original OK step, which keeps them.
+  if(c.id===1)return move(hide(c),plan.places.get(1));
   if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||[0x3f9,0x3fc,0x3fe,0x52f].includes(c.id)||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);
-  const at=positions.get(c.id)??(c.id===0xffff?groups.get(c.title):null);
-  return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
+  const at=plan.places.get(c.id===0xffff?c.title:c.id);
+  return at?move(c,at):c;
  })};
 }
 export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
-  const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
-  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy);
-  const autosave=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),autosaveInterval=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);
-  const showLanguage=language&&!policy.hidden(BROWSER_LANGUAGE_CONTROL);
-  const reminders=backupReminders&&!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),tags=nameTags&&!policy.hidden(BROWSER_NAME_TAGS_CONTROL),intro=skipIntro&&!policy.hidden(BROWSER_SKIP_INTRO_CONTROL);
-  const roomBox=roomDownloads&&!policy.hidden(roomBackgroundKey),roomButton=roomDownloads&&!policy.hidden(roomDownloadKey);
+  // The places come from the deployment's keys alone, as the native controls' do (generalOptionsPlan): a service not
+  // given here leaves its place empty.
+  const {shown,places}=generalOptionsPlan(policy,roomDownloads),rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
+  const fps=frameRate&&shown.fps,overlay=rateOverlay&&shown.overlay,gpu=gpuDrawing&&shown.gpu,feedback=voiceFeedback&&shown.feedback;
+  const autosave=petAutosave&&shown.autosave,autosaveInterval=petAutosave&&shown.interval;
+  const showLanguage=language&&shown.locale;
+  const reminders=backupReminders&&shown.reminders,tags=nameTags&&shown.tags,intro=skipIntro&&shown.skipIntro;
+  const roomBox=shown.roomBox,roomButton=shown.roomButton;
   if(!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
-  const place=(element,x,y,w,h)=>Object.assign(element.style,{position:'absolute',left:`${units.x(x)}px`,top:`${units.y(y)}px`,width:`${units.x(w)}px`,height:`${units.y(h)}px`,boxSizing:'border-box'});
-  const group=(key,title,x,y,w,h)=>{const box=doc.createElement('div'),frame=doc.createElement('span'),label=doc.createElement('span');box.className='nd-group';box.dataset.optionsGroup=key;box.setAttribute('role','group');box.setAttribute('aria-label',title);frame.className='nd-frame';label.className='nd-label';label.textContent=title;box.appendChild(frame);box.appendChild(label);place(box,x,y,w,h);node.appendChild(box);};
-  if(fps||overlay||gpu)group('display',i18n.t('general.display.title'),182,4,170,56);
-  const row=(control,labelText,groupName,x,y,w)=>{const label=doc.createElement('label'),span=doc.createElement('span');span.textContent=labelText;label.dataset.optionsGroup=groupName;Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px',pointerEvents:'auto'});place(label,x,y,w,14);label.appendChild(control);label.appendChild(span);node.appendChild(label);controls.push(control);return span;};
+  const place=(element,key)=>{const [x,y,w,h]=places.get(key);Object.assign(element.style,{position:'absolute',left:`${units.x(x)}px`,top:`${units.y(y)}px`,width:`${units.x(w)}px`,height:`${units.y(h)}px`,boxSizing:'border-box'});};
+  const group=(key,title)=>{const box=doc.createElement('div'),frame=doc.createElement('span'),label=doc.createElement('span');box.className='nd-group';box.dataset.optionsGroup=key;box.setAttribute('role','group');box.setAttribute('aria-label',title);frame.className='nd-frame';label.className='nd-label';label.textContent=title;box.appendChild(frame);box.appendChild(label);place(box,key);node.appendChild(box);};
+  if(fps||overlay||gpu)group('display',i18n.t('general.display.title'));
+  // A row at the plan's place of its key: the control, then its name.
+  const row=(control,labelText,groupName,key)=>{const label=doc.createElement('label'),span=doc.createElement('span');span.textContent=labelText;label.dataset.optionsGroup=groupName;Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px',pointerEvents:'auto'});place(label,key);label.appendChild(control);label.appendChild(span);node.appendChild(label);controls.push(control);return span;};
   const observe=(service,read,update)=>{const chosen=service.chosen;snapshots.push(service.choose?()=>service.choose(chosen):()=>service.set(read));if(service.subscribe)unsubscribers.push(service.subscribe(update));};
   if(fps){
    const select=doc.createElement('select');select.setAttribute('aria-label',i18n.t('general.presentationFps'));select.className='nd-combo';
    for(const n of rates){const option=doc.createElement('option');option.value=String(n);option.textContent=n===20?i18n.t('general.originalRate'):String(n);option.disabled=!policy.allowed(rateCommand(n));select.appendChild(option);}
    const update=()=>{select.value=String(frameRate.fps);};update();select.disabled=!policy.allowed(FPS_CONTROL);
    select.addEventListener('change',()=>{const n=Number(select.value);if(policy.allowed(FPS_CONTROL)&&policy.allowed(rateCommand(n)))frameRate.set(n);update();});
-   observe(frameRate,frameRate.fps,update);row(select,i18n.t('general.presentationFps'),'display',190,17,154);
+   observe(frameRate,frameRate.fps,update);row(select,i18n.t('general.presentationFps'),'display','fps');
   }
   // why, help: the reason shown when the service cannot be used at all (service.available false): why beside the name on the same line
   // (the groups have no room for a second one) and as the box's description, help as the tooltip. The box's name stays the option's name.
-  const check=(service,key,label,groupName,x,y,w=154,why=null,help=why)=>{
+  const check=(service,key,label,groupName,rowKey,why=null,help=why)=>{
    const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(key)||service.available===false;
    const update=()=>{box.checked=service.enabled;};update();box.addEventListener('change',()=>{if(policy.allowed(key))service.set(box.checked);update();});
-   observe(service,service.enabled,update);const text=row(box,label,groupName,x,y,w);if(service.available!==false)return;text.className='nd-disabled'; //greyed like a native disabled control
-   if(why){const note=doc.createElement('span');note.id='port-general-options-'+groupName+'-'+y+'-why';note.textContent=why;Object.assign(note.style,{marginLeft:'0.35em',whiteSpace:'nowrap'});text.appendChild(note);text.title=help;box.title=help;box.setAttribute('aria-describedby',note.id);}
+   observe(service,service.enabled,update);const text=row(box,label,groupName,rowKey);if(service.available!==false)return;text.className='nd-disabled'; //greyed like a native disabled control
+   if(why){const note=doc.createElement('span');note.id='port-general-options-'+rowKey+'-why';note.textContent=why;Object.assign(note.style,{marginLeft:'0.35em',whiteSpace:'nowrap'});text.appendChild(note);text.title=help;box.title=help;box.setAttribute('aria-describedby',note.id);}
   };
-  if(overlay)check(rateOverlay,BROWSER_FPS_OVERLAY_CONTROL,i18n.t('general.fpsOverlay'),'display',190,gpu?31:37);
-  if(gpu)check(gpuDrawing,BROWSER_GPU_DRAWING_CONTROL,i18n.t('general.gpuDrawing'),'display',190,45,154,i18n.t('general.gpuDrawing.unavailable'),i18n.t('general.gpuDrawing.unavailableHelp'));
-  if(feedback)check(voiceFeedback,BROWSER_VOICE_FEEDBACK_CONTROL,i18n.t('general.voiceFeedback'),'help',8,108,160);
+  if(overlay)check(rateOverlay,BROWSER_FPS_OVERLAY_CONTROL,i18n.t('general.fpsOverlay'),'display','overlay');
+  if(gpu)check(gpuDrawing,BROWSER_GPU_DRAWING_CONTROL,i18n.t('general.gpuDrawing'),'display','gpu',i18n.t('general.gpuDrawing.unavailable'),i18n.t('general.gpuDrawing.unavailableHelp'));
+  // In the original's Help group, under Show On-screen Tips.
+  if(feedback)check(voiceFeedback,BROWSER_VOICE_FEEDBACK_CONTROL,i18n.t('general.voiceFeedback'),'help','feedback');
   if(reminders){
-   group('backups',i18n.t('general.backups.title'),4,264,170,26);
-   check(backupReminders,BROWSER_BACKUP_REMINDERS_CONTROL,i18n.t('general.backupReminders'),'backups',12,274,154);
+   group('backups',i18n.t('general.backups.title'));
+   check(backupReminders,BROWSER_BACKUP_REMINDERS_CONTROL,i18n.t('general.backupReminders'),'backups','reminders');
   }
-  // Beside Backups, under the right column: the Display group has no row left.
   if(tags){
-   group('nameTags',i18n.t('general.nameTags.title'),182,264,170,26);
-   check(nameTags,BROWSER_NAME_TAGS_CONTROL,i18n.t('general.nameTags'),'nameTags',190,274,154);
+   group('nameTags',i18n.t('general.nameTags.title'));
+   check(nameTags,BROWSER_NAME_TAGS_CONTROL,i18n.t('general.nameTags'),'nameTags','tags');
   }
-  // Above Name Tags, under Pet autosave: the right column's one free row.
   if(intro){
-   group('intro',i18n.t('general.intro.title'),182,237,170,25);
-   check(skipIntro,BROWSER_SKIP_INTRO_CONTROL,i18n.t('general.skipIntro'),'intro',190,247,154);
+   group('intro',i18n.t('general.intro.title'));
+   check(skipIntro,BROWSER_SKIP_INTRO_CONTROL,i18n.t('general.skipIntro'),'intro','skipIntro');
   }
   if(showLanguage){
-   group('language',i18n.t('general.language.title'),4,215,170,46);
+   group('language',i18n.t('general.language.title'));
    const select=doc.createElement('select');select.className='nd-combo';select.setAttribute('aria-label',i18n.t('general.language.label'));
    for(const locale of BROWSER_LOCALES){const option=doc.createElement('option');option.value=locale;option.textContent=i18n.t('general.language.'+locale);select.appendChild(option);}
    const update=()=>{select.value=language.locale;};update();select.disabled=!policy.allowed(BROWSER_LANGUAGE_CONTROL);
    select.addEventListener('change',()=>{if(policy.allowed(BROWSER_LANGUAGE_CONTROL)&&BROWSER_LOCALES.includes(select.value))language.set(select.value);update();});
-   observe(language,language.locale,update);row(select,i18n.t('general.language.label'),'language',12,230,154);
+   observe(language,language.locale,update);row(select,i18n.t('general.language.label'),'language','locale');
   }
   if(autosave||autosaveInterval){
-   // Under Day-Night Effects, where the Pets group was until its boxes moved to Behavior Options.
-   group('pet autosave',i18n.t('general.autosave.title'),182,189,170,46);
+   group('pet autosave',i18n.t('general.autosave.title'));
    const opening=petAutosave.snapshot(),box=autosave?doc.createElement('input'):null,select=autosaveInterval?doc.createElement('select'):null;
    const update=()=>{const value=petAutosave.snapshot();if(box)box.checked=value.enabled;if(select){select.value=String(value.intervalSeconds);select.disabled=!value.enabled||!policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);}};
-   if(box){const label=i18n.t('general.autosave.enabled');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL);box.addEventListener('change',()=>{if(policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL))petAutosave.update({enabled:box.checked});update();});row(box,label,'autosave',190,200,154);}
-   if(select){const label=i18n.t('general.autosave.interval');select.className='nd-combo';select.setAttribute('aria-label',label);for(const seconds of BROWSER_PET_AUTOSAVE_INTERVALS){const option=doc.createElement('option');option.value=String(seconds);option.textContent=i18n.t(seconds<60?'general.autosave.seconds':'general.autosave.minutes',{count:seconds<60?seconds:seconds/60});select.appendChild(option);}select.addEventListener('change',()=>{const intervalSeconds=Number(select.value);if(petAutosave.snapshot().enabled&&policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL)&&BROWSER_PET_AUTOSAVE_INTERVALS.includes(intervalSeconds))petAutosave.update({intervalSeconds});update();});row(select,label,'autosave',190,218,154);}
+   if(box){const label=i18n.t('general.autosave.enabled');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL);box.addEventListener('change',()=>{if(policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL))petAutosave.update({enabled:box.checked});update();});row(box,label,'autosave','autosave');}
+   if(select){const label=i18n.t('general.autosave.interval');select.className='nd-combo';select.setAttribute('aria-label',label);for(const seconds of BROWSER_PET_AUTOSAVE_INTERVALS){const option=doc.createElement('option');option.value=String(seconds);option.textContent=i18n.t(seconds<60?'general.autosave.seconds':'general.autosave.minutes',{count:seconds<60?seconds:seconds/60});select.appendChild(option);}select.addEventListener('change',()=>{const intervalSeconds=Number(select.value);if(petAutosave.snapshot().enabled&&policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL)&&BROWSER_PET_AUTOSAVE_INTERVALS.includes(intervalSeconds))petAutosave.update({intervalSeconds});update();});row(select,label,'autosave','interval');}
    update();snapshots.push(()=>petAutosave.update(opening));if(petAutosave.subscribe)unsubscribers.push(petAutosave.subscribe(update));
   }
   let finished=false,commitRoomPreference=null;
   if(roomBox||roomButton){
-   group('roomDownloads',i18n.t('general.roomDownloads.title'),4,294,348,59);
+   group('roomDownloads',i18n.t('general.roomDownloads.title'));
    const opening=roomDownloads.snapshot().enabled;
    let edited=false,pending=false,failed=false;
    const box=roomBox?doc.createElement('input'):null,button=roomButton?doc.createElement('button'):null;
    const bytes=doc.createElement('span'),status=doc.createElement('span'),number=new Intl.NumberFormat(i18n.locale);
    bytes.dataset.optionsRow='true';status.dataset.optionsRow='true';
-   place(bytes,12,324,332,13);place(status,12,338,332,14);node.appendChild(bytes);node.appendChild(status);
+   place(bytes,'roomBytes');place(status,'roomStatus');node.appendChild(bytes);node.appendChild(status);
    const blocked=s=>pending||s.downloading||s.complete||s.background==='unavailable'||s.background==='updated'||s.background==='stopped';
    const update=()=>{
     if(finished)return;
@@ -254,13 +305,13 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    if(box){
     const label=i18n.t('general.roomDownloads.background');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(roomBackgroundKey);
     box.addEventListener('change',()=>{if(policy.allowed(roomBackgroundKey)&&roomDownloads.snapshot().enabled!==box.checked){edited=true;roomDownloads.setBackground(box.checked,{preview:true});}update();});
-    row(box,label,'roomDownloads',12,306,177);
+    row(box,label,'roomDownloads','roomBox');
     snapshots.push(()=>{if(edited&&roomDownloads.snapshot().enabled!==opening)roomDownloads.setBackground(opening,{preview:true});});
     commitRoomPreference=()=>{if(edited&&box.checked!==opening)roomDownloads.setBackground(box.checked);};
    }
    if(button){
     button.type='button';button.dataset.optionsRow='true';button.textContent=i18n.t('general.roomDownloads.downloadAll');button.setAttribute('aria-label',button.textContent);
-    button.style.pointerEvents='auto';place(button,194,306,150,17);node.appendChild(button);controls.push(button);
+    button.style.pointerEvents='auto';place(button,'roomButton');node.appendChild(button);controls.push(button);
     const download=async()=>{
      if(finished||!policy.allowed(roomDownloadKey)||blocked(roomDownloads.snapshot()))return;
      pending=true;failed=false;update();

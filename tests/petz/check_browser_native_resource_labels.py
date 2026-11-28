@@ -73,15 +73,18 @@ def run(a):
     def toggle():
      box=control(page,0x3fb);assert box.is_enabled();box.click()
     def endkey(key,id=None):
-     if id is None:page.locator('[data-port-general-options] select[aria-label=Language]').focus();page.keyboard.press(key)
+     if key=='X':page.locator(DIALOG).get_by_label('Close window',exact=True).click()
+     elif id is None:page.locator('[data-port-general-options] select[aria-label=Language]').focus();page.keyboard.press(key)
      else:control(page,id).focus();page.keyboard.press(key)
      page.locator(DIALOG).wait_for(state='detached');assert not errors,errors
-    # General Options gets Escape as IDOK (closeCommand, web/petz/browser-native-application.js): Escape keeps the
-    # change as OK does, and only the Cancel button puts it back (docs/petz/interface/options-windows.md).
-    for name,key,id,commits in [('escape','Escape',None,True),('cancel-space','Space',2,False),('default-enter','Enter',None,True),('ok-space','Space',1,True)]:
+    # General Options has no OK button: its options apply as they are changed. Escape, Enter (the hidden default OK) and
+    # the caption's X send IDOK (closeCommand, web/petz/browser-native-application.js), which keeps the change; only the
+    # Cancel button puts it back (docs/petz/interface/options-windows.md).
+    for name,key,id,commits in [('escape','Escape',None,True),('cancel-space','Space',2,False),('default-enter','Enter',None,True),('close-x','X',None,True)]:
      initial=native(page,BYTE);row={'name':name,'commandId':1 if commits else 2,'before':initial,**opened()};e['episodes'].append(row);record(name+'-open')
      if name=='escape':
-      control(page,1).focus();page.keyboard.press('Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='2';page.keyboard.press('Shift+Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='1';row['tabIds']=[1,2,1];page.screenshot(path=str(a.out/'translated-general.png'))
+      # Tab passes over the hidden OK: Cancel, then Help.
+      control(page,2).focus();page.keyboard.press('Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='9';page.keyboard.press('Shift+Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='2';row['tabIds']=[2,9,2];page.screenshot(path=str(a.out/'translated-general.png'))
      toggle();endkey(key,id);row['after']=native(page,BYTE);assert row['after']==(1-initial if commits else initial),row;record(name+'-closed')
     assert native(page,BYTE)==1-opening  # three of the four episodes commit their toggle
     initial_mode=native(page,MODE);changed_mode=2 if initial_mode!=2 else 1
@@ -90,7 +93,7 @@ def run(a):
      control(page,RADIOS[selection]).focus();page.keyboard.press('Space')
      row['checks']={str(mode):control(page,id).get_attribute('aria-checked')for mode,id in RADIOS.items()}
      assert row['checks']=={str(mode):'true'if mode==selection else'false'for mode in RADIOS},row
-     endkey('Space',1 if commits else 2);row['afterMode']=native(page,MODE)
+     endkey('Escape' if commits else 'Space',None if commits else 2);row['afterMode']=native(page,MODE)
      assert row['afterMode']==(selection if commits else row['beforeMode']),row;record(name+'-accepted')
     assert native(page,MODE)==initial_mode
     row={'name':'native-text-precedence','before':native(page,BYTE),**opened()};e['episodes'].append(row)

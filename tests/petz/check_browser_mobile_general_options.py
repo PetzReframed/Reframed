@@ -1,4 +1,5 @@
-"""Readable General Options with trusted touch, scrolling, Cancel and OK in both runtimes."""
+"""Readable General Options with trusted touch, scrolling, Cancel and the caption's close box in both runtimes. The window
+has no OK button (its options apply as they are changed): the close box keeps them and Cancel puts them back."""
 import argparse, hashlib, json, threading, time, traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -51,12 +52,12 @@ def run(browser, origin, runtime, out):
             after=native(page,OPTIONS);assert after['bytes']==initial['bytes'] and after['mode']==initial['mode'],after
             dialog=open_options();assert dialog.get_by_label('Presentation FPS',exact=True).input_value()==old
             page.screenshot(path=str(out/f'general-{width}x{height}.png'))
-            tap(control(dialog,0x3fb));tap(control(dialog,1));dialog.wait_for(state='detached')
+            tap(control(dialog,0x3fb));tap(dialog.get_by_label('Close window',exact=True));dialog.wait_for(state='detached')
             poll('()=>entryModule.applicationSession.snapshot().phase==="playing"')
             after=native(page,OPTIONS);assert after['bytes']['3ef']==1-initial['bytes']['3ef'],after
             # Restore through the same native commands before the next orientation.
-            dialog=open_options();tap(control(dialog,0x3fb));tap(control(dialog,1));dialog.wait_for(state='detached')
-            result['checks'].append({'viewport':[width,height],**metrics,'cancelRestored':True,'okCommitted':True,'touchScroll':True})
+            dialog=open_options();tap(control(dialog,0x3fb));tap(dialog.get_by_label('Close window',exact=True));dialog.wait_for(state='detached')
+            result['checks'].append({'viewport':[width,height],**metrics,'cancelRestored':True,'closeKept':True,'touchScroll':True})
         page.set_viewport_size({'width':1200,'height':900});page.wait_for_timeout(200)
         dialog=open_options()
         assert control(dialog,0x3fb).evaluate('e=>e.style.height')!='44px','desktop returns to original control geometry'

@@ -38,10 +38,14 @@ page again at once (nothing has started that would need saving), and closing it
 brings the Welcome page back. A deployment that hides or disables File > Local Files...
 hides or greys the button.
 
-Before Run and after Close, the page's File menu offers **Picture Gallery...**,
-**Backup...** and **Restore...**. Local Files and Save Petz are omitted from this
-preload menu. Local Files remains available from the game's File menu and the
-Welcome page's Files button described above.
+Before Run and after Close, the page's File menu offers **Local Files...**,
+**Picture Gallery...**, **Backup...** and **Restore...**; Save Petz is omitted,
+since nothing is running to save. A player whose files keep the game from
+starting can delete them or switch them off there before pressing Run. Every
+action of this menu is guarded: what one fails at is said in the calm window of
+an error the page recovered from, and the page, Run included, stays as it was
+([`browser-application-menu-platform.js`](../../web/shared/browser-application-menu-platform.js)
+`attachBrowserIdleFileMenu`).
 
 ### The window
 

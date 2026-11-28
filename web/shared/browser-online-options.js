@@ -2,8 +2,9 @@ import {createBrowserOptionsPanels} from './browser-options-panels.js';
 import {createBrowserI18n} from './browser-i18n.js';
 
 export const REHOME_KEY='petz-port.rehome-enabled',REHOME_SERVER_KEY='petz-port.rehome-server';
-// Sending crash and bug reports (port addition): Petz 5's Send report (web/petz/browser-report-server.js) has a switch and
-// a server of its own, kept and checked as Rehome's are.
+// Sending crash and bug reports (port addition): Send report (browser-report-server.js) has a switch and a server of its
+// own, kept and checked as Rehome's are. Each game keeps them in its own storage: Petz 5 under these keys, Oddballz under
+// the same names in its own preferences, so with its "oddballz." prefix (oddballz/storage.js).
 export const REPORTS_KEY='petz-port.reports-enabled',REPORTS_SERVER_KEY='petz-port.reports-server';
 export const PUBLIC_REHOME_ORIGIN='https://reframed.petzonline.party';
 const UPDATE_SERVER='https://github.com/PetzReframed/Reframed/releases/latest/download';
@@ -31,7 +32,8 @@ function createBrowserServerSetting(enabledKey,serverKey,{storage=null,defaultSe
 export function createBrowserRehomeSetting(options){return createBrowserServerSetting(REHOME_KEY,REHOME_SERVER_KEY,options);}
 export function createBrowserReportSetting(options){return createBrowserServerSetting(REPORTS_KEY,REPORTS_SERVER_KEY,options);}
 
-// reports: Petz 5's report setting (createBrowserReportSetting); Oddballz sends no reports and has no such section.
+// rehome: Petz 5's Rehome setting (Oddballz has no rehoming and no such section). reports: the game's report setting
+// (createBrowserReportSetting), both games'. desktopFetch: the installed game's own server, for its update settings.
 export function createBrowserOnlineOptions({container,i18n,rehome=null,reports=null,desktopFetch=null}){
  const {t}=i18n;
  async function updateSettings(value){
@@ -67,6 +69,23 @@ export function createBrowserOnlineOptions({container,i18n,rehome=null,reports=n
    if(reports){reports.setServerUrl(reportServer);reports.set(sending.checked);}
    close();
   });
-  p.dismiss=()=>{if(!p.busy)close();};footer(p,{cancel:true,cancelLabel:t('behavior.cancel'),keepLabel:t('behavior.ok')});
+  // Disable online (port addition): a check box at the left of Cancel and OK over every online switch of this window
+  // (Rehome, sending reports and, on the desktop game, automatic updates once read). It is ticked while every switch is
+  // off. Ticking it turns them all off; clearing it puts back the switches as they were before it was ticked (all on when
+  // none was). OK keeps it and Cancel puts it back, as for any change here; the servers stay as they are.
+  const switches=[share,sending,initialUpdates?automatic:null].filter(Boolean);
+  let offline=null;
+  if(switches.length){
+   offline=node('span');offline.style.display='flex';
+   const box=input(p,t('online.disableAll'),'checkbox',offline);box.parentElement.style.margin='0';box.dataset.onlineDisable='true';
+   let before=null;const sync=()=>{box.checked=switches.every(s=>!s.checked);};sync();
+   box.addEventListener('change',()=>{
+    if(box.checked){before=switches.map(s=>s.checked);for(const s of switches)s.checked=false;}
+    else{const back=before?.some(Boolean)?before:switches.map(()=>true);switches.forEach((s,i)=>{s.checked=back[i];});before=null;}
+    sync();
+   });
+   for(const s of switches)s.addEventListener('change',()=>{before=null;sync();});
+  }
+  p.dismiss=()=>{if(!p.busy)close();};footer(p,{cancel:true,cancelLabel:t('behavior.cancel'),keepLabel:t('behavior.ok'),start:offline});
  }}}});
 }

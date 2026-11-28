@@ -132,9 +132,9 @@ line by line as the program draws a frame, with its texture and its pupils, unde
 from the program, `ODDBALLZ.WAD`. This is the creature before its first update; how its scripts then move it is
 [milestone 5](#it-animates-milestone-5).
 
-If saving a chosen background fails, it stays visible in the playpen. Pressing OK again in General Options retries that choice without repainting the stage. Cancel leaves the retry pending. If another playpen has saved a different background, the retry preserves that selection and still saves checkbox edits from the current dialog. An explicit new background selection takes effect normally. Reopen and two-tab regressions exercise these cases through the profile store.
+General Options has no OK: a background chosen with its slider shows in the playpen as soon as its picture has loaded, and is saved then ([General Options](page-and-storage.md#general-options)). If saving it fails, it stays visible in the playpen, and the window's next save (a change of a box, Cancel, or a close that keeps) retries that choice without repainting the stage. If another playpen has saved a different background meanwhile, the retry preserves that selection and still saves the check box edits of the current window. An explicit new background selection takes effect normally. Reopen and two-tab regressions exercise these cases through the profile store.
 
-If the saved playpen background fails verification or cannot be read, startup keeps its default background and retains the saved filename for a retry. General Options writes only the checkboxes edited in that playpen. Changing the Grub Jar preference preserves a sound-effects preference saved by a second tab. A failed write can be retried with OK, and a later unchanged OK performs no additional write. General Options retries the preview and can replace the filename, including saving the native empty-string value for an explicit Logo selection. An absent profile row starts a fresh room on plain grey. Tests cover reopening with the original preference, a successful retry, and saving unrelated settings while the image is unavailable.
+If the saved playpen background fails verification or cannot be read, startup keeps its default background and retains the saved filename for a retry. General Options writes only the checkboxes edited in that playpen. Changing the Grub Jar preference preserves a sound-effects preference saved by a second tab. A failed write is retried with the window's next save, and a later close with nothing left to save performs no additional write. General Options retries the preview when it opens and, once the slider moves, can replace the filename, including saving the native empty-string value for an explicit Logo selection. An absent profile row starts a fresh room on plain grey. Tests cover reopening with the original preference, a successful retry, and saving unrelated settings while the image is unavailable.
 
 When loading a playpen bitmap, the port resolves each distinct source palette index once for that bitmap. The stock 32 × 32 PLAIN tile requires one colour lookup for its 1,024 pixels. Each new bitmap uses its own colour table, including when the player changes backgrounds in General Options.
 
@@ -519,9 +519,9 @@ A port addition, the Oddballz side of Petz 5's
 pets", off by default; see [PetzA feature review](../petz/original-game/petza-features.md#name-tags)). PetzA's own look was not read; the look
 is the port's own: the name in white bold letters with a dark outline, no box, floating above the head.
 
-**The option.** Options > Draw name tags on Oddballz (command 61609, the port's own number; letter N), after the
-original's rows and before Game Speed. It is a row that is ticked while the option is on (the shared bar's checked row,
-with a tick before its words); choosing it turns the option over, opens nothing and stops nothing. Off by default, kept
+**The option.** The Draw name tags on Oddballz box of Options > General Options, in its own Name Tags group, as Petz
+5 has its box ([General Options](page-and-storage.md#general-options)); its control id is 61609, the port's number for
+the option. A tick or untick applies at once and Cancel puts back what the window opened with. Off by default, kept
 in Oddballz's preferences (`oddballz.name-tags`, written through `storage.js`, in the backup with the other
 preferences) and applied at once: the playpen is told of the change and shows or hides the tag without waiting for an
 update.

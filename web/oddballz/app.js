@@ -2,17 +2,17 @@
 // the start button with the game's icon, the loading line), in its fill mode: the game area is the whole browser
 // window (Oddballz always uses the full size its browser window has), the menu bar its top edge
 // and the playpen everything below, so the playpen follows the window's size as the original's window does. A failure
-// opens shared/browser-crash-dialog.js. The build's milestone goes to its version
+// opens the crash popup both games share (reports-page.js). The build's milestone goes to its version
 // record only (content/status.json; the page shows no development status), in its own saved-data
 // namespace (storage.js). Pressing the start button loads the Oddballz bundle (bundle.js, playpen.js, world.js) and
 // makes the playpen in the game window, below the menu bar: the eggs in their crate, one taken out with the pointer,
 // hatching, its creature moving as its scripts move it, the hand as the cursor.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
-import {createBrowserApplicationMenuPlatform,browserFullScreenAvailable,toggleBrowserFullScreen} from '../shared/browser-application-menu-platform.js';
-import {installBrowserBackUpNowStyle,startBrowserBackupDownload} from '../shared/browser-back-up-now.js';
+import {createBrowserApplicationMenuPlatform,browserFullScreenAvailable,toggleBrowserFullScreen,BROWSER_WEB_LINKS} from '../shared/browser-application-menu-platform.js';
+import {createBrowserMenuBarSwitch} from '../shared/browser-menu-bar-gear.js';
+import {installBrowserBackUpNowStyle,startBrowserBackupDownload,applyBrowserFileIcon,BROWSER_BACK_UP_NOW} from '../shared/browser-back-up-now.js';
+import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from '../shared/browser-rate-overlay.js';
 import {createBrowserGameFrame,createBrowserGameStatus} from '../shared/browser-game-page.js';
-import {createBrowserCrashDialog} from '../shared/browser-crash-dialog.js';
-import {createBrowserRecoveredErrors} from '../shared/browser-recovered-errors.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 import {createBrowserOptionsPanels} from '../shared/browser-options-panels.js';
 import {createBrowserBackgroundMute} from '../shared/browser-sound-output.js';
@@ -22,7 +22,7 @@ import {removeOddballzInstalledEggPacks,openOddballzStorage,oddballzPreferenceSt
 import {openOddballzLocalFilesStore,bindOddballzLocalSongs,oddballzTickedPalette,loadOddballzTickedPalette,oddballzTickedPictures,withOddballzPlayerPictures,oddballzGamePictures} from './local-files-runtime.js';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzLocalFiles} from './local-files-page.js';
-import {bindOddballzBackup,oddballzBackupPlaypen,finishOddballzDesktopVisit} from './backup-page.js';
+import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,finishOddballzDesktopVisit} from './backup-page.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
@@ -30,6 +30,7 @@ import {bindOddballzHelp} from './help.js';
 import {bindOddballzBackgroundOptions,restoreOddballzBackground} from './background-options.js';
 import {dressOddballzDialogs,redressOddballzDialog} from './classic-dialogs.js';
 import {enableLegacyShelfButton,refreshOddballzShelfFlavor,refreshOddballzShelfLollipop} from './shelf-contents.js';
+import {oddballzShelfWithGear} from './shelf-gear.js';
 import {resetOddballzPaint} from './ballz.js';
 import {createOddballzPlaypen,createOddballzSurface,oddballzStageLayout,oddballzPackedPalette,updateOddballzShownPicture} from './playpen.js';
 import {oddballzStartupSeed} from './raster.js';
@@ -47,6 +48,7 @@ import {bindOddballzWelcome} from './welcome-page.js';
 import {hasOddballzPhotoResources} from './camera.js';
 import {bindOddballzPhotoLibrary} from './photo-library.js';
 import {createOddballzTextCanvas} from './text-tips-canvas.js';
+import {createOddballzReports,bindOddballzReportRows} from './reports-page.js';
 // What the page says over the game (mountOddballzPage gives each document its notices: the game page's status box).
 const oddballzNotices=new WeakMap();
 // A failure of the saved data: said over the game for a while, and kept on the game window (data-storage-notice: its key).
@@ -932,9 +934,9 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
 }
 
 // The page's menu bar is Petz 5 Reframed's own (shared/browser-application-menu-platform.js: the bar, its headings, the
-// drop-down menus, their dismissal and Escape, and the full screen icon at its right end), attached as that game's main
-// window attaches it. Its content is Oddballz's: the rows of the original's MENU 1000 that the port has, with their
-// captions, order and separators ([0] is a separator), the port's File additions before Exit and Sound Options
+// drop-down menus, their dismissal and Escape, and at its right end the FPS / TPS readout, the download icon and the full
+// screen icon), attached as that game's main window attaches it. Its content is Oddballz's: the rows of the original's
+// MENU 1000 that the port has, with their captions, order and separators ([0] is a separator), the port's File additions before Exit and Sound Options
 // after General Options, where Petz 5 has it (commands 61600 to 61603, the port's own numbers; their captions are
 // their buttons'). Game Speed, Petz 5's row with Oddballz's speeds, ends the Options menu (the bar adds it: gameSpeed).
 // A row both games have is worded and placed as Petz 5's is
@@ -944,20 +946,31 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
 // #oddballz-commands, which is never shown: the row is in its menu while its button is shown (its binder decides), greyed
 // while the button is disabled (a deployment's restriction), and choosing the row clicks the button. A heading is on the
 // bar while its menu has a row. A separator with a button's name ([0,'',name]) is there while that button is shown.
-// Back Up... and Restore... (61604, 61605: backup-page.js) end the File menu after a separator, as they end Petz 5's.
-// Backup reminders (61610: backup-page.js), an option on or off, ends the Options menu's own rows after Draw name tags on Oddballz.
-// Oddballz saves by itself, so the bar has no save icon, and it has no Back up now icon.
+// Online Options... (61611) follows Toy Options..., the last of the options windows, as Petz 5's ends its group of
+// windows, and Report a Bug... (61612) follows Help..., as in Petz 5's Help menu (both: reports-page.js).
+// Back Up... and Restore... (61604, 61605: backup-page.js) follow after a separator, as in Petz 5's File menu, and Exit
+// ends it after a separator of its own. Exit is in the installed game only: a browser page is closed by its tab, so its
+// row and its separator are hidden there, and the Shelf's Quit, which presses the same button, still leaves by Back.
+// The port's options on or off, Draw name tags on Oddballz, Backup reminders and Show FPS / TPS overlay, are boxes of
+// General Options (bindOddballzGeneralOptions), as in Petz 5, not rows of the Options menu.
+// Web (a port addition: MENU 1000 has none), before Help as on Petz 5's bar, is Petz 5's Web menu: its rows
+// (BROWSER_WEB_LINKS, Petz 5's commands 20044, 20047 and 20048) are the port's links Reframed, GitHub and Discord, which
+// the bar opens itself, in a new tab or, in the installed game, the system browser. They have no command buttons
+// ([id, text] without one): they are always there.
+// The download icon makes File > Back Up...'s backup in one press (backup-page.js). Oddballz saves by itself (an egg
+// put in or taken out, Quit, Exit, the page hidden or closed), so the bar has no save icon.
 export const ODDBALLZ_MENU=Object.freeze([
- {text:'&File',rows:[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[109,'E&xit','odd-file-exit'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore']]},
- {text:'&Options',rows:[[111,'&General Options...','oddballz-general'],[61603,'&Sound Options...','oddballz-sound'],[112,'&Toy Options...','oddballz-toys'],[0],[106,'&Cleanup','oddballz-cleanup'],
-  {text:'&Restore Original Colors',group:'odd-restore-colors',rows:[[117,'&Everything','odd-restore-everything'],[0],[113,'&Oddballz','odd-restore-oddball'],[114,'&Grubz','odd-restore-grubz'],[115,'Liqui-&Food','odd-restore-tube'],[116,'&Locopop','odd-restore-lollipop']]},
-  [0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags'],[61610,'&Backup reminders','oddballz-backup-reminders']]},
- {text:'&Help',rows:[[108,'&Help...','oddballz-help-topics'],[0],[100,'How To &Order...','oddballz-order'],[101,'&Startup Screens...','oddballz-startup'],[0],[102,'&Get Oddballz Info...','oddballz-get-info'],[107,'&About...','oddballz-about']]}]);
+ {text:'&File',rows:[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]},
+ {text:'&Options',rows:[[111,'&General Options...','oddballz-general'],[61603,'&Sound Options...','oddballz-sound'],[112,'&Toy Options...','oddballz-toys'],[61611,'&Online Options...','oddballz-online'],[0],[106,'&Cleanup','oddballz-cleanup'],
+  {text:'&Restore Original Colors',group:'odd-restore-colors',rows:[[117,'&Everything','odd-restore-everything'],[0],[113,'&Oddballz','odd-restore-oddball'],[114,'&Grubz','odd-restore-grubz'],[115,'Liqui-&Food','odd-restore-tube'],[116,'&Locopop','odd-restore-lollipop']]}]},
+ {text:'&Web',rows:BROWSER_WEB_LINKS.map(({id,text})=>[id,'&'+text])},
+ {text:'&Help',rows:[[108,'&Help...','oddballz-help-topics'],[61612,'&Report a Bug...','oddballz-report-bug'],[0],[100,'How To &Order...','oddballz-order'],[101,'&Startup Screens...','oddballz-startup'],[0],[102,'&Get Oddballz Info...','oddballz-get-info'],[107,'&About...','oddballz-about']]}]);
 const menuChildren=node=>Array.from(node.children??[]);
 const isOddballzMenu=node=>node.getAttribute?.('role')==='menu';
 // Whether one of the bar's menus is open (the menu platform keeps an open menu as a child of its bar).
 export const oddballzMenuOpen=bar=>menuChildren(bar).some(isOddballzMenu);
-// The menu resource the platform reads: every heading, and each menu's rows as its buttons stand now.
+// The menu resource the platform reads: every heading, and each menu's rows as its buttons stand now. A row without a
+// button (the Web menu's links) is always in its menu.
 function createOddballzMenuResources(doc){
  const menus=new Map(),sources=new Map(),letters=new Map(),headings=new Map();
  function add(rows,parent){
@@ -966,7 +979,7 @@ function createOddballzMenuResources(doc){
    const text=Array.isArray(row)?row[1]:row.text;
    if(!text)return row;
    const key=menuControlKey(parent,text);letters.set(key,text[text.indexOf('&')+1].toLowerCase());
-   if(Array.isArray(row)){sources.set(row[0],row[2]);headings.set(row[2],parent.split('.').slice(0,2).join('.'));return row;}
+   if(Array.isArray(row)){if(row[2]){sources.set(row[0],row[2]);headings.set(row[2],parent.split('.').slice(0,2).join('.'));}return row;}
    return {...row,children:add(row.rows,key)};
   }));
   return handle;
@@ -981,10 +994,8 @@ function createOddballzMenuResources(doc){
    const [id,text,source]=row;
    const button=source?doc.getElementById(source):null;
    if(!id)return source&&(!button||button.hidden)?[]:[{text:'',id:0,flags:0}];
-   if(!button||button.hidden)return [];
-   // A row that is an option on or off (Draw name tags on Oddballz, Backup reminders: its button is pressed while it is on) has a tick.
-   const on=button.getAttribute?.('aria-pressed')==='true';
-   return [{text,id,flags:(button.disabled?1:0)|(on?8:0),...(id>=61600?{displayText:(on?'✓ ':'')+button.textContent}:{})}];
+   if(source&&(!button||button.hidden))return [];
+   return [{text,id,flags:button?.disabled?1:0,...(id>=61600?{displayText:button.textContent}:{})}];
   });
  }
  return {root,menuItems,letters,headings,source:id=>doc.getElementById(sources.get(id))};
@@ -997,21 +1008,12 @@ function focusMenuControl(control){
  const heading=oddballzMenubars.get(control.ownerDocument)?.heading(control.id);
  (heading&&!heading.hidden?heading:control).focus();
 }
-// Options > Draw name tags on Oddballz (name-tags.js; port addition, off by default), one for a page. The row's button
-// is pressed while the option is on (the menu ticks the row) and a press turns it over; the playpen shows or hides the
-// tag at once (mountOddballzPlaypen). Choosing the row opens nothing and stops nothing.
+// Draw name tags on Oddballz (name-tags.js; port addition, off by default), one for a page: General Options' box sets
+// it (bindOddballzGeneralOptions), and the playpen shows or hides the tag at once (mountOddballzPlaypen).
 const oddballzNameTagSettings=new WeakMap();
 export function oddballzNameTagsOf(doc,win=globalThis.window??null){
  if(!oddballzNameTagSettings.has(doc))oddballzNameTagSettings.set(doc,createOddballzNameTagsSetting(oddballzPreferenceStorage(win)));
  return oddballzNameTagSettings.get(doc);
-}
-export function bindOddballzNameTags(doc,setting){
- const control=doc.getElementById('oddballz-name-tags');
- if(!control)return;
- const sync=()=>control.setAttribute('aria-pressed',String(setting.enabled));
- sync();setting.subscribe(sync);
- control.addEventListener('click',()=>setting.set(!setting.enabled));
- control.hidden=false;
 }
 // Options > Game Speed (game-speed.js), one for a page: the menu's rows choose it and the playpen counts its updates by it.
 const oddballzGameSpeeds=new WeakMap();
@@ -1019,6 +1021,28 @@ export function oddballzGameSpeedOf(doc,win=globalThis.window??null){
  if(!oddballzGameSpeeds.has(doc))oddballzGameSpeeds.set(doc,createOddballzGameSpeed(oddballzPreferenceStorage(win)));
  return oddballzGameSpeeds.get(doc);
 }
+// Show FPS / TPS overlay (shared/browser-rate-overlay.js: Petz 5's setting, off by default, kept in Oddballz's
+// preferences), one for a page: General Options' box sets it (bindOddballzGeneralOptions), and the playpen shows or
+// hides the readout on the menu bar at once (mountOddballzPlaypen).
+const oddballzRateOverlaySettings=new WeakMap();
+export function oddballzRateOverlayOf(doc,win=globalThis.window??null){
+ if(!oddballzRateOverlaySettings.has(doc))oddballzRateOverlaySettings.set(doc,createBrowserRateOverlaySetting({storage:oddballzPreferenceStorage(win)}));
+ return oddballzRateOverlaySettings.get(doc);
+}
+// Options > General Options > Show FPS / TPS overlay (port addition, Petz 5's readout: shared/browser-rate-overlay.js):
+// on the page's menu bar, before its icons, while the box is ticked and the playpen runs (signal: its lifetime), made
+// the first time it is shown. counters(): {frames, ticks}, the pictures the playpen put on its canvas and its updates,
+// at the game speed's rate. The playpen draws with a 2D canvas alone, so the readout has no GPU note.
+export function bindOddballzRateOverlay(doc,t,setting,counters,signal){
+ const bar=doc.getElementById('oddballz-menubar');
+ if(!bar)return;
+ let rates=null;
+ const show=()=>{if(setting.enabled)(rates??=createBrowserRateOverlay({container:bar,i18n:{t},counters})).start();else rates?.stop();};
+ const unsubscribe=setting.subscribe(show);show();
+ signal.addEventListener('abort',()=>{unsubscribe();rates?.stop();},{once:true});
+}
+// The download icon's catalogue keys: its name, which says whose backup it makes, and Petz 5's busy name.
+const ODDBALLZ_BACK_UP_NOW_LABELS=Object.freeze(['oddballz.backup.now','backup.now.busy']);
 export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.window??null){
  const bar=doc.getElementById('oddballz-menubar');
  if(!bar)return null;
@@ -1041,47 +1065,46 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
   }
   });
  }
- else if(exit&&typeof back?.click==='function')exit.addEventListener('click',()=>back.click());
- else if(exit)exit.hidden=true;
+ else if(exit){if(typeof back?.click==='function')exit.addEventListener('click',()=>back.click());exit.hidden=true;} //the browser page: no Exit row
  // The press that dismisses an open menu belongs to the menu, including its mouse compatibility event: it does nothing
  // in the playpen. Bound before the bar, whose own listener then closes the menu.
  doc.addEventListener('pointerdown',event=>{
   if(stage&&event.target===stage&&oddballzMenuOpen(bar)){event.preventDefault();event.stopPropagation();stage.focus({preventScroll:true});}
  },true);
  const resources=createOddballzMenuResources(doc),{letters}=resources;
- const desktopOnline=win?.__REFRAMED_DESKTOP__===true;
- let onlinePanel=null,onlinePolicy=null;
- const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
- const online=desktopOnline?async()=>{if(!onlinePolicy||!onlineKeys.every(onlinePolicy.allowed))return;
-  const {createBrowserOnlineOptions}=await import('../shared/browser-online-options.js');
-  onlinePanel??=createBrowserOnlineOptions({container:doc.body,i18n:{t},desktopFetch:(...args)=>win.fetch(...args)});void onlinePanel.open('online');}:undefined;
- // Each command's source button already reflects deployment availability, including How To Order.
- const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},optionsPanels:{online},i18n:{t},sendMessage:(_hwnd,message,id)=>{
+ // The download icon, where the page has File > Back Up... (backup-page.js, bound before the bar): one press makes that
+ // backup (oddballzBackupOf). While it is made the icon is busy and greyed, and a keyboard user's focus comes back to it.
+ const backup=oddballzBackupOf(doc),backUpIcon=()=>menuChildren(bar).find(node=>node.dataset?.portCommand===BROWSER_BACK_UP_NOW.kind);
+ const backUpNow=backup&&{label:ODDBALLZ_BACK_UP_NOW_LABELS[0],press(){
+  const icon=backUpIcon(),focused=Boolean(icon)&&doc.activeElement===icon;
+  return backup.backUpNow(busy=>{
+   if(!icon)return;
+   applyBrowserFileIcon(icon,BROWSER_BACK_UP_NOW.kind,{hidden:false,disabled:busy,busy},t,ODDBALLZ_BACK_UP_NOW_LABELS);
+   if(!busy&&focused&&(!doc.activeElement||doc.activeElement===doc.body))icon.focus({preventScroll:true});
+  });
+ }};
+ // Each command's source button already reflects deployment availability, including How To Order and Online Options.
+ const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},i18n:{t},sendMessage:(_hwnd,message,id)=>{
   if(message===0x111)resources.source(id)?.click();
   return 0;
- },gameSpeed:oddballzGameSpeedOf(doc,win)});
+ },gameSpeed:oddballzGameSpeedOf(doc,win),backUpNow});
  installBrowserBackUpNowStyle(doc);
  const binding=platform.attachMenu(resources.root,bar,bar,{main:true,originalOrder:true});
- const onlineHeader=desktopOnline?menuChildren(bar).find(item=>item.dataset?.uiControl==='menu.online'):null;
- if(onlineHeader){
-  onlineHeader.hidden=true;
-  void import('../shared/ui-availability.js').then(async({createUiAvailability,loadUiConfiguration})=>{
-   onlinePolicy=createUiAvailability(await loadUiConfiguration((...args)=>win.fetch(...args)));
-   onlineHeader.hidden=onlineKeys.some(onlinePolicy.hidden);onlineHeader.disabled=!onlineKeys.every(onlinePolicy.allowed);
-  }).catch(()=>{onlineHeader.hidden=true;});
- }
- const tops=resources.menuItems(resources.root),nativeHeadings=menuChildren(bar).slice(0,tops.length),headings=onlineHeader?[...nativeHeadings,onlineHeader]:nativeHeadings;
- if(onlineHeader){letters.set('menu.online','n');letters.set('menu.online.online_options','o');}
+ // The Shelf's gear shows or hides the bar (bindOddballzMenuBarCommand) with Petz 5's switch
+ // (shared/browser-menu-bar-gear.js), kept in Oddballz's preferences. Hiding it closes an open menu.
+ const menuBar=createBrowserMenuBarSwitch(bar,{storage:oddballzPreferenceStorage(win),close:()=>binding.close()});
+ const tops=resources.menuItems(resources.root),headings=menuChildren(bar).slice(0,tops.length);
  let current=null;
  for(const heading of headings)heading.addEventListener('click',()=>{current=heading;});
- const sync=()=>{for(const [index,heading] of nativeHeadings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
+ const sync=()=>{for(const [index,heading] of headings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
  const rowsOf=menu=>menuChildren(menu).filter(node=>node.dataset?.uiControl&&!node.disabled);
  // Oddballz's own keys on that bar, as on the original's Windows menu: Alt with a heading's underlined letter opens its
  // menu; in an open menu the up and down arrows move along its rows, left and right open the next heading's menu, and a
- // row's underlined letter chooses it. Escape, Tab and Enter are the bar's own.
+ // row's underlined letter chooses it. Escape, Tab and Enter are the bar's own. A hidden bar takes no key, as a window
+ // without a menu has none.
  doc.addEventListener('keydown',event=>{
   const focus=doc.activeElement,key=event.key.toLowerCase();
-  if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.metaKey||
+  if(!menuBar.visible||event.defaultPrevented||event.isComposing||event.ctrlKey||event.metaKey||
      focus?.closest?.('dialog,input,select,textarea,[contenteditable]')||doc.querySelector?.('dialog:modal'))return;
   const shown=headings.filter(heading=>!heading.hidden&&!heading.disabled);
   if(event.altKey){
@@ -1112,10 +1135,14 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
   // A submenu opens in place of its row (the bar's own way): its first row takes the focus.
   if(submenu)rowsOf(menuChildren(panel).find(isOddballzMenu)??panel)[0]?.focus();
  });
- sync();bar.hidden=false;
- oddballzMenubars.set(doc,{binding,sync,heading:id=>headings.find(heading=>heading.dataset.uiControl===resources.headings.get(id))});
+ // The bar shows as the browser kept it from here on, before the playpen's box takes its size: a start with the bar
+ // hidden makes its Shelf on the taller stage.
+ sync();menuBar.show(menuBar.kept);
+ oddballzMenubars.set(doc,{binding,sync,menuBar,heading:id=>headings.find(heading=>heading.dataset.uiControl===resources.headings.get(id))});
  return binding;
 }
+// The bar's switch on this page (bindOddballzMenubar), or null on a page without the bar.
+export const oddballzMenuBarOf=doc=>oddballzMenubars.get(doc)?.menuBar??null;
 
 // Options > Sound Options... (port addition, as in Petz 5): Petz 5's Sound Options panel
 // (shared/browser-options-panels.js) over the game area, with the levels Oddballz's sounds have (shelf-sound.js):
@@ -1235,15 +1262,27 @@ export function bindOddballzRestoreColors(doc,world,redraw){
  }
 }
 
-// Dialog 613 publishes checkbox values on OK. Retail control 14 reads
-// shell+43a at 11b8:685b and saves it to profile row 0x30 at 6b65.
+// Dialog 613, General Options. The original publishes its check boxes on OK (retail control 14 reads shell+43a at
+// 11b8:685b and saves it to profile row 0x30 at 6b65). In the port every option takes effect as it is changed, as in
+// Petz 5's General Options, and the window has no OK (classic-dialogs.js): a check box sets its Shell word and saves its
+// profile row at once, the Playpen Background slider's choice shows in the playpen and saves row 46 once its picture
+// has loaded (background-options.js), and the port's three boxes, Draw name tags on Oddballz, Backup reminders and Show
+// FPS / TPS overlay, each in a group of its own, set their settings at once (nameTags: name-tags.js; backupReminders:
+// backup-page.js oddballzBackupRemindersOf; rateOverlay: oddballzRateOverlayOf), each kept under its own storage key.
+// The Cancel button puts back what
+// the window opened with and saves the rows it put back; the caption's X, Escape and Enter close it and keep it all. A
+// save that failed is made again with the window's next save: a change, Cancel or a close that keeps.
 // Play Sound Effects (control 10064, shell +432, row 0x2b) is not shown: retireOddballzSoundEffectsChoice.
-export function bindOddballzGeneralOptions(doc,world,redraw){
+export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backupReminders=null,rateOverlay=null}={}){
  const button=doc.getElementById('oddballz-general'),dialog=doc.getElementById('odd-general-dialog');
  if(!button||!dialog)return;
- const background=world.retail&&world.scene.backgroundNames?.length>1&&bindOddballzBackgroundOptions(doc,dialog,world.scene,redraw);
+ const background=world.retail&&world.scene.backgroundNames?.length>1&&bindOddballzBackgroundOptions(doc,dialog,world.scene,redraw,()=>{
+  const changes=new Map();if(background.accept(changes))void save(changes);
+ });
  const popup=world.shelfPopup&&doc.getElementById('odd-general-popup');
- if(!world.textTips&&!world.foodOwners&&!world.slimeFood&&!background&&!popup)return;
+ const tags=nameTags&&doc.getElementById('odd-general-name-tags'),reminders=backupReminders&&doc.getElementById('odd-general-backup-reminders');
+ const rates=rateOverlay&&doc.getElementById('odd-general-fps-overlay');
+ if(!world.textTips&&!world.foodOwners&&!world.slimeFood&&!background&&!popup&&!tags&&!reminders&&!rates)return;
  if(popup)doc.getElementById('odd-general-popup-row').hidden=false;
  const tips=world.textTips&&doc.getElementById('odd-general-tips');
  if(!tips)doc.getElementById('odd-general-tips-row').hidden=true;
@@ -1253,21 +1292,63 @@ export function bindOddballzGeneralOptions(doc,world,redraw){
  if(feed)doc.getElementById('odd-general-feed-row').hidden=false;
  const checkboxes=[[feed,'field43a',0x30],[popup,'field440',0x3a],[tips,'field442',0x60],
   [grub,'field436',0x2f]].filter(([input])=>input);
+ // The port's boxes with their settings; each shows with its group (its field set). A change made elsewhere (the backup
+ // reminder's "Don't show this again") shows in the box.
+ const settings=[[tags,nameTags,'odd-general-name-tags-group'],[reminders,backupReminders,'odd-general-backups-group'],[rates,rateOverlay,'odd-general-display-group']].filter(([input])=>input);
+ for(const [input,setting,group] of settings){doc.getElementById(group).hidden=false;setting.subscribe?.(()=>{input.checked=setting.enabled;});}
  const opening=new Map(),pending=new Map();
+ // Saves the changed rows (id -> value) and every row whose last save failed and that still holds what failed; a failed
+ // background is sent again under its row's guard (scene.writeToyOptions).
+ async function save(changes){
+  let retryBackground=false;
+  for(const [id,last] of pending){
+   if(!last.failed||changes.has(id))continue;
+   if(id===46){retryBackground=true;changes.set(46,last.changes.get(46));continue;}
+   const field=checkboxes.find(([,,row])=>row===id)?.[1];
+   if(field&&last.changes.get(id)===world.shell[field])changes.set(id,world.shell[field]);
+  }
+  if(!changes.size)return;
+  const submission={changes,failed:false};
+  for(const id of changes.keys())pending.set(id,submission);
+  for(const [id,value] of changes)world.scene.creatureProfiles?.toyOptions?.set(id,value);
+  try{submission.failed=(await world.scene.writeToyOptions?.(changes,retryBackground))===false;}
+  catch{submission.failed=true;}
+  if(!submission.failed)for(const id of changes.keys())if(pending.get(id)===submission)pending.delete(id);
+ }
  button.hidden=false;
  button.addEventListener('click',()=>{
   if(dialog.open)return;
   for(const [input,field,id] of checkboxes){
    input.checked=Boolean(world.shell[field]);opening.set(id,input.checked);
   }
-  dialog.show();if(background)background.open();(grub||feed||popup||tips||background.control).focus();
+  for(const [input,setting] of settings){input.checked=setting.enabled;opening.set(setting,setting.enabled);}
+  dialog.show();if(background)background.open();(grub||feed||popup||tips||tags||reminders||rates||background.control).focus();
  });
- doc.getElementById('odd-general-cancel').addEventListener('click',()=>dialog.close());
+ for(const [input,field,id] of checkboxes)input.addEventListener('change',()=>{
+  if(!dialog.open)return;
+  world.shell[field]=Number(input.checked);void save(new Map([[id,world.shell[field]]]));
+ });
+ for(const [input,setting] of settings)input.addEventListener('change',()=>{if(dialog.open)setting.set(input.checked);input.checked=setting.enabled;});
+ let cancelled=false;
+ doc.getElementById('odd-general-cancel').addEventListener('click',()=>{
+  if(!dialog.open)return;
+  const changes=new Map();
+  for(const [input,field,id] of checkboxes){
+   const value=Number(opening.get(id));input.checked=Boolean(value);
+   if(world.shell[field]!==value){world.shell[field]=value;changes.set(id,value);}
+  }
+  for(const [input,setting] of settings){setting.set(opening.get(setting));input.checked=setting.enabled;}
+  if(background)background.revert(changes);
+  cancelled=true;dialog.close();
+  void save(changes);
+ });
+ // A close that keeps (the caption's X, Escape, Enter) makes again a save that failed.
+ dialog.addEventListener?.('close',()=>{if(dialog.open)return;if(!cancelled)void save(new Map());cancelled=false;});
  const form=dialog.querySelector('form');
  // The original dialog uses Alt plus its underlined letter. Browser
  // accesskey modifiers vary, so handle that exact chord while the form owns it.
  form.addEventListener('keydown',event=>{
-  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,background?.control].includes(event.target)){
+  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,tags,reminders,rates,background?.control].includes(event.target)){
    submitOptionOnEnter(event,form);return;
   }
   if(!dialog.open||event.defaultPrevented||event.isComposing||!event.altKey||event.shiftKey||event.ctrlKey||event.metaKey)return;
@@ -1276,36 +1357,8 @@ export function bindOddballzGeneralOptions(doc,world,redraw){
   event.preventDefault();
   if(!event.repeat){control.focus();control.click();}
  });
- form.addEventListener('submit',async event=>{
-  event.preventDefault();
-  const changes=new Map();
-  let retryBackground=false;
-  if(background){
-   if(!background.accept(changes))return;
-   const last=pending.get(46);
-   if(last?.failed&&!changes.has(46)){
-    retryBackground=true;changes.set(46,last.changes.get(46));
-   }
-  }
-  for(const [input,field,id] of checkboxes){
-   const enabled=Number(input.checked);
-   if(opening.get(id)===input.checked){
-    // An unchanged dialog can retry its own failed edit.
-    const last=pending.get(id);
-    if(last?.failed&&last.changes.get(id)===world.shell[field])changes.set(id,world.shell[field]);
-    continue;
-   }
-   world.shell[field]=enabled;changes.set(id,enabled);
-  }
-  dialog.close();
-  if(!changes.size)return;
-  const submission={changes,failed:false};
-  for(const id of changes.keys())pending.set(id,submission);
-  for(const [id,value] of changes)world.scene.creatureProfiles?.toyOptions?.set(id,value);
-  try{submission.failed=(await world.scene.writeToyOptions?.(changes,retryBackground))===false;}
-  catch{submission.failed=true;}
-  if(!submission.failed)for(const id of changes.keys())if(pending.get(id)===submission)pending.delete(id);
- });
+ // Enter submits the form: everything has applied already, so it closes the window and keeps it.
+ form.addEventListener('submit',event=>{event.preventDefault();dialog.close();});
  return dialog;
 }
 
@@ -1547,6 +1600,24 @@ export function bindOddballzFullScreenCommand(world,doc,signal=null){
  };
 }
 
+// The Shelf's button 3 (shelf-contents.js) leaves Shell command 5, the original's Create Starter Kit: 11b0:286e calls
+// 11b0:4717, which asks for a confirmation (dialog 609), and on a yes 11b0:3e13, which starts the Starter Kit maker that
+// writes two floppy disks (docs: oddballz/scope-and-assets.md). The port makes no Starter Kits. On a page with the menu
+// bar the button is the bar's gear instead (port addition), drawn in the Shelf's own picture (shelf-gear.js, painted
+// before the Shelf is made: mountOddballzPlaypen), and command 5 shows or hides the bar as Petz 5's gear does: nothing
+// asks or starts anything else. The press keeps the original's frames, event, command and click, and Popup Help says what
+// it does now. menuBar: the bar's switch (oddballzMenuBarOf); without a bar nothing is bound.
+export function bindOddballzMenuBarCommand(world,menuBar,t=createBrowserI18n().t){
+ if(!menuBar)return null;
+ world.scene.menuBarAvailable=true;
+ world.scene.menuBarLabel=()=>t(menuBar.visible?'oddballz.shelf.hideMenuBar':'oddballz.shelf.showMenuBar');
+ if(world.retail)enableLegacyShelfButton(world,3);
+ return ()=>{
+  if(world.shell.field4!==5)return;
+  world.shell.field4=0;menuBar.toggle();
+ };
+}
+
 // Shelf command 13 posts WM_CLOSE. The existing Games link leaves the playpen
 // through its normal page lifecycle, also when the browser keeps it in history.
 export function bindOddballzQuitCommand(world,link){
@@ -1634,7 +1705,7 @@ export function createOddballzBackgroundTicker(win,onTick,{Worker=win?.Worker,pe
 export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
  onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win),
- creatures=ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null}={}){
+ rateOverlay=oddballzRateOverlayOf(doc,win),creatures=ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
  const bundleStatus=doc.getElementById('oddballz-bundle-status');
  const params=new URLSearchParams(search);
@@ -1711,9 +1782,10 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const palettePreferences=oddballzPreferenceStorage(win),tickedPalette=oddballzTickedPalette(palettePreferences);
   if(tickedPalette)scene.shown=await loadOddballzTickedPalette({storage:palettePreferences,open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions})});
   const palette=oddballzPackedPalette(scene.shown??scene.rgb);
-  let playpen=null,drawn='',image=null,imageWords=null,shownIndices=null,indexedSurface=null,mouseDisplaced;
+  // presented: the pictures put on the canvas, the FPS of Show FPS / TPS overlay (bindOddballzRateOverlay).
+  let playpen=null,drawn='',image=null,imageWords=null,shownIndices=null,indexedSurface=null,mouseDisplaced,presented=0;
   const hand=createOddballzDisplacedHand(canvas,ImageData);
-  // Options > Draw name tags on Oddballz (name-tags.js): the creature's tag on a canvas of the page over the playpen's
+  // Options > General Options > Draw name tags on Oddballz (name-tags.js): the creature's tag on a canvas of the page over the playpen's
   // (shared/browser-name-tags.js), drawn again with each picture shown and when the option changes. While it is off
   // no canvas is made and a picture draws nothing more.
   let tagLayer=null;
@@ -1769,7 +1841,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    }else canvas.style.cursor='';
   }
   const paint=({surface,shelf})=>{
-   const {width,height,pixels}=surface;
+   const {width,height,pixels}=surface;presented++;
    const resized=canvas.width!==width||canvas.height!==height;
    const fresh=resized||!image||image.width!==width||image.height!==height;
    // At native scale the displaced hand paints directly over the previous stage pixels.
@@ -1836,6 +1908,10 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   // bar made the stage shorter under a shelf placed for the taller one, and every start was a window resize (event 1).
   // The game page binds the bar when it is mounted, long before the start button is pressed; this is for a caller without it.
   bindOddballzMenubar(doc,t,win);
+  // On a page with the bar, the Shelf's button 3 is its gear (bindOddballzMenuBarCommand): the Shelf is made with the
+  // gear's pictures (shelf-gear.js).
+  const menuBar=oddballzMenuBarOf(doc);
+  if(menuBar)scene.shelf=oddballzShelfWithGear(scene.shelf);
   show();
   bindOddballzPlaypenTitle(doc,playpen.world,t);
   let album;
@@ -1871,12 +1947,13 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   bindOddballzCleanup(doc,playpen.world,()=>paint(playpen.draw(indexedSurface)));
   bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal,soundLevels.eggVoices);
   const dispatchFullScreen=bindOddballzFullScreenCommand(playpen.world,doc,lifetime.signal);
-  bindOddballzNameTags(doc,nameTags);
+  const dispatchMenuBar=bindOddballzMenuBarCommand(playpen.world,menuBar,t);
   popBoxPanel=bindOddballzPopBoxJukebox(doc,playpen.world,t,{sound:waveOutput?.soundOptions,storage:soundLevels.storage,signal:lifetime.signal});
+  // General Options, with the page's Draw name tags on Oddballz and Backup reminders (bound with File > Back Up...).
   const generalDialog=bindOddballzGeneralOptions(doc,playpen.world,()=>{
    canvas.dataset.background=playpen.world.scene.background;
    paint(playpen.draw(indexedSurface));
-  });
+  },{nameTags,backupReminders:oddballzBackupRemindersOf(doc),rateOverlay});
   let eggInfoData;
   const dispatchEggInfo=bindOddballzEggInfo(doc,playpen.world,t,()=>{
    eggInfoData??=loadOddballzEggInfo(bundle).catch(error=>{eggInfoData=undefined;throw error;});
@@ -1930,7 +2007,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
      for(let n=0;owed>=period&&n<ODDBALLZ_UPDATES_A_FRAME;n++){
       owed-=period;dispatchCameraKey?.();mouseDisplaced.sampleWindowMove();playpen.update();
       latest=playpen.draw(indexedSurface);dispatchToyOptions?.();
-      dispatchCamera?.();dispatchHelp?.();dispatchFullScreen?.();
+      dispatchCamera?.();dispatchHelp?.();dispatchFullScreen?.();dispatchMenuBar?.();
       if(dispatchQuit?.()){owed=0;break;}
       dispatchNewEggs?.();dispatchDemoEgg?.();dispatchEggName();dispatchEggInfo();
      }
@@ -1958,6 +2035,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    lifetime.signal.addEventListener('abort',()=>{ticker.stop();doc.removeEventListener?.('visibilitychange',visibilityChanged);},{once:true});
    if(hidden())visibilityChanged();
    requestFrame(tick);
+   bindOddballzRateOverlay(doc,t,rateOverlay,()=>({frames:presented,ticks:playpen.updates}),lifetime.signal);
   }
  }catch(error){stop(error);}
 }
@@ -2022,30 +2100,24 @@ export function manageOddballzDialogs(doc){
  return{raise,order:order_,watch:join};
 }
 // The game page's own parts for a document: the frame (shared/browser-game-page.js, filling the browser window) with
-// the game window in its game area, the notices over the game, and the failure window (shared/browser-crash-dialog.js, with the
-// report as text to copy by hand: Oddballz sends no report, so the window's Copy, Download and Send buttons are left out).
-// recovered(error, where): an error the page went on after (port addition) opens that window's calm form, with its X
-// and the same report to copy by hand, under the shared rules (shared/browser-recovered-errors.js: once for each kind
-// of error, one at a time, never over the failure window, which closes it).
-function createOddballzPageFrame(doc,t,win){
+// the game window in its game area, the notices over the game, and the report windows both games share
+// (reports-page.js): fail(error, text) opens the crash popup over the stopped playpen with that sentence and the
+// report's Copy, Download and Send; recovered(error, where), an error the page went on after (port addition), opens its
+// calm form under the shared rules (once for each kind of error, one at a time, never over the crash popup, which closes
+// it). Options > Online Options... and Help > Report a Bug... are bound here; playing() says the playpen is up, which
+// offers Report a Bug.... phase(): the page's phase, for a failure the one it failed in.
+function createOddballzPageFrame(doc,t,win,{fetch,phase}={}){
  const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',fill:true}),game=doc.getElementById('oddballz-window');
  frame.workspace.append(game);game.hidden=false;frame.page.append(frame.viewport);doc.body.prepend(frame.page);
  const notices=createBrowserGameStatus({status:doc.createElement('p'),viewport:frame.viewport});notices.hide();
- let crash=null;
- const recovered=createBrowserRecoveredErrors({document:doc,open:error=>{
-  const calm=createBrowserCrashDialog({document:doc,t,area:frame.workspace,calm:true});
-  for(const button of [calm.copy,calm.download,calm.send])button.hidden=true;
-  calm.show({text:oddballzFailureReport(win,error)},t('oddballz.recovered',{reason:String(error?.message??error)}));return calm;}});
- return{...frame,notice:notices.show,recovered:recovered.report,
-  fail(error,text){
-   recovered.close();
-   crash??=createBrowserCrashDialog({document:doc,t,area:frame.workspace,reload:()=>win.location.reload()});
-   for(const button of [crash.copy,crash.download,crash.send])button.hidden=true;
-   crash.show({text:oddballzFailureReport(win,error)},text);
-  }};
+ const reports=createOddballzReports(doc,{t,win,storage:oddballzPreferenceStorage(win),area:frame.workspace,fetch,phase,notice:notices.show});
+ const rows=bindOddballzReportRows(doc,reports,{changed:()=>syncOddballzMenubar(doc)});
+ frame.start.addEventListener('click',()=>reports.breadcrumb('run'));
+ return{...frame,notice:notices.show,recovered:reports.recovered,fail:reports.fail,playing:rows.playing};
 }
-// The report a player copies from the failure window: the game, the time, the browser, the page, and the error with its
-// message, its stack and what caused it. Firefox's stack holds no message, so the message is always written out.
+// The page's plain text of a failure, where no failure window can be made (showOddballzPlainFailure): the game, the
+// time, the browser, the page, and the error with its message, its stack and what caused it. Firefox's stack holds no
+// message, so the message is always written out.
 export function oddballzFailureReport(win,error){
  const lines=['Oddballz',new Date().toISOString(),String(win?.navigator?.userAgent??''),String(win?.location?.href??'')];
  for(let cause=error,depth=0;cause!=null&&depth<4;cause=cause.cause,depth++){
@@ -2055,15 +2127,14 @@ export function oddballzFailureReport(win,error){
  }
  return lines.join('\n');
 }
-// A start that fails before the page is up (mountOddballzPage throws): said in the failure window with the reason
-// and, where that window cannot be made either, as plain text on the page. Never in the console alone.
+// A start that fails before the page is up (mountOddballzPage throws): said in the crash popup with the reason and its
+// report (reports-page.js) and, where that popup cannot be made either, as plain text on the page. Never in the console
+// alone.
 export function showOddballzStartFailure(doc,error,{t=null,win=globalThis.window??null}={}){
  globalThis.console?.error(error);
  try{
   t??=createBrowserI18n().t;
-  const crash=createBrowserCrashDialog({document:doc,t,reload:()=>win.location.reload()});
-  for(const button of [crash.copy,crash.download,crash.send])button.hidden=true;
-  crash.show({text:oddballzFailureReport(win,error)},t('oddballz.playpenError')+' '+String(error?.message??error));
+  createOddballzReports(doc,{t,win,storage:oddballzPreferenceStorage(win),phase:()=>'starting'}).fail(error,t('oddballz.playpenError')+' '+String(error?.message??error));
  }catch{showOddballzPlainFailure(doc,error,win);}
 }
 function showOddballzPlainFailure(doc,error,win){
@@ -2086,9 +2157,10 @@ export async function mountOddballzPage(doc,options={}){
  dressOddballzDialogs(doc,t);
  manageOddballzDialogs(doc);
  const welcome=bindOddballzWelcome(doc,{t,win,fetch:options.fetch});
- const frame=options.frame??createOddballzPageFrame(doc,t,win),{start,progress,label,overlay}=frame;
+ // The page's phase; a report of a failure names the phase it failed in (failedFrom).
+ let phase='idle',failedFrom='idle';
+ const frame=options.frame??createOddballzPageFrame(doc,t,win,{fetch:options.fetch,phase:()=>phase==='failed'?failedFrom:phase}),{start,progress,label,overlay}=frame;
  oddballzNotices.set(doc,frame.notice);
- let phase='idle';
  // An uncaught error outside the playpen's own updates (those stop it: onFailure below) leaves the page running: the
  // failure window's calm form says it (frame.recovered). An error event without an error (the browser's ResizeObserver
  // loop notice, a script of another origin) has nothing to report.
@@ -2102,7 +2174,7 @@ export async function mountOddballzPage(doc,options={}){
   if(phase!=='idle')return;
   phase='loading';showProgress(t('progress.files'));
   const onFailure=(error,duringPlay)=>{
-   phase='failed';progress.hidden=true;controls();
+   failedFrom=phase;phase='failed';progress.hidden=true;controls();
    if(error?.missing)return;
    // A failure window that cannot be opened leaves the reason on the page as plain text.
    try{frame.fail(error,duringPlay?t('oddballz.playpenStopped',{reason:String(error?.message??error)}):t('oddballz.playpenError')+' '+String(error?.message??error));}
@@ -2124,7 +2196,7 @@ export async function mountOddballzPage(doc,options={}){
    if(phase!=='failed')onFailure(error,false);
    return;
   }
-  if(phase==='loading'){phase='playing';progress.hidden=true;controls();void welcome?.open();}
+  if(phase==='loading'){phase='playing';progress.hidden=true;controls();frame.playing?.();void welcome?.open();}
  }
  // File > Back Up... and Restore... are there from the first picture, as Petz 5's are before Run.
  bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});

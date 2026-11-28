@@ -7,6 +7,9 @@ const petzWebLinks=new Map([
  [20047,{text:'GitHub',url:'https://github.com/PetzReframed/Reframed'}],
  [20048,{text:'Discord',url:'https://discord.com/invite/6YS8SAqZsV'}],
 ]);
+// The Web menu's rows (menu.web: the original's commands 20044, 20047 and 20048), each with the name and address of the
+// port's link it shows (rows below). Oddballz's bar has the same Web menu, made of these rows.
+export const BROWSER_WEB_LINKS=Object.freeze([...petzWebLinks].map(([id,link])=>Object.freeze({id,...link})));
 // Keep the original menu graph and indices intact; restrictions affect rendering
 // and dispatch, including commands arriving through native accelerators.
 // Port additions: File > Import From > Petz 5... (command 61100) asks the page to
@@ -74,6 +77,8 @@ export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS
 // the page keeps their state and look. Each icon's own key restricts it together with every key of its File action. The
 // save icon takes the place of File > Save Petz, so that row is in a File menu only where its bar has no save icon a press
 // can use (a deployment hides or disables the icon, or the bar is not the main window's), which keeps one way to save.
+// A game that gives backUpNow ({label, press()}) instead of playerFiles (Oddballz, whose File menu has Back Up... of its
+// own and which saves by itself) has the download icon alone, its tooltip the catalogue's label, and a press is press().
 // The full screen icon (port addition): the game's page fills the screen, and leaves it again, where the browser lets a
 // page do that (not on an iPhone). It sits after the save icon in the menu bar, and in the touch bar's line in phone mode.
 export const BROWSER_FULL_SCREEN=Object.freeze({kind:'full-screen',key:'menu.full_screen'});
@@ -84,15 +89,21 @@ export const browserSaveNowKeys=()=>[...browserPlayerFileKeys('save'),BROWSER_SA
 export const BROWSER_BACK_UP_NOW=Object.freeze({kind:'back-up-now',key:'menu.back_up_now'});
 export const browserBackUpNowKeys=()=>[...browserPlayerFileKeys('backup'),BROWSER_BACK_UP_NOW.key];
 const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
-export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery,online}){
+// The page's menu before Run and after Close. Its rows are Local Files (when the page gives localFiles: a player whose files
+// keep the game from starting deletes or switches them off there), the Picture Gallery, Back Up and Restore, and Online
+// Options. Nothing a row does may stop the page: each action is guarded, and a throw or a rejected promise goes to onError
+// (the page's calm window for an error it recovered from) while the menu stays usable.
+export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery,online,localFiles=null,onError=()=>{}}){
+ const report=reason=>{try{onError(reason);}catch{}};
+ const guard=action=>typeof action==='function'?(...args)=>{try{const result=action(...args);return result&&typeof result.then==='function'?Promise.resolve(result).catch(reason=>{report(reason);return null;}):result;}catch(reason){report(reason);return null;}}:action;
  const root={},file={},options={};
  const policy=createUiAvailability(uiConfiguration);
  const headers=[{text:'File',displayText:i18n.t('menu.file.title'),children:file,flags:0}];
  if(typeof online==='function'&&![...onlineKeys,'menu.options.online_options'].some(policy.hidden))headers.push({text:'Options',displayText:i18n.t('menu.options.title'),children:options,flags:0});
  const resources={menuItems:handle=>handle===root?headers:[]};
- const hidden=[...(uiConfiguration.hidden??[]),'menu.file.save_petz','menu.file.local_files'];
+ const hidden=[...(uiConfiguration.hidden??[]),'menu.file.save_petz',...(typeof localFiles==='function'?[]:['menu.file.local_files'])];
  const menus=createBrowserApplicationMenuPlatform(resources,{i18n,uiConfiguration:{...uiConfiguration,hidden},
-  sendMessage:()=>0,playerFiles,optionsPanels:{pictureGallery,online}});
+  sendMessage:()=>0,playerFiles:guard(playerFiles),optionsPanels:{pictureGallery:guard(pictureGallery),online:guard(online),localFiles:guard(localFiles)}});
  return menus.attachMenu(root,container,root,{idle:true});
 }
 const nativeMenuLabels=[
@@ -105,7 +116,7 @@ const nativeMenuLabels=[
  ['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],
  ['1.3','menu.options',20014,'&Cleanup','command.20014'],
 ];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,backUpNow=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -280,7 +291,8 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
       if(b.disabled||!allowsCommand(hwnd,item.id))return;
       close();anchor.focus();
       const win=doc.defaultView;
-      if(win.__REFRAMED_DESKTOP_PETZ__)win.location.assign(link.url);
+      // The installed game (either game's window) hands these addresses to the system browser (desktop/src/main.rs).
+      if(win.__REFRAMED_DESKTOP__===true)win.location.assign(link.url);
       else win.open(link.url,'_blank','noopener,noreferrer');
      });
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();if(item.id===0x4e23&&exitPaused?.(hwnd)===true)return;send(hwnd,0x111,item.id,0);});
@@ -293,10 +305,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.online'){
-    const b=button({displayText:i18n.t('online.command'),id:61210,flags:0},{key:'menu.online.online_options',allowed:onlineKeys.every(policy.allowed)});
-    b.addEventListener('click',()=>{if(b.disabled||!onlineKeys.every(policy.allowed))return;close();anchor.focus();optionsPanels.online();});panel.appendChild(b);
-   }else if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);
+   if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);
    for(const item of [activateSaver,fileExit]){
     if(!item)continue;
     if(panel.children.length)separator(panel);
@@ -316,15 +325,13 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
   if(!toolsPlaced)toolsHeader();
-  if(originalOrder&&main&&typeof optionsPanels?.online==='function'&&!onlineKeys.some(policy.hidden)){
-   const b=button({displayText:i18n.t('online.menu'),children:true,flags:0,id:0},{key:'menu.online',allowed:policy.allowed('menu.online')});b.setAttribute('aria-haspopup','menu');b.accessKey='n';
-   b.addEventListener('click',()=>{if(!b.disabled)open(null,b,-1,'menu.online');});container.appendChild(b);bindings.push(b);
-  }
   // The download and save icons (BROWSER_BACK_UP_NOW, BROWSER_SAVE_NOW) on the main window's bar, after its menus and in
-  // that order: each made whole, then added.
-  if(main&&typeof playerFiles==='function')for(const [icon,keys,text]of [[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now')],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save')]]){
+  // that order: each made whole, then added. With backUpNow, the download icon alone.
+  const fileIcons=!main?[]:typeof playerFiles==='function'?[[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now'),playerFiles],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save'),playerFiles]]
+   :typeof backUpNow?.press==='function'?[[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t(backUpNow.label),()=>backUpNow.press()]]:[];
+  for(const [icon,keys,text,press]of fileIcons){
    if(keys.some(policy.hidden))continue;const b=doc.createElement('button'),glyph=doc.createElement('span'),allowed=()=>keys.every(policy.allowed);b.type='button';b.setAttribute('role','menuitem');b.dataset.uiControl=icon.key;b.dataset.portCommand=icon.kind;b.title=text;b.setAttribute('aria-label',text);b.disabled=!allowed();glyph.setAttribute('aria-hidden','true');b.appendChild(glyph);
-   b.addEventListener('click',()=>{if(b.disabled||!allowed())return;close();playerFiles(icon.kind);});container.appendChild(b);bindings.push(b);}
+   b.addEventListener('click',()=>{if(b.disabled||!allowed())return;close();press(icon.kind);});container.appendChild(b);bindings.push(b);}
   let stopFullScreen=()=>{};
   // The full screen icon (BROWSER_FULL_SCREEN), last in the corner, where the browser lets a page fill the screen.
   if(main&&browserFullScreenAvailable(doc)&&!policy.hidden(BROWSER_FULL_SCREEN.key)){

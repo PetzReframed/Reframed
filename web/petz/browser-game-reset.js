@@ -7,7 +7,7 @@ import {BROWSER_PET_AUTOSAVE_KEY} from './browser-pet-autosave-settings.js';
 // Reset explicitly selected browser-owned state after native close completes.
 // The default scope preserves pets; all-pets deletion requires the all scope.
 import {BROWSER_FRAME_RATE_KEY} from './browser-frame-rate-setting.js';
-import {BROWSER_RATE_OVERLAY_KEY} from './browser-rate-overlay.js';
+import {BROWSER_RATE_OVERLAY_KEY} from '../shared/browser-rate-overlay.js';
 import {BROWSER_BACKUP_REMINDERS_KEY,BROWSER_BACKUP_REMINDER_INTERVAL_KEY,BROWSER_BACKUP_REMINDER_STARTED_KEY,BROWSER_VOICE_FEEDBACK_KEY,BROWSER_WEATHER_FAST_KEY,BROWSER_NEGLECT_OFFLINE_KEY,BROWSER_NEGLECT_PUT_AWAY_KEY,BROWSER_CATS_EAT_MICE_KEY,BROWSER_GROW_WHILE_AWAY_KEY,BROWSER_GPU_DRAWING_KEY,BROWSER_NAME_TAGS_KEY,BROWSER_SKIP_INTRO_KEY} from './browser-general-options-extension.js';
 import {BROWSER_BACKGROUND_MUTE_KEY} from './browser-sound-options.js';
 // cacheStorage: the browser's Cache Storage (null where there is none). The all scope also removes the Voice Commands

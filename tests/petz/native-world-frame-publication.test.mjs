@@ -165,6 +165,19 @@ test('region union failure stops at the reached operation without clearing prior
   assert.equal(f.vector.field4, 1); assert.equal(f.memory.stackDiagnostics().frames, 1);
 });
 
+test('the Case controls take the screen surface around the sprites drawn into it, before 43e770 (port addition)', () => {
+  const f = fixture(), actor = f.alloc(0x1c8);
+  f.memory.pointerWords(f.vector.field0)[0] = actor.raw; f.vector.field4 = 1;
+  f.renderer.record.field8 = f.buffer; f.renderer.record.flag10 = 1; f.renderer.record.fieldb8 = 0x3f000000;
+  f.shell.field2ac = 0; f.shell.field2b0 = 0; f.shell.field2b4 = 100; f.shell.field2b8 = 80;
+  f.world.drawNativeFramePublicationActor = (_renderer, drawn, surface) => f.log.push(['draw', drawn === actor.raw, surface === f.screen]);
+  f.world.scaleNativeFramePublicationSurface = surface => f.log.push(['scale', surface === f.screen]);
+  f.world.nativeCaseControls = { composing: surface => f.log.push(['composing', surface === f.screen]), composed: surface => f.log.push(['composed', surface === f.screen]) };
+  f.api.publish(f.renderer.raw, f.vector);
+  assert.deepEqual(f.log.filter(row => ['composing', 'draw', 'composed', 'scale', 'blit'].includes(row[0])).map(row => row.slice(0, 3)),
+    [['composing', true], ['draw', true, true], ['composed', true], ['scale', true], ['blit', f.screen, f.world.global663500]]);
+});
+
 test('a scaled frame passes its brightness to the Case search shade right after 43e770 (port addition)', () => {
   const f = fixture(); f.renderer.record.field8 = f.buffer; f.renderer.record.flag10 = 1; f.renderer.record.fieldb8 = 0x3f000000;
   f.shell.field2ac = 0; f.shell.field2b0 = 0; f.shell.field2b4 = 100; f.shell.field2b8 = 80;

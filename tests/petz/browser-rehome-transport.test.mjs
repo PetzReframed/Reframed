@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRehomeTransport} from '../../web/petz/browser-rehome-transport.js';
-import {fetchRemoteRehome} from '../../web/petz/browser-rehome-network-worker.js';
+import {createRehomeTransport} from '../../web/shared/browser-rehome-transport.js';
+import {fetchRemoteRehome} from '../../web/shared/browser-rehome-network-worker.js';
 
 test('desktop makes no connection until a Rehome operation and binds each claim to its server',async()=>{
  const calls=[],transport=createRehomeTransport({desktop:true,origin:'http://127.0.0.1',fetch:async(path,options)=>{
@@ -39,7 +39,7 @@ test('a custom web pool receives only Rehome traffic with no cookies or redirect
  assert.equal(calls,1);
 });
 
-// A report sent to another server (web/petz/browser-report-server.js) takes the same transport with its own desktop
+// A report sent to another server (web/shared/browser-report-server.js) takes the same transport with its own desktop
 // selection and header (desktop/src/reports.rs), so it never moves Rehome's server.
 test('a report transport selects its own desktop server and pins each request to it in its own header',async()=>{
  const calls=[],server='https://reports.example',transport=createRehomeTransport({desktop:true,select:'/__desktop/reports/origin',header:'X-Reframed-Report-Origin',

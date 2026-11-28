@@ -27,18 +27,20 @@ test('General Options keeps Show Popup Help independent from on-screen tips acro
   return createOddballzWorld(scene,stage,createOddballzRandom(123));
  }
  const w=openPlaypen();assert.equal(w.shell.field440,1);assert.equal(w.shell.field442,0);
- const form=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),popup={focus(){}};
+ const form=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),popup=Object.assign(new EventTarget(),{focus(){}});
  const row={hidden:true},dialog={show(){this.open=true;},close(){this.open=false;},querySelector:()=>form};
  const nodes={'oddballz-general':open,'odd-general-dialog':dialog,'odd-general-popup':popup,
   'odd-general-popup-row':row,'odd-general-tips-row':{},'odd-general-cancel':cancel};
  const doc={getElementById:id=>nodes[id]};
  bindOddballzGeneralOptions(doc,w);assert.equal(row.hidden,true);
  w.shelfPopup={};bindOddballzGeneralOptions(doc,w);assert.equal(row.hidden,false);
+ // Unticked, the row is saved at once; Cancel puts it back and saves that.
+ const untick=()=>{popup.checked=false;popup.dispatchEvent(new Event('change'));};
  open.dispatchEvent(new Event('click'));assert.equal(popup.checked,true);
- popup.checked=false;cancel.dispatchEvent(new Event('click'));assert.equal(writes.length,0);
+ untick();assert.equal(w.shell.field440,0);cancel.dispatchEvent(new Event('click'));assert.equal(w.shell.field440,1);
  open.dispatchEvent(new Event('click'));assert.equal(popup.checked,true);
- popup.checked=false;form.dispatchEvent(new Event('submit',{cancelable:true}));
- assert.deepEqual(writes,[[[0x3a,0]]]);assert.equal(w.shell.field440,0);
+ untick();form.dispatchEvent(new Event('submit',{cancelable:true}));
+ assert.deepEqual(writes,[[[0x3a,0]],[[0x3a,1]],[[0x3a,0]]]);assert.equal(w.shell.field440,0);
  const resumed=openPlaypen();assert.equal(resumed.shell.field440,0);assert.equal(resumed.shell.field442,0);
 });
 
@@ -48,12 +50,13 @@ test('stock Auto-feed opens and closes the shelved Slime Food dispenser through 
   header:readOddballzBallzHeader(read('common/base/animations/ODD.bhd')),animations:n=>read('common/base/animations/ODD'+n+'.bdt'),drawing:{},
   createShelfSound:rng=>createOddballzShelfSound({table:f.resources.shelf.defaultSounds,bytes:new Map()},{running:false,playWave(){return 1;}},rng,()=>100)};
  const w=createOddballzWorld(scene,stage,createOddballzRandom(1)),pointer=createOddballzPointer();
- const form=new EventTarget(),open=new EventTarget(),feed={focus(){}};
+ const form=new EventTarget(),open=new EventTarget(),feed=Object.assign(new EventTarget(),{focus(){}});
  const nodes={'oddballz-general':open,'odd-general-dialog':{show(){this.open=true;},close(){this.open=false;},querySelector:()=>form},
   'odd-general-feed':feed,'odd-general-feed-row':{},'odd-general-tips-row':{},'odd-general-cancel':new EventTarget()};
  bindOddballzGeneralOptions({getElementById:id=>nodes[id]},w);
+ // The box applies as it is changed; Enter closes the window and keeps it.
  const setFeed=checked=>{
-  open.dispatchEvent(new Event('click'));feed.checked=checked;form.dispatchEvent(new Event('submit',{cancelable:true}));
+  open.dispatchEvent(new Event('click'));feed.checked=checked;feed.dispatchEvent(new Event('change'));form.dispatchEvent(new Event('submit',{cancelable:true}));
  };
  const tube=w.resolveSprite(24);assert.equal(tube.holder,w.shelf);
  const last=w.shelf.field8263-1;assert.ok(last>0&&last<20);

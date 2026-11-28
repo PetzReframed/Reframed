@@ -33,7 +33,7 @@ import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.native_application_context import native
+from tests.petz.native_application_context import native, goto_row
 from tests.petz.check_browser_native_goto import built_cat, AREA, SNAPSHOT, arrive, press
 from tests.petz.check_browser_native_menu_look import SHOWN, CASE_SLOT, ADOPTION_SLOT
 from tests.petz.native_case_admission_browser import CAT_ID
@@ -122,7 +122,7 @@ def run(browser, origin, runtime):
 
         def go_to(global_name, offset, destination):
             press(page, poll, tick, global_name, offset); poll(SHOWN, '[data-native-track-popup="true"]')
-            page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
+            page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(destination)}")').click()
             poll("()=>document.querySelector('[data-native-track-popup=true]')===null"); arrive(page, poll, tick, destination)
 
         track, custom = '[data-native-track-popup="true"]', '[data-native-popup="true"]'

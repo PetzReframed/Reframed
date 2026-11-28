@@ -10,13 +10,13 @@ import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserPetLimitSetting,BROWSER_PET_LIMIT_CONTROL} from '../shared/browser-pet-limit-setting.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
-import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload} from './browser-error-report.js';
-import {createBrowserRecoveredErrorReporter} from './browser-recovered-error-report.js';
-import {createBrowserReportServer} from './browser-report-server.js';
+import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload} from '../shared/browser-error-report.js';
+import {createBrowserRecoveredErrorReporter} from '../shared/browser-recovered-error-report.js';
+import {createBrowserReportServer} from '../shared/browser-report-server.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
-import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
+import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from '../shared/browser-rate-overlay.js';
 import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDER_INTERVAL_KEY,BROWSER_BACKUP_REMINDER_STARTED_KEY,browserVoiceFeedbackHidden,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 import {detectBrowserGpu} from './browser-gpu-detection.js';
 import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserPlayerFileCaption,browserLocalFilesKeys,browserPictureGalleryKeys,browserSelectSkinzKeys,attachBrowserIdleFileMenu,browserBreedState,browserPetEditorState} from '../shared/browser-application-menu-platform.js';
@@ -116,11 +116,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const crashUpload=bindBrowserErrorReportUpload({button:sendError,status:copyStatus,t,configuration:()=>crashTarget?.configuration,getReport:()=>currentErrorReport,onPending:value=>crashDialog.setPending(value),getAttachments:({signal}={})=>{const selected=crashDialog.selections();return crashAttachments.prepare(selected,{signal});},fetch:(...args)=>crashTarget.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
  downloadError.addEventListener('click',()=>{if(currentErrorReport)downloadFile({name:`petz-error-${currentErrorReport.code}.log`,bytes:new TextEncoder().encode(currentErrorReport.text)});});
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent=t('error.copied');}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent=t('error.copyManual');}});
- // An error the game recovered from (port addition; browser-recovered-error-report.js): the crash window's calm form,
- // once for each kind of error, one at a time and never over the crash window. recovered(reason, where): a port error
- // caught while the game goes on; outside play the page's error handlers below send theirs too, and the game and its
- // asset loading send theirs (onRecoveredError; from the game worker in a message of its own, recovered).
- const recoveredErrors=createBrowserRecoveredErrorReporter({document:doc,t,reports,area:workspace,context:()=>reportContext(phase),crashed:()=>phase==='failed',download:file=>downloadFile(file),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
+ // An error the game recovered from (port addition; shared/browser-recovered-error-report.js): the crash window's calm
+ // form, once for each kind of error, one at a time and never over the crash window, with Petz 5's attachments.
+ // recovered(reason, where): a port error caught while the game goes on; outside play the page's error handlers below
+ // send theirs too, and the game and its asset loading send theirs (onRecoveredError; from the game worker in a message
+ // of its own, recovered).
+ const recoveredErrors=createBrowserRecoveredErrorReporter({document:doc,t,reports,area:workspace,context:()=>reportContext(phase),crashed:()=>phase==='failed',attachments:taken=>createBrowserCrashAttachments({document:doc,t,configuration:taken??{}}),download:file=>downloadFile(file),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
  const recovered=(reason,where)=>{view.console.error(reason);recoveredErrors.report(reason,where);};
  const touchControls=doc.createElement('div'),idleMenu=doc.createElement('nav'),gameControls=doc.createElement('div');
  // Page-owned controls survive native workspace replacement. The idle File menu
@@ -333,14 +334,14 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  view.addEventListener?.('pagehide',()=>saveOnLeave(true));
  // Vase send (port addition): the room list for a right-clicked Marble Vase with flowers.
  const vaseSendPanel=createBrowserVaseSend({container:workspace,runtime:()=>phase==='playing'&&!saving&&!importing?application?.vaseSend??null:null,i18n,notify:text=>gameStatus.show(text,'status',{duration:6000})});
- // Help > Report a Bug... (port addition, browser-bug-report-dialog.js): the crash report's content, taken as it opens, with
+ // Help > Report a Bug... (port addition, shared/browser-bug-report-dialog.js): the crash report's content, taken as it opens, with
  // the player's answers; the game keeps running under the dialog, whose module loads at the first opening. The picture it
  // may attach is held by an attachments owner of its own, made for each opening with the report server's settings, so a
  // crash meanwhile still has the crash popup's.
  let bugReport=null;
  function openBugReport(){
   if(!['playing','stopped'].includes(phase))return;const context={...reportContext(phase),now:new Date()};
-  bugReport??=import('./browser-bug-report-dialog.js').then(m=>m.createBrowserBugReportDialog({document:doc,i18n,reports,area:workspace,attachments:settings=>createBrowserCrashAttachments({document:doc,t,configuration:settings??{}}),download:downloadFile,setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController}));
+  bugReport??=import('../shared/browser-bug-report-dialog.js').then(m=>m.createBrowserBugReportDialog({document:doc,i18n,reports,area:workspace,attachments:settings=>createBrowserCrashAttachments({document:doc,t,configuration:settings??{}}),download:downloadFile,setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController}));
   void bugReport.then(dialog=>{if(['playing','stopped'].includes(phase))dialog.open(context);}).catch(reason=>{bugReport=null;gameStatus.show(t('bugReport.openFailed',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});
  }
  function requestHelpContent(item){
@@ -354,8 +355,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const playerTransfer=createBrowserPlayerTransferPanel({container:doc.body,area:()=>workspace,backup:()=>readBrowserExportTarget(optionStorage)==='petz4'?filesForPetz4():backUpPlayer(),restore:restorePlayer,i18n,
   choice:(panelDocument,changed)=>{const made=createBrowserExportTargetSelect(panelDocument,{t,storage:optionStorage,onChange:changed});return{...made,note:()=>made.select.value==='petz4'?t('exportTarget.note.petz4'):''};}});
  function requestPlayerFiles(kind){if(kind==='save')return savePets();if(kind===BROWSER_SAVE_NOW.kind)return saveNow();if(kind===BROWSER_BACK_UP_NOW.kind)return backUpNow();if(!['backup','restore'].includes(kind)||!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||!BACKUP_PHASES.includes(phase))return;playerTransfer.open(kind);}
- // Keep gallery and backup access before Run and after native Close, without Save Petz or Local Files.
- attachBrowserIdleFileMenu(idleMenu,{i18n,uiConfiguration,playerFiles:requestPlayerFiles,online:()=>requestOptions('online'),pictureGallery:()=>void openPictureGallery()});
+ // Before Run and after native Close: Local Files, the gallery, backup and Online Options, without Save Petz. What a row
+ // fails at is said in the calm window, and a menu that cannot be built leaves the page as it is, Run included.
+ try{attachBrowserIdleFileMenu(idleMenu,{i18n,uiConfiguration,playerFiles:requestPlayerFiles,online:()=>requestOptions('online'),pictureGallery:()=>void openPictureGallery(),localFiles:()=>openLocalFiles(),onError:reason=>recovered(reason,'File menu before the game')});}catch(reason){recovered(reason,'File menu before the game');}
  // Options > Voice Commands (port addition, off by default). Its modules load
  // only when the panel opens or the stored option is on (see startVoice).
  // Each heard result sent to the game is shown briefly over the game area,

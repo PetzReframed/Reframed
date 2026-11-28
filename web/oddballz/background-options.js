@@ -40,44 +40,58 @@ export async function restoreOddballzBackground(scene,requested,onUnavailable){
  }
 }
 
-export function bindOddballzBackgroundOptions(doc,dialog,scene,redraw){
+// General Options' Playpen Background slider (dialog 613: app.js bindOddballzGeneralOptions). The window has no OK
+// (port addition): a background the player moves the slider to is shown in the playpen as soon as its picture has
+// loaded, and chosen() is told, which saves its row (46) through accept. Opening the window only shows the current
+// one, and a picture still loading when the window closes is not shown. revert (Cancel) puts back the background the
+// window opened with, and its row when it changed.
+export function bindOddballzBackgroundOptions(doc,dialog,scene,redraw,chosen=()=>{}){
  const control=doc.getElementById('odd-background-range');if(!control)return;
- const canvas=doc.getElementById('odd-background-preview'),name=doc.getElementById('odd-background-name');
- const submit=dialog.querySelector('button[type=submit]'),names=scene.backgroundNames;
+ const canvas=doc.getElementById('odd-background-preview'),name=doc.getElementById('odd-background-name'),names=scene.backgroundNames;
  doc.getElementById('odd-general-background').hidden=false;
  control.max=String(names.length-1);
- let serial=0,selected,asset;
+ let serial=0,selected,asset,opening=null;
  dialog.addEventListener?.('close',()=>{
   if(!dialog.open){serial++;asset=null;}
  });
- async function select(index){
+ async function select(index,moved=false){
   const generation=++serial;selected=names[index];asset=null;control.value=String(index);
   const label=selected[0]+selected.slice(1).toLowerCase();
   name.textContent=label;control.setAttribute('aria-valuetext',label);
-  submit.disabled=selected!==scene.background&&selected!==scene.unavailableBackground;
   try{
    const loaded=await scene.loadBackground(selected);
    if(generation!==serial||!dialog.open)return;
-   preview(canvas,loaded,scene.rgb);asset=loaded;submit.disabled=false;
+   preview(canvas,loaded,scene.rgb);asset=loaded;if(moved)chosen();
   }catch(error){
    if(generation===serial&&dialog.open){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);name.textContent=error.message;}
   }
  }
- control.addEventListener('input',()=>select(Number(control.value)));
+ control.addEventListener('input',()=>select(Number(control.value),true));
  control.addEventListener('keydown',event=>{
   const deltas={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1,PageUp:-5,PageDown:5};
   if(event.key==='Home'||event.key==='End'){event.preventDefault();return;}
   if(!Object.hasOwn(deltas,event.key))return;
-  event.preventDefault();select(Math.max(0,Math.min(names.length-1,Number(control.value)+deltas[event.key])));
+  event.preventDefault();select(Math.max(0,Math.min(names.length-1,Number(control.value)+deltas[event.key])),true);
  });
- return {control,open(){select(names.indexOf(scene.unavailableBackground??scene.background));},accept(changes){
-  if(selected===scene.background&&!scene.unavailableBackground)return true;
-  if(!asset&&selected!==scene.background)return selected===scene.unavailableBackground;
-  if(asset)scene.tile=asset.tile;
+ const notice=()=>doc.getElementById('oddballz-background-status');
+ return {control,open(){
+  opening={tile:scene.tile,background:scene.background,unavailable:scene.unavailableBackground,notice:notice()?.hidden};
+  select(names.indexOf(scene.unavailableBackground??scene.background));
+ },
+ // The loaded choice into the playpen and its row into changes; false while there is none or it is the one shown.
+ accept(changes){
+  if(!asset||selected===scene.background&&!scene.unavailableBackground)return false;
+  scene.tile=asset.tile;
   scene.background=selected;
   scene.unavailableBackground=null;
-  const notice=doc.getElementById('oddballz-background-status');
-  if(notice)notice.hidden=true;
+  if(notice())notice().hidden=true;
   changes.set(46,selected==='Logo'?'':selected+'.BMP');redraw?.();return true;
+ },
+ revert(changes){
+  serial++;asset=null;
+  if(!opening||scene.tile===opening.tile&&scene.background===opening.background&&scene.unavailableBackground===opening.unavailable)return;
+  scene.tile=opening.tile;scene.background=opening.background;scene.unavailableBackground=opening.unavailable;
+  if(notice()&&opening.notice!==undefined)notice().hidden=opening.notice;
+  const stem=opening.unavailable??opening.background;changes.set(46,stem==='Logo'?'':stem+'.BMP');redraw?.();
  }};
 }

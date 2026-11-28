@@ -228,12 +228,13 @@ test('Toy Options authored mnemonics preview both checkboxes and respect dialog 
  for(const key of ['m','o','c'])assert.equal(press(key,limited.dialog),false);
 });
 
-test('General Options accepts a retail Alt mnemonic (Alt+C, Close Grubz Hole) and commits its checkbox only on OK',()=>{
+test('General Options accepts a retail Alt mnemonic (Alt+C, Close Grubz Hole) and applies its checkbox at once',()=>{
  const {doc,nodes}=page(),get=id=>nodes.get(id),form=new EventTarget(),dialog=get('odd-general-dialog');
  dialog.querySelector=()=>form;dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
  const grub=get('odd-general-grub'),writes=[];
  grub.accessKey=/id="odd-general-grub" accesskey="([^"]+)"/.exec(html)[1];
- grub.addEventListener('click',()=>{grub.checked=!grub.checked;});
+ // A browser's click on a check box turns it over and tells its change.
+ grub.addEventListener('click',()=>{grub.checked=!grub.checked;grub.dispatchEvent(new Event('change'));});
  const world={foodOwners:[],shell:{field436:1},scene:{writeToyOptions:rows=>writes.push([...rows])}};
  bindOddballzGeneralOptions(doc,world);
  const press=(key,flags={})=>{
@@ -242,23 +243,23 @@ test('General Options accepts a retail Alt mnemonic (Alt+C, Close Grubz Hole) an
  };
  assert.equal(press('c'),false);get('oddballz-general').click();
  assert.equal(press('p'),false);assert.equal(press('c',{ctrlKey:true}),false);
- assert.equal(press('C'),true);assert.equal(grub.checked,false);assert.equal(world.shell.field436,1);
+ assert.equal(press('C'),true);assert.equal(grub.checked,false);assert.equal(world.shell.field436,0);assert.deepEqual(writes,[[[47,0]]]);
  assert.equal(press('c',{repeat:true}),true);assert.equal(grub.checked,false);
- get('odd-general-cancel').click();assert.deepEqual(writes,[]);
+ get('odd-general-cancel').click();assert.equal(world.shell.field436,1);assert.deepEqual(writes,[[[47,0]],[[47,1]]]);
  get('oddballz-general').click();assert.equal(grub.checked,true);press('c');
  form.dispatchEvent(new Event('submit',{cancelable:true}));
- assert.equal(world.shell.field436,0);assert.deepEqual(writes,[[[47,0]]]);
+ assert.equal(world.shell.field436,0);assert.deepEqual(writes,[[[47,0]],[[47,1]],[[47,0]]]);
  // Play Sound Effects is no longer a box of this dialog (nor of any: Sound Options' levels and Mute say it): its letter does nothing here.
  assert.doesNotMatch(html,/odd-general-sound/);get('oddballz-general').click();assert.equal(press('e'),false);
 });
 
-test('General Options Enter on a check box commits the preference',()=>{
+test('General Options Enter on a check box closes the window and keeps the preference',()=>{
  const {doc,nodes}=page(),get=id=>nodes.get(id),form=new EventTarget(),dialog=get('odd-general-dialog');
  dialog.querySelector=()=>form;dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
  form.requestSubmit=()=>form.dispatchEvent(new Event('submit',{cancelable:true}));
  const writes=[],world={foodOwners:[],shell:{field436:1},scene:{writeToyOptions:rows=>writes.push([...rows])}};
  bindOddballzGeneralOptions(doc,world);get('oddballz-general').click();
- const grub=get('odd-general-grub');grub.checked=false;grub.dispatchEvent(new Event('input'));
+ const grub=get('odd-general-grub');grub.checked=false;grub.dispatchEvent(new Event('change'));
  // EventTarget has no parent chain. Deliver the focused checkbox event to its form.
  const enter=Object.assign(new Event('keydown',{cancelable:true}),{key:'Enter'});
  Object.defineProperty(enter,'target',{value:grub});form.dispatchEvent(enter);

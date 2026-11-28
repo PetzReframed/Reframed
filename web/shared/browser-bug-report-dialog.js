@@ -1,10 +1,12 @@
-import {smallGameControlsMedia} from '../shared/browser-game-area.js';
-import {installBrowserCrashDialogStyle} from '../shared/browser-crash-dialog.js';
-import {browserCaptionMove,browserDialogArea} from '../shared/browser-classic-dialog-style.js';
-import {browserWindowGrip} from '../shared/browser-window-resize.js';
-import {createBrowserErrorReport,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_BUG_REPORT_LIMITS} from './browser-error-report.js';
+import {smallGameControlsMedia} from './browser-game-area.js';
+import {installBrowserCrashDialogStyle} from './browser-crash-dialog.js';
+import {browserCaptionMove,browserDialogArea} from './browser-classic-dialog-style.js';
+import {browserWindowGrip} from './browser-window-resize.js';
+import {createBrowserErrorReport,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_BUG_REPORT_LIMITS,BROWSER_REPORT_GAMES} from './browser-error-report.js';
 import {browserReportServerOf} from './browser-report-server.js';
-// Help > Report a Bug... (port addition; the Help menu's bug-report row, browser-help-content.js). The player says what
+// Help > Report a Bug... (port addition, both games: Petz 5's Help menu row is petz/browser-help-content.js's, Oddballz's
+// is oddballz/reports-page.js's). game names the report's game (browser-error-report.js BROWSER_REPORT_GAMES: its first
+// line and its file name) and intro the catalogue key of the line that says what the report holds. The player says what
 // went wrong in a dialog with the crash popup's look (browser-crash-dialog.js): "What happened?" (required), what they
 // expected and the steps to make it happen again (optional), then Copy report, Download report (.log) or Send report.
 // The report is a crash report's (browser-error-report.js, kind 'bug'): open(context) is given what the page knows when
@@ -17,8 +19,9 @@ import {browserReportServerOf} from './browser-report-server.js';
 // crash popup offers, measured then so that its size is shown (that ZIP is the one sent); both start unticked.
 // attachments is their owner, or a function that makes one for the server's settings at each opening. The game keeps
 // running under the modal dialog. Its keys and pointer events stay in the
-// dialog: the game's input owners listen on the document (browser-application-input-platform.js,
+// dialog: Petz 5's input owners listen on the document (browser-application-input-platform.js,
 // browser-application-client-input.js; in the worker runtime the page's stubs of them, which hold a key for the worker),
+// and Oddballz's playpen takes no press over an open dialog (oddballz/app.js bindOddballzPlaypenPointer),
 // so typing and clicks here never reach the game, and a key pressed while nothing in the dialog has focus is stopped
 // before the document as well. It has the port windows' size grip (browser-window-resize.js): "What happened?" takes
 // the added height, and once the grip has been pressed the dialog keeps its place instead of being centred again on
@@ -27,13 +30,13 @@ const OWN=['keydown','keyup','keypress','pointerdown','pointerup','pointermove',
 const styled=new WeakSet();
 function installStyle(doc){
  installBrowserCrashDialogStyle(doc);const view=doc.defaultView;if(styled.has(doc)||typeof view?.CSSStyleSheet!=='function')return;
- const sheet=new view.CSSStyleSheet();sheet.replaceSync(`.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:21px}.petz-bug-dialog.nd-window .petz-bug-field{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin-top:8px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{min-height:0;font:inherit;line-height:16px;resize:vertical}.petz-bug-dialog.nd-window .petz-bug-choice{flex-wrap:wrap;margin-top:6px}.petz-bug-dialog.nd-window .petz-bug-choice>span{flex:1 1 160px}.petz-bug-dialog.nd-window .petz-bug-preview{flex:none;max-width:120px;max-height:90px;outline:1px solid #808080}.petz-bug-dialog.nd-window .petz-bug-note{margin:10px 0 0}${smallGameControlsMedia(doc.defaultView)}{.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:52px}.petz-bug-dialog.nd-window .nd-close,.petz-bug-dialog.nd-window .nd-close:hover:not(:disabled){top:0;right:0;width:44px;height:44px;background-position:18px 18px}.petz-bug-dialog.nd-window .petz-bug-field{gap:4px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{font-size:16px;line-height:22px}}`);
+ const sheet=new view.CSSStyleSheet();sheet.replaceSync(`.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:21px}.petz-bug-dialog.nd-window .petz-bug-field{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin-top:8px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{min-height:0;font:inherit;line-height:16px;resize:vertical}.petz-bug-dialog.nd-window .petz-bug-choice{flex-wrap:wrap;margin-top:6px}.petz-bug-dialog.nd-window .petz-bug-choice>span{flex:1 1 160px}.petz-bug-dialog.nd-window .petz-bug-preview{position:static;flex:none;max-width:120px;max-height:90px;outline:1px solid #808080}.petz-bug-dialog.nd-window .petz-bug-note{margin:10px 0 0}${smallGameControlsMedia(doc.defaultView)}{.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:52px}.petz-bug-dialog.nd-window .nd-close,.petz-bug-dialog.nd-window .nd-close:hover:not(:disabled){top:0;right:0;width:44px;height:44px;background-position:18px 18px}.petz-bug-dialog.nd-window .petz-bug-field{gap:4px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{font-size:16px;line-height:22px}}`);
  doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);
 }
 // The saved game ZIP's size as its check box says it: whole kilobytes below a megabyte, else megabytes to one decimal.
 export function browserBugReportSize(bytes,t){return bytes<1048576?t('bugReport.sizeKb',{size:Math.max(1,Math.ceil(bytes/1024))}):t('bugReport.sizeMb',{size:(bytes/1048576).toFixed(1)});}
 const decodedBytes=value=>value.length/4*3-(value.endsWith('==')?2:value.endsWith('=')?1:0);
-export function createBrowserBugReportDialog({document:doc,i18n,configuration=null,reports=null,area=null,attachments=null,download=()=>{},fetch:send=(...args)=>doc.defaultView.fetch(...args),setTimeout:schedule=(...args)=>doc.defaultView.setTimeout(...args),clearTimeout:unschedule=id=>doc.defaultView.clearTimeout(id),AbortController:Controller=doc.defaultView?.AbortController??globalThis.AbortController}={}){
+export function createBrowserBugReportDialog({document:doc,i18n,game='petz',intro='bugReport.intro',configuration=null,reports=null,area=null,attachments=null,download=()=>{},fetch:send=(...args)=>doc.defaultView.fetch(...args),setTimeout:schedule=(...args)=>doc.defaultView.setTimeout(...args),clearTimeout:unschedule=id=>doc.defaultView.clearTimeout(id),AbortController:Controller=doc.defaultView?.AbortController??globalThis.AbortController}={}){
  const {t}=i18n,view=doc.defaultView,server=reports??browserReportServerOf(configuration,send);let active=null,settling=Promise.resolve();
  const node=(tag,text,className)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
  // Inside the visible part of the page (an open on-screen keyboard leaves less of it), centred on the game area, with the
@@ -59,7 +62,7 @@ export function createBrowserBugReportDialog({document:doc,i18n,configuration=nu
   const previous=doc.activeElement,dialog=node('dialog',undefined,'petz-crash-dialog petz-bug-dialog nd-window nd-frame3'),caption=node('h2',t('bugReport.title'),'nd-caption nd-has-close'),closer=node('button',undefined,'nd-close'),body=node('div',undefined,'petz-crash-body');
   dialog.setAttribute('aria-label',t('bugReport.title'));dialog.setAttribute('aria-modal','true');dialog.dataset.bugReport='true';dialog.tabIndex=-1;
   closer.type='button';closer.tabIndex=-1;closer.setAttribute('aria-label',t('dialog.closeWindow'));caption.append(closer);dialog.append(caption,body);browserCaptionMove(caption,dialog,{area:()=>browserDialogArea(doc,()=>area),buttons:[closer]}); //moved by its caption, as the port's other windows
-  body.append(node('p',t('bugReport.intro')));
+  body.append(node('p',t(intro)));
   const field=(key,label,rows)=>{const row=node('label',undefined,'petz-bug-field'),input=node('textarea',undefined,'nd-edit nd-sunken petz-bug-answer');input.rows=rows;input.maxLength=BROWSER_BUG_REPORT_LIMITS[key];input.dataset.bugAnswer=key;row.append(node('span',label),input);body.append(row);return input;};
   const happened=field('happened',t('bugReport.happened'),4),expected=field('expected',t('bugReport.expected'),2),steps=field('steps',t('bugReport.steps'),3);happened.required=true;happened.setAttribute('aria-required','true');
   const s={dialog,previous,pending:false,sent:false,sized:false,measure:null,listeners:[],observer:null,attachments:null,target:null},choices={},offered=node('div');let measured=null,measuredReady=false;
@@ -84,13 +87,13 @@ export function createBrowserBugReportDialog({document:doc,i18n,configuration=nu
    // Switched off in Online Options, the note says so; a server that takes no reports, as before.
    note.textContent=t(uploads?'bugReport.sendNote':target.off?'bugReport.reportsOff':'bugReport.uploadsOff');upload.refresh();
   }
-  const report=()=>createBrowserErrorReport(null,{...context,kind:'bug',bug:{happened:happened.value,expected:expected.value,steps:steps.value}});
+  const report=()=>createBrowserErrorReport(null,{...context,game,kind:'bug',bug:{happened:happened.value,expected:expected.value,steps:steps.value}});
   // "What happened?" is required before the report is copied, downloaded or sent.
   const ready=()=>{if(cleanBrowserBugText(happened.value,BROWSER_BUG_REPORT_LIMITS.happened))return true;happened.setAttribute('aria-invalid','true');status.textContent=t('bugReport.needHappened');happened.focus();return false;};
   const refresh=()=>{text.value=report().text;};for(const input of [happened,expected,steps])input.addEventListener('input',refresh);happened.addEventListener('input',()=>happened.removeAttribute('aria-invalid'));refresh();
   text.addEventListener('click',()=>text.select());
   copy.addEventListener('click',async()=>{if(!ready())return;const current=report();text.value=current.text;try{if(typeof view.navigator?.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(current.text);status.textContent=t('error.copied');}catch{details.open=true;text.focus();text.select();status.textContent=t('error.copyManual');}});
-  save.addEventListener('click',()=>{if(!ready())return;const current=report();download({name:`petz-bug-${current.code}.log`,bytes:new TextEncoder().encode(current.text)});});
+  save.addEventListener('click',()=>{if(!ready())return;const current=report();download({name:`${BROWSER_REPORT_GAMES[game].file}-bug-${current.code}.log`,bytes:new TextEncoder().encode(current.text)});});
   const upload=bindBrowserErrorReportUpload({button:submit,status,t,configuration:()=>s.target?.configuration,getReport:report,ready,sentMessage:'bugReport.sent',fetch:(...args)=>s.target.fetch(...args),setTimeout:schedule,clearTimeout:unschedule,AbortController:Controller,
    // No box offered or none ticked: the report alone.
    getAttachments:async({signal}={})=>{const chosen={screenshot:choices.screenshot?.checked===true,savedData:choices.savedData?.checked===true};if(!chosen.screenshot&&!chosen.savedData)return{};if(measured)await measured;signal?.throwIfAborted();const result=chosen.screenshot?await s.attachments.prepare({screenshot:true},{signal}):{};if(chosen.savedData){const value=await measured;if(!value)throw Error(t('bugReport.savedDataMissing'));result.savedData=value;}return result;},

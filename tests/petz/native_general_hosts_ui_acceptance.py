@@ -17,7 +17,7 @@ def check_ui(s,out):
  result['languageOpening']=page.evaluate("localStorage.getItem('petz-port.language')")
  assert result['languageOpening'] is None,'fresh profile required'
  open_general(page);language=page.locator('[data-port-general-options] select[aria-label=Language]');assert language.input_value()=='en';assert language.locator('option').all_text_contents()==['English'];language.select_option('en');poll(lambda:page.evaluate("localStorage.getItem('petz-port.language')"),lambda v:v=='en');page.screenshot(path=str(out/'general-language.png'));page.locator(DIALOG+' [data-native-control-id="2"]').click();page.locator(DIALOG).wait_for(state='detached');assert page.evaluate("localStorage.getItem('petz-port.language')")=='en'
- open_general(page);language=page.locator('[data-port-general-options] select[aria-label=Language]');assert language.input_value()=='en';language.select_option('en');page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached');result['languageCommitted']=page.evaluate("localStorage.getItem('petz-port.language')");assert result['languageCommitted']=='en'
+ open_general(page);language=page.locator('[data-port-general-options] select[aria-label=Language]');assert language.input_value()=='en';language.select_option('en');page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached');result['languageCommitted']=page.evaluate("localStorage.getItem('petz-port.language')");assert result['languageCommitted']=='en'
  opening=auto();result['autosaveOpening']=opening
  open_general(page);panel=page.locator('[data-port-general-options]');enabled=panel.get_by_label('Automatically save active pets',exact=True);interval=panel.get_by_label('Save every',exact=True)
  assert enabled.is_checked()==opening['enabled'] and interval.input_value()==str(opening['intervalSeconds'])
@@ -27,8 +27,8 @@ def check_ui(s,out):
  page.locator(DIALOG+' [data-native-control-id="2"]').click();page.locator(DIALOG).wait_for(state='detached')
  result['autosaveCancel']=poll(auto,lambda v:v['enabled']==opening['enabled']and v['intervalSeconds']==opening['intervalSeconds'])
  # A committed public choice then restoration: no manual native settings writes.
- open_general(page);page.locator('[data-port-general-options]').get_by_label('Save every',exact=True).select_option('120');page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached');result['autosaveOK']=poll(auto,lambda v:v['intervalSeconds']==120)
- open_general(page);page.locator('[data-port-general-options]').get_by_label('Save every',exact=True).select_option(str(opening['intervalSeconds']));page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached')
+ open_general(page);page.locator('[data-port-general-options]').get_by_label('Save every',exact=True).select_option('120');page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached');result['autosaveOK']=poll(auto,lambda v:v['intervalSeconds']==120)
+ open_general(page);page.locator('[data-port-general-options]').get_by_label('Save every',exact=True).select_option(str(opening['intervalSeconds']));page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached')
  host=lambda:native(page,"R=>({stored:R.owners.world.nativeHostOptions.snapshot(),effective:R.owners.world.nativeHostOptions.get('wildWest')})")
  host_open=host();result['hostsOpening']=host_open
  menu(page,r'^Hosts Options');p=page.locator('[data-browser-options=hosts]');p.wait_for(state='visible');room=p.locator('[data-host-room=wildWest]');box=p.get_by_label('Disable all hosts',exact=True)
@@ -40,7 +40,7 @@ def check_ui(s,out):
  box.check();poll(host,lambda v:v['effective']=='none');p.get_by_role('button',name='Cancel',exact=True).click();p.wait_for(state='detached')
  result['hostsCancel']=poll(host,lambda v:v==host_open)
  # Commit both independent browser settings, then inspect a fresh panel.
- open_general(page);page.locator('[data-port-general-options]').get_by_label('Save every',exact=True).select_option('120');page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached')
+ open_general(page);page.locator('[data-port-general-options]').get_by_label('Save every',exact=True).select_option('120');page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached')
  result['autosaveCommitted']=poll(auto,lambda v:v['enabled']and v['intervalSeconds']==120)
  menu(page,r'^Hosts Options');p=page.locator('[data-browser-options=hosts]');p.wait_for(state='visible');p.locator('[data-host-room=wildWest]').select_option('all');p.get_by_label('Disable all hosts',exact=True).check();poll(host,lambda v:v['stored']['disableAll']and v['effective']=='none')
  p.get_by_role('button',name='OK',exact=True).click();p.wait_for(state='detached');result['hostsCommitted']=host()

@@ -304,7 +304,8 @@ def game(context, origin, runtime, out, cycles, detected=True):
         (expect(box).to_be_disabled if disabled else expect(box).to_be_enabled)(timeout=15000)
         return extension, box
     def finish(ok=True):
-        control(page, 1 if ok else 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        # Kept: the caption's X (IDOK; the window has no OK button). Put back: Cancel.
+        (page.locator(DIALOG).get_by_label('Close window', exact=True) if ok else control(page, 2)).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
     def set_option(on, overlay=None, shot=None, stored=''):
         """stored: what the key must hold afterwards, when that is not the choice just made (None: no key)."""
         open_general(page); extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)

@@ -55,8 +55,9 @@ const answer=async(view,index)=>{view.question().buttons[index].click();await lo
 async function renameTo(f,name){f.view.button(t('localFiles.action.rename')).click();f.view.renameBox().value=name;key(f.view.renameBox(),'Enter');await localFilesIdle(f.view);}
 
 test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in the layer that lets the playpen run on',async()=>{
- // The row is where Petz 5's File menu has it, with its words: Local Files..., then Picture Gallery..., then Exit.
- assert.deepEqual(ODDBALLZ_MENU[0].rows,[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[109,'E&xit','odd-file-exit'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore']]);
+ // The row is where Petz 5's File menu has it, with its words: Local Files..., then Picture Gallery..., then Back Up...
+ // and Restore..., and Exit (the installed game's only) last.
+ assert.deepEqual(ODDBALLZ_MENU[0].rows,[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]);
  assert.equal(t('menu.file.localFiles'),'Local Files...');
  const html=source('oddballz/index.html');
  assert.match(html,/<button type="button" id="oddballz-local-files" aria-haspopup="dialog" data-i18n="menu\.file\.localFiles" hidden>Local Files\.\.\.<\/button>/);

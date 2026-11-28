@@ -27,7 +27,7 @@ def disable_autosave_public(page):
   assert time.monotonic()<until,'Autosave General control did not hydrate'
   page.wait_for_timeout(50)
  checkbox.set_checked(False)
- page.locator(DIALOG+' [data-native-control-id="1"]').click()
+ page.locator(DIALOG).get_by_label('Close window',exact=True).click()
  page.locator(DIALOG).wait_for(state='detached')
  page.wait_for_function("()=>{const a=entryModule.applicationSession.snapshot().application.autosave;return a&&!a.enabled&&a.state!=='saving';}")
  committed=autosave_snapshot(page)

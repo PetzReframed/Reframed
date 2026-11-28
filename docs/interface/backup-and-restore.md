@@ -69,6 +69,8 @@ outside the browser: browser storage can be cleared, evicted or unavailable.
 The download icon at the right end of the menu bar, left of the save icon, makes
 this same backup in one press and downloads it at once
 ([download and save icons](../petz/interface/menus.md#download-and-save-icons)).
+Oddballz's menu bar has the same icon, which makes its own File > Back Up... backup, and no save icon
+([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)).
 
 ### The backup reminder
 
@@ -102,7 +104,7 @@ reminder.
 - **Don't show this again** is applied when the player closes the window (X,
   Escape, or a started download): the game's own **Backup reminders** setting goes
   off. That setting turns the reminders on again: General Options > Backups >
-  Backup reminders in Petz 5, Options > Backup reminders in Oddballz.
+  Backup reminders, in both games.
 - **The countdown carries on while the game is closed**. It is not a timer of the page: each game keeps a
   time stamp of when the countdown last started (the time of day, as `Date.now`
   gives it), and a reminder is due when the chosen time has passed since that

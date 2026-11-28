@@ -1,11 +1,22 @@
 // Diagnostics collect selected runtime counters, never storage or pet contents.
 export const BROWSER_ERROR_REPORT_MAX_BYTES=30000;
-// Three kinds of report share this builder, the page's Send and the server's store: a crash report, made when the game
+// Three kinds of report share this builder, the windows' Send and the server's store: a crash report, made when the game
 // fails, a bug report (port addition), written by the player in Help > Report a Bug... while the game runs, and a
 // recovered error report (port addition), made for an error the port caught while the game went on (the crash window's
 // calm form, browser-recovered-error-report.js). Each has its own first line and code prefix, which the server checks
 // and names the stored file by (server/shared/crash_reports.py) and the bug tracker bot reads.
-export const BROWSER_REPORT_KINDS=Object.freeze({crash:Object.freeze({prefix:'RF',title:'Petz 5 Reframed error report'}),bug:Object.freeze({prefix:'BUG',title:'Petz 5 Reframed bug report'}),recovered:Object.freeze({prefix:'ERR',title:'Petz 5 Reframed recovered error report'})});
+// Both games make them (BROWSER_REPORT_GAMES; Oddballz's are a port addition): a kind has the same code prefix in both,
+// and its first line names the game. BROWSER_REPORT_KINDS are Petz 5's.
+const KINDS=Object.freeze({crash:['RF','error report'],bug:['BUG','bug report'],recovered:['ERR','recovered error report']});
+const kindsOf=title=>Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([kind,[prefix,name]])=>[kind,Object.freeze({prefix,title:title+' '+name})])));
+// Each game: its kinds, the start of a downloaded report's file name (file) and a line of its own after the code (line).
+// The bug tracker bot posts a report from its third line on, so an Oddballz report says its game there. Petz 5's reports
+// have no such line, as no report had one before Oddballz sent reports: a report without it is Petz 5's.
+export const BROWSER_REPORT_GAMES=Object.freeze({
+ petz:Object.freeze({kinds:kindsOf('Petz 5 Reframed'),file:'petz',line:null}),
+ oddballz:Object.freeze({kinds:kindsOf('Oddballz Reframed'),file:'oddballz',line:'Game: Oddballz'})});
+export const BROWSER_REPORT_KINDS=BROWSER_REPORT_GAMES.petz.kinds;
+const EVERY_KIND=Object.values(BROWSER_REPORT_GAMES).flatMap(game=>Object.values(game.kinds));
 // The most characters of each of the player's answers in a bug report.
 export const BROWSER_BUG_REPORT_LIMITS=Object.freeze({happened:2000,expected:1000,steps:2000});
 const read=(object,key)=>{try{return object?.[key];}catch{return undefined;}};
@@ -29,9 +40,9 @@ export function sanitizeBrowserErrorText(value){
   .replace(/\/[^\s)]+/g,path=>/^\/[a-zA-Z0-9_.-]+\.js(?::\d+(?::\d+)?)?$/.test(path)?path:'[path]');
 }
 function bounded(text,limit){let bytes=0,out='';for(const c of text){const n=c.codePointAt(0),size=n<=127?1:n<=2047?2:n<=65535?3:4;if(bytes+size>limit)break;out+=c;bytes+=size;}return out;}
-// The game's own scenes, by the names the game gives them: its Area files without ".env" (the port's Area modules,
-// native-area-module-platform.js; tests/petz/browser-error-report.test.mjs holds this list to them). Any other scene is a
-// player's playscene or a mod's: its name stays out of a report.
+// Petz 5's own scenes, by the names the game gives them: its Area files without ".env" (the port's Area modules,
+// web/petz/native-area-module-platform.js; tests/petz/browser-error-report.test.mjs holds this list to them). Any other
+// scene is a player's playscene or a mod's: its name stays out of a report. Oddballz's reports name no scene.
 const knownScenes=new Set(['Adoption Center','Arabia','AsianTemple','Back Yard','Beach','Circus','Editor','Family Room','Fantasy Castle','Haunted Mansion','Kitchen','Nursery','Salon','Snow Scene','South Seas','Wild West']);
 const scene=value=>typeof value==='string'&&!knownScenes.has(value)?'[custom scene]':value;
 const groups=['heap','stack','audio','watchers','messages','input','loop','display','graphics','windows'];
@@ -50,15 +61,18 @@ export function sampleBrowserErrorContext(application,last=null){
 // (indented) after the room and the player's clock, then the same content and cleaning as a crash report.
 // kind 'recovered' makes a crash report's content for an error the game went on after: a Kind line that says so and,
 // with caught (where the port caught it), a Caught line, before the Error line; its code is made as a crash's is.
-export function createBrowserErrorReport(reason,{kind='crash',bug=null,caught=null,phase='unknown',runtime='unknown',snapshot=null,viewport=null,now=new Date(),buildId=null,environment=null,elapsedMs=null,fps=null,frameInterpolation=null,loadingStage=null,breadcrumbs=[]}={}){
- if(!Object.hasOwn(BROWSER_REPORT_KINDS,kind))throw TypeError('Unknown report kind.');
- const own=BROWSER_REPORT_KINDS[kind],player=kind==='bug'?Object.fromEntries(Object.entries(BROWSER_BUG_REPORT_LIMITS).map(([key,limit])=>[key,cleanBrowserBugText(read(bug,key),limit)])):null;
+// game: the game whose report it is (BROWSER_REPORT_GAMES), Petz 5 unless another is named.
+export function createBrowserErrorReport(reason,{game='petz',kind='crash',bug=null,caught=null,phase='unknown',runtime='unknown',snapshot=null,viewport=null,now=new Date(),buildId=null,environment=null,elapsedMs=null,fps=null,frameInterpolation=null,loadingStage=null,breadcrumbs=[]}={}){
+ if(!Object.hasOwn(BROWSER_REPORT_GAMES,game))throw TypeError('Unknown report game.');
+ const {kinds,line}=BROWSER_REPORT_GAMES[game];
+ if(!Object.hasOwn(kinds,kind))throw TypeError('Unknown report kind.');
+ const own=kinds[kind],player=kind==='bug'?Object.fromEntries(Object.entries(BROWSER_BUG_REPORT_LIMITS).map(([key,limit])=>[key,cleanBrowserBugText(read(bug,key),limit)])):null;
  const clean=value=>bounded(sanitizeBrowserErrorText(value),6000),message=clean(read(reason,'message')??reason)||'Unknown error',stack=clean(read(reason,'stack')),name=clean(read(reason,'name'))||'Error';
  const firstFrame=stack.split('\n').find(line=>/^\s*at /.test(line))??'',time=attempt(()=>now.toISOString())??'unavailable';
  // A crash's code names the failure (its message and first stack line); a bug report's names the report (its time, update and browser).
  let hash=2166136261;for(const character of player?[time,read(snapshot,'tick'),read(environment,'userAgent')].map(scalar).join('\n'):name+'\n'+message+'\n'+firstFrame)hash=Math.imul(hash^character.charCodeAt(0),16777619)>>>0;
  const code=own.prefix+'-'+hash.toString(16).padStart(8,'0').toUpperCase(),native=read(reason,'nativeCode');
- const rows=[own.title,`Code: ${code}`,`Time: ${time}`];
+ const rows=[own.title,`Code: ${code}`,...(line?[line]:[]),`Time: ${time}`];
  if(player){
   rows.push('Kind: bug report written by the player; the game did not stop');
   const room=scene(read(snapshot,'scene')),local=localTime(now);if(typeof room==='string'&&room)rows.push(`Room: ${clean(room)}`);if(local)rows.push(`Local time: ${local}`);
@@ -90,7 +104,8 @@ export function createBrowserErrorReport(reason,{kind='crash',bug=null,caught=nu
 // click first (a bug report without its required answer); sentMessage says the receipt.
 // configuration is the server's (a runtime configuration's crashReports), or a function that gives the one known now:
 // a window learns another server's as it opens (browser-report-server.js) and then calls refresh(), which offers Send
-// where that server takes reports.
+// where that server takes reports. A report of either game is taken: its code's prefix and its first line must be one
+// kind's of one game, as the server checks.
 export function bindBrowserErrorReportUpload({button,status,t,configuration,getReport,getAttachments=null,onPending=()=>{},ready=()=>true,sentMessage='error.sent',fetch:send,setTimeout:schedule=globalThis.setTimeout,clearTimeout:cancel=globalThis.clearTimeout,AbortController:Controller=globalThis.AbortController}){
  const current=typeof configuration==='function'?configuration:()=>configuration;
  button.hidden=current()?.enabled!==true;button.disabled=false;let pending=false,sent=false;
@@ -98,8 +113,8 @@ export function bindBrowserErrorReportUpload({button,status,t,configuration,getR
   const configuration=current();
   if(button.hidden||pending||sent||configuration?.enabled!==true||!ready())return;
   const report=getReport(),encoder=new TextEncoder(),textLimit=configuration.maxBytes??65536,requestLimit=configuration.maxRequestBytes??65536;
-  const kind=Object.values(BROWSER_REPORT_KINDS).find(row=>new RegExp(`^${row.prefix}-[0-9A-F]{8}$`).test(report?.code??''));
-  if(!kind||typeof report?.text!=='string'||!report.text.startsWith(kind.title+'\n')||encoder.encode(report.text).length>textLimit){status.textContent=t('error.sendRejected');return;}
+  const text=report?.text,kind=typeof text==='string'?EVERY_KIND.find(row=>new RegExp(`^${row.prefix}-[0-9A-F]{8}$`).test(report?.code??'')&&text.startsWith(row.title+'\n')):undefined;
+  if(!kind||encoder.encode(text).length>textLimit){status.textContent=t('error.sendRejected');return;}
   pending=true;button.disabled=true;onPending(true);status.textContent=t('error.sending');let timer,timeout=false,preparing=Boolean(getAttachments);const controller=new Controller();
   try{
    const expired=new Promise((_,reject)=>{timer=schedule(()=>{timeout=true;controller.abort();reject(Error('timeout'));},15000);});

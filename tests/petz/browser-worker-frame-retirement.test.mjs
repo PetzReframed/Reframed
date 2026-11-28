@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
 import {composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 import {createBrowserWorkerCanvases} from '../../web/petz/browser-worker-canvas.js';
-import {createBrowserCaseSearch} from '../../web/petz/browser-case-search.js';
+import {createBrowserCaseSearch,createBrowserCaseMenuToggle} from '../../web/petz/browser-case-search.js';
 import {createBrowserRemotePageObjects,createBrowserRemoteWorkerObjects} from '../../web/petz/browser-remote-objects.js';
 const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 v8.setFlagsFromString('--expose-gc');
@@ -70,6 +70,34 @@ test('moving the Case search sends position-only overlays through both worker br
   assert.deepEqual(messages.map(m=>Object.hasOwn(m.o[0],'styles')),[true,false,false]);
   assert.equal(styleLists[1],styleLists[2]);assert.equal(styleLists[1],styleLists[3]);
   assert.ok(Object.isFrozen(styleLists[1]));
+ }finally{page.bridge.dispose();}
+});
+
+// Port addition (browser-case-controls.js): the part of the Case's gear that a frame shows reaches the page from
+// the worker as a clip-path of that frame's records.
+test('the Case gear\'s clip-path crosses both worker bridges and clips its button with its frame',()=>{
+ const page=pageFixture(),visible=page.canvas(),handles=new Map(),messages=[];
+ const handleOf=element=>{if(!handles.has(element))handles.set(element,page.register(element));return handles.get(element);};
+ const source=read('browser-worker-bridge.js'),body=source.slice(source.indexOf('export function connectBrowserWorkerPage')).replace('export function','function');
+ let send;
+ const connect=new Function('createBrowserRemoteWorkerChannel','createBrowserWorkerCanvases','createBrowserRemoteWorkerObjects','browserFrameTransfers',body+';return connectBrowserWorkerPage;')(
+  ()=>({}),options=>{send=options.send;return{};},()=>({handleOf}),()=>[]);
+ connect({buffer:{},roots:{},post:message=>messages.push(structuredClone(message))});
+ // The worker's side: a 60 x 50 screen surface (rows bottom-up) with a medium Case at (10, 5)..(50, 45); its gear is at
+ // (27, 13), and a toy drawn after the Case covers the gear's last three columns.
+ const W=60,H=50,pixels=new Uint8Array(W*H*3),destination={},fill=(l,t,r,b,v)=>{for(let y=t;y<b;y++)for(let x=l;x<r;x++)pixels.fill(v,((H-1-y)*W+x)*3,((H-1-y)*W+x)*3+3);};
+ const world={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:W,fieldc:H}),getNativeTextureStride:()=>W*3,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>pixels,unlockNativeTexturePixels:()=>{}};
+ const element=()=>({style:{},dataset:{},hidden:false,children:[],appendChild(child){this.children.push(child);}});
+ const host={...element(),ownerDocument:{createElement:element}},gear=element(),records=[];
+ const toggle=createBrowserCaseMenuToggle(world,{client:()=>host,button:()=>gear,overlay:r=>records.push(r)});
+ const box={execution:{field3c24:{},field3c60:0,field140:10,field144:5,field148:50,field14c:45}},clip={field0:10,field4:5,field8:50,fieldc:45};
+ toggle.input();world.nativeCaseControls.composing(destination);toggle.drawn(box);fill(10,5,50,45,200);world.nativeCaseControls.painted(box,destination,clip);
+ fill(44,0,60,50,7);world.nativeCaseControls.composed(destination);toggle.endUpdate();
+ try{
+  page.bridge.presenter.setFrameRate(20);
+  send(visible,{width:1,height:1},null,1,records,false);page.send(messages.at(-1));page.run();
+  assert.deepEqual(messages.at(-1).o.map(o=>o.styles?.map(([,k,v])=>[k,v])??[]),[[],[['clipPath',"path('M0 0H17V23H0Z')"]]]);
+  assert.deepEqual([host.children[0].style.left,host.children[0].style.top,host.children[0].hidden,gear.style.clipPath],['27px','13px',false,"path('M0 0H17V23H0Z')"]);
  }finally{page.bridge.dispose();}
 });
 

@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_room_daynight import observe_media_source,settled_area_fade
-from tests.petz.check_browser_native_options import open_general,control,checked,menu
+from tests.petz.check_browser_native_options import open_general,close_general,control,checked,menu
 from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -73,7 +73,7 @@ def child(a):
     def options(on,night):
      open_general(s.page)
      if checked(s.page,0x40b)!=on:control(s.page,0x40b).click()
-     control(s.page,0x4fa if night else 0x4fb).click();control(s.page,1).click();s.page.locator('[data-native-dialog-id="128"]').wait_for(state='detached')
+     control(s.page,0x4fa if night else 0x4fb).click();close_general(s.page);s.page.locator('[data-native-dialog-id="128"]').wait_for(state='detached')
     options(False,False);area=native(s.page,AREA)
     travel(s.page,s.poll,s.tick,'global66aacc'if area=='Adoption Center'else'global66ab54',0x3c90 if area=='Adoption Center'else 0x3ca4,'Salon')
     row=native(s.page,CALL);e['baseline']=row;assert row['weather']['constructionMinute']==59,row

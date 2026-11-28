@@ -50,7 +50,7 @@ function coverWorld(){
 }
 test('Close Grubz Hole from General Options closes the open shelf iris until the hand returns',()=>{
  const w=coverWorld();w.scene={};w.foodOwners=[];
- const form=new EventTarget(),button=new EventTarget(),grub={focus(){}};
+ const form=new EventTarget(),button=new EventTarget(),grub=Object.assign(new EventTarget(),{focus(){}});
  const dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
  const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-grub':grub,
   'odd-general-grub-row':{},'odd-general-tips-row':{},'odd-general-cancel':new EventTarget()};
@@ -58,8 +58,8 @@ test('Close Grubz Hole from General Options closes the open shelf iris until the
  const tick=()=>shelfContents.tickOddballzShelfCovers(w);
  for(let i=0;i<4;i++)tick();
  assert.deepEqual([w.shelf.field825f,w.shell.field438,w.cues],[4,1,['open']]);
- button.dispatchEvent(new Event('click'));grub.checked=true;
- form.dispatchEvent(new Event('submit',{cancelable:true}));tick();
+ // The box applies as it is ticked (the window has no OK).
+ button.dispatchEvent(new Event('click'));grub.checked=true;grub.dispatchEvent(new Event('change'));tick();
  assert.deepEqual([w.shelf.field825f,w.shell.field438,w.cues],[3,0,['open','close']]);
  w.shell.x[0]=12;w.shell.y[0]=3;tick();
  // Reversing from frame 3 restores availability immediately and silently.
@@ -88,7 +88,7 @@ test('default jar opens over four ticks; Bars opens on inclusive hover and close
 
 test('Auto-feed in General Options opens the stocked dispenser while the pointer stays away',()=>{
  const w=coverWorld(),s=w.shelf;w.scene={};w.retail=true;w.foodOwners=[];w.slimeFood={type:24};
- const form=new EventTarget(),button=new EventTarget(),feed={focus(){}},cancel=new EventTarget();
+ const form=new EventTarget(),button=new EventTarget(),feed=Object.assign(new EventTarget(),{focus(){}}),cancel=new EventTarget();
  const dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
  const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-feed':feed,
   'odd-general-feed-row':{hidden:true},'odd-general-tips-row':{},'odd-general-cancel':cancel};
@@ -96,16 +96,19 @@ test('Auto-feed in General Options opens the stocked dispenser while the pointer
  bindOddballzGeneralOptions({getElementById:id=>nodes[id]},w);
  const tick=()=>shelfContents.tickOddballzShelfCovers(w);
  w.shell.field436=1;assert.equal(s.contents.home[7],1);
+ const change=checked=>{feed.checked=checked;feed.dispatchEvent(new Event('change'));};
+ // Ticked, then Cancel before an update: the row was saved at once and Cancel saves it back, so nothing opens.
  button.dispatchEvent(new Event('click'));assert.equal(nodes['odd-general-feed-row'].hidden,false);
- assert.equal(feed.checked,false);feed.checked=true;cancel.dispatchEvent(new Event('click'));
- tick();assert.deepEqual([s.field8265,w.shell.field43c,writes.length],[0,0,0]);
- button.dispatchEvent(new Event('click'));assert.equal(feed.checked,false);feed.checked=true;
+ assert.equal(feed.checked,false);change(true);assert.equal(w.shell.field43a,1);cancel.dispatchEvent(new Event('click'));
+ tick();assert.deepEqual([s.field8265,w.shell.field43c,w.shell.field43a,writes],[0,0,0,[[[48,1]],[[48,0]]]]);
+ // Ticked and kept: Enter closes the window and the dispenser opens.
+ button.dispatchEvent(new Event('click'));assert.equal(feed.checked,false);change(true);
  form.dispatchEvent(new Event('submit',{cancelable:true}));
  for(let frame=1;frame<=6;frame++){tick();assert.deepEqual([s.field8265,w.shell.field43c],[frame,1]);}
- button.dispatchEvent(new Event('click'));assert.equal(feed.checked,true);feed.checked=false;
+ button.dispatchEvent(new Event('click'));assert.equal(feed.checked,true);change(false);
  form.dispatchEvent(new Event('submit',{cancelable:true}));tick();
  assert.deepEqual([s.field8265,w.shell.field43c,w.cues],[5,0,['open','close']]);
- assert.deepEqual(writes,[[[48,1]],[[48,0]]]);
+ assert.deepEqual(writes,[[[48,1]],[[48,0]],[[48,1]],[[48,0]]]);
 });
 test('native cover sound admission precedes the offset and availability stores, and away Bars opens automatically',()=>{
  const w=coverWorld(),s=w.shelf,h=w.shell,error=Error('sound');

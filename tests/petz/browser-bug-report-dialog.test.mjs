@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserBugReportDialog,browserBugReportSize} from '../../web/petz/browser-bug-report-dialog.js';
+import {createBrowserBugReportDialog,browserBugReportSize} from '../../web/shared/browser-bug-report-dialog.js';
 import {createBrowserCrashAttachments} from '../../web/petz/browser-crash-attachments.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
-import {createBrowserReportServer} from '../../web/petz/browser-report-server.js';
+import {createBrowserReportServer} from '../../web/shared/browser-report-server.js';
 import {createBrowserReportSetting,REPORTS_KEY} from '../../web/shared/browser-online-options.js';
 const events=()=>{const map=new Map();return{map,addEventListener(type,fn,options){if(!map.has(type))map.set(type,[]);map.get(type).push({fn,options});},removeEventListener(type,fn){const rows=map.get(type)??[],i=rows.findIndex(row=>row.fn===fn);if(i>=0)rows.splice(i,1);},fire(type,event={}){const e={type,target:this,defaultPrevented:false,stopped:false,preventDefault(){this.defaultPrevented=true;},stopPropagation(){this.stopped=true;},...event};for(const {fn}of [...(map.get(type)??[])])fn(e);return e;},listening(type){return (map.get(type)??[]).length;}};};
 function dom({width=1200,height=900,visual=null}={}){
@@ -99,7 +99,7 @@ test('unticked attachments send the report alone; a saved game ZIP that cannot b
  const unavailable=createBrowserBugReportDialog({document:dom(),i18n,configuration:UPLOADS,attachments:files({available:false})}).open(context());assert.equal(unavailable.choices.screenshot,undefined,'no picture row without a picture');
 });
 
-// The page's report server (web/petz/browser-report-server.js) is asked as the dialog opens. Another server answers
+// The page's report server (web/shared/browser-report-server.js) is asked as the dialog opens. Another server answers
 // later: the note says it is being asked, then the boxes, the note and Send come with its settings, and its fetch sends.
 test('with another report server, the boxes, the note and Send wait for its answer, and the report goes to it',async()=>{
  const doc=dom(),posts=[],attachments=files(),answers=[],area={getBoundingClientRect:()=>({left:0,top:0,right:1024,bottom:742})};

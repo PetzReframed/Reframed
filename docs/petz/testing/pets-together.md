@@ -286,9 +286,11 @@ Case that changed during this work:
   right edge with the same top and bottom (the arrows are joined to the slot buttons,
   `ARROW_GAP=0` in `native-case-slots.js`).
 - `check_browser_native_case_motion` measures the open Case's control panel as 108 by 70 (the toolbar's cells
-  took in one more row). It chooses each presentation rate in General Options and presses OK, then
+  took in one more row). It chooses each presentation rate in General Options and closes it by its X, which keeps
+  the rate (the window has no OK button), then
   asserts the stored rate; Cancel restores the rate the dialog opened with, so a check that pressed Cancel ran
-  every case at the default 20. It passes at 20, 40 and 60 with no panel or search mismatch.
+  every case at the default 20. It passed at 20, 40 and 60 with no panel or search mismatch while it closed the
+  window by its OK button; with the X it has not been run.
 
 `check_browser_application_startup.py --updates 60 --virtual-time` cannot start: its own server answers only
 script paths directly under `/web` and `/tests`, while its fixture's imports reach the game's module folders, the

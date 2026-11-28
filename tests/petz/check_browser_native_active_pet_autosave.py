@@ -57,7 +57,7 @@ def public_autosave(s,enabled):
  assert panel.get_by_label('Save every',exact=True).input_value()=='60'
  box=panel.get_by_label('Automatically save active pets',exact=True)
  box.check() if enabled else box.uncheck()
- s.page.locator(DIALOG+' [data-native-control-id="1"]').click();s.page.locator(DIALOG).wait_for(state='detached')
+ s.page.locator(DIALOG).get_by_label('Close window',exact=True).click();s.page.locator(DIALOG).wait_for(state='detached')
  end=time.monotonic()+10
  while time.monotonic()<end:
   value=s.page.evaluate("()=>entryModule.applicationSession.snapshot().application.autosave")
@@ -87,7 +87,7 @@ def setup_workload(s,runtime,pets,record=lambda value:None):
   travel(s.page,s.poll,s.tick,'global66aacc',0x3c90,'Family Room');checkpoint('family-room-cleared')
   open_general(s.page);door=s.page.locator(DIALOG+' [data-native-control-id="1028"]')
   if door.get_attribute('aria-checked')!='true':door.click()
-  s.page.locator(DIALOG+' [data-native-control-id="1"]').click();s.page.locator(DIALOG).wait_for(state='detached')
+  s.page.locator(DIALOG).get_by_label('Close window',exact=True).click();s.page.locator(DIALOG).wait_for(state='detached')
   result['doorLocked']=native(s.page,'R=>!!R.owners.world.getShlGlobals().flag3f2');assert result['doorLocked']
   checkpoint('door-locked-before-admission');result['admission']=admit_native_case_pet(s.page,s.poll,native(s.page,CAT_ID,active['name']));checkpoint('public-admission-returned');s.rest();end=time.monotonic()+30;nextRecord=0
   while time.monotonic()<end:
