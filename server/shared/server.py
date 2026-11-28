@@ -2164,8 +2164,11 @@ class RequestError(ValueError):
     """Invalid HTTP query parameters."""
 
 
-def redirect_location(target: str, query: str) -> str:
-    return target + ('?' + quote(query, safe="!$&'()*+,-./:;=?@%[]") if query else '')
+def redirect_location(target: str, query: str) -> str | None:
+    single_line = query.replace('\r', '').replace('\n', '')
+    if single_line != query or re.search(r'[\x00-\x1f\x7f]', single_line):
+        return None
+    return target + ('?' + quote(single_line, safe="!$&'()*+,-./:;=?@%[]") if single_line else '')
 
 
 @lru_cache(maxsize=8)
@@ -2365,6 +2368,20 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
             self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
+
+        def send_page_redirect(self, status: int, target: str) -> None:
+            # urlsplit discards literal CR, LF and TAB before returning its query.
+            query = self.path.partition('#')[0].partition('?')[2]
+            location = redirect_location(target, query)
+            if location is None:
+                self.send_json(400, {'error': 'Invalid redirect query'})
+                return
+            self.send_response(status)
+            if status == 307:
+                self.send_header('Cache-Control', 'no-store')
+            self.send_header('Location', location)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
 
         def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)
@@ -2651,15 +2668,10 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             if parsed.path == '/' or parsed.path in PETZ_REDIRECTS or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE)):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
                 if parsed.path == '/':
-                    target = GAMES_PAGE if chooser else PETZ_PAGE
-                    self.send_response(307)
-                    self.send_header('Cache-Control', 'no-store')
+                    self.send_page_redirect(307, GAMES_PAGE if chooser else PETZ_PAGE)
                 else:
                     target = {GAMES_PAGE[:-1]: GAMES_PAGE, ODDBALLZ_PAGE[:-1]: ODDBALLZ_PAGE}.get(parsed.path, PETZ_PAGE)
-                    self.send_response(308)
-                self.send_header('Location', redirect_location(target, parsed.query))
-                self.send_header('Content-Length', '0')
-                self.end_headers()
+                    self.send_page_redirect(308, target)
                 return
             if (parsed.path in CHOOSER_STATIC or oddballz_file or oddballz_help or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
                 # The game chooser is off: its pages and Oddballz are answered as an address that does not exist.

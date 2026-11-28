@@ -211,6 +211,13 @@ class RouteTableTests(unittest.TestCase):
     def test_redirect_preserves_query_syntax_and_encodes_text_for_a_header(self):
         self.assertEqual(redirect_location('/petz/', 'name=Zoë Bell&return=%2Fgames%2F'),
                          '/petz/?name=Zo%C3%AB%20Bell&return=%2Fgames%2F')
+        query = 'name=A&name=&return=%2f&label=%0A'
+        self.assertEqual(redirect_location('/babyz/', query), '/babyz/?' + query)
+
+    def test_redirect_declines_queries_with_literal_control_characters(self):
+        for code in (*range(32), 127):
+            with self.subTest(code=code):
+                self.assertIsNone(redirect_location('/petz/', 'name=A' + chr(code) + 'B'))
 
     def test_bundle_lookup_uses_direct_entries_and_refreshes_when_files_change(self):
         with tempfile.TemporaryDirectory() as directory:

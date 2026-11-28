@@ -23,7 +23,22 @@ function encodeNumber(v){return Number.isNaN(v)?{[MARK]:'n',v:'NaN'}:v===Infinit
 function decodeNumber(v){return v==='NaN'?NaN:v==='Infinity'?Infinity:v==='-Infinity'?-Infinity:-0;}
 const typedArrays=new Map([Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array].map(type=>[type.name,type]));
 function encodeTyped(value){const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);let text='';for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return {[MARK]:'t',c:value.constructor.name,d:btoa(text)};}
-function decodeTyped(value){const type=typedArrays.get(value.c);if(!type)throw TypeError(`Unsupported remote typed array ${value.c}.`);const text=atob(value.d),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return new type(bytes.buffer);}
+function decodeTyped(value){
+ const text=atob(value.d),bytes=new Uint8Array(text.length);
+ for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);
+ switch(value.c){
+  case 'Uint8Array':return bytes;
+  case 'Uint8ClampedArray':return new Uint8ClampedArray(bytes.buffer);
+  case 'Int8Array':return new Int8Array(bytes.buffer);
+  case 'Uint16Array':return new Uint16Array(bytes.buffer);
+  case 'Int16Array':return new Int16Array(bytes.buffer);
+  case 'Uint32Array':return new Uint32Array(bytes.buffer);
+  case 'Int32Array':return new Int32Array(bytes.buffer);
+  case 'Float32Array':return new Float32Array(bytes.buffer);
+  case 'Float64Array':return new Float64Array(bytes.buffer);
+  default:throw TypeError(`Unsupported remote typed array ${value.c}.`);
+ }
+}
 const plain=value=>{const p=Object.getPrototypeOf(value);return p===Object.prototype||p===null;};
 // A page array marked here crosses to the worker by copy (each item encoded)
 // instead of by handle, so one call can return several page objects.
