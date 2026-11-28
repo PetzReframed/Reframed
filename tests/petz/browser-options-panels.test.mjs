@@ -540,8 +540,38 @@ test('Online Options says why a Rehome server is refused in the page catalog and
  assert.equal(createBrowserRehomeSetting({defaultServer:'https://game.example',desktop:true}).normalize('http://site.example/'),'http://site.example');
 });
 
-// Crash and bug reports (Petz 5's Send report, web/petz/browser-report-server.js): a switch and a server of their own,
+// Crash and bug reports (Petz 5's Send report, web/shared/browser-report-server.js): a switch and a server of their own,
 // on by default, kept under their own keys and checked as Rehome's are.
+test('Online Options\' Disable online check box, left of Cancel and OK, turns every online switch off and back; OK keeps it, Cancel puts it back',async()=>{
+ const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+ const options={storage,defaultServer:'https://game.example'},rehome=createBrowserRehomeSetting(options),reports=createBrowserReportSetting(options);
+ const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,reports});
+ const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
+ const toggle=(e,value)=>{e.checked=value;e.fire('change');};
+ await panels.open('online');
+ const off=input('Disable online'),slot=off.parentElement.parentElement,row=slot.parentElement;
+ assert.equal(off.type,'checkbox');assert.equal(off.checked,false,'clear while a switch is on');
+ assert.equal(row.dataset.windowFooter,'true');assert.equal(row.children[0],slot);assert.equal(slot.style.marginRight,'auto','at the row\'s left end');
+ assert.deepEqual(row.children.slice(1).map(e=>e.textContent),['Cancel','OK']);
+ // Ticked: every switch off, the servers stay, and nothing is kept before OK.
+ toggle(input('Allow sending reports'),false);assert.equal(off.checked,false,'one switch is still on');
+ toggle(off,true);assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[false,false]);
+ assert.deepEqual([input('Rehome server').value,input('Report server').value],['https://game.example','https://game.example'],'the servers stay');
+ assert.deepEqual([rehome.enabled,reports.enabled],[true,true],'nothing is kept before OK');
+ // Cleared: the switches as they were before it was ticked (Rehome on, reports off).
+ toggle(off,false);assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[true,false]);
+ // Every switch turned off by hand ticks it; one turned on again clears it.
+ toggle(input('Enable Rehome'),false);assert.equal(off.checked,true);toggle(input('Enable Rehome'),true);assert.equal(off.checked,false);
+ button('Cancel').fire('click');await settle();assert.deepEqual([rehome.enabled,reports.enabled],[true,true]);assert.deepEqual(Object.fromEntries(rows),{});
+ // Kept by OK. Reopened, the box shows ticked; cleared with nothing to put back, it turns every switch on.
+ await panels.open('online');toggle(input('Disable online'),true);button('OK').fire('click');await settle();
+ assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);assert.deepEqual(Object.fromEntries(rows),{'petz-port.rehome-enabled':'false',[REPORTS_KEY]:'false'});
+ await panels.open('online');assert.equal(input('Disable online').checked,true);toggle(input('Disable online'),false);
+ assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[true,true]);panels.close();
+ // A window with no online switch (no Rehome, no reports, no desktop updates) has no such box.
+ const none=createBrowserOnlineOptions({container,i18n:createBrowserI18n()});await none.open('online');assert.equal(input('Disable online'),undefined);none.close();
+});
+
 test('Online Options keeps the report switch and server as Rehome\'s, under keys of their own',async()=>{
  const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
  assert.deepEqual([REPORTS_KEY,REPORTS_SERVER_KEY],['petz-port.reports-enabled','petz-port.reports-server']);
@@ -572,6 +602,6 @@ test('Online Options keeps the report switch and server as Rehome\'s, under keys
  const theirs=new Map([['petz-port.rehome-enabled','false'],['petz-port.rehome-server','https://pool.example']]);
  const apart=createBrowserReportSetting({storage:{getItem:k=>theirs.get(k)??null},defaultServer:'https://game.example'});assert.deepEqual([apart.enabled,apart.serverUrl],[true,'https://game.example']);
  assert.equal(createBrowserReportSetting({defaultServer:'https://reframed.petzonline.party',desktop:true}).normalize('http://127.0.0.1:8000/'),'http://127.0.0.1:8000');
- // Without a report setting (Oddballz sends no reports) the window has no such section.
+ // Without a report setting the window has no such section.
  const other=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome});await other.open('online');assert.equal(input('Allow sending reports'),undefined);assert.equal(resets().length,1);other.close();
 });

@@ -160,8 +160,8 @@ fn main() {
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
         let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
-        // Petz 5's Send report goes to the server chosen in Online Options; Oddballz sends no reports.
-        let routes = if game == "petz" && !smoke { reports::serve(routes, &origin) } else { routes };
+        // Send report goes to the server chosen in Online Options, in both games.
+        let routes = if !smoke { reports::serve(routes, &origin) } else { routes };
         let routes = if game == "petz" {
             let cache = probe_profile.clone().unwrap_or(app.path().app_cache_dir()?);
             voice::serve(routes, &root, cache.join("voice-packages"), &origin)?
@@ -217,13 +217,14 @@ fn main() {
             .initialization_script("window.__REFRAMED_DESKTOP_RESOURCES__ = true;")
             .incognito(smoke && !saver_probe)
             .on_navigation(move |url| {
-                if game == "petz" && matches!(url.as_str(),
+                // The Web menu's links, which both games' menu bars have (web/shared/browser-application-menu-platform.js).
+                if matches!(url.as_str(),
                     "https://reframed.petzonline.party/" |
                     "https://github.com/PetzReframed/Reframed" |
                     "https://discord.com/invite/6YS8SAqZsV"
                 ) {
                     if let Err(error) = open::that_detached(url.as_str()) {
-                        eprintln!("Could not open the Petz Web link in the system browser: {error}");
+                        eprintln!("Could not open the Web link in the system browser: {error}");
                     }
                     return false;
                 }

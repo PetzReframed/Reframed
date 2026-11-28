@@ -13,7 +13,7 @@ import time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, open_general, control
+from tests.petz.check_browser_native_options import start, open_general, close_general, control
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_asian_temple_inventory import STATE, validate, saved_box
 from tests.petz.check_browser_native_family_mode_upgrade import close_game, FIELDS
@@ -99,7 +99,7 @@ def run(browser,origin,runtime,out,clock):
     try:
         page,errors,poll,tick=start(context,origin,runtime)
         assert ('worker' if application_worker(page) else 'main')==runtime
-        open_general(page);control(page,0x4f9).click();control(page,1).click()
+        open_general(page);control(page,0x4f9).click();close_general(page)
         poll("()=>document.querySelector('[data-native-dialog-id=\"128\"]')===null")
         def acknowledge_area_notice():
             deadline=time.monotonic()+30

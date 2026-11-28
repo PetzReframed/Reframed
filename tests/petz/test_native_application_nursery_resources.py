@@ -46,6 +46,17 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
    self.assertEqual(files['C:/Petz/Resource/Downloaded_Textures/Cotton.bmp'],b'Downloaded_Textures/Cotton.bmp')
    self.assertNotIn('C:/Petz/Resource/Downloaded_Textures/Notes.txt',files)
    resources.native_enchanted_box_file_sources.assert_called_once_with(store)
+ def test_translation_kit_shows_the_asian_temple_with_a_space(self):
+  with TemporaryDirectory() as directory,ExitStack() as stack:
+   store=self.fixture(directory,stack);kit=Path(directory)/'TranslationKit.txt'
+   for first in [b'',b'Crib\tCrib\r\n']:
+    kit.write_bytes(first+b'AsianTemple\tAsianTemple\r\nPersian\tPersian\r\n')
+    files={row['path']:base64.b64decode(row['encoded']) for row in resources.application_startup_payload(store,fonts={})['files']}
+    self.assertEqual(files['C:/Petz/Resource/TranslationKit.txt'],first+b'AsianTemple\tAsian Temple\r\nPersian\tPersian\r\n')
+   # A kit that already names the room otherwise (another language) keeps its own row.
+   kit.write_bytes(b'AsianTemple\tAsiatischer Tempel\r\n')
+   files={row['path']:base64.b64decode(row['encoded']) for row in resources.application_startup_payload(store,fonts={})['files']}
+   self.assertEqual(files['C:/Petz/Resource/TranslationKit.txt'],b'AsianTemple\tAsiatischer Tempel\r\n')
  def test_verified_song_failure_is_not_replaced_by_empty_or_synthetic_bytes(self):
   with TemporaryDirectory() as directory,ExitStack() as stack:
    store=self.fixture(directory,stack);resources.native_enchanted_box_file_sources.side_effect=AssetError('Enchanted Box music file identity mismatch')

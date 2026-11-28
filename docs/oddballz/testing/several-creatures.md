@@ -305,8 +305,8 @@ Described in [egg copies](../several-creatures-out.md#egg-copies) (`web/oddballz
 - Browser, the same scope as above: Copy Egg in Local Files > Egg Profiles on an installed egg (Delete disabled for
   the game's own egg, the copy listed and chosen, its row in the database); after a reload both eggs of the type
   are taken out, the copy from the first free slot after the installed eggs (the tray turned with the crate's
-  button), and both hatch; each is named on its own Egg Info page and the title has both names; Options > Draw
-  name tags on Oddballz shows two tags (`data-tags` on the canvas) and none when unticked; after another reload the
+  button), and both hatch; each is named on its own Egg Info page and the title has both names; General Options'
+  Draw name tags on Oddballz box shows two tags (`data-tags` on the canvas) and none when unticked; after another reload the
   copy's slot rows are in the database, and Delete with its question removes the copy from the list and every row
   of it, the installed egg keeping its name.
 

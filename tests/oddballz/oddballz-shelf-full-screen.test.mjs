@@ -118,7 +118,7 @@ test('commands 9 and 10 are the browser full screen through the menu icon’s ow
  await settle();
  // The page asks the browser through the shared function alone.
  const app=fs.readFileSync(new URL('../../web/oddballz/app.js',import.meta.url),'utf8');
- assert.match(app,/import \{createBrowserApplicationMenuPlatform,browserFullScreenAvailable,toggleBrowserFullScreen\} from '\.\.\/shared\/browser-application-menu-platform\.js';/);
+ assert.match(app,/import \{createBrowserApplicationMenuPlatform,browserFullScreenAvailable,toggleBrowserFullScreen,BROWSER_WEB_LINKS\} from '\.\.\/shared\/browser-application-menu-platform\.js';/);
  assert.doesNotMatch(app,/requestFullscreen|exitFullscreen|fullscreenEnabled/);
 });
 

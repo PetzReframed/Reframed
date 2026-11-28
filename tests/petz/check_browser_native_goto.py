@@ -22,7 +22,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 from server.petz.import_assets import ASSET_ROOT, load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.native_application_context import native, wait_native
+from tests.petz.native_application_context import native, wait_native, goto_row
 from tests.petz.native_case_admission_browser import CAT_ID, WAITING, admit_native_case_pet
 from tests.petz.built_pets import build_pets, names, pet_id
 from tests.petz.native_case_door_travel_evidence import require_waiting_pet, verify_travel_save
@@ -123,7 +123,7 @@ def published_scenes():
 def expected_goto_rows(scenes, height):
     """The presented rows: [Adoption Center] + home group + travel group + the fixed rows."""
     homes, travels = expected_goto_groups(scenes, height)
-    return homes + travels + [['Editor', '11003'], ['Custom Scenes', None], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
+    return [[goto_row(n), i] for n, i in homes + travels] + [['Editor', '11003'], ['Custom Scenes', None], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
 
 
 def expected_goto_groups(scenes, height):
@@ -205,7 +205,7 @@ def travel(page, poll, tick, global_name, offset, destination, avoid=None, befor
     frozen = tick(); page.wait_for_timeout(500); frozen_after = tick()
     if before_select is not None:
         before_select()
-    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
+    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(destination)}")').click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
     arrive(page, poll, tick, "Fullscreen" if destination == "Desktop" else destination)
     return {'rows': rows, 'groups': groups, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,
@@ -650,7 +650,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
         assert sorted(map(tuple, catalog['scenes'])) == sorted(map(tuple, published_scenes())), catalog
         assert [[r['text'], r['id']] for r in first] == expected_goto_rows(catalog['scenes'], catalog['height']), first
         groups = out['toFamilyRoom']['groups']
-        assert groups[:2] == [[n for n, _ in g] for g in expected_goto_groups(catalog['scenes'], catalog['height'])], groups
+        assert groups[:2] == [[goto_row(n) for n, _ in g] for g in expected_goto_groups(catalog['scenes'], catalog['height'])], groups
         # Port presentation override: the two separators 408db0 leaves between the travel group and
         # Editor are drawn as one line, so no group between separators is empty.
         assert groups[2][0] == 'Editor' and all(groups), groups

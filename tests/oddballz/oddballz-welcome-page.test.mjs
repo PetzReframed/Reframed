@@ -207,7 +207,7 @@ test('the page has the window\'s elements and opens it when the playpen is up',(
  for(const selector of [ODDBALLZ_WELCOME_PLAN.heading,...Object.values(ODDBALLZ_WELCOME_PLAN.controls)])assert.ok(html.includes(`id="${selector.slice(1)}"`),selector);
  // Bound when the page is mounted; opened once the loading line is hidden, not awaited, never modal.
  assert.match(app,/const welcome=bindOddballzWelcome\(doc,\{t,win,fetch:options\.fetch\}\);/);
- assert.match(app,/if\(phase==='loading'\)\{phase='playing';progress\.hidden=true;controls\(\);void welcome\?\.open\(\);\}/);
+ assert.match(app,/if\(phase==='loading'\)\{phase='playing';progress\.hidden=true;controls\(\);frame\.playing\?\.\(\);void welcome\?\.open\(\);\}/);
  assert.doesNotMatch(read('web/oddballz/welcome-page.js').replace(/^\/\/.*$/gm,''),/showModal/);
  // The original walkthrough is not opened by the Welcome page: it stays under Help > Startup Screens....
  assert.doesNotMatch(read('web/oddballz/welcome-page.js').replace(/^\/\/.*$/gm,''),/oddballz-startup/);

@@ -8,7 +8,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBackupSettingsStore} from '../../web/shared/browser-backup-core.js';
-import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupStores,createOddballzBackupRemindersSetting,ODDBALLZ_BACKUP_REMINDERS_KEY,ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/oddballz/backup-page.js';
+import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,oddballzBackupStores,createOddballzBackupRemindersSetting,ODDBALLZ_BACKUP_REMINDERS_KEY,ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/oddballz/backup-page.js';
 import {oddballzBackupEmpty,oddballzBackupItems,oddballzBackupLeftOut,oddballzRestoreSaid} from '../../web/oddballz/backup.js';
 import {ODDBALLZ_MENU,manageOddballzDialogs,watchOddballzDialog} from '../../web/oddballz/app.js';
 import {localFilesOrigin} from '../shared/local-files-origin-model.mjs';
@@ -35,7 +35,7 @@ function page({controls=true}={}){
   fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
   click(){if(this.tag==='a')downloads.push([this.download,this.href]);this.fire('click');},focus(){doc.activeElement=this;}});
  const workspace=doc.createElement('div'),game=doc.createElement('div');workspace.appendChild(game);nodes.set('oddballz-window',game);
- if(controls)for(const id of ['oddballz-backup','oddballz-restore','oddballz-backup-reminders']){const button=doc.createElement('button');button.hidden=true;nodes.set(id,button);}
+ if(controls)for(const id of ['oddballz-backup','oddballz-restore']){const button=doc.createElement('button');button.hidden=true;nodes.set(id,button);}
  const all=(node=workspace,out=[])=>{for(const child of node.children){out.push(child);all(child,out);}return out;};
  return{doc,win,tab,reloads,downloads,ticks,nodes,all,workspace,dialog:()=>workspace.children.find(node=>node.tag==='dialog')};
 }
@@ -57,8 +57,8 @@ function parts({made=null,restored=null,refuse=null,fail=null}={}){
 const FILE={name:'made.zip'},MADE={file:FILE,rows:13,songs:2,songBytes:10,photos:1,settings:3,leftOut:{rows:0,songs:0}};
 const RESTORED={songs:{imported:2,duplicates:0,kept:0,total:2},photos:{imported:0,duplicates:1,kept:0,total:1},rows:13,settings:3};
 
-test('Back Up... and Restore... end the File menu after a separator, as Petz 5\'s do, and their commands are on the page',()=>{
- assert.deepEqual(ODDBALLZ_MENU[0].rows.slice(-4),[[109,'E&xit','odd-file-exit'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore']]);
+test('Back Up... and Restore... follow a separator in the File menu and Exit ends it, as Petz 5\'s do, and their commands are on the page',()=>{
+ assert.deepEqual(ODDBALLZ_MENU[0].rows.slice(-5),[[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]);
  const html=read('index.html'),commands=html.match(/<div id="oddballz-commands" hidden>([\s\S]*?)\n  <\/div>/)[1];
  assert.match(commands,/<button type="button" id="oddballz-backup" aria-haspopup="dialog" data-i18n="oddballz\.file\.backUp" hidden>Backup\.\.\.<\/button>\s*<button type="button" id="oddballz-restore" aria-haspopup="dialog" data-i18n="oddballz\.file\.restore" hidden>Restore\.\.\.<\/button>/);
  // Worded as Petz 5 words its rows (the action's name and three full stops).
@@ -79,7 +79,7 @@ test('the page shows the two commands and opens Petz 5\'s transfer window beside
  assert.equal(bindOddballzBackup(f.doc,t,{...p,win:null}),null);assert.equal(f.nodes.get('oddballz-backup').hidden,true);
  const bound=bindOddballzBackup(f.doc,t,{...p,onDialog:dialog=>seen.push(dialog)});
  assert.deepEqual([f.nodes.get('oddballz-backup').hidden,f.nodes.get('oddballz-restore').hidden],[false,false]);
- assert.deepEqual(Object.keys(bound),['open','backUp','restore']);
+ assert.deepEqual(Object.keys(bound),['open','backUp','backUpNow','restore']);
  assert.deepEqual(p.log,[],'nothing is read or made until a row is used');
  // Before the start there is no playpen to keep running and the start button stands over the game: modal, as Petz 5's.
  f.nodes.get('oddballz-restore').click();
@@ -162,6 +162,35 @@ test('an Oddballz backup that took longer than the press allows is kept for a se
  assert.ok(f.all().some(node=>node.textContent===english['transfer.started']));
 });
 
+// The menu bar's download icon (app.js bindOddballzMenubar) is Back Up... in one press (backUpNow): the same backup, its
+// download started at once. Once the press's user activation has run out, Back Up...'s window opens with the made file
+// behind its Download button, as Petz 5's icon does. busy is told when the backup starts and when it is done; a press
+// meanwhile, or while Back Up... is greyed, makes nothing, and a failure is said as Back Up... says it.
+test('backUpNow makes Back Up...\'s backup and downloads it, or offers it in Back Up...\'s window once the press has run out',async context=>{
+ context.mock.method(console,'error',()=>{});
+ const f=page(),p=parts({made:MADE}),said=[],busy=[];
+ const bound=bindOddballzBackup(f.doc,t,{...p,notice:noted(said)});
+ assert.equal(oddballzBackupOf(f.doc),bound,'the bar finds the page\'s binding');assert.equal(oddballzBackupOf(page().doc),null);
+ const pressed=bound.backUpNow(on=>busy.push(on));
+ await bound.backUpNow(on=>busy.push('again '+on));await pressed;
+ assert.deepEqual([busy,f.downloads,f.dialog()],[[true,false],[['made.zip','blob:made']],undefined]);
+ assert.deepEqual(p.log.map(row=>row[0]),['prepare','settings','export']);
+ assert.deepEqual(said,[['Backed up your eggs and options, 2 songs, 1 photo, preferences. Keep the file outside this browser.','status',{duration:6000}]]);
+ // The activation ran out: nothing is downloaded, and Back Up...'s window offers the made file for a second press.
+ f.win.navigator={userActivation:{isActive:false}};p.log.length=0;
+ await bound.backUpNow();
+ assert.deepEqual([f.downloads.length,p.log.map(row=>row[0]),f.dialog()?.dataset.playerTransfer],[1,['prepare','settings','export'],'backup']);
+ assert.ok(f.all().some(node=>node.textContent===english['transfer.ready']));
+ p.log.length=0;f.all().find(node=>node.textContent===english['transfer.download']).click();await settle();
+ assert.deepEqual([f.downloads.at(-1),p.log],[['made.zip','blob:made'],[]],'the made file is downloaded in the press itself');
+ f.dialog().fire('cancel');
+ // A failure is said as Back Up... says it, and the press throws nothing. With Back Up... greyed nothing is made.
+ const broken=page(),q=parts({fail:Error('A song is damaged: Bell.wav.')}),told=[];
+ const failing=bindOddballzBackup(broken.doc,t,{...q,notice:noted(told)});
+ await failing.backUpNow();assert.deepEqual(told,[['The backup could not be made: A song is damaged: Bell.wav.','alert']]);
+ broken.nodes.get('oddballz-backup').disabled=true;q.log.length=0;await failing.backUpNow();assert.deepEqual(q.log,[]);
+});
+
 test('a restore stops the playpen\'s saving once the archive is good, reloads the page, and the next start says what was restored',async()=>{
  const f=page(),p=parts({restored:RESTORED}),said=[],asked=[];
  const bound=bindOddballzBackup(f.doc,t,{...p,notice:noted(said)});
@@ -227,11 +256,13 @@ test('the page\'s stores are the game\'s own and none is made for the asking',as
 });
 
 // The backup reminder: Petz 5's window (web/shared/browser-backup-reminder.js, whose own tests are
-// tests/shared/browser-backup-reminder.test.mjs) on this page, and Oddballz's row for it in the Options menu.
-test('Options > Backup reminders is a kept option, on by default, whose row follows Draw name tags on Oddballz',()=>{
- const options=ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows;
- assert.deepEqual(options.slice(-2),[[61609,'Draw &name tags on Oddballz','oddballz-name-tags'],[61610,'&Backup reminders','oddballz-backup-reminders']]);
- assert.match(read('index.html'),/<button id="oddballz-backup-reminders" type="button" aria-pressed="true" data-i18n="general\.backupReminders" hidden>Backup reminders<\/button>/);
+// tests/shared/browser-backup-reminder.test.mjs) on this page, and Oddballz's box for it in General Options (its
+// binding: tests/oddballz/oddballz-general-options.test.mjs).
+test('Backup reminders is a kept option, on by default: a box of General Options, not a row of the Options menu',()=>{
+ const options=ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows,rows=list=>list.flatMap(row=>Array.isArray(row)?[row]:rows(row.rows));
+ assert.equal(rows(options).some(row=>row[0]===61610||row[2]==='oddballz-backup-reminders'),false);
+ assert.doesNotMatch(read('index.html'),/id="oddballz-backup-reminders"/,'no command button for a menu row');
+ assert.match(read('index.html'),/<label id="odd-general-backup-reminders-row"><input type="checkbox" id="odd-general-backup-reminders"> <span data-i18n="general\.backupReminders">Backup reminders<\/span><\/label>/);
  assert.equal(english['general.backupReminders'],'Backup reminders','the words of Petz 5\'s General Options box');
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
  const setting=createOddballzBackupRemindersSetting(storage),heard=[];setting.subscribe(value=>heard.push(value));
@@ -244,17 +275,18 @@ test('Options > Backup reminders is a kept option, on by default, whose row foll
  for(const key of ['oddballz.backup.reminder','backup.reminder.title','backup.reminder.again','backup.reminder.never'])assert.equal(typeof english[key],'string',key);
 });
 
-test('while a playpen is up the page asks the reminder every five seconds: it opens beside the game with Oddballz\'s sentence, its Download is this page\'s backup, and its box turns the Options row off',async context=>{
+test('while a playpen is up the page asks the reminder every five seconds: it opens beside the game with Oddballz\'s sentence, its Download is this page\'s backup, and its box turns Backup reminders off',async context=>{
  // The countdown reads the time of day (Date.now), which the test gives.
  const START=1800000000000;let now=START;context.mock.method(Date,'now',()=>now);
  const HOUR=3600000,f=page(),p=parts({made:MADE}),said=[],values=new Map(),preferences={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))};
  const bound=bindOddballzBackup(f.doc,t,{...p,notice:noted(said),preferences});
- const row=f.nodes.get('oddballz-backup-reminders'),shown=()=>f.all().find(node=>node.dataset.browserOptions==='backup-reminder'),tick=()=>f.ticks.at(-1).run();
+ // The page's setting, which General Options' Backup reminders box shows and sets.
+ const setting=oddballzBackupRemindersOf(f.doc),shown=()=>f.all().find(node=>node.dataset.browserOptions==='backup-reminder'),tick=()=>f.ticks.at(-1).run();
  const part=text=>f.all().find(node=>node.textContent===text);
- // Before the start: the row is not in the menu yet (pressed: the reminders are on), and nothing is asked.
- assert.deepEqual([row.hidden,row.attributes['aria-pressed'],f.ticks.length,values.size],[true,'true',0,0]);
+ // Before the start: the reminders are on, and nothing is asked.
+ assert.deepEqual([setting.enabled,f.ticks.length,values.size],[true,0,0]);
  oddballzBackupPlaypen(f.doc,{checkpoint(){},finish(){}});
- assert.deepEqual([row.hidden,f.ticks.length,f.ticks[0].delay,f.ticks[0].cleared],[false,1,5000,false]);
+ assert.deepEqual([f.ticks.length,f.ticks[0].delay,f.ticks[0].cleared],[1,5000,false]);
  // The first start ever: the countdown's stamp is written (in Oddballz's preferences), so the first reminder is an hour away.
  assert.deepEqual([...values],[['backup-reminder-started',String(START)]]);
  tick();now+=HOUR-1;tick();assert.equal(shown(),undefined);now+=1;tick();
@@ -271,12 +303,12 @@ test('while a playpen is up the page asks the reminder every five seconds: it op
  now+=HOUR-1;tick();assert.equal(shown(),undefined);await bound.backUp();now+=1;tick();assert.equal(shown(),undefined);now+=HOUR-1;tick();assert.ok(shown());
  // The chosen time is kept the moment it is chosen, in Oddballz's preferences.
  const select=f.all().find(node=>node.tag==='select');select.value='15';select.fire('change');assert.equal(values.get('backup-reminder-interval'),'15');
- // "Don't show this again" and X: the Options row is off, kept, and no reminder comes.
+ // "Don't show this again" and X: Backup reminders is off, kept, and no reminder comes.
  f.all().find(node=>node.tag==='input').checked=true;f.all().find(node=>node.className==='nd-close').click();
- assert.deepEqual([shown(),row.attributes['aria-pressed'],values.get('backup-reminders')],[undefined,'false','false']);
+ assert.deepEqual([shown(),setting.enabled,values.get('backup-reminders')],[undefined,false,'false']);
  now+=10*HOUR;tick();assert.equal(shown(),undefined);
- // The row turns the reminders on again, and the clock starts anew with the chosen time.
- row.click();assert.deepEqual([row.attributes['aria-pressed'],values.get('backup-reminders')],['true','true']);
+ // Ticked again (General Options' box sets it): the reminders are on, and the clock starts anew with the chosen time.
+ setting.set(true);assert.deepEqual([setting.enabled,values.get('backup-reminders')],[true,'true']);
  tick();assert.equal(shown(),undefined);now+=15*60000;tick();assert.ok(shown());
  f.all().find(node=>node.className==='nd-close').click();
  // While File > Backup... cannot be used (a deployment's restriction) a due reminder waits.
@@ -288,13 +320,13 @@ test('while a playpen is up the page asks the reminder every five seconds: it op
  // was open when the playpen stopped was not answered, so it is due, and comes once the playpen has run a minute.
  const kept=values.get('backup-reminder-started');assert.equal(Number(kept)+15*60000,now);
  const next=page();bindOddballzBackup(next.doc,t,{...parts(),preferences});
- assert.equal(next.nodes.get('oddballz-backup-reminders').attributes['aria-pressed'],'true');
+ assert.equal(oddballzBackupRemindersOf(next.doc).enabled,true);
  const again=()=>next.all().some(node=>node.dataset.browserOptions==='backup-reminder');
  oddballzBackupPlaypen(next.doc,{checkpoint(){},finish(){}});assert.equal(values.get('backup-reminder-started'),kept,'a start moves no stamp');
  next.ticks.at(-1).run();assert.equal(again(),false,'not at once');now+=60000-1;next.ticks.at(-1).run();assert.equal(again(),false);now+=1;next.ticks.at(-1).run();assert.equal(again(),true);
  oddballzBackupPlaypen(next.doc,null);assert.deepEqual([again(),values.get('backup-reminder-started')],[false,kept]);
  values.set('backup-reminders','false');const off=page();bindOddballzBackup(off.doc,t,{...parts(),preferences});
- assert.equal(off.nodes.get('oddballz-backup-reminders').attributes['aria-pressed'],'false');
+ assert.equal(oddballzBackupRemindersOf(off.doc).enabled,false);
  oddballzBackupPlaypen(off.doc,{checkpoint(){},finish(){}});now+=10*HOUR;off.ticks.at(-1).run();assert.equal(off.all().some(node=>node.dataset.browserOptions==='backup-reminder'),false);
  oddballzBackupPlaypen(off.doc,null);
  // Oddballz has no debug window: nothing in the page opens the reminder on demand.

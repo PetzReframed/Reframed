@@ -10,7 +10,7 @@ For test coverage, see the [game chooser and page](testing/page-and-chooser.md),
 | --- | --- |
 | [Oddballz: scope and assets](scope-and-assets.md) | Port scope, assets from the original disk, downloadable eggs and how to import, verify and rebuild `resources/oddballz/`. |
 | [Oddballz: formats and the bundle](formats-and-bundle.md) | Oddballz file formats, their relationship to Petz 5 formats and the bundle the browser loads. |
-| [Oddballz: the page and what it stores](page-and-storage.md) | Game selection, dialogs, the Welcome page, Local Files, backups, persistent storage and browser support. |
+| [Oddballz: the page and what it stores](page-and-storage.md) | Game selection, dialogs, the Welcome page, reports and Online Options, Local Files, backups, persistent storage and browser support. |
 | [Oddballz: the playpen and the creature](playpen-and-creature-drawing.md) | How the game draws the playpen and its creatures, and how scripts animate them. |
 | [Oddballz: hatching, hands and behaviour](creature-behaviour.md) | Hatching, hand interactions, creature responses from the original program, the creatures' food preferences, transformation coats and natural play. |
 | [Oddballz: the camera and the Pop Box](camera-and-pop-box.md) | Camera and gallery features shared with Petz 5, the Photo window, postcards and the Pop Box panel. |

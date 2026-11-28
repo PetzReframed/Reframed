@@ -6,7 +6,7 @@ test('the menu gear follows the large and medium Case, hides on the small Case a
  const element=()=>({dataset:{},style:{},children:[],appendChild(child){this.children.push(child);}});
  const host=element(),button=element(),records=[];
  host.ownerDocument={createElement:element};
- const gear=createBrowserCaseMenuToggle({client:()=>host,button:()=>button,overlay:record=>records.push(record)});
+ const gear=createBrowserCaseMenuToggle({},{client:()=>host,button:()=>button,overlay:record=>records.push(record)});
  const s={field3c24:{},field3c60:2,field3df0:263,field140:90,field144:70,field148:290,field14c:270},actor={execution:s};
  gear.input();gear.drawn(actor);gear.endUpdate();
  assert.deepEqual(host.children,[]);

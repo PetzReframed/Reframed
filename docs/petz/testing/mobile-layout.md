@@ -367,8 +367,10 @@ python -m tests.petz.check_browser_mobile_general_layout
 ```
 
 - **Game** (both runtimes, both phone sizes): scroll the options body, toggle a native option and Presentation
-  FPS, verify that Cancel restores the native settings and the FPS and that OK keeps the native change. A desktop
-  viewport restores the authored geometry. Caption hit testing confirms that the menu does not cover the title.
+  FPS, verify that Cancel restores the native settings and the FPS and that the caption's close box keeps the native
+  change (the window has no OK button: its options apply as they are changed). A desktop viewport restores the
+  authored geometry. Caption hit testing confirms that the menu does not cover the title. The column has Cancel and
+  Help as its footer rows; the hidden OK takes no row.
 - **Fixture** (`check_browser_mobile_general_layout`, with the production layout helper): the menu stays below
   the native modal layers, so the caption of General Options is reachable and a later nested modal stays above
   it. With and without the optional browser controls, the identities and click handlers of the native control

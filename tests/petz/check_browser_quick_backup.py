@@ -221,11 +221,12 @@ def idle(browser,origin,result):
   page.goto(origin+'/petz/');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=60000)
   row=page.evaluate("""()=>({inBars:document.querySelectorAll('[role=menubar] :is([data-port-command="save-now"],[data-port-command="back-up-now"])').length,shown:[...document.querySelectorAll(':is([data-port-command="save-now"],[data-port-command="back-up-now"])')].filter(e=>e.getClientRects().length).length,
    bars:[...document.querySelectorAll('[role=menubar]')].filter(e=>e.getClientRects().length).map(e=>[...e.children].map(c=>c.textContent))})""")
-  assert row['inBars']==0 and row['shown']==0 and row['bars']==[['File']],row
+  # The page's own bar before Run: File, and Options for Online Options (attachBrowserIdleFileMenu); no quick icons.
+  assert row['inBars']==0 and row['shown']==0 and row['bars']==[['File','Options']],row
   page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[role=menubar] [role=menu]').first.wait_for()
   row['fileRows']=page.evaluate(FILE_ROWS);result['beforePlay']=row
-  # The page's own File menu omits Local Files... and Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).
-  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Picture Gallery...',False),(BACKUP_ROW,False),('Restore...',False)],row
+  # The page's own File menu offers Local Files... and omits Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).
+  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Local Files...',False),('Picture Gallery...',False),(BACKUP_ROW,False),('Restore...',False)],row
   assert not errors,errors
  finally:context.close()
 
@@ -252,7 +253,7 @@ def desktop(browser,origin,runtime,out,result):
   page.locator(GAME_FILE_MENU).click();page.locator(BAR+' [role=menu]').first.wait_for();rows=wait_for(page,lambda:page.evaluate(FILE_ROWS),'the File menu')
   page.screenshot(path=str(out/'desktop-file-menu.png'),clip={'x':bar[0],'y':bar[1],'width':420,'height':260});page.keyboard.press('Escape')
   result['fileRows']=[r['text'] for r in rows]
-  assert 'Save Petz' not in result['fileRows'] and not any(r['port']=='save' for r in rows) and result['fileRows'][-2:]==[BACKUP_ROW,'Restore...'],rows
+  assert 'Save Petz' not in result['fileRows'] and not any(r['port']=='save' for r in rows) and result['fileRows'][-3:]==[BACKUP_ROW,'Restore...','Exit'],rows  # Exit ends the File menu (the menu platform's file footer)
   # Pointer looks: under the pointer, pressed, and a press moved off the icon.
   looks={}
   for name,selector in (('download',ICON),('save',SAVE)):

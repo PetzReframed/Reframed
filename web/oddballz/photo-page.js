@@ -75,7 +75,7 @@ export function bindOddballzCameraNotice(doc,win){
 // Toyz unticked leaves the toy out; Transparent, which needs Background unticked, keeps nothing where nothing is
 // drawn. Gallery opens the Picture Gallery over this dialog, which stays. The dialog has no Help button.
 // Name tags (both games' box, unticked at first): ticked, the photo has the creature's name tag
-// (name-tags.js), whatever Options > Draw name tags on Oddballz says.
+// (name-tags.js), whatever Options > General Options > Draw name tags on Oddballz says.
 // The window is Petz 5's, and matches it: every control stands at its place in the layout both
 // games share (shared/browser-photo-options.js's BROWSER_PHOTO_DIALOG; the dressed dialog gives the places:
 // classic-dialogs.js), with Petz 5's buttons under Oddballz's names (index.html):

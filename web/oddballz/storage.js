@@ -13,14 +13,16 @@ export const oddballzStorageName=name=>{if(typeof name!=='string'||!/^[a-z0-9]+(
 export function oddballzLocalPreferences(win){
  return {
   get:key=>win.localStorage.getItem(oddballzStorageName(key)),
-  set:(key,value)=>win.localStorage.setItem(oddballzStorageName(key),value)
+  set:(key,value)=>win.localStorage.setItem(oddballzStorageName(key),value),
+  remove:key=>win.localStorage.removeItem(oddballzStorageName(key))
  };
 }
-// The same preferences as the storage a shared module asks for (the sound levels: shared/browser-sound-output.js).
-// A browser that denies access keeps nothing: the choice then lasts for the visit.
+// The same preferences as the storage a shared module asks for (the sound levels: shared/browser-sound-output.js;
+// Online Options' report setting, shared/browser-online-options.js, which removes its server's key when the default is
+// chosen again). A browser that denies access keeps nothing: the choice then lasts for the visit.
 export function oddballzPreferenceStorage(win){
  const kept=oddballzLocalPreferences(win);
- return {getItem:key=>{try{return kept.get(key);}catch{return null;}},setItem:(key,value)=>{try{kept.set(key,value);}catch{}}};
+ return {getItem:key=>{try{return kept.get(key);}catch{return null;}},setItem:(key,value)=>{try{kept.set(key,value);}catch{}},removeItem:key=>{try{kept.remove(key);}catch{}}};
 }
 // Whether those preferences will be there at the next start (shared/browser-game-page.js browserOptionsKept: a write
 // of a name of this game's, taken out again). The page asks once, at its start, and tells the player when not.

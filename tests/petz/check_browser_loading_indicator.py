@@ -45,7 +45,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_goto import press, arrive, AREA, SNAPSHOT
-from tests.petz.native_application_context import native
+from tests.petz.native_application_context import native, goto_row
 
 OUT = Path('local/loading-spinner')
 RECORDER = """(()=>{window.loadingStates=[];window.longTasks=[];
@@ -114,7 +114,7 @@ def travel(page, poll, tick, global_name, offset, destination, headed=False):
     its centre, because the hover re-creates the highlighted row, which Playwright's stability wait never accepts."""
     press(page, poll, tick, global_name, offset)
     poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
-    row = page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")')
+    row = page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(destination)}")')
     if headed: box = row.bounding_box(); page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
     else: row.click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")

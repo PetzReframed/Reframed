@@ -21,9 +21,10 @@ function roomDialog(uiConfiguration={}){
  return{node,state,writes,refresh,listeners,roomDownloads,get attempts(){return attempts;},done:()=>done(),
   box:node&&find(node,'Download rooms in the background'),button:node&&find(node,'Download remaining rooms')};
 }
-test('room downloads preview the preference, restore edits on Cancel and respect deployment policy',()=>{
+test('room downloads preview the preference, restore edits on Cancel, store it on a close that keeps and respect deployment policy',()=>{
  const f=roomDialog();assert.equal(f.box.checked,false);f.box.checked=true;f.box.fire('change');
  assert.deepEqual(f.writes,[[true,true]]);f.node.finish(0,null,{commandId:2});assert.deepEqual(f.writes,[[true,true],[false,true]]);assert.equal(f.listeners.size,0);
+ // IDOK, which the caption's X, Escape and Enter send now that the window has no OK button, keeps the choice.
  const ok=roomDialog();ok.box.checked=true;ok.box.fire('change');ok.node.finish(0,null,{commandId:1});assert.deepEqual(ok.writes,[[true,true],[true,false]]);
  const locked=roomDialog({disabled:[roomBackgroundKey,roomDownloadKey]});
  assert.ok(locked.box.disabled&&locked.button.disabled);locked.box.checked=true;locked.box.fire('change');locked.button.fire('click');locked.node.finish(0,null,{commandId:2});
@@ -32,8 +33,13 @@ test('room downloads preview the preference, restore edits on Cancel and respect
  const template={controls:[{id:1},{id:2},{id:9}]},original=browserGeneralOptionsLayout(template);
  assert.deepEqual(browserGeneralOptionsLayout(template,{roomDownloads:f.roomDownloads,uiConfiguration:hidden}),original);
  const expanded=browserGeneralOptionsLayout(template,{roomDownloads:f.roomDownloads});
- assert.ok(expanded.height>original.height);
- for(const button of expanded.controls)assert.ok(button.y>=354&&button.y+button.height<=expanded.height);
+ // Room downloads (60 high) spans both columns 4 under them (262), and the buttons stand 4 under it.
+ assert.deepEqual([original.height,...original.controls.map(c=>c.y)],[289,266,266,266]);
+ assert.deepEqual([expanded.height,...expanded.controls.map(c=>c.y)],[353,330,330,330]);
+ const group=f.node.children.find(c=>c.dataset.optionsGroup==='roomDownloads'&&c.getAttribute('role')==='group');
+ assert.deepEqual([group.style.left,group.style.top,group.style.width,group.style.height],['4px','266px','348px','60px']);
+ const row=all(f.node).find(c=>c.children?.includes(f.box));
+ assert.deepEqual([row.style.top,f.button.style.top],['276px','274px'],'the box on the group\'s first row, the button beside it');
 });
 test('room downloads report session bytes, block repeated or unavailable transfers and follow live progress',async()=>{
  const f=roomDialog(),text=()=>all(f.node).map(c=>c.textContent).join(' ');
@@ -49,7 +55,8 @@ test('room downloads report session bytes, block repeated or unavailable transfe
  f.state.complete=false;f.state.background='cacheTimeout';f.refresh();assert.equal(f.button.disabled,false);
  assert.match(text(),/try again/i);f.button.fire('click');assert.equal(f.attempts,2);f.done();
 });
-test('Backup reminders preview immediately, Cancel restores the opening choice and OK persists it',()=>{
+// commandId 1 is the IDOK that the caption's X, Escape and Enter send (the window has no OK button); 2 is Cancel.
+test('Backup reminders apply and are kept at once, Cancel restores the opening choice and a close that keeps leaves it',()=>{
  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
  const backupReminders=createBrowserBackupReminderSetting({storage});
  const open=(uiConfiguration={})=>createBrowserGeneralOptionsExtension({backupReminders,uiConfiguration})(doc);
@@ -57,7 +64,7 @@ test('Backup reminders preview immediately, Cancel restores the opening choice a
  for(const commandId of [2,1]){
   const dialog=open(),box=find(dialog,'Backup reminders');
   assert.equal(box.checked,true);box.checked=false;box.fire('change');
-  assert.equal(backupReminders.enabled,false);dialog.finish(0,null,{commandId});
+  assert.equal(backupReminders.enabled,false);assert.equal(createBrowserBackupReminderSetting({storage}).enabled,false,'stored with the change');dialog.finish(0,null,{commandId});
   assert.equal(createBrowserBackupReminderSetting({storage}).enabled,commandId===2);
  }
  assert.equal(open({hidden:[BROWSER_BACKUP_REMINDERS_CONTROL]}),null);
@@ -72,7 +79,7 @@ test('Backup reminders turned off by the reminder shows unticked in General Opti
  const dialog=open(),box=find(dialog,'Backup reminders');assert.equal(box.checked,false);
  box.checked=true;box.fire('change');dialog.finish(0,null,{commandId:1});
  assert.equal(backupReminders.enabled,true);assert.equal(createBrowserBackupReminderSetting({storage}).enabled,true);
- // Turned off while the dialog is open: the box follows, and OK keeps it.
+ // Turned off while the dialog is open: the box follows, and closing the dialog by its X keeps it.
  const shown=open(),live=find(shown,'Backup reminders');assert.equal(live.checked,true);backupReminders.set(false);assert.equal(live.checked,false);
  shown.finish(0,null,{commandId:1});assert.equal(backupReminders.enabled,false);
  // The time until the next reminder has a key of its own, beside it.
@@ -133,36 +140,151 @@ test('the voice command feedback setting is on until switched off, and is kept p
  const throwing={getItem(){throw Error('denied');},setItem(){throw Error('denied');}},fallback=createBrowserVoiceFeedbackSetting({storage:throwing});assert.equal(fallback.enabled,true);fallback.set(false);assert.equal(fallback.enabled,false);
 });
 
-test('the General Options port layout drops the logo and the Sound Effects group and closes up both columns',()=>{
- // Dialog 128 as in Petz 5.exe (id, title, x, y, width, height, style).
- const rows=[[1,'OK',171,225,92,15,0x50010001],[2,'Cancel',171,243,92,15,0x50010000],[9,'Help',171,261,92,15,0x50010000],[0x404,'Petz Door &Locked',8,14,76,12,0x50010003],[0x3fb,'&Mouse Holes Closed',8,44,84,12,0x50010003],
+// Dialog 128 as in Petz 5.exe (id, title, x, y, width, height, style).
+const DIALOG_128=[[1,'OK',171,225,92,15,0x50010001],[2,'Cancel',171,243,92,15,0x50010000],[9,'Help',171,261,92,15,0x50010000],[0x404,'Petz Door &Locked',8,14,76,12,0x50010003],[0x3fb,'&Mouse Holes Closed',8,44,84,12,0x50010003],
   [0x3f9,'&No Host Characters in Scene',8,57,150,12,0x50010003],[0x3fd,'Show &On-screen Tips',8,87,146,12,0x50010003],[0x3f8,'Petz 5 &Sounds On',8,117,146,12,0x50010003],[0x401,'Play En&vironment Sounds',8,130,152,12,0x50010003],
   [0x403,'Play Sound &Effects Only if Front Window',8,143,152,12,0x50010003],[0x3fa,'&Auto Save Photos',8,173,76,12,0x50010003],[0x402,'&Include Background In Photos',8,186,142,12,0x50010003],[0x3ff,'Start Petz 5 When &Windows Starts',8,216,145,12,0x50010003],
   [0x400,'Startup in &Desktop Mode',8,229,146,12,0x50010003],[0x473,'&Reset',8,260,28,13,0x50010000],[0xffff,'Turn All Warnings && Confirmations On',40,263,119,11,0x50020000],[0x3fc,'',180,82,76,17,0x50010000],[0x3fe,'Newspaper',182,104,71,8,0x50020001],
   [0x405,'',180,17,76,60,0x50000008],[0xffff,'Supply Case',4,4,160,26,0x50000007],[0xffff,'Help',4,77,160,26,0x50000007],[0xffff,'Sound Effects',4,107,160,52,0x50000007],[0x406,'Play Scenes',4,34,160,39,0x50000007],
   [0xffff,'Camera Options',4,163,160,39,0x50000007],[0xffff,'Startup',4,206,160,39,0x50000007],[0xffff,'Warnings and Confirmations',4,249,160,27,0x50000007],[0x52f,'Playpen Wallpaper',172,4,92,114,0x50000007],
   [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
- const template=Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(rows.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
- const out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
- assert.equal(out.width,360);assert.equal(out.height,317);assert.equal(out.style,template.style);
+const dialog128=()=>Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(DIALOG_128.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
+test('the General Options port layout hides the logo, the Sound Effects and Camera Options groups and OK, and keeps every native ID',()=>{
+ const template=dialog128(),out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
+ assert.equal(out.width,360);assert.equal(out.height,289);assert.equal(out.style,template.style);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
  assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
- for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe,0x3f9])assert.equal(shown(at(id)),false);
+ for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe,0x3f9,0x3fa,0x402])assert.equal(shown(at(id)),false);
+ for(const title of ['Sound Effects','Camera Options'])assert.equal(shown(at(0xffff,title)),false,title);
+ // No OK button: the options apply as they are changed. The control stays, hidden and still the default button, for the
+ // IDOK that the caption's X, Escape and Enter send; Cancel and Help keep the footer's right end.
+ assert.equal(shown(at(1)),false);assert.equal(at(1).style&15,1,'BS_DEFPUSHBUTTON');
+ assert.deepEqual([2,9].map(id=>[at(id).x,at(id).y,at(id).width,at(id).height]),[[206,266,70,15],[282,266,70,15]],'common footer');
  assert.ok(at(0x405).y>=out.height);
- assert.deepEqual([1,2,9].map(id=>at(id).y),[294,294,294],'common footer');
- assert.deepEqual([1,2,9].map(id=>at(id).x),[130,206,282]);
  assert.ok(out.controls.filter(shown).every(c=>c.x>=0&&c.x+c.width<=out.width&&c.y+c.height<=out.height));
- assert.equal(at(0xffff,'Help').height,56,'room for feedback');
- assert.equal(at(0x527).height,50,'room for weather setting');
- assert.ok(at(0xffff,'Warnings and Confirmations').y+at(0xffff,'Warnings and Confirmations').height<at(1).y);
  assert.equal(template.controls.find(c=>c.id===0x527).y,122,'the parsed template is not changed');
+});
+// Every group and row of the window, the native ones (from the layout) and the port's (from the extension given every
+// service), each a rectangle [x, y, width, height] in dialog units.
+async function generalOptionsBoxes(uiConfiguration={},roomDownloads=null){
+ const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
+ const setting=enabled=>({enabled,set(value){this.enabled=value;}});
+ const out=browserGeneralOptionsLayout(dialog128(),{uiConfiguration,roomDownloads}),shown=c=>Boolean(c.style&0x10000000);
+ const node=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate:{fps:20,set(){}},rateOverlay:setting(false),gpuDrawing:{...setting(false),available:true},voiceFeedback:setting(true),
+  nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
+ const px=element=>['left','top','width','height'].map(key=>Number.parseFloat(element.style[key]));
+ const groups=[...out.controls.filter(c=>shown(c)&&(c.style&15)===7).map(c=>({name:c.title.length>1?c.title:c.id,rect:[c.x,c.y,c.width,c.height]})),
+  ...node.children.filter(c=>c.getAttribute('role')==='group').map(c=>({name:c.dataset.optionsGroup,rect:px(c)}))];
+ const rows=[...out.controls.filter(c=>shown(c)&&(c.style&15)!==7&&![1,2,9,0xffff].includes(c.id)).map(c=>({name:c.id,rect:[c.x,c.y,c.width,c.height]})),
+  ...node.children.filter(c=>c.tag==='label').map(c=>({name:c.children[1].textContent,rect:px(c)}))];
+ return{out,node,groups,rows,footer:[2,9].map(id=>out.controls.find(c=>c.id===id))};
+}
+const inside=([x,y],[gx,gy,gw,gh])=>x>=gx&&x<gx+gw&&y>=gy&&y<gy+gh;
+test('General Options stands every group on one grid, 4 units apart, and both columns end together above Cancel and Help',async()=>{
+ const {groups,rows,footer,out}=await generalOptionsBoxes();
+ // Every row is in one group. In a group each column of rows starts 10 under the group's top, the next row 13 lower,
+ // and the group ends 4 under its last row: 13 for each row and 13 more. A row is 154 by 12, 8 in from the group's edge.
+ for(const row of rows)assert.equal(groups.filter(group=>inside(row.rect,group.rect)).length,1,String(row.name));
+ for(const {name,rect:[gx,gy,gw,gh]} of groups){
+  const mine=rows.filter(row=>inside(row.rect,[gx,gy,gw,gh])),columns=[...new Set(mine.map(row=>row.rect[0]))];
+  assert.ok(mine.length,String(name));
+  for(const x of columns){
+   const ys=mine.filter(row=>row.rect[0]===x).map(row=>row.rect[1]).sort((a,b)=>a-b);
+   assert.deepEqual(ys,ys.map((_,i)=>gy+10+13*i),String(name));
+  }
+  assert.equal(gh,13*Math.max(...columns.map(x=>mine.filter(row=>row.rect[0]===x).length))+13,String(name));
+  assert.ok(columns.every(x=>x===gx+8||x===190),String(name));
+ }
+ for(const row of rows)if(row.name!==0x473)assert.deepEqual([row.rect[2],row.rect[3]],[154,12],String(row.name));
+ // Display spans both columns at the top; under it the two columns of groups, 4 apart, end at the same place.
+ const display=groups.find(group=>group.name==='display');assert.deepEqual(display.rect,[4,4,348,39]);
+ const column=x=>groups.filter(group=>group.rect[0]===x&&group.rect[2]===170).sort((a,b)=>a.rect[1]-b.rect[1]);
+ const left=column(4),right=column(182);
+ assert.deepEqual(left.map(group=>group.name),['Supply Case','Play Scenes','Help','Startup','Warnings and Confirmations','pet autosave']);
+ assert.deepEqual(right.map(group=>group.name),[0x527,0x528,'nameTags','intro','language','backups']);
+ for(const list of [left,right]){
+  assert.equal(list[0].rect[1],4+39+4);
+  for(let i=1;i<list.length;i++)assert.equal(list[i].rect[1],list[i-1].rect[1]+list[i-1].rect[3]+4,String(list[i].name));
+ }
+ const end=list=>list.at(-1).rect[1]+list.at(-1).rect[3];
+ assert.equal(end(left),262);assert.equal(end(right),262,'the columns end together');
+ assert.deepEqual(footer.map(c=>c.y),[266,266]);assert.equal(out.height,266+15+8);
+ // Reset keeps its size, with its text beside it, on the Warnings group's row.
+ const reset=out.controls.find(c=>c.id===0x473),text=out.controls.find(c=>c.title==='Turn All Warnings && Confirmations On');
+ assert.deepEqual([reset.x,reset.y,reset.width,reset.height],[12,203,28,13]);assert.deepEqual([text.x,text.y,text.width,text.height],[44,206,122,11]);
+});
+test('General Options closes the gap of a row a deployment hides and puts Room downloads under both columns',async()=>{
+ // Without voice commands the Help group has its one original row, and the left column's groups below it move up.
+ const without=await generalOptionsBoxes({hidden:['menu.options.voice_commands']}),group=(boxes,name)=>boxes.groups.find(g=>g.name===name).rect;
+ assert.deepEqual(group(without,'Help'),[4,107,170,26]);assert.deepEqual(group(without,'Startup'),[4,137,170,39]);assert.deepEqual(group(without,'pet autosave'),[4,210,170,39]);
+ assert.deepEqual(without.footer.map(c=>c.y),[266,266],'under the taller column');
+ // Without the Display group's rows the columns start at the top.
+ const plain=await generalOptionsBoxes({hidden:['menu.options.frame_rate','menu.options.general_options.fps_overlay','menu.options.general_options.gpu_drawing']});
+ assert.equal(plain.groups.find(g=>g.name==='display'),undefined);assert.deepEqual([group(plain,'Supply Case')[1],group(plain,0x527)[1]],[4,4]);
+ assert.deepEqual(plain.footer.map(c=>c.y),[223,223]);assert.equal(plain.out.height,246);
+ // Room downloads: 60 high, 4 under the columns, and the buttons 4 under it.
+ const rooms=await generalOptionsBoxes({},{snapshot:()=>({enabled:true,loaded:0,total:1,background:'idle'}),subscribe:()=>()=>{}});
+ assert.deepEqual(group(rooms,'roomDownloads'),[4,266,348,60]);assert.deepEqual(rooms.footer.map(c=>c.y),[330,330]);assert.equal(rooms.out.height,353);
+});
+
+// The window on the actual dialog platform and window platform over a small DOM (built as
+// tests/petz/browser-native-dialog-grip.test.mjs builds it): dialog 128 from the rows above, laid out by
+// browserGeneralOptionsLayout, with the close command browser-native-application.js gives General Options (IDOK) and a
+// procedure that records the commands it gets.
+class Node{
+ constructor(doc,tag){this.ownerDocument=doc;this.tagName=tag.toUpperCase();this.children=[];this.style={};this.dataset={};this.attrs={};this.events={};this.classList={add:()=>{},toggle:()=>{}};}
+ appendChild(n){this.children.push(n);n.parentElement=this;return n;}
+ append(...nodes){nodes.forEach(n=>this.appendChild(n));}
+ remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this);}
+ setAttribute(k,v){this.attrs[k]=String(v);}getAttribute(k){return this.attrs[k]??null;}removeAttribute(k){delete this.attrs[k];}
+ addEventListener(k,f){(this.events[k]??=[]).push(f);}removeEventListener(k,f){this.events[k]=(this.events[k]??[]).filter(g=>g!==f);}
+ fire(k,event={}){const e={target:this,prevented:false,preventDefault(){this.prevented=true;},stopPropagation(){},...event};for(const f of [...this.events[k]??[]])f(e);return e;}
+ focus(){this.ownerDocument.activeElement=this;}contains(n){return n===this||this.children.some(c=>c.contains(n));}
+ get isConnected(){return true;}
+ get offsetWidth(){return Number.parseFloat(this.style.width)||0;}get offsetHeight(){return Number.parseFloat(this.style.height)||0;}
+ getBoundingClientRect(){const left=Number.parseFloat(this.style.left)||0,top=Number.parseFloat(this.style.top)||0;return{left,top,right:left+this.offsetWidth,bottom:top+this.offsetHeight,width:this.offsetWidth,height:this.offsetHeight};}
+}
+// DIALOG 128's bytes: its style (WS_VISIBLE, WS_CAPTION, WS_SYSMENU, DS_CENTER, DS_SETFONT), MS Sans Serif 8 and every
+// row above, the scroll bar (class 132) and the Statics (130) among the buttons (128).
+function dialog128Bytes(){
+ const a=[],word=n=>a.push(n&255,(n>>>8)&255),dword=n=>{word(n);word(n>>>16);},text=value=>{for(const c of value)word(c.charCodeAt(0));word(0);};
+ dword(0x90c808c0);dword(0);word(DIALOG_128.length);for(const n of [0,0,268,281])word(n);word(0);word(0);text('General Options');word(8);text('MS Sans Serif');
+ for(const [id,title,x,y,width,height,style] of DIALOG_128){
+  const kind=id===0x3fc?132:id===0x3fe||id===0x405||id===0xffff&&(style&15)!==7?130:128;
+  while(a.length%4)a.push(0);dword(style);dword(0);for(const n of [x,y,width,height,id])word(n);word(65535);word(kind);text(title);word(0);
+ }
+ return Uint8Array.from(a);
+}
+async function generalOptionsWindow(){
+ const [{createBrowserIntroDialogPlatform},{createBrowserWindowPlatform},{NATIVE_GENERAL_OPTIONS_DIALOG}]=await Promise.all([import('../../web/petz/browser-intro-dialog-platform.js'),import('../../web/petz/browser-window-platform.js'),import('../../web/petz/native-general-options.js')]);
+ const doc={adoptedStyleSheets:[],activeElement:null,defaultView:{CSSStyleSheet:class{replaceSync(){}},setTimeout:()=>0},createElement(tag){return new Node(this,tag);}};
+ const container=doc.createElement('div');Object.assign(container.style,{left:'0px',top:'0px',width:'1024px',height:'768px'});
+ const data=dialog128Bytes(),commands=[];let next=1;
+ const api=createBrowserIntroDialogPlatform({},{container,resourceServices:{findResource:()=>1,loadResource:()=>1,lockResource:()=>data,freeResource:()=>{}},messagePlatform:{createWindow:()=>next++,destroyWindow:()=>{}},surface:{bindWindow(){},unbindWindow(){}},
+  windowPlatform:createBrowserWindowPlatform({bytes(){}}),viewport:()=>({left:0,top:0,right:1024,bottom:768}),
+  resolveProcedure:()=>({procedure:(_h,message,wp)=>{if(message===0x110)return 1;if(message===0x111)commands.push(wp&65535);return 0;}}),
+  templateOverride:({entry,template})=>entry===NATIVE_GENERAL_OPTIONS_DIALOG?browserGeneralOptionsLayout(template):null,closeCommand:({entry})=>entry===NATIVE_GENERAL_OPTIONS_DIALOG?1:2});
+ const hwnd=api.hostServices.createDialogParamA({},128,null,NATIVE_GENERAL_OPTIONS_DIALOG,0),element=api.element(hwnd),control=id=>api.element(api.hostServices.getDlgItem(hwnd,id));
+ const walk=node=>[node,...node.children.flatMap(walk)];
+ return{doc,element,control,commands,close:walk(element).find(node=>node.className==='nd-close')};
+}
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('General Options shows no OK button: focus starts on Cancel, the caption X, Escape and Enter send IDOK, and Cancel sends IDCANCEL',async()=>{
+ const f=await generalOptionsWindow();
+ assert.equal(f.control(1).style.display,'none','OK is hidden');assert.deepEqual([f.control(2).style.display,f.control(9).style.display],['','']);
+ assert.equal(f.doc.activeElement,f.control(2),'WM_INITDIALOG answered TRUE: the first visible, enabled tab stop');
+ f.element.fire('keydown',{key:'Tab'});assert.equal(f.doc.activeElement,f.control(9),'Tab passes over the hidden OK');
+ f.element.fire('keydown',{key:'Escape'});await settle();assert.deepEqual(f.commands,[1],'Escape: IDOK, which keeps the changes');
+ f.element.fire('keydown',{key:'Enter'});await settle();assert.deepEqual(f.commands,[1,1],'Enter presses the hidden default button');
+ assert.ok(f.close,'the caption has its close button');f.close.fire('click');await settle();assert.deepEqual(f.commands,[1,1,1],'the X: WM_CLOSE unhandled, then IDOK');
+ f.control(2).fire('click');await settle();assert.deepEqual(f.commands,[1,1,1,2],'Cancel puts everything back');
 });
 
 test('General Options omits Fast weather even with an old disabled setting',()=>{
  assert.equal(createBrowserGeneralOptionsExtension({weatherFast:{enabled:false}})(doc),null);
 });
 
-test('Cancel/error restore live previews; OK keeps them; repeated close is inert',()=>{
+test('Cancel/error restore live previews; a close that keeps (IDOK) keeps them; repeated close is inert',()=>{
  const f=fixture({},{withFeedback:true});f.fps.value='60';f.fps.fire('change');f.box.checked=true;f.box.fire('change');f.feedback.checked=false;f.feedback.fire('change');
  f.node.finish(2);assert.deepEqual([f.frameRate.fps,f.rateOverlay.enabled,f.voiceFeedback.enabled],[20,false,true]);const count=f.calls.length;f.node.finish(1);assert.equal(f.calls.length,count);
  const ok=fixture();ok.fps.value='40';ok.fps.fire('change');ok.node.finish(0,null,{commandId:1});assert.equal(ok.frameRate.fps,40);
@@ -199,11 +321,11 @@ test('General translated Display labels retain rate values, numeric writes, roll
  const i18n=createBrowserI18n({messages:{'general.display.title':'<Display>','general.presentationFps':'Draw rate','general.originalRate':'Original speed','general.fpsOverlay':'Show counters'}});
  const node=createBrowserGeneralOptionsExtension({frameRate,rateOverlay,i18n})(doc,{units:{x:n=>n*2,y:n=>n*3}}),fps=find(node,'Draw rate'),overlay=find(node,'Show counters');
  assert.ok(fps&&overlay);assert.deepEqual(fps.children.map(o=>[o.value,o.textContent]),[['20','Original speed'],['40','40'],['60','60']]);
- const group=node.children.find(c=>c.getAttribute('role')==='group');assert.equal(group.dataset.optionsGroup,'display');assert.equal(group.getAttribute('aria-label'),'<Display>');assert.equal(group.style.left,'364px');assert.equal(group.children[1].textContent,'<Display>');assert.equal(group.children[1].children.length,0);
+ const group=node.children.find(c=>c.getAttribute('role')==='group');assert.equal(group.dataset.optionsGroup,'display');assert.equal(group.getAttribute('aria-label'),'<Display>');assert.equal(group.style.left,'8px','across both columns, from the left edge');assert.equal(group.children[1].textContent,'<Display>');assert.equal(group.children[1].children.length,0);
  fps.value='60';fps.fire('change');overlay.checked=true;overlay.fire('change');assert.equal(frameRate.fps,60);assert.equal(rateOverlay.enabled,true);node.finish(2);assert.deepEqual(calls,[60,20]);assert.equal(rateOverlay.enabled,false);
 });
 
-test('General translated checkboxes retain separate settings, subscriptions and OK/Cancel semantics',()=>{
+test('General translated checkboxes retain separate settings, subscriptions and keep/Cancel semantics',()=>{
  const controls=[['rateOverlay','general.fpsOverlay'],['voiceFeedback','general.voiceFeedback'],['nameTags','general.nameTags']];
  const calls=[],services={},messages={};
  for(const [key,id]of controls){const listeners=new Set();messages[id]='Label '+key;services[key]={enabled:false,set(value){this.enabled=value;calls.push([key,value]);for(const f of listeners)f();},subscribe(f){listeners.add(f);return()=>listeners.delete(f);}};}

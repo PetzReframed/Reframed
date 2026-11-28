@@ -157,6 +157,7 @@ tests/petz/browser-directory-watch-platform.test.mjs
 tests/petz/browser-error-report.test.mjs
 tests/petz/browser-report-server.test.mjs
 tests/petz/browser-rehome-transport.test.mjs
+tests/shared/browser-report-games.test.mjs
 tests/petz/browser-general-options-extension.test.mjs
 tests/petz/browser-goto-scene-list-graphics.test.mjs
 tests/petz/browser-goto-scene-list-policy.test.mjs
@@ -430,6 +431,7 @@ tests/petz/browser-application-window-platform.test.mjs
 tests/petz/browser-audio-graph-fast.test.mjs
 tests/petz/browser-audio-posted-eighteenth-fast.test.mjs
 tests/petz/browser-carpet-checkpoint.test.mjs
+tests/petz/browser-case-controls.test.mjs
 tests/petz/browser-case-persistence.test.mjs
 tests/petz/browser-cheat-grow-up-instant.test.mjs
 tests/petz/browser-cheat-inventory.test.mjs
@@ -648,6 +650,7 @@ tests/oddballz/oddballz-toy-sound-stop.test.mjs
 tests/oddballz/oddballz-sound-options.test.mjs
 tests/oddballz/oddballz-photo-background-transparent.test.mjs
 tests/oddballz/oddballz-shelf-full-screen.test.mjs
+tests/oddballz/oddballz-shelf-gear.test.mjs
 tests/oddballz/oddballz-welcome-page.test.mjs
 tests/shared/browser-picture-keep-fallback.test.mjs
 tests/oddballz/oddballz-load-hardening.test.mjs
@@ -663,6 +666,7 @@ tests/oddballz/oddballz-shelf-toy-pictures.test.mjs
 tests/shared/browser-backup-core.test.mjs
 tests/oddballz/oddballz-backup.test.mjs
 tests/oddballz/oddballz-backup-page.test.mjs
+tests/oddballz/oddballz-reports.test.mjs
 tests/shared/browser-backup-reminder.test.mjs
 tests/oddballz/oddballz-game-speed.test.mjs
 tests/oddballz/oddballz-touch-hold-lift.test.mjs
@@ -745,6 +749,7 @@ tests/oddballz/oddballz-photo-shared-options.test.mjs
 tests/oddballz/oddballz-postcards.test.mjs
 tests/oddballz/oddballz-menubar.test.mjs
 tests/oddballz/oddballz-classic-dialogs.test.mjs
+tests/oddballz/oddballz-general-options.test.mjs
 tests/oddballz/oddballz-tricks.test.mjs
 tests/oddballz/oddballz-slime-food.test.mjs
 tests/shared/desktop-local-files.test.mjs

@@ -512,7 +512,7 @@ test('an unavailable saved Playpen Background keeps the plain grey stage and ret
  }finally{db.close();}
 });
 
-test('General Options changes the live On-screen Tips preference only on OK and restores row 96 in a fresh world alongside Popup Help row 58',async()=>{
+test('General Options applies the On-screen Tips preference at once, Cancel puts it back, and a fresh world restores row 96 alongside Popup Help row 58',async()=>{
  const {indexedDB}=memoryOrigin(),db=await openOddballzStorage({indexedDB});
  const rect={left:0,top:0,right:30,bottom:15,width:30,height:15};
  async function world(store){
@@ -520,25 +520,30 @@ test('General Options changes the live On-screen Tips preference only on OK and 
   return createOddballzWorld({shelf:{named:()=>rect},eggs:[],creatureProfiles},{width:640,height:480},{next:()=>100});
  }
  const w=await world(db),button=new EventTarget(),form=new EventTarget(),cancel=new EventTarget();
- const tips={focus(){}},grub={focus(){}},popup={focus(){}},dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
+ // The check boxes as the page's inputs: a tick or untick is a change event (no OK: each change applies at once).
+ const box=()=>Object.assign(new EventTarget(),{focus(){}}),change=(input,checked)=>{input.checked=checked;input.dispatchEvent(new Event('change'));};
+ const tips=box(),grub=box(),popup=box(),feed=box(),dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
  const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-tips':tips,'odd-general-cancel':cancel,
-  'odd-general-grub':grub,'odd-general-grub-row':{hidden:true},'odd-general-feed':{},'odd-general-feed-row':{hidden:true},
+  'odd-general-grub':grub,'odd-general-grub-row':{hidden:true},'odd-general-feed':feed,'odd-general-feed-row':{hidden:true},
   'odd-general-popup':popup,'odd-general-popup-row':{hidden:true}};
  const doc={getElementById:key=>nodes[key]};
  assert.equal(bindOddballzGeneralOptions(doc,w),undefined);
- w.textTips={};w.foodOwners=[];w.retail=true;w.slimeFood={type:24};w.shelfPopup={type:31};let saved;
- w.scene.writeToyOptions=changes=>(saved=db.writeToyOptions(changes));
+ w.textTips={};w.foodOwners=[];w.retail=true;w.slimeFood={type:24};w.shelfPopup={type:31};const saves=[];
+ w.scene.writeToyOptions=changes=>{const write=db.writeToyOptions(changes);saves.push(write);return write;};
  assert.equal(bindOddballzGeneralOptions(doc,w),dialog);
  button.dispatchEvent(new Event('click'));assert.equal(tips.checked,true);
  assert.equal(nodes['odd-general-grub-row'].hidden,false);assert.equal(grub.checked,false);
  assert.equal(popup.checked,true);
- tips.checked=false;grub.checked=true;popup.checked=false;cancel.dispatchEvent(new Event('click'));
- assert.deepEqual([w.shell.field442,w.shell.field436],[1,0]);assert.equal(saved,undefined);
+ change(tips,false);change(grub,true);change(popup,false);
+ assert.deepEqual([w.shell.field442,w.shell.field436,w.shell.field440,saves.length],[0,1,0,3],'each change applies and is saved at once');
+ cancel.dispatchEvent(new Event('click'));
+ assert.deepEqual([w.shell.field442,w.shell.field436,w.shell.field440],[1,0,1],'Cancel puts back what the window opened with');
+ assert.deepEqual([tips.checked,grub.checked,popup.checked,saves.length,dialog.open],[true,false,true,4,false]);await Promise.all(saves);
  button.dispatchEvent(new Event('click'));assert.equal(tips.checked,true);
  assert.equal(grub.checked,false);assert.equal(popup.checked,true);
- tips.checked=false;grub.checked=true;popup.checked=false;nodes['odd-general-feed'].checked=true;
- form.dispatchEvent(new Event('submit',{cancelable:true}));
- assert.deepEqual([w.shell.field442,w.shell.field436],[0,1]);assert.equal(dialog.open,false);await saved;db.close();
+ change(tips,false);change(grub,true);change(popup,false);change(feed,true);
+ dialog.close(); // the caption's X: closes and keeps
+ assert.deepEqual([w.shell.field442,w.shell.field436],[0,1]);assert.equal(dialog.open,false);await Promise.all(saves);db.close();
  const reopened=await openOddballzStorage({indexedDB});
  const restored=await world(reopened);assert.deepEqual([restored.shell.field442,restored.shell.field436,restored.shell.field43a],[0,1,1]);
  assert.equal(restored.scene.creatureProfiles.toyOptions.get(58),0);
@@ -558,23 +563,24 @@ test('General Options preserves another playpen’s profile row when the player 
   }};
   const world=createOddballzWorld(scene,{width:640,height:480},{next:()=>100});
   world.shelfSound={};world.foodOwners=[];
-  const launch=new EventTarget(),form=new EventTarget(),grub={focus(){}};
-  const dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
+  const launch=new EventTarget(),form=new EventTarget(),grub=Object.assign(new EventTarget(),{focus(){}});
+  const dialog=Object.assign(new EventTarget(),{querySelector:()=>form,show(){this.open=true;},close(){this.open=false;this.dispatchEvent(new Event('close'));}});
   const nodes={'oddballz-general':launch,'odd-general-dialog':dialog,'odd-general-cancel':new EventTarget(),
    'odd-general-tips-row':{},'odd-general-grub-row':{},'odd-general-grub':grub};
   bindOddballzGeneralOptions({getElementById:id=>nodes[id]},world);
   return {show(){launch.dispatchEvent(new Event('click'));},grub,db,world,writes,close:()=>db.close(),
-   async ok(reject=false){fail=reject;form.dispatchEvent(new Event('submit'));await pending;}};
+   async change(checked,reject=false){fail=reject;grub.checked=checked;grub.dispatchEvent(new Event('change'));await pending;},
+   async keep(){fail=false;dialog.close();await pending;}}; // the caption's X: closes and keeps
  }
  const first=await room(),second=await room();
  try{
   first.show();second.show();assert.equal(second.world.shell.field432,1);
   // Another playpen writes a row of the same profile meanwhile (row 43, an earlier build's Play Sound Effects).
   await first.db.writeToyOptions(new Map([[43,0]]));
-  second.grub.checked=true;await second.ok(true);
-  second.show();assert.equal(second.grub.checked,true);await second.ok();
-  second.show();await second.ok();
-  assert.deepEqual(second.writes,[[[47,1]],[[47,1]]]);
+  // The Grub Jar's row is saved with the change, and that save fails; the close that keeps makes it again.
+  await second.change(true,true);await second.keep();
+  second.show();assert.equal(second.grub.checked,true);await second.keep();
+  assert.deepEqual(second.writes,[[[47,1]],[[47,1]]],'nothing more to save on the next close');
  }finally{first.close();second.close();}
  const fresh=await room();
  // The peer's row is still there; the world no longer reads it (the Shell word +432 stays set in the port).

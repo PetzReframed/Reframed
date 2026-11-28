@@ -287,11 +287,12 @@ the files it writes have the same bytes on every run.
 A newly adopted pet has no event history and no learned association table. Two built forms supply them:
 
 - **A pet that has lived** (`tests/petz/native-lived-in-pet-fixture.js`): the built male and female cat share the
-  Family Room for 2,000 world updates, and the male cat's live state is then framed as a save. That save held one
-  history record (PLAY) and association counts 7, 1, 7, 7 and 1; its length depends on the pets' names and is not
-  pinned. `native-petz-info-reading` reads it. The female cat's save is framed after his from the same world, so the
-  two have lived together. The male dog lives the same way with the female dog; a Python check asks for any of the
-  four as `{'role': 'maleCat', 'lived': True}` (`check_pet_traits_browser.py` reads both males; the natural dog
+  Family Room for 2,000 world updates, and the male cat's live state is then framed as a save. That save holds one
+  history record (PLAY) and association counts 4, 1, 4, 4 and 1. The counts follow from what the two cats do in those
+  updates, so a change of the game's code on their way moves them. The save's length depends on the pets' names and
+  is not pinned. `native-petz-info-reading` reads it. The female cat's save is framed after his from the same world,
+  so the two have lived together. The male dog lives the same way with the female dog; a Python check asks for any of
+  the four as `{'role': 'maleCat', 'lived': True}` (`check_pet_traits_browser.py` reads both males; the natural dog
   conception check imports the lived-in dog pair).
 - **A learned table** (`native-personality-peer-forgetting-original`): the game's own learning routine
   (`Personality::ReinforceAssociation`, `0x530560`) is run for the built male cat on three goals of different

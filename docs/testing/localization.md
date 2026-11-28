@@ -182,7 +182,8 @@ protections. Stable group dataset keys remain
 Component cases check each label against the catalog (they fail against a hardcoded label), together with the
 extension, language and transport, neglect, autosave, frame-rate, catalog and shell tests.
 They retain numeric settings, policy keys, native IDs, separate service writes,
-subscriptions and OK/Cancel semantics. This adds no new real-browser translated
+subscriptions and the keep (IDOK: the X, Escape and Enter; the window has no OK button) and Cancel semantics. This
+adds no new real-browser translated
 layout or native resource coverage. Only English ships; text outside the scoped
 native General static-label slice remains separate.
 

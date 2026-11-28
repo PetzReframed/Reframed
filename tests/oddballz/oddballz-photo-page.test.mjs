@@ -245,14 +245,14 @@ test('Escape closes the Photo dialog; a photo still being kept stays kept and do
 test('General Options has no Auto Save Photos row and writes nothing for the camera',()=>{
  const f=fixture({autoSave:1}),button=new EventTarget(),form=new EventTarget(),cancel=new EventTarget(),asked=[];
  const dialog={show(){this.open=true;},close(){this.open=false;},querySelector:()=>form};
- const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-tips':{focus(){}},
+ const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-tips':Object.assign(new EventTarget(),{focus(){}}),
   'odd-general-tips-row':{},'odd-general-cancel':cancel};
  const doc={getElementById:id=>{asked.push(id);return nodes[id];}};
  bindOddballzCameraCommand(f.world,f.win,key=>key,f.take);assert.equal(f.world.scene.cameraAvailable,true);
  assert.equal(bindOddballzGeneralOptions(doc,f.world),undefined,'the camera alone gives the dialog nothing to show');
  f.world.textTips={};assert.equal(bindOddballzGeneralOptions(doc,f.world),dialog);
  button.dispatchEvent(new Event('click'));assert.equal(dialog.open,true);
- form.dispatchEvent(new Event('submit',{cancelable:true}));assert.equal(dialog.open,false);
+ form.dispatchEvent(new Event('submit',{cancelable:true}));assert.equal(dialog.open,false,'Enter closes the window');
  assert.deepEqual(asked.filter(id=>id.includes('photo')),[]);
  assert.deepEqual([f.world.shell.field42c,f.prefs.get(0x28)],[undefined,1]);assert.deepEqual(f.writes,[]);
 });

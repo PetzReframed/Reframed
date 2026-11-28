@@ -50,7 +50,7 @@ def run(browser, origin, runtime, out):
         session = Session.__new__(Session); session.page = page; session.context = context; session.errors = errors; session.notices = []; session.dialogs = []; session.log = print; session.limited = True; session.runtime = runtime
         if not native(page, HOLES):
             open_general(page); box = page.locator(DIALOG + ' [data-native-control-id="1019"]'); box.wait_for(state='visible'); box.click()
-            page.locator(DIALOG + ' [data-native-control-id="1"]').click(); page.locator(DIALOG).wait_for(state='detached'); wait_native(page, HOLES)
+            page.locator(DIALOG).get_by_label('Close window', exact=True).click(); page.locator(DIALOG).wait_for(state='detached'); wait_native(page, HOLES)
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         panel = page.locator('[data-jukebox]'); status = lambda: panel.locator('[role=status]').inner_text()
 

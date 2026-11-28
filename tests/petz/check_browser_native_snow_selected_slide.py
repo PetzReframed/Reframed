@@ -107,7 +107,7 @@ def child(args):
                 if current!='Snow Scene':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Snow Scene')
                 open_general(page);door=page.locator(DIALOG+' [data-native-control-id="1028"]')
                 if door.get_attribute('aria-checked')!='true':door.click()
-                page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached')
+                page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached')
                 petid=3000
                 admit_pair_member(page,poll,tick,petid,lambda row:save('public-admission',admission=row))
                 wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)

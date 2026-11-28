@@ -233,10 +233,13 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         if out: page.screenshot(path=str(out / f'oddballz-{size}.png'))
         # More Oddballz data, through its own names: a setting and a cache.
         page.evaluate("async()=>{const {oddballzStorageName}=await import('/oddballz/storage.js');localStorage.setItem(oddballzStorageName('check'),'kept');await(await caches.open(oddballzStorageName('check.v1'))).put('/oddballz/check',new Response('kept'));}")
-        # The way back: File > Exit (the original's command 109).
-        heading, leave = page.locator('#oddballz-menubar [data-ui-control="menu.file"]'), page.locator('#oddballz-menubar [data-ui-command="109"]')
+        # The browser page has no File > Exit (the installed game's alone): its File menu ends with Restore..., and the
+        # way back is the browser's own Back.
+        heading = page.locator('#oddballz-menubar [data-ui-control="menu.file"]')
         heading.tap() if touch else heading.click()
-        with page.expect_navigation(): leave.tap() if touch else leave.click()
+        assert page.locator('#oddballz-menubar [data-ui-command="109"]').count() == 0, 'no File > Exit in the browser'
+        page.keyboard.press('Escape')
+        with page.expect_navigation(): page.go_back()
         assert page.url == origin + '/games/' and page.locator('a[data-game]').count() == 2, page.url
         result['oddballz'] = shell
         assert not problems, problems

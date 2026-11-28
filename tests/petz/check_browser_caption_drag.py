@@ -123,7 +123,7 @@ def run(browser, origin, runtime):
         native(page, HOOK); open_general(page)
         page.locator(dialog + ' [data-port-general-options]').wait_for(state='visible', timeout=60000)
         page.wait_for_timeout(500)
-        control(page, 1).focus()
+        control(page, 2).focus()
         out['generalOptions'] = check_window(page, dialog, page.locator(dialog + ' > .nd-caption'), f'general-options-{runtime}', native_dialog=True, close=page.locator(dialog + ' > .nd-caption .nd-close'))
         control(page, 2).click(); page.locator(dialog).wait_for(state='detached', timeout=60000)
 

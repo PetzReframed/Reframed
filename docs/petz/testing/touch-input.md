@@ -352,15 +352,17 @@ and close button, where it has them, are inside the frame and on top there
 (`elementFromPoint`); its scroll box, when the content is taller than the
 frame, is inside the frame and scrolled to its top shows the first content
 uncut; its last button is scrolled into view, is inside the frame and on top,
-and a touch on it closes the dialog (General Options: Help and OK are brought
-into view and Cancel is touched; Startup Screens: Done; How To Order: OK).
+and a touch on it closes the dialog (General Options: Help and Cancel are brought
+into view and Cancel is touched, as the window has no OK; Startup Screens: Done; How To Order: OK).
 General Options, scrolled to its buttons, must keep that place when the page is
 fitted again (a node added to the game area and removed); its Cancel is the
 page's first touch, at which the page asks the touch bar's rule again and so
 is fitted again as well. The
 File, Options and Help menus lie inside the stage below the bar with their
-last row reachable. The page's own modal dialogs (Back Up, the Screen Saver
-Options message, Report a Bug) are held to the screen, which is their design.
+last row reachable. The page's own modal dialogs (Back Up, Report a Bug and the
+error box of Web > Web Fun Pack, whose command `0x4e4f` the check posts to the
+game's main window because the page's Web menu shows links of its own) are held
+to the screen, which is their design.
 The Go To popup is then opened once at each phone size, by the Adoption
 Center's own Go To button in that room and by the Case's in the others: every
 row is at least 44 pixels high on the screen and the popup lies inside the
@@ -379,7 +381,10 @@ style of the phone layout, Go To's rows are 29 pixels high, and its picture
 (`1200x900/go-to-popup.png`) is kept for comparison between runs. The check
 collects every finding and fails at the end if there is one.
 
-Both runtimes pass with no finding. Served the two changed modules as they
+Both runtimes pass with no finding. That result was taken while the check
+opened Options > Screen Saver Options for its message box, a row the browser
+page no longer offers (`web/shared/ui-availability.js`); the check with the Web
+Fun Pack box has not been run. Served the two changed modules as they
 were before (`--before-source`, request routing), the same check reports 213 findings:
 
 | Size | Before | After |

@@ -76,6 +76,20 @@ def scene_host_clothing_ids(s):
     return ['clothing-' + sha256(name.encode('ascii')).hexdigest()[:16] for name in sorted(names)]
 
 
+# Port presentation change: the original TranslationKit shows the AsianTemple room under its
+# file name. The game shows a room by the kit's second column (Shell 47b0a0) and finds it again
+# by that column (47b130), so only the shown name changes; the room keeps its own name.
+PORT_ROOM_NAMES = ((b'AsianTemple', b'Asian Temple'),)
+
+
+def port_translation_kit(data):
+    """The kit with the port's shown room names, for an installation whose kit lists the rows."""
+    data = b'\n' + data
+    for name, shown in PORT_ROOM_NAMES:
+        data = data.replace(b'\n' + name + b'\t' + name + b'\r\n', b'\n' + name + b'\t' + shown + b'\r\n')
+    return data[1:]
+
+
 def application_startup_payload(s, *, fonts, breed_ids=None):
  ids=list(s.breeds) if breed_ids is None else list(breed_ids)
  if not ids or len(set(ids))!=len(ids) or any(k not in s.breeds for k in ids):
@@ -103,7 +117,9 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
  p['files'].extend({'path':'C:/Petz/Resource/Downloaded_Textures/'+e.name,'encoded':base64.b64encode(e.read_bytes()).decode()} for e in sorted((s.resource_root/'Downloaded_Textures').iterdir(),key=lambda e:e.name) if e.name.lower().endswith('.bmp'))
  # General Options (40b0b0) lists the wallpapers matching \Resource\Wallpaper\logo.bmp.
  for name in ['TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']:
-  p['files'].append({'path':'C:/Petz/Resource/'+name,'encoded':base64.b64encode((s.resource_root/name).read_bytes()).decode()})
+  data=(s.resource_root/name).read_bytes()
+  if name=='TranslationKit.txt':data=port_translation_kit(data)
+  p['files'].append({'path':'C:/Petz/Resource/'+name,'encoded':base64.b64encode(data).decode()})
  p["gotoIcons"]=native_goto_icon_resource_packet(s)
  p['clothes']=[native_clothing_resource_packet(s,identity) for identity in sorted(set(breed_flat_clothing_ids(s))|set(scene_host_clothing_ids(s)))]
  p["intro"]=native_intro_resource_packet(s)

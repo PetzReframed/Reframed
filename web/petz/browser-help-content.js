@@ -36,7 +36,7 @@ export function validateBrowserHelpMenu(value){
     if(item.key!=='licence'||item.command!==61311||!page||typeof item.page!=='string'||!PAGE.test(item.page)||url||Object.hasOwn(item,'nativeCommand'))fail('licence must use key licence, command 61311 and a safe Markdown page only.');
     keys.add(item.key);commands.add(item.command);return Object.freeze({...item});
    }
-   // Report a Bug... (port addition): the page's bug report dialog (browser-bug-report-dialog.js).
+   // Report a Bug... (port addition): the page's bug report dialog (shared/browser-bug-report-dialog.js).
    if(item.action==='bug-report'){
     if(item.key!=='report_a_bug'||item.command!==61312||url||page||Object.hasOwn(item,'nativeCommand'))fail('bug-report must use key report_a_bug and command 61312 without another action.');
     keys.add(item.key);commands.add(item.command);return Object.freeze({...item});

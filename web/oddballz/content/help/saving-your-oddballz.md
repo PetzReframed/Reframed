@@ -20,6 +20,6 @@ The game loads again with the eggs, Oddballz and options of the backup. Its song
 
 ## Backup Reminders
 
-Now and then a Backup reminder window offers to make a backup for you. You can choose when to be reminded again, or tick Don't show this again. Backup reminders, in the Options menu, turns the reminders on or off.
+Now and then a Backup reminder window offers to make a backup for you. You can choose when to be reminded again, or tick Don't show this again. Backup reminders, in General Options, turns the reminders on or off.
 
 Note: If you clear your browser's saved data, your Oddballz are gone unless you have a backup.

@@ -8,8 +8,8 @@ as wide as the shelves. Real input on the production page, empty
 roster, isolated storage: Go To the Family Room and Cheat Options "Unlock supported toys", then
 - the button shows in the open Case, in line with the Go To row in the yellow right margin,
   inside the Case and over none of its controls (Go To, its arrows, Pick a Pet, the door
-  picture, the shelves, the slider), with the drawn Go To button's fill and edge colours;
-  the field is hidden;
+  picture, the shelves, the slider), drawn in the Case's picture with the drawn Go To
+  button's fill and edge colours (its page button draws nothing); the field is hidden;
 - clicking the button shows the field above the Case, over none of it, with the keyboard;
 - typing a name (the keys go to the field, not the game) shows only matching rows; the
   Case's stored rows, their order and its Case ListSize are unchanged;
@@ -56,7 +56,7 @@ STATE = r"""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed
 LIST_SIZE = r"""async R=>{const{createNativeOptionStorage}=await import('/petz/native-option-storage.js');const{world:w,heap:h}=R.owners,raw=h.registerStackStorage(new Uint8Array(4));try{createNativeOptionStorage(w).read(w.global6658d0,'Case ListSize',raw,4,3,0);return new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);}finally{h.releaseStackStorage(raw);}}"""
 UI = """()=>{const root=document.querySelector('[data-case-search=true]');if(!root)return null;const button=root.querySelector('[data-case-search-button=true]'),field=root.querySelector('[data-case-search-field=true]'),edit=field.querySelector('input'),clear=field.querySelector('[data-case-search-clear=true]');
  const box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];},c=getComputedStyle(button),f=getComputedStyle(edit);
- return{hidden:root.hidden,button:{rect:box(button),disabled:button.disabled,control:button.dataset.uiControl,background:c.backgroundColor,top:c.borderTopColor,left:c.borderLeftColor,right:c.borderRightWidth,bottom:c.borderBottomWidth},
+ return{hidden:root.hidden,button:{rect:box(button),disabled:button.disabled,control:button.dataset.uiControl,background:c.backgroundColor,top:c.borderTopWidth,left:c.borderLeftWidth,right:c.borderRightWidth,bottom:c.borderBottomWidth},
   field:{hidden:field.hidden,shown:field.getClientRects().length>0,rect:box(edit),value:edit.value,focused:document.activeElement===edit,background:f.backgroundColor,color:f.color,clear:clear.getClientRects().length>0}};}"""
 # A sampler of presented frames: after each animation frame (a task posted from it runs after that
 # frame's rendering) it finds the drawn Case in the visible client canvas by a 24x12 patch of its Go To
@@ -150,7 +150,9 @@ def run(browser, origin, runtime, config):
         # (+3ca4) is the drawn button: it takes in the light row baked into the Case body above the buttons and reaches
         # down to the row's tallest button, a row below Go To's own 23-row frame. The button lies one row inside it at both ends.
         assert b[1] == s['goTo'][1] + 1 and b[3] == s['goTo'][3] - 1, (b, s['goTo'])
-        assert (u['button']['background'], u['button']['top'], u['button']['left'], u['button']['right'], u['button']['bottom']) == ('rgb(11, 96, 158)', 'rgb(88, 194, 243)', 'rgb(88, 194, 243)', '0px', '0px'), u['button']
+        # The page button draws nothing: the magnifier is part of the Case's picture (browser-case-controls.js), whose
+        # pixels the screenshot below compares with the drawn Go To button's.
+        assert (u['button']['background'], u['button']['top'], u['button']['left'], u['button']['right'], u['button']['bottom']) == ('rgba(0, 0, 0, 0)', '0px', '0px', '0px', '0px'), u['button']
         page.mouse.move(5, 5); os.makedirs(OUT, exist_ok=True)
         page.screenshot(path=f'{OUT}/closed-{runtime}.png')
         case = screen(s, r); pixels = decode_png(page.screenshot(clip={'x': case[0], 'y': case[1], 'width': case[2] - case[0], 'height': case[3] - case[1]}))

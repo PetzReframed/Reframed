@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import '../../web/petz/browser-capabilities.js';
-import {createBrowserErrorReport} from '../../web/petz/browser-error-report.js';
+import {createBrowserErrorReport} from '../../web/shared/browser-error-report.js';
 const api=globalThis.petzBrowserCapabilities;
 const bootstrapSource=readFileSync(new URL('../../web/petz/browser-capabilities.js',import.meta.url),'utf8');
 test('a diagnostics refresh keeps one active memory test and reports its final result in the visible controls',()=>{

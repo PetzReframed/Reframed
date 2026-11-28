@@ -16,7 +16,7 @@ function fixture({logo=true,mode=2,wallpaper='Logo',sound=1,species=2,retail=1}=
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),log=[];
  const record=(size,pointers=[])=>{const raw=heap.hostServices.allocateNativePetConstruction(size);heap.bytes(raw).fill(0);return nativePlainHeapRecord(heap,raw,0,size,pointers);};
  const shell=record(0x600,[0x518,0x540]),dlg=record(0x200),ssv=record(0x40);
- shell.field518={module:true};shell.field540={hwnd:'main'};shell.field30=retail;shell.field278=species;shell.field4fc=mode;
+ shell.field518={module:true};shell.field540={hwnd:'main'};shell.field30=retail;shell.field278=species;shell.field4fc=mode;shell.flag2c=1; //the game runs behind the dialog
  put(heap.bytes(shell,0x38,0x104),'C:\\Petz');put(heap.bytes(shell,0x3f4,0x104),wallpaper);
  for(const [i,offset] of Object.values(BOXES).entries())heap.bytes(shell,offset,1)[0]=i%2;
  heap.bytes(shell,0x3ec,1)[0]=sound;heap.bytes(shell,0x4f8,1)[0]=1;
@@ -95,21 +95,29 @@ test('IDOK stores every option, writes Weather Enabled and Day-Night Mode, saves
  const g=fixture();g.api.procedure('dlg',0x110,0,0);g.api.procedure('dlg',0x111,0x4fb,0);assert.equal(g.shell.field4fc,0);g.log.length=0;g.api.procedure('dlg',0x111,2,0);assert.deepEqual(g.log,[['write','Day-Night Mode',[2,0,0,0],4,3],['close',0]]);assert.equal(g.shell.field4fc,2);
  g.api.procedure('dlg',0x111,1,0);assert.equal(g.shell.field4fc,0);
 });
-// Port addition: the options the game reads every time apply on the click.
-const LIVE_BOXES={0x3fb:0x3ef,0x3fd:0x3f1,0x404:0x3f2,0x40b:0x4f8};
+// Port addition: every option applies on the click (the window has no OK button), with the write IDOK makes for it.
+// The stored option of each shown box: SaveGlobals' (479ed0) for the Shell byte, and IDOK's own for Weather Effects.
+const STORED={0x3fb:'Cover Mouse Hole',0x3fd:'Want Banner Help',0x404:'Want Door Locked',0x400:'Start in Fullscreen',0x40b:'Weather Enabled'};
+const LIVE_BOXES={0x3fb:0x3ef,0x3fd:0x3f1,0x404:0x3f2,0x400:0x3f3,0x40b:0x4f8};
 const click=(f,id,checked)=>{f.control(id).checked=checked;f.api.procedure('dlg',0x111,id,0);}; //BS_AUTOCHECKBOX: the box is toggled before BN_CLICKED
-test('live apply: a click on Mouse Holes Closed, On-screen Tips, Petz Door Locked or Weather Effects writes its Shell byte at once',()=>{
+// The port layout hides these (browserGeneralOptionsLayout): the sound and photo boxes and No Host Characters in Scene.
+const HIDDEN=new Set([0x3f8,0x401,0x403,0x3fa,0x402,0x3f9]);
+test('live apply: a click on a shown box writes its Shell byte and then its stored option at once, as IDOK and SaveGlobals write them',()=>{
  for(const [key,offset] of Object.entries(LIVE_BOXES)){
-  const id=Number(key),f=fixture(),cell=f.heap.bytes(f.shell,offset,1),others=()=>Object.values(BOXES).filter(o=>o!==offset).map(o=>f.heap.bytes(f.shell,o,1)[0]);
-  f.api.procedure('dlg',0x110,0,0);const before=cell[0],untouched=others();f.log.length=0;
+  const id=Number(key),f=fixture(),cell=f.heap.bytes(f.shell,offset,1),others=()=>[...Object.values(BOXES),0x4f8].filter(o=>o!==offset).map(o=>f.heap.bytes(f.shell,o,1)[0]);
+  f.world.isWindowVisible=c=>HIDDEN.has(c.id)?0:1;f.api.procedure('dlg',0x110,0,0);const before=cell[0],untouched=others();f.log.length=0;
   click(f,id,before^1);assert.equal(cell[0],before^1,`on the click: ${id.toString(16)}`);assert.deepEqual(others(),untouched,'no other option byte moves');
-  // Only Weather Effects has a stored option; nothing is saved or closed by a click.
-  assert.deepEqual(f.log,id===0x40b?[['write','Weather Enabled',[before^1],1,3]]:[]);
-  click(f,id,before);assert.equal(cell[0],before,'and back on the next click');
+  // The byte first: the stored option carries the new value. Nothing is saved as a whole and nothing closes.
+  assert.deepEqual(f.log,[['write',STORED[id],[before^1],1,3]],id.toString(16));
+  click(f,id,before);assert.equal(cell[0],before,'and back on the next click');assert.deepEqual(f.log.at(-1),['write',STORED[id],[before],1,3]);
  }
- // A box that is not one of the four keeps the original: stored at IDOK only.
- const f=fixture();f.api.procedure('dlg',0x110,0,0);const sound=f.heap.bytes(f.shell,0x3ec,1)[0];click(f,0x3f8,sound^1);assert.equal(f.heap.bytes(f.shell,0x3ec,1)[0],sound);
- const desktop=f.heap.bytes(f.shell,0x3f3,1)[0];click(f,0x400,desktop^1);assert.equal(f.heap.bytes(f.shell,0x3f3,1)[0],desktop);
+ // A box the port layout hides is not read back by IDOK, so a click (which the page cannot make) applies nothing either.
+ const f=fixture();f.world.isWindowVisible=c=>HIDDEN.has(c.id)?0:1;f.api.procedure('dlg',0x110,0,0);f.log.length=0;
+ for(const id of HIDDEN){const offset=BOXES[id],value=f.heap.bytes(f.shell,offset,1)[0];click(f,id,value^1);assert.equal(f.heap.bytes(f.shell,offset,1)[0],value,id.toString(16));}
+ assert.deepEqual(f.log,[]);
+ // Before the game runs (Shell +2c clear) SaveGlobals writes no active option, so neither does a click; the byte still changes.
+ const early=fixture();early.shell.flag2c=0;early.api.procedure('dlg',0x110,0,0);early.log.length=0;const holes=early.heap.bytes(early.shell,0x3ef,1);click(early,0x3fb,holes[0]^1);
+ assert.deepEqual(early.log,[]);assert.equal(holes[0],early.control(0x3fb).checked);
 });
 test('live apply: a Day-Night radio writes Shell +4fc and the stored option on the click',()=>{
  for(const [id,mode] of [[0x4f8,1],[0x4f9,2],[0x4fa,3],[0x4fb,0]]){
@@ -118,7 +126,7 @@ test('live apply: a Day-Night radio writes Shell +4fc and the stored option on t
   assert.deepEqual([0x4f8,0x4f9,0x4fa,0x4fb].map(r=>f.control(r).checked),[0x4f8,0x4f9,0x4fa,0x4fb].map(r=>Number(r===id)));
  }
 });
-test('live apply: Cancel puts back every changed byte, the mode and the two stored options; an untouched option is not written',()=>{
+test('live apply: Cancel puts back every changed byte, the mode and their stored options; an untouched option is not written',()=>{
  const f=fixture({mode:2});f.api.procedure('dlg',0x110,0,0);
  const opening=Object.fromEntries(Object.values(LIVE_BOXES).map(o=>[o,f.heap.bytes(f.shell,o,1)[0]]));
  for(const [key,offset] of Object.entries(LIVE_BOXES))click(f,Number(key),opening[offset]^1);
@@ -127,11 +135,17 @@ test('live apply: Cancel puts back every changed byte, the mode and the two stor
  f.log.length=0;assert.equal(f.api.procedure('dlg',0x111,2,0),0);
  for(const [offset,value] of Object.entries(opening))assert.equal(f.heap.bytes(f.shell,Number(offset),1)[0],value,Number(offset).toString(16));
  assert.equal(f.shell.field4fc,2);
- assert.deepEqual(f.log,[['write','Weather Enabled',[opening[0x4f8]],1,3],['write','Day-Night Mode',[2,0,0,0],4,3],['close',0]]);
+ // Each byte with its stored option, in Shell order, then the mode; nothing saved as a whole.
+ assert.deepEqual(f.log,[['write','Cover Mouse Hole',[opening[0x3ef]],1,3],['write','Want Banner Help',[opening[0x3f1]],1,3],['write','Want Door Locked',[opening[0x3f2]],1,3],['write','Start in Fullscreen',[opening[0x3f3]],1,3],
+  ['write','Weather Enabled',[opening[0x4f8]],1,3],['write','Day-Night Mode',[2,0,0,0],4,3],['close',0]]);
  // Nothing clicked, or everything clicked back: Cancel writes nothing, as in the original.
  const g=fixture();g.api.procedure('dlg',0x110,0,0);const weather=g.heap.bytes(g.shell,0x4f8,1)[0];click(g,0x40b,weather^1);click(g,0x40b,weather);g.log.length=0;g.api.procedure('dlg',0x111,2,0);assert.deepEqual(g.log,[['close',0]]);
  // A value the game changed while the dialog was open (the pet door locks itself) is left alone unless its box was clicked.
  const h=fixture();h.api.procedure('dlg',0x110,0,0);const door=h.heap.bytes(h.shell,0x3f2,1);door[0]^=1;const moved=door[0];h.api.procedure('dlg',0x111,2,0);assert.equal(door[0],moved);
+ // A clicked box whose byte the game turned back meanwhile: the byte is as it opened, but its stored option holds the
+ // click's value, so Cancel stores the opening value again.
+ const k=fixture();k.api.procedure('dlg',0x110,0,0);const lock=k.heap.bytes(k.shell,0x3f2,1),was=lock[0];click(k,0x404,was^1);lock[0]=was;k.log.length=0;
+ k.api.procedure('dlg',0x111,2,0);assert.deepEqual(k.log,[['write','Want Door Locked',[was],1,3],['close',0]]);assert.equal(lock[0],was);
 });
 test('live apply: IDOK, which the caption X and Escape send for this dialog, keeps the changes and saves; a reopened dialog starts afresh',()=>{
  const f=fixture({mode:2});f.api.procedure('dlg',0x110,0,0);const holes=f.heap.bytes(f.shell,0x3ef,1),before=holes[0];
@@ -195,7 +209,7 @@ test('4b2df0 reaches ErrorMessage 401380 type 6 for rundll32.exe when ShellExecu
  const ok=fixture();ok.world.shellExecuteA=()=>42;assert.equal(createNativeScreenSaverOptions(ok.world).open().next().done,true);
 });
 
-test('native OK and Cancel both return zero; explicit command intent commits only OK browser previews',async()=>{
+test('native IDOK and IDCANCEL both return zero; explicit command intent keeps the browser previews only on IDOK',async()=>{
  const {createBrowserGeneralOptionsExtension}=await import('../../web/petz/browser-general-options-extension.js');
  const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},setAttribute(){},appendChild(child){this.children.push(child);},addEventListener(name,fn){this.listeners[name]=fn;}})};
  for(const commandId of [1,2]){

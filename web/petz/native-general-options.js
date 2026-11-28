@@ -22,14 +22,18 @@ const SHELL_LINK=[1,0x14,2,0,0,0,0,0,0xc0,0,0,0,0,0,0,0x46],SHELL_LINK_A=[0xee,0
 const BOXES=Object.freeze([[0x3fb,0x3ef],[0x3f9,0x3f0],[0x3fd,0x3f1],[0x3f8,0x3ec],[0x401,0x3ed],[0x403,0x3ee],[0x3fa,0x3e4],[0x402,0x3e5],[0x404,0x3f2],[0x400,0x3f3]]);
 // Day-Night radio buttons and the ShlGlobals +4fc mode each one stands for.
 const RADIOS=Object.freeze([[0x4f8,1],[0x4f9,2],[0x4fa,3],[0x4fb,0]]);
-// Port addition: the options the running game reads every time take effect on the click, while
-// the dialog is open: Mouse Holes Closed, Show On-screen Tips, Petz Door Locked, Weather Effects (check box -> Shell
-// byte) and the Day-Night radio buttons (Shell +4fc). The original writes them at IDOK only; its IDOK body is
-// unchanged and writes the same values again. The first click on one remembers the value it replaces in
-// world.nativeGeneralOptionsOpening, and the Cancel button (IDCANCEL) puts the remembered ones back before the
-// original close, with the two stored options ("Weather Enabled", "Day-Night Mode") the clicks wrote. The caption's
-// X and Escape reach this procedure as IDOK (the dialog platform's closeCommand), so they keep the changes.
-const LIVE=Object.freeze([[0x3fb,0x3ef],[0x3fd,0x3f1],[0x404,0x3f2],[0x40b,0x4f8]]);
+// Port addition: every option takes effect on the click, while the dialog is open; the port's layout shows no OK
+// button (browser-general-options-extension.js). The original writes the options at IDOK only. Here a click makes, for
+// its control, the writes IDOK makes for it, in IDOK's order and through the same routines: a check box's Shell byte
+// (BOXES, and Weather Effects at +4f8) and then its stored option, which is "Weather Enabled" for Weather Effects
+// (CDataFile::SetInstData 477ab0, as IDOK writes it) and, for the others, the write SaveGlobals 479ed0 makes for that
+// byte ("Cover Mouse Hole", "Want Banner Help", "Want Door Locked", "Start in Fullscreen", ...:
+// native-application-settings-save.js saveShellOption); a Day-Night radio button's mode at +4fc and then
+// "Day-Night Mode". A box the port layout hides is not applied, as IDOK does not read it back (shown below). The
+// first click on an option remembers the value it replaces in world.nativeGeneralOptionsOpening, and the Cancel button
+// (IDCANCEL) puts every remembered value back, with its stored option, before the original close. The caption's X and
+// Escape reach this procedure as IDOK (the dialog platform's closeCommand), and Enter presses the hidden OK: the
+// original IDOK body runs unchanged, writes the same values again and saves the globals, so they keep the changes.
 // Reset (0x473, 40bbb1): DlgGlobals warning bytes turned back on.
 const WARNINGS=Object.freeze([0x166,0x167,0x16b,0x16c,0x16d,0x16e,0x16f,0x170]);
 export function createNativeGeneralOptions(world){
@@ -85,21 +89,24 @@ export function createNativeGeneralOptions(world){
   });
  }
  const write=(name,offset,size)=>{const source=heap().bytes(shell(),offset,size);if(world.writeNativeShellOption477ab0===undefined)createNativeOptionWriting(world).write(world.global6658d0,name,source,size,3);else call('writeNativeShellOption477ab0',world.global6658d0,name,source,size,3);}; //CDataFile::SetInstData 477ab0
- // Port addition (LIVE above): a clicked box's Shell byte, a clicked radio's mode, and Cancel's way back.
- const opening=()=>world.nativeGeneralOptionsOpening??={bytes:{},mode:null};
+ // Port addition (above): a clicked box's Shell byte and stored option, a clicked radio's mode and stored option, and
+ // Cancel's way back. stored holds the value a click last stored for each byte, so that Cancel also stores the opening
+ // value again when the game turned the byte back by itself meanwhile.
+ const opening=()=>world.nativeGeneralOptionsOpening??={bytes:{},stored:{},mode:null};
+ const keep=offset=>offset===0x4f8?write('Weather Enabled',0x4f8,1):createNativeApplicationSettingsSave(world).saveShellOption(shell(),offset);
  function applyBox(h,id){
-  const offset=LIVE.find(([box])=>box===id)?.[1];if(offset===undefined)return;
-  const cell=byte(shell(),offset);opening().bytes[offset]??=cell[0];cell[0]=call('isDlgButtonChecked',h,id)?1:0;
-  if(offset===0x4f8)write('Weather Enabled',0x4f8,1);
+  const offset=id===0x40b?0x4f8:BOXES.find(([box])=>box===id)?.[1];if(offset===undefined||id!==0x40b&&!shown(h,id))return;
+  const state=opening(),cell=byte(shell(),offset);state.bytes[offset]??=cell[0];cell[0]=call('isDlgButtonChecked',h,id)?1:0;
+  keep(offset);state.stored[offset]=cell[0];
  }
  function applyMode(mode){const cell=int32(shell(),0x4fc);opening().mode??=cell.getInt32(0,true);cell.setInt32(0,mode,true);write('Day-Night Mode',0x4fc,4);}
  function restore(){
-  const {bytes,mode}=opening();
-  for(const [key,value] of Object.entries(bytes)){const offset=Number(key),cell=byte(shell(),offset);if(cell[0]===value)continue;cell[0]=value;if(offset===0x4f8)write('Weather Enabled',0x4f8,1);}
+  const {bytes,stored,mode}=opening();
+  for(const [key,value] of Object.entries(bytes)){const offset=Number(key),cell=byte(shell(),offset);if(cell[0]===value&&stored[offset]===value)continue;cell[0]=value;keep(offset);}
   if(mode!==null){const cell=int32(shell(),0x4fc);if(cell.getInt32(0,true)!==mode){cell.setInt32(0,mode,true);write('Day-Night Mode',0x4fc,4);}}
  }
  function initialize(h,raw,m){
-  world.global659530=0;world.nativeGeneralOptionsOpening={bytes:{},mode:null}; //port addition: nothing changed yet (LIVE above)
+  world.global659530=0;world.nativeGeneralOptionsOpening={bytes:{},stored:{},mode:null}; //port addition: nothing changed yet (above)
   for(const [id,offset] of BOXES)call('checkDlgButton',h,id,byte(shell(),offset)[0]);
   const buffer=m.bytes(raw,0x70,0x200);
   string(0x20ab,buffer,0x200);call('setDlgItemTextA',h,0x527,buffer);
@@ -171,15 +178,15 @@ export function createNativeGeneralOptions(world){
   const id=wp&65535;
   if(id===0x3ff){disableWindowsStartup(h);return 0;}
   if(id===1)return accept(h);
-  if(id===2){restore();close(h,0);return 0;} //port addition: the Cancel button puts back what the clicks changed (LIVE above)
+  if(id===2){restore();close(h,0);return 0;} //port addition: the Cancel button puts back what the clicks changed (above)
   if(id===9){const help=world.invokeNativeIntroHelp40a080;if(help===undefined)createNativeApplicationHelp(world,heap()).run(0);else call('invokeNativeIntroHelp40a080',0);return 0;}
-  if(id===0x3f8){const on=call('isDlgButtonChecked',h,0x3f8);call('enableWindow',item(h,0x401),on);call('enableWindow',item(h,0x403),call('isDlgButtonChecked',h,0x3f8));return 0;}
+  if(id===0x3f8){const on=call('isDlgButtonChecked',h,0x3f8);call('enableWindow',item(h,0x401),on);call('enableWindow',item(h,0x403),call('isDlgButtonChecked',h,0x3f8));applyBox(h,id);return 0;}
   if(id===0x473){byte(ssv(),0x11)[0]=1;for(const offset of WARNINGS)byte(dlg(),offset)[0]=1;return 0;}
   const radio=RADIOS.find(([r])=>r===id);
   if(radio){for(const [r] of RADIOS)call('checkDlgButton',h,r,Number(r===id));applyMode(radio[1]);return 0;}
   // 40bcfb: the demo build's retail-only options.
   if([0x404,0x400,0x3fa,0x3fb,0x3fd].includes(id)){if(!retail())fail('the retail-only option dialog 172 (40bcfb) of the demo build');applyBox(h,id);return 0;}
-  if(id===0x40b)applyBox(h,id);
+  applyBox(h,id); //port addition: Weather Effects and the boxes the original handles nowhere else; any other control is left alone
   return 0;
  }
  function procedure(h,message,wp,lp){

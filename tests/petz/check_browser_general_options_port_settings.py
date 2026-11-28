@@ -1,7 +1,7 @@
 """Integrated General Options settings, live preview/rollback and persistence.
 Real input checks desktop/small layout, FPS/overlay/voice choices, Cancel
-rollback, Escape/titlebar keeping, the neglect choices in Behavior Options
-(moved there from General Options), OK persistence across reload, rate telemetry,
+rollback, Escape/titlebar keeping (the window has no OK button), the neglect choices in
+Behavior Options (moved there from General Options), persistence across reload, rate telemetry,
 website menu visibility and strict shutdown. Each run owns fresh browser storage
 and free-port servers. --runtime main selects main; default selects worker.
 """
@@ -10,7 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
+from tests.petz.check_browser_native_options import start, menu, open_general, close_general, control, DIALOG
 from tests.petz.check_browser_native_goto import press
 from tests.petz.native_application_context import application_worker, native, wait_native
 from tests.petz.check_browser_native_snow_decoration import close_observed
@@ -128,7 +128,7 @@ def run(browser, origin, hidden_origin, runtime):
         assert not extension.get_by_label('Show FPS / TPS overlay', exact=True).is_checked()
         assert extension.get_by_label(FEEDBACK, exact=True).is_checked()
         assert extension.get_by_label('Fast weather', exact=True).count() == 0
-        # Escape and the titlebar X keep a change, as OK does; only the Cancel button puts it back.
+        # Escape and the titlebar X keep a change (the window has no OK button); only the Cancel button puts it back.
         for dismissal, keep in [('escape', False), ('caption', True)]:
             box = extension.get_by_label(FEEDBACK, exact=True)
             if keep: box.check()
@@ -145,7 +145,7 @@ def run(browser, origin, hidden_origin, runtime):
         extension.get_by_label('Presentation FPS', exact=True).select_option('60')
         extension.get_by_label('Show FPS / TPS overlay', exact=True).check()
         extension.get_by_label(FEEDBACK, exact=True).uncheck()
-        control(page, 1).click()
+        close_general(page)
         dialog.wait_for(state='detached', timeout=60000)
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") == '60'
         # The two neglect switches in Behavior Options (Extra Options, below the tabs): a tick applies at once, the Cancel
@@ -196,7 +196,7 @@ def run(browser, origin, hidden_origin, runtime):
         overlay_box.uncheck(); poll("s=>document.querySelector(s)===null", OVERLAY)
         feedback.check(); poll("()=>localStorage.getItem('petz-port.voice-feedback')==='true'")
         extension.get_by_label('Presentation FPS', exact=True).select_option(out['fpsBefore'])
-        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        close_general(page); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         # Behavior Options shows the kept neglect choices; one is cleared there and kept with the titlebar X.
         panel = open_behavior(page)
         assert panel.get_by_label(PUT_AWAY, exact=True).is_checked() and panel.get_by_label(OFFLINE, exact=True).is_checked()

@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,open_general,control,DIALOG,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,menu,open_general,close_general,control,DIALOG,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,BUTTON,travel,SNAPSHOT
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
@@ -75,7 +75,7 @@ def run(browser,origin,runtime,out):
     if predicate(s):return s
     wait(2)
   def day(night):
-   open_general(page);button=control(page,0x4fa if night else 0x4fb);save('options-label',night=night,text=button.inner_text());button.click();control(page,1).click();page.locator(DIALOG).wait_for(state='detached')
+   open_general(page);button=control(page,0x4fa if night else 0x4fb);save('options-label',night=night,text=button.inner_text());button.click();close_general(page);page.locator(DIALOG).wait_for(state='detached')
    return settle(lambda s:s['mode']==(3 if night else 0) and s['night']==night and not s['pending'] and not s['fadeIn'] and not s['fadeOut'],'day/night',600,60)
   def acquire(name):
    if native(page,CASE)['size']!=1:
