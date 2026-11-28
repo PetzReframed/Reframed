@@ -26,7 +26,7 @@ from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAG
 from server.shared.changelog import GAME_ROUTES, game_root
 from server.shared.public_url import with_public_url
 from server.petz.runtime_assets import RuntimeAssets
-from server.shared.server import CHOOSER_STATIC, ODDBALLZ_HELP_PAGE, STATIC, WEB_ROOT, PetzHTTPServer, handler_for
+from server.shared.server import CHOOSER_STATIC, ODDBALLZ_HELP_PAGE, STATIC, WEB_ROOT, PetzHTTPServer, handler_for, listed_file, redirect_location
 
 ROOT = Path(__file__).resolve().parents[2]
 # The pages of Oddballz's book of the Help (web/oddballz/content/help/<name>.md, named by its listed contents.json): one
@@ -208,6 +208,24 @@ class SettingTests(unittest.TestCase):
 
 
 class RouteTableTests(unittest.TestCase):
+    def test_redirect_preserves_query_syntax_and_encodes_text_for_a_header(self):
+        self.assertEqual(redirect_location('/petz/', 'name=Zoë Bell&return=%2Fgames%2F'),
+                         '/petz/?name=Zo%C3%AB%20Bell&return=%2Fgames%2F')
+
+    def test_bundle_lookup_uses_direct_entries_and_refreshes_when_files_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertIsNone(listed_file(root, 'manifest.json'))
+            manifest = root / 'manifest.json'
+            manifest.write_text('{}')
+            self.assertEqual(listed_file(root, 'manifest.json'), manifest.resolve())
+            nested = root / 'source'
+            nested.mkdir()
+            (nested / 'manifest.json').write_text('{}')
+            self.assertIsNone(listed_file(root, 'source/manifest.json'))
+            manifest.unlink()
+            self.assertIsNone(listed_file(root, 'manifest.json'))
+
     def test_every_chooser_and_oddballz_file_has_its_route(self):
         files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
         # Oddballz's dated changelog files are not served one by one: the server combines them at one address

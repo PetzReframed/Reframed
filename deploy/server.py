@@ -26,7 +26,7 @@ from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
 from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, handler_for
+from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, handler_for, redirect_location
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers.
@@ -369,7 +369,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             if babyz_nursery:
                 if path == '/babyz':
                     self.send_response(308)
-                    self.send_header('Location', '/babyz/' + ('?' + parsed.query if parsed.query else ''))
+                    self.send_header('Location', redirect_location('/babyz/', parsed.query))
                     self.send_header('Content-Length', '0')
                     self.end_headers()
                     return

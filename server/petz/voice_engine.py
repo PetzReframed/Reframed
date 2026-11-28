@@ -64,20 +64,21 @@ MODEL_FILES = {
 }
 CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
                  ".wasm": "application/wasm", ".ort": "application/octet-stream", ".bin": "application/octet-stream"}
+MOONSHINE_ROUTES = {f"/voice/{relative}": relative for relative in (
+    *(f"engine/{name}" for name in ENGINE_FILES), *(f"model/{MODEL_NAME}/{name}" for name in MODEL_FILES))}
 
 
 def voice_engine_file(root: Path, path: str) -> tuple[Path, str] | None:
     """Maps a served /voice/engine/ or /voice/model/ path to an allow-listed Moonshine file, or None."""
-    parts = path.split("/")
-    if len(parts) == 4 and parts[:3] == ["", "voice", "engine"] and parts[3] in ENGINE_FILES:
-        target = root / "engine" / parts[3]
-    elif len(parts) == 5 and parts[:4] == ["", "voice", "model", MODEL_NAME] and parts[4] in MODEL_FILES:
-        target = root / "model" / MODEL_NAME / parts[4]
-    else:
+    relative = MOONSHINE_ROUTES.get(path)
+    if relative is None:
+        return None
+    target = (root / relative).resolve()
+    if not target.is_relative_to(root.resolve()):
         return None
     if not all((root / "engine" / name).is_file() for name in MOONSHINE_LICENSE_FILES):
         return None
-    return (target, CONTENT_TYPES[target.suffix]) if target.is_file() else None
+    return (target, CONTENT_TYPES[Path(relative).suffix]) if target.is_file() else None
 
 
 def voice_engine_available(root: Path = VOICE_ROOT) -> bool:
@@ -192,17 +193,23 @@ def kept_files() -> dict[str, tuple[int, str]]:
 def kept_voice_file(root: Path | None, path: str) -> tuple[Path, str] | None:
     """Maps a served /voice/vosk/ or /voice/dictionary/ path to a kept file of root, or None: a listed file of the
     listed size that can be read and is no symlink, with its licence files beside it."""
-    name = path.removeprefix("/voice/")
-    row = kept_files().get(name) if path.startswith(KEPT_ROUTES) else None
-    if root is None or row is None:
+    if root is None or not path.startswith(KEPT_ROUTES):
         return None
+    item = next(((name, row) for name, row in kept_files().items() if path == '/voice/' + name), None)
+    if item is None:
+        return None
+    name, row = item
     licences = ["dictionary/LICENSE"] if name.startswith("dictionary/") else [f"vosk/engine/{licence}" for licence in VOSK_LICENSE_FILES]
     target = root / name
     try:
-        if (target.is_symlink() or not target.is_file() or target.stat().st_size != row[0] or not os.access(target, os.R_OK)
+        if target.is_symlink():
+            return None
+        target = target.resolve()
+        if (not target.is_relative_to(root.resolve()) or not target.is_file()
+                or target.stat().st_size != row[0] or not os.access(target, os.R_OK)
                 or not all((root / licence).is_file() for licence in licences)):
             return None
-    except OSError:
+    except (OSError, RuntimeError):
         return None
     kind = "text/javascript; charset=utf-8" if name.endswith(".mjs") else "application/gzip" if name.endswith(".gz") else "application/octet-stream"
     return target, kind
