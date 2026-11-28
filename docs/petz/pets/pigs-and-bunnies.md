@@ -294,14 +294,17 @@ worker runtime with the installed modules (a pink sow and three pink spotted
 piglets). The emptied
 Nursery is the original's behaviour: when the whole litter is of age the
 restoration puts the mother away and the Nursery's entry puts away the grown
-kittens ([quirks](../original-game/quirks.md#when-a-litter-comes-of-age-the-family-leaves-the-nursery));
-Grow up of the last kit of a litter runs that round trip at once. The check
-asks the cheat service's Make pregnant for a litter of three (`--litter`, default 3) and, with
-a litter of one, expects the empty Nursery and the Growing Up message. It
-passed with three piglets on the worker (173 s) and main (149 s)
-runtimes, and with `--litter 1` on the worker (199 s: neither the piglet nor
-the sow left out, "Sow's offspring have grown up enough to come out all
-alone!").
+kittens ([quirks](../original-game/quirks.md#when-a-litter-comes-of-age-the-family-leaves-the-nursery)).
+Grow up of a kit grows the rest of its litter with it and runs that round
+trip at once. The check asks the cheat service's Make pregnant for a litter of
+three (`--litter`, default 3). Its earlier version, from before Grow up grew a
+litter together, expected the grown kit to stay beside younger ones and, with
+a litter of one, the empty Nursery and the Growing Up message. That version
+passed with three piglets on the worker (173 s) and main (149 s) runtimes,
+and with `--litter 1` on the worker (199 s: neither the piglet nor the sow
+left out, "Sow's offspring have grown up enough to come out all alone!").
+The check now expects the empty Nursery and the Growing Up message for every
+litter size, and has not been run in that form.
 
 *Limits.* A paint ball's direction is compared at the precision the LnZ text
 carries (six significant digits; the load makes it a unit vector again). No
@@ -447,10 +450,12 @@ mother deliver in the Nursery, names the litter, checks every kit is the same
 breed with the stage words Newborn, Infant and Piglet/Baby-Bunny, saves,
 restarts and waits for the mother to restore her litter in the Nursery, and
 grows one kit to its young stage. Make pregnant asks for a litter of `--litter`
-kits (3 by default), so the grown kit stays in the Nursery with the younger
-ones; a litter of one, as natural mating gives one time in four, empties the
-Nursery instead ([quirks](../original-game/quirks.md#when-a-litter-comes-of-age-the-family-leaves-the-nursery)),
-which the check then expects. In one run (worker runtime) a bunny pair
+kits (3 by default). The rest of the litter grows with the kit, so the
+family comes out of age and empties the Nursery
+([quirks](../original-game/quirks.md#when-a-litter-comes-of-age-the-family-leaves-the-nursery)),
+which the check then expects. The runs below are of the check's earlier
+version, in which the grown kit stayed in the Nursery with the younger ones
+and only a litter of one emptied it. In one run (worker runtime) a bunny pair
 courted and conceived naturally after 7,017 updates with the banner "baby
 bunny", the doe delivered four kits in the Nursery (all `Bunnyz\Bunny.bunny`,
 Newborn → Infant → Baby-Bunny), the save kept her four children, and a kit

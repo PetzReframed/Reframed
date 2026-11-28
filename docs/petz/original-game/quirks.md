@@ -296,10 +296,9 @@ fourth new-day launch nobody stays: the mother and the grown kittens go into
 the Case, each saved, and the player is left in an empty Nursery with the
 Growing Up message ("…have grown up enough to come out all alone! Now you can
 select them with the Pick a Pet buttons."). A litter of one comes of age with
-its only kitten. The port keeps this. Cheat Options' Grow up runs the same
-round trip at once when the last of a litter reaches 12
-([game interface](../interface/menus.md#native-page-menus-go-to-and-options)); grown one
-kitten at a time, a larger litter stays in the Nursery until then. Evidence:
+its only kitten. The port keeps this. Cheat Options' Grow up grows a litter
+together and runs the same round trip at once when it takes the litter to 12
+([game interface](../interface/menus.md#native-page-menus-go-to-and-options)). Evidence:
 `tests/petz/test_browser_cheat_grow_up.py` (the bytes above) and
 `tests/petz/check_browser_native_pigs_bunnies.py --litter 1` (a one-piglet litter
 grown up leaves neither the piglet nor the sow out, with the Growing Up

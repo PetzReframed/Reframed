@@ -27,6 +27,10 @@
     {
       "type": "fix",
       "message": "Fixed the game stopping when a pet caught a thrown toy while playing fetch, such as a puppy leaping for a Flying Disk."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed the game stopping at the Growing Up message after Cheat Options' Grow up had grown only part of a litter, and then stopping at every start. Grow up now grows a whole litter together, and a mother saved that way loads again with the young still in her care."
     }
   ]
 }

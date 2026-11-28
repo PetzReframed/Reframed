@@ -12,12 +12,18 @@ export function createNativePetSaveInput(bytes){
   lastCount=Math.min(length,original.length-position);destination.set(original.subarray(position,position+lastCount));position+=lastCount;
   if(lastCount!==length)failed=true;
  }
+ // Port addition: the next bytes, copied without reading them (position, failure and lastCount stay as they are), for
+ // the saved-offspring recovery of native-petz-info-tail-reading.js. Answers how many bytes it copied.
+ function peek(destination,length){
+  if(!(destination instanceof Uint8Array)||!Number.isSafeInteger(length)||length<0||length>destination.length)throw Error('Native saved-pet peek requires a bounded destination.');
+  if(failed)return 0;const count=Math.min(length,original.length-position);destination.set(original.subarray(position,position+count));return count;
+ }
  function get(){lastCount=0;if(failed)return -1;if(position===original.length){failed=true;return -1;}lastCount=1;return original[position++];}
  function getInto(write,delimiter){
   lastCount=0;if(failed)return;
   while(position<original.length&&original[position]!==delimiter){const byte=original[position++];lastCount++;if(!write(byte))failed=true;}
   if(position===original.length)failed=true;
  }
- return Object.freeze({read,get,getInto,setFailed(){failed=true;},get position(){return position;},get failed(){return failed;},get lastCount(){return lastCount;},get length(){return original.length;},copyOriginal:()=>original.slice(),copyRemaining:()=>original.slice(position)});
+ return Object.freeze({read,peek,get,getInto,setFailed(){failed=true;},get position(){return position;},get failed(){return failed;},get lastCount(){return lastCount;},get length(){return original.length;},copyOriginal:()=>original.slice(),copyRemaining:()=>original.slice(position)});
 }
-export const nativePetSaveInputHostServices=Object.freeze({readNativePetSaveStream:(stream,destination,length)=>stream.read(destination,length)});
+export const nativePetSaveInputHostServices=Object.freeze({readNativePetSaveStream:(stream,destination,length)=>stream.read(destination,length),peekNativePetSaveStream:(stream,destination,length)=>stream.peek(destination,length)});

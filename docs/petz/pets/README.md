@@ -104,3 +104,4 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A pig nosing the Enchanted Box stopped the game](bugs/port/a-pig-nosing-the-enchanted-box-stopped-the-game.md) | The action-state dispatcher lacked the boxes' speed and angle. |
 | [A failed dance frame load raised an error instead of failing quietly](bugs/port/failed-dance-frame-load-raised-an-error.md) | The half-built frame node's library went to the XMemory destructor. |
 | [Deleting a newborn its mother carried stopped the game](bugs/port/deleting-a-carried-newborn-stopped-the-game.md) | A pet in its destructor was sent to its breed module. The port now calls the shared routines from the original executable. |
+| [A family file with an empty child slot stopped the start](bugs/port/a-family-file-with-an-empty-child-slot-stopped-the-start.md) | A litter restored in part left fewer saved children than its count, and the reader took the tail for a child. |

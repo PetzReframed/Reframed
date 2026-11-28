@@ -736,16 +736,20 @@ one writes the field the original game uses for that state:
   launch of a new day). The pet's next update sees the new value and rebuilds
   its size (`HandleBiorhythms`, `51e410`, calls `+8f0`, `57da00`).
   A dependent youngster in the Nursery can grow to Infant or to Kitten / Puppy
-  (12), not further. The game makes a dependent of the Juvenile age
+  (12), not further, and the rest of its litter (the children in its mother's
+  slots, `+5bc10`) grows with it to the same value, through the same setter.
+  Natural growth ages a litter together: the launch-day step gives every pet of
+  the registry the same growth, the newborns in a mother's file included, and
+  the restoration below makes a litter independent as a whole. The result names
+  the littermates that grew with it. The game makes a dependent of the Juvenile age
   independent only when its mother's family is restored: when her sprite is
   next made (`4d0e20` sets `+4bd0` to 0) her first update restores her
   children (`4d1270`, the only caller of `4d1590`), and a child of 12 or more
   is detached from her and notice `0x864` brings the Growing Up dialog 186
   (or 187 for a duplicate name) from command `411770`; the game then goes to
   the Nursery, whose entry puts the kitten away and saves it to its own file
-  (`4d0220`). Grow up runs that family round trip at once when the last of the
-  litter reaches 12 (natural growth ages a litter together, so the family
-  comes out once, as on the fourth new-day launch):
+  (`4d0220`). Grow up runs that family round trip at once when it takes the
+  litter to 12 (the family comes out once, as on the fourth new-day launch):
   1. Siblings born in this session still share the GUID that child creation
      (`57eb70`) gave the litter; the next launch would repair that
      (`4d9190`, called by the offspring registration `4d96ac`: the file times
@@ -778,7 +782,7 @@ one writes the field the original game uses for that state:
   as after the fourth new-day launch. The independent kittens have the same
   name, sex, growth, genome, ancestry and character ID as after natural
   growth, and each has its own GUID. When the cheat cannot run the round trip
-  (no pet storage, or no empty Case slot), it only writes the growth and the
+  (no pet storage, or no empty Case slot), it only writes the litter's growth and the
   family is restored when it next comes out: **Save Petz** (the save icon), reload the page
   and take the mother out of the Case, or leave the Nursery with Go To and
   take her out in another room. Once
@@ -1306,3 +1310,4 @@ unchanged, and a press in the game still goes to the game. See
 - [A right-click menu leaves the right button "down"](bugs/original/right-click-menu-leaves-the-button-down.md) (original game): The right button stays recorded as held after a right-click menu.
 - [A Bunny cat or Pig dog stopped the game where its icon is shown](bugs/port/bunny-cat-or-pig-dog-icon-stopped-the-game.md) (port): LoadBitmapA served only the executable's bitmaps.
 - [Page menu clicks were lost while the game held the mouse capture](bugs/port/page-menu-clicks-lost-while-the-game-held-the-capture.md) (port): Clicks on the page's menus went to the window holding the capture.
+- [Growing up part of a litter stopped the game at the Growing Up message](bugs/port/growing-up-part-of-a-litter-stopped-the-game.md) (port): Grow up grew one dependent at a time, and a litter restored with its first kitten still young left the dialog's first portrait at index -1.
