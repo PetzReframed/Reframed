@@ -1,3 +1,4 @@
+import {classicLabel} from './browser-classic-dialog-style.js';
 import {createUiAvailability} from './ui-availability.js';
 import {browserPictureGalleryKeys} from './browser-application-menu-platform.js';
 // The camera's kept choices, shared by both games (Petz 5: the Petz Photo dialog's boxes, browser-photo-format-settings.js;
@@ -73,7 +74,7 @@ export function createBrowserPhotoDialogControls({photoFormat,uiConfiguration={}
   const place=(element,x,y,w,h)=>Object.assign(element.style,{position:'absolute',left:`${units.x(x)}px`,top:`${units.y(y)}px`,width:`${units.x(w)}px`,height:`${units.y(h)}px`,boxSizing:'border-box',pointerEvents:'auto'});
   const check=(name,key,x,y,w,h,change)=>{
    const label=doc.createElement('label'),box=doc.createElement('input'),text=doc.createElement('span');label.dataset.photoControl=name;
-   const caption=i18n.t('photo.'+name).replace('&','');box.type='checkbox';box.setAttribute('aria-label',caption);text.textContent=caption;
+   const caption=classicLabel(i18n.t('photo.'+name));box.type='checkbox';box.setAttribute('aria-label',caption);text.textContent=caption;
    place(label,x,y,w,h);Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px'});
    box.addEventListener('change',()=>{if(policy.allowed(key)&&!box.disabled)change(box.checked);update();});
    label.appendChild(box);label.appendChild(text);node.appendChild(label);controls.push(box);return{box,text};

@@ -68,6 +68,17 @@ class HostedNurseryTests(unittest.TestCase):
                     self.assertEqual(response.headers.get_content_type(), {'css': 'text/css', 'mjs': 'text/javascript'}[extension])
                     self.assertIn('immutable', response.headers['Cache-Control'])
 
+    def test_reads_inline_elements_as_html_and_preserves_script_text(self):
+        body = "export const label = 'A & B';\n"
+        comment = "<!-- <script>Nursery example</script> -->"
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "babyz"
+            write_hosted_nursery(comment + "\n<SCRIPT TYPE='module'>"+body+"</SCRIPT >", output)
+            asset = next((output / "assets").glob("*.mjs"))
+            self.assertEqual(asset.read_bytes(), body.encode())
+            self.assertEqual((output / "index.html").read_text(),
+                             comment + f'\n<script type="module" src="./assets/{asset.name}"></script>')
+
     def test_materializes_assets_and_keeps_audio_slot_references(self):
         page = '''<style>img { display:block }</style>
 <img style="left:10%" src="data:image/png;base64,AQID">

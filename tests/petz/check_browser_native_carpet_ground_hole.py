@@ -36,14 +36,15 @@ def child(a):
  for name in ['check_browser_native_carpet_ground_hole.py', 'native_carpet_ground_hole_source.py', 'native-carpet-ground-hole-fixture.mjs', 'native-carpet-ground-hole-observer.mjs', 'native-carpet-ground-hole-observer.test.mjs', 'test_native_carpet_ground_hole_generated.py']:
   p=HERE/name;(a.out/p.name).write_bytes(p.read_bytes())
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'fps':20})
+ fixtures={URL+name:(HERE/name).read_text(encoding='utf-8').replace("from '../../web/","from '/").encode()
+           for name in ('native-carpet-ground-hole-fixture.mjs','native-carpet-ground-hole-observer.mjs')}
+ fixtures['/tests/petz/native-logical-residency-fixture.mjs']=(HERE/'native-logical-residency-fixture.mjs').read_bytes()
  class Handler(base):
   def log_message(self,*args):pass
   def do_GET(self):
    path=self.path.split('?')[0]
    if path=='/petz/native-sprite-carpet.js':self.send_data(200,served,'text/javascript');return
-   if path in [URL+'native-carpet-ground-hole-fixture.mjs',URL+'native-carpet-ground-hole-observer.mjs']:
-    self.send_data(200,(HERE/path.rsplit('/',1)[1]).read_text(encoding='utf-8').replace("from '../../web/","from '/").encode(),'text/javascript');return
-   if path=='/tests/petz/native-logical-residency-fixture.mjs':self.send_data(200,(ROOT/path[1:]).read_bytes(),'text/javascript');return
+   if path in fixtures:self.send_data(200,fixtures[path],'text/javascript');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();old=soak.ADOPTED
  try:

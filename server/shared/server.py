@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
 import logging
+import os
 import socket
 import threading
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from server.shared.runtime_config import load_runtime_config
 from server.shared.browser_i18n import browser_i18n_module
@@ -2162,6 +2164,38 @@ class RequestError(ValueError):
     """Invalid HTTP query parameters."""
 
 
+def redirect_location(target: str, query: str) -> str | None:
+    single_line = query.replace('\r', '').replace('\n', '')
+    if single_line != query or re.search(r'[\x00-\x1f\x7f]', single_line):
+        return None
+    return target + ('?' + quote(single_line, safe="!$&'()*+,-./:;=?@%[]") if single_line else '')
+
+
+@lru_cache(maxsize=8)
+def _directory_entries(directory: Path, modified_ns: int) -> dict[str, Path]:
+    # Reindex when files are added or removed, including a live development bundle rebuild.
+    return {os.path.normcase(entry.name): entry for entry in directory.iterdir()}
+
+
+def listed_file(directory: Path | None, name: str, *, outside_error: str | None = None) -> Path | None:
+    if directory is None:
+        return None
+    try:
+        root = Path(directory).resolve(strict=True)
+        entry = _directory_entries(root, root.stat().st_mtime_ns).get(os.path.normcase(name))
+        if entry is not None:
+            target = entry.resolve(strict=True)
+            if not target.is_relative_to(root):
+                if outside_error:
+                    raise RequestError(outside_error)
+                return None
+            if target.is_file():
+                return target
+    except (FileNotFoundError, NotADirectoryError, RuntimeError):
+        pass
+    return None
+
+
 def query_value(query: dict[str, list[str]], key: str) -> str | None:
     values = query.get(key)
     if values is None:
@@ -2335,6 +2369,20 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             body = path.read_bytes()
             self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
 
+        def send_page_redirect(self, status: int, target: str) -> None:
+            # urlsplit discards literal CR, LF and TAB before returning its query.
+            query = self.path.partition('#')[0].partition('?')[2]
+            location = redirect_location(target, query)
+            if location is None:
+                self.send_json(400, {'error': 'Invalid redirect query'})
+                return
+            self.send_response(status)
+            if status == 307:
+                self.send_header('Cache-Control', 'no-store')
+            self.send_header('Location', location)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+
         def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)
             if status == 200 and self.command == "GET" and etag is not None:
@@ -2355,7 +2403,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 if origin and (self.command != 'OPTIONS' or status == 204):
                     self.send_header('Access-Control-Allow-Origin', origin)
                     if self.command == 'OPTIONS':
-                        self.send_header('Access-Control-Allow-Methods', self.headers['Access-Control-Request-Method'])
+                        self.send_header('Access-Control-Allow-Methods', self.rehome_cors_route())
                         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
             if content_encoding is not None:
                 self.send_header("Content-Encoding", content_encoding)
@@ -2543,16 +2591,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         def rehome_cors_route(self):
             method = self.headers.get('Access-Control-Request-Method') if self.command == 'OPTIONS' else self.command
             if method == 'GET':
-                return re.fullmatch(r'/api/rehoming/(?:pets|name-rules|pets/[0-9a-f]{24}/preview)', self.path)
+                return 'GET' if re.fullmatch(r'/api/rehoming/(?:pets|name-rules|pets/[0-9a-f]{24}/preview)', self.path) else None
             if method == 'POST':
-                return re.fullmatch(r'/api/rehoming/pets(?:/[0-9a-f]{24}/(?:claim|renew|adopted|release|withdraw))?', self.path)
-            return False
+                return 'POST' if re.fullmatch(r'/api/rehoming/pets(?:/[0-9a-f]{24}/(?:claim|renew|adopted|release|withdraw))?', self.path) else None
+            return None
 
         def rehome_cors_origin(self):
             origins = self.headers.get_all('Origin', [])
-            if (len(origins) == 1 and origins[0] in rehoming.config.allowed_origins and self.rehome_cors_route()
+            if (len(origins) == 1 and self.rehome_cors_route()
                     and 'Authorization' not in self.headers and 'Cookie' not in self.headers):
-                return origins[0]
+                return next((origin for origin in rehoming.config.allowed_origins if origin == origins[0]), None)
 
         def do_OPTIONS(self):
             if not rehoming.config.enabled or not self.rehome_cors_route():
@@ -2620,15 +2668,10 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             if parsed.path == '/' or parsed.path in PETZ_REDIRECTS or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE)):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
                 if parsed.path == '/':
-                    target = GAMES_PAGE if chooser else PETZ_PAGE
-                    self.send_response(307)
-                    self.send_header('Cache-Control', 'no-store')
+                    self.send_page_redirect(307, GAMES_PAGE if chooser else PETZ_PAGE)
                 else:
-                    target = PETZ_PAGE if parsed.path in PETZ_REDIRECTS else parsed.path + '/'
-                    self.send_response(308)
-                self.send_header('Location', target + ('?' + parsed.query if parsed.query else ''))
-                self.send_header('Content-Length', '0')
-                self.end_headers()
+                    target = {GAMES_PAGE[:-1]: GAMES_PAGE, ODDBALLZ_PAGE[:-1]: ODDBALLZ_PAGE}.get(parsed.path, PETZ_PAGE)
+                    self.send_page_redirect(308, target)
                 return
             if (parsed.path in CHOOSER_STATIC or oddballz_file or oddballz_help or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
                 # The game chooser is off: its pages and Oddballz are answered as an address that does not exist.
@@ -2655,8 +2698,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     # The game page has no prototype or workbench mode.
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 elif oddballz_file:
-                    path = Path(oddballz_bundle_root) / oddballz_file.group(1) if oddballz_bundle_root is not None else None
-                    if path is None or not path.is_file():
+                    path = listed_file(oddballz_bundle_root, oddballz_file.group(1))
+                    if path is None:
                         self.send_json(404, {"error": "Not found"})
                         return
                     self.send_file(path, "application/json" if path.suffix == ".json" else "application/octet-stream")
@@ -2670,8 +2713,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     self.send_data(200, path.read_bytes(), "text/markdown; charset=utf-8")
                 elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|jxl))", parsed.path, re.I):
                     # Port addition: pictures of the editable Intro pages (web/content/intro-page-<n>.md).
-                    images = Path(content_images).resolve(); path = (images / image.group(1)).resolve()
-                    if not path.is_relative_to(images) or not path.is_file():
+                    path = listed_file(content_images, image.group(1))
+                    if path is None:
                         self.send_json(404, {"error": "Image not found"})
                         return
                     self.send_data(200, path.read_bytes(), {"png": "image/png", "gif": "image/gif", "jxl": "image/jxl"}.get(image.group(2).lower(), "image/jpeg"))
@@ -2817,10 +2860,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     # <file>?nostore is the same file for a loader that keeps its own verified copy (deploy/server.py answers it no-store).
                     if (parsed.query and (parsed.query != "nostore" or name == "manifest.json")) or not re.fullmatch(r"(?:manifest|[a-f0-9]{64})\.json|[a-f0-9]{64}\.bin", name):
                         raise RequestError("Invalid native application resource name")
-                    path = (application_bundle_root / name).resolve()
-                    if not path.is_relative_to(application_bundle_root.resolve()):
-                        raise RequestError("Native application resource escaped its bundle")
-                    if not path.is_file():
+                    path = listed_file(application_bundle_root, name, outside_error="Native application resource escaped its bundle")
+                    if path is None:
                         raise AssetError("Native application resources are missing; run python -m server.petz.native_application_bundle")
                     self.send_file(path, "application/octet-stream" if name.endswith(".bin") else "application/json")
                 elif parsed.path == "/api/native-help":

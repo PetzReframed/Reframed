@@ -368,10 +368,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             path = parsed.path
             if babyz_nursery:
                 if path == '/babyz':
-                    self.send_response(308)
-                    self.send_header('Location', '/babyz/' + ('?' + parsed.query if parsed.query else ''))
-                    self.send_header('Content-Length', '0')
-                    self.end_headers()
+                    self.send_page_redirect(308, '/babyz/')
                     return
                 if path in babyz_nursery:
                     body, content_type, _ = babyz_nursery[path]

@@ -23,6 +23,16 @@ test('reads, method calls and constructors act on the live page object',()=>{
  assert.deepEqual([...remote([5,6])],[5,6]);assert.ok('add' in r);assert.ok(!('nope' in r));
 });
 
+test('both endpoints accept only registered typed array names',()=>{
+ const {worker,page}=pair();
+ for(const endpoint of [worker,page]){
+  assert.deepEqual(endpoint.decode(endpoint.encode(new Uint16Array([512]))),new Uint16Array([512]));
+  for(const name of ['constructor','toString','UnknownArray']){
+   assert.throws(()=>endpoint.decode({$:'t',c:name,d:''}),/Unsupported remote typed array/);
+  }
+ }
+});
+
 test('writes are ordered and delivered before the next synchronous read',()=>{
  const {remote,worker}=pair(),log=[];
  const target={set a(v){log.push(['a',v]);},get a(){return log.length;},b:0};

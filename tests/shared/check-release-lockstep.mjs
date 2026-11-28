@@ -66,7 +66,7 @@ function createLockstep(){
  }
 }
 
-const hashBytes=bytes=>createHash('sha1').update(bytes).digest('hex').slice(0,16);
+const hashBytes=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function observe(context,tag,m,source,arrive,summary,pair){
  const allocations=[];
  const original=pair.primary.bytes.slice();

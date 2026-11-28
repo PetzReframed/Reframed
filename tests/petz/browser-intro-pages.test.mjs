@@ -51,7 +51,7 @@ test('pages and images load uncached; a missing page is left out; a bad image ke
  assert.deepEqual(Object.keys(pages),['2006']);assert.equal(pages[2006].title,'W');assert.deepEqual([pages[2006].texts,pages[2006].paragraphs,pages[2006].changelog],[[],['A'],null]);
  assert.deepEqual(pages[2006].pictures.map(p=>p&&p.width),[1,null,null,null]);
  assert.equal(warnings.length,4);assert.ok(warnings.some(w=>w.includes('https://example.com/x.png is not an images/')),warnings);assert.ok(warnings.includes('changelog.json: cannot read it, so the Welcome page shows no changelog.'),warnings);
- assert.ok(seen.every(([,cache])=>cache==='no-store'));assert.ok(!seen.some(([url])=>url.includes('example.com')));
+ assert.ok(seen.every(([,cache])=>cache==='no-store'));assert.ok(seen.every(([url])=>Object.hasOwn(files,url)));
  await assert.rejects(loadIntroPages(async()=>({ok:false,status:500})),/Cannot load intro-page-/);
 });
 test('an image may be a JPEG XL file: decoded by the picture module, bare or in the container; a damaged or oversized one keeps the original picture',async()=>{
