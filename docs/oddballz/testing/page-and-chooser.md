@@ -451,3 +451,7 @@ in the production handler with a synthetic versioned release.
 
 Not verified here: a deployment behind the proxy and CDN; a browser other than Edge and the workflow's Chromium; a
 real phone; the pace of the animation on a real display (the playpen check drives the page's clock).
+
+## Recorded hatch and page-input runs
+
+The Alder replay follows a hatchling through emergence, right-button pickup, carry and release. The reflow checks use a stationary hand while the canvas moves and verify that the egg stays held. The Walret container check follows release, visible hatch, pickup and a saved visit with both chooser settings. The record identifies which checks ran locally and which ran in a hosted job. [Recorded runs](https://github.com/PetzReframed/Reframed/blob/db7251a7ccc4f9acec5b5dd025ba5185dff0386b/docs/project/implementation-status.md#recorded-verification-runs)

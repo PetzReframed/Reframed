@@ -6,7 +6,7 @@ Pig drawing diagnostics, motion capture and worker buffers, the GPU drawing opti
 
 ## Pig performance diagnostics
 
-A severe slowdown was reported with a sow and her litter out ([reported bugs](../../project/reported-bugs.md)). It has
+A severe slowdown was reported with a sow and her litter out ([reported bugs](https://github.com/PetzReframed/Reframed/issues/20)). It has
 not been reproduced at that severity and is not resolved. This section states what the measurements established,
 which changes came out of them, which candidates were rejected, and what remains unmeasured.
 
@@ -435,7 +435,7 @@ A census of the original Pig drawing (worker runtime)
 counted 1,578,069 edge visits over 100 updates and four Pig actors. Horizontal
 edges accounted for 131,706 visits (8.35%) across 26,989 edges. It holds
 aggregate counts, not replayable coordinates. The runtime files are unchanged,
-and the [pig slowdown](../../project/reported-bugs.md) remains open. This endpoint shortcut should not be tried
+and the [pig slowdown](https://github.com/PetzReframed/Reframed/issues/20) remains open. This endpoint shortcut should not be tried
 again without materially different evidence.
 
 A variant that coalesces visits of the same row also fails a

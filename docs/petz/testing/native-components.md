@@ -698,3 +698,7 @@ the pig's and the bunny's two paths. The lists that read the table are covered b
 `tests/petz/native-content-switch.test.mjs`, `tests/petz/native-pigs-bunnies.test.mjs` and the served-module walk
 `tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served`. No local run of these is
 recorded for the change that introduced the table.
+
+## Application and native runtime observations
+
+The application checks cover specific installation modes, scenes and rosters. For example, startup with all 32 breeds completed 20 offline updates, while the original Alley Cat completed 200 native simulation ticks after networking was disabled. The detailed record identifies the runtime, number of updates, resource owners and cleanup assertions for each observation. [Application observations](https://github.com/PetzReframed/Reframed/blob/db7251a7ccc4f9acec5b5dd025ba5185dff0386b/docs/project/implementation-status.md#application) · [Native runtime coverage](https://github.com/PetzReframed/Reframed/blob/db7251a7ccc4f9acec5b5dd025ba5185dff0386b/docs/project/implementation-status.md#native-runtime-coverage)

@@ -8,7 +8,7 @@ These guides cover playing, hosting, and developing Reframed. The game notes cov
 - For questions about an animal, toy, or room, browse the [Petz 5](petz/README.md) or [Oddballz](oddballz/README.md) notes.
 - For saves, pictures, and other features the games share, see the [interface guides](interface/README.md).
 - If you're investigating an original Petz behavior, check the [known quirks](petz/original-game/quirks.md) and [original-game bugs](petz/original-game/README.md#bugs-of-the-original-game).
-- If you're contributing, read the [architecture overview](project/architecture.md), [implementation status](project/implementation-status.md), and [testing guide](testing/README.md). The [completion plan](project/completion-plan.md) tracks outstanding work.
+- Contributors can start with the [architecture overview](project/architecture.md), [testing guide](testing/README.md), and [roadmap](https://github.com/orgs/PetzReframed/projects/1).
 
 Commands in these guides run from the root of the repository.
 
@@ -74,6 +74,7 @@ Commands in these guides run from the root of the repository.
 - [The Mouse](petz/world/mouse.md)
 - [The playscene Editor and custom playscenes](petz/world/playscene-editor.md)
 - [Room contents and spawn inventory](petz/world/room-contents.md)
+- [Extended rooms](petz/world/extended-rooms.md)
 - [Rooms in general](petz/world/rooms.md)
 - [The Salon and the clothes closet](petz/world/salon-and-clothes-closet.md)
 - [Scene travel (Go To)](petz/world/scene-travel.md)
@@ -95,6 +96,7 @@ Commands in these guides run from the root of the repository.
 
 #### [Interface](petz/interface/README.md)
 
+- [Browser storage design](petz/interface/browser-storage-design.md)
 - [Browser pet storage](petz/interface/file-storage.md)
 - [The Help menu and Petz Profile](petz/interface/help-and-profile.md)
 - [Menus and the pointer](petz/interface/menus.md)
@@ -219,17 +221,20 @@ Commands in these guides run from the root of the repository.
 - [Localization checks](testing/localization.md)
 - [Picture and converted format checks](testing/pictures-and-converted-formats.md)
 
+### Babyz
+
+- [Playing and testing the Nursery](babyz/README.md)
+- [Nursery furnishings and interactions](babyz/nursery.md)
+- [Poses and saves](babyz/poses-and-saves.md)
+
 ### Project-wide
 
 #### [Project](project/README.md)
 
 - [Reframed](project/project-overview.md)
 - [Architecture and deployment](project/architecture.md)
-- [Implementation status](project/implementation-status.md)
-- [Game completion plan](project/completion-plan.md)
-- [Babyz integration plan](project/babyz.md)
-- [Reported bugs to fix](project/reported-bugs.md)
-- [Browser-owned pets and breed packages](project/browser-storage-plan.md)
+- [Development roadmap](https://github.com/orgs/PetzReframed/projects/1)
+- [Bugs and feature requests](https://github.com/PetzReframed/Reframed/issues)
 
 #### [Set-up and deployment](setup/README.md)
 

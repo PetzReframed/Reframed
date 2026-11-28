@@ -2,7 +2,7 @@
 
 This folder documents Reframed, which rebuilds classic virtual pet games for the browser: Petz 5 and Oddballz so far.
 The implementation is in the rest of this repository; mod catalog tooling is in the sibling `Petz5Reframed-Mods`.
-Read `README.md`, `project/implementation-status.md` and `project/completion-plan.md` before changing project status.
+Track planned work in [GitHub Projects](https://github.com/orgs/PetzReframed/projects/1) and bug investigations in [GitHub Issues](https://github.com/PetzReframed/Reframed/issues).
 The rules of the repository's root `AGENTS.md` for a public repository and against machine paths apply to every line
 here.
 
@@ -18,11 +18,12 @@ here.
 | `petz/performance/` | Petz 5: cost of an update, of drawing and of start-up; presentation; memory. |
 | `petz/original-game/` | Quirks of the original Petz 5 that the port keeps, the PetzA review, and an index of every Petz 5 original-game bug page. |
 | `petz/testing/` | What is verified in each Petz 5 area. |
+| `babyz/` | The Nursery, character poses and saved babies. |
 | `oddballz/` | The second game; `oddballz/testing/` for what is verified about it. |
 | `interface/` | Shared by both games: the page and its windows, the game chooser, Local Files, backup and restore, the Picture Gallery, the Music Box Jukebox. |
 | `formats/` | Shared by both games: the asset tree, converted forms, JPEG XL pictures, the localization catalog. |
 | `testing/` | How testing is organised (`README.md`), the test environment, and the checks of what both games share. |
-| `project/` | Overview, architecture, implementation status, completion plan (remaining work), reported bugs, plans. |
+| `project/` | Project overview, compatibility targets and architecture. |
 | `setup/` | Running locally, environment names, deployment settings, Docker, CI, browser dependencies. |
 | `research/` | Outside research as attributed written findings with verification limits. |
 | `data/` | The project's own native analysis inventories. |
@@ -41,8 +42,7 @@ here.
   ends with a `## Bugs` section that links its bug pages; the category's `README.md` lists them under a Bugs heading,
   and this folder's `README.md` links each category's Bugs heading instead of every bug page. Testing, research and
   data folders have no bug folders: a testing page describes the check and links the bug page of what it checks.
-- A report whose cause is not known yet stays in `project/reported-bugs.md`. Once its cause is known it becomes a bug
-  page in its category, and the report is removed.
+- Track reproduction and verification on the issue. Document a confirmed defect and its fix on the relevant subject page.
 - Links are relative and must resolve, anchors included. A page links the code by its path from the page
   (`../../web/petz/app.js` from a page in `petz/world/`), not by a GitHub address, so the wiki build checks it. Text
   files use LF line endings.
@@ -67,7 +67,7 @@ here.
   the port's fix or the reason the original behaviour is kept. A port bug page gives the failure, its cause, the fix
   and the check that verified it. A knowledge page describes the behaviour as the game means it and links its bug
   pages; it does not narrate defects.
-- Preserve the full project scope when updating the completion plan. Refer to the implementation and its evidence;
+- Keep acceptance criteria and outstanding work on their roadmap issues. Refer to the implementation and its evidence;
   do not restate intended work as done.
 - Keep outside research as attributed written findings with verification limits. Do not add imported spreadsheets,
   their TSV exports or outside reference pictures. `data/` holds native analysis only and must not embed imported

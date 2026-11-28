@@ -1,8 +1,8 @@
 # AGENTS.md
 
 Project documentation lives in `docs/`.
-Read its `README.md`, `project/implementation-status.md` and
-`project/completion-plan.md` for project context; its `AGENTS.md` says where
+Read its `README.md` and `project/README.md` for project context and the GitHub roadmap.
+Its `AGENTS.md` says where
 each kind of page goes. A comment names a docs page by its path in that
 folder (`oddballz/several-creatures-out.md`, `petz/pets/bugs/port/<bug>.md`).
 Update documentation there. A bug gets its own page in its category's

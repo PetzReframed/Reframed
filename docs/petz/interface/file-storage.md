@@ -1204,18 +1204,16 @@ Tests: `tests/petz/custom-breed-file.test.mjs`, `tests/petz/native-pet-palettes.
 `tests/petz/check_browser_custom_breeds.py --runtime main|worker`
 ([what they cover](../testing/adoption-and-pet-files.md#players-breed-files)).
 
-## Not yet on the game page
+## Managing stored files
 
-The page has no general storage manager for listing or downloading single
-stored pets, deleting single stored pets, showing storage usage
-or requesting persistent storage. Stored photos and frame pictures are listed,
+File > Local Files lists individual pets and lets players download or delete them. Stored photos and frame pictures are listed,
 viewed, downloaded and deleted in
 [File > Picture Gallery...](../../interface/picture-gallery.md). Stored playscenes are listed, downloaded,
 renamed and deleted in [File > Local Files...](../../interface/local-files.md#file--local-files), and
 can be deleted in the Editor as described above. The backup includes the stored photos
 and frame pictures, uploaded files, local files (the player's breed and palette files
 among them), game settings, room contents and Case toys. **Debug > Reset game** does not clear playscenes. See
-the [storage plan](../../project/browser-storage-plan.md) for the remaining work.
+[issue #46](https://github.com/PetzReframed/Reframed/issues/46) for browser storage usage and recovery.
 
 ## Verification
 

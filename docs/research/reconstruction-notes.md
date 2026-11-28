@@ -3,7 +3,7 @@
 [Documentation](../README.md) | [Research](README.md)
 
 This page records detailed reconstruction evidence and component implementation contracts.
-The current delivery order and completion criteria are in the [completion plan](../project/completion-plan.md).
+The current delivery order and completion criteria are in the [roadmap](https://github.com/orgs/PetzReframed/projects/1).
 Component evidence and test results below do not establish complete game integration.
 
 ## Research documentation
@@ -22,7 +22,7 @@ from the implementation evidence below:
 - [Native behavior-trait values](../petz/pets/behavior-traits.md): verified name-table
   ordering, saved 23-byte behavior snapshots, native modifier decay,
   source/local trait-read timing, range mapping and read-only research probes.
-- [Browser-owned custom-file storage plan](../project/browser-storage-plan.md):
+- [Browser storage design](../petz/interface/browser-storage-design.md):
   staged website deployment with local pet/breed storage, dependency resolution,
   backups and client parsing, without persistent custom files on the server.
 - [Native sprite inventory](../petz/world/sprites.md): 553 `Sprite_` classes across the
@@ -67,7 +67,7 @@ verified. A reference being useful does not mean its features work in this port.
 
 | Page | Contents |
 |---|---|
-| [Browser-owned custom-file storage plan](../project/browser-storage-plan.md) | Implemented IndexedDB pet storage for the game and a file library with ZIP backup/restore module; remaining in-game backup and storage controls, per-pet records, worker parsing and gameplay-state backups, with a final static-hosting contract without custom-data uploads. |
+| [Browser storage design](../petz/interface/browser-storage-design.md) | IndexedDB storage, individual pet records, game backups and the boundary between local files and hosted assets. |
 | [Source catalog](references.md) | External repositories, related format research, developer interview, palette resources, revision links and version/reuse caveats. |
 | [Anatomy and visual research notes](visual-notes.md) | Selected anatomy, palette, texture and interview observations, native cross-checks and open questions; no imported image copies. |
 | [Community research findings](spreadsheets.md) | Useful observations from anatomy and behavior references, with source links and native cross-checks; no spreadsheet or cell-export copies. |
@@ -122,7 +122,7 @@ verified. A reference being useful does not mean its features work in this port.
 - Keep all reconstructed game menu popups and dialogs inside the game context,
   rather than reproduce the original detached windows. Use contained in-game
   overlays with bounded positioning/scrolling and appropriate keyboard focus.
-  This is an intentional UI adaptation; see [contained game UI](../project/completion-plan.md#contained-game-ui).
+  This is an intentional UI adaptation; see [the game window](../interface/page-and-windows.md).
 - Keep imported assets under the project so deployment does not depend on the
   original installation paths.
 - The installed game and installer disk were supplied as read-only research

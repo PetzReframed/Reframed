@@ -1343,3 +1343,22 @@ metadata and unchanged opt-out rendering.
 ## Bugs
 
 - [A saved age or fatness outside 0 to 100 shapes the pet without a limit](bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md) (original game): An edited age or fatness outside 0 to 100 shapes the pet without a limit.
+
+## Research inspector rendering
+
+The `/pets`, `/scripts` and `/textures` inspectors use their own renderer
+(`web/petz/renderer.js`), separate from the native runtime. The coat inspector
+exposes additional opt-in anatomy and texture paths.
+
+Inspector breed rendering is approximate. Added ear/body geometry uses fixed XYZ
+attachments rather than recovered animated local axes. Full textures, fuzz,
+paintballs, proportions, Project Ball behavior, random LnZ variation, outline
+rules and original drawing order are not integrated into that renderer.
+Some breeds therefore differ substantially from the original game.
+
+Nonzero add groups remain hidden because their activation behavior is unresolved.
+Optional size-reference offsets use static base-ball sizes. Negative size markers,
+including the Dogz tongue marker, remain zero-sized. The optional Linez draw-after
+flag is interpreted; the ninth-field outline mode requires the native surface
+preview. Other extra fields remain uninterpreted. Model responses expose these
+limitations to the inspector.

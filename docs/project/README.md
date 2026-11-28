@@ -2,14 +2,6 @@
 
 [Documentation](../README.md)
 
-Reframed’s project plans describe the compatibility targets for each game, the features that run and the work that remains.
+The [project overview](project-overview.md) describes the games and their compatibility targets. [Architecture and deployment](architecture.md) explains what runs on the player's device and what the server provides.
 
-| Page | Contents |
-| --- | --- |
-| [Reframed](project-overview.md) | The games Reframed supports, their compatibility targets and how the project is organised. |
-| [Architecture and deployment](architecture.md) | Code responsibilities, original resource formats and deployment boundaries. |
-| [Implementation status](implementation-status.md) | Features that run in each game and the limits of their test coverage. |
-| [Game completion plan](completion-plan.md) | Petz 5's full-game scope, remaining systems, integration order, permitted quality-of-life changes and completion criteria. |
-| [Babyz integration plan](babyz.md) | Third-game milestones, reference assets, save compatibility and deployment gates. |
-| [Reported bugs to fix](reported-bugs.md) | Open port failures and original-game reports, with evidence and remaining checks. |
-| [Browser-owned pets and breed packages](browser-storage-plan.md) | Proposed browser storage, migration and client-side parsing for pet and breed files. |
+See the [Reframed roadmap](https://github.com/orgs/PetzReframed/projects/1) for planned work across the games. Report a problem or follow an investigation in [GitHub Issues](https://github.com/PetzReframed/Reframed/issues). Confirmed fixes for bugs in the original Petz 5 have their own [reference index](../petz/original-game/README.md#bugs-of-the-original-game).
