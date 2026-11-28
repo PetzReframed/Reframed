@@ -156,7 +156,7 @@ function photoFixture(messages={},options={}){
 }
 
 test('Photo native labels retain English fallback, hidden controls, native bytes and command IDs',async()=>{
- const plain=photoFixture();assert.equal(plain.dialog.getAttribute('aria-label'),'Petz Photo');for(const[id,title]of photoControls.slice(0,4))assert.equal(plain.node(id).textContent,id===1053?'Take Next Petz Photo':title.replace('&','') /*port change: Take Other Petz Photo is shown as Take Next Petz Photo*/);plain.api.hostServices.destroyWindow(plain.hwnd);
+ const plain=photoFixture();assert.equal(plain.dialog.getAttribute('aria-label'),'Petz Photo');for(const [id,label] of [[1052,'Take Another Photo'],[1053,'Take Next Petz Photo'],[1054,'Take Both Petz Photo'],[1267,'Postcards']])assert.equal(plain.node(id).textContent,label);plain.api.hostServices.destroyWindow(plain.hwnd);
  const messages={'native.main.dialog.135.title':'Camera <literal>','native.main.dialog.135.control.1052':'&Again <literal>','native.main.dialog.135.control.1053':'Other translated','native.main.dialog.135.control.1054':'Both translated','native.main.dialog.135.control.1267':'Cards && more'},f=photoFixture(messages);
  assert.equal(f.dialog.getAttribute('aria-label'),'Camera <literal>');assert.equal(f.node(1052).textContent,'Again <literal>');assert.equal(f.node(1267).textContent,'Cards & more');
  for(const id of[1,2,1051])assert.equal(f.node(id).style.display,'none','hidden native action stays hidden');

@@ -21,9 +21,9 @@ const MARK='$';
 export const REMOTE_ATTACH=Symbol('remote attach');
 function encodeNumber(v){return Number.isNaN(v)?{[MARK]:'n',v:'NaN'}:v===Infinity?{[MARK]:'n',v:'Infinity'}:v===-Infinity?{[MARK]:'n',v:'-Infinity'}:Object.is(v,-0)?{[MARK]:'n',v:'-0'}:v;}
 function decodeNumber(v){return v==='NaN'?NaN:v==='Infinity'?Infinity:v==='-Infinity'?-Infinity:-0;}
-const typedArrays={Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array};
+const typedArrays=new Map([Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array].map(type=>[type.name,type]));
 function encodeTyped(value){const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);let text='';for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return {[MARK]:'t',c:value.constructor.name,d:btoa(text)};}
-function decodeTyped(value){const type=typedArrays[value.c];if(!type)throw TypeError(`Unsupported remote typed array ${value.c}.`);const text=atob(value.d),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return new type(bytes.buffer);}
+function decodeTyped(value){const type=typedArrays.get(value.c);if(!type)throw TypeError(`Unsupported remote typed array ${value.c}.`);const text=atob(value.d),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return new type(bytes.buffer);}
 const plain=value=>{const p=Object.getPrototypeOf(value);return p===Object.prototype||p===null;};
 // A page array marked here crosses to the worker by copy (each item encoded)
 // instead of by handle, so one call can return several page objects.
@@ -54,7 +54,7 @@ export function createBrowserRemoteWorkerObjects({call,post=null,release=null,ca
   const handle=handleOf.get(value);if(handle!==undefined){value[REMOTE_ATTACH]?.();return {[MARK]:'h',i:handle};}
   // A function keeps its id; a released one is held again when sent again.
   if(typeof value==='function'){let id=functionIds.get(value);if(id===undefined){id=nextFunction++;functionIds.set(value,id);}functions.set(id,value);functionsSent.set(id,(functionsSent.get(id)??0)+1);return {[MARK]:'w',i:id};}
-  if(ArrayBuffer.isView(value)&&typedArrays[value.constructor.name]===value.constructor)return encodeTyped(value);
+  if(ArrayBuffer.isView(value)&&typedArrays.get(value.constructor.name)===value.constructor)return encodeTyped(value);
   if(Array.isArray(value))return value.map(encode);
   if(typeof value==='object'&&plain(value)){const out={};for(const [k,v] of Object.entries(value))out[k]=encode(v);return {[MARK]:'o',v:out};}
   throw TypeError(`Value cannot cross to the page: ${Object.prototype.toString.call(value)}.`);
@@ -164,7 +164,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
   if(typeof value==='number')return encodeNumber(value);
   if(typeof value==='bigint')throw TypeError('BigInt cannot cross to the worker.');
   if(value.__workerFunction!==undefined)return {[MARK]:'w',i:value.__workerFunction};
-  if(ArrayBuffer.isView(value)&&typedArrays[value.constructor.name]===value.constructor)return encodeTyped(value);
+  if(ArrayBuffer.isView(value)&&typedArrays.get(value.constructor.name)===value.constructor)return encodeTyped(value);
   if(copies.has(value))return value.map(encode);
   if(typeof DOMRectReadOnly==='function'&&value instanceof DOMRectReadOnly){const {x,y,width,height,top,right,bottom,left}=value;return {[MARK]:'o',v:{x,y,width,height,top,right,bottom,left}};}
   const info={[MARK]:'h',i:register(value)};sent.set(info.i,(sent.get(info.i)??0)+1);
