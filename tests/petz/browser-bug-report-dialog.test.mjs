@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createBrowserBugReportDialog,browserBugReportSize} from '../../web/petz/browser-bug-report-dialog.js';
 import {createBrowserCrashAttachments} from '../../web/petz/browser-crash-attachments.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createBrowserReportServer} from '../../web/petz/browser-report-server.js';
+import {createBrowserReportSetting,REPORTS_KEY} from '../../web/shared/browser-online-options.js';
 const events=()=>{const map=new Map();return{map,addEventListener(type,fn,options){if(!map.has(type))map.set(type,[]);map.get(type).push({fn,options});},removeEventListener(type,fn){const rows=map.get(type)??[],i=rows.findIndex(row=>row.fn===fn);if(i>=0)rows.splice(i,1);},fire(type,event={}){const e={type,target:this,defaultPrevented:false,stopped:false,preventDefault(){this.defaultPrevented=true;},stopPropagation(){this.stopped=true;},...event};for(const {fn}of [...(map.get(type)??[])])fn(e);return e;},listening(type){return (map.get(type)??[]).length;}};};
 function dom({width=1200,height=900,visual=null}={}){
  const view={...events(),innerWidth:width,innerHeight:height,visualViewport:visual,CSSStyleSheet:class{replaceSync(text){this.text=text;}},navigator:{clipboard:{written:[],async writeText(text){this.written.push(text);}}},AbortController,fetch:()=>assert.fail('nothing is sent without Send')};
@@ -47,6 +49,7 @@ test('with uploads off: the three answers, Copy and Download, no Send or attachm
  const anchor=doc.createElement('button');doc.body.append(anchor);anchor.focus();const s=api.open(context());
  assert.equal(s.dialog.open,true);assert.equal(s.dialog.className,'petz-crash-dialog petz-bug-dialog nd-window nd-frame3');assert.equal(s.dialog.attributes['aria-label'],'bugReport.title');assert.equal(doc.activeElement,s.happened);assert.ok(doc.body.children.includes(s.dialog));
  assert.equal(s.caption.className,'nd-caption nd-has-close');assert.equal(s.closer.className,'nd-close');
+ assert.equal(all(s.dialog).find(n=>n.tag==='p')?.textContent,'bugReport.intro','the introduction comes first, above "What happened?"');
  assert.deepEqual(all(s.dialog).filter(n=>n.tag==='textarea').map(n=>n.dataset.bugAnswer??'report'),['happened','expected','steps','report']);
  assert.deepEqual([s.happened.maxLength,s.expected.maxLength,s.steps.maxLength],[2000,1000,2000]);assert.equal(s.happened.required,true);assert.equal(s.happened.attributes['aria-required'],'true');assert.equal(s.text.readOnly,true);
  assert.equal(s.send.hidden,true);assert.equal(all(s.dialog).filter(n=>n.tag==='input').length,0);assert.equal(s.note.textContent,'bugReport.uploadsOff');
@@ -94,6 +97,35 @@ test('unticked attachments send the report alone; a saved game ZIP that cannot b
  s.happened.value='Sound stopped';await click(s.send);assert.deepEqual(Object.keys(posts[0]),['code','report']);assert.equal(s.choices.savedData.disabled,true);
  const none=createBrowserBugReportDialog({document:dom(),i18n,configuration:{...UPLOADS,screenshotEnabled:false},attachments:files({available:false})}).open(context());assert.equal(none.choices.screenshot,undefined);
  const unavailable=createBrowserBugReportDialog({document:dom(),i18n,configuration:UPLOADS,attachments:files({available:false})}).open(context());assert.equal(unavailable.choices.screenshot,undefined,'no picture row without a picture');
+});
+
+// The page's report server (web/petz/browser-report-server.js) is asked as the dialog opens. Another server answers
+// later: the note says it is being asked, then the boxes, the note and Send come with its settings, and its fetch sends.
+test('with another report server, the boxes, the note and Send wait for its answer, and the report goes to it',async()=>{
+ const doc=dom(),posts=[],attachments=files(),answers=[],area={getBoundingClientRect:()=>({left:0,top:0,right:1024,bottom:742})};
+ const reports={lookup(take,say){say('asking');answers.push((configuration,said='')=>{take({configuration,fetch:async(url,options)=>{posts.push({url,body:JSON.parse(options.body)});return{status:201,json:async()=>({id:receipt(options.body)})};}});say(said);});}};
+ const made=[],api=createBrowserBugReportDialog({document:doc,i18n,reports,area,attachments:settings=>{made.push(settings);return attachments;},fetch:()=>assert.fail('not the page\'s own fetch'),setTimeout:()=>1,clearTimeout:()=>{}});
+ const s=api.open(context());
+ assert.equal(s.note.textContent,'asking');assert.equal(s.send.hidden,true);assert.equal(all(s.dialog).filter(n=>n.tag==='input').length,0);assert.deepEqual([made,attachments.calls],[[],[]]);
+ answers.shift()(UPLOADS);
+ assert.deepEqual(made,[UPLOADS],'an owner made for that server\'s settings');assert.deepEqual(attachments.calls.slice(0,2),[['capture',area],['preview',160,120]]);
+ assert.equal(s.note.textContent,'bugReport.sendNote');assert.equal(s.send.hidden,false);assert.equal(s.choices.screenshot.checked,false);assert.equal(s.choices.savedData.checked,false);
+ await tick();attachments.release();await tick();
+ s.happened.value='It froze';s.happened.fire('input');s.choices.screenshot.checked=true;await click(s.send);
+ assert.equal(posts.length,1);assert.equal(posts[0].url,'/api/crash-reports');assert.deepEqual(posts[0].body.attachments,{screenshot:PNG});assert.equal(posts[0].body.report,s.text.value);
+ await click(s.closer);assert.deepEqual(attachments.calls.at(-1),['dispose']);
+ // A server that cannot be reached or takes no reports: no boxes and no Send, and the note says so.
+ const other=api.open(context());answers.shift()(null,'not there');
+ assert.equal(other.note.textContent,'not there');assert.equal(other.send.hidden,true);assert.equal(all(other.dialog).filter(n=>n.tag==='input').length,0);
+ // A dialog closed before the answer takes nothing from it.
+ api.close();const late=answers.length;api.open(context());api.close();answers.at(-1)(UPLOADS);assert.equal(answers.length,late+1);assert.equal(made.length,2);
+});
+
+test('switched off in Online Options, the note says so and there is no Send and no box',async()=>{
+ const reports=createBrowserReportServer({setting:createBrowserReportSetting({storage:{getItem:key=>key===REPORTS_KEY?'false':null}}),configuration:UPLOADS,fetch:()=>assert.fail('nothing is sent'),t});
+ const doc=dom(),downloads=[],s=createBrowserBugReportDialog({document:doc,i18n,reports,attachments:files(),download:file=>downloads.push(file)}).open(context());
+ assert.equal(s.note.textContent,'bugReport.reportsOff');assert.equal(s.send.hidden,true);assert.equal(all(s.dialog).filter(n=>n.tag==='input').length,0);
+ s.happened.value='Stuck';s.happened.fire('input');await click(s.send);await click(s.download);assert.equal(downloads.length,1,'Download still works');
 });
 
 // A saved game ZIP that could not be made although its box is ticked: nothing is sent, and the status line says why in

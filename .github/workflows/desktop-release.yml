@@ -211,6 +211,7 @@ jobs:
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_update_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_reports_
           fi
       - name: Install the Windows WebView test driver
         if: runner.os == 'Windows' && matrix.game == 'petz'

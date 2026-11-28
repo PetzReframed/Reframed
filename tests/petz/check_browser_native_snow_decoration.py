@@ -168,7 +168,7 @@ def run(browser, origin, runtime, out, served, mode=2):
                 if current['held']:return current,(x,y)
                 page.mouse.up();wait(2)
             raise AssertionError({'pickupIncomplete':row,'state':state()})
-        page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));ready()
+        page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));ready()
         assert ('worker' if application_worker(page) else 'main')==runtime
         enter();before=state();save('initial',state=before)
         chosen=[next(r for r in before['toys'] if r['kind']=='coal'),

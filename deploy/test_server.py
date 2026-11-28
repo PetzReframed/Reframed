@@ -79,7 +79,7 @@ class DeploymentTests(unittest.TestCase):
                      '/petz/browser-voice-recognizer-worker.js', '/content/about.md', '/content/help/welcome.md', '/content/help/contents.json',
                      '/content/images/intro.png', '/content/images/petz5-reframed-logo.jxl', '/content/images/Logo.2.JXL', '/voice/vosk/model.tar.gz',
                      '/api/native-application/manifest.json', '/api/rehoming/pets', '/api/rehoming/pets/' + 'a1' * 12 + '/preview',
-                     '/api/rehoming/name-rules'):
+                     '/api/rehoming/name-rules', '/api/crash-reports'):
             self.assertTrue(allowed_get(path), path)
         for path in ('/.env', '/LICENSE', '/petz/index.html', '/api/pet-samples', '/api/catalog', '/api/frames/cat-test',
                      '/api/individual-preview/cat-test', '/api/scenes/test', '/tests/petz/native-application-persistence-fixture.js',
@@ -138,7 +138,10 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(status,201,answer);self.assertIn('-RF-1234ABCD-',answer['id'])
                 for path in ('/api/bug-reports','/api/crash-reports/bug'):
                     self.assertEqual(post(path,{'code':code,'report':report}),(404,{'error':'Not found'}),path)
-                self.assertFalse(allowed_get('/api/crash-reports'))
+                # A game that sends its reports here from elsewhere (the desktop game, a page of another origin) reads the settings first.
+                with urlopen(url+'/api/crash-reports',timeout=5) as answer:
+                    settings=json.load(answer);self.assertEqual((answer.status,answer.headers['Cache-Control']),(200,'no-store'))
+                self.assertEqual((settings['enabled'],settings['screenshotEnabled'],settings['savedDataEnabled']),(True,False,False))
                 self.assertEqual(len(list((root/'reports').glob('*.log'))),2)
             finally:
                 server.shutdown();server.server_close();thread.join(timeout=5)

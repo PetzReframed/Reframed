@@ -127,7 +127,7 @@ def main():
       command=page.locator('[data-native-popup=true]').locator('[data-command-id="'+str(pet['id'])+'"]');assert command.is_enabled(),command.text_content();command.click()
      poll('(R,C,G,id)=>C.inspectTwoPets(R,[id]).every(p=>p.live&&p.writable&&p.inCase)',pet['id'],where='native')
      print('Native Case admitted',pet['filename'],flush=True)
-    response=page.goto(f'http://127.0.0.1:{server.server_port}/'+('' if worker else '?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','');modules()
+    response=page.goto(f'http://127.0.0.1:{server.server_port}/petz/'+('' if worker else '?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','');modules()
     for pet in PETS:
      page.locator('input[type=file]').set_input_files(str(pet['file']))
      page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)

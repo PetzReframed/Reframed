@@ -141,7 +141,7 @@ class Session:
         self.page.on('pageerror', lambda e: self.errors.append(getattr(e, 'stack', None) or str(e)))
         self.page.on('console', lambda m: self.errors.append('console: ' + m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource:') else None)
         self.page.on('worker', lambda w: w.on('console', lambda m: self.errors.append('worker console: ' + m.text) if m.type == 'error' else None))
-        self.page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        self.page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         self.limited = False
         for name in pets:

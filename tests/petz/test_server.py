@@ -581,12 +581,12 @@ class ServerTests(unittest.TestCase):
                 self.assertGreater(len(response.read()), 100)
 
     def test_game_page_has_no_prototype_routes(self):
-        for path in ("/original", "/original?view=workbench", "/?runtime=prototype", "/?view=workbench",
+        for path in ("/original", "/original?view=workbench", "/petz/?runtime=prototype", "/petz/?view=workbench",
                      "/prototype-app.js", "/prototype-ui-availability.js", "/original-pet.js",
                      "/tests/original-pet", "/tests/original-pet.test.js"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 404)
-        with self.fetch("/?runtime=main") as response:
+        with self.fetch("/petz/?runtime=main") as response:
             self.assertEqual(response.status, 200)
             self.assertIn(b'src="/petz/app.js"', response.read())
 

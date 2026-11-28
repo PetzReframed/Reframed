@@ -2,12 +2,15 @@ import {createBrowserOptionsPanels} from './browser-options-panels.js';
 import {createBrowserI18n} from './browser-i18n.js';
 
 export const REHOME_KEY='petz-port.rehome-enabled',REHOME_SERVER_KEY='petz-port.rehome-server';
+// Sending crash and bug reports (port addition): Petz 5's Send report (web/petz/browser-report-server.js) has a switch and
+// a server of its own, kept and checked as Rehome's are.
+export const REPORTS_KEY='petz-port.reports-enabled',REPORTS_SERVER_KEY='petz-port.reports-server';
 export const PUBLIC_REHOME_ORIGIN='https://reframed.petzonline.party';
 const UPDATE_SERVER='https://github.com/PetzReframed/Reframed/releases/latest/download';
 
-// A refused server is said in the page catalog (online.serverInvalid, online.serverIncompatible); without the page's
-// i18n, in English.
-export function createBrowserRehomeSetting({storage=null,defaultServer=PUBLIC_REHOME_ORIGIN,desktop=false,fallback=true,i18n=createBrowserI18n()}={}){
+// An online service's switch and server, on by default: Rehome's and the reports'. A refused server is said in the page
+// catalog (online.serverInvalid, online.serverIncompatible); without the page's i18n, in English.
+function createBrowserServerSetting(enabledKey,serverKey,{storage=null,defaultServer=PUBLIC_REHOME_ORIGIN,desktop=false,fallback=true,i18n=createBrowserI18n()}={}){
  const flags=new Set(),servers=new Set();
  let enabled=fallback,serverUrl=defaultServer;
  function origin(text){
@@ -17,16 +20,19 @@ export function createBrowserRehomeSetting({storage=null,defaultServer=PUBLIC_RE
   if(url.username||url.password||(!desktop&&defaultServer.startsWith('https:')&&url.protocol==='http:'))throw Error(i18n.t('online.serverIncompatible'));
   return url.origin;
  }
- try{const stored=storage?.getItem(REHOME_KEY);if(stored==='true'||stored==='false')enabled=stored==='true';}catch{}
- try{const stored=storage?.getItem(REHOME_SERVER_KEY);if(stored)serverUrl=origin(stored);}catch{}
+ try{const stored=storage?.getItem(enabledKey);if(stored==='true'||stored==='false')enabled=stored==='true';}catch{}
+ try{const stored=storage?.getItem(serverKey);if(stored)serverUrl=origin(stored);}catch{}
  return{get enabled(){return enabled;},get serverUrl(){return serverUrl;},get usesCustomServer(){return serverUrl!==defaultServer;},defaultServer,normalize:origin,
-  set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(REHOME_KEY,String(value));}catch{}for(const fn of flags)fn(value);},
-  setServerUrl(text){const next=origin(text);if(next===serverUrl)return;serverUrl=next;try{if(next===defaultServer)storage?.removeItem(REHOME_SERVER_KEY);else storage?.setItem(REHOME_SERVER_KEY,next);}catch{}for(const fn of servers)fn(next);},
+  set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(enabledKey,String(value));}catch{}for(const fn of flags)fn(value);},
+  setServerUrl(text){const next=origin(text);if(next===serverUrl)return;serverUrl=next;try{if(next===defaultServer)storage?.removeItem(serverKey);else storage?.setItem(serverKey,next);}catch{}for(const fn of servers)fn(next);},
   subscribe(fn){flags.add(fn);return()=>flags.delete(fn);},subscribeServer(fn){servers.add(fn);return()=>servers.delete(fn);}
  };
 }
+export function createBrowserRehomeSetting(options){return createBrowserServerSetting(REHOME_KEY,REHOME_SERVER_KEY,options);}
+export function createBrowserReportSetting(options){return createBrowserServerSetting(REPORTS_KEY,REPORTS_SERVER_KEY,options);}
 
-export function createBrowserOnlineOptions({container,i18n,rehome=null,desktopFetch=null}){
+// reports: Petz 5's report setting (createBrowserReportSetting); Oddballz sends no reports and has no such section.
+export function createBrowserOnlineOptions({container,i18n,rehome=null,reports=null,desktopFetch=null}){
  const {t}=i18n;
  async function updateSettings(value){
   const response=await desktopFetch('/__desktop/update-settings',{method:value?'PUT':'GET',cache:'no-store',
@@ -40,9 +46,11 @@ export function createBrowserOnlineOptions({container,i18n,rehome=null,desktopFe
    const field=input(p,label,'url',group);field.value=initial;field.className='nd-edit nd-sunken';field.style.width='min(65vw,330px)';
    group.appendChild(button(p,t('online.reset'),()=>{field.value=defaultValue;}));return field;
   }
-  let share,site,automatic,updates,initialUpdates;
+  let share,site,sending,reportSite,automatic,updates,initialUpdates;
   if(rehome){const group=section(t('online.rehome'));share=input(p,t('online.rehomeEnabled'),'checkbox',group);share.checked=rehome.enabled;
    site=server(group,t('online.rehomeServer'),rehome.serverUrl,rehome.defaultServer);}
+  if(reports){const group=section(t('online.reports'));sending=input(p,t('online.reportsEnabled'),'checkbox',group);sending.checked=reports.enabled;
+   reportSite=server(group,t('online.reportServer'),reports.serverUrl,reports.defaultServer);}
   if(desktopFetch){
    const group=section(t('online.updates'));automatic=input(p,t('online.automatic'),'checkbox',group);
    updates=server(group,t('online.updateServer'),'',UPDATE_SERVER);
@@ -50,11 +58,13 @@ export function createBrowserOnlineOptions({container,i18n,rehome=null,desktopFe
    if(!isActive())return;
    if(!initialUpdates){for(const entry of p.controls)if(group.contains(entry.element)){entry.allowed=()=>false;entry.element.disabled=true;}}
   }
+  // Both servers are checked before anything is kept: a refused one leaves every setting as it was.
   p.keep=()=>run(p,async()=>{
-   const selected=rehome?.normalize(site.value);
+   const selected=rehome?.normalize(site.value),reportServer=reports?.normalize(reportSite.value);
    if(initialUpdates&&(automatic.checked!==initialUpdates.autoUpdate||updates.value!==initialUpdates.server))
     await updateSettings({autoUpdate:automatic.checked,server:updates.value.trim()});
    if(rehome){rehome.setServerUrl(selected);rehome.set(share.checked);}
+   if(reports){reports.setServerUrl(reportServer);reports.set(sending.checked);}
    close();
   });
   p.dismiss=()=>{if(!p.busy)close();};footer(p,{cancel:true,cancelLabel:t('behavior.cancel'),keepLabel:t('behavior.ok')});

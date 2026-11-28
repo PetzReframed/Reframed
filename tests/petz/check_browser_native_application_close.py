@@ -45,7 +45,7 @@ def main(worker=False):
       source=source.replace(needle,'memory = { allocationInventory:()=>[...live].map(r=>({size:r.raw.length,kind:r.kind,stack:r.allocationStack,firstBytes:Array.from(r.raw.subarray(0,32))})), hostServices, owner, bytes,')
       route.fulfill(response=response,body=source)
      page.route('**/native-runtime-memory.js',instrument_memory)
-    response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
+    response=page.goto(origin+('/petz/' if worker else '/petz/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     page.evaluate('(value)=>window.nativeMenuExit=value',menu_exit)
     page.evaluate('(value)=>window.populatedClose=value',populated)

@@ -38,3 +38,25 @@ test('a custom web pool receives only Rehome traffic with no cookies or redirect
  }
  assert.equal(calls,1);
 });
+
+// A report sent to another server (web/petz/browser-report-server.js) takes the same transport with its own desktop
+// selection and header (desktop/src/reports.rs), so it never moves Rehome's server.
+test('a report transport selects its own desktop server and pins each request to it in its own header',async()=>{
+ const calls=[],server='https://reports.example',transport=createRehomeTransport({desktop:true,select:'/__desktop/reports/origin',header:'X-Reframed-Report-Origin',
+  fetch:async(path,options)=>{calls.push([path,options]);return{ok:true,status:200};}});
+ await transport(server,'/api/crash-reports',{cache:'no-store'});
+ await transport(server,'/api/crash-reports',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"code":"RF-1234ABCD"}'});
+ assert.deepEqual(calls.map(([path])=>path),['/__desktop/reports/origin','/api/crash-reports','/api/crash-reports']);
+ assert.deepEqual(JSON.parse(calls[0][1].body),{origin:server});assert.equal(calls[0][1].method,'POST');
+ for(const [,options]of calls.slice(1)){assert.equal(options.headers['X-Reframed-Report-Origin'],server);assert.equal(options.headers['X-Reframed-Rehome-Origin'],undefined);}
+ assert.deepEqual([calls[2][1].method,calls[2][1].headers['Content-Type'],calls[2][1].body],['POST','application/json','{"code":"RF-1234ABCD"}']);
+});
+
+test('the network worker carries a report server\'s settings and Send, and nothing else of that server',async()=>{
+ const origin='https://reports.example',seen=[];
+ const fetch=async(url,options)=>{seen.push([url,options.method,options.credentials,options.redirect,options.headers['Content-Type']]);return new Response('{"enabled":true}');};
+ assert.deepEqual(await fetchRemoteRehome({origin,path:'/api/crash-reports'},fetch),{status:200,text:'{"enabled":true}'});
+ assert.deepEqual(await fetchRemoteRehome({origin,path:'/api/crash-reports',body:'{}'},fetch),{status:200,text:'{"enabled":true}'});
+ for(const path of ['/api/crash-reports/','/api/crash-reports/bug','/api/crash-reports?x=1','/api/bug-reports'])await assert.rejects(fetchRemoteRehome({origin,path},fetch),path);
+ assert.deepEqual(seen,[[origin+'/api/crash-reports','GET','omit','error',undefined],[origin+'/api/crash-reports','POST','omit','error','application/json']]);
+});

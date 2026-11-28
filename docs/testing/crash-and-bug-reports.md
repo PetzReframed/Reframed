@@ -3,8 +3,8 @@
 [Documentation](../README.md) | [Testing](README.md)
 
 What is verified about crash-report storage and upload on the server, the crash window in the page (with its
-optional screenshot and saved-data attachments), leaving the game while Debug-paused, Help > Report a Bug, and the
-calm window for errors the game recovers from.
+optional screenshot and saved-data attachments), leaving the game while Debug-paused, Help > Report a Bug, the
+calm window for errors the game recovers from, and sending reports to the server chosen in Online Options.
 The settings are in [deployment settings](../setup/deployment-settings.md#crash-report-collection).
 
 Browser checks start their own server and a fresh Edge profile and need a new folder for `--out`. A crash does
@@ -373,3 +373,66 @@ python -m tests.petz.check_browser_recovered_error --runtime main|worker --out <
 These checks are written to the rules above; their results are recorded here once they have run. Not covered:
 Oddballz's calm window has no browser check of its own, and the pose drawing worker's report and the failed asset
 deferral plan are covered by the unit tests only (no browser check makes them happen).
+
+## Sending to another report server
+
+What was built is described in [Online Options](../petz/interface/options-windows.md#online-options) and
+[deployment settings](../setup/deployment-settings.md#crash-report-collection) (reports from a game elsewhere).
+
+```text
+node --test tests/petz/browser-report-server.test.mjs tests/petz/browser-rehome-transport.test.mjs tests/petz/browser-options-panels.test.mjs
+node --test tests/petz/browser-crash-dialog.test.mjs tests/petz/browser-recovered-error-report.test.mjs tests/petz/browser-bug-report-dialog.test.mjs tests/petz/browser-error-report.test.mjs
+node --test tests/petz/browser-shell-i18n.test.mjs tests/petz/browser-game-reset.test.mjs
+python -m unittest tests.petz.test_crash_report_origins tests.petz.test_crash_reports tests.petz.test_rehoming deploy.test_server -v
+cd desktop && cargo test --locked --features custom-protocol desktop_reports_
+cd desktop && cargo test --locked --features custom-protocol desktop_rehoming_
+```
+
+- `tests/petz/browser-report-server.test.mjs`: switched off, no server is asked and no Send is offered, on the web and
+  on desktop; the page's own server keeps the page's runtime configuration and fetch, answered at once; another server
+  is asked through the transport with the asking sentence first, and only its complete, plain settings are kept (the
+  switches as booleans, each size a positive whole number); a server that cannot be reached, answers 404, takes no
+  reports, gives a size as text, answers what is not JSON or leaves a size out gives no Send and the unavailable
+  sentence, and each window asks again; desktop asks the public site by default, and its default transport selects
+  the report server before the first request and pins every request to it.
+- `tests/petz/browser-rehome-transport.test.mjs`: the report transport's own desktop selection
+  (`/__desktop/reports/origin`) and header, Rehome's header absent; the network worker carries only
+  `/api/crash-reports` of a report server (GET for the settings, POST for Send, no credentials, no redirects).
+- `tests/petz/browser-options-panels.test.mjs`: the Crash and bug reports section (on by default at the default
+  server, OK keeps, Cancel discards, Reset restores the default and forgets the stored server, the refusals of a
+  server with credentials, with a path and in plain HTTP keep every choice, Rehome's included), its own keys, the
+  desktop game's plain HTTP, and no section without a report setting (Oddballz).
+- The windows: the crash window's `offer()` makes the choices again, unticked, for settings learned later
+  (`tests/petz/browser-crash-dialog.test.mjs`); Send bound to settings learned later stays hidden until `refresh()`
+  finds settings that take reports and then keeps to their limits (`tests/petz/browser-error-report.test.mjs`); the
+  calm window with another server keeps Send, the boxes and the
+  picture for its answer, sends through that server's fetch and not the page's, says the unavailable sentence, takes
+  nothing once closed, and offers no Send when switched off (`tests/petz/browser-recovered-error-report.test.mjs`);
+  Report a Bug... says the asking in its note, makes its attachments owner for that server's settings, sends to it,
+  says the unavailable sentence, and says that sending is turned off (`tests/petz/browser-bug-report-dialog.test.mjs`);
+  the mounted page with sending turned off fails with Copy working, no Send, no attachment box and no request, and
+  the mounted desktop page, failing at its own start, says the asking, selects the public site through the forwarder
+  route, offers Send and the screenshot box with that answer and sends the report there with its own `Build:` line,
+  every request pinned to the site (`tests/petz/browser-shell-i18n.test.mjs`, with stand-ins for the desktop routes);
+  Reset rooms and settings clears the report choices with Rehome's
+  (`tests/petz/browser-game-reset.test.mjs`).
+- `tests.petz.test_crash_report_origins` (real HTTP sockets, the security tests' server): `GET /api/crash-reports` gives the runtime
+  configuration's settings, 400 with a query and 404 while reporting is off; a report sent as the desktop forwarder
+  sends it (this server's origin, no `Sec-Fetch-Site`) with another build is stored with its own `Build:` line and the
+  server's; with a listed origin the preflight, the settings, the report and a refusal answer that origin, and another
+  origin, a request with a cookie, a preflight asking for another header or method, and the runtime configuration get
+  no such answer; without listed origins a page of another origin is refused (403) and nothing is stored.
+  `tests.petz.test_crash_reports`: the listed origins are exact HTTP(S) origins, written as a browser sends them, and
+  none by default; `tests.petz.test_rehoming` keeps Rehome's list, read by the same function. `deploy.test_server`:
+  the production gate answers the settings, not cached.
+- `desktop/src/reports.rs` (`cargo test desktop_reports_`): the forwarder takes GET and POST only, with the largest
+  report a server takes (57,497,944 bytes); it forwards only the local game page's requests to the selected origin
+  with that origin as `Origin` and without cookies, authorization or forwarded addresses, refuses a stale selection
+  (409), another page (403), a non-JSON report (415), a query or another method (404), keeps the upstream status and
+  answer, uncached, and refuses an answer over 64 KiB or a redirect (502); selecting the report server does not move
+  Rehome's.
+
+These checks are written to the rules above; their results are recorded here once they have run. Not covered: no
+browser check sends a report from the installed desktop game, or from a page of one origin to a server of another
+through the network worker, so a real browser's CORS handling, the desktop WebView's `Origin` on the forwarded
+request and a reverse proxy or CDN in front of the report server are not verified.

@@ -21,6 +21,7 @@ import {createNativeToyUse} from './native-toy-use.js';
 import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 
 // Toss states entered through Pet+714 (Plan98 tossSpriteWithPet):
 // State79 toss 5bdeec (4fb250..4fb388), State80 wait 5bdefc (4fb430..4fb52d)
@@ -50,8 +51,9 @@ export function createNativePetStateToss(world){
   // answers it for every toy class: Family Room toys, both Boxes (ret 4), the ball modules (the balls, Flying Disks
   // and Snowballz import AlpoSprite::SetUsed 4a88f0, ordinal 6290; the chews and dolls Sprite_Chew 495aa0, 6294; the
   // Feathers Sprite_Fthr 49b790, 1550; the Hermit Crab Sprite_Crab 4975b0, 6295; the message bottles, Plush and Red
-  // Boomerang their own bodies) and the starter toys (Bone, Stick, Milk Bottle, Tug Toy, Auto-Rolling Ball: 4a88f0).
-  if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)||nativeAdoptionBallKind(table)||nativeStarterToyKind(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  // Boomerang their own bodies), the starter toys (Bone, Stick, Milk Bottle, Tug Toy, Auto-Rolling Ball: 4a88f0) and the
+  // Picture Frames.
+  if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)||nativeAdoptionBallKind(table)||nativeStarterToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined; //State81 on a Mouse: MouseSprite 5b7124 keeps AlpoSprite::SetUsed 4a88f0, SetGrabbing 4a86e0 and the pets' RET 8 PlayFoleySound 519180
   return call('invokeUnknownNativeTossStateVirtual',actor,table,slot,...args);
  }

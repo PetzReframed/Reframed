@@ -19,7 +19,7 @@ def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':2540,'height':1253})
  try:
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>window.entryModule=await import('/petz/app.js')")
+  page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));page.evaluate("async()=>window.entryModule=await import('/petz/app.js')")
   def poll(expression,arg=None,timeout=180):
    end=time.monotonic()+timeout
    while time.monotonic()<end:

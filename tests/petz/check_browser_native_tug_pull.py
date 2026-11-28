@@ -55,7 +55,7 @@ def run(browser, origin, runtime, out):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('worker', lambda w: w.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.goto(origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):

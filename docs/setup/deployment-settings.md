@@ -32,6 +32,9 @@ unchecked. Both choices appear only when `PETZ_CRASH_REPORTS_ENABLED=true` and
 their individual attachment flags are enabled. Restart the server and reload
 the page after changing these settings; reporting remains disabled by default. Selecting them sends nothing until Send report is pressed. Oversized
 or unavailable attachments produce an error; uncheck them to send text alone.
+Players choose in Options > Online Options whether Send report is offered and which server takes their reports. In a
+browser that is this server unless they name another, and the installed desktop game sends to the public site
+([Online Options](../petz/interface/options-windows.md#online-options)).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -46,6 +49,7 @@ or unavailable attachments produce an error; uncheck them to send text alone.
 | `PETZ_CRASH_REPORT_MAX_TOTAL_BYTES` | `16777216` | Total stored log and attachment bytes (16 MiB); allowed range 8192–1073741824. |
 | `PETZ_CRASH_REPORTS_PER_IP_10_MIN` | `3` | Accepted upload attempts per direct peer in ten minutes; allowed range 1–20. Invalid admitted attempts also count. |
 | `PETZ_CRASH_REPORTS_PER_MINUTE` | `20` | Global upload attempts per minute, per server process; allowed range 1–120. |
+| `PETZ_CRASH_REPORTS_ALLOWED_ORIGINS` | empty | Game page origins of other sites whose players may send their reports here (Online Options' report server), separated by commas, each an exact HTTP(S) origin with an optional port, as for `PETZ_REHOMING_ALLOWED_ORIGINS`. An empty list keeps browser reports same-origin. The installed desktop game needs no entry. |
 
 The server creates the directory on the first accepted report. It rejects paths
 inside served web, asset or content-image directories. Names contain a UTC
@@ -76,7 +80,7 @@ the server log tells the kind:
 | Status | Meaning |
 | --- | --- |
 | 404 | Reporting is disabled: this server process did not start with `PETZ_CRASH_REPORTS_ENABLED=true`. |
-| 403 | The request did not come from the game page (`Origin` and `Host` differ; behind a proxy, preserve the incoming Host header). |
+| 403 | The request did not come from the game page (`Origin` and `Host` differ and `Origin` is not listed in `PETZ_CRASH_REPORTS_ALLOWED_ORIGINS`; behind a proxy, preserve the incoming Host header). |
 | 429 | The sender's allowance (`PETZ_CRASH_REPORTS_PER_IP_10_MIN`) or the server's (`PETZ_CRASH_REPORTS_PER_MINUTE`) is used up. Every attempt the server takes in counts, also one it then refuses with 400, 413, 503 or 507: three attempts refused for a storage fault use up the default allowance, and the next gets 429 for ten minutes. |
 | 503 | The report could not be stored: the directory cannot be created or written by the server's user, its name is taken by something that is not a directory, or it holds an entry the server did not make (any folder that is not a report's, any entry in a report's folder that is not a file). Two reports are taken in at a time and other processes share the directory lock, so a busy moment answers 503 as well. |
 | 507 | The file or byte quota is reached. |
@@ -94,8 +98,8 @@ allows that, and nothing is created or changed by the check. A busy 503 and the
 other statuses write no warning. For Compose see
 [Docker's note](docker.md#a-report-gets-http-503).
 
-The endpoint accepts only same-origin UTF-8 JSON with a declared bounded length
-and the generated report schema. An optional UTF-8 BOM is accepted; UTF-16/32
+The endpoint accepts only UTF-8 JSON from the game page (same origin, or a listed
+origin, below) with a declared bounded length and the generated report schema. An optional UTF-8 BOM is accepted; UTF-16/32
 transport is rejected. Before JSON decoding, a structural scan permits at most
 two objects, depth two and five field separators, and no arrays. Quoted text,
 escaped keys, Unicode and base64 strings are unaffected. The existing decoder
@@ -111,6 +115,20 @@ proxy with connection and request limits. Preserve the incoming Host header.
 Forwarded client-IP headers are deliberately ignored: behind a proxy all clients
 may share the proxy's peer allowance. Multiple processes share disk quotas but
 have separate rate counters; enforce aggregate limits at the proxy.
+
+**Reports from a game elsewhere.** A game whose player chose this server in Online Options, the installed desktop game
+or a page of another site, first asks for its settings. `GET /api/crash-reports` answers the runtime configuration's
+`crashReports` block (the switches, the size limits and this server's build identifier), 404 while reporting is off and
+400 with a query, never cached. The production server answers it too. The desktop game's local forwarder
+(`desktop/src/reports.rs`) makes both requests for the page. The report carries this server's own origin as `Origin`
+and no `Sec-Fetch-Site`, as the Rehome forwarder's requests do, so a desktop report passes the same-origin check with no
+setting. It comes from the player's address and counts against the same allowances. A page of another origin is
+accepted only when `PETZ_CRASH_REPORTS_ALLOWED_ORIGINS` lists it. Its settings request and its report then get
+`Access-Control-Allow-Origin` with that origin (refusals too, so the page can say why), the preflight of the report
+allows `POST` with `Content-Type` alone, and a request carrying `Cookie` or `Authorization` gets no such answer. All the
+bounds, the allowances and the quotas above apply unchanged. A report keeps the build that made it in its `Build:` line
+(a desktop release or another deployment has its own). The stored file adds `Server build:` as for any report, and
+nothing compares the two, so the stored format is unchanged.
 
 Reports contain sanitized errors/stacks, a content-derived build identifier,
 phase/loading stage, browser capabilities, presentation settings, last known
@@ -147,6 +165,7 @@ payload. Uploads omit cookies and the page referrer, time out
 after 15 seconds, and never retry automatically. Server responses expose neither
 the storage directory nor internal filesystem errors. The runtime configuration
 exposes enablement, attachment switches and size limits, and the build identifier.
+`GET /api/crash-reports` gives the same for a game elsewhere.
 
 **Options → Debug Options → Test crash report** confirms, safely pauses the
 running game, and invokes the same page failure handler and report popup used
@@ -1023,7 +1042,8 @@ history; the Welcome page continues without the changelog and logs a warning.
 Help > Report a Bug... (port addition; [the dialog](../petz/interface/help-and-profile.md#help-menu))
 makes a report with the crash report's content and the player's answers, and
 sends it the crash report's way. There is no separate switch: Send report
-appears only with `PETZ_CRASH_REPORTS_ENABLED=true`, the picture and saved-data
+appears only with `PETZ_CRASH_REPORTS_ENABLED=true` (on the report server the
+player chose in Online Options, while sending is allowed there), the picture and saved-data
 boxes only when `PETZ_CRASH_SCREENSHOT_ENABLED` and
 `PETZ_CRASH_SAVED_DATA_ENABLED` are on as well, and the same POST
 `/api/crash-reports` stores the report in `PETZ_CRASH_REPORTS_DIR` (see

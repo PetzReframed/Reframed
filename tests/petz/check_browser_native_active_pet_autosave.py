@@ -28,7 +28,7 @@ class Session(soak.Session):
  def __init__(self,browser,origin,runtime,files):
   self.context=browser.new_context(viewport={'width':1200,'height':900});self.page=self.context.new_page();self.errors=[];self.notices=[];self.dialogs=[];self.log=print;self.limited=False
   self.page.on('pageerror',lambda e:self.errors.append(str(e)));self.page.on('console',lambda m:self.errors.append(m.text)if m.type=='error'and not m.text.startswith('Failed to load resource:')else None)
-  self.page.goto(origin+('/?runtime=main'if runtime=='main'else'/'));self.modules()
+  self.page.goto(origin+('/petz/?runtime=main'if runtime=='main'else'/petz/'));self.modules()
   for path in files:
    self.page.locator('input[type=file]').set_input_files(str(path))
    self.page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)

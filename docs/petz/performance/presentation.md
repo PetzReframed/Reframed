@@ -144,8 +144,8 @@ time fell from 1.01 to 0.78 times the rest of the update), line pens about 27% a
 medians and p95 were unchanged. The unchanged code also ran about 14% slower in the later run, which hides the
 gain. All 600 per-update frame hashes and the goal and plan frequency line are identical.
 
-**Browser comparison**: four-arm runs with a copy of `tests/petz/compare_browser_circle_texture.py` that serves
-the former drawing files in the "before" arms (the copy is not tracked). Each arm has 100 warm updates after 20
+**Browser comparison**: four-arm runs of an untracked comparison runner that serves the former drawing files in
+the "before" arms. Each arm has 100 warm updates after 20
 warm-up updates. In both runs every frame's pixels, random trace and owner invariants match across arms.
 
 | | before arms | after arms |

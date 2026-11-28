@@ -15,6 +15,16 @@ test('attachment opt-ins require report feature flags, start unchecked and reset
 test('disabled report upload hides both attachment options regardless of individual flags',()=>{
  for(const configuration of [undefined,{enabled:false,screenshotEnabled:true,savedDataEnabled:true},{enabled:true}]){const m=createBrowserCrashDialog({document:dom(),t:k=>k,configuration});assert.equal(all(m.dialog).filter(e=>e.tag==='input').length,0);assert.deepEqual(m.selections(),{screenshot:false,savedData:false});}
 });
+// A report server learned after the window opened (web/petz/browser-report-server.js): offer() makes its choices then,
+// each time unticked and only for the attachments that server takes.
+test('offer makes the attachment choices of settings learned after the window opened, each time unticked',()=>{
+ const m=createBrowserCrashDialog({document:dom(),t:k=>k}),live=node=>node.removed?[]:[node,...node.children.flatMap(live)],inputs=()=>live(m.dialog).filter(e=>e.tag==='input');
+ m.show({text:'report'},'failure');assert.equal(inputs().length,0);
+ m.offer({enabled:true,screenshotEnabled:true,savedDataEnabled:false});assert.equal(inputs().length,1);inputs()[0].checked=true;assert.deepEqual(m.selections(),{screenshot:true,savedData:false});
+ m.offer({enabled:true,screenshotEnabled:true,savedDataEnabled:true});assert.equal(inputs().length,2);assert.deepEqual(m.selections(),{screenshot:false,savedData:false});
+ m.setPending(true);assert.ok(inputs().every(e=>e.disabled));
+ for(const settings of [null,{enabled:false,screenshotEnabled:true,savedDataEnabled:true}]){m.offer(settings);assert.equal(inputs().length,0);assert.deepEqual(m.selections(),{screenshot:false,savedData:false});}
+});
 test('report stays selectable; primary Reload calls the explicit callback once without dismissing',()=>{
  let calls=0;const m=createBrowserCrashDialog({document:dom(),t:k=>k,reload:()=>{calls++;}});m.show({text:'report'},'error');assert.equal(m.text.readOnly,true);m.text.listeners.click();assert.equal(m.text.selected,true);
  assert.equal(all(m.dialog).filter(e=>e.tag==='button')[0],m.reload);

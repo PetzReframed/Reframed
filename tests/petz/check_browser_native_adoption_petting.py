@@ -40,7 +40,7 @@ def main():
 def run(page, origin):
     errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-    page.goto(origin + '/?runtime=main')
+    page.goto(origin + '/petz/?runtime=main')
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');window.awareness=await import('/petz/native-pet-social-awareness.js');}")
     snapshot = "()=>{const s=entryModule.applicationSession.snapshot();return{tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 

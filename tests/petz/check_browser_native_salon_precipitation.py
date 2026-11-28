@@ -23,7 +23,7 @@ class SalonSession(soak.Session):
   self.page=self.context.new_page();self.errors=[];self.notices=[];self.dialogs=[];self.log=print;self.limited=False
   self.page.on('pageerror',lambda e:self.errors.append(getattr(e,'stack',None)or str(e)))
  def start(self,origin,runtime):
-  self.page.goto(origin+('/?runtime=main'if runtime=='main'else'/'))
+  self.page.goto(origin+('/petz/?runtime=main'if runtime=='main'else'/petz/'))
   self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   until=time.monotonic()+120
   while time.monotonic()<until:

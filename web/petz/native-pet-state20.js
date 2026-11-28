@@ -14,6 +14,9 @@ import {randomSample} from './goal-selection.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeToyUse} from './native-toy-use.js';
 import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 
 // State20 descriptor5bdf7c: complete4fc7c0..4fc9c5. Entered through Pet+6fc
 // (Plan65 playFetch chase). Entry queues primary 04 to +3cc4/+3cc8 with ball
@@ -29,7 +32,10 @@ export function createNativePetState20(world){
  const rand2=(lo,hi)=>{const span=(hi-lo)|0;return span<=0?lo:((draw()%((span+1)|0))+lo)|0;};
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeState20Virtual!==undefined)return call('invokeNativeState20Virtual',actor,table,slot,...args);
-  if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  // The caught toy's SetUsed +274, routed as State81 (native-pet-state-toss.js) routes it: the fetched toy is any light
+  // toy the play selection offers, so the toy router answers every toy class: Family Room toys, both Boxes, the ball
+  // modules (the balls and both Flying Disks import AlpoSprite::SetUsed 4a88f0), the starter toys and the Picture Frames.
+  if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)||nativeAdoptionBallKind(table)||nativeStarterToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined; //a caught Mouse: MouseSprite 5b7124 keeps AlpoSprite::SetUsed 4a88f0, SetGrabbing 4a86e0 and the pets' RET 8 PlayFoleySound 519180
   if(known(table)){
    if(slot===0x90)return createNativeScriptQueue(actor,world).queueStackWords(args[0]);

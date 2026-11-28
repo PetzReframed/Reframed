@@ -433,41 +433,14 @@ An isolated alternating benchmark of six 1,000-operation rounds
 110–182 ms before adapter reuse and 37–50 ms with reuse. All rounds produce
 identical output and callback checksums, 7,934 callback calls and zero remaining
 automatic storage.
-A matched browser comparison also measures complete native updates. Four fresh
-contexts run in before/after/after/before order from one source snapshot, with
-20 warmup and 100 measured updates each. Each measured window includes 100
-writable updates of the saved test male cat and 7,300 circle preparations. The controlled platform
-clock advances 50 ms per native clock read; this is a repeatable comparison,
-not a real-time playability test.
-
-Warm-frame medians are 69.20/69.30 ms before and 68.90/66.65 ms after; p95 falls
-from 111.1/110.0 ms to 101.4/100.0 ms. Each arm preserves every frame's pixels,
-RNG count/hash, actor census, publications and final owners. The full 120 updates
-produce 60,774 random draws (hash2470948103) and final pixel hash3365317495.
-Sampled circle-preparation time falls from 458.1/487.6 ms to 315.9/303.7 ms.
-This is a modest improvement for this controlled workload; playable frame time
-remains an open requirement.
-The runner is `tests/petz/compare_browser_circle_texture.py`; it snapshots all modules
-and changes only the circle-texture module between variants. It exports the startup
-catalog as the production application bundle and the page loads it through the
-bundle's loader (`native-application-loader.js`), as
-`tests/petz/check_browser_application_startup.py` does: the catalog as one JSON
-response had grown to about 875 MB, more than a browser can read into one string.
-It also serves the JSON modules of `web/content` (the interface catalog
-`browser-i18n.js` imports with `{type:'json'}`); without them the fixture's whole
-import graph failed to load.
-
-The comparison no longer measures the drawing path. Its first arm drew 120
-updates with the built cat out and moving (102 of its updates in the measured
-window) without a single call of `native-circle-texture.js` `prepare`, the
-function both arms change and count: the Ballz drawing kernel
+In play the game rarely reaches this cache. The Ballz drawing kernel
 (`native-ballz-draw-kernel.js`) prepares a textured circle's window (`4643d0`)
 itself and enters `native-circle-texture.js` only when it cannot make its spans
-(`registered`). The CPU profile of that arm has 142 samples in the kernel and
-none in the circle-texture module. Until it is rebuilt around the kernel's
-texture preparation, the runner stops at its workload check ("Measured workload
-did not exercise circle-texture cache"), and the figures above, measured before
-the kernel, cannot be repeated with it.
+(`registered`). In 120 drawn updates with a built cat out and moving,
+`native-circle-texture.js` `prepare` was not called once, and the CPU profile had
+142 samples in the kernel and none in the circle-texture module. For that reason
+there is no browser comparison of this module: one that changes only this module
+between its arms does not measure the drawing path.
 
 Regressions cover live byte writes, embedded offsets, replacement pointers,
 separate scalar/pointer layouts, freed owners and native failure cleanup.

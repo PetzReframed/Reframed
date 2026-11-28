@@ -259,7 +259,7 @@ def run(browser,origin,runtime,out,source,target_delivery=None):
                 page.wait_for_timeout(75)
             raise AssertionError({'timeout':expression,'snapshot':snapshot})
         tick=lambda:page.evaluate(SNAPSHOT)['tick']
-        page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
+        page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'))
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20")
         assert ('worker' if application_worker(page) else 'main')==runtime

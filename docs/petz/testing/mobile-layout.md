@@ -517,10 +517,11 @@ What [Page and windows](../../interface/page-and-windows.md#port-windows-under-t
 production page with the game running. Each run opens four port windows in turn: Debug Options, Cheat Options and
 File > Local Files in the game area, and Help > Licence..., which lies in the game view instead. With each one
 open the game opens two modal dialogs by itself, one after the other. The window covers the menu bar, so the
-check posts the main window the WM_COMMAND the menu would send: Options > Screen Saver Options (`0x4e2c`; the
-original `4b2df0` ends in its message box, the browser having no `rundll32.exe`) and Options > General Options
-(`0x4e2a`; DialogBox 128, an original dialog the dialog platform draws in the game area, as it draws the litter's
-naming dialog 188). For each dialog:
+check posts the main window the WM_COMMAND of a menu row: Web > Web Fun Pack (`0x4e4f`; the original `4050b0`
+ends in its error box because ShellExecuteA finds no program in a browser; the page's Web menu shows links of its own
+instead, but the posted command still runs the original arm) and Options > General Options (`0x4e2a`; DialogBox 128,
+an original dialog the dialog platform draws in the game area, as it draws the litter's naming dialog 188). For each
+dialog:
 
 - the dialog's button (OK, Cancel) is what lies under its own centre, and a real click on it answers the dialog;
 - the window is `inert`, marked `data-port-covered` and at z-index 99, or hidden (below); its caption has the
@@ -535,7 +536,7 @@ close box (these windows have no Close button); the Licence window closes with E
 at 1200 by 900, then at 390 by 844 with touch (phone mode: the game area scaled). There the Licence window is
 hidden while General Options is open and stays in view, greyed, under the message box (the browser's top layer).
 
-Both runtimes pass, 16 covered states each. Without the rule (`browser-port-window-stacking.js`
+Both runtimes pass, with the Web Fun Pack message box and General Options. Without the rule (`browser-port-window-stacking.js`
 served as a no-op) the message box round fails on the window not being unavailable, and the General Options round
 fails because every point of the dialog's Cancel hit-tests as Debug Options, whose window takes the click; that is
 how `tests/petz/check_browser_native_pigs_bunnies.py` had failed with the litter's naming dialog 188.

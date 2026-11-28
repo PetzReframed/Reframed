@@ -118,7 +118,7 @@ class Game:
 
     def open(self, runtime):
         self.runtime = runtime; self.reloading = True
-        self.page.goto(self.origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        self.page.goto(self.origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         self.poll(PLAYING, timeout=300); self.reloading = False
 

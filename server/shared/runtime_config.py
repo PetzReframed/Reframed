@@ -2,6 +2,7 @@
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # PETZ_ENV_FILE names the settings file to read in place of the .env beside the code; empty reads no file (the
 # project's tests set it, so that a developer's private .env never reaches them).
@@ -56,6 +57,29 @@ def load_environment_values(keys, path=ENV_PATH, environ=None):
     env = os.environ if environ is None else environ
     values.update({key: env[key] for key in keys if key in env})
     return values
+
+
+def exact_origins(text, key):
+    """The game page origins a setting lists, comma-separated (PETZ_REHOMING_ALLOWED_ORIGINS,
+    PETZ_CRASH_REPORTS_ALLOWED_ORIGINS): each an exact HTTP(S) origin with an optional port, written as a browser sends
+    it in Origin (lower-case host, no default port); a repeat is kept once. key names the setting in a refusal."""
+    origins = []
+    for item in text.split(','):
+        item = item.strip()
+        if not item:
+            continue
+        if not re.fullmatch(r'https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?', item):
+            raise ValueError(f'{key} requires exact HTTP(S) origins')
+        parsed = urlsplit(item)
+        port = parsed.port
+        if port == 0:
+            raise ValueError(f'Invalid port in {key}')
+        host = parsed.hostname
+        if ':' in host:
+            host = '[' + host + ']'
+        default_port = 443 if parsed.scheme == 'https' else 80
+        origins.append(f'{parsed.scheme}://{host}' + (f':{port}' if port and port != default_port else ''))
+    return tuple(dict.fromkeys(origins))
 
 
 def load_runtime_config(path=ENV_PATH, environ=None):

@@ -932,9 +932,38 @@ for comparison. See [wheel checks](../testing/interface-controls.md#trackbar-mou
 
 Open **Options > Online Options...** before Run or while playing. **Enable Rehome** starts checked. Its server defaults to the current site in a browser and to `https://reframed.petzonline.party` in the installed game. Enter an HTTP or HTTPS origin with no path, credentials, query, or fragment. An HTTPS game page requires HTTPS. **Reset** beside the address restores the default. Choose **OK** to save or **Cancel** to discard the edits.
 
+**Crash and bug reports** (port addition, Petz 5) decides where **Send report** goes, in the crash popup, in the calm
+window of an error the game recovered from and in Help > Report a Bug.... **Allow sending reports** starts checked.
+Cleared, none of these windows offers Send report or an attachment box and no server is asked, as on a server that
+takes no reports. Copy and Download keep working, and Report a Bug... says "Sending reports is turned off in Options >
+Online Options." **Report server** takes an origin by Rehome's rules above and has Rehome's default: the current site
+in a browser, `https://reframed.petzonline.party` in the installed game, whose own local server takes no reports.
+**Reset** restores it. OK keeps both choices and Cancel discards them. A refused server keeps every choice of the window
+as it was. The choices are kept per browser (`petz-port.reports-enabled`, `petz-port.reports-server`), and Reset rooms
+and settings clears them with Rehome's. Oddballz sends no reports, so its window has no such section.
+
+With the current site, Send report works as it always did: the page's own `POST /api/crash-reports` with the settings
+of its runtime configuration. With another server, each report window asks that server for its settings as it opens
+(`GET /api/crash-reports`, the same `crashReports` settings), and says "Asking https://reframed.petzonline.party
+whether it takes reports…" (with the server's origin) until it answers. Send report and the attachment boxes then come
+with the settings that server gives, and the picture of the game is taken at that moment, a short time after the window
+opened. A server that cannot be reached, answers anything else, takes no reports or does not accept this site's pages
+leaves Send report out, and the window says, with the server's origin first, "… could not be reached or does not take
+reports from this game, so Send report is not offered. You can copy or download the report instead." The installed
+game reaches the server through its local forwarder
+(`desktop/src/reports.rs`, with Rehome's rules: only the game page, the chosen origin pinned in each request, bounded
+requests and answers, no redirects or cookies). A page in a browser reaches another site through the network worker
+Rehome uses, and that site must list the page's origin
+([deployment settings](../../setup/deployment-settings.md#crash-report-collection), reports from a game elsewhere). Asking
+for the settings sends nothing of the report or of the game, and nothing of a report is sent before Send report is
+pressed. That server learns only that a report window opened. The design follows
+Rehome's so that a browser page keeps sending to its own server unless the player names another, while the installed
+game, which has no report server, sends to the public site. Checks:
+[sending to another report server](../../testing/crash-and-bug-reports.md#sending-to-another-report-server).
+
 Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Desktop Oddballz displays only the update settings.
 
-Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome preferences when settings are included. Desktop update preferences are stored by the installed application.
+Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome and report preferences when settings are included. Desktop update preferences are stored by the installed application.
 
 Custom-server acceptance covers disabling Rehome during play, switching away from a pool,
 resetting to a host without a local pool, and keeping claims tied to their issuing server.

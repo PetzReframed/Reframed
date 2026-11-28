@@ -88,7 +88,7 @@ def run_duplicate(browser,origin,runtime,clock,metadata):
     page.mouse.move(slot['x'],slot['y']);page.mouse.down();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',page.evaluate(SNAPSHOT)['tick']+2);page.mouse.up();poll("()=>document.querySelector('[data-native-popup=true]')!==null")
     command=page.locator(f'[data-native-popup=true] [data-command-id="{row["id"]}"]');assert command.is_enabled();command.click()
    poll('(R,C,G,name)=>C.inspectFamily(R).actors.some(a=>a.name===name&&!a.preview)',name,where='native')
-  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+  page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   page.locator('input[type=file]').set_input_files({'name':kits[0]+'.pet','mimeType':'application/octet-stream','buffer':payload})
   page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000);start();assert ('worker' if application_worker(page) else 'main')==runtime
   out['initialLoaded']=nat(STATE);print(json.dumps({'stage':'duplicate-family-import','state':out['initialLoaded']}),flush=True)

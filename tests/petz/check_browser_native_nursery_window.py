@@ -119,7 +119,7 @@ def run(browser, origin, runtime, metadata, persistence_mode='teardown'):
         def capture(stage):
             s=nat(STATE,True);check_inventory(s,metadata)
             (AUDIT_OUT/(stage+'.json')).write_text(json.dumps(s,indent=2),encoding='utf8');print(stage,flush=True);return s
-        page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+        page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.locator('input[type=file]').set_input_files({'name':metadata['pet']['name']+'.pet','mimeType':'application/octet-stream','buffer':payload})
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         start();assert ('worker' if application_worker(page) else 'main')==runtime

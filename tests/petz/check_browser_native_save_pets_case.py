@@ -85,7 +85,7 @@ def main():
     def editor(name,encoded):
      result=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',EDITOR,str(next(p['file'] for p in PETS if p['filename']==name))],input=encoded,text=True,capture_output=True)
      assert result.returncode==0,result.stderr
-    response=page.goto(f'http://127.0.0.1:{server.server_port}/'+('' if worker else '?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','');modules()
+    response=page.goto(f'http://127.0.0.1:{server.server_port}/petz/'+('' if worker else '?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','');modules()
     for pet in PETS:
      page.locator('input[type=file]').set_input_files(str(pet['file']))
      page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
