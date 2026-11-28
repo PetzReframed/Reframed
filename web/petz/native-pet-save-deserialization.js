@@ -3,6 +3,7 @@ import {createNativeLoadInfoReading} from './native-load-info-reading.js';
 import {createNativePetSaveWriting} from './native-pet-save-writing.js';
 import {createNativePetzInfoReading} from './native-petz-info-reading.js';
 import {createNativePetzInfoWriting} from './native-petz-info-writing.js';
+import {createNativePetzInfoTailReading} from './native-petz-info-tail-reading.js';
 import {createNativePetSaveOutput} from './native-pet-save-output.js';
 import {createNativePetSaveBitmap} from './native-pet-save-bitmap.js';
 import {createNativeLegacyBreedName} from './native-legacy-breed-name.js';
@@ -39,7 +40,9 @@ export function createNativePetSaveDeserialization(world){
    const first=call('getShell');let mismatch=first.field278===1&&get(h,loadInfo,0x310)===0;if(!mismatch){const second=call('getShell');mismatch=second.field278===0&&get(h,loadInfo,0x310)===1;}speciesMismatch[0]=mismatch?1:0;if(mismatch)return false;if(headerOnly)return valid;if(!valid)return false;
    const expected=dv(h,loadInfo,0x31e,2).getUint16(0,true);
    if(get(h,loadInfo,0x318)===0x4d3)valid=readLegacy(info,loadInfo,input,expected,missingBreed);
-   else{if(world.global66aa28!==0xacb0002&&world.global66aa28!==0xacb0003)fail('verified saved-pet format version');readInfo(info,input);valid=(input.rdstate??(input.failed?2:0))===0;if(valid){const output=createNativePetSaveOutput();createNativePetzInfoWriting(world).write(info,output);valid=expected===output.checksum;}}
+   else{if(world.global66aa28!==0xacb0002&&world.global66aa28!==0xacb0003)fail('verified saved-pet format version');readInfo(info,input);valid=(input.rdstate??(input.failed?2:0))===0;if(valid){const output=createNativePetSaveOutput();createNativePetzInfoWriting(world).write(info,output);valid=expected===output.checksum;}
+    // Port recovery: a litter read with an empty child slot moves up once its bytes are verified (native-petz-info-tail-reading.js compact).
+    if(valid)createNativePetzInfoTailReading(world).compact(info);}
    const now=call('nextUnixTime',null),days=Math.trunc(((now-get(h,info,0x48))|0)*1.1574074074074073e-5)|0;if(!valid)return false;if(days>1){const seconds=(Math.imul(days,86400)-86400)|0;shiftHistory(h.readPointer(info,0x5bb78),seconds);const stamp=get(h,info,0x5bb98);if(stamp!==0)dv(h,info,0x5bb98).setInt32(0,(stamp+seconds)|0,true);}
    if(nil(h.readPointer(info,0x5bc84)))call('readNativePetSaveStream',input,h.bytes(stack,12,15),15);valid=readBitmap(info,input);if(!valid&&get(h,loadInfo,0x318)===0x4d3)valid=true;for(let i=0;i<4;i++){const child=h.readPointer(info,0x5bc10+i*16);if(valid&&!nil(child))valid=readBitmap(child,input);}return valid;
   }finally{h.releaseStackStorage(stack);}

@@ -5,7 +5,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {TEST_PETS} from './test-pets.js';
 
-// The instant Grow up on native storage: the litter gate, the duplicate GUID
+// The instant Grow up on native storage: the litter growing up together, the duplicate GUID
 // repair of the next launch (4d9190) and the order of the family's round trip:
 // put away (Pet +6c(1), scene changes 4ce070), the Case's WM_COMMAND through
 // 4ce4b0, the new mother sprite's lifecycle step (4d1270), and the Nursery
@@ -48,11 +48,36 @@ function fixture({litter=2,ages=[0,0],drive=true,slots=[null,null]}={}){
  return Object.assign(f,{heap,world,events,actors,api,row:name=>api.snapshot().find(r=>r.name===name),guid:info=>Array.from(heap.bytes(info.field5bbb4,0x1c,16))});
 }
 
-test('a dependent at 12 waits for the rest of its litter; growth is the only change',()=>{
- const f=fixture(),before=Uint8Array.from(f.heap.bytes(f.mother.info));
- assert.match(f.api.apply({action:'grow-up',petId:f.row(KIT(1)).id,value:12}).message,new RegExp(`${KIT(1)} is now old enough.*Grow up ${KIT(2)} too: when the whole litter is old enough, ${MOTHER}'s family comes out again`));
- assert.equal(f.kittens[0].values[8].field4,12);assert.deepEqual(f.events,[]);assert.deepEqual(Uint8Array.from(f.heap.bytes(f.mother.info)),before);
- assert.deepEqual(f.row(KIT(1)).growUp.map(t=>t.value),[12],'12 again makes it independent later');
+// A litter grows up together (the launch-day step of 4d93d0 ages every pet alike), and 4d1590 can restore it only in
+// one piece: a litter whose ages differ keeps its younger children in their slots and gives the Growing Up dialog no
+// first child (petz/interface/bugs/port/growing-up-part-of-a-litter-stopped-the-game.md). So the rest of the litter
+// grows with the kitten chosen.
+test('a dependent grown to 12 takes its whole litter to 12, and the family round trip runs at once',async()=>{
+ const f=fixture({litter:3,ages:[0,0,0]});
+ const {message}=await f.api.apply({action:'grow-up',petId:f.row(KIT(2)).id,value:12});
+ assert.deepEqual(f.kittens.map(k=>k.values[8].field4),[12,12,12],'the litter grows up together');
+ assert.match(message,new RegExp(`^${KIT(2)} is now old enough to be independent \\(growth 12\\)\\. ${MOTHER}'s family went back into the Case and ${MOTHER} came out again, as when the family next comes out: ${KIT(1)}, ${KIT(2)}, ${KIT(3)} grew up, went into the Case and were saved.*2 newborns of the litter got their own GUID`));
+ assert.ok(f.events.some(e=>Array.isArray(e)&&e[0]==='lifecycle'),'her lifecycle step restored the litter');assert.deepEqual(f.actors,[]);
+});
+test('a litter left split by an earlier version (two at 12, the first at 6) is grown from 6 and comes out whole',async()=>{
+ const f=fixture({litter:3,ages:[6,12,12]});
+ assert.deepEqual(f.row(KIT(1)).growUp.map(t=>t.value),[12]);
+ const {message}=await f.api.apply({action:'grow-up',petId:f.row(KIT(1)).id,value:12});
+ assert.deepEqual(f.kittens.map(k=>k.values[8].field4),[12,12,12]);assert.match(message,new RegExp(`${KIT(1)}, ${KIT(2)}, ${KIT(3)} grew up, went into the Case`));assert.deepEqual(f.actors,[]);
+});
+test('without the round trip the littermates still grow, the family comes out later and the sentence names them',()=>{
+ const f=fixture({litter:3,ages:[0,0,0],drive:false}),before=Uint8Array.from(f.heap.bytes(f.mother.info));
+ const {message}=f.api.apply({action:'grow-up',petId:f.row(KIT(1)).id,value:12});
+ assert.deepEqual(f.kittens.map(k=>k.values[8].field4),[12,12,12]);assert.deepEqual(f.events,[]);assert.deepEqual(Uint8Array.from(f.heap.bytes(f.mother.info)),before,'growth is the only change');
+ assert.match(message,new RegExp(`${MOTHER}'s family next comes out: use File > Save Petz, reload the page.*The rest of its litter grew with it, as a litter grows up together: ${KIT(2)}, ${KIT(3)}\\.$`));
+ for(const n of[1,2,3])assert.deepEqual(f.row(KIT(n)).growUp.map(t=>t.value),[12],'12 again makes them independent later');
+});
+test('an infant stage grows the younger littermates to 6, and the litter is found in her registry row while she is in the Case',()=>{
+ const f=fixture({litter:3,ages:[0,6,0]});f.actors.splice(f.actors.indexOf(f.mother.actor),1);
+ assert.equal(f.row(MOTHER),undefined,'the mother is not out');
+ const {message}=f.api.apply({action:'grow-up',petId:f.row(KIT(1)).id,value:6});
+ assert.deepEqual(f.kittens.map(k=>k.values[8].field4),[6,6,6]);assert.deepEqual(f.events,[]);
+ assert.match(message,new RegExp(`^${KIT(1)} is now an infant \\(growth 6\\); the game updates its size on its next update\\. The rest of its litter grew with it, as a litter grows up together: ${KIT(3)}\\. Use File > Save Petz to keep the change\\.$`));
 });
 
 test('the last of the litter at 12 repairs the sibling GUIDs as launch does and runs the family round trip in order',async()=>{

@@ -5,6 +5,10 @@ export const NATIVE_INDEPENDENCE_DIALOG=Object.freeze({address:0x4112f0});
 export function initializeNativeIndependenceDialogGlobals(world){for(const key of['global658ae4','global659418'])if(world[key]===undefined)world[key]=0;}
 //4112f0..411761. Every message counts live child indices before dispatch. The
 // first portrait deliberately tests the mother's picture, then reads child0.
+// Port guard (petz/interface/bugs/port/growing-up-part-of-a-litter-stopped-the-game.md): child0 is drawn only when
+// its index is set, as the other three are. The original draws it unconditionally: a litter grows up together, so
+// when 4d1590 posts 0x864 child0 grew up too. A litter split by an earlier version of the Grow up cheat left it at
+// -1, and the original then reads the DWORD before 66aa10.
 export function createNativeIndependenceDialog(world){
  const fail=n=>{throw Error(`Native independence dialog requires ${n}.`);},nil=x=>x===null||x===0;
  const capture=n=>{const f=world[n];if(typeof f!=='function')fail(n);return(...a)=>{const r=f.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;};},call=(n,...a)=>capture(n)(...a),life=()=>call('getPetLifecycleGlobals'),heap=()=>call('getNativeRuntimeMemory'),global=n=>world[n]===undefined?fail(n):world[n];
@@ -18,7 +22,7 @@ export function createNativeIndependenceDialog(world){
    else if(message===0xf){
     for(let i=0;i<4;i++)life();const ps=at(0,64);call('beginPaint',h,ps);
     const draw=(index,id)=>{const picture=heap().readPointer(info(index),0x1404),bitmap=nil(picture)?null:heap().readPointer(picture,0);const dc=heap().readPointer(ps,0);(world.nativeAdoptionDialogGdi??fail('nativeAdoptionDialogGdi')).drawBitmap(bitmap,h,dc,id,0,0);};
-    if(!nil(heap().readPointer(info(life().field178),0x1404)))draw(life().field17c,0x4a9);
+    if(!nil(heap().readPointer(info(life().field178),0x1404))&&life().field17c>=0)draw(life().field17c,0x4a9);
     for(const[o,id]of[[0x180,0x4ab],[0x184,0x4ac],[0x188,0x4ad]])if(life()['field'+o.toString(16)]>=0)draw(life()['field'+o.toString(16)],id);
     call('endPaint',h,ps);result=1;
    }else if(message===0x110){

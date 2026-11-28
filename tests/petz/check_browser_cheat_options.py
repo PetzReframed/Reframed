@@ -392,15 +392,16 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
             assert dib(stored['picture'])==dib(pictures[(names()['femaleCat'])]['dib']),'the saved mother holds the retaken picture'
             assert sorted(map(dib,stored['kids']))==sorted(dib(pictures[n]['dib']) for n in kit_names),'her file holds the retaken newborn pictures'
             print(json.dumps({'stage':'cheat-retake-pictures','runtime':runtime,'message':message}),flush=True)
-            # Grow up every kitten to 12. Once the whole litter is of age the cheat runs the
-            # family's Case round trip at once: put away, the mother out of the Case, her lifecycle
-            # step restoring her children (4d1590), and the Nursery entry putting the grown kittens
-            # away, each saved on its own; 0x864 then shows the Growing Up dialog 186.
-            for i,kit in enumerate(kits):
-                choose(cheat,'Pet',kit['id']);assert cheat.get_by_role('button',name='Set age',exact=True).is_disabled()
-                choose(cheat,'Grow up to',12);act(cheat,'Grow up');message=cheat.locator('[role=status]').first.inner_text()
-                assert 'old enough to be independent (growth 12)' in message,message
-                assert ((names()['femaleCat']+"'s family went back into the Case") in message)==(i==len(kits)-1),message
+            # Grow up one kitten to 12. The rest of its litter grows with it (a litter grows up
+            # together), so the cheat runs the family's Case round trip at once: put away, the mother
+            # out of the Case, her lifecycle step restoring her children (4d1590), and the Nursery
+            # entry putting the grown kittens away, each saved on its own; 0x864 then shows the
+            # Growing Up dialog 186.
+            choose(cheat,'Pet',kits[0]['id']);assert cheat.get_by_role('button',name='Set age',exact=True).is_disabled()
+            choose(cheat,'Grow up to',12);act(cheat,'Grow up');message=cheat.locator('[role=status]').first.inner_text()
+            assert 'old enough to be independent (growth 12)' in message,message
+            assert (names()['femaleCat']+"'s family went back into the Case") in message,message
+            assert all(n in message for n in kit_names),message
             page.screenshot(path=str(ROOT/f'local/cheat-age-up/{runtime}-grow-up.png'));dismiss(cheat)
             # Resumed, the game shows the Growing Up dialog 186 for notice 0x864 at once. It is modal (411770 opens it with
             # DialogBoxParamA over the game's window), so Debug Options lies under it and takes no input until it is

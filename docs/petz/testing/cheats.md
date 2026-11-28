@@ -189,7 +189,13 @@ already that old), an adult is refused, without the game's pet storage growth is
 the only write (no geometry, cached growth or dependency change), and the stage
 names follow the species (Kitten for a cat, Puppy for a dog).
 `tests/petz/browser-cheat-grow-up-instant.test.mjs` checks the round trip on native
-storage: a kitten at 12 waits for the rest of its litter; the last one repairs
+storage: Grow up of one kitten takes the rest of its litter to the same growth
+(to 12 with the round trip, to 12 without it, with the littermates named, and
+to 6 for the younger ones only), also when the mother is in the Case and her
+litter is found through her registry row, and a litter left at 6, 12 and 12 by
+an earlier version is grown from 6 and comes out whole
+([the bug](../interface/bugs/port/growing-up-part-of-a-litter-stopped-the-game.md)).
+The round trip repairs
 the later sibling's GUID as `4d9190` does (new GUID in row and ancestry,
 `+9bc` from the counter, the first sibling unchanged), marks the family with
 Pet `+6c(1)`, deletes it through `4ce070` with only the mother saved, then
@@ -208,9 +214,9 @@ being registered.
 `tests/petz/browser-cheat-grow-up-instant-original.test.mjs` uses the generated
 pregnancy of the built test cats: Finish current pregnancy, then ordinary
 updates deliver three kittens in the Nursery, all with one GUID. The born
-family is saved as Save pets saves it. Grow up takes the first two to 12 (no
-sprite changes) and the third to 12: the later two siblings get new GUIDs
-(row and ancestry agree). The writes come in the game's order: the mother put
+family is saved as Save pets saves it. Grow up of the first kitten takes all
+three to 12 and brings the family out at once: the later two siblings get new
+GUIDs (row and ancestry agree). The writes come in the game's order: the mother put
 away with her litter, then, after `4ce4b0` takes her out of the Case and her
 lifecycle step restores the litter, the mother and each kitten put away; her
 child slots are clear, `0x864` is posted and the Case command is not left
@@ -219,16 +225,25 @@ queued. Each kitten's own file reads back through a fresh native reader. The sam
 ancestry apart from the GUID, and character IDs (3000, 3001, 3003 in the
 recorded run); the instant kittens' GUIDs are unique.
 `tests/petz/browser-cheat-grow-up-original.test.mjs` keeps the reload path: with no
-pet storage the cheat only writes growth, and the next same-day world restores
+pet storage the cheat only writes growth (Grow up of the first kitten, the rest
+of the litter with it), and the next same-day world restores
 the mother: notice `0x864`, every kitten independent with its own file, with
-the records of natural growth.
+the records of natural growth. Its second test gives a born litter the ages an
+earlier version could leave (the first kitten at 6, the others at 12) and lets
+the game restore it: the first kitten stays, `0x864` is posted with `+17c` at
+-1, the Growing Up dialog's paint draws the grown kittens, the mother's file
+(one child record for a count of three) reads back, and the next start with it
+brings her back with that kitten and saves a file the reader without the
+recovery also reads
+([the dialog](../interface/bugs/port/growing-up-part-of-a-litter-stopped-the-game.md),
+[the file](../pets/bugs/port/a-family-file-with-an-empty-child-slot-stopped-the-start.md)).
 `python -m tests.petz.check_browser_cheat_options --part grow` continues the pair
 part after the birth. Retake all pictures retakes the mother and every newborn
 (the mother's picture is the combined one, palette index 4 background, and
-her saved file holds it and the newborn pictures). Grow up on every kitten
-through the panel (Set age is disabled for them): the last one brings the
-family out again and puts it in the Case, each kitten's own file committed
-with growth 12, no children and its own GUID. Resume, clicked in Debug
+her saved file holds it and the newborn pictures). Grow up on the first kitten
+through the panel (Set age is disabled for them) takes the whole litter to 12,
+brings the family out again and puts it in the Case, each kitten's own file
+committed with growth 12, no children and its own GUID. Resume, clicked in Debug
 Options, brings dialog 186 at once. It is modal (`411770` opens it with
 `DialogBoxParamA`), so Debug Options lies under it, inert, until it is answered
 ([port windows under the game's dialogs](../../interface/page-and-windows.md#port-windows-under-the-games-dialogs)):
@@ -237,8 +252,9 @@ out of the Case keeps independence, growth 12 and no mother after another
 Save pets and fresh page. The birth certificate (188) names are no longer
 doubled: the check answers each dialog once (a native edit control keeps its
 own text, so filling it again before the dialog closed appended a second copy).
-It passes in both runtimes (the worker litter had four kittens,
-whose four files have four GUIDs; the main litter had one). The dialog read
+Its earlier version, which grew every kitten in turn, passed in both runtimes
+(the worker litter had four kittens, whose four files have four GUIDs; the main
+litter had one); the version that grows one kitten has not been run. The dialog read
 "<mother>'s offspring have grown up enough to come out all alone! Now you can
 select them with the Pick a Pet buttons.", with the test female cat's name.
 
