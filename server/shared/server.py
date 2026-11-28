@@ -2612,8 +2612,11 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def report_cors_route(self):
             # Reports from a page of another origin: their server's settings (GET) and Send (POST), on one address.
+            # The method is answered as a literal, as Rehome's route does, never as the request's own text.
             method = self.headers.get('Access-Control-Request-Method') if self.command == 'OPTIONS' else self.command
-            return method if method in ('GET', 'POST') and self.path == '/api/crash-reports' else None
+            if self.path != '/api/crash-reports':
+                return None
+            return 'GET' if method == 'GET' else 'POST' if method == 'POST' else None
 
         def report_cors_origin(self):
             origins = self.headers.get_all('Origin', [])
