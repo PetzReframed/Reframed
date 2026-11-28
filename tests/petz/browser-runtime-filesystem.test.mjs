@@ -120,6 +120,15 @@ test('a start-up record marked owned is kept as the snapshot without a copy; any
 });
 
 // Load on demand (native-asset-store.js): a room file that is not loaded has no bytes in the filesystem, only its head.
+// The saved-offspring recovery (native-petz-info-tail-reading.js) looks at the next bytes of an owned ifstream.
+test('an owned ifstream is peeked without moving it, and a deferred file still yields no byte past its head',()=>{
+ const head=Uint8Array.from({length:8},(_,i)=>i+1),fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Game/Adopted Petz/pet.pet',bytes:Uint8Array.of(5,6,7)},{path:'C:/Game/Area/Room.env',size:100,bytes:null,head}],currentDirectory:'C:/Game'}),h=fs.hostServices;
+ const input=h.constructNativePetSaveFileInput('C:\\Game\\Adopted Petz\\pet.pet',0xa1,h.getNativePetSaveFileOpenProtection(),1),out=new Uint8Array(3);
+ assert.equal(h.peekNativePetSaveStream(input,out,3),3);assert.deepEqual([...out],[5,6,7]);assert.equal(input.position,0);h.readNativePetSaveStream(input,out,1);assert.equal(h.peekNativePetSaveStream(input,out,3),2);assert.equal(input.position,1);
+ h.closeNativePetSaveFileInput(input);assert.throws(()=>h.peekNativePetSaveStream(input,out,1),/live owned/);h.destroyNativePetSaveFileInput(input);
+ const room=h.constructNativePetSaveFileInput('C:\\Game\\Area\\Room.env',0x81,h.getNativePetSaveFileOpenProtection(),1),inside=new Uint8Array(9);assert.equal(h.peekNativePetSaveStream(room,inside,8),8);assert.deepEqual([...inside.subarray(0,8)],[1,2,3,4,5,6,7,8]);
+ assert.throws(()=>h.peekNativePetSaveStream(room,inside,9),/deferred file/);h.destroyNativePetSaveFileInput(room);assert.equal(fs.diagnostics().openInputs,0);
+});
 test('a deferred file with a head is listed, lets an ifstream read inside the head, and yields no byte past it by any service',()=>{
  const head=Uint8Array.from({length:64},(_,i)=>i===0?0x4d:i===1?0x5a:i),lastError={value:0};
  const fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Game/Area/Room.env',size:5000,bytes:null,head},{path:'C:/Game/Area/Bare.env',size:70,bytes:null},{path:'C:/Game/Area/Here.env',bytes:new Uint8Array(100).fill(9)}],currentDirectory:'C:/Game',lastError}),h=fs.hostServices;

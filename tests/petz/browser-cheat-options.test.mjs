@@ -112,9 +112,9 @@ test('a record is said in the words of the catalog given: English by default, in
  assert.equal(browserCheatText(kept,injected),`Cured: ${name}. Use File > Save Petz to keep the change.`,'the Save Petz sentence it leaves out stays English');
  // A count is a record of its own; a list of names is joined as list.separator joins them.
  assert.equal(browserCheatText({key:'cheats.result.retook',values:{count:2,pets:{key:'count.pet',values:{count:1}}}},english),'Retook 2 pictures and saved 1 pet. Pets in the Case get a new picture when they are next taken out and put away.');
- const {secondAdopted:first,thirdAdopted:second,fourthAdopted:mother}=ADOPTION_NAMES,litter={key:'cheats.result.independentLitter',values:{name,value:12,names:[first,second],mother}};
- assert.equal(browserCheatText(litter,english),`${name} is now old enough to be independent (growth 12). Grow up ${first}, ${second} too: when the whole litter is old enough, ${mother}'s family comes out again and the game makes them independent.`);
- assert.ok(browserCheatText(litter,injected).includes(`Grow up ${first} / ${second} too`));
+ const {secondAdopted:first,thirdAdopted:second,fourthAdopted:mother}=ADOPTION_NAMES,litter={key:'cheats.result.littermates',values:{result:{key:'cheats.result.independentLater',values:{name,value:12,mother}},names:[first,second]}};
+ assert.equal(browserCheatText(litter,english),`${name} is now old enough to be independent (growth 12). The game makes it independent when ${mother}'s family next comes out: use File > Save Petz, reload the page and take ${mother} out of the Case if she is not already out; the Growing Up message then appears. The rest of its litter grew with it, as a litter grows up together: ${first}, ${second}.`);
+ assert.ok(browserCheatText(litter,injected).includes(`grows up together: ${first} / ${second}.`));
  // The window's words: a record in the catalog's, a sentence without one as it is.
  assert.equal(browserCheatWords(new BrowserCheatRefusal('cheats.refusal.notOut'),'message',createBrowserI18n({messages:{'cheats.refusal.notOut':'Not out now.'}})),'Not out now.');
  assert.equal(browserCheatWords({message:'native <b>{name}</b>'},'message',injected),'native <b>{name}</b>');assert.equal(browserCheatWords(undefined,'reason',injected),undefined);
