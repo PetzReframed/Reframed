@@ -1,6 +1,7 @@
 import { PetDocument } from "../pet-document.js";
 import { inspectPetAppearance, inspectPetHeader, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { decodeLnzText, encodeLnzText, findBytes } from "./lnz-text.js";
+import { PetEditorRefusal, petEditorErrorText } from "./pet-editor-refusal.js";
 import { VisualPetEditor } from "./visual-editor.js";
 import { petEditorMarkup } from "./pet-editor-markup.js";
 import { installPetEditorStyle } from "./pet-editor-style.js";
@@ -20,7 +21,8 @@ const inRange = value => Math.min(100, Math.max(0, value));
 // kind: 'template' (a pet the game made for the editor) or 'pet' (one of the player's pets). putBack({name, bytes, keep})
 // puts the copy back into the game (browser-pet-editor-session.js): a template adopted under the name given here, a
 // pet's file replaced after a download of its previous file when the box is ticked. It answers {refused: {code, args}}
-// when the game refused, else the page has closed the window.
+// when the game refused, else the page has closed the window. The error line shows a refusal of the text, the hex view
+// or a visual edit in the page's words (pet-editor-refusal.js) and any other error as its message.
 // mountPetEditor returns {root, edited(), focus(), dispose()}: edited() is true while the copy differs from the bytes it
 // was opened with or a text draft is not applied.
 export function mountPetEditor({ document: doc, name, bytes, t, download, onBack, preview, kind = "pet", putBack }) {
@@ -50,7 +52,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     visual = new VisualPetEditor((selection, changed, label) => {
       if (!model || model.doc !== selection.document || model.revision !== selection.revision ||
           selected?.key !== selection.key || busy || draft()) {
-        throw new Error("The document changed while checking this visual edit. Select the part again.");
+        throw new PetEditorRefusal("visual.stale");
       }
       commitDefinition(changed, label);
     }, { root, t, preview });
@@ -60,7 +62,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
   }
 
   function showError(cause) {
-    error.textContent = cause instanceof Error ? cause.message : String(cause);
+    error.textContent = petEditorErrorText(cause, t);
     error.hidden = false;
   }
   function clearError() {
@@ -270,11 +272,11 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
       const chosen = $("line-endings").value;
       if (chosen === "source") {
         if (endings.length > 1 || (!endings.length && text.value.includes("\n"))) {
-          throw new Error("Choose CRLF, LF or CR explicitly before changing mixed/new line endings.");
+          throw new PetEditorRefusal("text.endings");
         }
         ending = endings[0] ?? "";
       } else ending = { crlf: "\r\n", lf: "\n", cr: "\r" }[chosen];
-      if (ending === undefined) throw new Error("Unsupported line-ending choice.");
+      if (ending === undefined) throw new PetEditorRefusal("text.ending");
       const after = encodeLnzText(text.value.replace(/\n/g, ending));
       commitDefinition(after, t("petEditor.edit.text", { definition: selected.label }));
     });
@@ -359,9 +361,9 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     if (!model || busy) return;
     run(() => {
       const value = $("offset").value.trim();
-      if (!/^(?:0x[0-9a-f]+|\d+)$/i.test(value)) throw new Error("Use a decimal byte offset or a hexadecimal 0x offset.");
+      if (!/^(?:0x[0-9a-f]+|\d+)$/i.test(value)) throw new PetEditorRefusal("hex.offset");
       const offset = Number(value);
-      if (!Number.isSafeInteger(offset) || offset < 0 || offset >= viewBytes().length) throw new Error("Byte offset is outside this file.");
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset >= viewBytes().length) throw new PetEditorRefusal("hex.outside");
       focusBytes(offset);
     });
   });
@@ -370,12 +372,12 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     if (!model || busy) return;
     run(() => {
       const query = $("hex-search").value.replace(/\s/g, "");
-      if (!/^(?:[0-9a-f]{2}){1,64}$/i.test(query)) throw new Error("Enter 1 to 64 complete hexadecimal bytes.");
+      if (!/^(?:[0-9a-f]{2}){1,64}$/i.test(query)) throw new PetEditorRefusal("hex.bytes");
       const needle = Uint8Array.from(query.match(/../g), value => Number.parseInt(value, 16));
       const bytes = viewBytes();
       let offset = findBytes(bytes, needle, Math.min(highlight.start + 1, bytes.length));
       if (offset < 0) offset = findBytes(bytes, needle);
-      if (offset < 0) throw new Error("Those bytes were not found in this file.");
+      if (offset < 0) throw new PetEditorRefusal("hex.notFound");
       focusBytes(offset, offset + needle.length);
       $("status").textContent = t("petEditor.doc.match", { offset: hex(offset), count: needle.length });
     });

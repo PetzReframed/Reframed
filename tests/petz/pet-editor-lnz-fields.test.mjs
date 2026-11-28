@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {decodeLnzText,encodeLnzText,findBytes} from '../../web/petz/editor/lnz-text.js';
 import {inspectLnzFields,changeLnzNumbers,overrideColorIndex,lnzRecordAt} from '../../web/petz/editor/lnz-fields.js';
+import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 // Tools > Editor: the exact LNZ text codec (lnz-text.js) and the numbers of a definition with their byte positions
 // (lnz-fields.js), on a small definition written here: three base balls, one added ball, a line and a colour
 // override, with Windows line endings and comments. A guided edit changes one number and keeps every other byte.
@@ -59,4 +61,22 @@ test('a position in the text as the editor shows it (lines ending in LF) finds t
  assert.deepEqual((({section,index})=>({section,index}))(at('16 0 0 0 0 10')),{section:'ballz info',index:2});
  assert.deepEqual((({section,index})=>({section,index}))(at('0 1 0 -1')),{section:'linez',index:0});
  assert.throws(()=>lnzRecordAt(fields,shown.indexOf('[Linez]')+1),/heading/);
+});
+
+// A refusal of the text or of its fields is a catalog entry (pet-editor-refusal.js): its code and values, its English
+// sentence as its message, and the window's words where the window shows it. A character, a position and a section's
+// name from the file stay as they are, braces too; an entry the window's catalog leaves out stays English.
+test('text and field refusals carry their catalog code and are shown in the window\'s words',()=>{
+ const english=createBrowserI18n(),injected=createBrowserI18n({messages:{'petEditor.refusal.text.character':'U+{character} at {position}?','petEditor.refusal.fields.repeated':'Twice: [{section}]'}});
+ const caught=work=>{try{work();}catch(error){assert.ok(error instanceof PetEditorRefusal,String(error));return error;}assert.fail('not refused');};
+ const character=caught(()=>encodeLnzText('abĀ'));
+ assert.deepEqual([character.code,character.values],['text.character',{character:'100',position:2}]);
+ assert.equal(character.message,'Character U+100 at position 2 cannot be encoded as Windows-1252.');
+ assert.equal(petEditorErrorText(character,english.t),character.message);assert.equal(petEditorErrorText(character,injected.t),'U+100 at 2?');
+ const repeated=caught(()=>inspectLnzFields(encodeLnzText('[{x} Linez]\n0 1\n[{X} linez]\n1 2\n')));
+ assert.equal(repeated.message,'Repeated [{X} linez] sections are not supported by visual editing.');assert.equal(petEditorErrorText(repeated,injected.t),'Twice: [{X} linez]');
+ const record=caught(()=>lnzRecordAt(inspectLnzFields(bytes),DEFINITION.replace(/\r\n/g,'\n').indexOf('[Linez]')+1));
+ assert.equal(record.code,'fields.record');assert.equal(petEditorErrorText(record,injected.t),'Choose a supported common numeric record, not a heading, comment or random branch.');
+ // Any other error is shown as its message.
+ assert.equal(petEditorErrorText(Error('The game said no.'),injected.t),'The game said no.');assert.equal(petEditorErrorText('plain',injected.t),'plain');
 });

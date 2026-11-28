@@ -3,7 +3,7 @@
 [Documentation](../README.md) | [Testing](README.md)
 
 What is verified about the English UI catalog, the labels substituted into native dialogs, the picker and Help
-chrome, voice feedback and the Language preference. The catalog is described in
+chrome, message boxes and other port text, voice feedback and the Language preference. The catalog is described in
 [Localization](../formats/localization.md). Only the English catalog ships: none of these checks establishes a
 deployment in another language, translated Alt mnemonics, or the geometry of long labels.
 
@@ -232,3 +232,75 @@ no application or game world. Six newly catalogued labels render injected
 markup-looking text literally; exact command/control IDs, callbacks, grouping (the menu's grouped order, not
 insertion order), hidden/disabled policy, English fallback and Escape/focus restoration pass.
 No gameplay or additional-language acceptance is claimed.
+
+## Message box, Online Options, Help fallback and Editor sound labels
+
+```powershell
+node --test tests/petz/browser-native-error-dialog-mobile.test.mjs tests/petz/browser-options-panels.test.mjs tests/petz/browser-help-content.test.mjs tests/petz/browser-picker-help-i18n.test.mjs tests/petz/browser-i18n.test.mjs
+```
+
+These Node component tests run the real modules over a small stand-in DOM. They cover the five `messageBox.*`
+captions and the frame picture failure title, the two `online.*` Rehome server refusals, the four `helpPage.*` About
+and Help fallbacks and the six `editorSounds.*` entries: English text, injected text, English fallback for an entry
+an injected catalog leaves out, and titles, reasons, server addresses and file names that stay as given. The Editor
+sounds case runs the panel's code as the application module has it, against a stand-in folder and file picker. What
+each covers is listed in [localization](../formats/localization.md#validation-boundary).
+
+No browser, native Editor dialog, game session or non-English layout is part of these tests. The
+[mobile message box check](../petz/testing/mobile-layout.md#mobile-native-confirmation-dialogs) and the Editor and
+Help browser checks expect the same English text; these component tests do not establish their results.
+
+## Backup and restore refusals
+
+```powershell
+node --test tests/petz/browser-player-backup.test.mjs tests/petz/browser-local-files.test.mjs tests/petz/browser-local-files-limits.test.mjs tests/petz/browser-export-target.test.mjs tests/shared/browser-backup-core.test.mjs
+```
+
+These Node tests run Back Up and Restore over recording stores, and over the local files store on an in-memory
+IndexedDB model for a deployment's bounds. They cover the six `backup.reason.*` and `restore.reason.*` entries and
+`exportTarget.localFileUnreadable`: English text, injected text and English fallback for an entry an injected catalog
+leaves out, with file names and numbers as given. What each covers is listed in
+[localization](../formats/localization.md#validation-boundary). The page, its Back Up and Restore windows and a browser
+are not part of them. The [Local Files browser check](local-files.md) expects the same English size refusal.
+
+## Pet Editor refusals
+
+```powershell
+node --test tests/petz/pet-editor-ball-editor.test.mjs tests/petz/pet-editor-lnz-fields.test.mjs tests/petz/browser-pet-editor-menu.test.mjs tests/petz/pet-editor-document.test.mjs
+```
+
+These Node tests run the editor's ball, field and text modules on definitions written in the tests, and read the
+modules' sources for the rest. They cover the `petEditor.refusal.*` entries: a refusal's code, values and English
+message, the window's words with English fallback, text of the file kept as given, a catalog entry for every refusal
+the modules throw, and the two error lines that show them. The editor window, its preview and the visual editor's
+[browser check](../petz/interface/pet-editor.md#checks) are not part of them.
+
+## Picture Gallery, Music Box, bug report and overlay text
+
+```powershell
+node --test tests/petz/browser-picture-gallery.test.mjs tests/petz/browser-music-box-controller.test.mjs tests/petz/browser-bug-report-dialog.test.mjs tests/petz/browser-rate-overlay.test.mjs
+```
+
+These Node tests run the gallery's data module over stand-in stores, the Music Box controller statement of the
+application module as written over stand-ins, the bug report dialog over a small stand-in DOM and the overlay over a
+stand-in timer. They cover the three `pictureGallery.*` refusals, `jukebox.busySaving`, `bugReport.savedDataMissing`
+and the two `overlay.*` readouts: English text, injected text and English fallback for an entry an injected catalog
+leaves out. No game session, Picture Gallery window, Jukebox window or browser is part of them.
+
+## Cheat, Breed and Editor tool messages
+
+```powershell
+node --test tests/petz/browser-cheat-options.test.mjs tests/petz/browser-cheat-panel.test.mjs tests/petz/browser-cheat-hosts-panel.test.mjs tests/petz/browser-cheat-room-items-panel.test.mjs
+node --test tests/petz/browser-cheat-pets.test.mjs tests/petz/browser-cheat-pets-more.test.mjs tests/petz/browser-cheat-room-time.test.mjs tests/petz/browser-cheat-room-weather.test.mjs tests/petz/browser-cheat-rooms.test.mjs tests/petz/browser-cheat-inventory.test.mjs
+node --test tests/petz/browser-native-application-host-lifetime.test.mjs tests/petz/browser-breed-panel.test.mjs tests/petz/browser-pet-editor-options.test.mjs tests/petz/browser-options-panels.test.mjs
+```
+
+These Node tests run the Cheat Options service over stand-in cheats, the pet, room lighting, weather and Case cheats
+on native storage written in the tests, the Cheat Options, Breed and Editor windows over a small stand-in DOM, and the
+page's side of the game worker over a stand-in worker with the worker's own error report. They cover the
+`cheats.result.*` and `cheats.refusal.*` entries and the codes of the Breed and Editor tools: a record beside the
+unchanged English sentence, English text, injected text, English fallback for an entry an injected catalog leaves
+out, a pet's name kept as given, a refusal's record across the worker's error report, and a catalog entry for every
+sentence and code. What each covers is listed in [localization](../formats/localization.md#validation-boundary). The
+game, its worker and the [Cheat Options browser checks](../petz/testing/cheats.md) are not part of them; those checks
+expect the same English sentences.

@@ -4,6 +4,7 @@ import {createBrowserCheatRoomTime,BROWSER_ROOM_TIME_KEY} from '../../web/petz/b
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
 import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
+import {browserCheatCurrentRoom} from '../../web/petz/browser-cheat-room-context.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},saved=new Map();let reads=0;
  const storage={getItem:k=>{reads++;return saved.get(k)??null;},setItem:(k,v)=>saved.set(k,v)};
  const room=key=>{const area=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xaf4)),root={};registerNativeSceneAreaTables(key,{root,download:{},banner:{}});area.field0=root;heap.bytes(area,0x694,1)[0]=1;area.field690=world.allocateNativePetConstruction(36);return area;};
@@ -20,4 +21,12 @@ test('unsupported rooms and invalid modes reject; failed persistence retains pri
  const f=fixture(),api=createBrowserCheatRoomTime(f.world,{storage:f.storage});api.apply({mode:'day'});
  assert.throws(()=>api.apply({mode:'dawn'}),/supported/);f.storage.setItem=()=>{throw Error('quota');};assert.throws(()=>api.apply({mode:'night'}),/quota/);assert.equal(api.modeForArea(f.a),0);
  f.heap.bytes(f.a,0x694,1)[0]=0;assert.equal(api.snapshot().supported,false);assert.throws(()=>api.apply({mode:'day'}),/does not support/);
+});
+// What it says is a sentence of the catalog (browser-cheat-options.js), with the room's name as the game has it.
+test('the lighting result, reason and refusal carry the record of their catalog sentence',()=>{
+ const f=fixture(),api=createBrowserCheatRoomTime(f.world,{storage:f.storage}),room=browserCheatCurrentRoom(f.world).label;
+ assert.deepEqual(api.apply({mode:'night'}),{message:`Lighting for ${room} updated.`,said:{message:{key:'cheats.result.lighting',values:{room}}}});
+ f.heap.bytes(f.a,0x694,1)[0]=0;const {reason,said}=api.snapshot();
+ assert.deepEqual([reason,said],['This room does not support day/night lighting.',{reason:{key:'cheats.refusal.noLighting',values:{}}}]);
+ assert.throws(()=>api.apply({mode:'day'}),error=>error.said.message.key==='cheats.refusal.noLighting');
 });

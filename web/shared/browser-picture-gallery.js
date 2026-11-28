@@ -42,6 +42,7 @@ import {unzlibSync} from '../vendor/fflate.js';
 import {encodePhotoPng,encodePhotoRgbaPng,encodePhotoGif} from './browser-photo-encoding.js';
 import {readBrowserPictureJxlPackage} from './browser-picture-jxl.js';
 import {createBackupArchiveWriter,crc32,backupArchiveFilename} from './browser-file-backup.js';
+import {createBrowserI18n} from './browser-i18n.js';
 export const BROWSER_PICTURE_GALLERY_ROOT='C:\\Petz\\Pictures\\';
 export const BROWSER_PICTURE_GALLERY_SORTS=Object.freeze(['newest','oldest','name','bytes','pixels']),BROWSER_PICTURE_GALLERY_FORMATS=Object.freeze(['jxl','png','bmp','gif']);
 const FORMAT=name=>String(name).split('.').at(-1).toLowerCase();
@@ -126,14 +127,16 @@ export function browserPictureFrameReferences(storage,namespace='petz-native.app
  return out;
 }
 // stores: {pictures, photos} with catalog(), read(), annotate(), remove(); keeper: browser-picture-keep.js's; decodeGif(bytes):
-// {width, height, rgba} of a GIF (the page's image decoder).
-export function createBrowserPictureGallery({stores,keeper,decodeGif=null}){
+// {width, height, rgba} of a GIF (the page's image decoder). i18n: the page catalog, in whose words a picture that is
+// gone, a GIF photo without a decoder and a picture that cannot be read are refused (pictureGallery.gone,
+// gifUnavailable, unreadable); without it, the English catalog's.
+export function createBrowserPictureGallery({stores,keeper,decodeGif=null,i18n=createBrowserI18n()}){
  async function items(){
   const [frames,shots]=await Promise.all([stores.pictures.catalog(),stores.photos.catalog()]);
   return[...frames.map(row=>({kind:'frame',key:row.id,format:'bmp',alpha:false,room:null,...row})),...shots.map(row=>({kind:'photo',format:FORMAT(row.name),...row}))].sort(newest);
  }
  const watchers=new Set(),watch=listener=>{watchers.add(listener);return()=>watchers.delete(listener);};
- const gone=item=>{for(const listener of [...watchers])listener(item);return Object.assign(Error('That picture was changed or deleted in another tab.'),{code:'gone'});};
+ const gone=item=>{for(const listener of [...watchers])listener(item);return Object.assign(Error(i18n.t('pictureGallery.gone')),{code:'gone'});};
  // The stored picture an item names, or null: a frame picture by its content ID; a photo by its name only while that
  // name still holds the content listed (a deleted photo's number is free, and the game's next photo takes it).
  async function stored(item,options){const found=item.kind==='frame'?await stores.pictures.read(item.id,options):await stores.photos.read(item.key,options);return found&&(item.kind==='frame'||found.id===item.id)?found:null;}
@@ -142,12 +145,12 @@ export function createBrowserPictureGallery({stores,keeper,decodeGif=null}){
  async function bmp(item){
   const bytes=await file(item),format=item.kind==='photo'?FORMAT(item.name):'bmp';
   if(format==='png'){if(bytes[25]!==6)return browserPngToBmp(bytes);const {width,height,rgba}=browserPictureGalleryPngPixels(bytes);return browserPictureGalleryBmp(width,height,rgba);} //a Transparent photo: on its fill
-  if(format==='gif'){if(!decodeGif)throw Error('GIF photos cannot be converted here.');const {width,height,rgba}=await decodeGif(bytes);return browserPictureGalleryBmp(width,height,rgba);}
+  if(format==='gif'){if(!decodeGif)throw Error(i18n.t('pictureGallery.gifUnavailable'));const {width,height,rgba}=await decodeGif(bytes);return browserPictureGalleryBmp(width,height,rgba);}
   if(format==='jxl'){const {width,height,rgba}=await decoded(bytes);return browserPictureGalleryBmp(width,height,rgba);} //decoded in the codec worker; a Transparent photo on its fill
   return bytes;
  }
  // A JPEG XL photo's pixels, decoded in the codec worker (a damaged file: no pixels).
- async function decoded(bytes){const picture=await keeper.pixels(bytes);if(!picture)throw Error('The picture cannot be read.');return picture;}
+ async function decoded(bytes){const picture=await keeper.pixels(bytes);if(!picture)throw Error(i18n.t('pictureGallery.unreadable'));return picture;}
  const pixels=async item=>{const bytes=await file(item);return item.kind==='photo'&&FORMAT(item.name)==='jxl'?decoded(bytes):browserPictureGalleryPngPixels(bytes);};
  async function download(item,format='jxl'){
   const own=item.kind==='photo'?FORMAT(item.name):'bmp',made=(bytes,extension,flat=false)=>({bytes,type:'image/'+extension,extension,flat,instead:false});

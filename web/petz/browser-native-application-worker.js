@@ -22,7 +22,9 @@ const post=(message,transfer=[])=>self.postMessage(message,transfer);
 // The pose drawing worker: the page starts it when asked and sends the port of the channel to it
 // (browser-native-application-host.js). Its own report of an exception while drawing goes to the page (recovered).
 const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'}),onRecoveredError:recovered});
-const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{})});
+// A refusal of Cheat Options keeps the record of its sentence (said, browser-cheat-options.js), so that the page says it
+// in its own words.
+const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{}),...(error?.said?{said:JSON.parse(JSON.stringify(error.said))}:{})});
 // An error the game recovered from (port addition), caught here while the game goes on: Options > Game Speed's pause
 // or resume refused, the pose drawing worker's own report, an asset deferral plan that failed. The page shows it in its
 // calm report window (browser-native-application-host.js, onRecoveredError); the message carries the error's message,

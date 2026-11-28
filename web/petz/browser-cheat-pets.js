@@ -18,9 +18,12 @@ import {createNativePetLifecycle} from './native-pet-lifecycle.js';
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {nativePigsBunniesOn} from './native-pigs-bunnies.js';
 import {createBrowserCheatNeglect,BROWSER_CHEAT_NEGLECT_ACTIONS,browserCheatLeave} from './browser-cheat-neglect.js';
+import {BrowserCheatRefusal,browserCheatSaid} from './browser-cheat-options.js';
 
 // Biorhythms in the saved channel order (petz/formats/save-formats.md); age (8) is Set age.
 export const BROWSER_CHEAT_NEEDS=Object.freeze(['Energy','Fullness','Fatness','Sickness','Catnip effect','Fleas','Breeding drive','Neglect']);
+// Their names in the catalog, as the window's (browser-cheat-panel.js): Set need's result is cheats.result.need.<name>.
+const NEED_KEYS=Object.freeze(['energy','fullness','fatness','sickness','catnip','fleas','breeding','neglect']);
 // PetzInfo +5bc44: a wins / played pair per game, in the Petz Profile's order
 // (string 0x1bdd); Mr Bonez 58e4b0 adds a win to +5bc4c and a game to +5bc50.
 export const BROWSER_CHEAT_MINI_GAMES=Object.freeze(['Obstacle Course','Mr Bonez','Mr Knight','Prairie Dogs','Scarab Crunch']);
@@ -128,6 +131,12 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
 
  const set=(actor,index,amount)=>{const trait=nativePetzInfoTraits(actor.execution.field4b64.field9b0.field0)[index];traits.traitVirtual(trait,trait.field0,0x10,amount);};
  const whole=(value,min,max,label)=>{if(!Number.isInteger(value)||value<min||value>max)throw Error(`${label} must be a whole number from ${min} to ${max}.`);return value;};
+ // What a cheat did, in the catalog's words (browser-cheat-options.js browserCheatSaid): kept, a change in memory until
+ // File > Save Petz, says so in a second sentence (cheats.result.keep). Why it did not is a BrowserCheatRefusal.
+ // Sentences the window never shows stay as written: a number or a step it checks before it asks (whole and the like),
+ // Love and Make pregnant, which have no control in it (Tools > Breed took their place), and the checks that only a
+ // fault of the port could fail (a newborn's registry row, the game clock).
+ const said=(key,values)=>browserCheatSaid('message',key,values),kept=(key,values)=>said('cheats.result.keep',{result:{key,values}});
  const keep=' Use File > Save Petz to keep the change.';
  // The checks of 57f1b0 (and the courtship gates of 52a630 that make a pair
  // eligible) as explicit refusals, so a cheat cannot write state the original
@@ -203,12 +212,12 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   const litter=new Set([0,1,2,3].map(i=>mother.info['field'+(0x5bc10+i*16).toString(16)]).filter(c=>!nil(c)).map(c=>heapOf(c).token(c)));
   for(const x of all)if(x===mother||x.row.dependent&&(x.actor.execution.field4902&65535)===motherId)removal.invoke(x.actor,x.actor.execution.field0,0x6c,1);
   await scenes();
-  if(live().some(x=>(x.actor.execution.field3694&65535)===motherId))throw Error(`${mother.row.name}'s family could not be put away.`);
+  if(live().some(x=>(x.actor.execution.field3694&65535)===motherId))throw new BrowserCheatRefusal('cheats.refusal.familyNotPutAway',{name:mother.row.name});
   box.execution.field3dc0=slot;
   const heap=heapOf(mother.info),out=heap.registerStackStorage(new Uint8Array(4));
   try{await drive(world.nativeApplicationMessage4ce4b0Task===undefined?createNativeApplicationCaseMessages(world).dispatchTask(world.global66a810,shell.field540,0x111,motherId,0,out):world.nativeApplicationMessage4ce4b0Task(world.global66a810,shell.field540,0x111,motherId,0,out));}
   finally{heap.releaseStackStorage(out);}
-  const again=live().find(x=>(x.actor.execution.field3694&65535)===motherId);if(!again)throw Error(`${mother.row.name} could not be taken out of the Case.`);
+  const again=live().find(x=>(x.actor.execution.field3694&65535)===motherId);if(!again)throw new BrowserCheatRefusal('cheats.refusal.motherNotTakenOut',{name:mother.row.name});
   if(world.updatePetLifecycle===undefined)createNativePetLifecycle(again.actor,world).updatePetLifecycle();else world.updatePetLifecycle(again.actor);
   const grown=live().filter(x=>litter.has(heapOf(x.info).token(x.info))&&!x.row.dependent&&nil(x.info.field5bc10));
   for(const x of grown)removal.invoke(x.actor,x.actor.execution.field0,0x6c,1);
@@ -220,56 +229,58 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
  // combined picture. A pet in the Case has no sprite to render; the game
  // retakes its picture when it is next taken out and put away (4d0220).
  async function retake(targets,all){
-  if(typeof drive!=='function')throw Error('Retaking pictures needs the game\'s pet storage, which is not available.');
+  if(typeof drive!=='function')throw new BrowserCheatRefusal('cheats.refusal.picturesNoStorage');
   const picture=createNativePetPicture(world),ids=new Set(all.map(x=>x.actor.execution.field3694&65535)),saves=[];
-  for(const x of targets){const partner=x.actor.execution.field4900&65535;if(partner!==65535&&!ids.has(partner))throw Error(`${x.row.name}'s newborn is not out, so the game cannot take the picture.`);}
+  for(const x of targets){const partner=x.actor.execution.field4900&65535;if(partner!==65535&&!ids.has(partner))throw new BrowserCheatRefusal('cheats.refusal.newbornNotOut',{name:x.row.name});}
   for(const x of targets){picture.capture(x.actor);const owner=x.row.dependent?all.find(m=>(m.actor.execution.field3694&65535)===(x.actor.execution.field4902&65535)):x;if(owner&&!saves.includes(owner))saves.push(owner);}
   // Saved as Save pets saves them (SaveAnAdoptedPet 4d9d20); a newborn's picture is in its mother's file.
   const descriptors=pets.descriptorRows();let saved=0;
-  for(const x of saves){const id=x.actor.execution.field3694&65535,descriptor=descriptors.find(row=>(row.field0&65535)===id);if(await drive(createNativePetSaveCoordinator(world).save(descriptor,x.info,1)))saved++;else throw Error(`${x.row.name}'s new picture could not be saved.`);}
-  return `Retook ${targets.length} picture${targets.length===1?'':'s'} and saved ${saved} pet${saved===1?'':'s'}. Pets in the Case get a new picture when they are next taken out and put away.`;
+  for(const x of saves){const id=x.actor.execution.field3694&65535,descriptor=descriptors.find(row=>(row.field0&65535)===id);if(await drive(createNativePetSaveCoordinator(world).save(descriptor,x.info,1)))saved++;else throw new BrowserCheatRefusal('cheats.refusal.pictureNotSaved',{name:x.row.name});}
+  return said('cheats.result.retook',{count:targets.length,pets:{key:'count.pet',values:{count:saved}}});
  }
  const neglect=createBrowserCheatNeglect(world,{live,drive});
  function apply({action,petId,partnerId,value,need,trait,game,wins,played,seconds,litterSize=null}={}){
   if(BROWSER_CHEAT_NEGLECT_ACTIONS.includes(action))return neglect.apply(action,petId);
   if(action==='make-pregnant'&&litterSize!==null&&(!Number.isInteger(litterSize)||litterSize<1||litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
-  if(action==='retake-pictures'){const all=live();if(!all.length)throw Error('No pets are out in the game.');return retake(all,all);}
+  if(action==='retake-pictures'){const all=live();if(!all.length)throw new BrowserCheatRefusal('cheats.refusal.noPetsOut');return retake(all,all);}
   const all=reproductiveRows(live()),selected=all.find(x=>x.row.id===petId);
-  if(!selected)throw Error('Choose a pet that is currently out in the game.');
+  if(!selected)throw new BrowserCheatRefusal('cheats.refusal.notOut');
   const {actor,info,row}=selected;
   if(action==='love'||action==='make-pregnant'){const partner=all.find(x=>x.row.id===partnerId);return action==='love'?love(selected,partner):makePregnant(selected,partner,litterSize);}
   if(action==='satisfy-needs'){
    // Native LoadBiorhythms57db10 establishes these refreshed channels; do not
    // overwrite fatness2, fleas5, neglect7 or growth8.
    for(const[index,amount]of [[0,100],[1,50],[3,0],[4,0],[6,0]])set(actor,index,amount);
-   return `${row.name}'s needs have been refreshed.${keep}`;
+   return kept('cheats.result.needsRefreshed',{name:row.name});
   }
   // Sickness is biorhythm 3: the cure branch of 502430 (MSCK) sets it to 0.
-  if(action==='heal'){set(actor,3,0);return `${row.name}'s sickness has been cleared.${keep}`;}
+  if(action==='heal'){set(actor,3,0);return kept('cheats.result.healed',{name:row.name});}
   if(action==='set-need'){
    whole(need,0,BROWSER_CHEAT_NEEDS.length-1,'The need');whole(value,0,100,BROWSER_CHEAT_NEEDS[need]);
-   set(actor,need,value);return `${row.name}'s ${BROWSER_CHEAT_NEEDS[need].toLowerCase()} is now ${value}.${keep}`;
+   set(actor,need,value);return kept('cheats.result.need.'+NEED_KEYS[need],{name:row.name,value});
   }
+  // A trait's name stays as the window lists it (BEHAVIOR_TRAIT_NAMES).
   if(action==='set-trait'){
-   whole(trait,0,21,'The trait');const raw=attitudes(info);if(!raw)throw Error(`${row.name} has no personality record.`);
-   const v=nativeGenomeValueAt(raw,32,trait);if(v.flag12!==0)throw Error(`${BEHAVIOR_TRAIT_NAMES[trait]} is a category, not a 0–100 value.`);
-   v.field4=whole(value,0,100,BEHAVIOR_TRAIT_NAMES[trait]);return `${row.name}'s ${BEHAVIOR_TRAIT_NAMES[trait]} is now ${value}.${keep}`;
+   whole(trait,0,21,'The trait');const raw=attitudes(info);if(!raw)throw new BrowserCheatRefusal('cheats.refusal.noPersonality',{name:row.name});
+   const v=nativeGenomeValueAt(raw,32,trait);if(v.flag12!==0)throw new BrowserCheatRefusal('cheats.refusal.traitCategory',{trait:BEHAVIOR_TRAIT_NAMES[trait]});
+   v.field4=whole(value,0,100,BEHAVIOR_TRAIT_NAMES[trait]);return kept('cheats.result.trait',{name:row.name,trait:BEHAVIOR_TRAIT_NAMES[trait],value});
   }
   // DoSpayPetDialog 40dbf0 refuses a pregnant (+5bb90) or spayed (+5bbb1) pet,
   // then sets +5bbb1. The original has no way back; reversing it is a cheat.
   if(action==='spay'){
-   if(row.pregnant)throw Error(`${row.name} is pregnant and cannot be spayed.`);if(row.spayed)throw Error(`${row.name} is already ${row.female?'spayed':'neutered'}.`);
-   info.flag5bbb1=1;return `${row.name} is now ${row.female?'spayed':'neutered'}.${keep}`;
+   if(row.pregnant)throw new BrowserCheatRefusal('cheats.refusal.spayPregnant',{name:row.name});if(row.spayed)throw new BrowserCheatRefusal(row.female?'cheats.refusal.alreadySpayed':'cheats.refusal.alreadyNeutered',{name:row.name});
+   info.flag5bbb1=1;return kept(row.female?'cheats.result.spayed':'cheats.result.neutered',{name:row.name});
   }
-  if(action==='unspay'){if(!row.spayed)throw Error(`${row.name} is not ${row.female?'spayed':'neutered'}.`);info.flag5bbb1=0;return `${row.name} can have a litter again.${keep}`;}
+  if(action==='unspay'){if(!row.spayed)throw new BrowserCheatRefusal(row.female?'cheats.refusal.notSpayed':'cheats.refusal.notNeutered',{name:row.name});info.flag5bbb1=0;return kept('cheats.result.unspayed',{name:row.name});}
   // PetSprite::RunUpdate 4d2eaa sets +5bc80 when it awards the certificate,
   // and never awards it again while the flag is set.
-  if(action==='award-certificate'){if(row.certificate)throw Error(`${row.name} already has the Happy Pet Certificate.`);info.flag5bc80=1;return `${row.name} now has the Happy Pet Certificate.${keep}`;}
-  if(action==='revoke-certificate'){if(!row.certificate)throw Error(`${row.name} has no Happy Pet Certificate.`);info.flag5bc80=0;return `${row.name}'s Happy Pet Certificate has been removed; the game awards it again when it is earned.${keep}`;}
+  if(action==='award-certificate'){if(row.certificate)throw new BrowserCheatRefusal('cheats.refusal.hasCertificate',{name:row.name});info.flag5bc80=1;return kept('cheats.result.certificateAwarded',{name:row.name});}
+  if(action==='revoke-certificate'){if(!row.certificate)throw new BrowserCheatRefusal('cheats.refusal.noCertificate',{name:row.name});info.flag5bc80=0;return kept('cheats.result.certificateRemoved',{name:row.name});}
+  // A mini-game's name stays as the window lists it (BROWSER_CHEAT_MINI_GAMES).
   if(action==='set-mini-game'){
    whole(game,0,BROWSER_CHEAT_MINI_GAMES.length-1,'The game');whole(played,0,9999,'Games played');whole(wins,0,played,'Wins');
    const scores=games(info);scores.setInt32(game*8,wins,true);scores.setInt32(game*8+4,played,true);
-   return `${row.name}'s ${BROWSER_CHEAT_MINI_GAMES[game]} results are now ${wins} / ${played}.${keep}`;
+   return kept('cheats.result.miniGame',{name:row.name,game:BROWSER_CHEAT_MINI_GAMES[game],wins,played});
   }
   // Grow up writes growth through the trait setter, as the launch-day aging of
   // LoadAdoptedPets (4d93d0, +3 or +6 a new day) does. HandleBiorhythms 51e410
@@ -279,44 +290,44 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   // its own save) when its mother is next restored with her family.
   if(action==='retake-picture')return retake([selected],all);
   if(action==='grow-up'){
-   if(!row.growUp.length)throw Error(`${row.name} is already an adult.`);
-   const target=row.growUp.find(t=>t.value===value);if(!target)throw Error(`Choose a later age stage for ${row.name}.`);
+   if(!row.growUp.length)throw new BrowserCheatRefusal('cheats.refusal.alreadyAdult',{name:row.name});
+   const target=row.growUp.find(t=>t.value===value);if(!target)throw new BrowserCheatRefusal('cheats.refusal.laterStage',{name:row.name});
    if(row.age<value)set(actor,8,value);
-   const later=`The game makes it independent when ${row.mother??'its mother'}'s family next comes out: use File > Save Petz, reload the page and take ${row.mother??'its mother'} out of the Case if she is not already out; the Growing Up message then appears.`;
-   if(row.dependent&&value>=12){const plan=roundTrip(selected,all);if(!plan)return `${row.name} is now old enough to be independent (growth ${value}). ${later}`;
+   if(row.dependent&&value>=12){const plan=roundTrip(selected,all);if(!plan)return said(row.mother==null?'cheats.result.independentLaterNoMother':'cheats.result.independentLater',{name:row.name,value,...(row.mother==null?{}:{mother:row.mother})});
     // Natural growth ages a litter together; the cheat restores the family once all of it is of age.
     const young=[0,1,2,3].map(i=>plan.mother.info['field'+(0x5bc10+i*16).toString(16)]).filter(c=>!nil(c)&&nativePetzInfoTraits(c.field9b0.field0)[8].field4<12).map(c=>text(c.field5bbb4.field8));
-    if(young.length)return `${row.name} is now old enough to be independent (growth ${value}). Grow up ${young.join(', ')} too: when the whole litter is old enough, ${plan.mother.row.name}'s family comes out again and the game makes them independent.`;
-    return independence(plan,all).then(done=>`${row.name} is now old enough to be independent (growth ${value}). ${done.mother}'s family went back into the Case and ${done.mother} came out again, as when the family next comes out: ${done.independent.join(', ')} grew up, went into the Case and were saved, and the Growing Up message follows.${done.repaired?` ${done.repaired} newborn${done.repaired===1?'':'s'} of the litter got ${done.repaired===1?'its':'their'} own GUID, as the next launch would give ${done.repaired===1?'it':'them'}.`:''}`);}
-   return `${row.name} is now ${/^[AIE]/.test(target.stage)?'an':'a'} ${target.stage.toLowerCase()} (growth ${value}); the game updates its size on its next update.${keep}`;
+    if(young.length)return said('cheats.result.independentLitter',{name:row.name,value,names:young,mother:plan.mother.row.name});
+    return independence(plan,all).then(done=>done.repaired?said('cheats.result.independentNowGuids',{name:row.name,value,mother:done.mother,names:done.independent,count:done.repaired}):said('cheats.result.independentNow',{name:row.name,value,mother:done.mother,names:done.independent}));}
+   // The stage's own sentence: Infant, Juvenile, Puppy, Kitten, Piglet, Baby-Bunny or Adult (stageName).
+   return kept('cheats.result.grown.'+target.stage.toLowerCase(),{name:row.name,value});
   }
   if(action==='set-age'){
-   if(!row.canSetAge)throw Error(row.dependent?`Set age cannot be changed for a dependent youngster: it cannot run the game's growing up. Use Grow up for ${row.name}.`:'Growth cannot be changed for a pregnant pet.');
+   if(!row.canSetAge)throw new BrowserCheatRefusal(row.dependent?'cheats.refusal.setAgeDependent':'cheats.refusal.setAgePregnant',{name:row.name});
    if(!Number.isInteger(value)||value<0||value>100)throw Error('Age / growth must be a whole number from 0 to 100.');
    set(actor,8,value);createNativePetLnzGeometry(actor,world).reload();actor.execution.field3e44=value;
-   return `${row.name}'s age / growth is now ${value}.${keep}`;
+   return kept('cheats.result.age',{name:row.name,value});
   }
   if(action==='stop-pregnancy'){
-   if(!row.canStopPregnancy)throw Error('Choose a complete pregnancy before delivery, outside a dependent family or active mating.');
-   stopPregnancy(selected);return `${row.name}'s pregnancy has been stopped.${keep}`;
+   if(!row.canStopPregnancy)throw new BrowserCheatRefusal('cheats.refusal.cannotStopPregnancy');
+   stopPregnancy(selected);return kept('cheats.result.pregnancyStopped',{name:row.name});
   }
   if(action==='swap-sex'){
-   if(!row.canSwapSex)throw Error('Sex cannot be changed during delivery, active mating, or dependent family care.');
+   if(!row.canSwapSex)throw new BrowserCheatRefusal('cheats.refusal.cannotSwapSex');
    if(row.pregnant)stopPregnancy(selected);
    clearCourtship(selected,all);info.flag5bbb0=Number(!row.female);info.field5bbb4.flag31=info.flag5bbb0;
-   return `${row.name} is now ${info.flag5bbb0?'female':'male'}${row.pregnant?'; the pregnancy was stopped':''}.${keep}`;
+   return kept('cheats.result.'+(info.flag5bbb0?'nowFemale':'nowMale')+(row.pregnant?'Stopped':''),{name:row.name});
   }
   if(action==='finish-pregnancy'||action==='speed-up-pregnancy'){
-   if(!row.canFinishPregnancy)throw Error('Choose a pregnant pet with a complete unborn litter that is not already being delivered.');
+   if(!row.canFinishPregnancy)throw new BrowserCheatRefusal('cheats.refusal.noCompletePregnancy');
    const now=clock(actor);
    if(!Number.isInteger(now)||now< -0x80000000||now>0x7fffffff)throw Error('Pregnancy requires the native signed game clock.');
-   if(action==='finish-pregnancy'){info.field5bb98=(now-BROWSER_CHEAT_PREGNANCY_SECONDS)|0;return `${row.name}'s existing pregnancy is now due. Resume the game outside the Nursery to begin the normal delivery.`;}
+   if(action==='finish-pregnancy'){info.field5bb98=(now-BROWSER_CHEAT_PREGNANCY_SECONDS)|0;return said('cheats.result.pregnancyDue',{name:row.name});}
    if(!BROWSER_CHEAT_PREGNANCY_STEPS.includes(seconds))throw Error('Choose how far to advance the pregnancy.');
    const elapsed=(now-info.field5bb98)|0;
-   if(elapsed<0||elapsed+seconds>=BROWSER_CHEAT_PREGNANCY_SECONDS)throw Error('That would make the pregnancy due. Use Finish current pregnancy instead.');
+   if(elapsed<0||elapsed+seconds>=BROWSER_CHEAT_PREGNANCY_SECONDS)throw new BrowserCheatRefusal('cheats.refusal.wouldBeDue');
    info.field5bb98=(info.field5bb98-seconds)|0;
    const left=BROWSER_CHEAT_PREGNANCY_SECONDS-elapsed-seconds;
-   return `${row.name}'s pregnancy is ${Math.floor(left/3600)} h ${Math.floor(left%3600/60)} min from due.${keep}`;
+   return kept('cheats.result.pregnancyLeft',{name:row.name,hours:Math.floor(left/3600),minutes:Math.floor(left%3600/60)});
   }
   throw Error('Unknown pet cheat action.');
  }

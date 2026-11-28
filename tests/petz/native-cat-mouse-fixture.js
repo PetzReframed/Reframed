@@ -9,7 +9,8 @@ import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../
 import {createNativePersonalityStartup} from '../../web/petz/native-personality-startup.js';
 import {TEST_PETS} from './test-pets.js';
 
-// Shared by the cats-eat-mice world tests (native-cat-mouse-*-original.test.mjs).
+// Shared by the cats-eat-mice world tests (native-cat-mouse-*-original.test.mjs) and the lure-mouse observation
+// (native-cat-lure-mouse-natural-original.test.mjs).
 // The cats are adopted by the tests through the port's own adoption path
 // (native-built-pet-fixture.js); no saved pet file is read. What a test then
 // sets on its cat is what the game itself stores, through the game's own

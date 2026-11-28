@@ -460,6 +460,31 @@ What each Area module answers is in
   runs 200 more updates; no mouse came out. Back Yard: the
   goal is given three times and ends each time with the bait unmoved. File >
   Exit ends with zero owners.
+- `tests/petz/native-cat-lure-mouse-natural-original.test.mjs` (original resources,
+  opt-in with `PETZ_NATURAL_LURE_MOUSE=1`): whether the goal starts by itself
+  ([luring a mouse](../pets/lure-mouse.md)). The male cat of the test pets is the
+  only pet in the Family Room, with its two Lairs and the start-up Mice at 1,024 x
+  768. It is given Intelligence 100 (a trait base, as Cheat Options' Set trait
+  writes it), Fullness and Energy 100 (Set need) and a Cheese on the floor, placed
+  by name. Ordinary world updates run at 50 ms of platform time each, with the
+  pointer on the floor moved 8 pixels every 600 updates through the application
+  input step, so the cursor never idles the 1,200 updates after which event 49
+  comes. When the cat has eaten the Cheese another one is put in its place, and
+  the run counts them. Every goal search of the cat is read back from its request
+  rows. The test asserts no native stop and no stack frame left by an update, that
+  the cat stays in the room and eats fewer than 40 Cheeses, that the goal is chosen
+  within the window, that no search but a context-2 one offered
+  it and that one of the update that queued it did, and that the goal becomes the
+  current goal with Plan 49. It then runs 600 more updates and reports, without
+  asserting, the goal's phases and plans, whether the bait moved and the updates
+  with a Mouse out. It also reports the number of searches in each context, the
+  totals of the context-2 rows and the goals in them. `PETZ_NATURAL_LURE_MOUSE_UPDATES`
+  (45,000) sets the window, `PETZ_NATURAL_LURE_MOUSE_STEP_MS` (50) the platform-time
+  step and `PETZ_NATURAL_LURE_MOUSE_CURSOR_EVERY` (600, 0 for an idle pointer) the
+  pointer. The window ends before Fullness, falling a point every 612 updates, reaches
+  20. It passes: the fourth context-2 search chose the goal, which was queued and started at
+  update 11,385 with Plan 49, after one Cheese and no stop
+  ([the measured weights](../pets/lure-mouse.md#how-long-it-takes)).
 - `tests/petz/check_browser_flowers_in_rooms.py --runtime main|worker --out <new
   folder>`: a Flowers toy from the Case is put down in the Kitchen and in the
   Back Yard and watched until it is full grown and its butterfly timer is drawn
@@ -470,9 +495,8 @@ What each Area module answers is in
 
 Both browser checks passed on both runtimes.
 
-Not covered: the lureMouse goal starting by itself; a mouse coming out to the
-bait; the Nursery
-and the Adoption Center with a Flowers toy in a browser.
+Not covered: a mouse coming out to the bait,
+and the Nursery and the Adoption Center with a Flowers toy in a browser.
 
 ## Rooms: the world boundary
 

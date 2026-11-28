@@ -256,6 +256,7 @@ refuses.
 | `web/petz/editor/visual-editor.js`, `ball-editor.js`, `lnz-fields.js`, `view-basis.js` | The visual editor, its edits of ball and line tables, the numbers of a definition with their byte positions, and the view's actor rotation as a matrix, with the allowance a drag's checks make for its rounding. |
 | `web/petz/editor/preview-model.js` | The preview's model, raw frames and coat tiles, assembled from the game's resources. |
 | `web/petz/editor/lnz-text.js` | The exact Windows-1252 codec. |
+| `web/petz/editor/pet-editor-refusal.js` | A refusal of an edit: its catalog entry (`petEditor.refusal.*`), English as its message, shown in the page's words by the two error lines. |
 
 The game's worker carries the chooser's requests as the commands `petEditorSnapshot` and `petEditorTemplate`, the
 preview's as `petEditorPreview`, and Put back's as `petEditorAdopt` and `petEditorReplace`; a template pet's bytes,

@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserNativeErrorDialog} from '../../web/petz/browser-native-error-dialog.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],addEventListener(){},timers:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
@@ -35,4 +36,23 @@ test('every message box ends the capture mode once, before it is shown, and a fa
  assert.deepEqual(order,['before','before','before','before','before']);
  const failing=createBrowserNativeErrorDialog({world:{},container:f.container,cancelMode:()=>{throw Error('window procedure failed');}});
  await assert.rejects(failing.messageBox({kind:'message-box',flags:0,title:bytes('Title'),message:bytes('Message')}),/window procedure failed/);assert.equal(f.container.children.some(e=>e.tag==='dialog'),false);assert.equal(failing.diagnostics().active,false);
+});
+test('message box captions come from the catalog while the title, the text and every answer stay as given',async()=>{
+ // Windows supplies the captions; the game's title and text are bytes it wrote, and markup-looking text stays text.
+ const f=dom(),open=()=>f.container.children.find(e=>e.tag==='dialog'),captions=d=>d.querySelectorAll('button').filter(e=>e.className.startsWith('nd-push')).map(e=>e.textContent);
+ const intent=flags=>({kind:'message-box',flags,title:bytes('Native {title} <b>'),message:bytes('Literal {name} & <i>')});
+ const english=createBrowserNativeErrorDialog({world:{},container:f.container});
+ for(const [flags,shown]of [[0,['OK']],[1,['OK','Cancel']],[4,['Yes','No']],[5,['Retry','Cancel']]]){const answer=english.messageBox(intent(flags));assert.deepEqual(captions(open()),shown);open().querySelectorAll('button').find(e=>e.textContent===shown[0]).fire('click');await answer;}
+ // A partial catalog: Retry is not given, so it stays English.
+ const i18n=createBrowserI18n({messages:{'messageBox.ok':'OK test','messageBox.cancel':'Cancel test','messageBox.yes':'Yes test','messageBox.no':'No test'}}),translated=createBrowserNativeErrorDialog({world:{},container:f.container,i18n});
+ for(const [flags,shown,choice,expected]of [[0,['OK test'],'OK test',1],[1,['OK test','Cancel test'],'Cancel test',2],[4,['Yes test','No test'],'Yes test',6],[0x104,['Yes test','No test'],'No test',7],[5,['Retry','Cancel test'],'Retry',4],[0x105,['Retry','Cancel test'],'Cancel test',2]]){
+  const answer=translated.messageBox(intent(flags)),d=open();assert.deepEqual(captions(d),shown);
+  assert.equal(d.querySelector('h2').textContent,'Native {title} <b>');assert.equal(d.querySelector('p').textContent,'Literal {name} & <i>');
+  if(flags&0x100)assert.equal(f.doc.activeElement.textContent,shown[1],'MB_DEFBUTTON2 still focuses the second button');
+  d.querySelectorAll('button').find(e=>e.textContent===choice).fire('click');assert.equal(await answer,expected);
+ }
+ // The box the page raises when a frame picture cannot be opened takes its title from the catalog as text.
+ assert.equal(createBrowserI18n().t('picturePicker.openFailed'),'Picture could not be opened');
+ const failed=translated.messageBox({kind:'message-box',flags:0x30,title:createBrowserI18n({messages:{'picturePicker.openFailed':'Picture test'}}).t('picturePicker.openFailed'),message:bytes('Decoder {error}')});
+ assert.equal(open().querySelector('h2').textContent,'Picture test');assert.equal(open().querySelector('p').textContent,'Decoder {error}');open().fire('cancel');assert.equal(await failed,1);
 });

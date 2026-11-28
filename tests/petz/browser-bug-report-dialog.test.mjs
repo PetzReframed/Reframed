@@ -96,6 +96,17 @@ test('unticked attachments send the report alone; a saved game ZIP that cannot b
  const unavailable=createBrowserBugReportDialog({document:dom(),i18n,configuration:UPLOADS,attachments:files({available:false})}).open(context());assert.equal(unavailable.choices.screenshot,undefined,'no picture row without a picture');
 });
 
+// A saved game ZIP that could not be made although its box is ticked: nothing is sent, and the status line says why in
+// the dialog's words (bugReport.savedDataMissing inside error.attachmentFailed), else in the English catalog's.
+test('a ticked saved game ZIP that could not be made stops the report in the dialog\'s words',async()=>{
+ for(const [language,said] of [[createBrowserI18n(),'Could not attach the selected files: Saved game data is not available. Uncheck the unavailable attachment to send the report without it.'],
+  [createBrowserI18n({messages:{'bugReport.savedDataMissing':'Pas de partie.','error.attachmentFailed':'Échec : {message}'}}),'Échec : Pas de partie.']]){
+  const s=createBrowserBugReportDialog({document:dom(),i18n:language,configuration:UPLOADS,attachments:files({measure:Error('IndexedDB: readonly volume')}),fetch:()=>assert.fail('sent without its ZIP'),setTimeout:()=>1,clearTimeout:()=>{}}).open(context());
+  await tick();s.choices.savedData.checked=true;s.happened.value='It froze';s.happened.fire('input');await click(s.send);await tick();
+  assert.equal(s.status.textContent,said);
+ }
+});
+
 test('Cancel, the close box and Escape close it except while it sends; a forced close always does, and stops measuring',async()=>{
  const doc=dom(),attachments=files();let finish;const api=createBrowserBugReportDialog({document:doc,i18n,configuration:UPLOADS,attachments,fetch:()=>new Promise(resolve=>finish=resolve),setTimeout:()=>1,clearTimeout:()=>{}});
  const anchor=doc.createElement('button');anchor.focus();const s=api.open(context());s.happened.value='Stuck';const sending=click(s.send);await tick();

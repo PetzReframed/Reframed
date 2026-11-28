@@ -73,9 +73,11 @@ field labels, need names, pregnancy steps, selection prompts, status formatting
 and Close. Stable action/control IDs, need indices, step seconds, trait and
 mini-game indices and request payloads remain unchanged. The page lookup is
 used unless a standalone caller explicitly supplies a Cheat service lookup;
-the title and body use the same service. Backend species, growth-stage,
-personality-trait and mini-game names, pet names, service messages and errors
-remain literal values. This does not translate all native or backend text.
+the title and body use the same service. The species, growth-stage,
+personality-trait and mini-game names of the window's lists, and pet names,
+remain literal values. What the service says is in the catalog too, as described
+in [Cheat Options results and refusals](#cheat-options-results-and-refusals).
+This does not translate all native or backend text.
 
 Sound Options
 chrome uses thirteen `soundOptions.*` messages for its title, volume group,
@@ -167,12 +169,33 @@ two-argument normalizer retain English defaults. Filenames and arbitrary decoder
 errors remain literal, and BMP normalization and saved bytes are unchanged.
 
 Native resource text beyond the scoped General, Photo, adoption/Rename, Profile,
-Return, Spay/Neuter, Import and MENU120 labels, and remaining settings/backend
-text, remain outside this coverage. There are no shipped
-non-English translations. Expanding coverage must retain native command/policy
-identities, filenames, saved bytes, gameplay behavior and editable user content.
-A complete localized native interface and additional translated catalogs
-remain future work.
+Return, Spay/Neuter, Import and MENU120 labels remains outside this coverage. So
+does browser-owned text of these kinds:
+
+- The Windows texts of the Playscene Editor's Open window (Look in, File name,
+  Files of type, Open and Cancel), its Uploads folder name, the port's Add Files...
+  button and its two status lines. They are part of a dialog template the port
+  builds, so changing them would also change the text the game can read back.
+- The checks of a backup archive itself (a file that is not a player backup,
+  members that do not match `backup.json`, sizes, checksums and file times) and
+  the store messages behind them, which reach the player as the reason inside
+  `backup.failed` and `restore.failed` as they are written.
+- The Pet Editor's checks of a pet file and of a definition's preview model, which
+  its error lines show as written, and its start-up checks.
+- The sentences of the Cheat, Breed and Editor tool services that their windows never show: the check of a request
+  the window checks before it sends, the guard of a control the deployment's keys also hide or disable, Cheat
+  Options' Love and Make pregnant (no control since Tools > Breed took their place), and the checks that only a fault
+  of the port could fail. They are listed in [Cheat Options results and refusals](#cheat-options-results-and-refusals) and the two
+  sections after it.
+- The picture and photo stores' own messages (a store another tab holds, a
+  checksum that does not match), which the Picture Gallery shows as written, and
+  the error report's own checks of its attachments.
+
+The desktop screen saver's settings page reproduces the original `Petz 5.scr`
+dialogs and is not part of the catalog. There are no shipped non-English
+translations. Expanding coverage must retain native command/policy identities,
+filenames, saved bytes, gameplay behavior and editable user content. A complete
+localized native interface and additional translated catalogs remain future work.
 
 ## General resource labels
 
@@ -241,7 +264,8 @@ English ships; text outside the scoped native General resource-label slice remai
 What the component tests of each extension verify (the checks themselves, with their commands, are in
 [localization checks](../testing/localization.md)). All of it is component coverage with English shipped: none of
 it is acceptance on a non-English device, a physical phone or a live microphone, and resource text beyond the
-General resource-label slice, backend Cheat descriptions and literal voice service text are separate work.
+General resource-label slice, the game's own names in the Cheat Options lists and literal voice service text are
+separate work.
 
 - **Sound Options.** Partial catalog fallback, translated accessible labels, all seven unchanged numeric volume
   keys, percentage interpolation on the initial, input and wheel paths, live mute, Cancel rollback, Close commit,
@@ -266,6 +290,52 @@ General resource-label slice, backend Cheat descriptions and literal voice servi
   dispatch, literal authored and native titles, fallback Help errors, picker extension filtering, exact file bytes
   and name, and Escape. Print is intercepted to verify the topic identity, and file selection uses browser
   automation rather than an OS picker.
+- **Message boxes** (`tests/petz/browser-native-error-dialog-mobile.test.mjs`). The English captions of each button
+  set, a partial injected catalog whose missing Retry stays English, literal titles and text, unchanged answers and
+  second-button focus, and the frame picture failure title given as text.
+- **Online Options server check** (`tests/petz/browser-options-panels.test.mjs`). Injected refusals in the panel's
+  error line for a server with a path, with credentials and with plain HTTP; the typed server stays in its field,
+  and the kept server and storage stay unchanged. Without the page catalog the refusals are the English ones, and
+  the desktop game still accepts plain HTTP.
+- **Help and About fallbacks** (`tests/petz/browser-help-content.test.mjs`). English and injected About caption,
+  group labels and load-failure line, the Licence window's own group title, the failure line of a port Help topic,
+  an authored front-matter title that still wins, and a reason that stays literal, braces and markup included.
+- **Editor sound files** (`tests/petz/browser-picker-help-i18n.test.mjs`). The panel's code, read from the
+  application module, runs against a stand-in folder and file picker: the English and injected button, picker
+  title and filter name with the `*.wav` pattern unchanged, both result lines and their plural forms with English
+  fallback, the no-file line, unchanged chosen names and Cancel. The Editor and its native dialog are not opened.
+- **Backup and restore refusals** (`tests/petz/browser-player-backup.test.mjs`, `tests/petz/browser-local-files.test.mjs`,
+  `tests/petz/browser-local-files-limits.test.mjs`, `tests/petz/browser-export-target.test.mjs` and
+  `tests/shared/browser-backup-core.test.mjs`). English, injected and English fallback text for an Oddballz backup
+  refused before any store is written, a damaged local file and one that could not be read just now on Back Up, a song
+  that could not be read for Petz 4, no room for the backup's local files before the game closes, and the count and
+  size limits of the store and of a deployment's own bounds. File names keep their braces, and nothing is written
+  before a refusal.
+- **Pet Editor refusals** (`tests/petz/pet-editor-ball-editor.test.mjs`, `tests/petz/pet-editor-lnz-fields.test.mjs`
+  and `tests/petz/browser-pet-editor-menu.test.mjs`). Ball, line, text and field refusals carry their code and values
+  and the English sentence as their message, and the function both error lines use gives the window's words, with
+  English fallback, markup as text and the file's own text, braces included, as given. A scan of the editor's modules
+  finds a catalog entry for every refusal they throw, no English sentence of their own in the ball, field and text
+  modules, both error lines showing refusals through that function, and the refusal module's source route. The
+  window, its preview and a browser are not part of these tests.
+- **Picture Gallery, Music Box, bug report and overlay** (`tests/petz/browser-picture-gallery.test.mjs`,
+  `tests/petz/browser-music-box-controller.test.mjs`, `tests/petz/browser-bug-report-dialog.test.mjs` and
+  `tests/petz/browser-rate-overlay.test.mjs`). English, injected and English fallback text for the gallery's three
+  refusals with the `gone` code kept, the Music Box refusal from the application module's own controller code without
+  reaching the native control, the bug report's status line with nothing sent, and the overlay's readout with a note
+  kept as given, braces and markup included.
+- **Cheat, Breed and Editor tool messages** (`tests/petz/browser-cheat-options.test.mjs`,
+  `tests/petz/browser-cheat-panel.test.mjs`, the pet, room, weather, lighting and Case cheat tests,
+  `tests/petz/browser-native-application-host-lifetime.test.mjs`, `tests/petz/browser-breed-panel.test.mjs`,
+  `tests/petz/browser-pet-editor-options.test.mjs` and `tests/petz/browser-options-panels.test.mjs`). A cheat's
+  result, a snapshot's reason and a refusal carry their record beside the English sentence, which is unchanged. The
+  Cheat Options window shows English by default, an injected catalog's text, English for an entry it leaves out, and a
+  pet's name with markup and braces as given, for a refusal that arrives as itself and for one that arrives as the
+  worker's error with its record, also in the Hosts and Room items sections. The worker's error report keeps a
+  refusal's record on the way to the page and gives other errors none. A scan of the cheat modules finds an entry for
+  every sentence they name or complete, every entry said and exactly the English sentences left as written; scans of
+  the Breed and Editor tools find an entry for every refusal and stop code, which their windows say in the catalog's
+  words. The game, its worker and a browser are not part of these tests.
 - **Picture picker** (`tests/petz/browser-picture-picker-i18n.test.mjs`). Full normalized-byte equality under
   English and injected messages, literal filenames and decoder errors, cancellation and focus, stale completion
   after Cancel and reopen, and a newer selection winning a late older decode; an invalid selection also clears
@@ -406,6 +476,129 @@ File → Import From also uses catalog text for the two browser-added choices, P
 ## Report attachment errors
 
 Crash reports and player-written bug reports use the page catalog for screenshot and saved-data attachment errors. A rejected PNG or finished ZIP can report its measured byte length and configured limit. Selection of multiple attachments also checks their base64 length and JSON field overhead before reading the files into memory. The sender separately checks the complete UTF-8 request with the report text. An export or storage failure retains its original diagnostic message. Physical device memory use during report preparation remains unmeasured.
+
+## Message box buttons
+
+The page draws the game's Windows message boxes itself
+([browser-native-error-dialog.js](../../web/petz/browser-native-error-dialog.js)). Windows, not the game, supplies
+their button captions, so OK, Cancel, Yes, No and Retry are five `messageBox.*` catalog entries. The title and the
+text are the game's and stay as written. The flags still choose the buttons, the default button and the answer each
+button sends. The box the port raises when a frame picture cannot be opened takes its title from
+`picturePicker.openFailed`. The reason it shows stays as given. The application passes its game catalog; a box made
+without one uses the English catalog.
+
+## Online Options server check
+
+Online Options refuses a Rehome server that is not a bare HTTP or HTTPS origin or that carries credentials. In the
+browser it also refuses plain HTTP while the game's own server uses HTTPS. The two refusals are
+`online.serverInvalid` and `online.serverIncompatible`, shown in the window's error line. The typed server stays in
+its field as typed, and the kept server and its stored preference do not change. The page passes its catalog to the
+Rehome setting ([browser-online-options.js](../../web/shared/browser-online-options.js)); the copy of the setting in
+the worker uses the English catalog.
+
+## Help and About fallbacks
+
+Four `helpPage.*` entries cover the About window's own text: its caption when `about.md` has no title, its "Petz 5
+Reframed" and "Petz 5 Original" group labels, and the line shown when the page could not be loaded. The same line
+appears in the Licence window and in a port Help topic that could not be read. The reason in it stays as given. A
+front-matter title in `about.md` still names the About window, and one in `licence.md` still names the Licence
+window's group. Oddballz's Help topics get the English catalog's line.
+
+## Editor sound files
+
+The Add / Remove Sounds panel below the Playscene Editor's dialog uses six `editorSounds.*` entries: its button, the
+title and filter name of the file picker it opens, and its result line. The result line has plural forms for sounds
+kept in this browser and for sounds kept for this session only, and a line for no new sound. The picker's pattern
+stays `*.wav`, and file names stay as chosen. The panel still adds only valid WAV files that are not already in the
+folder.
+
+## Backup and restore refusals
+
+A refusal of Back Up or Restore that tells the player what to do comes from the page catalog. Back Up says that a
+local file is damaged (`backup.reason.localFileDamaged`) or could not be read just now
+(`backup.reason.localFileUnreadable`). Back Up with Petz 4 chosen says that a song could not be read
+(`exportTarget.localFileUnreadable`). Restore says that the file is a backup of Oddballz (`restore.reason.otherGame`),
+that this browser has no room for its local files (`restore.reason.noRoom`), and that it holds more local files, or
+larger ones, than this game keeps (`restore.reason.localFileCount` and `restore.reason.localFileSize`). The page shows
+each one as the reason inside `backup.failed` or `restore.failed`, and the Back Up or Restore window shows it in its
+status line. Both show the error's message, so the sentence is made in the page's words where the refusal is thrown:
+the page passes its catalog to the backup module ([browser-player-backup.js](../../web/petz/browser-player-backup.js)).
+A crash report's attachment carries no local files and uses the English catalog. File names and numbers stay as
+given. Oddballz's Restore uses the same two limit entries
+([browser-backup-core.js](../../web/shared/browser-backup-core.js)) and passes no catalog, so they are the English
+catalog's there.
+
+## Pet Editor refusals
+
+The Pet Editor (Tools > Editor...) refuses an edit it cannot make with a sentence that says why, and often what to do.
+Each one is a `petEditor.refusal.*` catalog entry: the refusals of the LNZ text and the hex view under Advanced, of the
+definition's fields, of the ball, Linez and layout edits and gestures of the visual editor, of its way to a record in
+the text, and of the steps of its preview. A number out of range is refused in the sentence of its own field
+(`petEditor.refusal.number.*`), with the bounds as values. A refusal
+([pet-editor-refusal.js](../../web/petz/editor/pet-editor-refusal.js)) keeps its code and values, and its message stays
+the English sentence, so that a log reads the same in every language. The window's two error lines show it in the page
+catalog's words. A character, a position, a section name and other text of the pet's file stay as they are. The
+checks of the pet file itself, the preview model's checks of a definition
+([preview-model.js](../../web/petz/editor/preview-model.js), the development server's sentences) and the window's
+start-up checks are shown as they are written.
+
+## Picture Gallery, Music Box, bug report and overlay text
+
+Four more places use the catalog for a fixed sentence or label. The Picture Gallery's own refusals
+([browser-picture-gallery.js](../../web/shared/browser-picture-gallery.js)) are for a picture changed or deleted in
+another tab (`pictureGallery.gone`, which keeps its code `gone`), a GIF photo without the page's decoder
+(`pictureGallery.gifUnavailable`) and a picture that cannot be read (`pictureGallery.unreadable`). The gallery shows
+them inside `pictureGallery.failed`. Oddballz's gallery passes no catalog and uses the English one. A Music Box command
+while a save runs is refused with `jukebox.busySaving`, from the game's catalog in the runtime that runs the game (the
+page or its worker), and the Jukebox window's error line shows it. A saved game ZIP that could not be made although
+its box is ticked stops a bug report with `bugReport.savedDataMissing`, inside `error.attachmentFailed`. The FPS / TPS
+overlay reads `overlay.rates`, or `overlay.ratesNote` with a note of the drawing backend, whose own words are the
+existing `overlay.gpu*` entries. The numbers and the note stay as given.
+
+## Cheat Options results and refusals
+
+What a cheat did, and why it did not, is a sentence of the catalog: 50 `cheats.result.*` and 49 `cheats.refusal.*`
+entries. A sentence is a record of its entry and its values
+([browser-cheat-options.js](../../web/petz/browser-cheat-options.js)). A pet's name, a room's, a personality trait's
+and a mini-game's are values as the game has them, and a list of names is joined as `list.separator` joins it. Set
+need has a sentence for each need, Grow up one for each stage of growth and the weather cheat one for each weather,
+so that no sentence is put together from English words. A pet change that the game keeps in memory until File > Save
+Petz is followed by `cheats.result.keep`. A result and a snapshot's reason keep their English sentence beside the
+record, and a refusal is an error whose message is the English sentence, so that a log reads the same in every
+language. In the worker, the error report keeps a refusal's record
+([browser-native-application-worker.js](../../web/petz/browser-native-application-worker.js), restored by
+[browser-native-application-host.js](../../web/petz/browser-native-application-host.js)). The window
+([browser-cheat-panel.js](../../web/petz/browser-cheat-panel.js)) says each record in its catalog's words: a result
+or a reason in its summary line, the Toy Case's and the room's lighting and weather reasons beside them, and a
+refusal in its error line, also one met by Call, Send back or Bring. A sentence without a record is shown as written.
+The Hosts and Room items sections keep their own reason codes (`cheats.hosts.reason.*`, `cheats.items.reason.*`).
+
+The sentences the window never shows stay as written: a request it checks before it sends (a number outside its
+field's range, a pregnancy step or a lighting mode it does not offer), "This cheat is disabled for this game." and
+"Cheat Options is disabled for this game." (the deployment's keys hide or disable the control and the menu row too),
+Love and Make pregnant, which have no control since Tools > Breed took their place, and the checks that only a fault
+of the port could fail (a host function, a newborn's registry row, the game clock).
+
+## Breed tool refusals
+
+Tools > Breed already answers a refusal and a stop as codes
+([browser-breed-tool.js](../../web/petz/browser-breed-tool.js),
+[browser-breed-options.js](../../web/petz/browser-breed-options.js)): `{refused: {code, args}}`, `{busy}` and the
+result's `stopped`. The window says them as `breed.error.*`, `breed.busy` and `breed.stopped.*`, with a pet's name as a
+value ([browser-breed-panel.js](../../web/petz/browser-breed-panel.js)). The tool's English sentences are those the
+window never shows: a malformed request (the window sends only a complete one), "The Breed tool is disabled for this
+game." (the Tools row has the same keys) and the check that a put-away parent's stand-in has left, which only a fault
+of the port could fail.
+
+## Editor tool refusals
+
+The Editor tool answers a refusal as a code as well
+([browser-pet-editor-tool.js](../../web/petz/browser-pet-editor-tool.js),
+[browser-pet-editor-options.js](../../web/petz/browser-pet-editor-options.js)). The chooser says a template's as
+`petEditor.refused.template.*` ([browser-pet-editor-panel.js](../../web/petz/browser-pet-editor-panel.js)) and the
+editor window a put-back's as `petEditor.putBack.refused.*` ([pet-editor.js](../../web/petz/editor/pet-editor.js)),
+with a name as a value. The tool's English sentences are a malformed request, "The Editor tool is disabled for this
+game." (the Tools row has the same keys) and the checks of the host functions it needs.
 
 ## Accessible field and window names
 

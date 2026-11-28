@@ -308,6 +308,29 @@ test('the player backup carries local files in their own section and restores th
  const torn={key:'songz\\torn.wav',folder:'songz',name:'Torn.wav',id:'0'.repeat(64),size:9,stat:{ctime:10,mtime:11}},damaged=localStore(local);
  await assert.rejects(exportBrowserPlayerBackup({...stores,localFiles:{...damaged,async list(){return[...await damaged.list(),torn];},async backupEntry(key){if(key===torn.key)throw new LocalFileError('stored','checksum');return damaged.backupEntry(key);}}}),/damaged: Torn\.wav/);
 });
+// What Back Up and Restore say when a local file stops them is the page's catalog (i18n), else the English one's; the
+// file's name stays as it is, braces too, and an entry the page's catalog leaves out stays English.
+test('a local file that stops Back Up or Restore is named in the page\'s words',async()=>{
+ const english=createBrowserI18n(),i18n=createBrowserI18n({messages:{'backup.reason.localFileDamaged':'Damaged: {name}','backup.reason.localFileUnreadable':'Not now: {name}','restore.reason.noRoom':'No room here.','restore.reason.localFileCount':'{count} files, {limit} kept.'}});
+ const recording=()=>({async loadFiles(){return[];},async restoreFiles(entries){return{imported:entries.length,duplicates:0,kept:0,total:entries.length};}}),stores={pets:recording(),playscenes:recording(),photos:recording()};
+ const torn={key:'songz\\torn {name}.wav',folder:'songz',name:'Torn {name}.wav',id:'0'.repeat(64),size:9,stat:{ctime:10,mtime:11}};
+ const backUp=async(error,options={})=>{try{await exportBrowserPlayerBackup({...stores,...options,localFiles:{async list(){return[torn];},async backupEntry(){throw error;}}});}catch(reason){return reason.message;}assert.fail('the backup was made');};
+ const damaged=new LocalFileError('stored','checksum'),busy=new LocalFileError('store','read');
+ assert.equal(await backUp(damaged),'A local file is damaged: Torn {name}.wav. Delete it in File > Local Files..., then back up again.');
+ assert.equal(await backUp(busy),'A local file could not be read just now: Torn {name}.wav. Nothing was changed. Back up again.');
+ assert.equal(await backUp(busy),english.t('backup.reason.localFileUnreadable',{name:torn.name}));
+ assert.equal(await backUp(damaged,{i18n}),'Damaged: Torn {name}.wav');assert.equal(await backUp(busy,{i18n}),'Not now: Torn {name}.wav');
+ // No room for the backup's local files: refused before the game closes, in the page's words.
+ const tune=song('Rain.wav'),file=await stored('songz','Rain.wav',tune),{bytes,...row}=file;
+ const made=await exportBrowserPlayerBackup({...stores,localFiles:{async list(){return[row];},async backupEntry(){return{...row,blob:new Blob([bytes]),crc:crc32(bytes)};}}});
+ const full={async fits(){throw new LocalFileError('store-quota','128');},async restoreFiles(){assert.fail('written without room');}};
+ const restore=async(options={})=>{try{await restoreBrowserPlayerBackup({...stores,...options,localFiles:full,file:made.file,beforeRestore:()=>assert.fail('closed without room')});}catch(reason){return reason.message;}assert.fail('restored without room');};
+ assert.equal(await restore(),'This browser has no room for the local files of this backup. Delete some in File > Local Files..., then restore again.');
+ assert.equal(await restore({i18n}),'No room here.');
+ // The store's bounds, in the page's words; the size, which the injected catalog leaves out, in English.
+ await assert.rejects(browserLocalFileBackupEntries(Array.from({length:LOCAL_FILE_LIMITS.files+1},()=>({})),async()=>null,undefined,i18n),{message:'1001 files, 1000 kept.'});
+ await assert.rejects(browserLocalFileBackupEntries([{size:LOCAL_FILE_LIMITS.totalBytes+524288}],async()=>null,undefined,i18n),{message:'Its local files take 1024.5 MB together, and this game keeps at most 1024 MB of them.'});
+});
 test('a backup whose local files were changed is refused whole',async()=>{
  const tune=song('Rain.wav'),recording=()=>({async loadFiles(){return[];},async restoreFiles(e){return{imported:e.length,duplicates:0,kept:0,total:e.length};}}),stores={pets:recording(),playscenes:recording(),photos:recording()};
  const target={async fits(){return true;},async restoreFiles(){throw Error('must not be written');}};

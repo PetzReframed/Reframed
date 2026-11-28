@@ -15,8 +15,8 @@ which changes came out of them, which candidates were rejected, and what remains
 - `tests/petz/check_browser_native_pig_performance.py` builds its pets with the port's adoption code
   (`tests/petz/build-test-pets.mjs`): `--subjects` takes roles, `sow`, `boar` and `maleDog` (a male Scottie, the
   control); the default is `sow`, and `--pose-packets` needs `--subjects sow`.
-  It selects 20 and then 60 FPS through General Options (`--fps 20 60`), measures a window of `--seconds` after a
-  fixed settle, and writes its record to `--out`. It adds no source hooks, forced poses or random-number changes.
+  It selects 20 and then 60 FPS through General Options (`--fps 20 60`; `--fps 20 40 60` adds the middle rate),
+  measures a window of `--seconds` after a fixed settle, and writes its record to `--out`. It adds no source hooks, forced poses or random-number changes.
 - Rates are reported only for a confirmed resident: `confirmedResidentCadence` requires the admitted writable pet's
   ID and scene at both ends of the window and at every sampled observation. An empty sample interval, a same-name
   replacement, a room change or a pet returning to the Case leaves the confirmed rates empty; the raw counters stay.
@@ -63,6 +63,23 @@ it. In the 120-second run native allocated bytes rose from about 60.94 MB to 67.
 appeared; this is not evidence of a leak, and it does not show that every pig path is free of one. A separate audit
 of the selected state-9 path ran 1,000 and 5,000 calls with constant native allocations and, after an explicit
 garbage collection, retained only the final 248-byte temporary buffer.
+
+The three presentation rates were also measured for a single sow and the control male Scottie, each alone in the
+Family Room (`--subjects sow maleDog --fps 20 40 60 --seconds 20`). The run used the worker runtime in headless Edge
+with the GPU drawing backend (ANGLE on the development PC's graphics card). Each value is one 20-second window of
+about 400 updates. No frame was skipped.
+
+| Pet, Family Room | Selected 20 FPS | Selected 40 FPS | Selected 60 FPS |
+| --- | --- | --- | --- |
+| Sow alone | 20.04 TPS, 19.99 presented | 19.96 TPS, 40.66 presented | 19.99 TPS, 59.36 presented |
+| Male Scottie alone (control) | 19.98 TPS, 20.03 presented | 20.01 TPS, 45.36 presented | 19.95 TPS, 59.35 presented |
+
+The mean update interval was 50 ms in every window. The longest single interval among the last 100 updates was 88 ms
+for the sow at 20 FPS, and 61 to 73 ms otherwise. A second run of the same command gave 19.99 to 20.03 TPS in every
+window, again with no skipped frame. At a selected 40 FPS the presented rate was 40.7 to 45.4 across the two runs,
+a little above the selected rate, which was not investigated. With one pig the update rate stays at the target at all
+three rates. These runs do not cover the reported case of a sow with her litter, or software drawing: the tool's
+browser used the graphics card in both runs, and the tool has no option to turn GPU drawing off.
 
 ### Where the time goes
 

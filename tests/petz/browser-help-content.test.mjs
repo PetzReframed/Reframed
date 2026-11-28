@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,createBrowserAboutBox,browserAboutTitle,BROWSER_ABOUT_TITLE,PETZ_HELP_PAGES} from '../../web/petz/browser-help-content.js';
+import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,createBrowserAboutBox,browserAboutTitle,PETZ_HELP_PAGES} from '../../web/petz/browser-help-content.js';
 import {validateBrowserHelpPages,loadBrowserHelpPages,browserHelpPortTopic} from '../../web/shared/browser-help-pages.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 const item={key:'help',label:'Help...',command:20020,nativeCommand:20020,page:'help.md'};
 const config=items=>({version:1,items});
 // The shipped version 1 menu before the pages joined the original windows.
@@ -160,7 +161,7 @@ const words=n=>n.textContent+n.children.map(words).join('');
 
 test('About: two classic group boxes, the page in a scrolling white list box; front matter titles the window and is not shown',()=>{
  const opened=[],{node:box,focusable}=createBrowserAboutBox(dom(),'---\ntitle: My About\n---\n# Port\n\nHello **bold** *it*.\n\n## Part\n\n- [site](https://example.test) and [About](help.md)\n\n<script>alert(1)</script> [bad](javascript:alert)',url=>opened.push(url));
- assert.equal(browserAboutTitle('---\ntitle: My About\n---\nx'),'My About');for(const source of ['---\ntitle:\n---\nx','# x','---\ntitle: x',Error('HTTP 404')])assert.equal(browserAboutTitle(source),BROWSER_ABOUT_TITLE); //blank, missing, unclosed front matter, or no page
+ assert.equal(browserAboutTitle('---\ntitle: My About\n---\nx'),'My About');for(const source of ['---\ntitle:\n---\nx','# x','---\ntitle: x',Error('HTTP 404')])assert.equal(browserAboutTitle(source),'About Petz 5 Reframed'); //blank, missing, unclosed front matter, or no page
  assert.equal(box.dataset.portAbout,'true');const nodes=all(box),groups=nodes.filter(n=>n.className==='nd-group');
  assert.deepEqual(groups.map(g=>g.attributes['aria-label']),['Petz 5 Reframed','Petz 5 Original']);assert.deepEqual(groups.map(g=>g.children.map(c=>c.className)),[['nd-frame','nd-label','nd-list nd-sunken nd-scroll'],['nd-frame','nd-label']]);
  assert.ok(groups.every(g=>g.children[0].style.pointerEvents==='none')); //the frame never covers the links
@@ -173,4 +174,18 @@ test('About: two classic group boxes, the page in a scrolling white list box; fr
  let prevented=0;links[0].listeners.click({preventDefault:()=>prevented++});links[0].listeners.keydown({key:'Enter',preventDefault:()=>prevented++});links[0].listeners.keydown({key:'a',preventDefault:()=>prevented++});
  assert.deepEqual(opened,['https://example.test','https://example.test']);assert.equal(prevented,2);
  const failed=createBrowserAboutBox(dom(),Error('HTTP 404')).node,alert=all(failed).find(n=>n.attributes.role==='alert');assert.match(alert.textContent,/could not be loaded \(HTTP 404\)/);
+});
+
+test('About, Licence and port Help fallbacks come from the catalog; authored titles and the reason stay as given',()=>{
+ const english=createBrowserI18n(),i18n=createBrowserI18n({messages:{'helpPage.loadError':'Page test ({error})','helpPage.aboutTitle':'About test','helpPage.aboutReframed':'Reframed test','helpPage.aboutOriginal':'Original test'}});
+ assert.deepEqual(['helpPage.aboutTitle','helpPage.aboutReframed','helpPage.aboutOriginal'].map(key=>english.t(key)),['About Petz 5 Reframed','Petz 5 Reframed','Petz 5 Original']);
+ const reason=Error('HTTP 404 <b>{error}</b>'),groups=box=>all(box).filter(n=>n.className==='nd-group').map(g=>g.attributes['aria-label']);
+ assert.equal(english.t('helpPage.loadError',{error:reason.message}),'This page could not be loaded (HTTP 404 <b>{error}</b>).');
+ assert.equal(browserAboutTitle(reason,i18n),'About test');assert.equal(browserAboutTitle('---\ntitle: Authored {title}\n---\nx',i18n),'Authored {title}');
+ const about=createBrowserAboutBox(dom(),reason,undefined,{i18n}).node;assert.deepEqual(groups(about),['Reframed test','Original test']);
+ assert.equal(all(about).find(n=>n.attributes.role==='alert').textContent,'Page test (HTTP 404 <b>{error}</b>)');
+ // The Licence window names its one group itself.
+ const licence=createBrowserAboutBox(dom(),reason,undefined,{standalone:true,title:'Licence {title}',i18n}).node;assert.deepEqual(groups(licence),['Licence {title}']);
+ const topic=browserHelpPortTopic(reason,helpFile(),'breed-tool',undefined,i18n);assert.equal(topic.title,'breed-tool');assert.equal(topic.body[1].runs[0].text,'Page test (HTTP 404 <b>{error}</b>)');
+ assert.equal(browserHelpPortTopic(reason,helpFile(),'breed-tool').body[1].runs[0].text,'This page could not be loaded (HTTP 404 <b>{error}</b>).');
 });

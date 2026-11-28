@@ -5,6 +5,7 @@ import {MessageChannel,receiveMessageOnPort} from 'node:worker_threads';
 import {mirrorBrowserAudioState} from '../../web/petz/browser-remote-audio.js';
 import {createBrowserFrameRateSetting} from '../../web/petz/browser-frame-rate-setting.js';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {TEST_PETS} from './test-pets.js';
 
 // Exercise the production page-side factory with inert transport/presenter
 // boundaries. No browser, actual Worker, native application or resource load.
@@ -103,6 +104,22 @@ test('worker startup error preserves its reason and releases the factory owner',
  const reason=Error('worker module could not load'),f=fixture({workerError:reason});
  await assert.rejects(f.factory(f.options),error=>error===reason);
  assert.equal(f.worker.terminations,1);assert.equal(f.subscriptions,0);assert.equal(f.poseStops,1);assert.equal(f.prevented,1);assert.deepEqual(f.reported,[reason]);
+});
+
+// The worker's error report (its failure, as written) carries a Cheat Options refusal's record (browser-cheat-options.js),
+// so that the page's window says it in its own words; another error crosses as before.
+test('a Cheat Options refusal crosses from the worker with the record of its sentence; another error without one',async()=>{
+ const workerSource=readFileSync(new URL('../../web/petz/browser-native-application-worker.js',import.meta.url),'utf8'),at=workerSource.indexOf('const failure=');
+ const failure=new Function(workerSource.slice(at,workerSource.indexOf('\n',at))+';return failure;')();
+ const {BrowserCheatRefusal}=await import('../../web/petz/browser-cheat-options.js');
+ const f=fixture({heldCommand:'cheatApply'}),app=await f.factory(f.options);
+ const answer=error=>{const pending=app.cheatOptions.apply({action:'heal',petId:'p'});f.receive({k:'result',i:f.messages.at(-1).i,e:structuredClone(failure(error))});return pending.then(()=>assert.fail('a refusal rejects'),reason=>reason);};
+ try{
+  const name=TEST_PETS.femaleCat.name+' <b>{name}</b>',refusal=new BrowserCheatRefusal('cheats.refusal.newbornNotOut',{name}),crossed=await answer(refusal);
+  assert.deepEqual([crossed.name,crossed.message,crossed.said],['BrowserCheatRefusal',`${name}'s newborn is not out, so the game cannot take the picture.`,{message:{key:'cheats.refusal.newbornNotOut',values:{name}}}]);
+  const other=await answer(Object.assign(Error('native failure'),{nativeCode:6}));
+  assert.deepEqual([other.message,other.nativeCode,Object.hasOwn(other,'said')],['native failure',6,false]);
+ }finally{await app.close();}
 });
 
 test('bridge construction failure terminates only the newly created worker',async()=>{

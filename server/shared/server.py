@@ -176,6 +176,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/editor/ball-editor.js": ("petz/editor/ball-editor.js", "text/javascript; charset=utf-8"),
           "/petz/editor/lnz-fields.js": ("petz/editor/lnz-fields.js", "text/javascript; charset=utf-8"),
           "/petz/editor/lnz-text.js": ("petz/editor/lnz-text.js", "text/javascript; charset=utf-8"),
+          "/petz/editor/pet-editor-refusal.js": ("petz/editor/pet-editor-refusal.js", "text/javascript; charset=utf-8"),
           "/petz/editor/view-basis.js": ("petz/editor/view-basis.js", "text/javascript; charset=utf-8"),
           "/petz/editor/preview-model.js": ("petz/editor/preview-model.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-confirm.js": ("petz/browser-cheat-confirm.js", "text/javascript; charset=utf-8"),

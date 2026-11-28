@@ -9,6 +9,7 @@ import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
 import {createNativeAdoptedPetsDirectoryUpdate} from './native-adopted-pets-directory-update.js';
 import {resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {removeNativeRosterPetTask} from './native-pet-removal.js';
+import {BrowserCheatRefusal,browserCheatSaid} from './browser-cheat-options.js';
 
 // Cheat Options' neglect cheats (port addition), for a pet out in the game or
 // put away in the Case. What the game does, which these drive:
@@ -42,6 +43,8 @@ import {removeNativeRosterPetTask} from './native-pet-removal.js';
 // (DirSpyTask::UpdateAdoptedPets 41c510, watcher held as Import From does),
 // resets its neglect (its care times are old) and saves it: it is a pet in the
 // Case again. A file whose pet is in the roster again (same GUID) is not offered.
+// What they did and why they did not are sentences of the catalog (browser-cheat-options.js: cheats.result.*,
+// cheats.refusal.*); a pet's name is a value of the sentence, as the game has it.
 export const BROWSER_CHEAT_NEGLECT_ACTIONS=Object.freeze(['neglect-pet','reset-neglect','restore-pet']);
 const nil=x=>x===null||x===0||x===undefined;
 const latin=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...(end<0?bytes:bytes.subarray(0,end)));};
@@ -89,7 +92,7 @@ export function createBrowserCheatNeglect(world,{live,drive}){
   setNeglect(info,0);const now=world.nextUnixTime(null);for(const key of ['field30','field34','field38','field3c'])info[key]=now;heap(info).bytes(info,0x5bc70,16).fill(0);
  }
  async function restore(value){
-  const row=left().find(r=>r.id===value);if(!row)throw Error('That pet is no longer in RunAway Petz or Returned Petz.');
+  const row=left().find(r=>r.id===value);if(!row)throw new BrowserCheatRefusal('cheats.refusal.leftPetGone');
   const before=new Set(Array.from({length:count()},(_,i)=>idAt(i)));
   const moved=await drive((function*(){
    let target=`${root()}\\Adopted Petz\\${row.name}.pet`;for(let n=2;;n++){const f=call('fopen',ansi(target),ansi('rb'));if(nil(f))break;call('fclose',f);target=`${root()}\\Adopted Petz\\${row.name}${n}.pet`;}
@@ -100,31 +103,31 @@ export function createBrowserCheatNeglect(world,{live,drive}){
    finally{const after=world.global6597e4;if(!nil(after)){after.flag15=1;call('setEvent',after.field0);after.flag14=0;}}
    return true;
   })());
-  if(!moved)throw Error(`${row.name}'s file could not be moved back to Adopted Petz.`);
+  if(!moved)throw new BrowserCheatRefusal('cheats.refusal.restoreNotMoved',{name:row.name});
   let index=-1;for(let i=0;i<count();i++)if(!before.has(idAt(i))){index=i;break;}
-  if(index<0)throw Error(`${row.name}'s file is back in Adopted Petz, but the game could not load it.`);
+  if(index<0)throw new BrowserCheatRefusal('cheats.refusal.restoreNotLoaded',{name:row.name});
   // Its saved id (LoadInfo +0) is free in the roster (the rescan sees to that), but a pet in the
   // scene (a walk-in stray, an Adoption Center slot pet) may hold it since; then it takes a free
   // one, as the launch's re-ID does (4d982f), and the save below writes it.
-  const scene=sceneIds();if(scene.has(idAt(index))){const taken=new Set([...Array.from({length:count()},(_,i)=>idAt(i)),...scene]);let free=3000;while(taken.has(free))free++;if(free>3999)throw Error('No free pet id is left.');descriptor(index).field0=free;}
+  const scene=sceneIds();if(scene.has(idAt(index))){const taken=new Set([...Array.from({length:count()},(_,i)=>idAt(i)),...scene]);let free=3000;while(taken.has(free))free++;if(free>3999)throw new BrowserCheatRefusal('cheats.refusal.noFreeId');descriptor(index).field0=free;}
   const t={info:infoAt(index),id:idAt(index),name:latin(descriptor(index).field2)};reset(t.info);
-  if(!await save(t))throw Error(`${t.name} is back, but could not be saved.`);
-  return `${t.name} is back in the Case with its neglect reset. Take it out with the Case's pet list.`;
+  if(!await save(t))throw new BrowserCheatRefusal('cheats.refusal.restoreNotSaved',{name:t.name});
+  return browserCheatSaid('message','cheats.result.restored',{name:t.name});
  }
  async function apply(action,petId){
-  if(typeof drive!=='function')throw Error('These cheats need the game\'s pet storage, which is not available.');
+  if(typeof drive!=='function')throw new BrowserCheatRefusal('cheats.refusal.neglectNoStorage');
   if(action==='restore-pet')return restore(petId);
-  const t=target(petId);if(!t)throw Error('Choose a pet you have, out in the game or in the Case.');
-  if(action==='reset-neglect'){reset(t.info);if(!await save(t))throw Error(`${t.name}'s neglect was reset, but the pet could not be saved.`);return `${t.name}'s neglect has been reset (as a pet just played with and fed) and the pet has been saved.`;}
-  if(!nil(world.getShlGlobals().field550))throw Error('Close the game\'s open window first.');
+  const t=target(petId);if(!t)throw new BrowserCheatRefusal('cheats.refusal.notOwned');
+  if(action==='reset-neglect'){reset(t.info);if(!await save(t))throw new BrowserCheatRefusal('cheats.refusal.resetNotSaved',{name:t.name});return browserCheatSaid('message','cheats.result.neglectReset',{name:t.name});}
+  if(!nil(world.getShlGlobals().field550))throw new BrowserCheatRefusal('cheats.refusal.windowOpen');
   const leave=browserCheatLeave(t.info);
-  if(!leave.canDelete)throw Error(t.info.flag5bbb2?`${t.name} is a newborn that still depends on its mother; the game keeps it in her file.`:`${t.name} is caring for a newborn; the game never lets her run away then.`);
-  if(!leave.canNeglect)throw Error(`${t.name} was taken back after running away twice; the game never lets it run away again.`);
-  if(setNeglect(t.info,t.info.field28)<t.info.field28)throw Error(`${t.name}'s neglect cannot reach its limit.`);
-  if(t.actor){if(!await putAway(t))throw Error(`${t.name} could not be put away.`);}else if(!await save(t))throw Error(`${t.name} could not be saved.`);
+  if(!leave.canDelete)throw new BrowserCheatRefusal(t.info.flag5bbb2?'cheats.refusal.neglectNewborn':'cheats.refusal.neglectMother',{name:t.name});
+  if(!leave.canNeglect)throw new BrowserCheatRefusal('cheats.refusal.neglectReadopted',{name:t.name});
+  if(setNeglect(t.info,t.info.field28)<t.info.field28)throw new BrowserCheatRefusal('cheats.refusal.neglectLimit',{name:t.name});
+  if(t.actor){if(!await putAway(t))throw new BrowserCheatRefusal('cheats.refusal.notPutAway',{name:t.name});}else if(!await save(t))throw new BrowserCheatRefusal('cheats.refusal.notSaved',{name:t.name});
   await drive(createNativeRunawayPetCommand(world).checkTask(t.id));
-  if(indexOf(t.id)>=0)throw Error(`${t.name} did not run away; its file could not be moved.`);
-  return `${t.name} was neglected and ran away: its file is in RunAway Petz. Restore it under Pets that left.`;
+  if(indexOf(t.id)>=0)throw new BrowserCheatRefusal('cheats.refusal.didNotRunAway',{name:t.name});
+  return browserCheatSaid('message','cheats.result.ranAway',{name:t.name});
  }
  // The player's pets by roster id, out in the game or in the Case.
  const owned=()=>[...live().map(x=>({id:x.actor.execution.field3694&65535,out:true})),...away().map(y=>({id:idAt(y.index),out:false}))];

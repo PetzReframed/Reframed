@@ -7,6 +7,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createBackupArchiveWriter,crc32,openBackupArchive} from '../../web/shared/browser-file-backup.js';
 import {GAME_BACKUP_LIST,GAME_BACKUP_FORMATS,backupExactKeys,backupDigest,openGameBackupArchive,createBackupSettingsStore,backupSettingsBytes,readBackupSettingsMember,localFileBackupEntries} from '../../web/shared/browser-backup-core.js';
 import {createBrowserPlayerTransferPanel} from '../../web/shared/browser-player-transfer-panel.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {Zip,ZipPassThrough} from '../../web/vendor/fflate.js';
 
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
@@ -144,6 +145,20 @@ test('a backup\'s local files are checked against their members before anything 
  await refused([entry('songs\\bad.wav',otherId,120)],/holds a file the game cannot use: bad\.wav \(wave\)/);
  await refused([entry('songs\\a.wav',id,300),entry('songs\\b.wav',otherId,120)],/keeps at most 1 of them/,read,{...options,limits:{files:1,totalBytes:1000}});
  await refused([entry('songs\\a.wav',id,300),entry('songs\\b.wav',otherId,120)],/keeps at most/,read,{...options,limits:{files:4,totalBytes:400}});
+});
+
+// The store's bounds are said in the page's words (i18n), else in the English catalog's; an entry the page's catalog
+// leaves out stays English. Nothing is read before either refusal.
+test('a backup\'s local files beyond the store\'s bounds are refused in the catalog\'s words',async()=>{
+ const MiB=1048576,list=[{id:'a'.repeat(64),path:'songs\\a.wav',size:MiB,ctime:5,mtime:6},{id:'b'.repeat(64),path:'songs\\b.wav',size:MiB/2,ctime:5,mtime:6}];
+ const options={place:()=>assert.fail('placed'),check(){},checkHead(){}},read=async()=>assert.fail('read');
+ const refused=(limits,given,message)=>assert.rejects(localFileBackupEntries(list,read,{...options,limits,...given}),{message});
+ const i18n=createBrowserI18n({messages:{'restore.reason.localFileCount':'{count} files; {limit} kept.'}});
+ await refused({files:1,totalBytes:4*MiB},{},'It has 2 local files, and this game keeps at most 1 of them.');
+ await refused({files:1,totalBytes:4*MiB},{},createBrowserI18n().t('restore.reason.localFileCount',{count:2,limit:1}));
+ await refused({files:1,totalBytes:4*MiB},{i18n},'2 files; 1 kept.');
+ await refused({files:4,totalBytes:MiB},{},'Its local files take 1.5 MB together, and this game keeps at most 1 MB of them.');
+ await refused({files:4,totalBytes:MiB},{i18n},'Its local files take 1.5 MB together, and this game keeps at most 1 MB of them.');
 });
 
 // The transfer window on a small model of a page: elements with children, listeners and the two ways a dialog opens.

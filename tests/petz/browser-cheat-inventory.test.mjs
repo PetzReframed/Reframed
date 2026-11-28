@@ -47,6 +47,16 @@ test('rooms count only installed visible canonical travel Areas and do not chang
  names.forEach((name,i)=>{ctor.construct(rows[i],200+i);rows[i].field102.set(ansi(name));rows[i].field314=i===2?0x60:i===4?0:0x40;const area={field0:i===5?{...root}:root,field32a:ansi(name),field53c:i===1?4:0};areas.push(area);refs[i].fieldc=i===3?null:area;});f.world.global66a810={field34:backing,field38:names.length};
  assert.deepEqual(f.api.snapshot().rooms,{available:1,total:1});const before=areas.map(a=>a.field53c),result=f.api.apply({action:'unlock-rooms'});assert.match(result.message,/already available/);assert.deepEqual(areas.map(a=>a.field53c),before);assert.equal(f.checkpoint.dirty,false);
 });
+// What it says is a sentence of the catalog (browser-cheat-options.js): the English one and its record.
+test('the Case results, its reason and its refusal carry the record of their catalog sentence',()=>{
+ const f=setup(),added=f.api.apply({action:'unlock-toys'});
+ assert.equal(added.message,'Added 2 supported toys to the Case.');assert.deepEqual(added.said,{message:{key:'cheats.result.toysAdded',values:{count:2}}});
+ assert.deepEqual(f.api.apply({action:'unlock-toys'}).said,{message:{key:'cheats.result.toysUnlocked',values:{}}});
+ assert.deepEqual(f.api.apply({action:'unlock-rooms'}).said,{message:{key:'cheats.result.roomsAvailable',values:{}}});
+ f.world.global66ab54=null;const {reason,said}=f.api.snapshot();
+ assert.deepEqual([reason,said],['The native toy Case is not ready.',{reason:{key:'cheats.refusal.caseNotReady',values:{}}}]);
+ assert.throws(()=>f.api.apply({action:'unlock-toys'}),error=>error.said.message.key==='cheats.refusal.caseNotReady');
+});
 test('rejects invalid actions and unready native owners before any mutation',()=>{const f=setup();assert.throws(()=>f.api.apply({action:'invent-everything'}),/Unknown/);f.world.global66ab54=null;assert.equal(f.api.snapshot().ready,false);assert.throws(()=>f.api.apply({action:'unlock-toys'}),/not ready/);assert.equal(f.checkpoint.dirty,false);});
 
 

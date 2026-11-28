@@ -103,6 +103,20 @@ test('the line under Breed says what was made and where it went, or why not; the
  f.set({room:{most:4,free:0},pets:[cats[0]]});f.button('Refresh').fire('click');await settle();assert.equal(f.part('room').textContent,'No more petz can come out right now: every kid will be put away.');assert.deepEqual(f.input('First parent').children.map(o=>o.value),['','a']);
  f.choose('Where the kids go','case');assert.equal(f.part('room').textContent,'');f.api.dispose();
 });
+// The tool's refusals and stops travel as codes (browser-breed-tool.js, browser-breed-options.js); each is a sentence of
+// the catalog that the window says in its words, a pet's name as given.
+test('every refusal and stop of the Breed tool names its sentence in the catalog, said in the window\'s words',async()=>{
+ const tool=source('petz/browser-breed-tool.js'),catalog=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'));
+ assert.match(tool,/'kindAll':'kind'/,'two kinds, by the pigs and bunnies switch');assert.match(source('petz/browser-breed-options.js'),/refused:\{code:'start'/);
+ const refusals=[...new Set([...tool.matchAll(/refuse\('([A-Za-z]+)'/g)].map(m=>m[1])),'kind','kindAll','start'],stops=[...new Set([...tool.matchAll(/stopped='([a-z]+)'|return'([a-z]+)'/g)].map(m=>m[1]??m[2]))];
+ assert.deepEqual([refusals.length,stops.sort()],[11,['away','child','conceive','save']]);
+ for(const code of refusals)assert.equal(typeof catalog['breed.error.'+code],'string',code);for(const code of stops)assert.equal(typeof catalog['breed.stopped.'+code],'string',code);
+ const marked=FEMALE+' <b>{name}</b>',injected=()=>createBrowserI18n({messages:{'breed.error.pregnant':'{name} expects a litter.'}});
+ const say=async(code,i18n)=>{const f=fixture(cats,{answer:(_request,state)=>({...state,refused:{code,args:{name:marked}}}),i18n});await f.api.open('breed');f.choose('First parent','a');f.choose('Second parent','b');const text=await f.press();f.api.dispose();return text;};
+ assert.equal(await say('pregnant',injected()),`${marked} expects a litter.`);
+ assert.equal(await say('litter',injected()),`${marked} would be the mother, but is caring for a newborn litter. Wait until the litter has grown up.`,'English for a refusal it leaves out');
+ assert.equal(await say('pregnant'),`${marked} would be the mother, but is pregnant. Wait for the litter, or finish or stop the pregnancy in Cheat Options first.`);
+});
 test('the window keeps its choices over a result, and its sentences come from the catalog',async()=>{
  const messages={'breed.title':'Pair up','breed.first':'One','breed.second':'Other','breed.make':'Go','breed.petRow':'{name} / {kind} / {sex} / {age}','breed.kind.cat':'feline','breed.male':'he','breed.mother':'Dam is {name}'};
  const f=fixture([pet('id:{a}',MALE+' <b>',false),pet('b',FEMALE,true)],{i18n:createBrowserI18n({messages})});await f.api.open('breed');

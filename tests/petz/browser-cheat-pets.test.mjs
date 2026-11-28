@@ -5,6 +5,8 @@ import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {browserCheatText} from '../../web/petz/browser-cheat-options.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {TEST_PETS} from './test-pets.js';
 // The fixture's pet is named after the test male cat; the mother added below after the test female cat.
 const CAT=TEST_PETS.maleCat.name,MOTHER=TEST_PETS.femaleCat.name;
@@ -37,7 +39,7 @@ test('growth rejects invalid units and dependent/pregnant owners before any muta
 });
 test('finish existing pregnancy changes only due timestamp and leaves litter/genomes/phase for native delivery',()=>{
  const f=fixture();f.info.flag5bbb0=1;f.info.field5bb90=f.alloc(16);f.info.field5bb94=f.alloc(16);f.info.field5bb8c=2;f.info.field5bba0=f.alloc(16);f.info.field5bba4=f.alloc(16);f.info.field5bb98=199000;
- const before=f.heap.bytes(f.info).slice(),owners=f.heap.diagnostics();assert.equal(f.api.snapshot()[0].canFinishPregnancy,true);assert.match(f.api.apply({action:'finish-pregnancy',petId:f.id()}),/Resume/);assert.equal(f.info.field5bb98,27200);assert.equal(f.actor.execution.field4bd0,0);
+ const before=f.heap.bytes(f.info).slice(),owners=f.heap.diagnostics();assert.equal(f.api.snapshot()[0].canFinishPregnancy,true);assert.match(f.api.apply({action:'finish-pregnancy',petId:f.id()}).message,/Resume/);assert.equal(f.info.field5bb98,27200);assert.equal(f.actor.execution.field4bd0,0);
  const after=f.heap.bytes(f.info).slice();before.fill(0,0x5bb98,0x5bb9c);after.fill(0,0x5bb98,0x5bb9c);assert.deepEqual(after,before);assert.deepEqual(f.heap.diagnostics(),owners);
  f.actor.execution.field4bd0=1;assert.equal(f.api.snapshot()[0].canFinishPregnancy,false);assert.throws(()=>f.api.apply({action:'finish-pregnancy',petId:f.id()}),/complete unborn/);
 });
@@ -53,19 +55,19 @@ test('grow up writes growth through the native setter, leaves geometry to the ne
  const row=f.api.snapshot()[0];assert.deepEqual([row.stage,row.mother,row.canSetAge],['Newborn',MOTHER,false]);assert.deepEqual(row.growUp.map(t=>t.value),[6,12],'a dependent grows only to the Juvenile age of 4db210');
  assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value:12}),/cannot be changed for a dependent youngster.*Use Grow up/);
  for(const value of[0,30,7])assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value}),/later age stage/);assert.equal(f.values[8].field4,0);
- assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:6}),/now an infant \(growth 6\)/);assert.equal(f.values[8].field4,6);
- assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),new RegExp(`independent \\(growth 12\\).*${MOTHER}'s family next comes out.*Save Petz`));
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:6}).message,/now an infant \(growth 6\)/);assert.equal(f.values[8].field4,6);
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}).message,new RegExp(`independent \\(growth 12\\).*${MOTHER}'s family next comes out.*Save Petz`));
  assert.deepEqual([f.values[8].field4,f.info.flag5bbb2,f.actor.execution.field3e44,f.events],[12,1,60,[]],'growth only: dependency, cached growth and geometry stay for the game');
  assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[12],'at 12 a dependent can still be made independent');
- assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),new RegExp(`${MOTHER}'s family next comes out`),'without the game\'s pet storage the family comes out later');assert.equal(f.values[8].field4,12);
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}).message,new RegExp(`${MOTHER}'s family next comes out`),'without the game\'s pet storage the family comes out later');assert.equal(f.values[8].field4,12);
  assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),/later age stage/);
- f.info.flag5bbb2=0;assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[30]);assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:30}),/now an adult \(growth 30\)/);assert.equal(f.values[8].field4,30);
+ f.info.flag5bbb2=0;assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[30]);assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:30}).message,/now an adult \(growth 30\)/);assert.equal(f.values[8].field4,30);
 });
 
 
 test('swap sex changes both current identity bytes, preserves spay and historical ancestry, and allows settled phase -1',()=>{
  const f=fixture(),own=createNativePetIdentityInfo(f.world).constructAncestry(f.alloc(52),0,1);own.field0={flag31:1};own.field4={flag31:0};f.info.field5bbb4=own;f.info.flag5bbb0=0;f.info.flag5bbb1=1;f.actor.execution.field4bd0=-1;
- assert.equal(f.api.snapshot()[0].canSwapSex,true);assert.match(f.api.apply({action:'swap-sex',petId:f.id()}),/Save Petz/);
+ assert.equal(f.api.snapshot()[0].canSwapSex,true);assert.match(f.api.apply({action:'swap-sex',petId:f.id()}).message,/Save Petz/);
  assert.deepEqual([f.info.flag5bbb0,own.flag31,f.info.flag5bbb1,own.field0.flag31,own.field4.flag31],[1,1,1,1,0]);
  f.api.apply({action:'swap-sex',petId:f.id()});assert.deepEqual([f.info.flag5bbb0,own.flag31],[0,0]);
 });
@@ -90,6 +92,22 @@ test('swap clears only definite courtship stages in own and live/Case reciprocal
  assert.deepEqual(Array.from({length:6},(_,i)=>a[i*36+32]),[1,1,1,0,0,0]);assert.deepEqual(Array.from({length:6},(_,i)=>b[i*36+32]),[1,1,1,0,0,1]);
  for(const [raw,copy]of[[a,before[0]],[b,before[1]]]){const actual=Uint8Array.from(raw);for(let i=0;i<6;i++)actual[i*36+32]=copy[i*36+32];assert.deepEqual(actual,copy);}
 }});
+
+// What a pet cheat did and why it did not are sentences of the catalog (browser-cheat-options.js): the English one, and
+// its record, which the window says in its own words. The pet's name is a value, as the game has it.
+test('a pet cheat says what it did and why it did not in sentences of the catalog, with the pet\'s name as given',async()=>{
+ const f=fixture(),name=CAT+' <b>{value}</b>';f.descriptors[0].field2=new TextEncoder().encode(name+'\0');
+ const healed=f.api.apply({action:'heal',petId:f.id()});
+ assert.equal(healed.message,`${name}'s sickness has been cleared. Use File > Save Petz to keep the change.`);
+ assert.deepEqual(healed.said,{message:{key:'cheats.result.keep',values:{result:{key:'cheats.result.healed',values:{name}}}}});
+ assert.equal(browserCheatText(healed.said.message,createBrowserI18n({messages:{'cheats.result.healed':'Cured: {name}.'}})),`Cured: ${name}. Use File > Save Petz to keep the change.`);
+ const fleas=f.api.apply({action:'set-need',petId:f.id(),need:5,value:3});
+ assert.equal(fleas.message,`${name}'s fleas is now 3. Use File > Save Petz to keep the change.`);assert.equal(fleas.said.message.values.result.key,'cheats.result.need.fleas');
+ assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),error=>{assert.equal(error.name,'BrowserCheatRefusal');assert.equal(error.message,`${name} is already an adult.`);assert.deepEqual(error.said,{message:{key:'cheats.refusal.alreadyAdult',values:{name}}});return true;});
+ assert.throws(()=>f.api.apply({action:'heal',petId:'stale'}),error=>error.message==='Choose a pet that is currently out in the game.'&&error.said.message.key==='cheats.refusal.notOut');
+ // The neglect cheats (browser-cheat-neglect.js) without the game's pet storage.
+ await assert.rejects(f.api.apply({action:'reset-neglect',petId:f.id()}),error=>error.message==='These cheats need the game\'s pet storage, which is not available.'&&error.said.message.key==='cheats.refusal.neglectNoStorage');
+});
 
 test('idle selected pet refuses a peer-only queued Plan52 targeting it',()=>{
  const f=fixture();f.info.field5bbb4={flag31:0};const other=prepareNativePetzInfoStorage(f.heap,f.alloc(0x5bc88));other.field9b0.field0=f.info.field9b0.field0;

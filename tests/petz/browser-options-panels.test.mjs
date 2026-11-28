@@ -481,6 +481,20 @@ test('Keybind Options and the Editor chooser keep one line and have a Help butto
  await f.api.open('debug');assert.equal(f.button('Close'),undefined);assert.equal(f.button('Help'),undefined);f.api.dispose();
 });
 
+// The chooser's line under Open says why the editor did not open: the refusal is a code (the game's, as
+// browser-pet-editor-tool.js gives it for a template, or the page's) and its sentence the window's catalog's.
+test('the Editor chooser says a refusal by its code in the window\'s words, English for one the catalog leaves out',async()=>{
+ const breeds=[{index:0,name:TEST_PETS.newCalico.breed,kind:'cat'}];
+ for(const [i18n,breed]of [[createBrowserI18n({messages:{'petEditor.refused.template.breed':'No such breed here.'}}),'No such breed here.'],[undefined,'That breed cannot be made in this game.']]){
+  let code='template.breed';
+  const editor={snapshot:async()=>({ready:true,busy:false,breeds,pets:[]}),open:async()=>({refused:{code,args:{}}})},f=fixture({i18n,editor});await f.api.open('editor');
+  const status=()=>f.overlay().querySelectorAll('p').find(e=>e.dataset.petEditor==='status').textContent;
+  f.button('Open in the editor').fire('click');await settle();assert.equal(status(),breed);
+  code='saveCancelled';f.button('Open in the editor').fire('click');await settle();assert.equal(status(),'Not every pet could be saved, so the editor did not open.');
+  f.api.dispose();
+ }
+});
+
 test('Online Options persists the Rehome choice and resets each server to its game default',async()=>{
  const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
  const options={storage,defaultServer:'https://game.example'},rehome=createBrowserRehomeSetting(options);
@@ -505,4 +519,23 @@ test('Online Options persists the Rehome choice and resets each server to its ga
  await browser.open('online');assert.equal(input('Update server'),undefined);browser.close();
  const desktop=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),desktopFetch});
  await desktop.open('online');assert.equal(input('Enable Rehome'),undefined);assert.ok(input('Update server'));desktop.close();
+});
+
+test('Online Options says why a Rehome server is refused in the page catalog and keeps the server it had',async()=>{
+ const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+ const i18n=createBrowserI18n({messages:{'online.serverInvalid':'Origin test','online.serverIncompatible':'Compatible test'}});
+ const rehome=createBrowserRehomeSetting({storage,defaultServer:'https://game.example',i18n}),panels=createBrowserOnlineOptions({container,i18n,rehome});
+ const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label),alert=()=>container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert');
+ await panels.open('online');
+ for(const [server,said]of [['https://site.example/path','Origin test'],['https://user@site.example','Origin test'],['http://site.example','Compatible test']]){
+  input('Rehome server').value=server;button('OK').fire('click');await settle();
+  assert.equal(alert().textContent,said);assert.equal(input('Rehome server').value,server,'the typed server stays as typed');
+  assert.equal(rehome.serverUrl,'https://game.example');assert.equal(rows.size,0);
+ }
+ panels.close();
+ // Without the page's catalog the setting answers in the English catalog's words.
+ const english=createBrowserRehomeSetting({defaultServer:'https://game.example'});
+ assert.throws(()=>english.setServerUrl('https://site.example/path'),{message:'Enter an HTTP or HTTPS server origin.'});
+ assert.throws(()=>english.setServerUrl('http://site.example'),{message:'Enter a compatible server origin without credentials.'});
+ assert.equal(createBrowserRehomeSetting({defaultServer:'https://game.example',desktop:true}).normalize('http://site.example/'),'http://site.example');
 });

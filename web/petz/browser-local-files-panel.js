@@ -62,6 +62,12 @@
 // frees the space; Voice Commands is turned off first (voiceEngine.remove), since left on it would download the engine
 // again at the next start. Nothing can be added, renamed or downloaded there, and its size is said after the usage
 // line's own (it is not one of the player's files and not in a backup).
+// Below the usage line, the storage summary says what this browser keeps of the site (createBrowserStorageSummary,
+// browser-saved-data.js):
+// what the game measured of the player's files, the browser's own estimate for the whole site, and whether the
+// browser keeps the site's data, with a button that asks it again; where storage is unavailable, private or nearly
+// full, one sentence says to keep a copy with File > Backup.... The desktop games keep their files on disk and have
+// no summary.
 // File names are untrusted text: they are only ever set as text. Nothing is sent anywhere.
 // Drawn as the other port panels (browser-classic-dialog-style.js); the phone layout reflows it through
 // data-browser-options (browser-mobile-layout.js).
@@ -69,7 +75,8 @@ import {identifyLocalPetFile} from './browser-local-pet-files.js';
 import {PETZ_SPECIES,PETZ_HOSTED_SPECIES} from './species.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
-import {createLocalFilesWindow,LOCAL_FILES_RESULTS_KEPT} from '../shared/browser-local-files-window.js';
+import {createLocalFilesWindow,LOCAL_FILES_RESULTS_KEPT,localFilesSize} from '../shared/browser-local-files-window.js';
+import {createBrowserStorageSummary} from './browser-saved-data.js';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS,LOCAL_FILE_LIMITS,localFileLimits,LocalFileError,identifyLocalFile,localFileName,localFileFolder,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools} from './browser-local-files-types.js';
 import {openBrowserLocalFilesStore,setBrowserLocalFilesActive,setBrowserLocalBreedsActive,localFileKey,readBrowserLocalFilesOff,writeBrowserLocalFilesOff} from './browser-local-files-store.js';
 import {readBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,exportTargetFile,ExportTargetError} from './browser-export-target.js';
@@ -111,18 +118,20 @@ export function browserLocalFileRefusal(error,t){
 // Close, from the page's File menu): without one the window works on the store alone, says so, and Reload game waits.
 // voiceEngine: the Voice Commands Engine row ({usage() answering {files, bytes, complete}, on(): whether Voice Commands
 // is on, remove(): turns it off and deletes the engine, answering what was kept}), null for no such row.
+// capabilities: browser-capabilities.js's object, whose storageKind tells the storage summary a private storage.
 // The window itself (its frame, lists, buttons, questions, keys and layout) is ../shared/browser-local-files-window.js,
 // the one Oddballz opens too; what follows is Petz 5's part of it, handed over as that window's session.
-export function createBrowserLocalFilesPanel({container,game=()=>null,running=()=>true,storage=null,configuration=null,openStore=()=>openBrowserLocalFilesStore({configuration}),restart=null,download=null,pets=null,skinUse=null,switches=null,pigsBunnies=null,voiceEngine=null,i18n=createBrowserI18n(),onError=()=>{}}={}){
+export function createBrowserLocalFilesPanel({container,game=()=>null,running=()=>true,storage=null,configuration=null,openStore=()=>openBrowserLocalFilesStore({configuration}),restart=null,download=null,pets=null,skinUse=null,switches=null,pigsBunnies=null,voiceEngine=null,capabilities=container?.ownerDocument?.defaultView?.petzBrowserCapabilities??null,i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,limits=localFileLimits(configuration);
+ let storageSummary=null; //the open window's storage summary (createBrowserStorageSummary), which its session tells what it lists
  // "Ignore errors" stands under the game a download is made for, at the toolbar's right end; it is greyed while
  // that game is Petz 5, whose downloads are never refused for their form.
  const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The rows of the folder list: the game's folders, then the Voice Commands Engine.
  const listed=[...LOCAL_FILE_FOLDERS,...(voiceEngine?[Object.freeze({id:VOICE,unsupported:VOICE})]:[])];
  const session=({p,size,megabytes,alive,chosen,run,refuse,message,result,refusedLine,render,focusList,ask,status,progress})=>{
-  Object.assign(p,{game:null,gameFailed:false,voice:null,off:new Set()});
+  Object.assign(p,{game:null,gameFailed:false,voice:null,off:new Set()});const summary=storageSummary;
   const petsFolder=folder=>localFileFolder(folder)?.pets===true,external=folder=>localFileFolder(folder)?.external===true,prepared=folder=>localFileFolder(folder)?.prepared===true,offered=folder=>localFileFolder(folder)?.offer===true,pigsFolder=folder=>typeof localFileFolder(folder)?.pigsBunnies==='string',switchable=folder=>pigsFolder(folder)?Boolean(pigsBunnies)&&pigsBunnies.hidden!==true:(localFileFolder(folder)?.switch===true||offered(folder))&&switches?.hidden!==true;
   // A playscene change is the running game's to make; its refusal comes back as a code.
   async function scene(action,request){const owner=game();if(typeof owner?.playscene!=='function')throw new LocalFileError('game-unavailable');const made=await owner.playscene(action,request);if(made?.ok!==true)throw new LocalFileError(typeof made?.code==='string'?made.code:'other',made?.detail??'');return made;}
@@ -173,10 +182,13 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   async function refresh(){
    p.voice=voiceEngine?await Promise.resolve().then(()=>voiceEngine.usage()).catch(reason=>{try{onError(reason);}catch{}return null;}):null;
    const stored=await p.store.list();setBrowserLocalFilesActive(storage,stored.length);setBrowserLocalBreedsActive(storage,stored);p.rows=stored;p.off=readBrowserLocalFilesOff(storage);
-   const owner=game();if(!owner){p.game=null;p.gameFailed=running();return;}
+   const owner=game();if(!owner){p.game=null;p.gameFailed=running();summary?.files(measured());return;}
    try{p.game=await owner.snapshot();p.gameFailed=false;}catch(reason){p.game=null;p.gameFailed=true;try{onError(reason);}catch{}}
-   p.rows=[...stored,...(p.game?.playscenes??[])];
+   p.rows=[...stored,...(p.game?.playscenes??[])];summary?.files(measured());
   }
+  // The storage summary's first part: the player's files the window lists, by folder, with the bytes the game measured
+  // of them (the store's records, the running game's pets and playscenes). A folder without any is left out.
+  const measured=()=>LOCAL_FILE_FOLDERS.map(f=>({folder:f.id,rows:petsFolder(f.id)?petEntries():p.rows.filter(r=>r.folder===f.id)})).filter(m=>m.rows.length).map(m=>({folder:m.folder,bytes:m.rows.reduce((n,r)=>n+(r.size||0),0)}));
   // The running game takes a skin with a name of its own at once; false means the next start.
   async function sync(folder,name){if(!localFileFolder(folder)?.live)return false;try{return(await game()?.sync({folder,name}))?.applied===true;}catch(reason){try{onError(reason);}catch{}return false;}}
   async function keep(found,replace){
@@ -370,7 +382,11 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    decorate:(row,entry)=>{if(entry.breed)row.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';},
    downloads:folder=>folder!==VOICE,renames:folder=>!petsFolder(folder)&&folder!==VOICE,deletes:folder=>!petsFolder(folder)||petDeletion()};
  };
- return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore,download,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'localFiles.intro',
+ // A store that cannot be opened is said by the window; the storage summary adds its sentence.
+ const opened=async()=>{try{return await openStore();}catch(reason){storageSummary?.unavailable();throw reason;}};
+ return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore:opened,download,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'localFiles.intro',
   topTool:panelDocument=>createBrowserExportTargetSelect(panelDocument,{t,storage,onChange:greyed}).element,
-  tool:panelDocument=>{const made=createBrowserExportForceCheck(panelDocument,{t});ignore.box=made.box;greyed();return made.element;},restart,running,place:reopenedPlace,refusal:browserLocalFileRefusal,session,i18n,onError});
+  tool:panelDocument=>{const made=createBrowserExportForceCheck(panelDocument,{t});ignore.box=made.box;greyed();return made.element;},
+  summary:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?null:panelDocument=>(storageSummary=createBrowserStorageSummary(panelDocument,{view:panelDocument.defaultView,storage,capabilities,i18n,size:n=>localFilesSize(t,n)})).element,
+  restart,running,place:reopenedPlace,refusal:browserLocalFileRefusal,session,i18n,onError});
 }

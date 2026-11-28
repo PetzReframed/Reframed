@@ -55,7 +55,7 @@ test('spay follows DoSpayPetDialog refusals; reverse, certificate and mini-game 
 test('speed up pregnancy moves only the conception time and never makes the litter due',()=>{
  const f=fixture();f.info.flag5bbb0=1;f.info.field5bb90=f.alloc(16);f.info.field5bb94=f.alloc(16);f.info.field5bb8c=1;f.info.field5bba0=f.alloc(16);f.info.field5bb98=200000-3600;
  assert.deepEqual(f.api.snapshot()[0].pregnancy,{elapsedSeconds:3600,dueSeconds:172800});const before=Uint8Array.from(f.heap.bytes(f.info));
- assert.match(f.api.apply({action:'speed-up-pregnancy',petId:f.id(),seconds:86400}),/23 h 0 min from due/);assert.equal(f.info.field5bb98,200000-3600-86400);
+ assert.match(f.api.apply({action:'speed-up-pregnancy',petId:f.id(),seconds:86400}).message,/23 h 0 min from due/);assert.equal(f.info.field5bb98,200000-3600-86400);
  const after=Uint8Array.from(f.heap.bytes(f.info));before.fill(0,0x5bb98,0x5bb9c);after.fill(0,0x5bb98,0x5bb9c);assert.deepEqual(after,before);
  assert.throws(()=>f.api.apply({action:'speed-up-pregnancy',petId:f.id(),seconds:86400}),/Finish current pregnancy/);assert.throws(()=>f.api.apply({action:'speed-up-pregnancy',petId:f.id(),seconds:100}),/Choose how far/);assert.equal(f.info.field5bb98,200000-3600-86400);
  f.api.apply({action:'speed-up-pregnancy',petId:f.id(),seconds:43200});assert.equal(f.info.field5bb98,200000-3600-86400-43200);
@@ -76,5 +76,5 @@ test('grow up names the species stage: kitten for a cat, puppy for a dog',()=>{
  const f=fixture(),dog=addPet(f,{id:3001,name:DOG,female:false,age:12,table:0x5b92d8});f.values[8].field4=7;
  const rows=f.api.snapshot(),cat=rows.find(r=>r.name===CAT),pup=rows.find(r=>r.name===DOG);
  assert.deepEqual([cat.species,cat.stage,cat.growUp.map(t=>t.stage)],['cat','Infant',['Kitten','Adult']]);assert.deepEqual([pup.species,pup.stage,pup.growUp.map(t=>t.stage)],['dog','Puppy',['Adult']]);
- assert.match(f.api.apply({action:'grow-up',petId:cat.id,value:12}),/now a kitten \(growth 12\)/);assert.equal(f.values[8].field4,12);assert.equal(dog.values[8].field4,12);
+ assert.match(f.api.apply({action:'grow-up',petId:cat.id,value:12}).message,/now a kitten \(growth 12\)/);assert.equal(f.values[8].field4,12);assert.equal(dog.values[8].field4,12);
 });

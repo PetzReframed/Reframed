@@ -54,6 +54,13 @@ def verify(executable, name_tag_region_only=False):
     callback = ctypes.WINFUNCTYPE(wintypes.BOOL, hwnd, wintypes.LPARAM)
     enum = api('EnumWindows', wintypes.BOOL, callback, wintypes.LPARAM)
 
+    class MonitorInfo(ctypes.Structure):
+        _fields_ = [('size', wintypes.DWORD), ('monitor', wintypes.RECT), ('work', wintypes.RECT),
+                    ('flags', wintypes.DWORD)]
+
+    monitor_of = api('MonitorFromWindow', hwnd, hwnd, wintypes.DWORD)
+    monitor_info = api('GetMonitorInfoW', wintypes.BOOL, hwnd, ctypes.POINTER(MonitorInfo))
+
     class WindowClass(ctypes.Structure):
         _fields_ = [('style', wintypes.UINT), ('procedure', ctypes.c_void_p),
                     ('class_extra', integer), ('window_extra', integer), ('instance', hwnd),
@@ -173,11 +180,31 @@ def verify(executable, name_tag_region_only=False):
                 page.evaluate('window.setOverlayScene(true)')
                 required = 0x8  # WS_EX_TOPMOST
                 wait_for(lambda: style(game, -20) & required == required, 'the topmost window')
-                wait_for(lambda: bounds_of(game) != original_bounds, 'the fullscreen window size')
                 bounds = wintypes.RECT()
                 origin = wintypes.POINT()
-                if not client(game, ctypes.byref(bounds)) or not to_screen(game, ctypes.byref(origin)):
-                    raise ctypes.WinError(ctypes.get_last_error())
+                monitor = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
+
+                def covers_monitor():
+                    # The topmost style is set first and the fullscreen bounds follow asynchronously, after the
+                    # frame change, when the client area briefly spans the old window. The hidden menu has
+                    # already changed the bounds, so only the final client area, the whole monitor filled by
+                    # the WebView, gives the sample points.
+                    if (not monitor_info(monitor_of(game, 2), ctypes.byref(monitor))  # MONITOR_DEFAULTTONEAREST
+                            or not client(game, ctypes.byref(bounds)) or not to_screen(game, ctypes.byref(origin))):
+                        raise ctypes.WinError(ctypes.get_last_error())
+                    screen = monitor.monitor
+                    view = page.evaluate('[innerWidth * devicePixelRatio, innerHeight * devicePixelRatio]')
+                    return ((origin.x, origin.y, origin.x + bounds.right, origin.y + bounds.bottom)
+                            == (screen.left, screen.top, screen.right, screen.bottom)
+                            and abs(view[0] - bounds.right) <= 1 and abs(view[1] - bounds.bottom) <= 1)
+
+                try:
+                    wait_for(covers_monitor, 'the fullscreen client area and WebView covering the monitor')
+                except RuntimeError as exc:
+                    screen = monitor.monitor
+                    raise RuntimeError(f'{exc}: client={(origin.x, origin.y, bounds.right, bounds.bottom)}, '
+                                       f'monitor={(screen.left, screen.top, screen.right, screen.bottom)}, '
+                                       f'viewport={page.evaluate("[innerWidth,innerHeight,devicePixelRatio]")}') from exc
                 y = origin.y + bounds.bottom // 2
                 mid = origin.x + bounds.right // 2
                 left = wintypes.POINT(origin.x + bounds.right // 4, y)

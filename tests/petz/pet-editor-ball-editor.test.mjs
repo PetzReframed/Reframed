@@ -4,6 +4,8 @@ import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {inspectLnzFields} from '../../web/petz/editor/lnz-fields.js';
 import {appendBall,positionBall,omitBalls,connectBalls,editLine,removeLine} from '../../web/petz/editor/ball-editor.js';
 import {actorBasis,viewRounding,viewPoint} from '../../web/petz/editor/view-basis.js';
+import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {projectModel} from '../../web/petz/renderer.js';
 import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
 // Tools > Editor: the edits of a definition's ball and line tables (ball-editor.js) on a small definition written
@@ -56,6 +58,39 @@ test('connecting selects a pair that exists and appends a new one; a line is edi
  assert.throws(()=>connectBalls(bytes,BASE,BALLS,LINES,1,1),/two different balls/);
  assert.throws(()=>connectBalls(bytes,BASE,BALLS,2,0,2),/inherited/);
  assert.throws(()=>editLine(bytes,BASE,BALLS,LINES,0,[0,1,0,-2,-1,-1,100,100]),/palette index/);
+});
+
+// A refusal of a ball or line edit is a catalog entry (pet-editor-refusal.js): a number out of range is refused in the
+// sentence of its field, with the bounds as values; its message is the English sentence, and the window shows it in
+// its own words. Markup stays text, and an entry the window's catalog leaves out stays English.
+test('ball and line refusals carry their catalog code and are shown in the window\'s words',()=>{
+ const english=createBrowserI18n(),injected=createBrowserI18n({messages:{'petEditor.refusal.number.parent':'Parent: {min} to {max}.','petEditor.refusal.line.same':'<b>One ball twice.</b>'}});
+ const caught=work=>{try{work();}catch(error){assert.ok(error instanceof PetEditorRefusal,String(error));return error;}assert.fail('not refused');};
+ const parent=caught(()=>appendBall(bytes,BASE,BALLS,4,14));
+ assert.deepEqual([parent.code,parent.values],['number.parent',{min:0,max:3}]);assert.equal(parent.message,'Parent must be a whole number from 0 through 3.');
+ assert.equal(petEditorErrorText(parent,english.t),parent.message);assert.equal(petEditorErrorText(parent,injected.t),'Parent: 0 to 3.');
+ assert.equal(petEditorErrorText(caught(()=>connectBalls(bytes,BASE,BALLS,LINES,1,1)),injected.t),'<b>One ball twice.</b>');
+ const before=caught(()=>positionBall(bytes,BASE,BALLS,3,3,[0,0,0]));
+ assert.equal(before.code,'number.parentBefore');assert.equal(petEditorErrorText(before,injected.t),'Parent (must precede this ball) must be a whole number from 0 through 2.');
+ const varied=encodeLnzText(DEFINITION.replace('[Add Ball]\r\n','[Add Ball]\r\n#1\r\n0 0 -10 0 40 -1 -1 0 0 -1 12 0 0 -1 -1\r\n##\r\n'));
+ assert.equal(petEditorErrorText(caught(()=>appendBall(varied,BASE,BALLS,1,14)),injected.t),'Random branches in [Add Ball] must be resolved before changing its ball records.');
+});
+
+// Every refusal the editor's modules throw names an entry of the catalog, and both error lines show it through
+// petEditorErrorText. Only the window's start-up checks are written in the code: a pet file over 16 MiB, the window's
+// own arguments and a browser without Canvas 2D.
+test('every refusal of the editor names a catalog entry, and both error lines show it in the window\'s words',async()=>{
+ const {readFileSync}=await import('node:fs'),source=name=>readFileSync(new URL('../../web/petz/editor/'+name,import.meta.url),'utf8');
+ const english=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'));
+ const codes=['ball-editor.js','lnz-fields.js','lnz-text.js','visual-editor.js','pet-editor.js'].flatMap(name=>[...source(name).matchAll(/new PetEditorRefusal\("([A-Za-z.]+)"/g)].map(m=>m[1]));
+ const fields=[...source('ball-editor.js').matchAll(/integer\([^;]*?, "([A-Za-z]+)"\)/g)].map(m=>'number.'+m[1]);
+ assert.ok(codes.length>80&&fields.length>15,'the refusals were found');
+ for(const code of [...codes,...fields])assert.equal(typeof english['petEditor.refusal.'+code],'string',code);
+ for(const name of ['ball-editor.js','lnz-fields.js','lnz-text.js'])assert.doesNotMatch(source(name),/new (?:Type|Range)?Error\(/,name);
+ assert.deepEqual([...source('visual-editor.js').matchAll(/new Error\("([^"]+)"/g)].map(m=>m[1]),['Canvas 2D is required for the visual editor.']);
+ assert.equal([...source('pet-editor.js').matchAll(/new (?:Type)?Error\("/g)].length,2);
+ assert.match(source('pet-editor.js'),/error\.textContent = petEditorErrorText\(cause, t\);/);
+ assert.match(source('visual-editor.js'),/\$\("error"\)\.textContent = petEditorErrorText\(cause, tr\);/);
 });
 
 // The view is the game's actor rotation (yaw, pitch, roll and tilt in 1/256 of a turn), which the preview's renderer

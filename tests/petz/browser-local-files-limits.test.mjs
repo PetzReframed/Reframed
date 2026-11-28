@@ -7,7 +7,8 @@ import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/pe
 import {skinBmp,wav} from './local-files-fixture.mjs';
 import {memoryIndexedDB} from './local-files-idb-model.mjs';
 // The deployment's Local Files bounds (PETZ_LOCAL_FILES_MAX_MB and PETZ_LOCAL_FILES_MAX_FILES, which the page's
-// configuration carries as localFilesMaxMb and localFilesMaxFiles), with the store over an in-memory IndexedDB model.
+// configuration carries as localFilesMaxMb and localFilesMaxFiles), and the browser's own room running out, with the
+// store over an in-memory IndexedDB model.
 const MiB=1024*1024,stat={mtime:1,ctime:1};
 const refuses=(promise,code,detail)=>assert.rejects(promise,error=>{assert.ok(error instanceof LocalFileError,String(error));assert.deepEqual([error.code,error.detail],[code,detail]);return true;});
 const song=(name,seconds,hertz=220)=>identifyLocalFile(name,wav({rate:44100,channels:2,bits:16,seconds,hertz})).bytes; //as the store keeps it
@@ -81,14 +82,37 @@ test('a number of files lowered below what is stored works the same way',async()
  await store.remove(localFileKey('songz','Tune 2.wav'));assert.equal((await add(store,18)).name,'Tune 18.wav');assert.equal((await store.list()).length,16);store.close();
 });
 
+test('a write the browser refuses for want of room changes nothing: the file stored before reads back whole, and a deletion goes through',async()=>{
+ let full=false;const {t}=createBrowserI18n(),{indexedDB}=memoryIndexedDB({full:()=>full}),first=song('Rain.wav',1,220),second=song('Rain.wav',2,330),other=song('Wind.wav',1,440);
+ const store=await openBrowserLocalFilesStore({indexedDB});
+ try{
+  for(const [name,bytes]of [['Rain.wav',first],['Wind.wav',other]])await store.put({folder:'songz',name,bytes,stat});
+  full=true;
+  // Replacing a song and adding one are refused with the browser's own reason, and neither leaves a trace.
+  await refuses(store.put({folder:'songz',name:'Rain.wav',bytes:second,stat,replace:true}),'browser-quota','');
+  await refuses(store.put({folder:'songz',name:'Calm.wav',bytes:second,stat}),'browser-quota','');
+  assert.deepEqual((await store.list()).map(r=>[r.name,r.size]),[['Rain.wav',first.length],['Wind.wav',other.length]]);
+  assert.deepEqual((await store.read(localFileKey('songz','Rain.wav'))).bytes,first,'the previous file reads back whole');
+  assert.equal(browserLocalFileRefusal(new LocalFileError('browser-quota'),t),'This browser has no room left for it.');
+  // A deletion adds nothing and is not refused; with room again the replacement is kept.
+  assert.equal(await store.remove(localFileKey('songz','Wind.wav')),true);
+  full=false;assert.equal((await store.put({folder:'songz',name:'Rain.wav',bytes:second,stat,replace:true})).size,second.length);
+  assert.deepEqual((await store.read(localFileKey('songz','Rain.wav'))).bytes,second);assert.deepEqual((await store.list()).map(r=>r.name),['Rain.wav']);
+ }finally{store.close();}
+});
+
 test('a backup with more local files, or larger ones, than this deployment keeps is refused whole, saying why',async()=>{
  const recording=()=>({async loadFiles(){return[];},async restoreFiles(e){return{imported:e.length,duplicates:0,kept:0,total:e.length};}}),stores={pets:recording(),playscenes:recording(),photos:recording(),uploads:recording()};
  const backup=async files=>{const store=await openBrowserLocalFilesStore({indexedDB:memoryIndexedDB().indexedDB});try{for(const [name,bytes]of files)await store.put({folder:'songz',name,bytes,stat});return(await exportBrowserPlayerBackup({...stores,localFiles:store})).file;}finally{store.close();}};
  const large=await backup([0,1,2].map(i=>[`Long ${i}.wav`,song(`Long ${i}.wav`,36,220+i*20)])),many=await backup(Array.from({length:20},(_,i)=>[`Tune ${i}.wav`,identifyLocalFile(`Tune ${i}.wav`,wav({seconds:0.02,hertz:200+i*10})).bytes]));
- const restore=async(file,configuration)=>{const store=await openBrowserLocalFilesStore({indexedDB:memoryIndexedDB().indexedDB,configuration});let closed=false;try{return{result:await restoreBrowserPlayerBackup({...stores,localFiles:store,file,beforeRestore:async()=>{closed=true;return true;}}),closed,stored:(await store.list()).length};}catch(error){return{error:error.message,closed,stored:(await store.list()).length};}finally{store.close();}};
+ const restore=async(file,configuration,options={})=>{const store=await openBrowserLocalFilesStore({indexedDB:memoryIndexedDB().indexedDB,configuration});let closed=false;try{return{result:await restoreBrowserPlayerBackup({...stores,...options,localFiles:store,file,beforeRestore:async()=>{closed=true;return true;}}),closed,stored:(await store.list()).length};}catch(error){return{error:error.message,closed,stored:(await store.list()).length};}finally{store.close();}};
  // Refused before the game closes, and nothing is written.
  assert.deepEqual(await restore(large,{localFilesMaxMb:16}),{error:'Its local files take 18.2 MB together, and this game keeps at most 16 MB of them.',closed:false,stored:0});
  assert.deepEqual(await restore(many,{localFilesMaxFiles:16}),{error:'It has 20 local files, and this game keeps at most 16 of them.',closed:false,stored:0});
+ // In the page's words (i18n); the count, which this catalog leaves out, stays English.
+ const i18n=createBrowserI18n({messages:{'restore.reason.localFileSize':'{size} MB over {limit} MB.'}});
+ assert.deepEqual(await restore(large,{localFilesMaxMb:16},{i18n}),{error:'18.2 MB over 16 MB.',closed:false,stored:0});
+ assert.deepEqual(await restore(many,{localFilesMaxFiles:16},{i18n}),{error:'It has 20 local files, and this game keeps at most 16 of them.',closed:false,stored:0});
  // Where the deployment keeps them, both restore whole.
  for(const [file,count] of [[large,3],[many,20]]){const {result,closed,stored}=await restore(file,{localFilesMaxMb:32,localFilesMaxFiles:20});assert.deepEqual([result.localFiles,closed,stored],[{imported:count,duplicates:0,kept:0,total:count},true,count]);}
 });

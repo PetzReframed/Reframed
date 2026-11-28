@@ -10,8 +10,9 @@ A cat whose lureMouse goal ran outside the Family Room stopped the game at the g
   the Editor's room; in every other room the goal's first update stopped the
   game ("Native lure-mouse helpers require
   invokeUnknownNativeLureMouseAreaVirtual"). The goal's filter (`5425c0`) passes
-  for a grown cat with Intelligence above 98 (`542716`), a Cheese (adjective 7 = 7)
-  in the room and event 19; Cheat Options can set the trait. A dog never passes:
+  for a grown cat with Intelligence above 98 (`542716`) and a Cheese (adjective 7 = 7)
+  in the room, in the periodic search of context 2 only. Its event-19 arm never passes
+  ([Luring a mouse](../../lure-mouse.md)). Cheat Options can set the trait. A dog never passes:
   the filter first requires the pet's species adjective 1 to be 0 (`54266b`:
   `+18c(1)`, `sete al`, `cmp al, bl` with `ebx` 0, `je` to the refusal), and a
   dog's is 1. The later IsCat-or-IsDog test (`5426f2`) removes a pet that
@@ -19,5 +20,6 @@ A cat whose lureMouse goal ran outside the Family Room stopped the game at the g
   (`native-goal-chase-filter.js`). `tests/petz/test_native_cat_mouse_food.py` pins
   both tests.
   In a browser run of 2,350 updates in the Kitchen with all of that true the
-  goal did not start by itself, so the stop was reproduced by giving the goal:
-  how often a player meets it is not known.
+  goal did not start by itself, so the stop was reproduced by giving the goal.
+  By the original's rates a start takes thousands of updates
+  ([how long it takes](../../lure-mouse.md#how-long-it-takes)).

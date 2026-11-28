@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) | [Oddballz](README.md)
 
-Hatching, the hand, and how creatures respond: the individual responses that were read from the original program, transformation coats and natural play.
+Hatching, the hand, and how creatures respond: the individual responses that were read from the original program, each creature's food preferences, transformation coats and natural play.
 
 ## Hatching and hands (milestone 6)
 
@@ -627,6 +627,141 @@ Honker’s authored response 197 sends it after the Slime Tube when the player o
 With the retail WA.RDB and seed 2, a newly hatched Walret chose response 194 when the player offered the Slime tube. The stage test picks up the tube and puts it down near the animal using the playpen pointer. Response 194 clears the current action with mode zero and requests feeding (global 3) on the event source, type 24 (1110:1e34, case c2, to 213f). The Brain also has other choices here. Seed 1 first chose curiosity (209).
 
 The original post-response check for shelf pickup (45) and a distant gentle drop (48) preserves a local-25 approach already aimed at the tube. Otherwise it checks predicate 12 for feeding, then predicate 9 and a separate roll for play. A declined offer goes through normal toy inspection (10e0:32ed..3444). These branches have focused tests. The seed-2 input test covers the feeding decision; the earlier hungry-Walret stage test separately verifies walking and taking the five-unit bite.
+
+## Food preferences
+
+Every creature has a favourite, a poison and an allergic flavour, as the original manual says: "Each Oddballz has a
+favorite color, an allergic color, and a poison color." A flavour is one of the Flavorizer's colours, and the
+Liqui-Food, the Locopop and each of the Grubz carry one. The three flavours come from the egg's own files. They are the
+same for every hatch of an egg, at every age and in every Transformer form.
+
+**Where they come from.**
+
+- The favourite and the poison flavour are `[Favorite Flavor]` and `[Poison Flavor]` of the egg's adult LNZ, read by
+  `1058:1513` ([lnz.js](../../web/oddballz/lnz.js)). The age blend `1058:4ac3` copies the model's words 0x1166 to
+  0x7893 from its first input, the adult model, so both words come from the adult file at every age
+  ([model.js](../../web/oddballz/model.js)). The Little ones of Grinnz and Skorch name 1 and 3, and Snowbo's names 1
+  and 5, but nothing reads them. `10c0:1a22` copies the two words into the creature (+9223 and +9225,
+  [world.js](../../web/oddballz/world.js)) when the creature is built (`10c0:0fcf`) and whenever an egg is loaded
+  (`10c0:1408`). The Transformer publishes a form's model through `10c0:380d` and does not call `1a22`. The flavour
+  words of a form's own LNZ (Norvil's `FUTURE9` names 4 and 7, Skorch's `FUTURE11` 1 and 3) are therefore never read.
+- The allergic flavour has no word of its own. Section 3 of the egg's RDB, read by `1120:0776`
+  ([brain.js](../../web/oddballz/brain.js)), holds rows that pair a pattern of recorded events and details with a
+  response and a strength. When the creature records an event, `1120:1e33` makes the response of the first row whose
+  pattern matches the pending answer, and the next update takes that answer in place of the events queued for it
+  (`10e0:2e37`). Every row
+  of the thirteen tables is one pair of an event that carries a flavour: a swallowed Grub of type 9, 10 or 11
+  (events 24, 29 and 34), the first bite of Liqui-Food (53), the first lick of a Locopop (95) and a Flavorizer stroke
+  of a flavour that is neither favourite nor poison (158). Every table that has rows names exactly two flavours, the
+  favourite and one other, the allergic flavour. Snowbo's and 102's tables have no rows, nor has the program's common
+  Brain packet, so these two creatures have no allergic flavour. Reward and discipline change event rows only
+  (`1120:1615`, `1120:19e5`). No routine of the port writes the group rows.
+- No row names the poison flavour. A creature refuses poisonous food before it eats it (see below).
+
+**The table.** The colour words describe each flavour's palette ramp (see "What a flavour is" below). The game itself
+names no flavour. The last column is the answer to the first bite of Liqui-Food of the favourite and of the allergic
+flavour, as a response at a strength.
+
+| Creature | Egg | Favourite | Poison | Allergic | First bite: favourite, allergic |
+| --- | --- | --- | --- | --- | --- |
+| Honker | retail | 9 magenta | 3 black | 2 grey | 237 at 75, 75 at 50 |
+| Quadrapus | retail | 3 black | 7 pink | 13 lavender | 238 at 75, 85 at 100 |
+| Zott | retail | 1 white | 11 green | 12 blue | 15 at 75, 85 at 100 |
+| Walret | retail | 5 yellow | 9 magenta | 3 black | 176 at 75, 86 at 75 |
+| Dynaroo | retail | 5 yellow | 2 grey | 1 white | 289 at 75, 85 at 100 |
+| Modvark | retail | 12 blue | 5 yellow | 7 pink | 237 at 75, 77 at 100 |
+| Lips | retail | 4 dark brown | 7 pink | 11 green | 176 at 50, 44 at 100 |
+| Norvil | download | 11 green | 8 red | 13 lavender | 239 at 50, 8 at 100 |
+| Jester | download | 6 orange | 3 black | 10 khaki | 248 at 75, 79 at 100 |
+| Snowbo | download | 1 white | 5 yellow | none | none |
+| Skorch | download | 12 blue | 5 yellow | 2 grey | 239 at 50, 8 at 100 |
+| 102 | download | 4 dark brown | 8 red | none | none |
+| Grinnz | download | 9 magenta | 2 grey | 1 white | 239 at 50, 8 at 100 |
+
+The other rows of each table answer the same two flavours in a swallowed Grub and the first lick of a Locopop, and the
+allergic flavour in a Flavorizer stroke (a stroke of the favourite is event 159, answered from section 1). The
+component test below checks every row. Responses below 179 are the base responses (`1110:0345`). Those below 87 are
+timed shape and colour effects (`1110:12e5`). Each response from 27 to 61 shows one group of the model's added balls,
+the response number less 26, until its timer runs out. Apart from 36 to 38, such a response is dropped on a roll
+below the creature's age resistance (`1110:283a`: 100 up to age 5, 66 from 6, 33 from 12 and 0 from 18). Responses
+173 to 178 change two shapes at once, and 176 enlarges both the balls and the model. Responses 182 to 301 are the
+special responses (`1110:1af4`): 237 enters flying (global 39), 238 swimming (global 40), and 239 sets slider 11 to
+90, lowers fear by 25 and plays action 1005 (`1110:2b10`). Lips's 44 shows its added-ball group 18, which `LP.lnz`
+labels as its measles.
+
+The game's own texts agree with the table. The manual's Flying topic suggests "feeding your Oddballz the food after
+flavorizing it with their favorite flavor". The egg tips warn that "feeding Lips its allergic flavor can cause measles"
+(`LP.stb`) and "not to short-circuit your Zott with its poison flavor" (`AN.stb`). The notes of every egg's Egg Info
+page begin with "Favorite Color:", "Poison Color:" and "Allergic Color:" for the player to fill in (the egg's `.def`
+text). With its unpainted Liqui-Food, flavour 11, the game offers Zott its poison flavour, Lips its allergic flavour
+and Norvil its favourite.
+
+**What a flavour is.** A flavour is the Flavorizer's selection plus one (`1150:353d`, `1158:a048`). Flavours 1 to 16
+are its sixteen solid colours, the palette ramps of ten entries that begin at entry 10 + 10 × (flavour − 1) of
+`PAL.OUT`. A ball's colour entry divided by ten is therefore its flavour, which is how the coat check `10e0:0fb9`
+compares a coat with the poison flavour. Flavours from 17 are the installed pattern textures. Named from each ramp:
+1 white, 2 grey, 3 black, 4 dark brown, 5 yellow, 6 orange, 7 pink, 8 red, 9 magenta, 10 khaki, 11 green, 12 blue,
+13 lavender, 14 gold, 15 rust brown and 16 navy. The Liqui-Food starts with flavour 11 and returns to it whenever a
+tube is emptied (the Shelf's word +8267 is set to 10 by `1150:0214` and `1158:a746`). The Locopop starts with 8
+(the Shelf's +8269 is 7), the Grubz of types 9, 10 and 11 with 7, 11 and 5 (`1108:0719`), and the Flavorizer with 8
+unless the profile keeps another choice (row 0x32). A Flavorizer stroke gives the Liqui-Food or the Locopop its flavour through the
+Shelf's word, and a Grub through its own (`1158:a048`).
+
+**How the original uses the favourite and the poison flavour.** The decompiled listing names the creature's +9223 and
++9225 in 20 places in 14 routines: the two stores of `10c0:1a22` and 18 reads. Each has its counterpart in the port:
+
+| Routine | What it does with the flavour | Port |
+| --- | --- | --- |
+| `10c0:1a22` | Copies both words from the loaded egg's model | [world.js](../../web/oddballz/world.js) |
+| `1150:353d` | Selecting the favourite or the poison swatch on the Shelf sends event 13 or 14 | [shelf-contents.js](../../web/oddballz/shelf-contents.js) |
+| `1158:a048` | A Flavorizer stroke on the coat sends event 159 (favourite), 160 (poison, and the next coat check comes in 6) or 158 (any other) | [dropper.js](../../web/oddballz/dropper.js) |
+| `10e0:0983` | While response 171 keeps a temporary coat, each blink paints it again and, unless the creature sucks a Locopop, sends 159, 160 or 158 | [states.js](../../web/oddballz/states.js) |
+| `10e0:0fb9` | A coat ball in the poison ramp sends event 160, and the next check comes later each time | [cat-periodic-coat.js](../../web/oddballz/cat-periodic-coat.js) |
+| `10b8:18a8` | The idle chooser passes over a poisonous tube one time in two (`10b8:1c48`) | [food-targets.js](../../web/oddballz/food-targets.js) |
+| `10e0:1edc` | The food poll answers a Grub of the poison flavour by playing with it (global 15), without the choices it makes for other Grubz (`10e0:2669`) | [food-targets.js](../../web/oddballz/food-targets.js) |
+| `10c8:1abe` | A caught Grub of the poison flavour is not eaten: the creature looks at it, plays action 457 and goes idle | [attacking.js](../../web/oddballz/attacking.js) |
+| `1198:00be` | A Grub of the poison flavour earns no trick (action 935) | [tricks.js](../../web/oddballz/tricks.js) |
+| `10d0:1234` | Eating from the tube: the poison flavour is refused (action 224, up to two of 401, then 1017). The favourite plays 928 on one entry in two, then 934 in place of 400 between bites | [food-reaction-globals.js](../../web/oddballz/food-reaction-globals.js) |
+| `10d0:1be3` | A bite of the favourite flavour raises slider 11 by 5 | [food-reaction-globals.js](../../web/oddballz/food-reaction-globals.js) |
+| `1190:0260` | A Locopop of the poison flavour is refused (action 935) | [lollipop-approach.js](../../web/oddballz/lollipop-approach.js) |
+| `1190:073f`, `1190:1087` | Sucking a Locopop of the favourite flavour shows emotion 7 on a roll below 5 | [suckling.js](../../web/oddballz/suckling.js) |
+
+No disagreement between the port and the original was found in these places.
+
+**What was verified.**
+
+- [`oddballz-food-preferences.test.mjs`](../../tests/oddballz/oddballz-food-preferences.test.mjs) reads the tree
+  through the port's own readers and asserts the table: the two words of the thirteen adult LNZ files and of their
+  Little ones, the model's two words at six ages from 0 to 100, every section 3 row of the thirteen RDB files and the
+  Brain's answer to it, no answer to the poison flavour or to any flavour no row names, the answers to the first
+  bite, and the sixteen ramps of `PAL.OUT`. It needs only the tree. Both of its tests pass locally.
+- Three stage tests in [`oddballz-world-native-startup.test.mjs`](../../tests/oddballz/oddballz-world-native-startup.test.mjs)
+  feed the unpainted Liqui-Food, flavour 11, through normal pointer input in the playpen with its Food owners. In
+  "stock Zott refuses the offered Liqui-Food tube carrying its original poison flavor" Zott plays its refusal and the
+  tube keeps all 100 units. In "stock Norvil eats Liqui-Food of its favorite flavor" Norvil takes a bite with action
+  928 or 934 and never 400, and answers the bite with response 239: slider 11 at 90, fear 25 lower and action 1005. In
+  "a grown stock Lips eats Liqui-Food of its allergic flavor" a Lips of age 97 takes a bite with action 400 and answers
+  with response 44, and its measles group grows past half size. The Norvil and Lips tests keep the Grubz in their Jar,
+  make the creature hungry and direct the feeding response 194 for the pickup and the drop, which rows 45 and 49 of
+  both tables offer. The flavour, the meal and the answer are not directed. All three pass locally. All
+  three are in the hosted playpen workflow's list ([oddballz-playpen-ci.sh](../../tests/oddballz/oddballz-playpen-ci.sh)),
+  which has no result for the new tests yet.
+- Other stage tests touch the same words through the Flavorizer: Lips's favourite swatch (4), the poison swatches of
+  Zott (11) and Jester (3), Modvark's neutral stroke (its favourite 12 and poison 5 asserted), and the swatch of
+  flavour 5 that Dynaroo favours and Modvark finds poisonous.
+
+**Limits.**
+
+- The values were read from the tracked tree, which the import keeps byte for byte. The tree is compared with the disk
+  and the cabinets by `tests.oddballz.test_oddballz_tree` when `ODDBALLZ_DISK_DIR` and `ODDBALLZ_ESP_DIR` are set. No
+  value was compared with the original game running.
+- The list of routines comes from a search of the decompiled listing for the creature's two offsets. A read through
+  another base or a computed offset would not be found.
+- Only Liqui-Food meals were driven through the stage. The allergic answers to a Grub, a Locopop lick and a Flavorizer
+  stroke are checked in the component test only, and only Lips's response 44 was followed to the body of a hatched
+  creature. What the other responses below 87 change depends on each model and was not checked.
+- A creature younger than 18 can resist responses 27 to 61, and up to age 5 it drops them on 100 rolls in 101, so a
+  newly hatched Lips almost never shows its measles. The stage test uses a grown Lips for that reason.
 
 ## Playing with the Pop Box without installed songs
 

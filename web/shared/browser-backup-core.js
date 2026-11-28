@@ -12,6 +12,7 @@
 import {openBackupArchive} from './browser-file-backup.js';
 import {LOCAL_FILE_HEAD_BYTES} from './browser-local-files-core.js';
 import {localFileKey,localFileIdValid,localFileDigest,localFileTimes} from './browser-local-files-store-core.js';
+import {createBrowserI18n} from './browser-i18n.js';
 export const GAME_BACKUP_LIST='backup.json';
 export const GAME_BACKUP_FORMATS=Object.freeze({petz:'petz-player-backup',oddballz:'oddballz-player-backup'});
 export const backupExactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
@@ -60,13 +61,14 @@ export function readBackupSettingsMember(row,bytes,id,{format,accepts}){
 // written. read(member): {blob, crc} for a stored member (a slice of the backup, checked a piece at a time: its size,
 // CRC-32, content ID and header), {bytes} for one that had to be read whole, null for none. place(path): where the
 // game keeps that path, {folder, name, member}, or null. check(folder, name, bytes) and checkHead(folder, name, head,
-// size): the game's checks of a stored file (they throw). limits: the store's ({files, totalBytes}). Answers the
-// entries the store's restoreFiles takes: {key, folder, name, id, size, blob, stat, member}.
-export async function localFileBackupEntries(list,read,{limits,place,check,checkHead}){
+// size): the game's checks of a stored file (they throw). limits: the store's ({files, totalBytes}); a list beyond them
+// is refused in the page's words (i18n: restore.reason.localFileCount and localFileSize; without it, the English
+// catalog's). Answers the entries the store's restoreFiles takes: {key, folder, name, id, size, blob, stat, member}.
+export async function localFileBackupEntries(list,read,{limits,place,check,checkHead,i18n=createBrowserI18n()}){
  const malformed='Local files backup has missing or malformed entries.';
  if(!Array.isArray(list))throw Error(malformed);
- if(list.length>limits.files)throw Error(`It has ${list.length} local files, and this game keeps at most ${limits.files} of them.`);
- const listed=list.reduce((n,e)=>n+(Number.isSafeInteger(e?.size)&&e.size>0?e.size:0),0),over=()=>Error(`Its local files take ${(listed/1048576).toFixed(1)} MB together, and this game keeps at most ${limits.totalBytes/1048576} MB of them.`);
+ if(list.length>limits.files)throw Error(i18n.t('restore.reason.localFileCount',{count:list.length,limit:limits.files}));
+ const listed=list.reduce((n,e)=>n+(Number.isSafeInteger(e?.size)&&e.size>0?e.size:0),0),over=()=>Error(i18n.t('restore.reason.localFileSize',{size:(listed/1048576).toFixed(1),limit:limits.totalBytes/1048576}));
  if(listed>limits.totalBytes)throw over();
  const entries=[],keys=new Set();let total=0;
  for(const entry of list){

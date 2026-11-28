@@ -197,6 +197,8 @@ for egg in Norvil Snowbo 102 Skorch Jester; do
 done
 required_stage_test 'installed Jester sings an original voice sample'
 required_stage_test 'stock Zott refuses the offered Liqui-Food tube carrying its original poison flavor'
+required_stage_test 'stock Norvil eats Liqui-Food of its favorite flavor'
+required_stage_test 'a grown stock Lips eats Liqui-Food of its allergic flavor'
 required_stage_test 'a Transformer beam charges the loose stock Robo Pogo on a direct hit'
 required_stage_test 'installed mature Snowbo recognizes its own breed'
 required_stage_test 'installed Jester hears the loose Pop Box song' 'stock Grinnz restores its coat|returning enlarged stock Grinnz|downloaded Grinnz hatches from tray two|switching Walret and Jester|turning the tray selects Grinnz|installed Jester hears the loose Pop Box song'
@@ -210,6 +212,8 @@ required_stage_test 'Spacebar previews and saves a naturally hatched stock Walre
 run_playpen_tests --test-concurrency=1 --test-name-pattern='pressing the retail shelf Help button|right-clicking the retail Shelf camera displays Popup Help|two-finger shelf help starting|retail Shelf handle|retail Shelf tab cancels|retail crate tab closes|retail egg tray arrows wrap|retail egg tray profile reopens|saved Grinnz tray becomes an empty spare|suspending a playpen before visibilitychange|stock Grinnz approaches the thrown Shelf|a swatted Shelf slides|the playpen Shelf receives|a settled playpen' tests/oddballz/oddballz-world-native-startup.test.mjs tests/oddballz/oddballz-hands.test.mjs
 run_playpen_tests --test-concurrency=1 tests/oddballz/oddballz-big-metal-ball.test.mjs tests/oddballz/oddballz-metal-ball-contacts.test.mjs tests/oddballz/oddballz-sprayed.test.mjs tests/oddballz/oddballz-magnet.test.mjs tests/oddballz/oddballz-magnet-cat.test.mjs
 required_stage_test 'the tree: each of the thirteen creatures grows' '' tests/oddballz/oddballz-gaps-growth-ladder.test.mjs
+required_stage_test 'the tree: the favourite, poison and allergic flavour of each of the thirteen creatures' '' tests/oddballz/oddballz-food-preferences.test.mjs
+required_stage_test 'the tree: flavours 1 to 16 are the palette ramps' '' tests/oddballz/oddballz-food-preferences.test.mjs
 required_stage_test '^original egg INI maps the shipped resource labels and decodes the ANSI name$' '' tests/oddballz/oddballz-egg-profile-retail-labels.test.mjs
 run_playpen_tests --test-concurrency=1 tests/oddballz/oddballz-toy-options-page.test.mjs tests/oddballz/oddballz-atomic-ball.test.mjs tests/oddballz/oddballz-stage-contents.test.mjs tests/oddballz/oddballz-pop-box.test.mjs tests/oddballz/oddballz-pop-box-library.test.mjs tests/oddballz/oddballz-robo-pogo.test.mjs tests/oddballz/oddballz-dropper.test.mjs tests/oddballz/oddballz-flavor-picker.test.mjs tests/oddballz/oddballz-lollipop-approach.test.mjs tests/oddballz/oddballz-lollipop-geometry.test.mjs tests/oddballz/oddballz-tongue-draw.test.mjs
 run_playpen_tests --test-concurrency=1 --test-name-pattern='attachment paints the filmstrip|attachment draws at its own rectangle|an attached Pop Box' tests/oddballz/oddballz-food-drawing.test.mjs

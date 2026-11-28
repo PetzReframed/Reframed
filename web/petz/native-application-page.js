@@ -210,7 +210,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const [pictures,photos]=await Promise.all([frames.openBrowserPictureStorage(),shots.openBrowserNativePhotoStorage()]),keeper=keep.browserPictureKeeper();
    // A picture in an old form (one a start has not packed yet, a GIF photo), decoded by the browser's own decoder.
    const decode=async(bytes,side=0,type='image/bmp')=>{const blob=new view.Blob([bytes],{type}),bitmap=await view.createImageBitmap(blob);try{const scale=side?Math.min(1,side/Math.max(bitmap.width,bitmap.height)):1,canvas=doc.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const g=canvas.getContext('2d');g.drawImage(bitmap,0,0,canvas.width,canvas.height);return{width:canvas.width,height:canvas.height,rgba:new Uint8Array(g.getImageData(0,0,canvas.width,canvas.height).data.buffer)};}finally{bitmap.close();}};
-   const gallery=data.createBrowserPictureGallery({stores:{pictures,photos},keeper,decodeGif:bytes=>decode(bytes,0,'image/gif')});
+   const gallery=data.createBrowserPictureGallery({stores:{pictures,photos},keeper,i18n,decodeGif:bytes=>decode(bytes,0,'image/gif')});
    return panel.createBrowserPictureGalleryPanel({container:workspace,i18n,gallery,game:()=>application?.pictureGallery??null,running:()=>phase==='playing'&&Boolean(application?.pictureGallery),references:()=>data.browserPictureFrameReferences(optionStorage),
     remove:gallery.remove,download:file=>startBrowserBackupDownload(view,file),
     normalize:bytes=>picker.normalizeBrowserPicture(new view.File([bytes],'picture.bmp',{type:'image/bmp'}),view,i18n),decode:(bytes,side)=>decode(bytes,side),
@@ -254,7 +254,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // A help picture that does not rebuild is a port error the game goes on after (the calm window, recoveredErrors).
  const helpPage=helpMenu?.helpPage??null,helpFetch=(...args)=>view.fetch(...args),helpViewer=createBrowserHelpViewer({container:workspace,i18n,game:PETZ_HELP,onError:reason=>recoveredErrors.report(reason,'Help viewer'),load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();},
   portPages:async help=>{const [own,listed]=await Promise.all([helpPage&&loadBrowserHelpPage(helpPage,helpFetch).catch(error=>error),loadBrowserHelpPages(helpFetch,PETZ_HELP_PAGES)]);
-   return [...(helpPage?[{name:helpPage.replace(/\.md$/,''),source:own}]:[]),...listed].map(({name,source})=>browserHelpPortTopic(source,help,name));}});
+   return [...(helpPage?[{name:helpPage.replace(/\.md$/,''),source:own}]:[]),...listed].map(({name,source})=>browserHelpPortTopic(source,help,name,undefined,i18n));}});
  // Options > General Options > Presentation FPS (port setting): the player's choice, else PETZ_FPS.
  const frameRate=createBrowserFrameRateSetting({storage:optionStorage,defaultFps:uiConfiguration.fps??20});
  // Options > General Options > FPS / TPS overlay (port setting, off by default): shown over the game area while a game runs.
@@ -264,7 +264,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // start first reads the setting. While it is on, the overlay also names the drawing backend in use.
  const gpuDrawingSetting=availability.hidden(BROWSER_GPU_DRAWING_CONTROL)?null:createBrowserGpuDrawingSetting({storage:optionStorage,detect:()=>detectBrowserGpu(view)});
  const drawingNote=d=>d.backend==='gpu'?t(d.software?'overlay.gpuSoftware':'overlay.gpuOn'):t('overlay.gpuOff',{reason:t('overlay.gpuReason.'+d.reason)});
- const rateOverlay=createBrowserRateOverlay({container:workspace,menuBar:()=>workspace.querySelector('[data-desktop-menu]'),counters:()=>{const c=application.rateCounters();return c?.drawing?{...c,note:drawingNote(c.drawing)}:c;}});
+ const rateOverlay=createBrowserRateOverlay({container:workspace,i18n,menuBar:()=>workspace.querySelector('[data-desktop-menu]'),counters:()=>{const c=application.rateCounters();return c?.drawing?{...c,note:drawingNote(c.drawing)}:c;}});
  const syncRateOverlay=()=>{if(['playing','stopped'].includes(phase)&&rateOverlaySetting.enabled&&!availability.hidden(RATE_OVERLAY)&&typeof application?.rateCounters==='function')rateOverlay.start();else rateOverlay.stop();};
  rateOverlaySetting.subscribe(syncRateOverlay);
  // Sound Options > Mute when the game is in the background (port setting, off by default; hidden key: never mutes).
@@ -313,7 +313,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const jukeboxPanel=createBrowserMusicBoxJukebox({container:viewport,runtime:()=>application.jukebox,sound:()=>soundLevels,i18n});
  // Rehoming (port addition): the Adoption Center's Rehome a Pet and Petz Looking for a Home dialogs.
  const desktopOnline=view.__REFRAMED_DESKTOP__===true;
- const rehomeSetting=createBrowserRehomeSetting({storage:optionStorage,desktop:desktopOnline,defaultServer:desktopOnline?PUBLIC_REHOME_ORIGIN:view.location?.origin??PUBLIC_REHOME_ORIGIN});
+ const rehomeSetting=createBrowserRehomeSetting({storage:optionStorage,desktop:desktopOnline,defaultServer:desktopOnline?PUBLIC_REHOME_ORIGIN:view.location?.origin??PUBLIC_REHOME_ORIGIN,i18n});
  const onlineOptions=createBrowserOnlineOptions({container:workspace,i18n,rehome:rehomeSetting,desktopFetch:desktopOnline?(...args)=>view.fetch(...args):null});
  const rehomingPanel=createBrowserRehoming({container:workspace,playerSetting:rehomeSetting,origin:view.location?.origin,desktop:view.__REFRAMED_DESKTOP__===true,runtime:()=>phase==='playing'&&!saving&&!importing?application?.rehoming??null:null,uiConfiguration,i18n,fetch:(...args)=>view.fetch(...args),storage:optionStorage,notify:(text,role='status')=>text===null?gameStatus.hide():gameStatus.show(text,role,{duration:role==='alert'?0:9000}),setInterval:(...args)=>view.setInterval(...args),clearInterval:id=>view.clearInterval(id)});
  view.addEventListener?.('pagehide',()=>rehomingPanel.endVisit({keepalive:true})); //a visitor's claim is released as the page goes
@@ -637,7 +637,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // deliver (Back up now): given the made file, starts its download and answers true, or false to leave it to the link.
  async function backUpPlayer(deliver=null){
   if(!browserPlayerFileKeys('backup').every(availability.allowed)||importing||saving||!BACKUP_PHASES.includes(phase))return false;
-  try{return await playerBackup(async(backup,stores)=>{const result=await backup.exportBrowserPlayerBackup({...stores,loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null});
+  try{return await playerBackup(async(backup,stores)=>{const result=await backup.exportBrowserPlayerBackup({...stores,i18n,loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null});
    if(!result.pets&&!result.playscenes&&!result.photos&&!result.uploads&&!result.localFiles&&!result.framePictures&&!result.settings&&!result.modSelection){report(t('backup.none'));return false;}
    backupReminder.restart();
    const said={items:items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[]),...(result.localFiles?[t('backup.localFiles',{count:result.localFiles,size:megabytes(result.localFileBytes)})]:[]),...(result.framePictures?[count(result.framePictures,'frame picture')]:[]),...(result.settings?[t('backup.settings')]:[]),...(result.modSelection?[t('backup.modSelection')]:[])]),savedNote:(['playing','stopped'].includes(phase)?t('backup.savedNote'):'')+(result.framePicturesLeftOut?t('backup.framePicturesLeftOut',{count:result.framePicturesLeftOut}):'')};report(deliver?.(result.file)===true?t('backup.downloaded',{...said,size:browserBackupSize(result.file.size,t)}):t('backup.complete',said),'status',{duration:6000});return result;});}
@@ -647,7 +647,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // (browser-export-target.js). No backup: the backup reminder's clock is not restarted.
  async function filesForPetz4(){
   if(!browserPlayerFileKeys('backup').every(availability.allowed)||importing||saving||!BACKUP_PHASES.includes(phase))return false;
-  try{return await playerBackup(async(_backup,stores)=>{const result=await exportBrowserFilesForPetz4({...stores,loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null}),notes=exportTargetLines(result,t);
+  try{return await playerBackup(async(_backup,stores)=>{const result=await exportBrowserFilesForPetz4({...stores,i18n,loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null}),notes=exportTargetLines(result,t);
    if(!result.file&&!notes.length){report(t('backup.none'));return false;}
    const said=result.file?items([count(result.pets,'pet'),count(result.photos,'photo'),t('exportTarget.songs',{count:result.songs})]):null;
    report(said?t('exportTarget.complete',{items:said}):t('exportTarget.none'),'status',{duration:6000});
@@ -686,7 +686,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  async function restorePlayer(file,{requestModFile}={}){
   if(!browserPlayerFileKeys('restore').every(availability.allowed)||importing||saving||!RESTORE_PHASES.includes(phase))return false;
   try{const result=await playerBackup(async(backup,stores)=>{
-    const done=await backup.restoreBrowserPlayerBackup({...stores,confirmSettings:found=>view.confirm(backup.browserRestoreQuestion(found,i18n)),file,
+    const done=await backup.restoreBrowserPlayerBackup({...stores,i18n,confirmSettings:found=>view.confirm(backup.browserRestoreQuestion(found,i18n)),file,
      async hasPackSkin(path){
       if(!modBoot.canMountNextStart())return false;
       try{return await (await installedModService()).hasPackSkin(path)&&modBoot.canMountNextStart();}

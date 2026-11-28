@@ -47,6 +47,9 @@ def main():
                 kind, body = 'text/html', b'<!doctype html><meta charset="utf-8"><title>Native save error dialog</title>'
             elif re.fullmatch(r'/(web|tests)/(petz|shared)/[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
                 kind, body = 'text/javascript', (ROOT / path[1:]).read_bytes()
+            elif path == '/web/content/ui-en.json':
+                # The message box takes its button captions from the English catalog (browser-i18n.js).
+                kind, body = 'application/json', (ROOT / path[1:]).read_bytes()
             else:
                 status, kind, body = 404, 'text/plain', b'Unknown test resource'
             self.send_response(status)

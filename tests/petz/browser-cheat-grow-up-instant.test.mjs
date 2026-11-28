@@ -50,14 +50,14 @@ function fixture({litter=2,ages=[0,0],drive=true,slots=[null,null]}={}){
 
 test('a dependent at 12 waits for the rest of its litter; growth is the only change',()=>{
  const f=fixture(),before=Uint8Array.from(f.heap.bytes(f.mother.info));
- assert.match(f.api.apply({action:'grow-up',petId:f.row(KIT(1)).id,value:12}),new RegExp(`${KIT(1)} is now old enough.*Grow up ${KIT(2)} too: when the whole litter is old enough, ${MOTHER}'s family comes out again`));
+ assert.match(f.api.apply({action:'grow-up',petId:f.row(KIT(1)).id,value:12}).message,new RegExp(`${KIT(1)} is now old enough.*Grow up ${KIT(2)} too: when the whole litter is old enough, ${MOTHER}'s family comes out again`));
  assert.equal(f.kittens[0].values[8].field4,12);assert.deepEqual(f.events,[]);assert.deepEqual(Uint8Array.from(f.heap.bytes(f.mother.info)),before);
  assert.deepEqual(f.row(KIT(1)).growUp.map(t=>t.value),[12],'12 again makes it independent later');
 });
 
 test('the last of the litter at 12 repairs the sibling GUIDs as launch does and runs the family round trip in order',async()=>{
  const f=fixture({ages:[12,0],slots:[{},null]}),[first,second]=f.kittens;
- const message=await f.api.apply({action:'grow-up',petId:f.row(KIT(2)).id,value:12});
+ const {message}=await f.api.apply({action:'grow-up',petId:f.row(KIT(2)).id,value:12});
  assert.match(message,new RegExp(`${KIT(2)} is now old enough to be independent \\(growth 12\\)\\. ${MOTHER}'s family went back into the Case and ${MOTHER} came out again, as when the family next comes out: ${KIT(1)}, ${KIT(2)} grew up, went into the Case and were saved.*1 newborn of the litter got its own GUID`));
  assert.deepEqual(f.guid(first.info),BIRTH,'the first sibling keeps the birth GUID');assert.deepEqual(f.guid(second.info),Array(16).fill(0xa1),'the later sibling gets the new GUID (46cfa0)');
  assert.deepEqual(Array.from(f.heap.bytes(second.info,0x9bc,4)),[0x78,0x56,0x34,0x12],'+9bc takes the counter low DWORD');
@@ -70,7 +70,7 @@ test('the last of the litter at 12 repairs the sibling GUIDs as launch does and 
 
 test('without the game\'s storage or an empty Case slot the family comes out later (the reload path)',()=>{
  for(const options of[{drive:false},{slots:[{},{}]}]){const f=fixture({ages:[12,0],...options});
-  assert.match(f.api.apply({action:'grow-up',petId:f.row(KIT(2)).id,value:12}),new RegExp(`${MOTHER}'s family next comes out: use File > Save Petz, reload the page`));assert.deepEqual(f.events,[]);assert.equal(f.kittens[1].values[8].field4,12);assert.deepEqual(f.guid(f.kittens[1].info),BIRTH);}
+  assert.match(f.api.apply({action:'grow-up',petId:f.row(KIT(2)).id,value:12}).message,new RegExp(`${MOTHER}'s family next comes out: use File > Save Petz, reload the page`));assert.deepEqual(f.events,[]);assert.equal(f.kittens[1].values[8].field4,12);assert.deepEqual(f.guid(f.kittens[1].info),BIRTH);}
 });
 
 test('a family that could not be put away is reported and the Case is not used',async()=>{

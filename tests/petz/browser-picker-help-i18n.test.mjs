@@ -7,6 +7,7 @@ import {createBrowserHelpViewer} from '../../web/shared/browser-help-viewer.js';
 import {PETZ_HELP} from '../../web/petz/browser-help-content.js';
 import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/shared/browser-picture-jxl.js';
 import {resolveObjectURL} from 'node:buffer';
+import {readFileSync} from 'node:fs';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],addEventListener(){},timers:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
@@ -237,4 +238,34 @@ test('a port window\'s Help opens its own page above that window; the pages are 
  assert.equal(data.topics.length,2);assert.deepEqual(data.contents.filter(r=>r.topic!==null).map(r=>r.text),['Breed page','Original topic']);
  // A viewer without port pages opens nothing.
  const g=dom();await createBrowserHelpViewer({...g,load:async()=>helpData()}).page('breed');assert.equal(seek(g.container,n=>n.dataset.helpViewer==='true'),null);
+});
+
+// The Editor's Add / Remove Sounds panel (browser-native-application.js editorSoundsExtension), exercised as written: it
+// asks the page's file picker for .wav files and puts the new ones in the game's Playscene Editor folder.
+const application=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
+const soundsStart=application.indexOf('function editorSoundsExtension(doc){'),soundsEnd=application.indexOf(' return node;}',soundsStart)+' return node;}'.length;
+assert.ok(soundsStart>0&&soundsEnd>soundsStart,'Editor sounds panel anchors');
+function editorSounds(gameI18n,chosen,kept=true){
+ const requests=[],mounted=[],failures=[],root=Uint8Array.from('C:\\Petz\0',c=>c.charCodeAt(0));
+ const world={getShlGlobals:()=>({field38:1}),global66a800:0},heap={bytes:()=>root,readPointer:()=>0},fs={fileExists:path=>path.endsWith('\Shipped.wav'),mountFile:file=>mounted.push(file.path)};
+ const make=new Function('gameI18n','onOpenFileRequest','world','heap','fs','uploadsKept','applicationFailure','createNativeEditorSounds',application.slice(soundsStart,soundsEnd)+';return editorSoundsExtension;');
+ const extension=make(gameI18n,async intent=>{requests.push(intent);return chosen;},world,heap,fs,kept?{added(){}}:null,error=>failures.push(error),()=>assert.fail('no Editor is open'));
+ const panel=extension(dom().doc),[button,status]=panel.children;return{button,status,requests,mounted,failures};
+}
+test('Editor sound files: the button, the picker request and the result line come from the catalog; names and the *.wav pattern stay',async()=>{
+ const wav=name=>({name,mtime:5000,bytes:Uint8Array.from('RIFF\0\0\0\0WAVEfmt ',c=>c.charCodeAt(0))}),bad={name:'Bad.wav',mtime:0,bytes:Uint8Array.of(1,2)};
+ let s=editorSounds(createBrowserI18n(),[wav('New {name}.wav'),wav('Shipped.wav'),bad]);
+ assert.equal(s.button.textContent,'Add Sound Files...');s.button.fire('click');await settle();
+ assert.deepEqual([s.requests[0].title,s.requests[0].filter,s.requests[0].owner],['Add Sound Files','Sound Files (*.wav)\0*.wav\0\0','editor-sounds']);
+ assert.equal(s.status.textContent,'Added 1.');assert.deepEqual(s.mounted,['C:\\Petz\\Resource\\Playscene Editor\\New {name}.wav']);assert.deepEqual(s.failures,[]);
+ s=editorSounds(createBrowserI18n(),[wav('One.wav'),wav('Two.wav')],false);s.button.fire('click');await settle();assert.equal(s.status.textContent,'Added 2 for this session.');
+ s=editorSounds(createBrowserI18n(),[bad]);s.button.fire('click');await settle();assert.equal(s.status.textContent,'No new valid .wav file.');assert.deepEqual(s.mounted,[]);
+ // Injected copy; the session line is not given, so it stays English.
+ const i18n=createBrowserI18n({messages:{'editorSounds.add':'Add test','editorSounds.pickerTitle':'Title test','editorSounds.filter':'Filter test','editorSounds.added':{one:'One {count} test',other:'Many {count} test'},'editorSounds.none':'None test'}});
+ s=editorSounds(i18n,[wav('A.wav')]);assert.equal(s.button.textContent,'Add test');s.button.fire('click');await settle();
+ assert.deepEqual([s.requests[0].title,s.requests[0].filter],['Title test','Filter test\0*.wav\0\0']);assert.equal(s.status.textContent,'One 1 test');
+ s=editorSounds(i18n,[wav('A.wav'),wav('B.wav')]);s.button.fire('click');await settle();assert.equal(s.status.textContent,'Many 2 test');
+ s=editorSounds(i18n,[wav('A.wav'),wav('B.wav')],false);s.button.fire('click');await settle();assert.equal(s.status.textContent,'Added 2 for this session.');
+ s=editorSounds(i18n,[bad]);s.button.fire('click');await settle();assert.equal(s.status.textContent,'None test');
+ s=editorSounds(i18n,null);s.button.fire('click');await settle();assert.equal(s.status.textContent,'','Cancel leaves the line as it was');
 });

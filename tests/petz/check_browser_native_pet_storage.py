@@ -130,6 +130,7 @@ def main():
   if path in ('/','/petz/'):request.fulfill(content_type='text/html',body='<body>Native storage regression</body>')
   elif path in ('/tests/petz/browser-file-library.test.js','/tests/petz/test-pets.js'):request.fulfill(content_type='text/javascript',body=(ROOT/path[1:]).read_text('utf-8'))
   elif re.fullmatch(r'/(?:petz/|shared/|vendor/)?[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
+  elif path=='/content/ui-en.json':request.fulfill(content_type='application/json',body=(ROOT/'web/content/ui-en.json').read_text('utf-8')) #the catalog shared/browser-i18n.js imports, which browser-player-backup.js loads
   else:request.fulfill(status=404,body='No resource')
  with sync_playwright() as p:
   browser=p.chromium.launch(channel='msedge' if args.browser == 'msedge' else None, headless=True)

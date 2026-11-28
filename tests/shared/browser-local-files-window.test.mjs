@@ -4,7 +4,7 @@
 // (tests/petz/check_browser_local_files.py); Oddballz's in tests/oddballz/oddballz-local-files-window.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createLocalFilesWindow,LOCAL_FILES_AT_ONCE,LOCAL_FILES_RESULTS_KEPT} from '../../web/shared/browser-local-files-window.js';
+import {createLocalFilesWindow,LOCAL_FILES_AT_ONCE,LOCAL_FILES_RESULTS_KEPT,localFilesSize} from '../../web/shared/browser-local-files-window.js';
 import {LocalFileError} from '../../web/shared/browser-local-files-core.js';
 import {localFilesDocument,localFilesWindowView,localFilesIdle,shownText} from './local-files-window-dom.mjs';
 
@@ -76,6 +76,21 @@ test('a game’s own control for the first line stands at that line’s right en
  const line=g.view.one('[data-local-files-top]'),toolbar=g.view.one('[data-local-files-toolbar]');
  assert.deepEqual([line.children.length,line.children.at(-1)===made,made.style.marginLeft],[2,true,'auto']);assert.ok(shownText(line.children[0]).includes('localFiles.intro'));
  assert.deepEqual(toolbar.children.map(node=>node.tagName),['BUTTON','BUTTON','BUTTON','BUTTON','INPUT'],'the toolbar keeps only its own');
+});
+
+test('a game’s own summary stands right below the usage line and above the footer, one for each window opened; without one there is none',async()=>{
+ let made=0;const g=game({rows:ROWS(),options:{reload:true,restart:async()=>{},summary:doc=>{made++;const own=doc.createElement('div');own.textContent='summary '+made;return own;}}});
+ await g.panel.open();
+ const own=g.view.one('[data-local-files-summary]'),body=own.parentElement.children,usage=g.view.one('[data-local-files-usage]');
+ assert.equal(own.textContent,'summary 1');assert.equal(body.indexOf(own),body.indexOf(usage)+1);assert.ok(body.at(-1).querySelector('[data-local-files-reload]'),'the footer stays the last row');
+ await g.panel.open();assert.equal(made,2);assert.equal(g.view.one('[data-local-files-summary]').textContent,'summary 2');
+ const plain=game({rows:ROWS()});await plain.panel.open();assert.equal(plain.view.one('[data-local-files-summary]'),null);
+});
+
+test('a size is said in KB below 1 MiB, in MB below 1 GiB and in GB from there',()=>{
+ const said=(key,values)=>key+' '+values.size;
+ assert.deepEqual([0,1,1024,1536,1048575,1048576,1073741823,1073741824,120*1073741824].map(n=>localFilesSize(said,n)),
+  ['localFiles.size.kb 0','localFiles.size.kb 1','localFiles.size.kb 1','localFiles.size.kb 2','localFiles.size.kb 1024','localFiles.size.mb 1.0','localFiles.size.mb 1024.0','localFiles.size.gb 1.0','localFiles.size.gb 120.0']);
 });
 
 test('a folder’s actions are the game’s to withhold, and no download is offered without a way to give one',async()=>{

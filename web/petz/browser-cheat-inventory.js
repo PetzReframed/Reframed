@@ -8,6 +8,7 @@ import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
 import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from './native-enchanted-box-resource-inventory.js';
+import {BrowserCheatRefusal,browserCheatSaid} from './browser-cheat-options.js';
 
 // Port-only cheats use the current native catalogs. Thumbnail-only modules,
 // unpublished candidate resources and secondary actors are not unlockable toys.
@@ -35,12 +36,13 @@ export function createBrowserCheatInventory(world){
   // hidden flags, reveal internal Areas, or invent a room that is not installed.
   return{available:names.size,total:names.size};
  }
- function snapshot(){const actor=caseActor(),ready=actor!==null&&!nil(world.global6658d0)&&Number.isInteger(world.global66a34c),list=ready?toys():[],existing=actor?known(actor):new Set();return{ready,...(!ready?{reason:'The native toy Case is not ready.'}:{}),toys:{available:list.filter(row=>existing.has(key(row.field202))).length,total:list.length},rooms:rooms()};}
- function apply(request){const action=request?.action;if(action!=='unlock-toys'&&action!=='unlock-rooms')throw Error('Unknown inventory cheat action.');const before=snapshot();if(!before.ready)throw Error(before.reason);
-  if(action==='unlock-rooms')return{...before,message:'All supported travel rooms are already available in GoTo.'};
+ // What the Case's cheats say is a sentence of the catalog (browser-cheat-options.js): a reason, a result or a refusal.
+ function snapshot(){const actor=caseActor(),ready=actor!==null&&!nil(world.global6658d0)&&Number.isInteger(world.global66a34c),list=ready?toys():[],existing=actor?known(actor):new Set();return{ready,...(!ready?browserCheatSaid('reason','cheats.refusal.caseNotReady'):{}),toys:{available:list.filter(row=>existing.has(key(row.field202))).length,total:list.length},rooms:rooms()};}
+ function apply(request){const action=request?.action;if(action!=='unlock-toys'&&action!=='unlock-rooms')throw Error('Unknown inventory cheat action.');const before=snapshot();if(!before.ready)throw new BrowserCheatRefusal('cheats.refusal.caseNotReady');
+  if(action==='unlock-rooms')return{...before,...browserCheatSaid('message','cheats.result.roomsAvailable')};
   const actor=caseActor(),existing=known(actor),api=createNativeCaseHostAdd(world);let added=0;
   for(const row of toys()){const path=key(row.field202);if(existing.has(path))continue;api.addLoadInfo(actor,row);existing.add(path);added++;}
-  return{...snapshot(),message:added?`Added ${added} supported toys to the Case.`:'All supported Case toys are already unlocked.'};
+  return{...snapshot(),...(added?browserCheatSaid('message','cheats.result.toysAdded',{count:added}):browserCheatSaid('message','cheats.result.toysUnlocked'))};
  }
  return Object.freeze({snapshot,apply});
 }

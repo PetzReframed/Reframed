@@ -77,9 +77,10 @@ export async function loadBrowserHelpPage(page,fetchImpl=globalThis.fetch){
 // 13 pixels in, 417 wide, 173 tall as whole rows). The "Petz 5 Original" frame
 // is drawn over the client's margins, never over a control. The caption is the
 // page's front-matter title (browserAboutTitle). Links open a new browser tab.
-export const BROWSER_ABOUT_TITLE='About Petz 5 Reframed';
-export function browserAboutTitle(source){return (typeof source==='string'&&frontMatter(source).title)||BROWSER_ABOUT_TITLE;}
-export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(url,'_blank','noopener,noreferrer'),{standalone=false,title='Petz 5 Reframed'}={}){
+// The caption without a title, the two group labels and the line for a page that could not be loaded are the page
+// catalog's (helpPage.*); without the page's i18n, the English catalog's.
+export function browserAboutTitle(source,i18n=createBrowserI18n()){return (typeof source==='string'&&frontMatter(source).title)||i18n.t('helpPage.aboutTitle');}
+export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(url,'_blank','noopener,noreferrer'),{standalone=false,i18n=createBrowserI18n(),title=i18n.t('helpPage.aboutReframed')}={}){
  const node=(tag,style=null,text)=>{const e=doc.createElement(tag);if(style)Object.assign(e.style,style);if(text!==undefined)e.textContent=text;return e;}; //a worker reaches each page object by a synchronous call
  const group=(title,style)=>{const g=node('div',style),frame=node('span',{pointerEvents:'none'}),label=node('span',null,title);g.className='nd-group';frame.className='nd-frame';label.className='nd-label';g.setAttribute('role','group');g.setAttribute('aria-label',title);g.append(frame,label);return g;};
  const rest=typeof source==='string'?blocks(source):null,links=[];
@@ -94,7 +95,7 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
    links.push(a);parent.append(a);
   }else parent.append(node(x.t==='strong'?'b':x.t==='em'?'i':'span',null,x.text));
  }};
- if(rest===null){const message=node('div',{padding:'0 2px'},`This page could not be loaded (${source?.message??source}).`);message.setAttribute('role','alert');list.append(message);}
+ if(rest===null){const message=node('div',{padding:'0 2px'},i18n.t('helpPage.loadError',{error:source?.message??source}));message.setAttribute('role','alert');list.append(message);}
  else rest.forEach((b,i)=>{
   const line=node('div',{padding:'0 2px',marginTop:!i?'0':b.type==='item'&&rest[i-1].type==='item'?'1px':'5px'});
   if(b.type==='heading'){line.style.fontWeight='bold';write(line,b.inlines);}
@@ -107,7 +108,7 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
  // "Petz 5 Original": from 2 pixels above the client to 4 below the list box, 3 pixels in from each side. When About
  // is made taller by its size grip, the list box takes the added height (browser-intro-dialog-platform.js resizable)
  // and so does this frame around it (data-window-grow, browser-window-resize.js).
- if(!standalone){const original=group('Petz 5 Original',{position:'absolute',left:'3px',right:'3px',top:'calc(100% - 2px)',height:'193px',pointerEvents:'none'});original.dataset.windowGrow='true';box.append(original);}
+ if(!standalone){const original=group(i18n.t('helpPage.aboutOriginal'),{position:'absolute',left:'3px',right:'3px',top:'calc(100% - 2px)',height:'193px',pointerEvents:'none'});original.dataset.windowGrow='true';box.append(original);}
  // The Licence window (standalone): its one group box fills the window above OK, and only the list scrolls.
  if(standalone){const fill={display:'flex',flexDirection:'column',flex:'1 1 0',minHeight:'0'};Object.assign(box.style,fill);Object.assign(ours.style,fill);Object.assign(list.style,{flex:'1 1 0',minHeight:'0',height:'auto'});box.dataset.portAbout='licence';}
  return {node:box,list,focusable:links};
@@ -182,7 +183,7 @@ export function createBrowserLicenceDialog({container,installedMods=null,i18n=cr
   let source;try{source=await loadBrowserHelpPage(page,fetchImpl);}catch(error){source=error;}
   if(current!==revision||active?.overlay!==overlay)return false;
   const title=typeof source==='string'?(frontMatter(source).title||t('licence.title')):t('licence.title');
-  const rendered=createBrowserAboutBox(doc,source,undefined,{standalone:true,title});links=rendered.focusable;loading.remove();content.appendChild(rendered.node);
+  const rendered=createBrowserAboutBox(doc,source,undefined,{standalone:true,title,i18n});links=rendered.focusable;loading.remove();content.appendChild(rendered.node);
   if(installedMods)await appendModCredits(doc,rendered.list,links,t,installedMods,active,()=>revision===current);
   return revision===current;
  }

@@ -1,17 +1,20 @@
 import {createBrowserOptionsPanels} from './browser-options-panels.js';
+import {createBrowserI18n} from './browser-i18n.js';
 
 export const REHOME_KEY='petz-port.rehome-enabled',REHOME_SERVER_KEY='petz-port.rehome-server';
 export const PUBLIC_REHOME_ORIGIN='https://reframed.petzonline.party';
 const UPDATE_SERVER='https://github.com/PetzReframed/Reframed/releases/latest/download';
 
-export function createBrowserRehomeSetting({storage=null,defaultServer=PUBLIC_REHOME_ORIGIN,desktop=false,fallback=true}={}){
+// A refused server is said in the page catalog (online.serverInvalid, online.serverIncompatible); without the page's
+// i18n, in English.
+export function createBrowserRehomeSetting({storage=null,defaultServer=PUBLIC_REHOME_ORIGIN,desktop=false,fallback=true,i18n=createBrowserI18n()}={}){
  const flags=new Set(),servers=new Set();
  let enabled=fallback,serverUrl=defaultServer;
  function origin(text){
   const raw=String(text).trim();
-  if(/[@\s]/.test(raw)||!/^https?:\/\/[^/?#\\]+\/?$/i.test(raw))throw Error('Enter an HTTP or HTTPS server origin.');
+  if(/[@\s]/.test(raw)||!/^https?:\/\/[^/?#\\]+\/?$/i.test(raw))throw Error(i18n.t('online.serverInvalid'));
   const url=new URL(raw);
-  if(url.username||url.password||(!desktop&&defaultServer.startsWith('https:')&&url.protocol==='http:'))throw Error('Enter a compatible server origin without credentials.');
+  if(url.username||url.password||(!desktop&&defaultServer.startsWith('https:')&&url.protocol==='http:'))throw Error(i18n.t('online.serverIncompatible'));
   return url.origin;
  }
  try{const stored=storage?.getItem(REHOME_KEY);if(stored==='true'||stored==='false')enabled=stored==='true';}catch{}

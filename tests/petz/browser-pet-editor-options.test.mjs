@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createBrowserPetEditorOptions,BROWSER_PET_EDITOR_AGES,BROWSER_PET_EDITOR_SEXES} from '../../web/petz/browser-pet-editor-options.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
 // Tools > Editor: the game's side of the chooser (browser-pet-editor-options.js) with a double of the template maker,
 // of Local Files' pet list and of the preview's resource reader. Requests are checked before they queue; refusals and
@@ -93,4 +95,23 @@ test('Put back requests are checked and copied before they queue, and answer ado
  assert.deepEqual(await service({busy:true}).options.adopt({name:ADOPTION_NAMES.adopted,bytes:BYTES}),{ready:false,busy:true});
  await assert.rejects(service({replace:async()=>{throw Error('native failure');}}).options.replace({bytes:BYTES}),/native failure/);
  assert.throws(()=>createBrowserPetEditorOptions({runtimeSnapshot:()=>null,run:async()=>{},pets:async()=>[],tool:{breeds:()=>[],make:async()=>null},preview:{breeds:()=>[],read:()=>null}}),TypeError,'the tool must bring its write-back');
+});
+
+// The tool's refusals travel as codes (browser-pet-editor-tool.js): a template's are sentences of the chooser
+// (petEditor.refused.template.*, browser-pet-editor-panel.js), a put-back's of the editor window
+// (petEditor.putBack.refused.*, editor/pet-editor.js); both say them with the page's catalog, a name as given.
+test('every refusal of the Editor tool names its sentence in the catalog, and the windows say it with the page\'s catalog',()=>{
+ const source=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8'),catalog=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8')),tool=source('browser-pet-editor-tool.js');
+ const codes=text=>[...new Set([...text.matchAll(/refuse\('([A-Za-z]+)'/g)].map(m=>m[1]))].sort(),putBack=tool.indexOf('// Put back into the game');
+ assert.deepEqual(codes(tool.slice(tool.indexOf('async function make('),putBack)),['breed','save','storage']);
+ assert.deepEqual(codes(tool.slice(putBack)),['family','gone','import','load','nameCharacters','nameEmpty','nameLong','nameReserved','nameTaken','picture','storage','write']);
+ // start: the game is not running (browser-pet-editor-options.js); busy and closed: the page's (browser-pet-editor-session.js).
+ for(const code of ['breed','save','storage','start'])assert.equal(typeof catalog['petEditor.refused.template.'+code],'string',code);
+ for(const code of [...codes(tool.slice(putBack)),'start','busy','closed'])assert.equal(typeof catalog['petEditor.putBack.refused.'+code],'string',code);
+ assert.ok(source('browser-pet-editor-panel.js').includes("say(t('petEditor.refused.'+answer.refused.code,answer.refused.args??{}))"));
+ assert.ok(source('editor/pet-editor.js').includes('showError(t(`petEditor.putBack.refused.${answer.refused.code}`, answer.refused.args ?? {}))'));
+ const name=ADOPTION_NAMES.adopted+' <b>{name}</b>',injected=createBrowserI18n({messages:{'petEditor.putBack.refused.nameTaken':'{name} is taken.'}});
+ assert.equal(injected.t('petEditor.putBack.refused.nameTaken',{name}),`${name} is taken.`);
+ assert.equal(createBrowserI18n().t('petEditor.putBack.refused.nameTaken',{name}),`There is already a pet named ${name}. Choose another name.`);
+ assert.equal(injected.t('petEditor.putBack.refused.nameLong',{max:234}),'Choose a pet name with at most 234 characters.','English for a refusal it leaves out');
 });

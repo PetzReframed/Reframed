@@ -1,9 +1,34 @@
+import {createBrowserI18n} from '../shared/browser-i18n.js';
 // A diagnostic failure can leave native automatic owners alive. Fail the
 // Application before its exclusive boundary can restart the simulation.
 export async function runBrowserCheatOperation(operation,{stackDiagnostics,onFailure}){
  try{return await operation();}
  catch(error){if(stackDiagnostics().frames)onFailure(error);throw error;}
 }
+
+// What a cheat says (port addition) is a sentence of the catalog (web/content/ui-en.json): cheats.result.* for what it
+// did, cheats.refusal.* for why it did not. A sentence is a record {key, values}. The values fill its placeholders: a
+// pet's name and other text of the game as given, a list of names (joined as list.separator joins them), or another
+// record (a count, a result followed by the Save Petz sentence). The game may run in a worker, where an error keeps
+// only its message, so each sentence also stays English for a log: what says one holds the English sentence (message,
+// reason) and, under said, the record of each (said.message, said.reason). A refusal is thrown as a
+// BrowserCheatRefusal; the worker's error report keeps its record (browser-native-application-worker.js). The window
+// says a record in the page's words and a sentence without one as it is (browserCheatWords).
+const english=createBrowserI18n();
+// t: the lookup of a catalog (browser-i18n.js).
+export function browserCheatText({key,values={}},{t}){
+ const filled={};
+ for(const [name,value]of Object.entries(values))filled[name]=Array.isArray(value)?value.join(t('list.separator')):value!==null&&typeof value==='object'?browserCheatText(value,{t}):value;
+ return t(key,filled);
+}
+// {[field]: the English sentence, said: {[field]: its record}}, to spread into a result or a snapshot.
+export const browserCheatSaid=(field,key,values={})=>({[field]:browserCheatText({key,values},english),said:{[field]:{key,values}}});
+export class BrowserCheatRefusal extends Error{
+ constructor(key,values={}){super(browserCheatText({key,values},english));this.name='BrowserCheatRefusal';this.said={message:{key,values}};}
+}
+// The text of an object's field (a result's message, a snapshot's reason, an error's message) in the words of i18n,
+// the window's catalog; the field as it is when it has no record.
+export const browserCheatWords=(object,field,i18n)=>object?.said?.[field]?browserCheatText(object.said[field],i18n):object?.[field];
 
 // Each action's control key (PETZ_UI_HIDDEN / PETZ_UI_DISABLED), below
 // menu.options.cheat_options, and the request arguments it takes.
@@ -26,14 +51,16 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
  for(const [name,value]of Object.entries({inventory,pets}))if(typeof value?.snapshot!=='function'||typeof value?.apply!=='function')throw TypeError(`Cheat options requires ${name} controls.`);
  const inventoryActions=new Set(['unlock-toys','unlock-rooms']),roomActions=new Set(['set-room-weather','set-room-time','call-host','send-host','bring-room-item']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
  function ready(){const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;}
+ // message: what a cheat said, an English sentence or one with its record (browserCheatSaid).
  function current(message){
-  const active=ready(),result={ready:active,...(!active?{reason:'Start the game before using cheats.'}:{}),inventory:active?inventory.snapshot():null,pets:active?pets.snapshot():[],room:active?rooms?.snapshot()??null:null,...(active&&pets.stored?pets.stored():{})};
-  if(message)result.message=message;
+  const active=ready(),result={ready:active,...(!active?browserCheatSaid('reason','cheats.refusal.start'):{}),inventory:active?inventory.snapshot():null,pets:active?pets.snapshot():[],room:active?rooms?.snapshot()??null:null,...(active&&pets.stored?pets.stored():{})};
+  const text=typeof message==='string'?message:message?.message;
+  if(text){result.message=text;if(message.said?.message)result.said={...result.said,message:message.said.message};}
   return JSON.parse(JSON.stringify(result));
  }
  async function perform(operation){
   if(!allowed())throw Error('Cheat Options is disabled for this game.');
-  if(pending||isBusy())throw Error('The game is busy. Try again when the current operation finishes.');
+  if(pending||isBusy())throw new BrowserCheatRefusal('cheats.refusal.busy');
   pending=true;
   try{return await run(()=>{if(!allowed())throw Error('Cheat Options is disabled for this game.');return operation();});}
   finally{pending=false;}
@@ -58,12 +85,12 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   snapshot:()=>perform(()=>current()),
   apply(request){const command=validate(request);return perform(async()=>{
    if(!actionAllowed(command.action))throw Error('This cheat is disabled for this game.');
-   if(!ready())throw Error('Start the game before using cheats.');
+   if(!ready())throw new BrowserCheatRefusal('cheats.refusal.start');
    const target=roomActions.has(command.action)?rooms:inventoryActions.has(command.action)?inventory:pets;
    if(!target)throw Error('Room controls are unavailable.');
    const message=await target.apply(command);
    if(inventoryActions.has(command.action))await commit();
-   return current(typeof message==='string'?message:message?.message);
+   return current(message);
   });},
   // The Hosts section's live line: read only, outside the exclusive boundary (which stops the game loop), so the
   // panel can ask it twice a second; null while an operation runs or the game is not running.

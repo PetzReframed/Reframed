@@ -48,6 +48,17 @@ test('restore validates before asking to close the game, and cancellation writes
  const success=await restoreBrowserPlayerBackup({...target,file:archive(empty,{}),beforeRestore:async()=>true});assert.equal(success.pets.imported,0);assert.equal(target.calls.length,3);
 });
 
+// Oddballz's backup in the same container: Restore says where it belongs, in the page's words when the page gives them
+// (i18n), else in the English catalog's; an entry the page's catalog leaves out stays English.
+test('an Oddballz backup is refused with the catalog\'s sentence before anything is written',async()=>{
+ const theirs=archive({format:'oddballz-player-backup',version:1},{});
+ const refusal=async options=>{const target=stores();let said=null;await restoreBrowserPlayerBackup({...target,file:theirs,...options,beforeRestore:()=>assert.fail('closed the game for another game\'s backup')}).catch(error=>{said=error.message;});assert.deepEqual(target.calls,[]);return said;};
+ assert.equal(await refusal({}),'This is a backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore... there.');
+ assert.equal(await refusal({}),createBrowserI18n().t('restore.reason.otherGame'));
+ assert.equal(await refusal({i18n:createBrowserI18n({messages:{'restore.reason.otherGame':'<b>Another game’s backup.</b>'}})}),'<b>Another game’s backup.</b>');
+ assert.equal(await refusal({i18n:createBrowserI18n({messages:{'restore.reason.noRoom':'No room.'}})}),createBrowserI18n().t('restore.reason.otherGame'));
+});
+
 async function fixture(){
  const cat=authoredCurrentSave(TEST_PETS.maleCat),garden=scene([1,2,3]),picture=bmp([40,0,0,0,7,8,9]),postcard=bmp([40,0,0,0,1]);
  const petFiles=[await file('Adopted Petz',FILE,cat,{ctime:-7,mtime:1700000000}),await file('RunAway Petz',NAME+'2.pet',cat,{ctime:5,mtime:6}),await file('Petz Missing Breedz',euro+' Cat.pet',cat,{ctime:8,mtime:9})];
@@ -524,4 +535,24 @@ test('a settings write that fails puts the previous keys of this browser back',a
  const zip=(await exportBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(webStorage(played))})).file;
  await assert.rejects(restoreBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(local),file:zip}),e=>e.name==='QuotaExceededError');
  assert.deepEqual(Object.fromEntries(local.map),mine);
+});
+
+test('a restore that stops at a store keeps this browser\'s settings and the stores after it as they were; the same backup restored again completes it',async()=>{
+ const {petFiles,sceneFiles,photoFiles}=await fixture(),mine={'petz-port.frame-rate':'20','unrelated.site-key':'kept'},local=webStorage(mine);
+ const zip=(await exportBrowserPlayerBackup({...stores(petFiles,sceneFiles,photoFiles),settings:createBrowserSettingsBackupStore(webStorage(played))})).file;
+ // Each store of this browser keeps what it is given in one step and counts what it already holds as duplicates; the
+ // playscenes store has no room the first time, as a browser's quota refuses a write.
+ const target=stores(),held=new Map();let full=true;
+ for(const kind of ['pets','playscenes','photos'])target[kind].restoreFiles=async entries=>{
+  target.calls.push([kind,entries]);if(kind==='playscenes'&&full)throw Object.assign(Error('no room'),{name:'QuotaExceededError'});
+  const duplicates=entries.filter(e=>held.has(kind+'/'+e.key)).length;for(const e of entries)held.set(kind+'/'+e.key,e.id);
+  return{imported:entries.length-duplicates,duplicates,kept:0,total:entries.length};};
+ await assert.rejects(restoreBrowserPlayerBackup({...target,settings:createBrowserSettingsBackupStore(local),file:zip}),e=>e.name==='QuotaExceededError');
+ assert.deepEqual(target.calls.map(([kind])=>kind),['pets','playscenes'],'no store after the one that stopped is written');
+ assert.deepEqual([...held.keys()].map(key=>key.split('/')[0]),['pets','pets','pets'],'what was restored before it stays');
+ assert.deepEqual(Object.fromEntries(local.map),mine,'the settings of this browser are as they were');
+ full=false;target.calls.length=0;
+ const result=await restoreBrowserPlayerBackup({...target,settings:createBrowserSettingsBackupStore(local),file:zip});
+ assert.deepEqual([result.pets,result.playscenes,result.photos,result.settings],[{imported:0,duplicates:3,kept:0,total:3},{imported:1,duplicates:0,kept:0,total:1},{imported:2,duplicates:0,kept:0,total:2},{keys:5}]);
+ assert.deepEqual(Object.fromEntries(local.map),{'unrelated.site-key':'kept',...Object.fromEntries(playedEntries)});
 });

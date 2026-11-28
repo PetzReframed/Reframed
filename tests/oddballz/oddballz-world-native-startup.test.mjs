@@ -44,7 +44,7 @@ import {takeAndReturnMetalBall,walretApproachesBall,walretRidesLooseToy} from '.
 import {carryChargedPogoAgainstWalret,loosePogoHitsStockWalret} from './oddballz-pogo-stage-fixture.mjs';
 import {emptyOddballzLnzModel,readOddballzLnzModel} from '../../web/oddballz/lnz.js';
 import {reconstructOddballzAgeModel} from '../../web/oddballz/model.js';
-import {ODDBALLZ_SCRIPT_TEXT,ODDBALLZ_OPCODES as OP,clearOddballzScript,playOddballzLayeredAction,pushOddballzScript,stepOddballzScript} from '../../web/oddballz/script.js';
+import {ODDBALLZ_SCRIPT_TEXT,ODDBALLZ_OPCODES as OP,clearOddballzScript,decodeOddballzScript,oddballzScriptAt,playOddballzLayeredAction,pushOddballzScript,stepOddballzScript} from '../../web/oddballz/script.js';
 import {createOddballzFilmstripPlayer,moveOddballzSprite,oddballzCrateRects,oddballzFunnelX,oddballzOnCrate,openOddballzFunnel,pointOddballzEgg,pushOddballzSprite,updateOddballzEgg} from '../../web/oddballz/egg.js';
 import {applyOddballzBaseResponse,setOddballzGlobal,setupOddballzTargetAction,tickOddballzCat,tryOddballzRayMisfire} from '../../web/oddballz/states.js';
 import {hideOddballzPhysicalOwner,setOddballzPhysicalHolder} from '../../web/oddballz/physical-owner.js';
@@ -57,6 +57,7 @@ import {shapeOddballzFrames} from '../../web/oddballz/shape.js';
 import {createOddballzRandom,createOddballzSpanTables} from '../../web/oddballz/raster.js';
 import {ODDBALLZ_UPDATE_MS,oddballzCreatureDrawing,oddballzCreaturePickupRect,oddballzCreaturePickupDiameter,oddballzCreatureBallPoint,oddballzCreatureHitBall,oddballzCreaturePetRegion} from '../../web/oddballz/creature.js';
 import {ejectOddballzEye} from '../../web/oddballz/food.js';
+import {carry as carryToy,describeStage,eventsSince,quiet as waitUntilQuiet,release as releaseToy,still as holdStill,take as takeToy} from './oddballz-download-toys-fixture.mjs';
 const long=(a,i)=>(a[i]&65535)|(a[i+1]<<16);
 // The Cat's slider bank reads performance.now() (world.js: one slider tick per 17 ms). On the real clock a room
 // test's sliders, and through every slider roll its random stream, depend on how fast the machine ran it. Every
@@ -1146,6 +1147,129 @@ test('stock Zott refuses the offered Liqui-Food tube carrying its original poiso
  const first=trace.findIndex(([verb,id])=>verb==='play'&&id===224);
  assert.ok(first>=0&&trace.slice(first+1).some(([verb,id])=>verb==='play'&&id===1017));
  assert.equal(cat.gs.state,5,'refusal returns Zott to idle');
+});
+// Liqui-Food for the two stock meals below (oddballz/creature-behaviour.md, "Food preferences"). The Grubz stay in
+// their Jar (1100:03ff keeps a hidden Grub home while its second slider is at least 50), the creature is idle and
+// hungry (with fullness 0 the eating entry 10d0:00d8 never turns to play, whose roll must be below a third of
+// fullness), and the player lifts the tube off the Shelf (event 45), carries it beside the creature, away from the
+// Shelf's toy rectangle where a release puts a toy back (1150:2814), and lets go of it gently (event 49). Rows 45 and
+// 49 of both tables offer feeding response 194; it is selected for both, so that the offer leads to a meal. The tube's
+// flavor, the meal and the answer to its first bite are not directed. Returns the trace from the offer on and the
+// actions played while the creature ate from the tube (global 3, local 41) up to its first bite.
+function feedStockLiquiFood(stage){
+ const {w,step}=stage,{cat,slimeFood:tube,brain}=w;
+ for(const type of [9,10,11])w.resolveSprite(type).sliders[1].setValue(100);
+ waitUntilQuiet(stage,'before the Liqui-Food offer');
+ const home=()=>[9,10,11].every(type=>w.resolveSprite(type).sm.state===1);
+ for(let tick=0;tick<600&&!home();tick++)step();
+ assert.ok(home(),'the Grubz are in their Jar before the offer; '+describeStage(stage));
+ assert.deepEqual([tube.holder===w.shelf,tube.field7f73],[true,100]);
+ cat.sliders[4].setValue(0);
+ const choose=brain.chooseEvent,offered=[];
+ brain.chooseEvent=event=>{
+  if(event===45||event===49)brain.forced=194;
+  const packet=choose(event);
+  if(event===45||event===49)offered.push([event,packet[2]]);
+  return packet;
+ };
+ const trace=cat.being.sprite.trace=[];
+ try{
+  takeToy(stage,tube,'the Liqui-Food tube');
+  const bounds=w.shelf.contents.toyBounds,{width}=w.stage;
+  carryToy(stage,tube,()=>{
+   const point={x:cat.middle.x+20,y:cat.middle.y};
+   if(point.x>=bounds.left-40&&point.x<=bounds.right+40&&point.y>=bounds.top-40&&point.y<=bounds.bottom+40)
+    point.x=bounds.left>width-bounds.right?bounds.left-60:bounds.right+60;
+   return point;
+  },6);
+  holdStill(stage,2);
+  const heard=cat.heard.length;
+  releaseToy(stage,tube,'the Liqui-Food tube');
+  assert.ok(eventsSince(cat,heard).includes(49),'a gentle drop beside the creature is event 49; '+describeStage(stage));
+ }finally{brain.chooseEvent=choose;brain.forced=-1;}
+ assert.deepEqual(offered,[[45,194],[49,194]],describeStage(stage));
+ const meal=[];
+ for(let tick=0,at=trace.length;tick<1200&&tube.field7f73===100;tick++){
+  step();
+  for(;at<trace.length;at++)if(trace[at][0]==='play'&&cat.gs.state===3&&cat.sm.state===41)meal.push(trace[at][1]);
+ }
+ assert.equal(tube.field7f73,95,'the first bite takes five units; '+describeStage(stage));
+ assert.ok(brain.recent.some(([event,flavor])=>event===53&&flavor===tube.field7f71),'the first bite reports the tube flavor; '+describeStage(stage));
+ assert.ok(!trace.some(([verb,id])=>verb==='play'&&id===1017),'the creature did not refuse the tube');
+ return {trace,meal};
+}
+test('stock Norvil eats Liqui-Food of its favorite flavor and answers its first bite from its own table',originalWalret,async t=>{
+ const {w,pointer,step}=await hatchAtStageRate(t)('NORVIL','NV',1,scene=>{
+  const bytes=readFileSync(new URL('eggs/NORVIL/odx/text/NV.rdb',tree));
+  scene.eggBrainTables=new Map([['NV',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
+ });
+ const {cat,slimeFood:tube,brain}=w;
+ for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ // NV.lnz names flavor 11 its favorite and 8 its poison. The tube carries the Shelf's starting flavor 11 (1150:0214).
+ assert.deepEqual([cat.field9223,cat.field9225,tube.field7f71],[11,8,11]);
+ // NV.RDB section 3, row 0: the first bite of flavor 11 (event 53) is answered with response 239 at strength 50.
+ const row=new DataView(brain.groups.buffer,brain.groups.byteOffset,24);
+ assert.deepEqual(Array.from({length:12},(_,i)=>row.getInt16(i*2,true)),[239,50,53,11,-1,-1,-1,-1,-1,-1,-1,-1]);
+ // The answer is taken in the update after the bite. Keep the sliders as 1110:1e34 leaves them.
+ const processEvents=w.processCatEvents;let answer=null;
+ w.processCatEvents=()=>{
+  const fear=cat.sliders[7].value;
+  processEvents();
+  if(!answer&&cat.responsePacket[1]===-2&&cat.responsePacket[2]===239)
+   answer={packet:cat.responsePacket.slice(0,4),fear,after:cat.sliders[7].value,mood:cat.sliders[11].value};
+ };
+ const {trace,meal}=feedStockLiquiFood({w,pointer,step,name:'Norvil'});
+ // 10d0:1234: the favorite flavor plays 928 on one entry in two, then 934 between bites in place of 400.
+ assert.ok(meal.some(id=>id===928||id===934)&&!meal.includes(400),'the favorite meal: '+JSON.stringify(meal));
+ const bite=trace.length;
+ for(let tick=0;tick<3&&!answer;tick++)step();
+ assert.ok(answer,'the first bite was answered from section 3; '+JSON.stringify(brain.history));
+ // 1120:1e33 made row 0 the pending answer. 1110:1e34 sets slider 11 to 90, lowers fear by 25 and enters global 26,
+ // whose local 79 plays action 1005 (1110:2b10).
+ assert.deepEqual(answer.packet,[5,-2,239,50]);
+ assert.deepEqual([answer.mood,answer.after],[90,Math.max(0,answer.fear-25)]);
+ const played=()=>trace.slice(bite).some(([verb,id])=>verb==='play'&&id===1005);
+ for(let tick=0;tick<60&&!played();tick++)step();
+ assert.ok(played(),'Norvil plays action 1005 after its first bite; '+describeStage({w}));
+ assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);
+});
+test('a grown stock Lips eats Liqui-Food of its allergic flavor and breaks out in measles',originalWalret,async t=>{
+ // LP.lnz names Walret its OddLove. With the retail eggs installed no missing-partner response interrupts the meal.
+ const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
+ const {w,pointer,step}=await hatchAtStageRate(t)('LIPS','LP',1,scene=>{
+  const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
+  scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
+  // A grown Lips: 1110:0345 drops responses 27 to 61 on a roll below the age resistance of 1110:283a, which is
+  // 100 up to age 5 and 0 from age 18.
+  const {tray,slot}=scene.eggs[0],prefix=tray+'/'+(slot-1)+'/';
+  scene.creatureProfiles={integers:new Map([[20,97],...stockVisitDateRows()].map(([id,value])=>[prefix+id,value]))};
+ },otherRetailTrayEggs(records,'LP'));
+ const {cat,slimeFood:tube,brain}=w;
+ for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ assert.deepEqual([cat.hasOddLovePartner,cat.sliders[14].value],[true,97]);
+ // LP.lnz names flavor 4 its favorite and 7 its poison. The tube carries the Shelf's starting flavor 11 (1150:0214).
+ assert.deepEqual([cat.field9223,cat.field9225,tube.field7f71],[4,7,11]);
+ // LP.RDB section 3, row 5: the first bite of flavor 11 is answered with response 44 at strength 100.
+ const row=new DataView(brain.groups.buffer,brain.groups.byteOffset+5*24,24);
+ assert.deepEqual(Array.from({length:12},(_,i)=>row.getInt16(i*2,true)),[44,100,53,11,-1,-1,-1,-1,-1,-1,-1,-1]);
+ // Response 44 sets controller 57 (44 + 13), which shows added-ball group 18; LP.lnz labels that group the measles.
+ // It starts hidden.
+ assert.ok(cat.being.model.added.some(ball=>ball.group===18));
+ assert.equal(cat.being.ballz.groups[18],0);
+ const {meal}=feedStockLiquiFood({w,pointer,step,name:'Lips'});
+ // Flavor 11 is neither its favorite nor its poison: 10d0:1234 eats it with action 400.
+ assert.ok(meal.includes(400)&&!meal.some(id=>id===928||id===934),'the allergic meal: '+JSON.stringify(meal));
+ // 1120:1e33 made row 5 the pending answer. 10e0:2e37 applies it, or on one roll in five first plays the
+ // pre-mutation shake (global 25, action 861) and applies it at that action's cue 0 (1110:2963).
+ const timed=()=>Array.from(cat.timedEmotions).some((id,i)=>i%2===0&&id===44);
+ for(let tick=0;tick<400&&!timed();tick++)step();
+ assert.ok(timed(),'response 44 runs on a timer; '+describeStage({w}));
+ assert.equal(w.shapePercentages[44],100);
+ // The controller moves the group's percentage towards 100 at rate 1000, ten a step.
+ for(let tick=0;tick<100&&cat.being.ballz.groups[18]<50;tick++)step();
+ const {ballz,model}=cat.being;
+ assert.ok(ballz.groups[18]>=50,'the measles show; '+describeStage({w}));
+ assert.ok(model.added.some((ball,j)=>ball.group===18&&ballz.sizes[ballz.balls+j]>0),'the measles balls have a size');
 });
 test('a hungry idle Walret walks to the dropped Slime tube and eats on playpen ticks',originalWalret,()=>{
  const {w,pointer,step}=hatchModernWalret(1,true,()=>null),{cat}=w,tube=w.resolveSprite(24);
@@ -8027,13 +8151,12 @@ for(const [code,directory] of [['QP','QUADRPUS'],['AN','ZOTT'],['DI','DYNAROO'],
  });
 }
 
-for(const [title,response,expectedAction] of [
- ['Walret hatches a second time from its returned egg with its saved age and returning-creature script',null,null],
- ['Walret recalls a saved learned response on its second hatch',210,0x15a],
- ['Walret performs its reinforced stock trick when it hatches again',252,0x391],
-])test(title,originalWalret,()=>{
- // 10d8:0626 performs the learned response on 75 visits in 101.
- const {w,pointer,step}=hatchModernWalret(response===null?1:5,true,()=>null),{cat}=w,being=cat.being;
+// One return visit: Walret hatches, receives the learned Grub response under test (none, a saved profile row or eight
+// rewards), goes home through the funnel and hatches again from its tray slot. 10d8:0626 consults the learned
+// responses (1120:1d5a) only after rand() % 101 < 75. roll is that draw on a visit that consulted them, else null.
+function hatchReturnedWalret(seed,response){
+ stageElapsed=0; // Each visit starts its own playpen clock, as a test of that seed alone would.
+ const {w,pointer,step}=hatchModernWalret(seed,true,()=>null),{cat}=w,being=cat.being;
  assert.equal(cat.age,1);
  if(response===252){
   for(let i=0;i<8;i++)w.brain.reinforceResponse([9,25,response],being.model.learningRate);
@@ -8054,7 +8177,9 @@ for(const [title,response,expectedAction] of [
  const slot=oddballzCrateRects(w.crate,w.place).slots[6];
  pointer.moveTo(Math.trunc((slot.left+slot.right)/2),Math.trunc((slot.top+slot.bottom)/2));step();step();
  pointer.leftDown();step();assert.deepEqual([w.egg.code,w.shell.eggTray,w.shell.eggSlot,w.egg.held],['WA',1,6,1]);
- const trace=being.sprite.trace=[],heardAt=cat.heard.length;
+ const trace=being.sprite.trace=[],heardAt=cat.heard.length,select=w.brain.selectHatchResponse;
+ let roll=null;
+ w.brain.selectHatchResponse=()=>{roll=((w.random.state>>>16)&0x7fff)%101;return select();};
  pointer.moveTo(500,360);step();step();pointer.leftUp();step();
  assert.deepEqual([cat.sm.state,cat.age],[0x53,1],'the selected tray slot restores its age before exitEgg chooses an action');
  for(let i=0;i<300&&cat.inEgg;i++)step();
@@ -8064,17 +8189,37 @@ for(const [title,response,expectedAction] of [
  assert.ok(entered>=0);
  const actions=trace.slice(entered+1).filter(([verb])=>verb==='play').map(([,id])=>id);
  assert.ok(!actions.includes(0x3fc),'the first-hatch action must not replay');
- const selected=actions.find(id=>[0x2d0,0x3f0,0x3f2].includes(id));
- assert.equal(selected,0x2d0);
+ // A return visit plays 720 when rand() % 101 < 33, else 1008 or 1010 by 1090:1f6d's rand() % 2. Any visit can take
+ // any of the three. oddballz-hatch-fudgers.test.mjs directs those draws.
+ assert.ok(actions.some(id=>[0x2d0,0x3f0,0x3f2].includes(id)),'the returning hatch played 720, 1008 or 1010');
  for(let i=0;i<300&&cat.sm.state===0x53;i++)step();
- if(response!==null){
-  assert.deepEqual([cat.gs.state,cat.sm.state,cat.field9273],[26,0x4f,response]);
-  assert.ok(trace.some(([verb,id])=>verb==='play'&&id===expectedAction));
-  assert.ok(!cat.heard.slice(heardAt).some(([kind,id])=>kind==='event'&&id===43));
-  return;
- }
- assertRehatchEnteredIdle(cat);
- assert.ok(cat.heard.slice(heardAt).some(([kind,id])=>kind==='event'&&id===43),'the completed hatch queued its original event');
+ return {cat,trace,heard:cat.heard.slice(heardAt),roll};
+}
+for(const [title,response,expectedAction] of [
+ ['Walret hatches a second time from its returned egg with its saved age and returning-creature script',null,null],
+ ['Walret recalls a saved learned response on its second hatch',210,0x15a],
+ ['Walret performs its reinforced stock trick when it hatches again',252,0x391],
+])test(title,originalWalret,()=>{
+ // 10d8:0626 performs the learned response on 75 visits in 101. Each seed is one ordinary visit (the original seeds
+ // rand() from the clock at 11a0:052e). With a learned response the test checks the first visit from seed 5 whose
+ // roll is below 75. Every visit before it must end like a hatch without a learned response, with event 43 and idling.
+ const declined=[];
+ for(let seed=response===null?1:5;declined.length<8;seed++)try{
+  const {cat,trace,heard,roll}=hatchReturnedWalret(seed,response);
+  const hatchEvent=heard.some(([kind,id])=>kind==='event'&&id===43);
+  if(response!==null&&roll!==null){
+   assert.ok(roll<75,'the learned response follows a roll below 75');
+   assert.deepEqual([cat.gs.state,cat.sm.state,cat.field9273],[26,0x4f,response]);
+   assert.ok(trace.some(([verb,id])=>verb==='play'&&id===expectedAction));
+   assert.ok(!hatchEvent);
+   return;
+  }
+  assertRehatchEnteredIdle(cat);
+  assert.ok(hatchEvent,'the completed hatch queued its original event');
+  if(response===null)return;
+  declined.push(seed);
+ }catch(error){throw Error('return visit with seed '+seed,{cause:error});}
+ assert.fail('no visit rolled below 75 for the learned response, seeds '+declined.join(', '));
 });
 for(const [from,to,outgoing,wanted,age,expected] of [
  ['WA','LP','Walret','Walret',18,[171,43]],
@@ -11318,7 +11463,17 @@ test('modern Walret falls asleep during prolonged stage petting and accepts touc
  assert.ok(reachedPetting);
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.field9455],[8,30,1],
   'seed '+seed+' reached contact '+highestContact+' and active tick '+cat.field94e3);
- assert.equal(cat.being.sprite.history[0],0xd5);assert.equal(cat.held,0);
+ // 1178:049b begins sleep with action 0xd5 and steps the script at once. When the interrupted petting action has no
+ // frame left, that step already starts the nested action (playAction2) of the chosen 0xd5 script. 1068:6fb0 records
+ // an action before the transitions it plays to reach its start state, so the nested action and those transitions can
+ // be newer than 0xd5 in the history. The visit's draws decide which of the two happens.
+ const {history,library}=cat.being.sprite,asleep=history.indexOf(0xd5),nested=new Set();
+ for(let k=0;k<library.actions[0xd5].count;k++){
+  for(const verb of decodeOddballzScript(library,oddballzScriptAt(library,0xd5,k)))if(verb.name==='playAction2')nested.add(verb.operands[0]);
+ }
+ assert.ok(asleep>=0&&history.slice(0,asleep).every(id=>nested.has(id)||library.actions[id].transition!==0),
+  'sleep began with action 0xd5 and only its own script followed it: '+history.join(','));
+ assert.equal(cat.held,0);
  pointer.leftUp();
  const remaining=cat.field920f;
  assert.ok(Number.isInteger(remaining)&&remaining>=0&&remaining<=280);
