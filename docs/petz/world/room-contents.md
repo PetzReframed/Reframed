@@ -1216,7 +1216,7 @@ Boots instances, and three Mexican-outfit modules for `CH-WESTHOST`.
 
 Transport checks verify every byte and reject malformed payloads before module
 publication. They do not construct the room or establish any prop, toy, host or
-mini-game behavior. The source survey in [the completion plan](../../project/completion-plan.md)
+mini-game behavior. The source survey in [the room inventory](#wild-west-resource-inventory-and-gameplay-boundary)
 records the pump, trough, door, poster, bird feeder/bird, hummingbird, gopher
 mini-game, ledge and conditional toy spawns. Published-room acceptance and its
 remaining conditional-spawn limits are described below.

@@ -310,7 +310,7 @@ acceptance is in [Dressing in the Salon](../testing/salon-and-clothing.md#dressi
      [The Milk Bottle and suckling](toys-in-the-port.md#the-milk-bottle-and-suckling).
    - This unblocks Plan 24 `eatDrinkFromBowl`, State 37 `eat` and State 36. It
      is also a prerequisite for the
-     [food-bowl bug fix](../../project/completion-plan.md#planned-bug-fixes).
+     [food-bowl bug fix](../pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md).
 2. **Toys already reached by recovered goals and plans:**
    - Done: `Sprite_Stic` (Stick, Driftwood), `Sprite_Tugs` (Tug Toy) and the
      standard `Sprite_Ball` modules.

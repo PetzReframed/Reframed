@@ -5,9 +5,7 @@
 How the port composes the original Application, its shared actor world and the browser platform owners, and how one native update walks the actors. It also records main-window limits, plan and state re-entry depth and small guards found while running the real page.
 
 The main game entry composes the native Application, shared actor world and
-browser platform owners. The [implementation status](../../project/implementation-status.md)
-distinguishes its tested startup/frame loop from remaining gameplay and
-persistence requirements.
+browser platform owners. See the [Petz testing guide](../testing/README.md) for coverage of startup, gameplay and persistence.
 
 ## Native shell and actor update ownership
 

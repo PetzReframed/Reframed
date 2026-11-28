@@ -320,7 +320,7 @@ bunnies (3.4). Of a pig's draw, lines are 1.76 ms (0.82 for a bunny; a pig draws
 paint balls 0.56 (0.18). The likely reason for the missing pose capture with pigs, not traced, is the frame
 producer's budget rule, since the pig updates leave no idle time. No pig-specific defect was found: the pig model
 has more primitives, and four pets are drawn and updated every update. See
-[the report](../../project/reported-bugs.md#severe-slowdown-reported-with-pigs-present).
+[the report](https://github.com/PetzReframed/Reframed/issues/20).
 
 ## Garbage collection and memory
 

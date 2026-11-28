@@ -33,7 +33,7 @@ Tests added:
   [Startup memory](../performance/memory.md#startup-memory)).
 
 The stops found but not yet fixed are listed in
-[reported bugs](../../project/reported-bugs.md).
+[reported bugs](https://github.com/PetzReframed/Reframed/issues).
 
 **Reported stops, fixed** (port bugs, not original ones) have pages of their
 own too, listed under [Bugs](#bugs).

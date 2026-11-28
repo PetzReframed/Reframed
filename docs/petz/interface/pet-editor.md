@@ -328,7 +328,7 @@ The tool's checks are Node unit tests and two browser checks:
 - Replacing one of the player's pets closes the game and starts the page again; the player starts the game as after
   Local Files' Reload game.
 - The preview draws what the server's individual preview drew, with its approximations (the
-  [research inspector rendering](../../project/implementation-status.md#research-inspector-rendering)). A texture the
+  [research inspector rendering](../engine/rendering-size-and-anatomy.md#research-inspector-rendering)). A texture the
   game does not hold for the pet's breed (one the breed's own list does not name in the species library or
   `Petz 5 Rez.dll`) is reported missing.
 - The view's angles are rounded to 1/256 of a turn, as the game's are, and the game's automatic tilt is not drawn.

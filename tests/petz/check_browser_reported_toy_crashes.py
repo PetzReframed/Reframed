@@ -1,6 +1,6 @@
 """Reported Family Room game stops, replayed with real input on the production page.
 
-project/reported-bugs.md (2026-10-31, worker runtime, Family Room):
+Player reports (2026-10-31, worker runtime, Family Room):
 - the held Vacuum over a Sunflower seed reached the seed's +6c;
 - picking up the Cuckoo Clock reached its +40;
 - dropping a Cat Night Light on the wall outlet ran its scene query.

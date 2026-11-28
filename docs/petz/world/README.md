@@ -6,6 +6,7 @@ Each playscene has its own props, hosts and activities. These pages describe how
 
 | Page | Contents |
 | --- | --- |
+| [Extended rooms](extended-rooms.md) | Artwork, coordinates and collision rules for widescreen rooms. |
 | [Arabia](arabia.md) | The Arabia room: its objects, host and the rules the port reproduces. |
 | [The Back Yard and AsianTemple](back-yard-and-asian-temple.md) | The Back Yard and AsianTemple rooms: their objects, day and night, weather and the behaviours the port reproduces. |
 | [The Beach and South Seas](beach-and-south-seas.md) | The Beach and South Seas rooms: waves and what they deliver, the ship, temporary theme items and the hosts' gifts. |

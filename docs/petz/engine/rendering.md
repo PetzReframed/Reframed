@@ -938,7 +938,7 @@ has not been measured. The savings in the presenters, the pose worker and the mo
   the tested private Ballz rows, shallow edges avoid at least 24 scanline stores and horizontal edges at least 48.
   The regression compares output pixels, native state and random draws against the checked raster. Shared scan
   storage keeps the intermediate writes. This did not settle the
-  [slowdown reported with pigs](../../project/reported-bugs.md#severe-slowdown-reported-with-pigs-present).
+  [slowdown reported with pigs](https://github.com/PetzReframed/Reframed/issues/20).
 - **Temporary records of a line.** Ordinary solid and textured lines make two temporary lookup maps fewer per line:
   four alternating draws match the reference pixels and texture lock order, and a further test changes the texture
   during a draw to check that each callback still receives the correct texture. A solid line rendered directly to

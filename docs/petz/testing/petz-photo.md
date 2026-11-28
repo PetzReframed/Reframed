@@ -200,7 +200,7 @@ the LnZ readers, which asked `reportNativeLnzSectionsDiagnostic` for the trace
 `4098f0` that the world serves as `reportRawMemoryDiagnostic`) the baseline holds
 653 entries: boundary 358, unreachable 238, not-established 25, guarded 19,
 served 12 and open 1 (the Editor's name dialogs, in
-[reported bugs](../../project/reported-bugs.md)). The class-directed calls
+[reported bugs](https://github.com/PetzReframed/Reframed/issues)). The class-directed calls
 and other-class arms were reviewed by domain: most dispatch over objects the
 port builds with one class only (the Trait rows 5a95bc, the GoalManager
 5bf1ec, the reference-link tables, the genome rows, the XDrawPort surface

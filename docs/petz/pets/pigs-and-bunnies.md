@@ -571,7 +571,7 @@ patches then used did not show above the eyes):
 | Harlequin | A and B in turn: each ear against its side of the face, legs crosswise, chest against belly | the other half of the head, a band on the belly, one on the chest |
 
 A coat has at most 10 patches of its own (the limit kept is 16, for the
-[slowdown reported with pigs](../../project/reported-bugs.md)). Dutch comes in black, blue,
+[slowdown reported with pigs](https://github.com/PetzReframed/Reframed/issues/20)). Dutch comes in black, blue,
 chocolate, grey, orange and agouti; Himalayan points in black, blue and
 chocolate; Broken in every colour but white and cream; Harlequin and Tricolour
 in black with orange, blue with fawn, chocolate with orange, sable with cream.
