@@ -11,9 +11,9 @@ hidden and OK leaves its bytes unchanged. With real clicks it toggles Mouse
 Holes Closed and Weather Effects and chooses Always Night: the ShlGlobals bytes and the
 Family Room's day/night controller (Area +690, updated from +4fc by Area::RunUpdate) must
 follow at once, with the dialog open (port addition); Cancel must put them back; the same
-clicks and OK must keep them, with the stored options. Options > Screen Saver
-Options (0x4e2c -> 4b2df0) must end in the original error message, because the
-browser has no rundll32.exe to open the Display Properties screen saver tab.
+clicks and OK must keep them, with the stored options. The Options menu must
+have no Screen Saver Options (0x4e2c, command 20012): only Petz for Windows,
+whose host has the screen saver, shows it (web/petz/desktop-screen-saver.js).
 With Startup in Desktop Mode then stored as 1 (the dialog keeps that box
 disabled: Desktop mode is not available in the browser port), a second page in
 the same browser context must still start in the normal scene, with the saved options
@@ -184,15 +184,17 @@ def run(browser, origin, runtime):
         out['stored'] = page.evaluate(STORED)
         if after['controller'] is not None: assert after['controller'] == 5, out
 
-        # Screen Saver Options: the browser has no rundll32.exe, so 4b2df0 shows its error message.
-        menu(page, r'^Screen Saver Options')
-        alert = page.get_by_role('alertdialog')
-        alert.wait_for(state='visible', timeout=60000)
-        out['screenSaver'] = alert.inner_text()
-        assert 'Display Properties' in out['screenSaver'] and 'rundll32.exe' in out['screenSaver'], out
-        alert.get_by_role('button', name='OK').click()
-        alert.wait_for(state='detached', timeout=60000)
-        resumed = tick(); wait_ticks(10); out['ticksAfterScreenSaver'] = tick() - resumed
+        # Screen Saver Options: the page hides it unless the Windows desktop host has the screen saver
+        # (desktopScreenSaver, web/petz/desktop-screen-saver.js; web/shared/ui-availability.js hides command 20012).
+        out['windowsSaverHost'] = page.evaluate("()=>window.__REFRAMED_WINDOWS_PETZ_SAVER__===true")
+        assert out['windowsSaverHost'] is False, out
+        page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
+        general = page.get_by_role('menuitem', name=re.compile(r'^General Options', re.I)); general.wait_for(timeout=60000)
+        out['screenSaverRows'] = page.get_by_role('menuitem', name=re.compile(r'^Screen Saver Options', re.I)).count() + page.locator('[data-ui-command="20012"]').count()
+        assert out['screenSaverRows'] == 0, out
+        page.keyboard.press('Escape')
+        general.wait_for(state='hidden', timeout=60000)
+        resumed = tick(); wait_ticks(10); out['ticksAfterMenu'] = tick() - resumed
         assert not errors and not page.evaluate(SNAPSHOT)['error'], errors
         # Store Startup in Desktop Mode as the original would; the next start must still be normal.
         out['storedDesktop'] = page.evaluate(DESKTOP)

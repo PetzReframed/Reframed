@@ -681,7 +681,10 @@ survives it in Safari is assumed), the memory test button, and any WebKit behavi
 Windows the renderer's peak private commit since it started and its private commit 15 seconds after the game
 began, and requires the peak to be at most 1.5 times the settled figure. It starts Edge from its command line with
 no DevTools client, for the reason given under [Measured delivery](#measured-delivery); the window is 390
-by 844 without touch or mobile emulation, which would need a client. The check's server appends one statement to
+by 844 without touch or mobile emulation, which would need a client. Installed Edge may start the browser again in a
+process of its own and end the one the check started, so the check follows the browser by its profile folder
+(`--user-data-dir`) and ends every process that uses that folder before it starts, when it finishes and when it fails.
+The check's server appends one statement to
 the `app.js` it serves that fetches `/__startup-memory` at the first update; that is how the check knows the game
 began. Before the loader stopped building one array of the table's size the ratio was 1.94 (2,076 MB against
 1,068 MB, worker). With bundle v2: 1,394 MB against 1,145 MB (1.22) on the worker and 1,268 MB against

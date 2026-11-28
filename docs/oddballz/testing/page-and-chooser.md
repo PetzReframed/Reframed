@@ -319,8 +319,8 @@ Chooser on:
   inline style or script refused by the Content-Security-Policy would be one).
 - Desktop: Tab focuses the Petz 5 tile, then the Oddballz tile, each with the
   3-pixel ring; Enter opens Oddballz. Phone: the tiles are tapped.
-- `/oddballz/` shows no development status (no "Oddballz is being built." and no milestone
-  line) and says "Saved data: ready."; the browser's own IndexedDB then holds
+- `/oddballz/`, titled "Oddballz Reframed", shows no development status (no "Oddballz is being built." and no
+  milestone line) and marks its game window `data-storage="ready"`; the browser's own IndexedDB then holds
   `oddballz.game.v1` with the version record and no Petz 5 name.
 - The playpen: the canvas holds the stage the page's box gives by the size
   rule (1280 by 757 at the desktop size, 390 by 781 on the phone), inside the

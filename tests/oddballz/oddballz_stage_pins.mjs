@@ -8,10 +8,14 @@
 // first (web/oddballz/playpen.js resize) when it differs. Prints per run and look the stage, the shelf's place, the
 // creature's rectangle (when one is out) and frame, the egg out, the states, the cursor and the SHA-256 of the canvas's
 // bytes (oddballzSurfaceRgba), drawn from the bundle's files by the page's own modules.
+// A run with brain: true makes its playpen with the bundle's brain defaults, as the page does whenever the bundle
+// carries them (web/oddballz/app.js). With them the stage makes the Shelf's retail owners (web/oddballz/world.js), and
+// the Lollipop's making paints the Shelf's Lollipop picture, so a browser check compares such a run. Without it the
+// stage is the one oddballz-walret-hatch-reference.mjs draws.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,ODDBALLZ_BUNDLE_ROUTE} from '../../web/oddballz/bundle.js';
+import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzBrainDefaults,ODDBALLZ_BUNDLE_ROUTE} from '../../web/oddballz/bundle.js';
 import {createOddballzPlaypen,oddballzSurfaceRgba} from '../../web/oddballz/playpen.js';
 import {bindOddballzShelfWaves,createOddballzPlaypenWaveOutput,loadOddballzShelfWaves} from '../../web/oddballz/shelf-sound.js';
 import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
@@ -29,11 +33,13 @@ const ACTIONS=new Set(['leftDown','leftUp','rightDown','rightUp','leftDoubleClic
 try{
  const bundle=await openOddballzBundle({fetch,unpack:packed=>keeper.unpack(packed)}),out=[];
  const waves=await loadOddballzShelfWaves(bundle);
- for(const {sizes,civilTime,startupSeed,background=null,inputs=[],looks=[[0,0]],walretReferenceAt=[],trayOneGlyph} of runs){
+ for(const {sizes,civilTime,startupSeed,background=null,inputs=[],looks=[[0,0]],walretReferenceAt=[],trayOneGlyph,brain=false} of runs){
   let time=Date.parse(civilTime);
   if(!Number.isFinite(time)||!civilTime.endsWith('Z'))throw Error('A stage replay needs an explicit UTC civil time');
   if(!Number.isInteger(startupSeed)||startupSeed<0||startupSeed>0xffff)throw Error('A stage replay needs its original startup seed');
-  const scene=await loadOddballzPlaypen(bundle,{background});Object.assign(scene,await loadOddballzHatching(bundle,scene,startupSeed)??{randomState:startupSeed});
+  const scene=await loadOddballzPlaypen(bundle,{background});
+  if(brain&&bundle.manifest.brain!==undefined)scene.brainDefaults=await loadOddballzBrainDefaults(bundle);
+  Object.assign(scene,await loadOddballzHatching(bundle,scene,startupSeed)??{randomState:startupSeed});
   bindOddballzShelfWaves(scene,waves,()=>createOddballzPlaypenWaveOutput(null));
   if(trayOneGlyph!==undefined)scene.textPlatform=trayOneTextPlatform(trayOneGlyph);
   const [width,height]=sizes[0],playpen=createOddballzPlaypen(scene,{width,height},{readLocalTime:()=>new Date(time)}),steps=[];playpen.draw();
