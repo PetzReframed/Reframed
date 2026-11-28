@@ -65,8 +65,6 @@ def write_petz_payload(root, assets):
         shutil.copytree(assets.root / 'notices', root / 'notices', dirs_exist_ok=True)
 
     shutil.copytree(WEB_ROOT / 'content', root / 'content', ignore=shutil.ignore_patterns('changelog'))
-    if (assets.root / 'widescreen').is_dir():
-        shutil.copytree(assets.root / 'widescreen', root / 'content/images', dirs_exist_ok=True)
     write_json(root / 'content/changelog.json', {'entries': read_changelog(game_root('petz'))})
     for name in ('browser-capabilities.js', 'diagnostics.html', 'diagnostics.js', 'diagnostics-syntax.js'):
         shutil.copyfile(WEB_ROOT / 'petz' / name, root / 'petz' / name)

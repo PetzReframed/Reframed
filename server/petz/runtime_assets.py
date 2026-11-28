@@ -24,20 +24,6 @@ ODDBALLZ_FILE_LIMIT = 2048
 ODDBALLZ_MANIFEST_LIMIT = 4 * 1024 * 1024
 
 
-# Each widescreen JPEG XL holds the left and right 240-pixel extensions of a stock room bitmap.
-WIDESCREEN_SOURCE = Path(__file__).resolve().parents[2] / 'resources/shared/widescreen'
-WIDESCREEN_FILES = frozenset(
-    f'wide-{room}{suffix}.jxl'
-    for room, variants in {
-        'adoptioncenter': 'nr', 'arabia': 'n', 'asiantemple': 'nr',
-        'backyard': 'nr', 'beach': 'nr', 'circus': 'n', 'familyroom': 'nr', 'fantasycastle': '',
-        'hauntedmansion': '', 'kitchen': 'n', 'nursery': 'n', 'salon': 'nr', 'snowscene': 'n',
-        'southseas': 'nr', 'wildwest': 'n',
-    }.items()
-    for suffix in ('', *variants)
-)
-
-
 def is_link(path):
     if path.is_symlink() or getattr(path, 'is_junction', lambda: False)():
         return True
@@ -294,8 +280,6 @@ def load_runtime_assets(root):
     names = set(verified)
     voices, voice = voice_inventory(root)
     expected = native_inventory(root, verified) | native_notices(root) | voices | {HELP, VOCABULARY}
-    if any(name.startswith('widescreen/') for name in names):
-        expected.update('widescreen/' + name for name in WIDESCREEN_FILES)
     if len(expected) > 2048:
         raise ValueError('Invalid prepared runtime file list')
     oddballz = None
@@ -316,7 +300,7 @@ def load_runtime_assets(root):
     return RuntimeAssets(root, manifest, vocabulary, oddballz)
 
 
-def export_runtime_assets(imported_root, destination, oddballz_bundle=None, widescreen_art=None):
+def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
     """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
@@ -344,12 +328,6 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, wide
     validate_vocabulary(read_json(checked_path(imported_root, VOCABULARY), 3*1024*1024))
     voices, voice = voice_inventory(imported_root); names |= voices
     sources = {name: checked_path(imported_root, name) for name in names}
-    if widescreen_art is not None:
-        for name in WIDESCREEN_FILES:
-            source = checked_path(widescreen_art, name)
-            key = 'widescreen/' + name
-            approved_hashes[key] = digest_file(source)
-            sources[key] = source
     if oddballz_bundle is not None:
         bundle = Path(oddballz_bundle).absolute()
         if destination.resolve().is_relative_to(bundle.resolve()):
@@ -376,8 +354,6 @@ if __name__ == '__main__':
     parser.add_argument('--assets-dir', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--oddballz-bundle', type=Path, help='Also export this prepared Oddballz bundle')
-    parser.add_argument('--widescreen-art', type=Path, default=WIDESCREEN_SOURCE if WIDESCREEN_SOURCE.is_dir() else None,
-                        help='Folder of widescreen room extensions (default: the project artwork when available)')
     args = parser.parse_args()
-    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, widescreen_art=args.widescreen_art)
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle)
     print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

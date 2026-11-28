@@ -1,4 +1,3 @@
-import {drawWideRoomActor,drawWideRoomChild} from './native-wide-room-actor-drawing.js';
 import {createNativeKitchenPropPhases} from './native-kitchen-prop-phases.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeFootprintTable,createNativeFootprint} from './native-footprint.js';
@@ -106,8 +105,7 @@ export function createNativeWorldFrameActorDrawing(world) {
     let snapshot;
     const paint = clip => {
       snapshot?.();snapshot=null;
-      const draw=part=>virtual(actor,state.field0,0x74,part,bounds,destination,0);
-      return world.wideRoomForegroundScale?.()<1?drawWideRoomActor(world,actor,destination,bounds,clip,draw):draw(clip);
+      return virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
     };
     try {
       combined.field0 = combined.field4 = combined.field8 = combined.fieldc = 0;
@@ -150,7 +148,7 @@ export function createNativeWorldFrameActorDrawing(world) {
   // (a Host drawing its children, Sprite_Bask Draw 493ac0).
   function drawChild(actor, destination, flags) {
     const bounds = record(actor, 0x140, 16), table = record(actor, 0, 4, [0]).field0;
-    return drawWideRoomChild(world,actor,destination,bounds,part=>virtual(actor,table,0x74,part,bounds,destination,flags));
+    return virtual(actor, table, 0x74, bounds, bounds, destination, flags);
   }
   return { draw, drawChild, virtual, hostServices: { drawNativeFramePublicationActor: draw } };
 }

@@ -8,7 +8,7 @@ from unittest.mock import patch
 from server.petz import voice_engine
 from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
-from server.petz.runtime_assets import WIDESCREEN_FILES, export_runtime_assets
+from server.petz.runtime_assets import export_runtime_assets
 from tests.petz import test_runtime_assets
 from tools.shared.prepare_desktop import prepare_desktop
 
@@ -37,11 +37,7 @@ class PrepareDesktopTests(unittest.TestCase):
             root = Path(temp)
             build, _, files = make_image(root / 'web', oddballz=True)
             manifest = test_runtime_assets.RuntimeAssetsTests().fixture(root / 'source')
-            art = root / 'art'
-            art.mkdir()
-            for name in WIDESCREEN_FILES:
-                (art / name).write_bytes(name.encode())
-            export_runtime_assets(root / 'source', root / 'assets', widescreen_art=art)
+            export_runtime_assets(root / 'source', root / 'assets')
             out = root / 'payload'
             with patch.dict('os.environ', {'PETZ_FPS': 'invalid', 'PETZ_REHOMING_ENABLED': 'false'}), \
                     patch('socket.socket.connect', side_effect=AssertionError('desktop preparation must be offline')):
@@ -50,7 +46,6 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertEqual((release / 'app.js').read_bytes(), files['app.js'])
             self.assertFalse((release / 'oddballz-app.js').exists())
             self.assertIn(f'/releases/{build}/app.js', (out / 'petz/index.html').read_text())
-            self.assertEqual((out / 'content/images/wide-fantasycastle.jxl').read_bytes(), b'wide-fantasycastle.jxl')
             native = out / 'api/native-application'
             self.assertEqual(json.loads((native / 'manifest.json').read_bytes()), manifest)
             sizes = json.loads((native / 'sizes.json').read_bytes())

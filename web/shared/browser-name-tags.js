@@ -57,8 +57,8 @@ function layoutWithMetrics(tags,measure,width,height,scale,m){
 }
 // Draws the tags on a 2D context (it is not cleared) and answers where each went (layoutBrowserNameTags). The outline is
 // a stroke twice the outline's width under the letters, so half of it shows around them.
-export function drawBrowserNameTags(context,tags,{width,height,scale=1,labelScale=scale}){
- const m=browserNameTagMetrics(labelScale);
+export function drawBrowserNameTags(context,tags,{width,height,scale=1}){
+ const m=browserNameTagMetrics(scale);
  context.save();
  context.font=m.font;context.textAlign='left';context.textBaseline='middle';context.lineJoin='round';context.lineWidth=2*m.edge;
  context.strokeStyle=BROWSER_NAME_TAG_LOOK.edge;context.fillStyle=BROWSER_NAME_TAG_LOOK.fill;
@@ -76,7 +76,7 @@ export function drawBrowserNameTags(context,tags,{width,height,scale=1,labelScal
 // is never drawn on. host is the element the canvas is put in: target's parent, or an element at target's corner.
 // draw(tags) shows the tags given in target's own pixels (none hides the canvas); a call that changes nothing draws
 // nothing. remove() takes the canvas away.
-export function createBrowserNameTagLayer({host,target,view=target.ownerDocument.defaultView,classicSize=()=>false}){
+export function createBrowserNameTagLayer({host,target,view=target.ownerDocument.defaultView}){
  let canvas=null,previousPlace=null;
  const previousTags=[];
  function draw(tags){
@@ -87,11 +87,10 @@ export function createBrowserNameTagLayer({host,target,view=target.ownerDocument
   }
   const rect=target.getBoundingClientRect(),ratio=view?.devicePixelRatio||1;
   const width=Math.max(1,Math.round(rect.width*ratio)),height=Math.max(1,Math.round(rect.height*ratio)),scale=width/target.width;
-  const labelScale=classicSize()?Math.min(scale,ratio):scale;
   const inside=host===target.parentNode,left=target.offsetLeft-(inside?0:host.offsetLeft),top=target.offsetTop-(inside?0:host.offsetTop);
   const cssWidth=target.offsetWidth,cssHeight=target.offsetHeight;
   const placeChanged=!previousPlace||left!==previousPlace.left||top!==previousPlace.top||cssWidth!==previousPlace.cssWidth||
-   cssHeight!==previousPlace.cssHeight||width!==previousPlace.width||height!==previousPlace.height||scale!==previousPlace.scale||labelScale!==previousPlace.labelScale;
+   cssHeight!==previousPlace.cssHeight||width!==previousPlace.width||height!==previousPlace.height||scale!==previousPlace.scale;
   let changed=placeChanged;
   let index=0;
   for(const tag of tags){
@@ -106,7 +105,7 @@ export function createBrowserNameTagLayer({host,target,view=target.ownerDocument
   }
   if(!changed&&index===previousTags.length)return;
   previousTags.length=index;
-  if(placeChanged)previousPlace={left,top,cssWidth,cssHeight,width,height,scale,labelScale};
+  if(placeChanged)previousPlace={left,top,cssWidth,cssHeight,width,height,scale};
   if(!canvas){
    canvas=target.ownerDocument.createElement('canvas');canvas.dataset.nameTags='true';canvas.setAttribute('aria-hidden','true');
    Object.assign(canvas.style,{position:'absolute',pointerEvents:'none',imageRendering:'auto'});
@@ -118,7 +117,7 @@ export function createBrowserNameTagLayer({host,target,view=target.ownerDocument
   if(canvas.height!==height)canvas.height=height;
   const context=canvas.getContext('2d');
   context.clearRect(0,0,width,height);
-  const placed=drawBrowserNameTags(context,tags,{width,height,scale,labelScale});
+  const placed=drawBrowserNameTags(context,tags,{width,height,scale});
   // The Windows Desktop window clips drawing to its OS region. Share each painted
   // label's bounds in backing pixels, including any shift from stacking names.
   canvas.petzNameTagBounds=placed;

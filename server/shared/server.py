@@ -799,14 +799,6 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/desktop-screen-saver.js": ("petz/desktop-screen-saver.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-input-region.js": ("petz/browser-desktop-input-region.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-pixels.js": ("petz/browser-desktop-pixels.js", "text/javascript; charset=utf-8"),
-          "/petz/native-wide-room-recovery.js": ("petz/native-wide-room-recovery.js", "text/javascript; charset=utf-8"),
-          "/petz/native-wide-room-actor-drawing.js": ("petz/native-wide-room-actor-drawing.js", "text/javascript; charset=utf-8"),
-          "/petz/wide-room-actor-projection.js": ("petz/wide-room-actor-projection.js", "text/javascript; charset=utf-8"),
-          "/petz/native-wide-room-fixture.js": ("petz/native-wide-room-fixture.js", "text/javascript; charset=utf-8"),
-          "/petz/native-wide-room-input.js": ("petz/native-wide-room-input.js", "text/javascript; charset=utf-8"),
-          "/petz/wide-room-geometry.js": ("petz/wide-room-geometry.js", "text/javascript; charset=utf-8"),
-          "/petz/native-wide-room.js": ("petz/native-wide-room.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-wide-room.js": ("petz/browser-wide-room.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-scene.js": ("petz/browser-desktop-scene.js", "text/javascript; charset=utf-8"),
           "/petz/desktop-screen-saver-host.js": ("petz/desktop-screen-saver-host.js", "text/javascript; charset=utf-8"),
           "/petz/desktop-screen-saver-page.js": ("petz/desktop-screen-saver-page.js", "text/javascript; charset=utf-8"),
@@ -2245,16 +2237,14 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
     # PETZ_VOICE_ENGINE_DIR, else voice_root, and none at all for a prepared runtime, which does not contain them.
-    from server.petz.runtime_assets import RuntimeAssets, WIDESCREEN_FILES, WIDESCREEN_SOURCE
     if (store is None) == (prepared_runtime is None):
         raise ValueError('Supply either imported source assets or a prepared runtime')
-    widescreen_art = WIDESCREEN_SOURCE
     if prepared_runtime is not None:
+        from server.petz.runtime_assets import RuntimeAssets
         if not isinstance(prepared_runtime, RuntimeAssets):
             raise TypeError('Expected validated RuntimeAssets')
         if application_bundle_root is not None:
             raise ValueError('Prepared runtime owns its application bundle path')
-        widescreen_art = prepared_runtime.root / 'widescreen'
         application_bundle_root = prepared_runtime.application_bundle_root
         help_packet = prepared_runtime.help_packet
         voice_root = prepared_runtime.voice_root
@@ -2447,13 +2437,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                              + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             # Only this origin may ask for the microphone (voice commands, off by default).
             self.send_header("Permissions-Policy", "microphone=(self)")
-            try:
-                self.end_headers()
-                if status not in (204, 304):
-                    self.wfile.write(body)
-            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-                # A room change can cancel a background download while it is being sent.
-                self.close_connection = True
+            self.end_headers()
+            if status not in (204, 304):
+                self.wfile.write(body)
 
         def send_json(self, status: int, payload: dict) -> None:
             self.send_data(status, json.dumps(payload).encode(), "application/json")
@@ -2758,8 +2744,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         return
                     self.send_data(200, path.read_bytes(), "text/markdown; charset=utf-8")
                 elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|jxl))", parsed.path, re.I):
-                    filename = image.group(1)
-                    path = listed_file(widescreen_art if filename in WIDESCREEN_FILES else content_images, filename)
+                    # Port addition: pictures of the editable Intro pages (web/content/intro-page-<n>.md).
+                    path = listed_file(content_images, image.group(1))
                     if path is None:
                         self.send_json(404, {"error": "Image not found"})
                         return

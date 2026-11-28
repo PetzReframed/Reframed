@@ -1,4 +1,3 @@
-import {projectWideRoomPopupPoint} from './native-wide-room-input.js';
 import {createNativeCaseIconCache} from './native-case-icon-cache.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -82,7 +81,7 @@ export function createNativeCasePetPopup(world){
     const next=(d.getInt32(at(0x10),true)+1)|0,nextInfoOffset=(d.getInt32(at(0x14),true)+16)|0;descriptorOffset=(descriptorOffset+0x430)|0;d.setInt32(at(0x10),next,true);d.setInt32(at(0x14),nextInfoOffset,true);
    }while(d.getInt32(at(0x10),true)<world.global66aa04);
    const button=(world.nativeCaseSlots?world.nativeCaseSlots.position(s,s.field3dc0):s.field3dc0)!==0?16:0;/*port addition: the button showing logical slot +3dc0 (native-case-slots.js)*/d.setInt32(at(0x24),s['field'+(0x3c7c+button).toString(16)],true);d.setInt32(at(0x28),s['field'+(0x3c78+button).toString(16)],true);
-   call('clientToScreen',shell().field540,projectWideRoomPopupPoint(world,actor,span(0x24,8)));const currentMenu=shell().field75c,x=d.getInt32(at(0x24),true),y=d.getInt32(at(0x28),true);
+   call('clientToScreen',shell().field540,span(0x24,8));const currentMenu=shell().field75c,x=d.getInt32(at(0x24),true),y=d.getInt32(at(0x28),true);
    d.setInt32(at(0x34),9,true);const positionOwner=shell();positionOwner.field504=x;positionOwner.field508=y;shell().flag50c=1;
    heap.writePointer(raw,at(0x38),currentMenu);use('queueNativeCaseNotice406280',(owner,row)=>createNativeApplicationNotice(world).queue(owner,row),world.global6587e0,span(0x34,20));
    const final=vector.field0;owned=false;if(!nil(final))call('freeNativePetConstruction',final);heap.releaseStackStorage(raw);

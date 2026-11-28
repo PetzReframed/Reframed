@@ -1,4 +1,3 @@
-import {WIDE_ROOM_WING} from './wide-room-geometry.js';
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeSurfaceBlit } from './native-surface-blit.js';
@@ -33,12 +32,6 @@ export function createNativeWorldFrameDrawing(world) {
   }
   function background(renderer, destination, dirty) {
     const s = state(renderer), memory = nativeRuntimeMemoryFor(renderer);
-    const wide=world.wideRoomBackground?.();
-    if(wide){
-      const source={field0:dirty.field0+WIDE_ROOM_WING,field4:dirty.field4,field8:dirty.field8+WIDE_ROOM_WING,fieldc:dirty.fieldc};
-      call('blitNativeFramePublicationSurface',wide,destination,source,dirty,0);
-      return dirty;
-    }
     const stack = memory.registerStackStorage(call('getNativeFrameDrawingStackBytes', 0x48));
     const views = createNativeHeapRecordViews(memory, stack), locals = views.record(0, 0x48);
     const sourceRect = views.record(8, 16), destinationRect = views.record(0x18, 16);

@@ -87,7 +87,7 @@ function installTouchMenuStyle(doc){
 }
 
 // selected(element, index, mouse), when given, follows every highlight change (Windows sends WM_MENUSELECT then).
-export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortraitCoverage=()=>null,pendingPetPortraitCoverage=()=>null,runawayBitmap=()=>null,selected:onSelected=null,menuScale=()=>1}){
+export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortraitCoverage=()=>null,pendingPetPortraitCoverage=()=>null,runawayBitmap=()=>null,selected:onSelected=null}){
  installTouchMenuStyle(doc);
  const panels=new WeakMap(),images=new Map(),sources=new WeakMap(),separators=new WeakSet();
  const image=handle=>{if(handle===null||handle===0||handle===undefined||!readBitmap)return null;if(!images.has(handle))images.set(handle,readBitmap(handle));return images.get(handle);};
@@ -147,11 +147,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
   const sizes=state.rows.map((r,i)=>size(state,r,i)),width=Math.max(0,...sizes.map(s=>s.width));state.width=width;
   element.style.width=`${width}px`;
   state.rows.forEach((r,i)=>{r.height=sizes[i].height;r.el.style.width=`${width}px`;r.el.style.height=`${sizes[i].height}px`;if(r.kind!=='separator')render(state,r,i===state.selected);});
-  if(state.kind==='custom'){
-   const scale=menuScale(),height=Math.min(sizes.reduce((n,s)=>n+s.height,0),state.container.clientHeight-2*state.frame);
-   const p=placeCustomMenu({x:state.x,y:state.y,width:width*scale,height:height*scale,frame:state.frame*scale,right:state.container.clientWidth,bottom:state.container.clientHeight});
-   state.x=p.x;state.y=p.y;element.style.left=`${p.x}px`;element.style.top=`${p.y}px`;
-  }
+  if(state.kind==='custom'){const p=placeCustomMenu({x:state.x,y:state.y,width,height:Math.min(sizes.reduce((n,s)=>n+s.height,0),state.container.clientHeight-2*state.frame),right:state.container.clientWidth,bottom:state.container.clientHeight});state.x=p.x;state.y=p.y;element.style.left=`${p.x}px`;element.style.top=`${p.y}px`;}
  }
 
  function part(r,name,make){return r.parts[name]??=(()=>{const el=make();r.el.appendChild(el);return el;})();}
@@ -243,10 +239,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
   const p=panels.get(parent),c=panels.get(child);closeSubmenu(parent);layout(child);
   const index=p.rows.findIndex(r=>r.el===button),rowTop=p.rows.slice(0,index).reduce((n,r)=>n+r.height,0)-(parent.scrollTop||0);
   const width=c.width+2*c.frame,height=child.offsetHeight||(c.rows.reduce((n,r)=>n+r.height,0)+2*c.frame),cw=p.container.clientWidth,ch=p.container.clientHeight;
-  const scale=menuScale();
-  let x=p.x+(p.frame+p.width)*scale,y=p.y+(p.frame+rowTop-c.frame)*scale;
-  if(x+width*scale>cw)x=Math.max(0,p.x-(width-p.frame)*scale);
-  y=Math.max(0,Math.min(y,ch-height*scale));
+  let x=p.x+p.frame+p.width,y=p.y+p.frame+rowTop-c.frame;if(x+width>cw)x=Math.max(0,p.x-width+p.frame);y=Math.max(0,Math.min(y,ch-height));
   c.x=x;c.y=y;child.style.left=`${x}px`;child.style.top=`${y}px`;p.sub=child;p.subIndex=index;select(parent,index);
  }
  // A row chosen with the keyboard keeps its highlight until the pointer really

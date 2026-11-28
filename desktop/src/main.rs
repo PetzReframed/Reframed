@@ -264,14 +264,10 @@ fn main() {
                     }
                     return false;
                 }
-                if game == "petz" && matches!(url.path(), "/__desktop/menu/hidden" | "/__desktop/menu/visible" | "/__desktop/room-layout/wide" | "/__desktop/room-layout/classic") {
+                if game == "petz" && matches!(url.path(), "/__desktop/menu/hidden" | "/__desktop/menu/visible") {
                     if let Some(window) = nav_app.get_webview_window("main") {
                         let mut state = navigation_menu_size.lock().unwrap_or_else(|e| e.into_inner());
-                        if url.path().starts_with("/__desktop/menu/") {
-                            state.hidden = url.path().ends_with("/hidden");
-                        } else {
-                            state.wide = url.path().ends_with("/wide");
-                        }
+                        state.hidden = url.path().ends_with("/hidden");
                         if let Err(error) = state.apply(&window) {
                             eprintln!("Petz menu window size: {error}");
                         }
@@ -299,7 +295,7 @@ fn main() {
             if !smoke || saver_probe { window = window.initialization_script("window.__REFRAMED_WINDOWS_PETZ_SAVER__=true;window.__REFRAMED_INLINE_PETZ_SAVER__=true;"); }
             // Native 1024 x 768 frame with the original 26-pixel caption cropped.
             window = window.inner_size(1024.0, 742.0)
-                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true; window.__REFRAMED_PETZ_ROOM_RESIZE__ = true;");
+                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true;");
         } else {
             window = window.inner_size(1280.0, 800.0);
         }

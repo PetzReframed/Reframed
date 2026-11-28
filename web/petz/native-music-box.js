@@ -1,4 +1,3 @@
-import {projectWideRoomPopupPoint} from './native-wide-room-input.js';
 import {createMusicBoxSongTransport} from './browser-music-box-song-transport.js';
 import {nativeSoundCacheStorage} from './native-sound-cache-storage.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
@@ -311,7 +310,7 @@ export function createNativeMusicBox(world,invokeVirtual){
     d.setUint32(0,44,true);d.setUint32(4,0x1b,true);d.setUint32(12,i===t.field3ca8?8:0,true);d.setUint32(16,NATIVE_MUSIC_BOX_TRACK_COMMAND+i,true);h.writePointer(info,36,label);d.setUint32(40,name.length,true);
     call('insertMenuItemA',menu,i,1,info);
    }
-   const point=h.bytes(raw,556,8),pd=new DataView(point.buffer,point.byteOffset,8);pd.setInt32(0,t.field3c90,true);pd.setInt32(4,t.field3c8c,true);call('clientToScreen',shell().field540,projectWideRoomPopupPoint(world,actor,point));
+   const point=h.bytes(raw,556,8),pd=new DataView(point.buffer,point.byteOffset,8);pd.setInt32(0,t.field3c90,true);pd.setInt32(4,t.field3c8c,true);call('clientToScreen',shell().field540,point);
    shell().field504=pd.getInt32(0,true);shell().field508=pd.getInt32(4,true);shell().flag50c=1;
    const notice=h.bytes(raw,560,20);notice.fill(0);new DataView(notice.buffer,notice.byteOffset,20).setInt32(0,9,true);h.writePointer(notice,4,menu);
    trackMenus.set(world,{actor,select:index=>{

@@ -1,4 +1,3 @@
-import {wideRoomDrawingPlacement} from './wide-room-geometry.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {BROWSER_FRAME_RATES} from './browser-frame-rate-setting.js';
 import {nativeWasmKernels,nativeMotionScratch} from './native-wasm-kernels.js';
@@ -111,12 +110,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   // Bounds access can trigger another paint. Keep this crop in local values.
   const left=spriteFrame.field0,top=spriteFrame.field4,width=spriteFrame.field8-left,height=spriteFrame.fieldc-top;
   if(width<=0||height<=0||bounds.field8-bounds.field0!==width||bounds.fieldc-bounds.field4!==height){p.spriteInvalid=true;return;}
-  let x=(bounds.field0-left)|0,y=(bounds.field4-top)|0;
-  const projection=wideRoomDrawingPlacement(destination)?.projection;
-  if(projection){
-   x=Math.round(projection.x+(x-projection.x)*projection.scale);
-   y=Math.round(projection.y+(y-projection.y)*projection.scale);
-  }
+  const x=(bounds.field0-left)|0,y=(bounds.field4-top)|0;
   if(p.spriteX!==undefined&&(p.spriteX!==x||p.spriteY!==y)){p.spriteInvalid=true;return;}
   p.spriteX=x;p.spriteY=y;
  }

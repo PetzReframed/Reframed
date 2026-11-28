@@ -5,15 +5,11 @@ import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
 export const NATIVE_AREA_SURFACE_MAP_TABLE=Object.freeze({address:0x5bc124});
 
-// Stock room wings continue the nearest authored floor column. The horizon and the
-// material in each row must use the same column, including for negative room x.
-export function surfaceMapIndex(index,count){
- return Math.min(Math.max(index,0),count-1);
-}
+// Extended display coordinates sample the closest cell in the original room artwork.
 export function surfaceMapMaterial(pixels,columns,cellSize,x,y){
  const rows=Math.trunc(pixels.length/columns);
- const column=surfaceMapIndex(Math.trunc(x/cellSize),columns);
- const row=surfaceMapIndex(Math.trunc(y/cellSize),rows);
+ const column=Math.min(Math.max(Math.trunc(x/cellSize),0),columns-1);
+ const row=Math.min(Math.max(Math.trunc(y/cellSize),0),rows-1);
  return new DataView(pixels.buffer,pixels.byteOffset,pixels.byteLength).getUint8(row*columns+column);
 }
 
@@ -73,7 +69,7 @@ export function createNativeAreaSurfaceMap(world){
   const s=storage(value),r=call('getShlGlobals').field2ac;
   const clamp=x=>Math.min(Math.max(x|0,r.field0??r.left),(r.field8??r.right)-1);
   const divisor=s.field14;if(divisor===0)fail('nonzero native signed DIV divisor');
-  const column=x=>surfaceMapIndex(Math.trunc(clamp(x)/divisor),s.field10);
+  const column=x=>Math.max(0,Math.min(Math.trunc(clamp(x)/divisor),s.field10-1));
   const first=column(left),last=column(right),rows=view(s.field18);let result=-1;
   for(let i=first;i<=last;i++)result=Math.max(result,rows.getInt32(i*4,true));
   return result;

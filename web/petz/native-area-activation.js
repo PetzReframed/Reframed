@@ -133,7 +133,6 @@ export function createNativeAreaActivation(world){
    const owner=construct(0x150,p=>world.constructNativeAreaBitmap434980===undefined?bitmap.construct(p,area.fieldaec):call('constructNativeAreaBitmap434980',p,area.fieldaec));
    record(area,h.bytes(area).length,[offset])[`field${offset.toString(16)}`]=owner;
    if(world.loadNativeAreaBitmap4361b0===undefined)bitmap.load(owner,h.bytes(area,path),0,1,1);else call('loadNativeAreaBitmap4361b0',owner,h.bytes(area,path),0,1,1);
-   world.rememberRoomBitmap?.(owner,h.bytes(area,path,260),area.field0?.module?.container);
   }
   if(byte(area,0x694))load(0x69c,0x7ae);
   if(byte(area,0x6a9))load(0x6a0,0x8b2);
@@ -166,7 +165,7 @@ export function createNativeAreaActivation(world){
  //The 4098f0 diagnostic it passes these values to is a release no-op.
  function checkWindowChanges(area,location,hwnd,message,_wParam,position){
   if(area!==world.global66a820||hwnd!==shell().field540||message!==0x47)return false;
-  if(!Number.isInteger(world.global66a138))fail('global66a138');if(world.global66a138&255||world.sizingWideRoom?.())return true;
+  if(!Number.isInteger(world.global66a138))fail('global66a138');if(world.global66a138&255)return true;
   const h=heap(location),raw=h.registerStackStorage(new Uint8Array(0x34)),v=createNativeHeapRecordViews(h,raw),placement=v.record(8,44),loc=h.bytes(location,0,20),l=new DataView(loc.buffer,loc.byteOffset,20);
   try{
    placement.field0=44;call('nativeAreaGetWindowPlacement',hwnd,placement);
@@ -284,7 +283,7 @@ export function createNativeAreaActivation(world){
     if((Number(invoke(at(i).execution,0x20))&255)&&invoke(at(i).execution,0x18c,5)===100)at(i).execution.field3ca0=0;
    }
    if(world.global66ac48===undefined)fail('initialized global66ac48');if(!nil(world.global66ac48)){const actor=world.global66ac48,target=world.findNativeArea4ced30===undefined?createNativeAreaLookup(world).find(world.global66a810,'Crib'):call('findNativeArea4ced30',world.global66a810,0x646f44);move(actor,target,-1);}
-   invoke(area,0x80);world.leaveWideRoom?.(area);release(vector.field0);
+   invoke(area,0x80);release(vector.field0);
   }catch(e){if(native(e)){if(predicate!==null)frames.destroyPredicate(predicate);release(vector.field0);}throw e;}
  }
  return {enter,exit,loadBitmaps,finalize,finalizeActor,placeWindow,showWindow,checkWindowChanges,distribute,hostServices:{finalizeNativeAreaScene4ce3a0:finalize,enterNativeArea4aefd0:enter,exitNativeArea4af3c0:exit}};

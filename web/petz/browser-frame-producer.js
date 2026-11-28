@@ -1,4 +1,3 @@
-import {projectWideRoomPlane} from './wide-room-geometry.js';
 // Shared native-frame producer. Capture, pose continuity and idle-budget rules
 // are identical on main and worker; adapters own immutable frame delivery.
 // The idle probe measures work since the last idle opportunity. Intermediate
@@ -18,10 +17,6 @@ const emptyPosePlan=Object.freeze([]);
 const nativeRandomWord=value=>Number.isInteger(value)&&value>=0&&value<=32767&&!Object.is(value,-0);
 export {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 
-function eraseRecord(current,dx,dy){
- const r=projectWideRoomPlane(current,current.projection);
- return {x:r.left+dx,y:r.top+dy,width:r.width,height:r.height,under:r.under,native:r.native};
-}
 export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true,clipMotionToBitmap=false}){
   const bindings=new Map(),visibles=new Map(),overlays=new Map(),UPDATE=50,SAFETY=6;
   let pending=new Set(),publishing=new Set();
@@ -250,8 +245,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     const {x0,y0,x1,y1}=bounds;
     if(paint)for(const t of framePhases){
      if(now()+(poses.drawCost()??20)>deadline)break;
-     const output=projectWideRoomPlane(poses.render(actor,t,current.projection?undefined:ownedPlanes,current.native),current.projection,t);
-     if(output&&current.projection)ownedPlanes?.push(output.pixels.buffer,output.mask.buffer);
+     const output=poses.render(actor,t,ownedPlanes,current.native);
      if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
      if(!output)break;
      const pose={t,x:output.left+dx,y:output.top+dy,width:output.width,height:output.height,pixels:output.pixels,mask:output.mask};
@@ -260,7 +254,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     }
     // Keep native erase records in paint order, including culled pets.
     if(!paint||rendered.length===framePhases.length){
-     const erase=eraseRecord(current,dx,dy);
+     const erase={x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native};
      pets.push({erase,poses:rendered});
      includePoseRect(bounds,erase.x,erase.y,erase.width,erase.height);
     }else{
@@ -297,7 +291,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    }
    const {x0,y0,x1,y1}=bounds;
    if(x0>=x1||y0>=y1)return;
-   const pets=planned.map(({current,job,eraseOnly,dx,dy})=>({key:eraseOnly?undefined:job?job.pet+':'+job.sequence:'here:'+id+':'+(++local),dx,dy,...(current.projection?{projection:current.projection}:{}),erase:eraseRecord(current,dx,dy),poses:[]}));
+   const pets=planned.map(({current,job,eraseOnly,dx,dy})=>({key:eraseOnly?undefined:job?job.pet+':'+job.sequence:'here:'+id+':'+(++local),dx,dy,erase:{x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native},poses:[]}));
    sendPoseReadback(state,visible,binding,id,framePhases,x0,y0,x1-x0,y1-y0,pets);
    if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
    let here=null;for(let i=0;i<planned.length;i++){const p=planned[i];if(!p.job&&!p.offscreen)(here??=[]).push({actor:p.actor,current:p.current,key:pets[i].key});}if(!here)return;

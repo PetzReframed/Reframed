@@ -1,4 +1,3 @@
-import {enterWideRoomActorInput} from './native-wide-room-input.js';
 import { isNativeFrameActorTable } from './native-world-frame-actor-drawing.js';
 import { setNativeAlpoHolder } from './native-toy-update-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -183,12 +182,7 @@ export function createNativeWorldUpdate(shell, world) {
         if (dormancy === undefined || !dormancy.parked(sprite)) {
           const childReceiver = object(object(sprite.execution, "sprite.execution").field3430,
             "sprite.execution.field3430");
-          const restorePointer = slot === 0 && enterWideRoomActorInput(world, sprite);
-          try {
-            yield* dispatchSceneTask(childReceiver, slot, sprite);
-          } finally {
-            if (restorePointer) restorePointer();
-          }
+          yield* dispatchSceneTask(childReceiver, slot, sprite);
         }
         if (slot === 0 && integer(receiver.field10c, "field10c") === 1) break;
       }

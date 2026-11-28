@@ -81,12 +81,10 @@ SNAPSHOT = "()=>{const session=entryModule.applicationSession;if(!session){const
 # Button rectangles: Sprite_Adpt 0x3c60+i*16 (Go To is button 3), Sprite_Case 0x3c74+i*16 (Go To is button 3).
 # avoid: an optional [left,top,right,bottom] client rectangle the press must stay out of;
 # the press then takes the middle of the largest part of the button outside it (null if none).
-BUTTON = """async(R,C,G,[global,offset,avoid])=>{const {world,heap,windows}=R.owners,actor=world[global],shell=world.getShlGlobals(),b=heap.bytes(actor,offset,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();
+BUTTON = """(R,C,G,[global,offset,avoid])=>{const {world,heap,windows}=R.owners,actor=world[global],shell=world.getShlGlobals(),b=heap.bytes(actor,offset,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();
  let [l,t,rt,bt]=[0,4,8,12].map(o=>d.getInt32(o,true));
  if(avoid&&l<avoid[2]&&rt>avoid[0]&&t<avoid[3]&&bt>avoid[1]){const parts=[[l,t,Math.min(rt,avoid[0]),bt],[Math.max(l,avoid[2]),t,rt,bt],[l,t,rt,Math.min(bt,avoid[1])],[l,Math.max(t,avoid[3]),rt,bt]].filter(p=>p[2]-p[0]>=2&&p[3]-p[1]>=2).sort((a,c)=>(c[2]-c[0])*(c[3]-c[1])-(a[2]-a[0])*(a[3]-a[1]));if(!parts.length)return null;[l,t,rt,bt]=parts[0];}
- const {wideRoomActorProjection,wideRoomProjectPoint}=await import('/petz/wide-room-actor-projection.js');
- const p=wideRoomProjectPoint(wideRoomActorProjection(world,actor),(l+rt)/2,(t+bt)/2);
- return{x:r.left+(p.x+shell.field2bc)*r.width/client.clientWidth,y:r.top+(p.y+shell.field2c0)*r.height/client.clientHeight,rect:[l,t,rt,bt]};}"""
+ return{x:r.left+(l+rt)/2*r.width/client.clientWidth,y:r.top+(t+bt)/2*r.height/client.clientHeight,rect:[l,t,rt,bt]};}"""
 SLOTS = "R=>{const s=R.owners.world.global66aacc.execution;return[s.field3ce4.fieldc!==null,s.field3cf4.fieldc!==null];}"
 ROWS = "()=>[...document.querySelectorAll('[data-native-track-popup] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))"
 # The popup's row labels split at its separators (<hr>), in DOM order.

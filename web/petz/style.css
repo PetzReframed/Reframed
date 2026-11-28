@@ -188,11 +188,3 @@ body:has([role=dialog]:is([data-native-dialog-id="2006"],[data-native-dialog-id=
 [data-petz-showcase] :is([data-desktop-caption],[data-desktop-menu],[data-game-controls],[data-touch-bar],[data-rate-overlay],[data-petz-menu-toggle]){display:none!important}
 [data-petz-showcase] [data-petz-main-window]{border:0!important;background:black!important}
 [data-petz-showcase] [data-desktop-client]{top:0!important}
-
-/* The scaled menu bar owns its dropdowns and must paint above the game canvas. */
-[data-wide-room=true] [data-desktop-menu]{position:relative;z-index:1}
-
-/* Native overlays publish world coordinates and can stay still across a layout change. */
-[data-wide-room=true] :is([data-case-search],[data-case-menu],[data-camera-options],[data-closet-filter]){translate:var(--room-origin-x) 0}
-[data-wide-room=true] :is([data-case-search],[data-case-menu],[data-camera-options],[data-native-dialog-id],[data-browser-options] [role=dialog]){scale:var(--room-actor-scale)}
-[data-wide-room=true] :is([data-native-popup],[data-native-submenu-panel]){scale:var(--room-actor-scale);transform-origin:top left}

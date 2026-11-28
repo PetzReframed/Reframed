@@ -272,7 +272,7 @@ function photoDialog(dialog,width,height,menuRow,scale,style){
 // through the client's on-screen rectangle as before. onZoom(null|false|true) reports whether the view can
 // be magnified and whether it is.
 const MAIN_CLIENT='[data-native-window-class] > [role=menubar] + div',EDGE=28,EDGE_STEP=8;
-export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null,extendedRoom=null}){
+export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null}){
  const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let gameTop=BROWSER_GAME_TOP,hostMenuHidden=false,desktopScene=null,disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
  const remember=(node,key)=>{let values=saved.get(node);if(!values)saved.set(node,values=new Map());if(!values.has(key))values.set(key,node.style[key]);};
  const style=(node,values)=>{for(const [key,value]of Object.entries(values)){remember(node,key);node.style[key]=value;}};
@@ -373,11 +373,6 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
      view.__REFRAMED_PETZ_SAVER_WINDOW__!==true&&roomMenuHidden!==hostMenuHidden){
    hostMenuHidden=roomMenuHidden;
    view.location.assign('/__desktop/menu/'+(roomMenuHidden?'hidden':'visible'));
-  }
-  if(extendedRoom?.active()){
-   restore();
-   const fit=extendedRoom.arrange({width,height,phone,style});
-   if(fit){geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);state=fit;return state;}
   }
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
    // Scale the workspace, keeping the page overlays in viewport coordinates.

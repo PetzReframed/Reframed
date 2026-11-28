@@ -7,13 +7,9 @@ export function limitBrowserPictureCodecSlots(slots){
  pageLimit=slots===1?1:BROWSER_PICTURE_KEEP_SLOTS;
 }
 
-export function browserMobileDevice(navigator){
+export function browserPictureKeepSlots(navigator){
  const mobile=navigator?.userAgentData?.mobile===true||/Mobi|Android|iPhone|iPad|iPod/.test(String(navigator?.userAgent??''));
  const appleTouch=navigator?.platform==='MacIntel'&&navigator.maxTouchPoints>1;
- return mobile||appleTouch;
-}
-
-export function browserPictureKeepSlots(navigator){
  const cores=Number(navigator?.hardwareConcurrency)||1,memory=Number(navigator?.deviceMemory)||8;
- return browserMobileDevice(navigator)||cores<=4||memory<=4?1:pageLimit;
+ return mobile||appleTouch||cores<=4||memory<=4?1:pageLimit;
 }

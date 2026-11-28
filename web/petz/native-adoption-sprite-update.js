@@ -1,4 +1,3 @@
-import {wideRoomActorProjection,wideRoomProjectPoint} from './wide-room-actor-projection.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {NATIVE_ADOPTION_SPRITE_TABLES,isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
@@ -77,7 +76,7 @@ export function createNativeAdoptionSpriteUpdate(world,updateScenePhase){
       if(i===2){virtual(actor,s.field0,0x2a4,stack.record(0x30,20),0,0,100,0,0);if(world.showNativeAdoptionEmptyDialog401220!==undefined)call('showNativeAdoptionEmptyDialog401220',0x14,0x1587,0x1589,0x84a50000,1);else deferred(createNativeAdoptionDialogs(world).message(0x14,0x1587,0x1589,0x84a50000,1));}
       else{const notice=stack.record(8,20);notice.field0=4;if(world.queueNativeAreaNotice===undefined)createNativeApplicationNotice(world).queue(world.global6587e0,heap.bytes(raw,8,20));else call('queueNativeAreaNotice',world.global6587e0,notice);}
      }else{
-      const second=s.field3c94,first=s.field3c98;const anchor=wideRoomProjectPoint(wideRoomActorProjection(world,actor),first,second);call('switchNativeAdoptionScene4cec20',world.global66a810,Math.round(anchor.x),Math.round(anchor.y));
+      const second=s.field3c94,first=s.field3c98;call('switchNativeAdoptionScene4cec20',world.global66a810,first,second);
       virtual(actor,s.field0,0x2a4,stack.record(0x44,20),0,0,100,0,0);
      }
     }

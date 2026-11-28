@@ -1,6 +1,5 @@
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDERS_KEY,BROWSER_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/petz/browser-general-options-extension.js';
-import {createBrowserWidescreenPlayroomsSetting,BROWSER_WIDESCREEN_PLAYROOMS_CONTROL,BROWSER_WIDESCREEN_PLAYROOMS_KEY} from '../../web/petz/browser-general-options-extension.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserGeneralOptionsExtension,createBrowserVoiceFeedbackSetting,browserGeneralOptionsLayout,BROWSER_FPS_OVERLAY_CONTROL,BROWSER_VOICE_FEEDBACK_CONTROL,BROWSER_VOICE_FEEDBACK_KEY} from '../../web/petz/browser-general-options-extension.js';
@@ -230,23 +229,4 @@ test('General translated existing group titles preserve English dataset identiti
  const node=createBrowserGeneralOptionsExtension({i18n,language,petAutosave:createBrowserPetAutosaveSettings(),frameRate:{fps:20,set(){}}})(doc);
  const groups=node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,c.getAttribute('aria-label')]);assert.deepEqual(groups,[['display','Screen'],['language','Locale choices'],['pet autosave','Scheduled saving']]);
  assert.ok(find(node,'Presentation FPS'));assert.ok(find(node,'Language'));assert.ok(find(node,'Automatically save active pets'));node.finish(0,null,{commandId:1});
-});
-
-test('Widescreen playrooms defaults to the device and remembers a General Options choice',()=>{
- const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
- const setting=options=>createBrowserWidescreenPlayroomsSetting({storage,...options});
- const phone={userAgentData:{mobile:true}};
- for(const navigator of [phone,{userAgent:'Android'},{platform:'MacIntel',maxTouchPoints:5}]){
-  assert.equal(setting({navigator}).enabled,false);
- }
- assert.equal(setting({navigator:{platform:'Win32',maxTouchPoints:10}}).enabled,true);
- assert.equal(setting({navigator:phone,desktopBuild:true}).enabled,true);
- assert.equal(values.size,0);
- const widescreenPlayrooms=setting({navigator:phone}),open=()=>createBrowserGeneralOptionsExtension({widescreenPlayrooms})(doc);
- const node=open(),box=find(node,'Widescreen playrooms');assert.equal(box.checked,false);
- box.checked=true;box.fire('change');assert.equal(widescreenPlayrooms.enabled,true);
- node.finish(2);assert.equal(widescreenPlayrooms.enabled,false);
- const next=open(),choice=find(next,'Widescreen playrooms');choice.checked=true;choice.fire('change');next.finish(0,null,{commandId:1});
- assert.equal(values.get(BROWSER_WIDESCREEN_PLAYROOMS_KEY),'true');assert.equal(setting({navigator:phone}).enabled,true);
- assert.equal(createBrowserGeneralOptionsExtension({widescreenPlayrooms,uiConfiguration:{hidden:[BROWSER_WIDESCREEN_PLAYROOMS_CONTROL]}})(doc),null);
 });

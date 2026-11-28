@@ -2,26 +2,19 @@
 pub struct RoomMenuSize {
     pub hidden: bool,
     applied_hidden: bool,
-    pub wide: bool,
-    applied_wide: bool,
     previous_height: Option<(tauri::PhysicalSize<u32>, u32)>,
 }
 
 impl RoomMenuSize {
     pub fn apply(&mut self, window: &tauri::WebviewWindow) -> tauri::Result<()> {
-        if (self.hidden == self.applied_hidden && self.wide == self.applied_wide) || window.is_maximized()? || window.is_fullscreen()? || window.is_minimized()? {
+        if self.hidden == self.applied_hidden || window.is_maximized()? || window.is_fullscreen()? || window.is_minimized()? {
             return Ok(());
         }
         let size = window.inner_size()?;
-        let base_height = if self.wide { 768.0 } else { 720.0 };
-        let base_width = if self.wide { 1366.0 } else { 1024.0 };
-        let from_height = base_height + if self.applied_hidden { 0.0 } else { 22.0 };
-        let scale = (size.width as f64 / base_width).min(size.height as f64 / from_height);
+        let from_height = if self.hidden { 742.0 } else { 720.0 };
+        let scale = (size.width as f64 / 1024.0).min(size.height as f64 / from_height);
         let menu = (22.0 * scale).round() as u32;
-        let layout_changed = self.wide != self.applied_wide;
-        let height = if layout_changed {
-            room_height(size.width, self.wide, self.hidden)
-        } else if self.hidden {
+        let height = if self.hidden {
             size.height.saturating_sub(menu).max(1)
         } else if let Some((_, original)) = self.previous_height.filter(|(hidden, _)| *hidden == size) {
             original
@@ -29,17 +22,10 @@ impl RoomMenuSize {
             size.height.saturating_add(menu)
         };
         window.set_size(tauri::PhysicalSize::new(size.width, height))?;
-        self.applied_wide = self.wide;
-        self.previous_height = (self.hidden && !layout_changed).then_some((tauri::PhysicalSize::new(size.width, height), size.height));
+        self.previous_height = self.hidden.then_some((tauri::PhysicalSize::new(size.width, height), size.height));
         self.applied_hidden = self.hidden;
         Ok(())
     }
-}
-
-fn room_height(width: u32, wide: bool, hidden: bool) -> u32 {
-    let (room_width, room_height) = if wide { (1366.0, 768.0) } else { (1024.0, 720.0) };
-    let menu = if hidden { 0.0 } else { 22.0 };
-    ((width as f64 * (room_height + menu) / room_width).round() as u32).max(1)
 }
 
 /// Save the window's mode on entry, then restore it when leaving the Desktop scene.
@@ -129,14 +115,6 @@ pub fn watch_space_transition(
 mod tests {
     use super::transition;
     use std::cell::Cell;
-
-    #[test]
-    fn switching_layout_preserves_client_width_and_accounts_for_the_menu() {
-        assert_eq!(super::room_height(1366, true, false), 790);
-        assert_eq!(super::room_height(1366, true, true), 768);
-        assert_eq!(super::room_height(1024, false, false), 742);
-        assert_eq!(super::room_height(1024, false, true), 720);
-    }
 
     #[test]
     fn restores_windowed_and_fullscreen_after_repeated_scene_requests() {

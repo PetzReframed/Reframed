@@ -19,7 +19,7 @@ export function createBrowserNameTagFrames(view){
   let state=states.get(record.element);
   if(!state||state.visible!==visible){
    state?.layer.remove();
-   state={visible,layer:createBrowserNameTagLayer({host:record.element,target:visible,view,classicSize:()=>Boolean(visible.closest?.('[data-wide-room=true]'))}),seq:null,frame:undefined,from:new Map(),rest:new Map()};
+   state={visible,layer:createBrowserNameTagLayer({host:record.element,target:visible,view}),seq:null,frame:undefined,from:new Map(),rest:new Map()};
    states.set(record.element,state);
   }
   if(state.seq!==record.seq){
