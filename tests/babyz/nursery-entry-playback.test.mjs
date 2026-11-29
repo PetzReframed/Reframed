@@ -538,7 +538,8 @@ test("room entry plays the selected frame sequence once and scrubbing cancels re
     pending = null;
     callback();
   }
-  bindEntryPlayback({querySelectorAll: () => frames, getElementById: id => nodes[id]}, clock);
+  bindEntryPlayback({querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? frames : [],
+                     getElementById: id => nodes[id], addEventListener() {}}, clock);
   assert.equal(number.value, 28);
   tick();
   assert.equal(number.value, 27);

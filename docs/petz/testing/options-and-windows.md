@@ -948,10 +948,11 @@ real General and Hosts Options from the application menu, with no imported or ad
 
 - General previews turning automatic saving off and selecting two minutes; Cancel restores the opening settings
   (enabled, 60 seconds), while OK keeps the new interval.
-- Hosts previews Disable all hosts below the room list, keeping the Wild West's "All hosts" selection while its
-  effective policy becomes None. Unticking restores the effective room choice; Cancel restores the complete
-  opening policy; OK and reopening keep the override and the room choice. Most hosts at once and Hosts visit even
-  with many pets out, on their lines below Disable all hosts, stay not chosen throughout.
+- Hosts applies Disable all hosts below the room list at once, keeping the Wild West's "All hosts" selection while
+  its effective policy becomes None. Unticking restores the effective room choice; both set back in the window and
+  Close give back the complete opening policy (the window has no OK and no Cancel); Close and reopening keep the
+  override and the room choice. Most hosts at once and Hosts visit even with many pets out, on their lines below
+  Disable all hosts, stay not chosen throughout. No run of this form of the check is recorded yet.
 - A native Close followed by a fresh runtime in the same browser profile keeps the 120-second autosave and the
   global override with the Wild West still at "All hosts", and both reopened panels show them. The check then
   restores the opening settings through the controls.
@@ -1020,14 +1021,14 @@ change.
 New:
 
 - `tests/petz/native-behavior-options.test.mjs`: the catalog (76 EXE goals and the Pig module's four; rows per tab
-  67, 67, 70, 59 with ten locked each; the species rules; readable names; plan names are registered plans); a stored
+  67, 67, 70, 59 with ten locked each; the species rules; readable names; no plans in the catalog); a stored
   choice made valid; the veto in `51c450` on stand-in pets of the two base classes: the property absent, `null`,
   empty, and holding only other kinds' goals give the same Filter calls, rows and random state, with one read per
   descriptor; a cleared goal's Filter is not called, draws nothing and gets no GoalToken; a locked goal cannot be
   cleared; a choice for one kind does not reach another, nor a goal of another library; the settings record's round
   trip, bad records and Cancel's way back.
   Later additions (written, not run when this was added): rows per tab 86, 85, 89, 77 with eight locked; the three
-  groups and their counts; a Plans list under every goal of the game's own; the toy and room rows by id, module name,
+  groups and their counts; the toy and room rows by id, module name,
   label and tabs; a room's goal listed and clearable with no registry, changing nothing while its descriptor is
   absent and passed over once registered; a first-version stored record read unchanged.
 - `tests/petz/native-behavior-options-started.test.mjs` (written, not run): the second test, in
@@ -1043,8 +1044,12 @@ New:
   path, each run for 240 recorded updates with the veto absent, `null`, and holding every clearable goal of the three
   other kinds; frames, frame hashes, random draws and every live actor's bytes must be equal.
 - `tests/petz/browser-behavior-panel.test.mjs`: the window on a stand-in page: the four tabs and their keys through
-  the shared tab row, one Goals list a tab, locked rows ticked and greyed, a change applied at once, Cancel putting
-  back, OK, X and Escape keeping, the Reframed sections and each moved switch working from its new place with its
+  the shared tab row, one Goals list a tab, locked rows ticked and greyed, a change applied at once, one write at a
+  time (quick changes while one is under way end in the last state with one write more), no OK and no Cancel, Close,
+  X, Escape and another window keeping, each line's "?" (its name, its box shown and hidden without touching the
+  line's box, its kinds of pet and established facts, no Plans line anywhere, every text of the catalog used), the
+  Reframed sections
+  and each moved switch working from its new place with its
   old storage key, the deployment keys hiding and disabling them with no empty group box, a failed read, Reset Game
   and Back Up, and the wiring (menu row 61207, page, worker commands, route entries, one tab control for both
   windows).
@@ -1121,3 +1126,77 @@ checks, the natural dog conception and the general hosts acceptance); for Oddbal
 
 Not established: any run of these; a real browser in either runtime or on a phone; the Oddballz background picture
 applied while its window is open as a player sees it.
+
+## Behavior Options: Affinity Goals
+
+*No run of these tests is recorded. They were written with the change.*
+
+What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with stand-in pets, no original file:
+
+- `tests/petz/native-affinity-options.test.mjs`: the 23 rules' catalog and which tab lists which (17 a tab, each
+  pair's courtship, mating and litter in that order), the four goals'
+  rows (Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap With Buddy on Bunnyz) cleared
+  like any goal of their own tab, a
+  stored choice made valid, a rule in effect only with what it needs (a pair's rules too), `null` with none in effect,
+  the questions the change points ask (each pair's mating rule lifting its own pair alone), the genes a litter of two
+  kinds takes from its carrier, and the settings record: kept only while a rule is ticked, read back, validated, and a
+  record written before the rules read as none ticked.
+- `tests/petz/browser-behavior-affinity-panel.test.mjs`: the window on a stand-in page: the group's place on each tab
+  (right after Goals, before Goals Reframed on the Catz tab) and its own scrolling list, no Enable all or Disable all
+  of its own, the four goal lines and their "?", a goal unticked as that tab's cleared goal and the game's veto, the Goals
+  and Goals Reframed pairs leaving it alone, the 17 rule lines under their headings, a rule between two kinds ticked on
+  both tabs in one write (a pair's mating or litter once the rule it needs is ticked), a rule that needs another
+  greyed with its tick kept (the tab's pairs' mating and litter lines among them), the "?" texts in the words of each
+  tab (two male dogs and puppies on the Dogz tab, baby bunnies on the Bunnyz tab), a pair's mating or litter saying
+  what it needs, the four mating lines of pairs that never have babies saying so, no text left with a name to fill, no
+  word of the program in a "?" text, every catalog text used, no group without the game's value, and the wiring (the
+  two routes, the world property, the window's value, the registration step). The height styles are pinned too: the
+  window's 690 pixels in lines with its room as its largest height, its text a column, the shown tab a column again
+  after a click or a key, the two groups
+  and their lists stretching (each list at least four lines and scrolling inside itself, the Affinity Goals list and
+  its group at most six lines, only the Goals list taking a taller window's room), Goals Reframed, the note, the tab
+  row, Extra Options' place, the error line and the Close and Help row keeping their height, and that row sticky at the
+  bottom. An opened "?" box stays inside its list and the window keeps its height.
+- `tests/petz/browser-behavior-panel.test.mjs` (the Behavior Options window's own tests): a locked goal is one line,
+  the next thing in its list being its own "?" box, whose last line says why it can't be turned off, and the lists hold
+  only goal lines, headings and "?" boxes. The goals' "?" lines are pinned in their new words, the baby-care text with
+  each tab's young.
+- `tests/petz/check_browser_classic_panels.py` (a browser check): its Behavior Options row asserts that the Help
+  button adds no height and that the window's text does not scroll at a 1200 by 900 page. In the column the two lists
+  take exactly the room left, so the text's height is the window's. What the check asserts is unchanged, and no run of
+  it with the group is recorded. `tests/petz/check_browser_window_resize.py` grows the window on the Dogz tab, where
+  the Affinity Goals list is already six lines tall, so the Goals list takes all the added height, as it asserts. It
+  takes the window's opening height as its least and the area's bottom as its most, so the 690-pixel opening needs no
+  change to it (about 26 pixels of growth are left at a 1024 by 768 view).
+- `tests/petz/native-affinity-goals.test.mjs`: the four descriptors (default library, class ids `0x7101` to `0x7104`,
+  their bytes, equal to Groom Other's, Run Away Flirt's and Sleep Together's in the game's descriptor data, and each
+  model's adult rule), found again rather than added, freed by the registry's teardown, entries 107 to 110 after the
+  game's own goals, with Run Away Flirt, Chase Flirt and Sleep Together at 80, 13 and 87; Plan 14's question about a
+  registry index; a search with a goal cleared (Groom Buddy, Play Chase With Buddy, Nap With Buddy) giving the same
+  Filter calls, draws and rows as one without it but for a later goal's index; the four Filters through the social
+  wrapper (Bond With Buddy's range with adult rule 1, or 0 for Play Chase With Buddy, half the weight, the priorities,
+  IsDog for the dogs and the Bunny module for the bunnies, the refusals before Pet+810 without a draw); Root Together's
+  Execute; and every goal's Execute through the goal dispatcher (Play Chase With Buddy as Run Away Flirt's with its own
+  index for the two roles, Nap With Buddy as Sleep Together's).
+- `tests/petz/native-chase-flirt.test.mjs` and `native-goal-runaway-flirt.test.mjs`: Plan 14 chasing a runner of Play
+  Chase With Buddy as a runner of Run Away Flirt at phases 9, 17 and 18, and not one of Nap With Buddy; Run Away
+  Flirt's Execute with another registry index in place of 80.
+
+With the imported originals and project Python (the tests skip without them):
+
+- `tests/petz/native-affinity-original.test.mjs`: a cat, a dog, a pig and a bunny adopted through the port's own
+  adoption path, 240 recorded updates in the Family Room each three ways: without the goals, with all four registered
+  and each unticked on its tab (every rule unticked, the pairs' courtship, mating and litter rules among them), and
+  with every rule of the kinds that have no pet in the room ticked as well, with every rule between two of those kinds,
+  which must all be in effect. Frames, frame hashes, random
+  draws and their hash, the pet's state and its goals by class id and plan must be equal. The two runs with the goals
+  registered must also have equal live actor bytes (pointer tokens masked). `PETZ_AFFINITY_UPDATES` and
+  `PETZ_AFFINITY_KINDS` shorten it.
+
+The rules' own tests are on [Affinity rules between two pets](pets-together.md#affinity-rules-between-two-pets),
+[Litters of one sex](breeding-and-family.md#litters-of-one-sex) and
+[Litters of two kinds](breeding-and-family.md#litters-of-two-kinds).
+
+Not established: any run of these; the group in a real browser in either runtime, the window's measured height at a
+1024 by 768 game view and the lists on a phone included; how often the four goals are chosen in play; a whole chase or
+nap of two buddies in play.

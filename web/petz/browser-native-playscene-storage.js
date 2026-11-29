@@ -3,6 +3,7 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {NATIVE_RUNTIME_AREA_SIGNATURE} from './native-runtime-area-file-filter.js';
 import {browserPictureKeeper,restoreBrowserPictureFiles} from '../shared/browser-picture-keep.js';
 import {browserContainerKeptForm,browserContainerKeptCheck,unpackBrowserContainer,packBrowserPlaysceneFile,createBrowserContainerConversion} from './browser-container-form.js';
+import {BrowserRefusal} from '../shared/browser-refusal.js';
 // Browser-saved Editor playscenes (C:\Petz\Resource\Area\<name>.env), kept
 // apart from the native pet store. Each record holds one file's current bytes,
 // SHA-256 content ID and signed 32-bit file times; ordinals keep the order the
@@ -25,7 +26,7 @@ const STORE='files',PREFIX='Resource\\Area\\';
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.env$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||!canEncodeStorageName(name))throw Error('Playscene storage requires a bounded ANSI .env filename.');return name.toLowerCase();}
-function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Playscene storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
+function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw new BrowserRefusal('store.playscenes.times');return{mtime:stat.mtime,ctime:stat.ctime};}
 // UserAreaFindFiles::Accept 4bb290 lists a file as a playscene only when it
 // begins with 0x05000000 and the Playscene Editor signature string.
 function playscene(bytes){const sig=NATIVE_RUNTIME_AREA_SIGNATURE;if(!(bytes instanceof Uint8Array)||bytes.length<8+sig.length||bytes.length>BROWSER_PLAYSCENE_MAX_BYTES)throw Error('Playscene storage requires a saved Editor playscene of at most 64 MiB.');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(d.getUint32(0,true)!==0x05000000||d.getInt32(4,true)!==sig.length||[...sig].some((c,i)=>bytes[8+i]!==c.charCodeAt(0)))throw Error('Playscene storage requires a saved Editor playscene.');}
@@ -47,8 +48,9 @@ async function verified(row,keeper,forMount=false){
 }
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // A backup names each file by its game-relative path; only one Resource\Area
-// component is accepted, so no entry can leave the playscene folder.
-function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;if(name===null||!/^[^\\/]+\.env$/i.test(name))throw Error('Playscene backup paths must be Resource\\Area\\<name>.env.');return name;}
+// component is accepted, so no entry can leave the playscene folder. A refusal of the backup is the catalog's
+// (../shared/browser-refusal.js: restore.check.playscenes.*).
+function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;if(name===null||!/^[^\\/]+\.env$/i.test(name))throw new BrowserRefusal('restore.check.playscenes.paths');return name;}
 // Why a playscene of a backup is left out, from the strict reader's refusal (browser-playscene-file.js), in the
 // words the page has a sentence for (restore.skipped.reason.<reason>): damaged, picture, sound, size, name.
 const SKIPPED=Object.freeze({size:'size',picture:'picture',icon:'picture',sound:'sound','sound-missing':'sound'});
@@ -62,15 +64,15 @@ const SKIPPED=Object.freeze({size:'size',picture:'picture',icon:'picture',sound:
 //   it, it lacks the Editor's header, or its name is not one the store can hold): that playscene is left out with
 //   its reason ({name, id, reason} in skipped) and the others are restored.
 export async function browserPlaysceneBackupEntries(list,files){
- if(!Array.isArray(list))throw Error('Playscene backup has missing or malformed entries.');
+ if(!Array.isArray(list))throw new BrowserRefusal('restore.check.playscenes.entries');
  // A backup is a file the player supplies: each playscene is read whole by the strict reader.
  const {readEditorPlayscene}=list.length?await import('./browser-playscene-file.js'):{};
  const entries=[],skipped=[],keys=new Set();
  for(const entry of list){
-  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Playscene backup has missing or malformed entries.');
+  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw new BrowserRefusal('restore.check.playscenes.entries');
   const name=backupName(entry.path),bytes=files.get(entry.id);let key=null;try{key=filename(name);}catch{}
-  if(keys.has(key??name.toLowerCase()))throw Error('Playscene backup has duplicate filenames.');keys.add(key??name.toLowerCase());
-  if(bytes.length!==entry.size)throw Error('Playscene backup size mismatch.');if(await digest(bytes)!==entry.id)throw Error('Playscene backup checksum mismatch.');
+  if(keys.has(key??name.toLowerCase()))throw new BrowserRefusal('restore.check.playscenes.names');keys.add(key??name.toLowerCase());
+  if(bytes.length!==entry.size)throw new BrowserRefusal('restore.check.playscenes.size');if(await digest(bytes)!==entry.id)throw new BrowserRefusal('restore.check.playscenes.checksum');
   const stat=timestamps(entry);let reason=key===null?'name':null;
   if(!reason)try{playscene(bytes);}catch{reason=bytes.length>BROWSER_PLAYSCENE_MAX_BYTES?'size':'damaged';}
   if(!reason)try{readEditorPlayscene(bytes);}catch(error){reason=SKIPPED[error?.reason]??'damaged';}

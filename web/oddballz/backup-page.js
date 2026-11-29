@@ -35,6 +35,7 @@ import {createBrowserPlayerTransferPanel} from '../shared/browser-player-transfe
 import {createBrowserBackupReminder,createBackupReminderInterval} from '../shared/browser-backup-reminder.js';
 import {startBrowserBackupDownload} from '../shared/browser-back-up-now.js';
 import {readBrowserExportChoice,createBrowserExportChoiceSelect,browserGameFilesLines} from '../shared/browser-game-files.js';
+import {browserRefusalText} from '../shared/browser-refusal.js';
 import {ODDBALLZ_GALLERY_DATABASE,ODDBALLZ_PHOTO_DATABASE,oddballzDatabaseExists,readOddballzBackupRows,replaceOddballzBackupRows,oddballzSettingsBackupStore,oddballzRestoreNotice,oddballzPreferenceStorage,keepOddballzPreference,ODDBALLZ_BACKUP_REMINDER_STARTED_KEY} from './storage.js';
 import {openOddballzLocalFilesStore} from './local-files-runtime.js';
 // The running playpen, by document: {checkpoint(), finish()} (its saving: app.js bindOddballzCreatureProfiles) while
@@ -87,6 +88,8 @@ export function oddballzBackupStores({win,indexedDB=win?.indexedDB??null,onWarni
    try{await gallery.items();}catch(error){onWarning(error);}finally{gallery.close();}
   }};
 }
+// A failure is said in the page's words: a check the two games share is a refusal of the catalog
+// (../shared/browser-refusal.js browserRefusalText); this game's own sentences (backup.js) are said as written.
 // notice(text, kind, options): the page's notice over the game. onDialog(dialog): the page's window order.
 // reload(): loads the page again. download(file): starts a made file's download, answering whether it started. stores,
 // load, original (the files for the original Oddballz), core and preferences (the storage of the reminder's choices and
@@ -109,7 +112,7 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
    say(t('oddballz.backup.complete',{items:backup.oddballzBackupItems(result,i18n),leftOut:backup.oddballzBackupLeftOut(result,i18n)}),'status',{duration:6000});
    reminder.restart(); // a backup made by any way: the next reminder is counted from now
    return result;
-  }catch(reason){say(t('backup.failed',{message:reason.message}),'alert');globalThis.console?.error(reason);throw reason;}
+  }catch(reason){say(t('backup.failed',{message:browserRefusalText(reason,t)}),'alert');globalThis.console?.error(reason);throw reason;}
  }
  async function restore(file){
   let stopped=false;
@@ -123,7 +126,7 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
    reload();return result;
   }catch(reason){
    globalThis.console?.error(reason);
-   const said=t('oddballz.restore.failed',{message:reason.message});
+   const said=t('oddballz.restore.failed',{message:browserRefusalText(reason,t)});
    // The playpen no longer saves: the page starts again from what is stored, and says what happened.
    if(stopped){if(!oddballzRestoreNotice(win).leave(said))say(said,'alert');reload();return true;}
    say(said,'alert');throw reason;
@@ -141,7 +144,7 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
    const items=result.file?list([...(result.eggs?[t('oddballz.exportTarget.eggs',{count:result.eggs})]:[]),...(result.songs?[t('oddballz.count.song',{count:result.songs})]:[])]):null;
    say(items?t('oddballz.exportTarget.complete',{items}):t('oddballz.exportTarget.none'),'status',{duration:6000});
    return{file:result.file,said:items?t('oddballz.exportTarget.ready',{items}):t('oddballz.exportTarget.none'),notes,notesTitle:t('oddballz.exportTarget.leftTitle')};
-  }catch(reason){say(t('backup.failed',{message:reason.message}),'alert');globalThis.console?.error(reason);throw reason;}
+  }catch(reason){say(t('backup.failed',{message:browserRefusalText(reason,t)}),'alert');globalThis.console?.error(reason);throw reason;}
  }
  preferences??=oddballzPreferenceStorage(win);
  // Back Up's window: Petz 5's, with the choice of the game its download is made for and the note of Original.

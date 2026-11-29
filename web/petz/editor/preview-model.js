@@ -9,6 +9,7 @@ import { NATIVE_TEXTURE_REMAP, NATIVE_TEXTURE_BAND_REMAP } from "../native-textu
 import { NATIVE_BASE_BODY_AREAS } from "../native-lnz-ball-groups.js";
 import { NATIVE_HEAD_FLAGS } from "../native-base-ball-sizes.js";
 import { nativeDefinitionColor, nativeCircleColor } from "../color-state.js";
+import { PetEditorRefusal } from "./pet-editor-refusal.js";
 
 // Tools > Editor (port addition): the visual editor's preview of a pet's two definitions, assembled in the browser from
 // the game's own resources. The game hands over copies of what it loads its pets from (the breed's startup resource
@@ -24,9 +25,12 @@ import { nativeDefinitionColor, nativeCircleColor } from "../color-state.js";
 // holds the two assemblies equal. Only what the editor's renderer reads is made: the script-motion fields (default glue
 // ball; frame headings are left empty) and the native passes the editor does not turn on (head rotation, frame
 // composition, shading, actor tilt, depth order) are not, nor are the checks of their rows.
-// The errors are the server's sentences, thrown as they are (an editor shows them as its preview errors).
+// The errors are the server's sentences, each a refusal of the catalog (pet-editor-refusal.js:
+// petEditor.refusal.model.<code>) whose English message is that sentence; the editor's error line says it in the page's
+// words. A section's name, a texture's, a file's and the numbers are values; a word the sentence is made of (a life
+// stage, a body area, the kind of an index) has a sentence of its own.
 
-const fail = message => { throw new Error(message); };
+const fail = (code, values) => { throw new PetEditorRefusal(code, values); };
 const int32 = value => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
 // Python's int() of a whole float: -0 becomes 0.
 const whole = value => value + 0;
@@ -49,26 +53,27 @@ const HEAD_PIVOTS = Object.freeze({ cat: 24, dog: 52 });
 const inHead = category => NATIVE_HEAD_FLAGS[category] === 1;
 const inFeet = category => category >= 4 && category <= 7;
 
-// One of the pet's definitions, checked as the server's individual preview checks it.
+// One of the pet's definitions, checked as the server's individual preview checks it. label: its life stage, "adult"
+// or "juvenile".
 export function previewDefinition(text, label, species) {
   if (typeof text !== "string" || !text || text.length > MAX_DEFINITION || text.includes("\0")) {
-    fail(`Individual ${label} LNZ must contain 1 to ${MAX_DEFINITION} characters without NUL`);
+    fail(`model.${label}Length`, { max: MAX_DEFINITION });
   }
   let bytes;
-  try { bytes = encodeLnzText(text); } catch { fail(`Individual ${label} LNZ is not Windows-1252 text`); }
+  try { bytes = encodeLnzText(text); } catch { fail(`model.${label}Text`); }
   if (text.split(/\r\n|\r|\n/).some(line => line.split(";", 1)[0].trim().startsWith("#"))) {
-    fail("Individual preview requires resolved LNZ, without random variation blocks");
+    fail("model.variations");
   }
   const sections = lnzSections(bytes);
   if (rows(sections, "default linez file").length) {
-    fail("Individual preview requires complete embedded definitions, not file inheritance");
+    fail("model.inheritance");
   }
   const own = sections.get("species");
   if (!own || own.length !== 1 || own[0] !== (species === "cat" ? "1" : "2")) {
-    fail("Saved LNZ species does not match the selected resource breed");
+    fail("model.species");
   }
   if (rows(sections, "add ball").length + rows(sections, "ballz info").length > 512) {
-    fail("Individual preview supports at most 512 balls");
+    fail("model.balls");
   }
   return sections;
 }
@@ -78,16 +83,16 @@ export function previewTextureList(sections) {
   const definitions = rows(sections, "texture list").map(row => {
     const parts = row.split(/\s+/);
     if (parts.length !== 4 || parts[2] !== "256" || parts[3] !== "256" || parts[1].length > 3) {
-      fail("Saved texture preview requires four fields with native 256/256 tiling defaults");
+      fail("model.textureFields");
     }
     const match = /^(\S+\.bmp)\s+(-?\d+)$/i.exec(`${parts[0]} ${parts[1]}`);
-    if (!match) fail(`Unsupported Texture List row: ${parts[0]} ${parts[1]}`);
+    if (!match) fail("model.textureRow", { row: `${parts[0]} ${parts[1]}` });
     const file = match[1].slice(Math.max(match[1].lastIndexOf("\\"), match[1].lastIndexOf("/")) + 1);
     const mode = Number(match[2]);
-    if (mode < 0 || mode >= 150 || (mode >= 2 && mode < 10)) fail(`Unsupported texture remap mode: ${mode}`);
+    if (mode < 0 || mode >= 150 || (mode >= 2 && mode < 10)) fail("model.remapMode", { mode });
     return { name: file.slice(0, -4).toUpperCase(), mode };
   });
-  if (definitions.length > 256) fail("Saved texture list exceeds 256 entries");
+  if (definitions.length > 256) fail("model.textureCount");
   return definitions;
 }
 
@@ -96,7 +101,7 @@ function drawSmallBalls(sections) {
   if (!list.length) return true;
   const values = numbers(list[0]);
   if (list.length !== 1 || values.length !== 1 || !int32(values[0])) {
-    fail("Invalid [Draw Small Balls]: expected one signed 32-bit integer");
+    fail("model.drawSmallBalls");
   }
   return values[0] !== 0;
 }
@@ -108,7 +113,7 @@ function extensionSpecs(sections) {
     if (!list.length) { result[name] = 0; continue; }
     const values = numbers(list[0]);
     if (list.length !== 1 || values.length !== 1 || !int32(values[0])) {
-      fail(`Invalid [${title(name)} Extension]: expected one signed 32-bit integer`);
+      fail("model.extension", { section: `${title(name)} Extension` });
     }
     result[name] = whole(values[0]);
   }
@@ -118,40 +123,40 @@ function extensionSpecs(sections) {
 function legExtensionSpecs(sections) {
   const list = rows(sections, "leg extension");
   if (!list.length) return { front: 0, hind: 0 };
-  if (list.length !== 2) fail("Leg Extension requires front and hind offsets on two lines");
+  if (list.length !== 2) fail("model.legLines");
   const result = {};
   ["front", "hind"].forEach((name, index) => {
     const values = numbers(list[index]);
-    if (values.length !== 1 || !int32(values[0])) fail("Invalid [Leg Extension]: expected signed 32-bit integer offsets");
+    if (values.length !== 1 || !int32(values[0])) fail("model.legValues");
     result[name] = whole(values[0]);
   });
   return result;
 }
 
 function thinFatSpecs(sections, ballCount) {
-  if (!Number.isInteger(ballCount) || ballCount < 1 || ballCount > 512) fail("Thin/Fat requires 1 to 512 base and added balls");
+  if (!Number.isInteger(ballCount) || ballCount < 1 || ballCount > 512) fail("model.thinFatBalls");
   const list = rows(sections, "thin/fat");
-  if (list.length > 512) fail("Thin/Fat preview supports at most 512 rows");
+  if (list.length > 512) fail("model.thinFatRows");
   return list.map(row => {
     const values = numbers(row);
-    if (values.length !== 3 || !values.every(int32)) fail("Invalid [Thin/Fat]: expected ball index and two signed 32-bit offsets");
+    if (values.length !== 3 || !values.every(int32)) fail("model.thinFatRow");
     const [ball, thin, fat] = values.map(whole);
-    if (ball < 0 || ball >= ballCount) fail("Thin/Fat ball index is outside the base and added balls");
+    if (ball < 0 || ball >= ballCount) fail("model.thinFatBall");
     return { ball, thin, fat };
   });
 }
 
 function sizeOverrideSpecs(sections, ballCount) {
   if (!Number.isInteger(ballCount) || ballCount < 1 || ballCount > 512) {
-    fail("Ball Size Override requires 1 to 512 base and added balls");
+    fail("model.overrideBalls");
   }
   const list = rows(sections, "ball size override");
-  if (list.length > 512) fail("Ball Size Override preview supports at most 512 rows");
+  if (list.length > 512) fail("model.overrideRows");
   return list.map(row => {
     const values = numbers(row);
-    if (values.length !== 2 || !values.every(int32)) fail("Invalid [Ball Size Override]: expected ball index and signed 32-bit size");
+    if (values.length !== 2 || !values.every(int32)) fail("model.overrideRow");
     const [ball, size] = values.map(whole);
-    if (ball < 0 || ball >= ballCount) fail("Ball Size Override index is outside the base and added balls");
+    if (ball < 0 || ball >= ballCount) fail("model.overrideBall");
     return { ball, size };
   });
 }
@@ -159,12 +164,12 @@ function sizeOverrideSpecs(sections, ballCount) {
 function defaultScaleSpecs(sections) {
   const list = rows(sections, "default scales");
   if (!list.length) return { points: 100, balls: 130 };
-  if (list.length !== 2) fail("Default Scales requires point and ball factors on two lines");
+  if (list.length !== 2) fail("model.scaleLines");
   const result = {};
   ["points", "balls"].forEach((name, index) => {
     const values = numbers(list[index]);
     if (!/^\s*[+-]?[0-9]+(?:\s|$)/.test(list[index]) || values.length !== 1 || !int32(values[0])) {
-      fail("Invalid [Default Scales]: expected signed 32-bit integer factors");
+      fail("model.scaleValues");
     }
     result[name] = whole(values[0]);
   });
@@ -176,7 +181,7 @@ function earExtensionSpecs(sections) {
   if (!list.length) return { percent: 100 };
   const values = numbers(list[0]);
   if (list.length !== 1 || values.length !== 1 || !int32(values[0])) {
-    fail("Invalid [Ear Extension]: expected one signed 32-bit integer");
+    fail("model.earExtension");
   }
   return { percent: whole(values[0]) };
 }
@@ -184,14 +189,14 @@ function earExtensionSpecs(sections) {
 function whiskerSpecs(sections, count) {
   const list = rows(sections, "whiskers");
   if (!Number.isInteger(count) || count < 1 || count > 512 || list.length > 16) {
-    fail("Whiskers require 1 to 512 balls and at most 16 connections");
+    fail("model.whiskers");
   }
   const result = [];
   for (const line of list) {
     const row = numbers(line);
-    if (![2, 3].includes(row.length) || !row.every(int32)) fail("Invalid [Whiskers] row: expected two or three signed integers");
+    if (![2, 3].includes(row.length) || !row.every(int32)) fail("model.whiskerRow");
     const [start, end] = row.map(whole);
-    if (start < 0 || start >= count || end < 0 || end >= count) fail("Whisker endpoint is outside the breed geometry");
+    if (start < 0 || start >= count || end < 0 || end >= count) fail("model.whiskerEnd");
     if (start === end) break;
     result.push({ start, end });
   }
@@ -201,17 +206,17 @@ function whiskerSpecs(sections, count) {
 function moveSpecs(sections, count) {
   const list = rows(sections, "move");
   if (!Number.isInteger(count) || count < 1 || count > 256 || list.length > 512) {
-    fail("Move requires 1 to 256 base balls and at most 512 rules");
+    fail("model.moves");
   }
   return list.map(line => {
     const row = numbers(line).map(whole);
-    if (![4, 5].includes(row.length) || !row.every(Number.isInteger)) fail("Invalid [Move] row: expected four or five integers");
+    if (![4, 5].includes(row.length) || !row.every(Number.isInteger)) fail("model.moveRow");
     const target = row[0], reference = row.length === 5 ? row[4] : target;
     if (target < 0 || target >= count || reference < 0 || reference >= count) {
-      fail("Move target and reference must be base skeleton balls");
+      fail("model.moveBalls");
     }
     const offset = row.slice(1, 4);
-    if (offset.some(value => value < -32768 || value > 32767)) fail("Move preview supports signed 16-bit local offsets");
+    if (offset.some(value => value < -32768 || value > 32767)) fail("model.moveOffset");
     return { target, reference, offset };
   });
 }
@@ -219,35 +224,35 @@ function moveSpecs(sections, count) {
 function projectBallSpecs(sections, count) {
   const list = rows(sections, "project ball");
   if (!Number.isInteger(count) || count < 1 || count > 512 || list.length > 512) {
-    fail("Project Ball requires 1 to 512 balls and at most 512 rules");
+    fail("model.projections");
   }
   return list.map(line => {
     const row = numbers(line).map(whole);
-    if (row.length !== 3 || !row.every(Number.isInteger)) fail("Invalid [Project Ball] row: expected three integers");
+    if (row.length !== 3 || !row.every(Number.isInteger)) fail("model.projectRow");
     const [anchor, target, percent] = row;
-    if (anchor < 0 || anchor >= count || target < 0 || target >= count) fail("Project Ball endpoint is outside the breed geometry");
-    if (!int32(percent)) fail("Project Ball percentage must fit a signed 32-bit integer");
+    if (anchor < 0 || anchor >= count || target < 0 || target >= count) fail("model.projectEnd");
+    if (!int32(percent)) fail("model.projectPercent");
     return { anchor, target, percent };
   });
 }
 
 function addedAnatomySpecs(sections, baseCount) {
-  if (!Number.isInteger(baseCount) || baseCount < 1 || baseCount > 256) fail("Age added balls require 1 to 256 base balls");
+  if (!Number.isInteger(baseCount) || baseCount < 1 || baseCount > 256) fail("model.addedBase");
   const list = rows(sections, "add ball");
-  if (list.length + baseCount > 512) fail("Age added balls support at most 512 total balls");
+  if (list.length + baseCount > 512) fail("model.addedTotal");
   const result = [];
   list.forEach((line, index) => {
     const row = numbers(line);
-    if (row.length < 13 || row.length > 15 || !row.every(int32)) fail("Age [Add Ball] requires 13 to 15 signed integers");
+    if (row.length < 13 || row.length > 15 || !row.every(int32)) fail("model.addedRow");
     let parent = whole(row[0]), offset = row.slice(1, 4).map(whole);
-    if (parent < 0 || parent >= baseCount + index) fail("Age added-ball parent must be a base ball or an earlier added ball");
+    if (parent < 0 || parent >= baseCount + index) fail("model.addedParent");
     if (parent >= baseCount) {
       const previous = result[parent - baseCount];
       parent = previous.parent;
       offset = offset.map((value, axis) => (value + previous.offset[axis]) | 0);
     }
     if (offset.some(value => value < -32768 || value > 32767)) {
-      fail("Age added-ball preview supports signed 16-bit flattened offsets");
+      fail("model.addedOffset");
     }
     result.push({ parent, offset, fuzz: whole(row[7]), sizeValue: whole(row[10]) });
   });
@@ -261,29 +266,29 @@ function addedAnatomySpecs(sections, baseCount) {
 // definition's own group rows from LNZ version 2 and its whisker ends), BHD sizes and the breed's size offsets.
 function enlargementSpecs(sections, species, sizes, area) {
   const areas = NATIVE_BASE_BODY_AREAS[species];
-  if (!areas || sizes.length !== 67) fail(`${title(area)} preview requires a stock 67-ball cat or dog skeleton`);
+  if (!areas || sizes.length !== 67) fail(`model.${area}Skeleton`);
   const integers = (line, count, label) => {
     const values = numbers(line);
-    if (values.length !== count || !values.every(int32)) fail(`Invalid [${label}]: expected ${count} signed 32-bit integers`);
+    if (values.length !== count || !values.every(int32)) fail("model.integers", { section: label, count });
     return values.map(whole);
   };
   const label = `${title(area)} Enlargement`, list = rows(sections, `${area} enlargement`);
-  if (list.length && list.length !== 2) fail(`${label} requires percentage and balance on two lines`);
+  if (list.length && list.length !== 2) fail("model.enlargementLines", { section: label });
   const [percent, balance] = list.length ? list.map(row => integers(row, 1, label)[0]) : [100, 0];
   const included = area === "head" ? inHead : inFeet;
   const bodyAreas = [...areas];
   const members = new Set(bodyAreas.flatMap((category, ball) => included(category) ? [ball] : []));
   const versions = rows(sections, "lnz version");
-  if (versions.length > 1) fail("Invalid [LNZ Version]");
+  if (versions.length > 1) fail("model.version");
   const version = versions.length ? integers(versions[0], 1, "LNZ Version")[0] : 1;
   if (version > 1) {
     BODY_GROUPS.forEach((name, index) => {
       if (name === null) return;
       const category = index + 1, list = rows(sections, name);
-      if (list.length > 512) fail("Body-area preview supports at most 512 entries per group");
+      if (list.length > 512) fail("model.groupEntries");
       for (const row of list) {
         const ball = integers(row, 1, name)[0];
-        if (ball < 0 || ball >= 512) fail(`Invalid [${name}] ball index`);
+        if (ball < 0 || ball >= 512) fail("model.groupBall", { section: name });
         if (ball < sizes.length) {
           bodyAreas[ball] = category;
           if (included(category)) members.add(ball);
@@ -301,12 +306,12 @@ function enlargementSpecs(sections, species, sizes, area) {
   }
   const offsets = rows(sections, "ballz info").map(row => {
     const values = numbers(row);
-    if (values.length < 6) fail(`${title(area)} preview requires Ballz Info size offsets`);
-    if (!int32(values[5])) fail("Invalid [Ballz Info size]: expected 1 signed 32-bit integers");
+    if (values.length < 6) fail(`model.${area}Offsets`);
+    if (!int32(values[5])) fail("model.sizeValue");
     return whole(values[5]);
   });
   if (offsets.length !== sizes.length || sizes.some(size => !Number.isInteger(size) || size < -32768 || size > 32767)) {
-    fail(`${title(area)} preview requires matching BHD sizes and breed offsets`);
+    fail(`model.${area}Sizes`);
   }
   for (const row of sizeOverrideSpecs(sections, sizes.length + rows(sections, "add ball").length)) {
     if (row.ball < sizes.length) offsets[row.ball] = row.size;
@@ -319,25 +324,25 @@ function enlargementSpecs(sections, species, sizes, area) {
 // [256 eyelid color] (master, then the definition), each drawn colour through the circle's draw-time aliases.
 function eyeSpecs(master, sections, balls, colors) {
   const list = sections.has("eyes") ? sections.get("eyes") : rows(master, "eyes");
-  if (list.length !== 2) fail("Eye preview requires two [Eyes] rows");
+  if (list.length !== 2) fail("model.eyeRows");
   const pairs = list.map(numbers);
   if (pairs.some(pair => pair.length !== 2 || pair.some(value => !Number.isInteger(value) || value < 0 || value >= balls.length))) {
-    fail("Eye preview requires valid base eye and iris indices");
+    fail("model.eyeIndices");
   }
   const ids = pairs.flat().map(whole);
-  if (new Set(ids).size !== 4) fail("Eye preview requires four distinct eye and iris balls");
+  if (new Set(ids).size !== 4) fail("model.eyeBalls");
   let color = 244, material = 0;
   for (const source of [master, sections]) {
     const lid = rows(source, "256 eyelid color");
     if (!lid.length) continue;
     const values = numbers(lid[0]);
-    if (lid.length !== 1 || values.length < 1 || values.length > 2 || !values.every(int32)) fail("Invalid [256 eyelid color] row");
+    if (lid.length !== 1 || values.length < 1 || values.length > 2 || !values.every(int32)) fail("model.lidRow");
     color = nativeDefinitionColor(whole(values[0]));
     if (values.length === 2) material = whole(values[1]);
   }
   const drawn = index => {
     const entry = nativeCircleColor(index);
-    if (!Number.isInteger(entry) || entry < 0 || entry >= colors.length) fail("Eye color is outside the breed palette");
+    if (!Number.isInteger(entry) || entry < 0 || entry >= colors.length) fail("model.eyeColor");
     return colors[entry];
   };
   const side = (ball, iris) => ({ ball, iris, color: drawn(balls[ball].colorIndex), irisColor: drawn(balls[iris].colorIndex) });
@@ -347,28 +352,28 @@ function eyeSpecs(master, sections, balls, colors) {
 
 function paintballSpecs(sections, ballCount, colors) {
   const list = rows(sections, "paint ballz");
-  if (list.length > 512) fail("Paint Ballz exceeds the 512-marking preview limit");
+  if (list.length > 512) fail("model.paintCount");
   const textures = rows(sections, "texture list").length;
   const paintColor = value => {
     if (value === -1) return null;
     const resolved = nativeDefinitionColor(value);
-    if (value < 0 || value > 255 || resolved < 0 || resolved >= colors.length) fail("Paint Ballz color exceeds the breed palette");
+    if (value < 0 || value > 255 || resolved < 0 || resolved >= colors.length) fail("model.paintColor");
     return colors[resolved];
   };
   return list.map(line => {
     const row = numbers(line);
-    if (![11, 12].includes(row.length) || !row.every(Number.isFinite)) fail("Paint Ballz requires 11 or 12 finite values per marking");
+    if (![11, 12].includes(row.length) || !row.every(Number.isFinite)) fail("model.paintValues");
     if (row.some((value, index) => (index < 2 || index >= 5) && !int32(value))) {
-      fail("Paint Ballz indices, size, materials and projection flag must be signed 32-bit integers");
+      fail("model.paintIntegers");
     }
     const ball = whole(row[0]), percent = whole(row[1]);
     if (ball < 0 || ball >= ballCount || percent < 0 || percent > 100) {
-      fail("Paint Ballz requires an existing parent and size from 0 through 100 percent");
+      fail("model.paintParent");
     }
     const length = Math.hypot(row[2], row[3], row[4]);
-    if (length === 0 || !Number.isFinite(length)) fail("Paint Ballz direction must have a finite nonzero length");
+    if (length === 0 || !Number.isFinite(length)) fail("model.paintDirection");
     const [fill, edge, fuzz, outline, group, texture] = row.slice(5, 11).map(whole);
-    if (fill < 0 || texture < -1 || texture >= textures) fail("Paint Ballz requires a palette fill and a valid texture index or -1");
+    if (fill < 0 || texture < -1 || texture >= textures) fail("model.paintFill");
     const color = paintColor(fill), outlineColor = paintColor(edge);
     return { ball, sizePercent: percent, direction: row.slice(2, 5), colorIndex: fill, color,
       outlineColorIndex: edge, outlineColor: [-1, -3, -4].includes(outline) ? null : outlineColor,
@@ -381,21 +386,22 @@ function paintballSpecs(sections, ballCount, colors) {
 function breedGeometry(sections, sizes, frames, colors) {
   const rowValues = (section, line, minimum) => {
     const row = numbers(line);
-    if (row.length < minimum || !row.every(Number.isFinite)) fail(`Invalid [${section}] row: expected at least ${minimum} finite values`);
+    if (row.length < minimum || !row.every(Number.isFinite)) fail("model.rowValues", { section, minimum });
     return row;
   };
-  const index = (value, count, label) => {
-    if (!Number.isInteger(value) || value < 0 || value >= count) fail(`Invalid ${label} index ${value} (count ${count})`);
+  // field: the kind of index, petEditor.refusal.model.index.<field>.
+  const index = (value, count, field) => {
+    if (!Number.isInteger(value) || value < 0 || value >= count) fail(`model.index.${field}`, { value, count });
     return whole(value);
   };
   const color = (value, allowNone = false) => {
     if (allowNone && value === -1) return null;
     const resolved = nativeDefinitionColor(index(value, 256, "palette"));
-    if (resolved >= colors.length) fail("LNZ color exceeds the breed palette");
+    if (resolved >= colors.length) fail("model.lnzColor");
     return colors[resolved];
   };
   const base = rows(sections, "ballz info").map(line => rowValues("Ballz Info", line, 8));
-  if (base.length !== sizes.length) fail("Ballz Info count does not match the species skeleton");
+  if (base.length !== sizes.length) fail("model.ballzCount");
   const balls = base.map((row, ball) => ({
     radius: Math.max(0, (sizes[ball] + row[5]) / 2),
     color: color(row[0]), colorIndex: nativeDefinitionColor(Math.trunc(row[0])), outlineColor: color(row[1], true),
@@ -403,10 +409,10 @@ function breedGeometry(sections, sizes, frames, colors) {
   }));
   for (const line of rows(sections, "add ball")) {
     const row = rowValues("Add Ball", line, 13);
-    const parent = index(row[0], balls.length, "addball parent");
-    const reference = row.length >= 15 && row[14] !== -1 ? index(row[14], sizes.length, "size reference") : null;
+    const parent = index(row[0], balls.length, "addballParent");
+    const reference = row.length >= 15 && row[14] !== -1 ? index(row[14], sizes.length, "sizeReference") : null;
     const diameter = row[10] + (reference !== null ? balls[reference].radius * 2 : 0);
-    if (diameter < 0 && reference === null && row[10] !== -1) fail("Negative addball diameter without a valid size reference");
+    if (diameter < 0 && reference === null && row[10] !== -1) fail("model.addedDiameter");
     balls.push({
       radius: Math.max(0, diameter / 2), sizeValue: row[10],
       color: color(row[4]), colorIndex: nativeDefinitionColor(Math.trunc(row[4])),
@@ -417,29 +423,29 @@ function breedGeometry(sections, sizes, frames, colors) {
     });
   }
   for (const line of rows(sections, "omissions")) {
-    const ball = balls[index(rowValues("Omissions", line, 1)[0], balls.length, "omitted ball")];
+    const ball = balls[index(rowValues("Omissions", line, 1)[0], balls.length, "omittedBall")];
     ball.visible = false;
     ball.omitted = true;
   }
-  if (!balls.some(ball => ball.visible && ball.radius > 0)) fail("Breed has no visible geometry");
+  if (!balls.some(ball => ball.visible && ball.radius > 0)) fail("model.visible");
   const points = frames.map(frame => frame.map(point => [...point]));
-  if (!points.length || points.some(frame => frame.length !== sizes.length)) fail("Animation frame does not match the species skeleton");
+  if (!points.length || points.some(frame => frame.length !== sizes.length)) fail("model.frame");
   for (const line of rows(sections, "move")) {
-    const row = rowValues("Move", line, 4), ball = index(row[0], sizes.length, "moved base ball");
+    const row = rowValues("Move", line, 4), ball = index(row[0], sizes.length, "movedBall");
     for (const frame of points) for (let axis = 0; axis < 3; axis++) frame[ball][axis] += row[axis + 1];
   }
   const before = sections.has("draw linez before ballz") ? sections.get("draw linez before ballz") : ["1"];
   const beforeValues = before.length === 1 ? numbers(before[0]) : [];
-  if (beforeValues.length !== 1 || !int32(beforeValues[0])) fail("Invalid [Draw Linez Before Ballz]: expected one signed 32-bit integer");
+  if (beforeValues.length !== 1 || !int32(beforeValues[0])) fail("model.drawLinezBefore");
   const defaultDrawAfter = beforeValues[0] === 0;
   const lines = rows(sections, "linez").map(line => {
     const row = rowValues("Linez", line, 8);
-    const start = index(row[0], balls.length, "line start"), end = index(row[1], balls.length, "line end");
-    if (Math.min(row[6], row[7]) < 0) fail("Line thickness percentages cannot be negative");
+    const start = index(row[0], balls.length, "lineStart"), end = index(row[1], balls.length, "lineEnd");
+    if (Math.min(row[6], row[7]) < 0) fail("model.lineThickness");
     const textureBall = row[3] === -1 ? start : row[3] === -2 ? end : null;
     let drawAfter = defaultDrawAfter;
     if (row.length > 9) {
-      if (!int32(row[9])) fail("Line draw-after override must be a signed 32-bit integer");
+      if (!int32(row[9])) fail("model.lineDrawAfter");
       if (row[9] !== -1) drawAfter = row[9] !== 0;
     }
     return {
@@ -470,11 +476,11 @@ function anatomyParameters(sections, species, sizes, ballCount, added) {
 export function assemblePreviewModel({ species, file, adult, juvenile, master, directory, group, animation, palette }) {
   const animations = directory.groups;
   if (!Number.isInteger(animation) || animation < 0 || animation >= animations.length) {
-    fail(`Animation must be between 0 and ${animations.length - 1}`);
+    fail("model.animation", { last: animations.length - 1 });
   }
   const sizes = directory.sizes;
   const frames = animations[animation].map(offset => decodeRawBallFrame(group, offset, sizes.length).points);
-  if (!frames.length) fail("Animation has no frames");
+  if (!frames.length) fail("model.frames");
   const geometry = breedGeometry(adult, sizes, frames, palette);
   const count = geometry.baseBallCount, first = animation === 0 ? 0 : directory.groupEnds[animation - 1];
   const head = enlargementSpecs(adult, species, sizes, "head");
@@ -532,34 +538,34 @@ export function previewTextureRequests(model, textureCount) {
   const add = (index, color) => requests.set(`${index}:${color}`, [index, color]);
   for (const ball of balls) {
     const index = ball.texture;
-    if (!Number.isInteger(index) || index < -1 || index >= textureCount) fail("Individual ball texture index is outside its saved Texture List");
+    if (!Number.isInteger(index) || index < -1 || index >= textureCount) fail("model.ballTexture");
     if (ball.visible && !ball.whiskerTip && index >= 0 && ball.colorIndex >= 10 && ball.colorIndex < 150) add(index, ball.colorIndex);
   }
   for (const line of [...model.lines, ...model.attachments.lines]) {
     const owner = line.textureBall;
     if (owner === null || owner === undefined) continue;
     if ((owner !== line.start && owner !== line.end) || owner < 0 || owner >= balls.length) {
-      fail("Individual inherited line texture must reference an endpoint");
+      fail("model.lineTexture");
     }
     const ball = balls[owner], color = line.textureColorIndex ?? ball.colorIndex;
     if (balls[line.start].visible && balls[line.end].visible && ball.texture >= 0 && color >= 10 && color < 150) add(ball.texture, color);
   }
   for (const mark of [...model.paintballs, ...model.attachments.paintballs]) {
-    if (!Number.isInteger(mark.ball) || mark.ball < 0 || mark.ball >= balls.length) fail("Individual paintball parent is outside its ball inventory");
+    if (!Number.isInteger(mark.ball) || mark.ball < 0 || mark.ball >= balls.length) fail("model.paintBall");
     if (!Number.isInteger(mark.texture) || mark.texture < -1 || mark.texture >= textureCount) {
-      fail("Individual paintball texture index is outside its saved Texture List");
+      fail("model.paintTexture");
     }
     const ball = balls[mark.ball];
     if (ball.visible && !ball.whiskerTip && mark.texture >= 0 && mark.colorIndex >= 10 && mark.colorIndex < 150) add(mark.texture, mark.colorIndex);
   }
-  if (requests.size > 64) fail("Individual preview exceeds the 64-texture limit");
+  if (requests.size > 64) fail("model.textureLimit");
   return [...requests.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
 // A bitmap resource's header: a .bmp file (BM) or a packed DIB.
 function bitmapLayout(bytes) {
   const file = bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d, base = file ? 14 : 0;
-  if (bytes.length < base + 40) fail("Texture requires a bounded, uncompressed 8-bit Windows bitmap");
+  if (bytes.length < base + 40) fail("model.bitmap");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return { file, base, view, header: view.getUint32(base, true), width: view.getInt32(base + 4, true),
     height: view.getInt32(base + 8, true), planes: view.getUint16(base + 12, true), bits: view.getUint16(base + 14, true),
@@ -568,8 +574,8 @@ function bitmapLayout(bytes) {
 
 function bitmapColors(layout) {
   const count = layout.used || 256, start = layout.base + 40;
-  if (count > 256) fail("Invalid bitmap palette count");
-  if (start + count * 4 > layout.view.byteLength) fail("Truncated bitmap palette");
+  if (count > 256) fail("model.paletteCount");
+  if (start + count * 4 > layout.view.byteLength) fail("model.paletteTruncated");
   const hex = at => layout.view.getUint8(at).toString(16).padStart(2, "0");
   return Array.from({ length: count }, (_, index) => {
     const at = start + index * 4;
@@ -582,19 +588,19 @@ export function indexedBitmap(bytes) {
   const layout = bitmapLayout(bytes), { width, height, view } = layout;
   if (layout.planes !== 1 || layout.bits !== 8 || layout.compression !== 0 || width <= 0 || height === 0 ||
       width * Math.abs(height) > 1024 * 1024 || layout.header !== 40) {
-    fail("Texture requires a bounded, uncompressed 8-bit Windows bitmap");
+    fail("model.bitmap");
   }
   const colors = bitmapColors(layout), rowCount = Math.abs(height), stride = (width + 3) & ~3;
   const start = layout.file ? view.getUint32(10, true) : 40 + colors.length * 4;
   if (start < layout.base + 40 + colors.length * 4 || start + stride * rowCount > bytes.length) {
-    fail("Texture bitmap pixels are truncated or overlap the palette");
+    fail("model.pixels");
   }
   const indices = new Uint8Array(width * rowCount);
   for (let y = 0; y < rowCount; y++) {
     const at = start + (height > 0 ? rowCount - 1 - y : y) * stride;
     indices.set(bytes.subarray(at, at + width), y * width);
   }
-  if (indices.some(value => value >= colors.length)) fail("Texture pixel index exceeds its palette");
+  if (indices.some(value => value >= colors.length)) fail("model.pixelIndex");
   return { width, height: rowCount, indices, colors };
 }
 
@@ -604,10 +610,10 @@ export function breedPalette(moduleBytes, file) {
     if (resource.type !== "BMP") continue;
     const bytes = moduleBytes.subarray(resource.offset, resource.offset + resource.size), layout = bitmapLayout(bytes);
     if (layout.bits !== 8) continue;
-    if (layout.header !== 40) fail("Breed palette requires an 8-bit Windows bitmap");
+    if (layout.header !== 40) fail("model.breedBitmap");
     return bitmapColors(layout);
   }
-  return fail(`No supported breed palette in ${file}`);
+  return fail("model.breedPalette", { file });
 }
 
 // textures.py remap_pixels for every ball colour 10 to 149 (140 rows of 256 entries), with the original's two shade
@@ -642,12 +648,12 @@ export function previewTextureSources(requests, definitions, bitmaps) {
     if (sources.has(index)) continue;
     const { name, mode } = definitions[index];
     const found = (bitmaps.get(name) ?? []).filter(bytes => bytes instanceof Uint8Array);
-    if (!found.length) fail(`Texture ${name} has no matching local BMP resource`);
+    if (!found.length) fail("model.textureMissing", { name });
     if (found.some(bytes => bytes.length !== found[0].length || bytes.some((value, at) => value !== found[0][at]))) {
-      fail(`Texture ${name} has ambiguous resource overrides`);
+      fail("model.textureAmbiguous", { name });
     }
     const { width, height, indices } = indexedBitmap(found[0]);
-    if (width > 256 || height > 256) fail("Individual texture dimensions exceed the native tile");
+    if (width > 256 || height > 256) fail("model.textureSize");
     if (!remaps.has(mode)) remaps.set(mode, textureRemaps(mode));
     sources.set(index, { width, height, indices, remaps: remaps.get(mode) });
   }
@@ -664,14 +670,14 @@ export function createPreviewModels(source) {
   async function read(breed, request, signal) {
     const answer = await source({ breed: breed.id, ...request });
     signal?.throwIfAborted();
-    if (answer?.refused) fail(`The game holds no resources for the breed ${breed.name}.`);
-    if (!answer?.ready || !Array.isArray(answer.resources)) fail("The game did not answer the preview's resource request.");
+    if (answer?.refused) fail("model.noResources", { breed: breed.name });
+    if (!answer?.ready || !Array.isArray(answer.resources)) fail("model.noAnswer");
     return answer;
   }
   async function load({ breed, adult, juvenile, animation, signal }) {
     signal?.throwIfAborted();
     const species = breed?.species;
-    if (species !== "cat" && species !== "dog") fail("Choose a cat or dog breed for the preview.");
+    if (species !== "cat" && species !== "dog") fail("model.breedSpecies");
     const definitions = { adult: previewDefinition(adult, "adult", species), juvenile: previewDefinition(juvenile, "juvenile", species) };
     const textures = previewTextureList(definitions.adult), names = [...new Set(textures.map(texture => texture.name))];
     const kind = species.toUpperCase();
@@ -682,15 +688,15 @@ export function createPreviewModels(source) {
     const found = new Map(answer.resources.map(row => [`${row.type}:${row.name}`, row.bytes]));
     const file = breed.container.slice(breed.container.lastIndexOf("/") + 1);
     if (!palettes.has(breed.id)) {
-      if (!(answer.module instanceof Uint8Array)) fail("The game did not give the breed module for the preview.");
+      if (!(answer.module instanceof Uint8Array)) fail("model.noModule");
       palettes.set(breed.id, breedPalette(answer.module, file));
     }
     const palette = palettes.get(breed.id);
     // The skeleton, animations and master definition are the species library's (the second module).
-    const library = (type, name) => found.get(`${type}:${name}`)?.[1] ?? fail(`The game holds no ${type} resource ${name}.`);
+    const library = (type, name) => found.get(`${type}:${name}`)?.[1] ?? fail("model.noResource", { type, name });
     const directoryBytes = library("BHD", kind), directory = decodeRawFrameDirectory(directoryBytes);
     if (!Number.isInteger(animation) || animation < 0 || animation >= directory.groups.length) {
-      fail(`Animation must be between 0 and ${directory.groups.length - 1}`);
+      fail("model.animation", { last: directory.groups.length - 1 });
     }
     const group = library("BDT", `${kind}${animation}`), master = lnzSections(library("LNZ", `${kind}MASTER`));
     const compact = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette });

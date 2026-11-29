@@ -21,6 +21,7 @@
 // sound (ADPCM) stays as its bytes, marked plain once it was tried; one stored before is tried after a start.
 import {canEncodeStorageName,nativeStorageName as nativeName,browserStorageName as browserName} from '../shared/browser-storage-filename.js';
 import {browserSoundFile,browserSoundKept,browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,createBrowserPictureFiles,createBrowserPictureConversion,restoreBrowserPictureFiles} from '../shared/browser-picture-keep.js';
+import {BrowserRefusal} from '../shared/browser-refusal.js';
 export const BROWSER_UPLOAD_DATABASE='petz-native.uploads.v1';
 export const BROWSER_UPLOAD_FOLDERS=Object.freeze({'Uploads':'C:\\Uploads','Playscene Editor':'C:\\Petz\\Resource\\Playscene Editor'});
 export const BROWSER_UPLOAD_MAX_BYTES=64*1024*1024;
@@ -30,9 +31,9 @@ const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('
 function folderName(folder){if(!Object.hasOwn(BROWSER_UPLOAD_FOLDERS,folder))throw Error('Upload storage requires the Uploads or Playscene Editor folder.');return folder;}
 function filename(name){if(typeof name!=='string'||!name||name.length>240||/[\x00-\x1f\\/:*?"<>|]/.test(name)||name.trim()!==name||!canEncodeStorageName(name))throw Error('Upload storage requires a bounded ANSI filename.');return name.toLowerCase();}
 const keyOf=(folder,name)=>folderName(folder)+'\\'+filename(name);
-function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Upload storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
+function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw new BrowserRefusal('store.uploads.times');return{mtime:stat.mtime,ctime:stat.ctime};}
 // The Add Sound Files panel keeps only files CWave::QuickCheckValid 43c180 accepts (RIFF....WAVE).
-function contents(folder,bytes){if(!(bytes instanceof Uint8Array)||bytes.length>BROWSER_UPLOAD_MAX_BYTES)throw Error('Upload storage requires a file of at most 64 MiB.');if(folder==='Playscene Editor'&&!(bytes.length>=12&&String.fromCharCode(...bytes.subarray(0,4))==='RIFF'&&String.fromCharCode(...bytes.subarray(8,12))==='WAVE'))throw Error('Upload storage keeps only RIFF/WAVE files in the Playscene Editor folder.');}
+function contents(folder,bytes){if(!(bytes instanceof Uint8Array)||bytes.length>BROWSER_UPLOAD_MAX_BYTES)throw new BrowserRefusal('store.uploads.size');if(folder==='Playscene Editor'&&!(bytes.length>=12&&String.fromCharCode(...bytes.subarray(0,4))==='RIFF'&&String.fromCharCode(...bytes.subarray(8,12))==='WAVE'))throw new BrowserRefusal('store.uploads.wave');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||keyOf(row.folder,row.name)!==row.key||!hash(row.id))throw Error('Invalid upload storage record.');return{ordinal:row.ordinal,key:row.key,folder:row.folder,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_UPLOAD_FOLDERS[row.folder]+'\\'+nativeName(row.name)};}
 // A picture: a BMP, PNG or GIF file (by its signature).
 const picture=(folder,bytes)=>folder==='Uploads'&&[[0x42,0x4d],[0x89,0x50,0x4e,0x47],[0x47,0x49,0x46,0x38]].some(sign=>sign.every((x,i)=>bytes?.[i]===x)),waits=row=>row?.bytes instanceof Uint8Array&&(picture(row.folder,row.bytes)||browserSoundFile(row.bytes)&&row.plain!==true);
@@ -43,15 +44,16 @@ const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isAr
 // A backup names each file by its folder: Uploads\<name> (C:\Uploads) or Resource\Playscene Editor\<name> (below
 // C:\Petz); one name component only, so no entry can leave its folder.
 export const browserUploadBackupPath=(folder,name)=>BACKUP_PREFIX[folderName(folder)]+name;
-function backupName(path){for(const [folder,prefix]of Object.entries(BACKUP_PREFIX))if(typeof path==='string'&&path.startsWith(prefix)){const name=path.slice(prefix.length);try{filename(name);}catch{break;}return{folder,name};}throw Error('Upload backup paths must be Uploads\\<name> or Resource\\Playscene Editor\\<name>.');}
+function backupName(path){for(const [folder,prefix]of Object.entries(BACKUP_PREFIX))if(typeof path==='string'&&path.startsWith(prefix)){const name=path.slice(prefix.length);try{filename(name);}catch{break;}return{folder,name};}throw new BrowserRefusal('restore.check.uploads.paths');}
 // Checks a backup's upload entries and their bytes before anything is written (the player backup, browser-player-backup.js).
+// Its refusals are the catalog's (../shared/browser-refusal.js: restore.check.uploads.* and the store's store.uploads.*).
 export async function browserUploadBackupEntries(list,files){
- if(!Array.isArray(list))throw Error('Upload backup has missing or malformed entries.');
+ if(!Array.isArray(list))throw new BrowserRefusal('restore.check.uploads.entries');
  const entries=[],keys=new Set();
  for(const entry of list){
-  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Upload backup has missing or malformed entries.');
-  const {folder,name}=backupName(entry.path),key=keyOf(folder,name),bytes=files.get(entry.id);if(keys.has(key))throw Error('Upload backup has duplicate filenames.');keys.add(key);
-  if(bytes.length!==entry.size)throw Error('Upload backup size mismatch.');contents(folder,bytes);if(await digest(bytes)!==entry.id)throw Error('Upload backup checksum mismatch.');
+  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw new BrowserRefusal('restore.check.uploads.entries');
+  const {folder,name}=backupName(entry.path),key=keyOf(folder,name),bytes=files.get(entry.id);if(keys.has(key))throw new BrowserRefusal('restore.check.uploads.names');keys.add(key);
+  if(bytes.length!==entry.size)throw new BrowserRefusal('restore.check.uploads.size');contents(folder,bytes);if(await digest(bytes)!==entry.id)throw new BrowserRefusal('restore.check.uploads.checksum');
   entries.push({key,folder,name,id:entry.id,bytes:bytes.slice(),stat:timestamps(entry)});
  }
  return entries;

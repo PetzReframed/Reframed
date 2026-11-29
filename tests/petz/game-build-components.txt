@@ -96,6 +96,12 @@ tests/petz/browser-grow-while-away.test.mjs
 tests/petz/native-behavior-options.test.mjs
 tests/petz/native-behavior-options-started.test.mjs
 tests/petz/browser-behavior-panel.test.mjs
+tests/petz/native-affinity-options.test.mjs
+tests/petz/browser-behavior-affinity-panel.test.mjs
+tests/petz/native-affinity-goals.test.mjs
+tests/petz/native-affinity-courtship.test.mjs
+tests/petz/native-affinity-mate.test.mjs
+tests/petz/native-affinity-relationships.test.mjs
 tests/petz/browser-breed-options.test.mjs
 tests/petz/browser-breed-panel.test.mjs
 tests/petz/browser-pet-editor-session.test.mjs

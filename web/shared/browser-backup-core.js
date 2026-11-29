@@ -9,11 +9,14 @@
 //   key order), replaced as one set, with the previous keys put back when a write fails;
 // - localFileBackupEntries: a backup's Local Files list checked against its members (the shared store's
 //   restoreFiles takes what it answers: browser-local-files-store-core.js), with the game's folders injected.
+// A check that refuses the archive is a refusal of the catalog (browser-refusal.js: restore.check.*), which the page
+// and the Back Up and Restore window say in their words.
 // This module asks no browser for its storage: it works on what it is given.
 import {openBackupArchive} from './browser-file-backup.js';
 import {LOCAL_FILE_HEAD_BYTES} from './browser-local-files-core.js';
 import {localFileKey,localFileIdValid,localFileDigest,localFileTimes} from './browser-local-files-store-core.js';
 import {createBrowserI18n} from './browser-i18n.js';
+import {BrowserRefusal} from './browser-refusal.js';
 export const GAME_BACKUP_LIST='backup.json';
 export const GAME_BACKUP_FORMATS=Object.freeze({petz:'petz-player-backup',oddballz:'oddballz-player-backup',babyz:'babyz-player-backup'});
 export const backupExactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
@@ -51,11 +54,11 @@ export const backupSettingsBytes=(format,entries)=>new TextEncoder().encode(JSON
 // A settings member checked against its backup.json row ({id, size, keys}): its bytes (with their SHA-256, id), the
 // list's format and every pair. Answers the pairs.
 export function readBackupSettingsMember(row,bytes,id,{format,accepts}){
- if(!backupExactKeys(row,['id','size','keys'])||!bytes||row.id!==id||row.size!==bytes.length||!Number.isSafeInteger(row.keys)||row.keys<1)throw Error('Settings backup has a missing or malformed entry.');
- let record;try{record=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw Error('Settings backup is not readable.');}
- if(!backupExactKeys(record,['format','version','entries'])||record.format!==format||record.version!==1||!Array.isArray(record.entries)||record.entries.length!==row.keys)throw Error('Settings backup is not a supported settings list.');
+ if(!backupExactKeys(row,['id','size','keys'])||!bytes||row.id!==id||row.size!==bytes.length||!Number.isSafeInteger(row.keys)||row.keys<1)throw new BrowserRefusal('restore.check.settings.entry');
+ let record;try{record=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw new BrowserRefusal('restore.check.settings.unreadable');}
+ if(!backupExactKeys(record,['format','version','entries'])||record.format!==format||record.version!==1||!Array.isArray(record.entries)||record.entries.length!==row.keys)throw new BrowserRefusal('restore.check.settings.list');
  const seen=new Set();
- for(const pair of record.entries){if(!Array.isArray(pair)||pair.length!==2||!accepts(pair[0])||typeof pair[1]!=='string'||seen.has(pair[0]))throw Error('Settings backup has a malformed, foreign or duplicate key.');seen.add(pair[0]);}
+ for(const pair of record.entries){if(!Array.isArray(pair)||pair.length!==2||!accepts(pair[0])||typeof pair[1]!=='string'||seen.has(pair[0]))throw new BrowserRefusal('restore.check.settings.key');seen.add(pair[0]);}
  return record.entries;
 }
 // A backup's Local Files list ({id, path, size, ctime, mtime} each) checked against its members before anything is
@@ -66,24 +69,24 @@ export function readBackupSettingsMember(row,bytes,id,{format,accepts}){
 // is refused in the page's words (i18n: restore.reason.localFileCount and localFileSize; without it, the English
 // catalog's). Answers the entries the store's restoreFiles takes: {key, folder, name, id, size, blob, stat, member}.
 export async function localFileBackupEntries(list,read,{limits,place,check,checkHead,i18n=createBrowserI18n()}){
- const malformed='Local files backup has missing or malformed entries.';
- if(!Array.isArray(list))throw Error(malformed);
+ const malformed=()=>new BrowserRefusal('restore.check.localFiles.entries');
+ if(!Array.isArray(list))throw malformed();
  if(list.length>limits.files)throw Error(i18n.t('restore.reason.localFileCount',{count:list.length,limit:limits.files}));
  const listed=list.reduce((n,e)=>n+(Number.isSafeInteger(e?.size)&&e.size>0?e.size:0),0),over=()=>Error(i18n.t('restore.reason.localFileSize',{size:(listed/1048576).toFixed(1),limit:limits.totalBytes/1048576}));
  if(listed>limits.totalBytes)throw over();
  const entries=[],keys=new Set();let total=0;
  for(const entry of list){
-  if(!backupExactKeys(entry,['id','path','size','ctime','mtime'])||!localFileIdValid(entry.id)||typeof entry.path!=='string'||!Number.isSafeInteger(entry.size)||entry.size<1)throw Error(malformed);
-  const at=place(entry.path);if(!at)throw Error('Local files backup has a path this game does not keep.');
-  const key=localFileKey(at.folder,at.name);if(keys.has(key))throw Error('Local files backup has duplicate filenames.');keys.add(key);
-  const found=await read(at.member);if(!found)throw Error('Player backup files do not match its backup.json list.');
-  const bytes=found.bytes??null,size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw Error('Local files backup size mismatch.');
-  if(bytes){if(await localFileDigest(bytes)!==entry.id)throw Error('Local files backup checksum mismatch.');}
-  else{const {crc32Update,createSha256,readBlobInPieces}=await import('./browser-file-backup.js'),sha=createSha256();let crc=0;await readBlobInPieces(found.blob,piece=>{sha.update(piece);crc=crc32Update(crc,piece);});if(crc!==found.crc)throw Error('Invalid file library backup: ZIP CRC mismatch.');if(sha.hex()!==entry.id)throw Error('Local files backup checksum mismatch.');}
+  if(!backupExactKeys(entry,['id','path','size','ctime','mtime'])||!localFileIdValid(entry.id)||typeof entry.path!=='string'||!Number.isSafeInteger(entry.size)||entry.size<1)throw malformed();
+  const at=place(entry.path);if(!at)throw new BrowserRefusal('restore.check.localFiles.path');
+  const key=localFileKey(at.folder,at.name);if(keys.has(key))throw new BrowserRefusal('restore.check.localFiles.names');keys.add(key);
+  const found=await read(at.member);if(!found)throw new BrowserRefusal('restore.check.members');
+  const bytes=found.bytes??null,size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw new BrowserRefusal('restore.check.localFiles.size');
+  if(bytes){if(await localFileDigest(bytes)!==entry.id)throw new BrowserRefusal('restore.check.localFiles.checksum');}
+  else{const {crc32Update,createSha256,readBlobInPieces}=await import('./browser-file-backup.js'),sha=createSha256();let crc=0;await readBlobInPieces(found.blob,piece=>{sha.update(piece);crc=crc32Update(crc,piece);});if(crc!==found.crc)throw new BrowserRefusal('restore.check.zipCrc');if(sha.hex()!==entry.id)throw new BrowserRefusal('restore.check.localFiles.checksum');}
   try{if(bytes)check(at.folder,at.name,bytes);else try{checkHead(at.folder,at.name,new Uint8Array(await found.blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),size);}catch{check(at.folder,at.name,new Uint8Array(await found.blob.arrayBuffer()));}}
-  catch(error){throw Error('Local files backup holds a file the game cannot use: '+at.name+' ('+(error?.code??'unreadable')+').');}
+  catch(error){throw new BrowserRefusal('restore.check.localFiles.unusable',{name:at.name,code:error?.code??'unreadable'});}
   if((total+=size)>limits.totalBytes)throw over();
-  let stat;try{stat=localFileTimes(entry);}catch{throw Error('Local files backup has malformed file times.');}
+  let stat;try{stat=localFileTimes(entry);}catch{throw new BrowserRefusal('restore.check.localFiles.times');}
   entries.push({key,folder:at.folder,name:at.name,id:entry.id,size,blob:found.blob??new Blob([bytes]),stat,member:at.member});
  }
  return entries;

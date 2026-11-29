@@ -137,6 +137,43 @@ moves it into the scene like every other host (`native-host-character.js`).
 requires a Pig or Bunny host in the scene's Area and its release on leaving,
 and passes.
 
+**The visiting pig's and bunny's looks (port addition).** The Back Yard's
+pig or bunny gets its look the way a pig or bunny on offer in the Adoption
+Center gets its own: `CreateHostCharacter` runs its `+464` inside the bunny
+looks service's adoption scope, as the center's insertion (`4ddfe0`) runs
+`+468` (`native-host-character.js`). Both start from a seed drawn in the same
+place. A host's LnZ seed is `+3e10` (0), as a new pet's on offer is, so the
+LnZ load draws the seed from the game's random stream (`47060a..470637`). For
+a bunny the scope turns that seed into one of the center's looks
+([Bunny coats](../pets/pigs-and-bunnies.md#bunny-coats-port-addition)): about
+one bunny in two has one of thirteen colours, three of them the classic white,
+albino and brown, and the others have one of the four patterns. None is pink.
+Outside the scope a bunny keeps the drawn seed and is one of the four classic
+looks (white, albino, brown or pink, about one in four each), never a coat.
+The center has no look rule of its own for a pig: `PG.lnz`'s choices of
+colour, size, tail and spots follow from the seed in both, so the scope
+changes nothing for the visiting pig, which looks like the center's pigs.
+
+The scope takes no value from the game's random stream: a bunny's look is
+chosen from the drawn seed with a random generator of its own
+(`nativeBunnyAdoptionChoice`). The draws on the game's stream are the same in
+number and order inside the scope and outside it. The seed is drawn at the
+same place, and the LnZ section loader (`433b80`) reseeds the stream from the
+tick count when each load ends, so the scope changes only the look's own
+choices, which the seed drives inside the load. The scope changes nothing else
+about the visitor. It comes grown (age 100, as every host), and
+its sex and personality come from the same start-up code as a new pet's in the
+center (`InitNewPetSprite` `57e7d0` and the genome). It arrives and leaves like
+every host, does not mate (GoalMate `543020` and PlanMate `55f9f0` refuse a
+host), and Hosts Options, Local Files' Hosts boxes and Cheat Options' Call and
+Send back treat it like any host. Only the Back Yard's pair (`0x3fc`/`0x3fd`)
+enters the scope; every other room's host is made outside it. With the bunny's
+switch off there is no looks service, and a visiting bunny is the original
+white bunny. The
+[component check](../testing/pigs-and-bunnies.md#the-back-yards-visiting-bunny)
+covers the scope and the draws; a visiting bunny with a coat has not been seen
+in the browser.
+
 Wild West's `MakeHostCharacter` (`10006130`) passes the Chihuahua (`0x3f3`,
 `ch-westhost.lnz`, mix 0) and the Alley Cat (`0x3f0`, `ac-westhost.lnz`, mix
 1), with "West DogHostInfo Key"/"West CatHostInfo Key" and

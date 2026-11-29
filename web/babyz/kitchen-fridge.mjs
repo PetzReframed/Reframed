@@ -22,6 +22,12 @@ export function settledTranslation([x, y], [, , , bottom], floor) {
   return y + bottom > floor ? [x, y] : [x, floor + 1 - bottom];
 }
 
+export function foodLevel(taken) {
+  // get_food_level_comment_string: level 0 with nothing taken, 1 up to five portions, 2 up to eight and 3 beyond
+  // (VA 0x69dd4f-0x69de20).
+  return taken <= 0 ? 0 : taken < 6 ? 1 : taken < 9 ? 2 : 3;
+}
+
 function rects(text) {
   return text ? text.split(";").map(rect => rect.split(",").map(Number)) : [];
 }
@@ -72,8 +78,14 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const rest = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
     rest[2] += rest[0];
     rest[3] += rest[1];
-    const group = name => Array.from(toy.querySelectorAll(`[data-food-frame="${name}"]`));
-    const grabbed = group("grabbed"), dropped = group("dropped"), [resting] = group("resting");
+    // The portions taken with the spoon pick each group's level. A level the filmstrip lacks leaves the frame shown,
+    // as PushGroup is skipped for a missing comment (Sprite_Food_Container::on_new_food_level, VA 0x69de46).
+    const framesNamed = name => Array.from(toy.querySelectorAll(`[data-food-frame="${name}"]`));
+    const group = name => {
+      const at = foodLevel(Number(toy.dataset.taken ?? 0));
+      return framesNamed(at ? `${name}-${at}` : name);
+    };
+    const resting = () => group("resting")[0];
     let pointer = null, frame = null, timer = null, from = null, previous = null;
     let handTick = -1, hand = null, previousHand = null;
     function translation() {
@@ -83,6 +95,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       toy.setAttribute("transform", `translate(${x} ${y})`);
     }
     function show(next) {
+      if (!next) return;
       if (frame) shown(frame, false);
       shown(next, true);
       frame = next;
@@ -128,7 +141,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // The hand holds the food at its hold magic (AlpoSprite::GetHoldPoint, VA 0x642140), showing Grabbed0 once
       // through (ToySprite::RunClicksGrabbed, VA 0x679cce).
       place([point[0] - magic[0], point[1] - magic[1]]);
-      play(grabbed);
+      play(group("grabbed"));
       event("babyz-fridge-food-pickup");
     }
     function store(slot) {
@@ -167,7 +180,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         else {
           place(previous ?? translation());
           clock.clearTimeout(timer);
-          show(resting);
+          show(resting());
         }
         return;
       }
@@ -190,8 +203,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // The base drop handler plays the drop below 30 (0x641230-0x64124f), then Dropped0 and Resting0 show
       // (ToySprite::RunClicksDropped, VA 0x679dc1).
       if (slow) event("babyz-fridge-food-drop");
-      play(dropped, () => show(resting));
+      play(group("dropped"), () => show(resting()));
     }
+    toy.addEventListener("babyz-food-dip", dip => {
+      // A portion taken with the spoon pushes the Eating group of the level below, then the new level's Resting group
+      // (on_new_food_level, VA 0x69de46). The spoon module raises the taken count.
+      if (!dip.detail?.portion) return;
+      const taken = Number(toy.dataset.taken ?? 0), at = foodLevel(taken);
+      play(taken > 0 && taken < 10 && at ? framesNamed(`eating-${at - 1}`) : [], () => show(resting()));
+    });
     toy.addEventListener("pointerdown", pointerEvent => {
       // One hand: a food on the floor cannot be taken while the baby or another toy is held.
       if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||

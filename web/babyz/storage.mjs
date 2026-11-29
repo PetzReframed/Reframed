@@ -4,14 +4,18 @@
 // - babyz:baby:<id>, a baby as last saved, {"version":1,"room":"Nursery","save":"<the .baby file in base64>"}. Its
 //   id is the SHA-256 of the save its page was prepared with, so each page finds its own baby. The save is kept whole,
 //   every byte the page does not change as it was.
-// - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs)
-//   and the picture frames (tools/babyz/picture_frame.mjs).
+// - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs),
+//   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs) and, on the house
+//   page, the room the player is in (house-travel.mjs).
 import {readBabySaveParts} from "./save-copy.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";
 // The rooms whose prepared pages keep a baby: the seven rooms of the house.
 export const BABYZ_ROOMS = Object.freeze(["Nursery", "Kitchen", "Attic", "Back Yard", "Clothes Closet", "Family Room",
   "Playroom"]);
+// The room the player is in on the house page, which a reload goes back to, as the original keeps it under
+// "Oberon's Area" (babyz/travel.md).
+export const BABYZ_AREA_KEY = BABYZ_STORAGE_PREFIX + "area";
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;

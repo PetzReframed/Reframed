@@ -2,6 +2,7 @@ import {smallGameControlsMedia} from './browser-game-area.js';
 import {installClassicDialogStyle,browserCaptionMove,browserDialogArea,browserDialogInGameArea} from './browser-classic-dialog-style.js';
 import {browserWindowGrip} from './browser-window-resize.js';
 import {startBrowserBackupDownload} from './browser-back-up-now.js';
+import {browserRefusalText} from './browser-refusal.js';
 const responsiveDocuments=new WeakSet();
 function installTransferStyle(doc){
  installClassicDialogStyle(doc);if(responsiveDocuments.has(doc))return;
@@ -65,7 +66,8 @@ function askForModFile(container,t,{message,keys},own,area){
 // made. live(): whether the caller's window is still open (a result that comes after it closed is dropped).
 // working(on): the backup is being made (true) or no longer (false): the caller disables and enables its controls.
 // listed(result): a made result, before its file is given (the window lists its notes). started(): a download has
-// started. forget() drops a kept file (the window's choice of game changed).
+// started. forget() drops a kept file (the window's choice of game changed). A failure is said in the window's words
+// (browser-refusal.js browserRefusalText), as is a restore's in Restore's status line.
 export function browserBackupDownloadFlow({view,t,status,backup,download=startBrowserBackupDownload,none='backup.none',prepared=null,live=()=>true,working=()=>{},listed=()=>{},started=()=>{}}){
  let made=prepared?.file??null,said=null;
  if(made)status.textContent=t('transfer.ready');
@@ -79,7 +81,7 @@ export function browserBackupDownloadFlow({view,t,status,backup,download=startBr
    listed(result);
    if(!result.file){status.textContent=result.said??t(none);return;}
    made=result.file;said=result.said??null;give(false);
-  }).catch(error=>{if(current())status.textContent=error.message;});
+  }).catch(error=>{if(current())status.textContent=browserRefusalText(error,t);});
  }
  return{press,forget(){made=null;}};
 }
@@ -149,7 +151,7 @@ export function createBrowserPlayerTransferPanel({container,backup,restore,i18n,
     // Native close/save prompts must be reachable above the game, outside this
     // browser modal. Failed validation or a cancelled close reopens the picker.
     const requestModFile=options=>askForModFile(container,t,options,own,area);
-    void Promise.resolve().then(()=>restore(input.files[0],{requestModFile})).then(result=>{if(result){own.busy=false;finish();}else{own.busy=false;use.disabled=false;show();use.focus();}}).catch(error=>{own.busy=false;use.disabled=false;status.textContent=error.message;show();use.focus();});});
+    void Promise.resolve().then(()=>restore(input.files[0],{requestModFile})).then(result=>{if(result){own.busy=false;finish();}else{own.busy=false;use.disabled=false;show();use.focus();}}).catch(error=>{own.busy=false;use.disabled=false;status.textContent=browserRefusalText(error,t);show();use.focus();});});
   }
  }
  return{open};

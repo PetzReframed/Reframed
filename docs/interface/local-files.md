@@ -583,10 +583,18 @@ asks the browser what it says of itself.
   browser answers.
 - **Keep a copy.** One sentence that points to File > Backup...: where Local Files could not be opened ("This
   browser's storage cannot be used now"), where the storage looks private, meaning not kept and with room for under
-  1 GiB by the browser's estimate ("This browser may keep nothing once it is closed (private browsing)"), and where
-  the estimate's usage is at least 90% of its quota ("This site's storage is nearly full"). The private test is the
-  one the iPhone note uses (`storageKind` in `browser-capabilities.js`). The 90% is the project's judgment, not a
-  figure any browser gives.
+  1 GiB by the browser's estimate ("This browser may keep nothing once it is closed (private browsing)"), where the
+  browser refused one of the window's writes for want of room ("This browser ran out of room for this site's data"),
+  and where the estimate's usage is at least 90% of its quota ("This site's storage is nearly full"). The first of
+  these that applies is the one said. The private test is the one the iPhone note uses (`storageKind` in
+  `browser-capabilities.js`). The 90% is the project's judgment, not a figure any browser gives.
+
+  A refused write is the browser's own answer. Its estimate need not foresee one, so the refusal is said whatever the
+  estimate shows. The window's own line for it says "This browser has no room left for it." (code `browser-quota`).
+  Adding, replacing or renaming a file or a playscene can meet it, and so can keeping a check box's setting. The
+  sentence stays until the window is closed. A refusal by the game's own bounds (the deployment's total and number of
+  files) adds no sentence, because the browser still has room. Backup reads the stores and starts a download, so it
+  needs no room in the site's storage.
 
 Sizes are said as the window says a file's size: KB below 1 MiB, MB with one decimal below 1 GiB, and GB with one
 decimal from 1 GiB (`localFilesSize` in the shared window). The desktop games keep their files on disk and have no

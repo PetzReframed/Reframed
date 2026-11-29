@@ -91,7 +91,9 @@ test('every gate keeps the original condition and adds only a switch-guarded pig
  // GoalMate::Filter 543020, PlanMate 55f9f0 and PetSprite::Mate 57f1b0.
  assert.match(source('native-goal-candidate-filters.js'),/if\(!low\(v\(0x14\)\)&&!low\(v\(0x18\)\)&&nativePigBunnyBreed\(world,pet\)===null\)return finish\(0\);/);
  assert.match(source('native-plan-mate.js'),/\(!low\(v\(0x14\)\)&&!low\(v\(0x18\)\)&&!nativeSamePigBunnyBreed\(world,actor,peer\)\)/);
- assert.match(source('native-pet-mating.js'),/if\(!nativeSamePigBunnyBreed\(world,first,second\)\)\{if\(!low\(v\(first,0x18\)\)&&!low\(v\(first,0x14\)\)\)return raw\[59\];if\(!low\(v\(second,0x18\)\)&&!low\(v\(second,0x14\)\)\)return raw\[59\];\}/);
+ // Mate's gate also gives way to Behavior Options > Affinity Goals' litter of two kinds (crossLitter: its pair's litter
+ // rule and the pig's or the bunny's switch, native-affinity-mate.test.mjs).
+ assert.match(source('native-pet-mating.js'),/if\(!nativeSamePigBunnyBreed\(world,first,second\)&&!crossLitter\)\{if\(!low\(v\(first,0x18\)\)&&!low\(v\(first,0x14\)\)\)return raw\[59\];if\(!low\(v\(second,0x18\)\)&&!low\(v\(second,0x14\)\)\)return raw\[59\];\}/);
  // The species adjective (+18c(1)) comparison still runs first, so the gate stays same-species.
  const mate=source('native-pet-mating.js');assert.ok(mate.indexOf('if(species!==v(second,0x18c,1))return raw[59];')<mate.indexOf('nativeSamePigBunnyBreed(world,first,second)'));
  assert.match(source('native-genome-startup.js'),/if \(!body && nativePigBunnyBreed\(world, actor\) !== null\) body = true;/);

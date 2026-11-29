@@ -1,4 +1,5 @@
-"""Read the care fields that eating changes in a Babyz save, or export a copy with edited values (babyz/feeding.md)."""
+"""Read the care fields that eating and sleep change in a Babyz save, or export a copy with edited values
+(babyz/feeding.md, babyz/sleep.md)."""
 
 import argparse
 import json
@@ -18,7 +19,7 @@ POD_FIELDS = ((0x04, 1), (0x08, 4), (0x0c, 4), (0x10, 4), (0x14, 4), (0x18, 4), 
               (0x50, 4), (0x54, 4), (0x58, 0x960))
 BRAIN_COUNT = 9
 BRAIN_NAMES = {0: "energy", 1: "fullness", 2: "fatness", 8: "age"}
-WRITABLE_BRAINS = {"fullness": 1, "fatness": 2}
+WRITABLE_BRAINS = {"energy": 0, "fullness": 1, "fatness": 2}
 
 
 def pod_offset(field: int) -> int:
@@ -65,11 +66,11 @@ def read_care_fields(save: bytes) -> CareFields:
 
 
 def fed_copy(save: bytes, *, fullness: int | None = None, fatness: int | None = None,
-             last_meal_time: int | None = None) -> bytes:
+             last_meal_time: int | None = None, energy: int | None = None) -> bytes:
     """A copy with the given values and both checksums updated; every other byte is kept."""
     body = checked_body(save)
     copy = bytearray(save)
-    for name, value in (("fullness", fullness), ("fatness", fatness)):
+    for name, value in (("energy", energy), ("fullness", fullness), ("fatness", fatness)):
         if value is None:
             continue
         # XBrain::SetVal keeps 0-100 (0x492f8a-0x492f9d); the stream reader copies any value unchecked.
@@ -93,11 +94,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path, nargs="?", help="write an edited copy here; it must not exist")
+    parser.add_argument("--energy", type=int)
     parser.add_argument("--fullness", type=int)
     parser.add_argument("--fatness", type=int)
     parser.add_argument("--last-meal-time", type=int, help="seconds since 1970, as the game's time() returns")
     args = parser.parse_args()
-    edits = {"fullness": args.fullness, "fatness": args.fatness, "last_meal_time": args.last_meal_time}
+    edits = {"energy": args.energy, "fullness": args.fullness, "fatness": args.fatness,
+             "last_meal_time": args.last_meal_time}
     if (args.destination is None) != all(value is None for value in edits.values()):
         parser.error("give a destination together with at least one value to change")
     try:

@@ -226,6 +226,15 @@ line. With Family Room: Watch Fire cleared while a pet is already watching,
 the "fire put out" follow-up (event 18) is not chosen either; the watching
 goal's own plans end by themselves.
 
+**The port's own goals.** Groom Buddy (class id `0x7101`, Catz), Root
+Together (`0x7102`, Pigz), Play Chase With Buddy (`0x7103`, Dogz) and Nap With
+Buddy (`0x7104`, Bunnyz) of [Affinity Goals](affinity.md#the-goals) are
+registered in that order right after the EXE's 107 (entries 107 to 110), before
+any goal of a toy, a room or the Pig module, which therefore has a registry
+index four higher than without them. They are in the default library, so the
+veto is the same test. Their lines are in the tab's Affinity Goals group, not
+in the Goals list, and the row counts below do not include them.
+
 **Goals the game starts: the second test, in AddGoal.**
 `GoalManager::AddGoal` `51b7c0` (`native-goal-insertion.js`, `insertTask`)
 already refuses a goal without telling its caller: when the owner's `+310` is
@@ -323,21 +332,115 @@ stands for; the search it causes simply chooses something else or nothing.
 publishes the veto, and again at each change. The page's window reaches it
 through the application's `behaviorOptions` (worker commands
 `behaviorSnapshot` and `behaviorApply`), which also carries the four Reframed
-switches to their own services.
+switches to their own services. While a rule of Affinity Goals is ticked the
+record also holds `affinity` ([its storage](affinity.md#the-group-in-behavior-options)).
 
-**Plans shown in the window** are information only. A goal's list is the plan
-numbers the port's own Execute body of that goal stores in GoalToken `+44`
-(`native-pet-goal-dispatch.js` and the goal modules it routes to). For 29 of
-the 76 goals the decompiled reading of the routine gives the same list; the
-other 47 were read in the port's bodies, where the decompiled
-scan had missed stores made in a conditional or in a shared helper. Ten pair
-goals (adultAndChildTogether, bondWithBuddy, dealWithEnemy, greetPet,
-groomOther, idleWithPet, lickNoses, loveEyes, showoff, sniffPet) go through
-Pet `+804`, which starts plan 30 getFaceToFace (`+808`) and then plan 50
-maltoscript (`+80c`); givingGiftsTogether and nipAtPet use `+808` and then
-their own plan. The Pig goals' lists come from the byte evidence in
-`native-special-breed-behavior.js`. The goals of toys and rooms show none
-(their plans are registered at run time and were not listed).
+**The plans each goal starts.** The window does not show plans. This table
+keeps what was read. A goal's list is the plans the port's own Execute body
+of that goal stores in GoalToken `+44` (`native-pet-goal-dispatch.js` and the
+goal modules it routes to). For 29 of the 76 searched goals the decompiled
+reading of the routine gives the same list; the other 47 were read in the
+port's bodies, where the decompiled scan had missed stores made in a
+conditional or in a shared helper. Ten pair goals (adultAndChildTogether,
+bondWithBuddy, dealWithEnemy, greetPet, groomOther, idleWithPet, lickNoses,
+loveEyes, showoff, sniffPet) go through Pet `+804`, which starts plan 30
+getFaceToFace (`+808`) and then plan 50 maltoscript (`+80c`);
+givingGiftsTogether and nipAtPet use `+808` and then their own plan. The Pig
+goals' lists come from the byte evidence in
+`native-special-breed-behavior.js`. The goals of toys and rooms are not
+listed: their plans are registered at run time. The port's own goals are on
+[Affinity Goals](affinity.md#the-goals).
+
+| Class id | Goal | Plans |
+| ---: | --- | --- |
+| 20001 | actNeglected | actNeglected |
+| 20003 | adultAndChildTogether | getFaceToFace, maltoscript |
+| 20004 | affectionToCursor | affectionToCursor, snagHangFromSprite, wantAttention |
+| 20005 | battEyes | battEyes |
+| 20006 | beOnLedge | beOnLedge |
+| 20007 | bondWithBuddy | getFaceToFace, maltoscript |
+| 20009 | bringToyInShame | bringToyInShame, pickUpSprite |
+| 20010 | burySprite | dig, swatSprite |
+| 20012 | catFight | ambushPet, metascript |
+| 20013 | catNap | catNap, inBasket, metascript, pickUpSprite, swatSprite |
+| 20014 | chaseFlirt | chaseFlirt |
+| 20015 | chaseSprite | chaseSprite |
+| 20016 | chewOnSprite | chewOnSprite, pickUpSprite, snagHangFromSprite, swatSprite |
+| 20017 | circleTogether | circleTogether |
+| 20018 | climbWall | climbWall |
+| 20019 | clothed | metascript |
+| 20020 | comfortPet | comfortPet |
+| 20021 | dealWithEnemy | getFaceToFace, maltoscript |
+| 20023 | defendToy | defendToy |
+| 20024 | digUpSprite | dig |
+| 20025 | eat | eatCapturedSprite, eatDrinkFromBowl, metascript, snagHangFromSprite, swatSprite |
+| 20029 | fierceInfant | fierceInfant |
+| 20030 | followSprite | followSprite |
+| 20031 | giveGiftSolo | bringSpriteToSprite, pushWithNose, swatSprite |
+| 20032 | givingGiftsTogether | getFaceToFace, givingGifts |
+| 20034 | gravityGame | beOnLedge, swatSprite |
+| 20035 | greetPet | getFaceToFace, maltoscript |
+| 20039 | groom | metascript |
+| 20040 | groomCapturedSprite | carryPet, groomCapturedSprite |
+| 20041 | groomOther | getFaceToFace, maltoscript |
+| 20042 | hairball | hairball |
+| 20043 | hoardSprites | guardSprites, hoardSprites, swatSprite |
+| 20045 | idle | catMoment, metascript |
+| 20046 | idleWithPet | getFaceToFace, maltoscript |
+| 20047 | inBasket | inBasket, swatSprite |
+| 20049 | investigateSprite | investigateSprite, swatSprite |
+| 20050 | jumpThroughHoop | jumpThroughHoop |
+| 20051 | lickNoses | getFaceToFace, maltoscript |
+| 20054 | lookAtLover | lookAtLover |
+| 20055 | loveEyes | getFaceToFace, maltoscript |
+| 20056 | lureMouse | lureMouse, swatSprite |
+| 20057 | markTerritory | markTerritory |
+| 20058 | mate | mate |
+| 20060 | mothering | mothering |
+| 20061 | motheringGroom | mothering |
+| 20063 | naughty | naughtyMetascript, naughtyMakeAMess |
+| 20064 | nesting | sleepOnSprite, sleepTogether, swatSprite |
+| 20065 | newbornWriggle | metascript, newbornCrawl |
+| 20066 | nipAtPet | getFaceToFace, nipAtPet |
+| 20068 | nurse | nurse |
+| 20069 | painted | painted |
+| 20071 | playFetch | playFetch, swatSprite |
+| 20072 | playWithSprite | bringSpriteToSprite, playWithCapturedSprite, swatSprite |
+| 20074 | propUsed | goToSprite |
+| 20075 | pushWithNose | pushWithNose |
+| 20076 | putToBed | carryPet, putToBed, swatSprite |
+| 20079 | rideOnSprite | rideOnSprite, swatSprite |
+| 20080 | rollOnGround | rollOnGround |
+| 20081 | runAround | runAround |
+| 20082 | runAwayFlirt | runAwayFlirt |
+| 20083 | runAwayFromSprite | hideBehindSprite, jumpToCeiling, runAwayFromSprite |
+| 20084 | scarePet | scarePet |
+| 20085 | sharpenClawsOnSprite | sharpenClaws |
+| 20086 | showOff | getFaceToFace, maltoscript |
+| 20087 | sinkDrink | beOnLedge |
+| 20088 | sleep | goToSprite, metascript, sleepOnSprite |
+| 20089 | sleepTogether | sleepTogether |
+| 20091 | sniffPet | getFaceToFace, maltoscript |
+| 20092 | sniffSprite | sniffSprite |
+| 20093 | snubSprite | snubSprite |
+| 20095 | spraySprite | pickUpSprite, snagHangFromSprite, spraySprite, swatSprite |
+| 20098 | stalkAttackSprite | stalkAttackSprite |
+| 20099 | stealToy | stealToy |
+| 20100 | suckleSprite | suckleSprite |
+| 20101 | sunYourself | sunYourself |
+| 20102 | switchSprite | pickUpSprite, snagHangFromSprite, swatSprite, switchSprite |
+| 20103 | tossSpriteWithPet | swatSprite, tossSpriteWithPet |
+| 20105 | tugOnSprite | pickUpSprite, swatSprite, tugOnSprite |
+| 20106 | watchClouds | watchClouds |
+| 20107 | watchObject | goToSprite, metascript |
+| 20108 | wrestlePet | ambushPet |
+| 20110 | GoalRooting (Pig) | rooting |
+| 20119 | GoalPigRollOnGround (Pig) | pigRollOnGround |
+| 20120 | GoalNaughtyMakeAMess (Pig) | naughtyMakeAMess |
+| 20121 | GoalPigPushWithNose (Pig) | pushWithNose |
+
+The giveGiftSolo row may be incomplete: whether its body also starts
+pickUpSprite and snagHangFromSprite was not established.
 
 **The stored record did not change** with the toy, room and game-started
 goals: they are more class ids in the same four lists, so a record written

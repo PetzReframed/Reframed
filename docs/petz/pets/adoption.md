@@ -28,14 +28,34 @@ separate from the game's simulation random sequence.
 
 Each of the 32 supported breeds, including Pig and Bunny, has an editable JSON
 file in `web/content/pet-names/en/`. Each file contains its exact `breed` label
-and a `names` array. The supplied lists contain 16 names each. Names must be
-unique within the list, contain printable ASCII, fit the original 255-character
-buffer, and omit filename punctuation and ampersands. At least two names are
-required, so a roll can avoid repeating the current name. Reload the game after
+and a `names` array. The supplied lists contain 100 names each, chosen for the
+breed's origin, look or temperament. A name can appear in the lists of several
+breeds, but only once in a list. Names must be unique within the list, contain
+printable ASCII, fit the original 255-character buffer, and omit filename
+punctuation and ampersands. The supplied names are single words of 2 to 12
+plain letters, well inside the 234 characters that the game's 260-byte path
+leaves for the name in `C:\Petz\Adopted Petz\<name>.pet`. At least two names
+are required, so a roll can avoid repeating the current name. Reload the game after
 editing a list; successful lists are cached for that game session. A missing or
 invalid list leaves the current name untouched and the dice button reports that
 suggestions are unavailable. Native validation still rejects an adopted pet's
 existing name.
+
+A breed with no list of its own, such as a player's breed added through Local
+Files, borrows a list by its animal: the Alley Cat's for a cat and the Mutt's
+for a dog, the two breeds of no pedigree, and the Pig's and the Bunny's own
+lists. The dice finds the animal in the breed's row of the game's breed catalog,
+by the breed name the dialog shows. A breed whose animal is not found gets no
+suggestion.
+
+A roll skips the name in the field and every name one of the player's pets
+already has, so it never offers a name that the dialog's OK check (`40e940`)
+would refuse. The dice reads those names where that check reads them: the
+game's roster of pets (`66aa00`, the name at LoadInfo +2), which holds a row for
+every `.pet` file in Adopted Petz and for each pet adopted since. It compares
+them the same way. The trailing spaces of the suggestion are cut, a pet's name
+is taken as it is, and only A to Z are folded to lower case. When every name of
+the list belongs to a pet, a roll skips only the name in the field.
 
 ## The Happy Pet Certificate
 
@@ -77,6 +97,14 @@ native GUID routine, resumes catalog watchers, loads the breed and retains the
 actual pet in the selected Adoption Center slot. Initialization and optional
 entrance action preserve the original preview flag and live slot reads. Existing
 saved-pet identities are not rewritten.
+
+With the bunny's switch on, the new pet's initialization (`+468`) runs in the
+bunny looks service's adoption scope, where a new bunny's drawn look seed
+becomes one of the center's coats or classic looks
+([Bunny coats](pigs-and-bunnies.md#bunny-coats-port-addition)). The Back
+Yard's visiting pig and bunny are made in the same scope, so they look like
+the pigs and bunnies the center offers
+([Scene host characters](../world/hosts.md#scene-host-characters-1)).
 
 Seven runtime regressions cover descriptor preservation, byte-valued flags,
 watcher callback ordering, live selected-slot changes and failure diagnostics.

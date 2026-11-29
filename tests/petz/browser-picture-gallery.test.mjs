@@ -2,12 +2,14 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {unzipSync} from '../../web/vendor/fflate.js';
 import {loadBrowserPictureJxl,browserPictureJxlPixels,writeBrowserPictureJxlPackage,browserPictureJxlFile,browserPictureJxlFileInfo,browserPictureJxlPhotoTurns,BROWSER_PICTURE_JXL_BAND} from '../../web/shared/browser-picture-jxl.js';
 import {createBrowserPictureKeeper,packBrowserPictureNow,browserPictureKeptForm} from '../../web/shared/browser-picture-keep.js';
-import {openBrowserPictureStorage} from '../../web/petz/browser-picture-storage.js';
+import {readFileSync} from 'node:fs';
+import {openBrowserPictureStorage,validateBrowserPicture} from '../../web/petz/browser-picture-storage.js';
 import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,browserPhotoBackupEntries,BROWSER_PHOTO_DIRECTORY} from '../../web/shared/browser-native-photo-storage.js';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 import {createBrowserPictureGallery,browserPictureGalleryName,browserPictureFrameReferences,browserPictureGalleryBmp,browserPictureGalleryPngPixels,browserPictureGalleryView,browserPictureGalleryLabel,browserPictureGalleryTitle,browserPictureGalleryRooms,browserPictureGalleryRoomCounts,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from '../../web/shared/browser-picture-gallery.js';
 import {browserPngToBmp} from '../../web/shared/browser-picture-png.js';
-import {encodePhotoPng,encodePhotoGif} from '../../web/shared/browser-photo-encoding.js';
+import {encodePhotoPng,encodePhotoGif,validateEncodedPhoto} from '../../web/shared/browser-photo-encoding.js';
+import {BrowserRefusal,browserRefusalText} from '../../web/shared/browser-refusal.js';
 import {createBrowserApplicationMenuPlatform,BROWSER_PICTURE_GALLERY_COMMAND,browserPictureGalleryKeys,BROWSER_LOCAL_FILES_COMMAND} from '../../web/shared/browser-application-menu-platform.js';
 import {TEST_PETS} from './test-pets.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
@@ -416,4 +418,29 @@ test('a favorite added while live frames clear restores their assignments before
   assert.deepEqual(await runtime.empty(picture.id,async()=>({ok:await f.pictures.remove(picture.id),code:'gone'})),{ok:true,emptied:2});
   assert.deepEqual([...assignments.values()],[BROWSER_PICTURE_GALLERY_DEFAULT,BROWSER_PICTURE_GALLERY_DEFAULT]);assert.equal(await f.pictures.read(picture.id),null);
  }finally{f.pictures.close();f.photos.close();for(const actor of actors){actor.execution.field3b64=null;native.deleteActor(actor,1);}assert.equal(heap.stackDiagnostics().frames,0);assert.equal(heap.diagnostics().heapAllocations,0);}
+});
+
+// The picture and photo stores' own sentences are refusals of the catalog (web/shared/browser-refusal.js:
+// store.pictures.*, store.photos.*): the English sentence they had before as their message, which the Picture Gallery
+// and the page say in their words, English for an entry the page's catalog leaves out. A store closed (another tab's
+// version took it), a photo whose checksum does not match, and a file the stores do not take.
+test('the picture and photo stores\' sentences are refusals of the catalog, said in the gallery\'s words',async()=>{
+ const injected=createBrowserI18n({messages:{'store.photos.checksum':'<b>Damaged photo.</b>','store.pictures.closed':'Pictures closed.'}});
+ const refused=async work=>{const error=await Promise.resolve().then(work).then(()=>assert.fail('not refused'),error=>error);assert.ok(error instanceof BrowserRefusal,String(error));return error;};
+ const pictures=await openBrowserPictureStorage({name:'c',indexedDB:memoryIndexedDB().indexedDB,keeper});pictures.close();
+ const closed=await refused(()=>pictures.catalog());
+ assert.deepEqual([closed.key,closed.message,browserRefusalText(closed,injected.t)],['store.pictures.closed','Picture storage is closed.','Pictures closed.']);
+ const shots=memoryIndexedDB(),photos=await openBrowserNativePhotoStorage({name:'d',indexedDB:shots.indexedDB,keeper});
+ await photos.commit({name:'petz7.bmp',bytes:bmp24(40,30,6),stat,expectedId:null});
+ const other='0'.repeat(64),[ordinal,row]=[...shots.store('files')][0];shots.store('files').set(ordinal,{...row,id:other});
+ const damaged=await refused(()=>createBrowserPictureGallery({stores:{photos},keeper}).file({kind:'photo',key:'petz7.bmp',name:'petz7.bmp',id:other}));
+ assert.deepEqual([damaged.key,damaged.message,browserRefusalText(damaged,injected.t)],['store.photos.checksum','Stored photo checksum mismatch.','<b>Damaged photo.</b>']);
+ photos.close();assert.equal(browserRefusalText(await refused(()=>photos.catalog()),injected.t),'Photo storage is closed.');
+ assert.equal((await refused(()=>validateBrowserPicture(new Uint8Array(10)))).message,'Choose a BMP picture smaller than 16 MB.');
+ const malformed=await refused(()=>validateEncodedPhoto(Uint8Array.of(1,2,3),'png'));
+ assert.deepEqual([malformed.key,malformed.values,malformed.message],['store.photos.malformed',{format:'png'},'Malformed png photo.']);
+ // The gallery's window and the page say a failure through the same words.
+ const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8'),panel=source('shared/browser-picture-gallery-panel.js');
+ assert.equal(panel.match(/browserRefusalText\(error,t\)/g).length,3);assert.doesNotMatch(panel,/String\(error\?\.message\?\?error\)/);
+ assert.match(source('petz/native-application-page.js'),/t\('pictureGallery\.error',\{message:browserRefusalText\(reason,t\)\}\)/);
 });

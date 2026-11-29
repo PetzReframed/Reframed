@@ -171,7 +171,7 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
   ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-menu-bar-gear.js','app.js ../shared/browser-back-up-now.js',
    'app.js ../shared/browser-rate-overlay.js','app.js ../shared/browser-game-page.js',
    'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-name-tags.js',
-   'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js','backup-page.js ../shared/browser-back-up-now.js','backup-page.js ../shared/browser-game-files.js',
+   'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js','backup-page.js ../shared/browser-back-up-now.js','backup-page.js ../shared/browser-game-files.js','backup-page.js ../shared/browser-refusal.js',
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
    'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-packet-form.js','bundle.js ../shared/browser-sound-flac.js',
    'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-i18n.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',

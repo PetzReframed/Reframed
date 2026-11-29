@@ -103,6 +103,57 @@ in the other); no natural change between peers and no save and reload has been e
 
 This is selected conception. Natural mating and birth are separate, below.
 
+## Litters of one sex
+
+*No run of these tests is recorded. They were written with the change.*
+
+The litter rules of Behavior Options > Affinity Goals ([Affinity Goals](../pets/affinity.md#the-rules)):
+
+- `tests/petz/native-affinity-litter-original.test.mjs` (imported assets): a selected conception of two built female
+  cats, then of two built male cats, in the Family Room. With every rule off the pair does not conceive. With the
+  Catz tab's courtship, mating and litter rules of that sex the pet that calls Mate carries the litter, its own
+  file is written with it and reads back with the same litter count, its partner carries nothing, and the litter's
+  ancestry has the carrier in the mother's place and its partner in the father's. Birth is not run.
+- `tests/petz/native-pet-lifecycle.test.mjs`: a male that carries a litter, or keeps one in a child slot, goes
+  through the birth's Nursery request and the restoring of his young as a female does, and any other male is passed
+  over as in the original (`4d1270`).
+- `tests/petz/native-pet-bootstrap.test.mjs`: a male that carries a litter gets the pregnancy's start-up change, and a
+  male without one does not.
+- The Mate scene, the Filter and the Hart for such pairs are in
+  [Affinity rules between two pets](pets-together.md#affinity-rules-between-two-pets).
+
+Not established: any run of these; a birth, nursing or independence of a male's litter in play, and how they look;
+the Petz Profile's "Pregnant:" row and the pregnancy cheats for a carrying male, which no test covers; the original
+game's handling of such a file beyond reading `4d1270` (it returns for a male, so the litter is never delivered).
+
+## Litters of two kinds
+
+*No run of these tests is recorded. They were written with the change.*
+
+The rules Dogz with Pigz litter and Catz with Bunnyz litter
+([A litter of two kinds](../pets/affinity.md#a-litter-of-two-kinds)):
+
+- `tests/petz/native-affinity-cross-litter-original.test.mjs` (imported assets): a built male dog (in a home with the
+  Pigz and Bunnyz switch on) with the built sow, then the built buck with the built female cat, mated through
+  PetSprite::Mate `57f1b0` in the Family Room, the male calling. With every rule off, and with the pair's mating rule
+  alone, the pair does not conceive. With its mating and litter rules the female carries, her file is written with the
+  litter and reads back with the same count and the same LnZ rows, the male carries nothing, the ancestry has her in
+  the mother's place and him in the father's, and every unborn young's LnZ rows name her breed only. The test after
+  each one restores that pregnancy from the written file and delivers it through
+  `tests/petz/native-pet-natural-birth-fixture.js`: the newborns' breed file is in their mother's folder with her
+  extension (the piglets' `\Resource\Pigz`, the kittens' `\Resource\Catz`), and the fixture then raises the family to
+  independence as for the natural birth of one kind. It is a long run: `PETZ_NATURAL_FAMILY_UPDATES` and
+  `PETZ_NATURAL_RESTORED_FAMILY_UPDATES` shorten two of its parts, and `--test-name-pattern conceive` runs the two
+  conceptions alone. No other test delivers piglets in the Nursery, so a failure there may be the pig's birth itself.
+- `tests/petz/native-affinity-mate.test.mjs`: the litter's genome for both pairs and both callers, with each parent's
+  genome tagged allele by allele (chromosome 2 the carrier's on both sides, chromosomes 0 and 1 one side from each
+  parent but for the genes the carrier gives), no conception without the whole chain or with the pig's or bunny's
+  switch off, two of one sex and two kinds only under both chains, and the Hart's label.
+- `tests/petz/native-pig-offspring.test.mjs` (needs `PETZ_GAME_DIR`): the coat pass follows the carrier.
+
+Not established: any run of these, how such a litter looks beside its parents (no test compares them), a birth or
+growing up of such young in play, and how the original game shows a pet with a parent of another kind.
+
 ## Birth from a restored pregnancy
 
 `tests/petz/native-pet-birth-original.test.mjs` restores the pregnancy of a built cat pair in a fresh native world,

@@ -66,7 +66,7 @@ The [entry playback test](../../tests/babyz/nursery-entry-playback.test.mjs) che
 | 23 | `BabyGoalPlayWithSprite` | `0x549e65` | 0 and 3 (`0x549ef1`, `0x549ef7`) | attitude matches at priority 75 for a toy that `FindPlayToy` finds (`0x54a2a5`) |
 | 24 | `BabyGoalPoop` | `0x54bafc` | every context | 500 at priority 99 once the poop countdown has run out (`0x54bb8d`, `0x54bf0a`, `0x54bf10`) |
 | 25 | `BabyGoalReactToClothing` | `0x54c02f` | none | 0 |
-| 26 | `BabyGoalReactToCursorHeldSprite` | `0x54c0bb` | none | 0 |
+| 26 | `BabyGoalReactToCursorHeldSprite` | `0x54c0bb` | none | 0, added by the offer test instead ([toys](toys.md#offering-a-toy-to-the-baby)) |
 | 27 | `BabyGoalReactToMusic` | `0x54c61d` | 0 (`0x54c69c`) | 0 |
 | 28 | `BabyGoalReactToNo` | `0x54cafc` | none | 0 |
 | 29 | `BabyGoalReactToSound` | `0x54cbad` | none | 0 |
@@ -118,7 +118,7 @@ For Babble and LookAroundAtToys the page shows the frames that the [preparer](..
 
 These deviations follow from inputs the page does not have:
 
-- `BabyGoalPlayWithSprite`, `BabyGoalWantAndSeekSprite` and `BabyGoalPoop` are left out of the sum. The page has no personality attitudes, no wants or drama variables, and no poop countdown or diaper state. In the original these goals can also follow a landing, so the page draws Babble, Idle and LookAroundAtToys more often than the original does, and never starts playing with a toy, seeking a wanted thing or pooping after a landing.
+- `BabyGoalPlayWithSprite`, `BabyGoalWantAndSeekSprite` and `BabyGoalPoop` are left out of the sum. The page has no personality attitudes, no wants or drama variables, and no poop countdown or diaper state. In the original these goals can also follow a landing, so the page draws Babble, Idle and LookAroundAtToys more often than the original does, and never starts playing with a toy, seeking a wanted thing or pooping after a landing. What the play goal does is traced in [playing with the toy](toys.md#playing-with-the-toy).
 - `BabyGoalHoardSprites` and `BabyGoalTryToStandAndWalk` are left out because the page has no development stages. For a fresh baby they have no weight, so the draw matches. A saved older baby can have them.
 - The page always shows the first script of action 2, where the original takes a script from `ScriptRand`.
 - The page skips the turn test of plans 0 and 19. With the page's entry turn of 0 the test passes. Any entry turn from −32 to 32 would pass too, if the pickup and landing actions keep the turn.
@@ -130,6 +130,8 @@ These deviations follow from inputs the page does not have:
 `InitBabySprite` turns goal processing on (`0x585b2b`). On the adopted-index branch it pushes the entry action (`0x58629c`) and adds goal 8, `BabyGoalEmotional`, at priority 99 with a follow-up action (`0x5862a2–0x58633e`). Index 1 uses entry action 1 with follow-up 696, index 2 uses action 3 with follow-up 697, and the other indices use action 2 with follow-up 73 (`0x58606c–0x586189`). The emotional goal selects plan 10, `BabyPlanEmotional` (`0x545aeb`). Its first step tests whether the baby's turn is below 60 units (`0x56bfac–0x56bfcb`) and then moves to the step that calls `PlayScript3` with the follow-up (`0x56bfd1–0x56bfeb`, `0x56c08e`). For a larger turn it first starts `LocomoteToSprite` toward the cursor and looks at the user (`BabyPlanEmotional::Execute`, `0x56bed8`). Whether that test reads the entry turn drawn by `InitBabySprite` was not traced. `PlayScript3` calls `ResetStack(0, 5)`, which keeps the rest of the current action and drops later entries (`0x52cdfa–0x52ce06`, `0x4d4aad–0x4d4ab6`). It appends the follow-up and enters state 31, `BabyStateMetascript` (`0x52cf86–0x52cf91`). The entry action therefore finishes before its follow-up starts.
 
 Actions 73, 696 and 697 each have three scripts in the wildcard state 0. The first looks at the user, repeats the entry action `rand2(0, 2)` times, plays vocal action 66 and plays the entry action once more. The other two add layered vocal action 25 and another action before the final one, such as action 46 or 390 for follow-up 73. The browser plays the entry action once and holds its last frame. The follow-up needs the queued script commands, layered vocal actions and transitions, which are not implemented.
+
+A baby that arrives with the player from another room does not take this entry. It comes in through goal 9, `BabyGoalEnterPlayscene`, and plan 11, `BabyPlanEnterPlayscene`, as [Travel between the Babyz rooms](travel.md#arriving) describes.
 
 ## Not established
 

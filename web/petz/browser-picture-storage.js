@@ -1,5 +1,6 @@
 import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptBytes,browserPictureKeptSize,browserPictureKeptForm,browserPictureKeptInfo,createBrowserPictureFiles,createBrowserPictureConversion} from '../shared/browser-picture-keep.js';
 import {BROWSER_PICTURE_JXL_THUMB} from '../shared/browser-picture-jxl.js';
+import {BrowserRefusal} from '../shared/browser-refusal.js';
 // Imported pictures are separate from native pet saves. Immutable content paths
 // keep existing frames valid when another picture with the same name is chosen.
 // A row is one picture: {id, time} and the game's normalized BMP as its JPEG XL package {jxl, sum, size} with its
@@ -10,17 +11,20 @@ import {BROWSER_PICTURE_JXL_THUMB} from '../shared/browser-picture-jxl.js';
 // already that normalized BMP is kept beside it, to be given back exactly: upload {id, size, name} with its own
 // package (a PNG is not kept, nor a BMP the packer cannot describe exactly: their picture leaves as the game's BMP).
 // A row may also hold the Picture Gallery's name for the picture (label) and its star (fav).
+// The store's sentences and the checks of a backup's frame pictures are refusals of the catalog
+// (../shared/browser-refusal.js: store.pictures.*, restore.check.framePictures.*), which the Picture Gallery and the
+// page say in their words; the refusal of a favorite's deletion keeps its code, which the gallery says itself.
 export const BROWSER_PICTURE_DATABASE='petz-native.pictures.v1';
 export const BROWSER_PICTURE_ROOT='C:\\Petz\\Pictures';
 export const BROWSER_PICTURE_MAX_BYTES=16*1024*1024;
 export function validateBrowserPicture(bytes){
- if(!(bytes instanceof Uint8Array)||bytes.length<54||bytes.length>BROWSER_PICTURE_MAX_BYTES)throw Error('Choose a BMP picture smaller than 16 MB.');
+ if(!(bytes instanceof Uint8Array)||bytes.length<54||bytes.length>BROWSER_PICTURE_MAX_BYTES)throw new BrowserRefusal('store.pictures.tooLarge');
  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),w=d.getInt32(18,true),h=d.getInt32(22,true);
- if(d.getUint16(0,true)!==0x4d42||d.getUint32(14,true)!==40||d.getUint32(10,true)!==54||d.getUint32(2,true)!==bytes.length||d.getUint16(26,true)!==1||d.getUint16(28,true)!==24||d.getUint32(30,true)!==0||w<=0||h<=0||w>4096||h>4096||w*h>4194304||w%4||54+w*h*3!==bytes.length)throw Error('The picture is not a supported normalized BMP.');
+ if(d.getUint16(0,true)!==0x4d42||d.getUint32(14,true)!==40||d.getUint32(10,true)!==54||d.getUint32(2,true)!==bytes.length||d.getUint16(26,true)!==1||d.getUint16(28,true)!==24||d.getUint32(30,true)!==0||w<=0||h<=0||w>4096||h>4096||w*h>4194304||w%4||54+w*h*3!==bytes.length)throw new BrowserRefusal('store.pictures.notNormalized');
  return{width:w,height:h};
 }
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-const unavailable=()=>Object.assign(Error('The picture codec is unavailable.'),{unavailable:true});
+const unavailable=()=>Object.assign(new BrowserRefusal('store.pictureCodec'),{unavailable:true});
 // The player backup's frame pictures (browser-player-backup.js). backup.json's framePictures section, {version, files},
 // lists each stored picture by its path below C:\Petz (Pictures\<SHA-256>.bmp) with its size, content ID and file
 // time, and the ZIP holds it as Frame Pictures/<SHA-256>.bmp. A backup is untrusted data: a section of another version,
@@ -39,38 +43,38 @@ export const browserPictureBackupPath=id=>'Pictures\\'+id+'.bmp',browserPictureB
 export const browserPictureUploadName=name=>String(name??'').replace(/[\x00-\x1f\\/:*?"<>|]/g,'_').slice(0,240)||'picture.bmp';
 const uploadBytes=bytes=>bytes instanceof Uint8Array&&bytes.length>=54&&bytes.length<=BROWSER_PICTURE_MAX_BYTES&&bytes[0]===0x42&&bytes[1]===0x4d;
 // The store's check and the header normalizeBrowserPicture writes (browser-picture-picker.js): only the fields it sets.
-function pickerPicture(bytes){const {width,height}=validateBrowserPicture(bytes),d=new DataView(bytes.buffer,bytes.byteOffset,54);if(d.getUint32(6,true)||d.getUint32(34,true)!==width*height*3||[38,42,46,50].some(at=>d.getUint32(at,true)))throw Error('The picture is not a supported normalized BMP.');}
+function pickerPicture(bytes){const {width,height}=validateBrowserPicture(bytes),d=new DataView(bytes.buffer,bytes.byteOffset,54);if(d.getUint32(6,true)||d.getUint32(34,true)!==width*height*3||[38,42,46,50].some(at=>d.getUint32(at,true)))throw new BrowserRefusal('store.pictures.notNormalized');}
 // read(member) answers that backup member ({size, read(), blob()}: openBackupArchive, browser-file-backup.js) or null.
 export function framePictureBackupLimits(){
  return globalThis.__REFRAMED_DESKTOP__===true?{files:Infinity,totalBytes:Infinity}:BROWSER_PICTURE_BACKUP_LIMITS;
 }
 export async function browserPictureBackupEntries(section,read,limits=framePictureBackupLimits()){
- const malformed=()=>{throw Error('Frame pictures backup has missing or malformed entries.');};
+ const malformed=()=>{throw new BrowserRefusal('restore.check.framePictures.entries');};
  const keys=section===null||typeof section!=='object'||Array.isArray(section)?'':Object.keys(section).sort().join();
  if(!['files,version','files,uploads,version'].includes(keys)||!Array.isArray(section.files))malformed();
- if(section.version!==(keys==='files,version'?BROWSER_PICTURE_BACKUP_VERSION:BROWSER_PICTURE_BACKUP_UPLOADS_VERSION))throw Error('Its frame pictures are in a form this game does not read.');
+ if(section.version!==(keys==='files,version'?BROWSER_PICTURE_BACKUP_VERSION:BROWSER_PICTURE_BACKUP_UPLOADS_VERSION))throw new BrowserRefusal('restore.check.framePictures.version');
  const list=section.files,ids=new Set(),entries=[],uploads=new Map();let total=0;
  if(keys!=='files,version'&&(!Array.isArray(section.uploads)||!section.uploads.length))malformed();
- if(list.length>limits.files)throw Error(`It has ${list.length} frame pictures, and a backup carries at most ${limits.files} of them.`);
+ if(list.length>limits.files)throw new BrowserRefusal('restore.check.framePictures.count',{count:list.length,limit:limits.files});
  for(const entry of list){
   if(entry===null||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).sort().join()!=='ctime,id,mtime,path,size'||typeof entry.id!=='string'||!/^[0-9a-f]{64}$/.test(entry.id)||entry.path!==browserPictureBackupPath(entry.id)||!Number.isSafeInteger(entry.size)||entry.size<54||entry.size>BROWSER_PICTURE_MAX_BYTES||!Number.isInteger(entry.mtime)||entry.mtime<-0x80000000||entry.mtime>0x7fffffff||entry.ctime!==entry.mtime)malformed();
-  if(ids.has(entry.id))throw Error('Frame pictures backup has duplicate pictures.');ids.add(entry.id);
-  if((total+=entry.size)>limits.totalBytes)throw Error(`Its frame pictures take more than ${limits.totalBytes/1048576} MB together, and a backup carries at most that.`);
+  if(ids.has(entry.id))throw new BrowserRefusal('restore.check.framePictures.names');ids.add(entry.id);
+  if((total+=entry.size)>limits.totalBytes)throw new BrowserRefusal('restore.check.framePictures.bytes',{size:limits.totalBytes/1048576});
  }
  for(const upload of section.uploads??[]){
   if(upload===null||typeof upload!=='object'||Array.isArray(upload)||Object.keys(upload).sort().join()!=='id,name,picture,size'||typeof upload.id!=='string'||!/^[0-9a-f]{64}$/.test(upload.id)||!ids.has(upload.picture)||upload.id===upload.picture||uploads.has(upload.picture)||typeof upload.name!=='string'||upload.name!==browserPictureUploadName(upload.name)||!Number.isSafeInteger(upload.size)||upload.size<54||upload.size>BROWSER_PICTURE_MAX_BYTES)malformed();
-  uploads.set(upload.picture,upload);if((total+=upload.size)>limits.totalBytes)throw Error(`Its frame pictures take more than ${limits.totalBytes/1048576} MB together, and a backup carries at most that.`);
+  uploads.set(upload.picture,upload);if((total+=upload.size)>limits.totalBytes)throw new BrowserRefusal('restore.check.framePictures.bytes',{size:limits.totalBytes/1048576});
  }
  for(const entry of list){
-  const member=browserPictureBackupMember(entry.id),found=await read(member);if(!found)throw Error('Player backup files do not match its backup.json list.');
-  if(found.size!==entry.size)throw Error('Frame pictures backup size mismatch.');
-  const bytes=await found.read();try{pickerPicture(bytes);}catch{throw Error('Frame pictures backup holds a picture the game cannot use.');}
-  if(await digest(bytes)!==entry.id)throw Error('Frame pictures backup checksum mismatch.');
+  const member=browserPictureBackupMember(entry.id),found=await read(member);if(!found)throw new BrowserRefusal('restore.check.members');
+  if(found.size!==entry.size)throw new BrowserRefusal('restore.check.framePictures.size');
+  const bytes=await found.read();try{pickerPicture(bytes);}catch{throw new BrowserRefusal('restore.check.framePictures.unusable');}
+  if(await digest(bytes)!==entry.id)throw new BrowserRefusal('restore.check.framePictures.checksum');
   const upload=uploads.get(entry.id);let original=null;
-  if(upload){const from=browserPictureUploadMember(entry.id),kept=await read(from);if(!kept)throw Error('Player backup files do not match its backup.json list.');
-   if(kept.size!==upload.size)throw Error('Frame pictures backup size mismatch.');
-   const given=await kept.read();if(!uploadBytes(given))throw Error('Frame pictures backup holds a picture the game cannot use.');
-   if(await digest(given)!==upload.id)throw Error('Frame pictures backup checksum mismatch.');
+  if(upload){const from=browserPictureUploadMember(entry.id),kept=await read(from);if(!kept)throw new BrowserRefusal('restore.check.members');
+   if(kept.size!==upload.size)throw new BrowserRefusal('restore.check.framePictures.size');
+   const given=await kept.read();if(!uploadBytes(given))throw new BrowserRefusal('restore.check.framePictures.unusable');
+   if(await digest(given)!==upload.id)throw new BrowserRefusal('restore.check.framePictures.checksum');
    original={id:upload.id,size:upload.size,name:upload.name,member:from,blob:kept.blob()??new Blob([given])};}
   entries.push({id:entry.id,member,size:entry.size,time:entry.mtime,blob:found.blob()??new Blob([bytes]),...(original?{upload:original}:{})});
  }
@@ -78,16 +82,16 @@ export async function browserPictureBackupEntries(section,read,limits=framePictu
 }
 // keeper: the codec service that packs and unpacks (browser-picture-keep.js).
 export async function openBrowserPictureStorage({name=BROWSER_PICTURE_DATABASE,indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper()}={}){
- if(!indexedDB)throw Error('Picture storage requires IndexedDB.');
- const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(name,1);let failed=false;r.onupgradeneeded=()=>{if(failed)r.transaction.abort();else r.result.createObjectStore('pictures',{keyPath:'id'});};r.onerror=()=>reject(r.error);r.onblocked=()=>{failed=true;reject(Error('Picture storage is blocked by another game tab.'));};r.onsuccess=()=>{if(failed)r.result.close();else resolve(r.result);};});
+ if(!indexedDB)throw new BrowserRefusal('store.pictures.indexedDb');
+ const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(name,1);let failed=false;r.onupgradeneeded=()=>{if(failed)r.transaction.abort();else r.result.createObjectStore('pictures',{keyPath:'id'});};r.onerror=()=>reject(r.error);r.onblocked=()=>{failed=true;reject(new BrowserRefusal('store.pictures.blocked'));};r.onsuccess=()=>{if(failed)r.result.close();else resolve(r.result);};});
  let closed=false;const active=new Set();
  // work(store) makes one request; its result, or what then(result, store) answers (it may queue more requests), is the
  // transaction's. A throw in then aborts the transaction.
- function transaction(mode,work,then=null){if(closed)return Promise.reject(Error('Picture storage is closed.'));return new Promise((resolve,reject)=>{const tx=db.transaction('pictures',mode);active.add(tx);let result,failure=null;tx.oncomplete=()=>{active.delete(tx);resolve(result);};tx.onabort=()=>{active.delete(tx);reject(failure??tx.error??Error('Picture storage transaction failed.'));};tx.onerror=()=>{};try{const store=tx.objectStore('pictures'),r=work(store);r.onsuccess=()=>{try{result=then?then(r.result,store):r.result;}catch(error){failure=error;tx.abort();}};}catch(error){tx.abort();reject(error);}});}
+ function transaction(mode,work,then=null){if(closed)return Promise.reject(new BrowserRefusal('store.pictures.closed'));return new Promise((resolve,reject)=>{const tx=db.transaction('pictures',mode);active.add(tx);let result,failure=null;tx.oncomplete=()=>{active.delete(tx);resolve(result);};tx.onabort=()=>{active.delete(tx);reject(failure??tx.error??new BrowserRefusal('store.pictures.transaction'));};tx.onerror=()=>{};try{const store=tx.objectStore('pictures'),r=work(store);r.onsuccess=()=>{try{result=then?then(r.result,store):r.result;}catch(error){failure=error;tx.abort();}};}catch(error){tx.abort();reject(error);}});}
  function close(){if(closed)return;closed=true;for(const tx of active)tx.abort();db.close();}db.onversionchange=close;
- const pathOf=id=>BROWSER_PICTURE_ROOT+'\\'+id+'.bmp',damaged=()=>Error('Stored picture checksum mismatch.');
+ const pathOf=id=>BROWSER_PICTURE_ROOT+'\\'+id+'.bmp',damaged=()=>new BrowserRefusal('store.pictures.checksum');
  // A row at rest: its shape, and that it holds the picture of its ID (a package by its own SHA-256, not decoded).
- async function checked(row){if(!row||!/^[0-9a-f]{64}$/.test(row.id)||!Number.isInteger(row.time)||browserPictureKeptSize(row)===null)throw Error('Invalid stored picture.');if(row.bytes)validateBrowserPicture(row.bytes);if(!await browserPictureKeptCheck(row,row.id))throw damaged();return row;}
+ async function checked(row){if(!row||!/^[0-9a-f]{64}$/.test(row.id)||!Number.isInteger(row.time)||browserPictureKeptSize(row)===null)throw new BrowserRefusal('store.pictures.invalid');if(row.bytes)validateBrowserPicture(row.bytes);if(!await browserPictureKeptCheck(row,row.id))throw damaged();return row;}
  // Its BMP; a package that does not unpack is a damaged picture.
  async function bitmap(row){await checked(row);if(row.bytes)return row.bytes;let bytes;try{bytes=await keeper.unpack(row.jxl);}catch(error){throw error?.unavailable?error:damaged();}validateBrowserPicture(bytes);return bytes;}
  const file=async row=>({path:pathOf(row.id),bytes:(await bitmap(row)).slice(),stat:{ctime:row.time,mtime:row.time}});
@@ -105,7 +109,7 @@ export async function openBrowserPictureStorage({name=BROWSER_PICTURE_DATABASE,i
  }
  const settled=()=>Promise.allSettled([...writing]).then(()=>{});
  // The picture's package with its thumbnail; a chosen file's package (null, and said, when the packer cannot describe it).
- async function form(bytes){const made=await keeper.pack(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw Error('Stored picture cannot be kept ('+made.reason+').');return{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})};}
+ async function form(bytes){const made=await keeper.pack(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw new BrowserRefusal('store.pictures.notKept',{reason:made.reason});return{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})};}
  async function packed(upload){const made=await keeper.pack(upload.bytes);if(made===undefined)throw unavailable();if(made.reason){console.warn('The BMP file chosen for a picture is not kept beside it: it cannot be kept as JPEG XL ('+made.reason+'). A backup carries the picture as the game reads it.');return null;}const {bytes:_bytes,...rest}=upload;return{...rest,...await browserPictureKeptForm(made.packed)};}
  async function keep(id,owned,time,upload){
   for(let pass=0;pass<2;pass++){
@@ -154,9 +158,9 @@ export async function openBrowserPictureStorage({name=BROWSER_PICTURE_DATABASE,i
   return entry;}
  async function restoreFiles(entries){let imported=0;
   for(const entry of entries){if(await transaction('readonly',store=>store.getKey(entry.id))!==undefined)continue;
-   const bytes=new Uint8Array(await entry.blob.arrayBuffer());pickerPicture(bytes);if(await digest(bytes)!==entry.id)throw Error('Frame pictures backup checksum mismatch.');
+   const bytes=new Uint8Array(await entry.blob.arrayBuffer());pickerPicture(bytes);if(await digest(bytes)!==entry.id)throw new BrowserRefusal('restore.check.framePictures.checksum');
    const row={id:entry.id,time:entry.time,...await form(bytes)}; //packed before it is written, as a picture the player chooses
-   if(entry.upload){const given=new Uint8Array(await entry.upload.blob.arrayBuffer());if(!uploadBytes(given)||await digest(given)!==entry.upload.id)throw Error('Frame pictures backup checksum mismatch.');const kept=await packed({id:entry.upload.id,size:given.length,name:browserPictureUploadName(entry.upload.name),bytes:given});if(kept)row.upload=kept;}
+   if(entry.upload){const given=new Uint8Array(await entry.upload.blob.arrayBuffer());if(!uploadBytes(given)||await digest(given)!==entry.upload.id)throw new BrowserRefusal('restore.check.framePictures.checksum');const kept=await packed({id:entry.upload.id,size:given.length,name:browserPictureUploadName(entry.upload.name),bytes:given});if(kept)row.upload=kept;}
    const added=await transaction('readwrite',store=>store.getKey(entry.id),(existing,store)=>{
     if(existing!==undefined)return false;
     store.put(row);return true;

@@ -495,6 +495,15 @@ publication. Appearance generation, sound, Hart display and durable storage are
 controlled boundaries in the composed test; this does not establish an
 original-resource pregnancy or natural mating outcome.
 
+Behavior Options > Affinity Goals (port addition, off to begin with) can let two pets of one sex choose Mate and have a
+litter (the pet that started the scene carries it), and a pig or a bunny start the scene with a dog or a cat. A male
+that carries a litter goes through the birth and the family as a female does in the port only: the original game
+never delivers his pregnancy ([Affinity Goals](affinity.md#the-rules)). Its litter rules for a dog and a pig, or a cat
+and a bunny, give a litter of the carrier's kind: the carrier gives the LnZ genes (chromosome 2) of both sides and the
+genes started by kind, the other parent the rest of one side's chromosomes 0 and 1
+([A litter of two kinds](affinity.md#a-litter-of-two-kinds)). Four other pairs of two kinds may play the Mate scene
+and never conceive.
+
 ## The Hart's world update
 
 Once shown, the Hart stands in the current Area, and every world update visits

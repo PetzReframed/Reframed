@@ -140,6 +140,12 @@ catalog for absent IDs; injected entries must preserve the original placeholder
 contract and plural shape. Values are rendered through text nodes/textContent,
 not interpreted as HTML.
 
+[web/shared/browser-refusal.js](../../web/shared/browser-refusal.js) gives an error a window shows the catalog's
+words. `new BrowserRefusal(key, values)` keeps `key` and `values`, takes the English sentence of `key` as its message
+and stays an `Error` by name. `browserRefusalText(cause, t)` says a refusal in the words of `t` and any other error as
+its message. A value that is itself a refusal is said in the same words, and one that is another error as its
+message. The checks of a backup archive, of a pet file and of the picture and photo stores throw it.
+
 `mountNativeApplicationPage` accepts an explicit `locale = 'en'` or injected
 `i18n` object for integration and tests. `app.js` reads the cached browser
 language preference before constructing the lookup service and sets the document
@@ -177,20 +183,21 @@ does browser-owned text of these kinds:
   button and its two status lines stay literal by design. They are part of a dialog
   template the port builds, and the game can read that text back, so a translation
   would change what the game reads.
-- The checks of a backup archive itself (a file that is not a player backup,
-  members that do not match `backup.json`, sizes, checksums and file times) and
-  the store messages behind them, which reach the player as the reason inside
-  `backup.failed` and `restore.failed` as they are written.
-- The Pet Editor's checks of a pet file and of a definition's preview model, which
-  its error lines show as written, and its start-up checks.
+- The checks of the ZIP container itself (`Invalid file library backup: ...`,
+  [browser-file-backup.js](../../web/shared/browser-file-backup.js)), the checks of a backup's mod selection
+  (`Invalid mod backup lockfile: ...`, the Mods modules') and the sentences of the pet, playscene, upload and local
+  files stores that [Backup and restore refusals](#backup-and-restore-refusals) does not name, which reach the player
+  as the reason inside `backup.failed` and `restore.failed` as they are written. The container also reads mod
+  packages, and the offline mod validator is packaged without the catalog. Oddballz's own backup sentences
+  ([backup.js](../../web/oddballz/backup.js)) and the Babyz pages' stay as written too.
+- The Pet Editor's start-up checks, the guards of its document's history and of a patch it makes, which only a fault
+  of the port could fail, and the errors of the readers its preview uses (a breed module, the skeleton, the frames).
 - The sentences of the Cheat, Breed and Editor tool services that their windows never show: the check of a request
   the window checks before it sends, the guard of a control the deployment's keys also hide or disable, Cheat
   Options' Love and Make pregnant (no control since Tools > Breed took their place), and the checks that only a fault
   of the port could fail. They are listed in [Cheat Options results and refusals](#cheat-options-results-and-refusals) and the two
   sections after it.
-- The picture and photo stores' own messages (a store another tab holds, a
-  checksum that does not match), which the Picture Gallery shows as written, and
-  the error report's own checks of its attachments.
+- The error report's own checks of its attachments.
 
 The desktop screen saver's settings page reproduces the original `Petz 5.scr`
 dialogs and is not part of the catalog. There are no shipped non-English
@@ -314,20 +321,35 @@ separate work.
   that could not be read for Petz 4 or for the original Oddballz and a local file for the original Petz 5 (the two for
   the original games: English and injected text, not run when written), no room for the backup's local files before the game closes, and the count and
   size limits of the store and of a deployment's own bounds. File names keep their braces, and nothing is written
-  before a refusal.
-- **Pet Editor refusals** (`tests/petz/pet-editor-ball-editor.test.mjs`, `tests/petz/pet-editor-lnz-fields.test.mjs`
-  and `tests/petz/browser-pet-editor-menu.test.mjs`). Ball, line, text and field refusals carry their code and values
+  before a refusal. The checks of the archive (a settings member, a local files list, an archive that is not a
+  backup, an unlisted member, a pet that is not a saved pet, a damaged frame picture on Back Up) carry their key and
+  values, the English sentence they had before as their message and `Error` as their name. The function the page and
+  the window use says them in an injected catalog's words, the reader's reason inside a pet's in the same words, and
+  the Back Up and Restore window says them in its status line. A scan finds an entry for every check the backup
+  modules and the stores name, a module for every such entry, and no English sentence of their own in the functions
+  that check a backup's sections.
+- **Pet Editor refusals** (`tests/petz/pet-editor-ball-editor.test.mjs`, `tests/petz/pet-editor-lnz-fields.test.mjs`,
+  `tests/petz/browser-pet-editor-menu.test.mjs`, `tests/petz/pet-editor-document.test.mjs` and
+  `tests/petz/pet-editor-preview-model.test.mjs`). Ball, line, text and field refusals carry their code and values
   and the English sentence as their message, and the function both error lines use gives the window's words, with
   English fallback, markup as text and the file's own text, braces included, as given. A scan of the editor's modules
   finds a catalog entry for every refusal they throw, no English sentence of their own in the ball, field and text
-  modules, both error lines showing refusals through that function, and the refusal module's source route. The
-  window, its preview and a browser are not part of these tests.
+  modules, both error lines showing refusals through that function, and the refusal module's source route. The pet
+  file's checks of a file written in the test (a header checksum, a short header, a species, the state marker, the
+  payload checksum, a need) and the preview model's checks carry their entry and the English sentence they had before,
+  in the window's words through the same function. Each field of the layout, life stage, body area and kind of index
+  has the sentence the reader or the model made of its name, and scans of the two modules find an entry for every
+  sentence and word they name and a module for every such entry. The window, its preview and a browser are not part of
+  these tests.
 - **Picture Gallery, Music Box, bug report and overlay** (`tests/petz/browser-picture-gallery.test.mjs`,
   `tests/petz/browser-music-box-controller.test.mjs`, `tests/petz/browser-bug-report-dialog.test.mjs` and
   `tests/petz/browser-rate-overlay.test.mjs`). English, injected and English fallback text for the gallery's three
   refusals with the `gone` code kept, the Music Box refusal from the application module's own controller code without
   reaching the native control, the bug report's status line with nothing sent, and the overlay's readout with a note
-  kept as given, braces and markup included.
+  kept as given, braces and markup included. The picture and photo stores' sentences, over the real stores on an
+  in-memory IndexedDB (a store closed, a photo whose checksum does not match, a picture and a photo file the stores do
+  not take), carry their entry and the English sentence they had before, in an injected catalog's words, and the
+  gallery's window and the page say a failure through the same function.
 - **Cheat, Breed and Editor tool messages** (`tests/petz/browser-cheat-options.test.mjs`,
   `tests/petz/browser-cheat-panel.test.mjs`, the pet, room, weather, lighting and Case cheat tests,
   `tests/petz/browser-native-application-host-lifetime.test.mjs`, `tests/petz/browser-breed-panel.test.mjs`,
@@ -539,6 +561,20 @@ given. Oddballz's Restore uses the same two limit entries
 ([browser-backup-core.js](../../web/shared/browser-backup-core.js)) and passes no catalog, so they are the English
 catalog's there.
 
+The checks of the archive are catalog entries too: `restore.check.*` for Restore's (a file that is not a player
+backup, members that do not match `backup.json`, a section's entries, paths, names, sizes, checksums and file times,
+its settings, portraits, mod selection and frame pictures), `backup.check.*` for Back Up's (two files of one name, a
+stored frame picture that is damaged) and `store.*` for the stores' sentences behind them (a pet's, a playscene's, an
+upload's and a photo's file times, an upload's size and form, and the
+[picture and photo stores'](#picture-gallery-music-box-bug-report-and-overlay-text)). Each is a refusal
+([browser-refusal.js](../../web/shared/browser-refusal.js)) that keeps its key and values. Its message stays the
+English sentence and its name `Error`, so that a log and a crash report read the same in every language. The page
+says it in its words inside `backup.failed` and `restore.failed`, the Back Up and Restore window in its status line
+([browser-player-transfer-panel.js](../../web/shared/browser-player-transfer-panel.js)), and Oddballz's page
+([backup-page.js](../../web/oddballz/backup-page.js)) the checks the two games share. A pet that is not a saved pet is
+refused with the reader's own reason inside, a check of the pet file ([Pet Editor refusals](#pet-editor-refusals))
+said in the same words. File names, codes and numbers stay as given.
+
 ## Pet Editor refusals
 
 The Pet Editor (Tools > Editor...) refuses an edit it cannot make with a sentence that says why, and often what to do.
@@ -548,10 +584,17 @@ the text, and of the steps of its preview. A number out of range is refused in t
 (`petEditor.refusal.number.*`), with the bounds as values. A refusal
 ([pet-editor-refusal.js](../../web/petz/editor/pet-editor-refusal.js)) keeps its code and values, and its message stays
 the English sentence, so that a log reads the same in every language. The window's two error lines show it in the page
-catalog's words. A character, a position, a section name and other text of the pet's file stay as they are. The
-checks of the pet file itself, the preview model's checks of a definition
-([preview-model.js](../../web/petz/editor/preview-model.js), the development server's sentences) and the window's
-start-up checks are shown as they are written.
+catalog's words. A character, a position, a section name and other text of the pet's file stay as they are.
+
+The preview model's checks of a definition ([preview-model.js](../../web/petz/editor/preview-model.js)) are
+`petEditor.refusal.model.*` entries, each the development server's English sentence. A section's, a texture's and a
+file's name and the numbers are values, and a life stage, a body area and the kind of an index have sentences of their
+own. The checks of the pet file itself ([pet-save.js](../../web/petz/pet-save.js): its header, its state prefix, its
+appearance and an edit's 16 MiB budget) are `petFile.*` entries, refusals of the shared kind
+([browser-refusal.js](../../web/shared/browser-refusal.js)) that both error lines say in the same words. A field of the
+native layout has a sentence of its own, and a need's name is a value as the game has it. The window's start-up
+checks, the guards of its document's history and of a patch, and the errors of the readers the preview uses are shown
+as they are written.
 
 ## Picture Gallery, Music Box, bug report and overlay text
 
@@ -559,7 +602,15 @@ Four more places use the catalog for a fixed sentence or label. The Picture Gall
 ([browser-picture-gallery.js](../../web/shared/browser-picture-gallery.js)) are for a picture changed or deleted in
 another tab (`pictureGallery.gone`, which keeps its code `gone`), a GIF photo without the page's decoder
 (`pictureGallery.gifUnavailable`) and a picture that cannot be read (`pictureGallery.unreadable`). The gallery shows
-them inside `pictureGallery.failed`. Oddballz's gallery passes no catalog and uses the English one. A Music Box command
+them inside `pictureGallery.failed`. Oddballz's gallery passes no catalog and uses the English one. The picture and
+photo stores' own sentences ([browser-picture-storage.js](../../web/petz/browser-picture-storage.js),
+[browser-native-photo-storage.js](../../web/shared/browser-native-photo-storage.js)) are `store.pictures.*`,
+`store.photos.*` and `store.pictureCodec`: a store another tab holds or has closed, a stored picture or photo whose
+checksum does not match, a file the stores do not take and a codec that did not load. They are refusals
+([browser-refusal.js](../../web/shared/browser-refusal.js)) that the gallery's window says in its words inside
+`pictureGallery.failed` and as the reason of `pictureGallery.addRefused`, the page inside `pictureGallery.error` and
+the picture picker in its status line. The refusal of a favorite's deletion keeps its code, which the gallery says as
+`pictureGallery.deleteRefused.favorite`. A Music Box command
 while a save runs is refused with `jukebox.busySaving`, from the game's catalog in the runtime that runs the game (the
 page or its worker), and the Jukebox window's error line shows it. A saved game ZIP that could not be made although
 its box is ticked stops a bug report with `bugReport.savedDataMissing`, inside `error.attachmentFailed`. The FPS / TPS

@@ -20,6 +20,9 @@ STORAGE_MODULE = WEB / "babyz/storage-page.mjs"
 # The entries of a playable room's import map: the renaming form, the storage controls and the Back Up and Restore
 # that the controls load at their first use.
 ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs")
+# The house page's map adds the travel between its rooms (babyz/travel.md).
+HOUSE_MODULE = WEB / "babyz/house-travel.mjs"
+HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE)
 
 
 def bare_name(path: Path, root: Path = WEB) -> str:

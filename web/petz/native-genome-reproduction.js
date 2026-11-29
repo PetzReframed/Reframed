@@ -29,6 +29,15 @@ export function createNativeGenomeReproduction(world){
    }
   }finally{h.releaseStackStorage(raw);}
  }
+ // Port addition (Behavior Options > Affinity Goals' dogzPigzLitter and catzBunnyzLitter, native-affinity-rules.js): a
+ // litter of two kinds takes the carrier's kind. gamete is the other parent's, carrier a second gamete of the
+ // carrier's own genome. carrier gives gamete its chromosome 2 (the LnZ genes BodyDef 4c8260 reads) whole and, of
+ // chromosomes 0 and 1, the alleles at genes ([kind, [gene indices]] rows); the chromosome 2 gamete gives up goes to
+ // carrier, whose rows the caller destroys as it destroys its own. Nothing is drawn.
+ function takeCarrierLine(gamete,carrier,genes){
+  const a=record(gamete,12).field0,b=record(carrier,12).field0,own=pointer(a,2);put(a,2,pointer(b,2));put(b,2,own);
+  for(const [kind,indices] of genes){const to=record(pointer(a,kind),16),from=record(pointer(b,kind),16);for(const i of indices)if(i<to.field8&&i<from.field8)assignAllele(allele(to.field4,i),allele(from.field4,i));}
+ }
  function combine(raw,maternal,paternal){const out=record(raw,24),a=record(maternal,12),b=record(paternal,12);let stage=-1;
   const vector=offset=>({get field0(){return out['field'+offset.toString(16)];},set field0(v){out['field'+offset.toString(16)]=v;},get field4(){return out['field'+(offset+4).toString(16)];},set field4(v){out['field'+(offset+4).toString(16)]=v;},get field8(){return out['field'+(offset+8).toString(16)];},set field8(v){out['field'+(offset+8).toString(16)]=v;}}),left=vector(0),right=vector(12),release=v=>{const p=v.field0;if(!nil(p)){free(p);v.field0=null;}};
   try{const initial=a.field4;out.field8=initial;out.field0=null;out.field4=0;out.field0=alloc(Math.imul(initial,4));stage=0;const count=b.field4;out.fieldc=null;out.field10=0;out.field14=count;out.fieldc=alloc(Math.imul(count,4));stage=1;
@@ -36,5 +45,5 @@ export function createNativeGenomeReproduction(world){
    for(let kind=0;kind<3;kind++)for(let side=0;side<2;side++){let source,target;if(side===0){source=a.field0;target=left.field0;}else{target=right.field0;source=b.field0;}const chromosome=pointer(source,kind),value=cast(clone(chromosome),kind);put(target,kind,value);}return raw;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage>=1)release(right);if(stage>=0)release(left);}throw error;}
  }
- return{createGamete,combine,vector:raw=>record(raw,12),grow,reserve};
+ return{createGamete,combine,takeCarrierLine,vector:raw=>record(raw,12),grow,reserve};
 }

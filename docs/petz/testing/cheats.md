@@ -574,16 +574,17 @@ through the page:
   many pets out on (`PETZ_MAX_HOSTS=2`, `PETZ_HOSTS_WITH_MANY_PETS=true`), a
   fresh profile starts with both, in Hosts Options and in the game
   (`world.nativeHostLimit`, `world.nativeHostsWithManyPets`); Cheat Options
-  shows Visiting host and no setting, and OK in Hosts Options stores no choice
+  shows Visiting host and no setting, and closing Hosts Options stores no choice
   (`mostAtOnce` and `withManyPets` stay `null` in `petz-port.host-options`).
 - A profile holding the choice Cheat Options stored before the settings moved
   (`petz-port.host-visits`, 2 and on) starts with it, in the game and in Hosts
   Options, and Hosts Options keeps it in its own record.
 - Defaults: Most hosts at once 1 (of 1 and 2), the many-pets option off, no
   Visiting host and no setting in Cheat Options' Hosts group. Changing both in
-  Hosts Options reaches the game at once; Cancel puts 1 and off back and stores
-  no choice; OK keeps 2 and on in `petz-port.host-options` beside the room
-  choices, and after a reload they are as chosen.
+  Hosts Options reaches the game at once; set back to 1 and off in the window
+  they store no choice; set to 2 and on, Close keeps them in
+  `petz-port.host-options` beside the room choices, and after a reload they are
+  as chosen.
 - Arabia at 2: Pharoah (Siamese) is called through the panel; Host then offers
   only Jones (Mutt), who is called too. With both here Call says as many hosts as
   Most hosts at once in Hosts Options allows are here, Host says every host of
@@ -653,13 +654,13 @@ updates, and is never used at 1); and the photo order (every host after the
 adopted pets, one host as before). `tests/petz/browser-host-options.test.mjs` (14)
 covers the two settings in Hosts Options' store: the deployment defaults until
 the player changes them, a change kept beside the room choices (and not a room
-change), refused values and defaults, the opening snapshot (Cancel) putting back
+change), refused values and defaults, the opening snapshot putting back
 exactly what was stored including "not chosen", the choice Cheat Options stored
 before (`petz-port.host-visits`) carried over until Hosts Options keeps its own,
 and the most at once equal to the game's. `tests/petz/browser-options-panels.test.mjs`
 covers their two lines (right below Disable all hosts, each label beside its
-control, the explanation below them; preview, Cancel, Escape and another panel
-restoring, OK keeping, reopening; hidden and disabled keys).
+control; applied at once, set back to the opening values and not chosen, Escape and
+another panel keeping, reopening; hidden and disabled keys).
 `tests/petz/browser-cheat-hosts.test.mjs` (7) checks that the cheat reads the two as
 the game does and publishes nothing, that `set-host-limit` and
 `set-host-many-pets` are no cheat actions any more, and the full reason;

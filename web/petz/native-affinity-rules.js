@@ -1,0 +1,128 @@
+import {NATIVE_BEHAVIOR_SPECIES,NATIVE_AFFINITY_GOALS,nativeBehaviorSpecies} from './native-behavior-options.js';
+import {NATIVE_DEFAULT_GOAL_LIBRARY_ID} from './native-goals.js';
+import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {randomSample} from './goal-selection.js';
+// Behavior Options > Affinity Goals (port addition, petz/pets/affinity.md): the rules that lift what the original always
+// enforces about two pets: the courtship step and the decay of Pet+59c 52a630, the Mate goal 543020, Plan 52 55f9f0 and
+// PetSprite::Mate 57f1b0, and the base pair the first meeting 575400 draws, which nothing else writes. Every rule is
+// off to begin with. With every rule off world.nativeAffinityRules is null, and each change point reads that one
+// property and takes the original path: no call, no write and no random draw of its own.
+// A rule of one kind's tab is that kind's own setting (the kind's list); a rule between two kinds is one setting shown
+// on both kinds' tabs (pairs), listed by pair: its courtship, its Mate scene, its litter. A rule whose needed rule is
+// not in effect keeps its tick but is not in effect.
+// A rule about two pets is in effect when both pets' kinds have it, a rule about one pet (raisingYoung,
+// pregnantCourtship, enemiesBecomeFriends, friendsFallOut) when that pet's kind has it.
+// A dog and a pig, or a cat and a bunny, court and reach the Mate scene in the original, so their pair starts at the
+// scene; the four other pairs court only through their courtship rule. Only dogzPigzLitter and catzBunnyzLitter give a
+// litter, of the carrier's kind (native-pet-mating.js); the four other pairs' scenes never do.
+const D='dogz',C='catz',P='pigz',B='bunnyz';
+export const NATIVE_AFFINITY_RULES=Object.freeze([
+ ['femaleCourtship','sameSex'],['maleCourtship','sameSex'],
+ ['femaleMateScene','sameSex','femaleCourtship'],['maleMateScene','sameSex','maleCourtship'],
+ ['femaleLitter','sameSex','femaleMateScene'],['maleLitter','sameSex','maleMateScene'],
+ ['dogzCatzCourtship','acrossKinds',null,[D,C]],['dogzCatzMateScene','acrossKinds','dogzCatzCourtship',[D,C]],
+ ['dogzPigzMateScene','acrossKinds',null,[D,P]],['dogzPigzLitter','acrossKinds','dogzPigzMateScene',[D,P]],
+ ['dogzBunnyzCourtship','acrossKinds',null,[D,B]],['dogzBunnyzMateScene','acrossKinds','dogzBunnyzCourtship',[D,B]],
+ ['catzPigzCourtship','acrossKinds',null,[C,P]],['catzPigzMateScene','acrossKinds','catzPigzCourtship',[C,P]],
+ ['catzBunnyzMateScene','acrossKinds',null,[C,B]],['catzBunnyzLitter','acrossKinds','catzBunnyzMateScene',[C,B]],
+ ['pigzBunnyzCourtship','acrossKinds',null,[P,B]],['pigzBunnyzMateScene','acrossKinds','pigzBunnyzCourtship',[P,B]],
+ ['raisingYoung','ageFamily'],['pregnantCourtship','ageFamily'],
+ ['enemiesBecomeFriends','overTime'],['friendsFallOut','overTime'],['courtshipLasts','overTime'],
+].map(([name,group,needs=null,kinds=null])=>Object.freeze({name,group,needs,kinds:kinds&&Object.freeze(kinds)})));
+const RULES=new Map(NATIVE_AFFINITY_RULES.map(rule=>[rule.name,rule]));
+// A tab's lines, in the catalog's order: every rule of one kind, and the rules between this kind and another.
+export const nativeAffinityRulesOf=species=>NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds===null||rule.kinds.includes(species));
+// A stored or requested choice made valid: {dogz:[names],catz:[],pigz:[],bunnyz:[],pairs:[names]}, each list in the
+// catalog's order; a name that is not a rule of its list is dropped.
+const ticked=(names,pairs)=>{const asked=new Set(Array.isArray(names)?names:[]);return NATIVE_AFFINITY_RULES.filter(rule=>(rule.kinds!==null)===pairs&&asked.has(rule.name)).map(rule=>rule.name);};
+export function normalizeNativeAffinity(value){
+ return{...Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,ticked(value?.[species],false)])),pairs:ticked(value?.pairs,true)};
+}
+// world.nativeAffinityRules for a choice: null when no rule is in effect, else each kind's rules in effect and the
+// rules between kinds in effect.
+export function nativeAffinityRules(value){
+ const choice=normalizeNativeAffinity(value),kinds={};let any=false;
+ const effective=(names)=>{const own=new Set(names),on=name=>own.has(name)&&(RULES.get(name).needs===null||on(RULES.get(name).needs));return new Set(names.filter(on));};
+ for(const species of NATIVE_BEHAVIOR_SPECIES){kinds[species]=effective(choice[species]);if(kinds[species].size)any=true;}
+ const pairs=effective(choice.pairs);if(pairs.size)any=true;
+ return any?Object.freeze({kinds:Object.freeze(kinds),pairs}):null;
+}
+// Port deviation kept from the courtship and mating code: a sex byte that is not 0 is a female
+// (petz/pets/bugs/original/sex-byte-other-than-0-or-1-pairs-with-both-sexes.md).
+const female=pet=>(Number(pet.execution.field4b64.flag5bbb0)&255)!==0;
+const onFor=(rules,name,pet)=>{const kind=nativeBehaviorSpecies(pet);return kind!==null&&rules.kinds[kind].has(name);};
+const both=(rules,name,a,b)=>onFor(rules,name,a)&&onFor(rules,name,b);
+// A rule between two kinds, for two kinds (its tabs in either order).
+export function nativeAffinityPairRule(rules,name,kindA,kindB){const rule=RULES.get(name);return rules!==null&&rules.pairs.has(name)&&kindA!==kindB&&rule.kinds.includes(kindA)&&rule.kinds.includes(kindB);}
+const pairOn=(rules,name,a,b)=>nativeAffinityPairRule(rules,name,nativeBehaviorSpecies(a),nativeBehaviorSpecies(b));
+// 52a630, the courtship step's "of the other sex": two females, or two males, whose kinds have the rule.
+export function nativeAffinityCourtsSameSex(rules,a,b){const sex=female(a);return sex===female(b)&&both(rules,sex?'femaleCourtship':'maleCourtship',a,b);}
+// 52a630's "of one species" (the species value +18c(1)): the pairs of kinds whose values differ, which the original
+// never lets court. A dog and a pig, or a cat and a bunny, share the value and court already.
+const COURTSHIPS=['dogzCatzCourtship','dogzBunnyzCourtship','catzPigzCourtship','pigzBunnyzCourtship'];
+export const nativeAffinityCourtsAcross=(rules,a,b)=>COURTSHIPS.some(name=>pairOn(rules,name,a,b));
+// The pairs' Mate scene rules, and the two litter rules.
+const MATE_SCENES=['dogzCatzMateScene','dogzPigzMateScene','dogzBunnyzMateScene','catzPigzMateScene','catzBunnyzMateScene','pigzBunnyzMateScene'],LITTERS=['dogzPigzLitter','catzBunnyzLitter'];
+// GoalMate::Filter 543020, applied whatever the rules (rules is null when none is in effect): two pets of one sex never
+// choose Mate unless their kinds have that sex's Mate scene rule, and two pets of kinds that court only through a rule
+// above (dog and cat, dog and bunny, cat and pig, pig and bunny) choose it only under their pair's Mate scene rule.
+// Neither pair reaches the last courtship stage with every rule off, except through a pet file changed outside the
+// game.
+const COURT_ONLY=[[D,C],[D,B],[C,P],[P,B]];
+export function nativeAffinityMateSceneRefused(rules,a,b){
+ const sex=female(a);if(sex===female(b)&&!(rules!==null&&both(rules,sex?'femaleMateScene':'maleMateScene',a,b)))return true;
+ const kindA=nativeBehaviorSpecies(a),kindB=nativeBehaviorSpecies(b);
+ return kindA!==null&&kindB!==null&&COURT_ONLY.some(([x,y])=>kindA===x&&kindB===y||kindA===y&&kindB===x)&&!(rules!==null&&nativeAffinityCrossMateScene(rules,a,b));
+}
+// Plan 52 phase 0 (55f9f0): a pet that is neither a cat nor a dog (a pig or a bunny) may start the Mate scene with a pet
+// of another kind under the pair's Mate scene rule, as a dog or a cat already starts the scene of a dog and a pig, or
+// of a cat and a bunny.
+export const nativeAffinityCrossMateScene=(rules,a,b)=>MATE_SCENES.some(name=>pairOn(rules,name,a,b));
+// PetSprite::Mate 57f1b0: a dog and a pig, or a cat and a bunny, may conceive under their pair's litter rule, whichever
+// starts the scene, while the pig's or the bunny's animal is on (which Mate asks). Their litter takes the carrier's
+// kind (native-pet-mating.js).
+export const nativeAffinityCrossLitter=(rules,a,b)=>LITTERS.some(name=>pairOn(rules,name,a,b));
+// Such a litter's genes from the carrier besides its LnZ genes (chromosome 2): of chromosomes 0 (sprite) and 1
+// (behavior), the genes whose start values PetSprite::ConstructGenome 4bed10 sets by kind (native-genome-startup.js
+// createBody). What they map to was not read, so they are not mixed across kinds.
+export const NATIVE_AFFINITY_CARRIER_GENES=Object.freeze([Object.freeze([0,Object.freeze([7,19,20,24,27,31,32,36,38])]),Object.freeze([1,Object.freeze([9,16])])]);
+// PetSprite::Mate 57f1b0: two females, or two males, whose kinds have the litter rule may conceive.
+export function nativeAffinitySameSexLitter(rules,a,b){const sex=female(a);return sex===female(b)&&both(rules,sex?'femaleLitter':'maleLitter',a,b);}
+// 52a630's Pet+594 (either pet pregnant, PetzInfo +5bb90, or keeping a dependent child, +4900 not -1) as its parts:
+// each pet's part is lifted by its own kind's rule. True while a part that is not lifted remains.
+export function nativeAffinityFamilyBlocks(rules,a,b){
+ const blocks=pet=>{const s=pet.execution,unborn=s.field4b64.field5bb90,pregnant=unborn!==null&&unborn!==0&&unborn!==undefined,young=(s.field4900&65535)!==65535;
+  return pregnant&&!onFor(rules,'pregnantCourtship',pet)||young&&!onFor(rules,'raisingYoung',pet);};
+ return blocks(a)||blocks(b);
+}
+// 52a630 mode 0, the decay.
+export const nativeAffinityCourtshipLasts=(rules,a,b)=>both(rules,'courtshipLasts',a,b);
+// Rules enemiesBecomeFriends and friendsFallOut. When a pet's goal with a partner has done what it is for, the pet's
+// own base type for that partner (+16 of the row of its AssociationMatrix +5bb7c for the partner's GUID, the pair the
+// first meeting drew; the row's layout and the temporary pair are untouched) may move one step, on one draw of the
+// game's random stream: up after a paired goal of friends (every Pet+804 goal but Deal With Enemy, and Groom Buddy),
+// with 10 in 100; down after a fight (Cat Fight, Wrestle Pet, Nip At Pet), with 25 in 100. Never past enemy (0) or
+// buddy (2), and no draw when there is no step to take.
+const GROOM_BUDDY=NATIVE_AFFINITY_GOALS.find(goal=>goal.name==='groomBuddy').id;
+export const NATIVE_AFFINITY_FRIENDLY_GOALS=Object.freeze([20003,20007,20035,20041,20046,20051,20055,20086,20091,GROOM_BUDDY]);
+export const NATIVE_AFFINITY_FIGHT_GOALS=Object.freeze([20012,20066,20108]);
+const FRIENDLY=new Set(NATIVE_AFFINITY_FRIENDLY_GOALS),FIGHTS=new Set(NATIVE_AFFINITY_FIGHT_GOALS);
+function baseRow(pet,partner){
+ const matrix=pet.execution.field4b64?.field5bb7c,heap=matrix===null||matrix===0||matrix===undefined?null:nativeRuntimeMemoryFor(matrix);if(!heap)return null;
+ const bytes=heap.bytes(matrix),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),count=view.getInt32(64,true),rows=heap.readPointer(matrix,60),guid=nativeRuntimeMemoryFor(partner)?.bytes(partner,0x39b4,16);
+ if(count<=0||rows===null||rows===0||!guid)return null;
+ for(let i=0;i<count;i++){const row=heap.bytes(rows,i*36,36);if(row.subarray(0,16).every((b,n)=>b===guid[n])){const data=new DataView(row.buffer,row.byteOffset,36);return{get:()=>data.getInt32(16,true),set:value=>data.setInt32(16,value,true)};}}
+ return null;
+}
+export function nativeAffinityAfterGoal(world,pet,token){
+ const rules=world.nativeAffinityRules??null;if(rules===null)return;
+ const id=token.field4,descriptor=Number.isInteger(id)&&id>=0&&id<world.global66b0c4?world.global66b0c0[id]:null;
+ if(descriptor===null||descriptor===undefined||descriptor.field24!==NATIVE_DEFAULT_GOAL_LIBRARY_ID)return;
+ const code=descriptor.field28&0xffff,up=FRIENDLY.has(code);if(!up&&!FIGHTS.has(code))return;
+ if(!onFor(rules,up?'enemiesBecomeFriends':'friendsFallOut',pet))return;
+ const partner=token.field24;if(partner===null||partner===0||partner===undefined||partner===pet||!partner.execution)return;
+ const row=baseRow(pet,partner);if(row===null)return;
+ const type=row.get();if(up?type>=2:type<=0)return;
+ if(typeof world.nextRandom!=='function')throw Error('Native Affinity rules require nextRandom.');
+ if((randomSample(()=>world.nextRandom())>>2)%100<(up?10:25))row.set(up?type+1:type-1);
+}

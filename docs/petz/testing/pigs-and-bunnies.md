@@ -376,7 +376,8 @@ node --test tests/petz/native-bunny-coats.test.mjs
 Updated with it: `tests/petz/native-bunny-looks.test.mjs` (a given seed keeps
 its look in an adoption too; the rule never gives pink) and
 `tests/petz/native-pig-offspring.test.mjs` (a bunny pair gets the bunny's
-finish, a pig pair the pig's, every other pair none; needs `PETZ_GAME_DIR`).
+finish, a pig pair the pig's, every other pair of one kind none, and a litter of
+two kinds its carrier's, so none for a dog or a cat; needs `PETZ_GAME_DIR`).
 
 Node, with the imported originals and the project Python (pets are adopted
 through port code with chosen LnZ seeds; `tests/petz/native-built-pet-fixture.js`
@@ -466,6 +467,37 @@ the pictures are for. Not covered by any check: the Adoption Center's own
 draw giving coats in play, a litter born in the Nursery, export and import of a
 coated bunny, a player's breed files replacing every breed that carries the
 fur texture, the original game loading a coated bunny's file, and frame rate.
+
+### The Back Yard's visiting bunny
+
+The Back Yard's pig and bunny hosts get the Adoption Center's looks
+([Scene host characters](../world/hosts.md#scene-host-characters-1)). Node, no
+game files needed (in `tests/petz/game-build-components.txt`):
+
+```powershell
+node --test --test-name-pattern="Back Yard pig and bunny hosts" tests/petz/native-back-yard-area.test.mjs
+```
+
+The test makes the hosts through the Back Yard's own MakeHostCharacter
+(`10003970`) and CreateHostCharacter (`4b0e20`) with the real looks service.
+Its stand-in breed initialization (`+464`) asks the service what a bunny's
+drawn LnZ seed of 100 becomes, as the adult LnZ load asks it, and stops there.
+It checks that:
+
+- the Back Yard's bunny and pig are made inside the Adoption Center's scope
+  (100 becomes the center's look for that seed, a Dutch agouti coat), Arabia's
+  Siamese host outside it (100 stays 100), and the scope ends with `+464`, also
+  when that fails;
+- the draws on the game's stream before `+464` are the same three (the two
+  arrival draws and the species draw) with the looks service and without it,
+  and so are the breed file, the LnZ argument, the load flag and the mix flag.
+
+It has no recorded run yet. **Limits.** The stand-in initialization loads no
+real bunny: what the scope does to a real `bn.lnz` load is covered by the coat
+checks above. A visiting bunny with a coat has not been seen in the Back Yard
+in either runtime. To see one in the game, go to the Back Yard, open Options >
+Cheat Options and, under Rooms > Hosts, choose Cotton (Bunny) and press Call.
+Send back and Call again bring another bunny with a look of its own.
 
 ## Bugs
 

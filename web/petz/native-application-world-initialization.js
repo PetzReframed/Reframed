@@ -2,6 +2,7 @@ import {createNativeHostObjectSaving} from './native-host-object-saving.js';
 import {createNativeMouseSpriteInitialization} from './native-mouse-sprite-initialization.js';
 import {createNativeMouseStateMachine,NATIVE_MOUSE_STATE_MACHINE_TABLE} from './native-mouse-state-machine.js';
 import {initializeNativeBehaviorRegistryEntries} from './native-behavior-registry.js';
+import {registerNativeAffinityGoals} from './native-affinity-goals.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeMouseSpriteConstruction} from './native-mouse-sprite-construction.js';
@@ -21,7 +22,8 @@ export function createNativeApplicationWorldInitialization(world){
  function initialize(controller){const heap=nativeRuntimeMemoryFor(controller);if(!heap)throw Error('Native world initialization requires shared controller receiver.');const scratch=call('getNativeApplicationWorldStackBytes',32);if(!(scratch instanceof Uint8Array)||scratch.length!==32)throw Error('Native world initialization requires actual32-byte scratch.');const stack=heap.registerStackStorage(scratch),views=createNativeHeapRecordViews(heap,stack);for(const o of [4,16,20,24,28])views.pointers.add(o);const vector=views.record(4,12),predicate=views.record(16,16),frames=createNativeWorldFrameOutput(world);let owned=false,constructing=false,temporary=null,predicateActive=false;
   const allocate=n=>{const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){heap.bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native world allocation failed'),{nativeCode:s.code});};
   try{vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=allocate(0);owned=true;
-   use('50bc70',()=>initializeNativeBehaviorRegistryEntries(world));use('4ccac0',manager=>createNativeOberonInitialization(world).initialize(manager),world.global66a810);
+   use('50bc70',()=>{initializeNativeBehaviorRegistryEntries(world);registerNativeAffinityGoals(world);}); //Affinity Goals (port addition, native-affinity-goals.js): the port's goals right after the game's own
+   use('4ccac0',manager=>createNativeOberonInitialization(world).initialize(manager),world.global66a810);
    for(let i=0;i<world.global66a7c4;i++){temporary=allocate(0x3dd4);constructing=true;const actor=nil(temporary)?null:use('4cab10',(p,f)=>createNativeMouseSpriteConstruction(world).construct(p,f),temporary,1);constructing=false;links.assign(rows.refAt(world.global66a7c0,i),actor);const current=rows.refAt(world.global66a7c0,i).fieldc;use('4cb110',(a,id)=>createNativeMouseSpriteInitialization(world).initialize(a,id),current,(1000+i*10)|0);}
    for(let i=0;i<world.global66a7c4;i++){const actor=rows.refAt(world.global66a7c0,i).fieldc,s=actor.execution??actor,state=s.field3d48;virtual(state,state.field0,0x20,1);}
    if(call('getShlGlobals').flag1d&&call('getShlGlobals').field368===0)call('getShlGlobals').field370=20;

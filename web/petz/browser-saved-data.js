@@ -72,14 +72,15 @@ export async function readBrowserStorageState(view){
 //   page keeps it. The window stays usable and the game goes on while the browser answers.
 // - One sentence that says to keep a copy with File > Backup... where the store could not be opened (unavailable()),
 //   where the storage looks private (browser-capabilities.js storageKind 'temporary': not kept, room for under
-//   1 GiB) or where the estimate's usage is at least STORAGE_NEARLY_FULL of its quota (a judgment, not a figure of
-//   any browser's).
+//   1 GiB), where the browser refused one of the window's writes for want of room (quota(): the refusal
+//   browser-quota, whose own line the window shows; said until the window closes) or where the estimate's usage is at
+//   least STORAGE_NEARLY_FULL of its quota (a judgment, not a figure of any browser's). The first that holds is said.
 // Nothing is sent anywhere: the browser is only asked what it says of itself. The place keeps one height whatever it
 // says (three lines, scrolling inside), and the button keeps its place while it is hidden.
 const STORAGE_NEARLY_FULL=0.9;
 export function createBrowserStorageSummary(doc,{view,storage,capabilities,i18n,size}){
  const {t}=i18n,place=doc.createElement('div'),text=doc.createElement('p'),ask=classicPushButton(doc,t('localFiles.storage.ask'));
- const shown={files:null,unavailable:false,browser:null,asking:false};
+ const shown={files:null,unavailable:false,quota:false,browser:null,asking:false};
  place.dataset.localFilesStorage='true';Object.assign(place.style,{display:'flex',flexWrap:'wrap',alignItems:'flex-start',gap:'6px',margin:'6px 0 0',color:'#404040'});
  Object.assign(text.style,{flex:'1 1 240px',minWidth:'0',margin:'0',boxSizing:'content-box',height:'3lh',overflowY:'auto',overflowWrap:'anywhere'}); //a narrow window puts the button below
  text.id='local-files-storage-text';ask.dataset.localFilesStorageAsk='true';ask.setAttribute('aria-describedby',text.id);ask.style.flex='none';
@@ -89,7 +90,7 @@ export function createBrowserStorageSummary(doc,{view,storage,capabilities,i18n,
   if(browser?.estimate)parts.push(t('localFiles.storage.estimate',{usage:size(browser.estimate.usage),quota:size(browser.estimate.quota)}));
   const kept=!browser?'':browser.kept?'kept':!browser.askable?'unsupported':browserStoragePersistenceRecord(storage)?.state==='no'?'refused':'notKept';
   if(kept)parts.push(t('localFiles.storage.'+kept));
-  const risk=shown.unavailable?'unavailable':browser&&capabilities?.storageKind?.(browser.kept,browser.estimate?.quota)==='temporary'?'private':browser?.estimate&&browser.estimate.usage>=browser.estimate.quota*STORAGE_NEARLY_FULL?'full':'';
+  const risk=shown.unavailable?'unavailable':browser&&capabilities?.storageKind?.(browser.kept,browser.estimate?.quota)==='temporary'?'private':shown.quota?'quota':browser?.estimate&&browser.estimate.usage>=browser.estimate.quota*STORAGE_NEARLY_FULL?'full':'';
   if(risk)parts.push(t('localFiles.storage.risk.'+risk));
   text.textContent=parts.join(' ');place.dataset.kept=kept;place.dataset.risk=risk;
   const offered=kept==='refused'||kept==='notKept';ask.style.visibility=offered?'visible':'hidden';ask.disabled=!offered||shown.asking;
@@ -101,7 +102,7 @@ export function createBrowserStorageSummary(doc,{view,storage,capabilities,i18n,
  // or, once that is hidden, to the window.
  ask.addEventListener('click',()=>{if(ask.disabled)return;const focused=doc.activeElement===ask;shown.asking=true;draw();void requestBrowserStoragePersistence(view).then(answer=>{keepBrowserStoragePersistence(storage,answer.state,Date.now());return read();}).finally(()=>{shown.asking=false;draw();if(focused&&place.isConnected)(ask.disabled?place.closest('[role=dialog]'):ask)?.focus();});});
  place.append(text,ask);draw();void read();
- return{element:place,files(rows){shown.files=rows;draw();void read();},unavailable(){shown.unavailable=true;draw();}};
+ return{element:place,files(rows){shown.files=rows;draw();void read();},unavailable(){shown.unavailable=true;draw();},quota(){shown.quota=true;draw();}};
 }
 // The panel: the stage's lower edge, inside it and never wider or taller than it (upright phone: below the fitted game;
 // sideways: over the game's lower part). area: the game view. Returns the function that removes it.

@@ -1,4 +1,5 @@
 import {zlibSync,unzlibSync} from '../vendor/fflate.js';
+import {BrowserRefusal} from './browser-refusal.js';
 const MAX_BYTES=64*1024*1024;
 const join=parts=>{const n=parts.reduce((n,p)=>n+p.length,0);if(n>MAX_BYTES)throw Error('Photo exceeds 64 MiB.');const out=new Uint8Array(n);let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
 const ascii=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
@@ -64,9 +65,10 @@ export function encodePhotoGif(dib){const{width,height,rgb}=readPhotoDib(dib);if
 export function encodePhoto(dib,format,mask=null){if(format==='png')return encodePhotoPng(dib,mask);if(format==='gif')return encodePhotoGif(dib);throw Error('BMP uses the unchanged native writer.');}
 
 // Storage accepts only the two still-picture profiles emitted here (a PNG as RGB, or as RGBA: a Transparent photo). Native BMP
-// validation stays in its existing path for compatibility with prior saves.
+// validation stays in its existing path for compatibility with prior saves. A photo refused is the photo store's refusal
+// of the catalog (browser-refusal.js: store.photos.malformed).
 export function validateEncodedPhoto(bytes,format){
- const fail=()=>{throw Error('Malformed '+format+' photo.');};if(!(bytes instanceof Uint8Array)||bytes.length>MAX_BYTES)fail();const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+ const fail=()=>{throw new BrowserRefusal('store.photos.malformed',{format});};if(!(bytes instanceof Uint8Array)||bytes.length>MAX_BYTES)fail();const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
  if(format==='png'){
   if(bytes.length<57||![137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x))fail();let at=8,width=0,height=0,channels=3,ended=false;const compressed=[];let count=0;
   while(at<bytes.length){if(at+12>bytes.length)fail();const size=v.getUint32(at);if(size>bytes.length-at-12)fail();const type=String.fromCharCode(...bytes.subarray(at+4,at+8)),data=bytes.subarray(at+8,at+8+size);let crc=0xffffffff;for(let i=at+4;i<at+8+size;i++)crc=crcTable[(crc^bytes[i])&255]^(crc>>>8);if(((crc^0xffffffff)>>>0)!==v.getUint32(at+8+size))fail();

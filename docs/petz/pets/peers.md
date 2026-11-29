@@ -533,6 +533,11 @@ Plan14 (`5561d0..5564c2`, 754 bytes) preserves all 21 phase slots, partner
 Plan75 and phase16/32 gates, retained target, shared random movement choice,
 actions470/471/506 and plan completion. Its saved identifier occupies the
 reused four-byte incoming argument, including the reload after locomotion.
+Port addition: where it asks whether the partner runs Goal80 (phases 9, 17
+and 18), a partner running Behavior Options' Play Chase With Buddy counts too
+([Affinity Goals](affinity.md#the-goals)); that extra test reads the goal
+registry only and is reached only when the goal is not 80. Run Away Flirt's
+Execute takes the index it compares with as a parameter, 80 by default.
 
 Plan75 (`566130..5667a5`, 1,653 bytes) preserves all 45 phase slots, 348 bytes
 of native automatic storage and the temporary by-value sprite references.
@@ -646,6 +651,11 @@ Explicit host overrides retain precedence over these defaults.
 
 Component coverage of the connected update is distinct from a
 natural numeric relationship change surviving public save/reload.
+
+Behavior Options > Affinity Goals (port addition) can lift parts of this update: courtship between two pets of one
+sex or of two kinds, courtship while pregnant or raising young, and courtship that does not fade. It can also let the
+base pair of the first meeting change after paired goals and fights. Its rules are off to begin with
+([Affinity Goals](affinity.md#the-rules)).
 
 ## Reaction to an unfamiliar target
 

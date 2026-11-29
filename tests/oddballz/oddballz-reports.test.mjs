@@ -68,6 +68,7 @@ const find=(root,tag,text)=>all(root).find(n=>n.tag===tag&&n.textContent===text)
 const field=(root,label)=>all(root).find(n=>n.tag==='input'&&n.getAttribute('aria-label')===label);
 const shownDialogs=doc=>doc.body.children.filter(n=>n.tag==='dialog'&&n.open);
 const press=element=>Promise.all((element.map.get('click')??[]).map(fn=>fn({type:'click',target:element,stopPropagation(){},preventDefault(){}})));
+const change=element=>Promise.all((element.map.get('change')??[]).map(fn=>fn({type:'change',target:element})));
 const options=f=>f.area.children.find(n=>n.dataset.browserOptions==='online');
 
 test('the crash popup over a stopped playpen: Oddballz\'s report, its file, and Send through the page\'s own server once its settings are read',async()=>{
@@ -142,9 +143,11 @@ test('Options > Online Options...: the Crash and bug reports section and Disable
  reports.openOnline();const panel=await until(()=>options(f));
  assert.equal(field(panel,'Allow sending reports').checked,true);assert.equal(field(panel,'Report server').value,'https://game.example','the page\'s own origin by default');
  assert.equal(field(panel,'Enable Rehome'),undefined,'Oddballz has no rehoming');assert.equal(field(panel,'Update server'),undefined,'no update settings in a browser');
- {const off=field(panel,'Disable online');assert.equal(off.type,'checkbox');off.checked=true;await Promise.all((off.map.get('change')??[]).map(fn=>fn({type:'change',target:off})));}await settle();assert.equal(field(panel,'Allow sending reports').checked,false);
- field(panel,'Report server').value='https://reports.example/';await press(find(panel,'button','OK'));await settle();
- assert.equal(options(f),undefined,'OK keeps the choices and closes the window');
+ {const off=field(panel,'Disable online');assert.equal(off.type,'checkbox');off.checked=true;await change(off);}await settle();assert.equal(field(panel,'Allow sending reports').checked,false);
+ assert.deepEqual(origin.snapshot().keys,[['oddballz.petz-port.reports-enabled','false']],'Disable online applies at once');
+ field(panel,'Report server').value='https://reports.example/';await change(field(panel,'Report server'));await settle();
+ assert.equal(find(panel,'button','OK'),undefined,'no OK: each change applies as it is made');await press(find(panel,'button','Close'));await settle();
+ assert.equal(options(f),undefined,'Close closes the window');
  assert.deepEqual(origin.snapshot().keys,[['oddballz.petz-port.reports-enabled','false'],['oddballz.petz-port.reports-server','https://reports.example']]);
  // Oddballz's backups carry them as its other settings, and its reset clears them.
  for(const [key] of origin.snapshot().keys)assert.equal(oddballzSettingsKey(key),true,key);
@@ -163,7 +166,7 @@ test('the installed game: Online Options adds its update settings, and Send repo
  await until(()=>field(panel,'Update server').value);
  assert.deepEqual([field(panel,'Check for updates automatically').checked,field(panel,'Update server').value],[true,'https://updates.example']);
  assert.equal(field(panel,'Report server').value,PUBLIC_REHOME_ORIGIN,'the public site by default');assert.equal(field(panel,'Enable Rehome'),undefined);
- assert.equal(field(panel,'Disable online').type,'checkbox');await press(find(panel,'button','Cancel'));
+ assert.equal(field(panel,'Disable online').type,'checkbox');await press(find(panel,'button','Close'));
  const popup=reports.fail(Error('The playpen stopped'),'The playpen stopped.');
  assert.equal(popup.status.textContent,t('error.reportServerAsking',{server:PUBLIC_REHOME_ORIGIN}));assert.equal(popup.send.hidden,true);
  await until(()=>!popup.send.hidden);assert.equal(popup.status.textContent,'');

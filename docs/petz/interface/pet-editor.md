@@ -254,9 +254,9 @@ refuses.
 | `web/petz/editor/pet-editor.js` | The editor window and its document tools. |
 | `web/petz/editor/pet-editor-markup.js`, `pet-editor-style.js` | The window's elements (labels from the catalog, `petEditor.*`) and its style sheet, scoped to the window. |
 | `web/petz/editor/visual-editor.js`, `ball-editor.js`, `lnz-fields.js`, `view-basis.js` | The visual editor, its edits of ball and line tables, the numbers of a definition with their byte positions, and the view's actor rotation as a matrix, with the allowance a drag's checks make for its rounding. |
-| `web/petz/editor/preview-model.js` | The preview's model, raw frames and coat tiles, assembled from the game's resources. |
+| `web/petz/editor/preview-model.js` | The preview's model, raw frames and coat tiles, assembled from the game's resources. Its checks of a definition are catalog entries (`petEditor.refusal.model.*`). |
 | `web/petz/editor/lnz-text.js` | The exact Windows-1252 codec. |
-| `web/petz/editor/pet-editor-refusal.js` | A refusal of an edit: its catalog entry (`petEditor.refusal.*`), English as its message, shown in the page's words by the two error lines. |
+| `web/petz/editor/pet-editor-refusal.js` | A refusal of an edit or of the preview model: its catalog entry (`petEditor.refusal.*`), English as its message, shown in the page's words by the two error lines, as a check of the pet file (`petFile.*`, `web/shared/browser-refusal.js`) is. |
 
 The game's worker carries the chooser's requests as the commands `petEditorSnapshot` and `petEditorTemplate`, the
 preview's as `petEditorPreview`, and Put back's as `petEditorAdopt` and `petEditorReplace`; a template pet's bytes,

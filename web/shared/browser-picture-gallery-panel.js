@@ -37,6 +37,7 @@
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
+import {browserRefusalText} from './browser-refusal.js';
 import {browserPictureGalleryView,browserPictureGalleryTitle,browserPictureGalleryRoomCounts,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from './browser-picture-gallery.js';
 export const BROWSER_PICTURE_GALLERY_SORT_KEY='petz-port.gallery-sort',BROWSER_PICTURE_GALLERY_FORMAT_KEY='petz-port.gallery-download',BROWSER_PICTURE_GALLERY_DETAILS_KEY='petz-port.gallery-details';
 const CELL=128,GAP=6,PHONE=1055,OVERSCAN=2,SLIDE_MS=4000,ADD_LIMIT=100,DOUBLE_MS=500,ZOOM_MAX=16,STYLED=new WeakSet(),G='[data-browser-options=picture-gallery]';
@@ -148,7 +149,9 @@ ${G} [data-gallery-controls]{display:grid;grid-template-columns:repeat(3,82px);a
 // a frame reads (the picture picker's normalization); decode(bytes): {width, height, rgba} of a picture in an old
 // form for its thumbnail (the page's image decoder); add(file): stores a BMP, PNG or JPEG XL file of the player's as a frame
 // picture (rejects with the picker's reason for a file it does not take); preferences: {get(key), set(key, value)}
-// for the kept choices (sort, download form, details); notify(text): the page's status line.
+// for the kept choices (sort, download form, details); notify(text): the page's status line. A failure, and the reason
+// a file is not added, is said in the window's words: a refusal of the picture and photo stores is the catalog's
+// (browser-refusal.js browserRefusalText), any other error its message.
 export function createBrowserPictureGalleryPanel({container,gallery,game=()=>null,running=()=>false,references=()=>[],remove=null,download=()=>false,normalize=null,decode=null,add=null,preferences=null,notify=()=>{},i18n=createBrowserI18n(),onError=()=>{},onClose=()=>{},photoAlbum=false}={}){
  if(!container?.ownerDocument)throw TypeError('Picture Gallery requires a DOM container.');
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null,serial=0;
@@ -181,7 +184,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   const texts=node('div');texts.dataset.galleryLines='';bottom.dataset.galleryFoot='';for(const line of lines){line.setAttribute('role','status');texts.append(line);}
   const say=(text,i=0)=>{if(alive())lines[i].textContent=text??'';};
   const button=(label,action)=>{const b=classicPushButton(doc,label);b.addEventListener('click',()=>{if(!b.disabled&&alive()&&!p.busy)void run(action);});return b;};
-  async function run(action){p.busy=true;try{await action();}catch(error){if(error?.name!=='AbortError'){onError(error);say(t('pictureGallery.failed',{message:String(error?.message??error)}));}}finally{p.busy=false;void refresh();}}
+  async function run(action){p.busy=true;try{await action();}catch(error){if(error?.name!=='AbortError'){onError(error);say(t('pictureGallery.failed',{message:browserRefusalText(error,t)}));}}finally{p.busy=false;void refresh();}}
   // A listed picture was changed or deleted in another tab: once the action that found it has said so, the list is read again.
   p.changed=()=>{p.stale=true;if(!p.busy)return refresh();};
   p.unwatch=gallery.watch?.(p.changed);
@@ -454,7 +457,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   // The player's own files: each read and checked by the picture picker's reader and stored as a frame picture.
   async function addFiles(files){
    let done=0;const refused=[];
-   for(const file of files.slice(0,ADD_LIMIT)){say(t('pictureGallery.adding',{done:done+refused.length+1,all:Math.min(files.length,ADD_LIMIT)}),1);try{await add(file);done++;}catch(error){refused.push({name:file.name,reason:String(error?.message??error)});}}
+   for(const file of files.slice(0,ADD_LIMIT)){say(t('pictureGallery.adding',{done:done+refused.length+1,all:Math.min(files.length,ADD_LIMIT)}),1);try{await add(file);done++;}catch(error){refused.push({name:file.name,reason:browserRefusalText(error,t)});}}
    say('',1);if(done){p.show=p.show==='photos'?'all':p.show;await reload();}
    say([done?t('pictureGallery.added',{count:done}):'',refused.length?t('pictureGallery.addRefused',{count:refused.length,name:refused[0].name,reason:refused[0].reason}):'',files.length>ADD_LIMIT?t('pictureGallery.addLimit',{limit:ADD_LIMIT}):''].filter(Boolean).join(' '));
   }
@@ -491,7 +494,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   main.append(grid,viewer,side);bottom.append(texts); //the caption's X and Escape close the window
   body.append(top,main,bottom);placeBar();overlay.append(dialog);container.append(overlay);alignSide();sortBox.fill();drawFormats();showBox.fill();detailsButton.setAttribute('aria-pressed',String(p.details));
   say(t('pictureGallery.reading'));
-  try{await reload();say(photoAlbum||running()?'':t('pictureGallery.notRunningLine'));}catch(error){onError(error);say(t('pictureGallery.failed',{message:String(error?.message??error)}));}
+  try{await reload();say(photoAlbum||running()?'':t('pictureGallery.notRunningLine'));}catch(error){onError(error);say(t('pictureGallery.failed',{message:browserRefusalText(error,t)}));}
   if(alive())grid.focus({preventScroll:true}); //on a phone the toolbar stays in view
   return choose?new Promise(resolve=>{p.done=resolve;}):null;
  }

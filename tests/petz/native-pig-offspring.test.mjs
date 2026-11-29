@@ -36,14 +36,22 @@ test('a bunny pair with the switch on has its DoLnzMate finished by the bunny\'s
  assert.deepEqual(litter(bunny,bunny,true),['descriptor',[true,true,true,'mix, bunnyCoatFinish'],'prepare']);
  assert.deepEqual(litter(bunny,bunny,{pig:false,bunny:true}),['descriptor',[true,true,true,'mix, bunnyCoatFinish'],'prepare']);
 });
-test('every other pair keeps the original DoLnzMate',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+test('every other pair of one kind keeps the original DoLnzMate',{skip:!process.env.PETZ_GAME_DIR},async()=>{
  const {pig,bunny,mutt}=await modules(),original=['descriptor',[true,true,true,'mix'],'prepare'];
  assert.deepEqual(litter(pig,pig,false),original);
  assert.deepEqual(litter(bunny,bunny,false),original);
  assert.deepEqual(litter(pig,pig,{pig:false,bunny:true}),original);
  assert.deepEqual(litter(bunny,bunny,{pig:true,bunny:false}),original);
  assert.deepEqual(litter(mutt,mutt,true),original);
- assert.deepEqual(litter(pig,mutt,true),original);
- assert.deepEqual(litter(pig,bunny,true),original);
- assert.deepEqual(litter(bunny,pig,true),original);
+});
+// Behavior Options > Affinity Goals (port addition): a litter of two kinds (Dogz with Pigz litter, Catz with Bunnyz
+// litter) takes its carrier's kind, so the coat pass follows the carrier, the mother here: a pig's, a bunny's, or none
+// for a dog or a cat. With the carrier's animal switched off it has none.
+test('a litter of two kinds has its carrier\'s coat pass, or none for a dog or a cat carrier',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const {pig,bunny,mutt}=await modules(),cat={address:0x5b88c0},original=['descriptor',[true,true,true,'mix'],'prepare'];
+ assert.deepEqual(litter(pig,mutt,true),['descriptor',[true,true,true,'mix, pigCoatFinish'],'prepare'],'a pig carrying a dog\'s litter');
+ assert.deepEqual(litter(mutt,pig,true),original,'a dog carrying a pig\'s litter');
+ assert.deepEqual(litter(bunny,cat,true),['descriptor',[true,true,true,'mix, bunnyCoatFinish'],'prepare'],'a bunny carrying a cat\'s litter');
+ assert.deepEqual(litter(cat,bunny,true),original,'a cat carrying a bunny\'s litter');
+ assert.deepEqual(litter(pig,mutt,{pig:false,bunny:true}),original,'the Pig switched off');
 });

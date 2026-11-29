@@ -400,9 +400,9 @@ cd desktop && cargo test --locked --features custom-protocol desktop_rehoming_
   (`/__desktop/reports/origin`) and header, Rehome's header absent; the network worker carries only
   `/api/crash-reports` of a report server (GET for the settings, POST for Send, no credentials, no redirects).
 - `tests/petz/browser-options-panels.test.mjs`: the Crash and bug reports section (on by default at the default
-  server, OK keeps, Cancel discards, Reset restores the default and forgets the stored server, the refusals of a
-  server with credentials, with a path and in plain HTTP keep every choice, Rehome's included), its own keys, the
-  desktop game's plain HTTP, and no section without a report setting (Oddballz).
+  server, each change applied at once with no OK and no Cancel, Reset restoring the default at once and forgetting the
+  stored server, the refusals of a server with credentials, with a path and in plain HTTP changing nothing, Rehome's
+  included), its own keys, the desktop game's plain HTTP, and no section without a report setting (Oddballz).
 - The windows: the crash window's `offer()` makes the choices again, unticked, for settings learned later
   (`tests/petz/browser-crash-dialog.test.mjs`); Send bound to settings learned later stays hidden until `refresh()`
   finds settings that take reports and then keeps to their limits (`tests/petz/browser-error-report.test.mjs`); the
@@ -466,7 +466,8 @@ python -m tests.oddballz.check_browser_oddballz_reports --out <new folder>
   menu command), Send and the boxes once the runtime configuration is read, the saved game data sent only when ticked;
   the calm window once for each kind and closed by a failure; Report a Bug... only while the playpen runs, with its
   introduction, report and file, closed by a failure; Online Options with the reports section and Disable online and
-  no Rehome, the choices kept as `oddballz.petz-port.reports-*`, carried by the settings backup and removed by
+  no Rehome, each choice applied at once and no OK (Close only closes), the choices kept as
+  `oddballz.petz-port.reports-*`, carried by the settings backup and removed by
   `resetOddballzStorage`, and a window then offering no Send; the installed game's update settings, its default server
   (the public site) and Send through the forwarder routes; each deployment key hiding or greying its row; the saved
   game data being the backup ZIP (`backup.json` says `oddballz-player-backup`); a start that fails before the page is
@@ -482,7 +483,8 @@ python -m tests.oddballz.check_browser_oddballz_reports --out <new folder>
 - `tests/oddballz/check_browser_oddballz_reports.py` (Chromium or Edge, its own server with reports on and the
   authored playpen bundle): Help > Report a Bug... with both attachments sent and stored, the ZIP being Oddballz's
   backup; a page error opening the calm window while the playpen updates on, sent and closed; Online Options' Disable
-  online kept and Report a Bug... then without Send; a refused bundle opening the crash popup, sent.
+  online kept as it is ticked, Close closing the window, and Report a Bug... then without Send; a refused bundle
+  opening the crash popup, sent.
 
 These checks are written to the rules above; their results are recorded here once they have run. Not covered: the
 installed Oddballz sending through the real forwarder (the routes are stand-ins in the Node test), Firefox and Safari,

@@ -10,7 +10,7 @@ import struct
 from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections, move_specs, numbers, project_ball_specs
 from server.petz.assets import _key_ball_references
 from tools.babyz.ball_raster import Material
-from tools.babyz.entry_animation import entry_animation
+from tools.babyz.entry_animation import LANDING_STATES, entry_animation
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import attached_position, default_attachments, offset_position, rotate_pair, rotation_coefficients, tear_balls
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -127,10 +127,11 @@ def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int
 def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
-                    interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False) -> str:
+                    interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False,
+                    crib: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), entry_index, load_type,
-                            pose_variant=variant, include_held=interactive, include_chair=chair)
+                            pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib)
     candidate = entry["candidates"][variant]
     master = lnz_sections(module.get("LNZ", "BABYMASTER"))
     appearance = lnz_sections(module.get("LNZ", "CU"))
@@ -315,19 +316,24 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     gx, gy, _ = entry_point(moved[81]["position"], scales["points"], trig)
                     hit_attribute += f' data-grab-center="{gx-cx},{gy-cy}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
-            chair_group = next((prefix for prefix in candidate.get("chairGroups", {}) if pose_id.startswith(prefix)),
-                               None)
+            # The high chair's and the crib's groups, by their prefix followed by the frame's number.
+            seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {})}
+            chair_group = next((prefix for prefix in seat_groups
+                                if pose_id.startswith(prefix) and pose_id[len(prefix):].isdigit()), None)
             if chair_group:
-                group = candidate["chairGroups"][chair_group]
+                group = seat_groups[chair_group]
                 hit_attribute += f' data-pickup-sequence="{group["pickup"]}"'
                 if pose_id == chair_group + "0":
                     hit_attribute += f' data-states="{group["states"][0]},{group["states"][1]}"'
-                if suckle_ball:
+                if suckle_ball and chair_group in candidate.get("chairGroups", {}):
                     parent, offset = suckle_ball
                     sx, sy, _ = entry_point(attached_position(moved[parent], offset), scales["points"], trig)
                     hit_attribute += f' data-suckle-ball="{sx-cx},{sy-cy}"'
             elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
                 hit_attribute += f' data-pickup-sequence="{candidate["stateSixPickup"]}"'
+                # The crib's drop pushes the landing behind the queue's transitions, which need its states.
+                if pose_id == "landing-0" and candidate.get("cribGroups"):
+                    hit_attribute += f' data-states="{LANDING_STATES[0]},{LANDING_STATES[1]}"'
             elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
                 hit_attribute += ' data-pickup-sequence="held-reference-"'
             elif pose_id.startswith("held-repickup-"):
@@ -350,6 +356,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     left, top, right, bottom = min(lefts), min(tops), max(rights), max(bottoms)
     view_box = f"{left:g} {top:g} {right-left:g} {bottom-top:g}"
     first = candidate["frames"][0]
+    # The page counts the frames of the spoon's layered actions and plays their sounds, but draws no layer.
+    for name, (count, sounds) in candidate.get("layeredActions", {}).items():
+        reference_frames.append(f'<g id="layered-{name}" data-frames="{count}">' + "".join(
+            f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}"></g>' for at, slots in sounds) + "</g>")
     reference_defs = ('<svg width="0" height="0" aria-hidden="true"><defs>' +
                       "".join(reference_frames) + '</defs></svg>') if room_pose else ""
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")

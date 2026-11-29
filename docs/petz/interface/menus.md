@@ -400,18 +400,19 @@ under the pointer changes, and the wheel does not scroll the page. These
 controls belong to `web/petz/browser-options-panels.js`. The panel window (overlay, focus, Escape, Tab, busy state, error line, buttons) and the Sound Options panel are `web/shared/browser-options-panels.js`, which Oddballz's Sound Options uses too with its own three categories (a game's own check boxes come after the background mute through the panel's `checks`, each `{labelKey, enabled(), set(value)}`, set at once and put back by Cancel as the background mute is: Oddballz gives one, Mute Oddballz in their eggs, whose gain is Oddballz's own (`web/oddballz/shelf-sound.js`); Petz 5 gives none, and its panel is unchanged); Petz 5's module calls it with `BROWSER_SOUND_CHANNELS` and gives it the Keybind, Hosts, Cheat and Debug panels as builders. The output levels and the background mute are `web/shared/browser-sound-output.js` (exported from `web/petz/browser-sound-options.js` as before, with Petz 5's categories and key), and the trackbar wheel is `web/shared/browser-trackbar-wheel.js`. Petz 5's behaviour and tests are unchanged; see [Oddballz](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). The shared photo builder (`createBrowserPhotoDialogControls`) can also make a Background box of its own where a caller names a place for one (Oddballz); Petz 5 names none and keeps the original dialog's box.
 
 **Leaving an options panel: X and Escape keep**. In every panel
-built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Cheat and Debug Options; Oddballz:
-Sound Options) the title-bar X and Escape run the panel's `keep` (what its OK does, where it has one). No panel has a
-Close button: the title-bar X is the Close. Only the Cancel button puts back what was changed (the panel's
-`dismiss`). Before, X and Escape were a Cancel. What that means in each panel:
+built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Cheat and Debug Options;
+both games: Online Options; Oddballz: Sound Options) the title-bar X and Escape keep what was changed. Only a Cancel
+button puts it back (the panel's `dismiss`), and only Sound and Keybind Options have one. What that means in each panel:
 
 - Sound Options: the levels, Mute, the background mute and a game's own check boxes stay as set. A
   preview write that failed is tried again and the panel stays open with the error if it fails again.
 - Keybind Options: the chosen keys stay. Nothing happens while a change is still being written; the
   next press closes.
-- Hosts Options: the choices are kept as OK keeps them. If the write fails the panel stays open with the error, and
-  Cancel still restores the opening choices. Opening another options panel over Hosts is still not an OK: it restores.
-- Cheat and Debug Options have nothing to put back and close as before.
+- Hosts, Behavior and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
+  the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write
+  still under way and never puts anything back (Hosts Options below; [Behavior](options-windows.md#behavior-options)
+  and [Online Options](options-windows.md#online-options)).
+- Cheat and Debug Options have nothing to put back and close as before; their X is their only Close.
 
 Inner meanings of Escape that are kept: the Neglect confirmation of Cheat Options takes Escape itself and answers
 No (the panel never sees the key); an open drop-down list takes Escape as the browser does. No panel has a key
@@ -1045,8 +1046,8 @@ lets hosts come while more than two pets are in the room, which the original
 never does; at 2 that count is of the player's pets only, not of hosts already
 here. Until the player changes them they follow the deployment's
 `PETZ_MAX_HOSTS` and `PETZ_HOSTS_WITH_MANY_PETS`; a changed value is kept with
-the room choices, and Cancel puts back exactly what was kept, including "not
-chosen". A choice made in Cheat Options > Rooms > Hosts, where the two settings
+the room choices, and a value set back to the one the window opened with
+gives back what was stored then. A choice made in Cheat Options > Rooms > Hosts, where the two settings
 were before, carries over. Their keys are
 `menu.options.hosts_options.most_hosts` and
 `menu.options.hosts_options.many_pets` (see
@@ -1057,9 +1058,12 @@ screen. Cheat Options' Hosts group calls and sends back hosts under these
 settings. See [Scene host characters](../world/hosts.md#scene-host-characters-1)
 and [the more-hosts check](../testing/cheats.md#most-hosts-at-once).
 
-Choices preview live. OK, Escape and the title-bar Close button keep them;
-Cancel and opening another options panel restore the
-opening choices. Changes affect
+Each choice applies at once, and the window has no OK and no Cancel: **Close**, Escape, the title-bar close button
+and opening another options panel only close it. A change sends the window's whole state through the application's
+`hostOptions` (the worker's command in the worker runtime), one write at a time: a change made while one is under way
+waits, the newest taking the place of any that waits, so the game ends with the last choice; closing waits for the
+write under way. A room set to No hosts sends its host away at the room's next update
+(`web/petz/native-room-host-reconciliation.js`). Changes affect
 host eligibility and use normal departure and visit timing rather than summoning
 visitors. Preferences persist per browser profile and reset with room/settings
 reset. On first startup, the old disabled-host option migrates to No hosts for

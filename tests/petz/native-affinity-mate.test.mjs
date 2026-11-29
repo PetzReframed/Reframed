@@ -1,0 +1,208 @@
+// Behavior Options > Affinity Goals (port addition, docs/petz/pets/affinity.md): the Mate goal and scene under the
+// rules. GoalMate::Filter 543020 refuses a pair of one sex, and a pair of kinds that court only through a rule, unless
+// that sex's or that pair's mating rule is in effect; Plan 52 phase 0 (55f9f0) lets a pig or a bunny start the scene
+// with a pet of another kind under their pair's mating rule; PetSprite::Mate 57f1b0 lets a pair of one sex conceive
+// under the litter rule, the caller carrying, never while either is pregnant or keeps a dependent child, and a dog and
+// a pig, or a cat and a bunny, under their pair's litter rule, a litter of the carrier's kind; the Hart names the
+// carrier first, and its young. No original file is read: cats and dogs are stand-ins of CatSprite 5b88c0 and
+// DogSprite 5b92d8, a pig and a bunny admitted children of the Pig and Bunny modules.
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
+import {createNativeGenomeStartup,nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
+import {createNativePlanMate} from '../../web/petz/native-plan-mate.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {nativeAffinityRules,NATIVE_AFFINITY_RULES,NATIVE_AFFINITY_CARRIER_GENES} from '../../web/petz/native-affinity-rules.js';
+import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {authoredChildBinding} from './admitted-breed-fixture.mjs';
+import {stateFixture} from './native-mating-continuation-fixture.js';
+
+const CAT={address:0x5b88c0},DOG={address:0x5b92d8};
+const breed=async name=>(await authoredChildBinding(NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name===name))).vtable;
+const PIG=await breed('Pig.dog'),BUNNY=await breed('Bunny.cat');
+const FEMALE_SCENE={catz:['femaleCourtship','femaleMateScene']},LITTERS={catz:['femaleCourtship','femaleMateScene','femaleLitter','maleCourtship','maleMateScene','maleLitter']};
+
+// GoalMate::Filter 543020 through the social wrapper, with recorded answers for the pets' virtuals.
+function mateFilter(pet,partner,rules=null){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),descriptor=createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(0x2c)).record(0,0x2c);
+ Object.assign(descriptor,{field0:{address:0x5be63c},flag19:0,flag1a:0,flag1b:0,field20:58});
+ const slots=[],world={global66a338:{execution:{field3cbc:12000}},nativePigsBunnies:true,nativeAffinityRules:rules===null?null:nativeAffinityRules(rules),getNativeGoalCandidateFilterStackBytes:n=>new Uint8Array(n),
+  invokeNativeGoalCandidateOwnerVirtual(_actor,table,slot){slots.push(slot);if(slot===0x14)return Number(table?.address===0x5b88c0);if(slot===0x18)return Number(table?.address===0x5b92d8);if(slot===0x810)return 3;return 0;}};
+ const parameters=[1,7,{field0:0},{fieldc:null},{fieldc:partner},{field0:-1},{field0:-1},{field0:-1}];
+ return{slots,result:createNativeGoalCandidateFilters(world).invoke(descriptor,descriptor.field0,0xc,pet,...parameters),frames:heap.stackDiagnostics().frames};
+}
+const pet=(table,female)=>({execution:{field0:table,field4900:-1,field4b64:{flag5bbb0:female?1:0,field5bb90:null}}});
+test('Mate\'s Filter: a female and a male as before; two pets of one sex only with that sex\'s Mate scene rule in effect; a dog and a cat never',()=>{
+ const asked=(label,{result,slots,frames},chosen)=>{assert.equal(result,chosen?60:0,label);assert.equal(slots.includes(0x810),chosen,label);assert.equal(frames,0,label);};
+ asked('a female and a male',mateFilter(pet(CAT,true),pet(CAT,false)),true);asked('a male and a female',mateFilter(pet(CAT,false),pet(CAT,true)),true);
+ asked('no partner yet: the original path',mateFilter(pet(CAT,true),null),true);
+ asked('two females',mateFilter(pet(CAT,true),pet(CAT,true)),false);asked('two males',mateFilter(pet(CAT,false),pet(CAT,false)),false);
+ asked('two females with their scene',mateFilter(pet(CAT,true),pet(CAT,true),FEMALE_SCENE),true);
+ asked('two males with the females\' scene',mateFilter(pet(CAT,false),pet(CAT,false),FEMALE_SCENE),false);
+ asked('the scene without its courtship rule',mateFilter(pet(CAT,true),pet(CAT,true),{catz:['femaleMateScene']}),false);
+ asked('the scene on another kind\'s tab',mateFilter(pet(CAT,true),pet(CAT,true),{dogz:['femaleCourtship','femaleMateScene']}),false);
+ asked('a dog and a cat',mateFilter(pet(DOG,true),pet(CAT,false)),false);asked('a dog and a cat that court through a rule',mateFilter(pet(DOG,true),pet(CAT,false),{pairs:['dogzCatzCourtship']}),false);
+ asked('a dog and a bunny',mateFilter(pet(DOG,false),pet(BUNNY,true)),false);
+});
+test('Mate\'s Filter for the four pairs that court through a rule: each only under its own pair\'s mating rule, which needs its courtship, whichever pet chooses',()=>{
+ const asked=(label,{result,slots,frames},chosen)=>{assert.equal(result,chosen?60:0,label);assert.equal(slots.includes(0x810),chosen,label);assert.equal(frames,0,label);};
+ const PAIRS=[['dogzCatzCourtship','dogzCatzMateScene',DOG,CAT],['dogzBunnyzCourtship','dogzBunnyzMateScene',DOG,BUNNY],['catzPigzCourtship','catzPigzMateScene',CAT,PIG],['pigzBunnyzCourtship','pigzBunnyzMateScene',PIG,BUNNY]];
+ for(const [court,scene,a,b] of PAIRS)for(const [x,y] of [[a,b],[b,a]]){
+  asked(scene+': every rule off',mateFilter(pet(x,true),pet(y,false)),false);
+  asked(scene+': the courtship alone',mateFilter(pet(x,true),pet(y,false),{pairs:[court]}),false);
+  asked(scene+': the mating without its courtship',mateFilter(pet(x,true),pet(y,false),{pairs:[scene]}),false);
+  asked(scene+': with its courtship',mateFilter(pet(x,true),pet(y,false),{pairs:[court,scene]}),true);
+  const others=PAIRS.filter(row=>row[1]!==scene).flatMap(([c,s])=>[c,s]);
+  asked(scene+': every other pair\'s rules',mateFilter(pet(x,true),pet(y,false),{pairs:others}),false);
+ }
+});
+
+// Plan 52 at phase 0, the start of the scene (native-plan-mate.test.mjs): IsCat and IsDog by the stand-in classes, the
+// Pig and the Bunny answering no to both.
+function planFixture(actorTable,peerTable,rules){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),make=table=>{const a=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0=table;a.execution.field3d50={field0:{},field10:a};Object.defineProperty(a,'field130',{value:{field4:0}});heads.set(a,constructNativeSpriteReference({}));return a;};
+ const actor=make(actorTable),peer=make(peerTable),s=actor.execution,plan={field4:52,field34:1,field38:0,field14:null,field24:peer,field28:0,field30:0,field2c:0,field58:0,field3c:0,field40:0},calls=[];
+ constructNativeSpriteReference(s.field3dd8);constructNativeSpriteReference(s.field4b20);constructNativeSpriteReference(s.field3b7c);constructNativeSpriteReference(peer.execution.field3b7c);s.field3e04=30;s.field4aec=peer;
+ const shells=[{field2ac:0,field2b4:100},{field2ac:20},{field2b0:0,field2b8:200},{field2b0:10}];
+ const world={...heap.hostServices,nativePigsBunnies:true,nativeAffinityRules:rules===null?null:nativeAffinityRules(rules),getNativeMatePlanStackBytes:n=>new Uint8Array(n).fill(0xa5),global66acf8:null,global66a820:{field0:{}},nextRandom:()=>0,resolveReferenceLinkHead:a=>heads.get(a),getShell:()=>shells.shift(),
+  invokeNativeMatePlanAreaVirtual:(_area,_table,_slot,p)=>{p.field0=77;return 30;},
+  invokeNativeMatePlanVirtual(_a,t,slot,...args){calls.push([slot,...args]);if(slot===0x14)return Number(t?.address===0x5b88c0);if(slot===0x18)return Number(t?.address===0x5b92d8);return 0;},
+  invokeNativeMatePlanManagerVirtual(_a,_m,_t,slot,...args){calls.push(['manager',slot,...args]);}};
+ createNativePlanMate(world).execute(actor,plan);
+ return{calls,frames:heap.stackDiagnostics().frames,started:calls.at(-1)?.[0]===0x6b4,aborted:calls.some(call=>call[0]==='manager'&&call[1]===0x58)};
+}
+test('Plan 52: a pig with a dog, or a bunny with a cat, starts the Mate scene only while that pair\'s Mate scene rule is on; the dog or the cat starts it as before',()=>{
+ const scene=(label,f,started)=>{assert.equal(f.started,started,label);assert.equal(f.aborted,!started,label);assert.equal(f.frames,0,label);};
+ scene('a dog with a pig',planFixture(DOG,PIG,null),true);scene('a cat with a bunny',planFixture(CAT,BUNNY,null),true);
+ scene('a pig with a dog',planFixture(PIG,DOG,null),false);scene('a bunny with a cat',planFixture(BUNNY,CAT,null),false);
+ scene('a pig with a dog, rule on',planFixture(PIG,DOG,{pairs:['dogzPigzMateScene']}),true);scene('a bunny with a cat, rule on',planFixture(BUNNY,CAT,{pairs:['catzBunnyzMateScene']}),true);
+ scene('a pig with a dog, the other pair\'s rule',planFixture(PIG,DOG,{pairs:['catzBunnyzMateScene']}),false);
+ scene('a pig with a cat',planFixture(PIG,CAT,{pairs:['dogzPigzMateScene','catzBunnyzMateScene']}),false);
+ const aborted=planFixture(PIG,DOG,null).calls;assert.deepEqual(aborted.slice(-2),[[0x84,0,5],['manager',0x58]],'the original abort: the partner reset, then the plan fails');
+ // The four pairs that court through a rule: a pig or a bunny starts only under its pair's mating rule in effect; a dog
+ // or a cat passes phase 0 as before (Mate's Filter is what refuses it).
+ for(const [court,mating,starter,partner] of [['catzPigzCourtship','catzPigzMateScene',PIG,CAT],['dogzBunnyzCourtship','dogzBunnyzMateScene',BUNNY,DOG],['pigzBunnyzCourtship','pigzBunnyzMateScene',PIG,BUNNY],['pigzBunnyzCourtship','pigzBunnyzMateScene',BUNNY,PIG]]){
+  scene(mating+' on',planFixture(starter,partner,{pairs:[court,mating]}),true);
+  scene(mating+' without its courtship',planFixture(starter,partner,{pairs:[mating]}),false);
+  scene(mating+': the courtship alone',planFixture(starter,partner,{pairs:[court]}),false);
+ }
+ scene('a cat with a pig, every rule off',planFixture(CAT,PIG,null),true);scene('a dog with a bunny, every rule off',planFixture(DOG,BUNNY,null),true);
+});
+
+// PetSprite::Mate 57f1b0 (native-pet-mating.test.mjs) with pets built through the port's genome and ancestry code.
+function mating(){
+ const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...h.hostServices,nextRandom:()=>0,nextUnixTime:()=>10000,global6696c0:19},identity=createNativePetIdentityInfo(world),genome=createNativeGenomeStartup(null,world),parents=[];
+ const make=female=>{const a=createNativeActorStorage(h,world.allocateNativePetConstruction(0x4be4),'pet'),sex=female?1:0;a.execution.field0=CAT;a.execution.field4900=-1;a.execution.field4b64={flag5bbb0:sex,flag5bbb1:0,field5bb90:null,field5bb94:null,field5bba0:null,field5bba4:null,field5bba8:null,field5bbac:null,field5bb88:genome.construct(world.allocateNativePetConstruction(24)),field5bbb4:identity.constructAncestry(world.allocateNativePetConstruction(52),sex,0),field5bb78:world.allocateNativePetConstruction(12)};return a;};
+ Object.assign(world,{getNativePetMatingStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeGenomeGameteStackBytes:n=>new Uint8Array(n),initializeNativeMatingGuid:out=>out.fill(7),writeNativeMatingConceptionOption:()=>{},
+  invokeNativePetMatingVirtual:(_a,_t,slot)=>{if(slot===0x18c||slot===0x18)return 0;if(slot===0x14||slot===0x48c||slot===0x2b8)return 1;assert.fail(slot.toString(16));},
+  createNativePregnancyOffspringAppearance:(_lnz,mother,father,type,name)=>{parents.push([mother,father]);type.field0=1;const old=name.field0,next=world.allocateNativePetConstruction(4);next.set([67,97,116,0]);name.field0=next;world.freeNativePetConstruction(old);},
+  saveNativeMatingPet:function*(carrier){parents.push(['saved',carrier]);yield {kind:'durable-save'};return 1;}});
+ const shell=createNativeHeapRecordViews(h,world.allocateNativePetConstruction(64)).record(0,64);shell.field20=4;world.getShlGlobals=()=>shell;
+ const run=(first,second)=>{const op=createNativePetMating(world).mate(first,second);let step;do step=op.next();while(!step.done);return step.value;};
+ return{h,world,make,parents,run};
+}
+test('Mate under the litter rule: a pair of one sex conceives, the caller carrying and the other in the father\'s place; without the rule, or of another kind\'s tab, it does not',()=>{
+ for(const female of [true,false]){
+  const f=mating(),first=f.make(female),second=f.make(female);f.world.nativeAffinityRules=nativeAffinityRules(LITTERS);
+  assert.equal(f.run(first,second),1,female?'two females':'two males');
+  assert.ok(first.execution.field4b64.field5bb90,'the caller carries');assert.equal(second.execution.field4b64.field5bb90,null);
+  assert.deepEqual(f.parents,[[first,second],['saved',first]]);assert.equal(f.h.stackDiagnostics().frames,0);
+  const g=mating(),a=g.make(female),b=g.make(female);g.world.nativeAffinityRules=nativeAffinityRules(LITTERS);assert.equal(g.run(b,a),1);assert.ok(b.execution.field4b64.field5bb90,'whichever calls');
+ }
+ for(const [label,rules] of [['every rule off',null],['the scene without the litter',FEMALE_SCENE],['the litter without the scene',{catz:['femaleCourtship','femaleLitter']}],['another kind\'s tab',{dogz:LITTERS.catz}]]){
+  const f=mating(),first=f.make(true),second=f.make(true);f.world.nativeAffinityRules=rules===null?null:nativeAffinityRules(rules);f.world.nextRandom=()=>assert.fail('a draw before the gate');
+  assert.equal(f.run(first,second),0,label);assert.equal(first.execution.field4b64.field5bb90,null,label);assert.deepEqual(f.parents,[],label);assert.equal(f.h.stackDiagnostics().frames,0,label);
+ }
+ // A female and a male under the same rules: the female carries, whoever calls, as in the original.
+ const f=mating(),male=f.make(false),female=f.make(true);f.world.nativeAffinityRules=nativeAffinityRules(LITTERS);assert.equal(f.run(male,female),1);
+ assert.ok(female.execution.field4b64.field5bb90);assert.equal(male.execution.field4b64.field5bb90,null);assert.deepEqual(f.parents[0],[female,male]);
+});
+test('a pair of one sex never conceives while either pet is pregnant or keeps a dependent child',()=>{
+ for(const [who,state] of [['first','pregnant'],['second','pregnant'],['first','young'],['second','young']]){
+  const f=mating(),pets={first:f.make(true),second:f.make(true)};f.world.nativeAffinityRules=nativeAffinityRules(LITTERS);f.world.nextRandom=()=>assert.fail('a draw before the gate');
+  if(state==='pregnant')pets[who].execution.field4b64.field5bb90={};else pets[who].execution.field4900=3;
+  assert.equal(f.run(pets.first,pets.second),0,who+' '+state);assert.deepEqual(f.parents,[],who+' '+state);assert.equal(f.h.stackDiagnostics().frames,0);
+ }
+});
+
+// PetSprite::Mate 57f1b0 for pets of two kinds: the species value (+18c(1)) is 1 for a dog and the Pig and 0 for a cat
+// and the Bunny, IsDog (+18) a dog's alone and IsCat (+14) a cat's alone, as the stand-in classes and the modules
+// answer. Each parent's genome is tagged by parent (10000 the first made, 20000 the second), side, chromosome and gene,
+// so the litter's genome tells whose each allele is.
+function crossMating(){
+ const f=mating(),make=f.make,dogKind=new Set([DOG,PIG]);f.world.nativePigsBunnies=true;
+ f.world.invokeNativePetMatingVirtual=(_a,t,slot)=>{if(slot===0x18c)return Number(dogKind.has(t));if(slot===0x18)return Number(t===DOG);if(slot===0x14)return Number(t===CAT);if(slot===0x48c||slot===0x2b8)return 1;assert.fail(slot.toString(16));};
+ const tag=(a,base)=>{const g=a.execution.field4b64.field5bb88;for(const [side,key] of ['field0','fieldc'].entries())for(let k=0;k<3;k++){const c=f.h.readPointer(g[key],k*4),values=nativeGenomeValues(c.field4);for(let i=0;i<c.field8;i++){values[i].field4=base+1000*side+100*k+i;values[i].flag12=0;}}};
+ const pet=(table,female,base)=>{const a=make(female);a.execution.field0=table;tag(a,base);return a;};
+ // The carrier's unborn genome: for its maternal and paternal sides, each chromosome's alleles as 1 (the pet made with
+ // 10000) or 2 (the one made with 20000).
+ const origin=carrier=>{const g=carrier.execution.field4b64.field5bb90;return[0,12].map(at=>[0,1,2].map(k=>{const c=f.h.readPointer(f.h.readPointer(g,at),k*4),values=nativeGenomeValues(c.field4);return Array.from({length:c.field8},(_,i)=>Math.floor(values[i].field4/10000));}));};
+ return{...f,pet,origin};
+}
+// The litter's expected origins with the carrier made as 2: its own gamete on the maternal side; on the paternal side the
+// other parent's chromosomes 0 and 1 but for the genes started by kind, and the carrier's chromosome 2.
+const carrierLine=(other,carrier,counts=[41,22,25])=>[[0,1,2].map(k=>Array(counts[k]).fill(carrier)),[0,1,2].map(k=>Array.from({length:counts[k]},(_,i)=>k===2||NATIVE_AFFINITY_CARRIER_GENES.some(([kind,genes])=>kind===k&&genes.includes(i))?carrier:other))];
+const LITTER_CHAINS={dogPig:['dogzPigzMateScene','dogzPigzLitter'],catBunny:['catzBunnyzMateScene','catzBunnyzLitter']};
+test('a dog and a pig, or a cat and a bunny, conceive only under their pair\'s whole chain: the litter takes the carrier\'s chromosome 2 on both sides and its kind\'s genes, the other parent the rest of chromosomes 0 and 1',()=>{
+ for(const [label,fatherTable,motherTable,chain,otherChain] of [['a dog and a sow',DOG,PIG,LITTER_CHAINS.dogPig,LITTER_CHAINS.catBunny],['a buck and a cat',BUNNY,CAT,LITTER_CHAINS.catBunny,LITTER_CHAINS.dogPig]]){
+  for(const [why,pairs] of [['every rule off',null],['the mating alone',[chain[0]]],['the litter without its mating',[chain[1]]],['the other pair\'s chain',otherChain]]){
+   const f=crossMating(),father=f.pet(fatherTable,false,10000),mother=f.pet(motherTable,true,20000);f.world.nativeAffinityRules=pairs===null?null:nativeAffinityRules({pairs});f.world.nextRandom=()=>assert.fail('a draw before the gate');
+   assert.equal(f.run(father,mother),0,label+': '+why);assert.equal(mother.execution.field4b64.field5bb90,null,label+': '+why);assert.deepEqual(f.parents,[],label+': '+why);assert.equal(f.h.stackDiagnostics().frames,0);
+  }
+  // The pig's or the bunny's animal off (Breeds: Pigz, Breeds: Bunnyz): the original refusal under the whole chain.
+  const pig=fatherTable===PIG||motherTable===PIG;
+  for(const switches of [false,{pig:!pig,bunny:pig}]){
+   const f=crossMating(),father=f.pet(fatherTable,false,10000),mother=f.pet(motherTable,true,20000);f.world.nativePigsBunnies=switches;f.world.nativeAffinityRules=nativeAffinityRules({pairs:chain});f.world.nextRandom=()=>assert.fail('a draw before the gate');
+   assert.equal(f.run(father,mother),0,label+': '+JSON.stringify(switches));assert.equal(mother.execution.field4b64.field5bb90,null);assert.deepEqual(f.parents,[]);assert.equal(f.h.stackDiagnostics().frames,0);
+  }
+  // Whichever pet calls Mate, the female carries.
+  for(const caller of ['father','mother']){
+   const f=crossMating(),father=f.pet(fatherTable,false,10000),mother=f.pet(motherTable,true,20000),pets={father,mother};f.world.nativeAffinityRules=nativeAffinityRules({pairs:chain});
+   assert.equal(f.run(pets[caller],caller==='father'?mother:father),1,label+', '+caller+' calling');
+   assert.ok(mother.execution.field4b64.field5bb90,'the female carries');assert.equal(father.execution.field4b64.field5bb90,null);
+   assert.deepEqual(f.origin(mother),carrierLine(1,2),label+': whose each allele is');
+   assert.deepEqual(f.parents,[[mother,father],['saved',mother]]);assert.equal(f.h.stackDiagnostics().frames,0);
+  }
+ }
+ // Pets of one kind keep the original: the father's whole gamete on the paternal side.
+ const f=crossMating(),father=f.pet(CAT,false,10000),mother=f.pet(CAT,true,20000);f.world.nativeAffinityRules=nativeAffinityRules({pairs:LITTER_CHAINS.catBunny});
+ assert.equal(f.run(father,mother),1);const [maternal,paternal]=f.origin(mother);assert.ok(maternal.flat().every(x=>x===2)&&paternal.flat().every(x=>x===1),'no carrier line for two cats');
+});
+test('the four pairs that court through a rule never conceive, under every rule; two of one sex and two kinds need both chains, and the caller carries',()=>{
+ const all={dogz:['femaleCourtship','femaleMateScene','femaleLitter','maleCourtship','maleMateScene','maleLitter'],pigz:['femaleCourtship','femaleMateScene','femaleLitter'],pairs:NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds).map(rule=>rule.name)};
+ for(const [a,b] of [[DOG,CAT],[DOG,BUNNY],[CAT,PIG],[PIG,BUNNY]]){const f=crossMating(),first=f.pet(a,false,10000),second=f.pet(b,true,20000);f.world.nativeAffinityRules=nativeAffinityRules(all);assert.equal(f.run(first,second),0);assert.equal(second.execution.field4b64.field5bb90,null);}
+ // Two females, a dog and a pig: the dog calls and carries; the litter's chromosome 2 is the dog's on both sides.
+ const females={dogz:['femaleCourtship','femaleMateScene','femaleLitter'],pigz:['femaleCourtship','femaleMateScene','femaleLitter']};
+ for(const [why,rules,conceives] of [['the litter rules of one sex alone',females,false],['the pair\'s chain alone',{pairs:LITTER_CHAINS.dogPig},false],['both chains',{...females,pairs:LITTER_CHAINS.dogPig},true]]){
+  const f=crossMating(),dog=f.pet(DOG,true,20000),sow=f.pet(PIG,true,10000);f.world.nativeAffinityRules=nativeAffinityRules(rules);
+  assert.equal(f.run(dog,sow),Number(conceives),why);
+  if(conceives){assert.ok(dog.execution.field4b64.field5bb90,'the caller carries');assert.equal(sow.execution.field4b64.field5bb90,null);assert.deepEqual(f.origin(dog),carrierLine(1,2));}
+ }
+});
+test('the Hart after a litter of two kinds names the carrier\'s young: a sow that carries a dog\'s litter is told of piglets, a cat that carries a buck\'s of kittens',()=>{
+ for(const [own,partner,label] of [[DOG,PIG,'piglet'],[BUNNY,CAT,'kitten']]){
+  // State 72's pet, the fixture's first, is a male of one kind; its partner, a female of the other, carries.
+  const g=stateFixture();g.mother.execution.field0=own;g.mother.execution.field4b64.flag5bbb0=0;g.father.execution.field0=partner;g.father.execution.field4b64.flag5bbb0=1;g.world.nativePigsBunnies=true;
+  g.world.createNativePregnancyOffspringAppearance=(_lnz,_m,_f,type,name)=>{type.field0=1;const old=name.field0,next=g.world.allocateNativePetConstruction(4);next.set([67,97,116,0]);name.field0=next;g.world.freeNativePetConstruction(old);};
+  g.world.saveNativeMatingPet=function*(){yield {kind:'durable-save'};return 1;};
+  const base=g.world.invokeNativeMateStateVirtual;g.world.invokeNativeMateStateVirtual=(a,t,slot,...args)=>slot===0x18?Number(t===DOG):base(a,t,slot,...args);
+  const op=g.op();op.next();assert.equal(op.next().done,true);assert.ok(g.father.execution.field4b64.field5bb90,'the partner carries');
+  assert.deepEqual(g.events.find(x=>x[0]==='hart').slice(3),['Father','Mother',label],'the carrier first, and its young');
+ }
+});
+test('the Hart after a litter of two males names the carrier, the pet whose Mate state conceived, first; a male with a female still names the female first',()=>{
+ const f=stateFixture();f.mother.execution.field4b64.flag5bbb0=0;f.world.nativeAffinityRules=nativeAffinityRules(LITTERS);
+ const op=f.op();assert.equal(op.next().value.kind,'durable-save');assert.equal(op.next().done,true);
+ assert.ok(f.s.field4b64.field5bb90,'the state\'s pet carries');assert.deepEqual(f.events.find(x=>x[0]==='hart').slice(3),['Mother','Father','kitten'],'its own name first');
+ // Every rule off, two males: no litter and no Hart.
+ const off=stateFixture();off.mother.execution.field4b64.flag5bbb0=0;assert.equal(off.op().next().done,true);assert.equal(off.events.some(x=>x[0]==='hart'),false);assert.equal(off.s.field4b64.field5bb90,null);
+ // A male whose partner is a female: she carries and her name comes first.
+ const g=stateFixture();g.mother.execution.field4b64.flag5bbb0=0;g.father.execution.field4b64.flag5bbb0=1;
+ g.world.createNativePregnancyOffspringAppearance=(_lnz,_m,_f,type,name)=>{type.field0=1;const old=name.field0,next=g.world.allocateNativePetConstruction(4);next.set([67,97,116,0]);name.field0=next;g.world.freeNativePetConstruction(old);};
+ g.world.saveNativeMatingPet=function*(){yield {kind:'durable-save'};return 1;};
+ const other=g.op();other.next();assert.equal(other.next().done,true);assert.ok(g.father.execution.field4b64.field5bb90);
+ assert.deepEqual(g.events.find(x=>x[0]==='hart').slice(3),['Father','Mother','kitten'],'the female (the fixture\'s second pet) first');
+});

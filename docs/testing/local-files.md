@@ -837,6 +837,12 @@ Its browser is a stand-in `navigator.storage`, and the page's `fetch` fails the 
   - The sentence that points to File > Backup...: a store that cannot be opened (with the window's own status line),
     a storage that is not kept with a quota of 300 MB (none when the browser keeps it, and none without the capability
     check), and a usage of 90% and 99% of the quota (none at 89%).
+  - A write the browser refuses: a song added with Upload... to the Local Files store over the in-memory IndexedDB
+    model (`tests/petz/local-files-idb-model.mjs`), whose browser has no room left, so the write aborts with a
+    `QuotaExceededError`. The window's line says "This browser has no room left for it." with code `browser-quota`,
+    nothing is sent anywhere, and the summary then says that the browser ran out of room, also where it said the
+    storage was nearly full. Storage that looks private keeps its own sentence. A refusal by the deployment's own
+    total (`store-quota`) adds no sentence.
   - The words come from the catalog: an unsupported language shows the same English text, and one replaced message
     shows while the others stay English. The desktop games show no summary and ask the browser nothing.
 - `tests/shared/browser-local-files-window.test.mjs`: a game's own summary stands right below the usage line and
@@ -845,7 +851,8 @@ Its browser is a stand-in `navigator.storage`, and the page's `fetch` fails the 
 
 Not covered: no browser check runs the summary. Its look and the window's one size at desktop and phone sizes, the
 answers of real browsers (Chromium's own decision, Firefox's question, Safari's rules), a real private window, a disk
-that is really full, and the figures a browser's estimate gives are not checked.
+that is really full, and the figures a browser's estimate gives are not checked. No backup was made while a browser
+refused writes: that Backup needs no room in the site's storage is read from the code.
 
 ### Desktop resources
 

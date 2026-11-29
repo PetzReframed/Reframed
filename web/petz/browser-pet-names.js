@@ -33,6 +33,13 @@ export const BROWSER_PET_NAME_FILES=Object.freeze({
   "Scottie": "scottie",
   "Sheepdog": "sheepdog"
 });
+// A breed with no list of its own (a player's breed from Local Files, the Mixed Breed label or any other) borrows its
+// animal's list: the Alley Cat's for a cat and the Mutt's for a dog, the breeds of no pedigree, and the pig's and the
+// bunny's own. Without an animal there is no suggestion.
+export const BROWSER_PET_NAME_FALLBACKS=Object.freeze({cat:'Alley Cat',dog:'Mutt',pig:'Pig',bunny:'Bunny'});
+// The naming dialog's OK check (40e940) refuses a name one of the player's pets has (taken: their roster names,
+// LoadInfo +2). It cuts the trailing spaces of the typed name only, and folds A-Z alone to lower case on both sides.
+const fold=name=>name.replace(/[A-Z]/g,c=>c.toLowerCase());
 export function validateBrowserPetNames(value,breed){
  if(!value||value.breed!==breed||!Array.isArray(value.names)||value.names.length<2||value.names.length>4096)throw TypeError('Pet names require the matching breed and 2 to 4096 names.');
  const seen=new Set();
@@ -55,8 +62,10 @@ export function createBrowserPetNames({fetchImpl=globalThis.fetch,random=Math.ra
   }
   return pending.get(breed);
  }
- return Object.freeze({async suggest({breed,currentName=''}){const list=await names(breed);if(!list)return null;
-  const choices=list.filter(name=>name.toLowerCase()!==String(currentName).trim().toLowerCase()),sample=random();
+ return Object.freeze({async suggest({breed,animal,taken=[],currentName=''}){const list=await names(Object.hasOwn(BROWSER_PET_NAME_FILES,breed)?breed:Object.hasOwn(BROWSER_PET_NAME_FALLBACKS,animal)?BROWSER_PET_NAME_FALLBACKS[animal]:null);if(!list)return null;
+  // A pet's name is skipped while another name is free. With every name taken, only the name in the field is skipped.
+  const others=list.filter(name=>name.toLowerCase()!==String(currentName).trim().toLowerCase()),used=new Set(taken.map(fold));
+  const free=others.filter(name=>!used.has(fold(name.replace(/ +$/,'')))),choices=free.length?free:others,sample=random();
   if(!Number.isFinite(sample)||sample<0||sample>=1)throw RangeError('Name randomness must be between zero and one.');
   return choices[Math.floor(sample*choices.length)];
  }});

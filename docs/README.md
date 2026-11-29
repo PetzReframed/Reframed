@@ -43,6 +43,7 @@ Commands in these guides run from the root of the repository.
 #### [Pets](petz/pets/README.md)
 
 - [Adoption](petz/pets/adoption.md)
+- [Affinity Goals](petz/pets/affinity.md)
 - [Native behavior-trait values](petz/pets/behavior-traits.md)
 - [Breeding, birth and litters](petz/pets/breeding-and-litters.md)
 - [Carrying, calling and hand-feeding](petz/pets/carrying-calling-feeding.md)
@@ -230,7 +231,10 @@ Commands in these guides run from the root of the repository.
 - [Action scheduling and autonomous play](babyz/autonomous-play.md)
 - [Room contents, closets and interaction points](babyz/rooms.md)
 - [Kitchen furniture, food storage and high chairs](babyz/kitchen.md)
+- [Travel between the rooms](babyz/travel.md)
 - [Feeding: high chairs, bottles, spoons and care fields](babyz/feeding.md)
+- [Sleep and the Nursery's crib](babyz/sleep.md)
+- [Toys: the hand, the offer and the baby's play](babyz/toys.md)
 - [Browser storage, Back Up and Restore](babyz/storage.md)
 - [Bugs](babyz/README.md#bugs)
 

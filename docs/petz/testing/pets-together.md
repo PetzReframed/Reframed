@@ -149,6 +149,39 @@ Component coverage that the family tests build on; none of it is a birth
   independent ownership of library and header, intact guards of interior storage and exact retirement of heap and
   stack. It proves construction and clean-up of the Quick owner, not offspring geometry.
 
+## Affinity rules between two pets
+
+*No run of these tests is recorded. They were written with the change.*
+
+The rules of Behavior Options > Affinity Goals ([Affinity Goals](../pets/affinity.md#the-rules)) at the routines they
+change, as component tests with recorded answers for the pets' virtuals. Cats and dogs are stand-ins of the two base
+classes and a pig and a bunny admitted children of the Pig and Bunny modules, so no original file is read.
+
+- `tests/petz/native-affinity-courtship.test.mjs` (Pet+59c `52a630`): with every rule off, whether the rules are
+  absent, `null` or only of other kinds, the step and the decay make the original's calls and writes. Two females or
+  two males court only under their sex's rule on their kind's tab, and two pets of two kinds need both tabs and their
+  pair's rule. Each of the four pairs of kinds with different species values courts only under its own rule, while a
+  dog and a pig, or a cat and a bunny, court as before. Young to look after and a pregnancy stop the step unless that
+  pet's kind lifts its part. Under Courtship does not fade no lower stage and no clearing is written, the clock still
+  runs, and both kinds must have the rule.
+- `tests/petz/native-affinity-mate.test.mjs`: Mate's Filter `543020` for a female and a male as before, a pair of one
+  sex only with that sex's mating rule in effect, and a dog with a cat, a dog with a bunny, a cat with a pig and a pig
+  with a bunny only under their pair's mating rule, each rule lifting its own pair alone. Plan 52 at phase 0 for a
+  pig or a bunny with a pet of another kind, under their pair's mating rule and without it. PetSprite::Mate `57f1b0`
+  under the litter rule, with pets built through the port's genome and ancestry code: the caller carries, the other is
+  in the father's place, never while either is pregnant or keeps a dependent child, and not without the rule or on
+  another kind's tab. The four pairs above never conceive, under every rule. A litter of two kinds is in
+  [Litters of two kinds](breeding-and-family.md#litters-of-two-kinds). The Hart after a litter of two males names the
+  carrier first, a male with a female still names the female first, and after a litter of two kinds it names the
+  carrier's young.
+- `tests/petz/native-affinity-relationships.test.mjs`: Enemies can become friends and Friends can fall out on a pet's
+  own AssociationMatrix: one draw at the odds, one step at most and none past enemy or buddy, only the base type of
+  the partner's row changed, nothing drawn for other goals, libraries or partners or with the rule off, and the hook
+  where each goal completes (Pet+804's coordinator, Cat Fight and Wrestle Pet, Nip At Pet through the dispatcher).
+
+Not established: any run of these; two pets of one sex or of two kinds courting in play; a relationship changed by
+the rules surviving a save and reload in the browser.
+
 ## Natural two-pet observation
 
 `tests/petz/check_browser_native_two_pet_persistence.py` admits two cats, saves them through Save pets, opens a

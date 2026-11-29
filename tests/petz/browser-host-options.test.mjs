@@ -72,7 +72,7 @@ test('the two visit settings follow the deployment defaults until chosen; a choi
  for(const defaultVisits of [{mostAtOnce:7,withManyPets:'yes'},{mostAtOnce:'2'},null,undefined]){const d=visits(createBrowserHostSettings({defaultVisits}));assert.deepEqual([d.mostAtOnce,d.withManyPets],[1,false],'invalid or no defaults give the original');}
  assert.equal(BROWSER_HOST_MOST,2);
 });
-test('a value equal to what applies keeps "not chosen", so the opening snapshot (Cancel) puts back exactly what was stored',()=>{
+test('a value equal to what applies keeps "not chosen", so the opening snapshot puts back exactly what was stored',()=>{
  const storage=store(),s=createBrowserHostSettings({storage,defaultVisits:{mostAtOnce:1,withManyPets:false}});s.set('arabia','all');const opening=s.snapshot(),text=storage.getItem(BROWSER_HOST_OPTIONS_KEY);
  s.apply({...opening,mostAtOnce:2,withManyPets:true});assert.deepEqual(visits(s).chosen,{mostAtOnce:2,withManyPets:true});
  s.apply({...opening,mostAtOnce:1});assert.deepEqual(visits(s),{mostAtOnce:1,withManyPets:false,chosen:none},'set back with the opening state: not chosen');

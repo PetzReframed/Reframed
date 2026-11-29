@@ -12,6 +12,7 @@ import {createBrowserOptionCheckpoint} from './browser-option-checkpoint.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath} from './browser-local-files-store.js';
 import {browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,BROWSER_PICTURE_BACKUP_VERSION,BROWSER_PICTURE_BACKUP_UPLOADS_VERSION,framePictureBackupLimits} from './browser-picture-storage.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {BrowserRefusal} from '../shared/browser-refusal.js';
 // One player backup (port addition) of every stored pet, Editor playscene and photo,
 // in the file library's bounded ZIP container (browser-file-backup.js). The page
 // loads this module only when its Back up or Restore control is used. Each pet
@@ -48,7 +49,10 @@ import {createBrowserI18n} from '../shared/browser-i18n.js';
 // uploads; the section is then version 2. Every picture, photo, skin and upload in a backup is the old-format file:
 // the stores unpack what they keep as JPEG XL (browser-picture-keep.js).
 // A refusal that tells the player what to do is in the page's words (i18n, the page catalog: backup.reason.* for Back
-// Up, restore.reason.* for Restore); without the page's i18n, in the English catalog's.
+// Up, restore.reason.* for Restore); without the page's i18n, in the English catalog's. A check of the archive, of its
+// members or of what Back Up puts in it (here, in the shared core and in each store's backup entries) is a refusal of
+// the catalog (../shared/browser-refusal.js: backup.check.*, restore.check.*, store.*), English as its message, which
+// the page and the Back Up and Restore window say in their words.
 export const BROWSER_PLAYER_BACKUP_FORMAT='petz-player-backup',BROWSER_PLAYER_BACKUP_VERSION=1,BROWSER_PLAYER_BACKUP_LIST='backup.json';
 export const BROWSER_SETTINGS_BACKUP_MEMBER='Settings/storage.json',BROWSER_SETTINGS_BACKUP_FORMAT='petz-browser-settings';
 const MOD_LOCK_MEMBER='Mods/lock.json';
@@ -66,7 +70,7 @@ export const createBrowserSettingsBackupStore=storage=>createBackupSettingsStore
 function settingsBackupEntries(row,bytes,id){
  const record={entries:readBackupSettingsMember(row,bytes,id,{format:BROWSER_SETTINGS_BACKUP_FORMAT,accepts:browserSettingsBackupKey})},values=new Map(record.entries);
  // The game refuses to start on a room checkpoint it cannot read, so check it with the game's own reader.
- try{createBrowserOptionCheckpoint({storage:{getItem:key=>values.get(key)??null,setItem(){},removeItem(){}},namespace:SETTINGS_NAMESPACE});}catch{throw Error('Settings backup holds an unreadable room checkpoint.');}
+ try{createBrowserOptionCheckpoint({storage:{getItem:key=>values.get(key)??null,setItem(){},removeItem(){}},namespace:SETTINGS_NAMESPACE});}catch{throw new BrowserRefusal('restore.check.settings.checkpoint');}
  return record.entries;
 }
 // Only the effective retail Case option is relevant. The checkpoint may
@@ -85,7 +89,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
  const [petFiles,sceneFiles,photoFiles,uploadFiles]=budget?[await pets.loadFiles({budget}),await playscenes.loadFiles({budget}),await photos.loadFiles({budget}),uploads?await uploads.loadFiles({budget}):null]:await Promise.all([pets.loadFiles(),playscenes.loadFiles(),photos.loadFiles(),uploads?uploads.loadFiles():null]),members=new Map();
  // Stored names are unique within a folder (as Windows compares them), so two
  // members cannot share a name; if they ever did, the backup stops.
- const add=(member,part)=>{if(members.has(member))throw Error('Player backup has two files named '+member+'.');members.set(member,part);};
+ const add=(member,part)=>{if(members.has(member))throw new BrowserRefusal('backup.check.twoFiles',{member});members.set(member,part);};
  for(const f of petFiles)add(petMember(f.directory,f.name),{bytes:f.bytes});
  for(const f of sceneFiles)add(sceneMember(f.name),{bytes:f.bytes});
  for(const f of photoFiles)add(photoMember(f.name),{bytes:f.bytes});
@@ -103,7 +107,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
  // framePicturesLeftOut for the page to say, rather than stopping every backup.
  const framed=[];let framedLeft=0;
  if(framePictures){
-  for(const id of await framePictures.list()){signal?.throwIfAborted();let file;try{file=await framePictures.backupEntry(id);}catch{throw Error('A stored frame picture is damaged.');}if(file)framed.push(file);}
+  for(const id of await framePictures.list()){signal?.throwIfAborted();let file;try{file=await framePictures.backupEntry(id);}catch{throw new BrowserRefusal('backup.check.framePicture');}if(file)framed.push(file);}
   framed.sort((a,b)=>b.time-a.time||(a.id<b.id?-1:1));const weight=f=>f.size+(f.upload?.size??0);const frameLimits=framePictureBackupLimits();let fit=0,total=0;while(fit<framed.length&&fit<frameLimits.files&&total+weight(framed[fit])<=frameLimits.totalBytes)total+=weight(framed[fit++]);
   framedLeft=framed.length-fit;framed.length=fit;for(const f of framed){add(browserPictureBackupMember(f.id),{blob:f.blob,size:f.size,crc:f.crc});if(f.upload)add(browserPictureUploadMember(f.id),{blob:f.upload.blob,size:f.upload.size,crc:f.upload.crc});}
  }
@@ -154,18 +158,18 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
 export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,confirmSettings=async()=>true,hasPackSkin=async()=>false,confirmFilesOnly=async()=>false,prepareMods=null,writePortraitCoverage=writePetPortraitCoverage,activePackRooms=async()=>[],file,beforeRestore=async()=>true,i18n=createBrowserI18n()}){
  const {manifest,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===GAME_BACKUP_FORMATS.oddballz?i18n.t('restore.reason.otherGame'):null);
  const withMasks=Object.hasOwn(manifest??{},'portraitMasks'),withMods=Object.hasOwn(manifest??{},'mods');
- const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings'),withLocal=Object.hasOwn(manifest??{},'localFiles'),withFramed=Object.hasOwn(manifest??{},'framePictures');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withMasks?['portraitMasks']:[]),...(withMods?['mods']:[]),...(withUploads?['uploads']:[]),...(withLocal?['localFiles']:[]),...(withFramed?['framePictures']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw Error('This file is not a supported player backup.');
+ const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings'),withLocal=Object.hasOwn(manifest??{},'localFiles'),withFramed=Object.hasOwn(manifest??{},'framePictures');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withMasks?['portraitMasks']:[]),...(withMods?['mods']:[]),...(withUploads?['uploads']:[]),...(withLocal?['localFiles']:[]),...(withFramed?['framePictures']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw new BrowserRefusal('restore.check.notBackup');
  // Every member but a local file or a frame picture is small and is read now, by its content ID. Those are read and
  // checked one at a time below, and only their slices of the backup are kept.
  let modLock;
  if(withMods){
   const {decodeBrowserModBackupLock,MOD_BACKUP_LOCK_MAX_BYTES}=await import('./browser-mod-backup-lock.js');
   const meta=manifest.mods,member=members.get(MOD_LOCK_MEMBER);
-  if(!exactKeys(meta,['version','id','size'])||meta.version!==1||!member||member.size!==meta.size||member.size>MOD_BACKUP_LOCK_MAX_BYTES)throw Error('Invalid mod lockfile in player backup.');
+  if(!exactKeys(meta,['version','id','size'])||meta.version!==1||!member||member.size!==meta.size||member.size>MOD_BACKUP_LOCK_MAX_BYTES)throw new BrowserRefusal('restore.check.mods.lock');
   const bytes=await member.read();
-  if(await digest(bytes)!==meta.id)throw Error('Mod lockfile does not match backup.json.');
+  if(await digest(bytes)!==meta.id)throw new BrowserRefusal('restore.check.mods.mismatch');
   modLock=decodeBrowserModBackupLock(bytes);
- }else if(members.has(MOD_LOCK_MEMBER))throw Error('Unlisted mod lockfile in player backup.');
+ }else if(members.has(MOD_LOCK_MEMBER))throw new BrowserRefusal('restore.check.mods.unlisted');
  const ids=new Map(),files=new Map(),bytesOf=new Map();
  if(withMods)ids.set(MOD_LOCK_MEMBER,manifest.mods.id);
  for(const [member,found] of members){if(member===MOD_LOCK_MEMBER||member.startsWith('Local Files/')||member.startsWith('Frame Pictures/'))continue;const bytes=await found.read(),id=await digest(bytes);ids.set(member,id);files.set(id,bytes);bytesOf.set(member,bytes);}
@@ -173,10 +177,10 @@ export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads
  const portraits=[];
  if(withMasks){
   const rows=manifest.portraitMasks,byId=new Map(petEntries.map(f=>[f.id,f]));
-  if(!rows||typeof rows!=='object'||Array.isArray(rows))throw Error('Invalid pet portrait list.');
+  if(!rows||typeof rows!=='object'||Array.isArray(rows))throw new BrowserRefusal('restore.check.portraits.list');
   for(const [id,text] of Object.entries(rows)){
    const pet=byId.get(id),dib=pet&&savedPetPortraitDib(pet.bytes);
-   if(!dib)throw Error('Pet portrait coverage has no matching saved picture.');
+   if(!dib)throw new BrowserRefusal('restore.check.portraits.picture');
    portraits.push([dib,decodePetPortraitMask(text)]);
   }
  }
@@ -190,9 +194,9 @@ export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads
  if(withFramed&&!framePictures)throw Error('This backup has frame pictures, which need the picture store.');
  for(const e of framedEntries){ids.set(e.member,e.id);if(e.upload)ids.set(e.upload.member,e.upload.id);}
  const settingEntries=withSettings?settingsBackupEntries(manifest.settings,bytesOf.get(BROWSER_SETTINGS_BACKUP_MEMBER),ids.get(BROWSER_SETTINGS_BACKUP_MEMBER)):null;
- if(withSettings&&!settings)throw Error('This backup has game settings, which need the settings store.');
+ if(withSettings&&!settings)throw new BrowserRefusal('restore.check.settings.store');
  const listed=[...petEntries.map(e=>[petMember(e.directory,e.name),e.id]),...sceneEntries.map(e=>[sceneMember(e.name),e.id]),...sceneSkipped.map(e=>[sceneMember(e.name),e.id]),...photoEntries.map(e=>[photoMember(e.name),e.id]),...uploadEntries.map(e=>[uploadMember(e.folder,e.name),e.id]),...localEntries.map(e=>[e.member,e.id]),...(localEntries.skipped??[]).map(e=>[e.member,e.id]),...framedEntries.flatMap(e=>[[e.member,e.id],...(e.upload?[[e.upload.member,e.upload.id]]:[])]),...(withSettings?[[BROWSER_SETTINGS_BACKUP_MEMBER,manifest.settings.id]]:[]),...(withMods?[[MOD_LOCK_MEMBER,manifest.mods.id]]:[])];
- if(listed.length!==members.size||listed.some(([member,id])=>ids.get(member)!==id))throw Error('Player backup files do not match its backup.json list.');
+ if(listed.length!==members.size||listed.some(([member,id])=>ids.get(member)!==id))throw new BrowserRefusal('restore.check.members');
  // File > Restore closes the running Application only after all validation.
  // A cancelled native close leaves every store untouched.
  // The local files must fit this browser's store beside the ones it holds: found out now, while nothing has changed.

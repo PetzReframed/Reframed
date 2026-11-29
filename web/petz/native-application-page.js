@@ -8,6 +8,7 @@ import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.
 import {BROWSER_HOST_ROOMS} from './browser-host-options.js';
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {browserRefusalText} from '../shared/browser-refusal.js';
 import {createBrowserPetLimitSetting,BROWSER_PET_LIMIT_CONTROL} from '../shared/browser-pet-limit-setting.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload} from '../shared/browser-error-report.js';
@@ -230,7 +231,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   });
   // Select a Picture's own window: the game area is inert while the game waits for that box's answer
   // (browser-native-save-boundary.js), so the window lifts that while it answers, as the game's own dialogs do.
-  const opened=galleryPanel.then(async panel=>{if(!choose)return panel.open();const inert=workspace.inert;workspace.inert=false;try{return await panel.choose();}finally{workspace.inert=inert;}});opened.catch(reason=>{galleryPanel=null;gameStatus.show(t('pictureGallery.error',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});return opened;
+  const opened=galleryPanel.then(async panel=>{if(!choose)return panel.open();const inert=workspace.inert;workspace.inert=false;try{return await panel.choose();}finally{workspace.inert=inert;}});opened.catch(reason=>{galleryPanel=null;gameStatus.show(t('pictureGallery.error',{message:browserRefusalText(reason,t)}),'alert');view.console.error(reason);});return opened;
  }
  // After its Reload game the window opens again once the game is ready, so that it answers at once. A start's first
  // update builds the first scene; where it fetches the room's files first (the Adoption Center of a start without a pet
@@ -656,7 +657,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    if(!result.pets&&!result.playscenes&&!result.photos&&!result.uploads&&!result.localFiles&&!result.framePictures&&!result.settings&&!result.modSelection){report(t('backup.none'));return false;}
    backupReminder.restart();
    const said={items:items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[]),...(result.localFiles?[t('backup.localFiles',{count:result.localFiles,size:megabytes(result.localFileBytes)})]:[]),...(result.framePictures?[count(result.framePictures,'frame picture')]:[]),...(result.settings?[t('backup.settings')]:[]),...(result.modSelection?[t('backup.modSelection')]:[])]),savedNote:(['playing','stopped'].includes(phase)?t('backup.savedNote'):'')+(result.framePicturesLeftOut?t('backup.framePicturesLeftOut',{count:result.framePicturesLeftOut}):'')};report(deliver?.(result.file)===true?t('backup.downloaded',{...said,size:browserBackupSize(result.file.size,t)}):t('backup.complete',said),'status',{duration:6000});return result;});}
-  catch(reason){report(t('backup.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}
+  catch(reason){report(t('backup.failed',{message:browserRefusalText(reason,t)}),'alert');view.console.error(reason);throw reason;}
  }
  // Back Up with "Petz 5" or "Petz 4" chosen: the files that game can hold, in its forms, and what the window lists as
  // left out (browser-export-target.js). Petz 4's sentences are exportTarget.*, the original Petz 5's
@@ -669,7 +670,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const said=result.file?items(petz4?[count(result.pets,'pet'),count(result.photos,'photo'),t('exportTarget.songs',{count:result.songs})]:[count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),t('exportTarget.petz5.files',{count:result.files})]):null;
    report(said?t(texts+'complete',{items:said}):t(texts+'none'),'status',{duration:6000});
    return{file:result.file,said:said?t(texts+'ready',{items:said}):t(texts+'none'),notes,notesTitle:t('exportTarget.leftTitle')};});}
-  catch(reason){report(t('backup.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}
+  catch(reason){report(t('backup.failed',{message:browserRefusalText(reason,t)}),'alert');view.console.error(reason);throw reason;}
  }
  // The menu bar's two icons (port additions; browser-back-up-now.js), or the touch bar's in phone mode. The save icon runs
  // File > Save Petz (savePets, with its messages) and is busy while a save runs. Back up now, the download icon, makes
@@ -718,7 +719,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     return done;});
    if(!result)return false;
    view.location.reload();return result;}
-  catch(reason){report(reason.code==='mod-room-collision'?t('restore.modRoomCollision',{room:reason.room}):t('restore.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}
+  catch(reason){report(reason.code==='mod-room-collision'?t('restore.modRoomCollision',{room:reason.room}):t('restore.failed',{message:browserRefusalText(reason,t)}),'alert');view.console.error(reason);throw reason;}
  }
  fileInput.addEventListener('change',()=>{if(fileInput.files[0])void importPet(fileInput.files[0]);});
  start.addEventListener('click',launch);

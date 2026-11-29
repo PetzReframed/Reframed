@@ -3,6 +3,7 @@ import {validateEncodedPhoto} from './browser-photo-encoding.js';
 import {nativeUnixTime} from './browser-system-time.js';
 import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,browserPictureKeptInfo,createBrowserPictureFiles,createBrowserPictureConversion,restoreBrowserPictureFiles} from './browser-picture-keep.js';
 import {BROWSER_PICTURE_JXL_THUMB,browserPictureJxlFile,browserPictureJxlFileInfo} from './browser-picture-jxl.js';
+import {BrowserRefusal} from './browser-refusal.js';
 // Browser-saved Petz Photo files (C:\Petz\PetzPix\<name>.bmp: the photo and
 // postcard saves, 417920/WriteDIB 43cd10), kept apart from the native pet
 // store. The original only writes this folder; its free-name search (417b30,
@@ -25,57 +26,60 @@ import {BROWSER_PICTURE_JXL_THUMB,browserPictureJxlFile,browserPictureJxlFileInf
 // A record may also hold what the Picture Gallery knows of the photo: room (the room it was taken in, written with
 // the photo), label (the name the player gave it) and fav (a favorite). They are no part of the file: a photo written
 // again under the same name starts without a label or star.
+// The store's sentences and the checks of a backup's photos are refusals of the catalog (browser-refusal.js:
+// store.photos.*, restore.check.photos.*), which the Picture Gallery and the page say in their words; the refusal of a
+// favorite's deletion keeps its code, which the gallery says itself.
 export const BROWSER_PHOTO_DATABASE='petz-native.photos.v1';
 export const BROWSER_PHOTO_DIRECTORY='C:\\Petz\\PetzPix';
 export const BROWSER_PHOTO_MAX_BYTES=64*1024*1024;
 const STORE='files',PREFIX='PetzPix\\';
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.(?:bmp|gif|png|jxl)$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||!canEncodeStorageName(name))throw Error('Photo storage requires a bounded ANSI BMP, GIF, PNG or JPEG XL filename.');return name.toLowerCase();}
+function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.(?:bmp|gif|png|jxl)$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||!canEncodeStorageName(name))throw new BrowserRefusal('store.photos.filename');return name.toLowerCase();}
 const jpegxl=name=>/\.jxl$/i.test(String(name));
-function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Photo storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
+function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw new BrowserRefusal('store.photos.times');return{mtime:stat.mtime,ctime:stat.ctime};}
 // WriteDIB 43cd10 writes "BM", a size field of the whole file, then the DIB. A .jxl photo is a JPEG XL file whose header
 // is within the codec's bounds (browserPictureJxlFileInfo; nothing is decoded here).
-function photo(bytes,name){const extension=name.split('.').at(-1).toLowerCase();if(extension==='jxl'){try{browserPictureJxlFileInfo(bytes);}catch{throw Error('Malformed jxl photo.');}return;}if(extension!=='bmp'){validateEncodedPhoto(bytes,extension);return;}if(!(bytes instanceof Uint8Array)||bytes.length<14||bytes.length>BROWSER_PHOTO_MAX_BYTES||bytes[0]!==0x42||bytes[1]!==0x4d||new DataView(bytes.buffer,bytes.byteOffset,14).getUint32(2,true)!==bytes.length)throw Error('Photo storage requires a saved Petz Photo bitmap of at most 64 MiB.');}
-function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid photo storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PHOTO_DIRECTORY+'\\'+nativeName(row.name)};}
+function photo(bytes,name){const extension=name.split('.').at(-1).toLowerCase();if(extension==='jxl'){try{browserPictureJxlFileInfo(bytes);}catch{throw new BrowserRefusal('store.photos.malformed',{format:'jxl'});}return;}if(extension!=='bmp'){validateEncodedPhoto(bytes,extension);return;}if(!(bytes instanceof Uint8Array)||bytes.length<14||bytes.length>BROWSER_PHOTO_MAX_BYTES||bytes[0]!==0x42||bytes[1]!==0x4d||new DataView(bytes.buffer,bytes.byteOffset,14).getUint32(2,true)!==bytes.length)throw new BrowserRefusal('store.photos.bitmap');}
+function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw new BrowserRefusal('store.photos.invalid');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PHOTO_DIRECTORY+'\\'+nativeName(row.name)};}
 const waits=row=>row?.bytes instanceof Uint8Array&&!jpegxl(row.name)||row?.jxl instanceof Uint8Array&&!(row.thumb instanceof Uint8Array); //a .jxl photo is kept as its own file
-const unavailable=()=>Object.assign(Error('The picture codec is unavailable.'),{unavailable:true});
+const unavailable=()=>Object.assign(new BrowserRefusal('store.pictureCodec'),{unavailable:true});
 // A row at rest: its record, and that it holds the photo of its ID (a package by its own SHA-256, not decoded).
-async function rested(row){const entry=record(row);if(row.jxl===undefined)photo(row.bytes,row.name);else if(browserPictureKeptSize(row)===null)throw Error('Invalid photo storage record.');if(!await browserPictureKeptCheck(row,entry.id))throw Error('Stored photo checksum mismatch.');return entry;}
-async function verified(row,keeper){const entry=await rested(row);if(row.bytes)return{...entry,bytes:row.bytes.slice()};let bytes;try{bytes=await keeper.unpack(row.jxl);}catch(error){throw error?.unavailable?error:Error('Stored photo checksum mismatch.');}photo(bytes,row.name);return{...entry,bytes};}
+async function rested(row){const entry=record(row);if(row.jxl===undefined)photo(row.bytes,row.name);else if(browserPictureKeptSize(row)===null)throw new BrowserRefusal('store.photos.invalid');if(!await browserPictureKeptCheck(row,entry.id))throw new BrowserRefusal('store.photos.checksum');return entry;}
+async function verified(row,keeper){const entry=await rested(row);if(row.bytes)return{...entry,bytes:row.bytes.slice()};let bytes;try{bytes=await keeper.unpack(row.jxl);}catch(error){throw error?.unavailable?error:new BrowserRefusal('store.photos.checksum');}photo(bytes,row.name);return{...entry,bytes};}
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // A backup names each photo by its path below C:\Petz; only one PetzPix
 // component is accepted, so no entry can leave the photo folder.
-function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw Error('Photo backup paths must be PetzPix\\<name>.bmp, .gif, .png or .jxl.');}return name;}
+function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw new BrowserRefusal('restore.check.photos.paths');}return name;}
 // Checks a backup's photo entries and their bytes before anything is written
 // (the player backup, browser-player-backup.js).
 export async function browserPhotoBackupEntries(list,files){
- if(!Array.isArray(list))throw Error('Photo backup has missing or malformed entries.');
+ if(!Array.isArray(list))throw new BrowserRefusal('restore.check.photos.entries');
  const entries=[],keys=new Set();
  for(const entry of list){
-  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Photo backup has missing or malformed entries.');
-  const name=backupName(entry.path),key=filename(name),bytes=files.get(entry.id);if(keys.has(key))throw Error('Photo backup has duplicate filenames.');keys.add(key);
-  if(bytes.length!==entry.size)throw Error('Photo backup size mismatch.');photo(bytes,name);if(await digest(bytes)!==entry.id)throw Error('Photo backup checksum mismatch.');
+  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw new BrowserRefusal('restore.check.photos.entries');
+  const name=backupName(entry.path),key=filename(name),bytes=files.get(entry.id);if(keys.has(key))throw new BrowserRefusal('restore.check.photos.names');keys.add(key);
+  if(bytes.length!==entry.size)throw new BrowserRefusal('restore.check.photos.size');photo(bytes,name);if(await digest(bytes)!==entry.id)throw new BrowserRefusal('restore.check.photos.checksum');
   entries.push({key,name,id:entry.id,bytes:bytes.slice(),stat:timestamps(entry)});
  }
  return entries;
 }
 // keeper: the codec service that packs and unpacks (browser-picture-keep.js).
 export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE,indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper(),archiveImports=false}={}){
- if(!indexedDB||typeof name!=='string'||!name)throw Error('Photo storage requires IndexedDB and a database name.');
+ if(!indexedDB||typeof name!=='string'||!name)throw new BrowserRefusal('store.photos.indexedDb');
  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,archiveImports?2:1);let failed=false;
-  const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Photo storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
+  const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(new BrowserRefusal('store.photos.blocked'));request.onerror=()=>fail(request.error);
   request.onupgradeneeded=event=>{if(failed){request.transaction.abort();return;}
    if(!event?.oldVersion)request.result.createObjectStore(STORE,{keyPath:'ordinal',autoIncrement:true}).createIndex('key','key',{unique:true});
    if(archiveImports)request.result.createObjectStore('imports',{keyPath:'source'});};
   request.onsuccess=()=>{if(failed)request.result.close();else resolve(request.result);};
  });
  let closed=false;const active=new Set();
- function transaction(mode,work,scope=STORE){if(closed)return Promise.reject(Error('Photo storage is closed.'));return new Promise((resolve,reject)=>{
+ function transaction(mode,work,scope=STORE){if(closed)return Promise.reject(new BrowserRefusal('store.photos.closed'));return new Promise((resolve,reject)=>{
   let tx;try{tx=db.transaction(scope,mode);}catch(e){reject(e);return;}active.add(tx);let result,failure;
   const abort=e=>{failure=e;try{tx.abort();}catch(cause){if(cause.name!=='InvalidStateError')throw cause;}};
   const observe=(request,fn)=>{request.onsuccess=()=>{try{fn(request.result);}catch(e){abort(e);}};};
-  tx.oncomplete=()=>{active.delete(tx);resolve(result);};tx.onabort=()=>{active.delete(tx);reject(failure??tx.error??Error('Photo storage transaction aborted.'));};tx.onerror=()=>{};
+  tx.oncomplete=()=>{active.delete(tx);resolve(result);};tx.onabort=()=>{active.delete(tx);reject(failure??tx.error??new BrowserRefusal('store.photos.transaction'));};tx.onerror=()=>{};
   try{work(tx.objectStore(Array.isArray(scope)?scope[0]:scope),v=>{result=v;},observe,tx);}catch(e){abort(e);}
  });}
  function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
@@ -103,8 +107,8 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
  // A photo's package and thumbnail: the form it is stored in. A .jxl photo: its JPEG XL file (made from the photo
  // writer's PNG, or the file given), its thumbnail and alpha.
  async function form(bytes,name){
-  if(jpegxl(name)){const made=await keeper.photo(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw Error('Photo storage cannot keep '+name+' as JPEG XL ('+made.reason+').');return{bytes:made.file,...(made.thumb?{thumb:made.thumb}:{}),...(made.alpha?{alpha:true}:{})};}
-  const made=await keeper.pack(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw Error('Photo storage cannot keep '+name+' as JPEG XL ('+made.reason+').');return{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})};
+  if(jpegxl(name)){const made=await keeper.photo(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw new BrowserRefusal('store.photos.notKept',{name,reason:made.reason});return{bytes:made.file,...(made.thumb?{thumb:made.thumb}:{}),...(made.alpha?{alpha:true}:{})};}
+  const made=await keeper.pack(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw new BrowserRefusal('store.photos.notKept',{name,reason:made.reason});return{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})};
  }
  const commit=file=>write(file);
  // Select the first unused name in the same transaction as the insert. Two
@@ -118,13 +122,13 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
  // A .jxl photo's bytes are its JPEG XL file or, from the game, the photo writer's PNG of it: then the record answered
  // also holds file, the JPEG XL file stored in its place.
  async function write({name,bytes,stat,expectedId,room=null},numbered=null){
-  if(closed)throw Error('Photo storage is closed.');
+  if(closed)throw new BrowserRefusal('store.photos.closed');
   const key=filename(name),times=timestamps(stat),momentary=jpegxl(name)&&!browserPictureJxlFile(bytes);if(expectedId!==null&&!hash(expectedId))throw Error('Photo commit requires its expected prior content ID.');if(momentary)validateEncodedPhoto(bytes,'png');else photo(bytes,name);
   const owned=bytes.slice(),kept=await form(owned,name),id=await digest(kept.bytes??owned);
   const source=numbered?.source;
   return transaction('readwrite',(store,done,observe,tx)=>{
    function save(name,key,previous){
-    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Photo save conflicts with a newer browser copy.');
+    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw new BrowserRefusal('store.photos.conflict');
     const next={key,name,id,stat:times,...kept};if(old)next.ordinal=old.ordinal;if(typeof room==='string'&&room&&room.length<=64)next.room=room;
     if(source)tx.objectStore('imports').put({source});
     observe(store.put(next),ordinal=>done({...record({...next,ordinal}),...(momentary||numbered?{file:kept.bytes}:{})}));

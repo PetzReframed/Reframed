@@ -415,7 +415,10 @@ A port window that has a title-bar close box has no Close push button: in both g
 (named "Close window") and Escape close Sound Options, Keybind Options, Voice Commands, Cheat Options, Debug Options,
 About Host, Tools > Breed..., the Editor's chooser, Mods, Local Files, the Picture Gallery, the Music Box and Pop Box
 panels and the Help (both games). In Sound Options and Keybind Options the close box and Escape keep the changes, as
-their Close did, and Cancel puts them back. Report a Bug keeps Cancel until the report is sent; then Cancel goes and
+their Close did, and Cancel puts them back. Hosts Options, Behavior Options and Online Options (both games' Online
+Options) apply every change at once, so they have no OK and no Cancel: their one push button is **Close**, which, like
+their close box and Escape, only closes the window and puts nothing back (the label is the one Restore's and
+Oddballz's gallery holder's closing buttons have). Report a Bug keeps Cancel until the report is sent; then Cancel goes and
 the close box closes. Kept, with the reason: Restore keeps Close (it has no close box);
 Backup and the backup reminder already had the close box alone; Oddballz's gallery holder keeps Close while its
 pictures are read or could not be (it has no close box then); and every dialog of the original games keeps its own

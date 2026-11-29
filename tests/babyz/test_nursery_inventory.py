@@ -13,7 +13,7 @@ import zlib
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.scp import Action, Instruction, Script
-from tools.babyz.entry_animation import chair_frames, held_motion_prefix
+from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, held_motion_prefix, layered_actions
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import DONE, END, SEQUENCE, START, TO_END, TO_START, descriptors, fixture as script_fixture
 from tools.babyz.base_pose import decode_animation_group, decode_baby_animation_group, decode_base_pose
@@ -971,6 +971,36 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(groups(), [(prefix, start, end, [(row, 0, False, ())])
                                     for row, (prefix, _, start, end) in enumerate(rows)])
         self.assertEqual(groups(transitions=(466,)), [])
+
+    def test_spoon_bite_and_layered_actions_count_frames_and_sounds(self):
+        def script(offset, *ops):
+            items = (("startPos", ()), *ops, ("endPos", ()))
+            return Script(offset, 0, tuple(Instruction(i, None, name, args) for i, (name, args) in enumerate(items)))
+
+        scripts = {0: script(0, ("sequence2", (2563, 2581))),
+                   1: script(1, ("soundPlay4", (2430, 2431, 2432, 2433)), ("soundPlay4", (2420, 2421, 2422, 2423))),
+                   2: script(2, ("sequence2", (4636, 4637)), ("soundPlay5", (2400, 2401, 2402, 2403, 2404)),
+                             ("sequence2", (4638, 4647))),
+                   3: script(3, ("sequence2", (4672, 4673)), ("soundPlay1", (2440,)), ("sequence2", (4674, 4684))),
+                   4: script(4, ("frame", (1,))), 5: script(5, ("lookAtUser0", ()))}
+        actions = {443: Action(443, 42, 42, (), (0,)), 343: Action(343, 1, 1, (), (1, 4)),
+                   341: Action(341, 1, 1, (), (2,)), 342: Action(342, 1, 1, (), (3,))}
+        source = SimpleNamespace(actions=actions, scripts=scripts)
+        sources = [("BABY", source)]
+        # Action 443 plays from state 42 back to it.
+        self.assertEqual(chair_frames(sources, source, SPOON_GROUPS),
+                         [("spoon-bite-", 42, 42, [(frame, 0, False, ()) for frame in range(2563, 2582)])])
+        # A layered action's first variant: its frame count and each soundPlay command after the frames before it.
+        self.assertEqual(layered_actions(sources), {
+            "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
+            "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)), "swallow": (13, ((2, (2440,)),))})
+        # Another command, or a missing action, leaves all of them out.
+        actions[341] = Action(341, 1, 1, (), (5,))
+        self.assertEqual(layered_actions(sources), {})
+        del actions[341]
+        self.assertEqual(layered_actions(sources), {})
+        actions[443] = Action(443, 42, 6, (), (0,))
+        self.assertEqual(chair_frames(sources, source, SPOON_GROUPS), [])
 
     def test_held_prefix_plays_a_sound_command_only_when_asked(self):
         ops = [("cueCode1", (24,)), ("sequence2", (6191, 6192)), ("soundPlay5", (2395, 2396, 2397, 2398, 2399)),

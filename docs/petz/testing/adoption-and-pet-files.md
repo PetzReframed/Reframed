@@ -814,9 +814,22 @@ The [adoption-name dice](../pets/adoption.md#adoption-name-suggestions) is cover
 six tests in `tests/petz/browser-adoption-name.test.mjs`: explicit-click updates,
 editable results, concurrent-click suppression, preservation of newer typing,
 close/fetch-failure handling, translated labels, and the reserved dialog space.
-The click callback returns synchronously for the WORKER DOM bridge. Five tests
+The click callback returns synchronously for the WORKER DOM bridge. Twelve tests
 in `tests/petz/browser-pet-names.test.mjs` validate all 32 editable breed catalogs,
-including Pig and Bunny, safe names, current-name avoidance and fetch retries.
+including Pig and Bunny: 100 names in each, none twice in a list, every name
+through the naming dialog's own edit filter (`40ea10`), the save path length and
+its OK check (`40e940`) on an empty roster, safe names, current-name avoidance
+with every other name of a list reachable, the borrowed list of a mixed, custom
+or unknown breed by its animal, and fetch retries. Three of them give the draw
+the names of the player's pets from roster rows that the port's LoadInfo
+constructor (`4c8f70`) makes with names of the list. A pet's name is never drawn
+while a name is free. With every name taken, only the name in the field is
+skipped. For pets named in capitals, in small letters, with a space before or
+after the name or with an accented letter, the draw skips exactly the names that
+the OK check itself refuses with message 0x1d. The borrowed list and the skipped
+names are covered by these unit tests only. The browser checks below adopt a
+stock breed with no other pet, and no test exercises the dialog's reading of the
+breed catalog and of the roster (`web/petz/browser-native-application.js`).
 Eleven native adoption/GDI tests retain the original validation and dialog flow.
 
 ```powershell

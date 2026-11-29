@@ -8,6 +8,7 @@ import {zipSync,unzipSync} from '../../web/vendor/fflate.js';
 import {crc32,createBackupArchiveWriter,encodeBackupArchive} from '../../web/shared/browser-file-backup.js';
 import {buildEditorPlayscene,playsceneBmp} from './playscene-fixture.mjs';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {BrowserRefusal,browserRefusalText} from '../../web/shared/browser-refusal.js';
 import {browserRestoreModIssues} from '../../web/petz/browser-player-backup.js';
 import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,browserRestoreQuestion,createBrowserSettingsBackupStore,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION,BROWSER_SETTINGS_BACKUP_MEMBER,BROWSER_SETTINGS_BACKUP_FORMAT} from '../../web/petz/browser-player-backup.js';
 // The archive layout (Pets/<name>.pet, Pets/<folder>/<name>.pet, Playscenes/<name>.env,
@@ -57,6 +58,27 @@ test('an Oddballz backup is refused with the catalog\'s sentence before anything
  assert.equal(await refusal({}),createBrowserI18n().t('restore.reason.otherGame'));
  assert.equal(await refusal({i18n:createBrowserI18n({messages:{'restore.reason.otherGame':'<b>Another game’s backup.</b>'}})}),'<b>Another game’s backup.</b>');
  assert.equal(await refusal({i18n:createBrowserI18n({messages:{'restore.reason.noRoom':'No room.'}})}),createBrowserI18n().t('restore.reason.otherGame'));
+});
+
+// Restore's and Back Up's checks of an archive are refusals of the catalog (restore.check.*, backup.check.*): the
+// English sentence they had before as their message, which the page and the window say in their words. A pet that is
+// not a saved pet carries the reader's reason, a refusal of its own said in the same words. Nothing is written first.
+test('a backup its checks refuse is refused in the catalog\'s words, with the reader\'s reason inside a pet\'s',async()=>{
+ const english=createBrowserI18n(),injected=createBrowserI18n({messages:{'restore.check.pets.notPet':'Not a pet: {reason}','petFile.headerTruncated':'Only {received} of {need} bytes.'}});
+ const empty={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]};
+ const refused=async file=>{const target=stores(),error=await restoreBrowserPlayerBackup({...target,file,beforeRestore:()=>assert.fail('closed the game for a refused backup')}).catch(error=>error);assert.deepEqual(target.calls,[]);assert.ok(error instanceof BrowserRefusal,String(error));return error;};
+ const unsupported=await refused(archive({...empty,version:2},{}));
+ assert.deepEqual([unsupported.key,unsupported.message],['restore.check.notBackup','This file is not a supported player backup.']);
+ const unlisted=await refused(archive(empty,{'Photos/petz9.bmp':bmp([40,0,0,0,1])}));
+ assert.deepEqual([unlisted.key,browserRefusalText(unlisted,english.t)],['restore.check.members','Player backup files do not match its backup.json list.']);
+ const bytes=new Uint8Array(10),notPet=await refused(archive({...empty,pets:[{id:await sha(bytes),path:'Adopted Petz\\'+FILE,size:10,ctime:1,mtime:2}]},{['Pets/'+FILE]:bytes}));
+ assert.equal(notPet.key,'restore.check.pets.notPet');
+ assert.equal(notPet.message,'Pet backup holds a file that is not a saved pet: Truncated pet header: need 816 bytes, received 10.');
+ assert.equal(browserRefusalText(notPet,injected.t),'Not a pet: Only 10 of 816 bytes.');
+ assert.equal(browserRefusalText(notPet,createBrowserI18n({messages:{'petFile.headerTruncated':'Only {received} of {need} bytes.'}}).t),'Pet backup holds a file that is not a saved pet: Only 10 of 816 bytes.','an entry the catalog leaves out stays English');
+ // Back Up: a stored frame picture that cannot be read stops the backup.
+ const damaged=await exportBrowserPlayerBackup({...stores(),framePictures:{list:async()=>['a'.repeat(64)],backupEntry:async()=>{throw Error('unpack');}}}).catch(error=>error);
+ assert.deepEqual([damaged.key,damaged.message],['backup.check.framePicture','A stored frame picture is damaged.']);
 });
 
 async function fixture(){

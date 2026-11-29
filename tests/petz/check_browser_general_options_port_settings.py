@@ -148,21 +148,24 @@ def run(browser, origin, hidden_origin, runtime):
         close_general(page)
         dialog.wait_for(state='detached', timeout=60000)
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") == '60'
-        # The two neglect switches in Behavior Options (Extra Options, below the tabs): a tick applies at once, the Cancel
-        # button puts both back, OK keeps them.
+        # The two neglect switches in Behavior Options (Extra Options, below the tabs): a tick applies at once, and the
+        # window has no OK and no Cancel: Close keeps what was ticked.
         panel = open_behavior(page)
         assert not panel.get_by_label(PUT_AWAY, exact=True).is_checked() and not panel.get_by_label(OFFLINE, exact=True).is_checked()
+        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 0
         panel.get_by_label(PUT_AWAY, exact=True).check()
         neglect_state(page, [True, False])
         panel.get_by_label(OFFLINE, exact=True).check()
         neglect_state(page, [True, True])
-        panel.get_by_role('button', name='Cancel', exact=True).click(); panel.wait_for(state='detached')
-        neglect_state(page, [False, False])
-        panel = open_behavior(page)
-        assert not panel.get_by_label(PUT_AWAY, exact=True).is_checked() and not panel.get_by_label(OFFLINE, exact=True).is_checked()
-        panel.get_by_label(PUT_AWAY, exact=True).check(); panel.get_by_label(OFFLINE, exact=True).check()
+        panel.get_by_role('button', name='Close', exact=True).click(); panel.wait_for(state='detached')
         neglect_state(page, [True, True])
-        panel.get_by_role('button', name='OK', exact=True).click(); panel.wait_for(state='detached')
+        panel = open_behavior(page)
+        assert panel.get_by_label(PUT_AWAY, exact=True).is_checked() and panel.get_by_label(OFFLINE, exact=True).is_checked()
+        panel.get_by_label(OFFLINE, exact=True).uncheck()
+        neglect_state(page, [True, False])
+        panel.get_by_label(OFFLINE, exact=True).check()
+        neglect_state(page, [True, True])
+        panel.get_by_role('button', name='Close', exact=True).click(); panel.wait_for(state='detached')
         neglect_state(page, [True, True])
         # The overlay's TPS must follow the native update counter: compare it with the
         # tick rate measured from the page snapshot over the same seconds (a loaded

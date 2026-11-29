@@ -10,14 +10,15 @@ from server.petz.assets import AssetError, PeFile
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.hosted_nursery import write_hosted_nursery
-from tools.babyz.kitchen_feeding import (INSTRUCTIONS, bottle_view, care_output, chair_seat, feeding_scripts,
-                                         scene_attribute, script_sounds)
+from tools.babyz.kitchen_closet import CLOSET, closet_script, closet_view
+from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output, chair_seat,
+                                         draw_point, feeding_scripts, scene_attribute, script_sounds, spoon_view)
 from tools.babyz.kitchen_fridge import CABINET, fridge_scripts, fridge_view, layers_image
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, draw_layers, first_fill_points,
                                          kitchen_layers, larger_layout)
-from tools.babyz.nursery_browser import (held_audio, image_source, matching_saved_appearance, play_foley, room_page,
-                                         saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
-                                         storage_panel)
+from tools.babyz.nursery_browser import (HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
+                                         play_foley, room_page, saved_baby_identity, saved_baby_portrait,
+                                         saved_body_and_portraits, storage_panel)
 from tools.babyz.page_modules import ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 
@@ -25,8 +26,11 @@ FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it, and dra
                        "Release it slowly over an empty place on a shelf to put it back.")
 
 
-def write_kitchen_page(game_dir: Path, output: Path, *, smaller_layout: bool = False, hosted: bool = False,
-                       saved_baby: Path | None = None) -> None:
+def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
+                       saved_baby: Path | None = None, house: list | None = None, crib: bool = False) -> None:
+    """Write the Kitchen's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
+    Kitchen joins it instead. With `crib` its pose view also holds the frames of the Nursery's crib and of sleep, for a
+    page that holds the Nursery too."""
     # A saved baby is named and drawn as the Nursery does it, and the two pages keep it under one name.
     baby_name = save = saved_appearance = None
     load_type, portraits = 0, ()
@@ -47,45 +51,59 @@ def write_kitchen_page(game_dir: Path, output: Path, *, smaller_layout: bool = F
     magnets = [layer for layer in after if layer["name"] in MAGNET_FILMSTRIPS]
     toys = [layer for layer in after if layer["name"] not in MAGNET_FILMSTRIPS]
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index])
+    bottle = bottle_view(game_dir, colors, width, height, dict(first_fill_points(larger)).get("Milk Bottle"))
+    seat = chair_seat(layers) if bottle else None
+    pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
+                                saved_appearance=saved_appearance, chair=seat is not None, crib=crib)
+    feeding = scene_attribute(seat, pose_view)
+    # The spoon feeding needs the chair, the bite and layered actions in the pose view, the Spoon and the food closet
+    # the hand takes it from. The closet then draws apart from the other props, which it does not overlap, so drawing
+    # it after them keeps the room's look (babyz/kitchen.md#the-food-closet).
+    closet_layer = next((layer for layer in layers[:index] if layer["name"] == CLOSET), None)
+    spoon = (spoon_view(game_dir, colors, width, height, draw_point(closet_layer["rect"]), fridge["colors"])
+             if feeding and closet_layer and 'id="layered-bite"' in pose_view else "")
+    closet = closet_view(game_dir, room, colors, width, height, closet_layer) if spoon else ""
     backdrop = image_source(png_image(width, height, indices, colors))
     below = [None] * (width * height)
-    draw_layers(below, width, height, layers[:index])
+    draw_layers(below, width, height, [layer for layer in layers[:index] if not closet or layer is not closet_layer])
     props = image_source(sprite_png({"width": width, "height": height, "indices": below}, colors))
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, toys)
     toy_image = image_source(sprite_png({"width": width, "height": height, "indices": foreground}, colors))
-    bottle = bottle_view(game_dir, colors, width, height, dict(first_fill_points(larger)).get("Milk Bottle"))
     # The baby enters as the playable Nursery's does: adopted index 0 of one baby, action variant 0, unturned.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="Kitchen">',
-        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', fridge["images"],
+        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', closet, fridge["images"],
         layers_image(magnets, colors, width, height, ' data-fridge-shown="shut"') if magnets else "",
         f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">',
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
-        bottle, fridge["foods"]])
-    seat = chair_seat(layers) if bottle else None
-    pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                saved_appearance=saved_appearance, chair=seat is not None)
-    feeding = scene_attribute(seat, pose_view)
+        bottle, fridge["foods"], spoon if closet else ""])
     held_sounds = held_audio(game_dir, room, language, load_type, sound_list="SOUNDS_AREA_KITCHEN",
                              script_sounds=script_sounds(pose_view))
     instructions = (f"The Kitchen after its first fill in the {'larger' if larger else 'smaller'} window layout, "
                     "with its doors shut and one high chair. "
                     "Press the baby near the neck and drag to carry it. Release to let go." +
-                    (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS)
+                    (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else ""))
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
     # The care line starts from the saved baby's fields when the page is prepared with one.
+    scene, below = f'<div class="scene"{feeding}>{content}</div>', care_output(save) if feeding else ""
+    scripts = (f'{feeding_scripts(game_dir, language) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
+               f'{closet_script() if closet else ""}')
+    if house is not None:
+        house.append(HouseRoom(RoomParts("Kitchen", (width, height), instructions, scene, below=below, scripts=scripts),
+                               pose_view, held_sounds))
+        return
     main = f"""<main><h1>Kitchen</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_panel("Kitchen", save)}
-<div class="scene"{feeding}>{content}</div><output id="baby-touch" aria-live="polite"></output>{care_output(save) if feeding else ""}{pose_view}</main>"""
+{scene}<output id="baby-touch" aria-live="polite"></output>{below}{pose_view}</main>"""
     tail = f"""<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps(held_sounds)}</script>
 <script>
 {play_foley("Kitchen")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
 document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
-</script>{feeding_scripts(game_dir, language) if feeding else ""}{fridge_scripts(fridge["sounds"])}"""
+</script>{scripts}"""
     page = room_page("Babyz Kitchen", width, main, tail, ROOM_MODULES)
     if hosted:
         write_hosted_nursery(page, output)

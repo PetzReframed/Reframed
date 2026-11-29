@@ -2,6 +2,7 @@ import {canEncodeStorageName,nativeStorageName as nativeName,browserStorageName}
 import {openBrowserFileLibrary} from './browser-file-library.js';
 import {inspectPetAppearance} from './pet-save.js';
 import {LEGACY_PET_STORAGE_FILENAME_MAX,NATIVE_ADOPTED_PET_FILENAME_MAX} from './native-pet-save-path.js';
+import {BrowserRefusal} from '../shared/browser-refusal.js';
 // Immutable, SHA-verified native PET bytes live in the existing file library.
 // Native-owned blob storage is separate from the prototype library, whose
 // explicit Delete action must not invalidate active native filename heads.
@@ -13,7 +14,7 @@ function filename(name){if(typeof name!=='string'||name.length>LEGACY_PET_STORAG
 function checkNewAdoptedFilename(name){
  if(name.length>NATIVE_ADOPTED_PET_FILENAME_MAX)throw Error('Native pet storage requires an adopted filename that fits the native save path.');
 }
-function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Native pet storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
+function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw new BrowserRefusal('store.pets.times');return{mtime:stat.mtime,ctime:stat.ctime};}
 const moveError=(message,win32Error)=>Object.assign(Error(message),{win32Error});
 const headKey=(directory,name)=>directory==='Adopted Petz'?filename(name):directory.toLowerCase()+'/'+filename(name);
 function location(path){if(typeof path!=='string'||!path.toLowerCase().startsWith(ROOT.toLowerCase()))throw Error('Native pet move requires its bounded storage path.');const parts=path.slice(ROOT.length).split('\\'),directory=DIRECTORIES.find(d=>d.toLowerCase()===parts[0]?.toLowerCase());if(parts.length!==2||!directory||[...parts[1]].some(c=>c.charCodeAt(0)>255))throw Error('Native pet move requires its bounded storage path.');const name=browserStorageName(parts[1]);return{directory,name,key:headKey(directory,name)};}
@@ -22,17 +23,18 @@ const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // Player backup (browser-player-backup.js): each pet is named by its path below
 // C:\Petz, one stored folder and one filename component, so no entry can leave
-// the pet folders. Every entry and its bytes are checked before anything is written.
+// the pet folders. Every entry and its bytes are checked before anything is written. Its refusals are the catalog's
+// (../shared/browser-refusal.js: restore.check.pets.*), the reader's reason for a file that is not a saved pet in them.
 export async function browserNativePetBackupEntries(list,files){
- if(!Array.isArray(list))throw Error('Pet backup has missing or malformed entries.');
+ if(!Array.isArray(list))throw new BrowserRefusal('restore.check.pets.entries');
  const entries=[],keys=new Set();
  for(const entry of list){
-  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Pet backup has missing or malformed entries.');
+  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw new BrowserRefusal('restore.check.pets.entries');
   const parts=typeof entry.path==='string'?entry.path.split('\\'):[],directory=DIRECTORIES.find(d=>d===parts[0]);let key;
-  try{if(parts.length!==2||!directory)throw Error();key=headKey(directory,parts[1]);}catch{throw Error('Pet backup paths must be <pet folder>\\<name>.pet.');}
-  if(keys.has(key))throw Error('Pet backup has duplicate filenames.');keys.add(key);
-  const bytes=files.get(entry.id);if(bytes.length!==entry.size)throw Error('Pet backup size mismatch.');if(await digest(bytes)!==entry.id)throw Error('Pet backup checksum mismatch.');
-  try{inspectPetAppearance(bytes);}catch(error){throw Error('Pet backup holds a file that is not a saved pet: '+error.message);}
+  try{if(parts.length!==2||!directory)throw Error();key=headKey(directory,parts[1]);}catch{throw new BrowserRefusal('restore.check.pets.paths');}
+  if(keys.has(key))throw new BrowserRefusal('restore.check.pets.names');keys.add(key);
+  const bytes=files.get(entry.id);if(bytes.length!==entry.size)throw new BrowserRefusal('restore.check.pets.size');if(await digest(bytes)!==entry.id)throw new BrowserRefusal('restore.check.pets.checksum');
+  try{inspectPetAppearance(bytes);}catch(error){throw new BrowserRefusal('restore.check.pets.notPet',{reason:error});}
   entries.push({key,directory,name:parts[1],id:entry.id,bytes,stat:timestamps(entry)});
  }
  return entries;
@@ -81,7 +83,7 @@ export async function restoreNativePetFiles(entries,transaction,stage){
     inspectPetAppearance(snapshot);
     id=await digest(snapshot);
    }
-   if(id!==head.id)throw Error('Pet backup content identity mismatch.');
+   if(id!==head.id)throw new BrowserRefusal('restore.check.pets.identity');
    candidate.verified=true;
    if(wantsBlob)candidate.stored=true;
   }

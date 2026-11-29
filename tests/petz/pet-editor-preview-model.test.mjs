@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {previewDefinition,previewTextureList,assemblePreviewModel,previewTextureRequests,previewTextureSources,indexedBitmap,
  breedPalette,textureRemaps,createPreviewModels} from '../../web/petz/editor/preview-model.js';
@@ -255,4 +258,40 @@ test('the whole preview from the game\'s resources: the breeds it lists, copies 
    eyelidPose(eyelids,rotations[left.ball],rotations[right.ball],null,null,rotation)),'the eye pass takes the turn');
   assert.notDeepEqual(turned.eyelids.poses,flat.eyelids.poses,'the eyelids turn with the pet');
  }finally{flat.dispose();turned.dispose();}
+});
+
+// A check of a definition's preview model is a refusal of the catalog (pet-editor-refusal.js:
+// petEditor.refusal.model.*): its code and values, the server's English sentence as its message and the editor's words
+// in its error line, English for an entry the window's catalog leaves out. A row of the file stays as written. A word
+// the sentence was made of (a life stage, a body area, the kind of an index) has a sentence of its own, the one the
+// model made of the word.
+test('the preview model\'s checks are refusals of the catalog with the server\'s sentence, said in the editor\'s words',()=>{
+ const english=createBrowserI18n(),injected=createBrowserI18n({messages:{'petEditor.refusal.model.remapMode':'Mode {mode}?'}});
+ const caught=work=>{try{work();}catch(error){assert.ok(error instanceof PetEditorRefusal,String(error));return error;}assert.fail('not refused');};
+ const list=rowValue=>()=>previewTextureList(new Map([['texture list',[rowValue]]]));
+ const mode=caught(list('coat.bmp 5 256 256'));
+ assert.deepEqual([mode.code,mode.values,mode.message],['model.remapMode',{mode:5},'Unsupported texture remap mode: 5']);
+ assert.equal(petEditorErrorText(mode,english.t),mode.message);assert.equal(petEditorErrorText(mode,injected.t),'Mode 5?');
+ assert.equal(petEditorErrorText(caught(list('<b>{x}</b>.png 1 256 256')),injected.t),'Unsupported Texture List row: <b>{x}</b>.png 1');
+ assert.equal(caught(()=>previewDefinition('','adult','cat')).message,'Individual adult LNZ must contain 1 to 262144 characters without NUL');
+ assert.equal(petEditorErrorText(caught(()=>previewDefinition(ADULT,'adult','dog')),injected.t),'Saved LNZ species does not match the selected resource breed');
+ for(const label of ['adult','juvenile'])assert.deepEqual([english.t(`petEditor.refusal.model.${label}Length`,{max:262144}),english.t(`petEditor.refusal.model.${label}Text`)],
+  [`Individual ${label} LNZ must contain 1 to 262144 characters without NUL`,`Individual ${label} LNZ is not Windows-1252 text`]);
+ for(const area of ['head','feet']){
+  const title=area[0].toUpperCase()+area.slice(1);
+  assert.deepEqual(['Skeleton','Offsets','Sizes'].map(part=>english.t(`petEditor.refusal.model.${area}${part}`)),
+   [`${title} preview requires a stock 67-ball cat or dog skeleton`,`${title} preview requires Ballz Info size offsets`,`${title} preview requires matching BHD sizes and breed offsets`]);
+ }
+ const kinds={palette:'palette',addballParent:'addball parent',sizeReference:'size reference',omittedBall:'omitted ball',movedBall:'moved base ball',lineStart:'line start',lineEnd:'line end'};
+ for(const [code,label] of Object.entries(kinds))assert.equal(english.t('petEditor.refusal.model.index.'+code,{value:-1,count:4}),`Invalid ${label} index -1 (count 4)`,code);
+ // Every code the model names, and every word it names one by, is an entry; every entry is named; the one sentence
+ // left in the module is the check of its own argument.
+ const source=readFileSync(new URL('../../web/petz/editor/preview-model.js',import.meta.url),'utf8'),catalog=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'));
+ const indices=[...source.matchAll(/index\([^;]*?, "([A-Za-z]+)"\)/g)].map(m=>m[1]);
+ const named=new Set([...[...source.matchAll(/fail\("(model\.[A-Za-z.]+)"/g)].map(m=>m[1]),...['adult','juvenile'].flatMap(label=>[`model.${label}Length`,`model.${label}Text`]),
+  ...['head','feet'].flatMap(area=>['Skeleton','Offsets','Sizes'].map(part=>`model.${area}${part}`)),...indices.map(code=>'model.index.'+code)]);
+ assert.deepEqual([...new Set(indices)].sort(),Object.keys(kinds).sort());assert.ok(named.size>100,'the codes were found');
+ for(const code of named)assert.equal(typeof catalog['petEditor.refusal.'+code],'string',code);
+ assert.deepEqual(Object.keys(catalog).filter(key=>key.startsWith('petEditor.refusal.model.')).sort(),[...named].map(code=>'petEditor.refusal.'+code).sort());
+ assert.deepEqual([...source.matchAll(/new (?:Type)?Error\("([^"]+)"/g)].map(m=>m[1]),["The editor's preview requires the game's resources."]);
 });

@@ -9,6 +9,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {randomSample} from './goal-selection.js';
+import {nativeAffinityAfterGoal} from './native-affinity-rules.js';
 // GoalTugOnSprite53f1d0..53f2fd and Pet+804551640..5516e7.
 export function createNativeGoalTugExecution(world){
  const call=(n,...a)=>{if(typeof world[n]!== 'function')throw Error(`Native tug goal requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native tug goal requires synchronous ${n}.`);return r;};
@@ -32,7 +33,7 @@ export function createNativeGoalTugExecution(world){
  function* coordinateTask(actor,token,first,second,chance){
   const status=token.field34;
   if(status===4){token.field34=5;return;}
-  if(status===3){if(token.field3c!==0){token.field34=5;return;}manager(actor,0xc).field34=0;token.field3c=1;return yield* managerTask(actor,0x14);}
+  if(status===3){if(token.field3c!==0){if(world.nativeAffinityRules)nativeAffinityAfterGoal(world,actor,token);token.field34=5;return;}manager(actor,0xc).field34=0;token.field3c=1;return yield* managerTask(actor,0x14);} //the paired script is done (Affinity Goals' enemiesBecomeFriends, native-affinity-rules.js)
   if(status!==0)return;
   const phase=token.field3c;
   if(phase===1)return v(actor,0x80c,token,first,second);
