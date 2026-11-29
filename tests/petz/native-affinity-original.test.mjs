@@ -15,10 +15,10 @@ import {NATIVE_AFFINITY_RULES,nativeAffinityRules} from '../../web/petz/native-a
 //            world (its registry step 50bc70 is the fixture's own);
 //   cleared: the goals are registered when the run begins and each is unticked on its tab (all four: Play Chase With
 //            Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap With Buddy on Bunnyz), and every rule is
-//            unticked, the pairs' courtship, mating and litter rules among them;
+//            unticked, the courtship, mating and litter rules of every pair of kinds among them;
 //   rules:   as cleared, and every rule of each kind with no pet in the room is ticked, with every rule between two
-//            such kinds (their courtship, mating and litter), so world.nativeAffinityRules is not null but concerns no
-//            pet there.
+//            such kinds (their courtship, mating and litter: every pair of kinds has a litter rule), so
+//            world.nativeAffinityRules is not null but concerns no pet there.
 // Every update's published frames, frame hash, random draw count and hash of the drawn values, the pet's state and
 // its goals (as class ids, with their plans) must be equal in the three runs. Registered at the start of the run, the
 // goals follow every goal registered before; the game registers them right after its own 107, so there a goal

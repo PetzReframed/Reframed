@@ -42,14 +42,15 @@ switch-guarded pig/bunny path, so with the switch off nothing differs.
 | Offspring LnZ path | `4c8260` builds `\PtzFiles\Dog\` or `\PtzFiles\Cat\` + string 1002 from IsDog | Pig uses `\PtzFiles\Dog\Pg\Pg.lnz` (its own LnZ's folder). |
 | Conception banner | State72 `529c90` labels the litter `IsDog ? "puppy" : "kitten"` | "piglet" for pigs and "baby bunny" for bunnies (the port's wording). |
 
-**With Behavior Options > Affinity Goals** (port addition, off to begin with), Plan 52 phase 0 also lets a pig start
-the Mate scene with a dog, and a bunny with a cat, under the Dogz with Pigz mating and Catz with Bunnyz mating rules.
-Under Dogz with Pigz litter or Catz with Bunnyz litter, and only while the pig's or the bunny's switch is on,
-conception `57f1b0` gives such a pair a litter of the carrier's kind: a pig that carries gets the LnZ genes, the
-offspring LnZ path, the scale clamp, the coat pass and the "piglet" banner of a pig litter, and a dog that carries none
-of them (a bunny and a cat likewise). Its courtship rules let a pig court a cat or a bunny and a dog court a bunny, and
-their mating rules let those pairs play the Mate scene, never with a litter
-([A litter of two kinds](affinity.md#a-litter-of-two-kinds)).
+**With Behavior Options > Affinity Goals** (port addition, off to begin with), Plan 52 phase 0 also lets a pig or a
+bunny start the Mate scene with a pet of another kind under that pair's mating rule (Dogz with Pigz mating, Catz with
+Bunnyz mating, and the mating rules of the pairs that court only through a rule). Its courtship rules let a pig court
+a cat or a bunny and a dog court a bunny. Every pair of two kinds has a litter rule. Under it, and only while each pig
+or bunny of the pair has its switch on, conception `57f1b0` gives the pair a litter of the carrier's kind: a pig that
+carries gets the LnZ genes, the offspring LnZ path, the scale clamp, the coat pass and the "piglet" banner of a pig
+litter, and a dog or a cat that carries gets none of them (a bunny that carries likewise gets the bunny's). For a pig
+and a cat, a pig and a bunny, or a bunny and a dog, whose species values differ, the rule also lifts conception's
+species test for that pair ([A litter of two kinds](affinity.md#a-litter-of-two-kinds)).
 
 **What a litter uses.** Nothing else is species-keyed. The newborn, infant,
 nursing, suckle, crawl and carried behaviours (Goal/Plan NewbornWriggle,

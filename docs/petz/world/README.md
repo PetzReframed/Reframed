@@ -18,6 +18,7 @@ Each playscene has its own props, hosts and activities. These pages describe how
 | [The Mouse](mouse.md) | The Mouse that lives in the mousehole: its update, states, targets, contact with pets and what the original code asks of it when a pet holds or throws it. |
 | [The playscene Editor and custom playscenes](playscene-editor.md) | The original Editor as the port runs it: describing and saving a playscene, opening and leaving it, its objects, bitmaps and sounds, and playing in a custom playscene. |
 | [Room contents and spawn inventory](room-contents.md) | What the original room code constructs in each room and what the port has checked. |
+| [Restored rooms](restored-rooms.md) | The earlier game's rooms against Petz 5's, routine by routine: what is identical, what changed, the room data and prop art, and the profile each room needs. |
 | [Rooms in general](rooms.md) | What every room answers to the engine, footprints, and small room-wide matters that do not belong to one room. |
 | [The Salon and the clothes closet](salon-and-clothes-closet.md) | The Salon room, its tools and shower, and the clothes closet: its list, wheel, search and how garments are put on a pet. |
 | [Scene travel (Go To)](scene-travel.md) | How the game leaves one room and enters another: the Go To command, the teardown and construction order and the port's handling of room modules. |

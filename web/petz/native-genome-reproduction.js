@@ -29,8 +29,8 @@ export function createNativeGenomeReproduction(world){
    }
   }finally{h.releaseStackStorage(raw);}
  }
- // Port addition (Behavior Options > Affinity Goals' dogzPigzLitter and catzBunnyzLitter, native-affinity-rules.js): a
- // litter of two kinds takes the carrier's kind. gamete is the other parent's, carrier a second gamete of the
+ // Port addition (Behavior Options > Affinity Goals' litter rules of two kinds, native-affinity-rules.js): a litter of
+ // two kinds takes the carrier's kind. gamete is the other parent's, carrier a second gamete of the
  // carrier's own genome. carrier gives gamete its chromosome 2 (the LnZ genes BodyDef 4c8260 reads) whole and, of
  // chromosomes 0 and 1, the alleles at genes ([kind, [gene indices]] rows); the chromosome 2 gamete gives up goes to
  // carrier, whose rows the caller destroys as it destroys its own. Nothing is drawn.

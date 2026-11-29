@@ -118,18 +118,23 @@ const refused=(f,first,second,expected,args)=>assert.rejects(f.tool.breed({first
 // What a pair of one sex still needs: that sex's chain on these tabs; and a pair of two kinds, its pair's chain.
 const sexChain=(sex,tabs,names=['Courtship','MateScene','Litter'])=>({pair:[],sex:names.map(name=>sex+name),tabs});
 const pairChain=(kinds,names=['MateScene','Litter'])=>({pair:names.map(name=>kinds+name),sex:[],tabs:[]});
-test('the tool lists the pets that are out and refuses, before any native call: no storage, a parent that left, one pet twice, two kinds, a mother who is pregnant or raising a litter',async()=>{
+// The chain of a pair that courts only through its rule (a dog and a cat, a dog and a bunny, a cat and a pig, a pig and
+// a bunny).
+const courtChain=kinds=>pairChain(kinds,['Courtship','MateScene','Litter']);
+test('the tool lists the pets that are out and refuses, before any native call: no storage, a parent that left, one pet twice, two kinds without their rules, a mother who is pregnant or raising a litter',async()=>{
  const f=fixture(),male=addPet(f,{id:3000,name:MALE,female:false}),young=addPet(f,{id:3001,name:YOUNG,female:false,age:12}),dog=addPet(f,{id:3002,name:DOG,female:true,table:DOG_TABLE}),female=addPet(f,{id:3003,name:FEMALE,female:true}),youngFemale=addPet(f,{id:3004,name:YOUNG_FEMALE,female:true,age:3});
  const {blocked,...rest}=f.tool.snapshot();
  assert.deepEqual(rest,{pets:[[MALE,'cat',false,60],[YOUNG,'cat',false,12],[DOG,'dog',true,60],[FEMALE,'cat',true,60],[YOUNG_FEMALE,'cat',true,3]].map(([name,species,female,age],i)=>({id:f.cheats.snapshot()[i].id,name,species,female,age,pregnant:false,raisingLitter:false,away:false})),room:{most:0,free:0}});
- // A cat and a dog never; with every rule off, two of one sex need that sex's chain on the Catz tab.
- assert.deepEqual(blocked[male.id()],{[young.id()]:{code:'needs',args:sexChain('male',['catz'])},[dog.id()]:{code:'never',args:{first:MALE,second:DOG}}});
- assert.deepEqual(blocked[dog.id()],Object.fromEntries([[male,MALE],[young,YOUNG],[female,FEMALE],[youngFemale,YOUNG_FEMALE]].map(([pet,name])=>[pet.id(),{code:'never',args:{first:DOG,second:name}}])));
+ // With every rule off a cat and a dog need their pair's chain, two females of the two kinds the females' chain on both
+ // tabs too, and two cats of one sex that sex's chain on the Catz tab.
+ const dogCat=courtChain('dogzCatz'),females={...dogCat,sex:['femaleCourtship','femaleMateScene','femaleLitter'],tabs:['dogz','catz']};
+ assert.deepEqual(blocked[male.id()],{[young.id()]:{code:'needs',args:sexChain('male',['catz'])},[dog.id()]:{code:'needs',args:dogCat}});
+ assert.deepEqual(blocked[dog.id()],Object.fromEntries([[male,dogCat],[young,dogCat],[female,females],[youngFemale,females]].map(([pet,args])=>[pet.id(),{code:'needs',args}])));
  const before=[male,young,dog,female,youngFemale].map(pet=>Uint8Array.from(f.heap.bytes(pet.info))),ask=(firstId,secondId)=>f.tool.breed({firstId,secondId,count:1});
  await assert.rejects(createBrowserBreedTool(f.world,{live:f.cheats.live}).breed({firstId:male.id(),secondId:female.id(),count:1}),code('storage'));
  await assert.rejects(ask(male.id(),'stale'),code('gone'));await assert.rejects(ask('stale',male.id()),code('gone'));
  await assert.rejects(ask(male.id(),male.id()),code('same'));
- await refused(f,male,dog,'never',{first:MALE,second:DOG});await refused(f,dog,female,'never',{first:DOG,second:FEMALE});
+ await refused(f,male,dog,'needs',dogCat);await refused(f,dog,female,'needs',females);
  // The female is the mother whichever is chosen first; of two females (while their litter rule is in effect) the first.
  f.world.nativeAffinityRules=nativeAffinityRules({catz:['femaleCourtship','femaleMateScene','femaleLitter']});
  female.info.field5bb90=f.alloc(4);
@@ -176,26 +181,27 @@ test('two of one sex are parents only while that sex\'s litter rule is in effect
  g.world.nativeAffinityRules=nativeAffinityRules({pigz:['femaleCourtship','femaleMateScene','femaleLitter']});await reachesMate(g,newPig,sow);
  assert.equal(f.drives+g.drives,0);
 });
-test('two kinds: a dog and a pig, or a cat and a bunny, are parents only under their pair\'s litter rule and while the pig or the bunny is in the game; two of one sex need both chains; other kinds never',async()=>{
+test('two kinds: every pair is parents only under its pair\'s litter rule with the rules it needs, and while a pig or a bunny of it is in the game; two of one sex need both chains',async()=>{
  const f=fixture(),maleDog=addPet(f,{id:3000,name:MALE_DOG,female:false,table:DOG_TABLE}),femaleDog=addPet(f,{id:3001,name:DOG,female:true,table:DOG_TABLE}),sow=addPet(f,{id:3002,name:SOW,female:true,table:PIG}),boar=addPet(f,{id:3003,name:BOAR,female:false,table:PIG});
  const female=addPet(f,{id:3004,name:FEMALE,female:true}),male=addPet(f,{id:3005,name:MALE,female:false}),buck=addPet(f,{id:3006,name:BUCK,female:false,table:BUNNY}),doe=addPet(f,{id:3007,name:DOE,female:true,table:BUNNY});
  const names=new Map([[maleDog,MALE_DOG],[femaleDog,DOG],[sow,SOW],[boar,BOAR],[female,FEMALE],[male,MALE],[buck,BUCK],[doe,DOE]]);
  const never=async(first,second)=>refused(f,first,second,'never',{first:names.get(first),second:names.get(second)});
- const others=[[maleDog,female],[femaleDog,male],[maleDog,doe],[buck,femaleDog],[female,boar],[sow,male],[boar,doe],[buck,sow]];
- // Every rule off: the two pairs with a litter rule need its chain; the four others never.
- for(const [first,second]of [[maleDog,sow],[sow,maleDog],[femaleDog,boar]])await refused(f,first,second,'needs',pairChain('dogzPigz'));
- for(const [first,second]of [[buck,female],[female,buck],[doe,male]])await refused(f,first,second,'needs',pairChain('catzBunnyz'));
- for(const [first,second]of others)await never(first,second);
- assert.deepEqual(f.tool.snapshot().blocked[maleDog.id()][sow.id()],{code:'needs',args:pairChain('dogzPigz')});
- // The mating alone: the litter is still asked for; another pair's chain is no help.
- f.world.nativeAffinityRules=nativeAffinityRules({pairs:['dogzPigzMateScene','catzBunnyzMateScene','catzBunnyzLitter']});
- await refused(f,maleDog,sow,'needs',pairChain('dogzPigz',['Litter']));
+ // A female and a male of every pair of kinds, each kind once the female, with what the pair needs with every rule off.
+ const pairs=[[maleDog,sow,pairChain('dogzPigz')],[femaleDog,boar,pairChain('dogzPigz')],[buck,female,pairChain('catzBunnyz')],[doe,male,pairChain('catzBunnyz')],
+  [maleDog,female,courtChain('dogzCatz')],[femaleDog,male,courtChain('dogzCatz')],[maleDog,doe,courtChain('dogzBunnyz')],[buck,femaleDog,courtChain('dogzBunnyz')],
+  [female,boar,courtChain('catzPigz')],[sow,male,courtChain('catzPigz')],[boar,doe,courtChain('pigzBunnyz')],[buck,sow,courtChain('pigzBunnyz')]];
+ // Every rule off: each pair needs its chain, whichever is chosen first.
+ for(const [first,second,needs] of pairs)for(const [x,y] of [[first,second],[second,first]])await refused(f,x,y,'needs',needs);
+ assert.deepEqual([f.tool.snapshot().blocked[maleDog.id()][sow.id()],f.tool.snapshot().blocked[maleDog.id()][female.id()]],[{code:'needs',args:pairChain('dogzPigz')},{code:'needs',args:courtChain('dogzCatz')}]);
+ // The mating alone: the litter is still asked for, after the courtship the rest of the chain; another pair's chain is
+ // no help.
+ f.world.nativeAffinityRules=nativeAffinityRules({pairs:['dogzPigzMateScene','catzBunnyzMateScene','catzBunnyzLitter','dogzCatzCourtship']});
+ await refused(f,maleDog,sow,'needs',pairChain('dogzPigz',['Litter']));await refused(f,female,maleDog,'needs',pairChain('dogzCatz'));await refused(f,boar,doe,'needs',courtChain('pigzBunnyz'));
  await reachesMate(f,buck,female);await reachesMate(f,male,doe);
- // Every rule ticked: the two pairs reach Mate, whichever is chosen first; the four others still never.
+ // Every rule ticked: every pair reaches Mate, whichever is chosen first.
  const all={...Object.fromEntries(['dogz','catz','pigz','bunnyz'].map(kind=>[kind,NATIVE_AFFINITY_RULES.filter(rule=>!rule.kinds).map(rule=>rule.name)])),pairs:NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds).map(rule=>rule.name)};
  f.world.nativeAffinityRules=nativeAffinityRules(all);
- for(const [first,second]of [[maleDog,sow],[sow,maleDog],[femaleDog,boar],[buck,female],[female,buck],[doe,male]])await reachesMate(f,first,second);
- for(const [first,second]of others)await never(first,second);
+ for(const [first,second] of pairs)for(const [x,y] of [[first,second],[second,first]])await reachesMate(f,x,y);
  // Two females, or two males, of two kinds: both chains, that sex's on each kind's tab and the pair's.
  f.world.nativeAffinityRules=nativeAffinityRules({pairs:['dogzPigzMateScene','dogzPigzLitter']});
  await refused(f,femaleDog,sow,'needs',sexChain('female',['dogz','pigz']));await refused(f,boar,maleDog,'needs',sexChain('male',['dogz','pigz']));
@@ -207,10 +213,12 @@ test('two kinds: a dog and a pig, or a cat and a bunny, are parents only under t
  await refused(f,female,doe,'needs',{pair:['catzBunnyzMateScene','catzBunnyzLitter'],sex:['femaleMateScene','femaleLitter'],tabs:['catz']});
  f.world.nativeAffinityRules=nativeAffinityRules({dogz:['femaleCourtship','femaleMateScene','femaleLitter'],pigz:['femaleCourtship','femaleMateScene','femaleLitter'],pairs:['dogzPigzMateScene','dogzPigzLitter']});
  await reachesMate(f,femaleDog,sow);await reachesMate(f,sow,femaleDog);
- // The pig's animal off (Breeds: Pigz): a pig is no kind that breeds here, so it is not offered and is refused.
+ // The pig's animal off (Breeds: Pigz): a pig is no kind that breeds here, so it is not offered and is refused with
+ // any partner; a dog and a cat are not touched.
  f.world.nativeAffinityRules=nativeAffinityRules(all);f.world.nativePigsBunnies={pig:false,bunny:true};
  assert.deepEqual(f.tool.snapshot().pets.filter(pet=>[SOW,BOAR].includes(pet.name)).map(pet=>pet.species),[null,null]);
- await never(maleDog,sow);await never(boar,femaleDog);await reachesMate(f,buck,female);
- f.world.nativePigsBunnies={pig:true,bunny:false};await never(buck,female);await reachesMate(f,maleDog,sow);
+ await never(maleDog,sow);await never(boar,femaleDog);await never(female,boar);await never(boar,doe);await reachesMate(f,buck,female);await reachesMate(f,maleDog,female);
+ f.world.nativePigsBunnies={pig:true,bunny:false};await never(buck,female);await never(buck,sow);await reachesMate(f,maleDog,sow);
+ f.world.nativePigsBunnies=false;await never(boar,doe);await reachesMate(f,femaleDog,male);
  assert.equal(f.drives,0);
 });

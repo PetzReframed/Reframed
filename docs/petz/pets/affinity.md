@@ -3,7 +3,7 @@
 [Documentation](../../README.md) | [Pets](README.md)
 
 Options > Behavior Options > Affinity Goals is a port addition about how two pets get on. It adds a goal for two buddies
-of each kind (dogs play chase, cats groom each other, pigs root side by side, bunnies nap together), and twenty-three
+of each kind (dogs play chase, cats groom each other, pigs root side by side, bunnies nap together), and twenty-seven
 rules that lift what the original game always enforces about courtship,
 the Mate scene, litters and the relationship two pets draw when they first meet. This page describes the original
 system the group changes, each goal and rule with the routine it attaches to, and the limits of what was verified.
@@ -76,28 +76,30 @@ no male is ever pregnant.
 ## The group in Behavior Options
 
 The group is a fieldset, **Affinity Goals**, on every tab of
-[Behavior Options](../interface/options-windows.md#behavior-options): right after Goals, so before Goals Reframed on
-the Catz tab, in a scrolling list of its own. The tab's goal comes first: Play Chase With Buddy on Dogz, Groom Buddy
-on Catz, Root Together on Pigz and Nap With Buddy on Bunnyz. Then come the rules under four headings: Same-sex pairs,
-Different kinds, Parents, and Relationships over time. Each tab has 17 rule lines. Different kinds lists the tab's
-three pairs of two kinds, each as its courtship, mating and litter lines where it has them:
+[Behavior Options](../interface/options-windows.md#behavior-options): right after Goals, in a scrolling list of its
+own. The tab's goal comes first: Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz and Nap
+With Buddy on Bunnyz. Then come the rules under four headings: Same-sex pairs, Different kinds, Parents, and
+Relationships over time. Each tab has 19 rule lines. Different kinds lists the tab's three pairs of two kinds, each as
+its courtship, mating and litter lines where it has them:
 
 | Tab | Different kinds |
 | --- | --- |
-| Dogz | Dogz with Catz courtship, Dogz with Catz mating, Dogz with Pigz mating, Dogz with Pigz litter, Dogz with Bunnyz courtship, Dogz with Bunnyz mating |
-| Catz | Dogz with Catz courtship, Dogz with Catz mating, Catz with Pigz courtship, Catz with Pigz mating, Catz with Bunnyz mating, Catz with Bunnyz litter |
-| Pigz | Dogz with Pigz mating, Dogz with Pigz litter, Catz with Pigz courtship, Catz with Pigz mating, Pigz with Bunnyz courtship, Pigz with Bunnyz mating |
-| Bunnyz | Dogz with Bunnyz courtship, Dogz with Bunnyz mating, Catz with Bunnyz mating, Catz with Bunnyz litter, Pigz with Bunnyz courtship, Pigz with Bunnyz mating |
+| Dogz | Dogz with Catz courtship, Dogz with Catz mating, Dogz with Catz litter, Dogz with Pigz mating, Dogz with Pigz litter, Dogz with Bunnyz courtship, Dogz with Bunnyz mating, Dogz with Bunnyz litter |
+| Catz | Dogz with Catz courtship, Dogz with Catz mating, Dogz with Catz litter, Catz with Pigz courtship, Catz with Pigz mating, Catz with Pigz litter, Catz with Bunnyz mating, Catz with Bunnyz litter |
+| Pigz | Dogz with Pigz mating, Dogz with Pigz litter, Catz with Pigz courtship, Catz with Pigz mating, Catz with Pigz litter, Pigz with Bunnyz courtship, Pigz with Bunnyz mating, Pigz with Bunnyz litter |
+| Bunnyz | Dogz with Bunnyz courtship, Dogz with Bunnyz mating, Dogz with Bunnyz litter, Catz with Bunnyz mating, Catz with Bunnyz litter, Pigz with Bunnyz courtship, Pigz with Bunnyz mating, Pigz with Bunnyz litter |
 
 - The goals are on to begin with and every rule is off. Unticked, a goal is its class id in that tab's list of the
   [goal veto](goals.md#behavior-options-the-goal-veto), like any goal.
+- Every line of the group is the port's own and is marked "(Reframed)", from the `port` flag of its row
+  (`NATIVE_AFFINITY_GOALS`, `NATIVE_AFFINITY_RULES`).
 - A rule between two kinds is one setting shown on both kinds' tabs. Ticking it on one tab ticks the other and sends
   one write.
 - A mating rule (Female + female mating, Male + male mating: the Mate scene) needs that sex's courtship rule, and a
   litter rule needs that sex's mating rule. Between two kinds, a pair's mating line needs its courtship line where it
-  has one (Dogz with Catz, Dogz with Bunnyz, Catz with Pigz, Pigz with Bunnyz), and its litter line its mating line
-  (Dogz with Pigz, Catz with Bunnyz). While the rule it needs is unticked, the line is greyed, keeps its tick and is
-  not in effect.
+  has one (Dogz with Catz, Dogz with Bunnyz, Catz with Pigz, Pigz with Bunnyz), and every pair's litter line needs its
+  mating line, so the litter of a pair that courts only through its rule needs all three. While a rule it needs is not
+  in effect, the line is greyed, keeps its tick and is not in effect.
 - The group has no Enable all and Disable all of its own, and the Goals pair leaves it alone. It has no deployment
   keys.
 - Its list grows to six lines at most and the Goals list takes the rest of the window's room, so the window keeps its
@@ -214,7 +216,7 @@ A rule about one pet (raising young, pregnant, the two relationship rules) is in
 | Dogz with Catz, Dogz with Bunnyz, Catz with Pigz, Pigz with Bunnyz courtship | the step's "one species value" | Pet+59c `52a630` |
 | Dogz with Catz, Dogz with Bunnyz, Catz with Pigz, Pigz with Bunnyz mating | the pair may choose Mate, and its pig or bunny may start the scene | GoalMate::Filter `543020`, Plan 52 phase 0 `55f9f0` |
 | Dogz with Pigz mating, Catz with Bunnyz mating | the pig or the bunny may start the scene | Plan 52 phase 0 `55f9f0` |
-| Dogz with Pigz litter, Catz with Bunnyz litter | the pair may conceive, a litter of the carrier's kind | PetSprite::Mate `57f1b0` |
+| Dogz with Catz, Dogz with Pigz, Dogz with Bunnyz, Catz with Pigz, Catz with Bunnyz, Pigz with Bunnyz litter | the pair may conceive, a litter of the carrier's kind | PetSprite::Mate `57f1b0` |
 | Courtship while raising young, Courtship while pregnant | each pet's part of Pet+594 in the step | Pet+59c `52a630` |
 | Enemies can become friends, Friends can fall out | the base type after a goal with a partner | the goals' completions |
 | Courtship does not fade | the decay | Pet+59c `52a630` |
@@ -241,12 +243,12 @@ pregnancy and never brings out his litter**, because `4d1270` returns for him. T
 values, so the original never lets them court. With their pair's courtship rule they court through the stages and the
 flirting goals. GoalMate's Filter refuses these four pairs the Mate scene unless their pair's mating rule is in effect
 too. With it they choose and play the scene, and its pig or bunny may start it (Plan 52 phase 0). The scene's scripts
-were made for a partner of the pet's own kind. PetSprite::Mate still refuses their litter, since their species values
-differ, so no Hart follows and no rule gives these pairs young. A dog and a pig, or a cat and a bunny, already court
-and reach stage 4 in the original, and the dog or the cat already plays the Mate scene. Their mating rule lets the pig
-or the bunny start it too. Mate refuses their litter as before (a pig or a bunny conceives only with its own breed)
-unless their litter rule is in effect, whichever pet started the scene
-([A litter of two kinds](#a-litter-of-two-kinds)).
+were made for a partner of the pet's own kind. PetSprite::Mate refuses their litter, since their species values
+differ, so no Hart follows, unless their pair's litter rule is in effect too. A dog and a pig, or a cat and a bunny,
+already court and reach stage 4 in the original, and the dog or the cat already plays the Mate scene. Their mating
+rule lets the pig or the bunny start it too. Mate refuses their litter as before (a pig or a bunny conceives only with
+its own breed) unless their litter rule is in effect. For every pair the litter rule works whichever pet started the
+scene ([A litter of two kinds](#a-litter-of-two-kinds)).
 
 **No rule for a much younger partner.** Pet+920's pair is one pet 50 or older and one 30 or younger. With the age
 gates of courtship kept, lifting it would only matter for a pet of exactly 30, about its first day as an adult, so the
@@ -277,29 +279,68 @@ or raising young.
 
 ## A litter of two kinds
 
-With Dogz with Pigz litter (a dog and a pig) or Catz with Bunnyz litter (a cat and a bunny) in effect, PetSprite::Mate
-`57f1b0` ([native-pet-mating.js](../../../web/petz/native-pet-mating.js)) lifts its refusal of a pig or a bunny with a
-pet of another breed for that pair, while the pig's or the bunny's animal is on (its Local Files box,
-[Pigs and bunnies](pigs-and-bunnies.md)), as a litter of two pigs or two bunnies needs. With that animal off the
-refusal stands: every caller keeps the original path for it, and `ensureLnzGenes` would build no LnZ genes for a pig
-or a bunny that carries. Every other refusal of Mate stays. A female and a male: the female carries, whichever started
-the scene. Two of one sex need that sex's chain too, and then the caller carries. Tools > Breed follows the same rules
-([Parents](../interface/tools-menu.md#parents)): it asks them of its pair by kinds and sexes (`nativeAffinityLitterNeeds`)
-and calls Mate with its chosen mother, who then carries, so its kids of two kinds are made by this same path. The
-Make pregnant and Love cheats are unchanged and never give a litter of two kinds. The litter is of the carrier's kind:
+Every pair of two kinds has a litter rule: Dogz with Catz, Dogz with Pigz, Dogz with Bunnyz, Catz with Pigz, Catz with
+Bunnyz and Pigz with Bunnyz litter. Each needs its pair's mating rule, and the four pairs that court only through a
+rule need their courtship rule as well. With a pair's litter rule in effect PetSprite::Mate `57f1b0`
+([native-pet-mating.js](../../../web/petz/native-pet-mating.js)) lifts two refusals for that pair. The first is its
+first test, one species value (`+18c(1)`), which a dog and a cat, a dog and a bunny, a cat and a pig, and a pig and a
+bunny fail. The second is its refusal of a pig or a bunny with a pet of another breed. Both are lifted only while each
+pig or bunny of the pair has its animal on (its Local Files box, [Pigs and bunnies](pigs-and-bunnies.md)), as a
+litter of two pigs or two bunnies needs. With such an animal off the refusals stand: every caller keeps the original
+path for it, and `ensureLnzGenes` would build no LnZ genes for a pig or a bunny that carries. A dog and a cat need no
+switch. Every other refusal of Mate stays. A female and a male: the female carries, whichever started the scene. Two
+of one sex need that sex's chain too, on both kinds' tabs, and then the caller carries. Tools > Breed follows the same
+rules ([Parents](../interface/tools-menu.md#parents)): it asks them of its pair by kinds and sexes
+(`nativeAffinityLitterNeeds`) and calls Mate with its chosen mother, who then carries, so its kids of two kinds are
+made by this same path. The Make pregnant and Love cheats are unchanged and never give a litter of two kinds.
+
+**The gates on the way.** Each gate that keeps two kinds apart on the way to a litter is lifted for exactly the pair
+whose rule is in effect. The courtship step's one species value (`52a630`) gives way to the pair's courtship rule (the
+four pairs that court only through a rule). The port's refusal in GoalMate's Filter `543020` (for a pair of those four
+that reached stage 4, under its courtship rule or through a pet file changed outside the game) and Plan 52 phase 0's
+IsCat and IsDog test of the pet that starts the scene give way to the pair's mating rule. Mate's species value and its IsCat and IsDog tests give
+way to the pair's litter rule. Tools > Breed asks the species value of its parents' sprites only for two pets of one
+kind (a put-away parent's stand-in is a sprite made from the file). After conception no routine compares the parents'
+kinds: State 72, the lifecycle `4d1270`, the child factory `57eb70`, the restoring of the young, the Nursery and the
+ancestry (its kind byte is the purebred flag). The carrying and pick-up actions read the young's own species value,
+which is its carrier's. This was established by reading those routines in the port.
+
+The litter is of the carrier's kind:
 
 - **The genome.** The carrier's gamete is the maternal side, as for any mother. On the paternal side the other parent's
-  gamete gives chromosomes 0 (sprite genes) and 1 (behavior genes), but for genes 7, 19, 20, 24, 27, 31, 32, 36 and 38 of
-  chromosome 0 and 9 and 16 of chromosome 1, which a second gamete of the carrier gives, with its whole chromosome 2
-  (the LnZ genes). Those are the genes PetSprite::ConstructGenome `4bed10` starts by kind
-  ([native-genome-startup.js](../../../web/petz/native-genome-startup.js) `createBody`). It keys them on the species
-  value, which a dog and a pig share, as do a cat and a bunny, so it starts them alike in both parents. A breed's own
-  genome routine may set some of them as well (the Pig module's sets sprite gene 19 and the Bunny's sprite gene 31,
-  [native-breed-genome.js](../../../web/petz/native-breed-genome.js)). What the genes stand for was not read, so they
-  are not mixed across kinds (`NATIVE_AFFINITY_CARRIER_GENES` in
-  [native-affinity-rules.js](../../../web/petz/native-affinity-rules.js), `takeCarrierLine` in
-  [native-genome-reproduction.js](../../../web/petz/native-genome-reproduction.js)). The second gamete is made by the
-  same routine as the first, so it draws from the game's random stream as a gamete does.
+  gamete gives chromosomes 0 (sprite genes) and 1 (behavior genes), but for the genes PetSprite::ConstructGenome
+  `4bed10` starts by the species value ([native-genome-startup.js](../../../web/petz/native-genome-startup.js)
+  `createBody`), which a second gamete of the carrier gives, with its whole chromosome 2 (the LnZ genes). Those genes
+  and their starts:
+
+  | Gene | Dog kind (species value 1: dogs and pigs) | Cat kind (0: cats and bunnies) |
+  | --- | --- | --- |
+  | Sprite 7, a set of bits | mostly bit 1, 7 or 11 | mostly bit 0, 2, 3, 4 or 7 |
+  | Sprite 19 | 50 to 100 in 90 of 100, else 0 to 25 | 0 to 25 in 90 of 100, else 75 to 100 |
+  | Sprite 20 | 50 to 100 in 90 of 100, else 0 to 25 | 0 |
+  | Sprite 24, 27 and 31 | 0 to 20 | 80 to 100 |
+  | Sprite 32 | 0 in 20 of 100, else 100 | 0 in 90 of 100, else 100 |
+  | Sprite 36 | 100 in 75 of 100, else 0 | 100 in 95 of 100, else 0 |
+  | Sprite 38, a bit | bit 0 to 5 | bit 0 to 6: bit 6 is the cat kind's alone |
+  | Behavior 9, Finickiness | 0 | 0 to 20 |
+  | Behavior 16, Dogginess | 100 | 100 in 10 of 100, else 0 |
+
+  For the four pairs whose species values differ, the parents' starts of these genes differ, and the young keep their
+  own kind's. A dog and a pig, or a cat and a bunny, share the value and start these genes alike, and the carrier
+  gives them all the same, so one rule holds for every pair. Every other gene of chromosomes 0 and 1 starts alike in
+  both kinds (a value of 0 to 100, or -1 for none) or is set by a breed's own genome routine
+  ([native-breed-genome.js](../../../web/petz/native-breed-genome.js): the Pig's sets sprite genes 11, 12 and 19, the
+  Bunny's 28 and 31, and both set behavior genes). Breed values are already mixed by the original in a litter of two
+  breeds of one kind, and several cat breeds set sprite gene 19 to the dog kind's range. The port's readers of these
+  genes do not read them by kind: a sprite gene is the pet's liking for the adjective of that number in the sprites it
+  meets (the attitudes the personality compares,
+  [native-personality-goal-scoring.js](../../../web/petz/native-personality-goal-scoring.js)), and a behavior gene is
+  a trait read through MapTraitToRange `0x410`. So the carrier's genes are taken whole and no value is clamped
+  (`NATIVE_AFFINITY_CARRIER_GENES` in [native-affinity-rules.js](../../../web/petz/native-affinity-rules.js),
+  `takeCarrierLine` in [native-genome-reproduction.js](../../../web/petz/native-genome-reproduction.js)). The second
+  gamete is made by the same routine as the first, so it draws from the game's random stream as a gamete does. The
+  look of each child then changes some LnZ genes on the maternal side, as in every litter
+  ([Breeding and litters](breeding-and-litters.md#the-litters-lnz-genes)).
 - **The look.** BodyDef `4c8260` gathers the breeds of the LnZ rows from chromosome 2 on both sides, so the rows name
   only the carrier's family's breeds and the young's breed is one of them (its nearest size). A pig or a bunny that
   carries gets the LnZ genes `4bed10` builds for cats and dogs first if its file has none (`ensureLnzGenes`), as for
@@ -307,6 +348,9 @@ Make pregnant and Love cheats are unchanged and never give a litter of two kinds
   coat pass for a pig, the bunny's for a bunny, none for a dog or a cat. The eye colour gene (LnZ gene 12) is in
   chromosome 2, so both its copies are the carrier's, and the eyes are copied from the carrier's look whichever copy is
   chosen ([native-lnz-offspring-appearance.js](../../../web/petz/native-lnz-offspring-appearance.js)).
+- **Sounds, voice, scripts and actions.** The child factory `57eb70` makes each young from the breed file of its
+  carrier's family, so its breed sprite, and with it the sounds, the scripts and the actions it plays, are that kind's.
+  The voice reads the young's own species value.
 - **The family.** The young are never purebred (the parents' breeds differ), so the Petz Profile gives them the
   mixed-breed line. The litter's ancestry has the carrier in the mother's place and the other parent, of another kind,
   in the father's.
@@ -315,8 +359,8 @@ Make pregnant and Love cheats are unchanged and never give a litter of two kinds
   pets of one kind the label is the original's call on the pet whose state it is.
 
 Not established: how the Mate scene of two kinds looks, how the original game shows a pet whose father or second
-parent is of another kind (in its family tree or anywhere else), and whether a gene not listed above means something
-else in the other kind.
+parent is of another kind (in its family tree or anywhere else), and whether the original reads a gene not listed above
+by kind anywhere the port's readers do not.
 
 ## With every box at its default
 
@@ -338,6 +382,6 @@ Goals](../testing/options-and-windows.md#behavior-options-affinity-goals),
 sex](../testing/breeding-and-family.md#litters-of-one-sex) and [Litters of two
 kinds](../testing/breeding-and-family.md#litters-of-two-kinds). Not established: how often the four goals are chosen in
 play, a whole chase or nap of two buddies in play and how it looks, how a courting pair of two kinds looks in its
-flirting scripts and its Mate scene, how a male mother's nursing and mothering look, and how the original game shows a
-pet with a parent of another kind. The Pigz and Bunnyz lines have no effect while that animal's Local Files box is off, since no such pet is then
+flirting scripts and its Mate scene, how a male mother's nursing and mothering look, the birth of a litter of a pair
+that courts only through a rule, and how the original game shows a pet with a parent of another kind. The Pigz and Bunnyz lines have no effect while that animal's Local Files box is off, since no such pet is then
 in the game ([Pigs and bunnies](pigs-and-bunnies.md)).

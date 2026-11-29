@@ -114,7 +114,7 @@ def run(browser, origin, hidden_origin, runtime):
         weather = extension.get_by_label('Fast weather', exact=True)
         # Adoptable pigs and bunnies is the box of File > Local Files' Breeds: Pigz and Bunnyz now, not a General Options control.
         assert weather.count() == 0 and extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True).count() == 0
-        # The port's pet rules are Behavior Options' now (Goals Reframed and Extra Options), not General Options controls.
+        # The port's pet rules are Behavior Options' now (the Catz Goals list and Extra Options), not General Options controls.
         for moved in (PUT_AWAY, OFFLINE, 'Cats hunt and eat mice', 'Petz grow up while game is closed'):
             assert extension.get_by_label(moved, exact=True).count() == 0, moved
         assert extension.locator('[data-options-group="pets"]').count() == 0

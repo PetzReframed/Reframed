@@ -222,6 +222,11 @@ export function browserDialogInGameArea(dialog,area){
 }
 // A classic push button of a port panel: at least 75 by 23 pixels.
 export function classicPushButton(doc,text){const b=doc.createElement('button');b.type='button';b.className='nd-push';b.textContent=text;Object.assign(b.style,{height:'23px',minWidth:'75px',padding:'0 8px'});return b;}
+// The mark of a line that only this port has, beside original ones (the catalog's dialog.reframed, "(Reframed)"):
+// smaller grey text, neither a button nor focusable, no taller than the line. node(tag, text) is the panel's element
+// maker, id the mark's own id; the line's control names it in aria-describedby, so assistive technology reads it as
+// the line's description and the line keeps its name.
+export function classicReframedMark(node,text,id){const mark=node('span',text);mark.id=id;mark.dataset.reframed='true';Object.assign(mark.style,{flex:'none',color:'#808080',fontSize:'10px',lineHeight:'inherit',whiteSpace:'nowrap',marginLeft:'auto'});return mark;}
 // The tab row of a port panel (Cheat Options, Behavior Options): a role="tablist" of push buttons above one
 // role="tabpanel" each, appended to parent in that order; the arrow keys, Home and End move between the tabs.
 // node(tag, text) is the panel's element maker; name prefixes the ids and data attributes (cheat: cheat-tab-<key>,

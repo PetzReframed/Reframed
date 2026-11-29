@@ -170,10 +170,10 @@ classes and a pig and a bunny admitted children of the Pig and Bunny modules, so
   pig or a bunny with a pet of another kind, under their pair's mating rule and without it. PetSprite::Mate `57f1b0`
   under the litter rule, with pets built through the port's genome and ancestry code: the caller carries, the other is
   in the father's place, never while either is pregnant or keeps a dependent child, and not without the rule or on
-  another kind's tab. The four pairs above never conceive, under every rule. A litter of two kinds is in
+  another kind's tab. A litter of two kinds, for every pair, is in
   [Litters of two kinds](breeding-and-family.md#litters-of-two-kinds). The Hart after a litter of two males names the
   carrier first, a male with a female still names the female first, and after a litter of two kinds it names the
-  carrier's young.
+  carrier's young, for a dog or a cat carrying the other's litter and for a pig or a bunny carrying the other's.
 - `tests/petz/native-affinity-relationships.test.mjs`: Enemies can become friends and Friends can fall out on a pet's
   own AssociationMatrix: one draw at the odds, one step at most and none past enemy or buddy, only the base type of
   the partner's row changed, nothing drawn for other goals, libraries or partners or with the rule off, and the hook

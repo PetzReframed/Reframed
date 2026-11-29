@@ -18,7 +18,7 @@
     },
     {
       "type": "add",
-      "message": "Options > Behavior Options has a new Affinity Goals group on every tab, right after Goals. Friends now do things together: two dogs play chase, two cats groom each other, a pig roots beside a pig friend, and two bunnies nap side by side. Untick one of these to stop it. The group's other boxes start unticked. Tick them to let two pets of the same sex fall in love, mate and have a litter, to let pets keep falling in love while pregnant or raising young, and to let enemies become friends, friends fall out and love last. Pets of different kinds have boxes too: a dog and a cat, a dog and a bunny, a cat and a pig, or a pig and a bunny can fall in love and mate but never have babies, and a dog and a pig, or a cat and a bunny, can mate whichever of them starts and have babies of the kind of the parent who carries them. The window is a little taller, as far as the game's view has room, and the Goals list and the Affinity Goals list share it, each scrolling on its own."
+      "message": "Options > Behavior Options has a new Affinity Goals group on every tab, right after Goals. Friends now do things together: two dogs play chase, two cats groom each other, a pig roots beside a pig friend, and two bunnies nap side by side. Untick one of these to stop it. The group's other boxes start unticked. Tick them to let two pets of the same sex fall in love, mate and have a litter, to let pets keep falling in love while pregnant or raising young, and to let enemies become friends, friends fall out and love last. Pets of two different kinds have boxes too: with their courtship, mating and litter boxes ticked they can fall in love, mate and have babies, which are of the kind of the parent who carries them. The window is a little taller, and the Goals list and the Affinity Goals list each scroll on their own."
     },
     {
       "type": "tweak",
@@ -30,7 +30,11 @@
     },
     {
       "type": "tweak",
-      "message": "Tools > Breed now follows the litter boxes of Options > Behavior Options: two females or two males are parents only while Female + female litter or Male + male litter is ticked for their kind, and a dog and a pig, or a cat and a bunny, can have kids while Dogz with Pigz litter or Catz with Bunnyz litter is ticked, the kids being of the mother's kind. A pet that can't be the second parent is greyed, and the window says which box to tick."
+      "message": "Tools > Breed follows the Affinity Goals boxes of Options > Behavior Options. Two pets of the same sex can be parents while their sex's litter box is ticked on their kind's tab, and pets of two different kinds while their pair's litter box is ticked with the boxes it needs. Kids of two kinds are of the mother's kind and look like her family, with some of the father's personality. The second list shows all your other pets, the first parent's kind first. A pet that can't be the second parent yet is greyed, and the line under the lists says which boxes to tick."
+    },
+    {
+      "type": "tweak",
+      "message": "Options > Behavior Options marks each line that only this version has with a small (Reframed) next to its ?. Cats hunt and eat mice is now a line of the Catz goals, in alphabetical order, so the Catz tab's Goals list is as tall as on the other tabs. Enable all and Disable all leave the lines marked (Reframed) as they are."
     }
   ]
 }

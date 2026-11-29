@@ -246,7 +246,7 @@ default for it, as for the overlay: it starts on.
 Fast weather is always active. Earlier browser preferences are ignored.
 
 The next four switches are in Options > Behavior Options (Cats hunt and eat
-mice under Goals Reframed on the Catz tab, the others under Extra Options; earlier
+mice in the Goals list of the Catz tab, the others under Extra Options; earlier
 builds had them in General Options > Pets). Their defaults, their
 browser preferences and what they do did not change. Their UI availability
 keys are now `menu.options.behavior_options.*`; the earlier
@@ -1399,7 +1399,7 @@ hides and never shows one of them.
 | Options > Hosts Options... | `menu.options.hosts_options` | `command.61204` |
 | Options > Hosts Options: Most hosts at once, Hosts visit even with many pets out | `menu.options.hosts_options.most_hosts`, `menu.options.hosts_options.many_pets` (earlier `menu.options.cheat_options.max_hosts`, `menu.options.cheat_options.hosts_many_pets`) | — |
 | Options > Behavior Options... | `menu.options.behavior_options` | `command.61207` |
-| Options > Behavior Options > Goals Reframed: Cats hunt and eat mice (Catz tab); Extra Options: Prevent neglect while put away, Prevent neglect while game is closed, Petz grow up while game is closed | `menu.options.behavior_options.cats_eat_mice`, `.neglect_put_away`, `.neglect_offline`, `.grow_while_away` (earlier `menu.options.general_options.<same name>`) | — |
+| Options > Behavior Options > Goals: Cats hunt and eat mice (Catz tab); Extra Options: Prevent neglect while put away, Prevent neglect while game is closed, Petz grow up while game is closed | `menu.options.behavior_options.cats_eat_mice`, `.neglect_put_away`, `.neglect_offline`, `.grow_while_away` (earlier `menu.options.general_options.<same name>`) | — |
 | Options > Voice Commands Options... | `menu.options.voice_commands` | `command.61203` |
 | Options > Mods... (only with `PETZ_MODS_ENABLED=true`) | `menu.options.mods` | `command.61205` |
 | Options > General Options: Presentation FPS | `menu.options.frame_rate` | `command.61020`, `command.61040`, `command.61060` (20, 40, 60) |

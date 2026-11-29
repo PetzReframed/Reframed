@@ -66,9 +66,10 @@ Which pairs can be parents follows the litter boxes of Behavior Options > Affini
 | --- | --- |
 | A female and a male of one kind | Always: two cats or two dogs, and two pigs or two bunnies while their animal is switched on ([Pigs and bunnies](../pets/pigs-and-bunnies.md)). |
 | Two females, or two males, of one kind | That sex's litter rule is in effect for the kind: Female + female litter (or Male + male litter) on its tab, with the courtship and mating rules it needs. |
-| A dog and a pig, a cat and a bunny | Their pair's litter rule is in effect (Dogz with Pigz litter, Catz with Bunnyz litter, with the mating rule it needs), and the pig's or the bunny's animal is on. The test reads the litter rules from their catalog, so a pair that is given one later passes it too. Mate's own kind tests would then have to give way for that pair as well: the two pairs of today share the species value (+18c) those tests compare, so they need not. |
+| A dog and a pig, a cat and a bunny | Their pair's litter rule is in effect (Dogz with Pigz litter, Catz with Bunnyz litter, with the mating rule it needs), and the pig's or the bunny's animal is on. |
+| A dog and a cat, a dog and a bunny, a cat and a pig, a pig and a bunny | Their pair's litter rule is in effect with the two rules it needs (for a dog and a cat: Dogz with Catz courtship, Dogz with Catz mating and Dogz with Catz litter), and each pig or bunny of the pair has its animal on. |
 | Two females, or two males, of two kinds | Both: that sex's litter rule on both kinds' tabs and the pair's litter rule. |
-| Any other pair of two kinds | Never. |
+| A pig or a bunny while its animal is off | Never: it is no kind that breeds here, so it is not offered. |
 
 Age and spaying are not looked at: a twelve-year-old and a neutered pet are accepted. The window's list greys a pet
 the tool would refuse for the chosen first parent, and the line under the lists names the boxes not yet in effect, by
@@ -81,8 +82,9 @@ the other.
 For two kinds the mother carries the litter by the rule below, so the kids are of the mother's kind: Mate makes them
 as a litter of two kinds in play ([A litter of two kinds](../pets/affinity.md#a-litter-of-two-kinds)), with the
 mother's LnZ genes on both sides of the genome, the looks of the mother's family and some of the father's
-personality. After the stand-ins are made the tool still compares the two pets' species values (+18c), as Mate does,
-and Mate's gate for a pig or a bunny gives way for the pair as it does in play.
+personality. After the stand-ins are made the tool compares the species values (+18c) of two pets of one kind, as
+Mate does, and refuses them with `never` when they differ. For two kinds it leaves
+that test to Mate, whose species test and gate for a pig or a bunny give way for the pair as they do in play.
 
 Three kinds of roster pet are not offered or are refused. A dependent newborn that is put away is in its mother's
 file, not in the Case. A pet still marked for its Petz II sex (the question the Case asks when it first comes out)
@@ -241,7 +243,7 @@ pet command adopts instead.
 | --- | --- |
 | Kids were made | How many, of which mother and father, their names, and where they went. |
 | Fewer than asked | Why the tool stopped: the game would not start another litter, could not make another kid (the child's breed file is not installed), a kid could not be put away, or a kid could not be saved. A kid that could not be saved stays in the roster for the session; File > Save Petz tries again. |
-| Nothing was made | A parent is no longer where it was (taken out, put away or gone since the lists were read), the same pet twice, two kinds, the mother is pregnant or caring for a litter, a put-away parent is pregnant or keeps a litter or could not be read, the game refused the pair, the game is not running or busy, or pet storage is not available. |
+| Nothing was made | A parent is no longer where it was (taken out, put away or gone since the lists were read), the same pet twice, a pair that Behavior Options does not let be parents (with the boxes to tick), the mother is pregnant or caring for a litter, a put-away parent is pregnant or keeps a litter or could not be read, the game refused the pair, the game is not running or busy, or pet storage is not available. |
 
 A failed write first shows the game's own save-failed question, as any pet save does.
 

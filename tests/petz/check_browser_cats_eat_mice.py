@@ -1,11 +1,11 @@
 """Cats hunt and eat mice (port addition, off by default): the Behavior Options box and the hunt.
 
-The box: Options > Behavior Options > Catz > Goals Reframed shows "Cats hunt and eat mice", off (it was General
-Options' until 2026-11-22; General Options must no longer show it, nor a Pets group). Ticking it applies at once
+The box: Options > Behavior Options > Catz > Goals lists "Cats hunt and eat mice" among the cats' goals, marked
+"(Reframed)", off (General Options must no longer show it, nor a Pets group). Ticking it applies at once
 (world.nativeCatsEatMice) and stores petz-port.cats-eat-mice, unticking it does the same at once, the window has no
 OK and no Cancel, Close and Escape keep, a reload keeps it. A deployment with catsEatMice true starts ticked with
 nothing stored; one that hides
-menu.options.behavior_options.cats_eat_mice shows no box and no empty Goals Reframed box; one that disables it shows a
+menu.options.behavior_options.cats_eat_mice shows no such line in the Catz Goals list; one that disables it shows a
 box that cannot be changed.
 
 The hunt (--part hunt): the check adopts a Persian and then a Maine Coon through Pick A Pet (Adopt Now puts the
@@ -88,13 +88,15 @@ def box_checks(browser, origins, runtime, out_dir):
         assert extension.get_by_label(LABEL, exact=True).count() == 0 and extension.locator('[data-options-group="pets"]').count() == 0
         page.locator(DIALOG).screenshot(path=str(out_dir / f'general-options-{runtime}.png'))
         control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
-        # Behavior Options: the Catz tab's Goals Reframed group holds it, and no other tab does.
+        # Behavior Options: a line of the Catz tab's Goals list, marked (Reframed), and of no other tab; the port's rules
+        # for every kind are Extra Options, below the tabs, with no buttons but each line's "?".
         panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True)
-        assert panel.locator('[data-behavior-reframed="catz"] > legend').inner_text() == 'Goals Reframed' and panel.locator('[data-behavior-reframed="all"] > legend').inner_text() == 'Extra Options'
-        # The buttons of the two groups, each line's "?" left out.
-        assert panel.locator('[data-behavior-reframed="catz"] button:not([data-behavior-info])').all_inner_texts() == ['Enable all', 'Disable all'] and panel.locator('[data-behavior-reframed="all"] button:not([data-behavior-info])').count() == 0
+        assert panel.locator('[data-behavior-reframed]').count() == 1 and panel.locator('[data-behavior-reframed="all"] > legend').inner_text() == 'Extra Options'
+        assert panel.locator('[data-behavior-reframed="all"] button:not([data-behavior-info])').count() == 0
         assert box.count() == 1 and not box.is_checked() and box.is_enabled()
-        assert panel.locator('[data-behavior-panel="catz"] [data-behavior-reframed="catz"]').get_by_label(LABEL, exact=True).count() == 1
+        assert panel.locator('[data-behavior-list="catz"]').get_by_label(LABEL, exact=True).count() == 1
+        mark = panel.locator('[data-behavior-list="catz"] #' + box.get_attribute('aria-describedby'))
+        assert mark.inner_text() == '(Reframed)' and mark.get_attribute('data-reframed') == 'true'
         assert box.is_visible(); panel.screenshot(path=str(out_dir / f'behavior-options-catz-{runtime}.png'))
         panel.get_by_role('tab', name='Dogz', exact=True).click(); assert not box.is_visible(); panel.get_by_role('tab', name='Catz', exact=True).click()
         box.check(); flag(page, True); poll("k=>localStorage.getItem(k)==='true'", KEY)  # a change applies (and is stored) at once
@@ -131,10 +133,10 @@ def box_checks(browser, origins, runtime, out_dir):
 
         page, errors, poll, tick = start(context, origins['hidden'], runtime)
         panel = open_behavior(page)
-        assert panel.get_by_label(LABEL, exact=True).count() == 0 and panel.locator('[data-behavior-reframed="catz"]').count() == 0 and native(page, FLAG) is False
+        assert panel.get_by_label(LABEL, exact=True).count() == 0 and panel.locator('[data-behavior-list="catz"] [data-behavior-switch]').count() == 0 and native(page, FLAG) is False
         close_behavior(panel, 'Close')
         assert not errors, errors
-        out['hidden'] = 'no box and no empty Goals Reframed box on the Catz tab'
+        out['hidden'] = 'no line in the Catz Goals list'
         page.close()
 
         page, errors, poll, tick = start(context, origins['disabled'], runtime)

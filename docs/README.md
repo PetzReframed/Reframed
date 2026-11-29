@@ -76,6 +76,7 @@ Commands in these guides run from the root of the repository.
 - [The Mouse](petz/world/mouse.md)
 - [The playscene Editor and custom playscenes](petz/world/playscene-editor.md)
 - [Room contents and spawn inventory](petz/world/room-contents.md)
+- [Restored rooms: the earlier game's rooms against Petz 5's](petz/world/restored-rooms.md)
 - [Extended rooms](petz/world/extended-rooms.md)
 - [Rooms in general](petz/world/rooms.md)
 - [The Salon and the clothes closet](petz/world/salon-and-clothes-closet.md)

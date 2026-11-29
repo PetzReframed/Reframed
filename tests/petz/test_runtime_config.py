@@ -57,7 +57,7 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(config['disabled'],['menu.options.hosts_options.many_pets'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=menu.options.hosts_options.most_hosts')['disabled'],['menu.options.hosts_options.most_hosts'])
  def test_behavior_options_switches_and_their_earlier_general_options_names(self):
-  # The port's pet rules moved from General Options to Behavior Options' Reframed sections.
+  # The port's pet rules moved from General Options to Behavior Options (the Catz Goals list and Extra Options).
   moved=['cats_eat_mice','neglect_put_away','neglect_offline','grow_while_away']
   config=self.load('PETZ_UI_HIDDEN='+','.join('menu.options.general_options.'+name for name in moved)+'\nPETZ_UI_DISABLED=menu.options.general_options.cats_eat_mice,menu.options.behavior_options.cats_eat_mice,menu.options.behavior_options,command.61207')
   self.assertEqual(config['hidden'],['menu.options.behavior_options.'+name for name in moved])

@@ -1,5 +1,6 @@
 import {nativeSamePigBunnyBreed,nativePigBunnyBreed} from './native-pigs-bunnies.js';
 import {nativeAffinitySameSexLitter,nativeAffinityCrossLitter,NATIVE_AFFINITY_CARRIER_GENES} from './native-affinity-rules.js';
+import {nativeBehaviorSpecies} from './native-behavior-options.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
@@ -55,8 +56,8 @@ export function createNativePetMating(world){
   function destroyRows(base,count){for(let i=0;i<count;i++){const value=h.readPointer(base,i*4);if(!nil(value)){const table=createNativeHeapRecordViews(h,value).record(0,16).field0,address=table?.address??table;if([0x5b68b8,0x5b6870,0x5b6864,0x5b687c].includes(address))createNativeGenomeStartup(mother,world).deleteChromosome(value,1);else call('invokeNativeMatingChromosomeDestructor',value,table,1);h.writePointer(base,i*4,null);}}}
   function unwind(){if(stage===6){free(p(40));stage=5;}if(stage===5){vectorRelease(68);stage=2;}if(stage===3||stage===4){free(p(40));stage=2;}if(stage>=2){vectorRelease(28);stage=1;}if(stage>=1){vectorRelease(16);stage=0;}}
   function catchBody(){stage=7;let owner=info(p(52)),value=owner.field5bb94;if(!nil(value)){destroyAncestry(value);free(value);owner.field5bb94=null;}for(let offset=0x5bba0;offset<0x5bbb0;offset+=4){owner=info(p(52));const key='field'+offset.toString(16);value=owner[key];if(!nil(value)){destroyLnz(value);free(value);owner[key]=null;}}owner=info(p(52));value=owner.field5bb90;if(!nil(value)){destroyGenome(value);free(value);owner.field5bb90=null;}void world.global6696c0;const code=world.global6696c0;word(44,code);throw Object.assign(Error('Native Mate catch rethrow'),{nativeCode:read(44)});}
-  // Port addition (Affinity Goals' dogzPigzLitter and catzBunnyzLitter, native-affinity-rules.js): a litter of two kinds
-  // takes the carrier's kind. A second gamete of the carrier gives gamete (the other parent's) its chromosome 2, the
+  // Port addition (Affinity Goals' litter rules of two kinds, native-affinity-rules.js): a litter of two kinds takes
+  // the carrier's kind. A second gamete of the carrier gives gamete (the other parent's) its chromosome 2, the
   // LnZ genes, so only the carrier's family breeds are gathered, and the genes 4bed10 starts by kind
   // (NATIVE_AFFINITY_CARRIER_GENES); the other parent gives the rest of chromosomes 0 and 1. The rows taken out are
   // destroyed with that gamete.
@@ -67,9 +68,9 @@ export function createNativePetMating(world){
    finally{destroyRows(carrier.field0,carrier.field4);if(!nil(carrier.field0))free(carrier.field0);free(record);}
   }
   try{
-   const initialTable=first.execution.field0;raw[59]=0;const species=child(first,initialTable,0x18c,1);second=p(68);if(species!==v(second,0x18c,1))return raw[59];
-   //Port addition (Affinity Goals, native-affinity-rules.js): a dog and a pig, or a cat and a bunny, under their pair's litter rule, only while the pig's or the bunny's animal is on, as for a litter of two pigs or two bunnies (off, that animal keeps the original path, and ensureLnzGenes builds nothing for a pig or a bunny that carries). In play and for Tools > Breed's chosen mother alike.
-   const affinity=world.nativeAffinityRules??null,crossLitter=affinity!==null&&nativeAffinityCrossLitter(affinity,first,second)&&(nativePigBunnyBreed(world,first)!==null||nativePigBunnyBreed(world,second)!==null);
+   //Port addition (Affinity Goals, native-affinity-rules.js): two pets of two kinds under their pair's litter rule, only while each pig or bunny of the two has its animal on, as for a litter of two pigs or two bunnies (off, that animal keeps the original path, and ensureLnzGenes builds nothing for a pig or a bunny that carries). In play and for Tools > Breed's chosen mother alike. Such a pair passes the test of one species value below, and only such a pair.
+   const affinity=world.nativeAffinityRules??null,animalOn=pet=>{const kind=nativeBehaviorSpecies(pet);return kind!=='pigz'&&kind!=='bunnyz'||nativePigBunnyBreed(world,pet)!==null;},crossLitter=affinity!==null&&nativeAffinityCrossLitter(affinity,first,second)&&animalOn(first)&&animalOn(second);
+   const initialTable=first.execution.field0;raw[59]=0;const species=child(first,initialTable,0x18c,1);second=p(68);if(species!==v(second,0x18c,1)&&!crossLitter)return raw[59];
    //Port switch (native-pigs-bunnies.js): a pig with a pig or a bunny with a bunny; never pig x dog or bunny x cat, but (Affinity Goals) under their pair's litter rule.
    if(!nativeSamePigBunnyBreed(world,first,second)&&!crossLitter){if(!low(v(first,0x18))&&!low(v(first,0x14)))return raw[59];if(!low(v(second,0x18))&&!low(v(second,0x14)))return raw[59];}
    const a=info(first),b=info(second),sex=low(a.flag5bbb0),otherSex=low(b.flag5bbb0); /*Port deviation (petz/pets/bugs/original/sex-byte-other-than-0-or-1-pairs-with-both-sexes.md): the original compares the two sex bytes; here a pair is two females, whatever value says female*/

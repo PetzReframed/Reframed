@@ -804,10 +804,12 @@ the row's tooltip.
 - **Enable all** and **Disable all** are two
   buttons above each tab's list. They tick or untick every goal of that tab
   that is not always on, as one change that applies at once. The always-on
-  rows, the other tabs, Goals Reframed and Extra Options are not touched.
-- **Rows per tab:** Dogz 86, Catz 85, Pigz 89, Bunnyz 77,
+  rows, the lines marked "(Reframed)", the other tabs, Affinity Goals and Extra Options are not touched. Their
+  description (the buttons' tooltip, which assistive technology reads) says so: "Lines marked (Reframed) keep their
+  tick."
+- **Rows per tab:** Dogz 86, Catz 86, Pigz 89, Bunnyz 77,
   in three parts of the one list. First the goals a pet chooses (Dogz 67,
-  Catz 67, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
+  Catz 67 and the line of Cats hunt and eat mice, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
   does not refuse that kind of pet; see
   [Behavior Options: the goal veto](../pets/goals.md#behavior-options-the-goal-veto)
   for the rules and how they were read. The four goals of the Pig's own module
@@ -849,8 +851,15 @@ the row's tooltip.
   its box is shown); it works while the boxes wait for the stored choice. The box has the ToolTip colours (black on
   Windows 2000's ToolTip yellow, a black edge) of the port's other notes, Local Files' and Mods' banners. For a goal it
   holds the kinds of pet whose tab lists it ("This goal is for Catz and Bunnyz.") and what the port's goal data and
-  docs establish about when a pet starts it. For a rule of Goals Reframed or Extra Options it holds what the rule does.
-  The list is one line a goal.
+  docs establish about when a pet starts it. For a switch (Cats hunt and eat mice, the rules of Extra Options) it
+  holds what the rule does. The list is one line a goal.
+- **"(Reframed)"** (port addition) marks every line only this port has: the switches and every line of Affinity
+  Goals. It stands right before the line's "?", in small grey text (10 pixels, `#808080`, the line's own line height,
+  so the line keeps its height). It is text, not a control, so it takes no focus, and the line's box names it as its
+  description (`aria-describedby`). The rows decide it, not a list in the window: the `port` flag of each goal row
+  (`NATIVE_BEHAVIOR_GOALS`, false for every goal of the game's own, and `NATIVE_AFFINITY_GOALS`), of each rule
+  (`NATIVE_AFFINITY_RULES`) and of each switch (`SWITCHES` in `web/petz/browser-behavior-panel.js`). The text is one
+  catalog string, `dialog.reframed`, drawn by `classicReframedMark` in `web/shared/browser-classic-dialog-style.js`.
 - **The texts are written for the player**: full sentences about their pets that start with what ticking or unticking
   does, with no routine, event or trait numbers and no words of the program. A text may name the pets of the tab it is
   shown on and their young (`{pets}` and `{young}` in `web/content/ui-en.json`: dogs and puppies, cats and kittens,
@@ -878,15 +887,14 @@ the row's tooltip.
   half on this pet. Refusing that half was not built: the starter's plan waits
   for its partner.
 
-The port's own pet rules are in two groups. Their stored
+The port's own pet rules are in two places. Their stored
 choices, their deployment defaults and what they do are unchanged.
 
-- **Goals Reframed** is on a tab, under its Goals and Affinity Goals, and holds the goals this
-  port added for that kind of pet. That is **Cats hunt and eat mice**
-  on the Catz tab; a tab without a port-added goal has no such group. It has
-  an **Enable all** and **Disable all** pair of its own, which sets only this
-  group's boxes on this tab; the pair in Goals sets only the game's goals. A
-  box a deployment has disabled is left as it is by the pair.
+- A rule for one kind of pet is a line of that tab's Goals list, among the goals a pet chooses, where its label falls
+  in their alphabetical order (compared as `localeCompare` in English, ignoring case), before the headed parts. That
+  is **Cats hunt and eat mice** on the Catz tab. Enable all and Disable all leave it as it is: it is off to begin
+  with and is not a goal, so ticking every goal does not turn it on and unticking them does not turn it off. A box a
+  deployment has disabled is greyed.
 - **Extra Options** is shown once, below the tabs, and holds the three rules
   that are for every kind. It has no buttons.
 
@@ -913,13 +921,13 @@ Both apply at once like the goal boxes, and each line has its "?" with what the 
   the next start. Kept under `petz-port.grow-while-away`. See
   [Growing up while the game is closed](../pets/neglect-and-growing-up.md#growing-up-while-the-game-is-closed-port-addition-deliberate-deviation-off-by-default).
 
-**The order on a tab** is Goals, **Affinity Goals**, then Goals Reframed where the tab has it (Catz), and Extra Options
-once below the tabs.
+**The order of the groups** is Goals and **Affinity Goals** on each tab, then Extra Options once below the tabs.
 
 **Affinity Goals** (port addition) is a group on every tab, right after Goals, in a scrolling list of its own. Its
 first line is the tab's goal for two buddies: **Play Chase With Buddy** on the Dogz tab, **Groom Buddy** on Catz,
-**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 17 rules under four
-headings (Same-sex pairs, Different kinds, Parents, Relationships over time), all off to begin with. A rule
+**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 19 rules under four
+headings (Same-sex pairs, Different kinds, Parents, Relationships over time), all off to begin with. Every line is
+marked "(Reframed)". A rule
 between two kinds is one setting shown on both kinds' tabs. Different kinds lists the tab's three pairs of two kinds,
 each as its courtship, mating and litter lines where it has them. A rule that needs another is greyed and keeps its
 tick while that one is off. The group has no Enable all or Disable all, the Goals pair leaves it alone, and it has no
@@ -930,20 +938,17 @@ on [Affinity Goals](../pets/affinity.md#the-group-in-behavior-options).
 view leaves 718 pixels below the menu row and the window area's 12-pixel margins, and 690 keeps a little of that free.
 The panel's largest height is its room (`maxHeight: 100%`), so in a smaller room the window is that room's height and
 never goes past the game view. Its text is a column (flex layout) in which only the two lists stretch. The note, the
-tab row, Goals Reframed, Extra Options, the error line and the Close and Help row keep their height, with the gaps they
-had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
+tab row, Extra Options, the error line and the Close and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
 window taller, and the window's text has no scroll bar of its own at that height.
 
 - The Affinity Goals list grows to six lines (118 pixels) at most, and the Goals list takes the rest. At 690 pixels the
-  Goals list is about 250 pixels (13 lines) on the Dogz, Pigz and Bunnyz tabs. On the Catz tab Goals Reframed takes
-  its room first and the two groups share what is left, so the Goals list is about 168 pixels (nearly nine lines) and
-  the Affinity Goals list its full six lines. Height beyond what the groups need goes to the Goals list, except the
-  few pixels the Catz tab's Affinity Goals list needs to reach six lines. A locked goal is one line with no second line
-  under it, so a Goals list holds only goal lines, its two headings and the "?" boxes.
-- When the window is short of height (a "?" box of Goals Reframed or Extra Options opened, or a smaller room on a
-  phone), both lists give up height, down to four lines (76 pixels) each, before the text scrolls. On the Catz tab at
-  690 pixels that leaves about 135 pixels of opened "?" boxes before the text scrolls. The text then scrolls and the
-  Close and Help row stays at the window's bottom.
+  Goals list is about 250 pixels (13 lines) on every tab: a tab has only its two groups, and height beyond what they
+  need goes to the Goals list. A locked goal is one line with no second line under it, so a Goals list holds only
+  goal lines (the Catz list also the line of its switch), its two headings and the "?" boxes.
+- When the window is short of height (a "?" box of Extra Options opened, or a smaller room on a phone), both lists
+  give up height, down to four lines (76 pixels) each, before the text scrolls. At 690 pixels that leaves about 215
+  pixels of opened "?" boxes before the text scrolls (counted from the heights above, not measured in a browser). The
+  text then scrolls and the Close and Help row stays at the window's bottom.
 - The size grip gives the Goals list the height a taller window adds (`data-window-grow`), as before, up to the bottom
   of the window's area (about 26 pixels more at 690). It cannot make the window shorter than it opened.
 - The heights are written in the window's own lines (`calc(76lh / 13)`, after a pixel value for a browser without the

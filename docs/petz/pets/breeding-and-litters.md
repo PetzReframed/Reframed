@@ -305,6 +305,20 @@ header, library, LnZ and base-ball-size services. An original test male cat chec
 all 67 BHD balls into an independent quick owner in shared interior storage,
 then returns to its exact allocation/stack baseline.
 
+## The litter's LnZ genes
+
+The offspring look `4c7a30` reads the litter's chromosome 2 (the LnZ genes) from both sides of the genome the pregnant
+pet keeps (PetzInfo `+5bb90`). For each child its mutation `4c80f0`
+([native-lnz-appearance-inheritance.js](../../../web/petz/native-lnz-appearance-inheritance.js) `mutate`) takes each
+of genes 12 to 17, 19 and 20 with 10 in 100 and writes a value of that gene's range
+([native-lnz-appearance-selection.js](../../../web/petz/native-lnz-appearance-selection.js)) into the maternal
+chromosome 2 of that genome itself. Gene 12 is the eye colour (0 to 92) and 13 the eyelid colour (a palette choice, 0
+to 17). Genes 14 to 17 run from 0 to 9, and 19 and 20 from 0 to 100. So the litter's genome, and the genome of each
+young born of it, may hold on the mother's side an LnZ value that neither of her two copies has. The paternal side is
+not written. This is the original's way for every litter, and the tests that compare a litter with its parents allow
+those values on the mother's side
+([native-carrier-genome-fixture.js](../../../tests/petz/native-carrier-genome-fixture.js)).
+
 ## Offspring mixing coordinator and cleanup
 
 DoLnzMate489f40..48a2b1 preserves the complete 881-byte coordinator and its
@@ -496,13 +510,12 @@ controlled boundaries in the composed test; this does not establish an
 original-resource pregnancy or natural mating outcome.
 
 Behavior Options > Affinity Goals (port addition, off to begin with) can let two pets of one sex choose Mate and have a
-litter (the pet that started the scene carries it), and a pig or a bunny start the scene with a dog or a cat. A male
-that carries a litter goes through the birth and the family as a female does in the port only: the original game
-never delivers his pregnancy ([Affinity Goals](affinity.md#the-rules)). Its litter rules for a dog and a pig, or a cat
-and a bunny, give a litter of the carrier's kind: the carrier gives the LnZ genes (chromosome 2) of both sides and the
-genes started by kind, the other parent the rest of one side's chromosomes 0 and 1
-([A litter of two kinds](affinity.md#a-litter-of-two-kinds)). Four other pairs of two kinds may play the Mate scene
-and never conceive.
+litter (the pet that started the scene carries it), and two pets of two kinds court, choose Mate and have a litter. A
+male that carries a litter goes through the birth and the family as a female does in the port only: the original game
+never delivers his pregnancy ([Affinity Goals](affinity.md#the-rules)). Every pair of two kinds has a litter rule,
+which gives a litter of the carrier's kind: the carrier gives the LnZ genes (chromosome 2) of both sides and the genes
+started by kind, the other parent the rest of one side's chromosomes 0 and 1
+([A litter of two kinds](affinity.md#a-litter-of-two-kinds)).
 
 ## The Hart's world update
 

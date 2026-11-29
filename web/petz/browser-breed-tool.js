@@ -129,8 +129,8 @@ export function createBrowserBreedTool(world,{live,drive=null}){
  const brief=row=>({id:row.id,name:row.name,species:row.species,female:row.female,age:row.age,pregnant:row.pregnant,raisingLitter:row.raisingLitter,away:row.away===true});
  // Whether two pets may be parents together under the Behavior Options rules in effect now (world.nativeAffinityRules,
  // which the settings' subscriber keeps current, the rules Mate asks): null, or the refusal as the window words it.
- // never: no rule lets them have kids together (two kinds no litter rule joins, or a pet of no kind that breeds here,
- // such as a pig or a bunny while its animal is off); needs: the rules still to tick (nativeAffinityLitterNeeds).
+ // never: no rule lets them have kids together (a pet of no kind that breeds here: a pig or a bunny while its animal is
+ // off); needs: the rules still to tick (nativeAffinityLitterNeeds; every two kinds have a litter rule).
  function pairing(a,b){
   const kindA=BROWSER_BREED_KINDS[a.species],kindB=BROWSER_BREED_KINDS[b.species];
   const needs=kindA&&kindB?nativeAffinityLitterNeeds(world.nativeAffinityRules??null,kindA,a.female,kindB,b.female):'never';
@@ -232,7 +232,9 @@ export function createBrowserBreedTool(world,{live,drive=null}){
   const standIns=[],made=[];let stopped=null,names;
   try{
    const [first,second]=[a,b].map(x=>{if(!x.row.away)return x;const pet=standIn(x);standIns.push(pet);return pet;});
-   if(mating.child(first.actor,first.actor.execution.field0,0x18c,1)!==mating.child(second.actor,second.actor.execution.field0,0x18c,1))never();
+   // Pets of one kind: the species value test of the game's own mating, asked of the sprites. Two kinds share it or
+   // not (a dog and a cat do not): their pair's litter rule decided (pairing), and Mate lifts the test for it.
+   if(a.row.species===b.row.species&&mating.child(first.actor,first.actor.execution.field0,0x18c,1)!==mating.child(second.actor,second.actor.execution.field0,0x18c,1))never();
    const mother=chosen===a?first:second,father=mother===first?second:first,info=mother.info;names={mother:mother.row.name,father:father.row.name};
    const kept={count:info.field5bb8c,time:info.field5bb98,sex:info.flag5bb9c,seed:info.field4c},sexes=browserBreedSexes(wanted,sex);
    for(const size of browserBreedLitters(wanted)){

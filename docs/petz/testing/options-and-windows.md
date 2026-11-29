@@ -1048,7 +1048,9 @@ New:
   time (quick changes while one is under way end in the last state with one write more), no OK and no Cancel, Close,
   X, Escape and another window keeping, each line's "?" (its name, its box shown and hidden without touching the
   line's box, its kinds of pet and established facts, no Plans line anywhere, every text of the catalog used), the
-  Reframed sections
+  switches' places (Cats hunt and eat mice in the Catz Goals list, the others in Extra Options), the "(Reframed)" mark
+  on every line only the port has and on no goal of the game's own, Enable all and Disable all leaving the switch line
+  and saying so in their description,
   and each moved switch working from its new place with its
   old storage key, the deployment keys hiding and disabling them with no empty group box, a failed read, Reset Game
   and Back Up, and the wiring (menu row 61207, page, worker commands, route entries, one tab control for both
@@ -1133,34 +1135,45 @@ applied while its window is open as a player sees it.
 
 What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with stand-in pets, no original file:
 
-- `tests/petz/native-affinity-options.test.mjs`: the 23 rules' catalog and which tab lists which (17 a tab, each
-  pair's courtship, mating and litter in that order), the four goals'
+- `tests/petz/native-affinity-options.test.mjs`: the 27 rules' catalog and which tab lists which (19 a tab, each
+  pair's courtship, mating and litter in that order, every pair of kinds with a litter, every rule the port's own), the
+  four goals'
   rows (Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap With Buddy on Bunnyz) cleared
   like any goal of their own tab, a
   stored choice made valid, a rule in effect only with what it needs (a pair's rules too), `null` with none in effect,
-  the questions the change points ask (each pair's mating rule lifting its own pair alone), the genes a litter of two
-  kinds takes from its carrier, and the settings record: kept only while a rule is ticked, read back, validated, and a
-  record written before the rules read as none ticked.
+  the questions the change points ask (each pair's mating rule lifting its own pair alone, a dog and a cat's litter
+  only under its whole chain), the Breed tool's question for every pair of kinds in either order (allowed with every
+  rule ticked, the pair's whole chain asked for with every rule off, both chains for two of one sex), the genes a
+  litter of two kinds takes from its carrier, and the settings record: kept only while a rule is ticked, read back,
+  validated, and a record written before the rules read as none ticked.
 - `tests/petz/browser-behavior-affinity-panel.test.mjs`: the window on a stand-in page: the group's place on each tab
-  (right after Goals, before Goals Reframed on the Catz tab) and its own scrolling list, no Enable all or Disable all
-  of its own, the four goal lines and their "?", a goal unticked as that tab's cleared goal and the game's veto, the Goals
-  and Goals Reframed pairs leaving it alone, the 17 rule lines under their headings, a rule between two kinds ticked on
-  both tabs in one write (a pair's mating or litter once the rule it needs is ticked), a rule that needs another
+  (right after Goals, in the order Goals, Affinity Goals, then Extra Options below the tabs) and its own scrolling list,
+  no Enable all or Disable all of its own, every line of it marked "(Reframed)" just before its "?", the four goal
+  lines and their "?", a goal unticked as that tab's cleared goal and the game's veto, the Goals pair leaving it and the
+  Catz switch line alone, the 19 rule lines under their headings, a rule between two kinds ticked on both tabs in one
+  write (a pair's mating or litter once the rules it needs are ticked in their order), a rule that needs another
   greyed with its tick kept (the tab's pairs' mating and litter lines among them), the "?" texts in the words of each
   tab (two male dogs and puppies on the Dogz tab, baby bunnies on the Bunnyz tab), a pair's mating or litter saying
-  what it needs, the four mating lines of pairs that never have babies saying so, no text left with a name to fill, no
-  word of the program in a "?" text, every catalog text used, no group without the game's value, and the wiring (the
-  two routes, the world property, the window's value, the registration step). The height styles are pinned too: the
-  window's 690 pixels in lines with its room as its largest height, its text a column, the shown tab a column again
-  after a click or a key, the two groups
-  and their lists stretching (each list at least four lines and scrolling inside itself, the Affinity Goals list and
-  its group at most six lines, only the Goals list taking a taller window's room), Goals Reframed, the note, the tab
-  row, Extra Options' place, the error line and the Close and Help row keeping their height, and that row sticky at the
-  bottom. An opened "?" box stays inside its list and the window keeps its height.
+  what it needs, the four mating lines of the pairs that court through a rule saying they only have babies with the
+  pair's litter box, every pair's litter text, no text left with a name to fill, no word of the program in a "?"
+  text, every catalog text used, no group without the game's value, and the wiring (the two routes, the world
+  property, the window's value, the registration step). The height styles are pinned too: the window's 690 pixels in
+  lines with its room as its largest height, its text a column, the shown tab a column again after a click or a key,
+  the two groups the tab's whole column, and their lists stretching (each list at least four lines and scrolling
+  inside itself, the Affinity Goals list and its group at most six lines, only the Goals list taking a taller window's
+  room), the note, the tab row, Extra Options' place, the error line and the Close and Help row keeping their height,
+  and that row sticky at the bottom. An opened "?" box stays inside its list and the window keeps its height.
 - `tests/petz/browser-behavior-panel.test.mjs` (the Behavior Options window's own tests): a locked goal is one line,
   the next thing in its list being its own "?" box, whose last line says why it can't be turned off, and the lists hold
   only goal lines, headings and "?" boxes. The goals' "?" lines are pinned in their new words, the baby-care text with
-  each tab's young.
+  each tab's young. Cats hunt and eat mice is a line of the Catz Goals list where its label falls in the goals'
+  alphabetical order, with its "?" box after it, and no other tab has a switch line. The "(Reframed)" mark is on each
+  switch line and on no goal of the game's own (the rows' `port` flag), a grey span of 10 pixels just before the "?",
+  with no role and no listener, the line's box naming it as its description, its text the catalog's `dialog.reframed`.
+  Enable all and Disable all leave the switch line both ways and their description says so.
+- `tests/petz/check_browser_cats_eat_mice.py` (a browser check): the box is a line of the Catz Goals list with its
+  "(Reframed)" mark, Extra Options is the only group of the port's rules, and a deployment that hides the switch leaves
+  no switch line in that list.
 - `tests/petz/check_browser_classic_panels.py` (a browser check): its Behavior Options row asserts that the Help
   button adds no height and that the window's text does not scroll at a 1200 by 900 page. In the column the two lists
   take exactly the room left, so the text's height is the window's. What the check asserts is unchanged, and no run of

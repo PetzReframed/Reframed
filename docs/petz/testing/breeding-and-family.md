@@ -130,30 +130,43 @@ game's handling of such a file beyond reading `4d1270` (it returns for a male, s
 
 *No run of these tests is recorded. They were written with the change.*
 
-The rules Dogz with Pigz litter and Catz with Bunnyz litter
+The litter rules of every pair of two kinds
 ([A litter of two kinds](../pets/affinity.md#a-litter-of-two-kinds)):
 
-- `tests/petz/native-affinity-cross-litter-original.test.mjs` (imported assets): a built male dog (in a home with the
-  Pigz and Bunnyz switch on) with the built sow, then the built buck with the built female cat, mated through
-  PetSprite::Mate `57f1b0` in the Family Room, the male calling. With every rule off, and with the pair's mating rule
-  alone, the pair does not conceive. With its mating and litter rules the female carries, her file is written with the
-  litter and reads back with the same count and the same LnZ rows, the male carries nothing, the ancestry has her in
-  the mother's place and him in the father's, and every unborn young's LnZ rows name her breed only. The test after
-  each one restores that pregnancy from the written file and delivers it through
+- `tests/petz/native-affinity-cross-litter-original.test.mjs` (imported assets): five built pairs, each male with a
+  female, mated through PetSprite::Mate `57f1b0` in the Family Room, the male calling: a male dog (in a home with the
+  Pigz and Bunnyz switch on) with the sow, the buck with the female cat, the boar with the doe, the buck with the sow
+  (Pigz with Bunnyz litter in both directions: a doe and a sow carrying) and a male dog with the female cat (Dogz with
+  Catz litter, a cat carrying). With every rule off, and with each part of the pair's chain short of its litter rule,
+  the pair does not conceive. With the whole chain the female carries, her file is written with the litter and reads
+  back with the same count and the same LnZ rows, the male carries nothing, the ancestry has her in the mother's place
+  and him in the father's, every unborn young's LnZ rows name her breed only, and the litter's genome is checked
+  against its parents (`tests/petz/native-carrier-genome-fixture.js`: her values on her side but for the LnZ values
+  the look may write there, the carrier's genes and LnZ genes hers on his side, the rest his, no value outside 0 to
+  100 or -1 in chromosomes 0 and 1, and no bit 6 of sprite gene 38 in a litter of the dog kind). For the first two
+  pairs the test after each one restores that pregnancy from the written file and delivers it through
   `tests/petz/native-pet-natural-birth-fixture.js`: the newborns' breed file is in their mother's folder with her
   extension (the piglets' `\Resource\Pigz`, the kittens' `\Resource\Catz`), and the fixture then raises the family to
   independence as for the natural birth of one kind. It is a long run: `PETZ_NATURAL_FAMILY_UPDATES` and
-  `PETZ_NATURAL_RESTORED_FAMILY_UPDATES` shorten two of its parts, and `--test-name-pattern conceive` runs the two
+  `PETZ_NATURAL_RESTORED_FAMILY_UPDATES` shorten two of its parts, and `--test-name-pattern conceive` runs the
   conceptions alone. No other test delivers piglets in the Nursery, so a failure there may be the pig's birth itself.
-- `tests/petz/native-affinity-mate.test.mjs`: the litter's genome for both pairs and both callers, with each parent's
+  The births of the other three pairs' litters are not run.
+- `tests/petz/native-affinity-mate.test.mjs`: every pair of two kinds, each kind carrying in turn, with each parent's
   genome tagged allele by allele (chromosome 2 the carrier's on both sides, chromosomes 0 and 1 one side from each
-  parent but for the genes the carrier gives), no conception without the whole chain or with the pig's or bunny's
-  switch off, two of one sex and two kinds only under both chains, and the Hart's label.
-- `tests/petz/native-pig-offspring.test.mjs` (needs `PETZ_GAME_DIR`): the coat pass follows the carrier.
+  parent but for the genes the carrier gives): no conception with every rule off, without any one rule of the pair's
+  chain, under every other pair's chain, or with a pig's or a bunny's switch off, and a dog and a cat whatever the
+  switches. Two of one sex and two kinds only under both chains (two females, a dog and a pig, and two males, a cat and
+  a dog). A chosen mother of two kinds, a dog and a cat among them. A litter of a dog and a cat whose genomes
+  `createBody` started, the cat's sprite gene 38 holding bit 6, checked through the same fixture both ways: the dog's
+  litter has no bit 6 there and the cat's keeps it. The Hart's label for six carriers.
+- `tests/petz/native-pig-offspring.test.mjs` (needs `PETZ_GAME_DIR`): the coat pass follows the carrier, for a pig or
+  a bunny carrying a litter of any other kind and none for a dog or a cat.
 - Tools > Breed makes kids of two kinds by the same path, under the same rules: [The Breed tool](#the-breed-tool).
 
 Not established: any run of these, how such a litter looks beside its parents (no test compares them), a birth or
-growing up of such young in play, and how the original game shows a pet with a parent of another kind.
+growing up of such young in play, the birth of a litter of any of the four pairs that court only through a rule, a
+conception with the imported originals of a dog and a bunny, of a cat and a pig, or of a dog carrying a cat's litter,
+and how the original game shows a pet with a parent of another kind.
 
 ## Birth from a restored pregnancy
 
@@ -748,18 +761,22 @@ Component tests without the game's assets:
   one generation above them, to the parents only and to none: the dropped records are freed, the kept ones are not,
   the generation counts equal the ones the game's own adoption gives the same shape, and the heap is balanced. On
   PetzInfo storage the tool refuses, before any native call and without changing a pet: no pet storage, a parent
-  that is no longer there, one pet twice, a cat with a dog, and a mother who is pregnant or raising a litter; a
+  that is no longer there, one pet twice, a cat with a dog without their rules (the three boxes of their pair, and
+  for two females the females' chain on both tabs too), and a mother who is pregnant or raising a litter; a
   twelve-year-old, a neutered male and a female with a male of each kind (cats, dogs, pigs and bunnies) are not
   refused and reach `PetSprite::Mate`. The pairs that Behavior Options' litter rules let be parents, with pets of each
   kind named by role (cats and dogs as stand-ins of the two base classes, pigs and bunnies as admitted children of
   their modules): two of one sex only under that sex's chain on their kind's tab (a part of the chain, a chain ticked
-  without its courtship, or another kind's tab asks for the rest); a dog and a pig, or a cat and a bunny, only under
-  their pair's litter rule and while the pig's or the bunny's switch is on; two of one sex of two kinds only under
-  both chains; the four other pairs of two kinds never, under every rule. Each refusal's code and values, and the
-  snapshot's greyed pairs as the rules change. `tests/petz/native-affinity-options.test.mjs` checks the question by
-  kinds and sexes alone (`nativeAffinityLitterNeeds`), and `native-affinity-mate.test.mjs` a chosen mother of two kinds
-  in Mate: she carries, the litter's genome tagged allele by allele, and without the pair's rule or with the pig
-  switched off Mate refuses.
+  without its courtship, or another kind's tab asks for the rest); a female and a male of every pair of two kinds,
+  each kind once the female and either chosen first, only under their pair's litter rule with the rules it needs (the
+  courtship too for the four pairs that court only through a rule) and while each pig or bunny of the pair has its
+  switch on; a dog and a cat whatever the switches; two of one sex of two kinds only under both chains. Their stand-in
+  sprites have different species values, so reaching Mate shows that the tool leaves that test to Mate for two kinds.
+  Each refusal's code and values, and the snapshot's greyed pairs as the rules change.
+  `tests/petz/native-affinity-options.test.mjs` checks the question by kinds and sexes alone
+  (`nativeAffinityLitterNeeds`), and `native-affinity-mate.test.mjs` a chosen mother of two kinds in Mate: she
+  carries, the litter's genome tagged allele by allele, and without the pair's rule or with the pig switched off Mate
+  refuses.
 - `tests/petz/browser-breed-panel.test.mjs`. The window: the two lists, the second with every other pet (the first
   one's kind first, then cats, dogs, pigs and bunnies) and the tool's refused pairs greyed but choosable, the line
   under the lists for such a pair (the boxes to tick, by label and tab, in each of the three sentences, or that the
@@ -802,9 +819,13 @@ which needs the imported assets):
   turned off refused as two pets that can't have kids together, nothing made; under the pair's chain, kids in two
   presses (the male chosen first, then the female), each of the mother's breed with her breed file in its roster row
   (piglets, then kittens), her record as the mother and his as the father. (The file's species byte is not asked: the
-  saved-pet world's catalog rows all have a cat's type, which a kid's header copies.) Each kid's genome against its parents: on its mother's
-  side only her values, on its father's side his for chromosomes 0 and 1 but for the genes she gives and hers for
-  chromosome 2, with genes that tell the parents apart in chromosome 2 and in chromosomes 0 and 1.
+  saved-pet world's catalog rows all have a cat's type, which a kid's header copies.) Each kid's genome against its
+  parents, through the fixture the mating test uses (`tests/petz/native-carrier-genome-fixture.js`): on its mother's
+  side her values but for the LnZ values the look may write there
+  ([the litter's LnZ genes](../pets/breeding-and-litters.md#the-litters-lnz-genes)), on its father's side his for
+  chromosomes 0 and 1 but for the genes she gives and hers for chromosome 2, no value outside 0 to 100 or -1 in
+  chromosomes 0 and 1, no bit 6 of sprite gene 38 for the piglets, with genes that tell the parents apart in
+  chromosome 2 and in chromosomes 0 and 1.
 - With five Case slots (`native-case-slots.js`, as `PETZ_MAX_PETS=5`): Out in the room takes kids out through the
   Case command until the slots are full and puts the rest away. The game's own predicate (Pet +590) holds between
   a kid with its tree and each parent, in both directions, and not between a kid without a tree and its parents,

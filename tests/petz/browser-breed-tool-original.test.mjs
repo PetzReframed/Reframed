@@ -22,8 +22,8 @@ import {createNativeCaseSlots} from '../../web/petz/native-case-slots.js';
 import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
 import {createNativeWorldSceneChanges} from '../../web/petz/native-world-scene-changes.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
-import {nativeAffinityRules,NATIVE_AFFINITY_CARRIER_GENES} from '../../web/petz/native-affinity-rules.js';
-import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
+import {nativeAffinityRules} from '../../web/petz/native-affinity-rules.js';
+import {nativeGenomeAlleles,assertCarrierLitterGenome} from './native-carrier-genome-fixture.js';
 
 // The parents: the test cat pair, and two male cats (an older Shorthair, a young Siamese); each pet's name is its role's.
 const sire=BUILT_PETS.maleCat,dam=BUILT_PETS.femaleCat,SIRE=sire.name,DAM=dam.name;
@@ -246,32 +246,13 @@ test('a put-away father, then both parents put away: stand-ins make the kids, an
  if(ran)context.diagnostic('Eight kids of parents in the Case, through stand-ins loaded by the screen saver\'s load (4f2f93) from copies of the roster records.');
 });
 
-// A genome's allele values (PetzInfo +5bb88): [side: the mother's gamete, the father's][chromosome][gene]. The genome
-// record holds each side's chromosome vector at +0 and +c; a chromosome its alleles at +4 and their count at +8.
-function alleles(heap,genome){
- const at=(p,o)=>heap.readPointer(p,o),count=(p,o)=>{const b=heap.bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
- return [0,12].map(side=>[0,1,2].map(k=>{const chromosome=at(at(genome,side),k*4),values=nativeGenomeValues(at(chromosome,4));return Array.from({length:count(chromosome,8)},(_,i)=>values[i].field4);}));
-}
-// A kid of two kinds against its parents, as the mating tests check a litter of two kinds (native-affinity-mate.test.mjs):
-// its mother's side is hers; on its father's side chromosomes 0 and 1 are his but for the genes she gives
-// (NATIVE_AFFINITY_CARRIER_GENES), and chromosome 2 (the LnZ genes) is hers. A gamete takes each gene from one of its
-// parent's two sides, so each value is one of that parent's two at that gene. A gene whose values the two parents do not
-// share tells them apart: chromosome 2 has some (their breeds differ), and so do chromosomes 0 and 1.
-function carrierKid(kid,mother,father){
- const from=(parent,k,i)=>new Set([parent[0][k][i],parent[1][k][i]]),hers=(k,i)=>k===2||NATIVE_AFFINITY_CARRIER_GENES.some(([kind,genes])=>kind===k&&genes.includes(i)),told={lnz:0,carrier:0,father:0};
- for(let k=0;k<3;k++)for(let i=0;i<kid[0][k].length;i++){
-  assert.ok(from(mother,k,i).has(kid[0][k][i]),`the mother's side, chromosome ${k}, gene ${i}`);
-  assert.ok(from(hers(k,i)?mother:father,k,i).has(kid[1][k][i]),`the father's side, chromosome ${k}, gene ${i}, from ${hers(k,i)?'the mother':'the father'}`);
-  if([...from(mother,k,i)].every(value=>!from(father,k,i).has(value)))told[k===2?'lnz':hers(k,i)?'carrier':'father']++;
- }
- assert.ok(told.lnz>0&&told.father>0,'genes that tell the parents apart: '+JSON.stringify(told));return told;
-}
-// [label, the male (primary pet), the female (companion), the pair's chain]. The female is the mother whichever is
-// chosen first, so the kids are of her kind: her breed and her breed file. The world takes the Pigz and Bunnyz switch
-// from its primary pet, so the male dog's home has it on.
-for(const [label,male,female,chain] of [
- ['a male dog and a sow',{...BUILT_PETS.maleDog,pigsBunnies:true},BUILT_PETS.sow,['dogzPigzMateScene','dogzPigzLitter']],
- ['a buck and a female cat',BUILT_PETS.buck,BUILT_PETS.femaleCat,['catzBunnyzMateScene','catzBunnyzLitter']],
+// [label, the male (primary pet), the female (companion), the pair's chain, whether the kids are of the dog kind]. The
+// female is the mother whichever is chosen first, so the kids are of her kind: her breed and her breed file. The world
+// takes the Pigz and Bunnyz switch from its primary pet, so the male dog's home has it on. Each kid's genome is checked
+// against its parents as a litter of two kinds in play (native-carrier-genome-fixture.js).
+for(const [label,male,female,chain,dog] of [
+ ['a male dog and a sow',{...BUILT_PETS.maleDog,pigsBunnies:true},BUILT_PETS.sow,['dogzPigzMateScene','dogzPigzLitter'],true],
+ ['a buck and a female cat',BUILT_PETS.buck,BUILT_PETS.femaleCat,['catzBunnyzMateScene','catzBunnyzLitter'],false],
 ]){
  test(`${label}: kids only under their pair's litter rule, of the mother's kind and breed, her LnZ genes on both sides and some of the father's genes`,async context=>{
   let ran=false;
@@ -293,7 +274,7 @@ for(const [label,male,female,chain] of [
    const own={species:null,breed:female.breed},made=[...kids(f,await f.tool.breed({firstId:father.row.id,secondId:mother.row.id,count:3}),{count:3,age:12,mother,father,...own}),...kids(f,await f.tool.breed({firstId:mother.row.id,secondId:father.row.id,count:1}),{count:1,age:12,mother,father,...own})];
    unchanged(f,parents,before);
    const file=name=>text(f.roster(name).row.field202);for(const kid of made)assert.equal(file(kid.name),file(female.name),kid.name+' has its mother\'s breed file');
-   const dam=alleles(heap,mother.info.field5bb88),sire=alleles(heap,father.info.field5bb88),told=made.map(kid=>carrierKid(alleles(heap,kid.info.field5bb88),dam,sire));
+   const dam=nativeGenomeAlleles(heap,mother.info.field5bb88),sire=nativeGenomeAlleles(heap,father.info.field5bb88),told=made.map(kid=>assertCarrierLitterGenome(nativeGenomeAlleles(heap,kid.info.field5bb88),dam,sire,{dog}));
    for(const kid of made){assert.equal(f.record(kid.own.mother).guid,f.record(mother.info.field5bbb4).guid,'her record as the mother');assert.equal(f.record(kid.own.father).guid,f.record(father.info.field5bbb4).guid,'his as the father');}
    context.diagnostic(JSON.stringify({pair:label,kids:made.map(kid=>kid.name),told}));
    ran=true;return f.completion;

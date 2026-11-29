@@ -233,7 +233,12 @@ registered in that order right after the EXE's 107 (entries 107 to 110), before
 any goal of a toy, a room or the Pig module, which therefore has a registry
 index four higher than without them. They are in the default library, so the
 veto is the same test. Their lines are in the tab's Affinity Goals group, not
-in the Goals list, and the row counts below do not include them.
+in the Goals list, and the row counts below do not include them. Each row says
+whether only the port has it (`port`): false for every goal of the Goals
+lists, true for these four, so Behavior Options marks their lines "(Reframed)"
+and no line of the game's own goals. The Catz Goals list also holds the line of
+Cats hunt and eat mice, which is a switch and not a goal: it is not in the
+veto, and the window's Enable all and Disable all leave it as it is.
 
 **Goals the game starts: the second test, in AddGoal.**
 `GoalManager::AddGoal` `51b7c0` (`native-goal-insertion.js`, `insertTask`)

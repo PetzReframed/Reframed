@@ -70,7 +70,9 @@ const ABOUT={20012:['catFight'],20099:['dogPartner'],20105:['dogPartner'],20058:
 // it comes from, then its own word after the module prefix ("Family Room: Watch Fire"); one whose only word is
 // "behavior" reads as the toy alone.
 const readable=name=>{const text=name.replace(/^(Goal|Plan)(?=[A-Z])/,'').replace(/([a-z])([A-Z])/g,'$1 $2');return text[0].toUpperCase()+text.slice(1);};
-const row=(id,name,label,group)=>Object.freeze({id,name,label,group,species:Object.freeze(ONLY[id]??NATIVE_BEHAVIOR_SPECIES),locked:LOCKED.has(id),about:Object.freeze([...(ABOUT[id]??[])])});
+// port: whether only this port has the line (Behavior Options marks it "(Reframed)"); every goal of these rows is the
+// game's own, the port's own goals being NATIVE_AFFINITY_GOALS'.
+const row=(id,name,label,group)=>Object.freeze({id,name,label,group,species:Object.freeze(ONLY[id]??NATIVE_BEHAVIOR_SPECIES),locked:LOCKED.has(id),port:false,about:Object.freeze([...(ABOUT[id]??[])])});
 const STARTED_IDS=new Set(STARTED);
 export const NATIVE_BEHAVIOR_GOALS=Object.freeze([
  ...[...SEARCHED,...Object.keys(MODULE).map(Number)].map(id=>{const name=NATIVE_GOAL_LABELS[id]??MODULE[id];return row(id,name,readable(name),'goals');}),
@@ -89,7 +91,7 @@ export const NATIVE_AFFINITY_GOALS=Object.freeze([
  [0x7102,'rootTogether',P],
  [0x7103,'playChaseWithBuddy',D],
  [0x7104,'napWithBuddy',B],
-].map(([id,name,species])=>Object.freeze({id,name,group:'affinity',species:Object.freeze([species]),locked:false,about:Object.freeze(species===P||species===B?[name,'pigsBunniesSwitch']:[name])})));
+].map(([id,name,species])=>Object.freeze({id,name,group:'affinity',species:Object.freeze([species]),locked:false,port:true,about:Object.freeze(species===P||species===B?[name,'pigsBunniesSwitch']:[name])})));
 export const nativeAffinityGoal=species=>NATIVE_AFFINITY_GOALS.find(goal=>goal.species.includes(species))??null;
 // The class ids a tab may clear: on that tab and not locked.
 const clearable=Object.freeze(Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,new Set([...nativeBehaviorGoals(species),...NATIVE_AFFINITY_GOALS.filter(goal=>goal.species.includes(species))].filter(goal=>!goal.locked).map(goal=>goal.id))])));
