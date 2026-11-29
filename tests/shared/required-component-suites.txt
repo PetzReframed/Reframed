@@ -51,9 +51,13 @@ tests/petz/native-pet-registry-duplicate-original.test.mjs
 tests/petz/native-adoption-thumbnails.test.mjs
 tests/petz/native-adoption-pet-insertion.test.mjs
 tests/babyz/nursery-entry-playback.test.mjs
+tests/babyz/kitchen-feeding.test.mjs
+tests/babyz/kitchen-fridge.test.mjs
 tests/babyz/nursery-intercom.test.mjs
 tests/babyz/nursery-picture-frame.test.mjs
 tests/babyz/nursery-save-copy.test.mjs
+tests/babyz/babyz-storage.test.mjs
+tests/babyz/babyz-backup.test.mjs
 tests/oddballz/oddballz-mode1-initialization.test.mjs
 tests/oddballz/oddballz-mode1-owner-construction.test.mjs
 tests/oddballz/oddballz-mode1-physical-owner.test.mjs

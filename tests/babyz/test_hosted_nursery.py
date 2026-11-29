@@ -61,11 +61,21 @@ class HostedNurseryTests(unittest.TestCase):
                 self.assertIn("style-src 'self'", response.headers['Content-Security-Policy'])
             assets = re.findall(r'(?:src|href)="(\./assets/([a-f0-9]{64})\.(css|mjs))"', html)
             self.assertIn('id="baby-save-copy"', html)
-            self.assertCountEqual([ext for _, _, ext in assets], ['css'] + ['mjs'] * 5)
-            for path, digest, extension in assets:
+            self.assertIn('id="babyz-storage"', html)
+            # Four room modules, the save panel's and the storage controls' loaders.
+            self.assertCountEqual([ext for _, _, ext in assets], ['css'] + ['mjs'] * 6)
+            # The modules the loaders import, among them the shared backup code and its language catalog, are named by
+            # the page without being loaded with it.
+            listing = re.search(r'<script type="application/json" data-page-modules>(.*?)</script>', html)[1]
+            modules = [re.fullmatch(r'(\./assets/([a-f0-9]{64})\.(js|mjs|json))', path).groups()
+                       for path in json.loads(listing)]
+            self.assertIn('json', [ext for _, _, ext in modules])
+            self.assertNotIn('importmap', html)
+            types = {'css': 'text/css', 'js': 'text/javascript', 'mjs': 'text/javascript', 'json': 'application/json'}
+            for path, digest, extension in assets + modules:
                 with urlopen(urljoin(url, path), timeout=5) as response:
                     self.assertEqual(sha256(response.read()).hexdigest(), digest)
-                    self.assertEqual(response.headers.get_content_type(), {'css': 'text/css', 'mjs': 'text/javascript'}[extension])
+                    self.assertEqual(response.headers.get_content_type(), types[extension])
                     self.assertIn('immutable', response.headers['Cache-Control'])
 
     def test_reads_inline_elements_as_html_and_preserves_script_text(self):

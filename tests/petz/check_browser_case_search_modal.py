@@ -104,6 +104,10 @@ def run(browser, origin, runtime):
         dialog = '[data-native-dialog-id="128"]'
         open_general(page); page.wait_for_timeout(500)
         page.evaluate("s=>{window.caseLayer=document.querySelector(s).parentElement;window.caseLayer.dataset.caseTestLayer='true';}", dialog)
+        # The window opens over the whole search button: it is moved to the button's right, so some of the button's
+        # pixels lie under no window (the modal layer still covers the screen and takes the click).
+        page.evaluate("([s,b])=>{const d=document.querySelector(s),r=d.getBoundingClientRect();d.style.left=`${(parseFloat(getComputedStyle(d).left)||0)+Math.max(0,b[2]+8-r.left)}px`;}", [dialog, base['button']])
+        page.wait_for_timeout(200)
         dimmed('general-options', '[data-case-test-layer=true]', f'{dialog},{dialog} [data-port-general-options]', True)
         page.locator(f'{dialog} [data-native-control-id="2"]').click(); page.locator(dialog).wait_for(state='detached', timeout=60000); wait(4)
         bright_and_clickable('general-options-closed')
@@ -118,7 +122,7 @@ def run(browser, origin, runtime):
         # Help Topics: the help viewer's layer over the game (not modal: the game stays usable).
         help_menu(page, r'^Help\.\.\.$'); page.locator('[data-help-topics=true]').wait_for(state='visible', timeout=60000); page.wait_for_timeout(300)
         dimmed('help', '[data-help-viewer=true]', '[data-help-viewer=true] .nd-window', False)
-        page.locator('[data-help-viewer] .nd-close').first.click(); wait(4)
+        page.locator('[data-help-viewer] .nd-close:visible').first.click(); wait(4)
         bright_and_clickable('help-closed')
 
         # The Options menu: its panel, moved over the button, is drawn over it and takes its centre.

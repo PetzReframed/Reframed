@@ -1,0 +1,202 @@
+// Back Up and Restore of what this browser keeps of Babyz (web/babyz/backup.mjs) in the container the games share,
+// and the names each game leaves to the others: Petz 5's and Oddballz's resets, settings restores and Restore leave
+// Babyz's names, and Babyz's leave theirs. The page's buttons are babyz-storage.test.mjs; the page in Chromium is
+// tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
+import assert from "node:assert/strict";
+import test from "node:test";
+import {BABYZ_BACKUP_FORMAT, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
+import {babyzBabyKey, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {restoreOddballzBackup} from "../../web/oddballz/backup.js";
+import {oddballzSettingsBackupStore, resetOddballzStorage} from "../../web/oddballz/storage.js";
+import {resetBrowserGame} from "../../web/petz/browser-game-reset.js";
+import {createBrowserSettingsBackupStore, restoreBrowserPlayerBackup} from "../../web/petz/browser-player-backup.js";
+import {createBackupSettingsStore} from "../../web/shared/browser-backup-core.js";
+import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
+import {unzipSync} from "../../web/vendor/fflate.js";
+import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+
+const encoder = new TextEncoder();
+const PICTURE = "data:image/png;base64,iVBORw0KGgo=";
+// Names of the other games, which no Babyz action may change.
+const OTHERS = [["petz-port.language", "en"], ["petz-native.application.v1:registry", "{}"], ["oddballz.sound-output", "{}"]];
+const SETTINGS = "Babyz/Settings/storage.json";
+
+// A browser that keeps the baby in the Kitchen, a window open and a framed picture, beside the other games' names.
+async function household() {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage([...OTHERS, ["babyz:Nursery:window:NURSERY_L_WIND", "1"], ["babyz:Nursery:picture:red-19", PICTURE]]);
+  keepBaby(storage, id, {room: "Kitchen", save});
+  return {save, id, storage};
+}
+
+// An archive in the shared container with any manifest and members.
+function archive(manifest, members = {}) {
+  const writer = createBackupArchiveWriter();
+  writer.add("backup.json", {bytes: encoder.encode(JSON.stringify(manifest))});
+  for (const [path, bytes] of Object.entries(members)) writer.add(path, {bytes});
+  return new File(writer.finish(), "backup.zip", {type: "application/zip"});
+}
+
+// An independent reader: every member in order, with its bytes.
+const unzip = async file => unzipSync(new Uint8Array(await file.arrayBuffer()));
+const parsed = bytes => JSON.parse(new TextDecoder().decode(bytes));
+
+test("a backup holds each kept baby as its file and the rooms' states, and Restore puts them back exactly", async () => {
+  const {save, id, storage} = await household();
+  const made = await exportBabyzBackup({storage});
+  assert.deepEqual([made.babies, made.settings, made.leftOut], [1, 2, 0]);
+  assert.match(made.file.name, /^babyz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip$/);
+  const members = await unzip(made.file);
+  assert.deepEqual(Object.keys(members), ["backup.json", `Babyz/Babies/${id}.baby`, SETTINGS]);
+  assert.deepEqual(members[`Babyz/Babies/${id}.baby`], save);
+  assert.deepEqual(parsed(members[SETTINGS]), {format: "babyz-browser-settings", version: 1,
+    entries: [["babyz:Nursery:picture:red-19", PICTURE], ["babyz:Nursery:window:NURSERY_L_WIND", "1"]]});
+  assert.deepEqual(parsed(members["backup.json"]), {format: BABYZ_BACKUP_FORMAT, version: 1,
+    babies: [{key: id, id: await sha256(save), size: save.length, room: "Kitchen"}],
+    settings: {id: await sha256(members[SETTINGS]), size: members[SETTINGS].length, keys: 2}});
+  // Another browser, with another baby and window of its own, gets exactly the backup's.
+  const other = authoredBaby({role: "other"});
+  const target = memoryStorage([...OTHERS, ["babyz:Nursery:window:NURSERY_R_WIND", "1"]]);
+  keepBaby(target, await sha256(other), {room: "Nursery", save: other});
+  assert.deepEqual(await restoreBabyzBackup({file: made.file, storage: target}), {babies: 1, settings: 2});
+  assert.deepEqual(babyzEntries(target), babyzEntries(storage));
+  assert.deepEqual(OTHERS.map(([key]) => target.getItem(key)), OTHERS.map(([, value]) => value));
+});
+
+test("Restore refuses another game's backup and an archive that disagrees with itself, before it writes", async () => {
+  const {save, id, storage} = await household();
+  const members = await unzip((await exportBabyzBackup({storage})).file), manifest = parsed(members["backup.json"]);
+  const baby = `Babyz/Babies/${id}.baby`, rest = {[baby]: members[baby], [SETTINGS]: members[SETTINGS]};
+  const damaged = Uint8Array.from(save);
+  damaged[0x318] ^= 1;
+  const settings = async entries => {
+    const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+    return [{...manifest, settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {...rest, [SETTINGS]: bytes}];
+  };
+  const listed = "Player backup files do not match its backup.json list.", malformed = "Babies backup has missing or malformed entries.";
+  const cases = [
+    [archive({format: "petz-player-backup", version: 1, pets: [], playscenes: [], photos: []}, {"Pets/Other game.pet": Uint8Array.of(1)}),
+      "This is a backup of Petz 5, not of Babyz. Restore it in Petz 5, with File > Restore... there."],
+    [archive({format: "oddballz-player-backup", version: 1, songs: [], photos: []}),
+      "This is a backup of Oddballz, not of Babyz. Restore it in Oddballz, with File > Restore... there."],
+    [archive({format: "petz-file-library", version: 1}), "This file is not a Babyz backup."],
+    [archive({version: 1, babies: manifest.babies}, {[baby]: save}), "This file is not a Babyz backup."],
+    [archive({...manifest, version: 2}, rest), /^This backup was made by a newer Babyz page/],
+    [archive({...manifest, version: "1"}, rest), "This file is not a supported Babyz backup."],
+    [archive({...manifest, pets: []}, rest), "This file is not a supported Babyz backup."],
+    [archive({format: BABYZ_BACKUP_FORMAT, version: 1}), "This backup holds no baby and no room."],
+    [archive(manifest, {...rest, [`Babyz/Babies/${"0".repeat(64)}.baby`]: save}), listed],
+    [archive(manifest, {[SETTINGS]: members[SETTINGS]}), listed],
+    [archive({...manifest, babies: [{...manifest.babies[0], size: save.length - 1}]}, rest), listed],
+    [archive(manifest, {...rest, [baby]: damaged}), listed],
+    [archive({...manifest, babies: [{...manifest.babies[0], id: await sha256(damaged)}]}, {...rest, [baby]: damaged}),
+      "A baby of this backup is not a save the game can read: Invalid Babyz save header."],
+    [archive({...manifest, babies: [{...manifest.babies[0], room: "Garage"}]}, rest), malformed],
+    [archive({...manifest, babies: [{...manifest.babies[0], key: id.toUpperCase()}]}, rest), malformed],
+    [archive({...manifest, babies: [manifest.babies[0], manifest.babies[0]]}, rest), malformed],
+    [archive({...manifest, babies: []}, rest), malformed],
+    [archive(...await settings([["petz-port.language", "fr"]])), "Settings backup has a malformed, foreign or duplicate key."],
+    [archive(...await settings([[babyzBabyKey(id), "x"]])), "Settings backup has a malformed, foreign or duplicate key."],
+    [archive(...await settings([["babyz:a", "1"], ["babyz:a", "2"]])), "Settings backup has a malformed, foreign or duplicate key."],
+    [new File([Uint8Array.of(1, 2, 3)], "notes.zip"), /^Invalid file library backup: /],
+  ];
+  const before = [...storage.values];
+  for (const [file, said] of cases) {
+    await assert.rejects(restoreBabyzBackup({file, storage}), {message: said});
+    assert.deepEqual([...storage.values], before);
+  }
+});
+
+test("a section the backup lacks leaves this browser's as it is", async () => {
+  const {id, storage} = await household();
+  const members = await unzip((await exportBabyzBackup({storage})).file), manifest = parsed(members["backup.json"]);
+  const baby = `Babyz/Babies/${id}.baby`;
+  const babyOnly = archive({format: BABYZ_BACKUP_FORMAT, version: 1, babies: manifest.babies}, {[baby]: members[baby]});
+  const roomsOnly = archive({format: BABYZ_BACKUP_FORMAT, version: 1, settings: manifest.settings}, {[SETTINGS]: members[SETTINGS]});
+  const other = authoredBaby({role: "other"}), otherKey = babyzBabyKey(await sha256(other));
+  const target = memoryStorage([["babyz:Nursery:window:NURSERY_R_WIND", "1"]]);
+  keepBaby(target, await sha256(other), {room: "Nursery", save: other});
+  // The babies are replaced as one set; the window stays.
+  assert.deepEqual(await restoreBabyzBackup({file: babyOnly, storage: target}), {babies: 1, settings: 0});
+  assert.deepEqual(babyzEntries(target).map(([key]) => key), [babyzBabyKey(id), "babyz:Nursery:window:NURSERY_R_WIND"].sort());
+  assert.equal(target.getItem(otherKey), null);
+  // The rooms' states are replaced as one set; the baby stays.
+  assert.deepEqual(await restoreBabyzBackup({file: roomsOnly, storage: target}), {babies: 0, settings: 2});
+  assert.deepEqual(babyzEntries(target), babyzEntries(storage));
+});
+
+test("a write the browser refuses puts the previous names back", async () => {
+  const {storage} = await household();
+  const made = await exportBabyzBackup({storage});
+  const target = memoryStorage([...OTHERS, ["babyz:Nursery:window:NURSERY_R_WIND", "0"]]);
+  const before = [...target.values], write = target.setItem;
+  let refusals = 0;
+  target.setItem = (key, value) => {
+    if (key.startsWith("babyz:baby:") && !refusals++) {
+      throw Object.assign(new Error("The quota has been exceeded."), {name: "QuotaExceededError"});
+    }
+    write(key, value);
+  };
+  await assert.rejects(restoreBabyzBackup({file: made.file, storage: target}), {name: "QuotaExceededError"});
+  assert.deepEqual([...target.values], before);
+});
+
+test("Back Up says when there is nothing to keep and leaves out a kept baby it cannot read", async () => {
+  await assert.rejects(exportBabyzBackup({storage: memoryStorage(OTHERS)}), {message: "This browser keeps nothing of Babyz to back up."});
+  const {id, storage} = await household();
+  storage.setItem(babyzBabyKey("f".repeat(64)), "not json");
+  const made = await exportBabyzBackup({storage});
+  assert.deepEqual([made.babies, made.leftOut], [1, 1]);
+  assert.deepEqual(Object.keys(await unzip(made.file)).filter(name => name.endsWith(".baby")), [`Babyz/Babies/${id}.baby`]);
+  assert.equal(storage.getItem(babyzBabyKey("f".repeat(64))), "not json");
+});
+
+test("each game's reset and settings restore leave the other games' names", async () => {
+  const {storage} = await household();
+  const babyz = () => babyzEntries(storage), kept = babyz();
+  // Petz 5's Reset game removes its own names.
+  assert.equal(await resetBrowserGame({scope: "rooms", storage, close: async () => true, reload() {}}), true);
+  assert.equal(storage.getItem("petz-native.application.v1:registry"), null);
+  assert.deepEqual(babyz(), kept);
+  // Oddballz's reset removes its names and deletes its databases by name.
+  const deleted = [];
+  const indexedDB = {deleteDatabase(name) {
+    deleted.push(name);
+    const request = {};
+    queueMicrotask(() => request.onsuccess());
+    return request;
+  }};
+  await resetOddballzStorage({storage, indexedDB, cacheStorage: null});
+  assert.equal(storage.getItem("oddballz.sound-output"), null);
+  assert.ok(deleted.length && deleted.every(name => name.startsWith("oddballz.")), deleted);
+  assert.deepEqual(babyz(), kept);
+  // Each game's settings restore replaces its own set.
+  createBrowserSettingsBackupStore(storage).restoreEntries([["petz-port.language", "fr"]]);
+  oddballzSettingsBackupStore(createBackupSettingsStore, {storage}).restoreEntries([["oddballz.sound-output", "[]"]]);
+  assert.deepEqual(babyz(), kept);
+  // Babyz's Restore and reset leave theirs.
+  const others = () => [...storage.values].filter(([key]) => !key.startsWith("babyz:")), theirs = others();
+  assert.deepEqual(theirs.map(([key]) => key).sort(), ["oddballz.sound-output", "petz-port.language"]);
+  await restoreBabyzBackup({file: (await exportBabyzBackup({storage})).file, storage});
+  assert.deepEqual(babyz(), kept);
+  assert.deepEqual(others(), theirs);
+  assert.equal(resetBabyzStorage(storage), kept.length);
+  assert.deepEqual(babyz(), []);
+  assert.deepEqual(others(), theirs);
+});
+
+test("Petz 5's and Oddballz's Restore refuse a Babyz backup before they write", async () => {
+  const {storage} = await household();
+  const {file} = await exportBabyzBackup({storage});
+  const calls = [];
+  const store = kind => ({async loadFiles() { return []; }, async restoreFiles() { calls.push(kind); }});
+  await assert.rejects(restoreBrowserPlayerBackup({pets: store("pets"), playscenes: store("playscenes"), photos: store("photos"),
+    settings: createBrowserSettingsBackupStore(storage), file,
+    beforeRestore: async () => assert.fail("closed the game for a Babyz backup")}),
+  {message: "Invalid file library backup: unsafe, unexpected, or duplicate ZIP path."});
+  await assert.rejects(restoreOddballzBackup({file, game: {replace() { calls.push("rows"); }},
+    settings: oddballzSettingsBackupStore(createBackupSettingsStore, {storage}),
+    beforeRestore: async () => assert.fail("stopped the playpen for a Babyz backup")}),
+  {message: "This file is not an Oddballz backup."});
+  assert.deepEqual(calls, []);
+});

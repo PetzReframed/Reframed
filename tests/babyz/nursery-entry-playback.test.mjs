@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindBabyPicking, bindEntryPlayback, bindGazeControl, descentPositions, highDropPosition, playDiaperCue, sampleEntryPoint } from "../../web/babyz/entry-playback.mjs";
+import { bindBabyPicking, bindEntryPlayback, bindGazeControl, descentPositions, drawGoal, dropFrameIds, highDropPosition, playDiaperCue, sampleEntryPoint, searchGoals } from "../../web/babyz/entry-playback.mjs";
 import { restoreNurseryWindows } from "../../web/babyz/window-state.mjs";
 
 test("Nursery gaze control centers every frame and restores its own initial eye offsets", () => {
@@ -212,9 +212,12 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
     nextDescentTick = undefined;
     run();
   }
-  assert.equal(nextDescentTick, undefined);
   assert.equal(room.translation, "translate(67 218)");
+  // One update later the dropped state tests the displayed pose again. A new pickup cancels that test.
+  const pendingRecheck = nextDescentTick;
+  assert.equal(typeof pendingRecheck, "function");
   touch(100, 200);
+  assert.ok(cancelledTimers.includes(pendingRecheck));
   // A scaled room maps these CSS coordinates to (60.75, 95.25). Both the
   // held draw center and the drop start at native room pixel (60, 95).
   handlers.pointerup({type: "pointerup", pointerId: 1, clientX: 121.5, clientY: 190.5});
@@ -222,13 +225,14 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   assert.equal(picture.disabled, false);
   assert.equal(room.translation, "translate(55 98)");
   let updates = 0;
-  while (nextDescentTick && updates < 14) {
+  while (nextDescentTick && updates < 15) {
     const run = nextDescentTick;
     nextDescentTick = undefined;
     run();
     updates++;
   }
-  assert.equal(updates, 13);
+  // Thirteen descent updates, then the floor test: no lower floor here, and no landing frames yet.
+  assert.equal(updates, 14);
   assert.equal(room.translation, "translate(64 218)");
   assert.equal(holds, 2);
   frame = "entry-reference-0";
@@ -261,14 +265,11 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   assert.equal(frame, "held-still-0");
   nodes["held-still-1"] = {dataset: {...nodes.frame1.dataset, landingBall: "-8,12"}};
   nodes["held-still-2"] = nodes["held-still-1"];
-  nodes["held-still-3"] = nodes.frame1;
+  nodes["held-still-3"] = nodes["held-still-1"];
   nodes["held-still-4"] = {dataset: {...nodes.frame1.dataset, holdCenter: "-50,-3"}};
   handlers.pointerup({type: "pointerup", pointerId: 1, clientX: 120, clientY: 180});
-  nextDescentTick();
-  assert.equal(frame, "held-still-0");
-  nextDescentTick();
-  assert.equal(frame, "held-still-1");
-  for (let i = 2; i < 13; i++) {
+  // Released on frame 0, the queued rest of action 19 plays before the action 19 pushed for the fall.
+  for (let i = 1; i <= 13; i++) {
     nextDescentTick();
     assert.equal(frame, "held-still-" + i % 5);
   }
@@ -324,6 +325,181 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   nextDescentTick();
   assert.equal(frame, "landing-1");
   assert.equal(cues, beforeLandingCues + 2);
+});
+
+test("an elevated release plays the rest of the held action before the repeated fall action", () => {
+  const present = new Set(["held-reference-0", "held-reference-1", "held-reference-2", "held-still-0", "held-still-1",
+                           "held-moving-0", "held-moving-1", "held-moving-2"]);
+  const sequence = (id, ticks) => Array.from({length: ticks}, (_, tick) => dropFrameIds(id, frame => present.has(frame))(tick));
+  assert.deepEqual(sequence("held-reference-0", 5),
+                   ["held-reference-1", "held-reference-2", "held-still-0", "held-still-1", "held-still-0"]);
+  assert.deepEqual(sequence("held-moving-1", 4), ["held-moving-2", "held-still-0", "held-still-1", "held-still-0"]);
+  assert.deepEqual(sequence("held-still-1", 3), ["held-still-0", "held-still-1", "held-still-0"]);
+  present.delete("held-still-0");
+  assert.deepEqual(sequence("held-reference-1", 2), ["held-reference-2", null]);
+  assert.deepEqual(sequence("entry-reference-0", 1), [null]);
+});
+
+function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false} = {}) {
+  const handlers = {};
+  const scene = {addEventListener: (type, handler) => { handlers[type] = handler; },
+                 querySelectorAll: () => [], setPointerCapture() {}};
+  const nodes = {"baby-touch": {}};
+  for (const id of frames) {
+    nodes[id] = {dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
+                           landingBall: "0,5", frameHeight: "24"}};
+    if (id.startsWith("landing-")) nodes[id].dataset.pickupSequence = "held-reference-";
+  }
+  // The pose is drawn at (60, 110) on a floor at y 100, as in the authored hosted fixture.
+  const screen = (left, top) => () => ({inverse: () => ({left, top})});
+  const room = {
+    href: "#entry-reference-0", dataset: {floorCell: "320", roomFloors: "100"}, closest: () => scene,
+    getAttribute(name) { return name === "href" ? this.href : this.transform; },
+    setAttribute(name, value) { if (name === "href") this.href = value; else this.transform = value; },
+    getScreenCTM: screen(60, 110),
+    ownerSVGElement: {getScreenCTM: screen(0, 0), viewBox: {baseVal: {x: 0, y: 0, width, height}},
+                      createSVGPoint: () => ({matrixTransform({left, top}) {
+      return {x: this.x - left, y: this.y - top};
+    }})},
+  };
+  const timers = [];
+  const clock = {
+    matchMedia: () => ({matches: reduced}),
+    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
+    clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
+    Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
+  };
+  const baby = {room, timers, resumes: 0, goals: [], words};
+  bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => {}, () => {}, goal => {
+    baby.resumes++;
+    baby.goals.push(goal);
+  });
+  const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
+                                        target: {closest: () => null}});
+  baby.press = (x, y) => handlers.pointerdown(event(x, y));
+  baby.move = (x, y) => handlers.pointermove(event(x, y));
+  baby.release = (x, y) => handlers.pointerup(event(x, y));
+  baby.tick = () => {
+    assert.equal(timers.length, 1);
+    timers.shift()();
+    return room.href.slice(1);
+  };
+  return baby;
+}
+
+test("a completed landing resumes the planner one update after its final frame unless the baby is grabbed again", () => {
+  const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]);
+  baby.press(60, 110);
+  assert.equal(baby.room.href, "#held-reference-0");
+  baby.release(60, 110);
+  assert.equal(baby.room.href, "#landing-0");
+  assert.equal(baby.tick(), "landing-1");
+  // The resume is pending. Picking the baby up again cancels it.
+  baby.press(60, 110);
+  assert.equal(baby.room.href, "#held-reference-0");
+  assert.deepEqual(baby.timers, []);
+  baby.release(60, 110);
+  assert.equal(baby.tick(), "landing-1");
+  assert.equal(baby.resumes, 0);
+  // Near the room's left edge only the idle goal can be drawn, and the page keeps the final landing pose for it.
+  assert.equal(baby.tick(), "landing-1");
+  assert.equal(baby.resumes, 1);
+  assert.deepEqual(baby.goals, ["idle"]);
+  assert.deepEqual(baby.timers, []);
+});
+
+test("after a landing, Babble and LookAroundAtToys need the draw rectangle 100 pixels inside the left, right and bottom edges", () => {
+  const names = rect => searchGoals(rect, [0, 0, 1024, 768]).map(goal => goal.name);
+  const all = ["babble", "idle", "lookAroundAtToys"];
+  assert.deepEqual(names([100, 0, 924, 668]), all);
+  assert.deepEqual(names([99, 0, 924, 668]), ["idle"]);
+  assert.deepEqual(names([100, 0, 925, 668]), ["idle"]);
+  assert.deepEqual(names([100, 0, 924, 669]), ["idle"]);
+  // The filters do not test the top edge.
+  assert.deepEqual(names([100, -500, 924, 668]), all);
+  assert.deepEqual(searchGoals([100, 0, 924, 668], [0, 0, 1024, 768]).map(goal => goal.weight), [200, 50, 200]);
+  assert.deepEqual(searchGoals([60, 0, 164, 50], [-40, 0, 264, 150]).map(goal => goal.name), all);
+});
+
+test("the goal draw walks the inclusive rand2(0, total) through the weights in registry order", () => {
+  const todo = searchGoals([100, 0, 924, 668], [0, 0, 1024, 768]);
+  // (word >> 2) % 451: 0-200 draw Babble, 201-250 the idle goal and 251-450 LookAroundAtToys.
+  for (const [word, name] of [[0, "babble"], [803, "babble"], [804, "idle"], [1003, "idle"],
+                              [1004, "lookAroundAtToys"], [1803, "lookAroundAtToys"], [1804, "babble"]]) {
+    assert.equal(drawGoal(todo, () => word).name, name, String(word));
+  }
+  const idle = searchGoals([0, 0, 924, 668], [0, 0, 1024, 768]);
+  assert.equal(drawGoal(idle, () => 32767).name, "idle");
+  // A zero weight is passed over even when nothing remains of the draw.
+  assert.equal(drawGoal([{name: "zero", weight: 0}, {name: "next", weight: 5}], () => 0).name, "next");
+  assert.equal(drawGoal([{name: "zero", weight: 0}], () => assert.fail("no draw without a positive total")), null);
+});
+
+test("the goal drawn after a landing starts its frames in the hand-off update and a new grab stops them", () => {
+  const frames = ["entry-reference-0", "held-reference-0", "landing-0", "landing-1", "planner-0", "planner-1"];
+  // In a 400 by 300 room the rectangle (133, 133)-(167, 167) of a baby landed at (150, 150) lies inside the inset.
+  const baby = heldBaby(frames, {width: 400, height: 300, words: [0, 1004, 804, 0]});
+  const land = (x, y) => {
+    baby.press(60, 110);
+    baby.release(x, y);
+    assert.equal(baby.room.href, "#landing-0");
+    assert.equal(baby.tick(), "landing-1");
+    return baby.tick();
+  };
+  assert.equal(land(150, 150), "planner-0");
+  assert.deepEqual(baby.goals, ["babble"]);
+  assert.equal(baby.tick(), "planner-1");
+  assert.deepEqual(baby.timers, []);
+  // Grabbing the baby during the action picks it up with action 17, as from the landing.
+  baby.press(60, 110);
+  assert.equal(baby.room.href, "#held-reference-0");
+  baby.release(150, 150);
+  assert.equal(baby.tick(), "landing-1");
+  assert.equal(baby.tick(), "planner-0");
+  assert.deepEqual(baby.goals, ["babble", "lookAroundAtToys"]);
+  baby.press(60, 110);
+  assert.equal(baby.room.href, "#held-reference-0");
+  assert.deepEqual(baby.timers, []);
+  baby.release(150, 150);
+  assert.equal(baby.tick(), "landing-1");
+  assert.equal(baby.tick(), "landing-1");
+  assert.deepEqual(baby.goals, ["babble", "lookAroundAtToys", "idle"]);
+  assert.deepEqual(baby.timers, []);
+  // At (110, 150) the rectangle starts 7 pixels too far left, so only the idle goal remains.
+  assert.equal(land(110, 150), "landing-1");
+  assert.equal(baby.goals.at(-1), "idle");
+  assert.deepEqual(baby.words, []);
+});
+
+test("with reduced motion the drawn goal shows its last frame in the hand-off update", () => {
+  const frames = ["entry-reference-0", "held-reference-0", "landing-0", "landing-1", "planner-0", "planner-1"];
+  const baby = heldBaby(frames, {width: 400, height: 300, reduced: true});
+  baby.press(60, 110);
+  baby.release(150, 150);
+  assert.equal(baby.room.href, "#landing-1");
+  assert.equal(baby.tick(), "planner-1");
+  assert.deepEqual(baby.goals, ["babble"]);
+  assert.deepEqual(baby.timers, []);
+});
+
+test("an elevated release during the initial pickup continues it, repeats action 19, then lands and resumes", () => {
+  const baby = heldBaby(["entry-reference-0", "held-reference-0", "held-reference-1", "held-reference-2",
+                         "held-still-0", "held-still-1", "landing-0", "landing-1"]);
+  baby.press(60, 110);
+  baby.move(120, 25);
+  assert.equal(baby.room.transform, "translate(120 25)");
+  baby.release(120, 25);
+  // Ten updates bring landing ball 70 (local y 5) to floor + 25 = 125.
+  const descent = Array.from({length: 10}, () => baby.tick());
+  assert.deepEqual(descent, ["held-reference-1", "held-reference-2", "held-still-0", "held-still-1", "held-still-0",
+                             "held-still-1", "held-still-0", "held-still-1", "held-still-0", "held-still-1"]);
+  assert.equal(baby.room.transform, "translate(120 120)");
+  // The next update finds the floor under the displayed pose and starts action 20.
+  assert.equal(baby.tick(), "landing-0");
+  assert.equal(baby.tick(), "landing-1");
+  assert.equal(baby.resumes, 0);
+  baby.tick();
+  assert.equal(baby.resumes, 1);
 });
 
 test("startup draws X first then samples the inclusive Y range from that column's horizon", () => {

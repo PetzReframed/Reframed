@@ -3,7 +3,8 @@
 from base64 import b64decode
 from hashlib import sha256
 from html.parser import HTMLParser
-from pathlib import Path
+import json
+from pathlib import Path, PurePosixPath
 import re
 from tempfile import TemporaryDirectory
 
@@ -25,6 +26,8 @@ class _InlineAssets(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag == 'script' and (not attrs or attrs == [('type', 'module')]):
             kind = 'mjs' if attrs else 'js'
+        elif tag == 'script' and attrs == [('type', 'importmap')]:
+            kind = 'importmap'
         elif tag == 'style' and not attrs:
             kind = 'css'
         else:
@@ -48,6 +51,44 @@ class _InlineAssets(HTMLParser):
             yield kind, body
             offset = end
         yield 'html', self.page[offset:]
+
+
+def _module_names(files):
+    """A pattern for the quoted bare names of the files' modules, or None without modules."""
+    names = sorted(files, key=len, reverse=True)
+    return re.compile("(['\"])(" + "|".join(map(re.escape, names)) + r")\1") if names else None
+
+
+def _renamed(text, files):
+    """The text with each quoted bare name replaced by its module's file, a sibling in the assets folder."""
+    pattern = _module_names(files)
+    if pattern is None:
+        return text
+    return pattern.sub(lambda match: match[1] + './' + files[match[2]].removeprefix('./assets/') + match[1], text)
+
+
+def _page_modules(imports, asset):
+    """Write an import map's data-URL modules as content-hashed files (page_modules.py), each one's imports of the
+    others renamed to their files first. Answers each bare name's file as the page links it."""
+    sources = {}
+    for name, url in imports.items():
+        match = re.fullmatch(r'data:(text/javascript|application/json);base64,([A-Za-z0-9+/=]*)', url)
+        extension = PurePosixPath(name).suffix.removeprefix('.')
+        if not match or extension not in ('js', 'mjs', 'json') or (match[1] == 'application/json') != (extension == 'json'):
+            raise ValueError(f'Unsupported page module: {name}')
+        sources[name] = (extension, b64decode(match[2], validate=True).decode('utf-8'))
+    pattern = _module_names(sources)
+    files = {}
+    # A file's name is its content's hash, so a module is written once every module it names has its file.
+    while len(files) < len(sources):
+        ready = [name for name, (extension, text) in sources.items() if name not in files and
+                 (extension == 'json' or all(match[2] in files for match in pattern.finditer(text)))]
+        if not ready:
+            raise ValueError('The page modules import one another in a cycle')
+        for name in ready:
+            extension, text = sources[name]
+            files[name] = asset((text if extension == 'json' else _renamed(text, files)).encode('utf-8'), extension)
+    return files
 
 
 def write_hosted_nursery(page: str, output: Path) -> None:
@@ -79,11 +120,20 @@ def write_hosted_nursery(page: str, output: Path) -> None:
             index = placements.setdefault(rule, len(placements))
             return f' data-nursery-style="{index}"'
 
+        fragments = list(_InlineAssets(page).fragments())
+        # The content security policy refuses an inline import map and data-URL scripts, so the map's modules become
+        # files and the page's inline modules name those files instead.
+        maps = [_page_modules(json.loads(body)['imports'], asset) for kind, body in fragments if kind == 'importmap']
+        modules = {name: file for files in maps for name, file in files.items()}
         parts = []
         styles = []
-        for kind, body in _InlineAssets(page).fragments():
+        for kind, body in fragments:
+            if kind == 'importmap':
+                # The production mount serves only the files the page names (deploy/server.py load_babyz_nursery).
+                parts.append(f'<script type="application/json" data-page-modules>{json.dumps(sorted(maps.pop(0).values()))}</script>')
+                continue
             if kind in ('js', 'mjs'):
-                url = asset(body.encode(), kind)
+                url = asset(_renamed(body, modules).encode(), kind)
                 module = ' type="module"' if kind == 'mjs' else ''
                 parts.append(f'<script{module} src="{url}"></script>')
                 continue
