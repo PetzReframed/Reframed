@@ -9,7 +9,9 @@ function nameCharacter(byte) {
   return ch.charCodeAt(0) === byte ? "�" : ch;
 }
 
-function headerSum(bytes) {
+// The header checksum at 0x31c: the unsigned byte sum of the header with that word left out (Babyz.exe VA
+// 0x5fd07e-0x5fd178).
+export function babySaveHeaderSum(bytes) {
   let total = 0;
   for (let i = 0; i < headerSize; i++) {
     if (i !== 0x31c && i !== 0x31d) total += bytes[i];
@@ -21,10 +23,12 @@ function matches(bytes, at, marker) {
   return marker.every((byte, i) => bytes[at + i] === byte);
 }
 
-export function readBabySave(bytes) {
+// A checked save's name, its child type (LoadInfo's last field at 0x431: 2 SH, 3 CR, otherwise CU) and the end of its
+// body, where the pfmagic2 marker of its portraits begins.
+export function readBabySaveParts(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < headerSize || view.getUint32(0x318, true) !== 0x0acb0002 ||
-      view.getUint16(0x31c, true) !== headerSum(bytes)) throw new Error("Invalid Babyz save header.");
+      view.getUint16(0x31c, true) !== babySaveHeaderSum(bytes)) throw new Error("Invalid Babyz save header.");
   const end = bytes.indexOf(0, 2);
   if (end < 3 || end >= 0x102) throw new Error("Invalid saved baby name.");
   if (!matches(bytes, headerSize, bodyMarker)) throw new Error("Invalid Babyz save body.");
@@ -37,12 +41,17 @@ export function readBabySave(bytes) {
       const next = start + 4 + size;
       if (size && (next === bytes.length || (next + 4 < bytes.length &&
           next + 4 + view.getUint32(next, true) === bytes.length))) {
-        return Array.from(bytes.subarray(2, end), nameCharacter).join("");
+        return {name: Array.from(bytes.subarray(2, end), nameCharacter).join(""),
+          loadType: view.getInt32(0x431, true), bodyEnd: pos};
       }
     }
     running = (running + bytes[pos]) & 0xffff;
   }
   throw new Error("Invalid Babyz body checksum or portrait framing.");
+}
+
+export function readBabySave(bytes) {
+  return readBabySaveParts(bytes).name;
 }
 
 export function renameBabySave(bytes, name) {
@@ -57,7 +66,7 @@ export function renameBabySave(bytes, name) {
   if (encoded.length < 1 || encoded.length > 255) throw new Error("Enter a name of 1 to 255 characters.");
   const copy = new Uint8Array(bytes);
   copy.set([...encoded, 0], 2);
-  new DataView(copy.buffer).setUint16(0x31c, headerSum(copy), true);
+  new DataView(copy.buffer).setUint16(0x31c, babySaveHeaderSum(copy), true);
   return copy;
 }
 

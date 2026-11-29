@@ -1,7 +1,8 @@
 // Back Up and Restore (port additions), the parts no game owns. Each game makes one ZIP of what its player would lose
 // with the browser's data, in the bounded container of browser-file-backup.js, with backup.json first: the list of
 // every member, whose "format" is the game's mark (Petz 5: petz/browser-player-backup.js; Oddballz:
-// oddballz/backup.js). The window that offers the two actions is browser-player-transfer-panel.js. Here:
+// oddballz/backup.js; the prepared Babyz pages: babyz/backup.mjs). The window that offers the two actions is
+// browser-player-transfer-panel.js. Here:
 // - openGameBackupArchive: the archive opened under a game's member rule, and another game's backup told apart by
 //   its mark, so each game refuses the other's with a sentence saying where it belongs;
 // - createBackupSettingsStore and the settings member: a game's localStorage keys as one set ([key, value] pairs in
@@ -14,7 +15,7 @@ import {LOCAL_FILE_HEAD_BYTES} from './browser-local-files-core.js';
 import {localFileKey,localFileIdValid,localFileDigest,localFileTimes} from './browser-local-files-store-core.js';
 import {createBrowserI18n} from './browser-i18n.js';
 export const GAME_BACKUP_LIST='backup.json';
-export const GAME_BACKUP_FORMATS=Object.freeze({petz:'petz-player-backup',oddballz:'oddballz-player-backup'});
+export const GAME_BACKUP_FORMATS=Object.freeze({petz:'petz-player-backup',oddballz:'oddballz-player-backup',babyz:'babyz-player-backup'});
 export const backupExactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 export const backupDigest=localFileDigest;
 // Any member name: only to read the mark of an archive this game's rule refused.

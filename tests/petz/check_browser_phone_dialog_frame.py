@@ -64,16 +64,18 @@ from tests.petz.native_application_context import application_worker, native
 PHONES = [(412, 915), (390, 844), (360, 640), (844, 390), (640, 360)]
 PANEL = '[data-browser-options="{}"] [role=dialog]'
 # name, menu, item, the dialog, its last button (None: the last button shown, in document order), the button that
-# closes it (None: the last button; text=...: the shown button with that text).
+# closes it (None: the last button; text=...: the shown button with that text). A port panel closes with its caption's
+# close button: its last button can be Help, which opens the help window and leaves the panel open.
+CLOSE = '.nd-close'
 CASES = [
     ('general-options', 'Options', 'General Options...', '[data-native-dialog-id="128"]', '[data-native-control-id="9"]', '[data-native-control-id="2"]'),
-    ('sound-options', 'Options', 'Sound Options...', PANEL.format('sound'), None, None),
-    ('cheat-options', 'Options', 'Cheat Options...', PANEL.format('cheat'), None, None),
-    ('hosts-options', 'Options', 'Hosts Options...', PANEL.format('hosts'), None, None),
-    ('debug-options', 'Options', 'Debug Options...', PANEL.format('debug'), None, None),
-    ('voice-commands', 'Options', 'Voice Commands Options...', PANEL.format('voice'), None, None),
-    ('mods', 'Options', 'Mods...', PANEL.format('mods'), None, None),
-    ('local-files', 'File', 'Local Files...', PANEL.format('local-files'), None, None),
+    ('sound-options', 'Options', 'Sound Options...', PANEL.format('sound'), None, CLOSE),
+    ('cheat-options', 'Options', 'Cheat Options...', PANEL.format('cheat'), None, CLOSE),
+    ('hosts-options', 'Options', 'Hosts Options...', PANEL.format('hosts'), None, CLOSE),
+    ('debug-options', 'Options', 'Debug Options...', PANEL.format('debug'), None, CLOSE),
+    ('voice-commands', 'Options', 'Voice Commands Options...', PANEL.format('voice'), None, CLOSE),
+    ('mods', 'Options', 'Mods...', PANEL.format('mods'), None, CLOSE),
+    ('local-files', 'File', 'Local Files...', PANEL.format('local-files'), None, CLOSE),
     ('how-to-order', 'Help', 'How To Order...', '[data-native-dialog-id="2000"]', None, 'text=OK'),
     ('startup-screens', 'Help', 'Startup Screens...', '[data-native-dialog-id="2006"]', None, 'text=Play'),  # the Welcome page closes with Play (it has no Done)
     ('about-area', 'Help', 'About Area...', '[data-native-dialog-id="190"]', None, None),
@@ -275,21 +277,21 @@ def check_held(held, findings):
 
 def check_closed(page, size, out, findings):
     """The game closed: the page's own File menu opens the Picture Gallery, which lies on the screen below that menu's
-    bar and clear of the touch bar; its Close is pressed. (This step opened Local Files; the page's own File menu has
+    bar and clear of the touch bar; its caption's close button is pressed (the gallery has no Close button below). (This step opened Local Files; the page's own File menu has
     had no Local Files row since 2026-11-21 at the latest: attachBrowserIdleFileMenu hides it. The Picture Gallery is
     the page-owned window that menu has.)"""
     label = f'{size[0]}x{size[1]} picture-gallery (game closed)'; selector = PANEL.format('picture-gallery')
     page.locator('[data-game-controls] [role=menubar]').get_by_role('menuitem', name='File', exact=True).click()
     page.get_by_role('menuitem', name='Picture Gallery...', exact=True).click(); settle(page, selector)
     row = page.evaluate("""s=>{const f=phoneFrame,d=document.querySelector(s),touch=document.querySelector('[data-touch-bar]');
-     return{screen:{left:0,top:0,right:innerWidth,bottom:innerHeight},dialog:f.rect(d),menuBar:f.rect(document.querySelector('[data-game-controls] [role=menubar]')),touchBar:touch.offsetHeight?f.rect(touch):null,button:f.reach(s,null)};}""", selector)
+     return{screen:{left:0,top:0,right:innerWidth,bottom:innerHeight},dialog:f.rect(d),menuBar:f.rect(document.querySelector('[data-game-controls] [role=menubar]')),touchBar:touch.offsetHeight?f.rect(touch):null,button:f.reach(s,'.nd-close')};}""", selector)
     page.screenshot(path=str(out / 'picture-gallery-game-closed.png'))
     d, bar, b = row['dialog'], row['touchBar'], row['button']
     clear = lambda r: not bar or r['bottom'] <= bar['top'] + EDGE or r['right'] <= bar['left'] + EDGE  # the bar is not shown while no game runs
     if not (inside(d, row['screen']) and d['top'] >= row['menuBar']['bottom'] - EDGE and clear(d)): findings.append(f'{label}: over the File menu bar, the touch bar or the screen edge')
-    if not (b and clear(b) and inside(b, row['screen']) and b['onTop']): findings.append(f'{label}: its last button cannot be brought into view')
+    if not (b and clear(b) and inside(b, row['screen']) and b['onTop']): findings.append(f'{label}: its close button cannot be brought into view')
     try: page.touchscreen.tap(b['x'], b['y']); page.locator(selector).first.wait_for(state='detached', timeout=15000); row['closed'] = True
-    except Exception as error: findings.append(f'{label}: pressing its last button did not close it'); row['error'] = str(error)[:300]; close_left_open(page)
+    except Exception as error: findings.append(f'{label}: pressing its close button did not close it'); row['error'] = str(error)[:300]; close_left_open(page)
     return row
 
 

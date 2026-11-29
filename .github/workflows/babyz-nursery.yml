@@ -5,6 +5,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: &nursery_paths
       - 'web/babyz/**'
+      # The storage's Back Up and Restore import the shared backup code and its language catalog.
+      - 'web/shared/**'
+      - 'web/vendor/fflate.js'
+      - 'web/content/ui-en.json'
       - 'deploy/server.py'
       - 'deploy/compression.py'
       - 'deploy/web_releases.py'
@@ -62,6 +66,9 @@ jobs:
             /tools/petz/assets/__init__.py
             /tools/petz/assets/kinds/
             /web/babyz/
+            /web/shared/
+            /web/vendor/fflate.js
+            /web/content/ui-en.json
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
@@ -76,6 +83,6 @@ jobs:
         run: |
           python -m pip install -r tests/shared/requirements.txt
           python -m playwright install --with-deps --only-shell chromium
-      - name: Check mouse and touch interaction and renamed save downloads
+      - name: Check mouse and touch interaction, renamed save downloads, storage and backup
         timeout-minutes: 2
         run: python -m tests.babyz.check_browser_authored_nursery

@@ -1,47 +1,21 @@
 """Inventory the Nursery PE resources in a supplied Babyz installation."""
 
 import argparse
-from hashlib import sha256
 import json
 import os
 import struct
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile, palette
-from server.petz.audio import decode_wave
-from server.petz.legacy_filmstrip import decode_legacy_filmstrip
-from server.petz.textures import indexed_bitmap
 from tools.babyz.base_pose import decode_baby_animation_group, stock_base_poses
 from tools.babyz.entry_animation import entry_animation
 from tools.babyz.milk_materials import milk_materials
+# The Nursery browser imports sound_paths from this module.
+from tools.babyz.room_inventory import closet_names, executables, fingerprint, module_resources, sound_paths
 
 NURSERY_MODULE = "Resource/Area/Nursery.env"
-PROP_SOUND_LISTS = {"SOUNDS_AREA_NURSERY_CRIB", "SOUNDS_AREA_NURSERY_WINDOW"}
 WINDOW_FOLEY_SLOTS = {"open": [0, 1, 2, 3], "close": [4, 5, 6]}
-
-
-def fingerprint(data: bytes) -> dict:
-    return {"bytes": len(data), "sha256": sha256(data).hexdigest()}
-
-
-def sound_paths(module: PeFile, entry) -> tuple[str, list[str]]:
-    rows = module.data[entry.offset:entry.offset + entry.size].decode("cp1252").splitlines()
-    if not rows or not rows[0].startswith("Sounds root path="):
-        raise AssetError(f"Missing sound list header in {entry.name}")
-    return rows[0].removeprefix("Sounds root path="), rows[1:]
-
-
-def prop_sound_list(room: PeFile, entry, room_waves) -> dict:
-    root, paths = sound_paths(room, entry)
-    slots = []
-    for index, row in enumerate(paths):
-        name = PureWindowsPath(row.strip()).stem.upper()
-        slots.append({"index": index, "path": row,
-                      "roomWave": name if (name, entry.language) in room_waves else None})
-    result = {"soundRoot": root, "soundSlots": slots}
-    if entry.name == "SOUNDS_AREA_NURSERY_WINDOW":
-        result["foleySlots"] = WINDOW_FOLEY_SLOTS
-    return result
+PROP_SOUND_LISTS = {"SOUNDS_AREA_NURSERY_CRIB": {}, "SOUNDS_AREA_NURSERY_WINDOW": {"foleySlots": WINDOW_FOLEY_SLOTS}}
 
 
 def rebuild_bookshelf(catalogue: bytes, saved: list[str]) -> dict:
@@ -70,19 +44,7 @@ def rebuild_bookshelf(catalogue: bytes, saved: list[str]) -> dict:
 
 def bookshelf_inventory(game_dir: Path, catalogue: Path | None = None) -> dict:
     """Read the shared closet's saved names and the stock Nursery module filter inputs."""
-    keys = game_dir / "Resource/Keys/Toy Closet's NameInfo.lkv"
-    saved = []
-    if keys.exists():
-        raw = keys.read_bytes()
-        if len(raw) % 260:
-            raise AssetError("Incomplete Toy Closet NameInfo record")
-        for pos in range(0, len(raw), 260):
-            record = raw[pos:pos + 260]
-            path, terminator, _ = record.partition(b"\0")
-            if not terminator:
-                raise AssetError("Unterminated Toy Closet NameInfo path")
-            saved.append(path.decode("cp1252", errors="surrogateescape"))
-
+    present, saved = closet_names(game_dir)
     candidates = []
     missing = []
     # Sort for repeatable inventory output. The game builds its own runtime list.
@@ -104,7 +66,7 @@ def bookshelf_inventory(game_dir: Path, catalogue: Path | None = None) -> dict:
                 matches = [i for i, name in enumerate(saved) if name == native_path]
                 candidates.append({"module": native_path, "loadInfoIndex": index, "flags": flags,
                                    "matchingSavedRows": matches})
-    report = {"savedFilePresent": keys.is_file(), "savedModulePaths": saved,
+    report = {"savedFilePresent": present, "savedModulePaths": saved,
               "nurseryCategoryCandidates": candidates, "modulesWithoutDefaultLoadInfo": missing}
     if catalogue is not None:
         report["catalogueRebuild"] = rebuild_bookshelf(catalogue.read_bytes(), saved)
@@ -115,47 +77,10 @@ def nursery_inventory(game_dir: Path, *, base_poses: bool = False, include_milk_
                       prop_sounds: bool = False, baby_animation: int | None = None,
                       entry_index: int | None = None, load_type: int = 0, bookshelf: bool = False,
                       bookshelf_catalogue: Path | None = None) -> dict:
-    executable = (game_dir / "Babyz.exe").read_bytes()
-    executables = {"Babyz.exe": fingerprint(executable)}
-    backup = game_dir / "Babyz_petzabackup.exe"
-    if backup.is_file():
-        executables[backup.name] = fingerprint(backup.read_bytes())
-
+    executable, found = executables(game_dir)
     room = PeFile(game_dir / NURSERY_MODULE)
-    film_pixels = {(r.name, r.language): r for r in room.resources if r.kind == "FLM"}
-    room_waves = {(r.name.upper(), r.language) for r in room.resources if r.kind == "WAV"}
-    resources = []
-    found_backdrop = False
-    for entry in room.resources:
-        payload = room.data[entry.offset:entry.offset + entry.size]
-        record = {"type": entry.kind, "name": entry.name, "language": entry.language,
-                  "offset": entry.offset, **fingerprint(payload)}
-        if prop_sounds and entry.kind == "TXT" and entry.name in PROP_SOUND_LISTS:
-            record.update(prop_sound_list(room, entry, room_waves))
-        if prop_sounds and entry.kind == "WAV":
-            metadata, pcm_wave = decode_wave(payload)
-            record["audio"] = {**metadata, "decodedWaveSha256": sha256(pcm_wave).hexdigest()}
-        if (entry.kind, entry.name) == ("BMP", "NURSERY"):
-            width, height, indices, colors = indexed_bitmap(payload)
-            rgb = b"".join(bytes.fromhex(color[1:]) for color in colors)
-            record["backdrop"] = {"width": width, "height": height, "paletteEntries": len(colors),
-                                  "paletteRgbSha256": sha256(rgb).hexdigest(),
-                                  "topDownIndicesSha256": sha256(indices).hexdigest()}
-            found_backdrop = True
-        if entry.kind == "FLH":
-            partner = film_pixels.get((entry.name, entry.language))
-            if partner is None:
-                raise AssetError(f"FLH/{entry.name}/{entry.language} has no matching FLM")
-            film = decode_legacy_filmstrip(payload, room.data[partner.offset:partner.offset + partner.size])
-            record["filmstrip"] = {
-                "version": film["version"], "maxWidth": film["maxWidth"], "maxHeight": film["maxHeight"],
-                "frames": [{key: frame[key] for key in ("name", "left", "top", "right", "bottom",
-                                                         "stride", "offset", "flags")} for frame in film["frames"]],
-            }
-        resources.append(record)
-    if not found_backdrop:
-        raise AssetError(f"{NURSERY_MODULE} has no BMP/NURSERY resource")
-    report = {"executables": executables,
+    resources = module_resources(room, NURSERY_MODULE, "NURSERY", PROP_SOUND_LISTS if prop_sounds else None, prop_sounds)
+    report = {"executables": found,
               "room": {"path": NURSERY_MODULE, **fingerprint(room.data), "resources": resources}}
     if base_poses or include_milk_materials or baby_animation is not None or entry_index is not None:
         path = "Resource/BabyzRez.dll"

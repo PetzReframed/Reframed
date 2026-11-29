@@ -40,6 +40,9 @@ def assert_crash_modal(page,out):
  rows=[]
  for width,height in [(390,844),(844,390),(1200,900)]:
   page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(100)
+  # The popup places itself again at the window's resize event, which a browser can deliver some time after the resize.
+  try:page.wait_for_function("([w,h])=>{const r=document.querySelector('dialog.petz-crash-dialog').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=w+1&&r.bottom<=h+1;}",arg=[width,height],timeout=5000)
+  except Exception:pass  # the assertion below reports where it is
   row=panel.evaluate("e=>{const r=e.getBoundingClientRect();return{rect:[r.left,r.top,r.right,r.bottom],font:getComputedStyle(e).fontSize,overflow:[e.scrollWidth,e.clientWidth],buttons:[...e.querySelectorAll('button')].filter(b=>!b.hidden).map(b=>({text:b.textContent,height:b.getBoundingClientRect().height}))};}")
   left,top,right,bottom=row['rect'];assert left>=0 and top>=0 and right<=width+1 and bottom<=height+1,row
   if width<=1055:

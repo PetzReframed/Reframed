@@ -311,7 +311,10 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(panel.children.length)separator(panel);
     panel.appendChild(item);
    }
-   container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   container.appendChild(panel);panels.add(panel);
+   // A menu that would reach past the bar's right end (the last heading on a narrow phone) opens moved left to end there.
+   const over=panel.offsetLeft+panel.offsetWidth-container.clientWidth;if(over>0)panel.style.left=`${Math.max(0,panel.offsetLeft-over)}px`;
+   panel.querySelector('button:not(:disabled)')?.focus();
   }
   // Tools comes after Options (the resource's menu 1): before the first later menu, or last when there is none.
   let toolsPlaced=toolsText===null;

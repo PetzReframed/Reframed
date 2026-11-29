@@ -1,0 +1,107 @@
+// What this browser keeps of Babyz (babyz/storage.md): every name starts with "babyz:", so neither Petz 5 nor
+// Oddballz reads, backs up, restores or resets it, and Babyz touches no other name. The names live in the page's
+// localStorage, the Storage each function is given:
+// - babyz:baby:<id>, a baby as last saved, {"version":1,"room":"Nursery","save":"<the .baby file in base64>"}. Its
+//   id is the SHA-256 of the save its page was prepared with, so each page finds its own baby. The save is kept whole,
+//   every byte the page does not change as it was.
+// - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs)
+//   and the picture frames (tools/babyz/picture_frame.mjs).
+import {readBabySaveParts} from "./save-copy.mjs";
+
+export const BABYZ_STORAGE_PREFIX = "babyz:";
+// The rooms whose prepared pages keep a baby: the seven rooms of the house.
+export const BABYZ_ROOMS = Object.freeze(["Nursery", "Kitchen", "Attic", "Back Yard", "Clothes Closet", "Family Room",
+  "Playroom"]);
+const BABY = BABYZ_STORAGE_PREFIX + "baby:";
+const ID = /^[0-9a-f]{64}$/;
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+export const babyzStorageKey = key => typeof key === "string" && key.startsWith(BABYZ_STORAGE_PREFIX);
+export const babyzRoomStateKey = key => babyzStorageKey(key) && !key.startsWith(BABY);
+// The id of a baby's name, or null for any other name.
+export const babyzBabyId = key => typeof key === "string" && key.startsWith(BABY) && ID.test(key.slice(BABY.length)) ?
+  key.slice(BABY.length) : null;
+
+export function babyzBabyKey(id) {
+  if (!ID.test(id)) throw new Error("A kept baby is named by a SHA-256 in lower-case hexadecimal.");
+  return BABY + id;
+}
+
+export function encodeBabySave(bytes) {
+  let text = "";
+  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(text);
+}
+
+export function decodeBabySave(text) {
+  if (typeof text !== "string" || !BASE64.test(text)) throw new Error("The kept baby is not a saved file.");
+  return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
+}
+
+// A kept baby's value; the save must be one the game reads.
+export function babyRecord({room, save}) {
+  if (!BABYZ_ROOMS.includes(room)) throw new Error("A kept baby is in one of the rooms of the house.");
+  readBabySaveParts(save);
+  return JSON.stringify({version: 1, room, save: encodeBabySave(save)});
+}
+
+export function readBabyRecord(text) {
+  let record;
+  try {
+    record = JSON.parse(text);
+  } catch {
+    throw new Error("The kept baby is not readable.");
+  }
+  if (record === null || typeof record !== "object" || Array.isArray(record) ||
+      Object.keys(record).sort().join() !== "room,save,version" || record.version !== 1 ||
+      !BABYZ_ROOMS.includes(record.room)) throw new Error("The kept baby is not readable.");
+  const save = decodeBabySave(record.save);
+  readBabySaveParts(save);
+  return {room: record.room, save};
+}
+
+// The baby kept under an id: {room, save}, or null when there is none. One that cannot be read throws.
+export function readKeptBaby(storage, id) {
+  const text = storage.getItem(babyzBabyKey(id));
+  return text === null ? null : readBabyRecord(text);
+}
+
+export function keepBaby(storage, id, baby) {
+  storage.setItem(babyzBabyKey(id), babyRecord(baby));
+}
+
+// Every Babyz name of a Storage, in key order, as [key, value] pairs. The shared settings store lists a game's names
+// the same way (createBackupSettingsStore); this module does not import it, so that a page loads the backup code
+// (backup.mjs) only when Back Up or Restore is used.
+export function babyzEntries(storage) {
+  const keys = [];
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (babyzStorageKey(key)) keys.push(key);
+  }
+  return keys.sort().map(key => [key, storage.getItem(key)]);
+}
+
+// The babies that can be read, by id, and the number of babyz:baby: names that cannot.
+export function keptBabies(storage) {
+  const babies = [];
+  let unreadable = 0;
+  for (const [key, value] of babyzEntries(storage)) {
+    if (babyzRoomStateKey(key)) continue;
+    const id = babyzBabyId(key);
+    try {
+      if (id === null) throw new Error("name");
+      babies.push({id, ...readBabyRecord(value)});
+    } catch {
+      unreadable++;
+    }
+  }
+  return {babies, unreadable};
+}
+
+// Removes every Babyz name; another game's names stay. Answers how many were removed.
+export function resetBabyzStorage(storage) {
+  const entries = babyzEntries(storage);
+  for (const [key] of entries) storage.removeItem(key);
+  return entries.length;
+}

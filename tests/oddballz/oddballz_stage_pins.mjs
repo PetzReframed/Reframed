@@ -13,6 +13,10 @@
 // the Lollipop's making paints the Shelf's Lollipop picture, so a browser check compares such a run. Without it the
 // stage is the one oddballz-walret-hatch-reference.mjs draws. Every run's Shelf has the menu bar's gear on its button 3,
 // as the page's has (web/oddballz/shelf-gear.js, painted by mountOddballzPlaypen before the Shelf is made).
+// A run with hintStrip: [rows, ...], a number for each of its sizes, hashes each look (sha256, reference) without that
+// many rows at the bottom of the stage. They are the hint strip, where the page writes its text tips with the browser's
+// own fonts from its first update on (web/oddballz/text-tips.js). This replay makes no text tips, so a browser check
+// measures the strip in its browser and hashes the same rows of its canvas (check_browser_game_chooser.py).
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -35,10 +39,12 @@ const ACTIONS=new Set(['leftDown','leftUp','rightDown','rightUp','leftDoubleClic
 try{
  const bundle=await openOddballzBundle({fetch,unpack:packed=>keeper.unpack(packed)}),out=[];
  const waves=await loadOddballzShelfWaves(bundle);
- for(const {sizes,civilTime,startupSeed,background=null,inputs=[],looks=[[0,0]],walretReferenceAt=[],trayOneGlyph,brain=false} of runs){
+ for(const {sizes,civilTime,startupSeed,background=null,inputs=[],looks=[[0,0]],walretReferenceAt=[],trayOneGlyph,brain=false,hintStrip=null} of runs){
   let time=Date.parse(civilTime);
   if(!Number.isFinite(time)||!civilTime.endsWith('Z'))throw Error('A stage replay needs an explicit UTC civil time');
   if(!Number.isInteger(startupSeed)||startupSeed<0||startupSeed>0xffff)throw Error('A stage replay needs its original startup seed');
+  if(hintStrip!==null&&(!Array.isArray(hintStrip)||hintStrip.length!==sizes.length||hintStrip.some((rows,i)=>!Number.isInteger(rows)||rows<1||rows>=sizes[i][1])))
+   throw Error('A hint strip needs, for each size, a whole number of rows less than its height');
   const scene=await loadOddballzPlaypen(bundle,{background});
   if(brain&&bundle.manifest.brain!==undefined)scene.brainDefaults=await loadOddballzBrainDefaults(bundle);
   Object.assign(scene,await loadOddballzHatching(bundle,scene,startupSeed)??{randomState:startupSeed});
@@ -51,6 +57,8 @@ try{
    if(updates<playpen.updates)throw Error(`A look asks for update ${updates} after update ${playpen.updates}.`);
    while(playpen.updates<updates){give(playpen.updates);time+=ODDBALLZ_UPDATE_MS;playpen.update();playpen.draw();}
    const [w,h]=sizes[size];if(playpen.stage.width!==w||playpen.stage.height!==h)playpen.resize({width:w,height:h});
+   // A look's hash: of the whole stage, or of the rows above its hint strip.
+   const hashed=rgba=>createHash('sha256').update(hintStrip?rgba.subarray(0,(h-hintStrip[size])*w*4):rgba).digest('hex');
    let reference=null;
    if(walretReferenceAt.includes(updates)){
     const {cat,egg,crate,funnel,list}=playpen.world;
@@ -59,11 +67,11 @@ try{
      looseEgg:egg.shown?{frame:egg.player.current,left:egg.rect.left,top:egg.rect.top}:null,
      funnel:funnel.shown?funnel.rect:null,eggInFront:list.indexOf(egg)>list.indexOf(cat),
     });
-    reference=createHash('sha256').update(rgba).digest('hex');
+    reference=hashed(rgba);
    }
    const {surface,shelf}=playpen.draw(),c=playpen.creature,world=playpen.world;
    steps.push({stage:[surface.width,surface.height],shelf:[shelf.x,shelf.y],creature:c&&[c.left,c.top,c.right,c.bottom],frame:c?playpen.being.state[0]:null,updates:playpen.updates,
-    egg:world.crate.out.length?world.egg.code:null,states:[world.cat.gs.state,world.cat.sm.state],cursor:playpen.cursor,sha256:createHash('sha256').update(oddballzSurfaceRgba(surface,scene.rgb)).digest('hex'),...(reference?{reference}:{})});
+    egg:world.crate.out.length?world.egg.code:null,states:[world.cat.gs.state,world.cat.sm.state],cursor:playpen.cursor,sha256:hashed(oddballzSurfaceRgba(surface,scene.rgb)),...(reference?{reference}:{})});
   }
   out.push({background:scene.background,steps});
  }

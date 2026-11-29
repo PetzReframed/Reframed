@@ -47,6 +47,17 @@ class AttachedBall:
     diameter: int
     fill: str
     size_reference: int = -1
+    # The [Add Ball] outline mode, outline color and fuzz (Linez::InitAddedBallz, VA 0x4c0ff3-0x4c10e5).
+    outline: int = -1
+    edge: str | None = None
+    fuzz: int = 0
+
+
+def _edge(colors: list[str], fields) -> str | None:
+    index = int(fields[5])
+    if not -1 <= index < len(colors):
+        raise AssetError("Attachment outline color exceeds the room palette")
+    return colors[index] if index >= 0 else None
 
 
 def default_attachments(appearance: dict, base_count: int, colors: list[str]) -> list[AttachedBall]:
@@ -58,9 +69,10 @@ def default_attachments(appearance: dict, base_count: int, colors: list[str]) ->
         parent, x, y, z, color = map(int, fields[:5])
         diameter, group, texture = int(fields[10]), fields[12], fields[13]
         size_reference = int(fields[14]) if len(fields) == 15 else -1
-        if (group == 0 and texture == -1 and -1 <= size_reference < base_count
+        if (group == 0 and texture == -1 and -1 <= size_reference < base_count and -1 <= fields[5] < len(colors)
                 and 0 <= parent < base_count and 0 <= color < len(colors) and (diameter > 0 or size_reference >= 0)):
-            result.append(AttachedBall(base_count + slot, parent, (x, y, z), diameter, colors[color], size_reference))
+            result.append(AttachedBall(base_count + slot, parent, (x, y, z), diameter, colors[color], size_reference,
+                                       int(fields[9]), _edge(colors, fields), int(fields[7])))
     return result
 
 
@@ -83,5 +95,6 @@ def tear_balls(appearance: dict, base_count: int, colors: list[str], level: int)
         if (not 0 <= parent < base_count or not 0 <= color < len(colors) or
                 group != (4 if slot < 15 else 5) or texture != -1 or (len(fields) == 15 and fields[14] != -1)):
             raise AssetError("Unsupported CU tear parent or material")
-        result.append(AttachedBall(base_count + slot, parent, (x, y, z), maximum * level // 100, colors[color]))
+        result.append(AttachedBall(base_count + slot, parent, (x, y, z), maximum * level // 100, colors[color],
+                                   outline=int(fields[9]), edge=_edge(colors, fields), fuzz=int(fields[7])))
     return result
