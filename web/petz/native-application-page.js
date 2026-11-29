@@ -22,7 +22,7 @@ import {detectBrowserGpu} from './browser-gpu-detection.js';
 import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserPlayerFileCaption,browserLocalFilesKeys,browserPictureGalleryKeys,browserSelectSkinzKeys,attachBrowserIdleFileMenu,browserBreedState,browserPetEditorState} from '../shared/browser-application-menu-platform.js';
 import {createBrowserPetEditorSession} from './browser-pet-editor-session.js';
 import {createBrowserPlayerTransferPanel} from './browser-player-transfer-panel.js';
-import {readBrowserExportTarget,createBrowserExportTargetSelect,exportBrowserFilesForPetz4,exportTargetLines} from './browser-export-target.js';
+import {readBrowserExportTarget,createBrowserExportTargetSelect,exportBrowserFilesForPetz4,exportBrowserFilesForPetz5,exportTargetLines} from './browser-export-target.js';
 import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,startBrowserBackupDownload,installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
 import {createBrowserBackupReminder,createBackupReminderInterval} from '../shared/browser-backup-reminder.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
@@ -135,7 +135,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const gameStatus=createBrowserGameStatus({status,viewport});
  // The backup reminder (port addition; shared/browser-backup-reminder.js): a window in the game area with Download, the
  // time until the next one and "Don't show this again", which turns General Options' Backup reminders off. Its Download
- // makes the full Petz 5 backup (backUpPlayer), whatever File > Backup...'s window was last set to. Its countdown is kept
+ // makes the Reframed backup (backUpPlayer), whatever File > Backup...'s window was last set to. Its countdown is kept
  // (BROWSER_BACKUP_REMINDER_STARTED_KEY) and carries on while the game is closed; a start begins none anew.
  const backupReminders=createBrowserBackupReminderSetting({storage:optionStorage});
  const backupReminder=createBrowserBackupReminder({container:workspace,i18n,setting:backupReminders,interval:createBackupReminderInterval({storage:optionStorage,key:BROWSER_BACKUP_REMINDER_INTERVAL_KEY}),backup:()=>backUpPlayer(),allowed:canShowBackupReminder,storage:optionStorage,startedKey:BROWSER_BACKUP_REMINDER_STARTED_KEY});
@@ -211,13 +211,14 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // stores itself (with no game too: before Run and after Close it works on them alone) and asks the running game
  // (application.pictureGallery) for what only the game knows or does: its frames, putting a picture in one, deleting.
  // choose: Select a Picture's picker (a stored picture's BMP as the frame reads it, or null).
+ // A picture in an old form (one a start has not packed yet, a GIF photo), decoded by the browser's own decoder; the
+ // files for the original Petz 5 (filesForGame) decode a GIF photo with it too.
+ const decode=async(bytes,side=0,type='image/bmp')=>{const blob=new view.Blob([bytes],{type}),bitmap=await view.createImageBitmap(blob);try{const scale=side?Math.min(1,side/Math.max(bitmap.width,bitmap.height)):1,canvas=doc.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const g=canvas.getContext('2d');g.drawImage(bitmap,0,0,canvas.width,canvas.height);return{width:canvas.width,height:canvas.height,rgba:new Uint8Array(g.getImageData(0,0,canvas.width,canvas.height).data.buffer)};}finally{bitmap.close();}};
  let galleryPanel=null;
  function openPictureGallery({choose=false}={}){
   if(!choose&&(!['playing','idle','closed'].includes(phase)||saving||importing||!browserPictureGalleryKeys().every(availability.allowed)))return null;
   galleryPanel??=Promise.all([import('../shared/browser-picture-gallery-panel.js'),import('../shared/browser-picture-gallery.js'),import('./browser-picture-storage.js'),import('../shared/browser-native-photo-storage.js'),import('../shared/browser-picture-keep.js'),import('./browser-picture-picker.js')]).then(async([panel,data,frames,shots,keep,picker])=>{
    const [pictures,photos]=await Promise.all([frames.openBrowserPictureStorage(),shots.openBrowserNativePhotoStorage()]),keeper=keep.browserPictureKeeper();
-   // A picture in an old form (one a start has not packed yet, a GIF photo), decoded by the browser's own decoder.
-   const decode=async(bytes,side=0,type='image/bmp')=>{const blob=new view.Blob([bytes],{type}),bitmap=await view.createImageBitmap(blob);try{const scale=side?Math.min(1,side/Math.max(bitmap.width,bitmap.height)):1,canvas=doc.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const g=canvas.getContext('2d');g.drawImage(bitmap,0,0,canvas.width,canvas.height);return{width:canvas.width,height:canvas.height,rgba:new Uint8Array(g.getImageData(0,0,canvas.width,canvas.height).data.buffer)};}finally{bitmap.close();}};
    const gallery=data.createBrowserPictureGallery({stores:{pictures,photos},keeper,i18n,decodeGif:bytes=>decode(bytes,0,'image/gif')});
    return panel.createBrowserPictureGalleryPanel({container:workspace,i18n,gallery,game:()=>application?.pictureGallery??null,running:()=>phase==='playing'&&Boolean(application?.pictureGallery),references:()=>data.browserPictureFrameReferences(optionStorage),
     remove:gallery.remove,download:file=>startBrowserBackupDownload(view,file),
@@ -350,10 +351,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(item.action==='bug-report')return openBugReport();
   if(item.url)view.open(item.url,'_blank','noopener,noreferrer'); //a url row; the other rows are native actions
  }
- // File > Back Up...'s window makes its download for the game chosen in it (browser-export-target.js); the Back up now
- // icon always makes the full Petz 5 backup.
- const playerTransfer=createBrowserPlayerTransferPanel({container:doc.body,area:()=>workspace,backup:()=>readBrowserExportTarget(optionStorage)==='petz4'?filesForPetz4():backUpPlayer(),restore:restorePlayer,i18n,
-  choice:(panelDocument,changed)=>{const made=createBrowserExportTargetSelect(panelDocument,{t,storage:optionStorage,onChange:changed});return{...made,note:()=>made.select.value==='petz4'?t('exportTarget.note.petz4'):''};}});
+ // File > Back Up...'s window makes its download for the game chosen in it (browser-export-target.js): Reframed, the
+ // backup; Petz 5 or Petz 4, the files for that game, with a note under the choice. The Back up now icon always makes
+ // the Reframed backup.
+ const playerTransfer=createBrowserPlayerTransferPanel({container:doc.body,area:()=>workspace,backup:()=>{const target=readBrowserExportTarget(optionStorage);return target==='reframed'?backUpPlayer():filesForGame(target);},restore:restorePlayer,i18n,
+  choice:(panelDocument,changed)=>{const made=createBrowserExportTargetSelect(panelDocument,{t,storage:optionStorage,onChange:changed});return{...made,note:()=>made.select.value==='reframed'?'':t('exportTarget.note.'+made.select.value)};}});
  function requestPlayerFiles(kind){if(kind==='save')return savePets();if(kind===BROWSER_SAVE_NOW.kind)return saveNow();if(kind===BROWSER_BACK_UP_NOW.kind)return backUpNow();if(!['backup','restore'].includes(kind)||!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||!BACKUP_PHASES.includes(phase))return;playerTransfer.open(kind);}
  // Before Run and after native Close: Local Files, the gallery, backup and Online Options, without Save Petz. What a row
  // fails at is said in the calm window, and a menu that cannot be built leaves the page as it is, Run included.
@@ -656,20 +658,23 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const said={items:items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[]),...(result.localFiles?[t('backup.localFiles',{count:result.localFiles,size:megabytes(result.localFileBytes)})]:[]),...(result.framePictures?[count(result.framePictures,'frame picture')]:[]),...(result.settings?[t('backup.settings')]:[]),...(result.modSelection?[t('backup.modSelection')]:[])]),savedNote:(['playing','stopped'].includes(phase)?t('backup.savedNote'):'')+(result.framePicturesLeftOut?t('backup.framePicturesLeftOut',{count:result.framePicturesLeftOut}):'')};report(deliver?.(result.file)===true?t('backup.downloaded',{...said,size:browserBackupSize(result.file.size,t)}):t('backup.complete',said),'status',{duration:6000});return result;});}
   catch(reason){report(t('backup.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}
  }
- // Back Up with "Petz 4" chosen: the files Petz 4 can hold, in its forms, and what the window lists as left out
- // (browser-export-target.js). No backup: the backup reminder's clock is not restarted.
- async function filesForPetz4(){
+ // Back Up with "Petz 5" or "Petz 4" chosen: the files that game can hold, in its forms, and what the window lists as
+ // left out (browser-export-target.js). Petz 4's sentences are exportTarget.*, the original Petz 5's
+ // exportTarget.petz5.*. No backup: the backup reminder's clock is not restarted.
+ async function filesForGame(target){
   if(!browserPlayerFileKeys('backup').every(availability.allowed)||importing||saving||!BACKUP_PHASES.includes(phase))return false;
-  try{return await playerBackup(async(_backup,stores)=>{const result=await exportBrowserFilesForPetz4({...stores,i18n,loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null}),notes=exportTargetLines(result,t);
+  const petz4=target==='petz4',texts=petz4?'exportTarget.':'exportTarget.petz5.';
+  try{return await playerBackup(async(_backup,stores)=>{const result=await (petz4?exportBrowserFilesForPetz4:exportBrowserFilesForPetz5)({...stores,i18n,decodeGif:bytes=>decode(bytes,0,'image/gif'),loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null}),notes=exportTargetLines(result,t);
    if(!result.file&&!notes.length){report(t('backup.none'));return false;}
-   const said=result.file?items([count(result.pets,'pet'),count(result.photos,'photo'),t('exportTarget.songs',{count:result.songs})]):null;
-   report(said?t('exportTarget.complete',{items:said}):t('exportTarget.none'),'status',{duration:6000});
-   return{file:result.file,said:said?t('exportTarget.ready',{items:said}):t('exportTarget.none'),notes,notesTitle:t('exportTarget.leftTitle')};});}
+   const said=result.file?items(petz4?[count(result.pets,'pet'),count(result.photos,'photo'),t('exportTarget.songs',{count:result.songs})]:[count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),t('exportTarget.petz5.files',{count:result.files})]):null;
+   report(said?t(texts+'complete',{items:said}):t(texts+'none'),'status',{duration:6000});
+   return{file:result.file,said:said?t(texts+'ready',{items:said}):t(texts+'none'),notes,notesTitle:t('exportTarget.leftTitle')};});}
   catch(reason){report(t('backup.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}
  }
  // The menu bar's two icons (port additions; browser-back-up-now.js), or the touch bar's in phone mode. The save icon runs
  // File > Save Petz (savePets, with its messages) and is busy while a save runs. Back up now, the download icon, makes
- // File > Back Up...'s backup (backUpPlayer, with its messages) and starts the download in the same press. Once the
+ // File > Back Up...'s Reframed backup (backUpPlayer, with its messages), whatever that window's choice of game, and
+ // starts the download in the same press. Once the
  // press's user activation has run out, File > Backup...'s window offers the made file by its Download button instead. Presses
  // meanwhile are ignored; a keyboard user's focus returns to the icon pressed (a disabled button loses it).
  const refocus=(node,kind)=>{if(node?.dataset?.portCommand===kind&&node.isConnected&&(!doc.activeElement||doc.activeElement===doc.body))node.focus({preventScroll:true});};

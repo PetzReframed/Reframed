@@ -118,8 +118,10 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
   (await import('../shared/desktop-local-files.js')).createDesktopLocalFiles(options):
   await openLocalFilesStoreCore(options);
  const {list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close}=core;
- // What the breed loader's inspection says of every stored breed file (the core reads, verifies and checks each).
- const breedInventory=()=>core.inspect(['catz','dogz'],found=>{const {fileName,id,listedName}=found.info;return{fileName,id,listedName};});
+ // What the breed loader's inspection says of every stored breed file (the core reads, verifies and checks each): its
+ // file name, breed ID and listed name, which Mods checks a pack's breeds against, and petz4, whether its program is a
+ // Petz 4 breed's (the files for the original Petz 5 leave such a file out: browser-export-target.js).
+ const breedInventory=()=>core.inspect(['catz','dogz'],found=>{const {fileName,id,listedName,petz4}=found.info;return{fileName,id,listedName,petz4};});
  // A previously selected pack still supplies saved pets when new imports are disabled.
  const protectBreedOwners=allowBreedPacks||configuration?.mods?.enabled===true;
  async function incomingBreedInventory(entries){

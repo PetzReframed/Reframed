@@ -125,8 +125,9 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,limits=localFileLimits(configuration);
  let storageSummary=null; //the open window's storage summary (createBrowserStorageSummary), which its session tells what it lists
- // "Ignore errors" stands under the game a download is made for, at the toolbar's right end; it is greyed while
- // that game is Petz 5, whose downloads are never refused for their form.
+ // "Ignore errors" stands under the game a download is made for, at the toolbar's right end; it is greyed unless
+ // that game is Petz 4: a download for Reframed or for the original Petz 5 is the file as this game holds it, never
+ // refused for its form.
  const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The rows of the folder list: the game's folders, then the Voice Commands Engine.
  const listed=[...LOCAL_FILE_FOLDERS,...(voiceEngine?[Object.freeze({id:VOICE,unsupported:VOICE})]:[])];
@@ -335,7 +336,8 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   function tick(entry){if(entry.current){message(t('localFiles.skinKeep'));return Promise.resolve();}p.chosen=entry.id;return useSkin();}
   // A pet's download is its saved file as the game's folder holds it (game().pets read).
   async function petFile(entry){const owner=game();if(typeof owner?.pets!=='function')throw new LocalFileError('game-unavailable');const made=await owner.pets('read',{file:entry.file});if(made?.ok!==true||!(made.bytes instanceof Uint8Array))throw new LocalFileError('missing');return made;}
-  // Download gives the file for the game chosen at the first line's right end (browser-export-target.js): with Petz 4
+  // Download gives the file for the game chosen at the first line's right end (browser-export-target.js): with
+  // Reframed or Petz 5 the file as it is (its original form already); with Petz 4
   // a pet in Petz 4's form and a song as it is; a file Petz 4 has no form of is refused with the reason, before it is
   // read. With "Ignore errors" ticked such a file is downloaded all the same, and the status line says what was
   // passed over.

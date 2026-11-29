@@ -568,6 +568,31 @@ Prepare the trusted Linux runner with Python's `venv` support, Docker Compose 2.
 
 Cleanup removes this run's containers and named volumes; the approved source bundle is untouched. No asset bundle, player data, container export, screenshot or runtime log is uploaded.
 
+## Code scanning
+
+GitHub's CodeQL default setup analyses the repository's JavaScript with the default queries of
+`codeql/javascript-queries`. Its extractor leaves out a script whose average line, its characters divided by its line
+terminators and rounded down, is longer than 200 characters: it logs "File appears to be minified." for that file, and
+no query sees it. Several hundred of the tree's script files are left out this way, most of them under `tests/petz/`.
+One of them is kept out on purpose:
+[browser-native-application.js](../../web/petz/browser-native-application.js), the module that connects the page and
+the game worker to the native runtime.
+
+With that module extracted, the analysis does not finish. On GitHub, `js/prototype-polluting-assignment` and
+`js/unvalidated-dynamic-method-call` did not finish while it was extracted. Local runs of the CodeQL CLI 2.27.6 with
+`codeql/javascript-queries` 2.5.2, on databases built from this tree with different versions of the module, finished
+`js/prototype-polluting-assignment` in 10 to 12 minutes with no result in each of the three runs where the extractor
+had left the module out, and in none of the six where it had extracted it. In those six the query's data flow reached
+about 6.7 million forward and 5.5 million reverse tuples at its second stage, against 3,526 and none without the module,
+and its fourth stage did not complete. Three different rewrites of the module's viewport lines gave the same counts. The
+outcome followed the module's average line: 201 characters in the runs that finished, 200 in the others.
+
+[browser-native-application-line-length.test.mjs](../../tests/petz/browser-native-application-line-length.test.mjs), in
+the source gate's Node list, fails when the module's average line is 200 characters or less. Joining a short line, a
+comment or a blank line into its neighbour restores it: each line removed this way makes room for about 200 more
+characters. While the module is left out, CodeQL reports nothing about its own code. No hosted CodeQL run with the
+module left out again is recorded yet.
+
 ## Verification limits
 
 The asset-byte audit checked 623 source/native manifest entries and identified

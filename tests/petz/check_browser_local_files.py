@@ -688,12 +688,12 @@ def run(browser, origin, runtime, out, fixtures, served):
             g.button('Download').click()
         assert Path(pending.value.path()).read_bytes() == data['Sunset.bmp']
         g.settle()
-        # The game a download is made for, at the first line's right end: Petz 5 unless chosen. Under it, at the
-        # toolbar's right end, "Ignore errors", greyed while the game is Petz 5. With Petz 4 a skin, which Petz 4 has
+        # The game a download is made for, at the first line's right end: Reframed unless chosen. Under it, at the
+        # toolbar's right end, "Ignore errors", greyed unless the game is Petz 4. With Petz 4 a skin, which Petz 4 has
         # no form of, is refused with the reason; with the box ticked it is downloaded as it is, and the status line
-        # says so. The choice is then put back.
+        # says so. With Petz 5 the box is greyed again. The choice is then put back.
         choice = panel.locator('[data-local-files-top] label[data-export-target] select')
-        assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent),s.closest("label")===s.closest("[data-local-files-top]").lastElementChild]') == ['petz5', ['Petz 5', 'Petz 4'], True]
+        assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent),s.closest("label")===s.closest("[data-local-files-top]").lastElementChild]') == ['reframed', ['Reframed', 'Petz 5', 'Petz 4'], True]
         ignore = panel.locator('[data-local-files-toolbar] label[data-export-force] input')
         placed = ignore.evaluate('''b=>{const l=b.closest("label"),s=document.querySelector("[data-local-files-top] label[data-export-target]").getBoundingClientRect(),r=l.getBoundingClientRect();
           return [l===l.closest("[data-local-files-toolbar]").lastElementChild,l.textContent,b.checked,b.disabled,r.top>=s.bottom-1,Math.abs(r.right-s.right)<=2]}''')
@@ -710,7 +710,13 @@ def run(browser, origin, runtime, out, fixtures, served):
         said = panel.locator('[data-local-files-status]')
         assert said.get_attribute('data-code') is None and 'errors ignored' in said.inner_text() and 'Petz 4 has no file of this kind' in said.inner_text(), said.inner_text()
         ignore.uncheck()
-        choice.select_option('petz5'); assert ignore.is_disabled() and page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
+        choice.select_option('petz5'); assert ignore.is_disabled() and page.evaluate("()=>localStorage.getItem('petz-port.export-target')") == 'petz5'
+        # For the original Petz 5 a local file is the file as it is: the skin, byte for byte.
+        with page.expect_download(timeout=30000) as pending:
+            g.button('Download').click()
+        assert Path(pending.value.path()).read_bytes() == data['Sunset.bmp']
+        g.settle()
+        choice.select_option('reframed'); assert ignore.is_disabled() and page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
         g.settle()
         # A file dropped on the window is added like an uploaded one.
         assert page.evaluate(DROP, {'name': 'Dropped Skin.bmp', 'bytes': list(data['Sunset.bmp'][:54]), 'fill': len(data['Sunset.bmp']) - 54}) is False, 'the drop is taken by the window'

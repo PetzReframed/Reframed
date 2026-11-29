@@ -3142,7 +3142,29 @@ def local_files_backup(browser, origin, out):
         assert len(saved['rows']) == listed['game']['rows'] and ['oddballz.check-backup', 'kept'] in kept['entries'], (listed, kept)
         assert 'oddballz.backup-reminder-started' not in [entry[0] for entry in kept['entries']], 'the reminder\'s countdown stamp is this browser\'s own'
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1'], 'a backup makes no database'
-        assert link.inner_text() == 'Download' and transfer.locator('.nd-msg-buttons > *').count() == 1 and not transfer.locator('select').count(), 'Download is the one bottom button; Oddballz has no choice of game'
+        assert link.inner_text() == 'Download' and transfer.locator('.nd-msg-buttons > *').count() == 1, 'Download is the one bottom button'
+        # Petz 5's choice of the game the download is made for: Reframed (the backup above) or Original, the files for
+        # the original Oddballz (no backup.json; the song in songs/, each egg with saved values as its .INI beside its
+        # egg), which says it is no backup and lists what it left out. Then Reframed again.
+        choice = transfer.locator('label[data-export-target] select')
+        assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent)]') == ['reframed', ['Reframed', 'Original']]
+        choice.select_option('original')
+        assert 'not a backup' in transfer.inner_text() and page.evaluate("()=>localStorage.getItem('oddballz.export-target')") == 'original'
+        with page.expect_download(timeout=30000) as pending:
+            link.click()
+            page.wait_for_function("()=>{const d=document.querySelector('dialog[data-player-transfer=backup]');return d.querySelector('[role=status]').textContent!==''&&!d.querySelector('.nd-msg-buttons button').disabled;}", timeout=30000)
+            if said_line.inner_text().endswith(english['transfer.press']): link.click()
+        files_name = pending.value.suggested_filename; files = Path(pending.value.path()).read_bytes()
+        assert re.fullmatch(r'oddballz-original-files-\d{8}T\d{6}\.\d{3}Z\.zip', files_name), files_name
+        with zipfile.ZipFile(bytes_io.BytesIO(files)) as packed:
+            given = packed.namelist()
+            assert packed.read('songs/Check Song.wav') == wave, 'the song as its file, in the songs folder of the original'
+            for member in given:
+                if member.startswith('EGGZ/'): assert member.endswith('.INI') and packed.read(member).startswith(b'[ODDBALLZ]\r\n'), member
+        assert 'backup.json' not in given and all(member.startswith(('EGGZ/', 'songs/')) for member in given), given
+        assert 'Left out' in transfer.inner_text(), transfer.inner_text()
+        assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1'], 'the files for the original make no database'
+        choice.select_option('reframed'); assert page.evaluate("()=>localStorage.getItem('oddballz.export-target')") is None
         transfer.get_by_role('button', name='Close', exact=True).click(); transfer.wait_for(state='hidden', timeout=10000)
         assert not errors, errors
         # The browser's data is lost: everything of Oddballz is deleted from another page of the site.

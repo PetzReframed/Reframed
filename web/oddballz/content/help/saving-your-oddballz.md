@@ -7,7 +7,12 @@ Your eggs and Oddballz, their names and what they have learned are saved in this
 A backup is one file that holds your eggs and Oddballz, your options, your Pop Box songs, your palettes, your pictures for the Shelf and the toys, your photos and your preferences.
 
 1. Click on the File menu and choose Backup...
-2. Click on Download, and keep the file somewhere safe.
+2. Leave Make files for on Reframed.
+3. Click on Download, and keep the file somewhere safe.
+
+## Files for the Original Oddballz
+
+In the Backup window, Make files for can also be set to Original. Download then makes a set of files for the original Oddballz instead of a backup: each egg's saved values and your Pop Box songs, in the folders of the Oddballz folder, ready to copy there. The window lists what it left out and why. Restore cannot bring these files back, so keep a backup too.
 
 ## Bringing Your Oddballz Back
 

@@ -139,8 +139,9 @@ test('the game choice of Backup and of Local Files is one classic drop-down, kep
  const f=dom(),kept=new Map(),storage={getItem:key=>kept.get(key)??null,setItem:(key,value)=>kept.set(key,value),removeItem:key=>kept.delete(key)},changes=[];
  const made=createBrowserExportTargetSelect(f.doc,{t:k=>k,storage,onChange:value=>changes.push(value)});
  assert.deepEqual([made.element.tag,made.element.dataset.exportTarget,made.select.tag,made.select.className,made.select.style.font],['label','true','select','nd-combo',undefined],'the class of every classic drop-down, and no look of its own');
- assert.deepEqual(made.select.children.map(o=>[o.value,o.textContent]),[['petz5','exportTarget.petz5'],['petz4','exportTarget.petz4']]);assert.equal(made.select.value,'petz5');
+ assert.deepEqual(made.select.children.map(o=>[o.value,o.textContent]),[['reframed','exportTarget.reframed'],['petz5','exportTarget.petz5'],['petz4','exportTarget.petz4']]);assert.equal(made.select.value,'reframed');
  made.select.value='petz4';made.select.fire('change');assert.deepEqual([changes,[...kept]],[['petz4'],[['petz-port.export-target','petz4']]]);
+ made.select.value='reframed';made.select.fire('change');assert.deepEqual([changes,[...kept]],[['petz4','reframed'],[]],'the default keeps no key');
 });
 test('invalid restore and cancelled native Close reopen the modal; pending restore cannot run twice or block native prompts',async()=>{
  const pending=[],files=[],f=fixture(null,file=>{files.push(file);return new Promise((resolve,reject)=>pending.push({resolve,reject}));});f.api.open('restore');const dialog=f.dialog(),[input]=f.find('input'),use=f.find('button').find(b=>b.textContent==='transfer.restoreReload');assert.equal(use.disabled,true);input.files=[{name:'bad.zip'}];input.fire('change');use.fire('click');assert.equal(dialog.open,false,'native prompts must be outside the browser modal');use.fire('click');dialog.fire('cancel');await settle();assert.equal(files.length,1);pending.shift().reject(Error('invalid archive'));await settle();assert.equal(dialog.open,true);assert.equal(use.disabled,false);assert.ok(f.find('p').some(e=>e.textContent==='invalid archive'));

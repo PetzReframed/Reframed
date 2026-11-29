@@ -279,7 +279,7 @@ test('each game refuses the other\'s backup and says whose it is',async()=>{
  // An Oddballz backup with nothing in it has no member Petz 5's rule refuses: its mark refuses it all the same.
  const empty=await exportOddballzBackup(stores(localFilesOrigin(),keeper,album()));
  await assert.rejects(petz(empty.file),{message:'This is a backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore... there.'});
- // The other way: a Petz 5 backup, with a file and without one; and an archive without a mark.
+ // The other way: a backup of Petz 5, with a file and without one; and an archive without a mark.
  const b=localFilesOrigin(),photos=album(),own=stores(b,keeper,photos),before=everything(b,photos);
  const oddballz=file=>restoreOddballzBackup({...own,file,beforeRestore:()=>assert.fail('the playpen was stopped')});
  const theirs={format:'petz-player-backup',version:1,pets:[],playscenes:[],photos:[]};

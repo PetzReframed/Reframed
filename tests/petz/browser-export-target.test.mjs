@@ -1,5 +1,6 @@
-// The "Petz 5" / "Petz 4" export choice (web/petz/browser-export-target.js): the kept choice and its drop-down, a
-// saved pet written as Petz 4 writes it, the files for Petz 4 with what is left out, and the lines the window lists.
+// The "Reframed" / "Petz 5" / "Petz 4" export choice (web/petz/browser-export-target.js): the kept choice and its
+// drop-down, a saved pet written as Petz 4 writes it, the files for Petz 4 with what is left out, and the lines the
+// window lists. The files for the original Petz 5 are tests/petz/browser-files-for-petz5.test.mjs.
 // Every pet file is built here in the game's layout (none is a player's); the pet files and the clothes modules of a
 // Petz 4 installation can also be checked with PETZ_VERIFY_RETAIL=1 and PETZ4_GAME_DIR.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';
@@ -40,19 +41,25 @@ const refused=(work,code,detail)=>assert.throws(work,error=>error instanceof Exp
 const storage=()=>{const kept=new Map();return{kept,getItem:key=>kept.get(key)??null,setItem:(key,value)=>{kept.set(key,String(value));},removeItem:key=>{kept.delete(key);}};};
 const authored = (name, run) => test(`authored Petz 4 export: ${name}`, run);
 
-authored('the choice is Petz 5 unless Petz 4 was chosen, is kept as a port preference, and both windows show the one drop-down',()=>{
- const s=storage();assert.deepEqual(BROWSER_EXPORT_TARGETS,['petz5','petz4']);assert.equal(BROWSER_EXPORT_TARGET_KEY,'petz-port.export-target');
- assert.equal(readBrowserExportTarget(s),'petz5');assert.equal(readBrowserExportTarget(null),'petz5');assert.equal(readBrowserExportTarget({getItem(){throw Error('blocked');}}),'petz5');
+authored('the choice is Reframed unless another game was chosen, is kept as a port preference, and both windows show the one drop-down',()=>{
+ const s=storage();assert.deepEqual(BROWSER_EXPORT_TARGETS,['reframed','petz5','petz4']);assert.equal(BROWSER_EXPORT_TARGET_KEY,'petz-port.export-target');
+ // A browser with nothing stored, as every browser was while its default (the same backup) kept no key, has Reframed.
+ assert.equal(readBrowserExportTarget(s),'reframed');assert.equal(readBrowserExportTarget(null),'reframed');assert.equal(readBrowserExportTarget({getItem(){throw Error('blocked');}}),'reframed');
+ // A stored Petz 4 stays Petz 4.
+ s.kept.set(BROWSER_EXPORT_TARGET_KEY,'petz4');assert.equal(readBrowserExportTarget(s),'petz4');s.kept.clear();
  writeBrowserExportTarget(s,'petz4');assert.deepEqual([...s.kept],[['petz-port.export-target','petz4']]);assert.equal(readBrowserExportTarget(s),'petz4');
- writeBrowserExportTarget(s,'petz3');assert.equal(readBrowserExportTarget(s),'petz4','an unknown game changes nothing');
- s.kept.set(BROWSER_EXPORT_TARGET_KEY,'petz9');assert.equal(readBrowserExportTarget(s),'petz5');
- writeBrowserExportTarget(s,'petz4');writeBrowserExportTarget(s,'petz5');assert.equal(s.kept.size,0,'the default keeps no key');
+ writeBrowserExportTarget(s,'petz5');assert.deepEqual([...s.kept],[['petz-port.export-target','petz5']]);assert.equal(readBrowserExportTarget(s),'petz5');
+ writeBrowserExportTarget(s,'petz3');assert.equal(readBrowserExportTarget(s),'petz5','an unknown game changes nothing');
+ s.kept.set(BROWSER_EXPORT_TARGET_KEY,'petz9');assert.equal(readBrowserExportTarget(s),'reframed');
+ writeBrowserExportTarget(s,'petz4');writeBrowserExportTarget(s,'reframed');assert.equal(s.kept.size,0,'the default keeps no key');
  const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},textContent:'',value:'',append(...c){this.children.push(...c);},addEventListener(type,fn){this.listeners[type]=fn;}})},seen=[];
  writeBrowserExportTarget(s,'petz4');
  const {element,select}=createBrowserExportTargetSelect(doc,{t:key=>key,storage:s,onChange:value=>seen.push(value)});
  assert.deepEqual([element.tag,element.dataset.exportTarget,element.textContent,element.children[0]===select],['label','true','exportTarget.label ',true]);
- assert.deepEqual(select.children.map(o=>[o.tag,o.value,o.textContent]),[['option','petz5','exportTarget.petz5'],['option','petz4','exportTarget.petz4']]);assert.equal(select.value,'petz4');
- select.value='petz5';select.listeners.change();assert.deepEqual(seen,['petz5']);assert.equal(readBrowserExportTarget(s),'petz5');
+ assert.deepEqual(select.children.map(o=>[o.tag,o.value,o.textContent]),[['option','reframed','exportTarget.reframed'],['option','petz5','exportTarget.petz5'],['option','petz4','exportTarget.petz4']]);assert.equal(select.value,'petz4');
+ select.value='reframed';select.listeners.change();assert.deepEqual(seen,['reframed']);assert.equal(readBrowserExportTarget(s),'reframed');assert.equal(s.kept.size,0);
+ // The words: exactly the three names.
+ const {t}=createBrowserI18n();assert.deepEqual(BROWSER_EXPORT_TARGETS.map(target=>t('exportTarget.'+target)),['Reframed','Petz 5','Petz 4']);
 });
 
 authored('a pet written for Petz 4 is the same pet in Petz 4\'s layout: three spans gone, version and checksums set, every other byte kept',()=>{
@@ -166,9 +173,9 @@ test('each Petz 4 garment survives export in every supported slot',()=>{
  assert.deepEqual(order(fs.readdirSync(folder).filter(file=>/\.clo$/i.test(file)).map(read)),order(PETZ4_GARMENTS));
 });
 
-authored('Local Files\' Download follows the choice: Petz 5 gives the file as it is, Petz 4 a pet in its form and a song as it is, and no other kind',()=>{
+authored('Local Files\' Download follows the choice: Reframed and Petz 5 give the file as it is, Petz 4 a pet in its form and a song as it is, and no other kind',()=>{
  const pet=buildPet(),file={name:FIRST+'.pet',bytes:pet},song={name:'tune.wav',bytes:enc('RIFF')};
- for(const folder of ['petz','songz','skinz','catz','area'])assert.equal(exportTargetFile('petz5',folder,file),file);
+ for(const target of ['reframed','petz5'])for(const folder of ['petz','songz','skinz','catz','palettes','area'])assert.equal(exportTargetFile(target,folder,file),file);
  const made=exportTargetFile('petz4','petz',file);assert.equal(made.name,FIRST+'.pet');assert.deepEqual(Buffer.from(made.bytes),Buffer.from(buildPet({version:0x0acb0002})));
  assert.equal(exportTargetFile('petz4','songz',song),song);
  for(const folder of ['skinz','catz','dogz','palettes','area'])refused(()=>exportTargetFile('petz4',folder,file),'kind',folder);
@@ -214,7 +221,7 @@ authored('Local Files\' Download with errors ignored gives a pet in Petz 4\'s la
   assert.deepEqual(exportTargetFile('petz4',folder,skin,force),{...skin,ignored:[{code:'kind',detail:folder}]});
   assert.equal(exportTargetFile('petz4',folder,null,force),null,'asked before the file is read');
  }
- assert.equal(exportTargetFile('petz4','songz',skin,force),skin);assert.equal(exportTargetFile('petz5','skinz',skin,force),skin);
+ assert.equal(exportTargetFile('petz4','songz',skin,force),skin);for(const target of ['reframed','petz5'])assert.equal(exportTargetFile(target,'skinz',skin,force),skin);
  // The check box: a label with its box and text, clear when made.
  const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],textContent:'',append(...c){this.children.push(...c);}})};
  const made2=createBrowserExportForceCheck(doc,{t:key=>key}),[box,text]=made2.element.children;

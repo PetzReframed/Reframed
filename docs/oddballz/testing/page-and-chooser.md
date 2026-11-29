@@ -484,6 +484,12 @@ python tests/oddballz/check_browser_oddballz_shelf_gear.py --browser chromium --
   keeps nothing shows the bar at each start. The choice is the one key written, is kept for the next start, carried
   by the settings backup, cleared by Reset and brought back by a restore. The page paints the Shelf before the
   playpen is made and answers command 5 after each update, and the browser checks' stages are drawn with the gear.
+  A finger, through the world's own update and the page's own touch input (`bindOddballzPlaypenPointer` on a stand-in
+  canvas of a phone's stage, the world made from a stand-in strip): the press that the playpen's first update samples
+  is the Shelf's, which is taken while the gear stays up and no command is left, because the Shelf's handle is set at
+  the end of that update. After it, a finger resting on the gear keeps it pressed over several updates and its lift
+  hides the bar, and a tap is pressed at the next update and shows the bar again at the one after. The Shelf stays
+  where it was.
 - `tests/oddballz/oddballz-kept-settings.test.mjs`: the menu bar's row among the preferences, kept for the next start,
   under its own key, carried by Back Up and defaulting to shown where storage is denied.
   `tests/oddballz/oddballz-shell.test.mjs`: `app.js` and `shelf-gear.js` import the shared `browser-menu-bar-gear.js`.
@@ -493,10 +499,12 @@ python tests/oddballz/check_browser_oddballz_shelf_gear.py --browser chromium --
   left as it was. `tests.shared.test_game_chooser` checks that `web/oddballz/shelf-gear.js` has its route.
 - `tests/oddballz/check_browser_oddballz_shelf_gear.py` (Chromium or Edge, its own development server, the served
   bundle with food written from the tree): on a desktop with the mouse and on a phone upright with one finger, the
-  gear's pixels in the canvas are the gear's colours up and pressed, a press hides the bar and the stage takes its 22
-  rows with the Shelf where it was, the key is `false`, the next start (a new context with the kept storage) has no bar
-  from its mounted page on and its Shelf placed for the taller stage, and a press there shows the bar again with
-  `true`. `--out` keeps a screenshot of each moment.
+  finger coming after the playpen's first update (a press that update samples is the Shelf's:
+  [The Shelf's gear](../page-and-storage.md#the-shelfs-gear)), resting on the gear at the first start and tapping it
+  at the next. The gear's pixels in the canvas are the gear's colours up and pressed, a press hides the bar and the
+  stage takes its 22 rows with the Shelf where it was, the key is `false`, the next start (a new context with the kept
+  storage) has no bar from its mounted page on and its Shelf placed for the taller stage, and a press there shows the
+  bar again with `true`. `--out` keeps a screenshot of each moment.
 
 These checks were written with the change, and their results are recorded here once they have run. Not covered: the
 installed game and a physical phone, and Popup Help's text as the browser draws it.

@@ -307,10 +307,12 @@ separate work.
   title and filter name with the `*.wav` pattern unchanged, both result lines and their plural forms with English
   fallback, the no-file line, unchanged chosen names and Cancel. The Editor and its native dialog are not opened.
 - **Backup and restore refusals** (`tests/petz/browser-player-backup.test.mjs`, `tests/petz/browser-local-files.test.mjs`,
-  `tests/petz/browser-local-files-limits.test.mjs`, `tests/petz/browser-export-target.test.mjs` and
+  `tests/petz/browser-local-files-limits.test.mjs`, `tests/petz/browser-export-target.test.mjs`,
+  `tests/petz/browser-files-for-petz5.test.mjs`, `tests/oddballz/oddballz-original-files.test.mjs` and
   `tests/shared/browser-backup-core.test.mjs`). English, injected and English fallback text for an Oddballz backup
   refused before any store is written, a damaged local file and one that could not be read just now on Back Up, a song
-  that could not be read for Petz 4, no room for the backup's local files before the game closes, and the count and
+  that could not be read for Petz 4 or for the original Oddballz and a local file for the original Petz 5 (the two for
+  the original games: English and injected text, not run when written), no room for the backup's local files before the game closes, and the count and
   size limits of the store and of a deployment's own bounds. File names keep their braces, and nothing is written
   before a refusal.
 - **Pet Editor refusals** (`tests/petz/pet-editor-ball-editor.test.mjs`, `tests/petz/pet-editor-lnz-fields.test.mjs`
@@ -524,8 +526,9 @@ folder.
 
 A refusal of Back Up or Restore that tells the player what to do comes from the page catalog. Back Up says that a
 local file is damaged (`backup.reason.localFileDamaged`) or could not be read just now
-(`backup.reason.localFileUnreadable`). Back Up with Petz 4 chosen says that a song could not be read
-(`exportTarget.localFileUnreadable`). Restore says that the file is a backup of Oddballz (`restore.reason.otherGame`),
+(`backup.reason.localFileUnreadable`). Back Up with Petz 4 chosen says that a song could not be read, with Petz 5
+chosen that a local file could not be read, and Oddballz's with Original chosen that a song could not be read
+(`exportTarget.localFileUnreadable`, all three). Restore says that the file is a backup of Oddballz (`restore.reason.otherGame`),
 that this browser has no room for its local files (`restore.reason.noRoom`), and that it holds more local files, or
 larger ones, than this game keeps (`restore.reason.localFileCount` and `restore.reason.localFileSize`). The page shows
 each one as the reason inside `backup.failed` or `restore.failed`, and the Back Up or Restore window shows it in its
