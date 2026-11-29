@@ -23,7 +23,8 @@ async function fixture(area='Family Room'){
 const states=f=>Object.fromEntries(f.ui.menuItems(f.menu.field5c).filter(r=>!(r.type&0x800)).map(r=>[r.text,r.state]));
 test('409a20 disables the current scene row and re-enables the others except the empty custom row',original,async()=>{
  const f=await fixture('Family Room');f.api.enable(f.menu);
- assert.deepEqual(f.ui.menuItems(f.menu.field5c).filter(r=>!(r.type&0x800)).map(r=>r.text),['Adoption Center','Family Room','Editor','Custom Scenes','Desktop','www.petz.com','Petz Publisher','Exit']);
+ // Port addition: Petz 4's Playpen row stands directly above Desktop (native-goto-menu.js).
+ assert.deepEqual(f.ui.menuItems(f.menu.field5c).filter(r=>!(r.type&0x800)).map(r=>r.text),['Adoption Center','Family Room','Editor','Custom Scenes','Playpen','Desktop','www.petz.com','Petz Publisher','Exit']);
  assert.equal(states(f)['Family Room'],3);assert.equal(states(f)['Adoption Center'],0);
  // Separators carry state 3 and data 0, so they compare against row 0 ("Adoption Center") and are enabled.
  assert.ok(f.ui.menuItems(f.menu.field5c).filter(r=>r.type&0x800).every(r=>r.state===0));
@@ -71,6 +72,14 @@ test('Desktop is unavailable off desktop and queues native Fullscreen on a suppo
  assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,'Fullscreen']);
  f.world.global66a820={field32a:ansi('Active Background')};f.api.enable(f.menu);assert.equal(row().state,3);
  assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('the Playpen row (11018) is a row of the menu, disabled in the Playpen, and queues the Playpen',original,async()=>{
+ const f=await fixture('Family Room'),rows=f.ui.menuItems(f.menu.field5c),at=rows.findIndex(r=>r.text==='Playpen');
+ assert.deepEqual([rows[at].id,rows[at+1].id,rows[at-1].type&0x800],[0x2b0a,NATIVE_DESKTOP_COMMAND,0x800],'between the separator after Custom Scenes and Desktop');
+ assert.ok(rows[at].type&0x100,'owner-drawn with its icon, as the template rows');assert.equal(rows[at].state,0);
+ f.world.global66a820={field32a:ansi('Playpen')};f.api.enable(f.menu);assert.equal(states(f).Playpen,3);assert.equal(states(f)['Family Room'],0);
+ const app=f.world.allocateNativePetConstruction(0x40);assert.equal(createNativeApplicationMenuCommand(f.world).dispatch(app,'main',0x2b0a,0),1);
+ assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,'Playpen']);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('406920 WM_MENUSELECT holds Shell +554 for owner-drawn rows and clears it when the menu closes',()=>{
  const shell={flag554:1},world={getShlGlobals:()=>shell,global6587ec:1,global6587ed:1,capture:{},getCapture(){return this.capture;},releaseCapture(){this.capture=null;}},e=createNativeWinMenuEvents(world);

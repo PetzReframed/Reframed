@@ -56,6 +56,8 @@ catalog loading and saved-area selection. Tests cover live global reloads,
 intrusive scene ownership, translated names, the Nursery fallback and native
 activation recovery. The special scenes own actual Host/vector storage;
 Transitory retains the original stored name `Fullscreen`.
+The port adds Petz 4's Playpen after Transitory, before the catalog is loaded
+([The Playpen](../world/playpen.md#the-room)).
 
 With Control and Shift both held while the game starts (GetAsyncKeyState, high
 bit, in `402570` after the splash), the original asks whether to restart the

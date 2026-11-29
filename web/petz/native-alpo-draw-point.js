@@ -29,6 +29,7 @@ import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { castNativeStartupArea, castNativeStartupAlpoSprite, createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
@@ -175,7 +176,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   function sceneBounds(scene, bounds) {
     const table = scene.field0;
     if (world.invokeNativeDrawPointVirtual !== undefined ||
-        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && table !== NATIVE_SPECIAL_AREA_TABLES.screenSaver && table !== NATIVE_SPECIAL_AREA_TABLES.transitory && !isNativeAdoptionAreaTable(table) && !isNativeEditorAreaTable(table) && !(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))) {
+        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && table !== NATIVE_SPECIAL_AREA_TABLES.screenSaver && table !== NATIVE_SPECIAL_AREA_TABLES.transitory && !isNativePlaypenAreaTable(table) && !isNativeAdoptionAreaTable(table) && !isNativeEditorAreaTable(table) && !(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))) {
       return call('invokeNativeDrawPointVirtual', scene, table, 0xf0, bounds);
     }
     // The room's GetWorldBoundary (+f0): its own body, or Area4aeab0, which copies the live shell RECT in

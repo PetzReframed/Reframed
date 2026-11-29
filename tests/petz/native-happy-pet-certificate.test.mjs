@@ -31,6 +31,18 @@ test('an open Shell modal skips the certificate and a native modal failure still
  const f=fixture();f.shell.field550=1;assert.equal(f.command.run(0),undefined);assert.deepEqual(f.events,[]);assert.equal(f.life.field34,4);
  f.shell.field550=0;const task=f.command.runTask(0),error={nativeCode:9};task.next();assert.throws(()=>task.throw(error),e=>e===error);assert.equal(f.world.global659534,null);assert.equal(f.shell.field550,1,'no modal counter rollback');
 });
+// General Options > Gameplay, "Don't show the Happy Pet Certificate" (port addition, docs petz/pets/adoption.md).
+test('with Don\'t show the Happy Pet Certificate ticked, 40a750 returns before the fonts, the music and dialog 235; unticked it is as before',()=>{
+ const f=fixture();f.world.nativeGameplay={hideCertificate:true};
+ assert.equal(f.command.run(2),undefined);assert.deepEqual(f.events,[],'no AdoptFonts and no cursor event 0x12');
+ assert.deepEqual([f.shell.field550,f.life.field34,f.world.global659534,f.world.global6587ec],[0,4,null,undefined],'Shell +550 and DlgGlobals +34 untouched');
+ const raw=f.heap.registerStaticStorage(new Uint8Array(0x48)),app=createNativeHeapRecordViews(f.heap,raw).record(0,0x48);app.flag11=1;let queued=0;
+ f.world.getNativeApplicationMessageStackBytes=n=>new Uint8Array(n);f.world.queueNativeApplicationTask=()=>{queued++;return true;};
+ assert.equal(createNativeApplicationMessages(f.world).dispatch(app,{},0x865,0x84a50000,2),0);assert.equal(queued,0,'the notice is answered at once');assert.deepEqual(f.events,[]);
+ // The box is read when the notice is answered: unticked, the certificate as it is.
+ f.world.nativeGameplay={hideCertificate:false};const task=f.command.runTask(2),step=task.next();
+ assert.equal(step.value.id,235);assert.deepEqual(f.events,[['fonts'],['sound',0x12]]);assert.equal(f.shell.field550,1);assert.equal(task.next(1).done,true);
+});
 test('message 0x865/84a50000 runs 40a750 as a task with the adopted index',()=>{
  const f=fixture(),raw=f.heap.registerStaticStorage(new Uint8Array(0x48)),app=createNativeHeapRecordViews(f.heap,raw).record(0,0x48);app.flag11=1;let continuation;
  f.world.getNativeApplicationMessageStackBytes=n=>new Uint8Array(n);f.world.queueNativeApplicationTask=value=>{continuation=value;return true;};

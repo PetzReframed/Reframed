@@ -57,6 +57,13 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
    kit.write_bytes(b'AsianTemple\tAsiatischer Tempel\r\n')
    files={row['path']:base64.b64decode(row['encoded']) for row in resources.application_startup_payload(store,fonts={})['files']}
    self.assertEqual(files['C:/Petz/Resource/TranslationKit.txt'],b'AsianTemple\tAsiatischer Tempel\r\n')
+ def test_every_wallpaper_bitmap_joins_the_files_for_the_playpen(self):
+  # General Options lists every \Resource\Wallpaper\*.bmp for the Playpen (docs petz/world/playpen.md); Logo.bmp is there once.
+  with TemporaryDirectory() as directory,ExitStack() as stack:
+   store=self.fixture(directory,stack);root=Path(directory)
+   (root/'Wallpaper/Bricks.bmp').write_bytes(b'bricks');(root/'Wallpaper/Notes.txt').write_bytes(b'notes')
+   files={row['path']:base64.b64decode(row['encoded']) for row in resources.application_startup_payload(store,fonts={})['files'] if '/Wallpaper/' in row['path']}
+   self.assertEqual(files,{'C:/Petz/Resource/Wallpaper/Logo.bmp':b'Wallpaper/Logo.bmp','C:/Petz/Resource/Wallpaper/Bricks.bmp':b'bricks'})
  def test_verified_song_failure_is_not_replaced_by_empty_or_synthetic_bytes(self):
   with TemporaryDirectory() as directory,ExitStack() as stack:
    store=self.fixture(directory,stack);resources.native_enchanted_box_file_sources.side_effect=AssetError('Enchanted Box music file identity mismatch')

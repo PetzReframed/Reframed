@@ -268,6 +268,7 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 | `welcome` | Welcome to Petz 5 Reframed | |
 | `saving-your-petz` | Saving Your Petz | |
 | `sound-and-general-options` | Sound and General Options | |
+| `playpen` | The Playpen | |
 | `keybind-options` | Keybind Options | its window's Help button |
 | `behavior-options` | Behavior Options | its window's Help button |
 | `cheat-options` | Cheat Options | its window's Help button |

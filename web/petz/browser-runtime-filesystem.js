@@ -1,6 +1,7 @@
 import {shareVerifiedEnvironmentResourceSnapshots,shareVerifiedPublishedResourceSnapshots} from './native-texture-resources.js';
 import {createBrowserReadonlyFilePlatform} from './browser-readonly-file-platform.js';
 import {playsceneLookupKeys} from './browser-playscene-file.js';
+import {NATIVE_PLAYPEN_NAME} from './native-playpen-area-tables.js';
 import {createNativePetSaveInput} from './native-pet-save-input.js';
 // Ordered, explicitly mounted immutable namespace. FindFirst/Next preserve the
 // caller's recorded directory order; Windows does not promise lexical order.
@@ -63,7 +64,11 @@ export function createBrowserRuntimeFilesystem({files,directories=[],currentDire
  // owned:true keeps the given bytes as the snapshot without a copy; load: see loaders above.
  const readOnlyFiles=new Set();
  const isReadOnlyFile=path=>readOnlyFiles.has(key(path));
+ // The port's Playpen (native-playpen-area.js) is a room of the game without a file: a playscene cannot take its name
+ // (in any letter case, nor its "Trn" one), as it cannot take a shipped room's, so its toys and Go To stay its own.
+ const playpenPath=path=>{const full=text(path).replaceAll('/','\\').toLowerCase(),split=full.lastIndexOf('\\')+1;return full.slice(0,split).endsWith('\\resource\\area\\')&&full.endsWith('.env')&&playsceneLookupKeys(full.slice(split)).includes(NATIVE_PLAYPEN_NAME.toLowerCase());};
  function isReadOnlyPlayscenePath(path){
+  if(playpenPath(path))return true;
   if(!readOnlyFiles.size)return false;
   const full=key(path);
   if(readOnlyFiles.has(full))return true;

@@ -16,6 +16,7 @@ Each playscene has its own props, hosts and activities. These pages describe how
 | [The Kitchen and the Family Room](kitchen.md) | The Kitchen's cabinets and saved contents, containers and their child slots, and Family Room details. |
 | [Mini-games](mini-games.md) | The rooms' mini-games (Scarab Crunch, Mr Knight, the Haunted Box, Mr Bonez and the obstacle course), their prizes and what happens with several pets out. |
 | [The Mouse](mouse.md) | The Mouse that lives in the mousehole: its update, states, targets, contact with pets and what the original code asks of it when a pet holds or throws it. |
+| [The Playpen](playpen.md) | Petz 4's empty room, brought back: its Go To row, its wallpapers, the Playpen Wallpaper group of General Options and the classic scroll bar. |
 | [The playscene Editor and custom playscenes](playscene-editor.md) | The original Editor as the port runs it: describing and saving a playscene, opening and leaving it, its objects, bitmaps and sounds, and playing in a custom playscene. |
 | [Room contents and spawn inventory](room-contents.md) | What the original room code constructs in each room and what the port has checked. |
 | [Restored rooms](restored-rooms.md) | The earlier game's rooms against Petz 5's, routine by routine: what is identical, what changed, the room data and prop art, and the profile each room needs. |

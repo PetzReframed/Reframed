@@ -326,6 +326,19 @@ Back Up carries it. The Petz Photo dialog's Name tags box
 (`petz-port.photo-name-tags`) has no deployment default: it starts unticked.
 See General Options in the [game interface](../interface/README.md) for what the tags are.
 
+The Don't show the Happy Pet Certificate box in General Options' Gameplay group (port addition) defaults off, the
+original:
+
+| Setting | Deployment default | Browser preference | UI availability key |
+| --- | --- | --- | --- |
+| Don't show the Happy Pet Certificate | `PETZ_HIDE_HAPPY_PET_CERTIFICATE=false` | `petz-port.hide-happy-pet-certificate` | `menu.options.general_options.hide_happy_pet_certificate` |
+
+`PETZ_HIDE_HAPPY_PET_CERTIFICATE` must be `true` or `false`, and anything else stops the server at startup. It reaches
+the page as `hideHappyPetCertificate` in `/api/runtime-config`. A stored browser choice overrides the deployment
+default, and a change applies at once. Hidden, the stored choice (or the default) still applies. Disabled, the box
+shows it without allowing a change. Reset Game removes the stored choice and Back Up carries it. See
+[The Happy Pet Certificate](../petz/pets/adoption.md#the-happy-pet-certificate).
+
 The Skip the intro switch in General Options' Intro group (port addition) is
 the player's own and has no deployment default: it starts off.
 
@@ -402,6 +415,11 @@ travel scenes; their keys are still `goto.fantasy_castle` and
 every original row. `menu.web` covers only the menu-bar Web menu. A hidden
 `command.<id>` of a Go To row (for example `command.11021`, Exit) also removes
 that row from Go To.
+The Playpen's row (a port addition from Petz 4, see
+[The Playpen](../petz/world/playpen.md#go-to)) is `goto.playpen` or
+`command.11018`. Hidden or disabled, Go To offers no way into the Playpen. A
+game closed in the Playpen still starts there: the keys act on the rows, not on
+the room a start returns to.
 
 The Intro pages' How to Order button is `intro.how_to_order`
 (`command.2000`); see [How to Order on the Intro pages](#how-to-order-on-the-intro-pages).

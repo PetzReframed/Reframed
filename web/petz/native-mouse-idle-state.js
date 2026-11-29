@@ -1,4 +1,5 @@
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -66,7 +67,7 @@ export function createNativeMouseIdleState(world){
   if((isNativeNurseryAreaTable(t)||isNativeAdoptionAreaTable(t))&&(slot===0xe4||slot===0xe8))return 0; //Both Adoption slots import4b2670 (false).
   if(isNativeSceneAreaTable(t)&&(slot===0xe4||slot===0xe8))return createNativeSceneAreaVirtuals(world).flags(t,slot);
   if(isNativeFamilyRoomAreaTable(t)&&(slot===0xe4||slot===0xe8))return Number(slot===0xe8);
-  if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib){
+  if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||isNativePlaypenAreaTable(t)){
    if(slot===0xe4||slot===0xe8)return 0; //4b2670 XOR AL,AL; RET
    if(slot===0xd0){const heap=nativeRuntimeMemoryFor(a),views=createNativeHeapRecordViews(heap,heap.owner(a));views.pointers.add(0x680);return views.record(0x680,12);}
   }

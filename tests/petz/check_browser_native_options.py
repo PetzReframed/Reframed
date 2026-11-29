@@ -4,9 +4,9 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center; the check travels to
 the Family Room through Go To. It opens Options > General Options in the
 original menu bar (WM_COMMAND 0x4e2a -> 4046b0 -> DoGeneralDialog 40a890) and
 requires dialog 128 with its procedure 40b0b0: every check box mirrors its
-ShlGlobals byte, the wallpaper chooser is hidden, the logo preview frame is
-not shown (port layout; check_browser_classic_panels checks the moved groups)
-and the world keeps updating behind it. The Sound Effects group (now in Sound Options) is
+ShlGlobals byte, the Playpen Wallpaper group shows its preview, scroll bar and name
+(port addition, Petz 4's chooser; check_browser_native_playpen.py uses it and
+check_browser_classic_panels checks the places) and the world keeps updating behind it. The Sound Effects group (now in Sound Options) is
 hidden and OK leaves its bytes unchanged. With real clicks it toggles Mouse
 Holes Closed and Weather Effects and chooses Always Night: the ShlGlobals bytes and the
 Family Room's day/night controller (Area +690, updated from +4fc by Area::RunUpdate) must
@@ -138,20 +138,19 @@ def run(browser, origin, runtime):
         out['layout'] = check_dialog_geometry(page, 128, placed_by_procedure=True)
         out['mirrored'] = mirrored(page, before)
         assert all(out['mirrored'].values()), out
-        out['hidden'] = {hex(id): control(page, id).is_visible() for id in (0x3FC, 0x3FE, 0x52F)}
-        assert not any(out['hidden'].values()), out
+        out['wallpaperGroup'] = {hex(id): control(page, id).is_visible() for id in (0x3FC, 0x3FE, 0x52F, 0x405)}
+        assert all(out['wallpaperGroup'].values()), out
         # Port limitation: Startup in Desktop Mode stays disabled; Desktop mode is not available in the browser port.
         out['desktopModeDisabled'] = control(page, 0x400).is_disabled()
         assert out['desktopModeDisabled'], out
         out['radios'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
-        out['logoShown'] = control(page, 0x405).is_visible()
-        assert not out['logoShown'], out
         # No OK button (the options apply as they are changed): Cancel and Help stay, and the keyboard starts on Cancel.
         out['buttons'] = {hex(id): control(page, id).is_visible() for id in (1, 2, 9)}
         assert out['buttons'] == {'0x1': False, '0x2': True, '0x9': True}, out
         page.wait_for_function("s=>Boolean(document.activeElement?.closest?.(s))&&document.activeElement.dataset.nativeControlId==='2'", arg=DIALOG, timeout=15000)
         out['open'] = native(page, OPTIONS)
-        assert out['open']['rows'] == 2 and out['open']['row'] == 1 and out['open']['modal'] == 1, out
+        # Petz 4's rows: the 60 shipped wallpapers other than Logo.bmp, then "Logo", the stored one.
+        assert out['open']['rows'] == 61 and out['open']['row'] == 60 and out['open']['modal'] == 1, out
         held = tick(); page.wait_for_timeout(1500); out['ticksWhileOpen'] = tick() - held
         # DialogBox's modal loop still dispatches WM_TIMER: after the +34 countdown tick the world keeps
         # updating behind General Options (40a890 runs from the menu, outside 402f30).

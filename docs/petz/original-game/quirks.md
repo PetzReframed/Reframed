@@ -1540,12 +1540,29 @@ group, the scroll bar and the label (`40b66b..40b6a1`). Only the preview box
 stays, and it always shows bitmap 244, the Petz logo. The list search pattern is
 `\Resource\Wallpaper\logo.bmp` rather than `*.bmp`, so of the 61 shipped
 wallpapers only Logo.bmp is listed, followed by the "Logo" string row.
+It is Petz 4's chooser for the wallpaper of its Playpen, which the port shows
+again with that room ([The Playpen](../world/playpen.md)).
 
 ### The hidden wallpaper scroll bar pages one row too far
 
 *Verified.* The scroll helper `409fd0` falls through from the page cases into
 the line cases, so page left/right move by the page size (4) plus one. The
 scroll bar is hidden, so this is never seen.
+Petz 4 shows the scroll bar, and its helper `40bea0`, called with the same page,
+runs on in the same way, so Page Up and Page Down move five rows there. The
+port's Playpen Wallpaper group keeps that step.
+
+### The stored wallpaper would get ".bmp" twice
+
+*Verified for the bytes.* OK copies the chosen row into Shell `+3f4` as the
+search found it, "Autumn.bmp", while Area::LoadBackground (`4ae1b0`) adds
+".bmp" to `+3f4` (`\Resource\Wallpaper\%s.bmp`, `6475f0`). A chosen file would
+be looked for as "Autumn.bmp.bmp", and the catch would fall back to the Logo.
+Petz 4's LoadBackground takes the name whole (`\Resource\Wallpaper\%s`,
+`61a058`). Petz 5 reaches neither part: the chooser is hidden, and every Area
+table of Petz 5.exe answers UsesBackground (`+fc`) false. The port stores the
+name without its ending, so `4ae1b0` runs
+unchanged ([The Playpen](../world/playpen.md#the-wallpaper)).
 
 ### Reset skips some warnings
 

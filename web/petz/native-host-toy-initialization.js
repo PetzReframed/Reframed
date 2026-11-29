@@ -1,4 +1,5 @@
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -54,7 +55,7 @@ export function createNativeHostToyInitialization(world){
   toyVirtual(toy,live,0x38,output,x,y);
   const parentTable=host.field0;
   if(world.invokeNativeHostToyParentVirtual!==undefined)call('invokeNativeHostToyParentVirtual',host,parentTable,0x14,toy,0);
-  else if((isNativeFamilyRoomAreaTable(parentTable)||(isNativeNurseryAreaTable(parentTable)||isNativeSceneAreaTable(parentTable)))||isNativeAdoptionAreaTable(parentTable)||isNativeEditorAreaTable(parentTable)||parentTable===NATIVE_AREA_TABLES.root||parentTable===NATIVE_AREA_TABLES.crib)createNativeSceneMembership(world).moveToArea(world.global66a810,toy,host,-1);
+  else if((isNativeFamilyRoomAreaTable(parentTable)||(isNativeNurseryAreaTable(parentTable)||isNativeSceneAreaTable(parentTable)))||isNativeAdoptionAreaTable(parentTable)||isNativeEditorAreaTable(parentTable)||parentTable===NATIVE_AREA_TABLES.root||parentTable===NATIVE_AREA_TABLES.crib||isNativePlaypenAreaTable(parentTable))createNativeSceneMembership(world).moveToArea(world.global66a810,toy,host,-1);
   else call('invokeNativeHostToyParentVirtual',host,parentTable,0x14,toy,0);
   return toy;
  }

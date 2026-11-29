@@ -56,6 +56,8 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeWorldSceneOrder} from './native-world-scene-order.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {invokeNativePlaypenArea} from './native-playpen-area.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 
 // Area RealGoTo4aefd0..4af3aa and RealExit4af3c0..4af5ec.
 // External window operations and unrecovered derived virtuals are explicit.
@@ -79,6 +81,7 @@ export function createNativeAreaActivation(world){
  function invoke(receiver,slot,...args){const table=receiver.field0;
   if(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver)return invokeNativeScreenSaverArea(world,receiver,slot,...args);
   if(table===NATIVE_SPECIAL_AREA_TABLES.transitory&&world.desktopSceneAvailable)return invokeNativeDesktopArea(world,receiver,slot,...args);
+  if(isNativePlaypenAreaTable(table))return invokeNativePlaypenArea(world,receiver,slot,...args);
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=isNativeEnchantedBoxTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   if(mouse&&slot===0x468&&world.invokeNativeAreaActivationVirtual===undefined){const h=heap(receiver);return createNativeMouseAreaExit(world).exit(createNativeActorStorage(h,h.owner(receiver),'alpo'));}

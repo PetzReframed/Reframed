@@ -35,6 +35,14 @@
     {
       "type": "tweak",
       "message": "Options > Behavior Options marks each line that only this version has with a small (Reframed) next to its ?. Cats hunt and eat mice is now a line of the Catz goals, in alphabetical order, so the Catz tab's Goals list is as tall as on the other tabs. Enable all and Disable all leave the lines marked (Reframed) as they are."
+    },
+    {
+      "type": "add",
+      "message": "Go To > Playpen is back from Petz 4: a quiet room with nothing in it but your Petz, their toys and a wallpaper you choose from 61 in Options > General Options."
+    },
+    {
+      "type": "add",
+      "message": "General Options has a new Gameplay group. Its box Don't show the Happy Pet Certificate lets your Petz earn their certificate without its window and music stopping your game."
     }
   ]
 }

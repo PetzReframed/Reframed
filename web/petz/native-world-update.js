@@ -29,6 +29,7 @@ import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from "../shared/nat
 import { NATIVE_UPDATE_INTERFACE_VTABLE } from "./native-update-interface-construction.js";
 import { nativeWorldFrameOutputVector, createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeWorldFramePublication } from './native-world-frame-publication.js';
+import { isNativePlaypenAreaTable } from './native-playpen-area-tables.js';
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only complete-body hashes and instruction/ABI pins are in
@@ -135,7 +136,7 @@ export function createNativeWorldUpdate(shell, world) {
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeFamilyRoomAreaTable(receiver.field0)){if(slot===8)yield* createNativeFamilyRoomLifecycle(world).updateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeAdoptionAreaTable(receiver.field0)){if(slot===8)yield* createNativeAdoptionAreaUpdate(world,updateScenePhaseTask).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
     else if (sprite === null && world.dispatchWorldSceneUpdate === undefined && world.dispatchWorldSceneUpdateTask === undefined &&
-        (receiver.field0 === NATIVE_AREA_TABLES.root || receiver.field0 === NATIVE_AREA_TABLES.crib)) {
+        (receiver.field0 === NATIVE_AREA_TABLES.root || receiver.field0 === NATIVE_AREA_TABLES.crib || isNativePlaypenAreaTable(receiver.field0))) { // the Playpen keeps Area::RunUpdate
       if (slot === 8) yield* createNativeAreaUpdate(world, updateScenePhaseTask).runUpdateTask(receiver);
       else yield* updateScenePhaseTask(receiver, slot);
     } else if (sprite !== null && world.dispatchWorldSpriteUpdate === undefined && world.dispatchWorldSpriteUpdateTask === undefined &&

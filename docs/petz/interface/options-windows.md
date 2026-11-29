@@ -47,7 +47,7 @@ that is showing); with Mouse Holes Closed a Mouse that is roaming turns back
 to its hole at its next update and none comes out, while a Mouse a pet is
 holding or touching finishes that first.
 
-**The layout.** The port arranges dialog 128 as one 360 by 289 dialog-unit
+**The layout.** The port arranges dialog 128 as one 530 by 289 dialog-unit
 client area (`browserGeneralOptionsLayout` with the port's groups and rows,
 `web/petz/browser-general-options-extension.js`, one plan for both):
 - Every row stands on one grid. A group's first row is 10 units under the
@@ -69,7 +69,15 @@ client area (`browserGeneralOptionsLayout` with the port's groups and rows,
   the only row, and the groups below it in its column move up.
 - **Room downloads**, where the game loads rooms on demand, spans both columns
   under them (60 units) and the footer is 4 units under it (353 units in all).
-- Every shown native control is placed by the grid, none at its template
+- **Playpen Wallpaper** (port addition, Petz 4's chooser) has a third column at
+  the right, from the top: the group at Petz 4's size, 92 by 114 units, with
+  its preview, scroll bar and name at Petz 4's places in it. Cancel and Help
+  stand at the right end of the footer under it. See
+  [The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options).
+- **Gameplay** (port addition, below) stands in that column under Playpen
+  Wallpaper and makes it 170 units wide, so the window is 530 units wide. A
+  deployment that hides every Gameplay row has the 452-unit window.
+- Every other shown native control is placed by the grid, none at its template
   place: the template's groups are sized for the rows the port hides (Play
   Scenes for No Host Characters in Scene under Mouse Holes Closed, the Sound
   Effects and Camera Options groups between Help and Startup) and its right
@@ -91,8 +99,8 @@ The layout changes the parsed template, preserving the native control IDs
 and dialog procedure. The original resources are unchanged. Only the places of
 the native controls and their visibility change: OK (`1`) stays in the template,
 hidden and still the default button, for the IDOK that the X, Escape and Enter
-send. The logo frame (`0x405`) is hidden below the client area, so its native
-paint still runs without a visible logo. Sound Effects controls remain hidden;
+send. The preview frame (`0x405`) shows the chosen wallpaper in the Playpen
+Wallpaper group. Sound Effects controls remain hidden;
 Sound Options provides the visible sound controls. Neither a click nor the
 closing OK step reads a box the port hides: its option keeps the value the game
 holds, not the one the hidden box was given when the dialog opened.
@@ -235,6 +243,26 @@ The adoption catalog switch takes effect on the next game load.
   box, its key, Reset Game and Back Up, the page-to-worker way and the start's
   decision for each combination (`tests/petz/browser-skip-intro-setting.test.mjs`);
   no browser run is recorded.
+- **Gameplay** (port addition) is a group in the third column under Playpen
+  Wallpaper (356, 122, 170 by 26 units; the box at 364, 132). Its rows come from
+  one list of toggles, `BROWSER_GAMEPLAY_TOGGLES` in
+  `web/petz/browser-general-options-extension.js`: each has its label and
+  tooltip, its `petz-port.` key, its control key, its deployment default and
+  whether it applies at once or at the next start, and the group holds as many
+  a line as its width allows (one in this column). Its one toggle is **Don't
+  show the Happy Pet Certificate** (off by default, from
+  `PETZ_HIDE_HAPPY_PET_CERTIFICATE`). Ticked, a pet earns the certificate as
+  before, but its window and its music do not come
+  ([The Happy Pet Certificate](../pets/adoption.md#the-happy-pet-certificate)).
+  The choice is kept under `petz-port.hide-happy-pet-certificate` (in backups,
+  cleared by Reset rooms and settings). It applies at once, and Cancel puts it
+  back. `menu.options.general_options.hide_happy_pet_certificate` hides or
+  disables the box. The toggle's help is the row's tooltip. In the worker
+  runtime the worker's copy starts from the page's value and sends each change
+  back, as Draw name tags does. Verification: Node tests of the list, the
+  setting, its keys, the places on a desktop and on a phone, Cancel, Reset and
+  Back Up and the page-to-worker way
+  (`tests/petz/browser-gameplay-options.test.mjs`); no browser run is recorded.
 - Adoptable pigs and bunnies is not in this dialog: the pig and the bunny each have
   a box, the one row of Breeds: Pigz and of Breeds: Bunnyz in
   [File > Local Files](../../interface/local-files.md#file--local-files).
@@ -254,8 +282,9 @@ timer's commands, and the arm returns 1. The jump table at `4049f2` (index
 `404e84`, targets `404e40`) sends `0x4e2a` to `4049f9` and `0x4e2c` to
 `404a13`. `native-general-options.js` ports the rest.
 
-The browser presents one 360 by 289 dialog-unit client area (above): Display
-across the top, two columns of groups under it and a footer of Cancel and Help.
+The browser presents one 530 by 289 dialog-unit client area (above): Display
+across the top, two columns of groups under it, the Playpen Wallpaper and
+Gameplay groups at the right and a footer of Cancel and Help.
 Display, Help and Weather Effects contain the related browser controls alongside
 the native controls (the port's pet rules are in Behavior Options).
 Browser preferences apply at once; IDOK (the X, Escape and Enter) keeps them and
@@ -264,7 +293,7 @@ command because the native procedure ends both IDOK and Cancel with result 0.
 Room downloads' box starts and stops the downloads at once; its choice is stored
 when the window closes and keeps (Cancel leaves the stored choice as it was).
 The original control behavior below remains in that procedure; the hidden
-logo and Sound Effects controls are retained without visible groups.
+Sound Effects controls are retained without a visible group.
 
 **Applied on the click (port addition).** The
 original procedure writes every option at IDOK (`40b7aa..40baf4`: the eleven
@@ -285,6 +314,11 @@ the dialog.
 - A Day-Night radio button writes `+4fc`, then "Day-Night Mode", which a room
   entered later reads from storage (`4ace60`).
 - A box the port layout hides is not applied, as IDOK does not read it back.
+- A scroll of the Playpen Wallpaper scroll bar that changes the row writes the
+  row's name into `+3f4`, then "Playpen Wallpaper", and reloads the Playpen's
+  background when the game is there, as IDOK's `+fc` and `+9c` do. Cancel puts
+  back the opening wallpaper the same way
+  ([The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options)).
 The first click on an option remembers the value it replaces
 (`world.nativeGeneralOptionsOpening`, emptied at WM_INITDIALOG); the Cancel
 button (IDCANCEL) puts the remembered values back, each with its stored option
@@ -377,6 +411,10 @@ timer or particle lifecycle; see the
        kept in `658f40`.
      - Finally the scroll bar, its label `0x3fe` and the "Playpen Wallpaper"
        group `0x52f` are hidden with `ShowWindow(0)`.
+     - Port addition: the port makes Petz 4's search (`*.bmp`, passing over
+       Logo.bmp), compares a row's name without its ".bmp" with `+3f4`, and
+       gives the scroll bar its range and row in place of hiding the group
+       ([The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options)).
 3. **WM_PAINT and the preview (`40a910`).**
    - The last row loads bitmap 244 (`419d20`, throwing). Any other row would
      use `OpenDIB` (`43c990`) on `<root>\Resource\Wallpaper\<row>`.
@@ -385,8 +423,8 @@ timer or particle lifecycle; see the
    - The row name, without its extension, lower-cased and with a capital first
      letter, goes into `0x3fe`.
    - The original visible result is the Petz logo at the top right. The port
-     hides that static below its unified client area; the native paint still
-     runs. The group, scroll bar and label around it are hidden.
+     draws Petz 4's preview instead: the row's file at its own size (stretch
+     0), and Logo.bmp for the last row, in the Playpen Wallpaper group.
 4. **WM_COMMAND.**
    - **OK (1).** It stores the eleven bytes.
      - It writes "Weather Enabled" (`+4f8`, size 1) and "Day-Night Mode" (the
@@ -399,6 +437,9 @@ timer or particle lifecycle; see the
        with message `0x1b`.
      - It runs SaveGlobals (`479ed0`). A changed row then asks the current
        Area `+fc` and reloads it with `+9c`.
+     - Port: `+3f4` takes the row's name without ".bmp", which `+9c`
+       (`4ae1b0`) adds. A wallpaper that fails the 8-bit check is an explicit
+       boundary, since every wallpaper the game ships passes it.
      - It ends with CleanEndDialog (`401ef0`, result 0).
    - **Cancel (2)** ends the dialog with 0. (Port addition: it first puts back
      what the clicks changed; see "Applied on the click" above. The port hides
@@ -501,8 +542,10 @@ runs the branch and `tests/petz/test_native_mini_game_area_dispatch.py` pins it.
   - auto radio buttons (`BS_AUTORADIOBUTTON`, which check themselves and clear
     their WS_GROUP group before BN_CLICKED);
   - `SS_GRAYFRAME` statics;
-  - ScrollBar controls (class `0x84`, with `SetScrollInfo` for `SIF_POS`). The
-    page has no scroll input for them; the only original use is hidden.
+  - ScrollBar controls (class `0x84`): the classic control with its arrows,
+    track and thumb, which sends WM_HSCROLL or WM_VSCROLL, and `SetScrollInfo`
+    with `SIF_RANGE`, `SIF_PAGE` and `SIF_POS`
+    ([the classic scroll bar](../world/playpen.md#the-classic-scroll-bar)).
 - **Title-bar Close.** An unhandled WM_CLOSE sends WM_COMMAND IDCANCEL
   unless the Cancel button is disabled, as `DefDlgProc` does.
 - **Missing services.**
@@ -514,9 +557,9 @@ runs the branch and `tests/petz/test_native_mini_game_area_dispatch.py` pins it.
   ones a browser does not have with their real outcome. `WinHelpA` is the
   exception: it opens the page's help viewer (see [Help menu](help-and-profile.md#help-menu)),
   behind the dialog until the dialog closes.
-- **Resources.** The production payload carries `Resource\Wallpaper\Logo.bmp`,
-  the one file the wallpaper search matches, so the row list is the
-  original's: Logo.bmp, then "Logo". Application UI bundle v5 adds dialog 128
+- **Resources.** The production payload carries `Resource\Wallpaper\Logo.bmp`
+  and the other 60 wallpapers of the installation, so the rows are Petz 4's:
+  the 60 files, then "Logo". Application UI bundle v5 adds dialog 128
   and bitmap 244. After a format change, `python -m tools.petz.assets extract` from the installation derives
   the packet's recipe anew; `python -m tools.petz.assets build` then makes the bundle.
 
@@ -543,6 +586,8 @@ Evidence: `tests/petz/test_native_general_options.py` pins:
   radio buttons' mode, none for a hidden box or before the game runs), and Cancel putting each one back with its
   stored option;
 - the preview, the scroll quirks and WM_DESTROY;
+- the Playpen Wallpaper rows from `*.bmp`, a scroll stored and applied at once, the Playpen's reload, Cancel's way
+  back and OK's 8-bit boundary;
 - the Startup shortcut;
 - `4b2df0`'s calls and every ShellExecuteA result class.
 

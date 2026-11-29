@@ -88,6 +88,25 @@ shown (original behaviour, kept). The browser dialog platform makes SS_*RECT
 and SS_*FRAME statics without SS_NOTIFY transparent to the pointer, as Windows
 returns HTTRANSPARENT for them, so frame 0x529 does not cover OK.
 
+**Don't show the Happy Pet Certificate (port addition, off by default).** General Options' Gameplay group has the box
+([Options windows](../interface/options-windows.md#options-general-options)). The branch above runs as it is, with the
+same reads and writes in the same order: +5bc80 is set, the adopted index is asked for and the notice is queued or
+posted, so the Petz Profile shows the certificate and the pet's next save keeps it. Ticked, `40a750` returns at once,
+as it does while a Shell modal is open, so nothing of the certificate comes: no AdoptFonts, no raised Shell +550, no
+clearing of the WinMenu bytes `6587ec`/`6587ed`, no DlgGlobals +34 countdown (which takes the world's first timer
+tick while the dialog is open) and no dialog 235. The certificate's music goes with it. Cursor event 0x12 is the
+Cursor's event sound (AlpoSprite `4a8ce0` on `66a338`), whose row for event 18 has no random divisor: with the
+Cursor's mixer (+28) set it first stops every sound of the game's mixer (`431690`, each cache slot's buffer), then
+plays sound 64 of `Sounds_Global.txt` once, `Art\Sprites\Sounds\birthmusic.wav` (Petz 5 Rez.dll's WAV `BIRTHMUSIC`).
+With the box ticked neither happens, so the room's sounds go on. The box is read live when the notice is answered
+(`world.nativeGameplay`), so unticking it gives the next certificate its window and music again. The Certificate of
+Birth (`4129f0`) plays the same music and is not affected. Evidence: `tests/petz/native-happy-pet-certificate.test.mjs`
+runs `40a750` and the 0x865 arm ticked and unticked. In `tests/petz/native-happy-pet-certificate-original.test.mjs` a
+Calico female cat built through the port's adoption without the certificate earns it in the Family Room. Unticked,
+dialog 235 opens for her index after birthmusic.wav is asked for. Ticked, no dialog opens, no sound name is looked up
+and no sound buffer is touched. Both runs post the same notice and have the same live actors when it arrives. No run
+of them is recorded yet, and no browser check covers the box.
+
 ## Adoption Center preview insertion
 
 `native-adoption-pet-insertion.js` implements `4ddfe0..4de2a2` and is composed

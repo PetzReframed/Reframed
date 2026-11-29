@@ -138,7 +138,7 @@ test('a kind of paragraph the help file does not have is drawn as its body text'
 test('the shipped help pages: each listed page is written for players, and each window\'s Help button names one of them',async()=>{
  const text=async name=>(await readFile(new URL('../../web/'+name,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
  const names=validateBrowserHelpPages(JSON.parse(await text('content/help/contents.json')));
- assert.deepEqual(names,['welcome','saving-your-petz','sound-and-general-options','keybind-options','behavior-options','cheat-options','breed-tool','pet-editor','debug-options','resetting-the-game','problems']);
+ assert.deepEqual(names,['welcome','saving-your-petz','sound-and-general-options','playpen','keybind-options','behavior-options','cheat-options','breed-tool','pet-editor','debug-options','resetting-the-game','problems']);
  for(const name of names){
   const source=await text(`content/help/${name}.md`),topic=browserHelpPortTopic(source,helpFile(),name);
   assert.ok(source.startsWith('# ')&&topic.title!==name,name);

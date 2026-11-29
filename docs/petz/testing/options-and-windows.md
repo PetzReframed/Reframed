@@ -109,6 +109,17 @@ it stopped with "Native pet update requires getMyAdoptedPetIndex."
 `tests/petz/test_native_happy_pet_certificate.py` pins the original bytes, and
 `tests/petz/native-pet-update.test.mjs` checks the index default (1, 0 and -1).
 
+**Don't show the Happy Pet Certificate (port addition, General Options' Gameplay group).**
+`tests/petz/native-happy-pet-certificate.test.mjs` runs `40a750` and the 0x865 arm with the box ticked: no AdoptFonts,
+no cursor event 0x12, Shell +550 and DlgGlobals +34 untouched and no task queued. Unticked again, the certificate is
+as before. `tests/petz/native-happy-pet-certificate-original.test.mjs` builds the same Calico female cat with
+`certificate: false` and makes the saved-pet world twice, the box unticked and ticked before her first update, then
+hands her posted notice to the 0x865 arm. Both runs set +5bc80, post the same notice and have the same live actors
+(pointer tokens masked) when it arrives, and `40a750` draws no random number. Unticked, dialog 235 opens for her index
+after `birthmusic.wav` is asked for. Ticked, no dialog opens, no sound name is looked up and no sound buffer is
+touched. `tests/petz/browser-gameplay-options.test.mjs` covers the box itself. No run of these tests is recorded yet,
+and the browser check above runs with the box unticked.
+
 ## Modal loops and the world timer
 
 `tests/petz/browser-native-modal-timer.test.mjs` uses the real message platform,
@@ -145,10 +156,11 @@ The check runs these steps:
    travels to the Family Room through Go To.
 2. **Open the dialog.** It clicks Options and General Options... in the
    original menu bar and requires dialog 128. Every check box must match its
-   ShlGlobals byte, and the wallpaper scroll bar, label and group must be
-   hidden. Startup in Desktop Mode must be disabled (Desktop mode is not
-   available in the browser port). The logo preview frame (0x405) must not be
-   shown (port layout). OK must not be shown while Cancel and Help are, and the
+   ShlGlobals byte, and the Playpen Wallpaper group must be shown with its
+   preview (0x405), scroll bar and name, its 61 rows and "Logo" chosen (port
+   addition, [Playpen checks](rooms-playpen.md)). Startup in Desktop Mode must
+   be disabled (Desktop mode is not available in the browser port). OK must
+   not be shown while Cancel and Help are, and the
    keyboard must start on Cancel (the window has no OK button: its options apply
    as they are changed). The world must keep updating while the dialog is open.
 3. **Change the options.** The Sound Effects check boxes must be hidden (port

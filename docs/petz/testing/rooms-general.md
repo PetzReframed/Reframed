@@ -64,8 +64,10 @@ panel: order, states, submenu, `WM_INITMENUPOPUP`, the closing
 With all sixteen installed scenes in the catalog the shell height is 768, so 13 rows fit, split 6 home and 7
 travel, and the 7 home and 6 travel scenes fit exactly with no overflow. The rows read Adoption Center; Back Yard,
 Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon (11101 to 11107); Arabia 11502, AsianTemple
-11503, Circus 11506, Snow Scene 11512, South Seas 11513, Wild West 11514; then Editor, Custom Scenes, Desktop,
-www.petz.com, Petz Publisher, Exit.
+11503, Circus 11506, Snow Scene 11512, South Seas 11513, Wild West 11514; then Editor, Custom Scenes, Playpen
+(11018, the port's row from Petz 4), Desktop, www.petz.com, Petz Publisher, Exit. The page shows them without
+Desktop, so the check expects the Playpen row between Custom Scenes and www.petz.com. The room itself is checked by
+[the Playpen checks](rooms-playpen.md).
 
 The check also requires the two original separators between the travel group
 and Editor to be drawn as one line (no empty group between separators);

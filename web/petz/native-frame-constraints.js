@@ -11,6 +11,7 @@ import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { castNativeStartupArea } from './native-pet-startup-world-references.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { NATIVE_SPECIAL_AREA_TABLES } from './native-special-area-construction.js';
+import { isNativePlaypenAreaTable } from './native-playpen-area-tables.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
 import { createNativePettingContact } from './native-petting-contact.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
@@ -45,7 +46,7 @@ export function createNativeFrameConstraints(world) {
  function sceneVirtual(receiver,table,slot,...args){
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||
      table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.fullscreen||
-     table===NATIVE_SPECIAL_AREA_TABLES.transitory){if(slot===0xbc)return 0;if(slot===0x10c)return;}
+     table===NATIVE_SPECIAL_AREA_TABLES.transitory||isNativePlaypenAreaTable(table)){if(slot===0xbc)return 0;if(slot===0x10c)return;}
   if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))){const api=createNativeDownloadAreaFootstep(world),p=args[0],point={get field0(){return p.x;},get field4(){return p.y;}};if(slot===0x10c)return api.play(receiver,point,...args.slice(1));if(slot===0xbc)return api.invoke(receiver,table,slot,point);}
   // Editor.env +bc imports DownloadArea::GetHorizonAt 4afd20; its +10c is Area_Editor::PlayFootstep 1000ee80.
   if(slot===0x10c&&isNativeEditorAreaTable(table)){const p=args[0];return createNativeEditorObjects(world).playFootstep(receiver,{get field0(){return p.x;},get field4(){return p.y;}},...args.slice(1));}

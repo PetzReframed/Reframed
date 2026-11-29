@@ -9,6 +9,7 @@ import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-s
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import { NATIVE_AREA_TABLES } from "./native-area-construction.js";
 import { NATIVE_SPECIAL_AREA_TABLES } from "./native-special-area-construction.js";
+import { isNativePlaypenAreaTable } from "./native-playpen-area-tables.js";
 import { isNativeFamilyRoomAreaTable } from "./native-family-room-construction.js";
 import { isNativeAdoptionAreaTable, NATIVE_DOWNLOAD_AREA_TABLES } from "./native-download-area-construction.js";
 import {
@@ -249,7 +250,7 @@ export function createNativePetLnzLibraries(actor, world) {
           fallback = pointer(area.fieldaec); // DownloadArea+a8 -> 4afe80: MOV EAX,[ECX+aec]; RET.
         } else if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib ||
                    table === NATIVE_SPECIAL_AREA_TABLES.screenSaver || table === NATIVE_SPECIAL_AREA_TABLES.fullscreen ||
-                   table === NATIVE_SPECIAL_AREA_TABLES.transitory) {
+                   table === NATIVE_SPECIAL_AREA_TABLES.transitory || isNativePlaypenAreaTable(table)) {
           fallback = null; // Area+a8 -> 494610: XOR EAX,EAX; RET.
         } else {
           fail("getPetLnzFallbackLibrary");

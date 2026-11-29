@@ -30,7 +30,9 @@ test('one active option is written as the active Shell save writes it, and only 
  for(const [name,offset] of [['Cover Mouse Hole',0x3ef],['Want Banner Help',0x3f1],['Want Door Locked',0x3f2],['Start in Fullscreen',0x3f3],['Play Sound Effects',0x3ec]]){
   f.api.saveShellOption(f.shell,offset);assert.deepEqual(f.events.splice(0),[whole.find(event=>event[0]===name)],name);
  }
- assert.throws(()=>f.api.saveShellOption(f.shell,0x3f4),/an active option at Shell \+3f4/);
+ // The Playpen Wallpaper string at +3f4, which General Options' wallpaper scroll bar changes, is one of them too.
+ f.api.saveShellOption(f.shell,0x3f4);assert.deepEqual(f.events.splice(0),[whole.find(event=>event[0]==='Playpen Wallpaper')],'Playpen Wallpaper');
+ assert.throws(()=>f.api.saveShellOption(f.shell,0x3f5),/an active option at Shell \+3f5/);
  f.shell.flag2c=0;f.api.saveShellOption(f.shell,0x3ef);assert.deepEqual(f.events,[],'a Shell that is not running: saveShell writes no active option either');
  f.shell.flag2c=1;f.shell.field30=0;f.api.saveShellOption(f.shell,0x3ef);assert.deepEqual(f.events,[],'nor does it in the demo build');
 });

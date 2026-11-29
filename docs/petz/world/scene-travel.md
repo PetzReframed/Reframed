@@ -87,14 +87,17 @@ button 3).
    sets, holds the world update until `WinMenu::DoHandleEvents`
    (`406920`, `native-winmenu-events.js`, its `WM_MENUSELECT` arm) clears it on
    the closing notification. The browser therefore returns at once and lets the
-   timer run, which has the same effect. The rows are owner-drawn in the
-   original (area icon and label); the browser shows the labels.
+   timer run, which has the same effect. The rows are owner-drawn
+   (`DoWMDrawItemGotoMenu` `407540`: the area icon, the label and the raised
+   box of the highlighted row), and `browser-native-popup-look.js` draws them
+   the same way, icons included.
 4. **Command (`4046b0`, `native-application-menu-command.js`).** Home and
    travel scene rows (`0x2b5c..13999`) go to `SetAreaByMenuText` (`409900`):
    it reads the row's string through `GetMenuItemInfoA` by command, prefers a
    loaded scene named `<name>Trn`, and queues the scene with `4ceb10`. The
    fixed rows go straight to `4ceb10`: Adoption Center (11000), Editor
-   (`0x2afb`) and Desktop (`0x2b0b`, "Fullscreen"); Exit (`0x2b0d`) shares the
+   (`0x2afb`), the port's Playpen (`0x2b0a`, [The Playpen](playpen.md#go-to))
+   and Desktop (`0x2b0b`, "Fullscreen"); Exit (`0x2b0d`) shares the
    `WM_CLOSE` arm with File > Exit. Command ids without an arm return 0. Desktop queues the registered Fullscreen Area. Its retail vtable at `5b7b10` selects shell mode 3 (`4cd1e0`) and runs the base Area entry from `4b2250`. The Windows build uses a color-keyed fullscreen window. macOS and Linux use a transparent native webview and map the same stage color to alpha. Both paths expose the live desktop beneath native pets and the Carrying Case. Go To another scene to restore the game window. Visual composition and input need a packaged check on each OS, including the target Linux compositor.
 5. **Scene change.** The queued scene becomes current at the next timer
    (`transitionOrPauseTask`): the old scene's exit (`+74`) and the new one's
@@ -125,7 +128,8 @@ With the current bundle `408db0` builds the rows Adoption Center, Back Yard,
 Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon,
 separator, Arabia, Asian Temple, Circus, Snow Scene, South Seas, Wild West,
 separator, separator (two in a row, as built), Editor, Custom Scenes,
-separator, Desktop, separator, www.petz.com, Petz Publisher, separator,
+separator, Playpen (the port's row from Petz 4), Desktop, separator,
+www.petz.com, Petz Publisher, separator,
 Exit. The browser shows the Fantasy Castle and the Haunted Mansion in the
 second group (see step 3; observed by `tests/petz/check_browser_native_goto.py`
 in both runtimes).
@@ -299,7 +303,6 @@ Remaining on this path:
   [room contents](room-contents.md). No shipped
   `.env` has a `<name>Trn` variant, so the `Trn` preference of `409900` never
   applies to the installed scenes.
-- Area icons in the menu rows (`DoWMDrawItemGotoMenu` `407540`) are not drawn.
 
 Evidence: `tests/petz/test_native_oberon_pick_area.py` pins the four bodies, the
 caller points, the string table, the `4046b0` jump-table targets and the
@@ -307,6 +310,7 @@ caller points, the string table, the `4046b0` jump-table targets and the
 runs the original menu 122 through `408db0` and checks row states, the queued
 command, the `Trn` lookup, the command arms and `WM_MENUSELECT`.
 `tests/petz/browser-native-popup-platform.test.mjs` covers the TrackPopupMenu panel.
+`tests/petz/browser-native-popup-look.test.mjs` covers the drawing of the rows, icons included.
 `tests/petz/check_browser_native_goto.py` drives the production page (see
 [testing](../testing/rooms-general.md#scene-travel-go-to)).
 `tests/petz/test_native_pet_area_exit.py` pins ResetPet's `+3a0(-1, 0x29a)` call

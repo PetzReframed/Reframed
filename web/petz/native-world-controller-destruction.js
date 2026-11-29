@@ -1,6 +1,8 @@
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {invokeNativeDesktopArea} from './native-desktop-area.js';
 import {invokeNativeScreenSaverArea} from './native-screen-saver-area.js';
+import {invokeNativePlaypenArea} from './native-playpen-area.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {createNativeEditorAreaLifecycle} from './native-editor-area-lifecycle.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
@@ -41,6 +43,7 @@ export function createNativeWorldControllerDestruction(world){
    if(world.invokeNativeControllerAreaVirtual!==undefined)call('invokeNativeControllerAreaVirtual',active,table,0x74);
    else if(table?.address===0x5b7b10&&world.desktopSceneAvailable)invokeNativeDesktopArea(world,active,0x74);
    else if(table?.address===0x5b5d84)invokeNativeScreenSaverArea(world,active,0x74);
+   else if(isNativePlaypenAreaTable(table))invokeNativePlaypenArea(world,active,0x74);
    else if(isNativeEditorAreaTable(table))createNativeEditorAreaLifecycle(world).invoke(active,table,0x74);
    else if(isNativeSceneAreaTable(table))createNativeSceneAreaVirtuals(world).invoke(active,table,0x74);
    else if(isNativeNurseryAreaTable(table))createNativeNurseryLifecycle(world).invoke(active,table,0x74);

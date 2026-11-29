@@ -22,10 +22,10 @@ export function createNativeApplicationSettingsSave(world){
  function saveOptions(p){for(const[name,offset,size]of options)field(p,name,offset,size);}
  // Port addition: the one write saveShell makes for the active option at Shell +offset, under saveShell's own condition
  // (a live retail Shell, +2c set). General Options makes it when one of its boxes changes (native-general-options.js),
- // as its OK step would through saveShell.
+ // as its OK step would through saveShell. The string at +3f4 is "Playpen Wallpaper", which its wallpaper scroll bar changes.
  function saveShellOption(p,offset){
-  const entry=active.find(([,at])=>at===offset);if(!entry)fail(`an active option at Shell +${offset.toString(16)}`);
-  const live=shell();if(!nil(live)&&!nil(live.field30)&&live.flag2c)field(p,...entry);
+  const entry=active.find(([,at])=>at===offset);if(!entry&&offset!==0x3f4)fail(`an active option at Shell +${offset.toString(16)}`);
+  const live=shell();if(!nil(live)&&!nil(live.field30)&&live.flag2c){if(entry)field(p,...entry);else string(p,'Playpen Wallpaper',0x3f4);}
  }
  function saveScreensaver(p){field(p,'SSV Num Adopted',0x14,4);field(p,'SSV Showcase Msg',0x11,1);}
  function saveShell(p){

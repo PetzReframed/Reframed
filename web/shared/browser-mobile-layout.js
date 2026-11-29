@@ -70,6 +70,9 @@ function generalOptions(dialog,width,height,menuRow,scale,style,scroll){
  if(!extension&&!nativeGeneral)return false;
  const client=extension?.parentElement??nativeCheck.parentElement,visible=node=>node.style.display!=='none'&&node.style.visibility!=='hidden';
  const rect=node=>({node,x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0,w:parseFloat(node.style.width)||0,h:parseFloat(node.style.height)||0});
+ // The Playpen wallpaper's preview is painted on the client's canvas at its own place, which a phone does not show:
+ // the group keeps its scroll bar and the wallpaper's name.
+ const preview=[...client.children].find(n=>n.dataset?.nativeControlId==='1029');if(preview)style(preview,{display:'none'});
  const nodes=[...client.children,...(extension?.children??[])].filter(visible),groups=nodes.filter(n=>n.classList.contains('nd-group')).map(rect),buttons=nodes.filter(n=>['1','2','9'].includes(n.dataset.nativeControlId));
  const rows=nodes.filter(n=>!n.classList.contains('nd-group')&&!buttons.includes(n)&&(n.dataset.nativeControlId||n.tagName==='LABEL'||n.dataset.optionsRow==='true')).map(rect);
  groups.sort((a,b)=>a.x-b.x||a.y-b.y);

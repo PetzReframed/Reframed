@@ -27,6 +27,7 @@ import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js
 import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
+import {NATIVE_PLAYPEN_AREA_TABLES} from '../../web/petz/native-playpen-area-tables.js';
 import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
 import {createNativeCoal} from '../../web/petz/native-coal.js';
 import {createNativeCarrotSeed} from '../../web/petz/native-carrot-seed.js';
@@ -287,6 +288,17 @@ test('canonical registered ScreenSaver and Transitory Areas save through inherit
  }
  assert.deepEqual(f.api.capture(),{captured:true,areas:3,actors:4});
  const before=[...f.stored],last=f.manager.field34.at(-1).fieldc,clone={...last.field0};Object.defineProperty(last,'field0',{get:()=>clone});assert.throws(()=>f.api.capture(),/unknown Host RTTI/);assert.deepEqual([...f.stored],before);
+});
+
+// The Playpen (port addition, docs petz/world/playpen.md) is a base Area: the checkpoint saves its Host as any room's.
+test('the registered Playpen is saved through the base Area Host, under its own name',()=>{
+ const f=fixture(),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xaf4),'area');
+ area.field0=NATIVE_PLAYPEN_AREA_TABLES.root;area.flag8=1;area.flag109=0;area.field9.set(ansi('Playpen'));area.field110=null;area.field114=0;f.manager.field34.push({fieldc:area});f.manager.field38++;
+ f.write("Host Playpen's ListSize",Uint8Array.of(7,0,0,0));
+ assert.deepEqual(f.api.capture(),{captured:true,areas:2,actors:4});
+ assert.equal(f.read("Host Playpen's ListSize",4),null,'an empty room: Host::Save removes the stale list');
+ assert.equal(new DataView(f.read("Host Family Room's ListSize",4).buffer).getInt32(0,true),3,'the other rooms are saved as before');
+ assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
 test('refresh during a held-object interval sees the previous complete room and Case generation',()=>{

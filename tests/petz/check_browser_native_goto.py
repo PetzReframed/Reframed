@@ -121,9 +121,10 @@ def published_scenes():
 
 
 def expected_goto_rows(scenes, height):
-    """The presented rows: [Adoption Center] + home group + travel group + the fixed rows."""
+    """The presented rows: [Adoption Center] + home group + travel group + the fixed rows, with the port's Playpen
+    (Petz 4's row 11018) above the Desktop row the browser leaves out."""
     homes, travels = expected_goto_groups(scenes, height)
-    return [[goto_row(n), i] for n, i in homes + travels] + [['Editor', '11003'], ['Custom Scenes', None], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
+    return [[goto_row(n), i] for n, i in homes + travels] + [['Editor', '11003'], ['Custom Scenes', None], ['Playpen', '11018'], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
 
 
 def expected_goto_groups(scenes, height):

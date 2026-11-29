@@ -67,7 +67,6 @@ export const browserVoiceFeedbackHidden=policy=>[BROWSER_VOICE_FEEDBACK_CONTROL,
 const FPS_CONTROL='menu.options.frame_rate',rateCommand=n=>'command.'+(61000+n);
 // Coordinates are dialog units; native IDs and control procedures stay intact (generalOptionsPlan below).
 export const BROWSER_GENERAL_OPTIONS_RAISED=Object.freeze([0x527,0x40b,0x528,0x4f8,0x4f9,0x4fa,0x4fb]);
-export const BROWSER_GENERAL_OPTIONS_LOGO=0x405;
 export const BROWSER_GENERAL_OPTIONS_SOUND=Object.freeze([0x3f8,0x401,0x403]);
 // Auto Save Photos and Include Background In Photos: the Petz Photo dialog owns them.
 export const BROWSER_GENERAL_OPTIONS_CAMERA=Object.freeze([0x3fa,0x402]);
@@ -149,6 +148,46 @@ export const BROWSER_SKIP_INTRO_KEY='petz-port.skip-intro';
 export const createBrowserSkipIntroSetting=options=>booleanSetting(BROWSER_SKIP_INTRO_KEY,options);
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
+// General Options > Gameplay (port addition): the group's toggles, one entry each, so that a toggle is added here and
+// nowhere else. key names it (its setting below and its flag in world.nativeGameplay), label and help are its texts in
+// ui-en.json (help is its row's tooltip), storage its petz-port.* key (Back Up carries it, Reset rooms and settings
+// removes it), control its deployment key (PETZ_UI_HIDDEN / PETZ_UI_DISABLED), config the runtime-configuration field
+// of its deployment default, fallback the default without one, and applies whether the game reads it at once ('now')
+// or when it starts ('start').
+// - hideCertificate, "Don't show the Happy Pet Certificate" (PETZ_HIDE_HAPPY_PET_CERTIFICATE): a pet earns the
+//   certificate exactly as before, but its window (dialog 235) and its music do not come (native-happy-pet-certificate.js,
+//   docs petz/pets/adoption.md).
+export const BROWSER_GAMEPLAY_TOGGLES=Object.freeze([
+ Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:false,applies:'now'}),
+]);
+// The toggles' settings, by key. The page's keep the player's choices in storage, with the deployment default
+// (uiConfiguration[config]) while none is stored. The game's worker gets the page's values (initial) and tells the page
+// each change made there (onChange), and the page stores it.
+export function createBrowserGameplaySettings({storage=null,uiConfiguration={},initial=null,onChange=null}={}){
+ const settings={};
+ for(const toggle of BROWSER_GAMEPLAY_TOGGLES){
+  const fallback=typeof uiConfiguration?.[toggle.config]==='boolean'?uiConfiguration[toggle.config]:toggle.fallback;
+  const setting=booleanSetting(toggle.storage,{storage:initial?{getItem:()=>String(initial[toggle.key]===true),setItem(){}}:storage,fallback});
+  if(onChange)setting.subscribe(value=>onChange(toggle.key,value));
+  settings[toggle.key]=setting;
+ }
+ return Object.freeze(settings);
+}
+export const browserGameplayValues=gameplay=>Object.fromEntries(BROWSER_GAMEPLAY_TOGGLES.map(toggle=>[toggle.key,gameplay?.[toggle.key]?.enabled===true]));
+// What the game reads (world.nativeGameplay): a toggle that applies at once is read live, one that applies at the next
+// start as it was when the game started.
+export function browserGameplayWorldFlags(gameplay){
+ const flags={};
+ for(const toggle of BROWSER_GAMEPLAY_TOGGLES){
+  const setting=gameplay?.[toggle.key];
+  if(toggle.applies==='now')Object.defineProperty(flags,toggle.key,{enumerable:true,get:()=>setting?.enabled===true});
+  else flags[toggle.key]=setting?.enabled===true;
+ }
+ return Object.freeze(flags);
+}
+// The Gameplay group's place: the third column under Playpen Wallpaper, 170 units wide. Its rows stand on the grid of
+// the other groups, as many a line as its width holds (154 wide and 24 apart, as Display's two: one here).
+const GAMEPLAY={x:356,y:122,width:170},GAMEPLAY_PER_LINE=Math.max(1,Math.floor((GAMEPLAY.width-16+24)/178));
 // The port's arrangement of dialog 128, in dialog units: one plan for the native controls (browserGeneralOptionsLayout:
 // by ID, and by title for the anonymous group boxes and the Warnings text) and for the port's own groups and rows (the
 // extension), so that the two always agree. It reads the deployment's keys only (shown): a row the deployment hides is
@@ -164,12 +203,16 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 //   autosave). With every row shown, both columns hold nine rows in six groups and end together.
 // - Room downloads spans both columns under them; Cancel and Help stand at the right under everything, with the hidden
 //   OK before them (the options apply as they are changed, above).
+// - A third column at the right holds the Playpen Wallpaper group from the top, at Petz 4's size (92 by 114) with its
+//   preview, scroll bar and name where Petz 4's dialog 128 places them in it (docs petz/world/playpen.md), and under it
+//   the Gameplay group (above), which makes the column 170 wide: the window is then 530 units wide, else 452.
 function generalOptionsPlan(policy,roomDownloads){
  const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
  const shown={fps:!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay:!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu:!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),
   feedback:!browserVoiceFeedbackHidden(policy),autosave:!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),interval:!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL),
   tags:!policy.hidden(BROWSER_NAME_TAGS_CONTROL),skipIntro:!policy.hidden(BROWSER_SKIP_INTRO_CONTROL),locale:!policy.hidden(BROWSER_LANGUAGE_CONTROL),
   reminders:!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),roomBox:Boolean(roomDownloads)&&!policy.hidden(roomBackgroundKey),roomButton:Boolean(roomDownloads)&&!policy.hidden(roomDownloadKey)};
+ for(const toggle of BROWSER_GAMEPLAY_TOGGLES)shown['gameplay.'+toggle.key]=!policy.hidden(toggle.control);
  const places=new Map(),put=(key,x,y,width,height)=>places.set(key,[x,y,width,height]),high=rows=>13*rows+13;
  let top=4;
  const display=['fps','overlay','gpu'].filter(key=>shown[key]);
@@ -199,23 +242,30 @@ function generalOptionsPlan(policy,roomDownloads){
   put('roomDownloads',4,bottom,348,60);put('roomBox',12,bottom+10,177,12);put('roomButton',194,bottom+8,150,17);put('roomBytes',12,bottom+28,332,13);put('roomStatus',12,bottom+42,332,14);
   bottom+=64;
  }
- put(1,130,bottom,70,15);put(2,206,bottom,70,15);put(9,282,bottom,70,15);
- return{shown,places,width:360,height:bottom+23};
+ put(0x52f,356,4,92,114);put(0x405,364,17,76,60);put(0x3fc,364,82,76,17);put(0x3fe,366,104,71,8);
+ const gameplay=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>shown['gameplay.'+toggle.key]),lines=Math.ceil(gameplay.length/GAMEPLAY_PER_LINE);
+ if(gameplay.length){
+  put('gameplay',GAMEPLAY.x,GAMEPLAY.y,GAMEPLAY.width,high(lines));
+  gameplay.forEach((toggle,i)=>put('gameplay.'+toggle.key,GAMEPLAY.x+8+178*(i%GAMEPLAY_PER_LINE),GAMEPLAY.y+10+13*Math.floor(i/GAMEPLAY_PER_LINE),154,12));
+  bottom=Math.max(bottom,GAMEPLAY.y+high(lines)+4);
+ }
+ const width=gameplay.length?GAMEPLAY.x+GAMEPLAY.width+4:452;
+ put(1,width-226,bottom,70,15);put(2,width-150,bottom,70,15);put(9,width-74,bottom,70,15);
+ return{shown,places,width,height:bottom+23};
 }
 export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={}}={}){
  const plan=generalOptionsPlan(createUiAvailability(uiConfiguration),roomDownloads);
  const hide=c=>({...c,style:(c.style&~0x10000000)>>>0}),move=(c,[x,y,width,height])=>({...c,x,y,width,height});
  return{...template,width:plan.width,height:plan.height,controls:template.controls.map(c=>{
-  if(c.id===BROWSER_GENERAL_OPTIONS_LOGO)return{...hide(c),y:plan.height};
   // No OK button: the options apply as they are changed. The control stays, hidden, for the IDOK that the caption's X,
   // Escape and Enter send: the original OK step, which keeps them.
   if(c.id===1)return move(hide(c),plan.places.get(1));
-  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||[0x3f9,0x3fc,0x3fe,0x52f].includes(c.id)||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);
+  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||c.id===0x3f9||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);
   const at=plan.places.get(c.id===0xffff?c.title:c.id);
   return at?move(c,at):c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   // The places come from the deployment's keys alone, as the native controls' do (generalOptionsPlan): a service not
@@ -226,7 +276,8 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
   const showLanguage=language&&shown.locale;
   const reminders=backupReminders&&shown.reminders,tags=nameTags&&shown.tags,intro=skipIntro&&shown.skipIntro;
   const roomBox=shown.roomBox,roomButton=shown.roomButton;
-  if(!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval)return null;
+  const toggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
+  if(!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -283,6 +334,17 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    if(select){const label=i18n.t('general.autosave.interval');select.className='nd-combo';select.setAttribute('aria-label',label);for(const seconds of BROWSER_PET_AUTOSAVE_INTERVALS){const option=doc.createElement('option');option.value=String(seconds);option.textContent=i18n.t(seconds<60?'general.autosave.seconds':'general.autosave.minutes',{count:seconds<60?seconds:seconds/60});select.appendChild(option);}select.addEventListener('change',()=>{const intervalSeconds=Number(select.value);if(petAutosave.snapshot().enabled&&policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL)&&BROWSER_PET_AUTOSAVE_INTERVALS.includes(intervalSeconds))petAutosave.update({intervalSeconds});update();});row(select,label,'autosave','interval');}
    update();snapshots.push(()=>petAutosave.update(opening));if(petAutosave.subscribe)unsubscribers.push(petAutosave.subscribe(update));
   }
+  // Gameplay (port addition): a check box a toggle of BROWSER_GAMEPLAY_TOGGLES, its help the row's tooltip. A change
+  // applies as it is made and Cancel puts back what the window opened with, as for the other rows.
+  if(toggles.length){
+   group('gameplay',i18n.t('general.gameplay.title'));
+   for(const toggle of toggles){
+    const service=gameplay[toggle.key],label=i18n.t(toggle.label),help=i18n.t(toggle.help),box=doc.createElement('input');
+    box.type='checkbox';box.setAttribute('aria-label',label);box.title=help;box.disabled=!policy.allowed(toggle.control);
+    const update=()=>{box.checked=service.enabled;};update();box.addEventListener('change',()=>{if(policy.allowed(toggle.control))service.set(box.checked);update();});
+    observe(service,service.enabled,update);row(box,label,'gameplay','gameplay.'+toggle.key).title=help;
+   }
+  }
   let finished=false,commitRoomPreference=null;
   if(roomBox||roomButton){
    group('roomDownloads',i18n.t('general.roomDownloads.title'));
@@ -323,6 +385,13 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    update();unsubscribers.push(roomDownloads.subscribe(update));
   }
   node.focusable=()=>controls.filter(c=>!c.disabled);
+  // The wallpaper scroll bar is named by its group ("Playpen Wallpaper") and tells the wallpaper's name (0x3fe) as its value.
+  node.mount=({control})=>{
+   const bar=control(0x3fc),group=control(0x52f),name=control(0x3fe);if(!bar)return;
+   if(group){group.id||='port-general-options-wallpaper';bar.setAttribute('aria-labelledby',group.id);}
+   if(!name)return;const tell=()=>bar.setAttribute('aria-valuetext',name.textContent);tell();
+   const Watch=doc.defaultView?.MutationObserver;if(typeof Watch==='function'){const watch=new Watch(tell);watch.observe(name,{childList:true,characterData:true,subtree:true});unsubscribers.push(()=>watch.disconnect());}
+  };
   node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error){for(const restore of snapshots)restore();}else commitRoomPreference?.();};
   return node;
  };
