@@ -127,8 +127,9 @@ or disables the icon by its own key (`menu.save_now`) gets File > Save Petz back
 The page's own File menu before Run and after File > Exit omits Save Petz
 and Local Files. Picture Gallery, Backup and Restore remain available.
 
-**Backup now.** One press of the download icon makes the backup of **File >
-Backup...** with the same code, and so the same ZIP, file name
+**Backup now.** One press of the download icon makes the Reframed backup of **File >
+Backup...**, whatever that window's **Make files for:** is set to
+([the choice](file-storage.md#make-files-for-the-game-a-download-is-made-for)), with the same code, and so the same ZIP, file name
 (`petz-player-backup-<timestamp>.zip`), contents and messages (see [Backing up
 and restoring](../../interface/backup-and-restore.md#backing-up-and-restoring)), and downloads it at
 once. Backup... asks nothing either: it offers no choice of contents and no

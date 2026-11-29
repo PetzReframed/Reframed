@@ -8,7 +8,11 @@ looked at belongs to one update. At each size:
 - up: the bar is shown from the page's first picture, the stage's box starts below it, and every pixel of the gear's
   shape (web/oddballz/shelf-gear.js) in the button's rectangle has its colour in the game's palette: the checker of
   indices 202 and 192;
-- pressed (the mouse button or the finger down for one update): those pixels are index 185, the pressed gear;
+- pressed: the mouse comes over the gear for an update and its button goes down. A finger takes no hover: it comes to
+  a playpen that has had an update, as a player's does (the press that the first update samples is the Shelf's own,
+  whose handle that update sets: web/oddballz/world.js). It rests on the gear at the first start and taps it at the
+  next start, as the Info tap of check_browser_oddballz_playpen.py does. At the update that takes the press those
+  pixels are index 185, the pressed gear;
 - released: the bar shows nothing, the stage's box starts where the bar did and the stage is the bar's 22 rows taller,
   the Shelf has not moved, and the browser keeps oddballz.petz-port.menu-bar-visible as "false";
 - the next start (a new browser context with the storage the first one kept) has no bar from its first picture and
@@ -94,23 +98,27 @@ def scenario(browser, origin, folder, name, colours, out):
     def shot(page, moment):
         if out: page.screenshot(path=str(out / f'gear-{name}-{moment}.png'))
 
-    def press(page, look, moment):
+    def press(page, look, moment, tap=False):
         """The gear pressed for one update, then released: answers the pressed gear's pixel count once the update
-        that takes the release has shown or hidden the bar (a finger's end reaches the page on the browser's time)."""
+        that takes the release has shown or hidden the bar. The mouse comes over the gear for an update first. A finger
+        comes after an update too, since the press that a playpen's first update samples is the Shelf's own; it rests
+        on the gear for the update that takes its press or, with tap, touches and lifts before that update (a finger's
+        start and end reach the page on the browser's time)."""
         sx, sy = map(int, look['shelf'].split(','))
         x, y = playpen_client_point(look, sx + middle[0], sy + middle[1])
-        session = page.context.new_cdp_session(page) if touch else None
-        if session is None:
-            page.mouse.move(x, y); one_update(page)
-            page.mouse.down()
+        session = page.context.new_cdp_session(page) if touch and not tap else None
+        if not touch: page.mouse.move(x, y)
+        one_update(page)
+        if not touch: page.mouse.down()
         else:
-            send_touch(session, 'touchStart', x, y)
+            if session is None: page.touchscreen.tap(x, y)
+            else: send_touch(session, 'touchStart', x, y)
             assert touch_arrived(page, look, {'x': x, 'y': y}), (name, 'the finger did not reach the page', page.evaluate(DATA))
         one_update(page)
         count = gear(page, 'pressed'); shot(page, moment)
         was = page.evaluate(BAR_STATE, KEY)['hidden']
-        if session is None: page.mouse.up()
-        else: send_touch(session, 'touchEnd', x, y)
+        if not touch: page.mouse.up()
+        elif session is not None: send_touch(session, 'touchEnd', x, y)
         for _ in range(10):
             one_update(page)
             if page.evaluate(BAR_STATE, KEY)['hidden'] != was: return count
@@ -152,7 +160,7 @@ def scenario(browser, origin, folder, name, colours, out):
         sx, sy = map(int, first['shelf'].split(','))
         assert again['shelf'] == f'{sx},{sy + BAR}', ('the Shelf of the next start is placed for the taller stage', name, first['shelf'], again['shelf'])
         gear(page, 'up'); shot(page, 'restarted')
-        press(page, again, 'pressed-again')
+        press(page, again, 'pressed-again', tap=True)
         shown = settled(page, first['size'][1]); back = page.evaluate(BAR_STATE, KEY)
         assert (back['hidden'], back['display'], back['bottom'] - back['top'], back['boxTop'], back['kept']) == (False, 'flex', BAR, back['bottom'], 'true'), (name, back)
         assert shown['size'] == first['size'], (name, first, shown)

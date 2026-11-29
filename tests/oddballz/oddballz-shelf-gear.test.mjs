@@ -3,8 +3,9 @@
 // command 5 and clicks, and 11b0:286e answers command 5 with the Starter Kit's confirmation and maker (11b0:4717,
 // 11b0:3e13). On the page the button shows Petz 5's gear in the Shelf's own picture (web/oddballz/shelf-gear.js) and
 // command 5 shows or hides the menu bar with Petz 5's switch (shared/browser-menu-bar-gear.js, app.js
-// bindOddballzMenuBarCommand), kept in Oddballz's preferences. The Shelf, the world and the page are stand-ins; the
-// gear on the served page is checked in a browser by tests/oddballz/check_browser_oddballz_shelf_gear.py.
+// bindOddballzMenuBarCommand), kept in Oddballz's preferences. The Shelf, the world and the page are stand-ins, but for
+// the finger's test, which runs the world's own update and the page's own touch input; the gear on the served page is
+// checked in a browser by tests/oddballz/check_browser_oddballz_shelf_gear.py.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,8 +16,10 @@ import {ODDBALLZ_SHELF_BUTTONS,pointOddballzShelfButtons} from '../../web/oddbal
 import {requestOddballzShelfPopup} from '../../web/oddballz/shelf-popup.js';
 import {drawOddballzShelf,createOddballzSurface} from '../../web/oddballz/playpen.js';
 import {createOddballzCursor} from '../../web/oddballz/cursor.js';
-import {createOddballzShell} from '../../web/oddballz/input.js';
-import {ODDBALLZ_MENU,bindOddballzMenubar,bindOddballzMenuBarCommand,oddballzMenuBarOf,oddballzMenuOpen} from '../../web/oddballz/app.js';
+import {createOddballzPointer,createOddballzShell} from '../../web/oddballz/input.js';
+import {createOddballzFilmstripPlayer} from '../../web/oddballz/egg.js';
+import {createOddballzWorld,updateOddballzWorld} from '../../web/oddballz/world.js';
+import {ODDBALLZ_MENU,bindOddballzMenubar,bindOddballzMenuBarCommand,bindOddballzPlaypenPointer,oddballzMenuBarOf,oddballzMenuOpen} from '../../web/oddballz/app.js';
 import {oddballzSettingsKey,oddballzSettingsBackupStore,resetOddballzStorage} from '../../web/oddballz/storage.js';
 import {BROWSER_GEAR_GLYPH,BROWSER_MENU_BAR_VISIBLE_KEY} from '../../web/shared/browser-menu-bar-gear.js';
 import {createBackupSettingsStore} from '../../web/shared/browser-backup-core.js';
@@ -195,6 +198,66 @@ test('a press of the gear: the original\'s frames, event 12, command 5 and its c
  w.step(true);w.away();w.step(true);w.step(false);
  assert.deepEqual([w.frame(),shell.field4,shelf.pressedButton,w.events.length],[0,0,null,2]);
  assert.deepEqual([t('oddballz.shelf.hideMenuBar'),t('oddballz.shelf.showMenuBar')],['Hide Menu Bar','Show Menu Bar']);
+});
+
+// A finger on a phone's playpen, through the world's own update and the page's own touch input. The stage is a phone's
+// upright below the bar (390 by 822), where 1150:07a1 puts the Shelf at (32, 505). The world is made from a stand-in
+// strip with SHLF's rectangles of ShlfA and button 3 (an 8 by 8 frame for every other name it reads) and is given what
+// the retail Shelf's input reads: its player on ShlfA, its frame offsets and the button rectangles its draw publishes
+// (button 3's; the others empty). The bar's switch is a stand-in bound by bindOddballzMenuBarCommand. A finger is a
+// pointer event of type "touch" on a stand-in canvas as large as the stage, which bindOddballzPlaypenPointer turns into
+// the playpen's pointer as it does on the page.
+function phonePlaypen(){
+ const frame=(index,name,left,top,right,bottom,flags)=>({index,name,left,top,right,bottom,width:right-left,height:bottom-top,flags});
+ const frames=[frame(0,'ShlfA',29,24,367,301,6),frame(1,'Shlf_Button3A',274,56,311,89,2),frame(2,'',274,56,311,89,4)];
+ const strip={frames,named:name=>frames.find(f=>f.name===name)??frame(3,name,0,0,8,8,6)};
+ const world=createOddballzWorld({shelf:strip,eggs:[],creatures:new Map()},{width:390,height:822},{next:()=>100});
+ const {x,y}=world.place,none={left:0,top:0,right:0,bottom:0},buttons=ODDBALLZ_SHELF_BUTTONS.map(()=>({...none}));
+ buttons[3]={left:x+245,top:y+32,right:x+282,bottom:y+65};
+ Object.assign(world.shelf,{player:createOddballzFilmstripPlayer(strip),buttonFrameOffsets:new Int16Array(13),
+  contents:{buttons,toyBounds:{...none},crateBounds:{...none}}});
+ const bar={visible:true,toggle(){this.visible=!this.visible;}},dispatch=bindOddballzMenuBarCommand(world,bar,t);
+ const playpen={world,pointer:createOddballzPointer()};
+ const canvas=Object.assign(new EventTarget(),{dataset:{},getBoundingClientRect:()=>({left:0,top:0,width:390,height:822})});
+ bindOddballzPlaypenPointer({canvas,win:new EventTarget(),playpen});
+ // A finger's event in the middle of the gear, at a time of the page's clock (ms).
+ const finger=(type,timeStamp)=>{
+  const event=Object.assign(new Event(type,{cancelable:true}),{pointerType:'touch',pointerId:1,clientX:x+263,clientY:y+48});
+  Object.defineProperty(event,'timeStamp',{value:timeStamp});canvas.dispatchEvent(event);
+ };
+ // One update, then the page's answer to the command it left, as the page runs them.
+ const update=()=>{updateOddballzWorld(world,playpen.pointer);dispatch();};
+ const {shelf}=world,state=()=>({held:world.held,shelf:shelf.held,button:shelf.pressedButton??null,frame:shelf.buttonFrameOffsets[3],bar:bar.visible});
+ return{world,finger,update,state};
+}
+
+test('a finger on the gear: the playpen\'s first update gives its press to the Shelf, as the original\'s first tick does; after it a finger held on the gear keeps it down and its lift hides the bar, and a tap shows it again',()=>{
+ // 1130:0000 leaves the Shelf's handle (+7e4b, the top 30 rows the hand takes it by) empty and 1150:1cf4 sets it at the
+ // end of each update (world.js), after the pointer handling. The press that the first update samples is tested against
+ // the whole Shelf (1130:0ed6: pointOddballzPhysicalToy in grub-jar.js, which pointOddballzShelf runs before the
+ // buttons): the Shelf is taken, and the buttons, which see the held word, do nothing.
+ let p=phonePlaypen();
+ p.finger('pointerdown',1000);p.update();
+ assert.deepEqual(p.state(),{held:1,shelf:1,button:null,frame:0,bar:true},'the Shelf in the hand, the gear up');
+ p.finger('pointerup',1040);p.update();
+ assert.deepEqual(p.state(),{held:0,shelf:0,button:null,frame:0,bar:true},'let go: no command');
+ // A finger on a playpen that has had an update, as a player's is: the gear goes down at the update that samples it
+ // and stays down while the finger rests, as every Shelf button does (1150:0e3c); the lift leaves command 5 and the page
+ // hides the bar. The Shelf stays where it is.
+ p=phonePlaypen();p.update();
+ assert.deepEqual({...p.world.shelf.clampRect},{left:32,top:505,right:370,bottom:535},'the handle, set by the update');
+ p.finger('pointerdown',2000);p.update();
+ assert.deepEqual(p.state(),{held:0,shelf:0,button:3,frame:1,bar:true},'the finger down: the pressed gear');
+ p.update();p.update();
+ assert.deepEqual(p.state(),{held:0,shelf:0,button:3,frame:1,bar:true},'still down while the finger rests');
+ p.finger('pointerup',2100);p.update();
+ assert.deepEqual(p.state(),{held:0,shelf:0,button:null,frame:0,bar:false},'lifted on the gear: the bar hidden');
+ // A tap (down and up before the next update) is pressed at that update and let go at the one after.
+ p.finger('pointerdown',3000);p.finger('pointerup',3030);p.update();
+ assert.deepEqual(p.state(),{held:0,shelf:0,button:3,frame:1,bar:false},'the tap\'s press');
+ p.update();
+ assert.deepEqual(p.state(),{held:0,shelf:0,button:null,frame:0,bar:true},'its release: the bar shown again');
+ assert.deepEqual(p.world.place,{x:32,y:505});
 });
 
 test('the Starter Kit is never made: without a bar the button stays as it was, and command 5 is the bar\'s alone',()=>{

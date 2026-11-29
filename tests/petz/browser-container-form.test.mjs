@@ -177,7 +177,7 @@ test('Local Files keeps a breed file as its form where that is smaller by the ma
  const read=await store.read(KEY);assert.deepEqual(read.bytes,file);assert.equal(read.id,id);assert.equal(read.blob,null);
  const backup=await store.backupEntry(KEY);assert.deepEqual(new Uint8Array(await backup.blob.arrayBuffer()),file);assert.equal(backup.size,file.length);
  assert.deepEqual((await store.list()).map(entry=>[entry.name,entry.size,entry.id]),[['Hexcat.cat',file.length,id]]);
- assert.deepEqual(await store.breedInventory(),[{fileName:'Hexcat.cat',id:21001,listedName:'Hexcat'}]);
+ assert.deepEqual(await store.breedInventory(),[{fileName:'Hexcat.cat',id:21001,listedName:'Hexcat',petz4:false}]);
  // The start-up reader gets the file itself.
  const handed=await loadBrowserLocalBreedFiles({open:()=>openBrowserLocalFilesStore({name:'t',indexedDB:model.indexedDB,keeper})});
  assert.deepEqual(handed.map(entry=>entry.fileName),['Hexcat.cat']);assert.deepEqual(handed[0].bytes,file);

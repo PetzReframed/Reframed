@@ -76,11 +76,26 @@ def run(browser, origin, runtime, out, with_editor=False, cat_file=None):
     from tests.petz.check_browser_native_editor_save import NAME
     assert list(archive.read('Playscenes/'+NAME+'.env'))==saved_scene
    result['members']=archive.namelist()
-  # The game the download is made for: Petz 5 unless chosen. Petz 4 gives a set of files in Petz 4's folders (no
-  # backup.json, every pet in Petz 4's version), says it is no backup and lists what is left out; then Petz 5 again.
+  # The game the download is made for: Reframed (the backup above) unless chosen. Petz 5 gives a set of files in the
+  # folders of a Petz 5 installation (no backup.json; the cat's file and the BMP photo as they are), Petz 4 a set in
+  # Petz 4's folders (every pet in Petz 4's version); each says it is no backup and lists what is left out. Then
+  # Reframed again.
   choice=panel.locator('label[data-export-target] select');settled="()=>!document.querySelector('[data-player-transfer=backup] select').disabled"
-  assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent)]')==['petz5',['Petz 5','Petz 4']]
+  assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent)]')==['reframed',['Reframed','Petz 5','Petz 4']]
   # Changing the choice makes nothing either: its note shows, the status line is empty, and Download waits for a press.
+  choice.select_option('petz5');page.wait_for_function(settled,timeout=60000);noted=panel.inner_text()
+  assert 'not a backup' in noted and 'original Petz 5' in noted and 'Left out' not in noted and panel.locator('[role=status]').inner_text()=='' and download.is_enabled() and page.evaluate("()=>localStorage.getItem('petz-port.export-target')")=='petz5',noted
+  made,_=press_download(page,panel);said=panel.inner_text();page.screenshot(path=str(out/'backup-petz5.png'))
+  assert 'not a backup' in said and 'Left out' in said,said
+  result['petz5']={'text':said,'members':None}
+  assert made.suggested_filename.startswith('petz-5-files-'),made.suggested_filename
+  with zipfile.ZipFile(io.BytesIO(Path(made.path()).read_bytes())) as archive:
+   names=archive.namelist();result['petz5']['members']=names
+   assert names and 'backup.json' not in names and all(n.split('/')[0] in ('Adopted Petz','RunAway Petz','Returned Petz','Invalid Petz II Petz','Petz Missing Breedz','PetzPix','Resource','Skinz') for n in names),names
+   assert archive.read('Adopted Petz/'+cat_file.name)==cat_file.read_bytes()
+   assert archive.read('PetzPix/petz0.bmp')==PHOTO
+   if with_editor:
+    assert list(archive.read('Resource/Area/'+NAME+'.env'))==saved_scene
   choice.select_option('petz4');page.wait_for_function(settled,timeout=60000);noted=panel.inner_text()
   assert 'not a backup' in noted and 'Left out' not in noted and panel.locator('[role=status]').inner_text()=='' and download.is_enabled() and page.evaluate("()=>localStorage.getItem('petz-port.export-target')")=='petz4',noted
   made,_=press_download(page,panel);said=panel.inner_text();page.screenshot(path=str(out/'backup-petz4.png'))
@@ -93,7 +108,7 @@ def run(browser, origin, runtime, out, with_editor=False, cat_file=None):
    assert archive.read('PetzPix/petz0.bmp')==PHOTO
    for n in names:
     if n.startswith('Adopted Petz/'):assert archive.read(n)[0x318:0x31c]==bytes([2,0,0xcb,0x0a]),n
-  choice.select_option('petz5');page.wait_for_function(settled,timeout=60000);assert panel.locator('[role=status]').inner_text()=='' and download.is_enabled() and 'Left out' not in panel.inner_text()
+  choice.select_option('reframed');page.wait_for_function(settled,timeout=60000);assert panel.locator('[role=status]').inner_text()=='' and download.is_enabled() and 'Left out' not in panel.inner_text()
   assert page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
   page.screenshot(path=str(out/'backup.png'));panel.get_by_role('button',name='Close',exact=True).click()
   panel=file_panel(page,'restore');panel.get_by_role('button',name='Close',exact=True).click()

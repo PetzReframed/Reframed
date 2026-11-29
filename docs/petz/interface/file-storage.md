@@ -327,24 +327,99 @@ operations. A successful delete remains committed if the later move fails.
 Moved files return to their saved folders after reload and are excluded from
 the Adopted Petz scan. The page does not yet provide archive management controls.
 
+## Make files for: the game a download is made for
+
+Port addition. The Backup window and the Local Files window each show the same drop-down, **Make files for:**
+*Reframed* / *Petz 5* / *Petz 4* ([`browser-export-target.js`](../../../web/petz/browser-export-target.js), through the
+drop-down both games share, [`browser-game-files.js`](../../../web/shared/browser-game-files.js)). The choice is one
+preference of this browser, `petz-port.export-target`, so both windows follow it. In the Backup window it stands under
+the description. In Local Files it is at the right end of the first line, above the toolbar. In both it is the classic
+drop-down of the port's windows (`select.nd-combo`, not the browser's own select). Changing it in the Backup window makes
+nothing: the next press of Download makes the file for the chosen game. With Petz 5 or Petz 4 chosen a note under the
+choice says that the download is a set of files for that game, not a backup, and that the files have not been tried in
+that game itself.
+
+| Choice | Backup makes | Local Files' Download gives |
+| --- | --- | --- |
+| **Reframed**, the default | the player backup, `petz-player-backup-<timestamp>.zip`, the one download Restore reads ([backing up and restoring](../../interface/backup-and-restore.md#backing-up-and-restoring)) | the file as this game holds it |
+| **Petz 5** | the files for the original Petz 5, `petz-5-files-<timestamp>.zip` ([below](#files-for-the-original-petz-5)) | the file as this game holds it, which is the original's own form already |
+| **Petz 4** | the files for Petz 4, `petz-4-files-<timestamp>.zip` ([below](#files-for-petz-4)) | a pet in Petz 4's form, a song as it is, and for any other kind a refusal with its reason |
+
+The default keeps no key. That is also how the default was kept when the choice was *Petz 5* / *Petz 4*, *Petz 5* then
+being the name of this same backup: a browser that has stored nothing has Reframed, and one that stored `petz4` still
+has Petz 4. The **download icon** of the menu bar ([download and save icons](menus.md#download-and-save-icons)) and the
+backup reminder's Download always make the Reframed backup, whatever the window was last set to.
+
+The design choice: Reframed is everything a player would lose with this browser's data, in the forms this game keeps
+(JPEG XL photos, the settings with the room contents, the mod selection), so it is the one download that restores
+exactly. Petz 5 and Petz 4 are for the original programs, which read neither those forms nor a `backup.json`: each holds
+only what its game can hold, in that game's form, and says what it left out. The two share their parts (the ZIP, the
+names compared as Windows compares them, what is left out, the window's lines: `createBrowserGameFiles` and
+`browserGameFilesLines` of `browser-game-files.js`), and so does Oddballz, whose Backup window has the same drop-down
+with Reframed and Original ([files for the original Oddballz](../../oddballz/page-and-storage.md#files-for-the-original-oddballz)).
+Tests: [files for another game](../../testing/backup-and-restore.md#files-for-another-game).
+
+## Files for the original Petz 5
+
+Port addition. With **Petz 5** chosen, Backup makes `petz-5-files-<timestamp>.zip` (`exportBrowserFilesForPetz5`): what
+the original Petz 5 keeps for a player, each file in the original's form, in the folders of a Petz 5 installation, for
+the player to copy into the Petz 5 folder. It has no `backup.json`: it is a set of files for the original game, not a
+backup, and Restore does not take it.
+
+| Member | From | Form |
+| --- | --- | --- |
+| `Adopted Petz/<name>.pet`, and the same in `RunAway Petz`, `Returned Petz`, `Invalid Petz II Petz` and `Petz Missing Breedz` | every stored pet, in its folder | the stored file, byte for byte: the game writes the original's own pet file |
+| `PetzPix/<name>.bmp` | every photo and postcard | a BMP photo byte for byte, a JPEG XL, PNG or GIF photo as the Picture Gallery's BMP of it (below) |
+| `Resource/Area/<name>.env` | every playscene saved in the Editor | the file itself |
+| `Resource/Playscene Editor/<name>` | every sound added with the Editor's Add Sound Files... | the WAV itself |
+| `Resource/Songz/<name>.wav` | the songs of Local Files | the stored cleaned WAV |
+| `Skinz/<name>.bmp` | the Case skins of Local Files | the BMP |
+| `Resource/Catz/<name>.cat`, `Resource/Dogz/<name>.dog` | the breed files of Local Files made from a Petz 5 breed | the file itself |
+
+Every store gives its files in their original form already: a JPEG XL package, a sound package or a container's form
+is rebuilt and checked against the file's SHA-256 ([pictures kept as JPEG XL](#pictures-kept-as-jpeg-xl), [sounds kept
+as sound packages](#sounds-kept-as-sound-packages), [containers kept as forms](#containers-kept-as-forms)). So only a
+photo that is no BMP is converted.
+
+**Photos.** The original writes `PetzPix\petz%d.bmp`, a 24-bit bottom-up bitmap, and its Postcards open BMP files
+([Petz Photo](petz-photo.md#petz-photo-the-case-camera)). A BMP photo is given as it is, with the 5,024 zero bytes after
+its pixels that the original's own photo file has. A JPEG XL photo (every capture of this game) and a PNG or GIF photo of
+an earlier build are given as the BMP the Picture Gallery downloads of them (`browser-picture-gallery.js` `bmp`, the
+project's converter): the 24-bit bottom-up BMP the game writes for a photo, made from the photo's pixels, a JPEG XL one
+decoded in the codec worker, a GIF one by the browser's own decoder, a Transparent photo on its fill. It keeps the photo's
+name with `.bmp`. Photos of different formats are numbered apart (`petz0.bmp` and `petz0.jxl` can both be stored), so a
+converted photo whose name a BMP photo has gets the gallery's next free name, `petz0 (2).bmp`. A photo that cannot be read
+(a damaged file, a GIF photo where the browser cannot decode it) is counted as left out.
+
+Left out, each named or counted in the window with its reason:
+
+| Left out | Why |
+| --- | --- |
+| a pig or a bunny whose file names its breed in `\Resource\Pigz` or `\Resource\Bunnyz`, named | the adoptable pigs and bunnies are this game's ([`native-pigs-bunnies.js`](../../../web/petz/native-pigs-bunnies.js)): the original keeps `Pig.dog` and `Bunny.cat` hidden in Dogz and Catz, has no such folder and adopts neither |
+| a breed file made from a Petz 4 breed (the breed loader's inspection says `petz4`: the store's `breedInventory`) | its program is Petz 4's and imports from `Petz 4.exe`, which a Petz 5 installation does not have. This game never runs a breed's program and gives such a file the code of the Petz 5 breed of its name ([players' breed files](#players-breed-files)) |
+| palettes | only this game draws a breed with a palette of its own ([players' breed files](#players-breed-files), Breed palettes) |
+| files in `C:\Uploads` (the Editor's Load Bitmap, Postcards' Browse For Picture, Import From) | the page's file boxes keep them, and the original opens such a file where it is on the computer |
+| frame pictures | this game keeps them in its own store, and the frames that show them are in the room contents |
+| game settings, room contents and Case toys | the original keeps its own |
+| the mod pack selection | the original has no mod packs |
+
+A local file that cannot be read stops the download with its name (`exportTarget.localFileUnreadable`), as a song stops
+the files for Petz 4. Every local file is read and checked before the breed files are inspected, so the name given is
+the file's that failed.
+
+**Not established.** None of these files has been tried in the original Petz 5. A converted photo is the gallery's BMP:
+it carries the decoder's deviation in the rare colours it touches ([JPEG XL photos](../../formats/jpeg-xl-pictures.md#jpeg-xl-photos)),
+and it lacks the 5,024 bytes after the pixels that the original's own file has. That the original's Postcards read it as
+they read their own was not tried. That the original cannot load a breed made from a Petz 4 breed follows from its
+import of `Petz 4.exe` and was not tried either. A pet of a mod pack's breed is given, but not the breed file, which is
+the pack's: the original then shows the pet as one whose breed file is missing until that file is added. A breed file of
+the player's that has a shipped breed's name replaces that breed's file of the installation when the folder is copied
+over it.
+
 ## Files for Petz 4
 
-Port addition. The Backup window and the Local Files window
-each show the same drop-down, **Make files for:** *Petz 5* / *Petz 4*
-(`web/petz/browser-export-target.js`). The choice is one preference of this
-browser, `petz-port.export-target` (no key while it is Petz 5, the default), so
-both windows follow it. In the Backup window it stands under the description; in
-Local Files it is at the right end of the first line, above the toolbar. In both
-it is the classic drop-down of the port's windows
-(`select.nd-combo`, not the browser's own select). Changing it
-in the Backup window makes nothing: the next press of Download makes the file
-for the chosen game. Oddballz's windows have no such choice. The **Backup now**
-icon always makes the full Petz 5 backup.
-
-**Petz 5** changes nothing: the backup and every Local Files download are the
-functions and the bytes described above.
-
-**Petz 4** gives only what Petz 4 can hold, in the form Petz 4 writes, and names
+Port addition. With **Petz 4** chosen ([the choice](#make-files-for-the-game-a-download-is-made-for)), Backup and
+Local Files' Download give only what Petz 4 can hold, in the form Petz 4 writes, and name
 everything else as left out, with the reason, in the window. Backup then makes
 `petz-4-files-<timestamp>.zip`, laid out as a Petz 4 folder for the player to copy
 there:
@@ -363,7 +438,7 @@ follows the same rules for the chosen row: a pet is rewritten or refused with it
 reason, a song is given as it is, and every other kind is refused with the reason.
 
 **Ignore errors** (Local Files only). A check box at the right end of the toolbar,
-under the drop-down, gray while the game is Petz 5. It is not kept: every opened
+under the drop-down, gray unless the game is Petz 4. It is not kept: every opened
 window starts with it clear. With Petz 4 chosen and the box ticked, Download gives
 a file where it would refuse (`savedPetForPetz4` and `exportTargetFile` with
 `force`), and the status line names what was passed over:

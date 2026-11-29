@@ -14,8 +14,9 @@ import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 import {openOddballzStorage,oddballzPreferenceStorage,oddballzLocalPreferences,oddballzOptionsKept,keepOddballzPreference,oddballzSettingsKey,oddballzBackupRowName,ODDBALLZ_STORAGE_PREFIX,ODDBALLZ_BACKUP_REMINDER_STARTED_KEY} from '../../web/oddballz/storage.js';
 import {createOddballzGameSpeed} from '../../web/oddballz/game-speed.js';
 import {createOddballzNameTagsSetting} from '../../web/oddballz/name-tags.js';
-import {createOddballzBackupRemindersSetting,ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/oddballz/backup-page.js';
+import {createOddballzBackupRemindersSetting,ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY,ODDBALLZ_EXPORT_CHOICE} from '../../web/oddballz/backup-page.js';
 import {createBackupReminderInterval,createBackupReminderClock} from '../../web/shared/browser-backup-reminder.js';
+import {readBrowserExportChoice,writeBrowserExportChoice} from '../../web/shared/browser-game-files.js';
 import {createOddballzNoCreatureMute,createOddballzShownCheckpoint,bindOddballzCreatureProfiles,oddballzOptionsNotice,ODDBALLZ_HIDDEN_CHECKPOINT_MS} from '../../web/oddballz/app.js';
 import {oddballzPhotoOptions} from '../../web/oddballz/photo-page.js';
 import {ODDBALLZ_SOUND_CHANNELS} from '../../web/oddballz/shelf-sound.js';
@@ -66,6 +67,8 @@ const PREFERENCES=[
  // When the reminder's countdown last started: kept so that it carries on while the game is closed, and this browser's
  // own (backup: false: no backup carries it and no restore changes it).
  {option:'Backup reminder: the stamp of its countdown',key:ODDBALLZ_BACKUP_REMINDER_STARTED_KEY,backup:false,initial:null,changed:'1800000000000',change:win=>createBackupReminderClock({storage:kept(win),key:ODDBALLZ_BACKUP_REMINDER_STARTED_KEY,now:()=>1800000000000}).restart(),read:win=>kept(win).getItem(ODDBALLZ_BACKUP_REMINDER_STARTED_KEY)},
+ // Back Up's window: the game its download is made for (backup-page.js, through the shared drop-down's storage).
+ {option:'Backup: Make files for',key:ODDBALLZ_EXPORT_CHOICE.key,initial:'reframed',changed:'original',change:win=>writeBrowserExportChoice(kept(win),'original',ODDBALLZ_EXPORT_CHOICE),read:win=>readBrowserExportChoice(kept(win),ODDBALLZ_EXPORT_CHOICE)},
  {option:'Photo window: Background',...photo('background',false,'setBackground','background')},
  {option:'Photo window: Toyz',...photo('toys',true,'setToys','toys')},
  {option:'Photo window: Transparent',...photo('transparent',false,'setTransparent','transparent')},
