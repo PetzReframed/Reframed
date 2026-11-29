@@ -1,0 +1,65 @@
+"""Run browser modules that import other modules in a prepared Babyz page (babyz/storage.md).
+
+A prepared page is one file, so it cannot fetch a module by its path. Each module of the entries and of their static
+imports becomes an entry of the page's import map under a bare name, its source a data URL, and every relative
+specifier that names one of them is renamed to that bare name. A dynamic import is renamed when it names one of them and
+is not followed. The hosted writer turns the map into content-hashed files (hosted_nursery.py)."""
+
+from base64 import b64encode
+import json
+from pathlib import Path
+import re
+
+WEB = Path(__file__).resolve().parents[2] / "web"
+NAMESPACE = "babyz-module/"
+# The literal relative specifier of an import or export declaration, of a side-effect import or of a dynamic import.
+SPECIFIER = re.compile(r"""(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(['"])(\.\.?/[^'"\r\n]+)\2""")
+TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json"}
+SAVE_COPY_MODULE = WEB / "babyz/save-copy.mjs"
+STORAGE_MODULE = WEB / "babyz/storage-page.mjs"
+# The entries of a playable room's import map: the renaming form, the storage controls and the Back Up and Restore
+# that the controls load at their first use.
+ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs")
+
+
+def bare_name(path: Path, root: Path = WEB) -> str:
+    path = Path(path).resolve()
+    if path.suffix not in TYPES:
+        raise ValueError(f"Not a page module: {path.name}")
+    return NAMESPACE + path.relative_to(root.resolve()).as_posix()
+
+
+def module_sources(entries, root: Path = WEB) -> dict[str, tuple[str, str]]:
+    """Each module by bare name: its media type and its source with the renamed specifiers."""
+    sources = {}
+    pending = [Path(entry).resolve() for entry in entries]
+    while pending:
+        path = pending.pop()
+        if path in sources:
+            continue
+        sources[path] = text = path.read_text(encoding="utf-8")
+        if path.suffix != ".json":
+            pending.extend((path.parent / match[3]).resolve() for match in SPECIFIER.finditer(text)
+                           if "(" not in match[1])
+
+    def rename(path, text):
+        def specifier(match):
+            target = (path.parent / match[3]).resolve()
+            if target not in sources:
+                return match[0]
+            return match[1] + match[2] + bare_name(target, root) + match[2]
+        return text if path.suffix == ".json" else SPECIFIER.sub(specifier, text)
+
+    return {bare_name(path, root): (TYPES[path.suffix], rename(path, text))
+            for path, text in sorted(sources.items())}
+
+
+def import_map(entries, root: Path = WEB) -> str:
+    imports = {name: f"data:{media};base64,{b64encode(text.encode('utf-8')).decode('ascii')}"
+               for name, (media, text) in module_sources(entries, root).items()}
+    return f'<script type="importmap">{json.dumps({"imports": imports})}</script>'
+
+
+def module_script(entry: Path, root: Path = WEB) -> str:
+    """An inline module that runs one entry of the page's import map."""
+    return f'<script type="module">import "{bare_name(entry, root)}";</script>'

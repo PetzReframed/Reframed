@@ -19,7 +19,10 @@ from server.petz.ui_assets import sprite_png
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
 from tools.babyz.nursery_picture import frame_photo
-from tools.babyz.nursery_preview import STARTUP_PROPS, centering_offset, draw_frame, draw_red_picture_frame, draw_resting_toys, named_frame, saved_frame_offset
+from tools.babyz.nursery_preview import (RESTING_3D_TOYS, STARTUP_PROPS, centering_offset, draw_frame, draw_red_picture_frame,
+                                        draw_resting_toys, first_fill_points, named_frame, resting_2d_toy, resting_3d_toy,
+                                        saved_frame_offset)
+from tools.babyz.page_modules import ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map, module_script
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 
 
@@ -62,12 +65,25 @@ def saved_window_states(data: bytes) -> dict[str, bool]:
 
 
 def save_copy_panel() -> str:
-    module = Path(__file__).resolve().parents[2] / "web/babyz/save-copy.mjs"
+    """The renaming form. Its module comes from the page's import map (ROOM_MODULES), shared with the storage."""
     return f"""<details><summary>Export a renamed .baby file</summary>
 <form id="baby-save-copy"><label>Local baby file <input name="file" type="file" accept=".baby" required></label>
 <label>Baby name <input name="babyName" maxlength="255" required disabled></label>
 <button name="save" disabled>Download renamed copy</button> <output aria-live="polite"></output></form></details>
-<script type="module">{module.read_text(encoding="utf-8")}</script>"""
+{module_script(SAVE_COPY_MODULE)}"""
+
+
+def storage_panel(room: str, save: bytes | None) -> str:
+    """Back Up and Restore in the page's text, and the save the page was prepared with, kept by its SHA-256
+    (web/babyz/storage-page.mjs, babyz/storage.md)."""
+    baby = ""
+    if save is not None:
+        record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
+        baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
+    return f"""<p id="babyz-storage" data-room="{room}"><button type="button" id="babyz-back-up" disabled>Back Up</button>
+<button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept=".zip,application/zip">
+<output id="babyz-storage-status" aria-live="polite"></output></p>{baby}
+{module_script(STORAGE_MODULE)}"""
 
 
 def saved_header_checksum(header: bytes | bytearray) -> int:
@@ -234,6 +250,15 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             + "".join(images) + "</g></svg>")
 
 
+def resting_toy_view(toy: dict, width: int, height: int) -> str:
+    # AlpoSprite::RunClicks tests clicks and grabs against the draw rectangle, left and top inclusive.
+    left, top, right, bottom = toy["rect"]
+    x, y = toy["origin"]
+    return (f'<svg class="nursery-prop" viewBox="0 0 {width} {height}"><g id="{toy["id"]}" role="img" '
+            f'aria-label="{toy["name"]}" data-hit-rect="{left},{top},{right},{bottom}" '
+            f'transform="translate({x} {y})">{toy["shapes"]}</g></svg>')
+
+
 def sound_bank(list_module: PeFile, wave_module: PeFile, language: str, list_name: str, actions: dict) -> dict:
     listing = next((r for r in list_module.resources
                     if (r.kind, r.name, r.language) == ("TXT", list_name, language)), None)
@@ -263,19 +288,69 @@ def window_audio(room: PeFile) -> dict:
     return sound_bank(room, room, language, "SOUNDS_AREA_NURSERY_WINDOW", WINDOW_FOLEY_SLOTS)
 
 
-def held_audio(game_dir: Path, room: PeFile, language: str, load_type: int = 0) -> dict:
+def held_audio(game_dir: Path, room: PeFile, language: str, load_type: int = 0,
+               sound_list: str = "SOUNDS_AREA_NURSERY", script_sounds=()) -> dict:
+    """The baby's movement sounds. Each of `script_sounds`, the slot list of a script's soundPlay command, becomes a
+    group of the "script" bank under its slots joined by commas."""
+    # Every room's sound list starts with the same 259 shared slots, so the baby's slots match in each room.
     waves = game_dir / "Resource/Babyz2Snd.dll"
     if not waves.is_file():
         return {}
     library = PeFile(waves)
-    bank = sound_bank(room, library, language, "SOUNDS_AREA_NURSERY",
+    bank = sound_bank(room, library, language, sound_list,
                       {"diaper": range(240, 255), "squish": range(255, 259)})
     listing = game_dir / "Resource/BabyzRez.dll"
     if listing.is_file():
         name = {2: "SHSND", 3: "CRSND"}.get(load_type, "CUSND")
         bank["scuffle"] = sound_bank(PeFile(listing), library, language, name,
                                      {"first": range(2445, 2449), "otherwise": range(2449, 2452)})
+        if script_sounds:
+            bank["script"] = sound_bank(PeFile(listing), library, language, name,
+                                        {",".join(map(str, slots)): slots for slots in script_sounds})
     return bank
+
+
+def play_foley(room: str) -> str:
+    """The page's player for one recording of a sound bank action, or a random one of its slots."""
+    return f"""function playFoley(bank, action, index) {{
+  const slots = bank[action];
+  if (!slots) return;
+  const clip = slots[index ?? ((Math.floor(Math.random() * 32768) >> 2) % slots.length)];
+  if (clip !== null) new Audio(bank.clips[clip]).play().catch(error => console.warn("{room} audio:", error));
+}}"""
+
+
+def room_page(title: str, width: int, main: str, tail: str, modules=()) -> str:
+    """A prepared room's page: the import map of its modules that import others, the shared style, the room's main
+    element, then its data blocks and scripts. The map comes first: a browser can refuse one added after a module."""
+    return f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{import_map(modules) if modules else ""}<title>{title}</title>
+<style>
+body {{ margin:0; padding:1rem; background:#f6f2e9; color:#332c24; font:1rem system-ui,sans-serif }}
+main {{ max-width:{width}px; margin:auto }}
+h1 {{ font:normal 2rem Georgia,serif; margin:.25em 0 }}
+p {{ margin:.4em 0 1em }}
+.scene {{ position:relative; overflow:hidden; isolation:isolate }}
+.scene img {{ display:block; position:absolute; pointer-events:none; image-rendering:pixelated }}
+.scene .backdrop {{ position:static; width:100%; height:auto }}
+.scene input[type=checkbox], .scene button {{ position:absolute; appearance:none; cursor:pointer; background:transparent; padding:0; border:0; margin:0 }}
+.scene :focus-visible {{ outline:3px solid #235adb; outline-offset:-3px; z-index:1 }}
+.scene img[hidden] {{ display:none }}
+.scene canvas {{ position:absolute; pointer-events:none; image-rendering:pixelated }}
+.scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+.movable-toy image {{ pointer-events:all; cursor:grab }}
+.movable-toy [aria-pressed=true] image {{ cursor:grabbing }}
+.scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
+.scene .fridge-contents {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+.scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
+.scene:has([data-held="true"]) {{ cursor:grabbing }}
+.scene:has(#room-entry-pose[data-entry-floors]) {{ touch-action:none }}
+.scene input[type=checkbox]:checked + img, .scene input[type=checkbox]:not(:checked) + img + img {{ display:none }}
+</style>
+{main}
+{tail}</html>
+"""
 
 
 def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_toys: bool) -> dict:
@@ -309,7 +384,7 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
         matches = [p for p in placements.get("Red Picture Frame", []) if p.session_id == session_id]
         if len(matches) != 1:
             raise AssetError(f"Frame picture ID {session_id} must match one Red Picture Frame in --toy-placements")
-    baby_name = None
+    baby_name = save = None
     portraits = ()
     saved_appearance = None
     if saved_baby is not None:
@@ -414,15 +489,30 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
     if has_picture:
         picture_script = Path(__file__).with_name("picture_frame.mjs").read_text(encoding="utf-8")
     if movable_toys:
+        views = {}
         for toy_name in movable_toys:
             instances = placements.get(toy_name, [None])
             for placement_data, suffix in toy_instances(instances):
-                layers.append(movable_toy_view(game_dir, width, height, colors, toy_name, placement_data, suffix))
+                views.setdefault(toy_name, []).append(
+                    movable_toy_view(game_dir, width, height, colors, toy_name, placement_data, suffix))
+        if toy_placements is None:
+            # A first fill draws each toy in the order Host::FixZOrder gives it (VA 0x5e61fc).
+            toys = []
+            for creation, (toy_name, center) in enumerate(first_fill_points(width, height)):
+                if toy_name in views:
+                    frame, _, dy = resting_2d_toy(game_dir, toy_name, center)
+                    toys.append((frame["bottom"] + dy, creation, views[toy_name][0]))
+                elif toy_name in RESTING_3D_TOYS and (toy := resting_3d_toy(game_dir, colors, toy_name, center,
+                                                                            width, height)):
+                    toys.append((toy["rect"][3], creation, resting_toy_view(toy, width, height)))
+            layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
+        else:
+            layers.extend(view for toy_name in movable_toys for view in views[toy_name])
         intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
         layers.append(f'<script type="module">{intercom.read_text(encoding="utf-8")}</script>')
     elif first_fill_toys and not play_nursery:
         foreground = [None] * (width * height)
-        draw_resting_toys(game_dir, foreground, width, height)
+        draw_resting_toys(game_dir, foreground, width, height, colors)
         props = image_source(sprite_png({"width": width, "height": height, "indices": foreground}, colors))
         layers.append(f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">')
     if entry_index is not None:
@@ -465,44 +555,17 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib))
     )
     save_controls = save_copy_panel() if play_nursery else ""
+    storage_controls = storage_panel("Nursery", save) if play_nursery else ""
     mobile_script = (Path(__file__).resolve().parents[2] / "web/babyz/mobile.mjs").read_text(encoding="utf-8") if has_spin else ""
-    page = f"""<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Babyz Nursery</title>
-<style>
-body {{ margin:0; padding:1rem; background:#f6f2e9; color:#332c24; font:1rem system-ui,sans-serif }}
-main {{ max-width:{width}px; margin:auto }}
-h1 {{ font:normal 2rem Georgia,serif; margin:.25em 0 }}
-p {{ margin:.4em 0 1em }}
-.scene {{ position:relative; overflow:hidden; isolation:isolate }}
-.scene img {{ display:block; position:absolute; pointer-events:none; image-rendering:pixelated }}
-.scene .backdrop {{ position:static; width:100%; height:auto }}
-.scene input[type=checkbox], .scene button {{ position:absolute; appearance:none; cursor:pointer; background:transparent; padding:0; border:0; margin:0 }}
-.scene :focus-visible {{ outline:3px solid #235adb; outline-offset:-3px; z-index:1 }}
-.scene img[hidden] {{ display:none }}
-.scene canvas {{ position:absolute; pointer-events:none; image-rendering:pixelated }}
-.scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
-.movable-toy image {{ pointer-events:all; cursor:grab }}
-.movable-toy [aria-pressed=true] image {{ cursor:grabbing }}
-.scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none }}
-.scene:has([data-held="true"]) {{ cursor:grabbing }}
-.scene:has(#room-entry-pose[data-entry-floors]) {{ touch-action:none }}
-.scene input[type=checkbox]:checked + img, .scene input[type=checkbox]:not(:checked) + img + img {{ display:none }}
-</style>
-<main><h1>Nursery</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>
-<div class="scene">{content}</div>{'<output id="baby-touch" aria-live="polite"></output>' if play_nursery else ''}{picture_controls}{pose_view}{save_controls}</main>
-<script type="application/json" id="window-audio">{json.dumps(window_audio(room))}</script>
+    main = f"""<main><h1>Nursery</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_controls}
+<div class="scene">{content}</div>{'<output id="baby-touch" aria-live="polite"></output>' if play_nursery else ''}{picture_controls}{pose_view}{save_controls}</main>"""
+    tail = f"""<script type="application/json" id="window-audio">{json.dumps(window_audio(room))}</script>
 <script type="application/json" id="prop-audio">{json.dumps(prop_sounds)}</script>
 <script type="application/json" id="star-ball-audio">{json.dumps(star_sounds)}</script>
 <script type="application/json" id="held-audio" data-diaper-status="{int(diaper_status)}">{json.dumps(held_sounds)}</script>
 <script>
 const sounds = JSON.parse(document.getElementById("window-audio").textContent);
-function playFoley(bank, action, index) {{
-  const slots = bank[action];
-  if (!slots) return;
-  const clip = slots[index ?? ((Math.floor(Math.random() * 32768) >> 2) % slots.length)];
-  if (clip !== null) new Audio(bank.clips[clip]).play().catch(error => console.warn("Nursery audio:", error));
-}}
+{play_foley("Nursery")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
 const propSounds = JSON.parse(document.getElementById("prop-audio").textContent);
 document.addEventListener("babyz-intercom-pickup", () => playFoley(propSounds, "intercomPickup"));
@@ -520,8 +583,8 @@ for (const control of document.querySelectorAll(".scene input[type=checkbox]")) 
   }});
 }}
 document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin"));
-</script><script type="module">{mobile_script}</script><script type="module">{picture_script}</script><script type="module">{window_script}</script></html>
-"""
+</script><script type="module">{mobile_script}</script><script type="module">{picture_script}</script><script type="module">{window_script}</script>"""
+    page = room_page("Babyz Nursery", width, main, tail, ROOM_MODULES if play_nursery else ())
     if hosted:
         write_hosted_nursery(page, output)
     else:
@@ -535,7 +598,8 @@ def main() -> None:
     parser.add_argument("--hosted", action="store_true",
                         help="Prepare a playable static HTTP directory with separately cacheable resources")
     parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
-    parser.add_argument("--first-fill-toys", action="store_true", help="Include the red picture frame, star ball and intercom")
+    parser.add_argument("--first-fill-toys", action="store_true",
+                        help="Include the red picture frame, star ball, milk bottle, intercom, both dolls and rattle")
     parser.add_argument("--entry-index", type=int, help="Show the selected adopted-index entry pose below the Nursery")
     parser.add_argument("--room-pose", action="store_true", help="Draw a reference pose at the model's default scales in the Nursery")
     parser.add_argument("--play-nursery", action="store_true", help="Open the first-fill Nursery with a baby at a sampled entry position")

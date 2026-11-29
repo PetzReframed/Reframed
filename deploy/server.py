@@ -194,8 +194,9 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
 
 def load_babyz_nursery(directory):
     """Load only files referenced by the privately prepared Nursery page."""
+    # A JSON module (the language catalog of the shared backup code, babyz/storage.md) needs its own media type.
     types = {'js': 'text/javascript', 'mjs': 'text/javascript', 'css': 'text/css',
-             'png': 'image/png', 'wav': 'audio/wav'}
+             'png': 'image/png', 'wav': 'audio/wav', 'json': 'application/json'}
     root = directory.resolve(strict=True)
     index = root / 'index.html'
     if index.resolve(strict=True) != index:
@@ -204,7 +205,7 @@ def load_babyz_nursery(directory):
     routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"')}
     names = set(re.findall(r'"\./assets/([^"]+)"', page.decode('utf-8')))
     for name in names:
-        if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav)', name):
+        if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav|json)', name):
             raise ValueError(f'Invalid Nursery resource name: {name}')
         path = root / 'assets' / name
         if path.resolve(strict=True) != path:

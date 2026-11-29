@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import math
 
 from server.petz.assets import AssetError, numbers
+from tools.babyz.ball_raster import (PLAIN, LineFill, ball_pixels, line_pixels, paint_pixels, quad_pixels, run_path,
+                                     svg_runs)
 
 
 @dataclass(frozen=True)
@@ -14,6 +16,10 @@ class PoseLine:
     start_percent: int
     end_percent: int
     mode: int = -1
+    fuzz: int = 0
+    left: int = -1
+    right: int = -1
+    outline: int = -1
 
 
 @dataclass(frozen=True)
@@ -47,7 +53,9 @@ def base_lines(appearance: dict, count: int) -> list[PoseLine]:
         fields = numbers(row)
         if len(fields) not in (9, 10) or not all(value.is_integer() for value in fields):
             raise AssetError("Invalid CU line specification")
-        start, end, _, fill, _, _, first, last, _, *mode = map(int, fields)
+        # Linez::ParseALineSpec reads start, end, fuzz, color, left and right colors, both widths, the outline
+        # mode and the draw mode (VA 0x4c1374).
+        start, end, fuzz, fill, left, right, first, last, outline, *mode = map(int, fields)
         if min(start, end, first, last) < 0:
             raise AssetError("Negative CU line endpoint or width")
         if max(start, end) >= count:
@@ -55,44 +63,45 @@ def base_lines(appearance: dict, count: int) -> list[PoseLine]:
         draw_mode = mode[0] if mode else -1
         if not -1 <= draw_mode <= 3:
             raise AssetError("Unsupported CU line draw mode")
-        lines.append(PoseLine(start, end, fill, first, last, draw_mode))
+        lines.append(PoseLine(start, end, fill, first, last, draw_mode, fuzz, left, right, outline))
     return lines
 
 
-def line_polygon(line: PoseLine, a, b, colors: list[str], cx: int, cy: int) -> str:
+def line_raster(line: PoseLine, a, b, colors: list[str], cx: int, cy: int, materials: dict) -> dict:
     _, ax, ay, ar, a_fill = a
     _, bx, by, br, b_fill = b
-    dx, dy = bx - ax, by - ay
-    length = math.hypot(dx, dy)
+    # DoDrawLine caps each endpoint diameter at 127 before its width percentage (VA 0x49093e-0x490a25).
     first = min(2 * ar - 1, 127) * line.start_percent // 100
     last = min(2 * br - 1, 127) * line.end_percent // 100
-    if not length or max(first, last) == 0:
-        return ""
+    if (ax, ay) == (bx, by) or max(first, last) < 1:
+        return {}
     if line.fill == -1:
-        fill = a_fill
+        fill = LineFill(a_fill, materials.get(line.start, PLAIN))
     elif line.fill == -2:
-        fill = b_fill
+        fill = LineFill(b_fill, materials.get(line.end, PLAIN))
     elif 0 <= line.fill < len(colors):
-        fill = colors[line.fill]
+        fill = LineFill(colors[line.fill])
     else:
         raise AssetError("CU line fill exceeds the room palette")
-
-    def corners(x, y, width):
-        factor = (max(1, width) - 1) / (2 * length)
-        def rounded(v):
-            return int(math.copysign(math.floor(abs(v) + 0.5), v))
-        u, v = rounded(dy * factor), rounded(-dx * factor)
-        x, y = x - cx - 1, y - cy - 1
-        return f"{x-u},{y-v}", f"{x+u},{y+v}"
-
-    al, ar = corners(ax, ay, first)
-    bl, br = corners(bx, by, last)
-    return f'<polygon data-line="{line.start} {line.end}" points="{al} {ar} {br} {bl}" fill="{fill}"/>'
+    edges = []
+    for edge in (line.left, line.right):
+        if not -1 <= edge < len(colors):
+            raise AssetError("CU line edge color exceeds the room palette")
+        edges.append(colors[edge] if edge >= 0 else None)
+    # The line runs between the endpoint centers moved one pixel up and left.
+    return line_pixels((ax - cx - 1, ay - cy - 1), (bx - cx - 1, by - cy - 1), (first, last), fill, *edges,
+                       line.outline, line.fuzz, colors)
 
 
-def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
-                polygons=(), *, eyes=None, frame=0, look_at_user=False, gaze_offset=(0, 0)) -> str:
+def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
+                    polygons=(), *, eyes=None, frame=0, look_at_user=False, gaze_offset=(0, 0), paints=None,
+                    materials=None) -> list:
+    """The drawn primitives in order: (data attribute, pixel colors) for each raster, or a vector iris's markup."""
     eyes = eyes or {}
+    # Each ball's paint balls (native rectangle, color and material) in drawing order.
+    paints = paints or {}
+    # Each ball's outline mode and color, fuzz and texture; a ball without one is a plain fill.
+    materials = materials or {}
     iris_ids = set(eyes.values())
     order = sorted((ball for ball in balls if ball not in iris_ids), key=lambda index: balls[index][0])
     ranks = {ball: rank for rank, ball in enumerate(order)}
@@ -115,14 +124,24 @@ def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[s
             for vertex in polygon.vertices:
                 faces.setdefault(vertex, []).append(face_index)
     visits = [0] * len(polygons)
-    shapes = []
+    items = []
+
+    def line_item(line):
+        items.append((f'data-line="{line.start} {line.end}"',
+                      line_raster(line, balls[line.start], balls[line.end], colors, cx, cy, materials)))
+
     for ball in order:
         _, x, y, radius, fill = balls[ball]
-        circle = f'<circle cx="{x-cx}" cy="{y-cy}" r="{radius}" fill="{fill}"/>'
         for line in under.get(ball, []):
-            shapes.append(line_polygon(line, balls[line.start], balls[line.end], colors, cx, cy))
-        shapes.append(circle)
-        if ball in eyes and eyes[ball] in balls:
+            line_item(line)
+        pixels, block = ball_pixels(x - cx, y - cy, radius, fill, materials.get(ball, PLAIN), colors)
+        items.append((f'data-ball="{ball}"', pixels))
+        if block is not None:
+            # A drawn ball's paint follows it inside its circle (XBallz::DisplayBallzFrame, VA 0x48d9eb-0x48da50).
+            for (left, top, right, bottom), color, material in paints.get(ball, []):
+                paint = paint_pixels(block, (left - cx, top - cy, right - cx, bottom - cy), color, material, colors)
+                items.append((f'data-paint="{ball}"', paint))
+        if block is not None and ball in eyes and eyes[ball] in balls:
             iris = eyes[ball]
             _, ix, iy, ir, color = balls[iris]
             dx, dy = (0, 0) if look_at_user else (ix - x + gaze_offset[0], iy - y + gaze_offset[1])
@@ -131,15 +150,34 @@ def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[s
                 factor = radius / (2 * length)
                 dx, dy = int(dx * factor), int(dy * factor)
             clip = f"entry-eye-{frame}-{ball}"
-            shapes.append(f'<clipPath id="{clip}">{circle}</clipPath>'
-                          f'<circle data-iris="{iris}" data-eye-center="{x-cx},{y-cy}" cx="{x-cx+dx}" cy="{y-cy+dy}" r="{ir}" '
-                          f'fill="{color}" clip-path="url(#{clip})"/>')
+            # The iris stays a circle clipped to the drawn eye, so the gaze control can move it.
+            items.append(f'<clipPath id="{clip}"><path d="{run_path(pixels)}"/></clipPath>'
+                         f'<circle data-iris="{iris}" data-eye-center="{x-cx},{y-cy}" cx="{x-cx+dx}" cy="{y-cy+dy}" r="{ir}" '
+                         f'fill="{color}" clip-path="url(#{clip})"/>')
         for face_index in reversed(faces.get(ball, [])):
             face = polygons[face_index]
             visits[face_index] += 1
             if visits[face_index] == len(set(face.vertices)):
-                points = " ".join(f"{balls[v][1]-cx-1},{balls[v][2]-cy-1}" for v in face.vertices)
-                shapes.append(f'<polygon data-face="{face_index}" points="{points}" fill="{face.fill}"/>')
+                # DoDrawPolygon fills the face through XDrawLine with its vertices moved one pixel up and left
+                # (VA 0x490391-0x4903e7).
+                corners = [(balls[v][1] - cx - 1, balls[v][2] - cy - 1) for v in face.vertices]
+                items.append((f'data-face="{face_index}"', quad_pixels(corners, LineFill(face.fill), None, None, -1, 0,
+                                                                       colors)))
         for line in over.get(ball, []):
-            shapes.append(line_polygon(line, balls[line.start], balls[line.end], colors, cx, cy))
-    return "".join(shapes)
+            line_item(line)
+    return items
+
+
+def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
+                polygons=(), **options) -> str:
+    """SVG for the room primitives. Each keeps the pixels no later primitive draws over, so the image is unchanged;
+    a vector iris covers nothing, since the gaze control can move it."""
+    items = room_primitives(balls, lines, before, colors, cx, cy, polygons, **options)
+    covered = set()
+    for position in range(len(items) - 1, -1, -1):
+        if isinstance(items[position], tuple):
+            attribute, pixels = items[position]
+            items[position] = svg_runs({point: color for point, color in pixels.items() if point not in covered},
+                                       attribute)
+            covered.update(pixels)
+    return "".join(items)

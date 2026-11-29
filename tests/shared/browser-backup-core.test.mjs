@@ -55,8 +55,8 @@ test('a streamed ZIP descriptor is read at its offset within the cached tail',as
  assert.equal(opened.members.size,0);
 });
 
-test('the marks of the two games differ, and exact keys are exact',()=>{
- assert.deepEqual(GAME_BACKUP_FORMATS,{petz:'petz-player-backup',oddballz:'oddballz-player-backup'});assert.equal(GAME_BACKUP_LIST,'backup.json');
+test('the marks of the games differ, and exact keys are exact',()=>{
+ assert.deepEqual(GAME_BACKUP_FORMATS,{petz:'petz-player-backup',oddballz:'oddballz-player-backup',babyz:'babyz-player-backup'});assert.equal(GAME_BACKUP_LIST,'backup.json');
  assert.ok(backupExactKeys({b:1,a:2},['a','b']));
  for(const value of [{a:1},{a:1,b:2,c:3},null,[],'ab'])assert.equal(backupExactKeys(value,['a','b']),false);
 });

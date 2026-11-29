@@ -227,6 +227,12 @@ Commands in these guides run from the root of the repository.
 - [Playing and testing the Nursery](babyz/README.md)
 - [Nursery furnishings and interactions](babyz/nursery.md)
 - [Poses and saves](babyz/poses-and-saves.md)
+- [Action scheduling and autonomous play](babyz/autonomous-play.md)
+- [Room contents, closets and interaction points](babyz/rooms.md)
+- [Kitchen furniture, food storage and high chairs](babyz/kitchen.md)
+- [Feeding: high chairs, bottles, spoons and care fields](babyz/feeding.md)
+- [Browser storage, Back Up and Restore](babyz/storage.md)
+- [Bugs](babyz/README.md#bugs)
 
 ### Project-wide
 

@@ -1,0 +1,63 @@
+// The babies of the Babyz storage tests (babyz-storage.test.mjs, babyz-backup.test.mjs), built as PetzInfo::SaveAPet
+// writes a save: the header with the baby's name, child type and both checksums, a body laid out as
+// PetzInfoPOD::StreamOut writes it and one or two portraits (babyz/feeding.md#care-fields-in-the-save). The body is
+// counted here without the care-field module: the marker, 74 packed bytes, a 0x960-byte block, then the nine brain
+// values. The rest of the header and a second pfmagic2 inside the body are bytes no reader understands.
+// Each baby is named after its role here and nowhere else.
+const ROLES = Object.freeze({kept: "Kept baby", other: "Other baby"});
+export const CARE_OFFSETS = Object.freeze({lastMeal: 0x435 + 9 + 50, saved: 0x435 + 9 + 66, brains: 0x435 + 9 + 74 + 0x960});
+const encoder = new TextEncoder();
+
+function joined(...parts) {
+  const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return bytes;
+}
+
+const sum = bytes => bytes.reduce((total, byte) => total + byte, 0) & 0xffff;
+
+export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0,
+  saved = 1_000_000_000, portraits = 1, bodyEnd = null} = {}) {
+  const header = new Uint8Array(0x435).fill(0xa7);
+  header.set(encoder.encode(ROLES[role] + "\0"), 2);
+  const scalars = Uint8Array.from({length: 74}, (_, index) => index + 1);
+  new DataView(scalars.buffer).setInt32(50, lastMeal, true);
+  new DataView(scalars.buffer).setInt32(66, saved, true);
+  const block = Uint8Array.from({length: 0x960}, (_, index) => index * 7 & 0xff);
+  const values = new Uint8Array(36);
+  brains.forEach((value, index) => new DataView(values.buffer).setInt32(4 * index, value, true));
+  let body = joined(encoder.encode("pfmagic1\0"), scalars, block, values,
+    encoder.encode("pfmagic1\0Linez cache with pfmagic2\0 inside a field"));
+  // A body that ends early: a save the reader frames but whose brain values are cut off.
+  if (bodyEnd !== null) body = joined(encoder.encode("pfmagic1\0"), new Uint8Array(bodyEnd - 0x435 - 9));
+  const view = new DataView(header.buffer);
+  view.setUint32(0x318, 0x0acb0002, true);
+  view.setUint16(0x31c, 0, true);
+  view.setUint16(0x31e, sum(body), true);
+  view.setInt32(0x431, loadType, true);
+  view.setUint16(0x31c, (sum(header.subarray(0, 0x31c)) + sum(header.subarray(0x31e))) & 0xffff, true);
+  const portrait = joined(Uint8Array.of(3, 0, 0, 0), encoder.encode("dib"));
+  return joined(header, body, encoder.encode("pfmagic2\0"), ...Array(portraits).fill(portrait));
+}
+
+export async function sha256(bytes) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// A Storage of names and values in memory, in insertion order, as localStorage keeps them.
+export function memoryStorage(entries = []) {
+  const values = new Map(entries);
+  return {
+    values,
+    get length() { return values.size; },
+    key: index => [...values.keys()][index] ?? null,
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); },
+  };
+}

@@ -328,12 +328,26 @@ Chooser on:
   the desktop size, 390 by 822 on the phone), inside the window, without
   smoothing, with the label of a first start ("The Oddballz playpen: drag an egg
   out of the crate on the shelf to hatch it") and no note, and the page does not
-  scroll sideways. The SHA-256 of its pixels, read back from the canvas, and the
-  shelf's place are those Node draws from the same bundle, with the bundle's
-  brain defaults as the page loads them, for that stage at the update count the
-  canvas states (`data-updates`, read in the same step as the pixels;
-  `tests/oddballz/oddballz_stage_pins.mjs`); so is the hash of
+  scroll sideways. The SHA-256 of its pixels above the hint strip, read back from
+  the canvas, and the shelf's place are those Node draws from the same bundle,
+  with the bundle's brain defaults as the page loads them, for that stage at the
+  update count the canvas states (`data-updates`, read in the same step as the
+  pixels; `tests/oddballz/oddballz_stage_pins.mjs`); so is the hash of
   `/oddballz/?background=ODD_MOON`.
+- The hint strip is not compared. From its first update on, the page writes its
+  text tips (on unless General Options turns them off) on a strip across the
+  bottom of the stage ("Click and drag out an Egg to play with Oddballz!" at a
+  first start) with the browser's own fonts, and Node's replay makes no text
+  tips. Both hashes leave out the strip's rows, across the whole width, so the
+  comparison holds at any update count, with the strip shown or not. The check
+  measures the strip in the browser by the page's rule
+  (`web/oddballz/text-tips.js`): the height of "foo" in the strip's font, as the
+  page's own painter (`web/oddballz/text-tips-canvas.js`) measures it, and 7
+  rows. The font is 12 to 24 pixels by the stage's width, MS Sans Serif up to 16
+  pixels and Times New Roman above. Node is given that height (`hintStrip`) and
+  hashes the rows above it. In headless Edge on Windows the strip is the bottom
+  33 of the 778 rows at the desktop size. Not checked there: the strip's colours
+  and text, and the background under it.
 - The "Games" link returns to the chooser. The browser check follows the Petz 5 tile to the game and checks
   cross-origin isolation and 20 further updates. `/petz5/`, `/chooser.js` and an unknown address answer 404.
   The current tile leads to `/petz/`. `/games/?runtime=main&assets=all` gives it the address
@@ -445,7 +459,9 @@ All of these use synthetic events; behaviour on a physical phone is not verified
 
 `check_browser_game_chooser` passed on both runtimes and with the production handler, and
 `check_browser_intro_next --chooser on` and `--chooser off` on both runtimes (headless Edge without a
-GPU). `check_browser_oddballz_playpen` passed with the development server and the production
+GPU). With the hint strip left out, the chooser check's playpen comparisons (PLAIN and Moon) passed on both runtimes and
+with the production handler; the strip measured 33 rows at the desktop size and 21 at the phone size.
+`check_browser_oddballz_playpen` passed with the development server and the production
 handler at that state of the page; its later runs belong to the hosted Oddballz workflow, which runs it with
 `--server production --browser chromium --include-food --touch-info`.
 

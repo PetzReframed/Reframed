@@ -448,7 +448,7 @@ def policies(browser,server,runtime,out,result):
  page,context,row=policy(browser,server(hidden=['menu.save_now'],disabled=['menu.back_up_now']),runtime,out,'save-hidden-download-disabled',rows)
  try:
   d=row['download'];assert row['save'] is None and d['shown'] and d['disabled'] and d['last'] and abs(d['box'][2]-d['end'])<=0.5 and d['picture']=='downloadDisabled' and d['afterPress']['downloads']==0,row
-  assert row['fileRows'][-3:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False)],row
+  assert row['fileRows'][-4:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False),('Exit',False)],row  # Exit ends the File menu (its footer)
   page.evaluate(CLEAR_STATUS);page.locator(GAME_FILE_MENU).click();page.locator('[role=menubar] [role=menu] [data-port-command="save"]').click()
   said=wait_for(page,lambda:(s:=status(page)) and s,'File > Save Petz\'s notice');row['fileSave']=said;assert said=={'text':'No pets are ready to save.','role':'status'},said
  finally:context.close()
@@ -456,18 +456,18 @@ def policies(browser,server,runtime,out,result):
  page,context,row=policy(browser,server(disabled=['menu.save_now'],hidden=['menu.back_up_now']),runtime,out,'save-disabled-download-hidden',rows)
  try:
   v=row['save'];assert row['download'] is None and v['shown'] and v['disabled'] and v['last'] and abs(v['box'][2]-v['end'])<=0.5 and v['picture']=='diskDisabled' and v['afterPress']['downloads']==0 and v['afterPress']['status'] is None,row
-  assert row['fileRows'][-3:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False)],row
+  assert row['fileRows'][-4:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False),('Exit',False)],row  # Exit ends the File menu (its footer)
  finally:context.close()
  # Save Petz's command and Back Up's alias disabled: both icons greyed, both rows disabled.
  page,context,row=policy(browser,server(disabled=['command.61402','toolbar.back_up']),runtime,out,'save-and-back-up-disabled',rows)
  try:
   assert all(row[k]['shown'] and row[k]['disabled'] and row[k]['afterPress']['downloads']==0 and row[k]['afterPress']['status'] is None for k in ('save','download')),row
-  assert row['save']['picture']=='diskDisabled' and row['download']['picture']=='downloadDisabled' and row['fileRows'][-3:]==[('Save Petz',True),(BACKUP_ROW,True),('Restore...',False)],row
+  assert row['save']['picture']=='diskDisabled' and row['download']['picture']=='downloadDisabled' and row['fileRows'][-4:]==[('Save Petz',True),(BACKUP_ROW,True),('Restore...',False),('Exit',False)],row
  finally:context.close()
  # Save Petz's alias and Back Up's key hidden: no icons, no rows.
  page,context,row=policy(browser,server(hidden=['toolbar.save_pets','menu.file.back_up']),runtime,out,'save-and-back-up-hidden',rows)
  try:
-  assert row['save'] is None and row['download'] is None and not any(t in ('Save Petz',BACKUP_ROW) for t,_ in row['fileRows']) and row['fileRows'][-1]==('Restore...',False),row
+  assert row['save'] is None and row['download'] is None and not any(t in ('Save Petz',BACKUP_ROW) for t,_ in row['fileRows']) and row['fileRows'][-2:]==[('Restore...',False),('Exit',False)],row
  finally:context.close()
 
 
