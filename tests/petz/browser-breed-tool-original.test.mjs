@@ -1,7 +1,8 @@
 // Tools > Breed in a saved-pet world: the parents are adopted through port code (native-built-pet-fixture.js), the
 // kids are made by browser-breed-tool.js through PetSprite::Mate 57f1b0, the child factory 57eb70 and the put-away
-// save 4d0220, and each kid's file is read by the strict reader (browser-rehoming-pet-file.js). Needs the imported
-// originals and the project Python, as every saved-pet world does.
+// save 4d0220, and each kid's file is read by the strict reader (browser-rehoming-pet-file.js). Two of one sex, and two
+// kinds, are parents only under Behavior Options > Affinity Goals' litter rules (world.nativeAffinityRules, set here
+// as the game sets it). Needs the imported originals and the project Python, as every saved-pet world does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {productionStackNames} from './native-production-stack-names.mjs';
@@ -21,10 +22,14 @@ import {createNativeCaseSlots} from '../../web/petz/native-case-slots.js';
 import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
 import {createNativeWorldSceneChanges} from '../../web/petz/native-world-scene-changes.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {nativeAffinityRules,NATIVE_AFFINITY_CARRIER_GENES} from '../../web/petz/native-affinity-rules.js';
+import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
 
 // The parents: the test cat pair, and two male cats (an older Shorthair, a young Siamese); each pet's name is its role's.
 const sire=BUILT_PETS.maleCat,dam=BUILT_PETS.femaleCat,SIRE=sire.name,DAM=dam.name;
 const elder=BUILT_PETS.olderMaleCat,younger=BUILT_PETS.youngMaleCat,ELDER=elder.name,YOUNGER=younger.name;
+// Male + male litter on the Catz tab, with the two boxes it needs.
+const CAT_MALES=nativeAffinityRules({catz:['maleCourtship','maleMateScene','maleLitter']});
 // The day after the built pets' adoption (native-built-pet-fixture.js). The clock stands still, so a pet framed
 // twice differs only by what changed in the pet.
 const NOW=Date.UTC(2026,10,2)/1000;
@@ -87,13 +92,15 @@ function prepare(context,owners){
  return{world,heap,files,cheats,tool,record,roster,age,frame,live,completion,names,slots,putAway,away};
 }
 // Every kid of a result: saved, read by the strict reader, in the roster as a pet of its own with the asked age and sex.
-function kids(f,result,{count,age,mother,father}){
+// species: the file's (null: not asked, as this world's catalog rows all have the type 0 of a cat, which a kid's header
+// copies); breed: the kids' breed, when the test knows it.
+function kids(f,result,{count,age,mother,father,species='cat',breed=null}){
  assert.equal(result.stopped,null);assert.equal(result.made.length,count);assert.deepEqual([result.mother,result.father],[mother.row.name,father.row.name]);
  // After every press: no roster row and no pet in the tool's lists is without a name.
  assert.ok(f.names().every(name=>name.length>0),'every roster row has a name');assert.ok(f.tool.snapshot().pets.every(pet=>pet.name.length>0),'the tool lists no pet without a name');
  return result.made.map(kid=>{
   assert.equal(kid.saved,true,kid.name+' is saved');assert.equal(kid.age,age);
-  const bytes=f.files.get(kid.name);assert.ok(bytes,kid.name+' has a file of its own');assert.deepEqual(readRehomingPet(bytes),{name:kid.name,breed:readRehomingPet(bytes).breed,species:'cat'});
+  const bytes=f.files.get(kid.name);assert.ok(bytes,kid.name+' has a file of its own');assert.deepEqual(readRehomingPet(bytes),{name:kid.name,breed:breed??readRehomingPet(bytes).breed,species:species??readRehomingPet(bytes).species});
   const {row,info}=f.roster(kid.name),own=f.record(info.field5bbb4);
   assert.equal(f.age(info),age);assert.equal(info.flag5bbb2,0,'not a dependent newborn');assert.equal(info.flag5bbb0,Number(kid.female));assert.equal(info.field5bbb4.flag31,info.flag5bbb0,'the ancestry record carries the same sex');
   assert.equal(hex(row.field320.subarray(0,16)),own.guid,'the roster row and the ancestry record carry one GUID');assert.equal(hex(bytes.subarray(0x320,0x330)),own.guid,'and so does the file');
@@ -146,7 +153,7 @@ test('a male and a female cat: one kid by default, five in two litters with an a
  if(ran)context.diagnostic('Thirteen kids of a built male and female cat through Mate 57f1b0, the child factory 57eb70 and the put-away save 4d0220; the last two of a mother in the Case.');
 });
 
-test('two male cats, one of them twelve and one neutered: the first chosen is the mother; ten kids are three litters',async context=>{
+test('two male cats, one of them twelve and one neutered: refused until Male + male litter is in effect for cats; then the first chosen is the mother; ten kids are three litters',async context=>{
  let ran=false;
  await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,primaryPet:elder,companionPet:younger,afterLiveTicks:async owners=>{
   const f=prepare(context,owners);
@@ -154,6 +161,14 @@ test('two male cats, one of them twelve and one neutered: the first chosen is th
   f.cheats.apply({action:'spay',petId:f.live(ELDER).row.id});
   const first=f.live(YOUNGER),second=f.live(ELDER),parents=[first,second],before=parents.map(f.frame);
   assert.deepEqual([first.row.female,second.row.female,first.row.adult,second.row.spayed],[false,false,false,true]);
+  // Every rule off, then the chain on another kind's tab: refused with the Catz tab's boxes, greyed in the window, nothing made.
+  const males={pair:[],sex:['maleCourtship','maleMateScene','maleLitter'],tabs:['catz']},roster=f.names(),pair={firstId:first.row.id,secondId:second.row.id,count:1};
+  for(const rules of [null,nativeAffinityRules({dogz:['maleCourtship','maleMateScene','maleLitter']})]){
+   f.world.nativeAffinityRules=rules;assert.deepEqual(f.tool.snapshot().blocked[first.row.id][second.row.id],{code:'needs',args:males});
+   await assert.rejects(f.tool.breed(pair),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['needs',males]);return true;});
+  }
+  assert.deepEqual(f.names(),roster,'no kid was made');unchanged(f,parents,before);
+  f.world.nativeAffinityRules=CAT_MALES;assert.equal(f.tool.snapshot().blocked[first.row.id]?.[second.row.id],undefined,'no longer greyed');
   const ten=kids(f,await f.tool.breed({firstId:first.row.id,secondId:second.row.id,count:10}),{count:10,age:12,mother:first,father:second});unchanged(f,parents,before);
   assert.equal(new Set(ten.map(kid=>kid.name)).size,10,'ten names');assert.equal(new Set(ten.map(kid=>kid.own.guid)).size,10,'ten GUIDs');
   for(const kid of ten){assert.equal(f.record(kid.own.mother).guid,f.record(first.info.field5bbb4).guid,'the first chosen is recorded as the mother');assert.equal(f.record(kid.own.father).guid,f.record(second.info.field5bbb4).guid);}
@@ -217,8 +232,9 @@ test('a put-away father, then both parents put away: stand-ins make the kids, an
   for(const kid of five){assert.equal(f.record(kid.own.mother).guid,dam.guid);assert.equal(f.record(kid.own.father).guid,sireAgain.guid);}
   assert.equal(new Set([...two,...five].map(kid=>kid.own.guid)).size,7,'seven GUIDs');
   assert.deepEqual(f.names(),[...before,...five.map(kid=>kid.name)]);assert.deepEqual(f.slots(),empty);assert.deepEqual(f.cheats.live(),[],'no pet is out');
-  // A kid in the Case is a parent like any other put-away pet: two litter mates of the first press.
-  const [brother,other]=two.map(kid=>f.away(kid.name));
+  // A kid in the Case is a parent like any other put-away pet: two litter mates of the first press, both male, so
+  // under Male + male litter on the Catz tab.
+  const [brother,other]=two.map(kid=>f.away(kid.name));f.world.nativeAffinityRules=CAT_MALES;
   const grand=kids(f,await f.tool.breed({firstId:brother.id,secondId:other.id,count:1,tree:1}),{count:1,age:12,mother:{row:{name:two[0].name}},father:{row:{name:two[1].name}}});
   brother.unchanged();other.unchanged();
   const tree=grand[0].own,dams=f.record(tree.mother),sires=f.record(tree.father);
@@ -229,3 +245,59 @@ test('a put-away father, then both parents put away: stand-ins make the kids, an
  }});
  if(ran)context.diagnostic('Eight kids of parents in the Case, through stand-ins loaded by the screen saver\'s load (4f2f93) from copies of the roster records.');
 });
+
+// A genome's allele values (PetzInfo +5bb88): [side: the mother's gamete, the father's][chromosome][gene]. The genome
+// record holds each side's chromosome vector at +0 and +c; a chromosome its alleles at +4 and their count at +8.
+function alleles(heap,genome){
+ const at=(p,o)=>heap.readPointer(p,o),count=(p,o)=>{const b=heap.bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
+ return [0,12].map(side=>[0,1,2].map(k=>{const chromosome=at(at(genome,side),k*4),values=nativeGenomeValues(at(chromosome,4));return Array.from({length:count(chromosome,8)},(_,i)=>values[i].field4);}));
+}
+// A kid of two kinds against its parents, as the mating tests check a litter of two kinds (native-affinity-mate.test.mjs):
+// its mother's side is hers; on its father's side chromosomes 0 and 1 are his but for the genes she gives
+// (NATIVE_AFFINITY_CARRIER_GENES), and chromosome 2 (the LnZ genes) is hers. A gamete takes each gene from one of its
+// parent's two sides, so each value is one of that parent's two at that gene. A gene whose values the two parents do not
+// share tells them apart: chromosome 2 has some (their breeds differ), and so do chromosomes 0 and 1.
+function carrierKid(kid,mother,father){
+ const from=(parent,k,i)=>new Set([parent[0][k][i],parent[1][k][i]]),hers=(k,i)=>k===2||NATIVE_AFFINITY_CARRIER_GENES.some(([kind,genes])=>kind===k&&genes.includes(i)),told={lnz:0,carrier:0,father:0};
+ for(let k=0;k<3;k++)for(let i=0;i<kid[0][k].length;i++){
+  assert.ok(from(mother,k,i).has(kid[0][k][i]),`the mother's side, chromosome ${k}, gene ${i}`);
+  assert.ok(from(hers(k,i)?mother:father,k,i).has(kid[1][k][i]),`the father's side, chromosome ${k}, gene ${i}, from ${hers(k,i)?'the mother':'the father'}`);
+  if([...from(mother,k,i)].every(value=>!from(father,k,i).has(value)))told[k===2?'lnz':hers(k,i)?'carrier':'father']++;
+ }
+ assert.ok(told.lnz>0&&told.father>0,'genes that tell the parents apart: '+JSON.stringify(told));return told;
+}
+// [label, the male (primary pet), the female (companion), the pair's chain]. The female is the mother whichever is
+// chosen first, so the kids are of her kind: her breed and her breed file. The world takes the Pigz and Bunnyz switch
+// from its primary pet, so the male dog's home has it on.
+for(const [label,male,female,chain] of [
+ ['a male dog and a sow',{...BUILT_PETS.maleDog,pigsBunnies:true},BUILT_PETS.sow,['dogzPigzMateScene','dogzPigzLitter']],
+ ['a buck and a female cat',BUILT_PETS.buck,BUILT_PETS.femaleCat,['catzBunnyzMateScene','catzBunnyzLitter']],
+]){
+ test(`${label}: kids only under their pair's litter rule, of the mother's kind and breed, her LnZ genes on both sides and some of the father's genes`,async context=>{
+  let ran=false;
+  await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,primaryPet:male,companionPet:female,afterLiveTicks:async owners=>{
+   const f=prepare(context,owners),{world,heap}=f,father=f.live(male.name),mother=f.live(female.name),parents=[mother,father],before=parents.map(f.frame),roster=f.names();
+   // Every rule off, then the mating alone: greyed, refused with the boxes to tick, nothing made.
+   for(const [rules,needs] of [[null,chain],[nativeAffinityRules({pairs:chain.slice(0,1)}),chain.slice(1)]]){
+    world.nativeAffinityRules=rules;const args={pair:needs,sex:[],tabs:[]};
+    assert.deepEqual(f.tool.snapshot().blocked[father.row.id][mother.row.id],{code:'needs',args});
+    for(const [a,b] of [[father,mother],[mother,father]])await assert.rejects(f.tool.breed({firstId:a.row.id,secondId:b.row.id,count:1}),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['needs',args]);return true;});
+   }
+   // The pig's or the bunny's animal off: that pet is no kind that breeds here, whatever the rules.
+   world.nativeAffinityRules=nativeAffinityRules({pairs:chain});const on=world.nativePigsBunnies;world.nativePigsBunnies=false;
+   assert.ok(f.tool.snapshot().pets.some(pet=>pet.species===null),'the pig or the bunny has no kind');
+   await assert.rejects(f.tool.breed({firstId:father.row.id,secondId:mother.row.id,count:1}),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['never',{first:male.name,second:female.name}]);return true;});
+   world.nativePigsBunnies=on;assert.deepEqual(f.names(),roster,'no kid was made');unchanged(f,parents,before);
+   // The chain: kids of the mother, whichever parent is chosen first.
+   assert.equal(f.tool.snapshot().blocked[father.row.id]?.[mother.row.id],undefined,'no longer greyed');
+   const own={species:null,breed:female.breed},made=[...kids(f,await f.tool.breed({firstId:father.row.id,secondId:mother.row.id,count:3}),{count:3,age:12,mother,father,...own}),...kids(f,await f.tool.breed({firstId:mother.row.id,secondId:father.row.id,count:1}),{count:1,age:12,mother,father,...own})];
+   unchanged(f,parents,before);
+   const file=name=>text(f.roster(name).row.field202);for(const kid of made)assert.equal(file(kid.name),file(female.name),kid.name+' has its mother\'s breed file');
+   const dam=alleles(heap,mother.info.field5bb88),sire=alleles(heap,father.info.field5bb88),told=made.map(kid=>carrierKid(alleles(heap,kid.info.field5bb88),dam,sire));
+   for(const kid of made){assert.equal(f.record(kid.own.mother).guid,f.record(mother.info.field5bbb4).guid,'her record as the mother');assert.equal(f.record(kid.own.father).guid,f.record(father.info.field5bbb4).guid,'his as the father');}
+   context.diagnostic(JSON.stringify({pair:label,kids:made.map(kid=>kid.name),told}));
+   ran=true;return f.completion;
+  }});
+  if(ran)context.diagnostic(`Kids of ${label} through Mate 57f1b0 as a litter of two kinds, the child factory 57eb70 and the put-away save 4d0220.`);
+ });
+}

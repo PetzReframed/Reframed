@@ -27,6 +27,10 @@
     {
       "type": "tweak",
       "message": "A bunny visiting the Back Yard can now have any of the colours and coat patterns of the bunnies in the Adoption Center."
+    },
+    {
+      "type": "tweak",
+      "message": "Tools > Breed now follows the litter boxes of Options > Behavior Options: two females or two males are parents only while Female + female litter or Male + male litter is ticked for their kind, and a dog and a pig, or a cat and a bunny, can have kids while Dogz with Pigz litter or Catz with Bunnyz litter is ticked, the kids being of the mother's kind. A pet that can't be the second parent is greyed, and the window says which box to tick."
     }
   ]
 }

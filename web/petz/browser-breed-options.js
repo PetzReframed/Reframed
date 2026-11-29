@@ -7,8 +7,12 @@ export const browserBreedLitters=count=>Array.from({length:Math.ceil(count/4)},(
 // Each kid's sex byte, or null for the game's own draw. Half and half: female and male in turn; with an odd
 // number the last kid is the game's draw.
 export const browserBreedSexes=(count,choice)=>Array.from({length:count},(_,i)=>choice==='male'?0:choice==='female'?1:choice==='half'?(count%2===1&&i===count-1?null:Number(i%2===0)):null);
-// The mother of a pair: the female when exactly one of the two is female, otherwise the first chosen.
+// The mother of a pair: the female when exactly one of the two is female, otherwise the first chosen. She carries the
+// litter, so kids of two kinds are of her kind.
 export const browserBreedMother=(first,second)=>first.female!==second.female&&second.female?second:first;
+// A pet's kind in the window ('cat', 'dog', 'pig', 'bunny') as Behavior Options names it (its tab), in the window's
+// order of kinds.
+export const BROWSER_BREED_KINDS=Object.freeze({cat:'catz',dog:'dogz',pig:'pigz',bunny:'bunnyz'});
 
 // The service, as Cheat Options' (browser-cheat-options.js): each call runs at the Application's exclusive
 // boundary. The game runs in a worker, where an error keeps only its message, so what the window must say in the

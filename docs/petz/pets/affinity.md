@@ -224,7 +224,8 @@ refused for a pair of one sex unless that sex's mating rule is in effect, whatev
 mating rule the pair may choose and play the Mate scene. Without the litter rule Mate refuses the litter as before, so
 no Hart follows. With the litter rule the pet that calls Mate, the one that started the scene, carries the litter and
 the other is the father in the litter's ancestry. Neither may be pregnant or keep a dependent child. The Hart names the
-carrier first.
+carrier first. Tools > Breed lets two of one sex be parents only while that sex's litter rule is in effect for their
+kind ([Parents](../interface/tools-menu.md#parents)).
 
 A male that carries a litter, or keeps one in a child slot, goes through the lifecycle as a female does: the birth in
 the Nursery, the restoring of his young and their independence. This holds whatever the litter rule says now, so
@@ -282,8 +283,10 @@ pet of another breed for that pair, while the pig's or the bunny's animal is on 
 [Pigs and bunnies](pigs-and-bunnies.md)), as a litter of two pigs or two bunnies needs. With that animal off the
 refusal stands: every caller keeps the original path for it, and `ensureLnzGenes` would build no LnZ genes for a pig
 or a bunny that carries. Every other refusal of Mate stays. A female and a male: the female carries, whichever started
-the scene. Two of one sex need that sex's chain too, and then the caller carries. Tools > Breed and the cheats are
-unchanged and never give a litter of two kinds. The litter is of the carrier's kind:
+the scene. Two of one sex need that sex's chain too, and then the caller carries. Tools > Breed follows the same rules
+([Parents](../interface/tools-menu.md#parents)): it asks them of its pair by kinds and sexes (`nativeAffinityLitterNeeds`)
+and calls Mate with its chosen mother, who then carries, so its kids of two kinds are made by this same path. The
+Make pregnant and Love cheats are unchanged and never give a litter of two kinds. The litter is of the carrier's kind:
 
 - **The genome.** The carrier's gamete is the maternal side, as for any mother. On the paternal side the other parent's
   gamete gives chromosomes 0 (sprite genes) and 1 (behavior genes), but for genes 7, 19, 20, 24, 27, 31, 32, 36 and 38 of

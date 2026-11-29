@@ -11,7 +11,15 @@ The line under Breed tells you which kids were made. Each kid gets the name the 
 
 ## Choosing the Parents
 
-Any two of your Petz of the same kind can be parents: two Catz or two Dogz, and two Pigz or two Bunnyz where those can have kids. They can be out in a Play Scene or put away, and their gender, age and spaying do not matter here. A Petz that is put away stays put away.
+A female and a male of the same kind can always be parents: two Catz or two Dogz, and two Pigz or two Bunnyz where those can have kids. They can be out in a Play Scene or put away, and their age and spaying do not matter here. A Petz that is put away stays put away.
+
+Other pairs follow the boxes of Affinity Goals in Options > Behavior Options:
+
+- Two females can be parents while Female + female litter is ticked on their kind's tab, with the boxes it needs. Two males need Male + male litter.
+- A Dogz and a Pigz can be parents while Dogz with Pigz litter is ticked, and a Catz and a Bunnyz while Catz with Bunnyz litter is. Their kids are of the mother's kind and look like the mother's family, with some of the other parent's personality. Two females or two males of two kinds need both boxes.
+- Other Petz of two kinds can't have kids together.
+
+The second list shows all your other Petz, those of the first parent's kind first. A Petz that can't be the second parent yet is greyed, and the line under the lists tells you which box to tick.
 
 The mother is the female when only one of the two is female. Otherwise she is the first parent you chose.
 

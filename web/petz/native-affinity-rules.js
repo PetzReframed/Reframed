@@ -50,7 +50,9 @@ export function nativeAffinityRules(value){
 // Port deviation kept from the courtship and mating code: a sex byte that is not 0 is a female
 // (petz/pets/bugs/original/sex-byte-other-than-0-or-1-pairs-with-both-sexes.md).
 const female=pet=>(Number(pet.execution.field4b64.flag5bbb0)&255)!==0;
-const onFor=(rules,name,pet)=>{const kind=nativeBehaviorSpecies(pet);return kind!==null&&rules.kinds[kind].has(name);};
+// A rule of one kind's tab in effect for that kind (one of NATIVE_BEHAVIOR_SPECIES, or null for none), and for a pet.
+const kindHas=(rules,kind,name)=>rules!==null&&kind!==null&&rules.kinds[kind].has(name);
+const onFor=(rules,name,pet)=>kindHas(rules,nativeBehaviorSpecies(pet),name);
 const both=(rules,name,a,b)=>onFor(rules,name,a)&&onFor(rules,name,b);
 // A rule between two kinds, for two kinds (its tabs in either order).
 export function nativeAffinityPairRule(rules,name,kindA,kindB){const rule=RULES.get(name);return rules!==null&&rules.pairs.has(name)&&kindA!==kindB&&rule.kinds.includes(kindA)&&rule.kinds.includes(kindB);}
@@ -88,6 +90,25 @@ export const nativeAffinityCrossLitter=(rules,a,b)=>LITTERS.some(name=>pairOn(ru
 export const NATIVE_AFFINITY_CARRIER_GENES=Object.freeze([Object.freeze([0,Object.freeze([7,19,20,24,27,31,32,36,38])]),Object.freeze([1,Object.freeze([9,16])])]);
 // PetSprite::Mate 57f1b0: two females, or two males, whose kinds have the litter rule may conceive.
 export function nativeAffinitySameSexLitter(rules,a,b){const sex=female(a);return sex===female(b)&&both(rules,sex?'femaleLitter':'maleLitter',a,b);}
+// A rule and the rules it needs, in their order (courtship, mating, litter).
+const chain=name=>{const needs=RULES.get(name).needs;return needs===null?[name]:[...chain(needs),name];};
+const ORDER=new Map(NATIVE_AFFINITY_RULES.map((rule,i)=>[rule.name,i]));
+// Tools > Breed (browser-breed-tool.js), which asks before it has sprites: what a litter of two pets of these kinds
+// (NATIVE_BEHAVIOR_SPECIES) and sexes needs of the rules in effect, by the same rules Mate asks of its pets above.
+// null: allowed, as a female and a male of one kind always are. 'never': two kinds that no litter rule joins.
+// Otherwise the rules not yet in effect, {pair, sex, tabs}: pair, the two kinds' litter rule and the rule it needs;
+// sex, that sex's chain (courtship, mating, litter) as a tab of the two kinds lacks it; tabs, those kinds. Each list is
+// in the catalog's order.
+export function nativeAffinityLitterNeeds(rules,kindA,femaleA,kindB,femaleB){
+ const litter=kindA===kindB?null:LITTERS.find(name=>RULES.get(name).kinds.includes(kindA)&&RULES.get(name).kinds.includes(kindB));
+ if(litter===undefined)return'never';
+ const pair=litter===null?[]:chain(litter).filter(name=>!nativeAffinityPairRule(rules,name,kindA,kindB)),sex=new Set(),tabs=[];
+ if(femaleA===femaleB)for(const kind of NATIVE_BEHAVIOR_SPECIES.filter(kind=>kind===kindA||kind===kindB)){
+  const lacking=chain(femaleA?'femaleLitter':'maleLitter').filter(name=>!kindHas(rules,kind,name));
+  if(lacking.length){tabs.push(kind);for(const name of lacking)sex.add(name);}
+ }
+ return pair.length||sex.size?{pair,sex:[...sex].sort((x,y)=>ORDER.get(x)-ORDER.get(y)),tabs}:null;
+}
 // 52a630's Pet+594 (either pet pregnant, PetzInfo +5bb90, or keeping a dependent child, +4900 not -1) as its parts:
 // each pet's part is lifted by its own kind's rule. True while a part that is not lifted remains.
 export function nativeAffinityFamilyBlocks(rules,a,b){

@@ -4,7 +4,7 @@
 // a bunny is a pet of its breed module, so their pairs are checked by kind here, and with admitted children of the Pig
 // and Bunny modules in native-affinity-courtship.test.mjs and native-affinity-mate.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {NATIVE_AFFINITY_RULES,nativeAffinityRulesOf,normalizeNativeAffinity,nativeAffinityRules,nativeAffinityPairRule,nativeAffinityCourtsSameSex,nativeAffinityCourtsAcross,nativeAffinityMateSceneRefused,nativeAffinityCrossMateScene,nativeAffinityCrossLitter,nativeAffinitySameSexLitter,nativeAffinityFamilyBlocks,nativeAffinityCourtshipLasts,NATIVE_AFFINITY_FRIENDLY_GOALS,NATIVE_AFFINITY_FIGHT_GOALS,NATIVE_AFFINITY_CARRIER_GENES} from '../../web/petz/native-affinity-rules.js';
+import {NATIVE_AFFINITY_RULES,nativeAffinityRulesOf,normalizeNativeAffinity,nativeAffinityRules,nativeAffinityPairRule,nativeAffinityCourtsSameSex,nativeAffinityCourtsAcross,nativeAffinityMateSceneRefused,nativeAffinityCrossMateScene,nativeAffinityCrossLitter,nativeAffinitySameSexLitter,nativeAffinityFamilyBlocks,nativeAffinityCourtshipLasts,NATIVE_AFFINITY_FRIENDLY_GOALS,NATIVE_AFFINITY_FIGHT_GOALS,NATIVE_AFFINITY_CARRIER_GENES,nativeAffinityLitterNeeds} from '../../web/petz/native-affinity-rules.js';
 import {NATIVE_AFFINITY_GOALS,NATIVE_BEHAVIOR_SPECIES,nativeAffinityGoal,nativeBehaviorGoals,normalizeNativeBehaviorOff,nativeBehaviorVeto} from '../../web/petz/native-behavior-options.js';
 import {createBrowserBehaviorSettings,BROWSER_BEHAVIOR_OPTIONS_KEY} from '../../web/petz/browser-behavior-options.js';
 
@@ -103,6 +103,24 @@ test('the questions of the change points: one sex, two kinds, the Mate scene, th
 test('a litter of two kinds takes from its carrier, besides the LnZ genes, the genes 4bed10 starts by kind',()=>{
  // Chromosome 0 (sprite) and 1 (behavior) genes whose start values createBody (native-genome-startup.js) sets by kind.
  assert.deepEqual(NATIVE_AFFINITY_CARRIER_GENES,[[0,[7,19,20,24,27,31,32,36,38]],[1,[9,16]]]);assert.ok(Object.isFrozen(NATIVE_AFFINITY_CARRIER_GENES));
+});
+test('the Breed tool\'s question by kinds and sexes: a female and a male of one kind always; two of one sex that sex\'s chain on each tab; two kinds their pair\'s litter chain, or never',()=>{
+ const chain=sex=>[sex+'Courtship',sex+'MateScene',sex+'Litter'],litter=name=>[name+'MateScene',name+'Litter'];
+ for(const kind of NATIVE_BEHAVIOR_SPECIES){
+  assert.equal(nativeAffinityLitterNeeds(null,kind,true,kind,false),null,kind);assert.equal(nativeAffinityLitterNeeds(null,kind,false,kind,true),null,kind);
+  for(const [female,sex] of [[true,'female'],[false,'male']])assert.deepEqual(nativeAffinityLitterNeeds(null,kind,female,kind,female),{pair:[],sex:chain(sex),tabs:[kind]},kind+' '+sex);
+ }
+ // Every pair of two kinds, every rule ticked: only the two with a litter rule are allowed.
+ const all=nativeAffinityRules({...Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(kind=>[kind,NATIVE_AFFINITY_RULES.filter(rule=>!rule.kinds).map(rule=>rule.name)])),pairs:NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds).map(rule=>rule.name)});
+ for(const a of NATIVE_BEHAVIOR_SPECIES)for(const b of NATIVE_BEHAVIOR_SPECIES){if(a===b)continue;const joined=[a,b].sort().join()===['dogz','pigz'].sort().join()||[a,b].sort().join()===['bunnyz','catz'].sort().join();
+  for(const female of [true,false])assert.equal(nativeAffinityLitterNeeds(all,a,female,b,!female),joined?null:'never',a+' '+b);
+  const none=nativeAffinityLitterNeeds(null,a,true,b,false);assert.ok(joined?Array.isArray(none?.pair):none==='never',a+' '+b+' with every rule off');}
+ assert.deepEqual(nativeAffinityLitterNeeds(null,'pigz',true,'dogz',false),{pair:litter('dogzPigz'),sex:[],tabs:[]});assert.deepEqual(nativeAffinityLitterNeeds(null,'catz',false,'bunnyz',true),{pair:litter('catzBunnyz'),sex:[],tabs:[]});
+ // Two of one sex and two kinds: both chains, the sex's on the tabs that lack it, in the tabs' order.
+ assert.deepEqual(nativeAffinityLitterNeeds(null,'pigz',true,'dogz',true),{pair:litter('dogzPigz'),sex:chain('female'),tabs:['dogz','pigz']});
+ assert.deepEqual(nativeAffinityLitterNeeds(nativeAffinityRules({bunnyz:chain('male'),catz:['maleCourtship'],pairs:litter('catzBunnyz')}),'bunnyz',false,'catz',false),{pair:[],sex:['maleMateScene','maleLitter'],tabs:['catz']});
+ // A rule ticked while the rule it needs is not is not in effect, so its chain is asked for whole.
+ assert.deepEqual(nativeAffinityLitterNeeds(nativeAffinityRules({pairs:['dogzPigzLitter']}),'dogz',true,'pigz',false),{pair:litter('dogzPigz'),sex:[],tabs:[]});
 });
 
 test('the rules are kept in the Behavior Options record only while one is ticked, read back, validated and told to the game',()=>{

@@ -33,7 +33,9 @@ export function createNativePetMating(world){
  // Port tool (Tools > Breed, browser-breed-tool.js): mother names which of the two carries the litter. The routine
  // then skips what belongs to a courtship and a pregnancy that lasts: the gates on the pair's sexes, spaying and
  // maturity, the MATE history records, the durable save and the conception count. The kind of the pair, the
- // mother's free state and the whole litter (gametes, genome, LnZ mixing, ancestry) are the original's.
+ // mother's free state and the whole litter (gametes, genome, LnZ mixing, ancestry) are the original's. A litter of two
+ // kinds (Affinity Goals' litter rules, below) is made as in play, the chosen mother carrying; the tool asks the
+ // rules of its pair first (nativeAffinityLitterNeeds).
  function mate(first,second,{litterSize=null,mother=null}={}){
   if(litterSize!==null&&(!Number.isInteger(litterSize)||litterSize<1||litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
   if(mother!==null&&mother!==first&&mother!==second)throw TypeError('The chosen mother is one of the pair.');
@@ -66,8 +68,8 @@ export function createNativePetMating(world){
   }
   try{
    const initialTable=first.execution.field0;raw[59]=0;const species=child(first,initialTable,0x18c,1);second=p(68);if(species!==v(second,0x18c,1))return raw[59];
-   //Port addition (Affinity Goals, native-affinity-rules.js): a dog and a pig, or a cat and a bunny, under their pair's litter rule, only while the pig's or the bunny's animal is on, as for a litter of two pigs or two bunnies (off, that animal keeps the original path, and ensureLnzGenes builds nothing for a pig or a bunny that carries).
-   const affinity=world.nativeAffinityRules??null,crossLitter=chosen===null&&affinity!==null&&nativeAffinityCrossLitter(affinity,first,second)&&(nativePigBunnyBreed(world,first)!==null||nativePigBunnyBreed(world,second)!==null);
+   //Port addition (Affinity Goals, native-affinity-rules.js): a dog and a pig, or a cat and a bunny, under their pair's litter rule, only while the pig's or the bunny's animal is on, as for a litter of two pigs or two bunnies (off, that animal keeps the original path, and ensureLnzGenes builds nothing for a pig or a bunny that carries). In play and for Tools > Breed's chosen mother alike.
+   const affinity=world.nativeAffinityRules??null,crossLitter=affinity!==null&&nativeAffinityCrossLitter(affinity,first,second)&&(nativePigBunnyBreed(world,first)!==null||nativePigBunnyBreed(world,second)!==null);
    //Port switch (native-pigs-bunnies.js): a pig with a pig or a bunny with a bunny; never pig x dog or bunny x cat, but (Affinity Goals) under their pair's litter rule.
    if(!nativeSamePigBunnyBreed(world,first,second)&&!crossLitter){if(!low(v(first,0x18))&&!low(v(first,0x14)))return raw[59];if(!low(v(second,0x18))&&!low(v(second,0x14)))return raw[59];}
    const a=info(first),b=info(second),sex=low(a.flag5bbb0),otherSex=low(b.flag5bbb0); /*Port deviation (petz/pets/bugs/original/sex-byte-other-than-0-or-1-pairs-with-both-sexes.md): the original compares the two sex bytes; here a pair is two females, whatever value says female*/

@@ -32,8 +32,8 @@ cheat do, because it calls native routines and writes pet files.
 
 | Control | What it does |
 | --- | --- |
-| First parent, Second parent | Two lists of the player's pets, out in the room or put away (a put-away pet is marked). The second list holds the pets of the first one's kind. |
-| Mother line | Names the mother of the chosen pair. |
+| First parent, Second parent | Two lists of the player's pets, out in the room or put away (a put-away pet is marked). The second list holds every other pet, the first one's kind first and then the other kinds (cats, dogs, pigs, bunnies). A pet that may not be the first one's partner ([Parents](#parents)) is greyed but can still be chosen. |
+| Mother line | Names the mother of the chosen pair, and for two kinds the kind of the kids (hers). For a pair that may not be parents it says instead which Behavior Options boxes to tick, or that the two can't have kids together; Breed then stays off. |
 | Amount of kids | 1 to 10. |
 | Set age to | Ticked: every kid gets this age (12 to 100). Unticked: 12. |
 | Sex of all kids | Ticked: Male, Female, or Half and half. Unticked: the game draws each kid's sex. |
@@ -56,10 +56,33 @@ only its message, so a refusal reaches the window as a code and the window says 
 The parents are chosen from all of the player's pets: the ones out in the room and the ones put away in the Case.
 A put-away parent stays put away and is not changed ([below](#a-parent-that-is-put-away)).
 
-Any two pets of one kind can be chosen: two cats or two dogs, and two pigs or two bunnies while their animal is
-switched on ([Pigs and bunnies](../pets/pigs-and-bunnies.md)). These are the kinds the game's own mating accepts,
-checked by the same test (the species virtual +18c and the cat and dog predicates). Sex, age and spaying are not
-looked at: two males, a twelve-year-old and a neutered pet are all accepted.
+Which pairs can be parents follows the litter boxes of Behavior Options > Affinity Goals
+([Affinity Goals](../pets/affinity.md#a-litter-of-two-kinds)), the rules in effect when the window reads the pets
+(`world.nativeAffinityRules`). The tool decides by the pets' kinds and sexes
+(`nativeAffinityLitterNeeds` in `web/petz/native-affinity-rules.js`, called by `pairing` in
+`web/petz/browser-breed-tool.js`):
+
+| The pair | Parents when |
+| --- | --- |
+| A female and a male of one kind | Always: two cats or two dogs, and two pigs or two bunnies while their animal is switched on ([Pigs and bunnies](../pets/pigs-and-bunnies.md)). |
+| Two females, or two males, of one kind | That sex's litter rule is in effect for the kind: Female + female litter (or Male + male litter) on its tab, with the courtship and mating rules it needs. |
+| A dog and a pig, a cat and a bunny | Their pair's litter rule is in effect (Dogz with Pigz litter, Catz with Bunnyz litter, with the mating rule it needs), and the pig's or the bunny's animal is on. The test reads the litter rules from their catalog, so a pair that is given one later passes it too. Mate's own kind tests would then have to give way for that pair as well: the two pairs of today share the species value (+18c) those tests compare, so they need not. |
+| Two females, or two males, of two kinds | Both: that sex's litter rule on both kinds' tabs and the pair's litter rule. |
+| Any other pair of two kinds | Never. |
+
+Age and spaying are not looked at: a twelve-year-old and a neutered pet are accepted. The window's list greys a pet
+the tool would refuse for the chosen first parent, and the line under the lists names the boxes not yet in effect, by
+their labels and tabs (a box ticked while the box it needs is not counts as not in effect). The tool asks again when
+Breed is pressed and refuses such a pair with a code the window says in its words: `needs` (the boxes to tick) or
+`never`. The window takes the rules from each snapshot (opening, Refresh and every Breed), so a change in Behavior
+Options shows the next time the window reads the pets: the two are windows of the same host, and opening one closes
+the other.
+
+For two kinds the mother carries the litter by the rule below, so the kids are of the mother's kind: Mate makes them
+as a litter of two kinds in play ([A litter of two kinds](../pets/affinity.md#a-litter-of-two-kinds)), with the
+mother's LnZ genes on both sides of the genome, the looks of the mother's family and some of the father's
+personality. After the stand-ins are made the tool still compares the two pets' species values (+18c), as Mate does,
+and Mate's gate for a pig or a bunny gives way for the pair as it does in play.
 
 Three kinds of roster pet are not offered or are refused. A dependent newborn that is put away is in its mother's
 file, not in the Case. A pet still marked for its Petz II sex (the question the Case asks when it first comes out)
@@ -111,7 +134,8 @@ with its stand-in below.
 
 None of this is produced by the original in this order; a pet made here is a port tool's result.
 
-- **The pair.** Any two pets of one kind, with a mother that need not be female.
+- **The pair.** A female and a male of one kind; two of one sex, and two kinds, under Behavior Options' litter rules
+  ([Parents](#parents)); a mother that need not be female.
 - **Age.** The age trait is written through its own setter with the geometry reload, as Cheat Options' Set age
   does. Unticked, the age is 12: the Juvenile age (`GetJuvenileAge` 4db210) at which 4d1590 makes a child
   independent and which Adopt Now gives a new pet. The original has no pet of its own younger than that; a younger

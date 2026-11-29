@@ -182,6 +182,20 @@ test('the four pairs that court through a rule never conceive, under every rule;
   if(conceives){assert.ok(dog.execution.field4b64.field5bb90,'the caller carries');assert.equal(sow.execution.field4b64.field5bb90,null);assert.deepEqual(f.origin(dog),carrierLine(1,2));}
  }
 });
+// Tools > Breed (browser-breed-tool.js) names the mother: Mate then makes a litter of two kinds as in play, the chosen
+// mother carrying, under the pair's litter rule and its animal's switch; the tool asks of the sexes itself.
+test('a chosen mother of two kinds carries under the pair\'s litter rule, whatever the sexes; without it, or with the pig switched off, Mate refuses',()=>{
+ const chosen=(f,first,second,mother)=>{const op=createNativePetMating(f.world).mate(first,second,{mother});let step;do step=op.next();while(!step.done);return step.value;};
+ for(const [label,make] of [['a dog and the sow he is paired with, the sow chosen',f=>{const dog=f.pet(DOG,false,10000),sow=f.pet(PIG,true,20000);return[dog,sow,sow];}],['two males, a dog chosen and a boar',f=>{const boar=f.pet(PIG,false,10000),dog=f.pet(DOG,false,20000);return[boar,dog,dog];}]]){
+  for(const [why,pairs,switches,conceives] of [['every rule off',null,true,false],['the mating alone',[LITTER_CHAINS.dogPig[0]],true,false],['the pig switched off',LITTER_CHAINS.dogPig,{pig:false,bunny:true},false],['the pair\'s chain',LITTER_CHAINS.dogPig,true,true]]){
+   const f=crossMating(),[first,second,mother]=make(f),father=mother===first?second:first;f.world.nativePigsBunnies=switches;f.world.nativeAffinityRules=pairs===null?null:nativeAffinityRules({pairs});
+   assert.equal(Number(chosen(f,first,second,mother))&255,Number(conceives),label+': '+why);
+   if(conceives){assert.ok(mother.execution.field4b64.field5bb90,'the chosen mother carries');assert.equal(father.execution.field4b64.field5bb90,null);assert.deepEqual(f.origin(mother),carrierLine(1,2),label+': whose each allele is');assert.deepEqual(f.parents,[[mother,father]],'no save, as for any chosen mother');}
+   else{assert.equal(mother.execution.field4b64.field5bb90,null,label+': '+why);assert.deepEqual(f.parents,[]);}
+   assert.equal(f.h.stackDiagnostics().frames,0);
+  }
+ }
+});
 test('the Hart after a litter of two kinds names the carrier\'s young: a sow that carries a dog\'s litter is told of piglets, a cat that carries a buck\'s of kittens',()=>{
  for(const [own,partner,label] of [[DOG,PIG,'piglet'],[BUNNY,CAT,'kitten']]){
   // State 72's pet, the fixture's first, is a male of one kind; its partner, a female of the other, carries.

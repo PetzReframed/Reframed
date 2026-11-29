@@ -150,6 +150,7 @@ The rules Dogz with Pigz litter and Catz with Bunnyz litter
   parent but for the genes the carrier gives), no conception without the whole chain or with the pig's or bunny's
   switch off, two of one sex and two kinds only under both chains, and the Hart's label.
 - `tests/petz/native-pig-offspring.test.mjs` (needs `PETZ_GAME_DIR`): the coat pass follows the carrier.
+- Tools > Breed makes kids of two kinds by the same path, under the same rules: [The Breed tool](#the-breed-tool).
 
 Not established: any run of these, how such a litter looks beside its parents (no test compares them), a birth or
 growing up of such young in play, and how the original game shows a pet with a parent of another kind.
@@ -747,10 +748,23 @@ Component tests without the game's assets:
   one generation above them, to the parents only and to none: the dropped records are freed, the kept ones are not,
   the generation counts equal the ones the game's own adoption gives the same shape, and the heap is balanced. On
   PetzInfo storage the tool refuses, before any native call and without changing a pet: no pet storage, a parent
-  that is no longer there, one pet twice, a cat with a dog, and a mother who is pregnant or raising a litter; two
-  males, a three-year-old female, a twelve-year-old and a neutered male are not refused and reach `PetSprite::Mate`.
-- `tests/petz/browser-breed-panel.test.mjs`. The window: the two lists, a put-away pet marked in them and chosen as
-  either parent, the mother line, each option off until its box is ticked, the exact request for every combination, Breed disabled for a value outside its range, every
+  that is no longer there, one pet twice, a cat with a dog, and a mother who is pregnant or raising a litter; a
+  twelve-year-old, a neutered male and a female with a male of each kind (cats, dogs, pigs and bunnies) are not
+  refused and reach `PetSprite::Mate`. The pairs that Behavior Options' litter rules let be parents, with pets of each
+  kind named by role (cats and dogs as stand-ins of the two base classes, pigs and bunnies as admitted children of
+  their modules): two of one sex only under that sex's chain on their kind's tab (a part of the chain, a chain ticked
+  without its courtship, or another kind's tab asks for the rest); a dog and a pig, or a cat and a bunny, only under
+  their pair's litter rule and while the pig's or the bunny's switch is on; two of one sex of two kinds only under
+  both chains; the four other pairs of two kinds never, under every rule. Each refusal's code and values, and the
+  snapshot's greyed pairs as the rules change. `tests/petz/native-affinity-options.test.mjs` checks the question by
+  kinds and sexes alone (`nativeAffinityLitterNeeds`), and `native-affinity-mate.test.mjs` a chosen mother of two kinds
+  in Mate: she carries, the litter's genome tagged allele by allele, and without the pair's rule or with the pig
+  switched off Mate refuses.
+- `tests/petz/browser-breed-panel.test.mjs`. The window: the two lists, the second with every other pet (the first
+  one's kind first, then cats, dogs, pigs and bunnies) and the tool's refused pairs greyed but choosable, the line
+  under the lists for such a pair (the boxes to tick, by label and tab, in each of the three sentences, or that the
+  two can't have kids together) with Breed off, a new snapshot ungreying them, a put-away pet marked in them and
+  chosen as either parent, the mother line (for two kinds the kids' kind, hers), each option off until its box is ticked, the exact request for every combination, Breed disabled for a value outside its range, every
   sentence of the status line and the room line, and a translated catalog; the window's one line, no Close button
   (the title-bar X closes it) and its Help button, at the right end of the Refresh row with both of the classic size,
   asking for the `breed-tool` page, none without the page's Help.
@@ -779,8 +793,18 @@ which needs the imported assets):
   put away. The roster is the roster from before with the kids after it, the Case's two slots hold what they
   held, and no pet is out when both parents are in the Case. The kids' parent records carry the put-away parents'
   GUIDs, and the kid of two kids has its grandparents' records.
-- Two male cats, one of them under the adult age and one neutered through the Spay / neuter cheat: ten kids in
-  three litters, the first chosen recorded as the mother; chosen the other way round, the other one.
+- Two male cats, one of them under the adult age and one neutered through the Spay / neuter cheat: with every rule
+  off, and with Male + male litter on the Dogz tab, refused and greyed with the Catz tab's three boxes and nothing
+  made; with that chain on the Catz tab, ten kids in three litters, the first chosen recorded as the mother; chosen
+  the other way round, the other one. (The kid of two male kids above is made under the same chain.)
+- A male dog (in a home with the Pigz and Bunnyz switch on) and the sow, then the buck and the female cat: refused
+  and greyed with the pair's two boxes, then with its litter box alone, and with the pig's or the bunny's switch
+  turned off refused as two pets that can't have kids together, nothing made; under the pair's chain, kids in two
+  presses (the male chosen first, then the female), each of the mother's breed with her breed file in its roster row
+  (piglets, then kittens), her record as the mother and his as the father. (The file's species byte is not asked: the
+  saved-pet world's catalog rows all have a cat's type, which a kid's header copies.) Each kid's genome against its parents: on its mother's
+  side only her values, on its father's side his for chromosomes 0 and 1 but for the genes she gives and hers for
+  chromosome 2, with genes that tell the parents apart in chromosome 2 and in chromosomes 0 and 1.
 - With five Case slots (`native-case-slots.js`, as `PETZ_MAX_PETS=5`): Out in the room takes kids out through the
   Case command until the slots are full and puts the rest away. The game's own predicate (Pet +590) holds between
   a kid with its tree and each parent, in both directions, and not between a kid without a tree and its parents,

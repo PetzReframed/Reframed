@@ -1,10 +1,12 @@
-import {BROWSER_BREED_LIMITS,BROWSER_BREED_SEXES,browserBreedMother} from './browser-breed-options.js';
+import {BROWSER_BREED_LIMITS,BROWSER_BREED_SEXES,BROWSER_BREED_KINDS,browserBreedMother} from './browser-breed-options.js';
 // Tools > Breed (port addition): the controls of the classic port panel made by browser-options-panels.js (its
 // helpers are passed in). Two parents from the player's pets, out in the room or put away (a put-away one is marked
-// in the list; the second list holds the first one's kind), the amount of kids, and three options that are off until
+// in the list; the second list holds every other pet, the first one's kind first, and greys the ones the tool would
+// refuse with it: the line under the lists then says which Behavior Options box to tick, or that the two can't have
+// kids together), the amount of kids, and three options that are off until
 // their box is ticked: an age for every kid, one sex for all (or half and half) and a trimmed family tree. Then where the kids go, and Breed. The line under the button says
-// what was made and where it went, or why nothing was (browser-breed-tool.js makes the kids; a refusal arrives as
-// a code, so its sentence is this language's). The window does not pause the game.
+// what was made and where it went, or why nothing was (browser-breed-tool.js makes the kids and decides which pairs
+// may be parents; a refusal arrives as a code, so its sentence is this language's). The window does not pause the game.
 // One line says what the window does; what each choice does is in its Help page (web/content/help/breed-tool.md),
 // which the Help button opens. The caption's X and Escape close the window.
 // breed: {snapshot(), apply(request)} (browser-breed-options.js).
@@ -17,14 +19,19 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
  const ready=()=>Boolean(p.status?.ready);
  const changed=()=>{refill();enabled(p);};
  const combo=(parent,label,name,allowed,shown=true)=>{const wrap=node('label',shown?label+' ':''),e=node('select');e.setAttribute('aria-label',label);e.className='nd-combo';e.style.maxWidth='100%';e.dataset.breed=name;wrap.appendChild(e);parent.appendChild(wrap);p.controls.push({element:e,allowed});e.addEventListener('change',changed);return e;};
- const options=(select,rows)=>{const previous=select.value;for(const child of [...select.children])child.remove();for(const [value,text]of rows){const o=node('option',text);o.value=String(value);select.appendChild(o);}select.value=rows.some(([value])=>String(value)===previous)?previous:String(rows[0]?.[0]??'');};
+ // A row [value, text, greyed]: a greyed one can still be chosen, so the line under the lists can say why it may not.
+ const options=(select,rows)=>{const previous=select.value;for(const child of [...select.children])child.remove();for(const [value,text,greyed=false]of rows){const o=node('option',text);o.value=String(value);if(greyed){o.className='nd-disabled';o.dataset.breedBlocked='true';}select.appendChild(o);}select.value=rows.some(([value])=>String(value)===previous)?previous:String(rows[0]?.[0]??'');};
  const number=(parent,label,name,[low,high],value,allowed,shown=true)=>{const wrap=node('label',shown?label+' ':''),e=node('input');e.type='number';e.className='nd-edit nd-sunken';Object.assign(e.style,{font:'inherit',height:'21px',width:'60px'});e.min=String(low);e.max=String(high);e.step='1';e.value=String(value);e.setAttribute('aria-label',label);e.dataset.breed=name;wrap.appendChild(e);parent.appendChild(wrap);p.controls.push({element:e,allowed});e.addEventListener('input',changed);return e;};
  const whole=(e,[low,high])=>/^[0-9]+$/.test(e.value.trim())&&Number(e.value)>=low&&Number(e.value)<=high;
  const box=(parent,label,name)=>{const e=input(p,label,'checkbox',parent);e.dataset.breed=name;p.controls.at(-1).allowed=ready;e.addEventListener('change',changed);return e;};
  note(p.body,t('breed.note'));
  const parents=section(t('breed.parents')),pets=()=>(p.status?.pets??[]).filter(row=>row.species);
  const first=combo(line(parents),t('breed.first'),'first',()=>ready()&&pets().length>0),second=combo(line(parents),t('breed.second'),'second',()=>ready()&&Boolean(firstRow()));
- const firstRow=()=>pets().find(row=>String(row.id)===first.value),secondRow=()=>pets().find(row=>String(row.id)===second.value&&row.id!==firstRow()?.id&&row.species===firstRow()?.species);
+ const firstRow=()=>pets().find(row=>String(row.id)===first.value),secondRow=()=>pets().find(row=>String(row.id)===second.value&&row.id!==firstRow()?.id);
+ // Why the tool would refuse the pair (its snapshot's blocked), or null; and the second list's pets, the first
+ // parent's kind first, then the other kinds in the window's order.
+ const blocked=(a,b)=>p.status?.blocked?.[a.id]?.[b.id]??null,KINDS=Object.keys(BROWSER_BREED_KINDS);
+ const partners=a=>pets().filter(row=>row.id!==a.id).sort((x,y)=>(x.species===a.species?-1:KINDS.indexOf(x.species))-(y.species===a.species?-1:KINDS.indexOf(y.species)));
  const mother=add(parents,node('p'));mother.dataset.breed='mother';
  const kids=section(t('breed.kids')),amount=number(line(kids),t('breed.count',{low:COUNT[0],high:COUNT[1]}),'count',COUNT,1,ready);
  const ageLine=line(kids),ageBox=box(ageLine,t('breed.age'),'age-on'),age=number(ageLine,t('breed.ageValue',{low:AGE[0],high:AGE[1]}),'age',AGE,AGE[0],()=>ready()&&ageBox.checked,false);
@@ -33,20 +40,30 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
  options(tree,[['keep',t('breed.tree.keep')],['none',t('breed.tree.none')]]);
  const destination=combo(line(kids),t('breed.destination'),'destination',ready),room=add(kids,node('p'));options(destination,[['case',t('breed.destination.case')],['room',t('breed.destination.room')]]);room.dataset.breed='room';
  const request=()=>({firstId:firstRow().id,secondId:secondRow().id,count:Number(amount.value),age:ageBox.checked?Number(age.value):null,sex:sexBox.checked?sex.value:null,tree:!treeBox.checked?null:tree.value==='none'?'none':Number(generations.value),destination:destination.value});
- const complete=()=>ready()&&Boolean(firstRow()&&secondRow())&&whole(amount,COUNT)&&(!ageBox.checked||whole(age,AGE))&&(!treeBox.checked||tree.value==='none'||whole(generations,GENERATIONS));
+ const complete=()=>ready()&&Boolean(firstRow()&&secondRow())&&!blocked(firstRow(),secondRow())&&whole(amount,COUNT)&&(!ageBox.checked||whole(age,AGE))&&(!treeBox.checked||tree.value==='none'||whole(generations,GENERATIONS));
  const label=row=>t(row.away?'breed.petRowAway':'breed.petRow',{name:row.name,kind:t('breed.kind.'+row.species),sex:t(row.female?'breed.female':'breed.male'),age:row.age});
+ // A refusal in this language. needs: the Behavior Options boxes not yet in effect, by their labels and their tabs.
+ const boxes=names=>i18n.list(names.map(name=>t('behavior.affinity.rule.'+name))),tabs=kinds=>i18n.list(kinds.map(kind=>t('behavior.tab.'+kind)));
+ function reason({code,args={}}){
+  if(code!=='needs')return t('breed.error.'+code,args);
+  const {pair=[],sex=[],tabs:kinds=[]}=args;
+  if(!sex.length)return t('breed.error.needs',{boxes:boxes(pair)});
+  return pair.length?t('breed.error.needsBoth',{count:kinds.length,boxes:boxes(pair),more:boxes(sex),tabs:tabs(kinds)}):t('breed.error.needsTab',{count:kinds.length,boxes:boxes(sex),tabs:tabs(kinds)});
+ }
+ // The mother, and for two kinds the kind of their kids: hers.
+ const motherLine=(a,b)=>{const dam=browserBreedMother(a,b),other=dam===a?b:a;return dam.species===other.species?t('breed.mother',{name:dam.name}):t('breed.motherKinds',{name:dam.name,young:t('behavior.young.'+BROWSER_BREED_KINDS[dam.species])});};
  function refill(){
   const rows=pets();options(first,[['',t(rows.length?'breed.choosePet':'breed.noPets')],...rows.map(row=>[row.id,label(row)])]);
-  const a=firstRow(),others=a?rows.filter(row=>row.id!==a.id&&row.species===a.species):[];
-  options(second,[['',t(!a?'breed.chooseFirst':others.length?'breed.choosePet':'breed.noPartner')],...others.map(row=>[row.id,label(row)])]);
-  const b=secondRow();mother.textContent=a&&b?t('breed.mother',{name:browserBreedMother(a,b).name}):t('breed.motherNone');
+  const a=firstRow(),others=a?partners(a):[];
+  options(second,[['',t(!a?'breed.chooseFirst':others.length?'breed.choosePet':'breed.noPartner')],...others.map(row=>[row.id,label(row),blocked(a,row)!==null])]);
+  const b=secondRow(),why=a&&b?blocked(a,b):null;mother.textContent=!a||!b?t('breed.motherNone'):why?reason(why):motherLine(a,b);
   const space=p.status?.room;room.textContent=destination.value!=='room'||!space?'':t(space.free>0?'breed.room':'breed.roomNone',{free:space.free,most:space.most});
  }
  const made=add(p.body,button(p,t('breed.make'),async()=>{const asked=request();show(await breed.apply(asked),asked);},complete));made.dataset.breed='make';
  const status=add(p.body,node('p'));status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.dataset.breed='status';
  function report(state,asked){
   if(state.busy)return t('breed.busy');
-  if(state.refused)return t('breed.error.'+state.refused.code,state.refused.args??{});
+  if(state.refused)return reason(state.refused);
   if(!state.result)return t(state.ready?'breed.ready':'breed.error.start');
   const {made:rows,mother:dam,father:sire,stopped}=state.result,out=rows.filter(kid=>kid.out).length,parts=[];
   if(rows.length)parts.push(t('breed.done',{count:rows.length,mother:dam,father:sire,names:i18n.list(rows.map(kid=>kid.name))}),asked.destination==='room'?t('breed.doneRoom',{out,away:rows.length-out}):t('breed.doneAway',{count:rows.length}));

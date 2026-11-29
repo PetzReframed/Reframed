@@ -23,8 +23,9 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from './native-
 import {constructNativePetzInfo} from './native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from './native-petz-info-destruction.js';
 import {nativePigsBunniesOn} from './native-pigs-bunnies.js';
+import {nativeAffinityLitterNeeds} from './native-affinity-rules.js';
 import {renewNativeSiblingGuid} from './browser-cheat-pets.js';
-import {BROWSER_BREED_LIMITS,browserBreedLitters,browserBreedSexes,browserBreedMother} from './browser-breed-options.js';
+import {BROWSER_BREED_LIMITS,BROWSER_BREED_KINDS,browserBreedLitters,browserBreedSexes,browserBreedMother} from './browser-breed-options.js';
 
 // Tools > Breed (port addition): kids of two of the player's pets, made at once. Every kid is made by the game's
 // own routines, in the order a natural litter takes over two days and a growing up:
@@ -40,7 +41,10 @@ import {BROWSER_BREED_LIMITS,browserBreedLitters,browserBreedSexes,browserBreedM
 //    waits in Pick A Pet. "Out in the room" then takes kids out as the Case's pet list does (WM_COMMAND through
 //    4ce4b0, 415900, Case +2dc), while the Case has an empty slot.
 // What the tool itself writes, which the original never does in this order:
-// - the mother (mate's option): any two pets of one kind, whatever their sex, age or spaying;
+// - the mother (mate's option), whatever the pets' age or spaying: of a female and a male of one kind; of two of one
+//   sex only while that sex's litter rule of Behavior Options > Affinity Goals is in effect for their kind; of two
+//   kinds only while their pair's litter rule is (both chains for two of one sex), the kids then of the mother's kind,
+//   made by Mate as a litter of two kinds in play is (pairing below, native-affinity-rules.js);
 // - age: the age trait through its setter (Trait +10) with the geometry reload, as Cheat Options' Set age; without
 //   a chosen age 12, the Juvenile age at which the game makes a child independent (GetJuvenileAge 4db210) and
 //   which Adopt Now gives: the original has no pet of its own younger than that;
@@ -123,7 +127,22 @@ export function createBrowserBreedTool(world,{live,drive=null}){
   return{most,free:adopting?0:empty.length,slot:adopting?undefined:empty[0]};
  }
  const brief=row=>({id:row.id,name:row.name,species:row.species,female:row.female,age:row.age,pregnant:row.pregnant,raisingLitter:row.raisingLitter,away:row.away===true});
- const snapshot=()=>({pets:[...live(),...stored()].map(x=>brief(x.row)),room:(({most,free})=>({most,free}))(room())});
+ // Whether two pets may be parents together under the Behavior Options rules in effect now (world.nativeAffinityRules,
+ // which the settings' subscriber keeps current, the rules Mate asks): null, or the refusal as the window words it.
+ // never: no rule lets them have kids together (two kinds no litter rule joins, or a pet of no kind that breeds here,
+ // such as a pig or a bunny while its animal is off); needs: the rules still to tick (nativeAffinityLitterNeeds).
+ function pairing(a,b){
+  const kindA=BROWSER_BREED_KINDS[a.species],kindB=BROWSER_BREED_KINDS[b.species];
+  const needs=kindA&&kindB?nativeAffinityLitterNeeds(world.nativeAffinityRules??null,kindA,a.female,kindB,b.female):'never';
+  return needs===null?null:needs==='never'?{code:'never',args:{first:a.name,second:b.name}}:{code:'needs',args:needs};
+ }
+ // blocked: for each pet, the pets it may not be paired with and why, so the window greys them and says which box to
+ // tick; the tool asks again when it breeds.
+ function snapshot(){
+  const rows=[...live(),...stored()].map(x=>x.row),blocked={};
+  for(const a of rows)for(const b of rows){if(a===b)continue;const why=pairing(a,b);if(why)(blocked[a.id]??={})[b.id]=why;}
+  return{pets:rows.map(brief),blocked,room:(({most,free})=>({most,free}))(room())};
+ }
  // The stand-in of a put-away parent (header): {actor, info, row} as a pet out, and what release puts back.
  function standIn({index,info:real,row}){
   const registry=world.getNativePetRegistry(),reference=()=>registry.infoRows()[index],framed=createNativePetSaveFraming(world).frame(descriptor(index),real);
@@ -202,10 +221,10 @@ export function createBrowserBreedTool(world,{live,drive=null}){
  // were made or kept: 'conceive', 'child', 'away', 'save'. A refusal before anything is made is thrown with its code.
  async function breed({firstId,secondId,count:wanted,age=null,sex=null,tree=null,destination='case'}){
   if(typeof drive!=='function')refuse('storage');
-  const all=[...live(),...stored()],a=all.find(x=>x.row.id===firstId),b=all.find(x=>x.row.id===secondId),kind=()=>nativePigsBunniesOn(world).pig||nativePigsBunniesOn(world).bunny?'kindAll':'kind';
+  const all=[...live(),...stored()],a=all.find(x=>x.row.id===firstId),b=all.find(x=>x.row.id===secondId),never=()=>refuse('never',{first:a.row.name,second:b.row.name});
   if(!a||!b)refuse('gone');
   if(a===b)refuse('same');
-  if(!a.row.species||a.row.species!==b.row.species)refuse(kind());
+  const blocked=pairing(a.row,b.row);if(blocked)refuse(blocked.code,blocked.args);
   for(const x of [a,b])if(x.row.away&&(x.row.pregnant||x.row.raisingLitter))refuse('awayFamily',{name:x.row.name});
   const chosen=browserBreedMother(a.row,b.row)===a.row?a:b;
   if(chosen.row.pregnant)refuse('pregnant',{name:chosen.row.name});
@@ -213,7 +232,7 @@ export function createBrowserBreedTool(world,{live,drive=null}){
   const standIns=[],made=[];let stopped=null,names;
   try{
    const [first,second]=[a,b].map(x=>{if(!x.row.away)return x;const pet=standIn(x);standIns.push(pet);return pet;});
-   if(mating.child(first.actor,first.actor.execution.field0,0x18c,1)!==mating.child(second.actor,second.actor.execution.field0,0x18c,1))refuse(kind());
+   if(mating.child(first.actor,first.actor.execution.field0,0x18c,1)!==mating.child(second.actor,second.actor.execution.field0,0x18c,1))never();
    const mother=chosen===a?first:second,father=mother===first?second:first,info=mother.info;names={mother:mother.row.name,father:father.row.name};
    const kept={count:info.field5bb8c,time:info.field5bb98,sex:info.flag5bb9c,seed:info.field4c},sexes=browserBreedSexes(wanted,sex);
    for(const size of browserBreedLitters(wanted)){

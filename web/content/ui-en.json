@@ -891,7 +891,7 @@
   "breed.choosePet": "Choose a pet",
   "breed.chooseFirst": "Choose the first parent",
   "breed.noPets": "You have no petz that can breed",
-  "breed.noPartner": "You have no other pet of this kind",
+  "breed.noPartner": "You have no other petz",
   "breed.petRow": "{name} ({kind}, {sex}, age {age})",
   "breed.petRowAway": "{name} ({kind}, {sex}, age {age}, put away)",
   "breed.kind.cat": "cat",
@@ -901,6 +901,7 @@
   "breed.female": "female",
   "breed.male": "male",
   "breed.mother": "Mother: {name}.",
+  "breed.motherKinds": "Mother: {name}. The kids will be {young}, the mother’s kind, with the looks of the mother’s family and some of the father’s personality.",
   "breed.motherNone": "Choose two parents.",
   "breed.kids": "Kids",
   "breed.count": "Amount of kids ({low}–{high})",
@@ -944,8 +945,16 @@
   "breed.error.parent": "{name} could not be read from the Case, so no kid was made.",
   "breed.error.awayFamily": "{name} is put away and is pregnant or keeps a newborn litter. Take the pet out to choose it here.",
   "breed.error.same": "Choose two different petz.",
-  "breed.error.kind": "Both parents must be cats or both dogs.",
-  "breed.error.kindAll": "Both parents must be of the same kind: two cats, two dogs, two pigs or two bunnies.",
+  "breed.error.never": "{first} and {second} can’t have kids together.",
+  "breed.error.needs": "Tick {boxes} in Options > Behavior Options to breed these two.",
+  "breed.error.needsTab": {
+    "one": "Tick {boxes} on the {tabs} tab of Options > Behavior Options to breed these two.",
+    "other": "Tick {boxes} on the {tabs} tabs of Options > Behavior Options to breed these two."
+  },
+  "breed.error.needsBoth": {
+    "one": "Tick {boxes} in Options > Behavior Options, and {more} on the {tabs} tab, to breed these two.",
+    "other": "Tick {boxes} in Options > Behavior Options, and {more} on the {tabs} tabs, to breed these two."
+  },
   "breed.error.pregnant": "{name} would be the mother, but is pregnant. Wait for the litter, or finish or stop the pregnancy in Cheat Options first.",
   "breed.error.litter": "{name} would be the mother, but is caring for a newborn litter. Wait until the litter has grown up.",
   "breed.error.conceive": "The game refused this pair, so no kid was made.",
