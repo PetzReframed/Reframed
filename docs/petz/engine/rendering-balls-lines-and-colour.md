@@ -1254,6 +1254,22 @@ These are not interchangeable Canvas strokes:
 | `2` and above | Use inset `mode-1`. Top/bottom caps are entirely outline. Interior rows use a smaller circle's width and its own fuzzy lookup, not a smooth concentric stroke. An inset consuming the whole circle produces only outline color. |
 | `-3` | Fixed-palette layered highlights, used by supplied noses. Draw the base with palette 244, then seven smaller offset circles using indices 27, 20, 19, 17, 14, 12 and 10. Child circles use zero fuzz, no texture and normal fill. |
 
+Each body maps its pen's colour (`+4`) and outline colour (`+8`) through
+XDrawPort's colour table (`663388`, 256 bytes) after the runtime aliases
+(`255 -> 244`, `0 -> 245`, `8 -> 7`, `9 -> 248`). The bodies `4651e0`,
+`4657c0`, `465a70`, `466000` and `466920` and the line routine `4684a0`
+index the table with the whole colour DWORD and check no range. The clipped
+circle and the line take the fill colour for a negative outline or edge
+colour. An index outside 0 to 255 reads the storage beside the table. Below
+it lie the eight circle delta vectors of `663328`, whose counts and
+capacities (`0x20c1`) give the bytes `c1 20 00 00` in every run (index -1
+reads 0, -3 reads `0x20`, -4 reads `0xc1`). Their pointers, and the vector
+just above the table (`Vertex4List::s_vinfo`, `663488`), change from run to
+run.
+[native-palette-spans.js](../../../web/petz/native-palette-spans.js)
+`nativeColorTableByte` reads the same bytes where they are the same in every
+run and 0 elsewhere, for every body and line.
+
 For thick outlined rows, the left border starts from
 `innerOffset - outerOffset + inset`. The native branch first raises values
 below one to one, otherwise caps them to `outerWidth - innerWidth`; the right
@@ -1498,3 +1514,4 @@ not recorded original-game RNG state.
 ## Bugs
 
 - [Paint selection repeatedly tests the last paint region](bugs/original/paint-selection-retests-the-last-region.md) (original game): The paint-region search tests the last region again instead of the earlier ones.
+- [A colour outside the colour table stopped the game](bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md) (port): A colour outside 0 to 255 threw where the original reads the bytes beside its colour table.

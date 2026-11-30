@@ -172,7 +172,10 @@ With Mixed looks ([Mixed looks](../pets/affinity.md#mixed-looks)):
   file keeps it, every young has the 67 balls of her family, an adult size of 75 to 160, his colours and outline
   colours on the coat balls of the parts its seed chose with no paint row of a colour group there, and for the kittens
   his proportions and tail sizes of those parts within the cats' stock ranges. The male dog's litter with the female cat
-  is born too, in the same way as above.
+  is born too, in the same way as above. It also mates the male cat with the female dog under their pair's chain and
+  Mixed looks after his coat balls drawn without an outline are given outline colour -1, outside 0 to 255: a young
+  carries it on a ball it outlines, and the dog's litter is born
+  ([A colour outside the colour table stopped the game](../engine/bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md)).
 - `tests/petz/native-affinity-mate.test.mjs`: every pair of two kinds, each kind carrying in turn, with Mixed looks and
   without: unticked the origins of every allele are as before, ticked the breed genes of chromosome 2 are the
   carrier's on both sides and the other parent's values his, with as many draws of the game's random stream either

@@ -39,6 +39,10 @@
     {
       "type": "fix",
       "message": "Go To has a line between the Adoption Center and the home rooms, as in Petz 5."
+    },
+    {
+      "type": "fix",
+      "message": "The game no longer stops when a pet gives birth to babies of two kinds, as could happen with a Dogz carrying a Catz litter. A pet whose looks hold an unusual colour number, as some imported or edited Petz do, is now drawn the way Petz 5 draws it."
     }
   ]
 }

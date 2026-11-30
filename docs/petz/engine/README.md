@@ -66,3 +66,4 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [The game could not close after the Editor was used](bugs/port/close-after-editor-use-failed.md) | The Editor SurfaceMap's destructor route was missing. |
 | [A sound name with a slash stopped the game](bugs/port/a-sound-name-with-a-slash-stopped-the-game.md) | The resource lookup threw for a name that no module can hold. |
 | [A frame for a released canvas stopped the game](bugs/port/a-frame-for-a-released-canvas-stopped-the-game.md) | A canvas's handle release overtook its last frame on the way to the page. |
+| [A colour outside the colour table stopped the game](bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md) | A colour outside 0 to 255 threw where the original reads the bytes beside its colour table. |

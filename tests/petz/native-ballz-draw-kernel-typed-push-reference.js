@@ -1,4 +1,5 @@
 // Reference copy of web/petz/native-ballz-draw-kernel.js before the typed-array push (Ballz drawing); native-ballz-draw-kernel.test.mjs compares the current module with it.
+// Its colour table reads are the current ones (nativeColorTableByte), which read the original's bytes for an index outside 0..255.
 import {nativeRuntimeSpan,nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeByteDataView} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
 import {nativeBallzAccessorsIntact} from '../../web/petz/native-ballz-storage.js';
@@ -22,7 +23,7 @@ import {createNativeCircleTexture} from '../../web/petz/native-circle-texture.js
 import {createNativeClippedCircle} from '../../web/petz/native-clipped-circle.js';
 import {createNativeRotatedCircle} from '../../web/petz/native-rotated-circle.js';
 import {createNativeHighlightCircle} from '../../web/petz/native-highlight-circle.js';
-import {fillNativePaletteSpan,copyNativeTextureSpan} from '../../web/petz/native-palette-spans.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan,nativeColorTableByte} from '../../web/petz/native-palette-spans.js';
 import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from '../../web/petz/native-draw-spans.js';
 import {nativeSignedRound} from '../../web/petz/color-state.js';
 
@@ -293,7 +294,7 @@ const IN_Q=Object.freeze({}),RECT_FIELDS={0:'field0',4:'field4',8:'field8',0xc:'
 const lineRect=(c,r,at,o)=>r===IN_Q?spanInt(c.Q,at+o):r[RECT_FIELDS[o]];
 const lineRecord=(c,at,n)=>(c.views??=createNativeHeapRecordViews(c.K.memory,c.stack)).record(at,n);
 const lineGlobal=(world,name,service)=>world[name]===undefined?callIn(SURFACE_LINE,world,service):world[name];
-const lineColor=(world,color)=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return SURFACE_LINE.data(lineGlobal(world,'global663388','getNativeBitmapColorMap')).getUint8(index);};
+const lineColor=(world,color)=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return nativeColorTableByte(SURFACE_LINE.data(lineGlobal(world,'global663388','getNativeBitmapColorMap')),index);};
 // Receivers' 0xa0 spans for this call: the surface and the pen's texture.
 function lineReceiver(c,value){
  const K=c.K;
@@ -430,7 +431,7 @@ function filledBody(K,surface,pen,P,S,O,raw,scratch){
  const {world,memory}=K,C=FILLED,data=C.data,bytes=C.bytes;
  const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c){if(slot===0x10)return spanInt(S,0x1c);if(slot===4)return spanPointer(S,0x94);}return callIn(C,world,FILLED_BODY.virtual,surface,table,slot);};
  const size=((spanInt(P,0x28)-spanInt(P,0x20))|0)-1|0;
- const color=data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(spanInt(P,4)));
+ const color=nativeColorTableByte(data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')),mapIndex(spanInt(P,4)));
  raw[0x20]=color;
  const stride=virtual(0x10),height=spanInt(S,0x18),top=spanInt(P,0x24),originY=spanInt(S,0x10);
  let destination=(Math.imul((height-top-originY-size)|0,Math.trunc(stride/3)) + spanInt(S,0xc) + spanInt(P,0x20))|0;
@@ -460,7 +461,7 @@ function filledBody(K,surface,pen,P,S,O,raw,scratch){
 function thinBody(K,surface,pen,P,S,O,raw,scratch){
  const {world,memory}=K,C=THIN,data=C.data,bytes=C.bytes;
  const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,THIN_BODY.virtual,surface,table,slot);};
- const map=index=>data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(index));
+ const map=index=>nativeColorTableByte(data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')),mapIndex(index));
  const size=(((spanInt(P,0x28)-spanInt(P,0x20))|0)-1)|0,color=map(spanInt(P,4));raw[0x1c]=color;
  const stride=virtual(0x10);let destination=(Math.imul((spanInt(S,0x18)-spanInt(P,0x24)-spanInt(S,0x10)-size)|0,Math.trunc(stride/3))+spanInt(S,0xc)+spanInt(P,0x20))|0;
  const pixels=bytes(virtual(4));destination=Math.imul(destination,3);
@@ -493,7 +494,7 @@ function thinBody(K,surface,pen,P,S,O,raw,scratch){
 function thickBody(K,surface,pen,P,S,O,raw,scratch){
  const {world,memory}=K,C=THICK,data=C.data,bytes=C.bytes,heap=memory;
  const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,THICK_BODY.virtual,surface,table,slot);};
- const map=index=>data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(index));
+ const map=index=>nativeColorTableByte(data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')),mapIndex(index));
  const triangle=n=>{const v=Math.imul(n-1,n);return ((v-(v>>31))|0)>>1;};
  const vector=(owner,offset)=>{const G=recordSpan(K,owner,0);return G&&G.memory===heap&&offset>=0&&offset+12<=G.length?spanPointer(G,offset):plainRecord(C,heap.bytes(owner,offset,12),12,[0]).field0;};
  const size=(((spanInt(P,0x28)-spanInt(P,0x20))|0)-1)|0,color=map(spanInt(P,4));raw[0x28]=color;
@@ -852,7 +853,7 @@ function clipped(K,surface,pen,P){
  if(PP===null)return (K.clippedModule??=createNativeClippedCircle(world)).registered(surface,record(),heap,raw,stack);
  const data=C.data,bytes=C.bytes,pi=o=>spanInt(P,o),si=o=>spanInt(S,o);
  const global=(name,service)=>world[name]===undefined?callIn(C,world,service):world[name];
- const mapped=n=>data(global('global663388','getNativeBitmapColorMap')).getUint8(n===255?244:n===0?245:n===8?7:n===9?248:n);
+ const mapped=n=>nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),n===255?244:n===0?245:n===8?7:n===9?248:n);
  const triangle=n=>{const product=Math.imul(n-1,n);return ((product-(product>>31))|0)>>1;};
  const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,'invokeNativeClippedCircleVirtual',surface,table,slot);};
  // A projection of the live parent, as record(p.field3c,64) at the point of use.

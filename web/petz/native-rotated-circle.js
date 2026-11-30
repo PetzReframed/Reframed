@@ -1,6 +1,6 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativePlainHeapRecord} from './native-actor-storage.js';
-import {fillNativePaletteSpan} from './native-palette-spans.js';
+import {fillNativePaletteSpan,nativeColorTableByte} from './native-palette-spans.js';
 
 //4651e0..465762, 1410 bytes. Flat BGR pixels only: this material never
 //locks pen.texture. Circle widths/deltas are borrowed from screen initialization.
@@ -29,7 +29,7 @@ export function createNativeRotatedCircle(world){
  function draw(surface,pen){
   const heap=nativeRuntimeMemoryFor(surface),s=record(surface,0xac),p=record(pen,64);
   const size=(((p.field28-p.field20)|0)-1)|0,initial=p.field4,mapped=initial===255?244:initial===0?245:initial===8?7:initial===9?248:initial;
-  const color=data(global('global663388','getNativeBitmapColorMap')).getUint8(mapped);
+  const color=nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),mapped);
   const firstStride=virtual(surface,0x10);
   let rowBase=Math.imul((Math.imul((s.field18-p.field24-s.field10-size)|0,Math.trunc(firstStride/3))+s.fieldc+p.field20)|0,3);
   const pixels=bytes(virtual(surface,4));let destination=rowBase;

@@ -163,3 +163,15 @@ test('rotated cut intersects displaced fuzzy spans in pixel coordinates for both
   assert.deepEqual(f.s.field94,expected);
  }
 });
+// 4651e0 indexes the colour table (663388) with the whole colour: an index outside 0..255 draws the byte the original
+// reads beside the table (native-palette-spans.js nativeColorTableByte), the same pixels as index 200 holding that
+// byte, and other pixels than 200 holding another.
+test('a rotated colour outside 0..255 draws the byte the original reads beside the colour table',()=>{
+ const draw=(color,table)=>{const f=fixture(40,40),api=createNativeSurfaceCircle(f.world);Object.assign(f.world.global663388,table);
+  Object.assign(f.p,{field20:10,field24:10,field28:24,field2c:24,fieldc:0,field4:color,field1c:-4,field34:32,field38:7});api.draw(f.s,f.p);return f.s.field94.slice();};
+ for(const [color,byte] of [[-1,0],[-4,0xc1],[256,0]]){
+  const outside=draw(color,{});
+  assert.deepEqual(outside,draw(200,{200:byte}),`colour ${color}`);
+  assert.notDeepEqual(outside,draw(200,{200:byte^0xff}),`colour ${color}: the byte read shows`);
+ }
+});

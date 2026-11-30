@@ -74,3 +74,15 @@ test('clipped textures compose real placement and source locks with independent 
  }
  assert.equal(f.draws(),before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+// 466920 indexes the colour table (663388) with the whole colour, and with the whole outline colour when it is not
+// negative: an index outside 0..255 draws the byte the original reads beside the table (native-palette-spans.js
+// nativeColorTableByte), the same pixels as index 200 holding that byte, and other pixels than 200 holding another.
+test('a clipped colour or outline colour outside 0..255 draws the byte the original reads beside the colour table',()=>{
+ const draw=(color,edge,table)=>{const f=fixture();Object.assign(f.world.global663388,table);Object.assign(f.child,{field20:80,field24:75,field28:90,field2c:85,fieldc:0,field1c:2,field4:color,field8:edge});f.s.field94.fill(0);f.api.draw(f.s,f.child);return f.s.field94.slice();};
+ // [colour, outline colour, the byte read for the one outside]: a negative outline colour takes the colour.
+ for(const [color,edge,byte] of [[-1,8,0],[-4,-1,0xc1],[2,300,0]]){
+  const outside=draw(color,edge,{}),stand=color<0||color>255?[200,edge]:[color,200];
+  assert.deepEqual(outside,draw(...stand,{200:byte}),`colour ${color}, outline colour ${edge}`);
+  assert.notDeepEqual(outside,draw(...stand,{200:byte^0xff}),`colour ${color}, outline colour ${edge}: the byte read shows`);
+ }
+});
