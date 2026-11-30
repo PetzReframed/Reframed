@@ -39,6 +39,21 @@ HOLD_MAGIC = (300, 300)
 # A container nothing has been taken from shows level 0 of each group (get_food_level_comment_string, VA 0x69dd31):
 # Grabbed0 in the hand, then Dropped0 and Resting0 once released.
 FOOD_GROUPS = (("grabbed", "Grabbed0"), ("dropped", "Dropped0"), ("resting", "Resting0"))
+# The spoon's portions raise the level (1 up to five taken, 2 up to eight, 3 beyond), and each portion plays the Eating
+# group of the level below (VA 0x69dd4f-0x69de20, on_new_food_level VA 0x69de46). A filmstrip without one of these
+# keeps the frame it shows, as PushGroup is skipped for a missing comment.
+LEVEL_GROUPS = (*((f"{group}-{level}", f"{comment}{level}") for level in (1, 2, 3)
+                  for group, comment in (("grabbed", "Grabbed"), ("dropped", "Dropped"), ("resting", "Resting"))),
+                *((f"eating-{level}", f"Eating{level}") for level in (0, 1, 2)))
+# Each food module's GetSprite stores a capacity of 10 portions at 0x455c (module RVA 0x1530, called at 0x1653).
+CAPACITY = 10
+# The spoon's dip requests foley type 5, which each module's PlayFoleySound plays from slot 10 + (rand >> 2) % 3 of a
+# jar's list or 12 + (rand >> 2) % 3 of the bowl's (module RVA 0x1484-0x14b0).
+FOOD_DIP_SOUNDS = {"Veggies Food Bowl": range(12, 15), "Banana Food Jar": range(10, 13),
+                   "Carrot Food Jar": range(10, 13)}
+# The palette index each module's InitToyExtraCode stores at 0x3da4 (module RVA 0x125b in the bowl, 0x1267 in the jars),
+# which SetFood gives the spoon's food balls.
+FOOD_COLORS = {"Veggies Food Bowl": 138, "Banana Food Jar": 160, "Carrot Food Jar": 209}
 # Sprite_Bi_State_Alpo::PlayFoleySound plays slot (rand >> 2) % 4 for type 0 and 4 + (rand >> 2) % 3 for type 1
 # (VA 0x659ab3). The door requests type 0 when it opens and type 1 when it shuts (Kitchen RVA 0x2540-0x2546,
 # 0x2435-0x243b).
@@ -143,15 +158,18 @@ def stored_toys(game_dir: Path, colors: list[str], slots: list[tuple[int, int, i
 def food_view(toy: str, module: PeFile, name: str, colors: list[str], width: int, height: int) -> str:
     """A food out of the refrigerator: hidden until the hand takes it, then carried at its hold magic."""
     frames = frames_of(module, name)
+    comments = {frame["name"] for frame in frames}
+    groups = (*FOOD_GROUPS, *((group, comment) for group, comment in LEVEL_GROUPS if comment in comments))
     images = "".join(frame_image(frame, colors, f'data-food-frame="{group}" display="none"')
-                     for group, comment in FOOD_GROUPS
+                     for group, comment in groups
                      for frame in filmstrip_group(frames, named_frame(frames, name, comment)))
     left, top, right, bottom = bounds(frames[named_frame(frames, name, "Resting0")])
     _, flavor = FOODS[toy]
     # AlpoSprite::RunClicks takes a grab inside the draw rectangle (VA 0x64029f).
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{slug(toy)}" role="img" '
             f'aria-label="{toy}" data-hold-magic="{HOLD_MAGIC[0]},{HOLD_MAGIC[1]}" data-flavor="{flavor}" '
-            f'display="none" transform="translate(0 0)"><rect x="{left}" y="{top}" width="{right - left}" '
+            f'data-capacity="{CAPACITY}" data-taken="0" display="none" transform="translate(0 0)">'
+            f'<rect x="{left}" y="{top}" width="{right - left}" '
             f'height="{bottom - top}" fill="none" pointer-events="all" cursor="grab"/>{images}</g></svg>')
 
 
@@ -179,10 +197,12 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
                 f'<rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/></clipPath></defs>'
                 f'<g data-fridge-shown="open" display="none" clip-path="url(#fridge-clip)">{"".join(stored)}</g></svg>')
     sounds = {"door": sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN_FRIDGE", DOOR_SOUNDS),
-              "foods": {slug(toy): sound_bank(module, module, language, f"SOUNDS_{name}", FOODS[toy][0])
+              "foods": {slug(toy): sound_bank(module, module, language, f"SOUNDS_{name}",
+                                              {**FOODS[toy][0], "dip": FOOD_DIP_SOUNDS[toy]})
                         for toy, module, name in foods}}
     return {"images": shut + opened + contents, "sounds": sounds,
-            "foods": "".join(food_view(toy, module, name, colors, width, height) for toy, module, name in foods)}
+            "foods": "".join(food_view(toy, module, name, colors, width, height) for toy, module, name in foods),
+            "colors": {slug(toy): FOOD_COLORS[toy] for toy, _, _ in foods}}
 
 
 def fridge_scripts(sounds: dict) -> str:
@@ -196,4 +216,5 @@ const foodSounds = event => fridgeSounds.foods[event.detail.food] ?? {{}};
 document.addEventListener("babyz-fridge-door", event => playFoley(fridgeSounds.door, event.detail.open ? "open" : "close"));
 document.addEventListener("babyz-fridge-food-pickup", event => playFoley(foodSounds(event), "pickup"));
 document.addEventListener("babyz-fridge-food-drop", event => playFoley(foodSounds(event), "drop"));
+document.addEventListener("babyz-food-dip", event => playFoley(foodSounds(event), "dip"));
 </script><script type="module">{module}</script>"""

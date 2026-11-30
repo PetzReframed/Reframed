@@ -67,6 +67,7 @@ import { createNativeSpriteTreatBox, isNativeTreatBoxModuleSlot } from "./native
 import { createNativeMusicBox } from "./native-music-box.js";
 import { createNativeToyUpdateVirtuals } from "./native-toy-update-virtuals.js";
 import {isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
 // ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
@@ -219,8 +220,8 @@ export function createNativeSceneMembership(world) {
   function sceneNotification(scene, offset, actor, paintBase=false) {
     if (world?.notifyNativeSceneMembership !== undefined) return call("notifyNativeSceneMembership", scene, offset, actor);
     if (scene.field0?.address === 0x5b6930) return; // 4ad580 RET4
-    // Screen Saver, Fullscreen and Desktop inherit the Area add/remove callbacks.
-    if ([0x5b590c, 0x5b5d84, 0x5b5ec0, 0x5b7b10, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||(isNativeNurseryAreaTable(scene.field0)||isNativeSceneAreaTable(scene.field0))) || isNativeEditorAreaTable(scene.field0)) {
+    // Screen Saver, Fullscreen and Desktop inherit the Area add/remove callbacks, as does the port's Playpen.
+    if ([0x5b590c, 0x5b5d84, 0x5b5ec0, 0x5b7b10, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||(isNativeNurseryAreaTable(scene.field0)||isNativeSceneAreaTable(scene.field0))) || isNativeEditorAreaTable(scene.field0) || isNativePlaypenAreaTable(scene.field0)) {
       if (offset === 0x28) return; // Area/Crib4ad580 RET4
       if (offset === 0x2c) {
         const current = object(world?.global66a810, "canonical global66a810").field4.fieldc;

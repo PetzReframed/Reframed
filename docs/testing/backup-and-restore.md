@@ -483,7 +483,8 @@ Chromium through `check_browser_file_backup.py`.
   - Covered, by an injected `QuotaExceededError`: `check_browser_native_pet_storage.py` (a pet save, a move and a
     restore batch), `browser-file-library.test.js` and `browser-file-backup.test.js` (the pet library and its
     restore). In Node: `browser-local-files-limits.test.mjs` (a Local Files write the browser refuses changes nothing,
-    besides the deployment's own bounds), `browser-player-backup.test.mjs` (a settings write and a store that run out
+    besides the deployment's own bounds), `browser-saved-data.test.mjs` (the Local Files window then says to keep a
+    copy with File > Backup...), `browser-player-backup.test.mjs` (a settings write and a store that run out
     of room), `browser-option-file-platform.test.mjs`, `browser-option-checkpoint.test.mjs` and
     `browser-world-checkpoint-storage.test.mjs` (option files and the room checkpoint in localStorage).
   - Not covered: a browser that really runs out. A check would give a profile a small quota (a small disk image or

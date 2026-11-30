@@ -6,7 +6,7 @@
 // and Editor have a Help button that opens their own page of it (web/content/help/keybind-options.md,
 // behavior-options.md, cheat-options.md, breed-tool.md and pet-editor.md), where their explanations are.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
-import {createBrowserOptionsPanels as createOptionsPanels} from '../shared/browser-options-panels.js';
+import {createBrowserOptionsPanels as createOptionsPanels,browserLatestWrites} from '../shared/browser-options-panels.js';
 import {buildBrowserHostPanel} from './browser-host-options.js';
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
@@ -15,7 +15,10 @@ import {buildBrowserBreedPanel} from './browser-breed-panel.js';
 import {buildBrowserPetEditorPanel} from './browser-pet-editor-panel.js';
 import {BROWSER_KEYBIND_ACTIONS,BROWSER_KEYBIND_CODES,BROWSER_KEYBIND_DEFAULTS} from './browser-keybind-settings.js';
 export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,breed,editor,keybinds,i18n=createBrowserI18n(),reset,onError,help=null}={}){
- const {t}=i18n;let hostWrites=Promise.resolve(),keybindWrites=Promise.resolve(),behaviorWrites=Promise.resolve();
+ const {t}=i18n;let keybindWrites=Promise.resolve();
+ // Hosts and Behavior Options apply each change at once, through the game's command boundary (the worker's, in the
+ // worker runtime): one write at a time, the newest waiting, so the game ends with the last change.
+ const hostWrites=browserLatestWrites(value=>hosts.apply(value)),behaviorWrites=browserLatestWrites(value=>behavior.apply(value));
  const panels={
   keybind:{title:()=>t('keybinds.title'),async build(p,{node,button,run,enabled,footer,close,isActive}){
    let initial=null,values=null,restoring=null;const fields={};
@@ -66,14 +69,15 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   cheat:{title:()=>(cheats?.i18n??i18n).t('cheats.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),async build(p,{node,button,input,run,enabled,footer,isActive}){
    await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n:cheats.i18n??i18n});
   }},
-  hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,footer,close,isActive}){
-   const service={rooms:hosts.rooms,control:hosts.control,flush:()=>hostWrites,snapshot:async()=>{await hostWrites;return hosts.snapshot();},apply:value=>{const task=hostWrites.then(()=>hosts.apply(value));hostWrites=task.catch(()=>{});return task;}};
-   const loading=buildBrowserHostPanel(p,{node,hosts:service,close,isActive,i18n});footer(p,{cancel:true,keepLabel:i18n?.t('hosts.ok')??'OK',cancelLabel:i18n?.t('hosts.cancel')??'Cancel'});await loading;
+  // Hosts Options (browser-host-options.js): no OK, and Close only closes. A reopened window reads after the writes.
+  hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,footer,isActive}){
+   const service={rooms:hosts.rooms,control:hosts.control,flush:hostWrites.flush,snapshot:async()=>{await hostWrites.flush();return hosts.snapshot();},apply:hostWrites.write};
+   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});footer(p,{closeLabel:i18n?.t('hosts.close')??'Close'});await loading;
   }},
-  // Behavior Options (browser-behavior-panel.js): writes are queued one at a time, as Hosts Options' are.
-  behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,close,isActive}){
-   const service={control:behavior.control,flush:()=>behaviorWrites,snapshot:async()=>{await behaviorWrites;return behavior.snapshot();},apply:value=>{const task=behaviorWrites.then(()=>behavior.apply(value));behaviorWrites=task.catch(()=>{});return task;}};
-   const loading=buildBrowserBehaviorPanel(p,{node,behavior:service,close,isActive,i18n});footer(p,{cancel:true,keepLabel:t('behavior.ok'),cancelLabel:t('behavior.cancel'),help:'behavior-options'});await loading;
+  // Behavior Options (browser-behavior-panel.js): written as Hosts Options' choices are.
+  behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,isActive}){
+   const service={control:behavior.control,flush:behaviorWrites.flush,snapshot:async()=>{await behaviorWrites.flush();return behavior.snapshot();},apply:behaviorWrites.write};
+   const loading=buildBrowserBehaviorPanel(p,{node,behavior:service,isActive,i18n});footer(p,{closeLabel:t('behavior.close'),help:'behavior-options'});await loading;
   }},
   // Tools > Breed (browser-breed-panel.js): nothing to put back, so the window just closes.
   breed:{title:()=>t('breed.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){

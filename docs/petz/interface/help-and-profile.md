@@ -268,6 +268,7 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 | `welcome` | Welcome to Petz 5 Reframed | |
 | `saving-your-petz` | Saving Your Petz | |
 | `sound-and-general-options` | Sound and General Options | |
+| `playpen` | The Playpen | |
 | `keybind-options` | Keybind Options | its window's Help button |
 | `behavior-options` | Behavior Options | its window's Help button |
 | `cheat-options` | Cheat Options | its window's Help button |
@@ -320,7 +321,7 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | --- | --- | --- | --- |
 | `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | "Makes kids of two of your petz at once, with the game's own breeding." and the mother's name |
 | `pet-editor` | [Tools > Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
-| `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel and OK | "Untick a goal and that kind of pet no longer starts it by itself." |
+| `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Close | "Untick a goal and that kind of pet no longer starts it by itself." |
 | `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 
@@ -363,8 +364,9 @@ has a Help button for a page; Oddballz's book of pages is in its Help's Contents
 ### How To Order... and Startup Screens...
 
 **How To Order...** shows the original order page. OK closes it; its Help button opens the help window.
-**Startup Screens...** walks the original start-up pages (Welcome, the gift page and How To Order) with Next,
-Previous and Done.
+**Startup Screens...** walks the start-up pages with Next, Previous and Done: the Welcome page, then How To Order
+when the Intro pages' How to Order button is shown (`intro.how_to_order`, hidden by default). The original's gift page
+between them is left out (port change).
 Both have the size grip ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)): a page's row of buttons keeps its
 distance from the bottom edge; How To Order's OK and Help, with text below them, keep their places.
@@ -376,12 +378,23 @@ driver yields each Intro page as a `{kind:'dialog'}` intent.
 
 - Mode 3 shows the Intro module's page from its string 1004: 2000, "How To
   Order".
-- Mode 2 shows the list in string base+6 (1013 with both species): 2006
+- Mode 2 takes the list in string base+6 (1013 with both species): 2006
   "Welcome to Petz 5", 2007 "Dogz 5 and Catz 5 are Great Gifts!" and 2000
-  "How To Order".
+  "How To Order". The port leaves out 2007, and 2000 while `intro.how_to_order`
+  is hidden, before it marks the first and the last page.
 
-This deployment hides both items (`menu.help.how_to_order`,
-`menu.help.startup_screens`); they work when shown.
+After the last page the sequence asks for the list's next cell, -1 (template
+0xffff). No module has that dialog, so DialogBoxParamA fails with -1 and the
+sequence ends with the last page's answer, as `419980` does (`419c1d`,
+`419c88`). The browser's dialog platform answers -1 for a template it does not
+find, so no such page is shown.
+
+By default Help shows Startup Screens... and not How To Order...: an unset
+`PETZ_UI_HIDDEN` hides `menu.help.how_to_order` and `intro.how_to_order`
+([runtime_config.py](../../../server/shared/runtime_config.py)). The desktop build hides Startup Screens... as
+well (`menu.help.startup_screens` and `command.20022`, added for `desktopBuild` in
+[ui-availability.js](../../../web/shared/ui-availability.js)), and its runtime configuration is those defaults
+([prepare_desktop.py](../../../tools/shared/prepare_desktop.py)). Both items work when shown.
 
 ### About...
 

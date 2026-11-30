@@ -1,4 +1,5 @@
 import {treePayloadForRow,withTreeRestore} from './native-tree-host-payload.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {readBlob,treeHostKey} from './native-tree-host-options.js';
 import {withNativeSavedToyReadIdentity,nativeSavedHostReadName} from './native-saved-toy-read-identity.js';
 import {createNativePaintCan} from './native-paint-can.js';
@@ -86,7 +87,7 @@ export function createNativeHostSavedObjects(world){
        }else{
         const first=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);if(nil(first))continue;
         const live=heap.bytes(vector.field0,offset,0x2b4),ld=new DataView(live.buffer,live.byteOffset,live.length),y=Math.trunc(((ld.getInt32(0x21c,true)+ld.getInt32(0x214,true))|0)/2),x=Math.trunc(((ld.getInt32(0x218,true)+ld.getInt32(0x210,true))|0)/2);point.field0=x;point.field4=y;
-        const area=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);use('makeNativeHostSavedHole',(a,p)=>{if(a.field0===NATIVE_AREA_TABLES.root||a.field0===NATIVE_AREA_TABLES.crib)return null;return createNativeSpriteHole(world).makeHoleHere(a,p);},area,point);
+        const area=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);use('makeNativeHostSavedHole',(a,p)=>{if(a.field0===NATIVE_AREA_TABLES.root||a.field0===NATIVE_AREA_TABLES.crib||isNativePlaypenAreaTable(a.field0))return null;return createNativeSpriteHole(world).makeHoleHere(a,p);},area,point);
        }
       }
      } // Failed option read calls4098f0(level2,message), an original RET.

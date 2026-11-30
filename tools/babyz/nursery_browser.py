@@ -17,11 +17,12 @@ from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.hosted_nursery import write_hosted_nursery
+from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
 from tools.babyz.nursery_picture import frame_photo
-from tools.babyz.nursery_preview import (RESTING_3D_TOYS, STARTUP_PROPS, centering_offset, draw_frame, draw_red_picture_frame,
-                                        draw_resting_toys, first_fill_points, named_frame, resting_2d_toy, resting_3d_toy,
-                                        saved_frame_offset)
+from tools.babyz.nursery_preview import (CRIB_FRONT, RESTING_3D_TOYS, STARTUP_PROPS, centering_offset, draw_frame,
+                                        draw_red_picture_frame, draw_resting_toys, first_fill_points, named_frame,
+                                        resting_2d_toy, resting_3d_toy, saved_frame_offset)
 from tools.babyz.page_modules import ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map, module_script
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 
@@ -214,10 +215,14 @@ def toy_instances(records):
 
 
 def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str, placement=None,
-                     instance: str = "") -> str:
+                     instance: str = "", center: tuple[int, int] | None = None, room: str = "Nursery") -> str:
+    """A toy the hand carries (web/babyz/intercom.mjs), centred on its Nursery first-fill point or on `center`. A toy of
+    another `room` carries that room's name and starts its id with it, so that each room keeps its own toys and the
+    house page holds each id once."""
     toys = {"Intercom": ("intercom", "INTERCOM_X1", (465, 271), ("OnResting", "OnGrabbed", "OnDropped")),
             "Rubber Star Ball": ("star-ball", "BALL_S1", (198, 271), ("RestingA", "GrabbedA", "DroppedA"))}
-    toy_id, name, center, groups = toys[toy_name]
+    toy_id, name, center_point, groups = toys[toy_name]
+    center = center or center_point
     toy = PeFile(game_dir / "Resource/Toyz" / f"{toy_name}.toy")
     frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
     rest = frames[named_frame(frames, name, groups[0])]
@@ -245,9 +250,41 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             visible = "" if group == groups[0] and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
-    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{toy_id}{instance}" data-toy-kind="{toy_id}" tabindex="0" '
+    element = f"{toy_id}{instance}"
+    if room != "Nursery":
+        element = f"{room.lower().replace(' ', '-')}-{element}"
+        settings = f' data-room="{room}"' + settings
+    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{element}" data-toy-kind="{toy_id}" tabindex="0" '
             f'role="button" aria-label="{toy_name}" aria-pressed="false"{settings} transform="translate({dx} {dy})">'
             + "".join(images) + "</g></svg>")
+
+
+def room_ball(game_dir: Path, room: str, point: tuple[int, int], width: int, height: int, colors: list[str],
+              language: str) -> tuple[str, str, str]:
+    """The Rubber Star Ball of a room's first fill beside the Nursery's, carried, thrown and kept as the Nursery's
+    (babyz/toys.md#the-hand-and-a-toy): its layer with the module that binds it, the data block of its sounds and the
+    page lines that play them. The lines listen on the room's own scene, so that on the house page each room plays its
+    own toys."""
+    view = movable_toy_view(game_dir, width, height, colors, "Rubber Star Ball", None, "", point, room)
+    intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
+    layer = f'{view}\n<script type="module">{intercom.read_text(encoding="utf-8")}</script>'
+    resources = game_dir / "Resource"
+    pickup = {}
+    if (resources / "BabyzRez.dll").is_file() and (resources / "BabyzSnd.dll").is_file():
+        pickup = sound_bank(PeFile(resources / "BabyzRez.dll"), PeFile(resources / "BabyzSnd.dll"), language,
+                            "SOUNDS_GLOBAL", {"pickup": STAR_BALL_PICKUP})
+    ball = PeFile(resources / "Toyz/Rubber Star Ball.toy")
+    sounds = {"pickup": pickup, "ball": sound_bank(ball, ball, language, "SOUNDS_BALL_S1", {"drop": [0]})}
+    slug = room.lower().replace(" ", "-")
+    data = f'<script type="application/json" id="{slug}-toy-audio">{json.dumps(sounds)}</script>\n'
+    lines = f"""{{
+  const toyScene = document.querySelector('.scene[data-room="{room}"]');
+  const toySounds = JSON.parse(document.getElementById("{slug}-toy-audio").textContent);
+  toyScene.addEventListener("babyz-star-ball-pickup", () => playFoley(toySounds.pickup, "pickup"));
+  toyScene.addEventListener("babyz-star-ball-drop", () => playFoley(toySounds.ball, "drop", 0));
+  toyScene.addEventListener("babyz-star-ball-contact", () => playFoley(toySounds.ball, "drop", 0));
+}}"""
+    return layer, data, lines
 
 
 def resting_toy_view(toy: dict, width: int, height: int) -> str:
@@ -320,6 +357,26 @@ def play_foley(room: str) -> str:
 }}"""
 
 
+class RoomParts(NamedTuple):
+    """One room as a prepared page shows it: its size, its instructions, its scene and the outputs below the scene,
+    then its data blocks, the lines it adds to the page's script after the baby's sounds, and its own scripts."""
+    room: str
+    size: tuple[int, int]
+    instructions: str
+    scene: str
+    below: str = ""
+    data: str = ""
+    lines: str = ""
+    scripts: str = ""
+
+
+class HouseRoom(NamedTuple):
+    """A room of the house page (house_browser.py), with the pose view and the baby's sounds it was prepared with."""
+    parts: RoomParts
+    pose_view: str
+    held_sounds: dict
+
+
 def room_page(title: str, width: int, main: str, tail: str, modules=()) -> str:
     """A prepared room's page: the import map of its modules that import others, the shared style, the room's main
     element, then its data blocks and scripts. The map comes first: a browser can refuse one added after a module."""
@@ -342,8 +399,10 @@ p {{ margin:.4em 0 1em }}
 .movable-toy image {{ pointer-events:all; cursor:grab }}
 .movable-toy [aria-pressed=true] image {{ cursor:grabbing }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
-.scene .fridge-contents {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+.scene .fridge-contents, .scene .closet-contents {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
+.scene .house-bar, .scene .house-nav {{ position:absolute }}
+.scene .house-nav {{ overflow:hidden }}
 .scene:has([data-held="true"]) {{ cursor:grabbing }}
 .scene:has(#room-entry-pose[data-entry-floors]) {{ touch-action:none }}
 .scene input[type=checkbox]:checked + img, .scene input[type=checkbox]:not(:checked) + img + img {{ display:none }}
@@ -353,6 +412,10 @@ p {{ margin:.4em 0 1em }}
 """
 
 
+# The Rubber Star Ball's flavor 9 picks its pickup from global slots 26 and 27 (babyz/nursery.md).
+STAR_BALL_PICKUP = range(26, 28)
+
+
 def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_toys: bool) -> dict:
     actions = {}
     if mobile:
@@ -360,7 +423,7 @@ def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_to
     if movable_toys:
         actions["intercomPickup"] = range(42, 45)
         actions["intercomDrop"] = range(29, 32)
-        actions["starBallPickup"] = range(26, 28)
+        actions["starBallPickup"] = STAR_BALL_PICKUP
     resources = game_dir / "Resource"
     listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
     if not actions or not listing.is_file() or not waves.is_file():
@@ -368,14 +431,17 @@ def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_to
     return sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", actions)
 
 
-def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool = False,
+def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toys: bool = False,
                           entry_index: int | None = None, load_type: int = 0, variant: int = 0,
                           adopted_count: int | None = None, room_pose: bool = False, entry_rotation: int = 0,
                           tear_level: int = 0, look_at_user: bool = False,
                           gaze_target: tuple[int, int] | None = None, play_nursery: bool = False,
                           diaper_status: int = 0, saved_baby: Path | None = None,
                           hosted: bool = False, toy_placements: Path | None = None,
-                          frame_pictures: dict[int, Path] | None = None, window_settings: Path | None = None) -> None:
+                          frame_pictures: dict[int, Path] | None = None, window_settings: Path | None = None,
+                          house: list | None = None, pose_view: str | None = None) -> None:
+    """Write the Nursery's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
+    Nursery joins it instead, showing the house's `pose_view`."""
     play_nursery = play_nursery or hosted or toy_placements is not None
     placements = saved_toy_placements(toy_placements.read_bytes()) if toy_placements is not None else {}
     frame_pictures = frame_pictures or {}
@@ -439,7 +505,8 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
             layers.append(f'<button type="button" id="spin-mobile" aria-label="Spin the mobile" style="{hit}"></button>')
             continue
         if not comment.endswith("_State0"):
-            layers.append(frame_image(initial))
+            # A baby in the crib is drawn before the crib's front (babyz/sleep.md#putting-the-baby-to-bed).
+            layers.append(frame_image(initial, "data-crib-front" if play_nursery and name == CRIB_FRONT[0] else ""))
             continue
         alternate = frames[named_frame(frames, name, comment.removesuffix("0") + "1")]
         # Sprite_Bi_State_Alpo initializes its draw (and click) rectangle from State1.
@@ -504,6 +571,9 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
                     toys.append((frame["bottom"] + dy, creation, views[toy_name][0]))
                 elif toy_name in RESTING_3D_TOYS and (toy := resting_3d_toy(game_dir, colors, toy_name, center,
                                                                             width, height)):
+                    # On the house page the Kitchen's carried Milk Bottle has the bottle's own id.
+                    if house is not None:
+                        toy = {**toy, "id": "nursery-" + toy["id"]}
                     toys.append((toy["rect"][3], creation, resting_toy_view(toy, width, height)))
             layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
         else:
@@ -521,16 +591,23 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
         layers.append(entry_center_overlay(room, width, height, entry_index, adopted_count,
                                            room_pose=room_pose, play_nursery=play_nursery))
     content = "\n".join(layers)
-    pose_view = (entry_pose_view(game_dir, colors, entry_index, load_type, variant,
-                                 room_pose=room_pose, entry_rotation=entry_rotation,
-                                 tear_level=tear_level, look_at_user=look_at_user,
-                                 gaze_target=gaze_target, interactive=play_nursery,
-                                 saved_appearance=saved_appearance) if entry_index is not None else "")
+    if pose_view is None:
+        pose_view = (entry_pose_view(game_dir, colors, entry_index, load_type, variant,
+                                     room_pose=room_pose, entry_rotation=entry_rotation,
+                                     tear_level=tear_level, look_at_user=look_at_user,
+                                     gaze_target=gaze_target, interactive=play_nursery,
+                                     saved_appearance=saved_appearance, crib=play_nursery)
+                     if entry_index is not None else "")
+    # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
+    crib = crib_attribute(pose_view) if play_nursery else ""
     instructions = "Select either window to change its state." + (" Select the mobile to spin it." if has_spin else "")
     if has_picture:
         instructions += " Select the red frame to choose an 8-bit BMP picture."
     if play_nursery:
         instructions += " Press the baby near the neck and drag to carry it. Release to let go."
+    if crib:
+        instructions += (" Release the baby above the crib to put it to bed. A tired baby falls asleep there, and the "
+                         "line below the room shows its energy. Press the baby to lift it out.")
     if entry_index is not None and not play_nursery:
         instructions += f" The shaded area shows possible baby entry centers for adopted index {entry_index} with {adopted_count} adopted."
     if room_pose:
@@ -557,33 +634,53 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
     save_controls = save_copy_panel() if play_nursery else ""
     storage_controls = storage_panel("Nursery", save) if play_nursery else ""
     mobile_script = (Path(__file__).resolve().parents[2] / "web/babyz/mobile.mjs").read_text(encoding="utf-8") if has_spin else ""
-    main = f"""<main><h1>Nursery</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_controls}
-<div class="scene">{content}</div>{'<output id="baby-touch" aria-live="polite"></output>' if play_nursery else ''}{picture_controls}{pose_view}{save_controls}</main>"""
-    tail = f"""<script type="application/json" id="window-audio">{json.dumps(window_audio(room))}</script>
+    scene = f'<div class="scene" data-room="Nursery"{crib}>{content}</div>'
+    energy = energy_output(save) if crib else ""
+    data = f"""<script type="application/json" id="window-audio">{json.dumps(window_audio(room))}</script>
 <script type="application/json" id="prop-audio">{json.dumps(prop_sounds)}</script>
 <script type="application/json" id="star-ball-audio">{json.dumps(star_sounds)}</script>
-<script type="application/json" id="held-audio" data-diaper-status="{int(diaper_status)}">{json.dumps(held_sounds)}</script>
+"""
+    if crib:
+        crib_sounds = sound_bank(room, room, language, "SOUNDS_AREA_NURSERY_CRIB", CRIB_SOUNDS)
+        data += f'<script type="application/json" id="crib-audio">{json.dumps(crib_sounds)}</script>\n'
+    # The Nursery's own sounds, which follow the baby's in the page's script. Its toys' sounds are played for the
+    # Nursery's scene, so that on the house page another room's toys play their own (room_ball).
+    lines = """const sounds = JSON.parse(document.getElementById("window-audio").textContent);
+const propSounds = JSON.parse(document.getElementById("prop-audio").textContent);
+const nurseryToys = document.querySelector('.scene[data-room="Nursery"]');
+nurseryToys.addEventListener("babyz-intercom-pickup", () => playFoley(propSounds, "intercomPickup"));
+nurseryToys.addEventListener("babyz-intercom-drop", () => playFoley(propSounds, "intercomDrop"));
+nurseryToys.addEventListener("babyz-intercom-contact", () => playFoley(propSounds, "intercomDrop"));
+nurseryToys.addEventListener("babyz-star-ball-pickup", () => playFoley(propSounds, "starBallPickup"));
+const starSounds = JSON.parse(document.getElementById("star-ball-audio").textContent);
+nurseryToys.addEventListener("babyz-star-ball-drop", () => playFoley(starSounds, "drop", 0));
+nurseryToys.addEventListener("babyz-star-ball-contact", () => playFoley(starSounds, "drop", 0));
+for (const control of document.querySelectorAll(".scene input[type=checkbox]")) {
+  control.addEventListener("change", () => {
+    playFoley(sounds, control.checked ? "open" : "close");
+  });
+}
+document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin"));"""
+    if crib:
+        lines += """
+const cribSounds = JSON.parse(document.getElementById("crib-audio").textContent);
+document.addEventListener("babyz-crib-sound", event => playFoley(cribSounds, "crib", event.detail));"""
+    scripts = (f'<script type="module">{mobile_script}</script><script type="module">{picture_script}</script>'
+               f'<script type="module">{window_script}</script>')
+    if house is not None:
+        house.append(HouseRoom(RoomParts("Nursery", (width, height), instructions, scene, below=energy + picture_controls,
+                                         data=data, lines=lines, scripts=scripts), pose_view, held_sounds))
+        return
+    main = f"""<main><h1>Nursery</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_controls}
+{scene}{'<output id="baby-touch" aria-live="polite"></output>' if play_nursery else ''}{energy}{picture_controls}{pose_view}{save_controls}</main>"""
+    tail = f"""{data}<script type="application/json" id="held-audio" data-diaper-status="{int(diaper_status)}">{json.dumps(held_sounds)}</script>
 <script>
-const sounds = JSON.parse(document.getElementById("window-audio").textContent);
 {play_foley("Nursery")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
-const propSounds = JSON.parse(document.getElementById("prop-audio").textContent);
-document.addEventListener("babyz-intercom-pickup", () => playFoley(propSounds, "intercomPickup"));
-document.addEventListener("babyz-intercom-drop", () => playFoley(propSounds, "intercomDrop"));
-document.addEventListener("babyz-intercom-contact", () => playFoley(propSounds, "intercomDrop"));
-document.addEventListener("babyz-star-ball-pickup", () => playFoley(propSounds, "starBallPickup"));
-const starSounds = JSON.parse(document.getElementById("star-ball-audio").textContent);
-document.addEventListener("babyz-star-ball-drop", () => playFoley(starSounds, "drop", 0));
-document.addEventListener("babyz-star-ball-contact", () => playFoley(starSounds, "drop", 0));
 document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
-for (const control of document.querySelectorAll(".scene input[type=checkbox]")) {{
-  control.addEventListener("change", () => {{
-    playFoley(sounds, control.checked ? "open" : "close");
-  }});
-}}
-document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin"));
-</script><script type="module">{mobile_script}</script><script type="module">{picture_script}</script><script type="module">{window_script}</script>"""
+{lines}
+</script>{scripts}"""
     page = room_page("Babyz Nursery", width, main, tail, ROOM_MODULES if play_nursery else ())
     if hosted:
         write_hosted_nursery(page, output)

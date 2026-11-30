@@ -318,7 +318,10 @@ export function createNativePetBootstrap(actor, world) {
     const matchmaker = use("computePetStartupMatchmakerID", () => createNativePetMatchmaker(actor, world).compute());
     owner.field5bc00 = signed(matchmaker, "matchmaker ID");
     const info = data();
-    if (byte(info.flag5bbb0, "sex") !== 0 && pointer(info.field5bb90, "pregnancy") && byte(info.flag4, "pet flag4") !== 0) {
+    // Port addition (Affinity Goals' maleLitter, petz/pets/affinity.md): the start-up weight of a pregnant pet also for a
+    // male that carries a litter; no male is pregnant otherwise, so for every other pet this is the original test.
+    const carrying = () => info.field5bb90 !== null && info.field5bb90 !== undefined && info.field5bb90 !== 0;
+    if ((byte(info.flag5bbb0, "sex") !== 0 || carrying()) && pointer(info.field5bb90, "pregnancy") && byte(info.flag4, "pet flag4") !== 0) {
       for (const [channel, numerator, index] of [[15, 400, 2], [0, 250, 0]]) {
         const divisor = signed(world?.mapPetStartupTraitToRange === undefined
           ? createNativeTraitMapping(actor, world).map(channel, 50, 25)

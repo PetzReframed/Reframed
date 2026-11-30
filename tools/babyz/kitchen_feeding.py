@@ -28,6 +28,16 @@ BOTTLE_SOUNDS = {"pickup": range(0, 3), "drop": range(3, 6), "popout": range(6, 
 FRESH_CARE = (50, 50, 0)
 INSTRUCTIONS = (" Release the baby above the high chair to seat it, then carry the Milk Bottle to its mouth and hold "
                 "it there to feed it. Lift the baby out to put it back on the floor.")
+SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag the Spoon out of it. Dip the Spoon into a food "
+                      "from the refrigerator set down on the floor, then hold it at the seated baby's mouth until the "
+                      "baby bites.")
+# The Spoon: the hand holds ball 2 (Sprite_Spoon::GetHoldPoint, VA 0x63d727), GetToyDistFromChrzMouth
+# measures from ball 4 (Sprite_Spoon::Sprite_Spoon stores 4 at 0x4528, VA 0x63c5f8) and the dip tests ball 18
+# (Sprite_Spoon::RunUpdate, VA 0x63c774). SetFood morphs added-ball group 1, the four food balls 19 to 22, to 100 and
+# colors them (VA 0x63e221), and the bite hides balls 5 to 18 until RestoreSpoon (VA 0x59ff67, 0x5a1722).
+SPOON_HOLD_BALL, SPOON_MOUTH_BALL, SPOON_DIP_BALL = 2, 4, 18
+SPOON_FOOD_BALLS = range(19, 23)
+SPOON_BITTEN_BALLS = tuple(range(5, 19))
 
 
 def draw_point(rect: tuple[int, int, int, int]) -> tuple[int, int]:
@@ -64,6 +74,38 @@ def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, poin
             f'<g data-bottle-pose="suckled" display="none">{suckled["shapes"]}</g></g></svg>')
 
 
+def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int],
+               foods: dict[str, int]) -> str:
+    """The Spoon the hand takes from the food closet: hidden until then, with its empty and bitten poses and one full
+    pose for each food slug in `foods`, colored with that food's palette index."""
+    empty = resting_3d_toy(game_dir, colors, "Spoon", point, width, height)
+    if empty is None:
+        return ""
+    if len(empty["points"]) <= SPOON_DIP_BALL:
+        raise AssetError("The Spoon model has no ball 18")
+    poses = [("empty", empty), ("bitten", resting_3d_toy(game_dir, colors, "Spoon", point, width, height,
+                                                          hidden=SPOON_BITTEN_BALLS))]
+    poses += [(f"full-{food}", resting_3d_toy(game_dir, colors, "Spoon", point, width, height, groups=(0, 1),
+                                              fills=dict.fromkeys(SPOON_FOOD_BALLS, color)))
+              for food, color in foods.items()]
+    left, top, right, bottom = empty["rect"]
+    ox, oy = empty["origin"]
+    balls = {key: empty["points"][ball] for key, ball in (("hold", SPOON_HOLD_BALL), ("mouth", SPOON_MOUTH_BALL),
+                                                           ("dip", SPOON_DIP_BALL))}
+    hidden = ' display="none"'
+    shapes = "".join(f'<g data-spoon-pose="{name}"{"" if name == "empty" else hidden}>{pose["shapes"]}</g>'
+                     for name, pose in poses)
+    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="spoon" role="img" aria-label="Spoon" '
+            f'display="none" data-hold-ball="{balls["hold"][0]},{balls["hold"][1]}" '
+            f'data-mouth-ball="{balls["mouth"][0]},{balls["mouth"][1]}" '
+            f'data-dip-ball="{balls["dip"][0]},{balls["dip"][1]}" '
+            f'data-draw-rect="{left - ox},{top - oy},{right - ox},{bottom - oy}" data-food="" '
+            f'transform="translate({ox} {oy})">'
+            # AlpoSprite::RunClicks takes a grab inside the draw rectangle (VA 0x64029f).
+            f'<rect x="{left - ox}" y="{top - oy}" width="{right - left}" height="{bottom - top}" fill="none" '
+            f'pointer-events="all" cursor="grab"/>{shapes}</g></svg>')
+
+
 def scene_attribute(seat: tuple[int, int] | None, pose_view: str) -> str:
     """The scene's seat, when the pose view holds the chair's frames."""
     return f' data-chair-sit="{seat[0]},{seat[1]}"' if seat and 'id="chair-drop-0"' in pose_view else ""
@@ -86,12 +128,12 @@ def care_output(save: bytes | None = None) -> str:
 
 
 def feeding_scripts(game_dir: Path, language: str) -> str:
-    """The bottle's sounds, the listeners that play the feeding's sounds, and the bottle and meal modules. They follow
-    the page's script, whose playFoley and heldSounds they use."""
+    """The bottle's sounds, the listeners that play the feeding's sounds, and the bottle, spoon and meal modules. They
+    follow the page's script, whose playFoley and heldSounds they use."""
     milk = PeFile(game_dir / "Resource/Toyz/Milk Bottle.toy")
     sounds = sound_bank(milk, milk, language, "SOUNDS_MILK_X1", BOTTLE_SOUNDS)
     modules = "".join(f'<script type="module">{(WEB / name).read_text(encoding="utf-8")}</script>'
-                      for name in ("milk-bottle.mjs", "meals.mjs"))
+                      for name in ("milk-bottle.mjs", "spoon.mjs", "meals.mjs"))
     return f"""<script type="application/json" id="bottle-audio">{json.dumps(sounds)}</script>
 <script>
 const bottleSounds = JSON.parse(document.getElementById("bottle-audio").textContent);

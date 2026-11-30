@@ -1,5 +1,7 @@
 import {nativeSpecialBreedBehavior} from './native-special-breed-initialization.js';
 import {createNativeSpecialBreedBehavior} from './native-special-breed-behavior.js';
+import {isNativeAffinityGoalTable,nativeAffinityGoalName,executeNativeRootTogetherTask} from './native-affinity-goals.js';
+import {nativeAffinityAfterGoal} from './native-affinity-rules.js';
 import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
 import {createNativeLegacyDogbedBehavior} from './native-legacy-dogbed-behavior.js';
 import {nativeDogbedBehaviorKind} from './native-legacy-dogbed-registration.js';
@@ -285,6 +287,13 @@ export function createNativePetGoalDispatch(world) {
     return yield* resolveNativeTaskResultTask(call("callNativePetManagerVirtual",manager,slot,...args));
   };
   const managerVirtual=(...args)=>runNativeSynchronousTask(managerVirtualTask(...args));
+  // Goal87 sleepTogether54bab0..54baf3; the owner argument is unused. Also Behavior Options' Nap With Buddy (port
+  // addition, native-affinity-goals.js).
+  function executeSleepTogether(token){
+    const status=token.field34;token.flag139=0;
+    if(status===0){const role=token.field28,mode=token.field2c;token.flag138=1;token.field44=81;token.field68=role;token.field6c=mode;}
+    else if(status>2&&status<=4)token.field34=5;
+  }
   function* dispatchGoalTask(owner, id, token) {
     const mapped = ownerVirtual(owner, owner.execution.field0, 0x454, id);
     const registry = world?.getNativeGoalRegistry === undefined ? getNativeGoalRegistry(world) : call("getNativeGoalRegistry");
@@ -292,13 +301,7 @@ export function createNativePetGoalDispatch(world) {
     const descriptor = registry.field0[mapped];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native goal registry read outside initialized storage: ${mapped}.`);
-    // Goal87 sleepTogether54bab0..54baf3; the owner argument is unused.
-    if(address(descriptor.field0)===0x5be8a8){
-      const status=token.field34;token.flag139=0;
-      if(status===0){const role=token.field28,mode=token.field2c;token.flag138=1;token.field44=81;token.field68=role;token.field6c=mode;}
-      else if(status>2&&status<=4)token.field34=5;
-      return;
-    }
+    if(address(descriptor.field0)===0x5be8a8)return executeSleepTogether(token);
     if(isNativePlushBehaviorTable(descriptor.field0))return createNativePlushBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Catz/Dogz/Parrot Plush module goals; Execute calls the target toy's +1ec
     if(isNativeSnowballGoalTable(descriptor.field0))return yield* createNativeSnowballGoal(world).executeGoalTask(descriptor,owner,token);
     if(isNativeSnowSceneWatchSnowmanTable(descriptor.field0))return yield* createNativeSnowSceneWatchSnowman(world).executeGoalTask(descriptor,owner,token);
@@ -307,6 +310,14 @@ export function createNativePetGoalDispatch(world) {
     if(nativeSkateboardBehaviorKind(descriptor.field0)==='goal')return yield* createNativeLegacySkateboardBehavior(world).executeGoalTask(descriptor,owner,token);
     if(nativeSledBehaviorKind(descriptor.field0)==='goal')return yield* createNativeSledBehavior(world).executeGoalTask(descriptor,owner,token);
     if(nativeSpecialBreedBehavior(descriptor.field0)?.kind==='goal')return yield* createNativeSpecialBreedBehavior(world).executeGoalTask(descriptor,owner,token); //Bunny/Pig module goals
+    if(isNativeAffinityGoalTable(descriptor.field0)){ //Affinity Goals (port addition, native-affinity-goals.js): one branch a goal
+      const name=nativeAffinityGoalName(descriptor.field0);
+      if(name==='groomBuddy')return yield* executePlanTask(createNativeGoalGroomOther(world),owner,token); //Groom Other's Execute 53fe00
+      if(name==='rootTogether'){const links=createNativeReferenceLink(world);return yield* executeNativeRootTogetherTask(goalPet(owner),token,{ownerVirtual,managerVirtualTask,assign:(reference,target)=>links.assign(reference,target),empty:()=>call('getNativeCurrentPet')});}
+      if(name==='playChaseWithBuddy')return yield* executePlanTask(createNativeGoalRunawayFlirt(world,{self:descriptor.field20}),owner,token); //Run Away Flirt's Execute 549120 with this goal's index
+      if(name==='napWithBuddy')return executeSleepTogether(token); //Sleep Together's Execute 54bab0
+      throw new Error(`Native Affinity goal ${name} has no Execute.`);
+    }
     if(isNativeSnowSceneActColdTable(descriptor.field0))return createNativeSnowSceneActCold(world).executeGoal(descriptor,owner,token);
     if(isNativeBackYardBehaviorTable(descriptor.field0))return createNativeBackYardBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,patchBackYard:(area,...a)=>createNativeSceneAreaVirtuals(world).invoke(area,area.field0,0x11c,...a)}); //Back Yard GoalDistantDogBarking Execute 10001520
     if(isNativeFamilyRoomBehaviorTable(descriptor.field0))return yield* createNativeFamilyRoomBehaviorRegistration(world).executeGoalTask(descriptor,owner,token,{ownerVirtual,managerVirtualTask,cast:input=>known(input?.execution?.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x10009750,0x10009770,1)}); //Family Room GoalWatchFire Execute 100027d0
@@ -522,7 +533,7 @@ export function createNativePetGoalDispatch(world) {
         token.flag138=1;token.field44=54;assign(token.field40.field18,token.field24);token.field68=-2;token.field6c=433;}],
       [0x5be6dc,(input,token)=>{const actor=goalPet(input),status=token.field34;token.flag139=1;
         if(status===4){token.field34=5;return;}
-        if(status===3){if(token.field3c!==0){token.field34=5;return;}current(actor).field34=0;token.field3c=1;return managerVirtual(actor,0x14);}
+        if(status===3){if(token.field3c!==0){if(world.nativeAffinityRules)nativeAffinityAfterGoal(world,actor,token);token.field34=5;return;}current(actor).field34=0;token.field3c=1;return managerVirtual(actor,0x14);} //the nip is done: Affinity Goals' friendsFallOut (port addition, native-affinity-rules.js)
         if(status!==0)return;
         if(token.field3c===0){ov(actor,0x3a0,-1,666);ov(actor,0x808,token,20,27,60);return;}
         if(token.field3c===1){token.field44=60;token.field68=token.field28;}}],

@@ -1,4 +1,5 @@
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
@@ -74,7 +75,7 @@ export function createNativePetAreaExit(world){
  function restricted(actor,target){
   if(nil(target))return 0;const carrying=holder(actor,target);if(!nil(carrying)&&(Number(invoke(carrying,carrying,carrying.execution.field0,0x10))&255))return 0;
   const state=target.execution;
-  function cast(host){if(nil(host))return null;const t=host.field0;if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(t)||isNativeAdoptionAreaTable(t)||(isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t))))return null;const h=nativeRuntimeMemoryFor(host),owner=(t===NATIVE_DOOR_TABLES.update||t===NATIVE_CASE_TABLES.host)&&h?createNativeActorStorage(h,h.owner(host)):actor;return world.castNativePetAreaExitHostAlpo===undefined?call('castNativeHost',owner,host,'AlpoSprite'):call('castNativePetAreaExitHostAlpo',host);}
+  function cast(host){if(nil(host))return null;const t=host.field0;if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(t)||isNativePlaypenAreaTable(t)||isNativeAdoptionAreaTable(t)||(isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t))))return null;const h=nativeRuntimeMemoryFor(host),owner=(t===NATIVE_DOOR_TABLES.update||t===NATIVE_CASE_TABLES.host)&&h?createNativeActorStorage(h,h.owner(host)):actor;return world.castNativePetAreaExitHostAlpo===undefined?call('castNativeHost',owner,host,'AlpoSprite'):call('castNativePetAreaExitHostAlpo',host);}
   if(!nil(state.field3b64)&&!nil(cast(state.field3b64))){const container=cast(state.field3b64);if(!(Number(invoke(container,container,container.execution.field0,0x10))&255))return 1;}
   return Number(Boolean(Number(invoke(target,target,state.field0,0x260))&255));
  }

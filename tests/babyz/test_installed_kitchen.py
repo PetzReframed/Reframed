@@ -328,6 +328,22 @@ class InstalledKitchenTests(unittest.TestCase):
         self.assertIsNotNone(re.search(r'<g id="suckle-a-3"[^>]* data-sound="2395,2396,2397,2398,2399"', html))
         self.assertIn('<g id="milk-bottle" role="img" aria-label="Milk Bottle" data-hold-ball=', html)
         self.assertIn('data-fullness="50" data-fatness="50" data-last-meal-time="0"', html)
+        # The spoon feeding: action 443's 19 frames, the layered chew, the Spoon with a full pose for each food of the
+        # refrigerator and the food closet that gives it (babyz/feeding.md#the-spoon-in-the-browser).
+        self.assertIsNotNone(re.search(r'<g id="spoon-bite-0"[^>]* data-states="42,42" data-suckle-ball="-?\d+,-?\d+"',
+                                       html))
+        self.assertEqual(len(re.findall(r'<g id="spoon-bite-\d+"', html)), 19)
+        self.assertIn('<g id="layered-chew" data-frames="12"><g data-layer-frame="2" '
+                      'data-sound="2400,2401,2402,2403,2404"></g></g>', html)
+        self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
+        self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
+                         ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar"])
+        self.assertIn('id="kitchen-closet" viewBox="0 0 1024 768" data-open="false" data-opening="681,210,923,358" '
+                      'data-closing="681,210,707,358;850,210,862,358;906,210,923,358" '
+                      'data-slots="698,220,751,264;751,217,804,261;804,214,857,258;', html)
+        self.assertEqual(re.findall(r'<g data-closet-item="([\w-]+)" data-slot="(\d)"', html),
+                         [("spoon", "0"), ("sponge", "1"), ("rag", "2"), ("milk-bottle", "3"), ("peas-food-jar", "4"),
+                          ("carrot-food-jar", "5")])
 
 
 if __name__ == "__main__":

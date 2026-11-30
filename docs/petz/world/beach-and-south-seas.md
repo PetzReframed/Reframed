@@ -93,7 +93,7 @@ the Beach never makes a host.
 **Sprites.** `native-beach-props.js` ports the three classes as scene props
 (kinds `bhcloud`, `bhplane`, `bhwave`):
 
-- **The clouds** (RTTI `Sprite_Plns`, `0x3c74` bytes, constructor `10001b50`,
+- **The clouds** (RTTI `Sprite_Clds`, `0x3c74` bytes, constructor `10001b50`,
   root `668c`, Host `6658`): Init `10001c90` (LoadInfo "Clouds",
   `BeachClouds.spr` with the module's Petz 5Filmstrip `69a8`/`6984`, AddAlpo);
   Start `10001e80(rightward)` picks a rectangle of region 6 and, unless already
@@ -103,7 +103,7 @@ the Beach never makes a host.
   angle 0 or pi, and moves it into the scene. Host RunUpdate `10001d90`: its
   group again once played out, `SmoothPolarOffset` (`+2c8`), the Crib once off
   screen, `+1f8` on every fifth tick.
-- **The plane** (RTTI `Sprite_Clds`, `0x3c6c`, built inline, root `6a18`, Host
+- **The plane** (RTTI `Sprite_Plns`, `0x3c6c`, built inline, root `6a18`, Host
   `69e4`): Init `10002260` (LoadInfo "Planes", `BeachPlanes.spr`); Start
   `100023e0(fast, rightward)` places it off region 6's edge, lowered by `rand %
   (region bottom - bounds bottom)`, with "planeright" or "planeleft", speed

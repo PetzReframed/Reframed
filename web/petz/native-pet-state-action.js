@@ -1,4 +1,5 @@
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
@@ -126,7 +127,7 @@ export function createNativePetStateAction(world){
   const v=(owner,slot,...args)=>invoke(owner,owner.execution.field0,slot,...args);
   const rand2=(lo,hi)=>{const span=(hi-lo)|0;return span<=0?lo:(((randomSample(()=>call('nextRandom'))>>2)%((span+1)|0))+lo)|0;}; //490bc0
   //Area +104: base Area/Crib 4a5b50 return null; DownloadArea-derived areas run GetDirtHere4b0810.
-  function dirtHere(area,centre){const table=area.field0;if([0x5b590c,0x5b7c54].includes(table?.address))return null;
+  function dirtHere(area,centre){const table=area.field0;if([0x5b590c,0x5b7c54].includes(table?.address)||isNativePlaypenAreaTable(table))return null;
    if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||isNativeEditorAreaTable(table))return createNativeSpriteDirt(world).getDirtHere(area,centre); //Editor.env +104: thunk 1001a7d4 to 4b0810
    return call('invokeUnknownNativeActionDirtAreaVirtual',area,table,0x104,centre);}
   //49a0c0 (arc0) / 49a110 (arc1): dirt +98 busy check (arc0 only) or +84(2,5), +38 draw point, +1e0 angle, +ac(arc,-1,0).

@@ -1,4 +1,5 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeMiniGameView} from './native-mini-game-base.js';
 import {isNativeMiniGameTable} from './native-mini-game-tables.js';
@@ -24,7 +25,7 @@ export function createNativeMiniGamePrize(world){
  function invoke(a,t,slot,...args){
   if(world.invokeNativeMiniGamePrizeVirtual!==undefined)return call('invokeNativeMiniGamePrizeVirtual',a,t,slot,...args);
   if(slot===0x2a4&&isNativeMiniGameTable(t))return createNativeMiniGameSound(world).play(...args);
-  if(slot===0x20&&(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||isNativeSceneAreaTable(t)||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t)||isNativeEditorAreaTable(t)))return createNativeHostToyInitialization(world).initialize(a,...args);
+  if(slot===0x20&&(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||isNativePlaypenAreaTable(t)||isNativeSceneAreaTable(t)||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t)||isNativeEditorAreaTable(t)))return createNativeHostToyInitialization(world).initialize(a,...args);
   if(slot===0x38&&t===NATIVE_MINI_GAME_SMOKE_TABLES.root)return createNativeAlpoDrawPoint(a,world).setDrawPoint(...args);
   return call('invokeUnknownNativeMiniGamePrizeVirtual',a,t,slot,...args);
  }

@@ -29,6 +29,7 @@ import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { castNativeStartupArea, castNativeStartupAlpoSprite, createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
@@ -175,7 +176,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   function sceneBounds(scene, bounds) {
     const table = scene.field0;
     if (world.invokeNativeDrawPointVirtual !== undefined ||
-        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && table !== NATIVE_SPECIAL_AREA_TABLES.screenSaver && table !== NATIVE_SPECIAL_AREA_TABLES.transitory && !isNativeAdoptionAreaTable(table) && !isNativeEditorAreaTable(table) && !(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))) {
+        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && table !== NATIVE_SPECIAL_AREA_TABLES.screenSaver && table !== NATIVE_SPECIAL_AREA_TABLES.transitory && !isNativePlaypenAreaTable(table) && !isNativeAdoptionAreaTable(table) && !isNativeEditorAreaTable(table) && !(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))) {
       return call('invokeNativeDrawPointVirtual', scene, table, 0xf0, bounds);
     }
     // The room's GetWorldBoundary (+f0): its own body, or Area4aeab0, which copies the live shell RECT in
@@ -189,12 +190,21 @@ export function createNativeAlpoDrawPoint(actor, world) {
     if ((Number(enabled) & 255) === 0) return;
     const attachment = s.field3b64;
     if (nil(attachment) || nil(castNativeStartupArea(attachment, world))) return;
+    // Port design (docs petz/world/playpen.md#leaving-the-playpen): the WM_SIZE that puts the room's window back as the
+    // Playpen is left (browser-native-stage.js) leaves the Playpen's sprites where they are, kept for the next visit.
+    // The next room's entry holds the Case to its own client, as every entry does.
+    if (world.nativePlaypenLeave === true && !nil(currentScene()) && isNativePlaypenAreaTable(object(currentScene()).field0)) return;
     let bounds;
     if (!nil(currentScene())) {
       const reference = createNativePetStartupWorldReferences(world).caseReference();
       const different = actor !== reference.fieldc;
       createNativeReferenceLink(world).destroy(reference, 0);
-      if (different) {
+      // Port deviation (docs petz/world/playpen.md#a-smaller-playpen): in the Playpen, while its stage is resized
+      // (browser-native-stage.js) and while it is entered (native-playpen-area.js), FixSpritesOffscreen (4ce3a0) holds
+      // every sprite, toy and pet, to the client itself, as this clip holds the Case, not to the world boundary 200
+      // pixels around it, so a smaller Playpen leaves nothing out of view. Every other clip, there and in every other
+      // room, keeps the boundary: a pet may walk past the edge and back as in the original.
+      if (different && !(isNativePlaypenAreaTable(object(currentScene()).field0) && world.nativePlaypenResize === true)) {
         const scene = object(currentScene()); bounds = {};
         sceneBounds(scene, bounds);
       }

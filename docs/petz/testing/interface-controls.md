@@ -533,7 +533,7 @@ dialog is opened again and survives a reload.
 The classic look of the port's settings panels and the General Options port
 layout use `python -m tests.petz.check_browser_classic_panels --runtime worker` and
 `--runtime main`. With real input it opens General Options and requires:
-the logo frame not shown and no logo pixels on the dialog canvas; Weather
+the Playpen Wallpaper group shown with its preview, scroll bar and name; Weather
 Effects level with Supply Case; Day-Night Effects after the original 5-unit
 gap and above OK; Enabled and the four Day-Night radio buttons inside their
 groups; no overlap in the right column; everything inside the client area;

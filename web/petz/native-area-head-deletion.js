@@ -10,6 +10,7 @@ import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeAreaConstruction,NATIVE_AREA_TABLES} from './native-area-construction.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
+import {NATIVE_PLAYPEN_AREA_TABLES} from './native-playpen-area-tables.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,nativeAdoptionAreaTables} from './native-download-area-construction.js';
 import {nativeFamilyRoomTables} from './native-family-room-construction.js';
 import {nativeEditorAreaTables} from './native-editor-area-construction.js';
@@ -63,6 +64,7 @@ export function createNativeAreaHeadDeletion(world){
  }
  function kind(table){
   if(table===NATIVE_AREA_TABLES.head||table===NATIVE_AREA_TABLES.cribHead)return{type:'base',offset:0xae8};
+  if(table===NATIVE_PLAYPEN_AREA_TABLES.head)return{type:'base',offset:0xae8}; //the port's Playpen: a base Area's ~Area 4ad5d0
   if(table===NATIVE_DOWNLOAD_AREA_TABLES.head)return{type:'download',offset:0xc6c};
   if(table===NATIVE_SPECIAL_AREA_TABLES.screenSaverHead)return{type:'special',offset:0xb28};
   if(table===NATIVE_SPECIAL_AREA_TABLES.transitoryHead)return{type:'special',offset:0xafc};

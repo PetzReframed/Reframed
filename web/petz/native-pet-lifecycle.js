@@ -236,8 +236,15 @@ export function createNativePetLifecycle(actor, world) {
     if (ancestry !== null && ancestry !== 0) { createNativePetzInfoOwnedDestruction(null, world).destroyAncestry(ancestry); free(ancestry); info.field5bb94 = null; }
   }
 
+  // Port addition (Affinity Goals' maleLitter, petz/pets/affinity.md): a male that carries a litter or keeps one (a
+  // child slot) goes through the birth, the restoring of his young and their independence as a female does. 4d1270
+  // returns here for every male, so the original never delivers a male's pregnancy or brings out his litter. No male
+  // is pregnant or keeps a litter otherwise, so this holds whatever the rule's box says now and a litter is never
+  // stranded by unticking it. Plain reads: nothing is validated or asked for a male without either.
+  const maleFamily = info => { const unborn = info.field5bb90, child = info.field5bc10;
+    return (unborn !== null && unborn !== undefined && unborn !== 0) || (child !== null && child !== undefined && child !== 0); };
   function updatePetLifecycle() {
-    if (byte(data().flag5bbb0, "PetzInfo.flag5bbb0") === 0) return;
+    if (byte(data().flag5bbb0, "PetzInfo.flag5bbb0") === 0 && !maleFamily(data())) return;
     const phase = integer(state().field4bd0, "lifecycle phase");
     if (phase === -1) return;
     if (phase === 1) {

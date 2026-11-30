@@ -52,6 +52,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [RemoveMenu by command did not search submenus](bugs/port/remove-menu-did-not-search-submenus.md) | RemoveMenu by command did not search submenus. |
 | [A minimized game stayed hidden until the page was reloaded](bugs/port/minimized-game-stayed-hidden.md) | A minimized window had no way back. |
 | [Go To after deleting a playscene stopped the game](bugs/port/go-to-after-deleting-a-playscene-stopped-the-game.md) | The window place that the deleted room empties was not kept. |
+| [Go To put the home scenes above their separator](bugs/port/go-to-put-the-home-scenes-above-their-separator.md) | The scene rows were inserted at fixed places instead of after the first separator. |
 | [Entering the Adoption Center with the tips Banner stopped the game](bugs/port/entering-the-adoption-center-with-the-tips-banner-stopped-the-game.md) | The tips Banner's +208 had no answer. |
 | [Turning off on-screen tips stopped the game](bugs/port/turning-off-on-screen-tips-stopped-the-game.md) | The Banner's move to the Crib asked the host for missing services. |
 | [A Bunny cat or Pig dog stopped the game where its icon is shown](bugs/port/bunny-cat-or-pig-dog-icon-stopped-the-game.md) | LoadBitmapA served only the executable's bitmaps. |

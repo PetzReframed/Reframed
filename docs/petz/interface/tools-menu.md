@@ -32,8 +32,8 @@ cheat do, because it calls native routines and writes pet files.
 
 | Control | What it does |
 | --- | --- |
-| First parent, Second parent | Two lists of the player's pets, out in the room or put away (a put-away pet is marked). The second list holds the pets of the first one's kind. |
-| Mother line | Names the mother of the chosen pair. |
+| First parent, Second parent | Two lists of the player's pets, out in the room or put away (a put-away pet is marked). The second list holds every other pet, the first one's kind first and then the other kinds (cats, dogs, pigs, bunnies). A pet that may not be the first one's partner ([Parents](#parents)) is greyed but can still be chosen. |
+| Mother line | Names the mother of the chosen pair, and for two kinds the kind of the kids (hers) and whose looks they have: her family's, or both parents' while Mixed looks is in effect (the snapshot's `mixedLooks`), with parts from both for a dog and a pig while the Dogz with Pigz litter rule is in effect too (`partMixing`). For a pair that may not be parents it says instead which Behavior Options boxes to tick, or that the two can't have kids together; Breed then stays off. |
 | Amount of kids | 1 to 10. |
 | Set age to | Ticked: every kid gets this age (12 to 100). Unticked: 12. |
 | Sex of all kids | Ticked: Male, Female, or Half and half. Unticked: the game draws each kid's sex. |
@@ -56,10 +56,37 @@ only its message, so a refusal reaches the window as a code and the window says 
 The parents are chosen from all of the player's pets: the ones out in the room and the ones put away in the Case.
 A put-away parent stays put away and is not changed ([below](#a-parent-that-is-put-away)).
 
-Any two pets of one kind can be chosen: two cats or two dogs, and two pigs or two bunnies while their animal is
-switched on ([Pigs and bunnies](../pets/pigs-and-bunnies.md)). These are the kinds the game's own mating accepts,
-checked by the same test (the species virtual +18c and the cat and dog predicates). Sex, age and spaying are not
-looked at: two males, a twelve-year-old and a neutered pet are all accepted.
+Which pairs can be parents follows the litter boxes of Behavior Options > Affinity Goals
+([Affinity Goals](../pets/affinity.md#a-litter-of-two-kinds)), the rules in effect when the window reads the pets
+(`world.nativeAffinityRules`). The tool decides by the pets' kinds and sexes
+(`nativeAffinityLitterNeeds` in `web/petz/native-affinity-rules.js`, called by `pairing` in
+`web/petz/browser-breed-tool.js`):
+
+| The pair | Parents when |
+| --- | --- |
+| A female and a male of one kind | Always: two cats or two dogs, and two pigs or two bunnies while their animal is switched on ([Pigs and bunnies](../pets/pigs-and-bunnies.md)). |
+| Two females, or two males, of one kind | That sex's litter rule is in effect for the kind: Female + female litter (or Male + male litter) on its tab, with the courtship and mating rules it needs. |
+| A dog and a pig, a cat and a bunny | Their pair's litter rule is in effect (Dogz with Pigz litter, Catz with Bunnyz litter, with the mating rule it needs), and the pig's or the bunny's animal is on. |
+| A dog and a cat, a dog and a bunny, a cat and a pig, a pig and a bunny | Their pair's litter rule is in effect with the two rules it needs (for a dog and a cat: Dogz with Catz courtship, Dogz with Catz mating and Dogz with Catz litter), and each pig or bunny of the pair has its animal on. |
+| Two females, or two males, of two kinds | Both: that sex's litter rule on both kinds' tabs and the pair's litter rule. |
+| A pig or a bunny while its animal is off | Never: it is no kind that breeds here, so it is not offered. |
+
+Age and spaying are not looked at: a twelve-year-old and a neutered pet are accepted. The window's list greys a pet
+the tool would refuse for the chosen first parent, and the line under the lists names the boxes not yet in effect, by
+their labels and tabs (a box ticked while the box it needs is not counts as not in effect). The tool asks again when
+Breed is pressed and refuses such a pair with a code the window says in its words: `needs` (the boxes to tick) or
+`never`. The window takes the rules from each snapshot (opening, Refresh and every Breed), so a change in Behavior
+Options shows the next time the window reads the pets: the two are windows of the same host, and opening one closes
+the other.
+
+For two kinds the mother carries the litter by the rule below, so the kids are of the mother's kind: Mate makes them
+as a litter of two kinds in play ([A litter of two kinds](../pets/affinity.md#a-litter-of-two-kinds)), with the
+mother's LnZ genes on both sides of the genome, the looks of the mother's family and some of the father's
+personality. With Mixed looks in effect the kids take after both parents in their looks, as in play
+([Mixed looks](../pets/affinity.md#mixed-looks)), and a dog's and a pig's kids take parts from both
+([Dogz with Pigz: parts of both](../pets/affinity.md#dogz-with-pigz-parts-of-both)). After the stand-ins are made the tool compares the species values (+18c) of two pets of one kind, as
+Mate does, and refuses them with `never` when they differ. For two kinds it leaves
+that test to Mate, whose species test and gate for a pig or a bunny give way for the pair as they do in play.
 
 Three kinds of roster pet are not offered or are refused. A dependent newborn that is put away is in its mother's
 file, not in the Case. A pet still marked for its Petz II sex (the question the Case asks when it first comes out)
@@ -101,23 +128,42 @@ then the rest (10 is 4, 4 and 2). As in the original, the kids of one litter sha
 and differ in looks and sex; kids of different litters come from different gametes.
 
 **Names.** The factory names each child as it names a newborn: the breed's name and a number from 2, the first one
-free among the pet files and the roster's names. The naming dialog of the birth notice is not shown.
+free among the pet files and the roster's names. The tool then gives the kid a name of its own list in its place
+(port addition), by the two writes with which the birth notice names a newborn: DoBirthDialog 4129f0 writes the name
+its dialog gives into the child's ancestry record (+8) and its roster row (LoadInfo +2), which the kid's file, its
+Petz Profile and its name tag read. The naming dialog itself is not shown.
 
-**Random numbers.** The tool draws none. Every draw is made by the game's routines from the game's shared random
-stream, as in a natural mating and birth. A put-away parent adds the draws of a pet's initialization, described
-with its stand-in below.
+The list is `web/content/pet-names/kids-en.json`: 5,000 names for pets of every kind, none of them in the breeds'
+lists of the adoption dice. A kid's name is drawn at random among the names of the list that none of the player's
+pets has and that no other kid of the press got. The player's pets are the roster's names (66aa00, LoadInfo +2),
+compared as the naming dialog's OK check 40e940 compares them, as the dice does
+([Adoption name suggestions](../pets/adoption.md#adoption-name-suggestions)). The list is fetched once a session,
+by the first press that passes the tool's checks, in the thread the game runs in, where the dice fetches its lists
+(`createBrowserKidNames` in `web/petz/browser-pet-names.js`). If it cannot be loaded, or every name of it is taken,
+the kid keeps the factory's name. A list that is not a JSON array of 1 to 65,536 names, each one word of 1 to 64
+letters A to Z and in it once in any letter case, is not used: such a name is a valid pet file name, passes the
+naming dialog's filter and fits the longest name a pet given to another player may have
+([Rehoming](rehoming-and-sharing.md)). Every name of the supplied list is a word of 2 to 12 letters with a capital
+first letter that the name check of shared pets lets pass.
+
+**Random numbers.** The tool draws none of the game's numbers. Every draw of a litter is made by the game's
+routines from the game's shared random stream, as in a natural mating and birth. The kids' names are drawn with the
+browser's own randomness (`Math.random`), as the adoption dice's are, so they take nothing from that stream. A
+put-away parent adds the draws of a pet's initialization, described with its stand-in below.
 
 ### What the tool writes itself
 
 None of this is produced by the original in this order; a pet made here is a port tool's result.
 
-- **The pair.** Any two pets of one kind, with a mother that need not be female.
+- **The pair.** A female and a male of one kind; two of one sex, and two kinds, under Behavior Options' litter rules
+  ([Parents](#parents)); a mother that need not be female.
 - **Age.** The age trait is written through its own setter with the geometry reload, as Cheat Options' Set age
   does. Unticked, the age is 12: the Juvenile age (`GetJuvenileAge` 4db210) at which 4d1590 makes a child
   independent and which Adopt Now gives a new pet. The original has no pet of its own younger than that; a younger
   one is a newborn kept in its mother's file.
 - **Sex.** The sex byte (+5bbb0), mirrored in the pet's ancestry record (+31) as 4d1590 does for every restored
   child. Half and half writes female and male in turn; with an odd number the last kid keeps the game's draw.
+- **The name.** A name of the tool's list in place of the factory's ([How a kid is made](#how-a-kid-is-made), Names).
 - **A GUID for each kid.** Children of one litter share the litter's GUID until the next launch, where the
   duplicate repair (4d9190) gives each later sibling a new one. The tool gives it at once, by the same writes,
   because its kids are saved as separate pets immediately.
@@ -167,8 +213,8 @@ Of what taking a pet out of the Case does, the stand-in skips this, and each for
 | The entrance through the Door and its sound | They are played by updates. The stand-in is removed before the next update. |
 | The put-away picture, synchronization and save of 4d0220 | The mark 0x200 turns them off, as for every screen-saver and Adoption Center pet. |
 
-**Random numbers of a stand-in.** The tool still draws none, but Init draws for a stand-in as for any pet that
-comes out: one draw in InitInternals, the draws of `LoadBiorhythms` (for a pet away for more than half an hour:
+**Random numbers of a stand-in.** The tool still draws none of the game's, but Init draws for a stand-in as for any
+pet that comes out: one draw in InitInternals, the draws of `LoadBiorhythms` (for a pet away for more than half an hour:
 its sickness and flea chances and, when one hits, their amounts), and the Door choice of State 14. The Case's own
 draw for Shell +370 is not made. The game's random stream therefore moves on by a few draws for each put-away
 parent, as if that pet had been taken out; nothing in the pets reads those values afterwards, since they went
@@ -217,7 +263,7 @@ pet command adopts instead.
 | --- | --- |
 | Kids were made | How many, of which mother and father, their names, and where they went. |
 | Fewer than asked | Why the tool stopped: the game would not start another litter, could not make another kid (the child's breed file is not installed), a kid could not be put away, or a kid could not be saved. A kid that could not be saved stays in the roster for the session; File > Save Petz tries again. |
-| Nothing was made | A parent is no longer where it was (taken out, put away or gone since the lists were read), the same pet twice, two kinds, the mother is pregnant or caring for a litter, a put-away parent is pregnant or keeps a litter or could not be read, the game refused the pair, the game is not running or busy, or pet storage is not available. |
+| Nothing was made | A parent is no longer where it was (taken out, put away or gone since the lists were read), the same pet twice, a pair that Behavior Options does not let be parents (with the boxes to tick), the mother is pregnant or caring for a litter, a put-away parent is pregnant or keeps a litter or could not be read, the game refused the pair, the game is not running or busy, or pet storage is not available. |
 
 A failed write first shows the game's own save-failed question, as any pet save does.
 
@@ -249,3 +295,8 @@ pregnancy. Love, which sets a pair's last courtship stage, has no counterpart in
   stand-in, so ten kids take a noticeable moment.
 - A stand-in's copy is the pet as the game holds it now. A change made to a put-away pet that is not saved yet is in
   the copy too; the pet's file is not written by the tool either way.
+- A kid's name of the list is free by the roster's names, as a name typed into Adopt Now's naming dialog is. Unlike
+  the factory's own name it is not also tested against the files of Adopted Petz; the roster holds a row for every
+  `.pet` file there (`LoadAdoptedPets` 4d93d0 at start-up, the directory update 41c510 afterwards).
+- The list is fetched while the game waits for the tool, so the first press of a session that passes the tool's
+  checks takes as much longer as the fetch takes.

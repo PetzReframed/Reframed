@@ -374,26 +374,27 @@ Options menu, the original fifteen-selector presentation, disabled Modded
 hosts only choice and removal of the old General checkbox. The final panel
 shows ten selectors while retaining fifteen internal policies; Adoption
 Center, Family Room, Nursery, Kitchen and Salon are omitted. The four visible
-rooms without hosts permit only No hosts. Live changes are
-read back from the native application's cached policy; Cancel and Escape
-restore the opening policy, OK persists, and a fresh page in the same profile
-restores it. Actual travel verifies About Host in Wild West, including its
-Chihuahua/Alley Cat content while hosts are disabled, and its absence in
-Fantasy Castle, AsianTemple and Haunted Mansion. Both runtimes passed.
+rooms without hosts permit only No hosts. Each change is
+read back from the native application's cached policy as it is made; the
+window has no OK and no Cancel, Close and Escape keep the policy, and a fresh
+page in the same profile restores it. Actual travel verifies About Host in Wild
+West, including its Chihuahua/Alley Cat content while hosts are disabled, and
+its absence in Fantasy Castle, AsianTemple and Haunted Mansion.
 This does not sample spontaneous host arrival or every room's retirement.
 The same check covers Most hosts at once and Hosts visit even with many pets
 out (moved here from Cheat Options): a line each right below Disable all
 hosts, each label beside its control; 1 and off at first, as the game has them
 (`world.nativeHostLimit`, `world.nativeHostsWithManyPets`); 2 and on reach the
-game at once, Cancel and Escape put 1 and off back, and OK keeps 2 (with Wild
-West's No hosts) through the fresh page, which shows 2 again. Both runtimes
-pass with them.
+game at once, and so do 1 and off set back; Escape keeps a change, and Close
+keeps 2 (with Wild West's No hosts) through the fresh page, which shows 2
+again. No run of the check with the window applying each change at once is
+recorded yet.
 
 The final row scrollbar styling is covered separately by
 `python -m tests.petz.check_browser_host_options_layout`: real browser panels at
 1200×900 and 640×480 use a 16-pixel classic scrollbar when needed; nine Tabs
 reach visible Haunted Mansion and scroll the list when it overflows. Its
-three nonempty host choices remain disabled and Cancel preserves No hosts.
+three nonempty host choices remain disabled and Close preserves No hosts.
 Three more Tabs reach Disable all hosts, Most hosts at once and Hosts visit
 even with many pets out, a line each in that order with each label beside its
 control and the last one visible (at 640×480 the panel's
@@ -402,9 +403,11 @@ Playwright's headless hide-scrollbars flag for meaningful scrollbar screenshots.
 
 Settings and panel regressions cover one-time legacy migration, unavailable
 startup storage, default and reserved modes, no per-tick storage reads, queued
-worker writes, Cancel/reopen, failed reads and writes, failed OK followed by
-Cancel/Escape, and disposal during pending rollback. Ordinary UI write errors
-remain visible; only first-start migration can retain its legacy policy in
+worker writes (one at a time, a later change taking the place of the one that
+waits, the last one kept), Close waiting for a write and a reopened window
+reading after it, failed reads and writes, and disposal during a pending write.
+A UI write error stays visible until a later write succeeds; only first-start
+migration can retain its legacy policy in
 memory when storage is unavailable. The roster import regression limits the
 page settings dependency closure to the two lightweight metadata modules.
 The runtime host tests additionally exercise real Arabia KillHost, attachment

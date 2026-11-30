@@ -16,6 +16,8 @@ To view the backdrop, set `BABYZ_GAME_DIR`, then run `python -m tools.babyz.nurs
 
 To include the crib front, run `python -m tools.babyz.nursery_preview --crib-front local/nursery-crib.png`. In the fingerprinted `Babyz.exe` below, `Sprite_Crib::Draw` (VA `0x6719c2`) traverses its hosted sprites before selecting the filmstrip comment `Front`. Its final `DrawFilmstripImage` call at `0x671d23` passes transparent palette index 253. The preview draws that frame at its FLH bounds over the backdrop.
 
+The crib takes the baby through three tall ledges that the Nursery adds to its table and couch list. A baby let go above them glides into the crib, drawn under this front, and sleeps there when it is tired. [Sleep and the Nursery's crib](sleep.md) describes the ledges, the crib's states, sleep and how the playable Nursery plays them.
+
 For the fresh windows, crib front and space mobile together, run `python -m tools.babyz.nursery_preview --startup-props local/nursery-props.png`. The preview uses these startup decisions from the reference builds:
 
 | Prop | Native evidence |

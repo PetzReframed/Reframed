@@ -13,9 +13,12 @@ from server.petz.assets import PeFile
 from tests.babyz.test_care_fields import authored_save
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, single_pose
+from tests.babyz.test_room_inventory import catalogue
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.kitchen_browser import write_kitchen_page
-from tools.babyz.kitchen_feeding import care_output
+from tools.babyz.kitchen_closet import catalogue_order, closet_view
+from tools.babyz.kitchen_closet import door_regions as closet_door_regions, slot_rects as closet_slot_rects
+from tools.babyz.kitchen_feeding import care_output, spoon_view
 from tools.babyz.kitchen_fridge import away_place, door_regions, slot_rects
 from tools.babyz.kitchen_preview import MAGNET_FILMSTRIPS, draw_layers, first_fill_points, kitchen_layers, larger_layout
 from tools.babyz.nursery_preview import resting_3d_toy
@@ -61,6 +64,18 @@ def module(path: Path, films: dict) -> None:
     for name, frames in films.items():
         entries.update(filmstrip(name, frames))
     path.write_bytes(resource_pe(entries)[0])
+
+
+def string_block(text: str) -> bytes:
+    """Block 63 of a string table, whose eleventh string is string 1002."""
+    return b"\0\0" * 10 + struct.pack("<H", len(text)) + text.encode("utf-16-le") + b"\0\0" * 5
+
+
+# A Spoon module: its catalogue record, string 1002 and an away filmstrip of three frames.
+SPOON = {(10, 1003): catalogue(("Sprite_Spoon_X1", 10071, 0x8003)), (6, 63): string_block("Spoon_X1"),
+         **filmstrip("SPOON_X1_AWAY", (("AwayA", (0, 0, 4, 6), 80), ("", (1, 0, 5, 7), 81), ("", (2, 0, 6, 8), 82)))}
+# The installed right cabinet door's rectangle is (681, 210)-(923, 358). The authored one is smaller.
+RIGHT_CABINET = filmstrip("KITCHEN_R_CAB", (("R_Cab_State1", (0, 20, 140, 120), 1),))
 
 
 class KitchenSceneTests(unittest.TestCase):
@@ -324,24 +339,30 @@ class KitchenSceneTests(unittest.TestCase):
                       '[2,194,285],[2,261,281]]" transform="translate(189 195)"><image data-away-frame="1" '
                       'display="none" x="1" y="0" width="6" height="7" href=', scene)
         self.assertRegex(scene, r'base64,[^"]+"/><image data-away-frame="2" x="2" y="0" width="6" height="8" href=')
-        # The jar out of the refrigerator: hidden, held at (300, 300), grabbed by its resting rectangle, with its
-        # Grabbed0, Dropped0 and Resting0 groups.
+        # The jar out of the refrigerator: hidden, held at (300, 300), with its ten portions, grabbed by its resting
+        # rectangle, with its Grabbed0, Dropped0 and Resting0 groups.
         self.assertIn('<g id="banana-food-jar" role="img" aria-label="Banana Food Jar" data-hold-magic="300,300" '
-                      'data-flavor="0" display="none" transform="translate(0 0)"><rect x="0" y="2" width="8" '
-                      'height="8" fill="none" pointer-events="all" cursor="grab"/>', scene)
+                      'data-flavor="0" data-capacity="10" data-taken="0" display="none" transform="translate(0 0)">'
+                      '<rect x="0" y="2" width="8" height="8" fill="none" pointer-events="all" cursor="grab"/>', scene)
         self.assertEqual(re.findall(r'data-food-frame="(\w+)" display="none" x="(\d+)"', scene),
                          [("grabbed", "0"), ("grabbed", "1"), ("dropped", "0"), ("resting", "0")])
         sounds = json.loads(re.search(r'<script type="application/json" id="fridge-audio">(.*?)</script>', html)[1])
         self.assertEqual({key: sounds["door"][key] for key in ("open", "close")},
                          {"open": [0, 1, 2, 2], "close": [3, 4, 5]})
         self.assertEqual(len(sounds["door"]["clips"]), 6)
+        # The jar's pickup, drop and the spoon's dip, slots 10 to 12 of its list.
         jar = sounds["foods"]["banana-food-jar"]
-        self.assertEqual((jar["pickup"], jar["drop"], len(jar["clips"])), ([0, 1, 2, 3], [4, 5, 6, 7, 8, 9], 10))
+        self.assertEqual((jar["pickup"], jar["drop"], jar["dip"], len(jar["clips"])),
+                         ([0, 1, 2, 3], [4, 5, 6, 7, 8, 9], [10, 11, 12], 13))
         self.assertEqual(list(sounds["foods"]), ["banana-food-jar"])
         self.assertIn("bindKitchenFridge(document)", html)
         self.assertIn('document.addEventListener("babyz-fridge-door", event => playFoley(fridgeSounds.door, '
                       'event.detail.open ? "open" : "close"));', html)
+        self.assertIn('document.addEventListener("babyz-food-dip", event => playFoley(foodSounds(event), "dip"));', html)
         self.assertIn("Press the refrigerator door to open or shut it", html)
+        # Without the spoon's bite in the pose view, the food closet stays one of the props and has no module.
+        self.assertNotIn('id="kitchen-closet"', html)
+        self.assertNotIn("bindKitchenCloset(document)", html)
 
     def test_meals_start_from_the_care_fields_of_a_given_save(self):
         save = authored_save(brains=(99, 61, 52, 0, 0, 0, 0, 0, 0), last_meal=1_200_000_000)
@@ -356,6 +377,109 @@ class KitchenSceneTests(unittest.TestCase):
                          (whole["rect"], whole["origin"], whole["points"]))
         self.assertEqual(whole["points"], [(0, 0), (0, 10), (0, -8), (0, -4)])
         self.assertNotEqual(without["shapes"], whole["shapes"])
+
+    def test_food_closet_door_slots_catalogue_and_toys(self):
+        # The installed door: shut, a press anywhere opens it, and open, it shuts on its left ninth, from width / 2 +
+        # width / 5 to width / 2 + width / 4, and on the right fourteenth, each width truncated.
+        self.assertEqual(closet_door_regions((681, 210, 923, 358)),
+                         ((681, 210, 923, 358), ((681, 210, 707, 358), (850, 210, 862, 358), (906, 210, 923, 358))))
+        self.assertEqual(closet_slot_rects({"left": 681, "top": 210})[0], (698, 220, 751, 264))
+        self.write_toys()
+        # The highest ID comes first. A record without the category bit, one with flag 0x1000000, a clothing ID and
+        # the Cookie Jar's second record stay out. The Cookie Jar has no string table, so the closet draws nothing for
+        # it.
+        sponge = {(10, 1003): catalogue(("Sprite_Sponge_X1", 10070, 0x8003)), (6, 63): string_block("Sponge_X1"),
+                  **filmstrip("SPONGE_X1_AWAY", (("AwayA", (0, 0, 4, 6), 83), ("", (1, 0, 5, 7), 84)))}
+        for toy, entries in (("Spoon", SPOON), ("Sponge", sponge),
+                             ("Cookie Jar", {(10, 1003): catalogue(("Sprite_Cookie_Jar_X1", 10016, 0x8083),
+                                                                   ("Sprite_Cookie_X1", 10017, 1))}),
+                             ("Block", {(10, 1003): catalogue(("Sprite_Block", 10080, 0x1008001))}),
+                             ("Ball", {(10, 1003): catalogue(("Sprite_Ball", 10090, 0x1001))}),
+                             ("Bib", {(10, 1003): catalogue(("Sprite_Clot_Bib", 15020, 0x8001))})):
+            (self.toys / f"{toy}.toy").write_bytes(resource_pe(entries)[0])
+        self.assertEqual(catalogue_order(self.root), ["Spoon", "Sponge", "Cookie Jar"])
+        room = self.room(RIGHT_CABINET)
+        closet = next(layer for layer in kitchen_layers(self.root, room, COLORS, 400, 300, False)
+                      if layer["name"] == "KITCHEN_CLOSET")
+        view = closet_view(self.root, room, COLORS, 400, 300, closet)
+        # The door of width 140 shuts on 15, from 98 to 105 and from 130. The slots count from EntireArea's top-left,
+        # (0, 20).
+        self.assertIn('<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 400 300" data-open="false" '
+                      'data-opening="0,20,140,120" data-closing="0,20,15,120;98,20,105,120;130,20,140,120" '
+                      'data-slots="17,30,70,74;70,27,123,71;123,24,176,68;15,94,68,139;68,91,121,136;121,88,174,133">',
+                      view)
+        self.assertIn('<clipPath id="closet-clip"><rect x="0" y="20" width="10" height="10"/></clipPath>', view)
+        self.assertTrue(view.startswith('<img data-closet-shown="shut" style='))
+        self.assertIn('<img data-closet-shown="open" hidden style=', view)
+        # Each toy shows AwayA plus 2, at most its last frame, standing on its slot's bottom with the middles halved
+        # toward zero: the Spoon's third frame in slot 0 and the Sponge's second in slot 1. Only the Spoon is taken.
+        self.assertRegex(view, r'<g data-closet-item="spoon" data-slot="0" data-takes="spoon" '
+                               r'transform="translate\(39 66\)"><image\s+x="2" y="0" width="4" height="8" href=')
+        self.assertRegex(view, r'<g data-closet-item="sponge" data-slot="1" transform="translate\(93 64\)">'
+                               r'<image\s+x="1" y="0" width="4" height="7" href=')
+        self.assertEqual(view.count("data-closet-item="), 2)
+        # Without the right cabinet door, or without a Spoon to take, there is no closet to open.
+        self.assertEqual(closet_view(self.root, self.room(), COLORS, 400, 300, closet), "")
+        (self.toys / "Spoon.toy").unlink()
+        self.assertEqual(closet_view(self.root, self.room(RIGHT_CABINET), COLORS, 400, 300, closet), "")
+
+    def test_the_spoon_carries_its_balls_its_draw_rectangle_and_its_poses(self):
+        calls = []
+
+        def toy(game_dir, colors, name, point, width, height, hidden=(), groups=(0,), fills=None):
+            calls.append((name, point, hidden, groups, fills))
+            return {"rect": (90, 80, 110, 130), "origin": (100, 100), "points": [(0, ball) for ball in range(23)],
+                    "shapes": f'<circle r="{len(calls)}"/>'}
+
+        with patch("tools.babyz.kitchen_feeding.resting_3d_toy", side_effect=toy):
+            view = spoon_view(self.root, COLORS, 400, 300, (50, 60), {"banana-food-jar": 160})
+        # The empty spoon, the bitten one without balls 5 to 18, and one full of each food, its four food balls in the
+        # food's color.
+        self.assertEqual(calls, [("Spoon", (50, 60), (), (0,), None),
+                                 ("Spoon", (50, 60), tuple(range(5, 19)), (0,), None),
+                                 ("Spoon", (50, 60), (), (0, 1), {19: 160, 20: 160, 21: 160, 22: 160})])
+        # The hand holds ball 2, the mouth tests ball 4 and the dip ball 18.
+        self.assertEqual(view, '<svg class="movable-toy" viewBox="0 0 400 300"><g id="spoon" role="img" '
+                               'aria-label="Spoon" display="none" data-hold-ball="0,2" data-mouth-ball="0,4" '
+                               'data-dip-ball="0,18" data-draw-rect="-10,-20,10,30" data-food="" '
+                               'transform="translate(100 100)"><rect x="-10" y="-20" width="20" height="50" '
+                               'fill="none" pointer-events="all" cursor="grab"/><g data-spoon-pose="empty">'
+                               '<circle r="1"/></g><g data-spoon-pose="bitten" display="none"><circle r="2"/></g>'
+                               '<g data-spoon-pose="full-banana-food-jar" display="none"><circle r="3"/></g></g></svg>')
+        with patch("tools.babyz.kitchen_feeding.resting_3d_toy", return_value=None):
+            self.assertEqual(spoon_view(self.root, COLORS, 400, 300, (50, 60), {}), "")
+
+    def test_page_opens_the_food_closet_for_the_spoon(self):
+        self.write_toys()
+        (self.toys / "Spoon.toy").write_bytes(resource_pe(SPOON)[0])
+        surface = surface_map({"cellSize": 8, "materials": ["0" * 50], "horizon": [300] * 50, "lowest": [0] * 50})
+        self.room({("BMP", "KITCHEN"): bitmap(400, 410, [bytes(400)] * 410), ("SRF", "KITCHEN"): surface,
+                   **RIGHT_CABINET})
+        page = self.root / "kitchen.html"
+        pose = '<section><g id="chair-drop-0"></g><g id="layered-bite" data-frames="0"></g></section>'
+        carried = '<svg class="movable-toy" id="spoon-view"></svg>'
+        with (patch("tools.babyz.kitchen_browser.entry_pose_view", return_value=pose),
+              patch("tools.babyz.kitchen_browser.held_audio", return_value={}),
+              patch("tools.babyz.kitchen_browser.spoon_view", return_value=carried) as spoon,
+              patch("tools.babyz.kitchen_browser.draw_layers", wraps=draw_layers) as drawn):
+            write_kitchen_page(self.root, page)
+        html = page.read_text(encoding="utf-8")
+        # The closet leaves the props' image and draws shut, then open with its toys, before the refrigerator. The
+        # Spoon draws after the toys the hand carries.
+        self.assertNotIn("KITCHEN_CLOSET", [layer["name"] for layer in drawn.call_args_list[0].args[3]])
+        scene = re.search(r'<div class="scene"[^>]*>(.*?)</div>', html, re.S)[1]
+        self.assertEqual(re.findall(r'<img data-closet-shown="\w+"(?: hidden)?|<svg class="closet-contents"|'
+                                    r'<img data-fridge-shown="shut"|<svg class="movable-toy" id="spoon-view"', scene),
+                         ['<img data-closet-shown="shut"', '<img data-closet-shown="open" hidden',
+                          '<svg class="closet-contents"', '<img data-fridge-shown="shut"',
+                          '<svg class="movable-toy" id="spoon-view"'])
+        self.assertIn('<g data-closet-item="spoon" data-slot="0" data-takes="spoon"', scene)
+        # The Spoon starts at the middle of the closet's shut frame, (0, 20)-(9, 30), and no food of the authored
+        # refrigerator gives it a full pose.
+        self.assertEqual(spoon.call_args.args[4:], ((4, 25), {}))
+        self.assertIn("bindKitchenCloset(document)", html)
+        self.assertIn("bindSpoon(document)", html)
+        self.assertIn("Open the food closet under the microwave", html)
 
 
 if __name__ == "__main__":

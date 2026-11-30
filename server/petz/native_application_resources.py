@@ -120,6 +120,9 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
   data=(s.resource_root/name).read_bytes()
   if name=='TranslationKit.txt':data=port_translation_kit(data)
   p['files'].append({'path':'C:/Petz/Resource/'+name,'encoded':base64.b64encode(data).decode()})
+ # Port addition (the Playpen, docs petz/world/playpen.md): General Options lists every \Resource\Wallpaper\*.bmp, as
+ # Petz 4's does, and the Playpen tiles the one chosen. Logo.bmp is in the files above.
+ p['files'].extend({'path':'C:/Petz/Resource/Wallpaper/'+e.name,'encoded':base64.b64encode(e.read_bytes()).decode()} for e in sorted((s.resource_root/'Wallpaper').iterdir(),key=lambda e:e.name) if e.name.lower().endswith('.bmp') and e.name.lower()!='logo.bmp')
  p["gotoIcons"]=native_goto_icon_resource_packet(s)
  p['clothes']=[native_clothing_resource_packet(s,identity) for identity in sorted(set(breed_flat_clothing_ids(s))|set(scene_host_clothing_ids(s)))]
  p["intro"]=native_intro_resource_packet(s)

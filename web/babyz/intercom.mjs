@@ -18,7 +18,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const horizons = surface?.roomFloors?.split(",").map(Number);
   const materials = surface?.roomMaterials?.split(",");
   const cell = Number(surface?.floorCell);
-  const storageKey = "babyz:Nursery:toy:" + toy.id + (toy.dataset?.placement ? ":" + toy.dataset.placement : "");
+  // Each room keeps its own toys, the Nursery's when the toy names no other room (babyz/toys.md#saved-effects).
+  const room = toy.dataset?.room ?? "Nursery";
+  const storageKey = "babyz:" + room + ":toy:" + toy.id + (toy.dataset?.placement ? ":" + toy.dataset.placement : "");
   const bounds = new WeakMap();
   function frameBounds(frame) {
     if (!bounds.has(frame)) {
@@ -364,6 +366,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
   toy.addEventListener("blur", () => release("keyboard", true));
 }
 
-if (typeof document !== "undefined") {
-  for (const toy of document.querySelectorAll(".movable-toy [role=button]")) bindNurseryToy(toy);
+export function bindMovableToys(doc, clock = globalThis) {
+  // The house page holds this module once in each room that has movable toys, so each copy binds only the toys no
+  // copy has bound yet.
+  for (const toy of doc.querySelectorAll(".movable-toy [role=button]:not([data-bound])")) {
+    toy.dataset.bound = "";
+    bindNurseryToy(toy, clock);
+  }
 }
+
+if (typeof document !== "undefined") bindMovableToys(document);

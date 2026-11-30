@@ -47,8 +47,15 @@ def run(browser,origin,runtime,out):
       changed=lambda:native(page,'R=>R.hostOptions.snapshot()')['backYard']!=initial['backYard']
      until=time.monotonic()+10
      while not changed():assert time.monotonic()<until;page.wait_for_timeout(100)
-     preview=native(page,'R=>R.'+service+'.snapshot()');tap(panel.get_by_role('button',name='Cancel',exact=True));panel.wait_for(state='detached');assert native(page,'R=>R.'+service+'.snapshot()')==initial
-     result['checks'][-1]['preview']=preview;result['checks'][-1]['cancelRestored']=True;save()
+     preview=native(page,'R=>R.'+service+'.snapshot()')
+     if kind=='sound':tap(panel.get_by_role('button',name='Cancel',exact=True))
+     else:
+      # Hosts Options applies each change at once and has no Cancel: the room is set back in the window, then Close.
+      panel.locator('[data-host-room=backYard]').select_option(initial['backYard']);until=time.monotonic()+10
+      while native(page,'R=>R.hostOptions.snapshot()')['backYard']!=initial['backYard']:assert time.monotonic()<until;page.wait_for_timeout(100)
+      tap(panel.get_by_role('button',name='Close',exact=True))
+     panel.wait_for(state='detached');assert native(page,'R=>R.'+service+'.snapshot()')==initial
+     result['checks'][-1]['preview']=preview;result['checks'][-1]['restored']=True;save()
     else:tap(panel.get_by_role('button',name='Cancel',exact=True));panel.wait_for(state='detached')
    tap(page.get_by_role('menubar').get_by_role('menuitem',name='Help',exact=True));page.get_by_role('menu').last.wait_for(state='visible');page.screenshot(path=str(out/f'help-{width}x{height}.png'));page.keyboard.press('Escape')
   page.set_viewport_size({'width':844,'height':390});page.wait_for_timeout(150)

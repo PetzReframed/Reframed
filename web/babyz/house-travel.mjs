@@ -1,0 +1,233 @@
+// Travel between the rooms of the house page (babyz/travel.md). The button bar's House Navigation button opens the
+// house, a picture of the seven rooms (Sprite_BBar_X1::on_house_navigation_button_pressed, Babyz.exe VA 0x652d6e).
+// A room's button lights while the pointer is over it and for the room the player is in, and a press on it plays the
+// house's sound and carries the player there two updates later (Sprite_House_Nav::do_highlighting_detection,
+// do_depression_detection and RunClicks, VA 0x66e94c, 0x66d68d, 0x66f8f3). Each room keeps what the player left in
+// it while the player is elsewhere. The page announces what happens:
+// - babyz-baby-leave, detail {baby}, as the player leaves the room of that baby, and babyz-baby-arrive, detail
+//   {baby, room}, once the player is in the room of that one (entry-playback.mjs moves the baby). A baby that stays
+//   behind, as one in its crib does, cancels babyz-baby-leave, and babyz-baby-return, detail {baby}, tells it that the
+//   player is back in its room (babyz/sleep.md#the-crib-and-travel).
+// - babyz-room-enter, detail {room}, keeps the baby in that room (storage-page.mjs).
+// - babyz-house-bar-press and babyz-house-room-press play the bar's and the house's sound.
+// Oberon::InitOberon starts in the room the game was left in, which KillOberon keeps under "Oberon's Area"
+// (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
+// the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
+import {BABYZ_AREA_KEY} from "./storage.mjs";
+
+export function inside([left, top, right, bottom], [x, y]) {
+  // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
+  return x >= left && x < right && y >= top && y < bottom;
+}
+
+// The first button whose rectangle holds the point, as the house tests them in the order of its tables: where the
+// Back Yard's button meets the Family Room's and the Kitchen's, the room above it takes the press.
+export function buttonAt(buttons, point) {
+  return point ? buttons.find(button => inside(button.rect, point)) ?? null : null;
+}
+
+const rectOf = node => node.dataset.rect.split(",").map(Number);
+
+export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
+  const controls = doc.getElementById("house-controls");
+  if (!controls) return;
+  const sections = new Map(Array.from(doc.querySelectorAll("section.house-room"),
+                                      section => [section.dataset.room, section]));
+  const heading = doc.getElementById("house-room"), storageLine = doc.getElementById("babyz-storage");
+  const bar = controls.querySelector(".house-bar"), house = doc.getElementById("house-nav");
+  const navButton = doc.getElementById("house-nav-button"), navRect = rectOf(navButton);
+  const barImages = Array.from(bar.querySelectorAll("img[data-bar-state]"));
+  const roomImages = Array.from(house.querySelectorAll("img[data-house-state]"));
+  const buttons = Array.from(house.querySelectorAll("button[data-room]"),
+                             button => ({button, room: button.dataset.room, rect: rectOf(button)}));
+  const [width, height] = controls.dataset.size.split(",").map(Number);
+  const scene = room => sections.get(room).querySelector(".scene");
+  const baby = room => sections.get(room).querySelector("use[data-house-baby]");
+  let storage = null;
+  try {
+    storage = getStorage();
+  } catch {
+    // Local HTML can run in a browser that disables storage for file origins: the player starts in the first room.
+  }
+  let kept = null;
+  try {
+    kept = storage?.getItem(BABYZ_AREA_KEY) ?? null;
+  } catch {
+    kept = null;
+  }
+  let current = sections.has(kept) ? kept : controls.dataset.firstRoom;
+  // The room the baby is in: the player's, unless it stayed behind in its crib.
+  let babyRoom = current;
+  let barPointer = null, housePointer = null, pending = null, timer = null;
+
+  function handFree() {
+    // The bar and the house act only for a free hand (AlpoSprite::s_UserGrab and s_UserStop empty,
+    // VA 0x66f988-0x66f9b5 and 0x6555f7-0x655624).
+    const room = scene(current);
+    return !room.dataset.heldToy && !room.querySelector('[data-held="true"]');
+  }
+  function roomPoint(event) {
+    const box = scene(current).getBoundingClientRect();
+    if (!box.width || !box.height) return null;
+    return [Math.floor((event.clientX - box.left) * width / box.width),
+            Math.floor((event.clientY - box.top) * height / box.height)];
+  }
+  function setBar(state) {
+    // draw_button_bar shows the Nav button's lit frame in state 1 and its pressed frame in state 2 (VA 0x656414).
+    for (const image of barImages) image.hidden = image.dataset.barState !== String(state);
+  }
+  function setButton({button, room}, state) {
+    for (const image of roomImages) {
+      if (image.dataset.room === room) image.hidden = image.dataset.houseState !== String(state);
+    }
+    if (room === current) button.setAttribute("aria-current", "location");
+    else button.removeAttribute("aria-current");
+  }
+  function highlight(point) {
+    // The button under the pointer and the button of the room the player is in are lit, the others not.
+    const over = buttonAt(buttons, point);
+    for (const button of buttons) setButton(button, button === over || button.room === current ? 1 : 0);
+  }
+  function open() {
+    // show_house_navigation_dialog moves the house into the room beside the bar (VA 0x6514f7).
+    house.hidden = false;
+    navButton.setAttribute("aria-expanded", "true");
+    highlight(null);
+    // The house counts a chosen room down only while it is in the room, so a choice it closed on is carried out
+    // when it opens again (babyz/bugs/original/a-closed-house-carries-out-its-last-choice.md).
+    if (pending && timer === null) timer = clock.setTimeout(tick, 30);
+  }
+  function close() {
+    // hide_myself moves the house to Limbo (VA 0x66c088).
+    house.hidden = true;
+    navButton.setAttribute("aria-expanded", "false");
+    clock.clearTimeout(timer);
+    timer = null;
+  }
+  function choose(entry) {
+    // do_depression_detection presses the button and leaves every other one unlit, and the room's handler plays the
+    // house's sound, names the room and sets a count of two (VA 0x66b646-0x66b860).
+    for (const button of buttons) setButton(button, button === entry ? 2 : 0);
+    doc.dispatchEvent(new CustomEvent("babyz-house-room-press"));
+    pending = {room: entry.room, count: 2};
+    clock.clearTimeout(timer);
+    timer = clock.setTimeout(tick, 30);
+  }
+  function tick() {
+    // Each update RunClicks counts down. At 0 it makes the room the one Oberon goes to next, runs the move and closes
+    // the house (VA 0x66f8ff-0x66f964). A move to the room the player is in does nothing (Oberon::RunTransitions,
+    // VA 0x5f2eeb-0x5f2f14).
+    timer = null;
+    if (!pending) return;
+    if (--pending.count > 0) {
+      timer = clock.setTimeout(tick, 30);
+      return;
+    }
+    const {room} = pending;
+    pending = null;
+    close();
+    if (room !== current) go(room);
+  }
+  function enter(room) {
+    for (const [name, section] of sections) section.hidden = name !== room;
+    current = room;
+    scene(room).append(controls);
+    heading.textContent = room;
+    if (storageLine) storageLine.dataset.room = room;
+    const arriving = baby(room);
+    arriving.setAttribute("id", "room-entry-pose");
+    return arriving;
+  }
+  function go(room) {
+    // RunTransitions exits the room the player is in, then goes to the new one (VA 0x5f2f39, 0x5f30c2). Leaving resets
+    // the baby, and arriving moves it in with the player (Area::RealExitArea, Area::RealGoToArea, Area::MoveChrz,
+    // VA 0x687e4a, 0x687a8a, 0x6885c8). A baby that may stay behind is neither reset nor moved, and stays where it is
+    // (VA 0x687fdf-0x688068, 0x6886ed-0x688723).
+    const leaving = baby(current);
+    let carried = false;
+    if (babyRoom === current) {
+      carried = doc.dispatchEvent(new CustomEvent("babyz-baby-leave", {detail: {baby: leaving}, cancelable: true}));
+      if (carried) leaving.setAttribute("display", "none");
+    }
+    leaving.removeAttribute("id");
+    const arriving = enter(room);
+    if (carried) {
+      babyRoom = room;
+      doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room}}));
+      doc.dispatchEvent(new CustomEvent("babyz-baby-arrive", {detail: {baby: arriving, room}}));
+    } else if (babyRoom === room) {
+      doc.dispatchEvent(new CustomEvent("babyz-baby-return", {detail: {baby: arriving}}));
+    }
+    try {
+      storage?.setItem(BABYZ_AREA_KEY, room);
+    } catch {
+      // A browser that refuses the write still moves the player. A reload then starts in the room kept before.
+    }
+  }
+
+  enter(current).removeAttribute("display");
+  controls.hidden = false;
+  bar.addEventListener("pointerdown", event => {
+    // The bar lies above the room, so a press on it does not reach the room below.
+    event.stopPropagation();
+    if (!event.isPrimary || event.button !== 0 || !handFree()) return;
+    const point = roomPoint(event);
+    if (!point || !inside(navRect, point)) return;
+    // do_depression_detection presses the Nav button, and on_house_navigation_button_pressed plays the bar's sound
+    // and shows the house (VA 0x652efa, 0x652d6e).
+    barPointer = event.pointerId;
+    setBar(2);
+    doc.dispatchEvent(new CustomEvent("babyz-house-bar-press"));
+    open();
+  });
+  bar.addEventListener("pointermove", event => {
+    // do_highlighting_detection lights the button under the pointer while no button is down (VA 0x65427b).
+    if (barPointer === null && handFree()) setBar(inside(navRect, roomPoint(event) ?? [-1, -1]) ? 1 : 0);
+  });
+  bar.addEventListener("pointerleave", () => {
+    if (barPointer === null) setBar(0);
+  });
+  house.addEventListener("pointerdown", event => {
+    // The house lies above the room and takes the presses inside it.
+    event.stopPropagation();
+    if (!event.isPrimary || event.button !== 0 || !handFree()) return;
+    housePointer = event.pointerId;
+    const entry = buttonAt(buttons, roomPoint(event));
+    if (entry) choose(entry);
+    else for (const button of buttons) setButton(button, 0);
+  });
+  house.addEventListener("pointermove", event => {
+    if (housePointer === null && handFree()) highlight(roomPoint(event));
+  });
+  house.addEventListener("pointerleave", () => {
+    if (housePointer === null) highlight(null);
+  });
+  doc.addEventListener("pointerup", event => {
+    if (event.pointerId === barPointer) {
+      barPointer = null;
+      setBar(inside(navRect, roomPoint(event) ?? [-1, -1]) ? 1 : 0);
+    }
+    if (event.pointerId === housePointer) {
+      housePointer = null;
+      if (!house.hidden) highlight(roomPoint(event));
+    }
+  });
+  // A press anywhere outside the house closes it, and the press goes on to what it was on (VA 0x66fabe-0x66fac9,
+  // 0x66fbf9-0x66fc04).
+  doc.addEventListener("pointerdown", event => {
+    if (!house.hidden && !house.contains(event.target) && !navButton.contains(event.target)) close();
+  }, true);
+  // Keyboard presses: Enter or Space on a button, which the original's mouse-only bar does not have.
+  navButton.addEventListener("click", event => {
+    if (event.detail !== 0 || !handFree()) return;
+    doc.dispatchEvent(new CustomEvent("babyz-house-bar-press"));
+    open();
+  });
+  for (const entry of buttons) {
+    entry.button.addEventListener("click", event => {
+      if (event.detail === 0 && !house.hidden && handFree()) choose(entry);
+    });
+  }
+}
+
+if (typeof document !== "undefined") bindHouseTravel(document, {getStorage: () => window.localStorage});

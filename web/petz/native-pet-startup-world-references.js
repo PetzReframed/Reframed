@@ -9,6 +9,7 @@ import { NATIVE_UPDATE_INTERFACE_VTABLE } from './native-update-interface-constr
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {nativeRuntimeMemoryFor,nativeRuntimeAttachments} from '../shared/native-runtime-memory.js';
 import {createNativeActorStorage} from './native-actor-storage.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 
 const fail = name => { throw new Error(`Native startup world references require ${name}.`); };
 const record = value => { if (!value || typeof value !== 'object') fail('live record'); return value; };
@@ -28,6 +29,7 @@ export function castNativeStartupArea(host, world) {
   if (nil(host)) return null;
   const table = record(host).field0;
   if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || (isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))) || isNativeEditorAreaTable(table)) return host;
+  if (isNativePlaypenAreaTable(table)) return host; // the port's Playpen, an Area class (Host at +0)
   // Original __RTDynamicCast(Host 63bf30 -> Area 643c98) reads the Host vtable's COL. Its RTTI
   // (tests/petz/test_native_startup_area_host_rtti.py) has three Host shapes: the 23 Area classes, whose
   // Host is at +0; the bare Host 5b6930 (UpdateInterface, ~Host), also at +0; and 612 AlpoSprite
@@ -59,6 +61,7 @@ export function castNativeStartupAlpoSprite(host, unknown) {
   // An Area table is only ever an Area's (Host at +0), so it is tested first: the commonest parent.
   if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || isNativeFamilyRoomAreaTable(table) || isNativeNurseryAreaTable(table) || isNativeSceneAreaTable(table) || isNativeEditorAreaTable(table)
     || table === NATIVE_SPECIAL_AREA_TABLES.screenSaver || table === NATIVE_SPECIAL_AREA_TABLES.fullscreen || table === NATIVE_SPECIAL_AREA_TABLES.transitory) return null;
+  if (isNativePlaypenAreaTable(table)) return null;
   if (table?.address === 0x5b6930) return null; // ~Host stores a fresh {address:5b6930}
   const attachments = nativeRuntimeAttachments(host);
   let sprite = attachments?.[ALPO_SPRITE];

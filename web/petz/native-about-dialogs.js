@@ -1,4 +1,5 @@
 import {createNativeIntroDialog,formatNativeIntroText} from './native-intro-dialog.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {formatNativeShellVersion} from './native-shell-version.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {createNativeOberonMenuBitmap} from './native-oberon-menu-bitmap.js';
@@ -74,6 +75,7 @@ export function createNativeAboutDialogs(world){
  function aboutText(area,name,out,size){
   const t=area.field0;
   if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib)return 0; //Area 4aee40: xor eax,eax; ret 0xc
+  if(isNativePlaypenAreaTable(t))return 0; //the port's Playpen keeps 4aee40 (Petz 4's own text, string 7860, is left out)
   if(isNativeEditorAreaTable(t))return loadEditorAreaAboutText(area,name,out,size);
   if(t===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t))return loadAreaAboutText(area,out,size);
   return call('invokeNativeGotoAreaVirtual',area,t,0xa0,name,out,size);

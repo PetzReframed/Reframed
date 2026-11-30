@@ -69,3 +69,6 @@ export function nativeSamePigBunnyBreed(world, first, second) {
   const breed = nativePigBunnyBreed(world, first);
   return breed !== null && breed === nativePigBunnyBreed(world, second);
 }
+// The Pig's breed id: its LoadInfo id (resources/petz/breeds/pigz/Pig/load info.json), which a pig keeps at +3692 and
+// its genes that choose a breed hold, whether its animal is on or off.
+export const NATIVE_PIG_BREED_ID = 0x3fc;

@@ -236,7 +236,7 @@ def run_policy(browser, origin, runtime, out):
                                   'manyPetsDisabled': hosts.get_by_label('Hosts visit even with many pets out', exact=True).is_disabled()}
         page.screenshot(path=str(out / 'policy-hosts-options.png'))
         assert result['hostsOptions'] == {'most': 0, 'manyPets': 1, 'manyPetsDisabled': True}, result
-        hosts.get_by_role('button', name='Cancel', exact=True).click(); hosts.wait_for(state='detached')
+        hosts.get_by_role('button', name='Close', exact=True).click(); hosts.wait_for(state='detached')
         result['close'] = close_game(page, poll); assert not errors, errors; result['status'] = 'passed'
     except Exception:
         result['status'] = 'failed'; result['error'] = traceback.format_exc(); raise

@@ -47,7 +47,7 @@ that is showing); with Mouse Holes Closed a Mouse that is roaming turns back
 to its hole at its next update and none comes out, while a Mouse a pet is
 holding or touching finishes that first.
 
-**The layout.** The port arranges dialog 128 as one 360 by 289 dialog-unit
+**The layout.** The port arranges dialog 128 as one 530 by 289 dialog-unit
 client area (`browserGeneralOptionsLayout` with the port's groups and rows,
 `web/petz/browser-general-options-extension.js`, one plan for both):
 - Every row stands on one grid. A group's first row is 10 units under the
@@ -69,7 +69,15 @@ client area (`browserGeneralOptionsLayout` with the port's groups and rows,
   the only row, and the groups below it in its column move up.
 - **Room downloads**, where the game loads rooms on demand, spans both columns
   under them (60 units) and the footer is 4 units under it (353 units in all).
-- Every shown native control is placed by the grid, none at its template
+- **Playpen Wallpaper** (port addition, Petz 4's chooser) has a third column at
+  the right, from the top: the group at Petz 4's size, 92 by 114 units, with
+  its preview, scroll bar and name at Petz 4's places in it. Cancel and Help
+  stand at the right end of the footer under it. See
+  [The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options).
+- **Gameplay** (port addition, below) stands in that column under Playpen
+  Wallpaper and makes it 170 units wide, so the window is 530 units wide. A
+  deployment that hides every Gameplay row has the 452-unit window.
+- Every other shown native control is placed by the grid, none at its template
   place: the template's groups are sized for the rows the port hides (Play
   Scenes for No Host Characters in Scene under Mouse Holes Closed, the Sound
   Effects and Camera Options groups between Help and Startup) and its right
@@ -91,8 +99,8 @@ The layout changes the parsed template, preserving the native control IDs
 and dialog procedure. The original resources are unchanged. Only the places of
 the native controls and their visibility change: OK (`1`) stays in the template,
 hidden and still the default button, for the IDOK that the X, Escape and Enter
-send. The logo frame (`0x405`) is hidden below the client area, so its native
-paint still runs without a visible logo. Sound Effects controls remain hidden;
+send. The preview frame (`0x405`) shows the chosen wallpaper in the Playpen
+Wallpaper group. Sound Effects controls remain hidden;
 Sound Options provides the visible sound controls. Neither a click nor the
 closing OK step reads a box the port hides: its option keeps the value the game
 holds, not the one the hidden box was given when the dialog opened.
@@ -235,6 +243,26 @@ The adoption catalog switch takes effect on the next game load.
   box, its key, Reset Game and Back Up, the page-to-worker way and the start's
   decision for each combination (`tests/petz/browser-skip-intro-setting.test.mjs`);
   no browser run is recorded.
+- **Gameplay** (port addition) is a group in the third column under Playpen
+  Wallpaper (356, 122, 170 by 26 units; the box at 364, 132). Its rows come from
+  one list of toggles, `BROWSER_GAMEPLAY_TOGGLES` in
+  `web/petz/browser-general-options-extension.js`: each has its label and
+  tooltip, its `petz-port.` key, its control key, its deployment default and
+  whether it applies at once or at the next start, and the group holds as many
+  a line as its width allows (one in this column). Its one toggle is **Don't
+  show the Happy Pet Certificate** (off by default, from
+  `PETZ_HIDE_HAPPY_PET_CERTIFICATE`). Ticked, a pet earns the certificate as
+  before, but its window and its music do not come
+  ([The Happy Pet Certificate](../pets/adoption.md#the-happy-pet-certificate)).
+  The choice is kept under `petz-port.hide-happy-pet-certificate` (in backups,
+  cleared by Reset rooms and settings). It applies at once, and Cancel puts it
+  back. `menu.options.general_options.hide_happy_pet_certificate` hides or
+  disables the box. The toggle's help is the row's tooltip. In the worker
+  runtime the worker's copy starts from the page's value and sends each change
+  back, as Draw name tags does. Verification: Node tests of the list, the
+  setting, its keys, the places on a desktop and on a phone, Cancel, Reset and
+  Back Up and the page-to-worker way
+  (`tests/petz/browser-gameplay-options.test.mjs`); no browser run is recorded.
 - Adoptable pigs and bunnies is not in this dialog: the pig and the bunny each have
   a box, the one row of Breeds: Pigz and of Breeds: Bunnyz in
   [File > Local Files](../../interface/local-files.md#file--local-files).
@@ -254,8 +282,9 @@ timer's commands, and the arm returns 1. The jump table at `4049f2` (index
 `404e84`, targets `404e40`) sends `0x4e2a` to `4049f9` and `0x4e2c` to
 `404a13`. `native-general-options.js` ports the rest.
 
-The browser presents one 360 by 289 dialog-unit client area (above): Display
-across the top, two columns of groups under it and a footer of Cancel and Help.
+The browser presents one 530 by 289 dialog-unit client area (above): Display
+across the top, two columns of groups under it, the Playpen Wallpaper and
+Gameplay groups at the right and a footer of Cancel and Help.
 Display, Help and Weather Effects contain the related browser controls alongside
 the native controls (the port's pet rules are in Behavior Options).
 Browser preferences apply at once; IDOK (the X, Escape and Enter) keeps them and
@@ -264,7 +293,7 @@ command because the native procedure ends both IDOK and Cancel with result 0.
 Room downloads' box starts and stops the downloads at once; its choice is stored
 when the window closes and keeps (Cancel leaves the stored choice as it was).
 The original control behavior below remains in that procedure; the hidden
-logo and Sound Effects controls are retained without visible groups.
+Sound Effects controls are retained without a visible group.
 
 **Applied on the click (port addition).** The
 original procedure writes every option at IDOK (`40b7aa..40baf4`: the eleven
@@ -285,6 +314,11 @@ the dialog.
 - A Day-Night radio button writes `+4fc`, then "Day-Night Mode", which a room
   entered later reads from storage (`4ace60`).
 - A box the port layout hides is not applied, as IDOK does not read it back.
+- A scroll of the Playpen Wallpaper scroll bar that changes the row writes the
+  row's name into `+3f4`, then "Playpen Wallpaper", and reloads the Playpen's
+  background when the game is there, as IDOK's `+fc` and `+9c` do. Cancel puts
+  back the opening wallpaper the same way
+  ([The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options)).
 The first click on an option remembers the value it replaces
 (`world.nativeGeneralOptionsOpening`, emptied at WM_INITDIALOG); the Cancel
 button (IDCANCEL) puts the remembered values back, each with its stored option
@@ -377,6 +411,10 @@ timer or particle lifecycle; see the
        kept in `658f40`.
      - Finally the scroll bar, its label `0x3fe` and the "Playpen Wallpaper"
        group `0x52f` are hidden with `ShowWindow(0)`.
+     - Port addition: the port makes Petz 4's search (`*.bmp`, passing over
+       Logo.bmp), compares a row's name without its ".bmp" with `+3f4`, and
+       gives the scroll bar its range and row in place of hiding the group
+       ([The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options)).
 3. **WM_PAINT and the preview (`40a910`).**
    - The last row loads bitmap 244 (`419d20`, throwing). Any other row would
      use `OpenDIB` (`43c990`) on `<root>\Resource\Wallpaper\<row>`.
@@ -385,8 +423,8 @@ timer or particle lifecycle; see the
    - The row name, without its extension, lower-cased and with a capital first
      letter, goes into `0x3fe`.
    - The original visible result is the Petz logo at the top right. The port
-     hides that static below its unified client area; the native paint still
-     runs. The group, scroll bar and label around it are hidden.
+     draws Petz 4's preview instead: the row's file at its own size (stretch
+     0), and Logo.bmp for the last row, in the Playpen Wallpaper group.
 4. **WM_COMMAND.**
    - **OK (1).** It stores the eleven bytes.
      - It writes "Weather Enabled" (`+4f8`, size 1) and "Day-Night Mode" (the
@@ -399,6 +437,9 @@ timer or particle lifecycle; see the
        with message `0x1b`.
      - It runs SaveGlobals (`479ed0`). A changed row then asks the current
        Area `+fc` and reloads it with `+9c`.
+     - Port: `+3f4` takes the row's name without ".bmp", which `+9c`
+       (`4ae1b0`) adds. A wallpaper that fails the 8-bit check is an explicit
+       boundary, since every wallpaper the game ships passes it.
      - It ends with CleanEndDialog (`401ef0`, result 0).
    - **Cancel (2)** ends the dialog with 0. (Port addition: it first puts back
      what the clicks changed; see "Applied on the click" above. The port hides
@@ -501,8 +542,10 @@ runs the branch and `tests/petz/test_native_mini_game_area_dispatch.py` pins it.
   - auto radio buttons (`BS_AUTORADIOBUTTON`, which check themselves and clear
     their WS_GROUP group before BN_CLICKED);
   - `SS_GRAYFRAME` statics;
-  - ScrollBar controls (class `0x84`, with `SetScrollInfo` for `SIF_POS`). The
-    page has no scroll input for them; the only original use is hidden.
+  - ScrollBar controls (class `0x84`): the classic control with its arrows,
+    track and thumb, which sends WM_HSCROLL or WM_VSCROLL, and `SetScrollInfo`
+    with `SIF_RANGE`, `SIF_PAGE` and `SIF_POS`
+    ([the classic scroll bar](../world/playpen.md#the-classic-scroll-bar)).
 - **Title-bar Close.** An unhandled WM_CLOSE sends WM_COMMAND IDCANCEL
   unless the Cancel button is disabled, as `DefDlgProc` does.
 - **Missing services.**
@@ -514,9 +557,9 @@ runs the branch and `tests/petz/test_native_mini_game_area_dispatch.py` pins it.
   ones a browser does not have with their real outcome. `WinHelpA` is the
   exception: it opens the page's help viewer (see [Help menu](help-and-profile.md#help-menu)),
   behind the dialog until the dialog closes.
-- **Resources.** The production payload carries `Resource\Wallpaper\Logo.bmp`,
-  the one file the wallpaper search matches, so the row list is the
-  original's: Logo.bmp, then "Logo". Application UI bundle v5 adds dialog 128
+- **Resources.** The production payload carries `Resource\Wallpaper\Logo.bmp`
+  and the other 60 wallpapers of the installation, so the rows are Petz 4's:
+  the 60 files, then "Logo". Application UI bundle v5 adds dialog 128
   and bitmap 244. After a format change, `python -m tools.petz.assets extract` from the installation derives
   the packet's recipe anew; `python -m tools.petz.assets build` then makes the bundle.
 
@@ -543,6 +586,8 @@ Evidence: `tests/petz/test_native_general_options.py` pins:
   radio buttons' mode, none for a hidden box or before the game runs), and Cancel putting each one back with its
   stored option;
 - the preview, the scroll quirks and WM_DESTROY;
+- the Playpen Wallpaper rows from `*.bmp`, a scroll stored and applied at once, the Playpen's reload, Cancel's way
+  back and OK's 8-bit boundary;
 - the Startup shortcut;
 - `4b2df0`'s calls and every ShellExecuteA result class.
 
@@ -766,12 +811,19 @@ production page with real input (see
 ## Behavior Options
 
 **Behavior Options...** (command 61207; port addition) is the row after Hosts Options. It opens a port panel like Hosts
-Options: the game keeps running behind it, a change applies at once, **Cancel**
-puts back what the window opened with, and **OK**, Escape and the title-bar
-Close button keep the changes. The window keeps one line ("Untick a goal and that kind of pet no longer starts it by
-itself."); its **Help** button, after OK and Cancel on their row, opens the window's Help page, Behavior Options, which
-holds the rest of the explanation ([Help buttons of the port's
+Options: the game keeps running behind it and every change applies at once, so the window has no OK and no Cancel.
+**Close**, Escape and the title-bar close button (X) only close it: nothing is put back. The window keeps one line
+("Untick a goal and that kind of pet no longer starts it by itself."); its **Help** button, after Close on its row,
+opens the window's Help page, Behavior Options, which holds the rest of the explanation ([Help buttons of the port's
 windows](help-and-profile.md#help-buttons-of-the-ports-windows)).
+
+**How a change reaches the game.** Each change sends the window's whole state (every tab's cleared goals and the
+switches) through the application's `behaviorOptions`, the worker's command in the worker runtime. The page sends one
+write at a time; a change made while one is under way waits, and a newer change takes its place, so a list ticked and
+unticked quickly costs at most one write more and the game ends with the last state
+(`browserLatestWrites` in `web/shared/browser-options-panels.js`). Closing waits for the write under way. A write
+that fails says why on the window's error line until a later one succeeds; the boxes then show a choice the game does
+not have, and reopening the window shows what it has.
 
 The window has four tabs, **Dogz**, **Catz**, **Pigz** and **Bunnyz**, with the
 same tab row as Cheat Options (one shared control,
@@ -797,11 +849,19 @@ the row's tooltip.
 - **Enable all** and **Disable all** are two
   buttons above each tab's list. They tick or untick every goal of that tab
   that is not always on, as one change that applies at once. The always-on
-  rows, the other tabs, Goals Reframed and Extra Options are not touched, and
-  Cancel still puts back what the window opened with.
-- **Rows per tab:** Dogz 86, Catz 85, Pigz 89, Bunnyz 77,
-  in three parts of the one list. First the goals a pet chooses (Dogz 67,
-  Catz 67, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
+  rows, the lines marked "(Reframed)", the other tabs, Affinity Goals and Extra Options are not touched. Their
+  description (the buttons' tooltip, which assistive technology reads) says so: "Lines marked (Reframed) keep their
+  tick."
+- **Rows per tab:** the Goals list has Dogz 86, Catz 86, Pigz 89 and Bunnyz 77
+  lines, counting its two headings. Its check boxes are Dogz 84, Catz 84 (83
+  goals and the line of Cats hunt and eat mice), Pigz 87 and Bunnyz 75. The
+  goal boxes, 84, 83, 87 and 75, are what `tests/petz/native-behavior-options.test.mjs`
+  and `tests/petz/browser-behavior-panel.test.mjs` assert. Affinity Goals is
+  counted apart: 21 boxes on every tab (the tab's goal for two buddies and its
+  20 rules) under four headings. So is Extra Options, once below the tabs, with
+  three boxes. The Goals list is
+  in three parts. First the goals a pet chooses (Dogz 67,
+  Catz 67 and the line of Cats hunt and eat mice, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
   does not refuse that kind of pet; see
   [Behavior Options: the goal veto](../pets/goals.md#behavior-options-the-goal-veto)
   for the rules and how they were read. The four goals of the Pig's own module
@@ -829,37 +889,68 @@ the row's tooltip.
 - **Always on (8 on every tab, ticked and greyed):** Idle, Eat, Sleep and the
   baby-care goals Newborn Wriggle, Nurse, Suckle Sprite, Mothering and
   Mothering Groom. Without Idle a pet with nothing to do would get no
-  goal; without Eat and Sleep it could not recover. **In Basket** and **Be On
+  goal; without Eat and Sleep it could not recover. Each is one line like any goal: the greyed, ticked box is the
+  only mark, and the line's "?" says in the player's words why it can't be turned off. **In Basket** and **Be On
   Ledge** are boxes, because their callers show that a pet also chooses them:
   unticked, that kind of pet does not go into a basket or up on
   a ledge by its own choice, and a pet the player puts there still settles as
   before (that goal is handed to it directly, not chosen).
 - **Enable all and Disable all cover the whole list** of the tab, the two
   headed parts included.
-- **Plans** are shown as small text under a goal ("Plans: Cat Nap, In Basket,
-  Metascript, Pick Up Sprite, Swat Sprite"), for information; there are no
-  boxes on plans. Every one of the game's own goals has its
-  list, read from the port's own Execute body of that goal; the goals of toys
-  and rooms show none.
+- **A "?" at the end of every line** (port addition) shows, under the line, what is known about it, and hides it
+  again; it never ticks or unticks the line's box. It is a small push button inside the line, so a mouse, a tap,
+  Enter or Space all work, named "About" and the line's text for assistive technology (`aria-expanded` tells whether
+  its box is shown); it works while the boxes wait for the stored choice. The box has the ToolTip colours (black on
+  Windows 2000's ToolTip yellow, a black edge) of the port's other notes, Local Files' and Mods' banners. For a goal it
+  holds the kinds of pet whose tab lists it ("This goal is for Catz and Bunnyz.") and what the port's goal data and
+  docs establish about when a pet starts it. For a switch (Cats hunt and eat mice, the rules of Extra Options) it
+  holds what the rule does. The list is one line a goal.
+- **"(Reframed)"** (port addition) marks every line only this port has: the switches and every line of Affinity
+  Goals. It stands right before the line's "?", in small grey text (10 pixels, `#808080`, the line's own line height,
+  so the line keeps its height). It is text, not a control, so it takes no focus, and the line's box names it as its
+  description (`aria-describedby`). The rows decide it, not a list in the window: the `port` flag of each goal row
+  (`NATIVE_BEHAVIOR_GOALS`, false for every goal of the game's own, and `NATIVE_AFFINITY_GOALS`), of each rule
+  (`NATIVE_AFFINITY_RULES`) and of each switch (`SWITCHES` in `web/petz/browser-behavior-panel.js`). The text is one
+  catalog string, `dialog.reframed`, drawn by `classicReframedMark` in `web/shared/browser-classic-dialog-style.js`.
+- **The texts are written for the player**: full sentences about their pets that start with what ticking or unticking
+  does, with no routine, event or trait numbers and no words of the program. A text may name the pets of the tab it is
+  shown on and their young (`{pets}` and `{young}` in `web/content/ui-en.json`: dogs and puppies, cats and kittens,
+  pigs and piglets, bunnies and baby bunnies). The facts they leave out (thresholds, chances, the routines) are on
+  these pages.
+- **Plans are not shown**, neither as boxes nor in the "?". The plans each of the game's own goals starts, read from
+  the port's Execute body of that goal, are listed on
+  [the goals page](../pets/goals.md#behavior-options-the-goal-veto) (The plans each goal starts).
+- **What the box says of a goal** comes from one table (`ABOUT` in
+  `web/petz/native-behavior-options.js`, each entry a text `behavior.info.<name>` of `web/content/ui-en.json`), and
+  only from what these pages establish: the species refusals and the goals of toys, rooms and the game
+  ([the goal veto](../pets/goals.md#behavior-options-the-goal-veto)), the four filters of a periodic search
+  ([the goals that compete](../pets/lure-mouse.md#the-goals-that-compete)), the eat filter's treats
+  ([what the room needs](../pets/lure-mouse.md#what-the-room-needs)), Lure Mouse
+  ([Luring a mouse](../pets/lure-mouse.md)), the eat filter's hunger tiers ([Cats eat mice](../pets/cats-eat-mice.md)),
+  Idle ([goal selection](../pets/goals.md#native-goal-selection-groundwork)), Nesting and Put To Bed
+  ([breeding](../pets/breeding-and-litters.md) and [their original
+  bug](../pets/bugs/original/nesting-and-put-to-bed-search-an-empty-list.md)), the Back Yard's Distant Dog Barking
+  ([behavior traits](../pets/behavior-traits.md)), Mate ([pigs and bunnies](../pets/pigs-and-bunnies.md)) and the
+  paired goals (below). A goal of which nothing more is established shows its kinds of pet alone; that is most of the
+  game's own goals.
 - **Paired goals** (Mate, Nurse, Chase Flirt, Run Away Flirt, Look At Lover,
   Circle Together, Sleep Together, Put To Bed and the like): unticked means
   the pet does not start it; a partner that starts one still puts the other
   half on this pet. Refusing that half was not built: the starter's plan waits
   for its partner.
 
-The port's own pet rules are in two groups. Their stored
+The port's own pet rules are in two places. Their stored
 choices, their deployment defaults and what they do are unchanged.
 
-- **Goals Reframed** is on a tab, under its Goals, and holds the goals this
-  port added for that kind of pet. That is **Cats hunt and eat mice**
-  on the Catz tab; a tab without a port-added goal has no such group. It has
-  an **Enable all** and **Disable all** pair of its own, which sets only this
-  group's boxes on this tab; the pair in Goals sets only the game's goals. A
-  box a deployment has disabled is left as it is by the pair.
+- A rule for one kind of pet is a line of that tab's Goals list, among the goals a pet chooses, where its label falls
+  in their alphabetical order (compared as `localeCompare` in English, ignoring case), before the headed parts. That
+  is **Cats hunt and eat mice** on the Catz tab. Enable all and Disable all leave it as it is: it is off to begin
+  with and is not a goal, so ticking every goal does not turn it on and unticking them does not turn it off. A box a
+  deployment has disabled is greyed.
 - **Extra Options** is shown once, below the tabs, and holds the three rules
   that are for every kind. It has no buttons.
 
-Both apply at once like the goal boxes, and Cancel puts them back too.
+Both apply at once like the goal boxes, and each line has its "?" with what the rule does.
 
 - **Cats hunt and eat mice** (off by default; a deliberate deviation). The
   original never lets a pet eat a Mouse. On, a hungry cat whose Liveliness is
@@ -882,6 +973,49 @@ Both apply at once like the goal boxes, and Cancel puts them back too.
   the next start. Kept under `petz-port.grow-while-away`. See
   [Growing up while the game is closed](../pets/neglect-and-growing-up.md#growing-up-while-the-game-is-closed-port-addition-deliberate-deviation-off-by-default).
 
+**The order of the groups** is Goals and **Affinity Goals** on each tab, then Extra Options once below the tabs.
+
+**Affinity Goals** (port addition) is a group on every tab, right after Goals, in a scrolling list of its own. Its
+first line is the tab's goal for two buddies: **Play Chase With Buddy** on the Dogz tab, **Groom Buddy** on Catz,
+**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 20 rules under four
+headings (Same-sex pairs, Different kinds, Parents, Relationships over time), all off to begin with. Every line is
+marked "(Reframed)". A rule
+between two kinds is one setting shown on both kinds' tabs. Different kinds lists the tab's three pairs of two kinds,
+each as its courtship, mating and litter lines where it has them, and then **Mixed looks**, one setting for every pair
+shown on all four tabs. A rule that needs another is greyed and keeps its tick while that one is off. Mixed looks
+needs any pair's litter line. The group has no Enable all or Disable all, the Goals pair leaves it alone, and it has no
+deployment keys. Each line has its "?". What every goal and rule does, the routine it changes and how it is stored are
+on [Affinity Goals](../pets/affinity.md#the-group-in-behavior-options).
+
+**Height.** The window opens 690 pixels tall on every tab (`web/petz/browser-behavior-panel.js`). A 1024 by 768 game
+view leaves 718 pixels below the menu row and the window area's 12-pixel margins, and 690 keeps a little of that free.
+The panel's largest height is its room (`maxHeight: 100%`), so in a smaller room the window is that room's height and
+never goes past the game view. Its text is a column (flex layout) in which only the two lists stretch. The note, the
+tab row, Extra Options, the error line and the Close and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
+window taller, and the window's text has no scroll bar of its own at that height.
+
+- The Affinity Goals list grows to six lines (118 pixels) at most, and the Goals list takes the rest. At 690 pixels the
+  Goals list is about 250 pixels (13 lines) on every tab: a tab has only its two groups, and height beyond what they
+  need goes to the Goals list. A locked goal is one line with no second line under it, so a Goals list holds only
+  goal lines (the Catz list also the line of its switch), its two headings and the "?" boxes.
+- When the window is short of height (a "?" box of Extra Options opened, or a smaller room on a phone), both lists
+  give up height, down to four lines (76 pixels) each, before the text scrolls. At 690 pixels that leaves about 215
+  pixels of opened "?" boxes before the text scrolls (counted from the heights above, not measured in a browser). The
+  text then scrolls and the Close and Help row stays at the window's bottom.
+- The size grip gives the Goals list the height a taller window adds (`data-window-grow`), as before, up to the bottom
+  of the window's area (about 26 pixels more at 690). It cannot make the window shorter than it opened.
+- The heights are written in the window's own lines (`calc(76lh / 13)`, after a pixel value for a browser without the
+  `lh` unit), so they follow the line height. A tab chosen by click or keyboard is laid out as a column again, since
+  `classicTabs` shows a tab as a block.
+
+On a phone (`web/shared/browser-mobile-layout.js`) the window is as tall as the room the phone gives it, its text
+keeps the column, and the Close and Help row stays at its bottom. The phone layout needs nothing of its own for this
+window. It sets the window's width, its largest height, a 16-pixel font on 22-pixel lines and touch-sized rows and
+buttons (44 pixels), and it flattens only the Hosts Options list, so both of these lists keep their own scrolling
+there and their scroll position is kept across a new layout. On 22-pixel lines a list's least height is about 129
+pixels and the Affinity Goals list's largest about 200. A phone row is 52 pixels with its margins, so that is about
+two and a half rows at least.
+
 A deployment hides or disables each switch by its key
 (`menu.options.behavior_options.cats_eat_mice`, `.neglect_put_away`,
 `.neglect_offline`, `.grow_while_away`; the
@@ -894,9 +1028,9 @@ browser and per kind of pet, not per pet, in one record,
 Backup and Restore and is cleared by Reset rooms and settings. Locked,
 unknown and other-kind goals in a stored record are ignored.
 
-Limits: the window, its tabs and its switches are covered by Node tests with a
-stand-in page; no browser run of it is recorded yet. The window has no search
-box.
+Limits: the window, its tabs, its switches, its writes and its "?" boxes are covered by Node tests with a stand-in
+page (`tests/petz/browser-behavior-panel.test.mjs`); no browser run of the "?" boxes is recorded yet. The window has
+no search box.
 
 ## Options > Keybind Options
 
@@ -988,7 +1122,16 @@ for comparison. See [wheel checks](../testing/interface-controls.md#trackbar-mou
 
 ## Online Options
 
-Open **Options > Online Options...** before Run or while playing. **Enable Rehome** starts checked. Its server defaults to the current site in a browser and to `https://reframed.petzonline.party` in the installed game. Enter an HTTP or HTTPS origin with no path, credentials, query, or fragment. An HTTPS game page requires HTTPS. **Reset** beside the address restores the default. Choose **OK** to save or **Cancel** to discard the edits.
+Open **Options > Online Options...** before Run or while playing. **Enable Rehome** starts checked. Its server defaults to the current site in a browser and to `https://reframed.petzonline.party` in the installed game. Enter an HTTP or HTTPS origin with no path, credentials, query, or fragment. An HTTPS game page requires HTTPS. **Reset** beside the address restores the default.
+
+**Every change applies at once** (port design, in both games): a check box as it is clicked, a server when its field
+is committed (Enter, or the field losing the focus: one commit for both) and when Reset puts the default back. A
+server is checked as it is committed; a refused one applies nothing, stays in its field as typed, and the window's
+error line says why until a later change of a server or of the update settings applies. A server typed and not
+committed is not applied: Escape closes the window without it. The window has no OK and no Cancel; **Close**, Escape
+and the title-bar close button (X) only close it. A change of the Rehome switch or server tells the rehoming window
+and, in the worker runtime, the game's own copy once (the setting notifies only a real change), so turning Rehome off
+or naming another server ends a visiting pet's visit at that moment.
 
 **Crash and bug reports** (port addition, Petz 5) decides where **Send report** goes, in the crash popup, in the calm
 window of an error the game recovered from and in Help > Report a Bug.... **Allow sending reports** starts checked.
@@ -996,16 +1139,16 @@ Cleared, none of these windows offers Send report or an attachment box and no se
 takes no reports. Copy and Download keep working, and Report a Bug... says "Sending reports is turned off in Options >
 Online Options." **Report server** takes an origin by Rehome's rules above and has Rehome's default: the current site
 in a browser, `https://reframed.petzonline.party` in the installed game, whose own local server takes no reports.
-**Reset** restores it. OK keeps both choices and Cancel discards them. A refused server keeps every choice of the window
-as it was. The choices are kept per browser (`petz-port.reports-enabled`, `petz-port.reports-server`), and Reset rooms
+**Reset** restores it. Both apply at once, as Rehome's do; a refused server changes nothing. The choices are kept per
+browser (`petz-port.reports-enabled`, `petz-port.reports-server`), and Reset rooms
 and settings clears them with Rehome's. Oddballz's window has the same section, with choices of its own, kept in its
 preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-storage.md#reports-and-online-options)).
 
-**Disable online** (port addition) is a check box at the left end of the row of Cancel and OK, in both games' Online
+**Disable online** (port addition) is a check box at the left end of the row of Close, in both games' Online
 Options. It is ticked while every online switch of the window is off: Enable Rehome, Allow sending reports and, in the
 installed game, the automatic update check once its settings are read. Ticking it turns them all off; clearing it
-puts back the switches as they were before it was ticked, or turns them all on when none was. OK keeps it and Cancel
-puts it back, as for any change in the window. The servers stay as they are. A window without any online switch has
+puts back the switches as they were before it was ticked, or turns them all on when none was. Each switch it moves
+applies at once, as a click on that switch does. The servers stay as they are. A window without any online switch has
 no such box.
 
 With the current site, Send report works as it always did: the page's own `POST /api/crash-reports` with the settings
@@ -1027,7 +1170,7 @@ Rehome's so that a browser page keeps sending to its own server unless the playe
 game, which has no report server, sends to the public site. Checks:
 [sending to another report server](../../testing/crash-and-bug-reports.md#sending-to-another-report-server).
 
-Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Oddballz's window has no Rehome section: Oddballz has no rehoming.
+Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Each change of either writes both to the installed game's own server (`desktop/src/update_settings.rs`, which checks the server), one write at a time: a change made while one is under way waits, the newest taking the place of any that waits, and a window opened meanwhile reads them after the writes. A write the installed game refuses shows on the error line. Oddballz's window has no Rehome section: Oddballz has no rehoming.
 
 Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome and report preferences when settings are included. Desktop update preferences are stored by the installed application.
 

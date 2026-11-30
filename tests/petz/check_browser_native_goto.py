@@ -121,20 +121,24 @@ def published_scenes():
 
 
 def expected_goto_rows(scenes, height):
-    """The presented rows: [Adoption Center] + home group + travel group + the fixed rows."""
-    homes, travels = expected_goto_groups(scenes, height)
-    return [[goto_row(n), i] for n, i in homes + travels] + [['Editor', '11003'], ['Custom Scenes', None], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
+    """The presented rows: Adoption Center, the home group, the travel group and the fixed rows, with the port's
+    Playpen (Petz 4's row 11018) above the Desktop row the browser leaves out."""
+    groups = expected_goto_groups(scenes, height)
+    return [[goto_row(n), i] for group in groups for n, i in group] + [['Editor', '11003'], ['Custom Scenes', None], ['Playpen', '11018'], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
 
 
 def expected_goto_groups(scenes, height):
-    """The first two row groups 408db0 builds from menu resource 122 and the loaded scene catalog.
+    """The first three row groups 408db0 builds from menu resource 122 and the loaded scene catalog, as the popup's
+    separators part them: Adoption Center, the home scenes and the travel scenes.
 
     A scene is listed unless its Area is needed (GetIsNeeded 4afc40: Area +53c bit 2,
     the LoadInfo flags; Family Room is exempt), flagged +314 0x20, or the Nursery.
-    Home scenes (no 0x40) follow Adoption Center as 0x2b5c+n and travel scenes
-    (0x40) follow the separator as 0x2cec+n, both in catalog order, within quotas of
-    (height-350)/30 rows split in halves. An overflowing group would end in a
-    "Home Scenes..."/"Travel Scenes..." row; that branch is not modeled, so it fails."""
+    The template's first separator is row 1, after Adoption Center, and gives the insert
+    places (408f36): home scenes (no 0x40) go from row 2 as 0x2b5c+n and travel scenes
+    (0x40) from row 3, after the next separator, as 0x2cec+n (n the place a row is
+    inserted at), both in catalog order, within quotas of (height-350)/30 rows split in
+    halves. An overflowing group would end in a "Home Scenes..."/"Travel Scenes..." row;
+    that branch is not modeled, so it fails."""
     listed = [(n, f) for n, f in scenes if not (f & 4 and n != 'Family Room') and not f & 0x20 and n.lower() != 'nursery']
     available = (height - 350) // 30; half_home = available // 2; half_travel = available - half_home
     home = sum(1 for _, f in listed if not f & 0x40); travel = len(listed) - home; over_home = over_travel = False
@@ -143,7 +147,7 @@ def expected_goto_groups(scenes, height):
     elif travel <= half_travel:
         if home > available - travel: home, over_home = available - travel, True
     else: home, travel, over_home, over_travel = half_home, half_travel, True, True
-    homes, travels, insert_home, insert_travel = [], [], 1, 2
+    homes, travels, insert_home, insert_travel = [], [], 2, 3
     for name, flags in listed:
         if flags & 0x40:
             if travel: travels.append([name, str(insert_travel + 0x2cec)]); travel -= 1; insert_travel += 1
@@ -155,7 +159,7 @@ def expected_goto_groups(scenes, height):
         homes.remove(row); at = 0
         while at < len(travels) and travels[at][0].lower() < row[0].lower(): at += 1
         travels.insert(at, row)
-    return [['Adoption Center', '11000']] + homes, travels
+    return [['Adoption Center', '11000']], homes, travels
 
 
 def press(page, poll, tick, global_name, offset, avoid=None):
@@ -650,10 +654,10 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
         assert sorted(map(tuple, catalog['scenes'])) == sorted(map(tuple, published_scenes())), catalog
         assert [[r['text'], r['id']] for r in first] == expected_goto_rows(catalog['scenes'], catalog['height']), first
         groups = out['toFamilyRoom']['groups']
-        assert groups[:2] == [[goto_row(n) for n, _ in g] for g in expected_goto_groups(catalog['scenes'], catalog['height'])], groups
-        # Port presentation override: the two separators 408db0 leaves between the travel group and
-        # Editor are drawn as one line, so no group between separators is empty.
-        assert groups[2][0] == 'Editor' and all(groups), groups
+        assert groups[:3] == [[goto_row(n) for n, _ in g] for g in expected_goto_groups(catalog['scenes'], catalog['height'])], groups
+        # Editor follows the travel group, and no group between two separators is empty (the popup draws a run of
+        # separators as one line).
+        assert groups[3][0] == 'Editor' and all(groups), groups
         assert first[0]['disabled'] and not first[1]['disabled'], first
         # Desktop requires a supported native shell.
         assert [r['disabled'] for r in first if r['text'] == 'Desktop'] == [], first

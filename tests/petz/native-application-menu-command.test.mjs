@@ -84,16 +84,22 @@ test('Help arms: Help runs DoHelpThing(0); How To Order and Startup Screens run 
   assert.deepEqual(task.next().value,{kind:'dialog',module:shell.field518,id,parent:f.target,procedure,param:0});assert.equal(shell.field550,1);
   assert.equal(task.next(0).done,true);assert.equal(shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
- // DoIntroExitDialogs(3 or 2, true, false): the Intro module's string 1004 names the order page.
- const strings={1000:'(c) 2002 Ubi Soft Entertainment, Inc.',1004:'2000',1013:'2006 2007 2000'};
+ // DoIntroExitDialogs(3 or 2, true, false), with Intro Retail.dll's strings and dialogs: string 1004 names the order
+ // page and 1013 the Startup Screens list of both species. The port leaves the gift page 2007 out of that list
+ // (native-application-intro-sequence.js); the order page stays, as no deployment key hides it here.
+ const strings={1000:'(c) 2002 Ubi Soft Entertainment, Inc.',1004:'2000',1013:'2006 2007 2000'},templates=new Set([2000,2006,2007]);
  Object.assign(f.world,{getNativeApplicationIntroStackBytes:n=>new Uint8Array(n),loadStringA:(m,id,out)=>{const s=strings[id];if(!s){out[0]=0;return 0;}for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);out[s.length]=0;return s.length;},
   sscanf:(input,format,...outputs)=>{const values=String.fromCharCode(...input.subarray(0,input.indexOf(0))).split(' ').map(Number);values.forEach((v,i)=>new DataView(outputs[i].buffer,outputs[i].byteOffset,4).setInt32(0,v,true));return values.length;},
-  setCursor:()=>null,loadCursorA:()=>null,findResourceA:()=>({found:true})});
+  setCursor:()=>null,loadCursorA:()=>null,findResourceA:(_module,id)=>templates.has(id)?{id}:null});
  shell.field278=2;
- for(const [command,ids] of [[0x4e35,[2000]],[0x4e36,[2006,2007,2000]]]){
-  assert.equal(f.api.dispatch(f.app,null,command,0),1);const task=claimNativeTaskContinuation(queued.pop());const shown=[];let step=task.next();
-  while(!step.done){assert.equal(step.value.kind,'dialog');assert.equal(step.value.procedure,NATIVE_INTRO_DIALOG);shown.push(step.value.id);step=task.next(10001);if(shown.length>5)break;}
-  assert.deepEqual(shown.slice(0,ids.length),ids);assert.equal(f.world.global658988,1);assert.equal(f.world.global658df8,0);
+ // [template, flags] of each page asked for: flag 2 the first page, 8 the order page, 1 no next page.
+ for(const [command,pages] of [[0x4e35,[[2000,10]]],[0x4e36,[[2006,2],[2000,8]]]]){
+  assert.equal(f.api.dispatch(f.app,null,command,0),1);const task=claimNativeTaskContinuation(queued.pop()),asked=[];let step=task.next();
+  // Next on every page. After the last one 419980 asks for the list's next cell, -1 (template 0xffff): no module has
+  // it, so DialogBoxParamA answers -1, as the browser's dialog platform does, and the sequence ends.
+  while(!step.done&&asked.length<6){assert.equal(step.value.kind,'dialog');assert.equal(step.value.procedure,NATIVE_INTRO_DIALOG);asked.push([step.value.id,step.value.param]);step=task.next(templates.has(step.value.id)?10001:-1);}
+  assert.deepEqual(asked,[...pages,[0xffff,1]]);assert.deepEqual(step,{value:1,done:true});
+  assert.equal(f.world.global658988,1);assert.equal(f.world.global658df8,0);assert.equal(shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
 

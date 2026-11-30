@@ -4,9 +4,10 @@ A male and a female cat are made by the port's own adoption (tests/petz/build-te
 game that allows four pets out. One of them is taken out of the Case; the other stays put away. The check opens
 Tools > Breed, chooses the pet that is out and the one that is put away, and makes two litters through the window:
 three kids put away with nothing ticked, then four more with an age, one sex and a trimmed family tree, out in the
-room, where the Case has room for three. It requires the window's own sentences, the kids' files in the browser's
-pet storage, the put-away kids in the Case's list of pets, the kids out in the room with the chosen age and sex, a
-parent out that is not pregnant, and a game that still runs. For the put-away parent it requires that the pet is
+room, where the Case has room for three. It requires the window's own sentences, every kid named from the tool's list
+(web/content/pet-names/kids-en.json), the kids' files in the browser's pet storage, the put-away kids in the Case's
+list of pets, the kids out in the room with the chosen age and sex, a parent out that is not pregnant, and a game that
+still runs. For the put-away parent it requires that the pet is
 still in the Case's list, that no sprite of it is in the room and that its stored file is the same file as before.
 The window has no Close button: its Help button, at the right end of its Refresh row (no row of its own, so it adds
 no height and the window does not scroll), opens the window's own Help page from its top, in its title band, above
@@ -39,6 +40,8 @@ HELP_SHOWN=r"""()=>{const v=document.querySelector('[data-help-viewer=true]'),b=
  return{open:v.dataset.helpOpen,title:v.querySelector('[data-help-region=nonScroll]').textContent,text:b.innerText.trim().slice(0,60),scrolled:b.scrollTop,helpZ:Number(v.style.zIndex),windowZ:Number(getComputedStyle(o).zIndex),onTop:v.contains(hit)};}"""
 # The window's Help page: its title, then its first paragraph.
 HELP_PAGE=(ROOT/'web'/'content'/'help'/'breed-tool.md').read_text(encoding='utf-8').split('\n\n')[:2]
+# The names the tool gives its kids (web/petz/browser-pet-names.js), fetched by the game as it runs.
+KIDS=set(json.loads((ROOT/'web'/'content'/'pet-names'/'kids-en.json').read_text(encoding='ascii')))
 
 def run(a):
  # The parents: the test cat pair, built for the run; their names come from the build.
@@ -93,7 +96,7 @@ def run(a):
   panel.get_by_label('Amount of kids (1–10)',exact=True).fill('3');panel.screenshot(path=str(a.out/'breed-window-chosen.png'))
   text=breed();e['putAwayLitter']=text
   made=re.fullmatch(rf'3 kids of {re.escape(dam)} and {re.escape(sire)} were made: (.+), (.+) and (.+)\. They are put away and wait in Pick A Pet\.',text);assert made,text
-  away=list(made.groups());assert len(set(away))==3,away
+  away=list(made.groups());assert len(set(away))==3,away;assert all(name in KIDS for name in away),away
   state=cheats();assert [p['name'] for p in state['pets']]==[out],state['pets']
   assert sorted(p['name'] for p in state['awayPets'])==sorted(away+[inside]),state['awayPets']
   assert all(not p['pregnant'] and not p['raisingLitter'] for p in state['pets']),state['pets']
@@ -110,7 +113,7 @@ def run(a):
   room=panel.locator('[data-breed="room"]').inner_text();assert room=='Room for 3 more now (at most 4 petz out). Kids that do not fit are put away.',room
   text=breed();e['outInRoom']=text
   made=re.fullmatch(rf'4 kids of {re.escape(dam)} and {re.escape(sire)} were made: (.+), (.+), (.+) and (.+)\. Out in the room: 3\. Put away, waiting in Pick A Pet: 1\.',text);assert made,text
-  more=list(made.groups());assert len(set(away+more))==7,(away,more)
+  more=list(made.groups());assert len(set(away+more))==7,(away,more);assert all(name in KIDS for name in more),more
   state=cheats();kids=[p for p in state['pets'] if p['name'] in more];e['kidsOut']=[{k:p[k] for k in ('name','age','female','dependent','species')} for p in kids]
   assert len(state['pets'])==4 and len(kids)==3,state['pets']
   assert all(p['age']==30 and p['female'] and not p['dependent'] and p['species']=='cat' for p in kids),kids

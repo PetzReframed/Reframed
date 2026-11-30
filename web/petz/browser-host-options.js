@@ -9,7 +9,8 @@ export const BROWSER_HOST_ROOMS=Object.freeze(NATIVE_ROOM_HOSTS.filter(({key})=>
 // which this page module does not import). Until the player chooses (chosen null) each follows the deployment's
 // default (defaultVisits: PETZ_MAX_HOSTS, PETZ_HOSTS_WITH_MANY_PETS). A request's value is a choice only when it
 // changes what applies with the chosen state the request carries (a snapshot's, else the current one): the default is
-// never written, and Cancel, which gives back the opening snapshot, gives back "not chosen" too. A stored record
+// never written, and the window, whose requests carry its opening snapshot's, gives back "not chosen" for a value set
+// back to the one it opened with. A stored record
 // without them takes the choice made in Cheat Options before they moved here (BROWSER_HOST_VISITS_KEY).
 export const BROWSER_HOST_MOST=2,BROWSER_HOST_VISITS_KEY='petz-port.host-visits';
 export const BROWSER_HOST_MOST_CONTROL='menu.options.hosts_options.most_hosts',BROWSER_HOST_MANY_PETS_CONTROL='menu.options.hosts_options.many_pets';
@@ -37,9 +38,14 @@ export function createBrowserHostSettings({storage=null,defaultVisits={}}={}){
  });
 }
 
-export async function buildBrowserHostPanel(p,{node,hosts,close,isActive,i18n}){
- const t=(key,fallback)=>i18n?.t(key)??fallback;let initial=null,accepted=false;
+// Options > Hosts Options: each change applies at once (hosts.apply: one write at a time, the newest waiting), and the
+// rooms read it at their next update (native-room-host-reconciliation.js sends a host away from a room now closed to
+// hosts). The window has no OK; its Close, the caption's X and Escape close it and put nothing back. The error line
+// shows a write that failed until a later one succeeds.
+export async function buildBrowserHostPanel(p,{node,hosts,isActive,i18n}){
+ const t=(key,fallback)=>i18n?.t(key)??fallback;let initial=null;
  const fields=new Map();let disable=null,most=null,many=null;const values=()=>({...initial,...Object.fromEntries([...fields].map(([key,select])=>[key,select.value])),disableAll:disable.checked,...(most?{mostAtOnce:Number(most.value)}:{}),...(many?{withManyPets:many.checked}:{})});
+ const changed=element=>{if(!isActive()||element.disabled||p.closing)return;void hosts.apply(values()).then(()=>{if(isActive())p.error.textContent='';},error=>{if(isActive())p.error.textContent=String(error.message??error);});};
  const note=node('p',t('hosts.description','Choose which hosts may visit each room.'));p.body.appendChild(note);
  const rows=node('div');rows.className='nd-scroll';rows.dataset.windowGrow='true';Object.assign(rows.style,{display:'grid',gridTemplateColumns:'minmax(130px,1fr) minmax(160px,1fr)',gap:'6px 12px',maxHeight:'420px',overflowY:'auto'});p.body.appendChild(rows); //a taller window gives the rooms their room (browser-window-resize.js)
  for(const {key,label,hasHosts}of hosts.rooms){
@@ -47,22 +53,22 @@ export async function buildBrowserHostPanel(p,{node,hosts,close,isActive,i18n}){
   select.className='nd-combo';select.setAttribute('aria-label',t('hosts.room.'+key,label));select.dataset.hostRoom=key;
   for(const [value,text]of BROWSER_HOST_MODES){const option=node('option',t('hosts.mode.'+value,text));option.value=value;option.disabled=value==='modded'||(!hasHosts&&value!=='none');select.appendChild(option);}
   select.disabled=true;fields.set(key,select);title.appendChild(select);title.style.display='contents';rows.appendChild(title);p.controls.push({element:select,allowed:()=>initial!==null});
-  select.addEventListener('change',()=>{if(!isActive()||select.disabled||p.closing)return;void hosts.apply(values()).catch(error=>{if(isActive())p.error.textContent=String(error.message??error);});});
+  select.addEventListener('change',()=>changed(select));
  }
  const line=node('label');disable=node('input');disable.type='checkbox';disable.style.font='inherit';disable.disabled=true;disable.setAttribute('aria-label',t('hosts.disableAll','Disable all hosts'));Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});line.appendChild(disable);line.appendChild(node('span',t('hosts.disableAll','Disable all hosts')));p.body.appendChild(line);p.controls.push({element:disable,allowed:()=>initial!==null});
- disable.addEventListener('change',()=>{if(!isActive()||disable.disabled||p.closing)return;void hosts.apply(values()).catch(error=>{if(isActive())p.error.textContent=String(error.message??error);});});
+ disable.addEventListener('change',()=>changed(disable));
  // Most hosts at once and Hosts visit even with many pets out, each on a line of its own below Disable all hosts with
- // its label beside it, previewed like the rooms; a deployment hides or disables each by its key (hosts.control).
+ // its label beside it, applied like the rooms; a deployment hides or disables each by its key (hosts.control).
  const gate=key=>hosts.control?.(key)??{hidden:false,allowed:true},mostGate=gate(BROWSER_HOST_MOST_CONTROL),manyGate=gate(BROWSER_HOST_MANY_PETS_CONTROL);
  function visitLine(element,label,allowed){const row=node('label'),text=node('span',label);Object.assign(row.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});element.disabled=true;element.setAttribute('aria-label',label);
   if(element.type==='checkbox'){row.appendChild(element);row.appendChild(text);}else{row.appendChild(text);row.appendChild(element);}p.body.appendChild(row);p.controls.push({element,allowed:()=>initial!==null&&allowed});
-  element.addEventListener('change',()=>{if(!isActive()||element.disabled||p.closing)return;void hosts.apply(values()).catch(error=>{if(isActive())p.error.textContent=String(error.message??error);});});}
+  element.addEventListener('change',()=>changed(element));}
  if(!mostGate.hidden){most=node('select');most.className='nd-combo';for(let n=1;n<=BROWSER_HOST_MOST;n++){const option=node('option',String(n));option.value=String(n);most.appendChild(option);}visitLine(most,t('hosts.mostAtOnce','Most hosts at once'),mostGate.allowed);}
  if(!manyGate.hidden){many=node('input');many.type='checkbox';many.style.font='inherit';visitLine(many,t('hosts.manyPets','Hosts visit even with many pets out'),manyGate.allowed);}
  const visitsOn=on=>{for(const [element,allowed]of [[most,mostGate.allowed],[many,manyGate.allowed]])if(element)element.disabled=!on||!allowed;};
- p.beforeClose=async()=>{disable.disabled=true;for(const select of fields.values())select.disabled=true;visitsOn(false);await hosts.flush();if(initial)await hosts.apply(accepted?values():initial);};
- p.closeFailed=()=>{accepted=false;disable.disabled=initial===null;for(const select of fields.values())select.disabled=initial===null;visitsOn(initial!==null);};
- p.dismiss=()=>close();p.keep=()=>{if(!p.closing)accepted=true;return close();};
+ // Closing (Close, X, Escape, another window opened) waits for the writes under way with the controls disabled, so
+ // the last change is kept when the window is gone; it never fails.
+ p.beforeClose=()=>{disable.disabled=true;for(const select of fields.values())select.disabled=true;visitsOn(false);return hosts.flush();};
  try{const value=await hosts.snapshot();if(!isActive())return;initial=value;disable.checked=value.disableAll===true;disable.disabled=false;for(const[key,select]of fields){select.value=value[key];select.disabled=false;}if(most)most.value=String(value.mostAtOnce);if(many)many.checked=value.withManyPets===true;visitsOn(true);}
  catch(error){if(isActive())p.error.textContent=String(error.message??error);}
 }

@@ -43,7 +43,7 @@ def main():
                         page.keyboard.press('Tab');assert page.get_by_label(name,exact=True).evaluate('e=>e===document.activeElement'),name
                     lines=page.evaluate(LINES);assert lines=={'order':[True,True],'mostBeside':True,'manyBeside':True,'manyVisible':True},lines
                     page.screenshot(path=str(out/f'hosts-visits-{width}x{height}.png'));metrics['visitLines']=lines
-                    page.get_by_role('button',name='Cancel',exact=True).click()
+                    page.get_by_role('button',name='Close',exact=True).click()
                     page.locator('[data-browser-options=hosts]').wait_for(state='detached')
                     assert page.evaluate("settings.get('hauntedMansion')")=='none'
                     results.append({'width':width,'height':height,**metrics,'hauntedMansionKeyboardVisible':visible});page.close()

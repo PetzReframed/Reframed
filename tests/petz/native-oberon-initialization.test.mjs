@@ -36,6 +36,7 @@ function fixture(){
   castNativeOberonDownloadArea:(area,from,to)=>{assert.equal(from,'XDownload');assert.equal(to,'Area');return area;},
   constructNativeOberonScreenSaver4b2580:(raw,flag)=>{assert.equal(raw.length,0xb34);assert.equal(flag,1);return scene('ScreenSaver');},
   constructNativeOberonTransitory4ccef6:raw=>{assert.equal(raw.length,0xb08);return scene('Transitory');},
+  constructNativeOberonPlaypen:raw=>{assert.equal(raw.length,0xaf4);events.push(['playpen']);return scene('Playpen');}, //port addition: a base Area's size
   loadNativeOberonAreas4ce860:m=>{assert.equal(m,manager);events.push(['catalog']);},
   buildNativeOberonGotoMenu408db0:owner=>{assert.equal(owner,world.global658868);events.push(['menu']);},
   readNativeOberonAreaOption478100:(owner,key,out,n,flag)=>{assert.equal(key,"Oberon's Area");assert.equal(n,256);assert.equal(flag,0);assert.equal(text(out),'Family Room');assert.ok(out.subarray(12).every(x=>x===0));events.push(['option']);out.set(bytes('Beach'));return 1;},
@@ -44,10 +45,12 @@ function fixture(){
 }
 test('startup preserves original actor order, global publication, area loads and saved-scene activation',()=>{
  const f=fixture();f.ops.initialize(f.manager);
- assert.deepEqual(f.events.map(e=>e[0]),['crib','case','hart','cursor-construct','unique','cursor-init','banner-construct','unique','banner-init','utility-construct','unique','utility-init','load','load','load','virtual','virtual','catalog','menu','option','virtual']);
+ // The port's Playpen is built and initialized after the Desktop area, before the custom scenes load (the catalog).
+ assert.deepEqual(f.events.map(e=>e[0]),['crib','case','hart','cursor-construct','unique','cursor-init','banner-construct','unique','banner-init','utility-construct','unique','utility-init','load','load','load','virtual','virtual','playpen','virtual','catalog','menu','option','virtual']);
  assert.deepEqual(f.events.filter(e=>e[0]==='load').map(e=>e.slice(1)),[...['Family Room','Adoption Center','Editor'].map(name=>[4,`\\Resource\\Area\\${name}.env`,0])]);
  assert.equal(f.world.global66a800,f.editor);assert.equal(f.manager.field4.fieldc,f.other);assert.equal(f.manager.field14.fieldc,f.other);
- assert.deepEqual(f.events.filter(e=>e[0]==='virtual').map(e=>e[3]),[0x94,0x94,0x70]);
+ assert.deepEqual(f.events.filter(e=>e[0]==='virtual').map(e=>e[3]),[0x94,0x94,0x94,0x70]);
+ assert.equal(text(f.events.filter(e=>e[0]==='virtual')[2][1].field32a),'Playpen');
  assert.equal(f.events.find(e=>e[0]==='utility-init')[3],'Empty');assert.equal(f.heap.stackDiagnostics().frames,0);
  assert.equal(f.other.field14.field4,f.manager.field14);assert.equal(f.manager.field14.field4,f.manager.field4);assert.equal(f.manager.field4.field4,f.other.field14);
 });

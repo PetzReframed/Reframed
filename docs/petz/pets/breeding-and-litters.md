@@ -305,6 +305,22 @@ header, library, LnZ and base-ball-size services. An original test male cat chec
 all 67 BHD balls into an independent quick owner in shared interior storage,
 then returns to its exact allocation/stack baseline.
 
+## The litter's LnZ genes
+
+The offspring look `4c7a30` reads the litter's chromosome 2 (the LnZ genes) from both sides of the genome the pregnant
+pet keeps (PetzInfo `+5bb90`). For each child its mutation `4c80f0`
+([native-lnz-appearance-inheritance.js](../../../web/petz/native-lnz-appearance-inheritance.js) `mutate`) takes each
+of genes 12 to 17, 19 and 20 with 10 in 100 and writes a value of that gene's range
+([native-lnz-appearance-selection.js](../../../web/petz/native-lnz-appearance-selection.js)) into the maternal
+chromosome 2 of that genome itself. Gene 12 is the eye colour (0 to 92) and 13 the eyelid colour (a palette choice, 0
+to 17). Genes 14 to 17 run from 0 to 9, and 19 and 20 from 0 to 100. So the litter's genome, and the genome of each
+young born of it, may hold on the mother's side an LnZ value that neither of her two copies has. The paternal side is
+not written. This is the original's way for every litter, and the tests that compare a litter with its parents allow
+those values on the mother's side
+([native-carrier-genome-fixture.js](../../../tests/petz/native-carrier-genome-fixture.js)). Gene 0 is read by none of
+these routines: gather, recombine, the mutation and BodyDef begin at gene 2, which is why the port's Mixed looks keeps a
+look there ([Mixed looks](affinity.md#mixed-looks)).
+
 ## Offspring mixing coordinator and cleanup
 
 DoLnzMate489f40..48a2b1 preserves the complete 881-byte coordinator and its
@@ -494,6 +510,22 @@ world and area tests verify deferred later actors, media, notices, RNG and frame
 publication. Appearance generation, sound, Hart display and durable storage are
 controlled boundaries in the composed test; this does not establish an
 original-resource pregnancy or natural mating outcome.
+
+Behavior Options > Affinity Goals (port addition, off to begin with) can let two pets of one sex choose Mate and have a
+litter (the pet that started the scene carries it), and two pets of two kinds court, choose Mate and have a litter. A
+male that carries a litter goes through the birth and the family as a female does in the port only: the original game
+never delivers his pregnancy ([Affinity Goals](affinity.md#the-rules)). Every pair of two kinds has a litter rule,
+which gives a litter of the carrier's kind: the carrier gives the LnZ genes (chromosome 2) of both sides and the genes
+started by kind, the other parent the rest of one side's chromosomes 0 and 1
+([A litter of two kinds](affinity.md#a-litter-of-two-kinds)). With the Mixed looks rule too the carrier gives only the
+LnZ genes that choose a breed, so the other parent keeps his size, colours, spots and lengths on his side, and
+DoLnzMate's finish lays his colours, outline colours, textures and spots on the young's coat part by part, with his
+proportions and tail sizes of those parts within the ranges the young's kind's stock breeds have. His colours by part
+are kept in chromosome 2's gene 0, which nothing else reads, and later litters show them while the rule is in effect
+([Mixed looks](affinity.md#mixed-looks)). A dog and a pig, who share the dog's skeleton, keep both parents' breeds in
+chromosome 2 instead, so MixTraits takes each part from either kind's file, while CalculatePrimaryBreed keeps the
+young's own breed of its carrier's kind. Every other litter of a carrier of the dog kind keeps its breed genes to the
+carrier's kind ([Dogz with Pigz: parts of both](affinity.md#dogz-with-pigz-parts-of-both)).
 
 ## The Hart's world update
 

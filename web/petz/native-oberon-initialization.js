@@ -26,6 +26,8 @@ import {createNativeOberonAreaLoading} from './native-oberon-area-loading.js';
 import {createNativeGotoMenu} from './native-goto-menu.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {createNativeEditorAreaLifecycle} from './native-editor-area-lifecycle.js';
+import {createNativePlaypenArea,invokeNativePlaypenArea} from './native-playpen-area.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 
 // Oberon::Init4ccac0..4cd195. Constructors own their member unwinds; this
 // caller frees only an unfinished root allocation. Published actors survive
@@ -78,6 +80,7 @@ export function createNativeOberonInitialization(world){
   const table=area.field0;
   if(world.invokeNativeOberonAreaVirtual!==undefined)return call('invokeNativeOberonAreaVirtual',area,table,slot,...args);
   if(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.transitory)return createNativeSpecialAreaConstruction(world).invoke(area,table,slot,...args);
+  if(isNativePlaypenAreaTable(table))return invokeNativePlaypenArea(world,area,slot,...args);
   if(isNativeNurseryAreaTable(table))return createNativeNurseryLifecycle(world).invoke(area,table,slot,...args);
   if(isNativeSceneAreaTable(table))return createNativeSceneAreaVirtuals(world).invoke(area,table,slot,...args);
   if(isNativeFamilyRoomAreaTable(table))return createNativeFamilyRoomLifecycle(world).invoke(area,table,slot,...args);
@@ -173,6 +176,9 @@ export function createNativeOberonInitialization(world){
    const special=createNativeSpecialAreaConstruction(world);
    const screensaver=construct(heap,0xb34,p=>use('constructNativeOberonScreenSaver4b2580',(p,f)=>special.screenSaver(p,f),p,1));invoke(screensaver,0x94);
    const transitory=construct(heap,0xb08,p=>use('constructNativeOberonTransitory4ccef6',special.transitory,p));invoke(transitory,0x94);
+   // Port addition: the Playpen, built after the Desktop area as Petz 4's InitOberon 4c8b70 builds it, before the custom
+   // scenes load (4ce860), so the name "Playpen" is its own: 4ce860 loads no scene of a name an Area already has.
+   const playpen=construct(heap,0xaf4,p=>use('constructNativeOberonPlaypen',raw=>createNativePlaypenArea(world).construct(raw),p));invoke(playpen,0x94);
    use('loadNativeOberonAreas4ce860',m=>createNativeOberonAreaLoading(world).load(m),manager);use('buildNativeOberonGotoMenu408db0',m=>createNativeGotoMenu(world).build(m),world.global658868);
    use('readNativeOberonAreaOption478100',(owner,key,out,n,flag)=>createNativeOptionStorage(world).read(owner,key,out,n,1,flag),world.global6658d0,"Oberon's Area",saved,256,0);
    copyName(translated,saved);use('translateNativeOberonArea47b130',translate,call('getShlGlobals'),translated);

@@ -149,18 +149,22 @@ const DIALOG_128=[[1,'OK',171,225,92,15,0x50010001],[2,'Cancel',171,243,92,15,0x
   [0xffff,'Camera Options',4,163,160,39,0x50000007],[0xffff,'Startup',4,206,160,39,0x50000007],[0xffff,'Warnings and Confirmations',4,249,160,27,0x50000007],[0x52f,'Playpen Wallpaper',172,4,92,114,0x50000007],
   [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
 const dialog128=()=>Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(DIALOG_128.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
-test('the General Options port layout hides the logo, the Sound Effects and Camera Options groups and OK, and keeps every native ID',()=>{
+test('the General Options port layout hides the Sound Effects and Camera Options groups and OK, shows the Playpen Wallpaper group in a third column and keeps every native ID',()=>{
  const template=dialog128(),out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
- assert.equal(out.width,360);assert.equal(out.height,289);assert.equal(out.style,template.style);
+ // 530 wide with the Gameplay group under Playpen Wallpaper (browser-gameplay-options.test.mjs), 452 without it.
+ assert.equal(out.width,530);assert.equal(out.height,289);assert.equal(out.style,template.style);
+ assert.equal(browserGeneralOptionsLayout(template,{uiConfiguration:{hidden:['menu.options.general_options.hide_happy_pet_certificate']}}).width,452);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
  assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
- for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe,0x3f9,0x3fa,0x402])assert.equal(shown(at(id)),false);
+ for(const id of [0x3f8,0x401,0x403,0x3f9,0x3fa,0x402])assert.equal(shown(at(id)),false);
+ // The Playpen Wallpaper group at Petz 4's size, to the right of the two columns, with its controls where Petz 4's dialog
+ // places them in it (preview +8,+13, scroll bar +8,+78, name +10,+100).
+ assert.deepEqual([0x52f,0x405,0x3fc,0x3fe].map(id=>[shown(at(id)),at(id).x,at(id).y,at(id).width,at(id).height]),[[true,356,4,92,114],[true,364,17,76,60],[true,364,82,76,17],[true,366,104,71,8]]);
  for(const title of ['Sound Effects','Camera Options'])assert.equal(shown(at(0xffff,title)),false,title);
  // No OK button: the options apply as they are changed. The control stays, hidden and still the default button, for the
  // IDOK that the caption's X, Escape and Enter send; Cancel and Help keep the footer's right end.
  assert.equal(shown(at(1)),false);assert.equal(at(1).style&15,1,'BS_DEFPUSHBUTTON');
- assert.deepEqual([2,9].map(id=>[at(id).x,at(id).y,at(id).width,at(id).height]),[[206,266,70,15],[282,266,70,15]],'common footer');
- assert.ok(at(0x405).y>=out.height);
+ assert.deepEqual([2,9].map(id=>[at(id).x,at(id).y,at(id).width,at(id).height]),[[380,266,70,15],[456,266,70,15]],'common footer');
  assert.ok(out.controls.filter(shown).every(c=>c.x>=0&&c.x+c.width<=out.width&&c.y+c.height<=out.height));
  assert.equal(template.controls.find(c=>c.id===0x527).y,122,'the parsed template is not changed');
 });
@@ -181,7 +185,9 @@ async function generalOptionsBoxes(uiConfiguration={},roomDownloads=null){
 }
 const inside=([x,y],[gx,gy,gw,gh])=>x>=gx&&x<gx+gw&&y>=gy&&y<gy+gh;
 test('General Options stands every group on one grid, 4 units apart, and both columns end together above Cancel and Help',async()=>{
- const {groups,rows,footer,out}=await generalOptionsBoxes();
+ // The Playpen Wallpaper group keeps Petz 4's own places (checked in the layout test above), off this grid.
+ const boxes=await generalOptionsBoxes(),wallpaper=new Set(['Playpen Wallpaper',0x405,0x3fc,0x3fe]),{footer,out}=boxes;
+ const groups=boxes.groups.filter(g=>!wallpaper.has(g.name)),rows=boxes.rows.filter(r=>!wallpaper.has(r.name));
  // Every row is in one group. In a group each column of rows starts 10 under the group's top, the next row 13 lower,
  // and the group ends 4 under its last row: 13 for each row and 13 more. A row is 154 by 12, 8 in from the group's edge.
  for(const row of rows)assert.equal(groups.filter(group=>inside(row.rect,group.rect)).length,1,String(row.name));

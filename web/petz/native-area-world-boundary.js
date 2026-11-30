@@ -7,6 +7,7 @@ import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeSceneAreaTable,nativeSceneExtendsWorldTop} from './native-scene-area-tables.js';
 import {isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
 import {createNativeWildWestAreaLifecycle} from './native-wild-west-area-lifecycle.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 
 // Area +f0 GetWorldBoundary: how far outside the window a sprite of this room may be. This is the one place
 // that answers it; the toy physics dispatcher, the playpen clip, and every scene's own virtual dispatcher ask here.
@@ -24,6 +25,7 @@ export function createNativeAreaWorldBoundary(world){
  function base(out,rect=client()){out.field0=(rect.left-200)|0;out.field8=(rect.right+200)|0;out.field4=(rect.top-200)|0;out.fieldc=(rect.bottom+200)|0;return out;}
  function invoke(area,table,out,rect){
   if((table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.transitory))return base(out,rect);
+  if(isNativePlaypenAreaTable(table))return base(out,rect); //the port's Playpen keeps Area's 4aeab0
   if(isNativeWildWestAreaTable(table))return createNativeWildWestAreaLifecycle(world).boundary(area,out,rect);
   if(isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table)||nativeSceneExtendsWorldTop(table)){base(out,rect);out.field4=(out.field4-1000)|0;return out;}
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))return base(out,rect);

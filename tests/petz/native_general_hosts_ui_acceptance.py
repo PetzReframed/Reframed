@@ -37,13 +37,15 @@ def check_ui(s,out):
  assert box.evaluate("e=>e.closest('label').previousElementSibling.classList.contains('nd-scroll')"),'Override must be below the scrollable room list'
  page.screenshot(path=str(out/'hosts-disable-all-preview.png'))
  box.uncheck();restored=poll(host,lambda v:not v['stored']['disableAll']and v['effective']=='all');assert restored['stored']['wildWest']=='all'
- box.check();poll(host,lambda v:v['effective']=='none');p.get_by_role('button',name='Cancel',exact=True).click();p.wait_for(state='detached')
- result['hostsCancel']=poll(host,lambda v:v==host_open)
+ box.check();poll(host,lambda v:v['effective']=='none')
+ # Hosts Options applies each change at once and has no Cancel: both are set back in the window, then Close closes it.
+ box.set_checked(host_open['stored']['disableAll']);room.select_option(host_open['stored']['wildWest']);p.get_by_role('button',name='Close',exact=True).click();p.wait_for(state='detached')
+ result['hostsSetBack']=poll(host,lambda v:v==host_open)
  # Commit both independent browser settings, then inspect a fresh panel.
  open_general(page);page.locator('[data-port-general-options]').get_by_label('Save every',exact=True).select_option('120');page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached')
  result['autosaveCommitted']=poll(auto,lambda v:v['enabled']and v['intervalSeconds']==120)
  menu(page,r'^Hosts Options');p=page.locator('[data-browser-options=hosts]');p.wait_for(state='visible');p.locator('[data-host-room=wildWest]').select_option('all');p.get_by_label('Disable all hosts',exact=True).check();poll(host,lambda v:v['stored']['disableAll']and v['effective']=='none')
- p.get_by_role('button',name='OK',exact=True).click();p.wait_for(state='detached');result['hostsCommitted']=host()
+ p.get_by_role('button',name='Close',exact=True).click();p.wait_for(state='detached');result['hostsCommitted']=host()
  menu(page,r'^Hosts Options');p=page.locator('[data-browser-options=hosts]');p.wait_for(state='visible');box=p.get_by_label('Disable all hosts',exact=True);poll(lambda:box.is_enabled(),bool);result['hostsReopenedStored']=host();assert box.is_checked();assert p.locator('[data-host-room=wildWest]').input_value()=='all'
- page.screenshot(path=str(out/'hosts-disable-all-reopened.png'));p.get_by_role('button',name='OK',exact=True).click();p.wait_for(state='detached')
+ page.screenshot(path=str(out/'hosts-disable-all-reopened.png'));p.get_by_role('button',name='Close',exact=True).click();p.wait_for(state='detached')
  assert not s.errors;s.check();return result

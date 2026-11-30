@@ -109,7 +109,9 @@ def general_layout(page, runtime):
     apply as they are changed)."""
     out = {'geometry': check_dialog_geometry(page, 128, placed_by_procedure=True)}
     dialog = page.locator(DIALOG)
-    assert not any(control(page, i).is_visible() for i in (0x405, 0x3F8, 0x401, 0x403))
+    assert not any(control(page, i).is_visible() for i in (0x3F8, 0x401, 0x403))
+    # The Playpen Wallpaper group (port addition) in its own column: the group, preview, scroll bar and name.
+    assert all(control(page, i).is_visible() for i in (0x52F, 0x405, 0x3FC, 0x3FE))
     out['layout'] = dialog.evaluate("""d=>{
       const rect=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];};
       const shown=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
@@ -225,7 +227,7 @@ def run(browser, origin, runtime):
             page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
             page.get_by_role('menuitem', name=re.compile(item)).click()
         out['helpRows'] = rows = {}
-        for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'Cancel'), ('behavior', lambda: menu(page, '^Behavior Options'), 'Cancel'),
+        for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'Cancel'), ('behavior', lambda: menu(page, '^Behavior Options'), 'Close'),
                                          ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
             open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
             if kind == 'behavior':

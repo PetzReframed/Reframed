@@ -1,0 +1,188 @@
+# Sleep and the Nursery's crib
+
+The player puts the baby to bed by letting it go above the Nursery's crib, and lifts it out again with the hand. This page traces how `Babyz.exe` takes a baby into the crib, how a baby in its crib falls asleep and wakes, what sleep changes in its energy, how the hand holds a sleeping baby and rocks a tired one to sleep, how a baby sleeps on the floor, and how a baby in its crib stays behind when the player leaves the Nursery. It then describes how the prepared Nursery and house pages play it and what they leave out. Addresses are virtual addresses in the fingerprinted `Babyz.exe`, or RVAs in the Nursery module where the text says so, and come from reading them, not from a recorded session.
+
+## Putting the baby to bed
+
+**The crib's ledges.** `Area_Nursery::RealInitArea` (Nursery module RVA `0x18c0`) appends three tall ledges to the area's table and couch list at offset `0x790` (RVA `0x1a29–0x1c58`). Each keeps its bounds, a sit point, a turn, action 20 and goal 15, `BabyGoalInCrib`:
+
+| Ledge | Bounds | Sit point | Turn |
+| --- | --- | --- | --- |
+| 0 | (715, 0)–(880, 250) | (785, 285) | 2 |
+| 1 | (595, 0)–(790, 250) | (675, 285) | −7 |
+| 2 | (785, 0)–(980, 250) | (900, 285) | 7 |
+
+The routine first adds two other rectangles, (158, 251)–(359, 271) and (360, 259)–(525, 279), to the list at offset `0x784`, which this trace did not follow.
+
+**The release.** When the hand lets the baby go, `BabyStateHeld::Execute` (VA `0x539c4c`) tests for a high chair first ([getting the baby into a high chair](feeding.md#getting-the-baby-into-a-high-chair)) and then calls `GetTableCouchNearby` (VA `0x592a56`, called at `0x53aad9–0x53aaee`). That routine takes the current area's table and couch list through the area's slot `+0x60` and the position of ball 70, universal ball 17 (`0x592abb–0x592b10`). It returns the first ledge that is not taken (byte `+0x3e`), whose bounds hold ball 70, left and top edges included, and whose bounds lie inside the shell rectangle (`0x592b3f–0x592c80`). A ledge found starts state 14, `BabyStateDroppedOntoTableCouch` (`0x53aba1–0x53abab`).
+
+**State 14** (VA `0x5c3363`). Its entry resets the queue with `ResetStack(2, 5)`, suppresses the next automatic transition and pushes the ledge's action, 20, which plays from the held state 6 to the sitting state 3 (`0x5c33c0–0x5c3557`). It marks the ledge as taken and sets up a glide of ball 70 from where it is to the ledge's sit point, of 25 updates for action 20 or 15 for action 431. `HandleMiscEnvironment` moves the baby along the glide as it moves a falling baby ([pickup and landing](poses-and-saves.md#pickup-and-landing)), and `BabySprite::RunUpdate` runs it before the state, so each update takes the glide's step first (VA `0x588098`, `0x5881df`). Action 20 has 26 frames, so the glide ends with the action.
+
+In the Nursery each update of state 14 ties the baby to the area's crib sprite, kept at field `0xa50`, with order 0 (`0x5c3656–0x5c372c`). `Host::FixZFixes` then moves a baby drawn after the crib sprite to the crib sprite's place, just before it (order 0 at VA `0x5e6f52`), so the crib's front covers the baby. When the glide's count reaches 20, five updates before its end, the crib plays slot `rand() % 7` of its sound list at volume 100 (`0x5c372c–0x5c3778`). The crib sprite takes the list `\Art\Sprites\Area\Nursery\Sounds_Area_Nursery_Crib.txt` (Nursery module RVA `0x22e8–0x230c`), whose slots 0 to 6 are `crib1.wav` to `crib7.wav`. The update that finds action 20 finished adds the ledge's goal at priority 100 and resumes the planner (`0x5c3931–0x5c395f`, `0x5c39c2–0x5c3a1f`, `0x5c3b01`). Goal 15 starts plan 17, which calls `InCrib0`, and `InCrib0` keeps the rest of the current action with `ResetStack(0, 5)` and enters state 26, `BabyStateInCrib` (VA `0x54706a`, `0x56e62d`, `0x52c24b`).
+
+## In the crib
+
+**Entry.** `BabyStateInCrib::Execute` (VA `0x5c7fff`) lets the baby stay behind when the player leaves (`SetCanBeLeftInCurrentArea(true)`), gives it status 2, awake, in the cursor's crib list and pushes action 577 (`0x5c8056–0x5c8136`). It clears the asleep byte `0x760c`, the byte `0x760d` and the sleepy byte `0x760e`, the update count at `0x7564` and the wish to get out at `0x7568`. It then keeps `rand2(60, 120)`, the seconds the baby waits before it wants out, at `0x7620`. `CursorSprite::SetBabyInCribList` keeps the status, `time()` and a next look of 0 in the baby's entry of the list (VA `0x5ddbbe`, `0x5ddc4f–0x5ddca0`).
+
+**Each update** (from `0x5c81a8`) the state counts. When the cursor's list holds another status than the baby's, as it can after [the player was away](#the-crib-and-travel), the baby takes it up after `ResetStack(2, 5)` without a transition (`0x5c81db–0x5c8469`):
+
+- Status 1, asleep: the asleep byte is set, the energy is set to 20, and the action is 575 at a 50 percent chance and 574 otherwise.
+- Status 2 or 3: the asleep byte is cleared, status 3 sets the wish to get out, the energy is set to 75, and the action is 628 for status 3 and 577 for status 2.
+
+In the Nursery the state ties the baby to the crib sprite as state 14 does (`0x5c85b5–0x5c8770`). It then pops the queue and runs `HandleSleepCues` with the ledge's turn (`0x5c8770–0x5c87c5`).
+
+**At a completed action** (`0x5c87c5–0x5c8ab5`):
+
+1. While the baby is not sleepy, and while it is asleep, the sleepy test runs: a baby is sleepy below energy 25, or below 50 at a chance of (100 − energy) / 4 percent, truncated (`0x5c8820–0x5c886a`).
+2. A baby asleep or sleepy has status 1. `HandleSleepScripts(sleepy)` gives its next action, and when it returns false the action is 577. The update count and the wish to get out start again.
+3. An awake baby that does not want out has status 2 and action 577. It comes to want out when its update count passes 14 times its wait, or when its last cry was less than 30 seconds ago. `GetSecondsSinceFrame` divides the shell's updates since the cry, kept at `0x51b0`, by 14 (VA `0x5d69f0`, `0x5c8912–0x5c89b1`).
+4. A baby that wants out has status 3 (`0x5c89b1–0x5c8ab5`). Action 577 becomes 628, the crying action, at a 75 percent chance, and the state keeps the shell's update count at `0x51b0` as the time of the cry. Action 628 goes back to 577 at a 20 percent chance.
+5. An awake baby then makes an emotion token for the planner, at once for the crying action and otherwise at a 75 percent chance, after `rand2(1, 30)` or `rand2(1, 100)` (from `0x5c8ab5`). What the planner does with it was not traced.
+
+The state pushes the action and pops it in the same update (`0x5c8da7–0x5c8ddf`).
+
+**Where the baby lies** (`0x5c8ddf–0x5c90e1`). After each pop an awake baby, or one whose status just changed, is moved so that ball 70 lies on the ledge's sit point. An asleep baby is left where its frames put it. On an update whose shell count at `0x67c` is a multiple of 14, an asleep baby whose ball 70 lies more than 10 pixels from the sit point, the length rounded half away from zero, glides back there in 25 updates.
+
+**The actions.** The state and `HandleSleepScripts` push these metascripts, each by its first script:
+
+| Metascript | Plays |
+| --- | --- |
+| 577 | 578, a look, then action 2 `rand2(3, 8)` times. Its five other scripts play action 46, 64 or 390 before the sits. |
+| 628 | 630, which plays layered vocal action 112 or 113, then action 2 `rand2(2, 4)` times. It has four other scripts. |
+| 566 | action 2 `rand2(2, 4)` and `rand2(1, 2)` times, then at a 50 percent chance 12, a look, the yawn 493 and action 2 `rand2(1, 2)` times |
+| 572 | action 2 `rand2(1, 2)` times, 12, the yawn 493, action 2 `rand2(1, 2)` times and `rand2(2, 4)` times |
+| 574 | the sleep on the back, 476, `rand2(2, 5)` times, then at a 20 percent chance the stir 492 |
+| 575 | the sleep on the tummy, 485, `rand2(2, 5)` times, then at a 20 percent chance the stir 486 |
+| 576 | 489 `rand2(2, 5)` times, then at a 20 percent chance 490 |
+| 573 | the stretch 356 `rand2(1, 2)` times, the crawl 483 and the stretch `rand2(1, 2)` times |
+
+Action 2 sits in state 24 and the yawn plays in state 3. Action 568 lies down on the back from state 3 to 23, and 570 on the tummy from 3 to 27. The back's sleep and stir play in state 49 and the tummy's in state 50. Action 569 wakes from 23 to 4, 571 from 27 to 3, and the stretch and the crawl play in state 27. The transitions the table keeps between these states are 286 and 287 between 3 and 24, 475 and 477 between 23 and 49, 484 and 487 between 27 and 50, and 6 from 4 to 3. Actions 568 and 570 play slots 2445–2448 or 2449–2451 at a 50 percent chance, as the held baby's scuffle does, and 571 plays layered action 109 or 110 at a 50 percent chance. The sleeps 476 and 485 carry cue 9 after their first frame.
+
+## Falling asleep and waking
+
+`BabySprite::HandleSleepScripts(sleepy)` (VA `0x53e9c8`) runs at a completed action of states 26 and 43. It first reads the energy, brain value 0.
+
+- Asleep, the baby gains two points of energy, up to 100 (`0x53ea16–0x53ea93`).
+- Awake, it moves on along the sleep (`0x53eaaa–0x53ebe6`). Action 566 goes on to lie on the back, 568, at a 66 percent chance, and on the tummy, 570, otherwise. 568 goes on to the back's sleep, 574, and 570 to the tummy's, 575, and either sets the asleep byte. A wake, 569 or 571, goes on to 572. After 572 the routine returns false. Any other action becomes 566 for a sleepy baby and stays as it is otherwise.
+- Asleep, a baby whose energy before the gain is above 95, or above 85 at a 10 percent chance, wakes (`0x53ebe6–0x53ec53`). On the tummy, after 575, it pushes 573 and goes on to 571, and on the back to 569. The asleep byte is cleared.
+- Some steps also make an emotion token for the planner (from `0x53ec77`), which was not traced.
+
+`HandleSleepCues` (VA `0x53e64d`) runs after each pop of states 26 and 43. Cue 0 sets the head's turn during the lie-downs and the wakes. Cue 9 (`0x53e8fc`) asks for a vocalization through `RequestBabyVocalization`, whose recording was not traced.
+
+In the crib a baby therefore falls asleep at the first completed action at which it is sleepy. It sits on with 566, lies down with 568 or 570 and sleeps with 574 or 575, and each completed sleep action adds two to its energy until it wakes. The next completed action after a wake finds it no longer sleepy, so state 26 gives it action 577, and 572 does not play in the crib. Without the drift, a baby that falls asleep at energy 20 wakes at its 39th completed sleep action, or from the 34th at the 10 percent chance. Each is 2 to 5 sleeps of 21 or 22 frames. Meanwhile the drift of [care fields in the save](feeding.md#care-fields-in-the-save) lowers the energy by one point about every 30.6 seconds.
+
+Energy is the only care field these routines read. None of them reads fullness, the diaper, the Nursery's windows, the mobile, music or the time of day. As far as this trace goes, nothing but the energy, the hand and the cursor's crib list ends a baby's sleep in its crib.
+
+## What sleep changes
+
+Sleep changes one care field, the energy, brain value 0 of the save ([care fields in the save](feeding.md#care-fields-in-the-save)):
+
+| When | Energy |
+| --- | --- |
+| A completed action asleep, in the crib or on the floor | 2 more, up to 100 (`HandleSleepScripts`, `0x53ea16–0x53ea93`) |
+| A completed held action of a baby sleeping in the hand | 1 more, up to 100 (`BabyStateHeld`, `0x53baf9–0x53bb98`) |
+| The crib list's asleep status taken up on the player's return | set to 20 (`0x5c8332`) |
+| The crib list's awake or crying status taken up on the player's return | set to 75 (`0x5c841c`) |
+
+`XBrain::SetVal` keeps the value from 0 to 100. Waking changes nothing, and these routines change no other care field.
+
+## Lifting the baby out
+
+A press on a baby in its crib or asleep on the floor starts state 24, `BabyStateHeld`, as any pickup does ([pickup and landing](poses-and-saves.md#pickup-and-landing)). Its entry frees the ledge the baby lay on (VA `0x53a0e5`). The pickup is the action `GetNearestActionForCorePose(1)` gives the script state the baby is in (VA `0x5942ad`, dispatch at `0x5942bc–0x5942ed`, cases at `0x5944d2`): action 290 in states 23, 26, 48, 49, 51 and 61, action 429 in states 27, 41, 50 and 58, action 18 in states 4, 5 and others, action 442 in the high chair's states 42 to 46, and action 17 in states 3, 6, 24 and 62.
+
+**The held sleep level.** The entry sets the level at `0x4730` to 100 for a baby lifted asleep from state 43 or 26, which sleeps on in the hand, and to 0 for any other, and the shake count at `0x7628` to 0 (`0x53a328–0x53a388`, `0x53a3f8`).
+
+**Each update** the shake count runs down to 0 (`0x53a711–0x53a7cc`). At 0, for a baby that does not cry (its crying stage at `0x5490` is −1) and whose brain value 3 is below 20 (`GetBabyBiorhythm2(3)`), the test runs at once below level 50 and at a 10 percent chance otherwise. A hand that moved more than 100 pixels since the last update, the length rounded, then wakes a baby at level 100, asks for vocalization 18 or 19, and starts the count at 35 (`0x53a894–0x53a960`).
+
+**At a completed action** the state pushes the next held action (`0x53b840–0x53b951`):
+
+- Moving, action 598 in state 6 while the shake count runs. Otherwise, for a baby at level 100, action 669 from state 6 and 640 from state 62, and action 67 for any other. These three rock the baby, and a moving baby also gets `IncrementSoothed` at a 75 percent chance.
+- Still, action 638 at level 100 and 19 otherwise.
+
+An action that starts in the other of states 6 and 62 plays behind the transition 637 or 639. The state then changes the level (`0x53b951–0x53bc96`). The tiredness is 100 less the energy, and at least 20 while the hand rocks the baby. A baby below energy 25 is at level 70 at least. Below level 100 a baby that does not cry rises by 10 at a chance of half the tiredness in percent, and at 100 it sleeps (`DoHeldAsleepPose`). At level 100 the baby gains one point of energy, up to 100, then asks for a vocalization at a 30 percent chance and otherwise wakes at a 10 percent chance. A tired baby held in the hand therefore falls asleep within a few completed actions, and rocking keeps a chance of at least 10 percent for a rested one.
+
+**Letting go.** The release tests the high chair and then the crib's ledges, whatever the level, as under [putting the baby to bed](#putting-the-baby-to-bed). Otherwise `BabyStateDropped` (VA `0x53bda0`) takes the baby:
+
+- High above the floor, a baby at level 100 falls with action 638 and any other with 19 (`0x53bf38–0x53bf90`), and the fall lands with action 20 (`0x53c9ca–0x53ca07`).
+- Near the floor, a baby at level 100 plays action 641, from state 62 to 50, and gets goal 32, `BabyGoalSleep`, at priority 99 with 1 as the token's value (`0x53c256–0x53c2fc`). Any other lands with action 20.
+- When the landing ends, a baby at level 100 resumes the planner through `ResumeAfterHeld`, and any other enters state 19 (`0x53cb4d–0x53cb75`).
+
+## Sleeping on the floor
+
+Goal 32 starts plan 35 with the token's value (VA `0x54d752`), which `BabyPlanSleep::Execute` makes the sleepy byte before it calls `Sleep0` (VA `0x575fcf–0x575ff2`). `Sleep0` keeps the rest of the current action with `ResetStack(0, 5)` and enters state 43, `BabyStateSleep` (VA `0x52d0c6`). Its entry (VA `0x5649c3`) gives a sleepy baby action 575 and pushes the tummy's sleep, 485 (`0x564a0f–0x564a4f`), and gives any other action 2. The asleep byte takes the sleepy byte (`0x564bd8–0x564c26`). Each update pops and runs `HandleSleepCues`, and at a completed action `HandleSleepScripts(true)` gives the next action, which the state pushes and pops (`0x564d11–0x564da6`). Its false ends the plan step with status 3. A baby put down asleep on the floor therefore sleeps there on its tummy and, once rested, stretches, crawls, gets up with 571, sits up with a yawn in 572 and goes back to the planner.
+
+## The crib and travel
+
+A baby in its crib stays behind when the player leaves the Nursery, because `BabyStateInCrib` gave it the permission that `Area::RealExitArea` and `Area::MoveChrz` test ([leaving a room](travel.md#leaving-a-room)). While the area is not the Nursery, `CursorSprite::RunUpdate` (VA `0x5dccea`) looks at the crib list each update (`0x5dcd0e–0x5dcd5a`):
+
+- It looks at an entry more than 20 updates after its last look, at a 5 percent chance, and keeps the update as the look's (`0x5dcf39–0x5dcff7`).
+- Asleep, status 1: at a second 5 percent chance, once more than `rand2(10, 20)` minutes have passed since the status was set, the baby is crying, status 3, at a 75 percent chance, and awake otherwise (`0x5dd043–0x5dd14b`). The minutes are `difftime`'s seconds divided by 60.0.
+- Awake, status 2: in the same way after more than `rand2(5, 10)` minutes, crying at a 50 percent chance and asleep otherwise (`0x5dd19e–0x5dd2ad`).
+- Crying: asleep at a 1 percent chance (`0x5dd300–0x5dd367`).
+- A change puts the next look 50 updates later.
+- When the cursor's byte `0xa21` is set and the room holds a sprite of a kind this trace did not identify, each look also plays a slot of the cursor's sound list: 32 plus `(rand() >> 2) % 12` asleep, 18 plus `% 14` awake and 44 plus `% 37` crying.
+
+Back in the Nursery, the next update of state 26 takes up the list's status, as described under [in the crib](#in-the-crib).
+
+## The prepared pages
+
+The playable [Nursery page](README.md#put-the-baby-to-bed) and the Nursery of the [house page](travel.md#the-prepared-house-page) play the crib and sleep. A standalone Kitchen page and the single room pages do not hold their frames.
+
+**Preparing.** The [preparer](../../tools/babyz/entry_animation.py) adds these groups to the baby's held frames when every one of them plays to its end and the landing does (`CRIB_GROUPS`). Each group's first frame carries its states, and every frame carries the lift its end state takes, `crib-lift-back-`, `crib-lift-tummy-` or `crib-lift-sit-`, or the landing's pickup otherwise.
+
+| Group | Action | Group | Action |
+| --- | --- | --- | --- |
+| `crib-sit-` | 2, first script | `crib-lie-tummy-` | 570 |
+| `crib-3-24-`, `crib-24-3-` | 286, 287 | `crib-27-50-`, `crib-50-27-` | 484, 487 |
+| `crib-yawn-` | 493 | `crib-sleep-tummy-`, `crib-stir-tummy-` | 485, 486 |
+| `crib-lie-back-` | 568 | `crib-stretch-tummy-`, `crib-crawl-tummy-` | 356, 483 first script |
+| `crib-23-49-`, `crib-49-23-` | 475, 477 | `crib-wake-tummy-` | 571 |
+| `crib-sleep-back-`, `crib-stir-back-` | 476, 492 | `crib-lift-back-`, `crib-lift-tummy-`, `crib-lift-sit-` | 290, 429, 18 |
+| `crib-wake-back-` | 569 | `held-6-62-`, `held-62-6-` | 637, 639 |
+| `crib-4-3-` | 6 | `held-asleep-still-`, `held-asleep-moving-`, `held-asleep-rise-` | 638, 640, 669 |
+| `drop-asleep-` | 641 | `held-shaken-` | 598 |
+
+The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 571's chance between two layered actions. The [pose view](../../tools/babyz/pose_preview.py) gives the landing's first frame states 6 and 3. The [crib parts](../../tools/babyz/nursery_crib.py) give the scene its three ledges as `data-crib-ledges`, the crib's sound list, and the energy line below the room, `#baby-energy`, which shows the energy and keeps brain value 3. The two values come from the save the page was prepared with, or are 50, the value `XBrain::XBrain` gives a brain value (VA `0x492f1b`). The [Nursery's preparer](../../tools/babyz/nursery_browser.py) marks the crib's front with `data-crib-front`. The house page takes the Kitchen's pose view, which the [Kitchen's preparer](../../tools/babyz/kitchen_browser.py) prepares with the crib's frames for it (`crib=True`).
+
+**Playing.** [Entry playback](../../web/babyz/entry-playback.mjs) follows the rules above with the page's random draws:
+
+- A release whose ball 70 lies inside a ledge starts action 20 and the 25-update glide, moves the baby's layer before the crib's front, dispatches `babyz-crib-sound` with the slot five updates before the glide's end, and enters the crib in the update that finds the action finished, dispatching `babyz-resume-after-held` with `detail.goal` `inCrib`. The baby's layer goes back to its place when the hand lifts the baby out.
+- In the crib the page keeps the status, the counts and the wish to get out, and runs the sleepy test, `HandleSleepScripts`, the crying and the placement. A metascript is pushed as its first script, each action behind the transitions that the table's search finds from the end state of the action before it (`transitionPath`, as `BuildTransition` searches, [the script queue](autonomous-play.md#the-script-queue)).
+- Every change of the energy sets `#baby-energy` and dispatches `babyz-care-fields` with `energy`, which [the storage](storage.md#saving-what-a-meal-changes) keeps in the save, and a reload starts the line from the kept save.
+- The hand plays the held sleep level, the rocking, the shake count, the held actions with their transitions and the energy gained in the hand wherever the pose view holds the frames of a baby held asleep, on the house page in every room. A release asleep near the floor plays action 641 and the floor sleep of state 43, which ends with a goal drawn as after a landing.
+- On the house page a baby in its crib cancels the `babyz-baby-leave` announcement of the [travel module](../../web/babyz/house-travel.mjs), which then neither hides nor moves it and keeps it in the Nursery. While the player is elsewhere the Nursery's baby only ages the crib list each update, and the travel module dispatches `babyz-baby-return` when the player comes back to the Nursery, whose next update takes up the list's status.
+
+### What the pages leave out
+
+- The head's turns of cue 0 and of the ledges, the eyes, every vocalization (cue 9, the shake's and the held baby's, the cry of action 630), the emotion tokens, `IncrementSoothed`, and the cursor's sounds of a baby left in its crib. Only the frames and the scripts' own sound slots play.
+- The other scripts of 577, 628 and 483, and how `PushScript` chooses among them.
+- The sleep goal's own search, `BabyGoalSleep::Filter` (VA `0x54cdad`): the page adds goal 32 only where `BabyStateDropped` adds it.
+- The drift of the brain values and the load rules of [care fields in the save](feeding.md#care-fields-in-the-save).
+- The page's baby never cries outside action 628, so the shake test and the rise see crying stage −1, and its last cry counts only from the crib's entry, where the original keeps `0x51b0` from any state.
+- The page counts the shell's updates, which the test by 14, the time of a cry and the cursor's looks read, from the drop into the crib, where the original counts them from the start of the game.
+- State 14's first update moves the baby by the hand's last movement, which the page does not do.
+- A reload does not keep the crib: the baby starts awake in the room the player is in, as at a start of the game.
+- One baby, so a ledge is never taken by another, and the list at offset `0x784`.
+
+## Checks
+
+- [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs) checks the sleepy test, the transition search, the falls of a baby held asleep and the cursor's ageing of the crib list with authored draws. On a document model of the Nursery with authored frames it drives the drop into the crib with its glide, its sound and the baby's layer, the entry's draws, a tired baby's lie-down, sleep, energy gains and wake, a baby lifted asleep with its held actions and energy and its floor sleep, the wake from the floor and the return to the planner, falling asleep in the hand still and rocked, the shake, and the stay behind with the status taken up on the return. It checks the cancelled leave and the return on the house page's travel model and on the pose view's binding, and the energy line a reload restores. Run it with `node --test tests/babyz/nursery-crib.test.mjs`.
+- [`test_nursery_crib.py`](../../tests/babyz/test_nursery_crib.py) builds the crib's and sleep's groups from an authored script source, with cue 9 and a layered chance, and checks the lifts, the scene's ledges, the energy line and the energy a copied save takes on the command line. Run it with `python -m unittest tests.babyz.test_nursery_crib`.
+- With `BABYZ_GAME_DIR` set, [`test_installed_crib.py`](../../tests/babyz/test_installed_crib.py) pins the fingerprints, the exports and vtable slots, and the bytes of every range cited on this page, the calls and the literals. It reads the Nursery module's ledges and crib sprite, decodes the pickups by script state, the groups' frames and the metascripts, checks the crib's recordings and builds the Nursery page from the installation. Run it with `python -m unittest tests.babyz.test_installed_crib`.
+- No browser check opens the crib, and nothing on this page was compared with the running original game.
+
+## Not established
+
+- What byte `0x760d` was meant to choose, see [A sleeping baby never takes its third sleep pose](bugs/original/a-sleeping-baby-never-takes-its-third-sleep-pose.md).
+- `BabyGoalSleep::Filter`, which tests the baby's draw rectangle against the shell, the shell's field `0x30`, a sprite's adjective 23 and the personality before it lets a baby go to sleep by itself.
+- What the list at the Nursery's offset `0x784` holds the two rectangles for.
+- The recordings of the sleep's and the hand's vocalizations, the kind of sprite and the cursor's byte `0xa21` behind the sounds of a baby left in its crib, and what the emotion tokens make the planner do.
+- How `PushScript` chooses a script of an action that has several.
+
+## Bugs
+
+### Original
+
+| Bug | Summary |
+| --- | --- |
+| [A sleeping baby never takes its third sleep pose](bugs/original/a-sleeping-baby-never-takes-its-third-sleep-pose.md) | Both draws that choose the sleep of action 576 test a percentage below 0, so a baby never sleeps in that pose. |

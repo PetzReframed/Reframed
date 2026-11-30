@@ -10,7 +10,7 @@ window and +28 says it is open.
 With the dialog open the check visits every scene of the loaded catalog and the
 Adoption Center, queueing each through SetArea (4ceb10) as every Go To row
 does, then goes to the Nursery and posts the Go To menu's first travel row
-(WM_COMMAND 0x2cec+2 -> 4046b0 -> SetAreaByMenuText 409900) as the menu does.
+(WM_COMMAND 0x2cec+3 with the installed catalog -> 4046b0 -> SetAreaByMenuText 409900) as the menu does.
 Area::RealGoToArea (4aefd0) asks IsWindow of DlgGlobals +24 on every entry and
 shows the dialog again only after a TransitionArea (4b1660) hid it (+30); no
 installed scene has one, so the dialog must stay open and unchanged in every
@@ -92,15 +92,16 @@ def run(browser, origin, runtime, start=None, destination=None, with_pet=False):
         worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         out = {'runtime': 'worker' if worker else 'main', 'startArea': native(page, AREA), 'moves': []}
         catalog = native(page, CATALOG)
-        travel_rows = expected_goto_groups(catalog['scenes'], catalog['height'])[1]
-        first = next(name for name, command in sorted(travel_rows, key=lambda row: int(row[1])) if int(command) == 0x2cec + 2)
+        travel_rows = expected_goto_groups(catalog['scenes'], catalog['height'])[2]
+        # The menu's first travel row has the lowest travel command (0x2cec plus the place it was inserted at).
+        first, first_command = min(((name, int(command)) for name, command in travel_rows if int(command) >= 0x2cec), key=lambda row: row[1])
         out['firstTravelRow'] = first
 
         def go(name):
             """Queue the scene and wait until it is current and has run 20 ticks."""
             target = first if name == FIRST_TRAVEL_ROW else name
             if native(page, AREA) == target: return
-            if name == FIRST_TRAVEL_ROW: native(page, COMMAND, 0x2cec + 2)
+            if name == FIRST_TRAVEL_ROW: native(page, COMMAND, first_command)
             else: assert native(page, SET_AREA, name), {'noScene': name}
             until = time.monotonic() + 120
             while native(page, AREA) != target:

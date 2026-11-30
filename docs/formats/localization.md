@@ -102,6 +102,9 @@ recognized concept captions, pet-name labels and heard/no-command formatting.
 Recognition vocabulary and aliases, backend errors and practice messages
 remain literal. The shared caption-close accessibility label uses
 `dialog.closeWindow` in Sound, Debug, Cheat, Hosts, Voice and About Host panels.
+The "(Reframed)" mark of a line only the port has is `dialog.reframed` (Behavior Options, drawn by
+`classicReframedMark`), and the description of Behavior Options' Enable all and Disable all names it through
+`{mark}` (`behavior.enableAll.about`, `behavior.disableAll.about`).
 The dialog helper retains its English default; Cheat captions use the same
 service-catalog precedence as their title and contents.
 
@@ -596,7 +599,11 @@ Tools > Breed already answers a refusal and a stop as codes
 ([browser-breed-tool.js](../../web/petz/browser-breed-tool.js),
 [browser-breed-options.js](../../web/petz/browser-breed-options.js)): `{refused: {code, args}}`, `{busy}` and the
 result's `stopped`. The window says them as `breed.error.*`, `breed.busy` and `breed.stopped.*`, with a pet's name as a
-value ([browser-breed-panel.js](../../web/petz/browser-breed-panel.js)). The tool's English sentences are those the
+value ([browser-breed-panel.js](../../web/petz/browser-breed-panel.js)). The refusal `needs` carries the Behavior
+Options rules not yet in effect as rule names and tab kinds; the window says them by their own labels
+(`behavior.affinity.rule.*`, `behavior.tab.*`) in one of `breed.error.needs`, `breed.error.needsTab` and
+`breed.error.needsBoth`. The snapshot's `blocked` carries the same refusals for the pairs the window greys. The
+tool's English sentences are those the
 window never shows: a malformed request (the window sends only a complete one), "The Breed tool is disabled for this
 game." (the Tools row has the same keys) and the check that a put-away parent's stand-in has left, which only a fault
 of the port could fail.

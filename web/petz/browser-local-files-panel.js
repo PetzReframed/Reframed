@@ -65,9 +65,9 @@
 // Below the usage line, the storage summary says what this browser keeps of the site (createBrowserStorageSummary,
 // browser-saved-data.js):
 // what the game measured of the player's files, the browser's own estimate for the whole site, and whether the
-// browser keeps the site's data, with a button that asks it again; where storage is unavailable, private or nearly
-// full, one sentence says to keep a copy with File > Backup.... The desktop games keep their files on disk and have
-// no summary.
+// browser keeps the site's data, with a button that asks it again; where storage is unavailable, private, out of room
+// (the browser refused a write) or nearly full, one sentence says to keep a copy with File > Backup.... The desktop
+// games keep their files on disk and have no summary.
 // File names are untrusted text: they are only ever set as text. Nothing is sent anywhere.
 // Drawn as the other port panels (browser-classic-dialog-style.js); the phone layout reflows it through
 // data-browser-options (browser-mobile-layout.js).
@@ -384,11 +384,13 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    decorate:(row,entry)=>{if(entry.breed)row.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';},
    downloads:folder=>folder!==VOICE,renames:folder=>!petsFolder(folder)&&folder!==VOICE,deletes:folder=>!petsFolder(folder)||petDeletion()};
  };
- // A store that cannot be opened is said by the window; the storage summary adds its sentence.
+ // A store that cannot be opened is said by the window; the storage summary adds its sentence. So is a write the browser
+ // refused for want of room (browser-quota): every refusal the window shows passes through refusal.
  const opened=async()=>{try{return await openStore();}catch(reason){storageSummary?.unavailable();throw reason;}};
+ const refusal=(reason,t)=>{if(reason?.code==='browser-quota')storageSummary?.quota();return browserLocalFileRefusal(reason,t);};
  return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore:opened,download,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'localFiles.intro',
   topTool:panelDocument=>createBrowserExportTargetSelect(panelDocument,{t,storage,onChange:greyed}).element,
   tool:panelDocument=>{const made=createBrowserExportForceCheck(panelDocument,{t});ignore.box=made.box;greyed();return made.element;},
   summary:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?null:panelDocument=>(storageSummary=createBrowserStorageSummary(panelDocument,{view:panelDocument.defaultView,storage,capabilities,i18n,size:n=>localFilesSize(t,n)})).element,
-  restart,running,place:reopenedPlace,refusal:browserLocalFileRefusal,session,i18n,onError});
+  restart,running,place:reopenedPlace,refusal,session,i18n,onError});
 }

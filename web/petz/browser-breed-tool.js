@@ -22,9 +22,11 @@ import {createNativePetSaveDeserialization} from './native-pet-save-deserializat
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from './native-pet-save-input.js';
 import {constructNativePetzInfo} from './native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from './native-petz-info-destruction.js';
+import {createNativePetIdentityInfo} from './native-pet-identity-info.js';
 import {nativePigsBunniesOn} from './native-pigs-bunnies.js';
+import {nativeAffinityLitterNeeds,nativeAffinityMixedLooksOn,nativeAffinityPartMixingOn} from './native-affinity-rules.js';
 import {renewNativeSiblingGuid} from './browser-cheat-pets.js';
-import {BROWSER_BREED_LIMITS,browserBreedLitters,browserBreedSexes,browserBreedMother} from './browser-breed-options.js';
+import {BROWSER_BREED_LIMITS,BROWSER_BREED_KINDS,browserBreedLitters,browserBreedSexes,browserBreedMother} from './browser-breed-options.js';
 
 // Tools > Breed (port addition): kids of two of the player's pets, made at once. Every kid is made by the game's
 // own routines, in the order a natural litter takes over two days and a growing up:
@@ -40,11 +42,15 @@ import {BROWSER_BREED_LIMITS,browserBreedLitters,browserBreedSexes,browserBreedM
 //    waits in Pick A Pet. "Out in the room" then takes kids out as the Case's pet list does (WM_COMMAND through
 //    4ce4b0, 415900, Case +2dc), while the Case has an empty slot.
 // What the tool itself writes, which the original never does in this order:
-// - the mother (mate's option): any two pets of one kind, whatever their sex, age or spaying;
+// - the mother (mate's option), whatever the pets' age or spaying: of a female and a male of one kind; of two of one
+//   sex only while that sex's litter rule of Behavior Options > Affinity Goals is in effect for their kind; of two
+//   kinds only while their pair's litter rule is (both chains for two of one sex), the kids then of the mother's kind,
+//   made by Mate as a litter of two kinds in play is (pairing below, native-affinity-rules.js);
 // - age: the age trait through its setter (Trait +10) with the geometry reload, as Cheat Options' Set age; without
 //   a chosen age 12, the Juvenile age at which the game makes a child independent (GetJuvenileAge 4db210) and
 //   which Adopt Now gives: the original has no pet of its own younger than that;
 // - sex: +5bbb0, mirrored in the ancestry record +31 as 4d1590 does for every restored child;
+// - the name: one of the kids' list in place of the factory's (rename below);
 // - a later sibling's own GUID (renewNativeSiblingGuid), which the next launch would give;
 // - the family tree (trim): parents' records above the kept generations are destroyed and every kept record's
 //   generation count +2c is set again by the rule of AdoptMother / AdoptFather (4ef0b0, 4ef140); "none" also moves
@@ -52,7 +58,8 @@ import {BROWSER_BREED_LIMITS,browserBreedLitters,browserBreedSexes,browserBreedM
 // Left out on purpose: the delivery 4d1390 (it changes the mother's needs, ties her to the newborn and posts the
 // birth notice) and the rest of 4d1590 (the mother leaves, the Growing Up notice). The mother's pending litter is
 // retired as after a delivery (4d12a3) and her litter count, conception time and LnZ seed are put back, so she is
-// as she was. The tool draws no numbers of its own: every draw is the game's, from its shared random stream.
+// as she was. The tool draws none of the game's numbers: every draw of a litter is the game's, from its shared random
+// stream, and the kids' names are drawn by the window's randomness, as the adoption dice is.
 //
 // A parent that is put away. Mate, DoLnzMate and the child factory run on pet sprites (the breed's virtual
 // functions, the mother's ball data, the sprite's type and breed), so a put-away parent takes part through a
@@ -75,9 +82,9 @@ import {BROWSER_BREED_LIMITS,browserBreedLitters,browserBreedSexes,browserBreedM
 // 4e37b0 makes; the Petz II sex question (dialog 167: a pet that still needs it is not offered); and the entrance
 // through the Door, which is played by updates the stand-in never gets. A put-away pet that is pregnant or keeps
 // a newborn litter in its file is not offered either: the screen saver's load leaves those in the Case too.
-// Random numbers: the tool still draws none, but Init draws its own for each stand-in, as for any pet that comes
-// out (one in InitInternals, the needs of LoadBiorhythms for a pet away for more than half an hour, the Door
-// choice of State 14), so the game's stream moves on as if those pets had been taken out.
+// Random numbers: the tool still draws none of the game's, but Init draws its own for each stand-in, as for any pet
+// that comes out (one in InitInternals, the needs of LoadBiorhythms for a pet away for more than half an hour, the
+// Door choice of State 14), so the game's stream moves on as if those pets had been taken out.
 const nil=x=>x===null||x===0||x===undefined;
 const latin=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...(end<0?bytes:bytes.subarray(0,end)));};
 const refuse=(code,args={})=>{throw Object.assign(Error('Breed: '+code),{breedCode:code,breedArgs:args});};
@@ -94,8 +101,9 @@ export function trimNativeAncestry(world,p,keep){
   createNativePetzInfoOwnedDestruction(null,world).destroyAncestry(parent);world.freeNativePetConstruction(parent);r[key]=null;}
  r.field2c=most+1;return most+1;
 }
-// live(): the pets out ({actor, info, row}, browser-cheat-pets.js); drive: the game's pet storage.
-export function createBrowserBreedTool(world,{live,drive=null}){
+// live(): the pets out ({actor, info, row}, browser-cheat-pets.js); drive: the game's pet storage; kidNames: the
+// kids' names (browser-pet-names.js createBrowserKidNames), or null for the factory's.
+export function createBrowserBreedTool(world,{live,drive=null,kidNames=null}){
  const traits=createNativePetBiorhythmUpdate(world),mating=createNativePetMating(world),links=createNativeReferenceLink(world),heapOf=x=>nativeRuntimeMemoryFor(x);
  const count=()=>world.global66aa04|0,descriptor=i=>nativeLoadInfoRows(world.global66aa00)[i],infoAt=i=>heapOf(world.global66aa10).readPointer(world.global66aa10,i*16+12);
  const indexOf=id=>{for(let i=0;i<count();i++)if((descriptor(i).field0&65535)===id)return i;return -1;};
@@ -123,7 +131,24 @@ export function createBrowserBreedTool(world,{live,drive=null}){
   return{most,free:adopting?0:empty.length,slot:adopting?undefined:empty[0]};
  }
  const brief=row=>({id:row.id,name:row.name,species:row.species,female:row.female,age:row.age,pregnant:row.pregnant,raisingLitter:row.raisingLitter,away:row.away===true});
- const snapshot=()=>({pets:[...live(),...stored()].map(x=>brief(x.row)),room:(({most,free})=>({most,free}))(room())});
+ // Whether two pets may be parents together under the Behavior Options rules in effect now (world.nativeAffinityRules,
+ // which the settings' subscriber keeps current, the rules Mate asks): null, or the refusal as the window words it.
+ // never: no rule lets them have kids together (a pet of no kind that breeds here: a pig or a bunny while its animal is
+ // off); needs: the rules still to tick (nativeAffinityLitterNeeds; every two kinds have a litter rule).
+ function pairing(a,b){
+  const kindA=BROWSER_BREED_KINDS[a.species],kindB=BROWSER_BREED_KINDS[b.species];
+  const needs=kindA&&kindB?nativeAffinityLitterNeeds(world.nativeAffinityRules??null,kindA,a.female,kindB,b.female):'never';
+  return needs===null?null:needs==='never'?{code:'never',args:{first:a.name,second:b.name}}:{code:'needs',args:needs};
+ }
+ // blocked: for each pet, the pets it may not be paired with and why, so the window greys them and says which box to
+ // tick; the tool asks again when it breeds. mixedLooks: whether kids of two kinds take after both parents in their
+ // looks (Affinity Goals' rule mixedLooks in effect), for the window's mother line; partMixing: whether a dog's and a
+ // pig's kids also take parts from both (with it, the Dogz with Pigz litter rule in effect).
+ function snapshot(){
+  const rows=[...live(),...stored()].map(x=>x.row),blocked={},rules=world.nativeAffinityRules??null;
+  for(const a of rows)for(const b of rows){if(a===b)continue;const why=pairing(a,b);if(why)(blocked[a.id]??={})[b.id]=why;}
+  return{pets:rows.map(brief),blocked,room:(({most,free})=>({most,free}))(room()),mixedLooks:nativeAffinityMixedLooksOn(rules),partMixing:nativeAffinityPartMixingOn(rules)};
+ }
  // The stand-in of a put-away parent (header): {actor, info, row} as a pet out, and what release puts back.
  function standIn({index,info:real,row}){
   const registry=world.getNativePetRegistry(),reference=()=>registry.infoRows()[index],framed=createNativePetSaveFraming(world).frame(descriptor(index),real);
@@ -163,6 +188,17 @@ export function createBrowserBreedTool(world,{live,drive=null}){
  // 4c7450 copies that text, so a child cannot be made without it. The tool's Mate does not save the mother, so
  // that one writer runs here for each unborn child, into an output that is thrown away.
  const writeUnborn=unborn=>{const output=createNativePetSaveOutput();if(world.writeNativeLnzSaveAggregate===undefined)createNativeLnzSaveWriting(world).writeAggregate(unborn,output);else world.writeNativeLnzSaveAggregate(unborn,output);};
+ // A kid's name (port addition), in place of the factory's: a name of the kids' list that none of the player's pets
+ // has, by their names in the roster (66aa00, LoadInfo +2) as the adoption dice reads them, and that no other kid of
+ // this press got (others). It is drawn by the window's randomness, never the game's stream, and written where the
+ // birth notice's naming (DoBirthDialog 4129f0) writes the name its dialog gives a newborn: the ancestry record and
+ // the roster row, which the kid's file, its Petz Profile and its name tag read. Without the list, or with every name
+ // of it taken, the kid keeps the factory's name.
+ function rename(child,list,others){
+  const name=list&&kidNames.draw(list,[...Array.from({length:count()},(_,i)=>latin(descriptor(i).field2)),...others]);if(!name)return;
+  createNativePetIdentityInfo(world).setAncestryName(child.execution.field4b64.field5bbb4,name);
+  descriptor(indexOf(child.execution.field3694&65535)).field2.set(Uint8Array.from(name+'\0',c=>c.charCodeAt(0)));
+ }
  // Steps 3 and the tool's own writes, for the child the factory has just made in the mother's slot `index`.
  function settle(mother,index,child,{age,sex,tree,sibling}){
   const info=child.execution.field4b64,ancestry=info.field5bbb4;
@@ -202,18 +238,22 @@ export function createBrowserBreedTool(world,{live,drive=null}){
  // were made or kept: 'conceive', 'child', 'away', 'save'. A refusal before anything is made is thrown with its code.
  async function breed({firstId,secondId,count:wanted,age=null,sex=null,tree=null,destination='case'}){
   if(typeof drive!=='function')refuse('storage');
-  const all=[...live(),...stored()],a=all.find(x=>x.row.id===firstId),b=all.find(x=>x.row.id===secondId),kind=()=>nativePigsBunniesOn(world).pig||nativePigsBunniesOn(world).bunny?'kindAll':'kind';
+  const all=[...live(),...stored()],a=all.find(x=>x.row.id===firstId),b=all.find(x=>x.row.id===secondId),never=()=>refuse('never',{first:a.row.name,second:b.row.name});
   if(!a||!b)refuse('gone');
   if(a===b)refuse('same');
-  if(!a.row.species||a.row.species!==b.row.species)refuse(kind());
+  const blocked=pairing(a.row,b.row);if(blocked)refuse(blocked.code,blocked.args);
   for(const x of [a,b])if(x.row.away&&(x.row.pregnant||x.row.raisingLitter))refuse('awayFamily',{name:x.row.name});
   const chosen=browserBreedMother(a.row,b.row)===a.row?a:b;
   if(chosen.row.pregnant)refuse('pregnant',{name:chosen.row.name});
   if(chosen.row.raisingLitter)refuse('litter',{name:chosen.row.name});
+  // The kids' names, loaded by the first press that gets this far (null: the factory's names).
+  const list=kidNames===null?null:await kidNames.load();
   const standIns=[],made=[];let stopped=null,names;
   try{
    const [first,second]=[a,b].map(x=>{if(!x.row.away)return x;const pet=standIn(x);standIns.push(pet);return pet;});
-   if(mating.child(first.actor,first.actor.execution.field0,0x18c,1)!==mating.child(second.actor,second.actor.execution.field0,0x18c,1))refuse(kind());
+   // Pets of one kind: the species value test of the game's own mating, asked of the sprites. Two kinds share it or
+   // not (a dog and a cat do not): their pair's litter rule decided (pairing), and Mate lifts the test for it.
+   if(a.row.species===b.row.species&&mating.child(first.actor,first.actor.execution.field0,0x18c,1)!==mating.child(second.actor,second.actor.execution.field0,0x18c,1))never();
    const mother=chosen===a?first:second,father=mother===first?second:first,info=mother.info;names={mother:mother.row.name,father:father.row.name};
    const kept={count:info.field5bb8c,time:info.field5bb98,sex:info.flag5bb9c,seed:info.field4c},sexes=browserBreedSexes(wanted,sex);
    for(const size of browserBreedLitters(wanted)){
@@ -225,6 +265,7 @@ export function createBrowserBreedTool(world,{live,drive=null}){
      for(let index=0;index<size;index++){
       const child=world.createPetLifecycleChild===undefined?createNativePetChildFactory(world).create(mother.actor,index):world.createPetLifecycleChild(mother.actor,index);
       if(nil(child)){stopped='child';break;}
+      rename(child,list,[...made,...kids].map(kid=>kid.name));
       kids.push({actor:child,...settle(mother,index,child,{age:age??BROWSER_BREED_LIMITS.age[0],sex:sexes[made.length+kids.length],tree,sibling:index>0})});
      }
     }catch(error){

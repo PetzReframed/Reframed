@@ -229,7 +229,12 @@ pixels for the touch bar's row (on a touch device the row is held at the
 bottom of the screen). On a device that can show the touch
 bar, the page instead puts the bar in a column beside the game when that
 leaves the game larger: on a phone held sideways the game then uses the full
-height (516 by 374 pixels at 844 by 390, where it would be 439 by 318). The
+height (516 by 374 pixels at 844 by 390, where it would be 439 by 318).
+In the Playpen the stage follows the same space
+([the Playpen page](../../interface/page-and-windows.md#the-playpen-page)): it is that space at one game pixel per
+CSS pixel, never smaller than Petz 4's smallest Playpen window (560 by 440), and fitted the same way, with the touch
+bar where it is for a room. At 390 by 844 the stage is 560 by 798, shown at 374/560. At 844 by 390 the column beside
+it shows the stage larger, 672 by 440 shown at 374/414. The
 fitted game is scaled as a whole and raised by its unshown rows, which the
 game view clips at its top edge only, so menus, popups and dialogs can still
 reach past the fitted game; dialogs, panels and popups the layout places are

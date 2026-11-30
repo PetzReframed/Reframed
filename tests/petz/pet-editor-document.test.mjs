@@ -7,6 +7,8 @@ import {inspectPetAppearance,patchPetLnz,replacePetLnz} from '../../web/petz/pet
 import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {inspectLnzFields,changeLnzNumbers} from '../../web/petz/editor/lnz-fields.js';
 import {petEditorMarkup} from '../../web/petz/editor/pet-editor-markup.js';
+import {petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
+import {BrowserRefusal} from '../../web/shared/browser-refusal.js';
 import {BUILT_PET_REQUIRED,builtPetBytes} from './native-built-pet-fixture.js';
 import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
 // Tools > Editor: loading a pet into the editor. A pet built by role (the female cat, adopted through the port's
@@ -97,4 +99,45 @@ test('a pet whose saved needs lie outside 0 to 100: refused by the strict readin
  assert.throws(()=>replacePetLnz(bytes,[{stage:'adult',before,after:before}]),/Unsupported saved Energy value 120/,'the strict writer still refuses');
  assert.throws(()=>new PetDocument('pet',bytes),/Unsupported saved Energy value 120/,'a document opened strictly refuses it');
  assert.throws(()=>new PetDocument('breed',bytes,{inspection:{needs:'report'}}),/pet file only/);
+});
+
+// A check of the pet file is a refusal of the catalog (pet-save.js, browser-refusal.js: petFile.*): the English
+// sentence it had before as its message, numbers as values, and the editor's words in its error lines, English for an
+// entry the window's catalog leaves out. A field of the native layout has a sentence of its own, the one the reader
+// made of the field's name.
+test('a pet file\'s checks are refusals of the catalog with their English sentence, said in the editor\'s words',()=>{
+ const english=createBrowserI18n(),injected=createBrowserI18n({messages:{'petFile.headerChecksum':'Checksum {stored} is not {calculated}.'}});
+ const refused=bytes=>{try{inspectPetAppearance(bytes);}catch(error){assert.ok(error instanceof BrowserRefusal,String(error));return error;}assert.fail('not refused');};
+ const good=writtenPet([50,50,50,0,0,0,0,0,30]),changed=change=>{const copy=good.slice();change(copy,new DataView(copy.buffer));return copy;};
+ const sealed=(bytes,view)=>{let sum=0;for(let i=0;i<0x330;i++)if(i!==0x31c&&i!==0x31d)sum+=bytes[i];view.setUint16(0x31c,sum&0xffff,true);};
+ const checksum=refused(changed(copy=>{copy[0x31c]^=1;}));
+ assert.equal(checksum.key,'petFile.headerChecksum');
+ assert.equal(checksum.message,`Pet header checksum mismatch: stored ${checksum.values.stored}, calculated ${checksum.values.calculated}.`);
+ assert.equal(petEditorErrorText(checksum,english.t),checksum.message);
+ assert.equal(petEditorErrorText(checksum,injected.t),`Checksum ${checksum.values.stored} is not ${checksum.values.calculated}.`);
+ assert.equal(refused(good.subarray(0,100)).message,'Truncated pet header: need 816 bytes, received 100.');
+ assert.equal(petEditorErrorText(refused(changed((copy,view)=>{view.setInt32(0x310,5,true);sealed(copy,view);})),injected.t),'Unsupported pet species code 5; expected cat (0) or dog (1).');
+ assert.equal(refused(changed(copy=>{copy[0x330]^=1;})).message,'Pet state prefix does not begin with the expected native marker.');
+ const payload=refused(changed(copy=>{copy[3335]^=1;}));
+ assert.deepEqual([payload.key,payload.message],['petFile.payloadChecksum',`Pet payload checksum mismatch: stored ${payload.values.stored}, calculated ${payload.values.calculated}.`]);
+ assert.equal(refused(writtenPet([120,50,50,0,0,0,0,0,30])).message,'Unsupported saved Energy value 120; this inspector supports native values 0 through 100.');
+ // Each field's sentence is the one the reader made of the field's name.
+ const fields={postBrainField:'post-brain field',savedColorFields:'saved-color fields',savedColorCount:'saved-color count',savedColorArray:'saved-color array',postColorField:'post-color field',
+  appearanceMarker:'appearance marker',adultLnz:'adult LNZ',adultLnzTerminator:'adult LNZ terminator',adultLnzSentinel:'adult LNZ sentinel',juvenileLnz:'juvenile LNZ',juvenileLnzTerminator:'juvenile LNZ terminator',
+  juvenileLnzSentinel:'juvenile LNZ sentinel',appearanceBinaryFields:'appearance binary fields',appearanceRecordCount:'appearance record count',appearanceRecordId:'appearance record ID',
+  appearanceRecordStringLength:'appearance record string length',appearanceRecordString:'appearance record string',postAppearanceMarker:'post-appearance marker'};
+ for(const [code,label] of Object.entries(fields))assert.equal(english.t('petFile.truncated.'+code,{position:7}),`Truncated or invalid ${label} at byte 7.`,code);
+ for(const code of ['appearanceMarker','adultLnzSentinel','juvenileLnzSentinel','postAppearanceMarker'])assert.equal(english.t('petFile.unexpected.'+code,{position:9}),`Unexpected ${fields[code]} at byte 9.`,code);
+ for(const stage of ['adult','juvenile'])assert.equal(english.t('petFile.unterminatedLnz.'+stage),`Unterminated ${stage} LNZ before the payload boundary.`);
+ for(const [code,label] of [['saveName','Save name'],['breedName','Breed name'],['definitionPath','Definition path']])assert.equal(english.t('petFile.unterminated.'+code),`${label} is not terminated within its native header field.`);
+ // Every sentence the reader names, and every field and stage it names one by, is an entry, and every entry is named.
+ const source=readFileSync(new URL('../../web/petz/pet-save.js',import.meta.url),'utf8'),catalog=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'));
+ const layout=[...source.matchAll(/(?:take\([^;]*?, |int32\(|marker\([A-Z_]+, )"([A-Za-z]+)"/g)].map(m=>m[1]),markers=[...source.matchAll(/marker\([A-Z_]+, "([A-Za-z]+)"\)/g)].map(m=>m[1]);
+ const stages=[...source.matchAll(/definition\("([a-z]+)"\)/g)].map(m=>m[1]);
+ const named=new Set([...[...source.matchAll(/new BrowserRefusal\("([A-Za-z.]+)"/g)].map(m=>m[1]),...[...source.matchAll(/headerText\([^)]*, "([A-Za-z]+)"\)/g)].map(m=>'petFile.unterminated.'+m[1]),
+  ...[...layout,...stages.flatMap(stage=>[stage+'Lnz',stage+'LnzTerminator',stage+'LnzSentinel'])].map(code=>'petFile.truncated.'+code),
+  ...[...markers,...stages.map(stage=>stage+'LnzSentinel')].map(code=>'petFile.unexpected.'+code),...stages.map(stage=>'petFile.unterminatedLnz.'+stage)]);
+ assert.deepEqual(stages,['adult','juvenile']);assert.equal(Object.keys(fields).length,18);
+ for(const key of named)assert.equal(typeof catalog[key],'string',key);
+ assert.deepEqual(Object.keys(catalog).filter(key=>key.startsWith('petFile.')).sort(),[...named].sort());
 });

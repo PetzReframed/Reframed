@@ -175,7 +175,7 @@ def run(browser,origin,runtime,phase):
    # Options closes the mouse holes (the original's own box, Shell +3ef); both choices are saved with the profile.
    menu(page,'^Hosts Options');panel=page.locator('[data-browser-options="hosts"]');panel.wait_for(state='visible')
    page.wait_for_function("()=>{const s=document.querySelector('[data-host-room=backYard]');return s&&!s.disabled}")
-   panel.locator('[data-host-room="backYard"]').select_option('none');panel.get_by_role('button',name='OK',exact=True).click();panel.wait_for(state='detached')
+   panel.locator('[data-host-room="backYard"]').select_option('none');panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
    wait_native(page,"R=>R.owners.world.nativeHostOptions.get('backYard')==='none'")
    holes="R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"
    if not native(page,holes):

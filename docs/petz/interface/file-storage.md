@@ -985,6 +985,10 @@ room names as ASCII. The name of one of the game's own scenes (as a file or as a
 room, for example `Kitchen`) is refused: an Editor playscene cannot stand in for a
 program module. These rules apply to a file that is added or renamed in Local
 Files; the Editor's own Save keeps its original rules.
+The Playpen's name is refused as a shipped room's is, by Local Files and by the
+Editor's Save alike, in any letter case and with "Trn" after it: the Playpen is
+a room of the port that has no file
+([a playscene named Playpen](../world/playpen.md#a-playscene-named-playpen)).
 
 **Where the check runs.** In the page when a file is added in Local Files, again
 in the game before the store is written, and in Restore for every playscene of the

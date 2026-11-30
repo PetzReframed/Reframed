@@ -21,6 +21,7 @@ const CHECK=['......X','.....XX','X...XXX','XX.XXX.','XXXXX..','.XXX...','..X...
 const RADIO=['....GGGG....','..GGDDDDGG..','.GDDWWWWLLH.','.GDWWWWWWLH.','GDWWWWWWWWLH','GDWWWWWWWWLH','GDWWWWWWWWLH','GDWWWWWWWWLH','.GDWWWWWWLH.','.GLLWWWWLLH.','..HHLLLLHH..','....HHHH....'];
 const DOT=['............','............','............','............','.....XX.....','....XXXX....','....XXXX....','.....XX.....'];
 const UP=['...X...','..XXX..','.XXXXX.','XXXXXXX'],DOWN=[...UP].reverse();
+const LEFT=['...X','..XX','.XXX','XXXX','.XXX','..XX','...X'],RIGHT=LEFT.map(row=>[...row].reverse().join(''));
 // The size grip (DFCS_SCROLLSIZEGRIP): three diagonal lines, each a highlight and two shadow pixels wide.
 const GRIP=['...........H','..........HS','.........HSS','........HSS.','.......HSS.H','......HSS.HS','.....HSS.HSS','....HSS.HSS.','...HSS.HSS.H','..HSS.HSS.HS','.HSS.HSS.HSS','HSS.HSS.HSS.'];
 const mark=(rows,colour)=>pixels(rows,{X:colour});
@@ -87,6 +88,17 @@ ${W} .nd-scroll::-webkit-scrollbar-button:single-button:vertical:decrement{backg
 ${W} .nd-scroll::-webkit-scrollbar-button:single-button:vertical:increment{background-image:${image(mark(DOWN,TEXT))}}
 ${W} .nd-scroll::-webkit-scrollbar-button:single-button:active{box-shadow:inset 0 0 0 1px ${SHADOW}}
 ${W} .nd-scrollbar{background:repeating-conic-gradient(${FACE} 0 25%,${HILIGHT} 0 50%) 0 0/2px 2px}
+${W} div.nd-scrollbar:focus{outline:none}
+${W} .nd-sb-part{position:absolute;box-sizing:border-box;pointer-events:none}
+${W} .nd-sb-left,${W} .nd-sb-right,${W} .nd-sb-up,${W} .nd-sb-down,${W} .nd-sb-thumb{background:${FACE} no-repeat center;box-shadow:${WINDOW}}
+${W} .nd-sb-left{background-image:${image(mark(LEFT,TEXT))}}
+${W} .nd-sb-right{background-image:${image(mark(RIGHT,TEXT))}}
+${W} .nd-sb-up{background-image:${image(mark(UP,TEXT))}}
+${W} .nd-sb-down{background-image:${image(mark(DOWN,TEXT))}}
+${W} .nd-sb-pressed{box-shadow:inset 0 0 0 1px ${SHADOW};background-position:calc(50% + 1px) calc(50% + 1px)}
+${W} .nd-sb-page{background:repeating-conic-gradient(#2b2f37 0 25%,#000 0 50%) 0 0/2px 2px}
+${W} .nd-scrollbar:focus-visible>.nd-sb-thumb{outline:1px dotted ${TEXT};outline-offset:-3px}
+${[['left',LEFT],['right',RIGHT],['up',UP],['down',DOWN]].map(([name,rows])=>`${W} .nd-scrollbar[aria-disabled=true]>.nd-sb-${name}{background-image:${image(mark(rows,SHADOW))},${image(mark(rows,HILIGHT))};background-position:center,calc(50% + 1px) calc(50% + 1px)}`).join('\n')}
 ${W} fieldset{margin:0;padding:4px 8px 6px;min-width:0;border:1px solid;border-color:${SHADOW} ${HILIGHT} ${HILIGHT} ${SHADOW};border-radius:0;box-shadow:inset 1px 1px ${HILIGHT},inset -1px -1px ${SHADOW}}
 ${W} legend{margin-left:-2px;padding:0 1px;background:${FACE}}
 ${W} input[type=checkbox]{appearance:none;flex:none;box-sizing:border-box;width:13px;height:13px;margin:0;padding:0;border:0;border-radius:0;background:#fff;box-shadow:${SUNKEN};outline:none}
@@ -222,6 +234,11 @@ export function browserDialogInGameArea(dialog,area){
 }
 // A classic push button of a port panel: at least 75 by 23 pixels.
 export function classicPushButton(doc,text){const b=doc.createElement('button');b.type='button';b.className='nd-push';b.textContent=text;Object.assign(b.style,{height:'23px',minWidth:'75px',padding:'0 8px'});return b;}
+// The mark of a line that only this port has, beside original ones (the catalog's dialog.reframed, "(Reframed)"):
+// smaller grey text, neither a button nor focusable, no taller than the line. node(tag, text) is the panel's element
+// maker, id the mark's own id; the line's control names it in aria-describedby, so assistive technology reads it as
+// the line's description and the line keeps its name.
+export function classicReframedMark(node,text,id){const mark=node('span',text);mark.id=id;mark.dataset.reframed='true';Object.assign(mark.style,{flex:'none',color:'#808080',fontSize:'10px',lineHeight:'inherit',whiteSpace:'nowrap',marginLeft:'auto'});return mark;}
 // The tab row of a port panel (Cheat Options, Behavior Options): a role="tablist" of push buttons above one
 // role="tabpanel" each, appended to parent in that order; the arrow keys, Home and End move between the tabs.
 // node(tag, text) is the panel's element maker; name prefixes the ids and data attributes (cheat: cheat-tab-<key>,

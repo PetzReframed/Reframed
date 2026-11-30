@@ -273,6 +273,11 @@ class ServerTests(unittest.TestCase):
         for path in ("/content/pet-names/en/unknown.json", "/content/pet-names/en/../ui-en.json", "/content/pet-names/en/%2e%2e/ui-en.json"):
             with self.fetch(path) as response:
                 self.assertEqual(response.status, 404, path)
+        # Tools > Breed's list of the kids' names (web/petz/browser-pet-names.js), beside the breeds' folder.
+        with self.fetch("/content/pet-names/kids-en.json") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(len(json.load(response)), 5000)
 
     def test_health(self):
         with self.fetch("/api/health") as response:

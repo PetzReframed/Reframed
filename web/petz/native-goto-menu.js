@@ -8,6 +8,7 @@ import {createNativeAreaLookup} from './native-area-lookup.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeLoadStringA} from './native-load-string.js';
+import {NATIVE_PLAYPEN_NAME,NATIVE_PLAYPEN_COMMAND} from './native-playpen-area-tables.js';
 // WinMenu::ClearGotoMenu408c90 and complete BuildGotoMenu408db0..4098eb.
 export function createNativeGotoMenu(world){
  const fail=n=>{throw Error(`Native Goto menu requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a),nil=x=>x===null||x===0;
@@ -40,9 +41,14 @@ export function createNativeGotoMenu(world){
    const initial=shell(),available=Math.trunc(((initial.field2a8-initial.field2a0-350)|0)/30),halfHome=Math.trunc(available/2),halfTravel=available-halfHome;let home=0,travel=0,overflowHome=false,overflowTravel=false,insertHome=0,insertTravel=0;
    load(0x1c08,prefix,50);clear(menu);menu.field60=call('loadMenuA',shell().field518,122);menu.field5c=call('getSubMenu',menu.field60,0);menu.field64=call('createMenu');
    if(nil(menu.field5c)||nil(menu.field64)){const state=call('getRawMemoryErrorState');state.parameter='122';state.code=5;throw Object.assign(Error('Native Goto menu resource122 failed.'),{nativeCode:5,parameter:'122'});}
+   // Port addition: Petz 4's menu 122 row Playpen (11018) directly above Desktop (11019), which the loop below then
+   // takes as a row of the template: its label string, the Playpen's icon and owner drawing.
+   write(name,NATIVE_PLAYPEN_NAME);m.reset(0x12);m.set(16,NATIVE_PLAYPEN_COMMAND);m.ptr(36,name);m.set(40,NATIVE_PLAYPEN_NAME.length);call('insertMenuItemA',menu.field5c,0x2b0b,0,m.b);
+   // i is the row's position from 0 (ebx). The first separator gives the insert places from its own position (408f36:
+   // lea eax,[ebx+2] travel, lea edx,[eax-1] home): menu 122's is row 1, so home rows go from row 2, travel rows from 3.
    m.reset(0x12);stringInfo();for(let i=0;call('getMenuItemInfoA',menu.field5c,i,1,m.b);i++){
     write(canonical,text(name));translate(canonical);
-    if(m.get(8)&0x800){m.set(16,0x2afc);m.set(4,3);m.set(12,3);if(insertHome===0){insertTravel=2;insertHome=1;}}
+    if(m.get(8)&0x800){m.set(16,0x2afc);m.set(4,3);m.set(12,3);if(insertHome===0){insertTravel=i+2;insertHome=i+1;}}
     else{const id=m.get(16),index=clone(name);m.set(4,0x38);m.ptr(24,bitmap(canonical));m.ptr(28,null);m.set(32,v.field4-1);m.set(8,0x100);m.set(40,0);if(id===0x2b00){m.set(4,m.get(4)|4);m.ptr(20,menu.field64);}}
     call('setMenuItemInfoA',menu.field5c,i,1,m.b);stringInfo();
    }

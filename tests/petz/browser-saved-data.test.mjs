@@ -8,9 +8,12 @@ import {createBrowserSavedData,requestBrowserStoragePersistence,readBrowserStora
 import {createBrowserErrorReport} from '../../web/shared/browser-error-report.js';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {LocalFileError} from '../../web/petz/browser-local-files-types.js';
+import {openBrowserLocalFilesStore} from '../../web/petz/browser-local-files-store.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {localFilesDocument,localFilesWindowView,localFilesIdle,shownText} from '../shared/local-files-window-dom.mjs';
 import {TEST_PETS} from './test-pets.js';
+import {memoryIndexedDB} from './local-files-idb-model.mjs';
+import {wav} from './local-files-fixture.mjs';
 const api=globalThis.petzBrowserCapabilities,GIB=1073741824,MIB=1048576;
 const touchCallout={supports:(name,value)=>name==='-webkit-touch-callout'&&value==='none'},plainCss={supports:()=>false};
 const windows={iphoneTab:{navigator:{platform:'iPhone',standalone:false,maxTouchPoints:5},CSS:touchCallout},
@@ -229,6 +232,25 @@ test('one sentence says to keep a copy with File > Backup... where storage is un
   assert.equal(w.place().dataset.risk,risk,String(share));if(risk)assert.ok(w.text().endsWith('This site\'s storage is nearly full: use File > Backup... to keep a copy of your Petz.'),w.text());
  }
 });
+test('a write the browser refuses for want of room is said by the window, and the summary then says to keep a copy with File > Backup...',async()=>{
+ // The Local Files store over the IndexedDB model whose browser has no room left (tests/petz/local-files-idb-model.mjs):
+ // a write that adds a file aborts with a QuotaExceededError, which the store refuses as browser-quota.
+ const noRoom=()=>openBrowserLocalFilesStore({indexedDB:memoryIndexedDB({full:()=>true}).indexedDB});
+ const upload=async w=>{w.v.upload([new File([wav()],'Rain Song.wav')]);await localFilesIdle(w.v);await settle();};
+ const w=await summaryWindow({openStore:noRoom});assert.equal(w.place().dataset.risk,'','nothing is said before a write is refused');
+ await upload(w);
+ assert.deepEqual(w.v.results().map(r=>[r.kind,r.code,r.text]),[['refused','browser-quota','Rain Song.wav: not added. This browser has no room left for it.']]);
+ assert.equal(w.text(),'Measured by the game: no files of yours are listed here. The browser\'s estimate for this whole site, game files included: 1 KB used of 64.0 GB allowed. The browser has not agreed to keep this site\'s data, so it may delete it without asking. This browser ran out of room for this site\'s data: use File > Backup... to keep a copy of your Petz.');
+ assert.equal(w.place().dataset.risk,'quota');assert.deepEqual(w.requests,[]);w.panel.close();
+ // It takes the place of the nearly-full judgment; a storage that looks private keeps its own sentence, which says more.
+ for(const [storageManager,before,after]of [[manager({persisted:true,quota:2*GIB,usage:Math.ceil(0.95*2*GIB)}),'full','quota'],[manager({quota:300*MIB,usage:20*MIB}),'private','private']]){
+  const each=await summaryWindow({storageManager,openStore:noRoom});assert.equal(each.place().dataset.risk,before);
+  await upload(each);assert.deepEqual(each.v.results().map(r=>r.code),['browser-quota']);assert.equal(each.place().dataset.risk,after,before);each.panel.close();
+ }
+ // The deployment's own total for local files is the game's bound, not the browser's room: no sentence.
+ const bounded=await summaryWindow({openStore:async()=>({list:async()=>[],put:async()=>{throw new LocalFileError('store-quota','1024');},close(){}})});
+ await upload(bounded);assert.deepEqual(bounded.v.results().map(r=>r.code),['store-quota']);assert.equal(bounded.place().dataset.risk,'');bounded.panel.close();
+});
 test('the summary\'s words are the catalog\'s, in English where a language or a message is missing',async()=>{
  const english=await summaryWindow(),french=await summaryWindow({i18n:createBrowserI18n({locale:'fr'})});
  assert.equal(french.text(),english.text(),'an unsupported language is English');assert.equal(french.ask().textContent,'Ask the browser');
@@ -236,7 +258,7 @@ test('the summary\'s words are the catalog\'s, in English where a language or a 
  assert.equal(custom.text(),'Measured by the game: no files of yours are listed here. The browser\'s estimate for this whole site, game files included: 1 KB used of 64.0 GB allowed. Not kept.','each message falls back to English by itself');assert.equal(custom.ask().textContent,'Ask');
  const {t}=createBrowserI18n();
  assert.equal(t('localFiles.storage.measured',{sizes:'Petz 1 KB'}),'Measured by the game: Petz 1 KB.');assert.equal(t('localFiles.storage.folder',{folder:'Petz',size:'1 KB'}),'Petz 1 KB');assert.equal(t('localFiles.size.gb',{size:'1.5'}),'1.5 GB');
- for(const key of ['kept','refused','notKept','unsupported','risk.unavailable','risk.private','risk.full'])assert.match(t('localFiles.storage.'+key),/^[A-Z].*\.$/,key);
+ for(const key of ['kept','refused','notKept','unsupported','risk.unavailable','risk.private','risk.quota','risk.full'])assert.match(t('localFiles.storage.'+key),/^[A-Z].*\.$/,key);
 });
 test('the desktop games, whose files are on disk, have no storage summary',async()=>{
  const {view,add}=localFilesDocument(),container=add('area');view.navigator.storage=manager();let panel;

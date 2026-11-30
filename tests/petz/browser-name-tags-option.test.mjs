@@ -86,7 +86,7 @@ test('the page makes the setting from its storage and the deployment default and
  assert.ok(page.includes('growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,'));
  // The worker's copy starts from the page's value and posts each change; the page's owner stores it.
  const host=read('browser-native-application-host.js'),worker=read('browser-native-application-worker.js');
- assert.ok(host.includes("nameTags:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true});"));
+ assert.ok(host.includes("nameTags:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true,"));
  assert.ok(host.includes("case 'nameTags':nameTags?.set(data.v);break;"));
  const line=worker.split(/\r?\n/).find(l=>l.includes('const nameTags=createBrowserNameTagsSetting('));assert.ok(line);
  for(const start of [false,true]){

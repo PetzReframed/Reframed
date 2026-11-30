@@ -276,7 +276,7 @@ def run(browser,origin,out):
   poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+20);result['area']=native(page,AREA);page.screenshot(path=str(out/'family-room.png'))
   result['panels']=[]
   for kind,label in [('general','General Options...'),('hosts','Hosts Options...')]:
-   menu('Options',label);panel=page.locator('[data-native-dialog-id="128"]') if kind=='general' else page.locator('[data-browser-options="hosts"] [role=dialog]');panel.wait_for(state='visible');page.wait_for_timeout(150);result['panels'].append({'kind':kind,'bounds':panel.bounding_box()});page.screenshot(path=str(out/(kind+'.png')));tap(panel.get_by_role('button',name='Cancel',exact=True));panel.wait_for(state='detached')
+   menu('Options',label);panel=page.locator('[data-native-dialog-id="128"]') if kind=='general' else page.locator('[data-browser-options="hosts"] [role=dialog]');panel.wait_for(state='visible');page.wait_for_timeout(150);result['panels'].append({'kind':kind,'bounds':panel.bounding_box()});page.screenshot(path=str(out/(kind+'.png')));tap(panel.get_by_role('button',name='Cancel' if kind=='general' else 'Close',exact=True));panel.wait_for(state='detached')
   tap(page.get_by_role('menubar').get_by_role('menuitem',name='Help',exact=True));page.get_by_role('menu').last.wait_for(state='visible');page.screenshot(path=str(out/'help.png'));page.keyboard.press('Escape')
   request_close(page,activate=tap);until=time.monotonic()+150
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':

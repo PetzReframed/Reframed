@@ -626,8 +626,11 @@ python -m tests.petz.check_browser_rehoming_name_filter --runtime worker
 `tests/petz/fixtures/rehoming-name-samples.json` holds the names both readers are tested on:
 870 clean ones (common pet names, breed words, accented names, names with digits, and
 the innocent words that contain or resemble a blocked word) and 225 blocked words in
-disguise. `tests/petz/test_name_filter.py` requires no clean name and none of the game's own
-341 names and breeds to be blocked and every disguise to be seen through, checks the
+disguise. `tests/petz/test_name_filter.py` requires no clean name, none of the game's own
+names and breeds and none of the 5,000 names of the Breed tool's list (`web/content/pet-names/kids-en.json`) to be
+blocked and every disguise to be seen through. The game's own are the 32 breed lists of the adoption dice
+(`web/content/pet-names/en/`, 100 names each, 3,200 in all, 2,998 different) and the 32 breed names: 3,030 different
+names, all of which the test checks (it requires more than 300 of them to be there). It also checks the
 letter table against Unicode's own decompositions, that every allowed word is needed,
 the deployment's word files (merging, the `*word*` form, errors that name a line and not a
 word), the 64-character limit and a time bound on crafted names.
@@ -814,9 +817,24 @@ The [adoption-name dice](../pets/adoption.md#adoption-name-suggestions) is cover
 six tests in `tests/petz/browser-adoption-name.test.mjs`: explicit-click updates,
 editable results, concurrent-click suppression, preservation of newer typing,
 close/fetch-failure handling, translated labels, and the reserved dialog space.
-The click callback returns synchronously for the WORKER DOM bridge. Five tests
+The click callback returns synchronously for the WORKER DOM bridge. Twelve tests
 in `tests/petz/browser-pet-names.test.mjs` validate all 32 editable breed catalogs,
-including Pig and Bunny, safe names, current-name avoidance and fetch retries.
+including Pig and Bunny: 100 names in each, none twice in a list, every name
+through the naming dialog's own edit filter (`40ea10`), the save path length and
+its OK check (`40e940`) on an empty roster, safe names, current-name avoidance
+with every other name of a list reachable, the borrowed list of a mixed, custom
+or unknown breed by its animal, and fetch retries. Three of them give the draw
+the names of the player's pets from roster rows that the port's LoadInfo
+constructor (`4c8f70`) makes with names of the list. A pet's name is never drawn
+while a name is free. With every name taken, only the name in the field is
+skipped. For pets named in capitals, in small letters, with a space before or
+after the name or with an accented letter, the draw skips exactly the names that
+the OK check itself refuses with message 0x1d. The borrowed list and the skipped
+names are covered by these unit tests only. The browser checks below adopt a
+stock breed with no other pet, and no test exercises the dialog's reading of the
+breed catalog and of the roster (`web/petz/browser-native-application.js`).
+Seven more tests in the same file cover the list of names that Tools > Breed gives
+its kids ([Breeding and family checks](breeding-and-family.md#the-breed-tool)).
 Eleven native adoption/GDI tests retain the original validation and dialog flow.
 
 ```powershell

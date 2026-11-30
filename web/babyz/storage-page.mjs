@@ -3,7 +3,9 @@
 // - On load the page takes its baby from this browser when it keeps one for the page (storage.mjs), or keeps the one it
 //   was prepared with, and records that the baby is in this page's room.
 // - A babyz-care-fields event, detail {energy, fullness, fatness, lastMealTime} (each optional), keeps the baby with
-//   those care fields (care-fields.mjs): the feeding loop's way to save what a meal changes.
+//   those care fields (care-fields.mjs): the feeding loop's way to save what a meal changes, and sleep's to save the
+//   energy.
+// - A babyz-room-enter event, detail {room}, keeps the baby in that room: the house page's way to carry it along.
 // - Back Up downloads the ZIP of backup.mjs, which is loaded at the first press. Restore checks a chosen ZIP, replaces
 //   what this browser keeps of Babyz and loads the page again; the page that starts next says what was restored.
 import {editCareFields, readCareFields} from "./care-fields.mjs";
@@ -42,7 +44,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
   reload = () => doc.location.reload(), download = file => downloadFile(doc, file)}) {
   const section = doc.getElementById("babyz-storage");
   if (!section) return;
-  const room = section.dataset.room;
+  let room = section.dataset.room;
   const status = doc.getElementById("babyz-storage-status");
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
   const chooser = doc.getElementById("babyz-restore-file");
@@ -89,17 +91,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
       }
     }
   }
-  // The Kitchen's care line (meals.mjs) starts from the baby this browser keeps rather than the save the page was
-  // prepared with, so that the next meal adds to what the last one left.
-  const care = doc.getElementById("baby-care");
-  if (care && kept && baby) {
+  // The Kitchen's care line (meals.mjs) and the Nursery's energy line (entry-playback.mjs) start from the baby this
+  // browser keeps rather than the save the page was prepared with, so that the next meal or sleep adds to what the last
+  // one left.
+  const care = doc.getElementById("baby-care"), rest = doc.getElementById("baby-energy");
+  if ((care || rest) && kept && baby) {
     try {
       const fields = readCareFields(baby.save);
-      Object.assign(care.dataset, {fullness: String(fields.fullness), fatness: String(fields.fatness),
-        lastMealTime: String(fields.lastMealTime)});
-      care.textContent = "Fullness: " + fields.fullness;
+      if (care) {
+        Object.assign(care.dataset, {fullness: String(fields.fullness), fatness: String(fields.fatness),
+          lastMealTime: String(fields.lastMealTime)});
+        care.textContent = "Fullness: " + fields.fullness;
+      }
+      if (rest) {
+        Object.assign(rest.dataset, {energy: String(fields.energy), brain3: String(fields.brains[3])});
+        rest.textContent = "Energy: " + fields.energy;
+      }
     } catch {
-      // A kept save whose fields cannot be read leaves the line as the page was prepared.
+      // A kept save whose fields cannot be read leaves the lines as the page was prepared.
     }
   }
   const show = text => { status.textContent = text; };
@@ -115,6 +124,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
       if (kept) show(keptLine());
     } catch (error) {
       show(error.message);
+    }
+  });
+  // On the house page the baby goes with the player (house-travel.mjs) and is kept in the room it arrives in.
+  doc.addEventListener("babyz-room-enter", event => {
+    room = event.detail.room;
+    if (!kept) return;
+    try {
+      keepBaby(storage, baby.id, {room, save: baby.save});
+      show(keptLine());
+    } catch (error) {
+      show("This browser could not keep the baby: " + error.message);
     }
   });
   backUp.addEventListener("click", async () => {

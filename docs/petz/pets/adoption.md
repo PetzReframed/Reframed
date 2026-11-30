@@ -28,14 +28,38 @@ separate from the game's simulation random sequence.
 
 Each of the 32 supported breeds, including Pig and Bunny, has an editable JSON
 file in `web/content/pet-names/en/`. Each file contains its exact `breed` label
-and a `names` array. The supplied lists contain 16 names each. Names must be
-unique within the list, contain printable ASCII, fit the original 255-character
-buffer, and omit filename punctuation and ampersands. At least two names are
-required, so a roll can avoid repeating the current name. Reload the game after
+and a `names` array. The supplied lists contain 100 names each, chosen for the
+breed's origin, look or temperament. A name can appear in the lists of several
+breeds, but only once in a list. Names must be unique within the list, contain
+printable ASCII, fit the original 255-character buffer, and omit filename
+punctuation and ampersands. The supplied names are single words of 2 to 12
+plain letters, well inside the 234 characters that the game's 260-byte path
+leaves for the name in `C:\Petz\Adopted Petz\<name>.pet`. At least two names
+are required, so a roll can avoid repeating the current name. Reload the game after
 editing a list; successful lists are cached for that game session. A missing or
 invalid list leaves the current name untouched and the dice button reports that
 suggestions are unavailable. Native validation still rejects an adopted pet's
 existing name.
+
+A breed with no list of its own, such as a player's breed added through Local
+Files, borrows a list by its animal: the Alley Cat's for a cat and the Mutt's
+for a dog, the two breeds of no pedigree, and the Pig's and the Bunny's own
+lists. The dice finds the animal in the breed's row of the game's breed catalog,
+by the breed name the dialog shows. A breed whose animal is not found gets no
+suggestion.
+
+A roll skips the name in the field and every name one of the player's pets
+already has, so it never offers a name that the dialog's OK check (`40e940`)
+would refuse. The dice reads those names where that check reads them: the
+game's roster of pets (`66aa00`, the name at LoadInfo +2), which holds a row for
+every `.pet` file in Adopted Petz and for each pet adopted since. It compares
+them the same way. The trailing spaces of the suggestion are cut, a pet's name
+is taken as it is, and only A to Z are folded to lower case. When every name of
+the list belongs to a pet, a roll skips only the name in the field.
+
+Tools > Breed names its kids from a list of its own beside the breeds' folder,
+`web/content/pet-names/kids-en.json`, by the same comparison with the roster's
+names ([Names](../interface/tools-menu.md#how-a-kid-is-made)).
 
 ## The Happy Pet Certificate
 
@@ -68,6 +92,25 @@ shown (original behaviour, kept). The browser dialog platform makes SS_*RECT
 and SS_*FRAME statics without SS_NOTIFY transparent to the pointer, as Windows
 returns HTTRANSPARENT for them, so frame 0x529 does not cover OK.
 
+**Don't show the Happy Pet Certificate (port addition, off by default).** General Options' Gameplay group has the box
+([Options windows](../interface/options-windows.md#options-general-options)). The branch above runs as it is, with the
+same reads and writes in the same order: +5bc80 is set, the adopted index is asked for and the notice is queued or
+posted, so the Petz Profile shows the certificate and the pet's next save keeps it. Ticked, `40a750` returns at once,
+as it does while a Shell modal is open, so nothing of the certificate comes: no AdoptFonts, no raised Shell +550, no
+clearing of the WinMenu bytes `6587ec`/`6587ed`, no DlgGlobals +34 countdown (which takes the world's first timer
+tick while the dialog is open) and no dialog 235. The certificate's music goes with it. Cursor event 0x12 is the
+Cursor's event sound (AlpoSprite `4a8ce0` on `66a338`), whose row for event 18 has no random divisor: with the
+Cursor's mixer (+28) set it first stops every sound of the game's mixer (`431690`, each cache slot's buffer), then
+plays sound 64 of `Sounds_Global.txt` once, `Art\Sprites\Sounds\birthmusic.wav` (Petz 5 Rez.dll's WAV `BIRTHMUSIC`).
+With the box ticked neither happens, so the room's sounds go on. The box is read live when the notice is answered
+(`world.nativeGameplay`), so unticking it gives the next certificate its window and music again. The Certificate of
+Birth (`4129f0`) plays the same music and is not affected. Evidence: `tests/petz/native-happy-pet-certificate.test.mjs`
+runs `40a750` and the 0x865 arm ticked and unticked. In `tests/petz/native-happy-pet-certificate-original.test.mjs` a
+Calico female cat built through the port's adoption without the certificate earns it in the Family Room. Unticked,
+dialog 235 opens for her index after birthmusic.wav is asked for. Ticked, no dialog opens, no sound name is looked up
+and no sound buffer is touched. Both runs post the same notice and have the same live actors when it arrives. No run
+of them is recorded yet, and no browser check covers the box.
+
 ## Adoption Center preview insertion
 
 `native-adoption-pet-insertion.js` implements `4ddfe0..4de2a2` and is composed
@@ -77,6 +120,14 @@ native GUID routine, resumes catalog watchers, loads the breed and retains the
 actual pet in the selected Adoption Center slot. Initialization and optional
 entrance action preserve the original preview flag and live slot reads. Existing
 saved-pet identities are not rewritten.
+
+With the bunny's switch on, the new pet's initialization (`+468`) runs in the
+bunny looks service's adoption scope, where a new bunny's drawn look seed
+becomes one of the center's coats or classic looks
+([Bunny coats](pigs-and-bunnies.md#bunny-coats-port-addition)). The Back
+Yard's visiting pig and bunny are made in the same scope, so they look like
+the pigs and bunnies the center offers
+([Scene host characters](../world/hosts.md#scene-host-characters-1)).
 
 Seven runtime regressions cover descriptor preservation, byte-valued flags,
 watcher callback ordering, live selected-slot changes and failure diagnostics.

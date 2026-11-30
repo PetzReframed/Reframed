@@ -1,0 +1,11 @@
+# An offered big noisy toy never starts the music goal
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+When the hand holds a toy of size 100 out to the baby, the offer test reads the toy's nice noisy adjective and then drops the value, so it always adds goal 23 and never goal 22, the music goal, which its arithmetic leaves room for. This page gives the defect, its evidence and why the port keeps it.
+
+**Defect.** Once `BabySprite::HandleMiscEnvironment` decides to answer an offered toy, it tests the toy's size, adjective 8, for 100 and keeps the result at `[ebp-0x48]`, then clears a second flag byte at `[ebp-0x4c]` (VA `0x556b8d–0x556bb1`). It calls `GetAdjValue(34)` through slot `+0x238`, adjective 34 being NiceNoisy in the adjective name table at VA `0x77b0c8`, and leaves the result unused: the next instructions push the arguments of `DeleteAllGoalsBeyondIndex` and call it (VA `0x556bd0–0x556c06`). Nothing writes the flag byte before the goal number is computed as 23 less one for a set flag for a big toy, and 26 otherwise (VA `0x556c07–0x556c34`). Goal 22 is `BabyGoalPlayMusic` and goal 23 `BabyGoalPlayWithSprite` ([the registered goals](../../autonomous-play.md#the-registered-goals)). In the reference installation's saved Playroom the Floor Piano and the Drum are the big toys with a nice noisy value of 100, so an offer of either would start goal 23 where the code's form points at goal 22. Whether the hand can hold either of them out to the baby was not established. [Offering a toy to the baby](../../toys.md#offering-a-toy-to-the-baby) describes the test.
+
+**Why the port keeps it.** The prepared pages do not play the offer test, so nothing in them depends on it. A port of the offer keeps goal 23 for every big toy, so that the baby answers an offered toy as the original does.
+
+**Check.** With `BABYZ_GAME_DIR` set, the [toy comparison](../../../../tests/babyz/test_installed_toys.py) pins the size test, the cleared flag, the dropped adjective, the goal number, the adjective name table and the saved toys' nice noisy values. Run it with `python -m unittest tests.babyz.test_installed_toys`. The behaviour was not reproduced in the running original game.

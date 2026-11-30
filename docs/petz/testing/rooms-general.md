@@ -31,9 +31,10 @@ STRINGTABLE 1001, flags from RCDATA 1003 `+0x48`), requires the loaded
 catalog (`66a578`) to hold exactly those scenes, and builds the `408db0` rows
 from it. Needed Areas (`GetIsNeeded` `4afc40`, Area `+53c` bit 2, which holds
 the LoadInfo flags; Family Room exempt), `+314` 0x20 and the Nursery are left
-out. Home scenes follow Adoption Center as `0x2b5c+n`, travel scenes (0x40)
-follow the separator as `0x2cec+n`, both in catalog order, within
-`(height-350)/30` rows. Text and command ID must match for every row. The
+out. Home scenes follow the template's first separator (row 1, after Adoption
+Center), from row 2, as `0x2b5c+n`. Travel scenes (0x40) follow the next
+separator, from row 3, as `0x2cec+n` (`408f36`). Both are in catalog order,
+within `(height-350)/30` rows. Text and command ID must match for every row. The
 overflow rows are outside this regular-size harness; a bundle that would
 overflow fails that check. The separate [More Scenes picker](#more-scenes-picker)
 acceptance below covers their native picker. Adoption Center and Desktop must be
@@ -49,7 +50,9 @@ the cat from the Case and waits until it is in the Family Room, admitting it aga
 Door. It travels to the Adoption Center and back with Go To and requires the cat to stay hosted by the Family
 Room, not the current scene, during the visit, and to be in the current scene after returning.
 
-Both modes pass on both runtimes.
+The default mode was run again with the rows and command IDs of the insert places above (`408f36`) and passes in
+both runtimes, worker and main. `--with-pet` does not compare the rows. Its recorded pass in both runtimes is from
+before the insert places were corrected, and no later run of it is recorded.
 
 Component coverage: `tests/petz/native-oberon-pick-area.test.mjs` builds the
 original menu 122 through `408db0` and checks `409a20` row states in the Family
@@ -63,14 +66,22 @@ panel: order, states, submenu, `WM_INITMENUPOPUP`, the closing
 
 With all sixteen installed scenes in the catalog the shell height is 768, so 13 rows fit, split 6 home and 7
 travel, and the 7 home and 6 travel scenes fit exactly with no overflow. The rows read Adoption Center; Back Yard,
-Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon (11101 to 11107); Arabia 11502, AsianTemple
-11503, Circus 11506, Snow Scene 11512, South Seas 11513, Wild West 11514; then Editor, Custom Scenes, Desktop,
-www.petz.com, Petz Publisher, Exit.
+Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon (11102 to 11108); Arabia 11503, AsianTemple
+11504, Circus 11507, Snow Scene 11513, South Seas 11514, Wild West 11515; then Editor, Custom Scenes, Playpen
+(11018, the port's row from Petz 4), Desktop, www.petz.com, Petz Publisher, Exit. The page shows them without
+Desktop, so the check expects the Playpen row between Custom Scenes and www.petz.com. The room itself is checked by
+[the Playpen checks](rooms-playpen.md).
 
-The check also requires the two original separators between the travel group
-and Editor to be drawn as one line (no empty group between separators);
-`tests/petz/browser-native-popup-platform.test.mjs` covers the same collapse with
-deployment hiding.
+The check also requires the popup's separators to part Adoption Center, the
+home group and the travel group (with the Fantasy Castle and the Haunted
+Mansion), then Editor, with no empty group between two separators.
+`tests/petz/browser-native-popup-platform.test.mjs` covers the presentation
+with deployment hiding, and a run of separators drawn as one line.
+`tests/petz/native-goto-menu-order.test.mjs` checks the rows and separators
+`408db0` builds without the installation (the installed catalog, an
+overflowing one and one without travel scenes), and
+`tests/petz/test_native_goto_menu_insert_places.py` pins the insert places at
+`408f36` (see [the port bug](../interface/bugs/port/go-to-put-the-home-scenes-above-their-separator.md)).
 
 ## More Scenes picker
 

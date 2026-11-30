@@ -1,4 +1,4 @@
-import {createBrowserOptionsPanels} from './browser-options-panels.js';
+import {createBrowserOptionsPanels,browserLatestWrites} from './browser-options-panels.js';
 import {createBrowserI18n} from './browser-i18n.js';
 
 export const REHOME_KEY='petz-port.rehome-enabled',REHOME_SERVER_KEY='petz-port.rehome-server';
@@ -42,50 +42,56 @@ export function createBrowserOnlineOptions({container,i18n,rehome=null,reports=n
   if(!response.ok)throw Error(t('online.updateError',{status:response.status}));
   return response.json();
  }
- return createBrowserOptionsPanels({container,i18n,panels:{online:{title:()=>t('online.title'),async build(p,{input,node,button,run,footer,close,isActive}){
+ // The installed game's update settings are written whole, one write at a time, the newest waiting; a window opened
+ // meanwhile reads them after the writes.
+ const updateWrites=browserLatestWrites(updateSettings);
+ return createBrowserOptionsPanels({container,i18n,panels:{online:{title:()=>t('online.title'),async build(p,{input,node,button,run,footer,isActive}){
   function section(label){const group=node('fieldset');group.appendChild(node('legend',label));p.body.appendChild(group);return group;}
-  function server(group,label,initial,defaultValue){
-   const field=input(p,label,'url',group);field.value=initial;field.className='nd-edit nd-sunken';field.style.width='min(65vw,330px)';
-   group.appendChild(button(p,t('online.reset'),()=>{field.value=defaultValue;}));return field;
+  // Every change applies at once, and the window has no OK: its Close, the caption's X and Escape only close it. A
+  // check box applies as it is clicked; a server as its field is committed (the field's change, when it loses the
+  // focus, and Enter: one commit for both) or reset, through the setting's own check. A refused server applies
+  // nothing and keeps the typed text; the error line says why, until a later server or update change applies.
+  let changes=0;
+  const outcome=()=>{const mine=++changes;return error=>{if(isActive()&&mine===changes)p.error.textContent=error?String(error.message??error):'';};};
+  function server(group,label,initial,defaultValue,commit){
+   const field=input(p,label,'url',group);field.value=initial;field.className='nd-edit nd-sunken';field.style.width='min(65vw,330px)';let committed=null;
+   const take=()=>{if(!isActive()||field.disabled||field.value===committed)return;committed=field.value;commit(field.value);};
+   field.addEventListener('change',take);field.addEventListener('keydown',event=>{if(event.key==='Enter')take();});
+   group.appendChild(button(p,t('online.reset'),()=>{field.value=committed=defaultValue;commit(defaultValue);}));return field;
   }
-  let share,site,sending,reportSite,automatic,updates,initialUpdates;
+  const keep=setting=>text=>{const done=outcome();try{setting.setServerUrl(text);done(null);}catch(error){done(error);}};
+  let share,sending,automatic,updates,initialUpdates;
+  // The update settings as a whole: the box and the committed server of its field.
+  const writeUpdates=()=>{const done=outcome();void updateWrites.write({autoUpdate:automatic.checked,server:updates.value.trim()}).then(()=>done(null),done);};
   if(rehome){const group=section(t('online.rehome'));share=input(p,t('online.rehomeEnabled'),'checkbox',group);share.checked=rehome.enabled;
-   site=server(group,t('online.rehomeServer'),rehome.serverUrl,rehome.defaultServer);}
+   server(group,t('online.rehomeServer'),rehome.serverUrl,rehome.defaultServer,keep(rehome));}
   if(reports){const group=section(t('online.reports'));sending=input(p,t('online.reportsEnabled'),'checkbox',group);sending.checked=reports.enabled;
-   reportSite=server(group,t('online.reportServer'),reports.serverUrl,reports.defaultServer);}
+   server(group,t('online.reportServer'),reports.serverUrl,reports.defaultServer,keep(reports));}
   if(desktopFetch){
    const group=section(t('online.updates'));automatic=input(p,t('online.automatic'),'checkbox',group);
-   updates=server(group,t('online.updateServer'),'',UPDATE_SERVER);
-   await run(p,async()=>{initialUpdates=await updateSettings();if(isActive()){automatic.checked=initialUpdates.autoUpdate;updates.value=initialUpdates.server;}});
+   updates=server(group,t('online.updateServer'),'',UPDATE_SERVER,writeUpdates);
+   await run(p,async()=>{await updateWrites.flush();initialUpdates=await updateSettings();if(isActive()){automatic.checked=initialUpdates.autoUpdate;updates.value=initialUpdates.server;}});
    if(!isActive())return;
    if(!initialUpdates){for(const entry of p.controls)if(group.contains(entry.element)){entry.allowed=()=>false;entry.element.disabled=true;}}
   }
-  // Both servers are checked before anything is kept: a refused one leaves every setting as it was.
-  p.keep=()=>run(p,async()=>{
-   const selected=rehome?.normalize(site.value),reportServer=reports?.normalize(reportSite.value);
-   if(initialUpdates&&(automatic.checked!==initialUpdates.autoUpdate||updates.value!==initialUpdates.server))
-    await updateSettings({autoUpdate:automatic.checked,server:updates.value.trim()});
-   if(rehome){rehome.setServerUrl(selected);rehome.set(share.checked);}
-   if(reports){reports.setServerUrl(reportServer);reports.set(sending.checked);}
-   close();
-  });
-  // Disable online (port addition): a check box at the left of Cancel and OK over every online switch of this window
+  // Disable online (port addition): a check box at the left of Close over every online switch of this window
   // (Rehome, sending reports and, on the desktop game, automatic updates once read). It is ticked while every switch is
   // off. Ticking it turns them all off; clearing it puts back the switches as they were before it was ticked (all on when
-  // none was). OK keeps it and Cancel puts it back, as for any change here; the servers stay as they are.
-  const switches=[share,sending,initialUpdates?automatic:null].filter(Boolean);
-  let offline=null;
+  // none was). Each switch it moves applies at once, as a click on that switch does; the servers stay as they are.
+  const switches=[[share,value=>rehome.set(value)],[sending,value=>reports.set(value)],[initialUpdates?automatic:null,writeUpdates]].filter(([box])=>box);
+  let offline=null,before=null,sync=()=>{};
+  for(const [s,set]of switches)s.addEventListener('change',()=>{if(!isActive()||s.disabled)return;set(s.checked);before=null;sync();});
   if(switches.length){
    offline=node('span');offline.style.display='flex';
    const box=input(p,t('online.disableAll'),'checkbox',offline);box.parentElement.style.margin='0';box.dataset.onlineDisable='true';
-   let before=null;const sync=()=>{box.checked=switches.every(s=>!s.checked);};sync();
+   sync=()=>{box.checked=switches.every(([s])=>!s.checked);};sync();
    box.addEventListener('change',()=>{
-    if(box.checked){before=switches.map(s=>s.checked);for(const s of switches)s.checked=false;}
-    else{const back=before?.some(Boolean)?before:switches.map(()=>true);switches.forEach((s,i)=>{s.checked=back[i];});before=null;}
+    if(!isActive()||box.disabled)return;
+    let next;if(box.checked){before=switches.map(([s])=>s.checked);next=switches.map(()=>false);}else{next=before?.some(Boolean)?before:switches.map(()=>true);before=null;}
+    switches.forEach(([s,set],i)=>{if(s.checked!==next[i]){s.checked=next[i];set(next[i]);}});
     sync();
    });
-   for(const s of switches)s.addEventListener('change',()=>{before=null;sync();});
   }
-  p.dismiss=()=>{if(!p.busy)close();};footer(p,{cancel:true,cancelLabel:t('behavior.cancel'),keepLabel:t('behavior.ok'),start:offline});
+  footer(p,{closeLabel:t('online.close'),start:offline});
  }}}});
 }

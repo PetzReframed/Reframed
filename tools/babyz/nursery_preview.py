@@ -28,7 +28,10 @@ RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("IN
 RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTLE", "rattle", -64),
                    "Panda Bear": ("PANDA", "panda-bear", 0), "Pink Rag Doll": ("DOLLY", "pink-rag-doll", 0),
                    "Brown Rag Doll": ("DOLLY2", "brown-rag-doll", 0), "Teddy Bear": ("BROWNTEDDY", "teddy-bear", 0),
-                   "Big Teddy Bear": ("BIGWHITETEDDY", "big-teddy-bear", 0)}
+                   "Big Teddy Bear": ("BIGWHITETEDDY", "big-teddy-bear", 0),
+                   # The Spoon draws each resting turn at random (the shared GetRestingX, Y and Z of Sprite_Spoon,
+                   # VA 0x58b810 and 0x58b890), and the page draws it unturned.
+                   "Spoon": ("SPOON", "spoon", 0)}
 # These share the Sprite_Doll class with its DOLL skeleton and script.
 DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Teddy Bear", "Big Teddy Bear"}
 
@@ -80,8 +83,10 @@ def resting_2d_toy(game_dir: Path, toy: str, center: tuple[int, int]) -> tuple[d
 
 
 def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[int, int],
-                   width: int, height: int, hidden: tuple[int, ...] = ()) -> dict | None:
-    """Place a single-pose 3D toy at its first-fill point in its resting orientation, without the `hidden` balls.
+                   width: int, height: int, hidden: tuple[int, ...] = (), groups: tuple[int, ...] = (0,),
+                   fills: dict[int, int] | None = None) -> dict | None:
+    """Place a single-pose 3D toy at its first-fill point in its resting orientation, without the `hidden` balls,
+    with the added balls of `groups` and the palette index `fills` gives a ball instead of its own.
     `points` holds every ball's resting position relative to `origin`."""
     # Host::InitFillToyz creates no toy when the module cannot be loaded (VA 0x5e3709).
     if not (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file():
@@ -91,7 +96,7 @@ def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[in
     if toy in DOLLS:
         report = doll_materials(module, (game_dir / "Babyz.exe").read_bytes(), colors, model, toy, roll)
     else:
-        report = toy_materials(module, colors, model, toy, roll)
+        report = toy_materials(module, colors, model, toy, roll, groups=groups)
     frame = report["restingFrame"]
     left, top, right, bottom = frame["boundsLTRB"]
     w, h = right - left, bottom - top
@@ -118,6 +123,9 @@ def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[in
         # DisplayBallzFrame draws an active, unomitted ball with a positive half-width (VA 0x48d346-0x48d527).
         if not ball["omitted"] and ball.get("active", True) and half > 0 and index not in hidden:
             bx, by, bz = point["restingXYZ"]
+            if fills and index in fills:
+                # XBallz::SetBallColor gives the ball another palette color.
+                ball = {**ball, "fill": {"index": fills[index], "rgb": colors[fills[index]]}}
             # XBallz::ZOrder draws larger depths first and keeps ball order for ties. room_shapes sorts ascending.
             balls[index] = (-bz, bx, by, half, ball["fill"]["rgb"])
             materials[index] = material(ball, turns[index])

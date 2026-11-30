@@ -2,6 +2,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeGoalPlaySpriteExecution} from './native-goal-play-sprite-execution.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
+import {nativeAffinityAfterGoal} from './native-affinity-rules.js';
 // Goal11 CatFight538800..53894a; Goal106 WrestlePet551520..551636.
 export function createNativeGoalPeerCombat(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native peer combat requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native peer combat requires synchronous ${n}.`);return r;},known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),nil=x=>x===null||x===0;
@@ -12,6 +13,7 @@ export function createNativeGoalPeerCombat(world){
   if(status===4){token.field34=5;return;}
   if(status===3){
    const phase=token.field3c;
+   if(phase===1&&world.nativeAffinityRules)nativeAffinityAfterGoal(world,actor,token); //the fight is done (Affinity Goals' friendsFallOut, native-affinity-rules.js)
    if(cat){if(!((phase===0&&token.field6c!==0)||phase===1)){token.field34=5;return;}token.field3c=(phase+1)|0;manager(actor,0xc).field34=0;manager(actor,0x14);}
    else{if(phase!==0||token.field6c===0){token.field34=5;return;}manager(actor,0xc).field34=0;token.field3c=1;manager(actor,0x14);}
    return;

@@ -79,6 +79,9 @@ import {createNativeGoalPlaySpriteFilter} from './native-goal-play-sprite-filter
 import {createNativeGoalPropUsedFilter} from './native-goal-prop-used-filter.js';
 import {createNativeGoalPushWithNoseFilter} from './native-goal-push-with-nose-filter.js';
 import {createNativeBackYardBehavior,isNativeBackYardBehaviorTable} from './native-back-yard-behavior.js';
+import {isNativeAffinityGoalTable,nativeAffinityGoalName,NATIVE_AFFINITY_GOAL_DEFINITIONS} from './native-affinity-goals.js';
+import {nativeAffinityMateSceneRefused} from './native-affinity-rules.js';
+import {nativePetTokenArray} from './native-pet-manager-storage.js';
 
 // Original descriptor+c wrappers around Pet+810. Store lists retain ordering
 // around the live descriptor ID read; offsets address the40-byte local frame.
@@ -101,6 +104,15 @@ const socialFilters=new Map([
  [0x551400,{tables:[0x5bea24],childFirst:true,before:[],after:[[12,0],[16,0],[28,1],[32,0],[36,0]]}],
 ]);
 const socialTables=new Map([...socialFilters].flatMap(([body,row])=>row.tables.map(table=>[table,{body,...row}])));
+// The Affinity goals' range (port addition): Bond With Buddy's 537950, type 2 at level 0 from each pet toward the
+// other, with the adult rule of the goal each is modelled on (NATIVE_AFFINITY_GOAL_DEFINITIONS: 1, or 0 for Play Chase
+// With Buddy, as Run Away Flirt). Made at first use: the definitions module is read at call time, not while modules load.
+const AFFINITY_RANGES=new Map();
+function affinityRange(name){
+ let range=AFFINITY_RANGES.get(name);
+ if(!range){range=Object.freeze({body:name,before:Object.freeze([[12,2],[28,2]]),after:Object.freeze([[16,0],[32,0],[36,NATIVE_AFFINITY_GOAL_DEFINITIONS[name].adultRule]])});AFFINITY_RANGES.set(name,range);}
+ return range;
+}
 // CharacterSprite -> PetSprite is a reference cast; foreign RTTI stays explicit.
 // The nine-DWORD by-value configuration retains its four uninitialized DWORDs.
 export function createNativeGoalCandidateFilters(world){
@@ -138,7 +150,7 @@ export function createNativeGoalCandidateFilters(world){
   const heap=nativeRuntimeMemoryFor(descriptor)||nativeRuntimeMemoryFor(owner);if(!heap)fail('shared descriptor or owner storage');
   const input=call('getNativeGoalCandidateFilterStackBytes',40);if(!(input instanceof Uint8Array)||input.length!==40)fail('actual40-byte automatic storage');
   const raw=heap.registerStackStorage(input),data=new DataView(raw.buffer,raw.byteOffset,40);
-  const finish=result=>{heap.releaseStackStorage(raw);return result;},body=definition.body,priority=parameters[1];
+  const finish=result=>{heap.releaseStackStorage(raw);return result;},body=definition.body,priority=parameters[1],affinity=typeof body==='string'?NATIVE_AFFINITY_GOAL_DEFINITIONS[body]??null:null;
   try{
    if(body===0x53f0a0&&(priority<24||priority>37))return finish(0);
    const pet=known(owner?.execution?.field0)?owner:call('castNativeGoalCandidateOwnerToPet',owner,0,0x649510,0x6477a0,1);
@@ -150,6 +162,14 @@ export function createNativeGoalCandidateFilters(world){
    if(!rejected&&low(child(pet,pet.execution.field0,0x480))&&!low(allowChild))rejected=true;
    if(rejected)return finish(0);
    const v=(slot,...args)=>child(pet,pet.execution.field0,slot,...args);
+   // Affinity Goals (port addition, native-affinity-goals.js): two pets of the goal's kind, neither a visiting host
+   // (Pet+930), and for Root Together a buddy that is rooting. These reads draw nothing.
+   if(affinity){
+    const peer=parameters[4].fieldc;if(peer===null||peer===0||peer===pet||!known(peer.execution?.field0))return finish(0);
+    if(low(v(0x930))||low(child(peer,peer.execution.field0,0x930)))return finish(0);
+    if(!affinityKind(pet,affinity.partner)||!affinityKind(peer,affinity.partner))return finish(0);
+    if(affinity.rooting&&!affinityRooting(peer,descriptor))return finish(0);
+   }
    if(body===0x5386b0){
     if(!low(v(0x14)))return finish(0);
     const peer=parameters[4].fieldc;if(peer===null||peer===0||!low(child(peer,peer.execution.field0,0x14)))return finish(0);
@@ -159,6 +179,8 @@ export function createNativeGoalCandidateFilters(world){
     const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0');
     if(cursor.execution.field3cbc>12000||(pet.execution.field4b64.field5bb90!==null&&pet.execution.field4b64.field5bb90!==0)||pet.execution.field4900!==-1||low(v(0x930)))return finish(0);
     if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null)return finish(0); //port switch: a pig or bunny may seek a mate (native-pigs-bunnies.js)
+    //Port addition (Affinity Goals, native-affinity-rules.js): two pets of one sex, or of two kinds that court only through a rule, never choose Mate unless their scene's rule is on.
+    const partner=parameters[4].fieldc;if(partner!==null&&partner!==0&&partner!==pet&&known(partner.execution?.field0)&&nativeAffinityMateSceneRefused(world.nativeAffinityRules??null,pet,partner))return finish(0);
    }
    if(body===0x544a10&&v(0x18c,1)!==1)return finish(0);
    for(const [offset,value]of definition.before)data.setInt32(offset,value,true);
@@ -168,10 +190,20 @@ export function createNativeGoalCandidateFilters(world){
    for(const [offset,value]of definition.after)data.setInt32(offset,value,true);
    const configuration=Array.from({length:9},(_,i)=>data.getInt32(4+i*4,true));
    const result=child(pet,pet.execution.field0,0x810,goalId,owner,...parameters,...configuration,-1);
-   return finish(body===0x543020?Math.imul(result,20):result);
+   if(affinity&&affinity.priority!==null&&result)parameters[2].field0=affinity.priority;
+   return finish(body===0x543020?Math.imul(result,20):affinity?Math.trunc(result/2)|0:result); //an Affinity goal weighs half of what Pet+810 gives
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
+ // An Affinity goal's partner kind: a cat by IsCat (+14), a dog by IsDog (+18), which the Pig answers 0, and a pig or a
+ // bunny by its breed module.
+ const affinityKind=(pet,kind)=>kind==='cat'?low(child(pet,pet.execution.field0,0x14)):kind==='dog'?low(child(pet,pet.execution.field0,0x18)):getNativeBreedVtableEvidence(pet.execution.field0)?.kind===kind;
+ // The buddy's current goal (slot 0 of its GoalManager) is the Pig module's GoalRooting (its registry index, +4be8 of
+ // the pig) or this goal.
+ function affinityRooting(peer,descriptor){const manager=peer.execution.field3d50;if(manager?.field0?.address!==0x5bf1ec)return false;const id=nativePetTokenArray(manager.field14,'goal')[0]?.field4;return Number.isInteger(id)&&id!==-1&&(id===peer.execution.field4be8||id===descriptor.field20);}
  function invoke(descriptor,table,slot,...args){
+  // Affinity Goals (port addition, native-affinity-goals.js): offered where the game offers its social goals, through the
+  // social wrapper and Pet+810 with Bond With Buddy's range.
+  if(slot===0xc&&isNativeAffinityGoalTable(table)){const [owner,...parameters]=args;return social(descriptor,owner,parameters,affinityRange(nativeAffinityGoalName(table)));}
   // The table's address, read once: each test below compares it again.
   const address=slot===0xc?table?.address:undefined;
   if(slot===0xc&&socialTables.has(address)){const [owner,...parameters]=args;return social(descriptor,owner,parameters,socialTables.get(address));}

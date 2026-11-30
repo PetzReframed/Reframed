@@ -16,4 +16,8 @@ General Options has the options of the original game, which the Options Menu pag
 
 Each change takes effect at once, so the window has no OK button. Click on the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every option back as it was when you opened the window.
 
+Playpen Wallpaper chooses the wallpaper of the Playpen, the room from Petz 4 that you reach with Go To. Click on the arrows of its scroll bar, or drag the button between them, to look through the wallpapers. The Playpen page of this Help tells more.
+
+Gameplay has Don't show the Happy Pet Certificate. When a pet is perfectly happy, it earns the Happy Pet Certificate. With this box ticked, your pet still earns it, and its Petz Profile still shows it, but the certificate's window and its music don't come, so your game goes on without a stop. Untick the box to see the certificate again.
+
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.

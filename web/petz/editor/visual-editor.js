@@ -25,8 +25,9 @@ import { PetEditorRefusal, petEditorErrorText } from "./pet-editor-refusal.js";
 // cache that individualRenderer attaches to the model it loaded: a gesture's step has a new model and can only be built
 // that way, and one path for all keeps the drawing, the hit test and the gesture measurements in agreement. Added balls
 // then follow their parents with fixed offsets, as the editor always drew them.
-// A refusal of an edit or of its preview is a PetEditorRefusal (pet-editor-refusal.js), which the error line shows in the
-// page's words; the preview model's checks of a definition are shown as they are written.
+// A refusal of an edit or of its preview is a PetEditorRefusal (pet-editor-refusal.js), the preview model's checks of a
+// definition (preview-model.js) included, which the error line shows in the page's words, as it shows a check of the
+// pet file (pet-save.js).
 // One editor window is open at a time: the element lookups below use the root of the window that is open.
 let scope = null, tr = null;
 const $ = id => scope.querySelector(`#visual-${id}`);

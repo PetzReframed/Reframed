@@ -4,10 +4,12 @@
 // non-modal form (web/shared/browser-player-transfer-panel.js), which Oddballz uses. Petz 5's own use of these is
 // tests/petz/browser-player-backup.test.mjs and tests/petz/browser-player-transfer-panel.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createBackupArchiveWriter,crc32,openBackupArchive} from '../../web/shared/browser-file-backup.js';
 import {GAME_BACKUP_LIST,GAME_BACKUP_FORMATS,backupExactKeys,backupDigest,openGameBackupArchive,createBackupSettingsStore,backupSettingsBytes,readBackupSettingsMember,localFileBackupEntries} from '../../web/shared/browser-backup-core.js';
 import {createBrowserPlayerTransferPanel} from '../../web/shared/browser-player-transfer-panel.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {BrowserRefusal,browserRefusalText} from '../../web/shared/browser-refusal.js';
 import {Zip,ZipPassThrough} from '../../web/vendor/fflate.js';
 
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
@@ -217,4 +219,59 @@ test('the transfer window is modal for a caller that asks nothing else, with Pet
  const asked=createBrowserPlayerTransferPanel({container:g.doc.root,backup:async()=>false,restore:async()=>false,i18n:{t:key=>key},modal:()=>!running});
  asked.open('restore');assert.deepEqual(g.dialog().opened,['modal']);g.dialog().fire('cancel');
  running=true;asked.open('restore');assert.deepEqual(g.dialog().opened,['beside']);
+});
+
+// A check that refuses a backup is a refusal of the catalog (web/shared/browser-refusal.js): its key and values, the
+// English sentence it had before as its message and Error as its name, and the window's words where a window says it.
+// A file's name stays as given, braces and markup too; an entry the window's catalog leaves out stays English; any
+// other error is said as its message.
+test('a check of a backup is a refusal of the catalog: the English sentence as before, said in the window\'s words',async()=>{
+ const english=createBrowserI18n(),injected=createBrowserI18n({messages:{'restore.check.settings.entry':'Bad settings entry.','restore.check.localFiles.unusable':'Unusable: {name} [{code}]'}});
+ let entry;try{readBackupSettingsMember({id:'x'},new Uint8Array(1),'x',{format:'game-settings',accepts:()=>true});}catch(error){entry=error;}
+ assert.ok(entry instanceof BrowserRefusal);assert.deepEqual([entry.key,entry.values,entry.name],['restore.check.settings.entry',{},'Error']);
+ assert.equal(entry.message,'Settings backup has a missing or malformed entry.');
+ assert.equal(browserRefusalText(entry,english.t),entry.message);assert.equal(browserRefusalText(entry,injected.t),'Bad settings entry.');
+ const song=Uint8Array.from({length:40},(_,i)=>i),id=await backupDigest(song),name='<b>{name}</b>.wav';
+ const options={limits:{files:4,totalBytes:1000},place:path=>({folder:'songs',name:path.slice(6),member:'Songs/'+path.slice(6)}),check(){},checkHead(){}};
+ const listed=extra=>[{id,path:'songs\\'+name,size:40,ctime:1,mtime:2,...extra}],read=async()=>({bytes:song});
+ const unusable=await localFileBackupEntries(listed({}),read,{...options,check(){throw Object.assign(Error('no'),{code:'wave'});}}).catch(error=>error);
+ assert.deepEqual([unusable.key,unusable.values],['restore.check.localFiles.unusable',{name,code:'wave'}]);
+ assert.equal(unusable.message,'Local files backup holds a file the game cannot use: <b>{name}</b>.wav (wave).');
+ assert.equal(browserRefusalText(unusable,injected.t),'Unusable: <b>{name}</b>.wav [wave]');
+ const times=await localFileBackupEntries(listed({ctime:1.5}),read,options).catch(error=>error);
+ assert.equal(times.key,'restore.check.localFiles.times');assert.equal(browserRefusalText(times,injected.t),'Local files backup has malformed file times.');
+ const members=await localFileBackupEntries(listed({}),async()=>null,options).catch(error=>error);
+ assert.equal(browserRefusalText(members,english.t),'Player backup files do not match its backup.json list.');
+ assert.equal(browserRefusalText(Error('The browser said no.'),injected.t),'The browser said no.');assert.equal(browserRefusalText('plain',injected.t),'plain');
+});
+
+// The transfer window says a failure of Back Up and of Restore in its catalog's words in its status line.
+test('the transfer window says a refusal in its catalog\'s words',async()=>{
+ const {t}=createBrowserI18n({messages:{'restore.check.notBackup':'<i>Not a backup.</i>','backup.check.framePicture':'A damaged picture.'}});
+ const f=page(),status=()=>f.all().find(node=>node.tag==='p'&&node.attributes.role==='status').textContent;
+ const panel=createBrowserPlayerTransferPanel({container:f.doc.root,i18n:{t},backup:async()=>{throw new BrowserRefusal('backup.check.framePicture');},restore:async()=>{throw new BrowserRefusal('restore.check.notBackup');}});
+ panel.open('backup');f.all().find(node=>node.textContent===t('transfer.download')).fire('click');await settle();
+ assert.equal(status(),'A damaged picture.');f.dialog().fire('cancel');
+ panel.open('restore');const input=f.all().find(node=>node.tag==='input'),use=f.all().find(node=>node.textContent===t('transfer.restoreReload'));
+ input.files=[{name:'chosen.zip'}];input.fire('change');use.fire('click');await settle();
+ assert.equal(status(),'<i>Not a backup.</i>');
+});
+
+// Every check of a backup and every sentence of the stores behind it names an entry of the catalog, and every such
+// entry is named. The functions that check a backup's sections say no English sentence of their own.
+test('every check of a backup and every store sentence names an entry of the catalog, and every such entry is named',()=>{
+ const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8'),catalog=JSON.parse(source('content/ui-en.json'));
+ const modules=['shared/browser-backup-core.js','petz/browser-player-backup.js','petz/browser-native-pet-storage.js','petz/browser-native-playscene-storage.js','petz/browser-native-upload-storage.js',
+  'petz/browser-local-files-store.js','petz/browser-picture-storage.js','shared/browser-native-photo-storage.js','shared/browser-photo-encoding.js'];
+ const named=new Set(modules.flatMap(name=>[...source(name).matchAll(/new BrowserRefusal\('([A-Za-z.]+)'/g)].map(m=>m[1])));
+ assert.ok(named.size>70,'the refusals were found');
+ for(const key of named)assert.equal(typeof catalog[key],'string',key);
+ for(const key of Object.keys(catalog).filter(key=>/^(?:backup\.check|restore\.check|store)\./.test(key)))assert.ok(named.has(key),key+' is named');
+ const sections=[['shared/browser-backup-core.js',['readBackupSettingsMember','localFileBackupEntries']],['petz/browser-native-pet-storage.js',['browserNativePetBackupEntries']],
+  ['petz/browser-native-playscene-storage.js',['browserPlaysceneBackupEntries']],['petz/browser-native-upload-storage.js',['browserUploadBackupEntries']],['petz/browser-local-files-store.js',['browserLocalFileBackupEntries']],
+  ['petz/browser-picture-storage.js',['browserPictureBackupEntries']],['shared/browser-native-photo-storage.js',['browserPhotoBackupEntries']]];
+ for(const [name,functions] of sections)for(const fn of functions){
+  const text=source(name),start=text.indexOf('function '+fn+'('),body=text.slice(start,text.indexOf('\n}\n',start));
+  assert.ok(start>=0&&body.length>200,fn);assert.doesNotMatch(body,/Error\(['`]/,fn);
+ }
 });

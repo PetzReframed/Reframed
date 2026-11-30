@@ -156,6 +156,18 @@ test("restoration runs even before requested Nursery becomes current, then termi
   assert.equal(f.data.field5bb94 !== null, true);
 });
 
+// Affinity Goals' maleLitter (port addition, petz/pets/affinity.md): 4d1270 returns at once for a male. The port goes on
+// for a male that carries a litter or keeps one, whatever the rule's box says now, so his litter is born and his young
+// are restored as a female's are; any other male is passed over as in the original.
+test("a male that carries a litter or keeps one goes through the birth and the restoring as a female does; any other male is passed over", () => {
+  const due = fixture(); due.data.flag5bbb0 = 0; due.data.field5bb90 = 1;
+  due.api.updatePetLifecycle(); assert.equal(due.state.field4bd0, 1, "his birth is due: a Nursery request");
+  const kept = fixture(); kept.data.flag5bbb0 = 0; kept.data.field5bc10 = {};
+  kept.api.updatePetLifecycle(); assert.equal(names(kept).at(-1), "restorePetLifecycleChildren"); assert.equal(kept.state.field4bd0, -1);
+  const other = fixture(); other.data.flag5bbb0 = 0;
+  other.api.updatePetLifecycle(); assert.deepEqual(other.events, []); assert.equal(other.state.field4bd0, 0);
+});
+
 test("scene translation is case-insensitive but registry lookup is case-sensitive and NULL is real", () => {
   const f = fixture();
   f.data.field5bb90 = 1;

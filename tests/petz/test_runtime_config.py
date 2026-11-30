@@ -29,10 +29,10 @@ class RuntimeConfigTests(unittest.TestCase):
    return load_runtime_config(path,{} if env is None else env)
  def test_defaults_and_missing_file(self):
   with tempfile.TemporaryDirectory() as directory:
-   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':['menu.help.how_to_order','intro.how_to_order'],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
+   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':['menu.help.how_to_order','intro.how_to_order'],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'hideHappyPetCertificate':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_quotes_comments_containers_and_command_ids(self):
   config=self.load('# note\nPETZ_UI_HIDDEN="menu.web, toolbar.import_pet,menu.web" # comment\nexport PETZ_UI_DISABLED=menu.file.import_from,command.20003 # exit\nPETZ_ALLOW_PROTOTYPE=false')
-  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
+  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'hideHappyPetCertificate':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
@@ -57,7 +57,7 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(config['disabled'],['menu.options.hosts_options.many_pets'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=menu.options.hosts_options.most_hosts')['disabled'],['menu.options.hosts_options.most_hosts'])
  def test_behavior_options_switches_and_their_earlier_general_options_names(self):
-  # The port's pet rules moved from General Options to Behavior Options' Reframed sections.
+  # The port's pet rules moved from General Options to Behavior Options (the Catz Goals list and Extra Options).
   moved=['cats_eat_mice','neglect_put_away','neglect_offline','grow_while_away']
   config=self.load('PETZ_UI_HIDDEN='+','.join('menu.options.general_options.'+name for name in moved)+'\nPETZ_UI_DISABLED=menu.options.general_options.cats_eat_mice,menu.options.behavior_options.cats_eat_mice,menu.options.behavior_options,command.61207')
   self.assertEqual(config['hidden'],['menu.options.behavior_options.'+name for name in moved])
@@ -100,7 +100,7 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(sorted(self.load('PETZ_UI_HIDDEN=window.restore_minimized,window.minimize\nPETZ_UI_DISABLED=window.maximize,window')['hidden']),['window.minimize','window.restore_minimized'])
  def test_only_public_allowlisted_settings_are_exported(self):
   config=self.load('PASSWORD=secret\nAPI_TOKEN=private',{'PASSWORD':'secret','API_TOKEN':'private'})
-  self.assertEqual(set(config),{'hidden','disabled','skipPregame','introAlways','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','catsEatMice','growWhileAway','nameTags','testCrash','maxPets','maxPetsCap','localFilesMaxMb','localFilesMaxFiles','maxHosts','hostsWithManyPets','assetDelivery','assetBackground'})
+  self.assertEqual(set(config),{'hidden','disabled','skipPregame','introAlways','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','catsEatMice','growWhileAway','hideHappyPetCertificate','nameTags','testCrash','maxPets','maxPetsCap','localFilesMaxMb','localFilesMaxFiles','maxHosts','hostsWithManyPets','assetDelivery','assetBackground'})
   self.assertNotIn('secret',json.dumps(config))
  def test_invalid_controls_and_booleans_fail_startup(self):
   for text in ['PETZ_FPS=30','PETZ_FPS=sixty','PETZ_FRAME_INTERPOLATION=smooth','PETZ_UI_HIDDEN=toolbar.typo','PETZ_UI_DISABLED=command.NaN','PETZ_SKIP_PREGAME=yes','PETZ_SKIP_PREGAME=','PETZ_UI_HIDDEN="menu.web']:
@@ -283,3 +283,14 @@ class RuntimeConfigTests(unittest.TestCase):
   for value in ['on','1','']:
    with self.subTest(value=value),self.assertRaises(ValueError):self.load('PETZ_NAME_TAGS='+value)
   self.assertIn('PETZ_NAME_TAGS=false',(Path(__file__).resolve().parents[2]/'.env.example').read_text(encoding='utf-8').splitlines())
+
+ # General Options > Gameplay, Don't show the Happy Pet Certificate (port addition): off unless
+ # PETZ_HIDE_HAPPY_PET_CERTIFICATE=true; its box has its own control key.
+ def test_hiding_the_happy_pet_certificate_is_off_by_default_and_has_a_general_options_control(self):
+  self.assertFalse(self.load()['hideHappyPetCertificate']);self.assertTrue(self.load('PETZ_HIDE_HAPPY_PET_CERTIFICATE=true')['hideHappyPetCertificate'])
+  self.assertFalse(self.load('PETZ_HIDE_HAPPY_PET_CERTIFICATE=true',{'PETZ_HIDE_HAPPY_PET_CERTIFICATE':'false'})['hideHappyPetCertificate'])
+  key='menu.options.general_options.hide_happy_pet_certificate'
+  self.assertEqual(self.load('PETZ_UI_DISABLED='+key)['disabled'],[key]);self.assertEqual(self.load('PETZ_UI_HIDDEN='+key)['hidden'],[key])
+  for value in ['on','1','']:
+   with self.subTest(value=value),self.assertRaises(ValueError):self.load('PETZ_HIDE_HAPPY_PET_CERTIFICATE='+value)
+  self.assertIn('PETZ_HIDE_HAPPY_PET_CERTIFICATE=false',(Path(__file__).resolve().parents[2]/'.env.example').read_text(encoding='utf-8').splitlines())

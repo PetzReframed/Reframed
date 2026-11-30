@@ -14,6 +14,7 @@ import {createNativeImportAnyPetz,NATIVE_IMPORT_PETZ_4_COMMAND} from './native-i
 import {createNativeImportSkin} from './native-import-skin.js';
 import {createNativeShellLaunchCommands} from './native-shell-launch-commands.js';
 import {createNativePetzProfile} from './native-petz-profile.js';
+import {NATIVE_PLAYPEN_NAME,NATIVE_PLAYPEN_COMMAND} from './native-playpen-area-tables.js';
 //4046b0 entry, Exit arms 4049ae..4049d8 (0x4e23 and Go To 0x2b0d), the Go To
 //row range 0x2b5c..13999 (WinMenu::SetAreaByMenuText 409900) and the fixed
 //Go To rows that queue a named scene through 4ceb10. Options > General Options
@@ -29,7 +30,8 @@ import {createNativePetzProfile} from './native-petz-profile.js';
 //Activate Screen Saver Now (0x4e21), Petz Publisher (0x4e4c/0x2b0e), Web Fun Pack
 //(0x4e4f) and Go To www.petz.com (0x4e50/0x2b0c) run native-shell-launch-commands.js.
 //Ids outside every arm return 0 as in the original.
-const AREAS=Object.freeze({11000:'Adoption Center',0x2afb:'Editor',0x2b01:'Beach',0x2b02:'Back Yard',0x2b03:'Kitchen',0x2b04:'Family Room',0x2b05:'Wild West',0x2b06:'Arabia',0x2b07:'South Seas',0x2b08:'Snow Scene',0x2b09:'Circus',0x2b0b:'Fullscreen'});
+const AREAS=Object.freeze({11000:'Adoption Center',0x2afb:'Editor',0x2b01:'Beach',0x2b02:'Back Yard',0x2b03:'Kitchen',0x2b04:'Family Room',0x2b05:'Wild West',0x2b06:'Arabia',0x2b07:'South Seas',0x2b08:'Snow Scene',0x2b09:'Circus',0x2b0b:'Fullscreen',
+ [NATIVE_PLAYPEN_COMMAND]:NATIVE_PLAYPEN_NAME}); //port addition: Go To > Playpen (Petz 4's arm 4065f0 is SetArea("Playpen"))
 const SHELL_LAUNCH=new Set([0x4e21,0x2b0c,0x2b0e,0x4e4c,0x4e4f,0x4e50]);
 export function createNativeApplicationMenuCommand(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native application commands require ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native application commands require synchronous ${name}.`);return value;};

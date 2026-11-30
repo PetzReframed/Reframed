@@ -387,6 +387,19 @@ test("pregnancy modifies traits2/0 with integer division in original order", () 
   f.run();
   assert.deepEqual(operations, [["map", 15, 50, 25], ["add", 2, 13], ["map", 0, 50, 25], ["add", 0, -8]]);
 });
+// Affinity Goals' maleLitter (port addition, petz/pets/affinity.md): a male that carries a litter gets the same change.
+test("a male that carries a litter gets the pregnancy's start-up change; a male without one does not", () => {
+  for (const carrying of [true, false]) {
+    const f = fixture(), info = f.actor.execution.field4b64, operations = [];
+    info.flag5bbb0 = 0; if (carrying) info.field5bb90 = {};
+    f.world.mapPetStartupTraitToRange = (owner, channel, first, last) => {
+      operations.push(["map", channel, first, last]); return channel === 15 ? 30 : -30;
+    };
+    f.world.addPetStartupTrait = (owner, trait, amount) => operations.push(["add", info.field9b0.field0.indexOf(trait), amount]);
+    f.run();
+    assert.deepEqual(operations, carrying ? [["map", 15, 50, 25], ["add", 2, 13], ["map", 0, 50, 25], ["add", 0, -8]] : [], String(carrying));
+  }
+});
 
 test("pregnancy bootstrap defaults to native Trait Add and its clamped Set", () => {
   const f = fixture(), info = f.actor.execution.field4b64, rows = info.field9b0.field0;

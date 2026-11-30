@@ -12,8 +12,9 @@ This is an optional port addition: a hungry, lively cat may hunt a
 Mouse for food through the game's own eating goal. It is off by default, and
 off is the exact original.
 
-**The switch.** Options > Behavior Options > Catz > Goals Reframed > **Cats hunt and
-eat mice** ([Behavior Options](../interface/options-windows.md#behavior-options); earlier builds had
+**The switch.** Options > Behavior Options > Catz > Goals > **Cats hunt and
+eat mice**, a line among the cats' goals marked "(Reframed)"
+([Behavior Options](../interface/options-windows.md#behavior-options); earlier builds had
 it in General Options' Pets group).
 `PETZ_CATS_EAT_MICE` (default `false`) is the deployment default, a stored
 browser choice (`petz-port.cats-eat-mice`) overrides it, and

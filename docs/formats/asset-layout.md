@@ -791,7 +791,7 @@ What reaches the game (`python -m tools.petz.assets pins` lists it per file):
 
 | Pinned by | Assets |
 | --- | --- |
-| nothing | `species/catz/`, `species/dogz/` (Catz 5 Rez.dll and Dogz 5 Rez.dll) except their strings and three textures; 60 of the 61 wallpapers (the port does not draw wallpapers); 4 of the 5 legacy textures; `links/`; `text/TranslationKit*.txt`; the two `restored-rows.json` files |
+| nothing | `species/catz/`, `species/dogz/` (Catz 5 Rez.dll and Dogz 5 Rez.dll) except their strings and three textures; 60 of the 61 wallpapers (the Playpen and General Options draw them, but no code checks their bytes); 4 of the 5 legacy textures; `links/`; `text/TranslationKit*.txt`; the two `restored-rows.json` files |
 | the game's code | every room, toy, garment and breed module; `common/` (Petz 5 Rez.dll); the three sound libraries; `intro/`; `editor/`; `program/`, whose resources reach the game through packets whose decoders check every resource; `songs/`; the bunny's sounds; the Case skin; the splash texts; one legacy texture |
 | tests only | `help/`, `wallpaper/Autumn.jxl`, the Catz 5 Rez.dll and Dogz 5 Rez.dll containers. An edit there reaches the game, and the fidelity tests that pin them fail, as they should on an edited tree |
 
