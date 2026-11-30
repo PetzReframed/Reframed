@@ -75,9 +75,10 @@ test('entering and leaving run the base Area entry and exit, with the stage hook
  events.length=0;const lifecycle=createNativeAdoptionAreaLifecycle(world);lifecycle.invoke(area,area.field0,0x74);lifecycle.invoke(area,area.field0,0x70);
  assert.deepEqual(events,[['exit',area],['stage',false],['stage',true],['enter',area]]);
 });
-// The base entry ends in FixSpritesOffscreen (4ce3a0); during the Playpen's entry it holds the toys kept there to the
-// client of the stage just applied (docs petz/world/playpen.md#a-smaller-playpen), and only then.
-test('the Playpen\'s entry holds its toys to the client of its stage; its exit does not',()=>{
+// The base entry ends in FixSpritesOffscreen (4ce3a0); during the Playpen's entry it holds the toys kept there and the
+// pets brought along to the client of the stage just applied (docs petz/world/playpen.md#a-smaller-playpen), and only
+// then.
+test('the Playpen\'s entry holds its toys and pets to the client of its stage; its exit does not',()=>{
  const seen=[],area={field0:T.root},world={enterNativeArea4aefd0:()=>seen.push(['enter',world.nativePlaypenResize]),exitNativeArea4af3c0:()=>seen.push(['exit',world.nativePlaypenResize])};
  invokeNativePlaypenArea(world,area,0x78);invokeNativePlaypenArea(world,area,0x7c);
  assert.deepEqual(seen,[['enter',true],['exit',false]]);

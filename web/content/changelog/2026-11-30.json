@@ -10,7 +10,7 @@
     },
     {
       "type": "add",
-      "message": "When the Playpen gets smaller, every toy and every one of your Petz is moved back into view. In the Playpen your Petz stop at the edge instead of walking out of sight. A window smaller than Petz 4's smallest Playpen shows the whole Playpen a little smaller."
+      "message": "When the Playpen gets smaller, every toy and every one of your Petz is moved back into view, and the same happens when you go to the Playpen. Afterwards your Petz may wander past the edge and come back, as in every room. A window smaller than Petz 4's smallest Playpen shows the whole Playpen a little smaller."
     },
     {
       "type": "add",

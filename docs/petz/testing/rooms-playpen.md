@@ -55,16 +55,25 @@ client `+2ac`):
 | Browser window | Screen | Work area and window | Client | Also required |
 | --- | --- | --- | --- | --- |
 | 1280 by 720 | 1280 by 768 | 1280 by 746 | 1276 by 696 | The game area is 1280 by 746 with no scale, and the menu bar is the window's whole width. |
-| 800 by 600 | 1024 by 768 | 800 by 626 | 796 by 576 | The toy is inside the client at once, and both pets are wholly inside within 20 updates. Otherwise the check fails at once with each pet's rectangle, state, action and whether the hand holds it. |
-| 800 by 600 again, eight times | 1024 by 768 | 800 by 626 | 796 by 576 | Each time from 1280 by 720 with both pets carried by the hand near a corner or an edge (top left, top, top right, right, bottom right, bottom, bottom left, left): both pets wholly inside within 20 updates. |
+| 800 by 600 | 1024 by 768 | 800 by 626 | 796 by 576 | The toy is inside the client at once, and both pets are wholly inside at the pull-back. Otherwise the check fails with each pet's rectangle at the pull-back, and its state, action and whether the hand holds it, read then. |
+| 800 by 600 again, eight times | 1024 by 768 | 800 by 626 | 796 by 576 | Each time from 1280 by 720 with both pets carried by the hand near a corner or an edge (top left, top, top right, right, bottom right, bottom, bottom left, left): both pets wholly inside at the pull-back. |
 | 1920 by 1080 | 1920 by 1106 | 1920 by 1106 | 1916 by 1056 | |
 | 480 by 360 | 1024 by 768 | 560 by 440 | 556 by 390 | The game area is scaled to 480/560. |
-| Eight sizes 30 ms apart, then 1280 by 720 | 1280 by 768 | 1280 by 746 | 1276 by 696 | The sizes cross the 1024 by 768 screen both ways, faster than the game's updates apply them. The game must keep running, and the toy must be in view. |
+| Eight sizes 30 ms apart, then 1280 by 720 | 1280 by 768 | 1280 by 746 | 1276 by 696 | The sizes cross the 1024 by 768 screen both ways, faster than the game's updates apply them. The game must keep running, the toy must be in view, and both pets must be wholly inside at the last pull-back. |
+
+Nothing requires the pets to stay in view afterwards: outside a resize and an entry a pet keeps the original's
+boundary and may walk past the edge again ([Pets](../world/playpen.md#a-smaller-playpen)). The check therefore reads
+the pets where the game leaves them at the pull-back, before they take a step. It wraps `world.applyNativeStage`,
+which the shell timer calls at the start of each update before the world update (`404310`), and records the current
+room's pets (their rectangles `+140`) and its client when that call has applied a new stage, right after the resize's
+WM_SIZE and its pull-back, and at the first update after a scene change. No pet has moved since the entry then: the
+update that changes the scene does nothing else, as the world update returns after the change.
 
 Back at 1280 by 720 it travels to the Family Room, which must be the room it read before the Playpen in every part,
 the cursor's place for the same page point included ([leaving the Playpen](../world/playpen.md#leaving-the-playpen)).
 A room's client is 1020 by 718: the window is 1024 by 768 with its side borders inside the work area. Then twice more,
-each time from the Playpen and back to the Family Room:
+each time from the Playpen and back to the Family Room. Each entry into the Playpen brings both pets along from the
+Family Room, and the entry's hold must leave them wholly inside the Playpen's client:
 
 - With the menu bar hidden in the Playpen (M), the stage must be 22 rows taller (a 1276 by 718 client). The room after
   it must have the same stage and window, its game area 48 rows up, and once the bar is shown again it must be the room
@@ -83,7 +92,9 @@ shows or hides the menu bar, and a press meant for a pet that lands on it hides 
 must still be shown.
 
 No page error may occur. Runs in the worker runtime passed every step, the eight carries and shrinks, the quick resizes
-and the Close and restart included. The layout facts, the one-second rule and the press check have not been run yet.
+and the Close and restart included, while the game still held a pet inside the Playpen's client at every clip and the
+check waited up to 20 updates for both pets to be inside after each shrink. The layout facts, the one-second rule and
+the press check have not been run yet, and no run reading the pets at the pull-back and at the entries is recorded.
 
 Not covered on the page: a phone and the desktop app's window. The component tests below cover them, Desktop mode
 after the Playpen and the stage's entry.
@@ -112,7 +123,7 @@ tests below cover it.
 ## Component tests and pins
 
 - `tests/petz/native-playpen-area.test.mjs`: the room's construction, slots and window sizes, entry and exit with the
-  stage hook, the entry holding the toys to the stage's client (and only the entry, also when it fails), a start in the
+  stage hook, the entry holding the toys and pets to the stage's client (and only the entry, also when it fails), a start in the
   Playpen (Oberon::Init's `select` with "Playpen" as the saved room), closing in it ("Oberon's
   Area" written as "Playpen"), the world checkpoint's cast, the world boundary and walls, the Go To icon path,
   LoadBackground with a found and a missing wallpaper, and a playscene named Playpen (not loaded at the start in any
@@ -129,9 +140,10 @@ tests below cover it.
   message from the page to the game. At a Close, with the game window gone, the Playpen's exit and Desktop mode's touch
   no window. A stage asked for while the window is gone applies nothing and is noted, and the next ask goes to the
   window that is there then, even at the same size, also with the real window platform across the screen's change. A
-  pet in the Playpen is held wholly inside the client at the pull-back and at every other clip, from the two
-  rectangles seen outside the lower right corner of a 796 by 576 client and from beyond the other edges, while a pet in
-  another room and a toy in the Playpen outside a resize keep the original's boundary.
+  pet in the Playpen comes wholly inside the client at the pull-back, from the two rectangles seen outside the lower
+  right corner of a 796 by 576 client and from beyond the top left corner. At an ordinary clip afterwards it keeps the
+  original's boundary: those two rectangles stay past the edge, and one farther out comes back to the boundary only. A
+  pet in another room, with or without the flag, and a toy in the Playpen outside a resize keep the boundary too.
 - `tests/petz/browser-playpen-page.test.mjs`: the page at 1280 by 720, 1920 by 1080, 2560 by 1300, a width between
   steps, Petz 4's smallest window and a smaller page, the menu bar hidden, a phone, and the desktop app's entry and
   exit messages with the menu bar's switch. A menu bar seen first with no box and then with its 22 rows, its switch's

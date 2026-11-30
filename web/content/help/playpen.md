@@ -11,7 +11,7 @@ Your Petz come along, as they do to the other rooms. Toys you leave in the Playp
 
 ## A Playpen as big as your window
 
-The Playpen fills the whole window, from the menu bar down to the bottom edge. Make the window bigger and the Playpen grows with it, so your Petz have more room to play. Make it smaller and the Playpen shrinks: every toy and every one of your Petz is moved back to where you can see it. In the Playpen your Petz never walk out of sight: they stop at the edge.
+The Playpen fills the whole window, from the menu bar down to the bottom edge. Make the window bigger and the Playpen grows with it, so your Petz have more room to play. Make it smaller and the Playpen shrinks: every toy and every one of your Petz is moved back to where you can see it. The same happens when you go to the Playpen. After that your Petz walk where they like, as in every room: one may wander past the edge for a while and come back by itself.
 
 The Playpen is never smaller than it was in Petz 4. In a very small window you see all of it, just a little smaller.
 

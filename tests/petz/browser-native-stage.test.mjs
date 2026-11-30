@@ -34,7 +34,7 @@ test('entering the Playpen applies the stage the page asks for at once: the work
  assert.deepEqual(f.metrics(),[0,0,1024,768,0,0,800,626],'the screen keeps the room size: Petz 5 makes its screen draw port for no smaller one');
  assert.deepEqual([f.canvas.width,f.canvas.height],[NATIVE_ROOM_STAGE.width,NATIVE_ROOM_STAGE.height]);
  assert.deepEqual(f.stage.viewport(),{left:0,top:0,right:800,bottom:626},'SPI_GETWORKAREA answers the stage');
- assert.equal(f.world.nativePlaypenResize,false,'the pull-back holds toys to the client during the resize only');
+ assert.equal(f.world.nativePlaypenResize,false,'the pull-back holds toys and pets to the client during the resize only');
  // Leaving puts the room back at once, before the next room is entered: the window's placement from before the Playpen,
  // with the Playpen's own sprites left where they are by that WM_SIZE (nativePlaypenLeave, during the restore only).
  f.events.length=0;f.stage.setPlaypen(false);
@@ -202,19 +202,21 @@ test("the WM_SIZE that gives the room its window back leaves the Playpen's toys 
 });
 // Two pets seen standing against the outside of a 796 by 576 client's lower right corner after a shrink, beside the toy
 // the pull-back had put in that corner: their rectangles started at the client's right edge and ran below its bottom.
-test('a pet in the Playpen is held wholly inside the client, at the pull-back and at every other clip; elsewhere the boundary stands',()=>{
+test('a pet in the Playpen comes wholly inside the client at the pull-back; its other clips keep the room\'s boundary, as every other room does',()=>{
  const P=NATIVE_PLAYPEN_AREA_TABLES.root,seen=[[796,516,925,660],[796,522,896,638]];
- // The pull-back: each rectangle moves by its overflow on each edge, the rule the clip has for every sprite.
+ // The pull-back of a shrink or an entry (world.nativePlaypenResize): each rectangle moves by its overflow on each
+ // edge, the rule the clip has for every sprite, so the pet ends wholly inside, as a toy does.
  assert.deepEqual(seen.map(rect=>petIn(P,rect,{resizing:true})),[[667,432,796,576],[696,460,796,576]]);
- // Any other clip in the Playpen (a pet's walk ends beside a toy at the edge): held the same way.
- assert.deepEqual(seen.map(rect=>petIn(P,rect)),[[667,432,796,576],[696,460,796,576]]);
- // Far outside, beyond the top left corner or the right edge: whole and inside.
- assert.deepEqual(petIn(P,[-5000,-5000,-4871,-4856]),[0,0,129,144]);
- assert.deepEqual(petIn(P,[2000,300,2129,444]),[667,300,796,444]);
- // At an edge but inside: not moved (a pet still walks to an edge).
- assert.deepEqual(petIn(P,[667,432,796,576]),[667,432,796,576]);
- // Another room keeps the original's boundary 200 pixels around the client for a pet.
- assert.deepEqual(seen.map(rect=>petIn(NATIVE_AREA_TABLES.root,rect)),seen);
+ assert.deepEqual(petIn(P,[-5000,-5000,-4871,-4856],{resizing:true}),[0,0,129,144]);
+ // An ordinary clip afterwards (the pet's own steps): the original's world boundary, 200 pixels around the client. A
+ // pet beyond the edge but within it stays there, and one farther out comes back to the boundary only.
+ assert.deepEqual(seen.map(rect=>petIn(P,rect)),seen);
+ assert.deepEqual(petIn(P,[2000,300,2129,444]),[867,300,996,444]);
+ assert.deepEqual(petIn(P,[-5000,-5000,-4871,-4856]),[-200,-200,-71,-56]);
+ // At an edge and inside: not moved, with or without the pull-back.
+ for(const resizing of [false,true])assert.deepEqual(petIn(P,[667,432,796,576],{resizing}),[667,432,796,576]);
+ // Another room keeps the boundary for a pet, with or without the flag.
+ for(const resizing of [false,true])assert.deepEqual(seen.map(rect=>petIn(NATIVE_AREA_TABLES.root,rect,{resizing})),seen);
  // A toy in the Playpen outside a resize keeps the boundary too (a thrown toy may cross an edge).
  assert.deepEqual(clipped(P,{rect:[796,516,925,660]}),[796,516,925,660]);
 });

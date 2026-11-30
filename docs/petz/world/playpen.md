@@ -266,31 +266,31 @@ original. Its clip of a toy, AlpoSprite::ClipToPlaypen (`4a83a0`, `clip` in
 [native-alpo-draw-point.js](../../../web/petz/native-alpo-draw-point.js)), holds the toy to the room's world boundary,
 the client and 200 pixels more on each side (`4aeab0`), and Petz 4 lets a toy at rest stay that far outside until the
 Case's Cleanup. In the port, during the Playpen's resize only (`world.nativePlaypenResize`, which the stage service
-sets around the resize), the clip holds each toy to the client itself, as it holds the Case. So every toy is in view
-after the Playpen gets smaller. Its entry does the same: the base entry ends in FixSpritesOffscreen, and during the
-Playpen's entry (the flag set around it, [native-playpen-area.js](../../../web/petz/native-playpen-area.js)) that holds
-each toy kept there to the client of the stage just applied. A page smaller than at the last visit, or than at the
-Close before a start in the Playpen, leaves no toy out of view. The Case is held to the client as before. The reason is
-the port's: a browser window is resized far more often than Petz 4's window was, and a toy left out of sight by a
-smaller window could not be reached until a Cleanup.
+sets around the resize), the clip holds each toy and each pet to the client itself, as it holds the Case. So every toy
+and pet is in view after the Playpen gets smaller. Its entry does the same: the base entry ends in
+FixSpritesOffscreen, and during the Playpen's entry (the flag set around it,
+[native-playpen-area.js](../../../web/petz/native-playpen-area.js)) that holds each toy kept there and each pet brought
+along to the client of the stage just applied. A page smaller than at the last visit, or than at the Close before a
+start in the Playpen, leaves no toy or pet out of view. The Case is held to the client as before. The reason is the
+port's: a browser window is resized far more often than Petz 4's window was, and a toy left out of sight by a smaller
+window could not be reached until a Cleanup.
 
 **Pets.** A pet's place is its sprite rectangle (`+140`, whose middle is the pet's point `+34`), and the same clip,
 `4a83a0`, keeps it: FixSpritesOffscreen clips every sprite of the room, pets included, and so does each step a pet
-takes (`+38` SetDrawPoint and `+2c` SetDrawRect end in it). The clip moves a rectangle by its overflow on each edge, so
-at the pull-back a pet comes inside whole, as a toy does. That was not enough. A pet using a toy stands beside it, and
-a smaller Playpen leaves the toy at the client's edge. In two runs of the Playpen's browser check, after a shrink to
-800 by 600, both pets stood against the outside of the client's lower right corner, their rectangles from its right
-edge (796) outwards and below its bottom, beside the treat box the pull-back had put in that corner. Their states were
-not read in those runs, so the plan that kept them there is not known. The original's walk back does not reach a pet
-there for long. IfOffscreenThenAnimateOnscreen (Pet `+4e8`, `50b6b0`) acts only on a pet wholly outside, once each
-time a state is entered (`+4b6c`), and only from the states that call it (State1 `504250` among them). The check of
-`+544` (`528820`, past a 50-pixel inset) belongs to a few plans. Port deviation: in the Playpen the clip holds a pet
-(a breed's table, or the exe's Pet tables `5b7e28`, `5b88c0` and `5b92d8`) to the client at every clip, as it holds the
-Case. A pet still walks to an edge, and stops there instead of going past it. Its walk back, the original's, is then
-never needed in the Playpen. A pet larger than the client keeps its left and top edges inside, which the clip takes
-last. Toys keep the boundary outside a resize and an entry. Every other room keeps the original's boundary for pets.
+takes (`+38` SetDrawPoint and `+2c` SetDrawRect end in it). The clip moves a rectangle by its overflow on each edge.
+So at the two moments the Playpen holds sprites to its client, a resize and an entry, a pet that is outside comes
+wholly inside where it fits, as a toy does. A pet larger than the client keeps its left and top edges inside, which
+the clip takes last. At every other clip a pet in the Playpen keeps the original's world boundary, the client and 200
+pixels more on each side, as in every room: it may walk past the visible edge and stand there, and come back by the
+original's own walk back. IfOffscreenThenAnimateOnscreen (Pet `+4e8`, `50b6b0`) acts on a pet wholly outside, once each
+time a state is entered (`+4b6c`), from the states that call it (State1 `504250` among them), and a few plans check
+`+544` (`528820`, past a 50-pixel inset). So a pet the pull-back put inside may walk out again at once, for example to
+a toy the pull-back put in a corner: in two runs of the Playpen's browser check, after a shrink to 800 by 600, both
+pets stood against the outside of the client's lower right corner, beside the treat box the pull-back had put there.
+That is the original's behaviour, kept. Coming out of the Case or going back into it, a pet walks in from and out to
+off-screen as in any room.
 
-Everything else keeps the original's boundary: every other clip of a toy and every other room. A thrown toy may still
+Everything else keeps the original's boundary: every other clip of a toy or a pet, and every other room. A thrown toy may still
 pass an edge as the original's physics allows, and the 2D physics (`4a9420`) turns back a toy that is past an edge and
 moving outwards. So the 200-pixel boundary strands no toy: the resize's pull-back does not use it, and in play it only
 gives a moving toy room to turn. A toy put down over an edge stays there, partly in view, as in the original, until
@@ -378,14 +378,16 @@ follows the menu bar as the switch left it. The page tells the app (`/__desktop/
   combined to the next update, Desktop mode unchanged and after the Playpen, the window's client and a room's window
   given back exactly, the shell timer's order, the pull-back of toys, the toys kept on leaving and the worker runtime's
   message, and the window gone: leaving and Desktop mode's exit at a Close, a stage asked for without a window, and the
-  next ask going to a window made again, also with the real window platform across the screen's change. It also holds
-  a pet wholly inside the Playpen's client at the pull-back and at any clip, from the two rectangles seen outside the
-  lower right corner of a 796 by 576 client, while a pet in another room keeps the boundary.
+  next ask going to a window made again, also with the real window platform across the screen's change. It also brings
+  a pet wholly inside the Playpen's client at the pull-back, from the two rectangles seen outside the lower right
+  corner of a 796 by 576 client, and leaves a pet past the edge at an ordinary clip where the room's boundary allows,
+  while a pet in another room keeps the boundary.
 - `tests/petz/browser-playpen-page.test.mjs` arranges the page at several sizes, with the menu bar hidden, on a phone
   and in the desktop app. `tests/petz/check_browser_native_playpen_size.py` resizes a real page with two built pets
-  and a toy in the Playpen, requires both pets wholly inside after each shrink (also from pets carried near each corner
-  and edge first), and compares the room after the Playpen, with the menu bar hidden and after a start in the Playpen,
-  with the room read before it ([Playpen checks](../testing/rooms-playpen.md)).
+  and a toy in the Playpen, requires both pets wholly inside at the pull-back of each shrink (also from pets carried
+  near each corner and edge first) and at each entry, read by the game as it applies the stage, and compares the room
+  after the Playpen, with the menu bar hidden and after a start in the Playpen, with the room read before it
+  ([Playpen checks](../testing/rooms-playpen.md)).
 - `tests/petz/native-shell-startup.test.mjs` checks the Plain wallpaper of a game with nothing stored.
 - `tests/petz/browser-world-checkpoint.test.mjs` saves a registered Playpen with the world checkpoint.
 - `tests/shared/browser-classic-scroll-bar.test.mjs` checks the scroll bar's geometry, values and parts, the codes its

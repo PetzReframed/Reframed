@@ -93,10 +93,9 @@ export function invokeNativePlaypenArea(world,area,slot,...args){
   case 0x30:return createNativePlaypenArea(world).initialize(area);
   case 0x70:return invokeNativePlaypenArea(world,area,0x78); //GoToArea 4ad4b0 and ExitArea 4ad4c0 call the live +78/+7c
   case 0x74:return invokeNativePlaypenArea(world,area,0x7c);
-  // The base entry ends in FixSpritesOffscreen (4ce3a0), which holds the toys kept here to the client of the stage just
-  // applied, as a resize does (docs petz/world/playpen.md#a-smaller-playpen): a page smaller than at the last visit,
-  // or at the Close before a start here, leaves no toy out of view. The pets brought along are held to it at every
-  // clip in the Playpen (native-alpo-draw-point.js).
+  // The base entry ends in FixSpritesOffscreen (4ce3a0), which holds the toys kept here and the pets brought along to
+  // the client of the stage just applied, as a resize does (docs petz/world/playpen.md#a-smaller-playpen): a page
+  // smaller than at the last visit, or at the Close before a start here, leaves no toy or pet out of view.
   case 0x78:stage(world,true);world.nativePlaypenResize=true;try{enter(area);}finally{world.nativePlaypenResize=false;}return;
   case 0x7c:exit(area);stage(world,false);return;
   case 0x54:return 2; //the room mode Shell +274 takes, as the base Area's

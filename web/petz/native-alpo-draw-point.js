@@ -76,10 +76,6 @@ const rectangle3bb0 = s => ({ get field0() { return s.field3bb0; }, set field0(v
 export const isNativeAlpoDrawPointTable = table => isNativeMiniGameTable(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || isNativeKitchenCabinetTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeUtilitySpriteTable(table) || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || DRAW_POINT_ADDRESSES.has(table?.address);
 
 const supported = table=>isNativeBreedVtable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAlpoDrawPointTable(table);
-// A pet's table for the Playpen's clip (below): a breed's, or the exe's Pet tables (Pet 5b7e28 and the two after it, the
-// tables the Area's exit also takes for pets).
-const PLAYPEN_PET_ADDRESSES = new Set([0x5b7e28, 0x5b88c0, 0x5b92d8]);
-const isPlaypenPet = table => isNativeBreedVtable(table) || PLAYPEN_PET_ADDRESSES.has(table?.address);
 
 export function createNativeAlpoDrawPoint(actor, world) {
   const s = object(actor.execution);
@@ -203,14 +199,12 @@ export function createNativeAlpoDrawPoint(actor, world) {
       const reference = createNativePetStartupWorldReferences(world).caseReference();
       const different = actor !== reference.fieldc;
       createNativeReferenceLink(world).destroy(reference, 0);
-      // Port deviation (docs petz/world/playpen.md#a-smaller-playpen): in the Playpen this clip holds a sprite to the
-      // client itself, as it holds the Case, not to the world boundary 200 pixels around it:
-      // - a pet (a breed's table or the exe's Pet tables) at every clip, so no pet stands out of view, also beside a toy
-      //   that a smaller Playpen left at an edge;
-      // - a toy while the Playpen's stage is resized (browser-native-stage.js) and while the Playpen is entered
-      //   (native-playpen-area.js), in FixSpritesOffscreen (4ce3a0), so no toy is left outside a smaller Playpen.
-      // A toy's other clips, and every other room, keep the boundary.
-      if (different && !(isNativePlaypenAreaTable(object(currentScene()).field0) && (world.nativePlaypenResize === true || isPlaypenPet(s.field0)))) {
+      // Port deviation (docs petz/world/playpen.md#a-smaller-playpen): in the Playpen, while its stage is resized
+      // (browser-native-stage.js) and while it is entered (native-playpen-area.js), FixSpritesOffscreen (4ce3a0) holds
+      // every sprite, toy and pet, to the client itself, as this clip holds the Case, not to the world boundary 200
+      // pixels around it, so a smaller Playpen leaves nothing out of view. Every other clip, there and in every other
+      // room, keeps the boundary: a pet may walk past the edge and back as in the original.
+      if (different && !(isNativePlaypenAreaTable(object(currentScene()).field0) && world.nativePlaypenResize === true)) {
         const scene = object(currentScene()); bounds = {};
         sceneBounds(scene, bounds);
       }

@@ -9,19 +9,21 @@ there, unlocks the toys (Cheat Options) and drags the Chicken Treat Box out of t
 the stage. It resizes the browser window and reads the stage, the page's game area, the toy and the pets:
 - 1280 by 720: the stage is the page at one game pixel per CSS pixel, 1280 by 746 with a 1276 by 696 client, and the
   menu bar is the window's whole width;
-- 800 by 600: within a few updates the client is 796 by 576, the toy is inside it at once (the Playpen's pull-back, a
-  port deviation), and both pets are wholly inside within 20 updates (in the Playpen a pet is held inside the client);
-  otherwise the check fails at once with each pet's rectangle, state, action and whether the hand holds it;
+- 800 by 600: within a few updates the client is 796 by 576, and the Playpen's pull-back (a port deviation) has put
+  the toy and both pets wholly inside it; otherwise the check fails with each pet's rectangle at the pull-back, and
+  each pet's state, action and whether the hand holds it, read then;
 - the same shrink eight more times, from 1280 by 720 with both pets carried by the hand near each corner and edge:
-  both pets wholly inside within 20 updates each time;
+  both pets wholly inside at the pull-back each time. Afterwards a pet may walk past the edge again, as in the
+  original, so nothing requires the pets to stay in view;
 - 1920 by 1080: a 1916 by 1056 client on a 1920 by 1106 screen;
 - 480 by 360, smaller than Petz 4's smallest Playpen window: the stage stays 560 by 440 (a 556 by 390 client) and the
   page shows it scaled down to 480/560;
 - eight quick resizes 30 ms apart, across the 1024 by 768 screen both ways, then 1280 by 720: the game keeps running,
-  the stage is the page's, and the toy and both pets are in view.
+  the stage is the page's, the toy is in view and both pets were wholly inside at the last pull-back.
 Back at 1280 by 720, Go To leaves for the Family Room, which must be the room read before the Playpen in every part
 read, the cursor's place for the page point included. Twice more, each time from the Playpen and back to the Family
-Room:
+Room, and each entry into the Playpen, which brings both pets along, must leave them wholly inside its client (the
+entry's hold):
 - with the menu bar hidden in the Playpen (M), where the stage is 22 rows taller: the room has the same window and
   stage, its game area 48 rows up, and with the bar shown again it is the room read first;
 - after a native Close in the Playpen and a reload, which starts the game there with the stage applied at the start
@@ -32,6 +34,12 @@ down to the window's bottom less its 2-pixel border, and the window down to the 
 stage that stays wrong for more than a second fails with the bar's box and state and the page's sizes. The carries
 press only where the game's picture is under the pointer, never on a page control over it such as the Case's gear,
 and the menu bar must still be shown after them.
+The pets are read by the game itself, at the moment of the pull-back, since they may walk off again at once: the check
+wraps world.applyNativeStage, which the shell timer calls at the start of each update before the world update (404310,
+browser-native-stage.js). The wrapper records the pets' rectangles (+140) when that call has applied a new stage, that
+is right after the resize's WM_SIZE and its pull-back and before any pet takes its next step, and at the first update
+after a scene change, before which no pet has moved since the entry: the update that changes the scene does nothing
+else (the world update returns after transitionOrPause). The check then reads the records instead of the pets' places.
 The page runs in its default worker runtime; --runtime main pins the main-thread runtime instead."""
 import re
 import argparse, json, threading, time
@@ -69,6 +77,20 @@ MENU_HIDDEN = "hidden=>(document.querySelector('[data-room-menu-hidden=\"true\"]
 PETS = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820;}catch{return false;}})
   .map(a=>{const s=a.execution;return{rect:[s.field140,s.field144,s.field148,s.field14c],state:a.stateMachine?.field4??null,action:s.field4b30,held:s.field3c38===world.global66a338,holder:s.field3c38!==null};});}"""
+# The pets as the game leaves them at a pull-back: world.applyNativeStage, which the shell timer calls before each world
+# update, wrapped once to record the current room's pets (their rectangles +140), its name and its client (+2ac) when
+# the call has applied a new stage (applied) and at the first call after the room changed (entered). Answers how many
+# records there are, so a step reads only its own.
+RECORD = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners;
+ if(!world.playpenCheckRecords){const apply=world.applyNativeStage,records=[];let area=world.global66a820;
+  const name=b=>b?String.fromCharCode(...b.slice(0,b.indexOf(0))):null;
+  const pets=()=>manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820;}catch{return false;}}).map(a=>{const s=a.execution;return[s.field140,s.field144,s.field148,s.field14c];});
+  world.applyNativeStage=function(){const applied=apply.call(this)===true,entered=world.global66a820!==area;area=world.global66a820;
+   if(applied||entered){const c=world.getShlGlobals().field2ac;records.push({applied,entered,area:name(area?.field32a),client:[c.right-c.left,c.bottom-c.top],pets:pets()});}
+   return applied;};
+  world.playpenCheckRecords=records;}
+ return world.playpenCheckRecords.length;}"""
+RECORDS = "R=>R.owners.world.playpenCheckRecords"
 # The page's layout of the Playpen: the page's size, the menu bar (its switch's state, box, height and display), the
 # game window and its client, and the game area's box and styles.
 LAYOUT = """()=>{const box=e=>{if(!e)return null;const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];};
@@ -114,6 +136,8 @@ def run(browser, origin, runtime):
             page.evaluate("()=>{for(const n of document.querySelectorAll('[role=status]'))n.textContent='';}")
         page.close(); page, errors, poll, tick = start(context, origin, runtime)
         wait = lambda n: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
+        records = lambda: native(page, RECORD)  # installs the recorder once; answers the count of records
+        records()
         out = {}
         if native(page, AREA) == 'Adoption Center': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         assert native(page, AREA) == 'Family Room', native(page, AREA)
@@ -185,15 +209,21 @@ def run(browser, origin, runtime):
         def toy():
             return next(b['rect'] for b in native(page, TREAT_BOXES)['boxes'] if b['token'] == token)
 
-        def pets_inside(client, ticks=20):
-            """Both pets wholly inside the client within `ticks` updates of the stage applied; else the check fails at
-            once with each pet's rectangle, state and action and whether the hand holds it."""
-            until = tick() + ticks
-            while True:
-                pets = native(page, PETS)
-                if len(pets) == 2 and all(inside(p['rect'], client) for p in pets): return [p['rect'] for p in pets]
-                if tick() >= until: raise AssertionError({'petsOutOfView': pets, 'client': client})
-                wait(1)
+        def pulled_in(since, client=None):
+            """Both pets wholly inside the client at the pull-back, read from the records made since record `since`:
+            the last stage applied with `client`, or with no client given the first update after the Playpen was entered
+            (inside the client it had then). Else the check fails with that record and each pet's state and action now,
+            and whether the hand holds it."""
+            made = native(page, RECORDS)[since:]
+            if client is None:
+                found = [r for r in made if r['entered'] and r['area'] == 'Playpen'][:1]
+            else:
+                found = [r for r in made if r['applied'] and r['client'] == client][-1:]
+            assert found, {'noPullBackRecord': {'client': client}, 'records': made}
+            record = found[0]
+            if len(record['pets']) != 2 or not all(inside(rect, record['client']) for rect in record['pets']):
+                raise AssertionError({'petsOutOfView': record, 'petsNow': native(page, PETS)})
+            return record
 
         to_page = lambda x, y: page.locator('[data-petz-main-window] canvas').first.evaluate("(c,[x,y])=>{const r=c.getBoundingClientRect();return [r.left+x*r.width/c.width,r.top+y*r.height/c.height];}", [x, y])
 
@@ -225,10 +255,11 @@ def run(browser, origin, runtime):
         assert [shown['width'], shown['height'], shown['transform']] == ['1280px', '746px', ''], out
         assert shown['barLeft'] <= 2 and shown['barRight'] >= shown['page'] - 2, ('the menu bar is the window\'s width', out)
 
+        since = records()
         out['800x600'] = {'stage': resize(800, 600, [796, 576])}
         out['800x600']['toy'] = toy()
         assert in_view(out['800x600']['toy'], [796, 576]) and out['800x600']['toy'][2] <= 796 and out['800x600']['toy'][3] <= 576, out
-        out['800x600']['pets'] = pets_inside([796, 576])
+        out['800x600']['pets'] = pulled_in(since, [796, 576])
 
         # The shrink again from pets put near each corner and edge of the larger Playpen (carried there by the hand).
         out['fromPlaces'] = []
@@ -236,8 +267,8 @@ def run(browser, origin, runtime):
             resize(1280, 720, [1276, 696]); wait(4)
             placed = place_pets(at)
             placed_at = [p['rect'] for p in native(page, PETS)]
-            resize(800, 600, [796, 576])
-            out['fromPlaces'].append({'at': name, 'carried': placed, 'before': placed_at, 'after': pets_inside([796, 576])})
+            since = records(); resize(800, 600, [796, 576])
+            out['fromPlaces'].append({'at': name, 'carried': placed, 'before': placed_at, 'after': pulled_in(since, [796, 576])})
 
         out['1920x1080'] = {'stage': resize(1920, 1080, [1916, 1056])}
         assert out['1920x1080']['stage'] == {'screen': [1920, 1106], 'work': [1920, 1106], 'client': [1916, 1056]}, out
@@ -251,6 +282,7 @@ def run(browser, origin, runtime):
 
         # Quick resizes across the 1024 by 768 screen both ways, 30 ms apart, faster than the game's 50 ms updates apply
         # them: each crossing makes the stage's surfaces again, and the asks between two updates are applied together.
+        since = records()
         for width, height in [(1300, 800), (900, 560), (1500, 900), (820, 600), (1280, 1000), (700, 500), (1600, 760), (1000, 742)]:
             page.set_viewport_size({'width': width, 'height': height}); page.wait_for_timeout(30)
         out['quickResizes'] = {'stage': resize(1280, 720, [1276, 696])}
@@ -258,14 +290,16 @@ def run(browser, origin, runtime):
         assert out['quickResizes']['stage'] == {'screen': [1280, 768], 'work': [1280, 746], 'client': [1276, 696]}, out['quickResizes']
         out['quickResizes']['toy'] = toy()
         assert in_view(out['quickResizes']['toy'], [1276, 696]), out['quickResizes']
-        out['quickResizes']['pets'] = pets_inside([1276, 696])
+        out['quickResizes']['pets'] = pulled_in(since, [1276, 696])
         # Leaving: the room read before the Playpen, in every part, the cursor's place for the same page point included.
         out['roomAfter'] = leave()
         assert out['roomAfter'] == out['roomBefore'], {'before': out['roomBefore'], 'after': out['roomAfter']}
 
         # The menu bar hidden in the Playpen makes the stage 22 rows taller; the room after it has the same window and
-        # stage with its game area 48 rows up, and once the bar is shown it is the room read first.
-        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Playpen')
+        # stage with its game area 48 rows up, and once the bar is shown it is the room read first. Entering, the pets
+        # come along from the Family Room and the entry's hold puts them wholly inside the Playpen's client.
+        since = records(); travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Playpen')
+        out['entered'] = pulled_in(since)
         menu_bar(False)
         out['hiddenMenu'] = {'stage': settle([1276, 718], menu_shown=False)}
         assert out['hiddenMenu']['stage'] == {'screen': [1280, 768], 'work': [1280, 768], 'client': [1276, 718]}, out['hiddenMenu']
@@ -279,7 +313,8 @@ def run(browser, origin, runtime):
 
         # A start in the Playpen: Close there, reload. The stage is applied at the start, with no room placement before
         # it, and leaving gives the room read first.
-        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Playpen')
+        since = records(); travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Playpen')
+        out['enteredAgain'] = pulled_in(since)
         boxes = lambda: [b['rect'] for b in native(page, TREAT_BOXES)['boxes'] if b['module'] == 'Chicken Treat Box']
         wait(4); out['toyBeforeClose'] = boxes()
         assert len(out['toyBeforeClose']) == 1, out['toyBeforeClose']

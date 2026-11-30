@@ -17,8 +17,9 @@ import {createNativeWorldRendererSurfaces} from './native-world-renderer-surface
 // since the last update is applied once, at the start of the next update (apply(), from the shell timer 404310), so
 // the game keeps its 20 updates a second and no input waits for a resize. Leaving the Playpen puts the room size back
 // at once, before the next room is entered, as leaving Desktop mode does.
-// A resize of the Playpen sends WM_SIZE, whose FixSpritesOffscreen (4ce3a0) holds the toys to the new client while
-// world.nativePlaypenResize is set (native-alpo-draw-point.js). The pets are held to it at every clip in the Playpen.
+// A resize of the Playpen sends WM_SIZE, whose FixSpritesOffscreen (4ce3a0) holds the toys and the pets to the new
+// client while world.nativePlaypenResize is set (native-alpo-draw-point.js). Between resizes a pet keeps the room's
+// world boundary, as in the original, so it may walk past the edge again.
 // The game window is Shell +540, read again at each use and used only while it is a window (IsWindow). A Close
 // destroys it before the world is taken down (native-application-close.js, then the controller deletion of
 // native-application-cleanup.js), so the Playpen's exit at a Close finds no window: the sizes are put back and no window
