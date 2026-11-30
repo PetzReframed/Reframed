@@ -11,14 +11,18 @@
 // the newborns' breed file is in their mother's folder with her extension, so they are of her kind, and the family
 // grows up to independence. PETZ_NATURAL_FAMILY_UPDATES and PETZ_NATURAL_RESTORED_FAMILY_UPDATES shorten two of the
 // family's runs.
-// With Mixed looks too (the last four rows, docs/petz/pets/affinity.md "Mixed looks"): the litter's chromosome 2 has her
+// With Mixed looks too (the last five rows, docs/petz/pets/affinity.md "Mixed looks"): the litter's chromosome 2 has her
 // breed genes on both sides and his values on his, his look by part is kept in gene 0 on his side and her file keeps
 // it, and each young is of her family's skeleton, its size within the original's limits, with his colours and outline
 // colours on the coat balls of each part its own seed chose, no paint row of a colour group there, and for a kitten his
 // proportions and tail sizes of those parts within the cats' stock ranges (native-affinity-looks.js). The male dog's
 // litter with the female cat is born too. A male dog with a sow and a boar with a female dog under Mixed looks mix
 // parts: the litter's chromosome 2 is his whole on his side, no look is kept, and each young's own breed (its first LnZ
-// row) is of her kind, every row hers or his; the sow's litter is born.
+// row) is of her kind, every row hers or his; the sow's litter is born. A male cat with a female dog under Mixed looks
+// is mated after his coat balls drawn without an outline are given outline colour -1, a value outside 0..255 that an
+// imported or edited pet can hold and that he never draws: a young carries it on a ball its own outline draws, and the
+// saved litter is born, its bodies reading the original's bytes beside the colour table
+// (docs/petz/engine/bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
@@ -38,8 +42,9 @@ import {nativeGenomeAlleles,assertCarrierLitterGenome,nativeAlleleLook} from './
 import {nativeAffinityLooksPartColours,nativeAffinityLooksChoice,nativeAffinityLooksSources,nativeAffinityLooksPart,nativeAffinityLooksEnlargement,NATIVE_AFFINITY_LOOKS_STOCK_RANGES,NATIVE_AFFINITY_LOOKS_TAILS} from '../../web/petz/native-affinity-looks.js';
 
 // [label, the male (the primary pet), the female (the companion), their kinds, the pair's chain, whether her litter is
-// born here, whether Mixed looks is ticked too]. The world takes the Pigz and Bunnyz switch from its primary pet, so
-// the male dog's home with the sow has it on; a dog and a cat need no switch.
+// born here, whether Mixed looks is ticked too, and an outline colour his coat balls drawn without an outline take
+// before the mating]. The world takes the Pigz and Bunnyz switch from its primary pet, so the male dog's home with the
+// sow has it on; a dog and a cat need no switch.
 const PAIRS=[
  ['a male dog and a sow',{...BUILT_PETS.maleDog,pigsBunnies:true},BUILT_PETS.sow,['dogz','pigz'],['dogzPigzMateScene','dogzPigzLitter'],true,false],
  ['a buck and a female cat',BUILT_PETS.buck,BUILT_PETS.femaleCat,['bunnyz','catz'],['catzBunnyzMateScene','catzBunnyzLitter'],true,false],
@@ -50,6 +55,7 @@ const PAIRS=[
  ['with mixed looks, a boar and a doe',BUILT_PETS.boar,BUILT_PETS.doe,['pigz','bunnyz'],['pigzBunnyzCourtship','pigzBunnyzMateScene','pigzBunnyzLitter'],false,true],
  ['with mixed looks, a male dog and a sow',{...BUILT_PETS.maleDog,pigsBunnies:true},BUILT_PETS.sow,['dogz','pigz'],['dogzPigzMateScene','dogzPigzLitter'],true,true],
  ['with mixed looks, a boar and a female dog',BUILT_PETS.boar,BUILT_PETS.femaleDog,['pigz','dogz'],['dogzPigzMateScene','dogzPigzLitter'],false,true],
+ ['with mixed looks, a male cat whose coat balls without an outline have outline colour -1 and a female dog',BUILT_PETS.maleCat,BUILT_PETS.femaleDog,['catz','dogz'],['dogzCatzCourtship','dogzCatzMateScene','dogzCatzLitter'],true,true,-1],
 ];
 // Part mixing (a dog and a pig with Mixed looks): his whole chromosome 2 on his side, both kinds' breeds gathered, and
 // each young of her kind: the first of its LnZ rows (its own breed) of her kind, every row hers or his, the 67 balls of
@@ -83,7 +89,7 @@ function assertMixedYoung(young,father,{kind,heap}){
  return{parts:[...parts],painted:told};
 }
 const pregnancies={};
-for(const [label,male,female,kinds,rules,born,mixed] of PAIRS){
+for(const [label,male,female,kinds,rules,born,mixed,outline] of PAIRS){
  test(`${label} conceive only under their pair's whole chain; she carries a litter of her breed and her kind, and her file keeps it`,async context=>{
   await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,primaryPet:male,companionPet:female,afterLiveTicks:async owners=>{
    const {world,heap,actor:father,companionActor:mother}=owners,info=mother.execution.field4b64,other=father.execution.field4b64;
@@ -102,6 +108,10 @@ for(const [label,male,female,kinds,rules,born,mixed] of PAIRS){
     assert.deepEqual(createNativePetMating(world).mate(father,mother).next(),{done:true,value:0},JSON.stringify(choice));assert.ok(!pregnant(info)&&!pregnant(other),'no pregnancy');
    }
    world.nativeAffinityRules=nativeAffinityRules({pairs:[...rules,...looks]});
+   // His coat balls drawn without an outline (adult and young LnZ) take the row's outline colour; his own drawing never
+   // reads it.
+   if(outline!==undefined){const aggregate=(a=>a instanceof Uint8Array?createNativeLnzObjectConstruction(world).view(a):a)(other.field1414);
+    for(const form of [aggregate.field1e274,aggregate.field3c4e8])for(let ball=0;ball<67;ball++)if(form.fieldefd4[ball]===-1&&form.fieldf7d4[ball]>=0)form.fielde7d4[ball]=outline;}
    const task=createNativePetMating(world).mate(father,mother);let step=task.next(),saved=null;
    while(!step.done){assert.equal(step.value.kind,'write');assert.equal(step.value.relativePath,`\\Adopted Petz\\${female.name}.pet`);saved=step.value.bytes.slice();step=task.next(true);}
    assert.equal(Number(step.value)&255,1,'the pair conceives');assert.ok(saved,'her file is written');
@@ -132,6 +142,9 @@ for(const [label,male,female,kinds,rules,born,mixed] of PAIRS){
    const breeds=unborn=>{const rows=view(unborn).field5a760.fielddcc,ids=[];for(let j=0;j<rows.field4;j++){const b=heap.bytes(rows.field0,j*8,2);ids.push(b[0]|b[1]<<8);}return ids;};
    const hers=mother.execution.field3692&65535,his=father.execution.field3692&65535;assert.notEqual(hers,his,'two breeds');
    const rows=young(info).map(breeds);for(const ids of rows){assert.ok(ids.length>0);if(parts){assert.equal(ids[0]===PIG_BREED,kinds[1]==='pigz','its own breed of her kind: '+JSON.stringify(rows));assert.ok(ids.every(id=>id===hers||id===his),'her breed or his: '+JSON.stringify(rows));}else assert.deepEqual([...new Set(ids)],[hers],'her breed only: '+JSON.stringify(rows));}
+   // His outline colour on a ball a young draws with its own outline (thin or thick: not -1, -3 or -4), in the young LnZ
+   // a newborn is drawn with, so the birth below reads it.
+   if(outline!==undefined)assert.ok(young(info).some(unborn=>{const form=view(unborn).field3c4e8;for(let ball=0;ball<67;ball++)if(form.fielde7d4[ball]===outline&&![-1,-3,-4].includes(form.fieldefd4[ball]))return true;return false;}),'a young with his outline colour on a ball it outlines');
    // The written file reads back with the same litter and the same rows.
    const before=heap.diagnostics(),copy=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(saved),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);
    assert.equal(createNativePetSaveDeserialization(reader).read(input,header,copy,false,new Uint8Array(1),new Uint8Array(1)),true);assert.equal(input.position,saved.length);

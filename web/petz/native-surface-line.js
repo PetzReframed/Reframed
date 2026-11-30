@@ -3,7 +3,7 @@ import {NativeRuntimeView,nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntim
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeLineScanlines} from './native-line-scanlines.js';
 import {nativeSignedRound} from './color-state.js';
-import {fillNativePaletteSpan,copyNativeTextureSpan} from './native-palette-spans.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan,nativeColorTableByte} from './native-palette-spans.js';
 import {nativeDrawRecordSpan,spanInt,spanByte,spanSetInt,spanPointer} from './native-draw-spans.js';
 //4684a0..469261: four-corner clipped24-bit line fill, texture rows and outlines.
 //Known surface storage is live; texture calls retain the captured native table.
@@ -43,7 +43,7 @@ export function createNativeSurfaceLine(world){
   return call('invokeNativeSurfaceLineVirtual',receiver,table,slot,...args);
  }
  const scan=createNativeLineScanlines(world),global=(name,service)=>world[name]===undefined?call(service):world[name];
- const mapColor=color=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return data(global('global663388','getNativeBitmapColorMap')).getUint8(index);};
+ const mapColor=color=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),index);};
  // draw's body over validated spans of the surface (0x1c), pen (0x3c, pointer
  // +10) and its automatic bytes Q (polygon at +34, outputs at +74/+84): the
  // same reads, calls and writes in the same order. Each receiver's 0xa0

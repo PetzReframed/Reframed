@@ -14,6 +14,7 @@ import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/n
 import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/petz/native-texture-images.js';
 import {createNativeTextureSurfaceVirtuals} from '../../web/petz/native-texture-surface-virtuals.js';
 import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {nativeColorTableByte} from '../../web/petz/native-palette-spans.js';
 import {readFileSync} from 'node:fs';
 
 // The Ballz drawing kernel (native-ballz-draw-kernel.js) must equal the
@@ -1044,4 +1045,41 @@ test('Ballz draws through the kernel equal the checked drawing code, including f
 // whole draw must equal the former kernel's, faults included.
 test('Ballz draws through the kernel equal the former kernel, including faults at shell, lock and stack calls',()=>{
  compare('ballz kernel typed push',400,['shell','lock','stack'],['kernel','reference']);
+});
+
+// XDrawPort's colour table (663388) and the bytes the original reads beside it for an index outside 0..255: below it,
+// the eight circle delta vectors of 663328, each a data pointer (which changes from run to run, read as 0), a count and
+// a capacity (0x20c1 each); above it, pointers and counts that change from run to run. The port reads 0 there and
+// further out.
+test('a colour index outside 0..255 reads the bytes the original keeps beside its colour table',()=>{
+ const table=Uint8Array.from({length:256},(_,i)=>(i*7+3)&255),map=new DataView(table.buffer);
+ assert.deepEqual(Array.from({length:256},(_,i)=>nativeColorTableByte(map,i)),[...table]);
+ assert.deepEqual(Array.from({length:96},(_,i)=>nativeColorTableByte(map,i-96)),Array.from({length:8},()=>[0,0,0,0,0xc1,0x20,0,0,0xc1,0x20,0,0]).flat());
+ for(const index of [-97,-1000,-0x80000000,256,259,300,0x7fffffff])assert.equal(nativeColorTableByte(map,index),0,`index ${index}`);
+});
+// A young of two kinds under Mixed looks can carry its other parent's outline colour (or colour) outside 0..255 on a
+// ball its own outline draws (docs/petz/engine/bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md). Through
+// the kernel and through the checked circle modules, each body draws the byte the original reads beside its colour
+// table: the same pixels as an index inside the table that holds that byte, and other pixels than one holding another.
+test('a ball whose colour or outline colour is outside 0..255 draws the byte the original reads beside its colour table',()=>{
+ // [outline type, colour, outline colour]: thin with its edge on the left and on the right, filled, and thick with an
+ // inset of 0 and of 2. Indices 210 and 211 stand in for a colour and an outline colour inside the table.
+ const cases=[[0,200,-1],[-2,-1,201],[-1,-4,201],[1,256,-3],[3,-8,300]],beside=new Map([[-1,0],[-3,0x20],[-4,0xc1],[-8,0xc1],[256,0],[300,0]]);
+ for(const mode of ['kernel','checked'])for(const [outline,color,edge] of cases){
+  const label=`${mode}: outline ${outline}, colour ${color}, outline colour ${edge}`;
+  const draw=(fill,line,bytes)=>{
+   const f=fixture(mode);scene(f,()=>0.6);
+   const {ballz,model}=f;ballz.field150=1;ballz.field10c0=0;ballz.field9a20[0]=0;
+   put(f,model,0x8e0,1,1);put(f,model,0x87d4,0);
+   for(let j=0;j<9;j++)put(f,ballz,0x10f8+j*4,Math.imul(j+1,0x4598ef57));
+   put(f,model,0xefd4,outline);put(f,model,0xd7d4,fill);put(f,model,0xe7d4,line);
+   for(const [index,byte] of bytes)f.world.global663388[index]=byte;
+   const state=run(f);assert.equal(state.outcome.error,undefined,label);
+   return state.pixels;
+  };
+  const inside=(value,index)=>beside.has(value)?index:value,held=(flip)=>[[color,210],[edge,211]].filter(([value])=>beside.has(value)).map(([value,index])=>[index,beside.get(value)^flip]);
+  const outside=draw(color,edge,[]);
+  assert.deepEqual(outside,draw(inside(color,210),inside(edge,211),held(0)),label);
+  assert.notDeepEqual(outside,draw(inside(color,210),inside(edge,211),held(0xff)),label+': the byte read shows');
+ }
 });

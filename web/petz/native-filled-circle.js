@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} fro
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
-import {fillNativePaletteSpan,copyNativeTextureSpan} from './native-palette-spans.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan,nativeColorTableByte} from './native-palette-spans.js';
 import {nativeDrawRecordSpan,spanInt,spanByte,spanPointer} from './native-draw-spans.js';
 
 //4657c0..465a68: actual24-bit fill, including indexed texture sampling.
@@ -28,7 +28,7 @@ export function createNativeFilledCircle(world){
   try{
    const size=((spanInt(P,0x28)-spanInt(P,0x20))|0)-1|0;
    const initial=spanInt(P,4),mapped=initial===255?244:initial===0?245:initial===8?7:initial===9?248:initial;
-   const color=data(global('global663388','getNativeBitmapColorMap')).getUint8(mapped);
+   const color=nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),mapped);
    raw[0x20]=color;
    const stride=virtual(0x10),height=spanInt(S,0x18),top=spanInt(P,0x24),originY=spanInt(S,0x10);
    let destination=(Math.imul((height-top-originY-size)|0,Math.trunc(stride/3)) + spanInt(S,0xc) + spanInt(P,0x20))|0;
@@ -76,7 +76,7 @@ export function createNativeFilledCircle(world){
   try{
    const size=((p.field28-p.field20)|0)-1|0;
    const initial=p.field4,mapped=initial===255?244:initial===0?245:initial===8?7:initial===9?248:initial;
-   const color=data(global('global663388','getNativeBitmapColorMap')).getUint8(mapped);
+   const color=nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),mapped);
    raw[0x20]=color; //The later texture-stride output reuses this color byte.
    const stride=surfaceVirtual(surface,0x10),height=s.field18,top=p.field24,originY=s.field10;
    let destination=(Math.imul((height-top-originY-size)|0,Math.trunc(stride/3)) + s.fieldc + p.field20)|0;
