@@ -52,8 +52,9 @@ matches no file, and LoadBackground's catch (`4a8a45`) loads bitmap 508 and stor
   OK (`40b9d0..40baf4`) still copies the row into Shell `+3f4`, checks a changed row other than "Logo" for an 8-bit,
   one-plane bitmap (message `0x1b`, string 5626, which puts the opening row back), runs SaveGlobals and then calls the
   current Area's `+fc` and `+9c`. The steps are on the [General Options page](../interface/options-windows.md#the-port-of-the-dialog).
-- Shell `+3f4` is the stored option "Playpen Wallpaper": the start sets it to "Logo" and then reads the option, and
-  SaveGlobals (`479ed0`) writes it.
+- Shell `+3f4` is the stored option "Playpen Wallpaper": the start sets it to "Logo" (string `0x1b5a`) and then reads
+  the option, and SaveGlobals (`479ed0`) writes it. The port starts it with "Plain" instead
+  ([the wallpaper](#the-wallpaper)).
 - The installation has 61 wallpapers in `Resource\Wallpaper`, every one an 8-bit picture, and Petz 5 Rez.dll has the
   room's Go To icon, `ICON_PLAYPEN`.
 - Menu 122 has no Playpen row, and Oberon::Init (`4ccac0`) builds no Playpen.
@@ -90,10 +91,10 @@ takes a saved room name that is no room of the catalog for a custom playscene. N
 
 **The stage hook (port design).** Petz 4's entry and exit put a maximized game window back to its normal placement,
 which has no meaning in the browser. In their place the Playpen's entry calls `world.setNativePlaypenStage(true)`
-before the base entry, and its exit calls `world.setNativePlaypenStage(false)` after the base exit. No host offers
-that service yet, so the Playpen has the size of the other rooms. It is the place where the free size of a later
-stage sizes the stage to the page and puts it back, with the window sizes `+4c` and `+60` already answered as Petz 4
-answers them.
+before the base entry, and its exit calls `world.setNativePlaypenStage(false)` after the base exit. The browser
+application answers it with the stage service, which sizes the stage to the page
+([a Playpen the size of the page](#a-playpen-the-size-of-the-page)). Without that host service the Playpen keeps the
+size of the other rooms.
 
 ## Go To
 
@@ -114,7 +115,15 @@ Its deployment keys are `goto.playpen` and `command.11018`
 
 The base Area's entry calls `+9c`. The Playpen answers it with Petz 5's own LoadBackground `4ae1b0`, unchanged but for
 the Logo: `\Resource\Wallpaper\<Shell +3f4>.bmp` goes into the stage's tile port, which the frame drawing repeats over
-the whole room. The Logo wallpaper is 170 by 170 pixels, most others 128 by 128.
+the whole room. The Logo wallpaper is 170 by 170 pixels, Plain 32 by 32, most others 128 by 128.
+
+**Plain with nothing stored (port deviation).** A game with no stored "Playpen Wallpaper" starts with the Plain
+wallpaper, the plain grey tile, and the scroll bar of General Options starts on its row (row 41 of 61). The original
+starts with "Logo" ([native-shell-startup.js](../../../web/petz/native-shell-startup.js) writes "Plain" where the
+original loads string `0x1b5a` before the read). The plain tile is the project's choice of a quiet floor for an empty
+room that can now be as large as the page. Logo stays the last row of the list, a stored choice is kept as it is,
+and Logo stays the wallpaper shown for a missing or unreadable file (the catch below) and the row General Options
+chooses for a name it does not know.
 
 Two port choices make Petz 5's routine fit Petz 4's chooser:
 
@@ -208,9 +217,129 @@ Playpen:
   form, as they refuse the name of a shipped room (`isReadOnlyPlayscenePath` in
   [browser-runtime-filesystem.js](../../../web/petz/browser-runtime-filesystem.js), see
   [the playscene check](../interface/file-storage.md#the-playscene-check)).
-- **Limit.** `4ce860` compares names byte for byte. A playscene stored earlier under the name in another letter case
-  (`playpen.env`) still loads as its own custom scene beside the Playpen, and the two rooms then share the stored
-  options of their toys, whose names Windows compares without regard to case.
+- **Another letter case (port addition).** `4ce860` compares names byte for byte, so on its own it would load a
+  playscene stored earlier as `playpen.env` (or `PLAYPEN.env`) as a second room beside the Playpen, and the two rooms
+  would share the stored options of their toys, whose names Windows compares without regard to case. The port's
+  `4ce860` ([native-oberon-area-loading.js](../../../web/petz/native-oberon-area-loading.js)) also passes over a custom
+  scene whose name is "Playpen" in any letter case. As for `Playpen.env`, the file stays where it is and its Custom
+  Scenes row leads to the Playpen. A longer name (`Playpens.env`, `Play pen.env`) is a custom scene as before.
+
+## A Playpen the size of the page
+
+Port addition, after Petz 4's Playpen, which fills a game window of any size up to the work area. In the port the
+Playpen's stage is the space the page has for the game, and it follows that space as the browser window is resized.
+Rooms keep their fixed 1024 by 768 desktop and their place on the page.
+
+- **The stage rule** (the rule of Oddballz's playpen, [browser-stage-layout.js](../../../web/shared/browser-stage-layout.js),
+  which `browserPlaypenLayout` in [browser-mobile-layout.js](../../../web/shared/browser-mobile-layout.js) applies): one
+  game pixel per CSS pixel, however large the page, with no zoom. Oddballz draws each pixel larger on a page that holds
+  its 1280 by 960 stage twice over (its `zoomStage`). The Petz Playpen gives no `zoomStage`, so its zoom stays 1. The
+  stage is a whole number of 4-pixel steps wide, which the Ballz drawing needs, and a page 1 to 3 pixels wider shows
+  it centred.
+- **The smallest stage** is Petz 4's smallest Playpen window, 560 by 440 (GetMinWindowSizeAbsolute, `+50`), whose
+  client is 556 by 390. A smaller page shows that stage scaled down to fit, from the top. As for Oddballz, each
+  direction is taken on its own: a page narrower than 560 and taller than 414 keeps its height, and the whole stage is
+  shown at the scale its width needs.
+- **The logical desktop.** The page shows the desktop from row 26 down, as for a room, so the desktop is the page's
+  space and those 26 rows (48 with the menu bar hidden, when the bar's row becomes play area). The work area (Shell
+  `+29c`, what SPI_GETWORKAREA answers) and the game window are the desktop. The window keeps its 2-pixel border, its
+  caption and its menu bar, so its client is 4 pixels narrower and 50 rows less high than the desktop. The screen
+  (Shell `+288`, the desktop canvas) is never smaller than 1024 by 768, the screen Petz 5's screen draw port is made
+  for. A larger screen gets new stage surfaces (`48dd40`), as Desktop mode's does.
+- **Following the page.** Entering the Playpen applies the stage at once, before the base Area's entry places the toys
+  kept there, at the game's start too. A resize of the page, the menu bar's switch or the touch bar's coming and going
+  asks the game again. What was asked since the last update is applied once, at the start of the next update (the
+  shell timer `404310`, before `402f30`), so the game still updates 20 times a second and no input waits for a resize.
+  Leaving the Playpen puts the room's desktop back at once, before the next room's entry, as leaving Desktop mode does.
+  A reload that starts in the Playpen (the game was closed there) applies the stage again.
+- **Drawing cost.** A larger Playpen is more pixels to draw and to show: at 2560 by 1300 about four and a half times a
+  room's. The port keeps one to one with no limit. Measuring it is a to-do of the
+  [Playpen checks](../testing/rooms-playpen.md#to-do-the-drawing-cost-of-a-large-playpen).
+
+The page's side is [The Playpen page](../../interface/page-and-windows.md#the-playpen-page), the service
+[The stage](../../interface/page-and-windows.md#the-stage).
+
+### A smaller Playpen
+
+Port deviation. When the stage gets smaller, the WM_SIZE of the resize runs FixSpritesOffscreen (`4ce3a0`) as in the
+original. Its clip of a toy, AlpoSprite::ClipToPlaypen (`4a83a0`, `clip` in
+[native-alpo-draw-point.js](../../../web/petz/native-alpo-draw-point.js)), holds the toy to the room's world boundary,
+the client and 200 pixels more on each side (`4aeab0`), and Petz 4 lets a toy at rest stay that far outside until the
+Case's Cleanup. In the port, during the Playpen's resize only (`world.nativePlaypenResize`, which the stage service
+sets around the resize), the clip holds each toy to the client itself, as it holds the Case. So every toy is in view
+after the Playpen gets smaller. Its entry does the same: the base entry ends in FixSpritesOffscreen, and during the
+Playpen's entry (the flag set around it, [native-playpen-area.js](../../../web/petz/native-playpen-area.js)) that holds
+each toy kept there to the client of the stage just applied. A page smaller than at the last visit, or than at the
+Close before a start in the Playpen, leaves no toy out of view. The Case is held to the client as before. The reason is
+the port's: a browser window is resized far more often than Petz 4's window was, and a toy left out of sight by a
+smaller window could not be reached until a Cleanup.
+
+**Pets.** A pet's place is its sprite rectangle (`+140`, whose middle is the pet's point `+34`), and the same clip,
+`4a83a0`, keeps it: FixSpritesOffscreen clips every sprite of the room, pets included, and so does each step a pet
+takes (`+38` SetDrawPoint and `+2c` SetDrawRect end in it). The clip moves a rectangle by its overflow on each edge, so
+at the pull-back a pet comes inside whole, as a toy does. That was not enough. A pet using a toy stands beside it, and
+a smaller Playpen leaves the toy at the client's edge. In two runs of the Playpen's browser check, after a shrink to
+800 by 600, both pets stood against the outside of the client's lower right corner, their rectangles from its right
+edge (796) outwards and below its bottom, beside the treat box the pull-back had put in that corner. Their states were
+not read in those runs, so the plan that kept them there is not known. The original's walk back does not reach a pet
+there for long. IfOffscreenThenAnimateOnscreen (Pet `+4e8`, `50b6b0`) acts only on a pet wholly outside, once each
+time a state is entered (`+4b6c`), and only from the states that call it (State1 `504250` among them). The check of
+`+544` (`528820`, past a 50-pixel inset) belongs to a few plans. Port deviation: in the Playpen the clip holds a pet
+(a breed's table, or the exe's Pet tables `5b7e28`, `5b88c0` and `5b92d8`) to the client at every clip, as it holds the
+Case. A pet still walks to an edge, and stops there instead of going past it. Its walk back, the original's, is then
+never needed in the Playpen. A pet larger than the client keeps its left and top edges inside, which the clip takes
+last. Toys keep the boundary outside a resize and an entry. Every other room keeps the original's boundary for pets.
+
+Everything else keeps the original's boundary: every other clip of a toy and every other room. A thrown toy may still
+pass an edge as the original's physics allows, and the 2D physics (`4a9420`) turns back a toy that is past an edge and
+moving outwards. So the 200-pixel boundary strands no toy: the resize's pull-back does not use it, and in play it only
+gives a moving toy room to turn. A toy put down over an edge stays there, partly in view, as in the original, until
+the next resize or the next entry holds it inside.
+
+### Leaving the Playpen
+
+Leaving puts the room's desktop back at once, after the base exit and before the next room's entry: the screen, the
+work area and the desktop canvas, and, where the Playpen had grown the screen, new stage surfaces of the room's size,
+made as at the game's start (`48dd40` with the same flags). The game window gets back the placement it had when the
+Playpen took it:
+
+- **Entered from a room**, that is the room's window, the placement "DownloadArea's AreaRect" gave it. A first start
+  makes that record the largest window the work area holds, at its corner (DownloadArea's init and `4aeb10`): 1024 by
+  768 with a 1020 by 718 client, the window's 2-pixel side borders inside the work area.
+- **At a start in the Playpen**, it is the window as it was created (375 by 300), as at any start.
+
+The next room's entry then places the window as every entry does (MoveMyWindow `4b0bb0`, from "DownloadArea's
+AreaRect"), so the room has the window it has after any Go To. The Playpen's own window messages never change that
+record. Only the current Area records a WM_WINDOWPOSCHANGED (RealCheckForWindowChanges `4aee50`), the Playpen is the
+current Area from its entry to its exit, and it keeps no window place.
+
+The WM_SIZE of the restore runs FixSpritesOffscreen over the Playpen, still the current Area then. It would hold the
+Playpen's toys to the room's boundary, or at a start in the Playpen to the created window's, and move a toy of a large
+Playpen for its next visit. The port leaves the Playpen's sprites where they are during that restore
+(`world.nativePlaypenLeave`, read by the clip in
+[native-alpo-draw-point.js](../../../web/petz/native-alpo-draw-point.js)). The Case comes along to the next room,
+whose entry holds it to its own client, as every entry does (`4ce3a0` at the end of `4aefd0`).
+
+**At a Close.** Yes in the Close question hides and destroys the game window and posts the quit
+([native-application-close.js](../../../web/petz/native-application-close.js)). The world is taken down after the
+message loop ends ([native-application-cleanup.js](../../../web/petz/native-application-cleanup.js)), and that is when
+the Playpen's exit runs, with Shell `+540` no window any more. The stage service reads the window at each use and uses
+it only while it is a window (IsWindow), so this exit puts the sizes back and touches no window, as Desktop mode's
+exit then does. No WM_SIZE comes and nothing clips the toys, which are kept where they are for the next start. The
+next start enters the Playpen, applies its stage and holds the toys kept there to its client, as above. A stage the
+page asks for after the window is gone is never applied, because the game takes no update after the Close's Yes
+(Application `+11`). One that found no window during play would apply nothing and be noted in the game's diagnostics
+(`native-stage-window-gone`).
+
+### The desktop app
+
+The installed game scales a room to its window. In the Playpen its page fills the window at one to one, as a browser
+page does. While the game is there the window keeps at least the smallest stage, 560 by 414 (Petz 4's 560 by 440 less
+the 26 cropped rows), and the menu bar's switch changes the stage, not the window. Leaving the Playpen gives the window
+the size it had when the game went there, unless the window is maximized, full screen or minimized, and its height then
+follows the menu bar as the switch left it. The page tells the app (`/__desktop/playpen/enter`, and
+`/__desktop/playpen/leave?menu=hidden` or `visible`, where the window has `__REFRAMED_PETZ_PLAYPEN_WINDOW__`), and
+`playpen_window` in [desktop_fullscreen.rs](../../../desktop/src/desktop_fullscreen.rs) keeps the rule.
 
 ## Saving and starting in the Playpen
 
@@ -225,8 +354,6 @@ Playpen:
 
 ## Not in the port yet
 
-- **Free size.** Petz 4's Playpen fills a game window of any size up to the work area. The port's has the size of the
-  other rooms. The stage hook and the window sizes are in place for it ([the room](#the-room)).
 - **Climbing.** Petz 4's cats climb the Playpen's edges (`+a0` true there). The port's `+ec` answers false, so they do
   not: Petz 5's cat animations have not been run through the climbing plan. It is a later stage.
 - **Wallpapers of the player's own** from Local Files are a later stage. The 8-bit message is a boundary until then.
@@ -244,7 +371,22 @@ Playpen:
 - `tests/petz/native-playpen-area.test.mjs` builds the Playpen in an Oberon and checks its tables, name, registration
   and Host options, the unwinding of a failed base body, its slots and window sizes, entry and exit with the stage
   hook, a start in the Playpen, closing in it, the checkpoint's cast, the world boundary, the walls, the Go To icon
-  path, LoadBackground with a found and a missing wallpaper, and the playscene name rule.
+  path, LoadBackground with a found and a missing wallpaper, and the playscene name rule in every letter case.
+- `tests/shared/browser-stage-layout.test.mjs` checks the shared stage rule (Oddballz's results unchanged) and the
+  Playpen's: large pages, the width step, the menu bar hidden, the smallest stage and a phone's space.
+- `tests/petz/browser-native-stage.test.mjs` checks the stage service: entry and exit, the screen floor, resizes
+  combined to the next update, Desktop mode unchanged and after the Playpen, the window's client and a room's window
+  given back exactly, the shell timer's order, the pull-back of toys, the toys kept on leaving and the worker runtime's
+  message, and the window gone: leaving and Desktop mode's exit at a Close, a stage asked for without a window, and the
+  next ask going to a window made again, also with the real window platform across the screen's change. It also holds
+  a pet wholly inside the Playpen's client at the pull-back and at any clip, from the two rectangles seen outside the
+  lower right corner of a 796 by 576 client, while a pet in another room keeps the boundary.
+- `tests/petz/browser-playpen-page.test.mjs` arranges the page at several sizes, with the menu bar hidden, on a phone
+  and in the desktop app. `tests/petz/check_browser_native_playpen_size.py` resizes a real page with two built pets
+  and a toy in the Playpen, requires both pets wholly inside after each shrink (also from pets carried near each corner
+  and edge first), and compares the room after the Playpen, with the menu bar hidden and after a start in the Playpen,
+  with the room read before it ([Playpen checks](../testing/rooms-playpen.md)).
+- `tests/petz/native-shell-startup.test.mjs` checks the Plain wallpaper of a game with nothing stored.
 - `tests/petz/browser-world-checkpoint.test.mjs` saves a registered Playpen with the world checkpoint.
 - `tests/shared/browser-classic-scroll-bar.test.mjs` checks the scroll bar's geometry, values and parts, the codes its
   arrows, track, thumb and keys send, the repeat delays and the disabled bar, on a layout double.

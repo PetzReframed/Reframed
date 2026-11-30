@@ -57,6 +57,10 @@ them the same way. The trailing spaces of the suggestion are cut, a pet's name
 is taken as it is, and only A to Z are folded to lower case. When every name of
 the list belongs to a pet, a roll skips only the name in the field.
 
+Tools > Breed names its kids from a list of its own beside the breeds' folder,
+`web/content/pet-names/kids-en.json`, by the same comparison with the roster's
+names ([Names](../interface/tools-menu.md#how-a-kid-is-made)).
+
 ## The Happy Pet Certificate
 
 PetSprite::RunUpdate's branch `4d2eaa`..`4d2f12` runs for a pet that has not

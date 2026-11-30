@@ -2959,7 +2959,7 @@ GRIP_WINDOW = """([s,names])=>{const d=document.querySelector(s),box=e=>{const r
  return{rect:box(d),grip:g?[g.left+g.width/2,g.top+g.height/2,getComputedStyle(grip).display]:null,parts:names.map(n=>box(d.querySelector(n)))};}"""
 
 
-def window_grips(browser, origin, out):
+def window_grips(browser, origin, out, about=True):
     """The size grip of the windows laid out from Oddballz's dialog templates (browser-classic-dialog-layout.js
     classicTemplateReflow), on a desktop page with the real clock. Options > General Options... (dialog 613) and
     Help > About... (611) are each dragged by their grip 120 pixels right and 90 down: the window grows by that, its
@@ -2968,7 +2968,7 @@ def window_grips(browser, origin, out):
     Tags and Backups ones too) and background picker where they were; About gives the
     added height to its credits list, and the Version line and OK below it keep their distance from the bottom edge.
     The caption still moves the larger window without changing its size, and the grip takes it back to its opening
-    size."""
+    size. About... is only in a bundle with the About credits (about: --include-food); without them it is left out."""
     context = browser.new_context(**SIZES['desktop']); page = context.new_page(); errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     evidence = {}
@@ -3009,11 +3009,16 @@ def window_grips(browser, origin, out):
         check('general-options', general, bottom=['#odd-general-cancel', '#odd-general-help'],
               kept=['#odd-general-tips-row', '#odd-general-grub-row', '#odd-general-feed-row', '#odd-general-name-tags-row', '#odd-general-backup-reminders-row', '#odd-general-fps-overlay-row', '#odd-background-preview', '#odd-background-range'])
         page.locator('#odd-general-cancel').click(); page.locator(general).wait_for(state='hidden', timeout=5000)
-        choose_menu_command(page, 'help', 107)
-        about = '#oddballz-about-dialog'
-        page.locator(about + ' #oddballz-about-credits').filter(has_text='Oddballz was Created by').wait_for(state='visible', timeout=10000)
-        check('about', about, bottom=['#oddballz-about-ok', 'p[data-i18n="oddballz.about.version"]'], grows=['#oddballz-about-credits'])
-        page.locator('#oddballz-about-ok').click(); page.locator(about).wait_for(state='hidden', timeout=5000)
+        if about:
+            choose_menu_command(page, 'help', 107)
+            about_dialog = '#oddballz-about-dialog'
+            page.locator(about_dialog + ' #oddballz-about-credits').filter(has_text='Oddballz was Created by').wait_for(state='visible', timeout=10000)
+            check('about', about_dialog, bottom=['#oddballz-about-ok', 'p[data-i18n="oddballz.about.version"]'], grows=['#oddballz-about-credits'])
+            page.locator('#oddballz-about-ok').click(); page.locator(about_dialog).wait_for(state='hidden', timeout=5000)
+        else:
+            # The bundle has no About credits (hasOddballzAbout: a stageContents bundle, --include-food), so Help lists
+            # no About... row (createOddballzMenuResources lists a row only while its button is shown).
+            assert menu_heading(page, 'help').count() == 1 and page.locator('#oddballz-about').is_hidden()
         assert not errors, errors
         return evidence
     finally:
@@ -3724,7 +3729,7 @@ def main():
             try:
                 result['welcome'] = welcome_page(browser, origin, args.out)
                 result['localFilesBackup'] = local_files_backup(browser, origin, args.out)
-                result['windowGrips'] = window_grips(browser, origin, args.out)
+                result['windowGrips'] = window_grips(browser, origin, args.out, about=manifest.get('stageContents') == 1)
                 seen, inputs, tray_ink = {}, {}, {}
                 for name, options in SIZES.items():
                     context = browser.new_context(**options, timezone_id='UTC'); context.add_init_script(TIMER_SPEED); page = context.new_page(); problems = []

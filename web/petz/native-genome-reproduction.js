@@ -31,12 +31,33 @@ export function createNativeGenomeReproduction(world){
  }
  // Port addition (Behavior Options > Affinity Goals' litter rules of two kinds, native-affinity-rules.js): a litter of
  // two kinds takes the carrier's kind. gamete is the other parent's, carrier a second gamete of the
- // carrier's own genome. carrier gives gamete its chromosome 2 (the LnZ genes BodyDef 4c8260 reads) whole and, of
- // chromosomes 0 and 1, the alleles at genes ([kind, [gene indices]] rows); the chromosome 2 gamete gives up goes to
- // carrier, whose rows the caller destroys as it destroys its own. Nothing is drawn.
+ // carrier's own genome. carrier gives gamete the alleles at genes ([kind, [gene indices]] rows) and, unless a row is
+ // of chromosome 2, its chromosome 2 (the LnZ genes BodyDef 4c8260 reads) whole; the chromosome 2 gamete gives up goes
+ // to carrier, whose rows the caller destroys as it destroys its own. Nothing is drawn.
  function takeCarrierLine(gamete,carrier,genes){
-  const a=record(gamete,12).field0,b=record(carrier,12).field0,own=pointer(a,2);put(a,2,pointer(b,2));put(b,2,own);
+  const a=record(gamete,12).field0,b=record(carrier,12).field0;
+  if(!genes.some(([kind])=>kind===2)){const own=pointer(a,2);put(a,2,pointer(b,2));put(b,2,own);}
   for(const [kind,indices] of genes){const to=record(pointer(a,kind),16),from=record(pointer(b,kind),16);for(const i of indices)if(i<to.field8&&i<from.field8)assignAllele(allele(to.field4,i),allele(from.field4,i));}
+ }
+ // Port addition (Affinity Goals' part mixing of a dog and a pig, native-affinity-rules.js): each of gamete's
+ // chromosome 2 genes (indices) whose breed id (the allele's value) foreign refuses takes the allele of that gene in
+ // from (a gamete) or, without from, the breed id and seed own() gives ({breed, seed}, asked once). Nothing is drawn, and
+ // a gamete without such a gene is not written. Returns how many genes changed.
+ function keepBreedKind(gamete,indices,foreign,{from=null,own=null}={}){
+  const chromosome=g=>record(pointer(record(g,12).field0,2),16),to=chromosome(gamete),source=from===null?null:chromosome(from);let changed=0,value=null;
+  for(const i of indices){
+   if(i>=to.field8)continue;const target=allele(to.field4,i);if(target.flag12!==0||target.field4<0||!foreign(target.field4&65535))continue;
+   if(source!==null){if(i>=source.field8)continue;assignAllele(target,allele(source.field4,i));}
+   else{value??=own();target.field4=value.breed;target.field8=value.seed;}
+   changed++;
+  }
+  return changed;
+ }
+ // Whether a genome (both sides' chromosome 2) holds the breed id at one of the genes (indices).
+ function holdsBreed(genome,indices,id){
+  const g=record(genome,24);
+  for(const side of [g.field0,g.fieldc]){const c=record(pointer(side,2),16);for(const i of indices)if(i<c.field8){const a=allele(c.field4,i);if(a.flag12===0&&a.field4>=0&&(a.field4&65535)===id)return true;}}
+  return false;
  }
  function combine(raw,maternal,paternal){const out=record(raw,24),a=record(maternal,12),b=record(paternal,12);let stage=-1;
   const vector=offset=>({get field0(){return out['field'+offset.toString(16)];},set field0(v){out['field'+offset.toString(16)]=v;},get field4(){return out['field'+(offset+4).toString(16)];},set field4(v){out['field'+(offset+4).toString(16)]=v;},get field8(){return out['field'+(offset+8).toString(16)];},set field8(v){out['field'+(offset+8).toString(16)]=v;}}),left=vector(0),right=vector(12),release=v=>{const p=v.field0;if(!nil(p)){free(p);v.field0=null;}};
@@ -45,5 +66,5 @@ export function createNativeGenomeReproduction(world){
    for(let kind=0;kind<3;kind++)for(let side=0;side<2;side++){let source,target;if(side===0){source=a.field0;target=left.field0;}else{target=right.field0;source=b.field0;}const chromosome=pointer(source,kind),value=cast(clone(chromosome),kind);put(target,kind,value);}return raw;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage>=1)release(right);if(stage>=0)release(left);}throw error;}
  }
- return{createGamete,combine,takeCarrierLine,vector:raw=>record(raw,12),grow,reserve};
+ return{createGamete,combine,takeCarrierLine,keepBreedKind,holdsBreed,vector:raw=>record(raw,12),grow,reserve};
 }

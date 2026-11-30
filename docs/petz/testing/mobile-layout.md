@@ -486,12 +486,15 @@ Hosts, Cheat and Debug panels without starting the engine. Unscaled they have 11
 23-pixel buttons; the phone layout gives 16-pixel text, 44-pixel controls, visible titles and bounded, scrollable
 bodies at both phone sizes (landscape panels use 480 pixels of the viewport width), and 1200 by 900 restores the
 desktop styles. A real touch drag previews the Sound setting through an AudioContext gain service and Cancel
-restores it; the Hosts preview and Cancel restore the stored policy. Cheat and Debug use representative service
+restores it. Hosts Options applies each change at once and has no Cancel: the check sets the room back in the window,
+which restores the stored policy, and a tap on Close closes it. Cheat and Debug use representative service
 snapshots for layout only.
 
 In the game (`check_browser_mobile_game --runtime worker`), at both orientations: touch changes the Master volume
-and the runtime reports the preview; Cancel restores the opening Sound snapshot; a Hosts selection reaches the
-runtime and Cancel restores the opening policy. No main-runtime game run was made for this page-owned reflow.
+and the runtime reports the preview, and Cancel restores the opening Sound snapshot. A Hosts selection reaches the
+runtime at once, and the check sets the room back in the window and closes it with Close. The worker run of this
+check is from before Hosts Options lost its Cancel, when Cancel restored the opening policy. No run of either check's
+Hosts steps in this form is recorded. No main-runtime game run was made for this page-owned reflow.
 
 ## Help modal stacking
 

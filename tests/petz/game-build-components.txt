@@ -102,6 +102,7 @@ tests/petz/native-affinity-goals.test.mjs
 tests/petz/native-affinity-courtship.test.mjs
 tests/petz/native-affinity-mate.test.mjs
 tests/petz/native-affinity-relationships.test.mjs
+tests/petz/native-affinity-looks.test.mjs
 tests/petz/browser-breed-options.test.mjs
 tests/petz/browser-breed-panel.test.mjs
 tests/petz/browser-pet-editor-session.test.mjs
@@ -765,3 +766,11 @@ tests/shared/desktop-local-files.test.mjs
 tests/petz/desktop-native-save-store.test.mjs
 tests/petz/native-pet-bump-set-used-routing.test.mjs
 tests/petz/browser-native-application-line-length.test.mjs
+tests/shared/browser-classic-scroll-bar.test.mjs
+tests/petz/browser-gameplay-options.test.mjs
+tests/petz/native-playpen-area.test.mjs
+tests/shared/browser-stage-layout.test.mjs
+tests/petz/browser-native-stage.test.mjs
+tests/petz/browser-playpen-page.test.mjs
+tests/petz/native-goto-menu-order.test.mjs
+tests/petz/native-application-menu-command.test.mjs

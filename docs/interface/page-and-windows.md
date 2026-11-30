@@ -355,6 +355,48 @@ Oddballz tile opens the
 [Oddballz page](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page), whose own
 "Games" link leads back here.
 
+## The stage
+
+Port design. The logical desktop the game runs on has one owner in the browser application,
+[browser-native-stage.js](../../web/petz/browser-native-stage.js), for every mode, and the page arranges itself by the
+size it reports:
+
+- **Rooms** keep the fixed 1024 by 768 desktop.
+- **Desktop mode and the screen saver's showcase** take the whole monitor, or the window, once as their Area is
+  entered (`resizeFullscreenStage`). The game window loses its border and menu bar there.
+- **The Playpen** takes the space the page has for the game and follows it
+  ([a Playpen the size of the page](../petz/world/playpen.md#a-playpen-the-size-of-the-page)). The game window keeps
+  its border, caption and menu bar. Entering applies it at once. The page asks again when its space changes (the
+  game's `stageChanged`, a command to the worker in the worker runtime), and what was asked is applied once at the
+  start of the next update, so the 20 updates a second and the input stay as they are.
+
+In each mode the screen (Shell `+288`, the desktop canvas) is never smaller than 1024 by 768, the work area (Shell
+`+29c`, what SPI_GETWORKAREA answers) is the mode's desktop, and leaving a mode puts the room's back at once.
+
+### The Playpen page
+
+In the Playpen the Petz page takes the fill page Oddballz has (`fillBrowserGamePage` in
+[browser-game-page.js](../../web/shared/browser-game-page.js)): the page is the whole browser window, the game view
+all of it, and the game area is the stage, at one game pixel per CSS pixel from the window's top edge to its bottom
+([browser-mobile-layout.js](../../web/shared/browser-mobile-layout.js), `setPlaypen` and `playpenStage`). The stage
+rule is Oddballz's too (`browserStageLayout` in [browser-stage-layout.js](../../web/shared/browser-stage-layout.js)),
+with no `zoomStage`, so the Playpen is never zoomed, and with a width of whole 4-pixel steps, centred in the 0 to 3
+pixels a step leaves. A page smaller than Petz 4's smallest Playpen window shows that window's stage scaled down from
+the top. The menu bar stays at the top, as wide as the window, so the download, save and full screen icons stay at its
+right end, which is the page's right edge. Leaving the Playpen gives the page back its column and the room its place.
+
+The stage's height is the page's height and the rows above the shown part: the game window's 2-pixel border and
+24-pixel caption, and the menu bar's 22 rows when the bar is hidden. The game window's insets are fixed (48 rows above
+its client), so the stage takes nothing else from the bar. Its rows count as hidden only while the bar's switch says so
+(`data-room-menu-hidden`) and the bar has no box, and the page's crop of the Playpen follows the same answer, so a
+stage never takes in the bar's rows while the bar is shown. The page compares the stage its space asks for with the one
+the game applied after each arrangement, again in the next animation frame, and whenever the bar's box changes (a
+ResizeObserver on the bar). It asks the game once for each stage that differs.
+
+On a phone the same rule fits the stage into the space the touch bar leaves, below the game or beside it, as for a room
+([touch and phone](../petz/interface/touch-and-phone.md)). The installed game's window follows its own rule
+([the desktop app](../petz/world/playpen.md#the-desktop-app)).
+
 ## Port windows: one look and one behaviour
 
 Some menus and popups of the port did not match each other. A pass over every

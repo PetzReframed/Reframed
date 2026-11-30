@@ -1,4 +1,4 @@
-// Editable adoption suggestions. This UI RNG never consumes the simulation RNG.
+// Editable adoption suggestions, and the names of Tools > Breed's kids. This UI RNG never consumes the simulation RNG.
 export const BROWSER_PET_NAME_FILES=Object.freeze({
   "Alley Cat": "alley-cat",
   "B+W Shorthair": "b-and-w-shorthair",
@@ -69,5 +69,41 @@ export function createBrowserPetNames({fetchImpl=globalThis.fetch,random=Math.ra
   if(!Number.isFinite(sample)||sample<0||sample>=1)throw RangeError('Name randomness must be between zero and one.');
   return choices[Math.floor(sample*choices.length)];
  }});
+}
+// Tools > Breed (port addition): the names the tool gives its kids, one list for pets of every kind
+// (browser-breed-tool.js). Its names are one word of letters A to Z (either case), at most 64: the longest name a pet
+// given to another player may have (browser-rehoming-pet-file.js), so each is also a valid pet file name and passes the
+// naming dialog's filter. Each is in the list once in any letter case.
+export const BROWSER_KID_NAMES_FILE='/content/pet-names/kids-en.json';
+export function validateBrowserKidNames(value){
+ if(!Array.isArray(value)||!value.length||value.length>65536)throw TypeError('The kids\' names require a list of 1 to 65536 names.');
+ const seen=new Set();
+ return Object.freeze(value.map(name=>{
+  if(typeof name!=='string'||!/^[A-Za-z]{1,64}$/.test(name))throw TypeError('A kid\'s name must be one word of 1 to 64 letters A to Z.');
+  const key=fold(name);if(seen.has(key))throw TypeError('The kids\' names must differ in any letter case.');seen.add(key);return name;
+ }));
+}
+export function createBrowserKidNames({fetchImpl=globalThis.fetch,random=Math.random}={}){
+ let pending=null;
+ return Object.freeze({
+  // The list, fetched once a session when it is first needed; null when it cannot be loaded (asked for again next time).
+  load(){
+   if(!pending){
+    const request=(async()=>{const response=await fetchImpl(BROWSER_KID_NAMES_FILE,{cache:'no-store'});
+     if(!response.ok)throw Error('The kids\' names could not be loaded (HTTP '+response.status+').');
+     return validateBrowserKidNames(await response.json());
+    })();
+    pending=request;request.catch(()=>{if(pending===request)pending=null;});
+   }
+   return pending.catch(()=>null);
+  },
+  // A name of the list that none of taken has, compared as the dice compares (a name of the list has no space to cut),
+  // drawn by this randomness; null when every name is taken.
+  draw(list,taken){
+   const used=new Set(taken.map(fold)),free=list.filter(name=>!used.has(fold(name)));if(!free.length)return null;
+   const sample=random();if(!Number.isFinite(sample)||sample<0||sample>=1)throw RangeError('Name randomness must be between zero and one.');
+   return free[Math.floor(sample*free.length)];
+  },
+ });
 }
 

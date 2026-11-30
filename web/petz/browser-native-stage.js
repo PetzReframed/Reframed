@@ -1,0 +1,105 @@
+import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
+
+// The logical desktop the game runs on (port design, docs interface/page-and-windows.md#the-stage), one service
+// for its size in every mode. The page arranges itself by what it reports (onStage).
+// - room: the page's room viewport, 1024 by 768, which nothing here changes.
+// - monitor (Desktop mode) and showcase (the screen saver's showcase): the size the page gives for that mode, taken as
+//   the Area is entered (resizeFullscreenStage, native-world-renderer-surfaces.js). The screen, the work area and the
+//   main window are all of it, and the main window loses its border and menu bar (setDesktopBounds of
+//   browser-application-window-platform.js).
+// - playpen: the space the page gives the game, by the Playpen's stage rule (readViewport('playpen'), which
+//   shared/browser-mobile-layout.js answers). The main window covers the stage with its border, caption and menu bar,
+//   so its client is the stage less those. The work area (Shell +29c..+2a8, what SPI_GETWORKAREA answers) is the stage.
+//   The screen (Shell +288..+294, the desktop canvas) is never smaller than 1024 by 768: Petz 5's screen draw port is
+//   made for no smaller screen.
+// Entering the Playpen applies its stage at once, before the base Area's entry places the toys kept there (at the
+// game's start too). Afterwards the page asks again whenever its space may have changed (changed()): what was asked
+// since the last update is applied once, at the start of the next update (apply(), from the shell timer 404310), so
+// the game keeps its 20 updates a second and no input waits for a resize. Leaving the Playpen puts the room size back
+// at once, before the next room is entered, as leaving Desktop mode does.
+// A resize of the Playpen sends WM_SIZE, whose FixSpritesOffscreen (4ce3a0) holds the toys to the new client while
+// world.nativePlaypenResize is set (native-alpo-draw-point.js). The pets are held to it at every clip in the Playpen.
+// The game window is Shell +540, read again at each use and used only while it is a window (IsWindow). A Close
+// destroys it before the world is taken down (native-application-close.js, then the controller deletion of
+// native-application-cleanup.js), so the Playpen's exit at a Close finds no window: the sizes are put back and no window
+// is touched, as for Desktop mode's exit then. An apply that finds no window during play applies nothing and says so
+// (onWindowGone, the diagnostics). The window a stage was applied to is kept to compare only, so a stage of the same
+// size still goes to a window that is not that one.
+export const NATIVE_ROOM_STAGE=Object.freeze({width:1024,height:768});
+const METRICS=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8'];
+export function createBrowserNativeStage({world,canvas,windows,placement,readViewport,roomViewport,onStage=()=>{},onWindowGone=()=>{}}){
+ let mode='room',desktopViewport=null,windowed=null,applied=null,appliedTo=null,pending=false;
+ const shell=()=>world.getShlGlobals();
+ const gameWindow=()=>{const hwnd=shell()?.field540;return hwnd!==null&&hwnd!==undefined&&hwnd!==0&&world.isWindow?.(hwnd)===true?hwnd:null;};
+ const screen=()=>{const s=shell();return{width:s.field290-s.field288,height:s.field294-s.field28c};};
+ function put(size,work){
+  if(canvas.width!==size.width)canvas.width=size.width;
+  if(canvas.height!==size.height)canvas.height=size.height;
+  const s=shell();[0,0,size.width,size.height,0,0,work.width,work.height].forEach((value,i)=>{s[METRICS[i]]=value;});
+ }
+ function save(){const s=shell();windowed={width:canvas.width,height:canvas.height,metrics:METRICS.map(key=>s[key])};}
+ function restore(){
+  const previous=windowed,s=shell();
+  if(canvas.width!==previous.width)canvas.width=previous.width;
+  if(canvas.height!==previous.height)canvas.height=previous.height;
+  previous.metrics.forEach((value,i)=>{s[METRICS[i]]=value;});
+  desktopViewport=null;windowed=null;
+ }
+ // The stage's surfaces follow a changed screen size (48dd40), as resizeFullscreenStage does for Desktop mode.
+ function surfaces(before){
+  const now=screen();if(now.width===before.width&&now.height===before.height)return;
+  const args=[world.global668e30,!shell().flag2a,true];
+  if(world.initializeNativeRendererSurfaces48dd40!==undefined)world.initializeNativeRendererSurfaces48dd40(...args);else createNativeWorldRendererSurfaces(world).initialize(...args);
+ }
+ // Desktop mode and the showcase (world.setDesktopSceneViewport).
+ function setDesktop(active,viewportMode='monitor'){
+  if(active===(mode==='monitor'||mode==='showcase'))return;
+  if(active){
+   const monitor=readViewport(viewportMode);
+   const width=monitor.right-monitor.left,height=monitor.bottom-monitor.top;
+   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width>32767||height>32767)throw Error('Desktop scene requires a positive monitor size.');
+   save();desktopViewport={left:0,top:0,right:width,bottom:height};put({width,height},{width,height});mode=viewportMode;
+  }else{restore();mode='room';}
+  const hwnd=gameWindow();if(hwnd)windows.setDesktopBounds(hwnd,desktopViewport);
+ }
+ // The Playpen's entry and exit (world.setNativePlaypenStage, native-playpen-area.js +78 and +7c). Leaving gives the
+ // window back the placement it had when the Playpen took it (a room's, or the created window's at a start in the
+ // Playpen), and the next room places it from there as every room's entry does (MoveMyWindow +58). The WM_SIZE of
+ // that restore leaves the Playpen's own sprites where they are (world.nativePlaypenLeave, native-alpo-draw-point.js).
+ function setPlaypen(active){
+  if(active){if(mode==='room'){mode='playpen';pending=true;apply();}return;}
+  if(mode!=='playpen')return;
+  mode='room';pending=false;
+  if(!applied)return;
+  const before=screen();applied=null;appliedTo=null;restore();
+  const hwnd=gameWindow();
+  if(hwnd){world.nativePlaypenLeave=true;try{placement.setDesktopBounds(hwnd,null);}finally{world.nativePlaypenLeave=false;}}
+  surfaces(before);
+  onStage({mode:'room'});
+ }
+ function apply(){
+  if(!pending||mode!=='playpen')return false;
+  pending=false;
+  const hwnd=gameWindow();if(!hwnd){onWindowGone('apply');return false;}
+  const r=readViewport('playpen'),width=r?.right-r?.left,height=r?.bottom-r?.top;
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width>32767||height>32767)throw Error('The Playpen stage requires a positive size.');
+  if(applied?.width===width&&applied?.height===height&&appliedTo===hwnd)return false;
+  const before=screen();
+  if(!applied)save();
+  applied={width,height};appliedTo=hwnd;desktopViewport={left:0,top:0,right:width,bottom:height};
+  put({width:Math.max(width,NATIVE_ROOM_STAGE.width),height:Math.max(height,NATIVE_ROOM_STAGE.height)},applied);
+  world.nativePlaypenResize=true;
+  try{placement.setDesktopBounds(hwnd,desktopViewport);}finally{world.nativePlaypenResize=false;}
+  surfaces(before);
+  onStage({mode:'playpen',width,height});
+  return true;
+ }
+ return{
+  // The work area: the stage of Desktop mode, the showcase or the Playpen, else the room's.
+  viewport:()=>desktopViewport??roomViewport(),
+  desktopViewport:()=>desktopViewport,
+  setDesktop,setPlaypen,apply,
+  changed(){if(mode==='playpen')pending=true;},
+  snapshot:()=>({mode,pending,stage:applied?{...applied}:null}),
+ };
+}

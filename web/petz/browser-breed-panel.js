@@ -50,8 +50,9 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
   if(!sex.length)return t('breed.error.needs',{boxes:boxes(pair)});
   return pair.length?t('breed.error.needsBoth',{count:kinds.length,boxes:boxes(pair),more:boxes(sex),tabs:tabs(kinds)}):t('breed.error.needsTab',{count:kinds.length,boxes:boxes(sex),tabs:tabs(kinds)});
  }
- // The mother, and for two kinds the kind of their kids: hers.
- const motherLine=(a,b)=>{const dam=browserBreedMother(a,b),other=dam===a?b:a;return dam.species===other.species?t('breed.mother',{name:dam.name}):t('breed.motherKinds',{name:dam.name,young:t('behavior.young.'+BROWSER_BREED_KINDS[dam.species])});};
+ // The mother, and for two kinds the kind of their kids: hers, with her family's looks or, with Mixed looks in effect
+ // (the snapshot's mixedLooks), looks from both parents, and for a dog and a pig with part mixing (partMixing) parts too.
+ const motherLine=(a,b)=>{const dam=browserBreedMother(a,b),other=dam===a?b:a,parts=p.status?.partMixing&&[dam.species,other.species].sort().join()==='dog,pig';return dam.species===other.species?t('breed.mother',{name:dam.name}):t(parts?'breed.motherParts':p.status?.mixedLooks?'breed.motherMixed':'breed.motherKinds',{name:dam.name,young:t('behavior.young.'+BROWSER_BREED_KINDS[dam.species])});};
  function refill(){
   const rows=pets();options(first,[['',t(rows.length?'breed.choosePet':'breed.noPets')],...rows.map(row=>[row.id,label(row)])]);
   const a=firstRow(),others=a?partners(a):[];

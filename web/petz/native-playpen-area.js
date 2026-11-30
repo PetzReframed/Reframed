@@ -17,7 +17,7 @@ import {NATIVE_PLAYPEN_AREA_TABLES as T,NATIVE_PLAYPEN_NAME,isNativePlaypenAreaT
 // - +30 RealInitArea (4ac8a0): the name "Playpen", then the base Area's 4ad790, which registers it with Oberon and
 //   loads the toys kept under its name.
 // - +78/+7c RealGoToArea/RealExitArea (4ac920/4aca00): the base Area's 4aefd0/4af3c0. The Windows un-zoom around them
-//   does not apply in the browser; setNativePlaypenStage(active) is where a later stage sizes the stage to the page.
+//   does not apply in the browser; setNativePlaypenStage(active) sizes the stage to the page instead.
 // - +9c LoadBackground: Petz 5's own Area::LoadBackground 4ae1b0, reached because +fc (UsesBackground) answers true.
 // - +a4 DoPhysics: 2D physics (the sprite's +2c4, as in Petz 4's 4accf0), answered in native-alpo-physics-area.js.
 // - +4c GetMaxWindowSize (4acac0, the same body as Area_Transitory 4b1f70) and +60 AdjustMaximizedOrigin (4acb30).
@@ -80,8 +80,8 @@ export function createNativePlaypenArea(world){
  }
  return{construct,initialize,loadBackground};
 }
-// The Playpen's stage, where a later stage sizes it to the page as it is entered and puts the room size back as it is
-// left (as the Desktop does through resizeFullscreenStage). No host offers the service yet, so the room size stays.
+// The Playpen's stage, sized to the page as the Playpen is entered and put back to the room size as it is left (as the
+// Desktop does through resizeFullscreenStage): browser-native-stage.js. Without that host service the room size stays.
 const stage=(world,active)=>{if(typeof world.setNativePlaypenStage==='function')world.setNativePlaypenStage(active);};
 // The Playpen's virtual slots (the table above); a slot it does not answer is an explicit failure.
 export function invokeNativePlaypenArea(world,area,slot,...args){
@@ -93,7 +93,11 @@ export function invokeNativePlaypenArea(world,area,slot,...args){
   case 0x30:return createNativePlaypenArea(world).initialize(area);
   case 0x70:return invokeNativePlaypenArea(world,area,0x78); //GoToArea 4ad4b0 and ExitArea 4ad4c0 call the live +78/+7c
   case 0x74:return invokeNativePlaypenArea(world,area,0x7c);
-  case 0x78:stage(world,true);enter(area);return;
+  // The base entry ends in FixSpritesOffscreen (4ce3a0), which holds the toys kept here to the client of the stage just
+  // applied, as a resize does (docs petz/world/playpen.md#a-smaller-playpen): a page smaller than at the last visit,
+  // or at the Close before a start here, leaves no toy out of view. The pets brought along are held to it at every
+  // clip in the Playpen (native-alpo-draw-point.js).
+  case 0x78:stage(world,true);world.nativePlaypenResize=true;try{enter(area);}finally{world.nativePlaypenResize=false;}return;
   case 0x7c:exit(area);stage(world,false);return;
   case 0x54:return 2; //the room mode Shell +274 takes, as the base Area's
   case 0x3c:case 0x40:return 1; //the Case and the pets come along (MoveCase, MovePetz)

@@ -157,8 +157,8 @@ The check runs these steps:
 2. **Open the dialog.** It clicks Options and General Options... in the
    original menu bar and requires dialog 128. Every check box must match its
    ShlGlobals byte, and the Playpen Wallpaper group must be shown with its
-   preview (0x405), scroll bar and name, its 61 rows and "Logo" chosen (port
-   addition, [Playpen checks](rooms-playpen.md)). Startup in Desktop Mode must
+   preview (0x405), scroll bar and name, its 61 rows and "Plain" chosen (port
+   addition, with the port's wallpaper for nothing stored: [Playpen checks](rooms-playpen.md)). Startup in Desktop Mode must
    be disabled (Desktop mode is not available in the browser port). OK must
    not be shown while Cancel and Help are, and the
    keyboard must start on Cancel (the window has no OK button: its options apply
@@ -195,7 +195,9 @@ environment sounds on, tips on, weather on and Compressed Time; the dialog
 showed them, and the preview held 139 colours. After OK, sound was off, mouse
 holes closed, weather off and Always Night (mode 3), and the controller moved
 from state 2 to 5. The stored values were Play Sound Effects 0, Cover Mouse
-Hole 1, Weather Enabled 0, Day-Night Mode 3 and Playpen Wallpaper "Logo".
+Hole 1, Weather Enabled 0, Day-Night Mode 3 and Playpen Wallpaper "Logo", the
+original's start value. A game with nothing stored now starts with "Plain"
+([the wallpaper](../world/playpen.md#the-wallpaper)).
 The second page started with the saved bytes and Weather Effects back on. In
 the current check, in both runtimes, the Options menu has no Screen Saver
 Options row and no command 20012, and the game goes on updating after the menu
@@ -408,21 +410,26 @@ The check runs these steps:
    `web/content/intro-page-1.md` and the changelog's version line in its text
    area, and its own text Statics blank, never the original text.
 
-Every dialog it opens (129, 190, 2000, 2006 and 2007) must also pass the
+Every dialog it opens (129, 190, 2000 and 2006) must also pass the
 classic layout check (see [Classic dialog layout](#classic-dialog-layout)).
 
-The full native-action check passes in both runtimes with the editable menu,
-including How To Order, Startup
-Screens and Family Room About.
-runtimes. About listed 143 rows, from "We thank
-all real pets everywhere and the team members of previous Petz" to "This is
-dedicated, once again, to all you Petz fans!". About Area painted 25 colours
-in the Adoption Center and 26 in the Family Room. The help viewer's jump
-scrolled the Options Menu body by 2,402 pixels, `>>` from Menu Bar led to File
-Menu, and the Index's "About" opened Help Menu. Startup Screens showed 2006
-"Welcome to Petz 5", 2007 "Dogz 5 and Catz 5 are Great Gifts!" and 2000 "How
-To Order". The world held still in every dialog and ticked while the help
-window was open.
+The recorded run of the full native-action check passed in both runtimes with
+the editable menu, including How To Order, Startup Screens and Family Room
+About. About listed 143 rows, from "We thank all real pets everywhere and the
+team members of previous Petz" to "This is dedicated, once again, to all you
+Petz fans!". About Area painted 25 colours in the Adoption Center and 26 in the
+Family Room. The help viewer's jump scrolled the Options Menu body by 2,402
+pixels, `>>` from Menu Bar led to File Menu, and the Index's "About" opened
+Help Menu. Startup Screens showed 2006 "Welcome to Petz 5", 2007 "Dogz 5 and
+Catz 5 are Great Gifts!" and 2000 "How To Order": that run was made while the
+port still showed the gift page. The world held still in every dialog and
+ticked while the help window was open.
+
+The port now leaves the gift page out of Startup Screens
+([Help > Startup Screens](../interface/help-and-profile.md#how-to-order-and-startup-screens)).
+The check serves no hidden or disabled keys, so How To Order stays in the list:
+step 6 walks 2006 and 2000, and it requires at least two pages and no modal
+afterwards. No run of the check with this list is recorded.
 
 Component coverage: `tests/petz/native-about-dialogs.test.mjs`,
 `tests/petz/native-application-menu-command.test.mjs` (the five arms),
@@ -440,37 +447,39 @@ node --test tests/petz/browser-help-find.test.mjs
 
 `tests/petz/check_browser_intro_pages.py` (`--runtime main` or the default worker)
 serves the production page from its own server on a free port. It loads the
-page four times, presses Run and walks the opening Intro pages 2006 and 2007,
-opening page 3 (2000) from 2006's How to Order where it is available. Test
-files and images are given to the page through a browser route; the files in
-`web/content` are not changed. The original texts come from the templates in
-`PETZ_GAME_DIR`.
+page four times and presses Run. The Welcome page (2006) is the only opening
+page, as the port leaves out the gift page (2007): its Next must be disabled,
+Play must close it, and no gift page may follow, even with an edited
+`intro-page-2.md`. Page 3 (2000) is opened from 2006's How to Order where it is
+available. Test files and images are given to the page through a browser route,
+and the files in `web/content` are not changed. The original texts come from the
+templates in `PETZ_GAME_DIR`.
 
 1. **Edited.** All three page files hold test text: a caption with `&`, a
    paragraph wrapped over two lines and a fourth paragraph on page 1, a quoted
    title on page 2 and a `\` line break on page 3. Page 1 has a 120 × 60 red
-   image and page 2 a 1000 × 200 blue one. Each page must show its edited
-   caption (title bar and accessible name) and its paragraphs in its text
-   Statics, top to bottom; the Welcome page shows all four of its paragraphs
-   in its text area, above the version line, and its own Statics blank. The red picture must keep its size in the middle of
-   the picture control; the blue one must be as wide as the control's area and
-   keep its aspect ratio.
-2. **Blank and missing.** Pages 1 and 3 answer 404; page 2 has a blank title,
-   no paragraphs and an image that answers 404;
-   `PETZ_UI_DISABLED=intro.how_to_order`. Both pages must show their original
-   captions, texts and pictures (the Welcome page's texts blank, with its
-   version line), and the console must warn about the missing
-   image. How to Order must be visible but disabled, and a click must open
-   nothing.
-3. **Shipped.** With the files as they are and no keys, each page must show its
-   file's caption and paragraphs, else the original. Page 3 must equal the
-   original order page.
+   image and page 2 a 1000 × 200 blue one. Pages 1 and 3 must show their edited
+   captions (title bar and accessible name). Page 3 shows its paragraphs in its
+   text Statics, top to bottom, and the Welcome page all four of its paragraphs
+   in its text area, above the version line, with its own Statics blank. The red
+   picture must keep its size in the middle of the picture control. The edited
+   gift page is not shown.
+2. **Blank and missing.** Pages 1 and 3 answer 404, and page 2 has a blank
+   title, no paragraphs and an image that answers 404, with
+   `PETZ_UI_DISABLED=intro.how_to_order`. The Welcome page must show its
+   original caption and picture, its texts blank, with its version line and no
+   paragraphs. How to Order must be visible but disabled, and a click must open
+   nothing. The check collects the console's warnings about the page files but
+   requires none.
+3. **Shipped.** With the files as they are and no keys, the Welcome page and
+   page 3 must show their files' captions and paragraphs, else the original.
+   Page 3 must equal the original order page.
 4. **Hidden.** The shipped files with `PETZ_UI_HIDDEN=intro.how_to_order`: How
-   to Order must be hidden on both pages, and a script click must open
+   to Order must be hidden on the Welcome page, and a script click must open
    nothing.
 
-Every page must also pass the classic layout check, show no Help button and,
-on 2006 and 2007, Play for Done. The unit tests are in
+Every page shown must also pass the classic layout check and show no Help
+button, and the Welcome page must have Play for Done. The unit tests are in
 `tests/petz/browser-intro-pages.test.mjs` and `tests/petz/test_runtime_config.py`.
 
 **Welcome page.** `tests/petz/browser-intro-pages.test.mjs` (15 tests;
@@ -681,7 +690,7 @@ taller and the client that much lower.
 
 The checks call it as follows:
 
-- Help menu: 129, 190, 2000, 2006 and 2007;
+- Help menu: 129, 190, 2000 and 2006;
 - adoption flow: 163 and 164;
 - slot message: 176;
 - Care Alert: 177;
@@ -1032,15 +1041,16 @@ change.
 
 New:
 
-- `tests/petz/native-behavior-options.test.mjs`: the catalog (76 EXE goals and the Pig module's four; rows per tab
-  67, 67, 70, 59 with ten locked each; the species rules; readable names; no plans in the catalog); a stored
-  choice made valid; the veto in `51c450` on stand-in pets of the two base classes: the property absent, `null`,
+- `tests/petz/native-behavior-options.test.mjs`: the catalog, 76 EXE goals and the Pig module's four, the toy and
+  room goals and five game-started ones. Each row is a goal's check box: Dogz 84, Catz 83, Pigz 87 and Bunnyz 75,
+  with eight locked on each, which in the three groups are 67, 67, 70 and 59 goals a pet chooses, 12, 11, 12 and 11
+  toy and room goals and 5 game-started ones. Also the species rules, readable names and no plans in the catalog, a
+  stored choice made valid, and the veto in `51c450` on stand-in pets of the two base classes: the property absent, `null`,
   empty, and holding only other kinds' goals give the same Filter calls, rows and random state, with one read per
   descriptor; a cleared goal's Filter is not called, draws nothing and gets no GoalToken; a locked goal cannot be
   cleared; a choice for one kind does not reach another, nor a goal of another library; the settings record's round
-  trip, bad records and Cancel's way back.
-  Later additions (written, not run when this was added): rows per tab 86, 85, 89, 77 with eight locked; the three
-  groups and their counts; the toy and room rows by id, module name,
+  trip, bad records and the opening snapshot applied again.
+  Later additions (written, not run when this was added): the toy and room rows by id, module name,
   label and tabs; a room's goal listed and clearable with no registry, changing nothing while its descriptor is
   absent and passed over once registered; a first-version stored record read unchanged.
 - `tests/petz/native-behavior-options-started.test.mjs` (written, not run): the second test, in
@@ -1147,14 +1157,16 @@ applied while its window is open as a player sees it.
 
 What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with stand-in pets, no original file:
 
-- `tests/petz/native-affinity-options.test.mjs`: the 27 rules' catalog and which tab lists which (19 a tab, each
-  pair's courtship, mating and litter in that order, every pair of kinds with a litter, every rule the port's own), the
+- `tests/petz/native-affinity-options.test.mjs`: the 28 rules' catalog and which tab lists which (20 a tab, each
+  pair's courtship, mating and litter in that order, every pair of kinds with a litter, Mixed looks on all four tabs,
+  every rule the port's own), the
   four goals'
   rows (Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap With Buddy on Bunnyz) cleared
   like any goal of their own tab, a
   stored choice made valid, a rule in effect only with what it needs (a pair's rules too), `null` with none in effect,
   the questions the change points ask (each pair's mating rule lifting its own pair alone, a dog and a cat's litter
-  only under its whole chain), the Breed tool's question for every pair of kinds in either order (allowed with every
+  only under its whole chain), Mixed looks in effect only with some pair's litter rule, the chromosome 2 genes it takes
+  from the carrier (those 476b30 gives a breed range), the Breed tool's question for every pair of kinds in either order (allowed with every
   rule ticked, the pair's whole chain asked for with every rule off, both chains for two of one sex), the genes a
   litter of two kinds takes from its carrier, and the settings record: kept only while a rule is ticked, read back,
   validated, and a record written before the rules read as none ticked.
@@ -1162,8 +1174,9 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   (right after Goals, in the order Goals, Affinity Goals, then Extra Options below the tabs) and its own scrolling list,
   no Enable all or Disable all of its own, every line of it marked "(Reframed)" just before its "?", the four goal
   lines and their "?", a goal unticked as that tab's cleared goal and the game's veto, the Goals pair leaving it and the
-  Catz switch line alone, the 19 rule lines under their headings, a rule between two kinds ticked on both tabs in one
-  write (a pair's mating or litter once the rules it needs are ticked in their order), a rule that needs another
+  Catz switch line alone, the 20 rule lines under their headings, a rule between two kinds ticked on both tabs in one
+  write (a pair's mating or litter once the rules it needs are ticked in their order), Mixed looks ticked on all four
+  tabs in one write and greyed with its tick kept until some pair's litter rule is in effect, a rule that needs another
   greyed with its tick kept (the tab's pairs' mating and litter lines among them), the "?" texts in the words of each
   tab (two male dogs and puppies on the Dogz tab, baby bunnies on the Bunnyz tab), a pair's mating or litter saying
   what it needs, the four mating lines of the pairs that court through a rule saying they only have babies with the

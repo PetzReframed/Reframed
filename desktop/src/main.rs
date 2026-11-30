@@ -207,6 +207,7 @@ fn main() {
         let nav_app = app.handle().clone();
         let menu_size = std::sync::Arc::new(std::sync::Mutex::new(desktop_fullscreen::RoomMenuSize::default()));
         let navigation_menu_size = menu_size.clone();
+        let navigation_playpen = std::sync::Mutex::new(None::<Option<tauri::PhysicalSize<u32>>>);
         let previous_fullscreen = std::sync::Arc::new(std::sync::Mutex::new(None));
         #[cfg(target_os = "macos")]
         let mac_overlay = previous_fullscreen.clone();
@@ -275,6 +276,31 @@ fn main() {
                     }
                     return false;
                 }
+                // The Playpen (web/shared/browser-mobile-layout.js setPlaypen): its page fills the window, which keeps the
+                // Playpen's smallest size while the game is there and gets its room size back as the game leaves. Leaving
+                // says how the menu bar is then, which the room's window takes as the menu bar switch gives it.
+                if game == "petz" && matches!(url.path(), "/__desktop/playpen/enter" | "/__desktop/playpen/leave") {
+                    if let Some(window) = nav_app.get_webview_window("main") {
+                        let active = url.path().ends_with("/enter");
+                        let free = || -> tauri::Result<bool> { Ok(!(window.is_maximized()? || window.is_fullscreen()? || window.is_minimized()?)) };
+                        let (width, height) = desktop_fullscreen::PLAYPEN_MIN_INNER_SIZE;
+                        let result = desktop_fullscreen::playpen_window(
+                            &mut *navigation_playpen.lock().unwrap_or_else(|e| e.into_inner()), active,
+                            || -> tauri::Result<Option<tauri::PhysicalSize<u32>>> { Ok(if free()? { Some(window.inner_size()?) } else { None }) },
+                            |on| window.set_min_size(on.then(|| tauri::LogicalSize::new(width, height))),
+                            |size| -> tauri::Result<()> { if free()? { window.set_size(size) } else { Ok(()) } },
+                        ).and_then(|()| {
+                            if active { return Ok(()); }
+                            let mut state = navigation_menu_size.lock().unwrap_or_else(|e| e.into_inner());
+                            state.hidden = url.query_pairs().any(|(key, value)| key == "menu" && value == "hidden");
+                            state.apply(&window)
+                        });
+                        if let Err(error) = result {
+                            eprintln!("Petz Playpen window: {error}");
+                        }
+                    }
+                    return false;
+                }
                 #[cfg(windows)]
                 if (!smoke || (saver_probe && matches!(url.path(), "/__desktop/screensaver/activate" | "/__desktop/screensaver/dismiss"))) && game == "petz" && screensaver::menu(nav_app.clone(), url.path()) { return false; }
                 if smoke && url.path() == "/__desktop_smoke" {
@@ -296,7 +322,7 @@ fn main() {
             if !smoke || saver_probe { window = window.initialization_script("window.__REFRAMED_WINDOWS_PETZ_SAVER__=true;window.__REFRAMED_INLINE_PETZ_SAVER__=true;"); }
             // Native 1024 x 768 frame with the original 26-pixel caption cropped.
             window = window.inner_size(1024.0, 742.0)
-                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true;");
+                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true; window.__REFRAMED_PETZ_PLAYPEN_WINDOW__ = true;");
         } else {
             window = window.inner_size(1280.0, 800.0);
         }

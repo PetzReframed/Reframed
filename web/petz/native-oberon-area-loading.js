@@ -6,6 +6,7 @@ import {createNativeOberonInitialization} from './native-oberon-initialization.j
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {createNativeEditorAreaInitialization} from './native-editor-area-initialization.js';
+import {NATIVE_PLAYPEN_NAME} from './native-playpen-area-tables.js';
 // Full Oberon4ce860..4ceb08, AreaFileList4bb460..4bb4c5,
 // basename478610..478647 and owned CString490ef0..490f38.
 // The catalog and file counts are live at loop tails. Scene scans capture
@@ -28,6 +29,10 @@ export function createNativeOberonAreaLoading(world){
   constructString(out,name);heap.releaseStackStorage(raw);return out;
  }
  const areaName=area=>{const heap=nativeRuntimeMemoryFor(area);return heap?heap.bytes(area,0x32a,50):area.field32a;};
+ // Port addition (docs petz/world/playpen.md#a-playscene-named-playpen): a custom scene named Playpen in any letter
+ // case is not loaded. The byte-exact search above already passes over "Playpen" itself, the built-in Playpen's name;
+ // another case would load as a second room whose stored options (case-insensitive names) are the Playpen's.
+ const playpenName=name=>{const b=bytes(name),n=length(b);return n===NATIVE_PLAYPEN_NAME.length&&String.fromCharCode(...b.subarray(0,n)).toLowerCase()===NATIVE_PLAYPEN_NAME.toLowerCase();};
  function found(manager,name){const count=manager.field38,base=manager.field34;let index=0;
   if(count>0){const rows=nativeOberonSceneReferences(base);for(;index<count;index++){const area=rows[index].fieldc;if(!nil(area)&&equal(name,areaName(area)))break;}}
   return index<count&&!nil(nativeOberonSceneReferences(manager.field34)[index].fieldc);
@@ -46,7 +51,7 @@ export function createNativeOberonAreaLoading(world){
    local.field4=0;
    while(local.field4<world.global66a368){
     use('getNativeOberonAreaFilename4bb460',filename,world.global66a360,local,local.field4);owned=true;copy(name,local.field0);translate(name);
-    if(!found(world.global66a810,name)){const application=world.global66a800,table=application.field0;if(world.invokeNativeOberonAreaApplicationVirtual===undefined&&isNativeEditorAreaTable(table))createNativeEditorAreaInitialization(world).invoke(application,table,0x98,local.field0);else call('invokeNativeOberonAreaApplicationVirtual',application,table,0x98,local.field0);}
+    if(!found(world.global66a810,name)&&!playpenName(name)){const application=world.global66a800,table=application.field0;if(world.invokeNativeOberonAreaApplicationVirtual===undefined&&isNativeEditorAreaTable(table))createNativeEditorAreaInitialization(world).invoke(application,table,0x98,local.field0);else call('invokeNativeOberonAreaApplicationVirtual',application,table,0x98,local.field0);}
     owned=false;destroyString(local);local.field4=(local.field4+1)|0;
    }
    heap.releaseStackStorage(raw);

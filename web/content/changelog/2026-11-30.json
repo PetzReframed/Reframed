@@ -1,0 +1,44 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Options > Behavior Options has a new Mixed looks box under Different kinds, the same box on every tab. While a litter box of two kinds is ticked, babies of two kinds take after both parents in their looks: their size, eye and coat colours, spots and the length of their legs and body can come from either parent, and their ears, head, feet, legs, tail and body can each wear the other parent's colours and fur pattern. They keep the body, moves and sounds of the parent who carries them. Their own babies can show the other parent's coat colours again while the box is ticked. Tools > Breed's mother line says when the kids will have looks from both parents."
+    },
+    {
+      "type": "add",
+      "message": "The Playpen now fills the whole page, from the menu bar to the bottom of the window, and grows or shrinks with your browser window. Your Petz and toys keep their size, so a bigger window gives them more room to play."
+    },
+    {
+      "type": "add",
+      "message": "When the Playpen gets smaller, every toy and every one of your Petz is moved back into view. In the Playpen your Petz stop at the edge instead of walking out of sight. A window smaller than Petz 4's smallest Playpen shows the whole Playpen a little smaller."
+    },
+    {
+      "type": "add",
+      "message": "In the desktop app the Playpen fills the window. The window keeps the Playpen's smallest size while you are there and gets its room size back when you leave."
+    },
+    {
+      "type": "tweak",
+      "message": "A new game starts the Playpen with the Plain wallpaper."
+    },
+    {
+      "type": "fix",
+      "message": "A custom scene named \"playpen\" with other capital or small letters no longer loads as a second Playpen."
+    },
+    {
+      "type": "add",
+      "message": "With Mixed looks ticked in Options > Behavior Options, each part of the body a baby of two kinds takes from the other parent also gets that parent's spots and proportions there, such as a longer face, bigger ears or a thicker tail, as far as the breeds of the baby's own kind go. Piglets and baby bunnies keep their own proportions."
+    },
+    {
+      "type": "tweak",
+      "message": "Tools > Breed gives each kid a name of its own, picked at random from a list of 5,000 names for Petz of every kind. A kid never gets a name that one of your Petz already has, or that another kid made with it got. Kids used to be named after their breed with a number."
+    },
+    {
+      "type": "add",
+      "message": "With Mixed looks ticked in Options > Behavior Options, a Dogz and a Pigz now mix real parts, as they share one body: a puppy can have a pig's snout or hooves and a piglet a dog's ears or tail. The babies are still of the kind of the parent who carries them, and those parts come back only when such a pet has babies with the other kind while the box is ticked. Such a pet may not load in the original Petz 5."
+    },
+    {
+      "type": "fix",
+      "message": "Go To has a line between the Adoption Center and the home rooms, as in Petz 5."
+    }
+  ]
+}

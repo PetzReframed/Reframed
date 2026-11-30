@@ -45,8 +45,11 @@ test('Paint popup displays all fourteen original ten-shade BGR bands and selects
  panel.children[13].events.click();assert.deepEqual(f.events,[['window',0x111,113,0]]);assert.equal(f.api.diagnostics().open,false);
 });
 
-// Go To as 408db0 builds it from menu resource 122 (two home scenes, one travel scene).
-const GOTO=[[11000,'Adoption Center'],[0x2b5d,'Family Room'],[0x2b5e,'Kitchen'],[0x2afc,''],[0x2cef,'Beach'],[0x2afc,''],[0x2afc,''],[11003,'Editor'],[0x2b00,'Custom Scenes','custom'],[0x2afc,''],[11019,'Desktop'],[0x2afc,''],[11020,'www.petz.com'],[11022,'Petz Publisher'],[0x2afc,''],[11021,'Exit']].map(([id,text,children=null])=>({id,text,type:text?0x100:0x800,state:id===11019?3:0,children}));
+// Go To as 408db0 builds it from menu resource 122 and the catalog Beach (here a travel scene), Family Room, Kitchen:
+// home rows from row 2, after the first separator, and travel rows after the second.
+const GOTO=[[11000,'Adoption Center'],[0x2afc,''],[0x2b5e,'Family Room'],[0x2b5f,'Kitchen'],[0x2afc,''],[0x2cef,'Beach'],[0x2afc,''],[11003,'Editor'],[0x2b00,'Custom Scenes','custom'],[0x2afc,''],[11019,'Desktop'],[0x2afc,''],[11020,'www.petz.com'],[11022,'Petz Publisher'],[0x2afc,''],[11021,'Exit']].map(([id,text,children=null])=>({id,text,type:text?0x100:0x800,state:id===11019?3:0,children}));
+// The same menu from a catalog without travel scenes: the second and third separators stand in a row.
+const GOTO_HOME_ONLY=GOTO.filter(row=>row.id!==0x2cef);
 const gotoRows=f=>f.container.children[0].children.map(c=>c.tag==='hr'?'-':c.dataset.commandId??c.dataset.nativeSubmenu);
 test('Go To omits Desktop on hosts without the desktop scene capability',()=>{
  const f=trackFixture({rows:GOTO,goto:true,uiConfiguration:{desktopScene:false}});
@@ -55,9 +58,14 @@ test('Go To omits Desktop on hosts without the desktop scene capability',()=>{
  assert.ok(gotoRows(f).includes('11020'));
 });
 
-test('Go To keeps every original row and draws each run of separators as one line without deployment restrictions',()=>{
+test('Go To keeps every original row and separator without deployment restrictions',()=>{
  for(const uiConfiguration of [{},{hidden:['menu.web','command.20048']}]){const f=trackFixture({rows:GOTO,goto:true,uiConfiguration});assert.equal(f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0),1);
-  assert.deepEqual(gotoRows(f),['11000',String(0x2b5d),String(0x2b5e),'-',String(0x2cef),'-','11003','Custom Scenes','-','11019','-','11020','11022','-','11021']);}
+  assert.deepEqual(gotoRows(f),['11000','-',String(0x2b5e),String(0x2b5f),'-',String(0x2cef),'-','11003','Custom Scenes','-','11019','-','11020','11022','-','11021']);}
+});
+test('Go To draws the two separators around an empty travel group as one line',()=>{
+ const f=trackFixture({rows:GOTO_HOME_ONLY,goto:true});assert.equal(f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0),1);
+ assert.deepEqual(gotoRows(f),['11000','-',String(0x2b5e),String(0x2b5f),'-','11003','Custom Scenes','-','11019','-','11020','11022','-','11021']);
+ const other=trackFixture({rows:GOTO_HOME_ONLY});other.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);assert.deepEqual(gotoRows(other).slice(3,7),[String(0x2b5f),'-','-','11003'],'other popups draw every separator');
 });
 test('desktop Go To hides both retired websites and keeps Exit beside a single separator',()=>{
  for(const desktopScene of [false,true]){
@@ -81,10 +89,10 @@ test('both legacy Case Web rows are disabled by default and cannot post commands
 test('goto.www_petz_com and goto.petz_publisher hide the website rows and their orphaned separator only',()=>{
  for(const hidden of [['goto.www_petz_com','goto.petz_publisher'],['command.11020','command.11022']]){
   const f=trackFixture({rows:GOTO,goto:true,uiConfiguration:{hidden}});f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);
-  assert.deepEqual(gotoRows(f),['11000',String(0x2b5d),String(0x2b5e),'-',String(0x2cef),'-','11003','Custom Scenes','-','11019','-','11021']);
+  assert.deepEqual(gotoRows(f),['11000','-',String(0x2b5e),String(0x2b5f),'-',String(0x2cef),'-','11003','Custom Scenes','-','11019','-','11021']);
   const p=f.container.children[0];p.children.at(-1).events.click();assert.deepEqual(f.posted,[['window',0x111,11021,0]]);assert.equal(GOTO.length,16,'the native rows are unchanged');
  }
- const one=trackFixture({rows:GOTO,goto:true,uiConfiguration:{hidden:['goto.petz_publisher']}});one.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);assert.deepEqual(gotoRows(one).slice(9),['11019','-','11020','-','11021']);
+ const one=trackFixture({rows:GOTO,goto:true,uiConfiguration:{hidden:['goto.petz_publisher']}});one.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);assert.deepEqual(gotoRows(one).slice(-5),['11019','-','11020','-','11021']);
  const last=trackFixture({rows:GOTO,goto:true,uiConfiguration:{hidden:['goto.www_petz_com','goto.petz_publisher','goto.exit']}});last.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);assert.deepEqual(gotoRows(last).slice(-3),['Custom Scenes','-','11019']);
  const first=trackFixture({rows:GOTO,goto:true,uiConfiguration:{hidden:['goto.adoption_center','goto.family_room','goto.kitchen']}});first.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);assert.deepEqual(gotoRows(first).slice(0,3),[String(0x2cef),'-','11003']);
 });
@@ -101,25 +109,27 @@ test('Custom Scenes rows use their submenu path goto.custom_scenes',()=>{
 test('TrackPopupMenu sends WM_EXITMENULOOP to an owner dialog after the closing WM_MENUSELECT (TPM_RIGHTBUTTON)',()=>{const f=trackFixture();f.shell.field540='main';assert.equal(f.api.hostServices.trackPopupMenu('goto',2,30,40,0,'dialog',0),1);f.container.children[0].children[2].events.click();assert.deepEqual(f.sent.slice(-2),[['dialog',0x11f,0xffff0000,0],['dialog',0x212,1,0]]);assert.deepEqual(f.posted,[['dialog',0x111,0x2b5d,0]]);assert.throws(()=>f.api.hostServices.trackPopupMenu('goto',4,0,0,0,'dialog',0),/flags/);});
 // Port presentation override: Fantasy Castle and Haunted Mansion (LoadInfo flags 0x1, home rows
 // 0x2b5c+n from 408db0) are shown in the travel group in label order; the native rows are unchanged.
-const SCENES=[[11000,'Adoption Center'],[0x2b5d,'Back Yard'],[0x2b5e,'Beach'],[0x2b5f,'Family Room'],[0x2b60,'Fantasy Castle'],[0x2b61,'Haunted Mansion'],[0x2b62,'Kitchen'],[0x2b63,'Salon'],[0x2afc,''],[0x2cf5,'Arabia'],[0x2cf6,'AsianTemple'],[0x2cf7,'Circus'],[0x2cf8,'Snow Scene'],[0x2cf9,'South Seas'],[0x2cfa,'Wild West'],[0x2afc,''],[11003,'Editor'],[0x2b00,'Custom Scenes','custom'],[0x2afc,''],[11019,'Desktop']].map(([id,text,children=null])=>({id,text,type:text?0x100:0x800,state:id===11019||id===0x2b60?3:0,children}));
+// The rows and ids are 408db0's for the installed catalog (tests/petz/native-goto-menu-order.test.mjs) up to Desktop,
+// without the port's Playpen row.
+const SCENES=[[11000,'Adoption Center'],[0x2afc,''],[0x2b5e,'Back Yard'],[0x2b5f,'Beach'],[0x2b60,'Family Room'],[0x2b61,'Fantasy Castle'],[0x2b62,'Haunted Mansion'],[0x2b63,'Kitchen'],[0x2b64,'Salon'],[0x2afc,''],[0x2cef,'Arabia'],[0x2cf0,'AsianTemple'],[0x2cf3,'Circus'],[0x2cf9,'Snow Scene'],[0x2cfa,'South Seas'],[0x2cfb,'Wild West'],[0x2afc,''],[11003,'Editor'],[0x2b00,'Custom Scenes','custom'],[0x2afc,''],[11019,'Desktop']].map(([id,text,children=null])=>({id,text,type:text?0x100:0x800,state:id===11019||id===0x2b61?3:0,children}));
 const sceneRows=f=>f.container.children[0].children.map(c=>c.tag==='hr'?'-':c.textContent);
 test('Go To shows Fantasy Castle and Haunted Mansion in the travel group with their native ids and states',()=>{
  const native=SCENES.map(r=>({...r}));const f=trackFixture({rows:native,goto:true});assert.equal(f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0),1);
- assert.deepEqual(sceneRows(f),['Adoption Center','Back Yard','Beach','Family Room','Kitchen','Salon','-','Arabia','AsianTemple','Circus','Fantasy Castle','Haunted Mansion','Snow Scene','South Seas','Wild West','-','Editor','Custom Scenes','-','Desktop']);
+ assert.deepEqual(sceneRows(f),['Adoption Center','-','Back Yard','Beach','Family Room','Kitchen','Salon','-','Arabia','AsianTemple','Circus','Fantasy Castle','Haunted Mansion','Snow Scene','South Seas','Wild West','-','Editor','Custom Scenes','-','Desktop']);
  const p=f.container.children[0],row=t=>p.children.find(c=>c.textContent===t);
- assert.equal(row('Fantasy Castle').dataset.commandId,String(0x2b60));assert.equal(row('Fantasy Castle').disabled,true);assert.equal(row('Haunted Mansion').dataset.commandId,String(0x2b61));assert.equal(row('Haunted Mansion').disabled,false);
+ assert.equal(row('Fantasy Castle').dataset.commandId,String(0x2b61));assert.equal(row('Fantasy Castle').disabled,true);assert.equal(row('Haunted Mansion').dataset.commandId,String(0x2b62));assert.equal(row('Haunted Mansion').disabled,false);
  assert.deepEqual(native,SCENES,'the native rows are unchanged');
- row('Custom Scenes').events.click();assert.deepEqual(f.sent.at(-1),['window',0x117,'custom',17],'WM_INITMENUPOPUP keeps the native submenu position');
- f.container.children[1].remove();row('Haunted Mansion').events.click();assert.deepEqual(f.posted,[['window',0x111,0x2b61,0]]);
+ row('Custom Scenes').events.click();assert.deepEqual(f.sent.at(-1),['window',0x117,'custom',18],'WM_INITMENUPOPUP keeps the native submenu position');
+ f.container.children[1].remove();row('Haunted Mansion').events.click();assert.deepEqual(f.posted,[['window',0x111,0x2b62,0]]);
 });
 test('Go To regrouping applies before deployment hiding',()=>{
  const view=hidden=>{const f=trackFixture({rows:SCENES,goto:true,uiConfiguration:{hidden}});f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);return sceneRows(f);};
- assert.deepEqual(view(['goto.haunted_mansion']).slice(5,14),['Salon','-','Arabia','AsianTemple','Circus','Fantasy Castle','Snow Scene','South Seas','Wild West']);
+ assert.deepEqual(view(['goto.haunted_mansion']).slice(6,15),['Salon','-','Arabia','AsianTemple','Circus','Fantasy Castle','Snow Scene','South Seas','Wild West']);
  const travel=['goto.arabia','goto.asiantemple','goto.circus','goto.snow_scene','goto.south_seas','goto.wild_west'];
- assert.deepEqual(view(travel).slice(0,10),['Adoption Center','Back Yard','Beach','Family Room','Kitchen','Salon','-','Fantasy Castle','Haunted Mansion','-']);
- assert.deepEqual(view([...travel,'goto.fantasy_castle','command.11105']).slice(0,9),['Adoption Center','Back Yard','Beach','Family Room','Kitchen','Salon','-','Editor','Custom Scenes'],'an emptied travel group drops its separator');
+ assert.deepEqual(view(travel).slice(0,11),['Adoption Center','-','Back Yard','Beach','Family Room','Kitchen','Salon','-','Fantasy Castle','Haunted Mansion','-']);
+ assert.deepEqual(view([...travel,'goto.fantasy_castle','command.11106']).slice(0,10),['Adoption Center','-','Back Yard','Beach','Family Room','Kitchen','Salon','-','Editor','Custom Scenes'],'an emptied travel group drops its separator');
  assert.deepEqual(view(['goto.adoption_center','goto.back_yard','goto.beach','goto.family_room','goto.kitchen','goto.salon']).slice(0,4),['Arabia','AsianTemple','Circus','Fantasy Castle'],'an emptied home group drops its separator');
- const other=trackFixture({rows:SCENES});other.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);assert.deepEqual(sceneRows(other).slice(4,6),['Fantasy Castle','Haunted Mansion'],'other popups keep the native order');
+ const other=trackFixture({rows:SCENES});other.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);assert.deepEqual(sceneRows(other).slice(5,7),['Fantasy Castle','Haunted Mansion'],'other popups keep the native order');
 });
 // The worker page can dispatch a key while the worker is still laying out the inserted
 // (hidden) panel; Windows' menu loop reads such a queued Escape. The cancel listeners

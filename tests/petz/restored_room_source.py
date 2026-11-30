@@ -7,7 +7,8 @@ translated by the layout rules a test states and proves (field displacements, vi
 renamed filmstrip class). Equal listings are an identical body. Otherwise the two skeletons are compared: the calls
 in their order, the immediates and the field displacements, each counted. Their exact differences are the change.
 The skeleton does not compare branch conditions or register use; a test that classifies a body as changed states
-the differences it found, nothing about the rest.
+the differences it found, nothing about the rest. A class of the executables is listed the same way from an
+ExecutableCode, its calls and addresses named by the executable's exports (export_names).
 
 Nothing here reads a file when it is imported. See docs/petz/world/restored-rooms.md.
 """
@@ -16,9 +17,11 @@ import re
 import struct
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 VARIABLES = (('PETZ_GAME_DIR', 'Petz 5.exe'), ('PETZ4_GAME_DIR', 'Petz 4.exe'))
 MODULE = re.compile(r'0x1[0-9a-f]{7}')
+EXECUTABLE = re.compile(r'0x[4-6][0-9a-f]{5}\b')
 FIELD = re.compile(r'(\[[^\]]*) ([+-]) (0x[0-9a-f]+)\]')
 SLOT_CALL = re.compile(r'(call|jmp) dword ptr \[e[a-z]{2} \+ (0x[0-9a-f]+)\]')
 
@@ -118,6 +121,21 @@ class Module:
         return result
 
 
+class ExecutableCode(Module):
+    """An original executable read as a room module is read, for Routine: its own code, its imports (an import by
+    ordinal is #n) and its relocations. Its addresses are 0x400000 to 0x6fffff."""
+    pattern = EXECUTABLE
+
+    def __init__(self, path):
+        super().__init__(path, SimpleNamespace(names={}))
+
+
+def export_names(executable):
+    """The routine names of an executable's exports by rva: the first name in sorted order where several exports
+    share one body."""
+    return {va - executable.base: min(names) for va, names in executable.at.items()}
+
+
 class Routine:
     """One body: its normalised listing and its skeleton."""
 
@@ -129,8 +147,9 @@ class Routine:
         if sum(i.size for i in self.instructions) != length:
             raise AssertionError(f'{start:#x}: {length:#x} bytes do not decode as whole instructions')
         addresses = {i.address for i in self.instructions}
+        self.pattern = getattr(module, 'pattern', MODULE)
         targets = {int(i.op_str, 16) for i in self.instructions
-                   if (i.mnemonic.startswith('j') or i.mnemonic == 'call') and re.fullmatch(r'0x1[0-9a-f]{7}', i.op_str)}
+                   if (i.mnemonic.startswith('j') or i.mnemonic == 'call') and self.pattern.fullmatch(i.op_str)}
         self.rank = {t: n for n, t in enumerate(sorted(targets & addresses))}
 
     def symbol(self, va, wide, depth=0):
@@ -169,7 +188,7 @@ class Routine:
         for i in self.instructions:
             text = f'{i.mnemonic} {i.op_str}'.strip()
             wide = 'qword ptr' in text
-            text = MODULE.sub(lambda match: self.symbol(int(match.group(), 16), wide), text)
+            text = self.pattern.sub(lambda match: self.symbol(int(match.group(), 16), wide), text)
             lines.append(rules.apply(text) if rules else text)
         return lines
 

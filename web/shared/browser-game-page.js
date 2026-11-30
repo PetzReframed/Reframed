@@ -48,6 +48,13 @@ export function browserOptionsKept(read,key){
 // above the game view, so what is placed in it (a game window from that row down, the options panels, the failure
 // window) is placed as in Petz 5. Such a page is not given shared/browser-mobile-layout.js's fit: its game follows
 // the window's size itself.
+// The fill page's styles, which the Petz Playpen's page takes too (shared/browser-mobile-layout.js): the page is the
+// whole browser window, 100dvh high where the browser knows it (a phone's bars; an unknown value leaves the 100vh
+// before it), and the game view is all of it. set(node, styles) puts the styles on the node.
+export function fillBrowserGamePage(page,viewport,set=(node,styles)=>Object.assign(node.style,styles)){
+ set(page,{maxWidth:'none',padding:'0',margin:'0',height:'100vh'});set(page,{height:'100dvh'});
+ set(viewport,{overflow:'hidden',height:'100%',marginBottom:'0'});
+}
 export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,fill=false}){
  const view=doc.defaultView;
  const page=doc.createElement('main'),start=doc.createElement('button'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
@@ -63,11 +70,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,fill=false}){
  // The viewport (the game view) shows the workspace from row BROWSER_GAME_TOP down: the workspace sits that far above
  // the viewport's top, whose overflow clips the main window's caption strip, so the menu bar is the game's top edge.
  Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative',marginBottom:'8px'});viewport.dataset.gameView='true';Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',marginTop:-BROWSER_GAME_TOP+'px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label',gameLabel);
- if(fill){
-  // 100dvh where the browser knows it (a phone's bars): an unknown value leaves the 100vh before it.
-  Object.assign(page.style,{maxWidth:'none',padding:'0',margin:'0',height:'100vh'});page.style.height='100dvh';
-  Object.assign(viewport.style,{overflow:'hidden',height:'100%',marginBottom:'0'});Object.assign(workspace.style,{width:'100%',height:`calc(100% + ${BROWSER_GAME_TOP}px)`});
- }
+ if(fill){fillBrowserGamePage(page,viewport);Object.assign(workspace.style,{width:'100%',height:`calc(100% + ${BROWSER_GAME_TOP}px)`});}
  Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});

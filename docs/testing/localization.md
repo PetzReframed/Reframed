@@ -205,7 +205,11 @@ the cached value is already English. Cancel retains the opening effective
 English selection; OK, reopening and a fresh same-profile runtime preserve
 English in the control, browser storage and `document.documentElement.lang`.
 The existing General autosave and Hosts preview/Cancel/OK/reload checks also
-pass in these runs. `general-language.png` and `general-after-reload.png`
+passed in these runs, in the form they had then. Hosts Options now applies each
+change at once and has no OK and no Cancel, and the acceptance
+(`tests/petz/native_general_hosts_ui_acceptance.py`) sets the room and Disable
+all hosts back in the window and closes it with Close. No run of that form is
+recorded here. `general-language.png` and `general-after-reload.png`
 retain the 1200×900 layout: Language occupies the free lower-left group,
 opposite Pet autosave, with no overlapping controls or footer.
 

@@ -10,6 +10,7 @@ import {createNativeShellStartupMedia} from './native-shell-startup-media.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 // Complete4795c0..479b3d outer. Version formatting and option reads/writes
 // have recovered defaults; saved catalog loaders/localtime remain explicit.
+const PLAIN_WALLPAPER=Uint8Array.from('Plain\0',c=>c.charCodeAt(0)); //the Playpen's wallpaper with nothing stored (below)
 const initial=[['First Time Run',0x1d,1],['Number Conceptions',0x20,4],['Time First Launched',0x24,4],['Number Times Run',0x358,4]];
 const active=[['Auto Save Photos',0x3e4,1],['Photo Has Background',0x3e5,1],['Camera Movie Mode',0x3e6,1],['Max Number Movies',0x3e8,4],['Play Sound Effects',0x3ec,1],['Play Area Sounds',0x3ed,1],['Only Sound in Front',0x3ee,1],['Cover Mouse Hole',0x3ef,1],['No Hosts in Scene',0x3f0,1],['Want Banner Help',0x3f1,1],['Want Door Locked',0x3f2,1],['Start in Fullscreen',0x3f3,1],['Pets in Playpen',0x348,16]];
 const debug=[['Debug To Mono',3,1],['Keypress Debug Stuff',6,0],['Fast Render',4,0],['Very Fast Render',5,0],['VRec Test Data',7,0],['Profile Info',8,0],['Debug Screen Saver',9,0],['Test Exceptions',10,0],['Hyper Mode',11,0],['Show Slider Brain',12,0],['Show Goals',13,0],['Show Emotions',14,0],['Show Palette Ramp',15,0],['Longevity',16,0],['No Pets in SSV',17,0],['No XCursor',19,0],['Search Files First',0x1a,0],['Search Resources First',0x1b,0],['Search Default',0x1c,1]];
@@ -44,7 +45,11 @@ export function createNativeShellStartup(world){
   const activeMode=()=>{const live=call('getShlGlobals');return nil(live)||!nil(live.field30);};
   try{
    if(world.initializeNativeShellTitle479250===undefined)formatNativeShellVersion(at(0x555,256),data.getInt32(0x34,true));else call('initializeNativeShellTitle479250',at(0x555,256),data.getInt32(0x34,true));
-   loadString(0x1b5a,0x3f4,260);read('Playpen Wallpaper',0x3f4,260,1);
+   // Port deviation (docs petz/world/playpen.md#the-wallpaper): with nothing stored the Playpen has the Plain wallpaper,
+   // the plain grey tile. The original starts +3f4 from string 0x1b5a, "Logo", before this read. Logo stays the
+   // wallpaper shown for a missing or unreadable file (native-playpen-area.js) and General Options' row for an unknown
+   // name (native-general-options.js).
+   at(0x3f4,260).fill(0);at(0x3f4,260).set(PLAIN_WALLPAPER);read('Playpen Wallpaper',0x3f4,260,1);
    writeString('Petz Root Path',0x38,260);writeString('Petz Full Program Name',0x13c,260);
    putByte(0x28,1);putWord(0x274,2);
    if(world.initializeNativeShellResources479b90===undefined)createNativeShellResourceInitialization(world).initialize(shell);else call('initializeNativeShellResources479b90',shell);

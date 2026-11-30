@@ -88,7 +88,7 @@ opens dialog 135 (with no pet out, the port's dialog without a photo). It then
 queues every scene of the loaded catalog (the Editor and the Nursery among
 them) and the Adoption Center through SetArea (`4ceb10`), posts the Go To
 menu's first travel row from the Nursery as the menu does (WM_COMMAND
-`0x2cec`+2, Arabia), and returns to the Family Room: 17 moves. After each move
+`0x2cec`+3, Arabia), and returns to the Family Room: 17 moves. After each move
 the game must still run, DlgGlobals must say the dialog is open (`+28`), not
 hidden by a transition (`+30` zero) and a live window (`+24`), and the page
 must show it. In the Family Room it presses the Case's inventory arrow twice

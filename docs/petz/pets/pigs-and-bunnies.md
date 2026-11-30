@@ -50,7 +50,10 @@ or bunny of the pair has its switch on, conception `57f1b0` gives the pair a lit
 carries gets the LnZ genes, the offspring LnZ path, the scale clamp, the coat pass and the "piglet" banner of a pig
 litter, and a dog or a cat that carries gets none of them (a bunny that carries likewise gets the bunny's). For a pig
 and a cat, a pig and a bunny, or a bunny and a dog, whose species values differ, the rule also lifts conception's
-species test for that pair ([A litter of two kinds](affinity.md#a-litter-of-two-kinds)).
+species test for that pair ([A litter of two kinds](affinity.md#a-litter-of-two-kinds)). With Mixed looks too, a dog
+and a pig mix real parts, as they share the dog's skeleton: the coat pass then follows the parts that are the Pig's,
+whichever parent carries, and the young's own breed stays its carrier's kind's
+([Dogz with Pigz: parts of both](affinity.md#dogz-with-pigz-parts-of-both)).
 
 **What a litter uses.** Nothing else is species-keyed. The newborn, infant,
 nursing, suckle, crawl and carried behaviours (Goal/Plan NewbornWriggle,
@@ -284,7 +287,9 @@ run from 144 to 190 and their spots number
 19), each of them a spot of one parent and none twice; the
 nostrils and mouth come once; the young LnZ has the adult's coat parent, tail
 and spots; and the four saved piglets, read back from the mother's file, load
-with the looks they were given. `tests/petz/native-pig-offspring.test.mjs` pins
+with the looks they were given. A second test of the file delivers that litter in the
+Nursery and raises it in the sow's family through the natural-birth fixture
+([birth fixtures](../testing/breeding-and-family.md)). `tests/petz/native-pig-offspring.test.mjs` pins
 that only a pig pair with the switch on gets the finish (and, with Affinity
 Goals, a litter of two kinds that a pig carries). A cat litter and a
 dog litter (the same mating and eight more draws each, built pets) are the

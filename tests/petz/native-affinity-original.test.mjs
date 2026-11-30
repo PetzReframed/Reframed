@@ -5,7 +5,7 @@ import {traceWorld} from './native-cat-mouse-fixture.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {nativeBehaviorVeto,nativeBehaviorSpecies,NATIVE_BEHAVIOR_SPECIES,NATIVE_AFFINITY_GOALS} from '../../web/petz/native-behavior-options.js';
 import {registerNativeAffinityGoals} from '../../web/petz/native-affinity-goals.js';
-import {NATIVE_AFFINITY_RULES,nativeAffinityRules} from '../../web/petz/native-affinity-rules.js';
+import {NATIVE_AFFINITY_RULES,nativeAffinityRules,nativeAffinityPartMixingOn} from '../../web/petz/native-affinity-rules.js';
 
 // Behavior Options > Affinity Goals (port addition, docs/petz/pets/affinity.md) with the port's goals unticked and no
 // rule in effect for a pet in the room is the original game. One pet of each kind is adopted by the test through the
@@ -15,10 +15,11 @@ import {NATIVE_AFFINITY_RULES,nativeAffinityRules} from '../../web/petz/native-a
 //            world (its registry step 50bc70 is the fixture's own);
 //   cleared: the goals are registered when the run begins and each is unticked on its tab (all four: Play Chase With
 //            Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap With Buddy on Bunnyz), and every rule is
-//            unticked, the courtship, mating and litter rules of every pair of kinds among them;
+//            unticked, the courtship, mating and litter rules of every pair of kinds and Mixed looks among them;
 //   rules:   as cleared, and every rule of each kind with no pet in the room is ticked, with every rule between two
 //            such kinds (their courtship, mating and litter: every pair of kinds has a litter rule), so
-//            world.nativeAffinityRules is not null but concerns no pet there.
+//            world.nativeAffinityRules is not null but concerns no pet there; and Mixed looks, in effect with those
+//            litter rules (with the dog's and the pig's, part mixing too), which acts only when pets conceive.
 // Every update's published frames, frame hash, random draw count and hash of the drawn values, the pet's state and
 // its goals (as class ids, with their plans) must be equal in the three runs. Registered at the start of the run, the
 // goals follow every goal registered before; the game registers them right after its own 107, so there a goal
@@ -38,8 +39,9 @@ function tolerateMissingBunnySound(world,counts){
  const report=(a,code,detail)=>{if(code==='sound-file-not-found'&&/\\none\.wav$/i.test(String(detail?.filename))){counts.none++;return;}if(typeof strict!=='function')throw Error('Sound playback error before the audio fixture: '+JSON.stringify({code,detail}));return strict(a,code,detail);};
  Object.defineProperty(world,'reportSoundPlaybackError',{configurable:true,enumerable:true,get:()=>report,set(value){strict=value;}});
 }
-// Every rule of the given kinds, and every rule between two of them.
-const rulesOf=kinds=>({...Object.fromEntries(kinds.map(kind=>[kind,NATIVE_AFFINITY_RULES.filter(rule=>!rule.kinds).map(rule=>rule.name)])),pairs:NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds&&rule.kinds.every(kind=>kinds.includes(kind))).map(rule=>rule.name)});
+// Every rule of the given kinds, and every rule between two of them; and Mixed looks.
+const between=kinds=>NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds&&rule.kinds.every(kind=>kinds.includes(kind))).map(rule=>rule.name);
+const rulesOf=kinds=>({...Object.fromEntries(kinds.map(kind=>[kind,NATIVE_AFFINITY_RULES.filter(rule=>!rule.kinds).map(rule=>rule.name)])),pairs:[...between(kinds),'mixedLooks']});
 function script(species,mode){
  const sounds={none:0};
  return context=>observePlayerInteraction(context,async owners=>{
@@ -71,8 +73,11 @@ for(const species of KINDS){
   assert.ok(absent&&cleared&&rules,'the three runs completed');
   assert.equal(absent.kind,species,'the adopted pet is recognised as its kind');assert.ok(absent.scene[0].includes(species),'the adopted pet is in the room: '+JSON.stringify(absent.scene));
   assert.equal(absent.rules,null);assert.equal(cleared.rules,null);assert.ok(rules.absentKinds.length>0&&rules.rules!==null,'a kind without a pet in the room has its rules ticked: '+JSON.stringify(rules.scene));
-  // Every rule between two kinds without a pet in the room is in effect there, its pair's mating and litter too.
-  assert.deepEqual([...rules.rules.pairs],NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds&&rule.kinds.every(kind=>rules.absentKinds.includes(kind))).map(rule=>rule.name),'the rules between the kinds without a pet in the room');
+  // Every rule between two kinds without a pet in the room is in effect there, its pair's mating and litter too, and
+  // with their litter rules Mixed looks.
+  const pairs=between(rules.absentKinds);
+  assert.deepEqual([...rules.rules.pairs],[...pairs,...(pairs.some(name=>name.endsWith('Litter'))?['mixedLooks']:[])],'the rules between the kinds without a pet in the room');
+  if(rules.absentKinds.includes('dogz')&&rules.absentKinds.includes('pigz'))assert.ok(nativeAffinityPartMixingOn(rules.rules),'part mixing of a dog and a pig in effect too');
   assert.deepEqual(cleared.indices,rules.indices);assert.ok(cleared.indices.every(index=>index>=107),'after the game\'s own goals: '+JSON.stringify(cleared.indices));
   assert.equal(cleared.indices.length,4,'every goal registered');assert.deepEqual(cleared.unticked,{dogz:[0x7103],catz:[0x7101],pigz:[0x7102],bunnyz:[0x7104]},'each unticked on its tab');
   for(const [name,run] of [['cleared',cleared],['rules',rules]]){

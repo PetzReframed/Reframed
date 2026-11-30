@@ -156,6 +156,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   // Leave save: the page was hidden (true) or is shown again (false). Nothing waits for the answer; a worker that has ended is not asked.
   saveOnLeave:(hidden=true)=>{if(!terminated)void command('saveOnLeave',hidden===true).catch(()=>{});},
   setTouchArrow:(code,held)=>command('setTouchArrow',code,held),
+  // The page's space for the Playpen may have changed: the worker's game applies it at its next update. Nothing waits.
+  stageChanged:()=>{if(!terminated)void command('stageChanged').catch(()=>{});},
   jukebox:{snapshot:id=>command('jukeboxSnapshot',id),command:(id,action,index)=>command('jukeboxCommand',id,action,index)},
   soundOptions:{snapshot:()=>command('soundSnapshot'),apply:value=>command('soundApply',value)},
   keybindOptions:{snapshot:()=>command('keybindSnapshot'),apply:value=>command('keybindApply',value)},

@@ -733,10 +733,20 @@ Contained-window maximize/restore queries the original `WM_GETMINMAXINFO`
 boundary. Direct `ShowWindow` and `SetWindowPlacement` changes publish
 `WM_SIZE`, keeping the shared Shell dimensions aligned with the visible client.
 Original Area slots `+48`, `+4c` and `+60` preserve their recovered bounds and
-capture order. The reached Family Room reports a 1024-by-718 Shell client
-and a 1028-pixel outer window; the original 128-column, eight-pixel floor map
-is unchanged. Forty-one focused window/Area tests and two original-source
-checks cover this boundary.
+capture order. A room's main window takes the place DownloadArea's AreaRect
+gives it, in the original and in the port: Area::LoadAreaLoc (`4aeb10`) keeps
+the stored place inside the work area, a first start makes it the largest
+window the work area holds, at its corner, and DownloadArea::MoveMyWindow
+(`4b0bb0`) applies it. The client is what Windows leaves inside the window's
+frame, caption and menu bar, and its WM_SIZE sets the Shell client
+(SetShlRect `479140`). In the port's 1024-by-768 work area the reached Family
+Room has a 1024-by-768 window at the work area's corner with a 1020-by-718
+client, its 2-pixel side borders inside the work area
+([Leaving the Playpen](../world/playpen.md#leaving-the-playpen),
+`tests/petz/native-application-size-message.test.mjs`). The original on a
+Windows desktop has that desktop's work area and frame sizes. The original
+128-column, eight-pixel floor map is unchanged. Forty-one focused window/Area
+tests and two original-source checks cover this boundary.
 
 **WM_SIZE and WM_WINDOWPOSCHANGED.**
 - **WM_SIZE (PetzApp::DoWndProc `403590` case 5):** SetShlRect (`479140`) takes

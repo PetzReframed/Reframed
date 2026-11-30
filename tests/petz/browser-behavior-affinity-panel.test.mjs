@@ -2,8 +2,8 @@
 // right after Goals in a scrolling list of its own, the window's height and the lists that share it, the "(Reframed)"
 // mark on each of its lines, the tab's goal for two buddies (Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root
 // Together on Pigz, Nap With Buddy on Bunnyz), the rules under their headings, a rule between two kinds as one setting
-// on both tabs, a rule greyed while a rule it needs is off, the "?" texts in the words of each tab, and no Enable all
-// or Disable all of its own.
+// on both tabs (Mixed looks on all four), a rule greyed while a rule it needs is off, the "?" texts in the words of each
+// tab, and no Enable all or Disable all of its own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -63,13 +63,13 @@ test('Affinity Goals is a group on every tab right after Goals, in a scrolling l
  const fieldsets=f.every().filter(e=>e.tag==='fieldset').map(e=>e.children[0].textContent);assert.deepEqual([...new Set(fieldsets)],['Goals','Affinity Goals','Extra Options']);assert.equal(fieldsets.at(-1),'Extra Options');
  assert.equal(f.every().filter(e=>e.dataset.behaviorAll).length,8,'the four Goals pairs only');
  assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75,'the Goals lists are as they were');
- assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityRule).length,4*19);assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityGoal).length,4,'one goal line a tab');
+ assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityRule).length,4*20);assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityGoal).length,4,'one goal line a tab');
  f.api.dispose();
 });
 test('every Affinity Goals line, the four goals and every rule, is marked (Reframed) just before its "?", as the port\'s own',async()=>{
  const f=fixture();await f.api.open('behavior');
  for(const species of NATIVE_BEHAVIOR_SPECIES){
-  const lines=f.list(species).children.filter(e=>e.tag==='label');assert.equal(lines.length,1+19,species);
+  const lines=f.list(species).children.filter(e=>e.tag==='label');assert.equal(lines.length,1+20,species);
   for(const row of lines){const mark=row.children.find(e=>e.dataset.reframed==='true'),box=row.children[0];assert.ok(mark,box.getAttribute('aria-label'));assert.deepEqual([mark.textContent,row.children.at(-2),row.children.at(-1).textContent,box.getAttribute('aria-describedby')],['(Reframed)',mark,'?',mark.id],box.getAttribute('aria-label'));}
  }
  assert.ok(NATIVE_AFFINITY_GOALS.every(goal=>goal.port===true)&&NATIVE_AFFINITY_RULES.every(rule=>rule.port===true),'the rows say so');f.api.dispose();
@@ -155,15 +155,16 @@ test('unticked, a goal for two buddies is its tab\'s cleared goal and the game\'
 
 test('every tab lists its rules under their headings, off to begin with; a ticked rule is applied at once and the game reads it; with every rule off the record keeps none',async()=>{
  const f=fixture();await f.api.open('behavior');
- // Greyed at first: the rules whose needed rule is off, the tab's pairs' among them (their mating or litter).
+ // Greyed at first: the rules whose needed rule is off, the tab's pairs' among them (their mating or litter), and
+ // Mixed looks, which needs a litter of two kinds.
  const SAME_SEX=['femaleMateScene','maleMateScene','femaleLitter','maleLitter'],GREYED={
-  dogz:[...SAME_SEX,'dogzCatzMateScene','dogzCatzLitter','dogzPigzLitter','dogzBunnyzMateScene','dogzBunnyzLitter'],
-  catz:[...SAME_SEX,'dogzCatzMateScene','dogzCatzLitter','catzPigzMateScene','catzPigzLitter','catzBunnyzLitter'],
-  pigz:[...SAME_SEX,'dogzPigzLitter','catzPigzMateScene','catzPigzLitter','pigzBunnyzMateScene','pigzBunnyzLitter'],
-  bunnyz:[...SAME_SEX,'dogzBunnyzMateScene','dogzBunnyzLitter','catzBunnyzLitter','pigzBunnyzMateScene','pigzBunnyzLitter']};
+  dogz:[...SAME_SEX,'dogzCatzMateScene','dogzCatzLitter','dogzPigzLitter','dogzBunnyzMateScene','dogzBunnyzLitter','mixedLooks'],
+  catz:[...SAME_SEX,'dogzCatzMateScene','dogzCatzLitter','catzPigzMateScene','catzPigzLitter','catzBunnyzLitter','mixedLooks'],
+  pigz:[...SAME_SEX,'dogzPigzLitter','catzPigzMateScene','catzPigzLitter','pigzBunnyzMateScene','pigzBunnyzLitter','mixedLooks'],
+  bunnyz:[...SAME_SEX,'dogzBunnyzMateScene','dogzBunnyzLitter','catzBunnyzLitter','pigzBunnyzMateScene','pigzBunnyzLitter','mixedLooks']};
  for(const species of NATIVE_BEHAVIOR_SPECIES){
   const list=f.list(species),rows=nativeAffinityRulesOf(species),boxes=f.boxes(species).filter(box=>box.dataset.behaviorAffinityRule);
-  assert.equal(rows.length,19,species);assert.deepEqual(boxes.map(box=>box.dataset.behaviorAffinityRule),rows.map(rule=>rule.name),species);
+  assert.equal(rows.length,20,species);assert.deepEqual(boxes.map(box=>box.dataset.behaviorAffinityRule),rows.map(rule=>rule.name),species);
   assert.deepEqual(boxes.map(box=>[box.parentElement.children[1].textContent,box.getAttribute('aria-label'),box.parentElement.title]),rows.map(rule=>[catalog['behavior.affinity.rule.'+rule.name],catalog['behavior.affinity.rule.'+rule.name],rule.name]),species);
   assert.ok(boxes.every(box=>box.type==='checkbox'&&box.checked===false),species+': off to begin with');
   assert.deepEqual(boxes.filter(box=>box.disabled).map(box=>box.dataset.behaviorAffinityRule),GREYED[species],species+': greyed while the rule each needs is off');
@@ -183,7 +184,7 @@ test('every tab lists its rules under their headings, off to begin with; a ticke
 
 test('a rule between two kinds is one setting on its two tabs: ticked on one, it is ticked on the other, in one write; the other tabs do not list it',async()=>{
  const f=fixture();await f.api.open('behavior');
- for(const rule of NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds)){
+ for(const rule of NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds&&rule.kinds.length===2)){
   // A pair's mating or litter needs the rules before it (a litter of a pair that courts only through its rule needs
   // the courtship and the mating), which are ticked first in their order and unticked last to first: a greyed box
   // takes no click.
@@ -198,6 +199,32 @@ test('a rule between two kinds is one setting on its two tabs: ticked on one, it
   for(const species of NATIVE_BEHAVIOR_SPECIES.filter(species=>!rule.kinds.includes(species)))assert.equal(f.rule(species,rule.name),undefined,rule.name+' on '+species);
  }
  f.api.dispose();
+});
+// Mixed looks is one setting for every pair: one name in the stored choice's pairs, its box on all four tabs, which
+// mirror each other as a pair's two tabs do. It is greyed, keeping its tick, until some pair's litter rule is in effect,
+// whichever tabs that pair is on.
+test('Mixed looks is one setting on all four tabs, in one write; it is greyed with its tick kept until any pair\'s litter rule is in effect',async()=>{
+ const f=fixture();await f.api.open('behavior');
+ const looks=()=>NATIVE_BEHAVIOR_SPECIES.map(species=>[f.rule(species,'mixedLooks').checked,f.rule(species,'mixedLooks').disabled]);
+ assert.deepEqual(looks(),Array(4).fill([false,true]),'off and greyed to begin with');
+ assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>f.rule(species,'mixedLooks').parentElement.children[1].textContent),Array(4).fill(catalog['behavior.affinity.rule.mixedLooks']));
+ // A litter rule of dogs and pigs in effect: the box is usable on every tab, the Catz and Bunnyz tabs too.
+ for(const name of ['dogzPigzMateScene','dogzPigzLitter']){f.flip(f.rule('dogz',name),true);await settle();}
+ assert.deepEqual(looks(),Array(4).fill([false,false]));
+ for(const species of NATIVE_BEHAVIOR_SPECIES){
+  const before=f.applied.length;f.flip(f.rule(species,'mixedLooks'),true);await settle();
+  assert.deepEqual(looks(),Array(4).fill([true,false]),species+': ticked on every tab');assert.equal(f.applied.length,before+1,species+': one write');
+  assert.deepEqual(f.settings.affinity().pairs,['dogzPigzMateScene','dogzPigzLitter','mixedLooks']);assert.deepEqual([...nativeAffinityRules(f.settings.affinity()).pairs],['dogzPigzMateScene','dogzPigzLitter','mixedLooks']);
+  f.flip(f.rule(species,'mixedLooks'),false);await settle();assert.deepEqual(looks(),Array(4).fill([false,false]),species+': unticked on every tab');assert.deepEqual(f.settings.affinity().pairs,['dogzPigzMateScene','dogzPigzLitter']);
+ }
+ // The litter rule off: greyed on every tab with its tick kept, and not in effect; another pair's litter brings it back.
+ f.flip(f.rule('pigz','mixedLooks'),true);await settle();f.flip(f.rule('pigz','dogzPigzLitter'),false);await settle();
+ assert.deepEqual(looks(),Array(4).fill([true,true]));assert.deepEqual(f.settings.affinity().pairs,['dogzPigzMateScene','mixedLooks'],'the tick is kept');
+ assert.equal(nativeAffinityRules(f.settings.affinity()).pairs.has('mixedLooks'),false,'and is not in effect');
+ for(const name of ['catzBunnyzMateScene','catzBunnyzLitter']){f.flip(f.rule('bunnyz',name),true);await settle();}
+ assert.deepEqual(looks(),Array(4).fill([true,false]));assert.equal(nativeAffinityRules(f.settings.affinity()).pairs.has('mixedLooks'),true);
+ // Opened again: the same, from the stored choice.
+ f.button('Close').fire('click');await settle();await f.api.open('behavior');assert.deepEqual(looks(),Array(4).fill([true,false]));f.api.dispose();
 });
 
 test('a rule that needs another is greyed while that one is off and keeps its tick; ticking the other again brings it back',async()=>{
@@ -239,6 +266,9 @@ test('a rule\'s "?" says what it does in the words of its tab, then what it need
  assert.deepEqual(f.lines(f.rule('bunnyz','dogzBunnyzLitter')),[info('dogzBunnyzLitter'),needs('dogzBunnyzMateScene'),shared('Dogz'),info('pigsBunniesSwitch')]);
  assert.deepEqual(f.lines(f.rule('pigz','catzPigzLitter')),[info('catzPigzLitter'),needs('catzPigzMateScene'),shared('Catz'),info('pigsBunniesSwitch')]);
  assert.deepEqual(f.lines(f.rule('bunnyz','pigzBunnyzLitter')),[info('pigzBunnyzLitter'),needs('pigzBunnyzMateScene'),shared('Pigz'),info('pigsBunniesSwitch')]);
+ // Mixed looks, on every tab: what it does, that it needs a litter box of two kinds, that it is one box on every tab;
+ // no switch line, as it is for every pair.
+ assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>f.lines(f.rule(species,'mixedLooks'))),Array(4).fill([info('mixedLooks'),catalog['behavior.affinity.needsLitter'],catalog['behavior.affinity.sharedAll']]));
  assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>f.lines(f.rule(species,'friendsFallOut'))),NATIVE_BEHAVIOR_SPECIES.map(species=>[info('friendsFallOut',species),...(species==='catz'||species==='bunnyz'?[info('friendsFallOutLimit')]:[])]));
  assert.deepEqual(f.lines(f.rule('pigz','raisingYoung')),[info('raisingYoung','pigz')],'a rule of one kind has no switch line, on the Pigz tab too');
  // Each tab names its own pets and their young.
@@ -262,8 +292,14 @@ test('every text of the group is in the catalog in its order, and every one is u
  // bunny with the rule. Their babies need the pair's litter rule and are of the carrier's kind.
  assert.match(catalog['behavior.affinity.info.dogzPigzMateScene'],/a pig who is deeply in love with a dog can start mating with it, as the dog already can\. They only have babies if you also tick Dogz with Pigz litter\./);
  assert.match(catalog['behavior.affinity.info.catzBunnyzMateScene'],/a bunny who is deeply in love with a cat can start mating with it, as the cat already can\. They only have babies if you also tick Catz with Bunnyz litter\./);
- // Every pair's litter: babies of the carrier's kind.
- for(const name of NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds&&rule.name.endsWith('Litter')).map(rule=>rule.name))assert.match(catalog['behavior.affinity.info.'+name],/can have babies\. The babies are of the kind of the parent who carries them and look like that parent's family, with some of the other parent's personality\.$/,name);
+ // Every pair's litter: babies of the carrier's kind, who take after both parents in their looks with Mixed looks.
+ for(const name of NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds&&rule.name.endsWith('Litter')).map(rule=>rule.name))assert.match(catalog['behavior.affinity.info.'+name],/can have babies\. The babies are of the kind of the parent who carries them and look like that parent's family, with some of the other parent's personality\. With Mixed looks ticked too, they take after both parents in their looks\.$/,name);
+ // Mixed looks: what mixes, what never does, and what is passed on.
+ assert.match(catalog['behavior.affinity.info.mixedLooks'],/size, the colours of their eyes and coat, their spots and the length of their legs and body/);
+ assert.match(catalog['behavior.affinity.info.mixedLooks'],/the other parent's colours, fur pattern and markings, and the other parent's proportions as far as their own kind's breeds go/);
+ assert.match(catalog['behavior.affinity.info.mixedLooks'],/their ears, head and tail keep their own kind's shape\. Piglets and baby bunnies keep their own proportions\./);
+ assert.match(catalog['behavior.affinity.info.mixedLooks'],/can show the other parent's coat colours part by part while this is ticked, but not the other kind's fur patterns, markings or proportions\./);
+ assert.match(catalog['behavior.affinity.info.mixedLooks'],/A dog and a pig share one body, so their babies can have real parts of each, such as a puppy with a pig's snout or a piglet with a dog's ears\. Those parts can come back in their own babies only with a partner of the other kind while this is ticked\. Such a pet may not load in the original Petz 5\.$/);
  // The four pairs that mate only under their own rule: moves made for a partner of their own kind, and babies only
  // under the pair's litter rule.
  for(const [name,litter] of [['dogzCatzMateScene','Dogz with Catz litter'],['dogzBunnyzMateScene','Dogz with Bunnyz litter'],['catzPigzMateScene','Catz with Pigz litter'],['pigzBunnyzMateScene','Pigz with Bunnyz litter']])
@@ -282,7 +318,7 @@ test('a game value without affinity draws no group and sends none, and the windo
 
 test('the new modules are served and the game reads the rules: the routes, the world property, the window\'s value and the goals\' registration',()=>{
  const server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8'),application=source('petz/browser-native-application.js');
- for(const name of ['native-affinity-rules.js','native-affinity-goals.js'])assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
+ for(const name of ['native-affinity-rules.js','native-affinity-goals.js','native-affinity-looks.js'])assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
  assert.match(application,/world\.nativeAffinityRules=nativeAffinityRules\(world\.nativeBehaviorOptions\.affinity\(\)\)/);assert.match(application,/world\.nativeBehaviorOptions\.subscribe\(publishAffinityRules\)/);
  assert.match(application,/const behaviorSnapshot=\(\)=>\(\{\.\.\.world\.nativeBehaviorOptions\.snapshot\(\),affinity:world\.nativeBehaviorOptions\.affinity\(\),/);
  assert.match(source('petz/native-application-world-initialization.js'),/use\('50bc70',\(\)=>\{initializeNativeBehaviorRegistryEntries\(world\);registerNativeAffinityGoals\(world\);\}\)/);

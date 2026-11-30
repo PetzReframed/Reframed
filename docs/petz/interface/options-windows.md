@@ -852,8 +852,15 @@ the row's tooltip.
   rows, the lines marked "(Reframed)", the other tabs, Affinity Goals and Extra Options are not touched. Their
   description (the buttons' tooltip, which assistive technology reads) says so: "Lines marked (Reframed) keep their
   tick."
-- **Rows per tab:** Dogz 86, Catz 86, Pigz 89, Bunnyz 77,
-  in three parts of the one list. First the goals a pet chooses (Dogz 67,
+- **Rows per tab:** the Goals list has Dogz 86, Catz 86, Pigz 89 and Bunnyz 77
+  lines, counting its two headings. Its check boxes are Dogz 84, Catz 84 (83
+  goals and the line of Cats hunt and eat mice), Pigz 87 and Bunnyz 75. The
+  goal boxes, 84, 83, 87 and 75, are what `tests/petz/native-behavior-options.test.mjs`
+  and `tests/petz/browser-behavior-panel.test.mjs` assert. Affinity Goals is
+  counted apart: 21 boxes on every tab (the tab's goal for two buddies and its
+  20 rules) under four headings. So is Extra Options, once below the tabs, with
+  three boxes. The Goals list is
+  in three parts. First the goals a pet chooses (Dogz 67,
   Catz 67 and the line of Cats hunt and eat mice, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
   does not refuse that kind of pet; see
   [Behavior Options: the goal veto](../pets/goals.md#behavior-options-the-goal-veto)
@@ -970,12 +977,13 @@ Both apply at once like the goal boxes, and each line has its "?" with what the 
 
 **Affinity Goals** (port addition) is a group on every tab, right after Goals, in a scrolling list of its own. Its
 first line is the tab's goal for two buddies: **Play Chase With Buddy** on the Dogz tab, **Groom Buddy** on Catz,
-**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 19 rules under four
+**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 20 rules under four
 headings (Same-sex pairs, Different kinds, Parents, Relationships over time), all off to begin with. Every line is
 marked "(Reframed)". A rule
 between two kinds is one setting shown on both kinds' tabs. Different kinds lists the tab's three pairs of two kinds,
-each as its courtship, mating and litter lines where it has them. A rule that needs another is greyed and keeps its
-tick while that one is off. The group has no Enable all or Disable all, the Goals pair leaves it alone, and it has no
+each as its courtship, mating and litter lines where it has them, and then **Mixed looks**, one setting for every pair
+shown on all four tabs. A rule that needs another is greyed and keeps its tick while that one is off. Mixed looks
+needs any pair's litter line. The group has no Enable all or Disable all, the Goals pair leaves it alone, and it has no
 deployment keys. Each line has its "?". What every goal and rule does, the routine it changes and how it is stored are
 on [Affinity Goals](../pets/affinity.md#the-group-in-behavior-options).
 

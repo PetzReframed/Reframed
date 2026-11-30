@@ -3,9 +3,10 @@
 [Documentation](../../README.md) | [Pets](README.md)
 
 Options > Behavior Options > Affinity Goals is a port addition about how two pets get on. It adds a goal for two buddies
-of each kind (dogs play chase, cats groom each other, pigs root side by side, bunnies nap together), and twenty-seven
+of each kind (dogs play chase, cats groom each other, pigs root side by side, bunnies nap together), and twenty-eight
 rules that lift what the original game always enforces about courtship,
-the Mate scene, litters and the relationship two pets draw when they first meet. This page describes the original
+the Mate scene, litters and the relationship two pets draw when they first meet, one of which gives a litter of two
+kinds the looks of both parents. This page describes the original
 system the group changes, each goal and rule with the routine it attaches to, and the limits of what was verified.
 
 ## The original system
@@ -79,39 +80,42 @@ The group is a fieldset, **Affinity Goals**, on every tab of
 [Behavior Options](../interface/options-windows.md#behavior-options): right after Goals, in a scrolling list of its
 own. The tab's goal comes first: Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz and Nap
 With Buddy on Bunnyz. Then come the rules under four headings: Same-sex pairs, Different kinds, Parents, and
-Relationships over time. Each tab has 19 rule lines. Different kinds lists the tab's three pairs of two kinds, each as
-its courtship, mating and litter lines where it has them:
+Relationships over time. Each tab has 20 rule lines. Different kinds lists the tab's three pairs of two kinds, each as
+its courtship, mating and litter lines where it has them, and then Mixed looks, one line for every pair:
 
 | Tab | Different kinds |
 | --- | --- |
-| Dogz | Dogz with Catz courtship, Dogz with Catz mating, Dogz with Catz litter, Dogz with Pigz mating, Dogz with Pigz litter, Dogz with Bunnyz courtship, Dogz with Bunnyz mating, Dogz with Bunnyz litter |
-| Catz | Dogz with Catz courtship, Dogz with Catz mating, Dogz with Catz litter, Catz with Pigz courtship, Catz with Pigz mating, Catz with Pigz litter, Catz with Bunnyz mating, Catz with Bunnyz litter |
-| Pigz | Dogz with Pigz mating, Dogz with Pigz litter, Catz with Pigz courtship, Catz with Pigz mating, Catz with Pigz litter, Pigz with Bunnyz courtship, Pigz with Bunnyz mating, Pigz with Bunnyz litter |
-| Bunnyz | Dogz with Bunnyz courtship, Dogz with Bunnyz mating, Dogz with Bunnyz litter, Catz with Bunnyz mating, Catz with Bunnyz litter, Pigz with Bunnyz courtship, Pigz with Bunnyz mating, Pigz with Bunnyz litter |
+| Dogz | Dogz with Catz courtship, Dogz with Catz mating, Dogz with Catz litter, Dogz with Pigz mating, Dogz with Pigz litter, Dogz with Bunnyz courtship, Dogz with Bunnyz mating, Dogz with Bunnyz litter, Mixed looks |
+| Catz | Dogz with Catz courtship, Dogz with Catz mating, Dogz with Catz litter, Catz with Pigz courtship, Catz with Pigz mating, Catz with Pigz litter, Catz with Bunnyz mating, Catz with Bunnyz litter, Mixed looks |
+| Pigz | Dogz with Pigz mating, Dogz with Pigz litter, Catz with Pigz courtship, Catz with Pigz mating, Catz with Pigz litter, Pigz with Bunnyz courtship, Pigz with Bunnyz mating, Pigz with Bunnyz litter, Mixed looks |
+| Bunnyz | Dogz with Bunnyz courtship, Dogz with Bunnyz mating, Dogz with Bunnyz litter, Catz with Bunnyz mating, Catz with Bunnyz litter, Pigz with Bunnyz courtship, Pigz with Bunnyz mating, Pigz with Bunnyz litter, Mixed looks |
 
 - The goals are on to begin with and every rule is off. Unticked, a goal is its class id in that tab's list of the
   [goal veto](goals.md#behavior-options-the-goal-veto), like any goal.
 - Every line of the group is the port's own and is marked "(Reframed)", from the `port` flag of its row
   (`NATIVE_AFFINITY_GOALS`, `NATIVE_AFFINITY_RULES`).
 - A rule between two kinds is one setting shown on both kinds' tabs. Ticking it on one tab ticks the other and sends
-  one write.
+  one write. Mixed looks, the rule of every pair, is one setting shown on all four tabs, which mirror it the same way.
 - A mating rule (Female + female mating, Male + male mating: the Mate scene) needs that sex's courtship rule, and a
   litter rule needs that sex's mating rule. Between two kinds, a pair's mating line needs its courtship line where it
   has one (Dogz with Catz, Dogz with Bunnyz, Catz with Pigz, Pigz with Bunnyz), and every pair's litter line needs its
-  mating line, so the litter of a pair that courts only through its rule needs all three. While a rule it needs is not
-  in effect, the line is greyed, keeps its tick and is not in effect.
+  mating line, so the litter of a pair that courts only through its rule needs all three. Mixed looks needs any pair's
+  litter line, on whichever tabs that pair is. While a rule it needs is not in effect, the line is greyed, keeps its
+  tick and is not in effect.
 - The group has no Enable all and Disable all of its own, and the Goals pair leaves it alone. It has no deployment
   keys.
 - Its list grows to six lines at most and the Goals list takes the rest of the window's room, so the window keeps its
   height on every tab ([its height](../interface/options-windows.md#behavior-options)).
 - Every line has its "?" ([web/content/ui-en.json](../../../web/content/ui-en.json), the `behavior.affinity.` texts):
   what the line does, in the words of its tab ("two male dogs", "puppies"), what it needs, the tab it shares and, for
-  a line about pigs or bunnies, that those animals are in the game only while their Local Files box is ticked. The
+  a line about pigs or bunnies, that those animals are in the game only while their Local Files box is ticked. Mixed
+  looks says instead that it needs a litter box of two kinds and is the same box on every tab. The
   texts are written for the player; the thresholds, chances and routines they leave out are on this page.
 
 **Storage.** The ticked rules are kept in the Behavior Options record `petz-port.behavior-options`
 ([browser-behavior-options.js](../../../web/petz/browser-behavior-options.js)), as
-`affinity:{dogz:[rule names], catz:[], pigz:[], bunnyz:[], pairs:[rule names]}`, only while one is ticked. A record
+`affinity:{dogz:[rule names], catz:[], pigz:[], bunnyz:[], pairs:[rule names]}`, only while one is ticked. Mixed looks
+is the name `mixedLooks` in `pairs`, once, whichever tab ticked it. A record
 without it, as written before the group, has none ticked. Unknown names and names that are not a rule of that list
 are dropped. The record stays at version 1 and is in Backup and Restore and cleared by Reset rooms and settings, as
 before. The game reads the choice as `world.nativeAffinityRules`
@@ -217,6 +221,7 @@ A rule about one pet (raising young, pregnant, the two relationship rules) is in
 | Dogz with Catz, Dogz with Bunnyz, Catz with Pigz, Pigz with Bunnyz mating | the pair may choose Mate, and its pig or bunny may start the scene | GoalMate::Filter `543020`, Plan 52 phase 0 `55f9f0` |
 | Dogz with Pigz mating, Catz with Bunnyz mating | the pig or the bunny may start the scene | Plan 52 phase 0 `55f9f0` |
 | Dogz with Catz, Dogz with Pigz, Dogz with Bunnyz, Catz with Pigz, Catz with Bunnyz, Pigz with Bunnyz litter | the pair may conceive, a litter of the carrier's kind | PetSprite::Mate `57f1b0` |
+| Mixed looks | such a litter keeps the other parent's values and look, and a look kept in a genome shows | PetSprite::Mate `57f1b0`, DoLnzMate's finish in `4c7a30` |
 | Courtship while raising young, Courtship while pregnant | each pet's part of Pet+594 in the step | Pet+59c `52a630` |
 | Enemies can become friends, Friends can fall out | the base type after a goal with a partner | the goals' completions |
 | Courtship does not fade | the decay | Pet+59c `52a630` |
@@ -305,7 +310,8 @@ kinds: State 72, the lifecycle `4d1270`, the child factory `57eb70`, the restori
 ancestry (its kind byte is the purebred flag). The carrying and pick-up actions read the young's own species value,
 which is its carrier's. This was established by reading those routines in the port.
 
-The litter is of the carrier's kind:
+The litter is of the carrier's kind. What follows is the litter without Mixed looks; with it, the other parent keeps his
+values and gives his look ([Mixed looks](#mixed-looks)).
 
 - **The genome.** The carrier's gamete is the maternal side, as for any mother. On the paternal side the other parent's
   gamete gives chromosomes 0 (sprite genes) and 1 (behavior genes), but for the genes PetSprite::ConstructGenome
@@ -362,11 +368,251 @@ Not established: how the Mate scene of two kinds looks, how the original game sh
 parent is of another kind (in its family tree or anywhere else), and whether the original reads a gene not listed above
 by kind anywhere the port's readers do not.
 
+## Mixed looks
+
+Mixed looks (`mixedLooks`) is one rule for every pair of two kinds, shown on all four tabs and in effect while any
+pair's litter rule is. Unticked, or greyed, every litter is the one described above, allele for allele, and no young's
+look changes. Ticked, a litter of two kinds takes after both parents in its looks: it keeps the other parent's values
+(its genes) and takes his look part by part, and his look passes on to later litters. A dog and a pig, who share one
+body, mix real parts instead ([Dogz with Pigz: parts of both](#dogz-with-pigz-parts-of-both)).
+
+**What never mixes, and why.** The dog family (dogs and pigs) and the cat family (cats and bunnies) both have 67 base
+balls and the same body categories ([native-lnz-ball-groups.js](../../../web/petz/native-lnz-ball-groups.js), the
+tables `5aab44` and `5aad5c`), but a ball number means another part in each. Each family has its own skeleton, its own
+animations and species kernels that name fixed ball numbers. Every part's shape (its added balls, moves, projections,
+paint directions and added-ball groups) is written in its family's ball numbers and in the rotation frames of that
+family's balls. A part copied from the other family by number would sit on the wrong balls: added pieces would float
+or point the wrong way, the eyes and the head shot would break, and the young's breed could become the other kind's.
+So the young keeps its carrier's breed files for every part (BodyDef `4c8260` still gathers only the carrier's family
+breeds) and with them its body, moves, scripts and sounds. But for a dog and a pig it never gets the other kind's ear,
+head, whisker, brow or tail shape, and no ball count, position, outline, fuzz, ball colour group, line, move or added ball of its LnZ
+changes. Besides his colours a part takes his proportions and tail sizes, kept within the ranges of the young's own
+kind, and his spots, laid on the young's own balls, as [Proportions, tail and spots](#proportions-tail-and-spots)
+explains.
+
+**The values.** The second gamete of the carrier gives the other parent's gamete only the chromosome 2 genes that
+choose a breed: genes 1, 3 to 11, 21 and 22, the genes `476b30` gives a breed range (`NATIVE_AFFINITY_MIXED_LOOKS_GENES`
+in [native-affinity-rules.js](../../../web/petz/native-affinity-rules.js), `takeCarrierLine` in
+[native-genome-reproduction.js](../../../web/petz/native-genome-reproduction.js)). Its chromosomes 0 and 1 are as
+above. The other parent keeps his value genes on his side:
+
+| Gene | Value | Range its reader keeps |
+| --- | --- | --- |
+| 2 | size | 75 to 160 (to 190 only when every breed gathered is a pig) |
+| 12 | eye colour | 0 to 92 |
+| 13 | eyelid colour | 0 to 17 |
+| 14 to 18 | coat hue of each colour group | 0 to 9 |
+| 19, 20 | the spots | 0 to 100 |
+| 23 | leg length | -20 to 20 |
+| 24 | body length | -50 to 30 |
+
+Recombine `4c7f30` and its value mixing `4768c0` then mix both sides' values as in every litter, and BodyDef keeps each
+in its range (`476a10`, SetTrait `477270`), so the young's values are within the original's own limits. A cat can thus
+reach a dog's size, as the original allows any breed. A pig or a bunny that is the other parent gets the LnZ genes
+`4bed10` builds first if its file has none (`ensureLnzGenes`), as for its own kind's litter. The eyes follow the eye
+gene: its father's side now has his own copy, so when that copy is chosen the young keeps his visible eye pair
+([native-eye-pair-inheritance.js](../../../web/petz/native-eye-pair-inheritance.js)), as in a litter of one kind.
+
+**The look by part.** DoLnzMate's finish ([native-affinity-looks.js](../../../web/petz/native-affinity-looks.js),
+after the pig's or the bunny's coat pass of a pig or a bunny carrier) lays the other parent's look on the adult LnZ and
+then on the young one. Six parts are chosen by the original's body categories: the ears, the head (with the jowlz, the
+brows and the extra head), the feet (hands and feet), the legs (legs and arms), the tail and the body. Each part takes
+his look with even odds, drawn from the young's own seed (`4c7a30`, selector `+74`) with a NativeRandom of its own, so
+the adult and the young LnZ take the same parts and the game's random stream is not drawn. In a chosen part each coat
+ball (a colour group of 0 or more in both looks) takes the colour, the outline colour and the texture of its partner
+ball in his LnZ of the same age, and each added ball with a colour group on it takes the same. Helper `+4c` adds the
+texture to the young's list as CopyBall `486dd0` does. The eyes, irises, nose, nostrils and tongue have no colour group
+in the stock files and keep the young's own colours, and the LnZ's eye balls (`+8a8`, `+8ac`) never take a look at
+all, since their colour is the eye gene's (helper `+84`).
+
+The partners come from a map of the balls both families have (`NATIVE_AFFINITY_LOOKS_PAIRS`): 53 pairs, each in one
+body category in both tables, held against the original's ball trees, XSkeleton `0x5aaf70` (cat, root 2, 59 balls) and
+`0x5ab148` (dog, root 48, 65 balls) of Petz 5.exe. In both trees the roots are a pair (the bellies), and for every pair
+the nearest ancestors that have partners are partners (a cat's toes hang from its knuckle, which has none, and so from
+its foot). Each ear's tip is one cat ball on the ear's base and two dog balls on it: a dog's two tips take the cat's,
+and a cat's tip takes the first of the dog's. Left out, so they keep the young's own look: the cat's cheeks (4, 5),
+knuckles (34, 35) and whiskers (57 to 62), the dog's brows (1 to 3, 25 to 27) and nostrils (17, 41), and both families'
+utility balls 65 and 66. Within one family (a dog with a pig, a cat with a bunny) each ball takes the same ball's look.
+An LnZ without the 67 base balls of a family's skeleton gives and takes no look.
+
+A texture is laid on only where the young's own modules find its file: its breed's library (LnZ `+8b8`) or the game's
+base module (Rez.dll, shell `+518`), the first places `findResource` looks. Other loaded modules do not count, since
+they need not be loaded where the pet is read next. The Bunny's COTTONGREY, which the port restores into Bunny.cat
+(`PETZ4_RESTORED` in [native-texture-resources.js](../../../web/petz/native-texture-resources.js)), is laid on a bunny
+only. A ball whose partner's texture is not found takes the colours and keeps its own texture.
+
+### Proportions, tail and spots
+
+A part the young takes from the other parent himself (in a litter of two kinds) also takes the rest of his look of it,
+on the adult LnZ from his adult one and on the young LnZ from his young one:
+
+| Part | What it takes | Fields |
+| --- | --- | --- |
+| Ears | [Ear Extension] | `+118e0` |
+| Head | [Head Enlargement], [Face Extension] | `+118ec`/`+118f0`, `+118dc` |
+| Feet | [Feet Enlargement] | `+118f4`/`+118f8` |
+| Legs | [Leg Extension], front and hind | `+118e4`, `+118e8` |
+| Body | [Body Extension] | `+118d8` |
+| Tail | the six size offsets from its base, cat 43 to 48 and dog 57 to 62, through the map | `+1d270` |
+
+Each value is kept within the range the stock breeds of the young's kind have at its age
+(`NATIVE_AFFINITY_LOOKS_STOCK_RANGES` in [native-affinity-looks.js](../../../web/petz/native-affinity-looks.js)), so a
+young never has a proportion none of its kind's breeds has. An enlargement pair is taken as MixTraits `4899c0` makes
+one: half of first minus second plus 100, its second then 100 minus it. An adopted parent's pair as his file has it
+and a born parent's as MixTraits left it give the same value. Legs and body also stay within the limits MixTraits
+keeps them in (genes 23 and 24: -20 to 20, -50 to 30).
+
+The table is built from every tracked LnZ file of the kind's breed folders (`resources/petz/breeds/catz` and `dogz`).
+A young file is one that some file names as its [Little one], and an adult file is any other: 16 of each for the cats
+and 16 for the dogs, the Alley Cat's and the Poodle's `raw_` files among them. A file without a section takes the
+section of its [Default Linez File], found by file name, else the construction's default. Every alternative of a random
+variation block counts. A tail ball's values in a file are its [Ballz Info] size or, without rows of its own, every
+value its [Default Linez File] gives the ball, and every value its [Ball Size Override] gives it. The ranges:
+
+| | Cats, adult | Cats, young | Dogs, adult | Dogs, young |
+| --- | --- | --- | --- | --- |
+| Ears | 55 to 105 | 75 to 104 | 100 to 120 | 90 to 120 |
+| Face | -8 to 2 | -8 to -1 | -20 to 10 | -20 to 5 |
+| Head | 102 to 110 | 105 to 126 | 95 to 112 | 100 to 117 |
+| Feet | 85 to 105 | 98 to 110 | 93 to 112 | 95 to 130 |
+| Front legs | -3 to 15 | -12 to 10 | -12 to 20 | -12 to 10 |
+| Hind legs | -10 to 15 | -12 to 7 | -15 to 17 | -15 to 10 |
+| Body | -25 to 10 | -42 to 0 | -20 to 29 | -30 to 3 |
+| Tail, base to tip | -7 to 22, -9 to 33, -11 to 55, -9 to 60, -8 to 45, -6 to 16 | -7 to 22, -9 to 36, -11 to 60, -9 to 70, -8 to 55, -6 to 26 | -4 to 14, -4 to 15, 0 to 100, -3 to 38, -4 to 18, -15 to 6 | -4 to 22, -4 to 18, 0 to 100, -3 to 38, -4 to 18, -15 to 8 |
+
+The dogs' front legs reach 26 in the Golden Retriever's file, and the table stops them at MixTraits' 20. The pig and
+the bunny are one stock breed each, so their kinds have no range: a piglet or a baby bunny keeps the proportions and
+tail MixTraits gave it, and still takes the colours and spots.
+
+**Spots.** On each ball that took the other parent's colours, the young's own paint rows of a colour group (its spots
+and markings) are taken off and his are laid on through AddPaintBall `488e30` (helper `+60`). His rows go in out of any
+colour group, so they are drawn in their own colour: a ball's group colour (Ballz `+7aec`) would recolour them by the
+young's groups. A row whose texture the young's modules do not find is left out. Paint rows without a colour group
+(nostrils, a mouth) stay the young's own, and so does the paint of its added balls. A paint row's direction is in its
+ball's frame, which each frame of an animation turns (the paint drawing,
+[native-ballz-paint.js](../../../web/petz/native-ballz-paint.js), rotates it by the ball's rotation bytes). In the
+first frame of the first animation of every skeleton (the cat's, the dog's, which the pig uses, and the bunny's) no
+ball is turned, and the families share their axes: x toward the pet's left, y down, z toward the tail, every mapped
+pair on the same side. So a direction means the same side of a mapped ball in both families, and his spot sits where
+it sat on him. The bunny's own coat patches have no colour group, so they are not spots here.
+
+**What is passed on.** The size, eye colour, eyelid colour, coat hues, spot amounts and lengths are genes and pass on as
+genes. The look kept in gene 0 is colours only. Proportions, tail sizes and spots are not kept: gene 0's value and
+variation are full (a mask, six colours and its mark), and its weight and flags stay a new allele's so that nothing
+else about the allele changes. Legs and body lengths still pass on through genes 23 and 24.
+
+**Passed on.** Mate `57f1b0` keeps the other parent's look by part in the litter's genome, chromosome 2 gene 0 on the
+father's side: for each part, the colour most of its coat balls have in his adult LnZ (the first met on a tie). The
+allele's value holds 0x4c in bits 24 to 31, the parts it has in bits 16 to 21 and the ears' and the head's colours in
+bits 8 to 15 and 0 to 7. Its variation holds the feet's, the legs', the tail's and the body's colours, 8 bits each from
+bit 24 down. The rest of the allele is a new allele's (weight 100, enabled, not a set of bits), so a gamete copies the
+variation with the value. Every young of the litter has it, as every young has the litter's genome, and passes it on
+as any gene, from one side or the other. In any litter while the rule is in effect, a look kept on either side of the
+litter's genome gives its colours to the parts it is chosen for, with the same even odds (and even odds between the two
+sides when both have one). It gives colours only, not outline colours or textures: the other kind's fur pattern is in
+that kind's LnZ, which a later litter no longer has. Unticked, a look kept is never read, and the young are the
+original's.
+
+Gene 0 is safe to use. Nothing reads it: gather `4c7ca0`, recombine `4c7f30`, its mutation `4c80f0` and BodyDef
+`4c8260` begin at gene 2, MixTraits `4899c0` reads the selector they fill, `4bed10` writes genes 1 to 24, and the
+port's `ensureLnzGenes` reads gene 1. This was established from the port's code and from the original's decompilation
+(the routines that reach a pet's genome at PetzInfo `+5bb88` and `+5bb90`, and the references of the LnZ chromosome's
+class `0x5b6864`). A pet file keeps each allele as 15 bytes (value, variation, the bits flag, weight and two flags),
+which Allele `4be040` reads and the port's writer writes back, with no check of the values. The strict reader, Local
+Files and both exports count the chromosomes and alleles and copy them as they are, so a file with a look kept stays a
+valid file of both original formats.
+
+**Tools > Breed** makes kids of two kinds through the same Mate, so they get mixed looks under the same rule, and its
+mother line says so ([Parents](../interface/tools-menu.md#parents)): "parts and looks from both parents" for a dog and
+a pig with part mixing.
+
+Not established: how a young with mixed looks looks in the game and in the original Petz 5 (the files are expected to
+load there, but that was not tried), what Petz 4 does with a gene 0 it never writes, and whether the dog's two ear-tip
+balls differ in a breed outside the stock files. The young's breed is still chosen by CalculatePrimaryBreed `477340`
+among the carrier's family breeds. A young's [Fur Markings] still name its own paint rows by number, which taking its
+spots off can shift. Nothing the young draws reads them: only a breed file's markings are mixed into a litter.
+
+### Dogz with Pigz: parts of both
+
+A dog and the Pig share the dog's skeleton, ball numbers, animations and body categories (`PG.lnz` has no area
+overrides), so the original's own mixing of parts works for them both ways. While Mixed looks and the Dogz with Pigz
+litter rule are in effect (`nativeAffinityPartMixing` in
+[native-affinity-rules.js](../../../web/petz/native-affinity-rules.js)), their litter mixes parts, not only looks:
+
+- **Conception.** Mate `57f1b0` gives the other parent's gamete only the genes `4bed10` starts by kind, of chromosomes
+  0 and 1 (`NATIVE_AFFINITY_PART_MIXING_GENES`). His chromosome 2 stays his, breeds, values and gene 0, so the
+  litter's genome holds both parents' breeds and no look is kept.
+- **The parts.** BodyDef `4c8260` gathers both kinds' breeds, and recombine `4c7f30` draws each part's breed from
+  either side, so MixTraits `4899c0` copies each part from a dog's file or the Pig's: a puppy can have the Pig's snout,
+  a piglet a dog's ears. The other parent's own look by part (above) is not laid on such a young, but a look kept in
+  either side's gene 0 still is.
+- **Its own breed.** CalculatePrimaryBreed `477340` takes, among the breeds of parts 3 to 10, the one whose
+  [Default Scales] is nearest the size gene. Here it takes the nearest of the parts of the carrier's kind. When no part
+  3 to 10 drew a breed of that kind, the body (gene 9) takes the mother's side, which Mate keeps of her kind, as the
+  draw could have given it (`kid` in
+  [native-lnz-appearance-descriptor.js](../../../web/petz/native-lnz-appearance-descriptor.js)). So the young's breed
+  file, class, scripts and sounds are always of its carrier's kind.
+- **The pig finish by part.** For a piglet, `pigCoat` lays on what MixTraits cannot give a pig, from the ancestors the
+  routine drew: the colour and colour group of every grouped ball, the colour, group and texture of the added balls,
+  the line edge colours and the eyelid colour from the Coat ancestor (trait 10), its nostrils and mouth (the paint
+  without a colour group), the spots of the two Marking ancestors (traits 21 and 22), and no fur record
+  ([Pig litters](pigs-and-bunnies.md)). It runs on every young a pig carries, but for this litter. Here `pigParts`
+  ([native-lnz-offspring-appearance.js](../../../web/petz/native-lnz-offspring-appearance.js),
+  `nativePigPartSources`) follows the parts that are the Pig's, whichever parent carries:
+  - With a dog's coat, each Pig's part (ears, head, feet, legs, tail, body by the original's body categories) takes
+    its own row's colours, colour groups and textures, so its hooves and pink come with it. An added ball on it takes
+    its parent ball's colour and texture, as CopyBall `486dd0` gives one.
+  - With the Pig's coat, which MixFur `488670` cannot give, a Pig's part takes the coat's and a dog's part its own
+    row's, and the line edge colours come from the coat.
+  - The nostrils and mouth come with the Pig's head, onto the head's base balls, with the eyelid colour.
+  - The spots come from each Marking ancestor that is the Pig's, as `pigCoat` adds them.
+  - A piglet with the Pig's coat keeps no fur record, as no pig has one.
+
+  A young all of whose rows are the Pig's is finished by `pigCoat` as any piglet, and one with none of them is left as
+  MixTraits made it.
+- **Sizes.** The scale gene's range widens past 160 only when every breed gathered is a pig, so such a young is 75 to
+  160: a piglet can be smaller than any pig, a puppy bigger than its dog parent.
+- **Young forms and growing up.** The young LnZ takes the same parts from each part's [Little one] (`4770d0`: the
+  Pig's `pgbaby.lnz`, which takes its shape from `Pg.lnz`, and a dog's puppy file), and its size follows its body's
+  breed (the row of gene 9, as `4770d0` scales it). Growing up averages the two forms (`Linez::Average` `473500`) as
+  for any young of mixed breed.
+
+**Later litters.** Only these young have both kinds' breeds in their genome. Every other litter of a carrier of the
+dog kind keeps to the carrier's kind (`keepCarrierKind` in
+[native-pet-mating.js](../../../web/petz/native-pet-mating.js)): the genes of the carrier's own gamete that choose a
+breed of the other kind take its own breed and seed, and the other parent's take the carrier gamete's allele of that
+gene. This holds with the box ticked or not, with a dog, a pig, or a cat or a bunny partner (the carrier line's second
+gamete is kept so too), and with Pigz switched off. So a later litter is of one kind's breeds, and none needs the Pig's
+LnZ folder that the Pigz switch gives. The Pig's breed is known by its id, `0x3fc` (`NATIVE_PIG_BREED_ID`). A pig's
+genome holds it, so a genome of a pig without it is left as it is. With Mixed looks a young of such a young and a pet
+of the other kind mixes parts again. Nothing is drawn, and a genome without the other kind's breed, as every genome is
+but for these young's, is left as it is.
+
+**What was checked.** The Pig's own goals, plans and state
+([native-special-breed-behavior.js](../../../web/petz/native-special-breed-behavior.js)) find balls through the pet's
+virtuals by category (`+e8`, `+618`), not by number. Ball hiding (`456ff0`) is called only on a toy's ball and a
+suckle target. The Pig's script overlay replaces dog actions of the shared DOG animations. No added-ball number or
+group toggle of the Pig was found that a dog with the Pig's parts, or a pig with a dog's, would break. `PG.scp` is
+compiled, and its actions were not read one by one.
+
+**Export and rehoming.** Such a young's file is a standard pet file: its LnZ rows name both breeds and its genome
+holds both breeds' ids. The original Petz 5 has the Pig only as a hidden breed that arrives neutered. Whether it loads
+such a pet (a dog with the Pig's module among its breeds, or a pig with a dog's) was not tried, nor the Petz 4 export,
+and the "?" text says such a pet may not load there. Rehomed to a player with Pigz off, the pet's breed modules are
+there (the Pig stays in Dogz, as in the original), a pig of such a litter never mates, and a dog's litters are kept to
+the dog's kind.
+
+Not established: any run of this litter, how its young look, whether the original Petz 5 or Petz 4 loads them, and
+whether `PG.scp` has an action that assumes the Pig's own head or feet.
+
 ## With every box at its default
 
 The goals are on and the rules off. Each change point reads `world.nativeAffinityRules` once and, with `null`, takes
 the original path: no call, no write and no random draw of its own. The Hart's label and the young's look compare the
-parents' kinds instead, which differ only in a litter the rules allowed. A goal that is unticked is passed over before its
+parents' kinds instead, which differ only in a litter the rules allowed. Mate's breed pass for a carrier of the dog
+kind (`keepCarrierKind`) runs whatever the rules, as a genome may hold both kinds' breeds after the boxes are
+unticked: it reads the gametes and writes only for a gene with the other kind's breed, which only a young of a dog and
+a pig with part mixing can pass on. A goal that is unticked is passed over before its
 Filter, as any cleared goal. A goal that is ticked (the default) is searched. When a dog's nearby-pet search names a
 buddy dog, a cat's a buddy cat, a pig's a buddy pig that is rooting or a bunny's a buddy bunny, Pet+810 accepts the
 pair and draws its chance, as for the game's own social goals, so from then on that game's random sequence differs

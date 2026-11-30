@@ -4,7 +4,8 @@
 // a bunny is a pet of its breed module, so their pairs are checked by kind here, and with admitted children of the Pig
 // and Bunny modules in native-affinity-courtship.test.mjs and native-affinity-mate.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {NATIVE_AFFINITY_RULES,nativeAffinityRulesOf,normalizeNativeAffinity,nativeAffinityRules,nativeAffinityPairRule,nativeAffinityCourtsSameSex,nativeAffinityCourtsAcross,nativeAffinityMateSceneRefused,nativeAffinityCrossMateScene,nativeAffinityCrossLitter,nativeAffinitySameSexLitter,nativeAffinityFamilyBlocks,nativeAffinityCourtshipLasts,NATIVE_AFFINITY_FRIENDLY_GOALS,NATIVE_AFFINITY_FIGHT_GOALS,NATIVE_AFFINITY_CARRIER_GENES,nativeAffinityLitterNeeds} from '../../web/petz/native-affinity-rules.js';
+import {NATIVE_AFFINITY_RULES,nativeAffinityRulesOf,normalizeNativeAffinity,nativeAffinityRules,nativeAffinityPairRule,nativeAffinityCourtsSameSex,nativeAffinityCourtsAcross,nativeAffinityMateSceneRefused,nativeAffinityCrossMateScene,nativeAffinityCrossLitter,nativeAffinitySameSexLitter,nativeAffinityFamilyBlocks,nativeAffinityCourtshipLasts,NATIVE_AFFINITY_FRIENDLY_GOALS,NATIVE_AFFINITY_FIGHT_GOALS,NATIVE_AFFINITY_CARRIER_GENES,NATIVE_AFFINITY_MIXED_LOOKS_GENES,nativeAffinityMixedLooksOn,nativeAffinityLitterNeeds} from '../../web/petz/native-affinity-rules.js';
+import {createNativeLnzAppearanceSelection} from '../../web/petz/native-lnz-appearance-selection.js';
 import {NATIVE_AFFINITY_GOALS,NATIVE_BEHAVIOR_SPECIES,nativeAffinityGoal,nativeBehaviorGoals,normalizeNativeBehaviorOff,nativeBehaviorVeto} from '../../web/petz/native-behavior-options.js';
 import {createBrowserBehaviorSettings,BROWSER_BEHAVIOR_OPTIONS_KEY} from '../../web/petz/browser-behavior-options.js';
 
@@ -13,19 +14,22 @@ const pet=(table,female,extra={})=>({execution:{field0:table,field4900:-1,field4
 const NONE=Object.freeze({dogz:[],catz:[],pigz:[],bunnyz:[],pairs:[]});
 
 test('every tab has its own kind\'s rules and the rules between its kind and another, in the catalog\'s order: by pair, courtship, mating, litter',()=>{
- assert.equal(NATIVE_AFFINITY_RULES.length,27);
+ assert.equal(NATIVE_AFFINITY_RULES.length,28);
  const names=species=>nativeAffinityRulesOf(species).map(rule=>rule.name);
- const own=['femaleCourtship','maleCourtship','femaleMateScene','maleMateScene','femaleLitter','maleLitter'],later=['raisingYoung','pregnantCourtship','enemiesBecomeFriends','friendsFallOut','courtshipLasts'];
+ const own=['femaleCourtship','maleCourtship','femaleMateScene','maleMateScene','femaleLitter','maleLitter'],later=['mixedLooks','raisingYoung','pregnantCourtship','enemiesBecomeFriends','friendsFallOut','courtshipLasts'];
  assert.deepEqual(names('dogz'),[...own,'dogzCatzCourtship','dogzCatzMateScene','dogzCatzLitter','dogzPigzMateScene','dogzPigzLitter','dogzBunnyzCourtship','dogzBunnyzMateScene','dogzBunnyzLitter',...later]);
  assert.deepEqual(names('catz'),[...own,'dogzCatzCourtship','dogzCatzMateScene','dogzCatzLitter','catzPigzCourtship','catzPigzMateScene','catzPigzLitter','catzBunnyzMateScene','catzBunnyzLitter',...later]);
  assert.deepEqual(names('pigz'),[...own,'dogzPigzMateScene','dogzPigzLitter','catzPigzCourtship','catzPigzMateScene','catzPigzLitter','pigzBunnyzCourtship','pigzBunnyzMateScene','pigzBunnyzLitter',...later]);
  assert.deepEqual(names('bunnyz'),[...own,'dogzBunnyzCourtship','dogzBunnyzMateScene','dogzBunnyzLitter','catzBunnyzMateScene','catzBunnyzLitter','pigzBunnyzCourtship','pigzBunnyzMateScene','pigzBunnyzLitter',...later]);
- assert.ok(NATIVE_BEHAVIOR_SPECIES.every(species=>names(species).length===19));
- // A rule between two kinds is on exactly its two kinds' tabs.
+ assert.ok(NATIVE_BEHAVIOR_SPECIES.every(species=>names(species).length===20));
+ // A rule between kinds is on exactly its kinds' tabs: a pair's on its two, Mixed looks on all four.
  for(const rule of NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds))assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.filter(species=>names(species).includes(rule.name)),NATIVE_BEHAVIOR_SPECIES.filter(species=>rule.kinds.includes(species)),rule.name);
+ assert.deepEqual(NATIVE_AFFINITY_RULES.find(rule=>rule.name==='mixedLooks').kinds,NATIVE_BEHAVIOR_SPECIES);
  assert.deepEqual(NATIVE_AFFINITY_RULES.filter(rule=>rule.needs).map(rule=>[rule.name,rule.needs]),[['femaleMateScene','femaleCourtship'],['maleMateScene','maleCourtship'],['femaleLitter','femaleMateScene'],['maleLitter','maleMateScene'],
   ['dogzCatzMateScene','dogzCatzCourtship'],['dogzCatzLitter','dogzCatzMateScene'],['dogzPigzLitter','dogzPigzMateScene'],['dogzBunnyzMateScene','dogzBunnyzCourtship'],['dogzBunnyzLitter','dogzBunnyzMateScene'],
-  ['catzPigzMateScene','catzPigzCourtship'],['catzPigzLitter','catzPigzMateScene'],['catzBunnyzLitter','catzBunnyzMateScene'],['pigzBunnyzMateScene','pigzBunnyzCourtship'],['pigzBunnyzLitter','pigzBunnyzMateScene']]);
+  ['catzPigzMateScene','catzPigzCourtship'],['catzPigzLitter','catzPigzMateScene'],['catzBunnyzLitter','catzBunnyzMateScene'],['pigzBunnyzMateScene','pigzBunnyzCourtship'],['pigzBunnyzLitter','pigzBunnyzMateScene'],
+  ['mixedLooks',['dogzCatzLitter','dogzPigzLitter','dogzBunnyzLitter','catzPigzLitter','catzBunnyzLitter','pigzBunnyzLitter']]]);
+ assert.ok(Object.isFrozen(NATIVE_AFFINITY_RULES.find(rule=>rule.name==='mixedLooks').needs));
  // Every pair of kinds has a litter, last of its pair's rules.
  assert.deepEqual(NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds&&rule.name.endsWith('Litter')).map(rule=>rule.name),['dogzCatzLitter','dogzPigzLitter','dogzBunnyzLitter','catzPigzLitter','catzBunnyzLitter','pigzBunnyzLitter']);
  // Every rule is the port's own (Behavior Options marks it "(Reframed)").
@@ -66,6 +70,15 @@ test('a choice is made valid; a rule is in effect only with what it needs; with 
  // The litter of a pair that courts only through its rule needs the mating, and the mating the courtship.
  assert.equal(nativeAffinityRules({pairs:['dogzCatzLitter','dogzCatzMateScene']}),null,'the litter without the courtship');
  assert.deepEqual([...nativeAffinityRules({pairs:['pigzBunnyzLitter','pigzBunnyzMateScene','pigzBunnyzCourtship']}).pairs],['pigzBunnyzCourtship','pigzBunnyzMateScene','pigzBunnyzLitter']);
+ // Mixed looks needs a list, any one of which will do: some pair's litter rule in effect.
+ assert.equal(nativeAffinityRules({pairs:['mixedLooks']}),null,'no litter rule');
+ assert.equal(nativeAffinityRules({pairs:['mixedLooks','dogzCatzLitter','dogzCatzMateScene']}),null,'a litter rule not in effect: its pair\'s courtship is missing');
+ assert.equal(nativeAffinityMixedLooksOn(null),false);
+ for(const chain of [['dogzPigzMateScene','dogzPigzLitter'],['catzBunnyzMateScene','catzBunnyzLitter'],['pigzBunnyzCourtship','pigzBunnyzMateScene','pigzBunnyzLitter'],['dogzCatzCourtship','dogzCatzMateScene','dogzCatzLitter']]){
+  const on=nativeAffinityRules({pairs:['mixedLooks',...chain]});assert.deepEqual([...on.pairs],[...chain,'mixedLooks'],chain.at(-1));assert.equal(nativeAffinityMixedLooksOn(on),true,chain.at(-1));
+  assert.equal(nativeAffinityMixedLooksOn(nativeAffinityRules({pairs:chain})),false,'unticked with '+chain.at(-1));
+ }
+ assert.equal(nativeAffinityMixedLooksOn(nativeAffinityRules({pairs:['mixedLooks','dogzPigzMateScene'],catz:['femaleCourtship','femaleMateScene','femaleLitter']})),false,'a litter of one sex is no litter of two kinds');
 });
 
 test('the questions of the change points: one sex, two kinds, the Mate scene, the litter, the family gate and the decay',()=>{
@@ -114,6 +127,12 @@ test('the questions of the change points: one sex, two kinds, the Mate scene, th
 test('a litter of two kinds takes from its carrier, besides the LnZ genes, the genes 4bed10 starts by kind',()=>{
  // Chromosome 0 (sprite) and 1 (behavior) genes whose start values createBody (native-genome-startup.js) sets by kind.
  assert.deepEqual(NATIVE_AFFINITY_CARRIER_GENES,[[0,[7,19,20,24,27,31,32,36,38]],[1,[9,16]]]);assert.ok(Object.isFrozen(NATIVE_AFFINITY_CARRIER_GENES));
+ // With mixed looks, of chromosome 2 only the genes 476b30 gives a breed range: every other gene of the 25 is a value
+ // gene of a fixed range (476a10), or gene 0, which has none.
+ const breeds=NATIVE_AFFINITY_MIXED_LOOKS_GENES.find(([kind])=>kind===2)[1];
+ assert.deepEqual(NATIVE_AFFINITY_MIXED_LOOKS_GENES,[...NATIVE_AFFINITY_CARRIER_GENES,[2,[1,3,4,5,6,7,8,9,10,11,21,22]]]);assert.ok(Object.isFrozen(NATIVE_AFFINITY_MIXED_LOOKS_GENES)&&Object.isFrozen(breeds));
+ const selection=createNativeLnzAppearanceSelection({}),cell=()=>({field0:0}),receiver={field70:{field14:3}};
+ assert.deepEqual(Array.from({length:25},(_,i)=>i).filter(i=>selection.getRange(receiver,i,cell(),cell(),cell())===1),breeds);
 });
 test('the Breed tool\'s question by kinds and sexes: a female and a male of one kind always; two of one sex that sex\'s chain on each tab; two kinds their pair\'s litter chain, which every two kinds have',()=>{
  const chain=sex=>[sex+'Courtship',sex+'MateScene',sex+'Litter'],litter=name=>[name+'MateScene',name+'Litter'],court=name=>[name+'Courtship',...litter(name)];

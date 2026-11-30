@@ -15,8 +15,10 @@ import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-in
 import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
 import {createNativePlanMate} from '../../web/petz/native-plan-mate.js';
 import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
-import {nativeAffinityRules,NATIVE_AFFINITY_CARRIER_GENES} from '../../web/petz/native-affinity-rules.js';
+import {nativeAffinityRules,NATIVE_AFFINITY_CARRIER_GENES,NATIVE_AFFINITY_MIXED_LOOKS_GENES} from '../../web/petz/native-affinity-rules.js';
+import {nativeAffinityLooksColours,nativeAffinityLooksGene} from '../../web/petz/native-affinity-looks.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {NATIVE_PIG_BREED_ID} from '../../web/petz/native-pigs-bunnies.js';
 import {authoredChildBinding} from './admitted-breed-fixture.mjs';
 import {stateFixture} from './native-mating-continuation-fixture.js';
 import {assertCarrierLitterGenome,nativeGenomeAlleles} from './native-carrier-genome-fixture.js';
@@ -217,10 +219,81 @@ test('a chosen mother of two kinds carries under the pair\'s litter rule, whatev
   assert.equal(f.h.stackDiagnostics().frames,0);
  }
 });
+// Behavior Options > Affinity Goals' Mixed looks (native-affinity-looks.js): of the carrier's chromosome 2 only the
+// genes that choose a breed reach the other parent's side, so the litter's paternal chromosome 2 is his but for them.
+const BREED_GENES=NATIVE_AFFINITY_MIXED_LOOKS_GENES.find(([kind])=>kind===2)[1];
+const mixedLine=(other,carrier)=>{const [maternal,paternal]=carrierLine(other,carrier);return[maternal,paternal.map((genes,k)=>k===2?genes.map((_,i)=>BREED_GENES.includes(i)?carrier:other):genes)];};
+// Part mixing (a dog and a pig with Mixed looks): his chromosome 2 is his whole, breeds and values.
+const partsLine=(other,carrier)=>{const [maternal,paternal]=carrierLine(other,carrier);return[maternal,paternal.map((genes,k)=>k===2?genes.map(()=>other):genes)];};
+const chainBetween=(x,y)=>KIND_PAIRS.find(({a,b})=>a===x&&b===y||a===y&&b===x).chain;
+test('Mixed looks: a litter of two kinds has the carrier\'s breed genes of chromosome 2 on both sides and the other parent\'s values on his, a dog\'s and a pig\'s his whole chromosome 2; unticked, every allele\'s origin is as before; no draw is added',()=>{
+ for(const {name,a,b,chain} of KIND_PAIRS)for(const [fatherTable,motherTable] of [[a,b],[b,a]]){
+  const label=name+' with the '+(motherTable===a?'first':'second')+' kind carrying',draws=[];
+  for(const mixed of [false,true]){
+   const f=crossMating(),father=f.pet(fatherTable,false,10000),mother=f.pet(motherTable,true,20000);let count=0;f.world.nextRandom=()=>{count++;return 0;};
+   f.world.nativeAffinityRules=nativeAffinityRules({pairs:mixed?[...chain,'mixedLooks']:chain});
+   assert.equal(f.run(father,mother),1,label);
+   assert.deepEqual(f.origin(mother),mixed?(name==='dogzPigz'?partsLine(1,2):mixedLine(1,2)):carrierLine(1,2),label+(mixed?', mixed looks':', unticked')+': whose each allele is');
+   assert.deepEqual(f.parents,[[mother,father],['saved',mother]]);assert.equal(f.h.stackDiagnostics().frames,0);draws.push(count);
+  }
+  assert.equal(draws[1],draws[0],label+': as many draws of the game\'s stream');
+ }
+ // Ticked while no litter rule is in effect: no litter, as with every rule off; two pets of one kind keep the original.
+ const g=crossMating(),dog=g.pet(DOG,false,10000),cat=g.pet(CAT,true,20000);g.world.nativeAffinityRules=nativeAffinityRules({pairs:['mixedLooks',...chainBetween(DOG,CAT).slice(0,-1)]});g.world.nextRandom=()=>assert.fail('a draw before the gate');
+ assert.equal(g.run(dog,cat),0);assert.equal(cat.execution.field4b64.field5bb90,null);
+ const h=crossMating(),tom=h.pet(CAT,false,10000),queen=h.pet(CAT,true,20000);h.world.nativeAffinityRules=nativeAffinityRules({pairs:['mixedLooks',...chainBetween(DOG,CAT)]});
+ assert.equal(h.run(tom,queen),1);const [maternal,paternal]=h.origin(queen);assert.ok(maternal.flat().every(x=>x===2)&&paternal.flat().every(x=>x===1),'no carrier line for two cats');
+});
+// The look kept in the litter's genome: chromosome 2 gene 0 on the father's side, the colour most of each part's coat
+// balls have in his adult LnZ (PetzInfo +1414 +1e274). Here every ball of his is a coat ball of one colour.
+test('Mixed looks: the other parent\'s look by part is kept in the litter\'s genome, chromosome 2 gene 0 on his side; unticked, without a look of his, or for a dog and a pig (whose parts mix), the gene is as before',()=>{
+ const gene=(f,carrier)=>{const g=carrier.execution.field4b64.field5bb90,c=f.h.readPointer(f.h.readPointer(g,12),8);return nativeGenomeValues(c.field4)[0];};
+ const look=(species,colour)=>{const lnz={field8:67,field18:species,fieldf7d4:new Int32Array(67),fielddfd4:new Int32Array(67).fill(colour)};return{field1e274:lnz};};
+ for(const [fatherTable,motherTable,species] of [[DOG,CAT,2],[CAT,DOG,1],[PIG,BUNNY,2],[BUNNY,PIG,1],[PIG,DOG,2],[BUNNY,CAT,1]])for(const [why,mixed,own] of [['unticked',false,true],['mixed looks',true,true],['mixed looks without his look',true,false]]){
+  const f=crossMating(),father=f.pet(fatherTable,false,10000),mother=f.pet(motherTable,true,20000),chain=chainBetween(fatherTable,motherTable),label=`${chain.at(-1)}, ${why}`;
+  if(own)father.execution.field4b64.field1414=look(species,43);
+  f.world.nativeAffinityRules=nativeAffinityRules({pairs:mixed?[...chain,'mixedLooks']:chain});assert.equal(f.run(father,mother),1,label);
+  const allele=gene(f,mother),parts=chain.at(-1)==='dogzPigzLitter';
+  if(mixed&&own&&!parts){assert.deepEqual(nativeAffinityLooksColours(allele),Array(6).fill(43),label);assert.deepEqual([allele.field4,allele.field8],Object.values(nativeAffinityLooksGene(Array(6).fill(43))),label);assert.deepEqual([allele.fieldc,allele.flag10,allele.flag11,allele.flag12],[100,1,0,0],label+': a new allele\'s weight and flags');}
+  else{assert.equal(nativeAffinityLooksColours(allele),null,label);assert.equal(Math.floor(allele.field4/10000),mixed?1:2,label+': '+(mixed?'his':'the carrier\'s, chromosome 2 whole'));}
+ }
+ // Two pets of one kind under the rule: nothing is kept.
+ const f=crossMating(),tom=f.pet(CAT,false,10000),queen=f.pet(CAT,true,20000);tom.execution.field4b64.field1414=look(1,43);f.world.nativeAffinityRules=nativeAffinityRules({pairs:['mixedLooks',...chainBetween(DOG,CAT)]});
+ assert.equal(f.run(tom,queen),1);assert.equal(nativeAffinityLooksColours(gene(f,queen)),null);
+});
+// Part mixing gives a young of a dog and a pig both kinds' breeds in its genome (the Pig's breed id beside a dog's).
+// Every other litter of a carrier of the dog kind keeps to the carrier's kind (native-pet-mating.js keepCarrierKind):
+// the carrier's own gamete takes its own breed (+3692) and seed (its adult LnZ's) for a breed of the other kind, and
+// the other parent's gamete the carrier gamete's allele, unless the litter mixes parts.
+test('a genome with both kinds\' breeds gives a litter of the carrier\'s kind: its own gamete takes its breed and seed, the other parent\'s the carrier\'s allele; with part mixing his breeds stay',()=>{
+ const DOG_BREED=1019,breeds=(f,carrier)=>[0,12].map(at=>{const c=f.h.readPointer(f.h.readPointer(carrier.execution.field4b64.field5bb90,at),8),values=nativeGenomeValues(c.field4);return BREED_GENES.map(i=>[values[i].field4,values[i].field8]);});
+ const put=(f,a,value,{sides=[0,1],genes=BREED_GENES}={})=>{const g=a.execution.field4b64.field5bb88;for(const side of sides){const c=f.h.readPointer(g[['field0','fieldc'][side]],8),values=nativeGenomeValues(c.field4);for(const i of genes){values[i].field4=value;values[i].field8=value===NATIVE_PIG_BREED_ID?22:11;}}};
+ const own=(a,breed,seed)=>{a.execution.field3692=breed;a.execution.field4b64.field1414={field1e274:{field8b0:{field104:seed}}};};
+ // A dog with the Pig's breed on both sides carries a dog's litter, every rule off: her side takes her breed and seed.
+ {const f=crossMating(),father=f.pet(DOG,false,10000),mother=f.pet(DOG,true,20000);put(f,mother,NATIVE_PIG_BREED_ID);own(mother,DOG_BREED,77);f.world.nativeAffinityRules=null;
+  assert.equal(f.run(father,mother),1);const [hers,his]=breeds(f,mother);
+  assert.deepEqual(hers,BREED_GENES.map(()=>[DOG_BREED,77]),'a dog carrier: her own breed and seed');assert.ok(his.every(([value])=>Math.floor(value/10000)===1),'his side his');}
+ // A dog with the Pig's breed is the father of a dog's litter: his side takes her gamete's breeds.
+ {const f=crossMating(),father=f.pet(DOG,false,10000),mother=f.pet(DOG,true,20000);put(f,father,NATIVE_PIG_BREED_ID);f.world.nativeAffinityRules=null;
+  assert.equal(f.run(father,mother),1);const [hers,his]=breeds(f,mother);
+  assert.ok(hers.every(([value])=>Math.floor(value/10000)===2),'her side hers');assert.deepEqual(his,hers,'his side: her gamete\'s breeds');}
+ // A sow whose genome has a dog's breed beside the Pig's (a pig of such a litter) carries a pig litter with a boar that
+ // has a dog's breed at gene 9: no dog's breed on either side.
+ {const f=crossMating(),father=f.pet(PIG,false,10000),mother=f.pet(PIG,true,20000);put(f,mother,NATIVE_PIG_BREED_ID,{sides:[0]});put(f,mother,DOG_BREED,{sides:[1]});own(mother,NATIVE_PIG_BREED_ID,55);
+  put(f,father,NATIVE_PIG_BREED_ID);put(f,father,DOG_BREED,{genes:[9]});f.world.nativeAffinityRules=null;
+  assert.equal(f.run(father,mother),1);const [hers,his]=breeds(f,mother);
+  assert.ok(hers.every(([value])=>value===NATIVE_PIG_BREED_ID)&&his.every(([value])=>value===NATIVE_PIG_BREED_ID),'the Pig\'s breed only: '+JSON.stringify({hers,his}));}
+ // Part mixing: a dog with the Pig's breed (a young of such a litter) carries a boar's litter: her side takes her own,
+ // his keeps the Pig's.
+ {const f=crossMating(),father=f.pet(PIG,false,10000),mother=f.pet(DOG,true,20000);put(f,mother,NATIVE_PIG_BREED_ID);own(mother,DOG_BREED,77);put(f,father,NATIVE_PIG_BREED_ID);
+  f.world.nativeAffinityRules=nativeAffinityRules({pairs:[...LITTER_CHAINS.dogPig,'mixedLooks']});
+  assert.equal(f.run(father,mother),1);const [hers,his]=breeds(f,mother);
+  assert.deepEqual(hers,BREED_GENES.map(()=>[DOG_BREED,77]),'part mixing: her own breed and seed');assert.deepEqual(his,BREED_GENES.map(()=>[NATIVE_PIG_BREED_ID,22]),'his the Pig\'s');}
+});
 // MSVCRT's rand from a seed: each parent's start drawn on a stream of its own, so the two parents' genomes differ.
 const rand=seed=>()=>{seed=(Math.imul(seed,214013)+2531011)>>>0;return(seed>>>16)&0x7fff;};
-test('a litter of a dog and a cat whose genomes PetSprite::ConstructGenome 4bed10 started has no value its kind could not have: a dog\'s litter has no bit 6 of sprite gene 38 from a cat that has it',()=>{
- for(const [carrierTable,otherTable] of [[DOG,CAT],[CAT,DOG]]){
+test('a litter of a dog and a cat whose genomes PetSprite::ConstructGenome 4bed10 started has no value its kind could not have: a dog\'s litter has no bit 6 of sprite gene 38 from a cat that has it; with Mixed looks too',()=>{
+ for(const mixed of [false,true])for(const [carrierTable,otherTable] of [[DOG,CAT],[CAT,DOG]]){
   const f=crossMating(),lnz=new Map(),setGene=(genome,k,i,value)=>{for(const key of ['field0','fieldc']){const c=f.h.readPointer(genome[key],k*4);nativeGenomeValues(c.field4)[i].field4=value;}};
   // The LnZ genes 4bed10 reads from the adult LnZ (native-genome-lnz.js): a value of each parent's own at every gene.
   f.world.createPetStartupBodyGenesFromLnz=(actor,genome)=>{for(let i=0;i<25;i++)setGene(genome,2,i,lnz.get(actor)+i);};
@@ -228,10 +301,10 @@ test('a litter of a dog and a cat whose genomes PetSprite::ConstructGenome 4bed1
   const mother=built(carrierTable,true,1,100),father=built(otherTable,false,2,200),cat=carrierTable===CAT?mother:father;
   // Bit 6 of sprite gene 38, which only the cat kind's start gives (createBody), on both of the cat's sides.
   setGene(cat.execution.field4b64.field5bb88,0,38,1<<6);
-  f.world.nextRandom=rand(3);f.world.nativeAffinityRules=nativeAffinityRules({pairs:LITTER_CHAINS.dogCat});
+  f.world.nextRandom=rand(3);f.world.nativeAffinityRules=nativeAffinityRules({pairs:mixed?[...LITTER_CHAINS.dogCat,'mixedLooks']:LITTER_CHAINS.dogCat});
   assert.equal(f.run(father,mother),1);
   const alleles=genome=>nativeGenomeAlleles(f.h,genome),info=pet=>pet.execution.field4b64;
-  assertCarrierLitterGenome(alleles(info(mother).field5bb90),alleles(info(mother).field5bb88),alleles(info(father).field5bb88),{dog:carrierTable===DOG});
+  assertCarrierLitterGenome(alleles(info(mother).field5bb90),alleles(info(mother).field5bb88),alleles(info(father).field5bb88),{dog:carrierTable===DOG,mixed});
   if(carrierTable===CAT)assert.ok(alleles(info(mother).field5bb90).every(side=>side[0][38].value===1<<6),'a cat\'s litter keeps its own bit');
   assert.equal(f.h.stackDiagnostics().frames,0);
  }

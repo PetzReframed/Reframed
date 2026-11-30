@@ -75,6 +75,16 @@ test('entering and leaving run the base Area entry and exit, with the stage hook
  events.length=0;const lifecycle=createNativeAdoptionAreaLifecycle(world);lifecycle.invoke(area,area.field0,0x74);lifecycle.invoke(area,area.field0,0x70);
  assert.deepEqual(events,[['exit',area],['stage',false],['stage',true],['enter',area]]);
 });
+// The base entry ends in FixSpritesOffscreen (4ce3a0); during the Playpen's entry it holds the toys kept there to the
+// client of the stage just applied (docs petz/world/playpen.md#a-smaller-playpen), and only then.
+test('the Playpen\'s entry holds its toys to the client of its stage; its exit does not',()=>{
+ const seen=[],area={field0:T.root},world={enterNativeArea4aefd0:()=>seen.push(['enter',world.nativePlaypenResize]),exitNativeArea4af3c0:()=>seen.push(['exit',world.nativePlaypenResize])};
+ invokeNativePlaypenArea(world,area,0x78);invokeNativePlaypenArea(world,area,0x7c);
+ assert.deepEqual(seen,[['enter',true],['exit',false]]);
+ // A failing entry does not leave the flag set.
+ world.enterNativeArea4aefd0=()=>{throw Object.assign(Error('native'),{nativeCode:6});};
+ assert.throws(()=>invokeNativePlaypenArea(world,area,0x78),/native/);assert.equal(world.nativePlaypenResize,false);
+});
 test('a start whose saved room is the Playpen enters it, as Oberon::Init 4ccac0 enters the saved room',()=>{
  const f=fixture(),area=playpen(f),entered=[];f.world.enterNativeArea4aefd0=a=>entered.push(a);f.world.getShlGlobals=()=>({field378:0,field380:[],field374:[]});
  createNativeOberonInitialization(f.world).select(f.manager,{fallback:true},ansi('Playpen'),ansi('Playpen'));
@@ -138,4 +148,16 @@ test('a custom scene file named Playpen is not loaded beside the Playpen, and no
  for(const name of ['Playpen.env','playpen.ENV','PLAYPENtrn.env'])assert.equal(fs.isReadOnlyPlayscenePath('C:\\Petz\\Resource\\Area\\'+name),true,name);
  for(const name of ['Playpen Two.env','My Playpen.env'])assert.equal(fs.isReadOnlyPlayscenePath('C:\\Petz\\Resource\\Area\\'+name),false,name);
  assert.equal(fs.isReadOnlyPlayscenePath('C:\\Petz\\Resource\\Playpen.env'),false,'a playscene lives in the Area folder');
+});
+// The same name in another letter case (port addition in 4ce860, docs petz/world/playpen.md#a-playscene-named-playpen):
+// the byte-exact search passes over "Playpen" alone, so the load itself leaves out every other case of the name.
+test('a custom scene named Playpen in another letter case is not loaded either; a longer name is',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),put=(b,s)=>b.set(ansi(s));
+ const world={...heap.hostServices,getNativeOberonAreaLoadingStackBytes:n=>new Uint8Array(n).fill(0xcc),getShlGlobals:()=>({field378:0}),global66a57c:0,global66a800:{field0:{address:0x5ac808}}},alloc=n=>world.allocateNativePetConstruction(n);
+ const manager=createNativeOberonStorage(heap,alloc(0x64));world.global66a810=manager;
+ const refs=nativeOberonSceneReferences(manager.field34=alloc(16)),area=alloc(0x400);put(heap.bytes(area,0x32a,50),'Playpen');refs[0].fieldc=area;manager.field38=1;
+ const files=['playpen.env','PLAYPEN.env','PlayPen.env','Garden.env','Playpens.env','Play pen.env'];
+ const list=alloc(0x228),rows=alloc(files.length*0x208);heap.writePointer(list,4,rows);files.forEach((name,i)=>put(heap.bytes(rows,i*0x208,260),name));world.global66a360=list;world.global66a368=files.length;
+ const loaded=[];world.invokeNativeOberonAreaApplicationVirtual=(_application,_table,slot,name)=>{assert.equal(slot,0x98);loaded.push(text(heap.bytes(name)));};
+ createNativeOberonAreaLoading(world).load(manager);assert.deepEqual(loaded,['Garden','Playpens','Play pen']);
 });

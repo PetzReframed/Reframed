@@ -27,8 +27,9 @@ import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_N
 // Affinity Goals (port addition, petz/pets/affinity.md): a group on every tab, right after Goals, in a scrolling list
 // of its own. Its first line is the tab's goal for two buddies (a goal like the others:
 // unticked, its class id is in that tab's list); the rules of native-affinity-rules.js follow, under their headings. A
-// rule between two kinds is one setting shown on both kinds' tabs, so ticking it on one ticks the other; a rule that
-// needs another is greyed, keeping its tick, while that one is not in effect. The group has no Enable all and no
+// rule between two kinds is one setting shown on both kinds' tabs, so ticking it on one ticks the other (Mixed looks,
+// a rule of every pair, is one setting shown on all four); a rule that needs another (Mixed looks: any pair's litter
+// rule) is greyed, keeping its tick, while that one is not in effect. The group has no Enable all and no
 // Disable all, and is drawn only when the game's value has affinity ({dogz:[names],...,pairs:[names]}).
 // The window opens 690 pixels tall at the classic 13-pixel line: the 1024 by 768 game view leaves 718 below the menu row
 // and the overlay's margin, and this keeps a little of it free. A smaller room caps it at that room's height (the
@@ -53,7 +54,8 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n})
  const values=()=>({off:Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,[...[...goals[species]].filter(([,box])=>!box.checked).map(([id])=>id),...(friends[species]&&!friends[species].box.checked?[friends[species].id]:[])]])),switches:{...initial.switches,...Object.fromEntries(Object.entries(switches).map(([name,box])=>[name,box.checked]))},...(rules.size?{affinity:affinityValue()}:{})});
  // A rule's tick reaches its other tab, and the rules that need it are greyed or not, before the change is sent.
  const entryOf=(species,name)=>rules.get(name).find(entry=>entry.species===species);
- const needed=entry=>entry.rule.needs===null||entryOf(entry.species,entry.rule.needs).box.checked&&needed(entryOf(entry.species,entry.rule.needs));
+ const ticked=other=>other!==undefined&&other.box.checked&&needed(other);
+ const needed=entry=>{const needs=entry.rule.needs;return needs===null||(Array.isArray(needs)?needs.some(name=>ticked(rules.get(name)?.[0])):ticked(entryOf(entry.species,needs)));}; //a list: any one, on its own tabs
  const sync=box=>{const name=box.dataset?.behaviorAffinityRule;if(!name)return;const entries=rules.get(name);if(entries[0].rule.kinds)for(const entry of entries)entry.box.checked=box.checked;for(const list of rules.values())for(const entry of list)if(entry.rule.needs)entry.box.disabled=!needed(entry);};
  const changed=box=>{if(!isActive()||box.disabled||p.closing||!initial)return;sync(box);void behavior.apply(values()).then(()=>{if(isActive())p.error.textContent='';},error=>{if(isActive())p.error.textContent=String(error.message??error);});};
  // Enable all / Disable all: the goal boxes of one tab, sent as one change: that tab's unlocked goals. They touch no
@@ -143,11 +145,13 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n})
   }
  };
  // Affinity Goals on one tab: the group, its scrolling list, the tab's goal for two buddies, then its rules.
- const affinityAbout=(rule,species)=>[t('behavior.affinity.info.'+rule.name,kind(species)),
-  ...(rule.needs?[t('behavior.affinity.needs',{name:t('behavior.affinity.rule.'+rule.needs)})]:[]),
-  ...(rule.kinds?[t('behavior.affinity.shared',{tab:t('behavior.tab.'+rule.kinds.find(kind=>kind!==species))})]:[]),
+ // A rule of every pair (its kinds all four) says it is on every tab and needs a litter box, and says nothing of Pigz
+ // and Bunnyz in particular.
+ const affinityAbout=(rule,species)=>{const all=rule.kinds?.length===NATIVE_BEHAVIOR_SPECIES.length;return[t('behavior.affinity.info.'+rule.name,kind(species)),
+  ...(Array.isArray(rule.needs)?[t('behavior.affinity.needsLitter')]:rule.needs?[t('behavior.affinity.needs',{name:t('behavior.affinity.rule.'+rule.needs)})]:[]),
+  ...(all?[t('behavior.affinity.sharedAll')]:rule.kinds?[t('behavior.affinity.shared',{tab:t('behavior.tab.'+rule.kinds.find(kind=>kind!==species))})]:[]),
   ...(rule.name==='friendsFallOut'&&(species==='catz'||species==='bunnyz')?[t('behavior.affinity.info.friendsFallOutLimit')]:[]),
-  ...(rule.kinds&&rule.kinds.some(kind=>kind==='pigz'||kind==='bunnyz')?[t('behavior.affinity.info.pigsBunniesSwitch')]:[])];
+  ...(!all&&rule.kinds&&rule.kinds.some(kind=>kind==='pigz'||kind==='bunnyz')?[t('behavior.affinity.info.pigsBunniesSwitch')]:[])];};
  function showAffinity(species,value,affinity){
   const group=section(panels[species],t('behavior.affinityGoals')),list=node('div');group.dataset.behaviorAffinity=species;list.className='nd-scroll';list.dataset.behaviorAffinityList=species;stretch(group,list);group.appendChild(list);
   // Six lines at most: the list's own limit, and the group's (its legend line, 11 pixels of frame and the list).

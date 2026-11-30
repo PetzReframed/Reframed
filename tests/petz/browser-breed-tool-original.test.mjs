@@ -2,9 +2,11 @@
 // kids are made by browser-breed-tool.js through PetSprite::Mate 57f1b0, the child factory 57eb70 and the put-away
 // save 4d0220, and each kid's file is read by the strict reader (browser-rehoming-pet-file.js). Two of one sex, and two
 // kinds, are parents only under Behavior Options > Affinity Goals' litter rules (world.nativeAffinityRules, set here
-// as the game sets it). Needs the imported originals and the project Python, as every saved-pet world does.
+// as the game sets it), and kids of two kinds take after both parents with its Mixed looks. Needs the imported
+// originals and the project Python, as every saved-pet world does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
@@ -12,6 +14,8 @@ import {installNativeReproductionFixturePlatform} from './native-pet-conception-
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createBrowserBreedTool} from '../../web/petz/browser-breed-tool.js';
+import {createBrowserKidNames,BROWSER_KID_NAMES_FILE} from '../../web/petz/browser-pet-names.js';
+import {createNativePetChildFactory} from '../../web/petz/native-pet-child-factory.js';
 import {readRehomingPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {createNativePetSavePreparation} from '../../web/petz/native-pet-save-preparation.js';
@@ -23,7 +27,12 @@ import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
 import {createNativeWorldSceneChanges} from '../../web/petz/native-world-scene-changes.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 import {nativeAffinityRules} from '../../web/petz/native-affinity-rules.js';
-import {nativeGenomeAlleles,assertCarrierLitterGenome} from './native-carrier-genome-fixture.js';
+import {nativeAffinityLooksPartColours,nativeAffinityLooksGene} from '../../web/petz/native-affinity-looks.js';
+import {readSavedPetSections,savedPetForPetz4} from '../../web/petz/browser-export-target.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {inspectPetAppearance} from '../../web/petz/pet-save.js';
+import {previewDefinition} from '../../web/petz/editor/preview-model.js';
+import {nativeGenomeAlleles,assertCarrierLitterGenome,nativeAlleleLook} from './native-carrier-genome-fixture.js';
 
 // The parents: the test cat pair, and two male cats (an older Shorthair, a young Siamese); each pet's name is its role's.
 const sire=BUILT_PETS.maleCat,dam=BUILT_PETS.femaleCat,SIRE=sire.name,DAM=dam.name;
@@ -37,7 +46,8 @@ const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 // The world the tool runs in: the reproduction platform of the mating tests, production's automatic-stack providers,
 // the world's own files as the game's storage (every write is kept and mounted), and the pets out as Cheat Options lists them.
-function prepare(context,owners){
+// kidNames: the tool's names for its kids (browser-pet-names.js), or none for the factory's.
+function prepare(context,owners,{kidNames=null}={}){
  const {world,heap,shell,filesystem,petRegistry}=owners,home=text(shell.field38),files=new Map();
  installNativeReproductionFixturePlatform(context,owners);
  for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
@@ -51,7 +61,7 @@ function prepare(context,owners){
   if(intent.kind==='dialog'){step=task.next(world.dialogBoxParamA(intent.module,intent.id,intent.parent,intent.procedure,intent.param));continue;}
   assert.equal(intent.kind,'write');files.set(intent.name,intent.bytes.slice());filesystem.mountFile({path:home+intent.relativePath,bytes:intent.bytes,stat:{mtime:NOW,ctime:NOW}});step=task.next(true);}return step.value;};
  const registry=world.global66a810,manager={get actors(){return heap.pointerWords(registry.field4c);},get actorCount(){return registry.field50;}};
- const cheats=createBrowserCheatPets(world,{pets:petRegistry,manager,drive}),tool=createBrowserBreedTool(world,{live:cheats.live,drive});
+ const cheats=createBrowserCheatPets(world,{pets:petRegistry,manager,drive}),tool=createBrowserBreedTool(world,{live:cheats.live,drive,kidNames});
  const int=(p,offset)=>{const b=heap.bytes(p,offset,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
  // An ancestry record as the file holds it: its parents' records, dates, generation count and GUID.
  const record=p=>({mother:heap.readPointer(p,0),father:heap.readPointer(p,4),born:int(p,0x14),adopted:int(p,0x18),generations:int(p,0x2c),guid:hex(heap.bytes(p,0x1c,16))});
@@ -89,7 +99,7 @@ function prepare(context,owners){
   assert.deepEqual(slots().filter(id=>id!==null).sort(),cheats.live().map(pet=>pet.actor.execution.field3694&65535).sort(),'every pet out holds a Case slot');}
  // The day's history sample and care stamps, which the first save of a day adds to every pet (4d9f00), come first.
  createNativePetSavePreparation(world).prepare();
- return{world,heap,files,cheats,tool,record,roster,age,frame,live,completion,names,slots,putAway,away};
+ return{world,heap,files,cheats,tool,drive,record,roster,age,frame,live,completion,names,slots,putAway,away};
 }
 // Every kid of a result: saved, read by the strict reader, in the roster as a pet of its own with the asked age and sex.
 // species: the file's (null: not asked, as this world's catalog rows all have the type 0 of a cat, which a kid's header
@@ -151,6 +161,38 @@ test('a male and a female cat: one kid by default, five in two litters with an a
   ran=true;return{...f.completion,companionRetired:true};
  }});
  if(ran)context.diagnostic('Thirteen kids of a built male and female cat through Mate 57f1b0, the child factory 57eb70 and the put-away save 4d0220; the last two of a mother in the Case.');
+});
+
+test('the kids get free names of the Breed tool\'s list, each drawn where the child factory left the game\'s random stream; with every name of the list taken a kid keeps the factory\'s name',async context=>{
+ const list=JSON.parse(await readFile(new URL('../../web'+BROWSER_KID_NAMES_FILE,import.meta.url),'utf8')),fetched=[];
+ const served=answer=>async path=>{fetched.push(path);return{ok:true,json:async()=>answer()};};
+ let ran=false;
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,primaryPet:sire,companionPet:dam,afterLiveTicks:async owners=>{
+  // Where the game's random stream stood when the child factory had made each kid (through the world's child
+  // callback, which the tool calls in its place) and when that kid's name was drawn by the window's randomness.
+  const made=[],named=[];let draws=0;
+  const kidNames=createBrowserKidNames({random:()=>{named.push(draws);return 0.5;},fetchImpl:served(()=>list)});
+  const f=prepare(context,owners,{kidNames}),{world}=f,next=world.nextRandom;
+  world.nextRandom=(...args)=>{draws++;return next.apply(world,args);};
+  world.createPetLifecycleChild=(actor,index)=>{const child=createNativePetChildFactory(world).create(actor,index);made.push(draws);return child;};
+  const father=f.live(SIRE),mother=f.live(DAM),parents=[mother,father],before=parents.map(f.frame),pair={firstId:father.row.id,secondId:mother.row.id};
+  assert.deepEqual(fetched,[],'nothing is fetched before a press');
+  const taken=new Set(f.names().map(name=>name.toLowerCase()));
+  const fresh=rows=>{for(const kid of rows){assert.ok(list.includes(kid.name),kid.name+' is a name of the list');assert.ok(!taken.has(kid.name.toLowerCase()),kid.name+' was free');taken.add(kid.name.toLowerCase());}};
+  // Five kids, a litter of four and one more: each a name that no pet had and no other kid got.
+  const five=kids(f,await f.tool.breed({...pair,count:5}),{count:5,age:12,mother,father});fresh(five);unchanged(f,parents,before);
+  assert.deepEqual([named.length,made.length],[5,5]);assert.deepEqual(named,made,'no draw of the game\'s stream between a kid\'s making and its name');
+  // Another press takes its name from the same list, fetched once.
+  const one=kids(f,await f.tool.breed({...pair,count:1}),{count:1,age:12,mother,father});fresh(one);assert.deepEqual(fetched,[BROWSER_KID_NAMES_FILE]);
+  // A list whose every name a pet has: the kid keeps the factory's name, the breed's name and a number.
+  const roster=f.names(),full=createBrowserKidNames({fetchImpl:served(()=>roster.filter(name=>/^[A-Za-z]+$/.test(name)))});
+  const kept=kids(f,await createBrowserBreedTool(world,{live:f.cheats.live,drive:f.drive,kidNames:full}).breed({...pair,count:1}),{count:1,age:12,mother,father});
+  assert.match(kept[0].name,/[0-9]$/);assert.ok(!roster.includes(kept[0].name),kept[0].name+' is free');
+  world.nextRandom=next;delete world.createPetLifecycleChild;
+  context.diagnostic(JSON.stringify({kids:[...five,...one,...kept].map(kid=>kid.name)}));
+  ran=true;return f.completion;
+ }});
+ if(ran)context.diagnostic('Seven kids of a built male and female cat, six of them named from the Breed tool\'s list.');
 });
 
 test('two male cats, one of them twelve and one neutered: refused until Male + male litter is in effect for cats; then the first chosen is the mother; ten kids are three litters',async context=>{
@@ -246,36 +288,64 @@ test('a put-away father, then both parents put away: stand-ins make the kids, an
  if(ran)context.diagnostic('Eight kids of parents in the Case, through stand-ins loaded by the screen saver\'s load (4f2f93) from copies of the roster records.');
 });
 
-// [label, the male (primary pet), the female (companion), the pair's chain, whether the kids are of the dog kind]. The
-// female is the mother whichever is chosen first, so the kids are of her kind: her breed and her breed file. The world
-// takes the Pigz and Bunnyz switch from its primary pet, so the male dog's home has it on. Each kid's genome is checked
-// against its parents as a litter of two kinds in play (native-carrier-genome-fixture.js).
-for(const [label,male,female,chain,dog] of [
- ['a male dog and a sow',{...BUILT_PETS.maleDog,pigsBunnies:true},BUILT_PETS.sow,['dogzPigzMateScene','dogzPigzLitter'],true],
- ['a buck and a female cat',BUILT_PETS.buck,BUILT_PETS.femaleCat,['catzBunnyzMateScene','catzBunnyzLitter'],false],
+// [label, the male (primary pet), the female (companion), the pair's chain, whether the kids are of the dog kind,
+// whether a pig or a bunny is one of them, whether Mixed looks is ticked too]. The female is the mother whichever is
+// chosen first, so the kids are of her kind: her breed and her breed file. The world takes the Pigz and Bunnyz switch
+// from its primary pet, so the male dog's home with the sow has it on. Each kid's genome is checked against its parents
+// as a litter of two kinds in play (native-carrier-genome-fixture.js); with Mixed looks it keeps the father's look by
+// part, and the two definitions of each kid's file pass the Pet Editor's preview checks (editor/preview-model.js). A dog
+// and a sow with Mixed looks mix parts (docs/petz/pets/affinity.md "Dogz with Pigz: parts of both"): the father's
+// chromosome 2 stays his, no look is kept, and the kids are still piglets of the sow's breed whose definitions pass.
+for(const [label,male,female,chain,dog,animal,mixed] of [
+ ['a male dog and a sow',{...BUILT_PETS.maleDog,pigsBunnies:true},BUILT_PETS.sow,['dogzPigzMateScene','dogzPigzLitter'],true,true,false],
+ ['a buck and a female cat',BUILT_PETS.buck,BUILT_PETS.femaleCat,['catzBunnyzMateScene','catzBunnyzLitter'],false,true,false],
+ ['with mixed looks, a male dog and a female cat',BUILT_PETS.maleDog,BUILT_PETS.femaleCat,['dogzCatzCourtship','dogzCatzMateScene','dogzCatzLitter'],false,false,true],
+ ['with mixed looks, a male dog and a sow',{...BUILT_PETS.maleDog,pigsBunnies:true},BUILT_PETS.sow,['dogzPigzMateScene','dogzPigzLitter'],true,true,true],
 ]){
  test(`${label}: kids only under their pair's litter rule, of the mother's kind and breed, her LnZ genes on both sides and some of the father's genes`,async context=>{
   let ran=false;
   await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,primaryPet:male,companionPet:female,afterLiveTicks:async owners=>{
-   const f=prepare(context,owners),{world,heap}=f,father=f.live(male.name),mother=f.live(female.name),parents=[mother,father],before=parents.map(f.frame),roster=f.names();
-   // Every rule off, then the mating alone: greyed, refused with the boxes to tick, nothing made.
-   for(const [rules,needs] of [[null,chain],[nativeAffinityRules({pairs:chain.slice(0,1)}),chain.slice(1)]]){
+   const f=prepare(context,owners),{world,heap}=f,father=f.live(male.name),mother=f.live(female.name),parents=[mother,father],before=parents.map(f.frame),roster=f.names(),looks=mixed?['mixedLooks']:[],parts=mixed&&chain.includes('dogzPigzLitter');
+   // Every rule off, then the mating alone (with Mixed looks ticked too, greyed): refused with the boxes to tick,
+   // nothing made.
+   for(const [rules,needs] of [[null,chain],[nativeAffinityRules({pairs:[...chain.slice(0,1),...looks]}),chain.slice(1)]]){
     world.nativeAffinityRules=rules;const args={pair:needs,sex:[],tabs:[]};
     assert.deepEqual(f.tool.snapshot().blocked[father.row.id][mother.row.id],{code:'needs',args});
     for(const [a,b] of [[father,mother],[mother,father]])await assert.rejects(f.tool.breed({firstId:a.row.id,secondId:b.row.id,count:1}),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['needs',args]);return true;});
    }
    // The pig's or the bunny's animal off: that pet is no kind that breeds here, whatever the rules.
-   world.nativeAffinityRules=nativeAffinityRules({pairs:chain});const on=world.nativePigsBunnies;world.nativePigsBunnies=false;
-   assert.ok(f.tool.snapshot().pets.some(pet=>pet.species===null),'the pig or the bunny has no kind');
-   await assert.rejects(f.tool.breed({firstId:father.row.id,secondId:mother.row.id,count:1}),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['never',{first:male.name,second:female.name}]);return true;});
-   world.nativePigsBunnies=on;assert.deepEqual(f.names(),roster,'no kid was made');unchanged(f,parents,before);
-   // The chain: kids of the mother, whichever parent is chosen first.
-   assert.equal(f.tool.snapshot().blocked[father.row.id]?.[mother.row.id],undefined,'no longer greyed');
+   world.nativeAffinityRules=nativeAffinityRules({pairs:[...chain,...looks]});
+   if(animal){const on=world.nativePigsBunnies;world.nativePigsBunnies=false;
+    assert.ok(f.tool.snapshot().pets.some(pet=>pet.species===null),'the pig or the bunny has no kind');
+    await assert.rejects(f.tool.breed({firstId:father.row.id,secondId:mother.row.id,count:1}),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['never',{first:male.name,second:female.name}]);return true;});
+    world.nativePigsBunnies=on;}
+   assert.deepEqual(f.names(),roster,'no kid was made');unchanged(f,parents,before);
+   // The chain: kids of the mother, whichever parent is chosen first; the window is told of Mixed looks.
+   assert.equal(f.tool.snapshot().blocked[father.row.id]?.[mother.row.id],undefined,'no longer greyed');assert.equal(f.tool.snapshot().mixedLooks,mixed);assert.equal(f.tool.snapshot().partMixing,parts);
    const own={species:null,breed:female.breed},made=[...kids(f,await f.tool.breed({firstId:father.row.id,secondId:mother.row.id,count:3}),{count:3,age:12,mother,father,...own}),...kids(f,await f.tool.breed({firstId:mother.row.id,secondId:father.row.id,count:1}),{count:1,age:12,mother,father,...own})];
    unchanged(f,parents,before);
    const file=name=>text(f.roster(name).row.field202);for(const kid of made)assert.equal(file(kid.name),file(female.name),kid.name+' has its mother\'s breed file');
-   const dam=nativeGenomeAlleles(heap,mother.info.field5bb88),sire=nativeGenomeAlleles(heap,father.info.field5bb88),told=made.map(kid=>assertCarrierLitterGenome(nativeGenomeAlleles(heap,kid.info.field5bb88),dam,sire,{dog}));
+   const dam=nativeGenomeAlleles(heap,mother.info.field5bb88),sire=nativeGenomeAlleles(heap,father.info.field5bb88),told=made.map(kid=>assertCarrierLitterGenome(nativeGenomeAlleles(heap,kid.info.field5bb88),dam,sire,{dog,mixed,parts}));
    for(const kid of made){assert.equal(f.record(kid.own.mother).guid,f.record(mother.info.field5bbb4).guid,'her record as the mother');assert.equal(f.record(kid.own.father).guid,f.record(father.info.field5bbb4).guid,'his as the father');}
+   // Every kid's file: the strict reader read it (kids above); its genome keeps the father's look with Mixed looks, and
+   // none without; with Mixed looks the Pet Editor's preview checks take its two definitions as of the mother's family.
+   const aggregate=father.info.field1414,his=nativeAffinityLooksPartColours((aggregate instanceof Uint8Array?createNativeLnzObjectConstruction(world).view(aggregate):aggregate).field1e274);
+   // The look kept is in the kid's file as the original's 15-byte allele (value, variation, the bits flag, weight and
+   // two flags) and stays there in the files of both original formats (the Petz 5 form as it is, the Petz 4 form made by
+   // File > Local Files' export with errors ignored).
+   const allele=new Uint8Array(15),view=new DataView(allele.buffer);
+   if(mixed&&!parts){const gene=nativeAffinityLooksGene(his);view.setInt32(0,gene.value,true);view.setInt32(4,gene.variation,true);view.setInt32(9,100,true);allele[13]=1;}
+   const holds=data=>{for(let i=0;i+15<=data.length;i++)if(allele.every((b,n)=>data[i+n]===b))return true;return false;};
+   for(const kid of made){
+    assert.deepEqual(nativeAlleleLook(nativeGenomeAlleles(heap,kid.info.field5bb88)[1][2][0]),mixed&&!parts?his:null,kid.name+': the look kept');
+    if(!mixed)continue;
+    const bytes=f.files.get(kid.name),{appearance}=inspectPetAppearance(bytes);
+    for(const [text,age] of [[appearance.adult.text,'adult'],[appearance.juvenile.text,'juvenile']])assert.equal(previewDefinition(text,age,dog?'dog':'cat').get('ballz info').length,67,`${kid.name}: its ${age} definition`);
+    const petz4=savedPetForPetz4(bytes,{force:true}).bytes;
+    assert.deepEqual([readSavedPetSections(bytes).version,readSavedPetSections(petz4).version],[0x0acb0003,0x0acb0002],kid.name+': a pet file of each format');
+    if(!parts)assert.ok(holds(bytes)&&holds(petz4),kid.name+': the look kept in both');
+   }
+   if(mixed&&!parts)assert.ok(his&&his.some(colour=>colour!==null),'the father has a look to keep');
    context.diagnostic(JSON.stringify({pair:label,kids:made.map(kid=>kid.name),told}));
    ran=true;return f.completion;
   }});

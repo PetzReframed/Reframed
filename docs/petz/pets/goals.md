@@ -300,9 +300,13 @@ test.
 | GoalRooting, GoalNaughtyMakeAMess, GoalPigRollOnGround, GoalPigPushWithNose | the pet must be the Pig | Pigz |
 | the other 57 | no species refusal in the Filter | all four |
 
-This gives 67 rows for Dogz, 67 for Catz, 70 for Pigz and 59 for Bunnyz; with
-the toy and room goals (12, or 11 without the Back Yard's) and the five
-game-started ones, 86, 85, 89 and 77.
+This gives 67 goals a pet chooses on Dogz, 67 on Catz, 70 on Pigz and 59 on
+Bunnyz. With the toy and room goals (12, or 11 without the Back Yard's) and the
+five game-started ones a tab has 84, 83, 87 and 75 goals, each a check box
+(`tests/petz/native-behavior-options.test.mjs` and
+`tests/petz/browser-behavior-panel.test.mjs` assert these counts). The tab's
+Goals list also has two headings, and on Catz the line of Cats hunt and eat
+mice ([Rows per tab](../interface/options-windows.md#behavior-options)).
 Limits: a row means "the Filter does not refuse this kind", not "this kind is
 seen doing it". A difference that does not go through those two tests (a pet
 virtual a breed module overrides, the partner choosers `+814`/`+818`, a

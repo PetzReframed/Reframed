@@ -2,7 +2,8 @@
 
 PETZ_SKIP_PREGAME starts the page in the Adoption Center. The check presses its Go To button and chooses the Playpen
 row (11018, above the Desktop row the browser leaves out): the Playpen becomes the current room, its Go To row is
-disabled there, and the stage's tile port holds the stored wallpaper ("Logo", 170 by 170, repeated over the window).
+disabled there, and the stage's tile port holds the wallpaper of a game with nothing stored ("Plain", 32 by 32,
+repeated over the window: a port deviation, the original starts with "Logo").
 In Options > General Options the Playpen Wallpaper group shows Petz 4's 61 rows; the scroll bar's left arrow, Page
 Up, the right arrow and a drag of its thumb each choose a row at once: Shell +3f4 holds its name without ".bmp", the
 name under the preview follows, and the Playpen's tile port is the new wallpaper. Cancel puts the opening wallpaper
@@ -47,7 +48,7 @@ def run(browser, origin, runtime):
         row = next(r for r in trip['rows'] if r['text'] == 'Playpen')
         assert row['id'] == '11018' and not row['disabled'], trip['rows']
         out['area'] = native(page, AREA); out['tile'] = native(page, TILE)
-        assert out['area'] == 'Playpen' and out['tile'] == [170, 170], out
+        assert out['area'] == 'Playpen' and out['tile'] == [32, 32], out
 
         def chosen(index):
             """Waits until the row is chosen, then requires its name, label and tile port."""
@@ -64,15 +65,15 @@ def run(browser, origin, runtime):
 
         open_general(page)
         bar = control(page, 0x3FC); box = bar.bounding_box()
-        assert native(page, WALLPAPER) == {'name': 'Logo', 'rows': 61, 'row': 60}, native(page, WALLPAPER)
+        assert native(page, WALLPAPER) == {'name': 'Plain', 'rows': 61, 'row': 41}, native(page, WALLPAPER)
         out['steps'] = []
         page.mouse.click(box['x'] + 4, box['y'] + box['height'] / 2)  # the left arrow: SB_LINELEFT
-        out['steps'].append(chosen(59))
-        assert out['steps'][-1]['tile'] != [170, 170], out
+        out['steps'].append(chosen(40))
+        assert out['steps'][-1]['tile'] != [32, 32], out
         page.keyboard.press('PageUp')  # SB_PAGEUP: page + 1 rows (409fd0)
-        out['steps'].append(chosen(54))
+        out['steps'].append(chosen(35))
         page.mouse.click(box['x'] + box['width'] - 4, box['y'] + box['height'] / 2)  # the right arrow: SB_LINERIGHT
-        out['steps'].append(chosen(55))
+        out['steps'].append(chosen(36))
         thumb = page.locator(f'{DIALOG} [data-native-control-id="1020"] .nd-sb-thumb').bounding_box()
         page.mouse.move(thumb['x'] + thumb['width'] / 2, thumb['y'] + thumb['height'] / 2); page.mouse.down()
         page.mouse.move(box['x'] - 10, thumb['y'] + thumb['height'] / 2, steps=8); page.mouse.up()  # SB_THUMBTRACK to the first row
@@ -80,13 +81,13 @@ def run(browser, origin, runtime):
         control(page, 2).click()  # Cancel: the wallpaper the window opened with
         page.locator(DIALOG).wait_for(state='detached', timeout=60000); wait(4)
         out['cancelled'] = {'wallpaper': native(page, WALLPAPER)['name'], 'tile': native(page, TILE)}
-        assert out['cancelled'] == {'wallpaper': 'Logo', 'tile': [170, 170]}, out
+        assert out['cancelled'] == {'wallpaper': 'Plain', 'tile': [32, 32]}, out
         open_general(page); box = bar.bounding_box()
-        page.mouse.click(box['x'] + 4, box['y'] + box['height'] / 2); chosen(59)
+        page.mouse.click(box['x'] + 4, box['y'] + box['height'] / 2); chosen(40)
         page.keyboard.press('Escape')  # IDOK: the choice is kept
         page.locator(DIALOG).wait_for(state='detached', timeout=60000); wait(10)
         out['kept'] = native(page, WALLPAPER)['name']; out['stored'] = page.evaluate(STORED).get('PLAYPEN WALLPAPER')
-        assert out['kept'] == 'Wooden Floor' and out['stored'] is not None, out
+        assert out['kept'] == 'Pink' and out['stored'] is not None, out
         out['toFamilyRoom'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         # The rows are read while the menu is open, in the Playpen, where its own row is disabled (409a20).
         playpen = next(r for r in out['toFamilyRoom']['rows'] if r['text'] == 'Playpen')

@@ -317,7 +317,9 @@ to 17). Genes 14 to 17 run from 0 to 9, and 19 and 20 from 0 to 100. So the litt
 young born of it, may hold on the mother's side an LnZ value that neither of her two copies has. The paternal side is
 not written. This is the original's way for every litter, and the tests that compare a litter with its parents allow
 those values on the mother's side
-([native-carrier-genome-fixture.js](../../../tests/petz/native-carrier-genome-fixture.js)).
+([native-carrier-genome-fixture.js](../../../tests/petz/native-carrier-genome-fixture.js)). Gene 0 is read by none of
+these routines: gather, recombine, the mutation and BodyDef begin at gene 2, which is why the port's Mixed looks keeps a
+look there ([Mixed looks](affinity.md#mixed-looks)).
 
 ## Offspring mixing coordinator and cleanup
 
@@ -515,7 +517,15 @@ male that carries a litter goes through the birth and the family as a female doe
 never delivers his pregnancy ([Affinity Goals](affinity.md#the-rules)). Every pair of two kinds has a litter rule,
 which gives a litter of the carrier's kind: the carrier gives the LnZ genes (chromosome 2) of both sides and the genes
 started by kind, the other parent the rest of one side's chromosomes 0 and 1
-([A litter of two kinds](affinity.md#a-litter-of-two-kinds)).
+([A litter of two kinds](affinity.md#a-litter-of-two-kinds)). With the Mixed looks rule too the carrier gives only the
+LnZ genes that choose a breed, so the other parent keeps his size, colours, spots and lengths on his side, and
+DoLnzMate's finish lays his colours, outline colours, textures and spots on the young's coat part by part, with his
+proportions and tail sizes of those parts within the ranges the young's kind's stock breeds have. His colours by part
+are kept in chromosome 2's gene 0, which nothing else reads, and later litters show them while the rule is in effect
+([Mixed looks](affinity.md#mixed-looks)). A dog and a pig, who share the dog's skeleton, keep both parents' breeds in
+chromosome 2 instead, so MixTraits takes each part from either kind's file, while CalculatePrimaryBreed keeps the
+young's own breed of its carrier's kind. Every other litter of a carrier of the dog kind keeps its breed genes to the
+carrier's kind ([Dogz with Pigz: parts of both](affinity.md#dogz-with-pigz-parts-of-both)).
 
 ## The Hart's world update
 

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {BROWSER_PET_NAME_FALLBACKS,BROWSER_PET_NAME_FILES,createBrowserPetNames,validateBrowserPetNames} from '../../web/petz/browser-pet-names.js';
+import {BROWSER_PET_NAME_FALLBACKS,BROWSER_PET_NAME_FILES,createBrowserPetNames,validateBrowserPetNames,BROWSER_KID_NAMES_FILE,createBrowserKidNames,validateBrowserKidNames} from '../../web/petz/browser-pet-names.js';
+import {TEST_PETS,ADOPTION_NAMES,LEGACY_NAMES} from './test-pets.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {createNativeAdoptionDialogs,nativeAdoptionNameAllows} from '../../web/petz/native-adoption-dialogs.js';
 import {NATIVE_ADOPTED_PET_NAME_MAX} from '../../web/petz/native-pet-save-path.js';
@@ -12,6 +13,8 @@ import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-m
 const pool=breed=>readFile(new URL('../../web/content/pet-names/en/'+BROWSER_PET_NAME_FILES[breed]+'.json',import.meta.url),'utf8').then(JSON.parse);
 const served=paths=>async path=>{paths.push(path);return {ok:true,json:async()=>JSON.parse(await readFile(new URL('../../web'+path,import.meta.url),'utf8'))};};
 const address=breed=>'/content/pet-names/en/'+BROWSER_PET_NAME_FILES[breed]+'.json';
+// Tools > Breed's list of the kids' names as the game serves it.
+const kidList=()=>readFile(new URL('../../web'+BROWSER_KID_NAMES_FILE,import.meta.url),'utf8').then(JSON.parse);
 // The player's pets as the naming dialog's OK check (40e940) sees them: rows of the roster (66aa00), each made by the
 // port's LoadInfo constructor (4c8f70) with the name given, in a world where a refusal shows no message box. taken()
 // reads the names back from the rows as the dice does, and accepts(name) is the check's verdict on a typed name.
@@ -136,5 +139,64 @@ test('a transient fetch failure can be retried without recreating the dialog',as
  let count=0;const picker=createBrowserPetNames({random:()=>0.999,fetchImpl:async()=>++count===1?{ok:false,status:503}:{ok:true,json:async()=>({breed:'Bunny',names:['Clover','Cotton']})}});
  await assert.rejects(picker.suggest({breed:'Bunny'}),/503/);
  assert.equal(await picker.suggest({breed:'Bunny'}),'Cotton');assert.equal(count,2);
+});
+
+// Tools > Breed names each kid from one list for pets of every kind (browser-breed-tool.js); the names below are the
+// list's own, never typed.
+test('the Breed tool\'s list holds 5000 names, each one word of 2 to 12 letters with a capital first, none twice in any letter case, in alphabetical order',async()=>{
+ const names=await kidList();
+ assert.equal(names.length,5000);assert.equal(validateBrowserKidNames(names).length,5000);
+ for(const name of names)assert.match(name,/^[A-Z][A-Za-z]{1,11}$/,name);
+ assert.equal(new Set(names.map(name=>name.toLowerCase())).size,names.length);
+ assert.deepEqual([...names].sort((a,b)=>a.toLowerCase()<b.toLowerCase()?-1:1),names);
+});
+test('every name of the Breed tool\'s list passes the naming dialog: its edit filter (40ea10), the save path length and its OK check (40e940)',async()=>{
+ const dialog=createNativeAdoptionDialogs({global66aa04:0}); //no pet adopted yet, so the OK check finds no name taken
+ for(const name of await kidList()){
+  assert.ok([...name].every(c=>nativeAdoptionNameAllows(c.charCodeAt(0))),name);
+  assert.ok(name.length<=NATIVE_ADOPTED_PET_NAME_MAX,name);
+  assert.deepEqual(dialog.valid(-1,Uint8Array.from(name+'\0',c=>c.charCodeAt(0))).next(),{value:true,done:true},name);
+ }
+});
+test('the Breed tool\'s list has none of the test pets\' names, so a kid made by a test never takes one',async()=>{
+ const roles=new Set([...Object.values(TEST_PETS).map(pet=>pet.name),...Object.values(ADOPTION_NAMES),...Object.values(LEGACY_NAMES)].map(name=>name.toLowerCase()));
+ assert.deepEqual((await kidList()).filter(name=>roles.has(name.toLowerCase())),[]);
+});
+test('a kid\'s name is one that no pet of the player\'s has, as the OK check (40e940) compares, and that no other kid of the press got; with every name taken there is none',async()=>{
+ // The pets have the first four names of the list: as it is, in capitals, in small letters, and with a space after it,
+ // which the check does not cut from a pet's name. Another kid of the press got the fifth. So the fourth and the
+ // sixth are free.
+ const names=(await kidList()).slice(0,6),pets=roster([names[0],names[1].toUpperCase(),names[2].toLowerCase(),names[3]+' ']),others=[names[4]],free=[names[3],names[5]];
+ assert.deepEqual(names.map(name=>pets.accepts(name)),[false,false,false,true,true,true]);
+ let sample=0;const kids=createBrowserKidNames({random:()=>sample,fetchImpl:()=>{throw Error('must not fetch');}}),drawn=new Set();
+ for(const at of [0,0.3,0.6,0.9]){sample=at;const name=kids.draw(names,[...pets.taken(),...others]);assert.ok(free.includes(name),name);drawn.add(name);}
+ assert.deepEqual([...drawn].sort(),[...free].sort(),'either free name');
+ assert.equal(kids.draw(names,[...pets.taken(),...others,...free]),null,'every name taken: the tool keeps the factory\'s name');
+});
+test('every free name of the list can be drawn, each by one draw of the window\'s randomness',async()=>{
+ const names=(await kidList()).slice(0,200),taken=names.filter((_,i)=>i%2===0),free=new Set(names.filter((_,i)=>i%2===1));
+ let sample=0,draws=0;const kids=createBrowserKidNames({random:()=>{draws++;return sample;},fetchImpl:()=>{throw Error('must not fetch');}}),drawn=new Set();
+ for(let k=0;k<free.size;k++){sample=(k+0.5)/free.size;const name=kids.draw(names,taken);assert.ok(free.has(name),name);drawn.add(name);}
+ assert.deepEqual([drawn.size,draws],[free.size,free.size]);
+ // A sample outside zero to one is refused, as the dice refuses it.
+ for(const bad of [-0.1,1,NaN]){sample=bad;assert.throws(()=>kids.draw(names,taken),RangeError,String(bad));}
+});
+test('the Breed tool\'s list is fetched once a session, when first needed; a list that cannot be loaded or is not valid gives none and is asked for again',async()=>{
+ const paths=[],kids=createBrowserKidNames({fetchImpl:served(paths)}),names=await kidList();
+ assert.deepEqual(paths,[],'nothing is fetched before the list is needed');
+ const [first,second]=await Promise.all([kids.load(),kids.load()]);
+ assert.equal(first,second);assert.deepEqual(first,names);assert.ok(Object.isFrozen(first));
+ assert.equal(await kids.load(),first);assert.deepEqual(paths,[BROWSER_KID_NAMES_FILE]);
+ for(const answer of [{ok:false,status:503},{ok:true,json:async()=>{throw SyntaxError('Unexpected end of JSON input');}},{ok:true,json:async()=>({names})},{ok:true,json:async()=>[...names.slice(0,2),names[0].toUpperCase()]},{ok:true,json:async()=>[]}]){
+  let count=0;const failing=createBrowserKidNames({fetchImpl:async()=>{count++;return answer;}});
+  assert.equal(await failing.load(),null);assert.equal(await failing.load(),null);assert.equal(count,2,'asked for again');
+ }
+});
+test('a kids\' list of anything but one-word names of letters, at most 64, once in any letter case, is refused',async()=>{
+ const [one,two]=await kidList();
+ for(const bad of [one+' '+two,one+'&'+two,one+'/'+two,one+'2',one+'\xe9','',one.repeat(1+Math.ceil(64/one.length)),7,null])assert.throws(()=>validateBrowserKidNames([one,bad]),TypeError,String(bad));
+ assert.throws(()=>validateBrowserKidNames([one,two,one.toUpperCase()]),TypeError,'twice in another letter case');
+ for(const bad of [[],{names:[one,two]},one,null])assert.throws(()=>validateBrowserKidNames(bad),TypeError);
+ assert.deepEqual(validateBrowserKidNames([one,two]),[one,two]);
 });
 

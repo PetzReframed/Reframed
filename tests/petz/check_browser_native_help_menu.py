@@ -40,8 +40,9 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
   newest entry from web/content/changelog/ in its text area (port addition),
   and its own three text Statics blank, never the original text;
   tests/petz/check_browser_intro_pages.py covers the page files.
-- Every dialog (129, 190, 2000, 2006, 2007) must have its template's classic
-  layout (tests/petz/native_dialog_geometry.py).
+- Every dialog it opens (129, 190, 2000, 2006; Startup Screens leaves out the
+  gift page 2007) must have its template's classic layout
+  (tests/petz/native_dialog_geometry.py).
 PETZ_GAME_DIR names the original installation whose string table gives the
 expected texts. The page runs in its default worker runtime; --runtime main
 pins the main-thread runtime instead."""

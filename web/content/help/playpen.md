@@ -9,10 +9,20 @@ The Playpen is a quiet room from Petz 4. It has no furniture and no visitors: on
 
 Your Petz come along, as they do to the other rooms. Toys you leave in the Playpen are still there when you come back. If you choose Exit on the File menu while you are in the Playpen, the game starts there the next time.
 
+## A Playpen as big as your window
+
+The Playpen fills the whole window, from the menu bar down to the bottom edge. Make the window bigger and the Playpen grows with it, so your Petz have more room to play. Make it smaller and the Playpen shrinks: every toy and every one of your Petz is moved back to where you can see it. In the Playpen your Petz never walk out of sight: they stop at the edge.
+
+The Playpen is never smaller than it was in Petz 4. In a very small window you see all of it, just a little smaller.
+
+When you go to another room, that room has its usual size again.
+
 ## Choosing the wallpaper
 
 1. Click on the Options menu and choose General Options...
 2. Under Playpen Wallpaper, click on the arrows of the scroll bar, or drag the button between them, to look through the 61 wallpapers. The picture shows the wallpaper, and its name is under the scroll bar.
+
+Until you choose one, the Playpen has the Plain wallpaper, a plain grey floor.
 
 On a phone the window shows the wallpaper's name but not its picture.
 

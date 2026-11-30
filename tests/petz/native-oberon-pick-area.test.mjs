@@ -43,7 +43,7 @@ test('4cec20 refreshes rows, converts the corner to screen and queues command 9 
  assert.equal(states(f)['Adoption Center'],3);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('409900 copies the row string, prefers a Trn Area and queues the scene',original,async()=>{
- const f=await fixture();const id=f.ui.menuItems(f.menu.field5c).find(r=>r.text==='Family Room').id;assert.equal(id,0x2b5d); // home rows take 0x2b5c+insertion position (1)
+ const f=await fixture();const id=f.ui.menuItems(f.menu.field5c).find(r=>r.text==='Family Room').id;assert.equal(id,0x2b5e); // home rows take 0x2b5c+insertion position (2, after the first separator)
  const looked=[];f.world.findNativeArea4ced30=(_m,p)=>{looked.push(text(p));return null;};
  f.api.select(f.menu,id);assert.deepEqual(looked,['Family RoomTrn']);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,'Family Room']);
  f.world.findNativeArea4ced30=()=>({area:true});f.api.select(f.menu,id);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,'Family RoomTrn']);
@@ -52,7 +52,7 @@ test('409900 copies the row string, prefers a Trn Area and queues the scene',ori
 });
 test('4046b0 Go To arms: fixed scenes, the row range, Exit and unknown commands',original,async()=>{
  const f=await fixture(),app=f.world.allocateNativePetConstruction(0x40),d=createNativeApplicationMenuCommand(f.world).dispatch;f.world.findNativeArea4ced30=()=>null;
- for(const [id,name] of [[11000,'Adoption Center'],[0x2afb,'Editor'],[0x2b04,'Family Room'],[0x2b5d,'Family Room']]){assert.equal(d(app,'main',id,0),1);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,name]);}
+ for(const [id,name] of [[11000,'Adoption Center'],[0x2afb,'Editor'],[0x2b04,'Family Room'],[0x2b5e,'Family Room']]){assert.equal(d(app,'main',id,0),1);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,name]);}
  for(const id of [0x2b0d,0x4e23]){assert.equal(d(app,'main',id,0),1);assert.deepEqual(f.log.at(-1),['post','main',0x10,0,0]);}
  assert.equal(d(app,'main',0x2afc,0),0);assert.equal(d(app,'main',0x4e24,0),0);
  assert.equal(f.heap.stackDiagnostics().frames,0);

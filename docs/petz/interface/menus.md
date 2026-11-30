@@ -220,13 +220,14 @@ The production page (the native Application) shows the original menu bar
 the original Go To menu as a popup inside the game container, with the
 original rows and enabled states; the current scene's row is disabled. One
 deliberate change of order: the Fantasy Castle and the
-Haunted Mansion are shown in the second group with the travel scenes
+Haunted Mansion are shown in the group with the travel scenes
 (Arabia, Asian Temple, Circus, Fantasy Castle, Haunted Mansion, Snow Scene,
-South Seas, Wild West) instead of the first group with the home scenes
-(Adoption Center, Back Yard, Beach, Family Room, Kitchen, Salon). The
-original menu has two separator lines in a row between the travel group and
-Editor; the page draws them as one line, while the native menu still builds
-both and every row keeps its command ID (port presentation change). See [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1).
+South Seas, Wild West) instead of the group with the home scenes
+(Back Yard, Beach, Family Room, Kitchen, Salon), which follows the Adoption
+Center after a separator line. Where a group has no rows, as the travel
+group of a deployment without travel scenes, the original menu has two
+separator lines in a row. The page draws them as one line, while the native
+menu still builds both and every row keeps its command ID (port presentation change). See [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1).
 Escape or a click outside closes it. The game world holds still while it is
 open, as in the original. Choosing Family Room, Back Yard, Fantasy Castle,
 Kitchen, Arabia, Asian Temple or Adoption Center travels there; the Family
@@ -333,8 +334,9 @@ The "More ... Scenes" commands open the original scene-list dialog with area
 icons, keyboard selection, Cancel, OK and double-click navigation. Home and
 Travel pass both browser runtimes under an OS work-area fixture that makes the
 original menu overflow; the installed catalog fits the default page's menu.
-Custom Scenes has source and component coverage. Ordinary popup rows show
-labels without the original area icons. www.petz.com and Petz Publisher run
+Custom Scenes has source and component coverage. The popup's rows show their
+area icons and labels as `407540` draws them
+([How the popup menus look](#how-the-popup-menus-look)). www.petz.com and Petz Publisher run
 the original commands, which end in the original error box in a browser. See
 [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1) and
 [picker validation](../testing/rooms-general.md#more-scenes-picker).
@@ -1325,6 +1327,7 @@ unchanged, and a press in the game still goes to the game. See
 ## Bugs
 
 - [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) (original game): The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths.
+- [Go To put the home scenes above their separator](bugs/port/go-to-put-the-home-scenes-above-their-separator.md) (port): The scene rows were inserted at fixed places instead of after the first separator.
 - [Every toy word made a pet fetch a shell (Petz 4 voice commands)](bugs/original/every-toy-word-fetches-a-shell.md) (original game): Petz 4 answers every toy word with a search for a shell.
 - [One loud sound made Petz 4 pets react to "a sound" forever](bugs/original/one-loud-sound-is-heard-forever.md) (original game): After one unrecognized sound, Petz 4 pets react to "a sound" on every update.
 - [A right-click menu leaves the right button "down"](bugs/original/right-click-menu-leaves-the-button-down.md) (original game): The right button stays recorded as held after a right-click menu.

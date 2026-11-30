@@ -14,7 +14,9 @@ import {randomSample} from './goal-selection.js';
 // pregnantCourtship, enemiesBecomeFriends, friendsFallOut) when that pet's kind has it.
 // A dog and a pig, or a cat and a bunny, court and reach the Mate scene in the original, so their pair starts at the
 // scene; the four other pairs court only through their courtship rule. Every pair's litter rule gives a litter of the
-// carrier's kind (native-pet-mating.js).
+// carrier's kind (native-pet-mating.js). Mixed looks is one setting for every pair, shown on all four tabs: it needs
+// any pair's litter rule (its needs are a list, any of which will do) and mixes the looks of a litter of two kinds
+// (native-affinity-looks.js).
 const D='dogz',C='catz',P='pigz',B='bunnyz';
 export const NATIVE_AFFINITY_RULES=Object.freeze([
  ['femaleCourtship','sameSex'],['maleCourtship','sameSex'],
@@ -26,9 +28,10 @@ export const NATIVE_AFFINITY_RULES=Object.freeze([
  ['catzPigzCourtship','acrossKinds',null,[C,P]],['catzPigzMateScene','acrossKinds','catzPigzCourtship',[C,P]],['catzPigzLitter','acrossKinds','catzPigzMateScene',[C,P]],
  ['catzBunnyzMateScene','acrossKinds',null,[C,B]],['catzBunnyzLitter','acrossKinds','catzBunnyzMateScene',[C,B]],
  ['pigzBunnyzCourtship','acrossKinds',null,[P,B]],['pigzBunnyzMateScene','acrossKinds','pigzBunnyzCourtship',[P,B]],['pigzBunnyzLitter','acrossKinds','pigzBunnyzMateScene',[P,B]],
+ ['mixedLooks','acrossKinds',['dogzCatzLitter','dogzPigzLitter','dogzBunnyzLitter','catzPigzLitter','catzBunnyzLitter','pigzBunnyzLitter'],[D,C,P,B]],
  ['raisingYoung','ageFamily'],['pregnantCourtship','ageFamily'],
  ['enemiesBecomeFriends','overTime'],['friendsFallOut','overTime'],['courtshipLasts','overTime'],
-].map(([name,group,needs=null,kinds=null])=>Object.freeze({name,group,needs,kinds:kinds&&Object.freeze(kinds),port:true}))); //port: only this port has the rule (Behavior Options marks it "(Reframed)")
+].map(([name,group,needs=null,kinds=null])=>Object.freeze({name,group,needs:Array.isArray(needs)?Object.freeze(needs):needs,kinds:kinds&&Object.freeze(kinds),port:true}))); //port: only this port has the rule (Behavior Options marks it "(Reframed)")
 const RULES=new Map(NATIVE_AFFINITY_RULES.map(rule=>[rule.name,rule]));
 // A tab's lines, in the catalog's order: every rule of one kind, and the rules between this kind and another.
 export const nativeAffinityRulesOf=species=>NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds===null||rule.kinds.includes(species));
@@ -39,10 +42,10 @@ export function normalizeNativeAffinity(value){
  return{...Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,ticked(value?.[species],false)])),pairs:ticked(value?.pairs,true)};
 }
 // world.nativeAffinityRules for a choice: null when no rule is in effect, else each kind's rules in effect and the
-// rules between kinds in effect.
+// rules between kinds in effect. A rule whose needs are a list is in effect with any one of them.
 export function nativeAffinityRules(value){
  const choice=normalizeNativeAffinity(value),kinds={};let any=false;
- const effective=(names)=>{const own=new Set(names),on=name=>own.has(name)&&(RULES.get(name).needs===null||on(RULES.get(name).needs));return new Set(names.filter(on));};
+ const effective=(names)=>{const own=new Set(names),on=name=>{const needs=RULES.get(name).needs;return own.has(name)&&(needs===null||(Array.isArray(needs)?needs.some(on):on(needs)));};return new Set(names.filter(on));};
  for(const species of NATIVE_BEHAVIOR_SPECIES){kinds[species]=effective(choice[species]);if(kinds[species].size)any=true;}
  const pairs=effective(choice.pairs);if(pairs.size)any=true;
  return any?Object.freeze({kinds:Object.freeze(kinds),pairs}):null;
@@ -101,6 +104,24 @@ export const nativeAffinityCrossLitter=(rules,a,b)=>LITTERS.some(name=>pairOn(ru
 // neither reader changes a gene's meaning by the pet's kind. So the litter has its own kind's start for these genes,
 // and every other value is one of a start both kinds share (0 to 100, or -1 for none): no value is clamped.
 export const NATIVE_AFFINITY_CARRIER_GENES=Object.freeze([Object.freeze([0,Object.freeze([7,19,20,24,27,31,32,36,38])]),Object.freeze([1,Object.freeze([9,16])])]);
+// Rule mixedLooks, in effect while any pair's litter rule is (its needs): a litter of two kinds under its pair's litter
+// rule takes after both parents in its looks, and a look kept in a genome shows in the young of any litter.
+export const nativeAffinityMixedLooksOn=rules=>rules!==null&&rules.pairs.has('mixedLooks');
+// With it, of the carrier's chromosome 2 only the genes that choose a breed are taken as above, those 476b30 gives a
+// breed range (native-lnz-appearance-selection.js getRange): 1, 3 to 11, 21 and 22. So BodyDef 4c8260 still gathers the
+// carrier's family breeds only, and the other parent keeps his values on his side: gene 2 (size), 12 (eye colour), 13
+// (eyelid colour), 14 to 18 (coat hues), 19 and 20 (spots), 23 (leg length) and 24 (body length), each within the
+// range its reader keeps it in, and gene 0, which nothing reads (native-affinity-looks.js keeps a look there).
+export const NATIVE_AFFINITY_MIXED_LOOKS_GENES=Object.freeze([...NATIVE_AFFINITY_CARRIER_GENES,Object.freeze([2,Object.freeze([1,3,4,5,6,7,8,9,10,11,21,22])])]);
+// Mixed looks with the litter rule of a dog and a pig in effect: part mixing for that pair. A dog and the Pig share the
+// dog's skeleton, ball numbers, animations and body categories, so MixTraits 4899c0 can take each part from either
+// parent's breeds. The carrier gives the other parent's gamete only the genes 4bed10 starts by kind (chromosomes 0 and
+// 1, as above), and his chromosome 2 stays his, breeds and values, so BodyDef 4c8260 gathers both kinds' breeds. The
+// young's own breed is still of its carrier's kind (native-lnz-appearance-descriptor.js), and a genome with both kinds'
+// breeds gives a litter of one kind's breeds otherwise (native-pet-mating.js keepCarrierKind).
+export const nativeAffinityPartMixingOn=rules=>nativeAffinityMixedLooksOn(rules)&&rules.pairs.has('dogzPigzLitter');
+export const nativeAffinityPartMixing=(rules,a,b)=>nativeAffinityPartMixingOn(rules)&&nativeAffinityPairRule(rules,'dogzPigzLitter',nativeBehaviorSpecies(a),nativeBehaviorSpecies(b));
+export const NATIVE_AFFINITY_PART_MIXING_GENES=Object.freeze([...NATIVE_AFFINITY_CARRIER_GENES,Object.freeze([2,Object.freeze([])])]);
 // PetSprite::Mate 57f1b0: two females, or two males, whose kinds have the litter rule may conceive.
 export function nativeAffinitySameSexLitter(rules,a,b){const sex=female(a);return sex===female(b)&&both(rules,sex?'femaleLitter':'maleLitter',a,b);}
 // A rule and the rules it needs, in their order (courtship, mating, litter).

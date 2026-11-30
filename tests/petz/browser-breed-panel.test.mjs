@@ -5,6 +5,7 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {createBrowserApplicationMenuPlatform,BROWSER_BREED_COMMAND,browserBreedKeys,browserBreedState} from '../../web/shared/browser-application-menu-platform.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {BROWSER_KID_NAMES_FILE} from '../../web/petz/browser-pet-names.js';
 import {TEST_PETS} from './test-pets.js';
 // Tools > Breed: the window's controls, enabling, requests and sentences (browser-breed-panel.js), the Tools menu
 // and its deployment keys (browser-application-menu-platform.js), and the wiring between them. The DOM double is
@@ -80,7 +81,19 @@ test('two kinds: the mother line says the kids are of her kind; the second list 
  f.choose('Second parent','sow');assert.equal(f.part('mother').textContent,`Mother: ${SOW_NAME}. The kids will be piglets, the mother’s kind, with the looks of the mother’s family and some of the father’s personality.`);assert.equal(f.button('Breed').disabled,false);
  f.choose('First parent','cat');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','tom','dog','sow','bunny']);f.choose('Second parent','bunny');
  assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. The kids will be kittens, the mother’s kind, with the looks of the mother’s family and some of the father’s personality.`);
- await f.press();assert.deepEqual(f.calls,[{firstId:'cat',secondId:'bunny',count:1,age:null,sex:null,tree:null,destination:'case'}]);f.api.dispose();
+ await f.press();assert.deepEqual(f.calls,[{firstId:'cat',secondId:'bunny',count:1,age:null,sex:null,tree:null,destination:'case'}]);
+ // Mixed looks in effect (the snapshot's mixedLooks): kids of two kinds have looks from both parents; a pair of one
+ // kind is named as before.
+ f.set({mixedLooks:true});f.button('Refresh').fire('click');await settle();
+ assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. The kids will be kittens, the mother’s kind, with looks from both parents (Mixed looks) and some of the father’s personality.`);
+ f.choose('Second parent','tom');assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}.`);
+ // With the Dogz with Pigz litter rule too (the snapshot's partMixing), a dog's and a pig's kids have parts and looks
+ // from both parents; a cat's and a bunny's still looks only.
+ f.set({partMixing:true});f.button('Refresh').fire('click');await settle();
+ f.choose('First parent','dog');f.choose('Second parent','sow');
+ assert.equal(f.part('mother').textContent,`Mother: ${SOW_NAME}. The kids will be piglets, the mother’s kind, with parts and looks from both parents (Mixed looks) and some of the father’s personality.`);
+ f.choose('First parent','cat');f.choose('Second parent','bunny');
+ assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. The kids will be kittens, the mother’s kind, with looks from both parents (Mixed looks) and some of the father’s personality.`);f.api.dispose();
 });
 test('a pet that is put away is offered like one that is out, marked in the list, and can be either parent',async()=>{
  const f=fixture([pet('a',MALE,false),pet('case:3001',FEMALE,true,{away:true}),pet('case:3002',YOUNG_MALE,false,{away:true,age:12})]);await f.api.open('breed');
@@ -219,9 +232,11 @@ test('PETZ_UI_HIDDEN and PETZ_UI_DISABLED restrict Tools > Breed by its own keys
 test('the window is wired: the page\'s gate and panel service, the worker commands, the route entries; the pair cheats are out of the Cheat Options window and Oddballz has no Tools menu',()=>{
  const page=source('petz/native-application-page.js'),app=source('petz/browser-native-application.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8'),cheat=source('petz/browser-cheat-panel.js');
  assert.match(page,/kind==='breed'\?!browserBreedState\(availability,uiConfiguration\)\.allowed:/);assert.match(page,/breed:\{snapshot:\(\)=>application\.breedOptions\.snapshot\(\),apply:value=>application\.breedOptions\.apply\(value\)\}/);
- assert.match(app,/breed:\(\)=>onOptionsRequest\('breed'\)/);assert.match(app,/allowed:\(\)=>browserBreedState\(cheatPolicy,uiConfiguration\)\.allowed/);assert.match(app,/tool:createBrowserBreedTool\(world,\{live:cheatPets\.live,drive:cheatDrive\}\)/);assert.match(app,/cheatOptions,breedOptions,/);
+ assert.match(app,/breed:\(\)=>onOptionsRequest\('breed'\)/);assert.match(app,/allowed:\(\)=>browserBreedState\(cheatPolicy,uiConfiguration\)\.allowed/);assert.match(app,/tool:createBrowserBreedTool\(world,\{live:cheatPets\.live,drive:cheatDrive,kidNames:createBrowserKidNames\(\)\}\)/);assert.match(app,/cheatOptions,breedOptions,/);
  assert.match(worker,/breedSnapshot:\(\)=>application\.breedOptions\.snapshot\(\)/);assert.match(worker,/breedApply:value=>application\.breedOptions\.apply\(value\)/);assert.match(host,/breedOptions:\{snapshot:\(\)=>command\('breedSnapshot'\),apply:value=>command\('breedApply',value\)\}/);
  for(const name of ['browser-breed-options.js','browser-breed-tool.js','browser-breed-panel.js'])assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
+ // The kids' names, which the tool's service in the worker fetches (browser-pet-names.js), are served beside the dice's lists.
+ assert.ok(server.includes(`"${BROWSER_KID_NAMES_FILE}": ("${BROWSER_KID_NAMES_FILE.slice(1)}", "application/json; charset=utf-8")`),BROWSER_KID_NAMES_FILE);
  assert.doesNotMatch(cheat,/'love'|'make-pregnant'|cheats\.pair|litterSize/);assert.match(cheat,/'finish-pregnancy'/);assert.match(cheat,/'stop-pregnancy'/);assert.match(cheat,/'speed-up-pregnancy'/);
  // The page side loads the light modules only: the tool and its native modules stay in the game's worker.
  assert.doesNotMatch(source('petz/browser-breed-panel.js'),/browser-breed-tool\.js'|native-/);assert.doesNotMatch(source('petz/browser-breed-options.js'),/^import /m);

@@ -36,12 +36,12 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 // Beach.env's three AlpoSprite classes, in the shared scene prop registry.
 //
-// 'bhcloud': the drifting clouds (the module's RTTI calls the class Sprite_Plns; 0x3c74 bytes,
+// 'bhcloud': the drifting clouds (the module's RTTI calls the class Sprite_Clds; 0x3c74 bytes,
 // head +3c68, constructor 10001b50): root 668c (+0 deleting destructor 10001c50, +188
 // 10001c30 = 0xd1, +2d8 Init 10001c90 (LoadInfo "Clouds", BeachClouds.spr, AddAlpo), +2dc
 // Start 10001e80(rightward), +2e0 10001c40 (true)), Host 6658 (+8 10001d90). +3c60 is the
 // cloud type (Cloud1A or Cloud2A).
-// 'bhplane': the plane (RTTI Sprite_Clds; 0x3c6c bytes, head +3c60, built inline by
+// 'bhplane': the plane (RTTI Sprite_Plns; 0x3c6c bytes, head +3c60, built inline by
 // InitTempAlpo): root 6a18 (+0 10002220, +188 10002200, +2d8 Init 10002260 (LoadInfo
 // "Planes", BeachPlanes.spr, AddAlpo), +2dc Start 100023e0(fast, rightward), +2e0 10002210),
 // Host 69e4 (+8 10002340).

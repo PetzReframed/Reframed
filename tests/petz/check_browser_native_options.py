@@ -149,8 +149,9 @@ def run(browser, origin, runtime):
         assert out['buttons'] == {'0x1': False, '0x2': True, '0x9': True}, out
         page.wait_for_function("s=>Boolean(document.activeElement?.closest?.(s))&&document.activeElement.dataset.nativeControlId==='2'", arg=DIALOG, timeout=15000)
         out['open'] = native(page, OPTIONS)
-        # Petz 4's rows: the 60 shipped wallpapers other than Logo.bmp, then "Logo", the stored one.
-        assert out['open']['rows'] == 61 and out['open']['row'] == 60 and out['open']['modal'] == 1, out
+        # Petz 4's rows: the 60 shipped wallpapers other than Logo.bmp, then "Logo". With nothing stored the chosen one is
+        # "Plain", row 41 (port deviation: the original starts with "Logo").
+        assert out['open']['rows'] == 61 and out['open']['row'] == 41 and out['open']['modal'] == 1, out
         held = tick(); page.wait_for_timeout(1500); out['ticksWhileOpen'] = tick() - held
         # DialogBox's modal loop still dispatches WM_TIMER: after the +34 countdown tick the world keeps
         # updating behind General Options (40a890 runs from the menu, outside 402f30).

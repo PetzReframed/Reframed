@@ -1058,8 +1058,9 @@ separator the same either way.
 ### Go To lists the Fantasy Castle and the Haunted Mansion as home scenes
 
 *Verified.* Their area files carry LoadInfo flags `0x1` without the travel
-bit `0x40`, so `BuildGotoMenu` (`408db0`) puts them in the first group with
-the Family Room, not with the other mini-game scenes. The browser port shows
+bit `0x40`, so `BuildGotoMenu` (`408db0`) puts them in the home group with
+the Family Room, after the Adoption Center's separator, not with the other
+mini-game scenes. The browser port shows
 them in the travel group instead (a presentation-only port change; command
 IDs and scene data are unchanged). See
 [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1).

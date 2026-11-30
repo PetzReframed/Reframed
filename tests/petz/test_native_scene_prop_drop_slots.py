@@ -2,8 +2,8 @@ import os, struct, unittest
 from pathlib import Path
 import pefile
 
-# The South Seas ship (Sprite_Ship root 4640) and the Beach clouds (Sprite_Plns 668c), plane
-# (Sprite_Clds 6a18) and wave (Sprite_Wave 6ee8) keep AlpoSprite's drop slots: their +1a4 and +1bc
+# The South Seas ship (Sprite_Ship root 4640) and the Beach clouds (Sprite_Clds 668c), plane
+# (Sprite_Plns 6a18) and wave (Sprite_Wave 6ee8) keep AlpoSprite's drop slots: their +1a4 and +1bc
 # are import thunks to GetDropTest (4a7890) and GetIsInside (4a7bb0), which a dropped toy asks of
 # every scene sprite (native-alpo-drop-targets.js).
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'requires original game')

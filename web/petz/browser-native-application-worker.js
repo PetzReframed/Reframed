@@ -134,6 +134,8 @@ const commands={
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),
  setTouchArrow:(code,held)=>application.setTouchArrow(code,held),
+ // The page's space for the Playpen may have changed (browser-native-stage.js): applied at the next update.
+ stageChanged:()=>application.stageChanged(),
  jukeboxSnapshot:id=>application.jukebox.snapshot(id),
  jukeboxCommand:(id,action,index)=>application.jukebox.command(id,action,index),
  soundSnapshot:()=>application.soundOptions.snapshot(),

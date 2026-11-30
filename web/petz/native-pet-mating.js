@@ -1,5 +1,6 @@
-import {nativeSamePigBunnyBreed,nativePigBunnyBreed} from './native-pigs-bunnies.js';
-import {nativeAffinitySameSexLitter,nativeAffinityCrossLitter,NATIVE_AFFINITY_CARRIER_GENES} from './native-affinity-rules.js';
+import {nativeSamePigBunnyBreed,nativePigBunnyBreed,NATIVE_PIG_BREED_ID} from './native-pigs-bunnies.js';
+import {nativeAffinitySameSexLitter,nativeAffinityCrossLitter,nativeAffinityMixedLooksOn,nativeAffinityPartMixing,NATIVE_AFFINITY_CARRIER_GENES,NATIVE_AFFINITY_MIXED_LOOKS_GENES,NATIVE_AFFINITY_PART_MIXING_GENES} from './native-affinity-rules.js';
+import {createNativeAffinityLooks} from './native-affinity-looks.js';
 import {nativeBehaviorSpecies} from './native-behavior-options.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -59,17 +60,36 @@ export function createNativePetMating(world){
   // Port addition (Affinity Goals' litter rules of two kinds, native-affinity-rules.js): a litter of two kinds takes
   // the carrier's kind. A second gamete of the carrier gives gamete (the other parent's) its chromosome 2, the
   // LnZ genes, so only the carrier's family breeds are gathered, and the genes 4bed10 starts by kind
-  // (NATIVE_AFFINITY_CARRIER_GENES); the other parent gives the rest of chromosomes 0 and 1. The rows taken out are
-  // destroyed with that gamete.
-  function carrierLine(gamete){
+  // (NATIVE_AFFINITY_CARRIER_GENES); the other parent gives the rest of chromosomes 0 and 1. With mixed looks it gives
+  // of chromosome 2 only the genes that choose a breed (NATIVE_AFFINITY_MIXED_LOOKS_GENES), and the other parent keeps
+  // his values; with part mixing (a dog and a pig) none of it (NATIVE_AFFINITY_PART_MIXING_GENES). The rows taken out
+  // are destroyed with that gamete.
+  function carrierLine(gamete,mixed,parts){
    const record=alloc(12);if(nil(record))fail('storage for the carrier\'s gamete');const views=createNativeHeapRecordViews(h,record);views.pointers.add(0);const carrier=views.record(0,12);
    carrier.field0=null;carrier.field4=0;carrier.field8=0;carrier.field0=alloc(0);
-   try{invoke('createNativeMatingGamete',reproduction.createGamete,info(mother).field5bb88,carrier);reproduction.takeCarrierLine(gamete,carrier,NATIVE_AFFINITY_CARRIER_GENES);}
+   try{invoke('createNativeMatingGamete',reproduction.createGamete,info(mother).field5bb88,carrier);reproduction.takeCarrierLine(gamete,carrier,parts?NATIVE_AFFINITY_PART_MIXING_GENES:mixed?NATIVE_AFFINITY_MIXED_LOOKS_GENES:NATIVE_AFFINITY_CARRIER_GENES);}
    finally{destroyRows(carrier.field0,carrier.field4);if(!nil(carrier.field0))free(carrier.field0);free(record);}
+  }
+  // Port addition (Affinity Goals' part mixing, native-affinity-rules.js): only a litter of a dog and a pig with part
+  // mixing gathers both kinds' breeds, and only its young have both in their genome. For a carrier of the dog kind (a
+  // dog or the Pig) every litter keeps to the carrier's kind: the genes of its own gamete that choose a breed of the
+  // other kind take its own breed (+3692) and seed (its adult LnZ's, as 4bed10 builds those genes), and the other
+  // parent's take the carrier gamete's allele of that gene, unless the litter mixes parts. A gamete without the other
+  // kind's breed, as every gamete is but for such young's, is left as it is; nothing is drawn. A pig's genome holds the
+  // Pig's breed (an adopted pig's at every such gene, a pig of such a litter on its mother's side); for any other
+  // genome of a pig nothing is known to be of the other kind, and it is left as it is.
+  const breedGenes=NATIVE_AFFINITY_MIXED_LOOKS_GENES.find(([kind])=>kind===2)[1];
+  function keepCarrierKind(maternal,paternal,parts){
+   const kind=nativeBehaviorSpecies(mother);if(kind!=='dogz'&&kind!=='pigz')return;
+   const pig=kind==='pigz';if(pig&&!reproduction.holdsBreed(info(mother).field5bb88,breedGenes,NATIVE_PIG_BREED_ID))return;
+   const foreign=id=>pig?id!==NATIVE_PIG_BREED_ID:id===NATIVE_PIG_BREED_ID;
+   const own=()=>{const a=info(mother).field1414,aggregate=nil(a)||a===undefined?null:a instanceof Uint8Array?lnz.view(a):a;return{breed:(mother.execution.field3692<<16)>>16,seed:aggregate?.field1e274?.field8b0?.field104??0};};
+   reproduction.keepBreedKind(maternal,breedGenes,foreign,{own});
+   if(!parts)reproduction.keepBreedKind(paternal,breedGenes,foreign,{from:maternal});
   }
   try{
    //Port addition (Affinity Goals, native-affinity-rules.js): two pets of two kinds under their pair's litter rule, only while each pig or bunny of the two has its animal on, as for a litter of two pigs or two bunnies (off, that animal keeps the original path, and ensureLnzGenes builds nothing for a pig or a bunny that carries). In play and for Tools > Breed's chosen mother alike. Such a pair passes the test of one species value below, and only such a pair.
-   const affinity=world.nativeAffinityRules??null,animalOn=pet=>{const kind=nativeBehaviorSpecies(pet);return kind!=='pigz'&&kind!=='bunnyz'||nativePigBunnyBreed(world,pet)!==null;},crossLitter=affinity!==null&&nativeAffinityCrossLitter(affinity,first,second)&&animalOn(first)&&animalOn(second);
+   const affinity=world.nativeAffinityRules??null,animalOn=pet=>{const kind=nativeBehaviorSpecies(pet);return kind!=='pigz'&&kind!=='bunnyz'||nativePigBunnyBreed(world,pet)!==null;},crossLitter=affinity!==null&&nativeAffinityCrossLitter(affinity,first,second)&&animalOn(first)&&animalOn(second),mixed=crossLitter&&nativeAffinityMixedLooksOn(affinity),parts=mixed&&nativeAffinityPartMixing(affinity,first,second); //mixed: Affinity Goals' rule mixedLooks for that litter; parts: with it, a dog's and a pig's part mixing
    const initialTable=first.execution.field0;raw[59]=0;const species=child(first,initialTable,0x18c,1);second=p(68);if(species!==v(second,0x18c,1)&&!crossLitter)return raw[59];
    //Port switch (native-pigs-bunnies.js): a pig with a pig or a bunny with a bunny; never pig x dog or bunny x cat, but (Affinity Goals) under their pair's litter rule.
    if(!nativeSamePigBunnyBreed(world,first,second)&&!crossLitter){if(!low(v(first,0x18))&&!low(v(first,0x14)))return raw[59];if(!low(v(second,0x18))&&!low(v(second,0x14)))return raw[59];}
@@ -81,11 +101,13 @@ export function createNativePetMating(world){
    if(sameSexLitter){const other=p(64);if(!nil(info(other).field5bb90)||((Number(other.execution.field4900)<<16)>>16)!==-1)return raw[59];} //neither pet of such a pair may be pregnant or keep a dependent child
    //Port switch: a pig or bunny saved without LnZ genes (Petz 4 import, switch-off save) gets them as 4bed10 builds them.
    if(nativeSamePigBunnyBreed(world,first,second))for(const x of[first,second])createNativeGenomeStartup(x,world).ensureLnzGenes(info(x).field5bb88);
-   else if(crossLitter)createNativeGenomeStartup(mother,world).ensureLnzGenes(info(mother).field5bb88); //a litter of two kinds: only the carrier's LnZ genes are used
+   else if(crossLitter)for(const x of mixed?[mother,p(64)]:[mother])createNativeGenomeStartup(x,world).ensureLnzGenes(info(x).field5bb88); //a litter of two kinds: only the carrier's LnZ genes are used, and with mixed looks the other parent's values too
    stage=0;const paternal=at(16,12),maternal=at(28,12);paternal.field0=null;paternal.field4=0;paternal.field8=0;paternal.field0=alloc(0);const father=p(64);stage=1;invoke('createNativeMatingGamete',reproduction.createGamete,info(father).field5bb88,paternal);
    maternal.field0=null;maternal.field4=0;maternal.field8=0;maternal.field0=alloc(0);const maternalInfo=info(mother);stage=2;invoke('createNativeMatingGamete',reproduction.createGamete,maternalInfo.field5bb88,maternal);
-   if(crossLitter)carrierLine(paternal);
+   if(crossLitter)carrierLine(paternal,mixed,parts);
+   keepCarrierKind(maternal,paternal,parts);
    const allocation=alloc(24);put(40,allocation);stage=3;const genome=nil(allocation)?null:invoke('combineNativeMatingGenome',reproduction.combine,allocation,maternal,paternal),paternalCount=paternal.field4,paternalBuffer=paternal.field0;stage=2;destroyRows(paternalBuffer,paternalCount);void paternal.field4;void paternal.field0;const maternalCount=maternal.field4,maternalBuffer=maternal.field0;paternal.field4=0;destroyRows(maternalBuffer,maternalCount);void maternal.field4;void maternal.field0;maternal.field4=0;
+   if(mixed&&!parts&&!nil(genome))createNativeAffinityLooks(world).writeGene(genome,p(64)); //mixed looks: the other parent's look by part, kept in the litter's genome (native-affinity-looks.js); with part mixing his gene 0 stays his, as the rest of his chromosome 2
    const drawnCount=((randomSample(()=>call('nextRandom'))>>2)%4+1)|0,count=litterSize??drawnCount;info(mother).field5bb8c=count;info(mother).field5bb90=genome;const table=mother.execution.field0,sexOwner=info(mother);sexOwner.flag5bb9c=Number(child(mother,table,0x2b8,50))&255;const timestamp=call('nextUnixTime',null);info(mother).field5bb98=timestamp;
    for(let i=0;i<count;i++){const pending=alloc(0x5a764);put(40,pending);stage=4;const value=nil(pending)?null:invoke('constructNativeMatingLnz',lnz.construct,pending),owner=info(mother);stage=2;owner['field'+(0x5bba0+i*4).toString(16)]=value;}
    put(68,alloc(1));h.bytes(p(68),0,1)[0]=0;stage=5;

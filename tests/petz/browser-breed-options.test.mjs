@@ -124,7 +124,7 @@ const courtChain=kinds=>pairChain(kinds,['Courtship','MateScene','Litter']);
 test('the tool lists the pets that are out and refuses, before any native call: no storage, a parent that left, one pet twice, two kinds without their rules, a mother who is pregnant or raising a litter',async()=>{
  const f=fixture(),male=addPet(f,{id:3000,name:MALE,female:false}),young=addPet(f,{id:3001,name:YOUNG,female:false,age:12}),dog=addPet(f,{id:3002,name:DOG,female:true,table:DOG_TABLE}),female=addPet(f,{id:3003,name:FEMALE,female:true}),youngFemale=addPet(f,{id:3004,name:YOUNG_FEMALE,female:true,age:3});
  const {blocked,...rest}=f.tool.snapshot();
- assert.deepEqual(rest,{pets:[[MALE,'cat',false,60],[YOUNG,'cat',false,12],[DOG,'dog',true,60],[FEMALE,'cat',true,60],[YOUNG_FEMALE,'cat',true,3]].map(([name,species,female,age],i)=>({id:f.cheats.snapshot()[i].id,name,species,female,age,pregnant:false,raisingLitter:false,away:false})),room:{most:0,free:0}});
+ assert.deepEqual(rest,{pets:[[MALE,'cat',false,60],[YOUNG,'cat',false,12],[DOG,'dog',true,60],[FEMALE,'cat',true,60],[YOUNG_FEMALE,'cat',true,3]].map(([name,species,female,age],i)=>({id:f.cheats.snapshot()[i].id,name,species,female,age,pregnant:false,raisingLitter:false,away:false})),room:{most:0,free:0},mixedLooks:false,partMixing:false});
  // With every rule off a cat and a dog need their pair's chain, two females of the two kinds the females' chain on both
  // tabs too, and two cats of one sex that sex's chain on the Catz tab.
  const dogCat=courtChain('dogzCatz'),females={...dogCat,sex:['femaleCourtship','femaleMateScene','femaleLitter'],tabs:['dogz','catz']};
@@ -153,6 +153,13 @@ test('young and spayed pets are not refused, and a female and a male of one kind
  // A pregnant pet that is not the mother: of two females (their litter rule in effect) the first chosen is the mother.
  f.world.nativeAffinityRules=nativeAffinityRules({catz:['femaleCourtship','femaleMateScene','femaleLitter']});await reachesMate(f,female,youngFemale);
  assert.equal(f.drives,0);
+});
+test('the kids\' names are loaded once the tool\'s own checks pass, before the game\'s Mate: a refused press loads none',async()=>{
+ const f=fixture(),male=addPet(f,{id:3000,name:MALE,female:false}),female=addPet(f,{id:3003,name:FEMALE,female:true}),dog=addPet(f,{id:3002,name:DOG,female:true,table:DOG_TABLE});
+ let loads=0;const tool=createBrowserBreedTool(f.world,{live:f.cheats.live,drive:()=>1,kidNames:{load:async()=>{loads++;return null;},draw:()=>assert.fail('no kid is made here')}});
+ await assert.rejects(tool.breed({firstId:male.id(),secondId:dog.id(),count:1}),code('needs'));await assert.rejects(tool.breed({firstId:male.id(),secondId:male.id(),count:1}),code('same'));
+ assert.equal(loads,0,'a refused press loads no names');
+ await assert.rejects(tool.breed({firstId:male.id(),secondId:female.id(),count:1}),/Native pet mating requires/);assert.equal(loads,1);
 });
 test('two of one sex are parents only while that sex\'s litter rule is in effect for their kind; the snapshot greys them with the boxes still to tick',async()=>{
  const f=fixture(),male=addPet(f,{id:3000,name:MALE,female:false}),young=addPet(f,{id:3001,name:YOUNG,female:false,age:12}),female=addPet(f,{id:3003,name:FEMALE,female:true}),youngFemale=addPet(f,{id:3004,name:YOUNG_FEMALE,female:true,age:3});
@@ -202,8 +209,11 @@ test('two kinds: every pair is parents only under its pair\'s litter rule with t
  const all={...Object.fromEntries(['dogz','catz','pigz','bunnyz'].map(kind=>[kind,NATIVE_AFFINITY_RULES.filter(rule=>!rule.kinds).map(rule=>rule.name)])),pairs:NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds).map(rule=>rule.name)};
  f.world.nativeAffinityRules=nativeAffinityRules(all);
  for(const [first,second] of pairs)for(const [x,y] of [[first,second],[second,first]])await reachesMate(f,x,y);
+ // Mixed looks among them: the snapshot says so, for the window's mother line, and with the Dogz with Pigz litter rule
+ // part mixing too; a litter rule without it does not.
+ assert.equal(f.tool.snapshot().mixedLooks,true);assert.equal(f.tool.snapshot().partMixing,true);
  // Two females, or two males, of two kinds: both chains, that sex's on each kind's tab and the pair's.
- f.world.nativeAffinityRules=nativeAffinityRules({pairs:['dogzPigzMateScene','dogzPigzLitter']});
+ f.world.nativeAffinityRules=nativeAffinityRules({pairs:['dogzPigzMateScene','dogzPigzLitter']});assert.equal(f.tool.snapshot().mixedLooks,false);assert.equal(f.tool.snapshot().partMixing,false);
  await refused(f,femaleDog,sow,'needs',sexChain('female',['dogz','pigz']));await refused(f,boar,maleDog,'needs',sexChain('male',['dogz','pigz']));
  f.world.nativeAffinityRules=nativeAffinityRules({dogz:['femaleCourtship','femaleMateScene','femaleLitter'],pairs:['dogzPigzMateScene','dogzPigzLitter']});
  await refused(f,femaleDog,sow,'needs',sexChain('female',['pigz']));
