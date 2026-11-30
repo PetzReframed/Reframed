@@ -184,6 +184,8 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
    'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
    'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','photo-page.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-postcards.js',
+   // The stage rule both games' playpens share.
+   'playpen.js ../shared/browser-stage-layout.js',
    'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js',
    // The reports both games make: the crash popup, the calm window, Report a Bug... and Online Options' Crash and bug reports.
    'reports-page.js ../shared/browser-error-report.js','reports-page.js ../shared/browser-recovered-error-report.js','reports-page.js ../shared/browser-report-server.js',
