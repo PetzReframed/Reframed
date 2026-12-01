@@ -340,8 +340,9 @@ class ImageInputsTests(unittest.TestCase):
         # The trusted caller publishes the image its own job checked, one publication at a time.
         self.assertIn('uses: ./.github/workflows/game-container.yml\n    with:\n      publish: true\n', publish)
         self.assertIn('    concurrency:\n      group: approved-original-assets-runtime\n      cancel-in-progress: false\n', publish)
-        self.assertIn('needs: [publish]', announce)
+        self.assertIn('needs: [publish, desktop-release]', announce)
         self.assertIn("needs.publish.result == 'success'", announce)
+        self.assertIn("needs.desktop-release.result == 'success'", announce)
         # The required check always reports on a pull request that is ready for review and is green only for passed
         # checks (or an unneeded image). A draft runs no check: the source job and the gate are skipped for it, and
         # marking it ready for review starts them.

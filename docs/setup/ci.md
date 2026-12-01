@@ -280,8 +280,9 @@ Manual builds and the container workflow validate the source files without a dif
 
 ## Changelog on Discord
 
-`announce-changelog` is the final job of `game-build.yml`, after the source gates
-and production image publication succeed. It also runs for successful manual and
+`announce-changelog` is the final job of `game-build.yml`, after the source gates,
+production image publication and the desktop installer release succeed. A failed
+desktop build therefore holds the announcement back. It also runs for successful manual and
 tagged production builds. PR builds never publish an image and cannot announce.
 There is no separate Discord dry-run workflow. Announcement jobs share a concurrency
 group so receipt checks and posting do not race across branches or tags.
@@ -353,7 +354,7 @@ The updated scope rules still need verification on GitHub.
 | `image` | after `source`, when a pull request needs image checks or a manual run uses a branch that cannot publish | `contents: read`, no secrets |
 | `publish` | after `source`, for an image-changing push to the default branch, a version tag, or a manual run on a trusted ref | `contents: read`, `packages: write` |
 | `pr-gate` | on every pull request ready for review, including when an earlier job fails, is cancelled or is skipped | none |
-| `announce-changelog` | after a successful `publish` | `contents: read`, `actions: read` |
+| `announce-changelog` | after a successful `publish` and `desktop-release` | `contents: read`, `actions: read` |
 
 `image` and `publish` both call the reusable `game-container.yml`, with `publish: false` and `publish: true`; in any one
 run at most one of them executes. The called workflow has one job, `prepared`: it builds the image and runs every check
