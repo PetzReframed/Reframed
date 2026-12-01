@@ -141,10 +141,15 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
 // actor (texture-body.js prepareBodyModel actorRotations, one per frame): the scaled coordinates are turned before
 // their signed-short store, and coats, eye bases and paintballs turn with them, so the eye pass draws at any turn.
 // The frames carry the turn; such a renderer is drawn at camera angle 0.
+// headRotation (port addition, tools/petz/pet_picture): the head turned by [turn, tilt, cock] in 1/256 of a turn, the
+// native look state's head angles as a pet's [Head Shot] gives them, on every frame: the game's head rotation about
+// the neck after the body is built and before the actor's turn (prepareBodyModel headRotations,
+// native-live-head-rotation.js). base.headRotation names the neck and the head's members. null: no turn, as the
+// editor draws.
 // furSeed: an unsigned 32-bit seed for the fur (individualSurfaceLookups); null, the page's shared fur.
 export function individualRenderer(base, pixels, age, fatness, trace = null,
   { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null,
-    actorRotation = null, furSeed = null } = {}) {
+    actorRotation = null, headRotation = null, furSeed = null } = {}) {
   if (typeof depthOrder !== "boolean") {
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
@@ -154,6 +159,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
     nativeAddedPoseMetadata: source?.nativeAddedPoseMetadata ?? null,
+    headRotations: headRotation === null ? null : base.frames.map(() => headRotation),
     actorRotations: actorRotation === null ? null : base.frames.map(() => actorRotation),
   });
   const geometry = trace ? prepareTraceModel(model, trace) : model;

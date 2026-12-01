@@ -442,7 +442,10 @@ function breedGeometry(sections, sizes, frames, colors) {
   const beforeValues = before.length === 1 ? numbers(before[0]) : [];
   if (beforeValues.length !== 1 || !int32(beforeValues[0])) fail("model.drawLinezBefore");
   const defaultDrawAfter = beforeValues[0] === 0;
-  const lines = rows(sections, "linez").map(line => {
+  // The game keeps at most 512 lines (the LnZ's line records, 40 bytes each from +37d4 to +87d4).
+  const linez = rows(sections, "linez");
+  if (linez.length > 512) fail("model.linezCount");
+  const lines = linez.map(line => {
     const row = rowValues("Linez", line, 8);
     const start = index(row[0], balls.length, "lineStart"), end = index(row[1], balls.length, "lineEnd");
     if (Math.min(row[6], row[7]) < 0) fail("model.lineThickness");
@@ -689,10 +692,16 @@ export function previewTextureSources(requests, definitions, bitmaps, palette) {
 
 // The preview of a pet's definitions, made from the game's resources. source(request) asks the game
 // (application.petEditor.preview): source() lists the breeds, source({breed, module, resources}) reads them.
-// load({breed, adult, juvenile, animation, signal}) answers {base, pixels, textureSources} as individual-model.js
-// loadIndividualModel does; breed is a row of the list, adult and juvenile the two definitions as text.
-export function createPreviewModels(source) {
+// load({breed, adult, juvenile, animation, signal}) answers {base, pixels, textureSources, missingTextures} as
+// individual-model.js loadIndividualModel does; breed is a row of the list, adult and juvenile the two definitions as
+// text. missingTextures: "refuse" (the editor's: a texture none of the breed's modules holds is the model.textureMissing
+// refusal) or "undrawn" (port tool, tools/petz/pet_picture: as the game draws a ball whose texture did not load, without
+// it, in its colour, native-lnz-textures.js reportNativeLnzTextureLoadFailure); the load names those it left out.
+export function createPreviewModels(source, { missingTextures = "refuse" } = {}) {
   if (typeof source !== "function") throw new TypeError("The editor's preview requires the game's resources.");
+  if (missingTextures !== "refuse" && missingTextures !== "undrawn") {
+    throw new TypeError("The editor's preview requires a missing-texture mode.");
+  }
   const palettes = new Map();
   async function read(breed, request, signal) {
     const answer = await source({ breed: breed.id, ...request });
@@ -732,9 +741,15 @@ export function createPreviewModels(source) {
     // and a definition without [Eyes] is refused by the eyes' own check (model.eyeRows).
     const masterBytes = found.get(`LNZ:${kind}MASTER`)?.[1];
     const group = library("BDT", `${kind}${animation}`), master = masterBytes ? lnzSections(masterBytes) : new Map();
-    const compact = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette });
-    const requests = previewTextureRequests(compact, textures.length);
+    const assembled = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette });
     const bitmaps = new Map(names.map(name => [name, found.get(`BMP:${name}`) ?? []]));
+    const lacking = new Set(missingTextures === "undrawn"
+      ? textures.flatMap(({ name }, index) => bitmaps.get(name).some(bytes => bytes instanceof Uint8Array) ? [] : [index]) : []);
+    const bare = item => lacking.has(item.texture) ? { ...item, texture: -1 } : item;
+    const compact = lacking.size ? { ...assembled, balls: assembled.balls.map(bare), paintballs: assembled.paintballs.map(bare),
+      attachments: { ...assembled.attachments, balls: assembled.attachments.balls.map(bare),
+        paintballs: assembled.attachments.paintballs.map(bare) } } : assembled;
+    const requests = previewTextureRequests(compact, textures.length);
     const textureSources = previewTextureSources(requests, textures, bitmaps, palette);
     const groups = new Map([[animation, group]]);
     const resources = createNativeLiveRawResources({ actor: compact, rootKey: `${species}-individual-original`, species,
@@ -742,7 +757,7 @@ export function createPreviewModels(source) {
     const { model: base } = materializeNativeIndividualFrames(compact, resources, groups, { signal });
     const pixels = new Map(requests.map(([index, color]) =>
       [`${index}:${color}`, remapIndividualTexture(textureSources.get(index), color, palette)]));
-    return { base, pixels, textureSources };
+    return { base, pixels, textureSources, missingTextures: [...new Set([...lacking].map(index => textures[index].name))] };
   }
   return Object.freeze({ load });
 }

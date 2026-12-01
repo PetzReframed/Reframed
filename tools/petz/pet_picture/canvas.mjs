@@ -8,6 +8,7 @@
 //   draws nothing and is counted (skipped.fill: one a frame). clip is counted too (skipped.clip). With the native ball
 //   and line surfaces on, as the individual renderer always has them, neither paints any part of the pet.
 // Any transform but a translation is refused, so a drawing this does not reproduce stops instead of drifting.
+// The context counts the pixels its drawImage calls cover (area) and stops, with an error of code 'limits', at budget.
 const MAX_PIXELS = 4096 * 4096, MAX_LINE = 65536;
 
 function colourOf(value) {
@@ -52,7 +53,7 @@ class SoftwareContext {
  #state = { x: 0, y: 0, fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, lineCap: 'butt', imageSmoothingEnabled: true };
  #stack = [];
  #path = [];
- constructor(canvas) { this.canvas = canvas; this.skipped = { fill: 0, clip: 0 }; }
+ constructor(canvas) { this.canvas = canvas; this.skipped = { fill: 0, clip: 0 }; this.area = 0; this.budget = Infinity; }
  get fillStyle() { return this.#state.fillStyle; } set fillStyle(value) { this.#state.fillStyle = value; }
  get strokeStyle() { return this.#state.strokeStyle; } set strokeStyle(value) { this.#state.strokeStyle = value; }
  get lineWidth() { return this.#state.lineWidth; } set lineWidth(value) { this.#state.lineWidth = value; }
@@ -141,6 +142,8 @@ class SoftwareContext {
   if (![dx, dy, dw, dh].every(Number.isFinite)) throw Error('drawImage takes finite numbers.');
   const left = Math.round(dx + this.#state.x), top = Math.round(dy + this.#state.y), w = Math.round(dw), h = Math.round(dh);
   if (w <= 0 || h <= 0) return;
+  this.area += w * h;
+  if (this.area > this.budget) throw Object.assign(RangeError(`A drawing covers more than ${this.budget} pixels.`), { code: 'limits' });
   const { width, height, data } = this.canvas, source = image.data, sw = image.width, sh = image.height;
   for (let y = Math.max(0, top); y < Math.min(height, top + h); y++) {
    const sy = Math.floor((y - top + .5) * sh / h);

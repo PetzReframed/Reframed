@@ -3197,6 +3197,7 @@
   "petEditor.refusal.model.lidRow": "Invalid [256 eyelid color] row",
   "petEditor.refusal.model.eyeColor": "Eye color is outside the breed palette",
   "petEditor.refusal.model.paintCount": "Paint Ballz exceeds the 512-marking preview limit",
+  "petEditor.refusal.model.linezCount": "Linez exceeds the 512-line limit of the game",
   "petEditor.refusal.model.paintColor": "Paint Ballz color exceeds the breed palette",
   "petEditor.refusal.model.paintValues": "Paint Ballz requires 11 or 12 finite values per marking",
   "petEditor.refusal.model.paintIntegers": "Paint Ballz indices, size, materials and projection flag must be signed 32-bit integers",

@@ -7,13 +7,16 @@ import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '
 import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-tool.js';
 import {installSoftwareCanvas,SoftwareCanvas,opaqueColours,binaryAlpha,enlargementFactor,enlargeRgba} from '../../tools/petz/pet_picture/canvas.mjs';
 import {encodeAnimatedGif} from '../../tools/petz/pet_picture/gif.mjs';
-import {previewSource,breedRow,loadClip,clipRenderer,drawFrames,frameCoverage,speciesResource,rankClips,shortlistClips,nativePassSpecs} from '../../tools/petz/pet_picture/render.mjs';
+import {previewSource,breedRow,loadClip,clipRenderer,drawFrames,frameCoverage,speciesResource,rankClips,shortlistClips,nativePassSpecs,
+ headShot,frameClip,compatibleClips,nextInSet} from '../../tools/petz/pet_picture/render.mjs';
+import {unionBox,reframe,unsound,withinBudget} from '../../tools/petz/pet_picture/set.mjs';
 
 // The pet pictures of the rehoming bot (tools/petz/pet_picture), drawn by the editor's preview outside the game with no
-// original file: the software canvas, the GIF writer, and a pet of a breed written here drawn on a transparent
-// background. The breed is the one tests/petz/pet-editor-preview-model.test.mjs writes (a cat skeleton of 67 balls with
-// two clips, a master definition, a breed module with its palette bitmap and a coat texture), its builders copied, with
-// fur on every other ball so that the fur's seed shows.
+// original file: the software canvas, the GIF writer, a pet of a breed written here drawn on a transparent background
+// in the editor's front view and posed by a head shot, and the ranking of the clips. The breed is the one
+// tests/petz/pet-editor-preview-model.test.mjs writes (a cat skeleton of 67 balls with two clips, a master definition, a
+// breed module with its palette bitmap and a coat texture), its builders copied, with fur on every other ball so that
+// the fur's seed shows.
 installSoftwareCanvas();
 
 const BALLS=67,SIZES=Array.from({length:BALLS},(_,ball)=>20+ball%7);
@@ -218,7 +221,13 @@ test('a pet of a breed written here is drawn by the editor\'s preview on a trans
  // clear it is none, on one drawn all over all of it.
  assert.ok(drawn.coverage.length===2&&drawn.coverage.every(share=>share>=.9),`coverage ${drawn.coverage}`);
  const measured=clipRenderer(await loadClip({models,breed,appearance:APPEARANCE,clip:0}),APPEARANCE,{furSeed:7}),canvas=value=>new Uint8ClampedArray(400*300*4).fill(value);
- try{assert.deepEqual([0,255].map(value=>frameCoverage(measured.model,0,canvas(value),400,300,200,150)),[0,1]);}finally{measured.dispose();}
+ try{
+  assert.deepEqual([0,255].map(value=>frameCoverage(measured.model,0,canvas(value),400,300,200,150)),[0,1]);
+  // A drawing's origin places it in the pet's own coordinates: frame 0 drawn alone and drawn beside frame 1 land on the
+  // same pixels once both are framed alike (set.mjs unionBox and reframe).
+  const alone=drawFrames(measured,[0]),beside=drawFrames(measured,[0,1]),box=unionBox([alone,beside]);
+  assert.deepEqual(reframe(alone,box)[0],reframe(beside,box)[0]);
+ }finally{measured.dispose();}
  assert.deepEqual((await draw(7)).frames,drawn.frames,'the same seed draws the same pixels');
  assert.notDeepEqual((await draw(8)).frames,drawn.frames,'another seed draws other fur');
  assert.deepEqual((await draw(7,{age:250,fatness:-40})).frames,(await draw(7,{age:100,fatness:0})).frames,'a saved age or fatness outside 0 to 100 draws at the nearest end');
@@ -249,14 +258,84 @@ test('the game\'s draw order and depth shading read the key balls and head membe
  }
 });
 
-test('the species\' clips are ranked from their raw frames, and the shortlist takes the gentle loops of a loop\'s length',()=>{
+test('the species\' clips are ranked from their raw frames as the animation of a standing pet, and the shortlist takes the lively ones that stand still',()=>{
  const {reader}=testcat(),breed=breedRow(reader,APPEARANCE),ranking=rankClips(speciesResource(reader,breed),'cat');
- assert.deepEqual(ranking,[{clip:0,frames:2,loop:1.41,step:1.41,amplitude:1.41,closure:1,aspect:.18},{clip:1,frames:1,loop:0,step:0,amplitude:0,closure:0,aspect:.18}],
-  'between the two frames every ball moves by (1, 0, -1); the skeleton spans 198 by 36 units');
- assert.deepEqual(shortlistClips(ranking),[],'two frames are no loop');assert.deepEqual(shortlistClips(ranking,{minFrames:2}),[0]);
- const tall=row=>({frames:20,loop:1,step:1,amplitude:2,closure:1,missing:false,...row});
- assert.deepEqual(shortlistClips([tall({clip:0,aspect:.5,amplitude:1.5}),tall({clip:1,aspect:1.4}),tall({clip:2,aspect:1.1,amplitude:3})]),[1,2,0],
-  'a pose taller than wide comes before a gentler one lying down');
+ // Between the two frames of clip 0 every ball moves by (1, 0, -1): the paws and the torso's centre with it, the tail
+ // and the head not against the torso. The written skeleton's paws are not on one ground line, so nothing stands.
+ assert.deepEqual(ranking,[{clip:0,frames:2,loop:1.41,step:1.41,closure:1,standing:false,start:0,end:1.41,tail:0,head:0,paws:1.41,body:1.41},
+  {clip:1,frames:1,loop:0,step:0,closure:0,standing:false,start:2.83,end:2.83,tail:0,head:0,paws:0,body:0}]);
+ assert.deepEqual(shortlistClips(ranking),[]);
+ const candidate=(clip,changes={})=>({clip,frames:20,loop:0,step:2,closure:0,standing:true,start:1,tail:80,head:10,paws:1,body:5,...changes});
+ assert.deepEqual(shortlistClips([candidate(0),candidate(1,{tail:150}),candidate(2,{standing:false,tail:300}),candidate(3,{paws:40}),
+  candidate(4,{start:60}),candidate(5,{tail:30,head:20}),candidate(6,{body:80}),candidate(7,{closure:3}),{clip:8,frames:0}]),[1,0],
+  'standing at both ends near the standing frame, paws and torso in place, the tail and head moving clearly; the liveliest first');
+});
+
+test('an animation compatible with the still stands at both ends near the standing frame, stays in place, moves visibly and lasts 16 to 80 frames',()=>{
+ const row=(clip,changes={})=>({clip,frames:40,loop:0,step:3,closure:0,standing:true,start:1,end:1,tail:60,head:20,paws:2,body:10,...changes});
+ assert.deepEqual(compatibleClips([row(0),row(1,{frames:6,tail:0,head:99,body:0}),row(2,{frames:81}),row(3,{frames:16}),row(4,{standing:false}),
+  row(5,{start:11}),row(6,{end:12}),row(7,{paws:31}),row(8,{paws:30,body:45}),row(9,{body:46}),row(10,{tail:30,head:39,body:20}),
+  row(11,{tail:0,head:0,body:40}),{clip:12,frames:0},{clip:13,frames:30,missing:true}]).map(item=>item.clip),[0,3,8,11],
+  'left out: six frames of the head alone (a twitch), too long, not standing, a jump from or back to the standing frame, a walk, a drift, too little motion');
+});
+
+test('a set takes the default clip first, then each time the animation least like those taken; a byte budget keeps the first that fit',()=>{
+ const row=(clip,tail,head,body,paws=0)=>({clip,frames:30,standing:true,start:1,end:1,tail,head,body,paws});
+ const wag=row(1,100,0,0),wiggle=row(2,90,5,0),look=row(3,0,80,0),lean=row(4,0,0,40),both=row(5,50,50,0);
+ const order=[];let left=[wag,wiggle,look,lean,both];
+ while(left.length){const next=nextInSet(left,order,2);order.push(next);left=left.filter(item=>item!==next);}
+ assert.deepEqual(order.map(item=>item.clip),[2,4,3,5,1],'the two tail wags at the two ends, the lean, the look and the mixed one between them');
+ assert.equal(nextInSet([look,wag],[],9),wag,'without the default, the liveliest');
+ assert.equal(nextInSet([],[wag],2),null);
+ assert.deepEqual([withinBudget(1000,[3000,3000,3000],7500),withinBudget(1000,[3000,3000],7000),withinBudget(1000,[3000],3999),withinBudget(5,[],10)],[2,2,0,0]);
+});
+
+test('a drawn animation is dropped when clipped, covering the pet too little, holding too many colours or leaving the still\'s box; a set shares one framing',()=>{
+ const drawing=({x=0,width=10,height=10,coverage=[1],clipped=false,frames=[new Uint8ClampedArray(width*height*4)]}={})=>({origin:{x,y:0},width,height,frames,coverage,clipped});
+ const still=drawing(),colourful=new Uint8ClampedArray(256*4);
+ for(let i=0;i<256;i++)colourful.set([i,0,0,255],i*4);
+ assert.equal(unsound(drawing({x:-2,width:12}),still),null,'a little wider is sound');
+ assert.deepEqual(unsound(drawing({clipped:true}),still),{reason:'clipped'});
+ assert.deepEqual(unsound(drawing({coverage:[1,.85]}),still),{reason:'coverage',coverage:.85});
+ assert.deepEqual(unsound(drawing({width:16,height:16,frames:[colourful]}),still),{reason:'colours',colours:256});
+ assert.deepEqual(unsound(drawing({x:-8}),still),{reason:'bounds',growth:1.8});
+ const a={origin:{x:-5,y:-10},width:2,height:1,frames:[Uint8ClampedArray.of(1,2,3,255,4,5,6,255)]};
+ const b={origin:{x:-2,y:-12},width:1,height:2,frames:[Uint8ClampedArray.of(7,8,9,255,10,11,12,255)]},box=unionBox([a,b]);
+ assert.deepEqual(box,{left:-5,top:-12,width:4,height:3});
+ const [first]=reframe(a,box),[second]=reframe(b,box),sum=data=>data.reduce((total,value)=>total+value,0);
+ assert.deepEqual([[...first.subarray(32,40)],sum(first)],[[1,2,3,255,4,5,6,255],531],'the first two pixels of the box\'s third row');
+ assert.deepEqual([[...second.subarray(12,16)],[...second.subarray(28,32)],sum(second)],[[7,8,9,255],[10,11,12,255],567],'the fourth column');
+});
+
+test('a head shot poses the pet: its [Head Shot] read as the game reads it, else its skeleton\'s; the body turned, the head turned about the neck, the eyes blinking once',async()=>{
+ const own='[Head Shot]\r\n0\r\n40\r\n0\r\n3\r\n-30\r\n4\r\n5\r\n33 35\r\n12, -14\r\n0 0\r\n';
+ const shot=headShot({...APPEARANCE,adult:APPEARANCE.adult+own});
+ assert.deepEqual(shot,{source:'definition',frame:0,actorRotation:{yaw:40,pitch:0,roll:3,tilt:0},headRotation:[-30,4,5],
+  eyelids:{leftClosure:35,rightClosure:33,leftSlant:-14,rightSlant:12},gaze:null},'the right eye first in each pair');
+ assert.deepEqual(headShot(APPEARANCE),{source:'species',frame:0,actorRotation:{yaw:51,pitch:0,roll:0,tilt:0},headRotation:[-51,0,0],
+  eyelids:{leftClosure:29,rightClosure:29,leftSlant:17,rightSlant:17},gaze:null},'a cat\'s head shot for a definition without one');
+ assert.deepEqual(headShot({...APPEARANCE,species:'dog'}).actorRotation,{yaw:51,pitch:0,roll:3,tilt:0},'a dog\'s');
+ const far=headShot({...APPEARANCE,adult:APPEARANCE.adult+own.replace('\r\n40\r\n','\r\n300\r\n').replace('0 0\r\n','4 -2\r\n')});
+ assert.deepEqual([far.actorRotation.yaw,far.gaze],[44,{mode:1,x:4,y:-2}],'a turn past half a turn is the same turn; an eye target');
+ assert.throws(()=>headShot({...APPEARANCE,adult:APPEARANCE.adult+'[Head Shot]\r\n0\r\n51\r\n'}),/Row 3 of a \[Head Shot\]/);
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),read=speciesResource(reader,breed),master=read('LNZ','CATMASTER');
+ assert.deepEqual([1,2].map(frame=>frameClip(read,'cat',frame)),[{clip:0,frame:1},{clip:1,frame:0}]);
+ assert.throws(()=>frameClip(read,'cat',3),/no frame 3/);
+ const loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0}),head=new Set(nativePassSpecs(loaded.base,APPEARANCE,master).headRotation.balls);
+ const unturned=clipRenderer(loaded,APPEARANCE,{pose:{...shot,headRotation:[0,0,0]},master}),turned=clipRenderer(loaded,APPEARANCE,{pose:shot,blink:1,master});
+ try{
+  // The same body turn: only the head's members are elsewhere.
+  const moved=unturned.model.frames[0].map((point,ball)=>point.some((value,axis)=>value!==turned.model.frames[0][ball][axis]));
+  assert.ok(moved.some(Boolean)&&moved.every((elsewhere,ball)=>!elsewhere||head.has(ball)),'the head turns, nothing else');
+  assert.deepEqual(turned.model.headRotationFrames,[shot.headRotation,shot.headRotation]);
+  assert.deepEqual(turned.model.actorRotationFrames,[shot.actorRotation,shot.actorRotation]);
+  // Open in the first frame, shut in the second, where the blink starts (the game's blink, eyelids.js stepBlink).
+  assert.deepEqual(turned.eyelids.poses.map(pose=>[pose.right.closure<100,pose.left.closure<100]),[[true,true],[false,false]]);
+  const drawn=drawFrames(turned,[0,1]);
+  assert.ok(binaryAlpha(drawn.frames)&&drawn.coverage.every(share=>share>=.9),`coverage ${drawn.coverage}`);
+ }finally{unturned.dispose();turned.dispose();}
+ assert.throws(()=>clipRenderer(loaded,APPEARANCE,{pose:shot,master:null}),/names no neck/,
+  'without the master\'s [Key Balls] the written definition names no neck to turn the head about');
 });
 
 test('a picture for a chat is enlarged by the smallest whole factor that reaches 320 pixels, at most 4, each pixel a square',()=>{

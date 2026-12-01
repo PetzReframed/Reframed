@@ -190,6 +190,12 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
   master:new Map(),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[0]),animation:2,palette:PALETTE}),/Animation must be between 0 and 1/);
 });
 
+test('a definition holds at most the 512 lines the game keeps',()=>{
+ const linez=count=>ADULT.replace('[Linez]\r\n',`[Linez]\r\n${Array(count).fill(row(0,1,0,-1,-1,-1,100,100)).join('\r\n')}\r\n`);
+ assert.equal(assembled(linez(510)).lines.length,511,'512 rows: 511 between base balls, one to the added ball');
+ assert.throws(()=>assembled(linez(511)),/512-line limit/);
+});
+
 test('coat textures: the requested colours, their indexed sources and remaps, and the raw frames restored through the native cache',()=>{
  const model=assembled(),requests=previewTextureRequests(model,1);
  assert.deepEqual(requests,[[0,15]],'ball 0 and the line that takes its coat');
@@ -309,8 +315,8 @@ test('the preview model\'s checks are refusals of the catalog with the server\'s
  }
  const kinds={palette:'palette',addballParent:'addball parent',sizeReference:'size reference',omittedBall:'omitted ball',movedBall:'moved base ball',lineStart:'line start',lineEnd:'line end'};
  for(const [code,label] of Object.entries(kinds))assert.equal(english.t('petEditor.refusal.model.index.'+code,{value:-1,count:4}),`Invalid ${label} index -1 (count 4)`,code);
- // Every code the model names, and every word it names one by, is an entry; every entry is named; the one sentence
- // left in the module is the check of its own argument.
+ // Every code the model names, and every word it names one by, is an entry; every entry is named; the sentences left
+ // in the module are the checks of its own arguments.
  const source=readFileSync(new URL('../../web/petz/editor/preview-model.js',import.meta.url),'utf8'),catalog=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'));
  const indices=[...source.matchAll(/index\([^;]*?, "([A-Za-z]+)"\)/g)].map(m=>m[1]);
  const named=new Set([...[...source.matchAll(/fail\("(model\.[A-Za-z.]+)"/g)].map(m=>m[1]),...['adult','juvenile'].flatMap(label=>[`model.${label}Length`,`model.${label}Text`]),
@@ -318,5 +324,6 @@ test('the preview model\'s checks are refusals of the catalog with the server\'s
  assert.deepEqual([...new Set(indices)].sort(),Object.keys(kinds).sort());assert.ok(named.size>100,'the codes were found');
  for(const code of named)assert.equal(typeof catalog['petEditor.refusal.'+code],'string',code);
  assert.deepEqual(Object.keys(catalog).filter(key=>key.startsWith('petEditor.refusal.model.')).sort(),[...named].map(code=>'petEditor.refusal.'+code).sort());
- assert.deepEqual([...source.matchAll(/new (?:Type)?Error\("([^"]+)"/g)].map(m=>m[1]),["The editor's preview requires the game's resources."]);
+ assert.deepEqual([...source.matchAll(/new (?:Type)?Error\("([^"]+)"/g)].map(m=>m[1]),["The editor's preview requires the game's resources.",
+  "The editor's preview requires a missing-texture mode."]);
 });

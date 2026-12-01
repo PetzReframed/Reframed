@@ -1,9 +1,10 @@
 // A contact sheet of a pet's clips (port tool, tools/petz/pet_picture): one row a clip, its label at the left (the
-// clip's number, its frame count and its closure, tools/petz/pet_picture/render.mjs rankClips) and its frames beside it,
-// on a light background so that a person sees them in any viewer. A row that could not be drawn is tinted.
+// clip's number, its frame count and the motion of its tail and of its head, tools/petz/pet_picture/render.mjs
+// rankClips) and its frames beside it, on a mid-grey background on which a white coat and a black one both show. A row
+// that could not be drawn is tinted.
 import { enlargeRgba } from './canvas.mjs';
 
-const BACKGROUND = [244, 241, 232], GRID = [200, 194, 176], INK = [60, 52, 40], REFUSED = [240, 214, 208];
+const BACKGROUND = [150, 150, 150], GRID = [118, 118, 118], INK = [20, 20, 20], REFUSED = [196, 140, 140];
 const MAX_SHEET = 16 * 1024 * 1024;
 // A 3 x 5 pixel font for the labels: digits, '.', '-' and ' ', each row of three pixels from the top.
 const GLYPHS = {
