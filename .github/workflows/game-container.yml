@@ -3,7 +3,7 @@ on:
   workflow_call:
     inputs:
       publish:
-        description: Push the checked image; only a trusted default-branch or version-tag run can.
+        description: Push the checked images, the game's and the pet picture renderer's; only a trusted default-branch or version-tag run can.
         type: boolean
         default: false
     outputs:
@@ -25,7 +25,8 @@ jobs:
       PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}
       READY_CONTAINER: petz-ready-${{ github.run_id }}-${{ github.run_attempt }}
       READY_IMAGE: petz-ready-ci:${{ github.run_id }}-${{ github.run_attempt }}
-      # The rehoming bot's pet picture renderer (Dockerfile target pet-picture): built and checked here, not published.
+      # The rehoming bot's pet picture renderer (Dockerfile target pet-picture): built and checked here, and published
+      # by a trusted run beside the game image, as a package of its own with the same tags.
       PICTURE_IMAGE: petz-pet-picture-ci:${{ github.run_id }}-${{ github.run_attempt }}
       # Matches the Python package in the source checks. CI only.
       BROWSER_IMAGE: mcr.microsoft.com/playwright/python:v1.65.2-noble@sha256:38dd67fc654b56b3cba611e4c8eb71cd33750e1cd29eea2a5dc00b484817a75f
@@ -59,9 +60,11 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          # A fixed package name: GitHub does not rename a package with its repository, and compose.yaml
-          # and the deployments pull ghcr.io/<owner>/reframed.
+          # Fixed package names: GitHub does not rename a package with its repository, compose.yaml and the
+          # deployments pull ghcr.io/<owner>/reframed, and the rehoming bot's deployment pulls the pet picture
+          # renderer, which holds no game asset, from ghcr.io/<owner>/reframed-pet-picture.
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed"
+          picture="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed-pet-picture"
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
           if [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
             channel=main
@@ -72,7 +75,7 @@ jobs:
             echo 'Only the default branch or a vX.Y.Z release tag can publish.' >&2
             exit 1
           fi
-          printf 'PRODUCTION_IMAGE=%s\nPRODUCTION_CHANNEL=%s\n' "$image" "$channel" >> "$GITHUB_ENV"
+          printf 'PRODUCTION_IMAGE=%s\nPRODUCTION_PICTURE_IMAGE=%s\nPRODUCTION_CHANNEL=%s\n' "$image" "$picture" "$channel" >> "$GITHUB_ENV"
       - name: Require committed assets and isolate temporary output
         run: |
           python - <<'PY'
@@ -97,7 +100,12 @@ jobs:
           docker run --rm --network none --entrypoint python "$READY_IMAGE-runtime" -m deploy.server --help
       - name: Build and smoke-test the pet picture renderer
         run: |
-          docker buildx build --load --platform linux/amd64 --target pet-picture -t "$PICTURE_IMAGE" .
+          engine_commit=$(git rev-parse --verify HEAD^{commit})
+          # Labelled with this repository, as the game image is, so that its package belongs to it.
+          docker buildx build --load --platform linux/amd64 --target pet-picture \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$engine_commit" \
+            -t "$PICTURE_IMAGE" .
           test "$(docker image inspect --format '{{.Config.User}}' "$PICTURE_IMAGE")" = '10001:10001'
           # No game file is inside: the renderer fetches the breeds from a game server's bundle.
           docker run --rm --network none --entrypoint sh "$PICTURE_IMAGE" -c 'test ! -e /app/resources && test ! -e /app/assets && test ! -e /app/server && test ! -e /app/build'
@@ -293,44 +301,57 @@ jobs:
            }
            console.log(id,set.animations.length,'animations',set.animations.map(item=>item.clip).join(' '));
           }"
-      - name: Require a private registry destination and publish validated tags
+      - name: Require private registry destinations and publish validated tags
         id: registry
-        # No status function: the implied success() still requires every check above to pass.
+        # No status function: the implied success() still requires every check above to pass, the pet picture
+        # renderer's among them.
         if: env.PUBLISH == 'true'
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
-          check() { "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --image "$PRODUCTION_IMAGE" --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND" "$@"; }
-          # An assignment, so that under the runner's bash -e any answer but a private package or "missing" stops here.
-          state="$(check --missing-ok)"
-          echo "$state"
+          check() { "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND" --image "$@"; }
+          # Assignments, so that under the runner's bash -e any answer but a private package or "missing" stops here,
+          # for the game's package and the pet picture renderer's, before anything is pushed.
+          game_state="$(check "$PRODUCTION_IMAGE" --missing-ok)"
+          picture_state="$(check "$PRODUCTION_PICTURE_IMAGE" --missing-ok)"
+          echo "$PRODUCTION_IMAGE: $game_state; $PRODUCTION_PICTURE_IMAGE: $picture_state"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           # A package name that does not exist yet (the first publication, or a new name: GitHub does not rename a
-          # package with its repository) is created with a placeholder that holds no game file. Pushed with this job's
-          # token and labelled with this repository, the package belongs to it. The game image follows only once the
-          # new package reads as a private container package.
-          if [[ "$state" == missing ]]; then
+          # package with its repository) is created with a placeholder that holds no file of the project. Pushed with
+          # this job's token and labelled with this repository, the package belongs to it. No image follows until the
+          # new package reads as a private container package; one that does not stops the job before any image.
+          create() {
             placeholder="$RUNNER_TEMP/package-placeholder"
             mkdir -p "$placeholder"
-            printf 'Placeholder that created the Reframed game image package; it holds no game file.\n' > "$placeholder/README"
+            printf 'Placeholder that created this Reframed image package; it holds no file of the project.\n' > "$placeholder/README"
             printf 'FROM scratch\nCOPY README /README\n' > "$placeholder/Dockerfile"
-            docker buildx build --load --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$PRODUCTION_IMAGE:package-created" "$placeholder"
-            docker push "$PRODUCTION_IMAGE:package-created"
+            docker buildx build --load --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$1:package-created" "$placeholder"
+            docker push "$1:package-created"
             for attempt in 1 2 3 4 5 6; do
-              if check; then break; fi
-              if [[ $attempt == 6 ]]; then echo 'The new package does not read as a private container package: check its visibility, then run the job again.' >&2; exit 1; fi
+              if check "$1"; then return; fi
+              if [[ $attempt == 6 ]]; then echo "The new package $1 does not read as a private container package: check its visibility, then run the job again." >&2; exit 1; fi
               sleep 10
             done
-          fi
+          }
+          if [[ "$game_state" == missing ]]; then create "$PRODUCTION_IMAGE"; fi
+          if [[ "$picture_state" == missing ]]; then create "$PRODUCTION_PICTURE_IMAGE"; fi
+          # The renderer takes the game image's tags, so that a deployment pins both with one tag.
           tag="sha-$GITHUB_SHA-assets-${READY_ASSET_SHA:0:12}"
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$tag"
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
+          docker tag "$PICTURE_IMAGE" "$PRODUCTION_PICTURE_IMAGE:$tag"
+          docker tag "$PICTURE_IMAGE" "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"
           docker push "$PRODUCTION_IMAGE:$tag"
           docker push "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
+          docker push "$PRODUCTION_PICTURE_IMAGE:$tag"
+          docker push "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"
           digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PRODUCTION_IMAGE:$tag")"
           [[ "${digest%@*}" == "$PRODUCTION_IMAGE" && "${digest#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          picture_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PRODUCTION_PICTURE_IMAGE:$tag")"
+          [[ "${picture_digest%@*}" == "$PRODUCTION_PICTURE_IMAGE" && "${picture_digest#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
           printf 'image=%s\n' "$digest" >> "$GITHUB_OUTPUT"
           printf 'Production image: `%s:%s`\nSource/assets tag: `%s:%s`\nDigest: `%s`\nAssets included; no asset mount is needed.\n' "$PRODUCTION_IMAGE" "$PRODUCTION_CHANNEL" "$PRODUCTION_IMAGE" "$tag" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Pet picture renderer: `%s:%s`\nSame tag: `%s:%s`\nDigest: `%s`\nNo game asset; it fetches the breeds from the game server.\n' "$PRODUCTION_PICTURE_IMAGE" "$PRODUCTION_CHANNEL" "$PRODUCTION_PICTURE_IMAGE" "$tag" "$picture_digest" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove only this run's container, data and local output
         if: always()
         run: |

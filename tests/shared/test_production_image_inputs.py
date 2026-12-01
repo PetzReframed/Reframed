@@ -281,7 +281,8 @@ class ImageInputsTests(unittest.TestCase):
                          "format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}")
         guarded = []
         for step in container.split('\n      - ')[1:]:
-            writes = any(word in step for word in ('docker login', 'docker push', 'docker tag', 'require_private_image', 'PRODUCTION_IMAGE=', 'GHCR_TOKEN'))
+            writes = any(word in step for word in ('docker login', 'docker push', 'docker tag', 'require_private_image', 'PRODUCTION_IMAGE=',
+                                                   'PRODUCTION_PICTURE_IMAGE=', 'GHCR_TOKEN'))
             self.assertEqual("\n        if: env.PUBLISH == 'true'\n" in step, writes, step.splitlines()[0])
             guarded.append(writes)
         self.assertEqual(guarded.count(True), 2)
@@ -359,19 +360,50 @@ class ImageInputsTests(unittest.TestCase):
         for word in ('continue-on-error', '|| true', 'shell:'):
             self.assertNotIn(word, gate)
 
-    def test_a_missing_package_is_created_with_a_placeholder_before_the_game_image(self):
+    def test_each_package_reads_as_private_before_its_image_and_a_missing_one_starts_with_a_placeholder(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
-        start = workflow.index('      - name: Require a private registry destination and publish validated tags\n')
+        start = workflow.index('      - name: Require private registry destinations and publish validated tags\n')
         step = workflow[start:workflow.index('\n      - name: ', start + 1)]
-        # The first answer is kept in an assignment, so any answer but a private package or "missing" stops the step;
-        # a placeholder is pushed only for a missing package, and the game image only after a private answer.
-        order = [step.index(text) for text in ('state="$(check --missing-ok)"', 'if [[ "$state" == missing ]]; then',
-                                               'docker push "$PRODUCTION_IMAGE:package-created"', 'if check; then break; fi',
-                                               'docker push "$PRODUCTION_IMAGE:$tag"')]
+        # One privacy check, the same for both packages: the game's (with its assets) and the pet picture renderer's.
+        self.assertIn('check() { "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --owner "$GITHUB_REPOSITORY_OWNER" '
+                      '--owner-kind "$OWNER_KIND" --image "$@"; }', step)
+        # Both first answers are kept in assignments, so any answer but a private package or "missing" stops the step
+        # before the login; a placeholder is pushed only for a missing package, which must then read as private; the
+        # images come last, the renderer under the game image's tags.
+        order = [step.index(text) for text in (
+            'game_state="$(check "$PRODUCTION_IMAGE" --missing-ok)"', 'picture_state="$(check "$PRODUCTION_PICTURE_IMAGE" --missing-ok)"',
+            'docker login ghcr.io', 'create() {', 'docker push "$1:package-created"', 'if check "$1"; then return; fi',
+            'if [[ "$game_state" == missing ]]; then create "$PRODUCTION_IMAGE"; fi',
+            'if [[ "$picture_state" == missing ]]; then create "$PRODUCTION_PICTURE_IMAGE"; fi',
+            'docker push "$PRODUCTION_IMAGE:$tag"', 'docker push "$PRODUCTION_PICTURE_IMAGE:$tag"')]
         self.assertEqual(order, sorted(order))
-        self.assertEqual(step.count('docker push'), 3)
-        # The placeholder holds no game file: an empty base and one text file.
+        # The exact pushes and tags, and no push anywhere else in the workflow.
+        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$1:package-created', '$PRODUCTION_IMAGE:$tag',
+                         '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_PICTURE_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL'])
+        self.assertEqual(workflow.count('docker push'), step.count('docker push'))
+        self.assertEqual(re.findall(r'docker tag "([^"]+)" "([^"]+)"', step), [
+            ('$READY_IMAGE', '$PRODUCTION_IMAGE:$tag'), ('$READY_IMAGE', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'),
+            ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$tag'), ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL')])
+        self.assertEqual(workflow.count('docker tag'), step.count('docker tag'))
+        # The placeholder holds no file of the project: an empty base and one text file.
         self.assertIn("printf 'FROM scratch\\nCOPY README /README\\n' > \"$placeholder/Dockerfile\"", step)
+
+    def test_the_pet_picture_renderer_is_checked_before_either_package_is_published(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        steps = workflow.split('\n      - name: ')
+        built = next(step for step in steps if step.startswith('Build and smoke-test the pet picture renderer\n'))
+        drawn = next(step for step in steps if step.startswith("Draw a test cat's and dog's pictures from the production game's bundle\n"))
+        publish = next(step for step in steps if 'docker push' in step)
+        # Its own package, named as the game's is and labelled with this repository, so that it belongs to it.
+        self.assertIn('picture="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed-pet-picture"', workflow)
+        self.assertIn('--target pet-picture', built)
+        self.assertIn('--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"', built)
+        # Its hosted check runs as the browser checks do, against the production image, and gates publication.
+        self.assertIn("\n        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n", drawn)
+        self.assertNotIn('continue-on-error', drawn)
+        self.assertIn('BUNDLE_URL=http://127.0.0.1:18080/api/native-application/', drawn)
+        self.assertLess(steps.index(built), steps.index(drawn))
+        self.assertLess(steps.index(drawn), steps.index(publish))
 
     def test_pull_request_scope_skips_the_image_job_only_for_paths_that_cannot_reach_it(self):
         needed = pr_image_scope.image_tests()
@@ -671,8 +703,10 @@ class ImageInputsTests(unittest.TestCase):
         # The Petz 5 tree keeps a few module files in resources/shared/ (tools/petz/assets/tree.py OUTSIDE); the build reads them.
         self.assertTrue({'resources/petz', 'resources/shared'} <= set(checkout.group(1).split()))
         self.assertNotIn('PETZ_PREPARED_IMAGE', workflow)
-        # The workflow publishes the package compose.yaml pulls; its name does not follow the repository's.
+        # The workflow publishes the package compose.yaml pulls; its name does not follow the repository's. The pet
+        # picture renderer's package is the only other one.
         self.assertIn('image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed"', workflow)
+        self.assertEqual(re.findall(r'ghcr\.io/\$\{GITHUB_REPOSITORY_OWNER,,\}/([a-z-]+)', workflow), ['reframed', 'reframed-pet-picture'])
         self.assertIn('image: ${PETZ_IMAGE:-ghcr.io/petzreframed/reframed:main}', (ROOT / 'compose.yaml').read_text())
         # The committed named asset tree is built into the files the export reads (docs formats/asset-layout.md).
         self.assertIn("(root/'index.json').is_file()", workflow)

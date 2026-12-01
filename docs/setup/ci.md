@@ -366,9 +366,10 @@ job checked, as before; nothing is rebuilt and nothing travels between jobs (the
 1. The caller: `image` passes `publish: false` and grants `contents: read` only. The called workflow asks for no token
    rights itself, so it has the calling job's and never more; it reads no secret (`github.token` in the publishing step).
 2. The called workflow decides again: its `PUBLISH` value is true only for `inputs.publish` on an event that is not
-   `pull_request` and on the default branch or a `v` tag. The two publishing steps (select the package and channel;
-   check the package is private, log in, tag, push) have `if: env.PUBLISH == 'true'`, and the first still refuses any
-   other ref in its own shell test. No other step logs in to a registry, pushes, calls the packages API or reads a token.
+   `pull_request` and on the default branch or a `v` tag. The two publishing steps (select the packages and channel;
+   check both packages are private, log in, tag, push) have `if: env.PUBLISH == 'true'`, and the first still refuses
+   any other ref in its own shell test. No other step logs in to a registry, pushes, calls the packages API or reads a
+   token.
 3. The token: for pull requests from forks and from Dependabot GitHub gives a read-only token and no secrets, whatever
    a workflow file asks for.
 
@@ -497,8 +498,9 @@ Publication uses the scoped `GITHUB_TOKEN` (`contents: read`, `packages: write`)
 and the existing `ghcr.io/<repository>` package, here
 `ghcr.io/petzreframed/reframed`. The package must already exist, be private
 and allow this repository's Actions to write it. The workflow verifies privacy
-before publication and does not change visibility. There is no separate package,
-`PETZ_PREPARED_IMAGE` setting or `ready` channel.
+before publication and does not change visibility. The game has no separate package,
+`PETZ_PREPARED_IMAGE` setting or `ready` channel; the one other package is the
+[pet picture renderer's](#the-pet-picture-renderer-image), which holds no asset.
 
 Every published image receives `sha-<full-source-commit>-assets-<descriptor-hash>`;
 default-branch builds also receive `main`, while release builds receive their
@@ -506,15 +508,15 @@ version tag. There is no `latest` tag. Use the registry digest in the workflow
 summary to pin exact image bytes. Publishing is serialized and does not change
 DNS, Nginx or a running site.
 
-The package must be private and grant this repository's `GITHUB_TOKEN` write
+Each package must be private and grant this repository's `GITHUB_TOKEN` write
 access; no new publishing token or external asset-directory setup is needed. A
 package name that does not exist yet (the first publication, or a new name:
 GitHub does not rename a package with its repository) is created by the
-publishing step itself: it pushes a placeholder that holds no game file (tag
+publishing step itself: it pushes a placeholder that holds no file of the project (tag
 `package-created`) with the job's token and this repository's source label, so
-the package belongs to this repository, and pushes the game image only once the
+the package belongs to this repository, and pushes an image only once the
 new package reads as a private container package. A package that does not, or a
-token that cannot read it, stops the step before the game image.
+token that cannot read it, stops the step before any image.
 Byte-preservation checks must cover the committed asset inventory and fresh
 checkout, not just the local source files. A successful Docker build, publication
 and deployment of this image remain unverified. The previously deployed image still requires its asset mount until
@@ -540,17 +542,28 @@ and checks it in the same job:
   (`service.mjs` `contractValid`), every file it names by its size and bytes, the PNG signature with its first chunk
   and the GIF signature, and the skeleton's default clip first.
 
-The image is not published. The deployment rules publish one package, `ghcr.io/<owner>/reframed`, holding the game
-with its assets, without a second channel; the renderer's image holds no asset, so publishing it would add a second
-package or an image without assets in that one, which the rules do not provide for. These steps are outside what
-`tests.shared.test_production_image_inputs` and `deploy.test_browser` pin (the production build's target, the two
-publishing steps, the four browser checks before publication).
+A trusted run publishes the image as a second private package, `ghcr.io/petzreframed/reframed-pet-picture`, in the
+same step as the game image and under the same tags (`sha-<full-source-commit>-assets-<descriptor-hash>`, and `main`
+or the version tag), so that a deployment pins the game and the renderer with one tag; the step summary gives both
+digests. The game image stays the one image with assets. The step checks both packages with the same check
+(`tools/shared/require_private_image.py`) before it logs in: each must read as a private container package or be
+missing. A missing one is created with the placeholder described above and must read as private within a minute;
+nothing else is pushed before that. Then come the game image's two tags and the renderer's two. The step has no
+status function, so the renderer's own check above gates both packages, as the browser checks do.
+`tests.shared.test_production_image_inputs` pins the check of both packages before the login, the five pushes (the
+placeholder and the four tags) and the four `docker tag` lines as the only ones of the workflow, the renderer's build
+label, and its check before publication.
+
+A new package's visibility follows GitHub's defaults for the organization and the linked repository. If
+`reframed-pet-picture` does not read as private on its first publication, the step stops after the placeholder,
+before any image: set the package to private in its settings (the organization's Packages, the package, Package
+settings, Change visibility) and run the job again. A deployment pulls it with the same read access as the game image.
 
 The asset-free tests of the renderer, `tests/petz/pet-picture-render.test.mjs` and
 `tests/petz/pet-picture-service.test.mjs`, are in `tests/shared/required-component-suites.txt`: the source job runs
 them and requires every test in them to pass, none skipped. `tests/petz/pet-picture-original.test.mjs` needs the asset
-tree and the project Python and runs in no workflow. None of this has run on GitHub: the steps, the image and the
-service test were written without being run.
+tree and the project Python and runs in no workflow. None of the workflow's steps for the renderer, its image or its
+publication has run on GitHub yet.
 
 ## Versioned engine and prepared assets
 

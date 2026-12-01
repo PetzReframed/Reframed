@@ -64,7 +64,9 @@ binds the source revision to its approved runtime asset inventory. Release tags 
 produce that version tag. No `latest` tag is published. The image is built for
 `linux/amd64`. Pin the image digest from the workflow summary when deploying exact
 image bytes. Rebuilding the same source can change base-image layers, so a
-source tag alone is not a byte-reproducibility guarantee.
+source tag alone is not a byte-reproducibility guarantee. The same run publishes the rehoming bot's
+[pet picture renderer](#the-pet-picture-renderer) beside it, as `ghcr.io/petzreframed/reframed-pet-picture` with the
+same tags.
 
 Publication uses the workflow's `GITHUB_TOKEN`; no publishing PAT is needed.
 The existing package must be private; the workflow verifies that before publishing.
@@ -144,33 +146,63 @@ Deployment Compose contains no `build` section.
 The rehoming bot's [pet picture renderer](../petz/interface/pet-picture-renderer.md) has an image of its own, the
 Dockerfile's `pet-picture` target: Node (the `node:26-bookworm-slim` base of the build stages), the browser modules of
 `web/` it draws with and `tools/petz/pet_picture/`, and no game file. It runs as UID 10001, the user that owns the game
-server's data, so that it can read the rehoming store, and it writes only its pictures folder and the cache inside it,
-so its root can be read-only. The container workflow builds and checks it but does not publish it
-([CI](ci.md#the-pet-picture-renderer-image)); a deployment builds it from a checkout:
+server's data, so that it can read the rehoming store, and it writes only its pictures folder and its cache, so its
+root can be read-only.
+
+A trusted run of the container workflow publishes it as a second private package,
+`ghcr.io/petzreframed/reframed-pet-picture`, with the game image's tags ([CI](ci.md#the-pet-picture-renderer-image)):
+`:main`, a version tag, or `:sha-<full-source-commit>-assets-<descriptor-hash>`. Run the renderer with the same tag as
+the game image, which is the one it was checked with; pulling it needs the same read access as the game image. It can
+also be built from a checkout:
 
 ```sh
 docker buildx build --load --target pet-picture -t petz5reframed-pet-picture:local .
 ```
 
-It runs beside the game container, which serves it the breeds: `BUNDLE_URL` is the game server's bundle address as the
-renderer reaches it, such as the game container's name on a Docker network both join. The game server's rehoming folder
-(`PETZ_REHOMING_DIR`, `<data>/rehoming` under Compose) is mounted read only at `/rehoming`, and a folder of its own at
-`/pictures`, which the bot mounts read only. A named volume there takes the image's owner (UID 10001); a host folder
-must be writable by UID 10001.
+It runs beside the game container, which serves it the breeds. This repository's `compose.yaml` puts the game server
+(service `app`, port 8081) on the internal network `backend`, which Docker names `reframed_backend` (the project's
+name first); the renderer joins that network and reaches the game at `http://app:8081/api/native-application/`, its
+`BUNDLE_URL`, and nothing outside it. The game server's rehoming folder (`PETZ_REHOMING_DIR`, `<data>/rehoming` under
+Compose) is mounted read only at `/rehoming`. Its pictures folder, mounted at `/pictures`, must be writable by UID
+10001 (`install -d -o 10001 -g 10001 <pictures>`); the bot mounts the same folder read only. Its cache goes on a volume
+of its own at `/cache`, which a named volume gives to UID 10001.
 
-```sh
-docker run -d --name pet-picture --read-only --cap-drop ALL --security-opt no-new-privileges:true \
-  --network <the game container's network> \
-  --mount type=bind,src=<data>/rehoming,dst=/rehoming,readonly \
-  --mount type=bind,src=<pictures>,dst=/pictures \
-  -e BUNDLE_URL=http://<game container>:8081/api/native-application/ \
-  petz5reframed-pet-picture:local
+This repository's Compose file holds the game server alone: the renderer belongs to the bot's deployment, whose
+`compose.yaml` has it as an optional service. Its essentials:
+
+```yaml
+services:
+  pet-picture:
+    image: ghcr.io/petzreframed/reframed-pet-picture:main
+    user: '10001:10001'
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 1536m
+    environment:
+      BUNDLE_URL: http://app:8081/api/native-application/
+      REHOMING_DIR: /rehoming
+      PICTURES_DIR: /pictures
+      CACHE_DIR: /cache
+    volumes:
+      - <data>/rehoming:/rehoming:ro
+      - <pictures>:/pictures
+      - pet-picture-cache:/cache
+    networks: [game]
+networks:
+  game:
+    name: reframed_backend
+    external: true
+volumes:
+  pet-picture-cache:
 ```
 
-Its other settings are in [the service's table](../petz/interface/pet-picture-renderer.md#the-service). A stop
-(SIGTERM) ends the pet in hand and the service; that pet is drawn again after the next start. This repository's
-Compose file holds the game server alone: the renderer belongs to the bot's deployment. Neither the image's build nor
-its check has run yet.
+The memory limit leaves room for a pet's drawing process (`HEAP_MB`, 768 by default) beside the service. Its other
+settings are in [the service's table](../petz/interface/pet-picture-renderer.md#the-service). A stop (SIGTERM) ends the
+pet in hand and the service; that pet is drawn again after the next start. Neither the image's build, its check nor
+its publication has run yet.
 
 ## Loading and refresh caching
 

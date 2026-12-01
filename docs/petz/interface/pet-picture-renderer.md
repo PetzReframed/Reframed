@@ -183,7 +183,9 @@ pass. When the manifest changes, the cache loses the files it no longer names an
 format this renderer does not read fails the waiting pets with `bundle-format`, without starting a child, and the
 service keeps running; a bundle out of reach leaves them waiting.
 
-The image is the Dockerfile's `pet-picture` target ([Docker](../../setup/docker.md#the-pet-picture-renderer)).
+The image is the Dockerfile's `pet-picture` target, published as the private package
+`ghcr.io/petzreframed/reframed-pet-picture` with the game image's tags; the rehoming bot's deployment runs it beside
+the game container ([Docker](../../setup/docker.md#the-pet-picture-renderer)).
 
 ## What the pictures leave out
 
@@ -224,10 +226,14 @@ are in the file's header.
   their head shots, every frame covering at least 0.9 of the pet's balls, the white bunny's coat, the built bundle
   drawing as the asset tree does, and a set of three animations for the male cat and the male dog.
 - `game-container.yml` builds the image and, against the production image it checks, draws the sets of a male cat and
-  a male dog built by role in the job, then checks both `set.json` files and their pictures
-  ([CI](../../setup/ci.md#the-pet-picture-renderer-image)).
+  a male dog built by role in the job, then checks both `set.json` files and their pictures; only then does a trusted
+  run publish it ([CI](../../setup/ci.md#the-pet-picture-renderer-image)).
 
-The `set` command drew the six roles' sets on a development machine from a bundle built from this asset tree: a still
-and nine animations each, 1.4 to 3.5 MB a pet, 28 s for the six, at most 360 MB resident, no animation dropped as
-clipped, under-covering, too colourful or out of bounds. The service, its test, the HTTP bundle, the image and the
-workflow's check were written without being run.
+On a development machine, with a bundle built from this asset tree: the three asset-free suites
+(`pet-editor-preview-model`, `pet-picture-render`, `pet-picture-service`) passed, 43 tests, and
+`pet-picture-original` 11 of 11. The `set` command drew the six roles' sets: a still and nine animations each, 1.4 to
+3.5 MB a pet, 28 s for the six, at most 360 MB resident, no animation dropped as clipped, under-covering, too colourful
+or out of bounds. The service, run by hand over a store holding two built pets and a truncated pet file, drew both
+sets (nine animations each, in 8.0 and 9.5 s), failed the truncated file with `pet-unreadable` and kept its
+heartbeat; the rehoming bot's own reader (`drawn.load_set`) accepted both folders and reported the third pet as
+failed. The image, the workflow's check and the publication have not run yet.
