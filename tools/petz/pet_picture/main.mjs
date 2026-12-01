@@ -30,7 +30,8 @@
 // A pet's files go to DIR/<its file name without .pet>/. One JSON line is printed per pet, then one with the totals.
 // Times are milliseconds and file sizes bytes. Memory is in MiB and is the process's: rss, heapUsed, external and
 // arrayBuffers are the largest process.memoryUsage() values seen so far, maxRss the operating system's peak. A draw
-// skips one fill a frame, the editor's shadow (stillFills 1, animationFills one a GIF frame).
+// skips one fill a frame, the editor's shadow (stillFills 1, animationFills one a GIF frame). coverage is how much of
+// the pet's balls is drawn (render.mjs frameCoverage): the still's, and the least of the animation's frames.
 import { readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -88,6 +89,7 @@ if (!pets.length) stop('No .pet file was given.');
 mkdirSync(out, { recursive: true });
 
 const ms = value => Math.round(value * 10) / 10, mib = bytes => Math.round(bytes / 1048576 * 10) / 10;
+const thousandths = value => Math.round(value * 1000) / 1000;
 const peak = { rss: 0, heapUsed: 0, external: 0, arrayBuffers: 0 };
 const memory = () => {
  const now = process.memoryUsage();
@@ -153,8 +155,10 @@ async function render(pet, clip, dir) {
    const clipFrames = drawer.model.frames.length, count = Math.min(clipFrames, maxFrames);
    const still = drawFrames(drawer, [0]), animation = drawFrames(drawer, Array.from({ length: count }, (_, frame) => frame));
    Object.assign(report, { clipFrames, frames: count,
-    still: { width: still.width, height: still.height, ballBounds: still.ballBounds, colours: opaqueColours(still.frames).size },
-    animation: { width: animation.width, height: animation.height, ballBounds: animation.ballBounds, colours: opaqueColours(animation.frames).size },
+    still: { width: still.width, height: still.height, ballBounds: still.ballBounds, colours: opaqueColours(still.frames).size,
+     coverage: thousandths(still.coverage[0]) },
+    animation: { width: animation.width, height: animation.height, ballBounds: animation.ballBounds, colours: opaqueColours(animation.frames).size,
+     coverage: thousandths(Math.min(...animation.coverage)) },
     drawMs: timing(animation.times), stillDrawMs: ms(still.times[0]), clipped: still.clipped || animation.clipped,
     skipped: { stillFills: still.fills, animationFills: animation.fills, clips: still.clips + animation.clips } });
    const outputs = report.outputs = {}, put = (name, bytes) => { writeFileSync(join(dir, name), bytes); outputs[name] = bytes.length; };

@@ -17,6 +17,7 @@ import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-o
 import {individualRenderer} from '../../web/petz/individual-model.js';
 import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
 import {eyelidExpressionTargets,eyelidPose} from '../../web/petz/eyelids.js';
+import {createNativeBitmapPaletteTables,createNativeTextureCodec} from '../../web/petz/native-texture-codec.js';
 
 // Tools > Editor: the visual editor's preview made in the browser (editor/preview-model.js) from resources the game
 // would hold, all written here: a cat skeleton of 67 balls with two clips (BHD and two BDT groups), a master definition,
@@ -192,7 +193,7 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
 test('coat textures: the requested colours, their indexed sources and remaps, and the raw frames restored through the native cache',()=>{
  const model=assembled(),requests=previewTextureRequests(model,1);
  assert.deepEqual(requests,[[0,15]],'ball 0 and the line that takes its coat');
- const sources=previewTextureSources(requests,[{name:'COAT',mode:1}],new Map([['COAT',[null,COAT,null]]]));
+ const sources=previewTextureSources(requests,[{name:'COAT',mode:1}],new Map([['COAT',[null,COAT,null]]]),PALETTE);
  assert.deepEqual([sources.get(0).width,sources.get(0).height,[...sources.get(0).indices]],[4,2,[10,11,12,13,20,21,22,23]]);
  assert.deepEqual([...sources.get(0).remaps],[...textureRemaps(1)]);
  assert.throws(()=>previewTextureSources(requests,[{name:'COAT',mode:1}],new Map()),/no matching local BMP resource/);
@@ -205,6 +206,30 @@ test('coat textures: the requested colours, their indexed sources and remaps, an
  assert.deepEqual(base.frameFlags,[0x10,0x11]);assert.deepEqual(base.sizing.changes,[[{ball:5,delta:2}],[]]);
  assert.equal(model.rawFrames,undefined,'the compact model is not changed');
  assert.throws(()=>materializeNativeIndividualFrames(model,resources,new Map([[1,bdt(CLIPS[1])]])),/not supplied/);
+});
+
+// The game reads a texture through its own colour table (native-texture-codec.js decode, 4376e0): an index stays where
+// the table has the palette's colour, and pixel 0, pixel 255 and a pixel of another colour take the palette's nearest
+// colour. A coat source of the preview is read so: the same bytes give the indices the game's own decode gives with the
+// breed's colours as its palette. Petz 5's COTTONWHITE is such a texture: its specks are pixel 64 in a table of its
+// own.
+test('a coat texture is read through its own colour table, as the game\'s bitmap decode reads it',()=>{
+ const pixels=[0,10,11,64,20,21,64,255],texture=bmp(4,2,pixels);
+ // The texture's own colour at 64 is a grey the palette does not have there.
+ texture.set([200,200,200],14+40+64*4);
+ const [source]=previewTextureSources([[0,15]],[{name:'COAT',mode:0}],new Map([['COAT',[texture]]]),PALETTE).values();
+ const palette=new Uint8Array(1024);
+ PALETTE.forEach((color,i)=>palette.set([5,3,1].map(at=>parseInt(color.slice(at,at+2),16)),i*4));
+ const {lookup,colorMap}=createNativeBitmapPaletteTables(palette),state={},bitmap={field4:null,fieldc:2,field11c:{fieldc:null}};
+ const world={getShlGlobals:()=>null,globalAlloc:(_f,n)=>new Uint8Array(n).fill(0xcc),globalLock:h=>h,globalUnlock(){},globalFree(){},
+  allocateNativePetConstruction:n=>new Uint8Array(n).fill(0xee),freeNativePetConstruction(){},getNativeBitmapDibPalette:()=>palette,
+  getNativeBitmapPaletteLookup:()=>lookup,getNativeBitmapColorMap:()=>colorMap,getRawMemoryErrorState:()=>state,reportRawMemoryDiagnostic(){}};
+ createNativeTextureCodec(world).decode(bitmap,{field18:texture,field4:null,fieldc:0,field8:texture.length},-1,1);
+ // The game's rows are bottom-up, the preview's top-down.
+ const game=bitmap.field11c.fieldc;
+ assert.deepEqual([...source.indices],[...game.subarray(4,8),...game.subarray(0,4)]);
+ assert.deepEqual([1,2,4,5].map(at=>source.indices[at]),[10,11,20,21],'the palette\'s own colours keep their indices');
+ assert.ok([0,3,6,7].every(at=>source.indices[at]!==pixels[at]),'pixels 0 and 255 and the other grey are read through the lookup');
 });
 
 test('the whole preview from the game\'s resources: the breeds it lists, copies of what it holds, a model the renderer draws',async()=>{

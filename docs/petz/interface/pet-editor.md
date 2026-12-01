@@ -127,8 +127,13 @@ server; nothing of the pet is sent. It is the repository's individual preview (`
    (`native-individual-resources.js` `materializeNativeIndividualFrames`). The palette is the breed module's first
    8-bit bitmap.
 3. **The coat.** Each texture is found by name in the breed's three modules (absent or ambiguous is an error, as on the
-   server); its indexed pixels and the remap tables of the original's two shade tables (`native-texture-images.js`)
-   give the coloured tiles through `remapIndividualTexture`.
+   server). Its pixels are read through the texture's own colour table, as the game's bitmap decode reads them
+   (`native-texture-codec.js`, `4376e0`): a pixel keeps its index where the table has the palette's colour, and pixel
+   0, pixel 255 and a pixel of another colour take the palette's nearest colour. The server's assembly takes the
+   indices as they are. The two agree on a coat drawn in the palette's own colours, as the coats of the pets the
+   original-resource test compares are. Petz 5's COTTONWHITE, the white bunny's coat, is not: the game reads its
+   specks as pale grey 11, and taken as they are they would be orange. Those indices and the remap tables of the
+   original's two shade tables (`native-texture-images.js`) give the coloured tiles through `remapIndividualTexture`.
 
 The client assembles only what the editor's renderer reads: the script-motion fields (default glue ball, frame
 headings) and the native passes the editor does not turn on (head rotation, frame composition, shading, actor tilt,
@@ -285,10 +290,11 @@ The tool's checks are Node unit tests and two browser checks:
   at the right end of the Refresh row, asking for the `pet-editor` page.
 - `tests/petz/pet-editor-preview-model.test.mjs` (no original files): the preview assembled from a skeleton, clips, a
   master definition, a breed module and a texture written in the test, field by field on values worked out by hand;
-  the refusals of a definition and of a texture row; bitmap reading; the remap tables; the raw frames through the
-  native cache; the game side's copies of a synthetic provider; the renderer drawing the result; and the result turned
-  as the game turns an actor: every frame is the unturned one turned by `rotateNativeActorPoint`, the radii are the
-  same, and the eye pass takes the turn.
+  the refusals of a definition and of a texture row; bitmap reading; a texture read through its own colour table into
+  the indices the game's own decode (`native-texture-codec.js`) gives for the same bytes; the remap tables; the raw
+  frames through the native cache; the game side's copies of a synthetic provider; the renderer drawing the result;
+  and the result turned as the game turns an actor: every frame is the unturned one turned by `rotateNativeActorPoint`,
+  the radii are the same, and the eye pass takes the turn.
 - `tests/petz/pet-editor-preview-original.test.mjs` (original files and the project Python): for pets built by role
   (the male cat and the male dog, saved appearance and a definition alone; the male pig of a home with adoptable pigs
   and bunnies on, saved appearance), the model, raw frames and coat sources equal the server's assembly. The bunny is

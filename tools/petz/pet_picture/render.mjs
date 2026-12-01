@@ -146,11 +146,43 @@ export function frameBallBounds(model, frame) {
  return { left, right, top, bottom };
 }
 
+// How much of a drawn frame's balls is drawn: of the pixels in the core of every ball the preview draws as a ball (not
+// a whisker's tip, which its whisker stands for, nor an iris, which the eye pass draws inside its eye), the share that
+// is not transparent. A ball of radius r at (x, y) covers the disc of radius r - 1/2 about (x - 1/2, y - 1/2), each
+// row moved sideways by at most half its fuzz, rounded up (ball-surface.js nativeBallSize, NativeFuzzLookup and
+// rasterNativeBall). Its core is the disc of radius r - 1 - that half about the same point, which the ball's pixels
+// cover however its rows move: a pet drawn whole has a coverage of 1, one whose coat drew nothing a small one.
+// data: the canvas's RGBA, width x height; (x0, y0): where the frame's origin lands on it.
+export function frameCoverage(model, frame, data, width, height, x0, y0) {
+ const radii = model.frameRadii?.[frame], irises = new Set([model.eyes?.left?.iris, model.eyes?.right?.iris]);
+ const core = new Uint8Array(width * height);
+ for (const point of projectModel(model, 0, 0, 1, frame)) {
+  const ball = model.balls[point.index];
+  if (!ballVisibleAtFrame(model, point.index, frame) || ball.whiskerTip || irises.has(point.index)) continue;
+  const r = (radii?.[point.index] ?? ball.radius) - 1 - Math.ceil(Math.min(7, Math.max(0, ball.fuzz)) / 2);
+  if (r <= 0) continue;
+  // A pixel is in the core when its centre (px + 1/2, py + 1/2) is within r of (x - 1/2, y - 1/2).
+  const cx = x0 + point.x - 1, cy = y0 + point.y - 1;
+  for (let y = Math.max(0, Math.ceil(cy - r)); y <= Math.min(height - 1, Math.floor(cy + r)); y++) {
+   const half = Math.sqrt(r * r - (y - cy) ** 2), row = y * width;
+   core.fill(1, row + Math.max(0, Math.ceil(cx - half)), row + Math.min(width - 1, Math.floor(cx + half)) + 1);
+  }
+ }
+ let total = 0, drawn = 0;
+ for (let pixel = 0; pixel < core.length; pixel++) {
+  if (!core[pixel]) continue;
+  total++;
+  if (data[pixel * 4 + 3]) drawn++;
+ }
+ return total ? drawn / total : 0;
+}
+
 // The frames at view scale 1, in one framing for all of them (the editor keeps one for a clip), each on a transparent
 // canvas, cropped to the box of every pixel any of them drew. drawModel centres a frame on its own bounds, so the draw
 // origin of each frame is moved by the difference: every ball lands at the same place it has in the clip's box.
-// Answers {width, height, frames: [RGBA], times: [ms a frame], ballBounds, clipped, fills, clips}: clipped when a
-// drawn pixel touched the canvas edge (the margin was too small), fills and clips what the software canvas skipped.
+// Answers {width, height, frames: [RGBA], times: [ms a frame], coverage: [a frame's frameCoverage], ballBounds,
+// clipped, fills, clips}: clipped when a drawn pixel touched the canvas edge (the margin was too small), fills and
+// clips what the software canvas skipped.
 export function drawFrames(renderer, frames, { margin = 64 } = {}) {
  installSoftwareCanvas();
  const model = renderer.model, bounds = frames.map(frame => frameBallBounds(model, frame));
@@ -160,12 +192,14 @@ export function drawFrames(renderer, frames, { margin = 64 } = {}) {
  const left = Math.min(...bounds.map(box => box.left)), right = Math.max(...bounds.map(box => box.right));
  const top = Math.min(...bounds.map(box => box.top)), bottom = Math.max(...bounds.map(box => box.bottom));
  const width = Math.ceil(right - left) + 2 * margin, height = Math.ceil(bottom - top) + 2 * margin;
- const canvas = new SoftwareCanvas(width, height), context = canvas.getContext('2d'), drawn = [], times = [];
+ const canvas = new SoftwareCanvas(width, height), context = canvas.getContext('2d');
+ const drawn = [], times = [], coverage = [];
  frames.forEach((frame, index) => {
   const box = bounds[index], start = performance.now();
   renderer.draw(context, frame, true, { x: margin - left + (box.left + box.right) / 2, y: margin - top + box.bottom, angle: 0, viewScale: 1 });
   times.push(performance.now() - start);
   drawn.push(canvas.data.slice());
+  coverage.push(frameCoverage(model, frame, canvas.data, width, height, margin - left, margin - top));
  });
  let box = null;
  for (const data of drawn) {
@@ -176,7 +210,8 @@ export function drawFrames(renderer, frames, { margin = 64 } = {}) {
  const clipped = box.left === 0 || box.top === 0 || box.right === width || box.bottom === height;
  if (clipped && margin < 256) return drawFrames(renderer, frames, { margin: 256 });
  return { width: box.right - box.left, height: box.bottom - box.top, frames: drawn.map(data => cropRgba(data, width, box)), times,
-  ballBounds: { width: right - left, height: bottom - top }, clipped, fills: context.skipped.fill, clips: context.skipped.clip };
+  coverage, ballBounds: { width: right - left, height: bottom - top }, clipped,
+  fills: context.skipped.fill, clips: context.skipped.clip };
 }
 
 // A species' resource read through the reader of one of its breeds: the species library's copy (the second module).

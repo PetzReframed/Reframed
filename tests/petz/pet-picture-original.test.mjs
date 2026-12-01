@@ -21,9 +21,11 @@ import {installSoftwareCanvas,opaqueColours,binaryAlpha,enlargementFactor,enlarg
 // this one), each drawn by the editor's preview from its saved bytes with its breed's packet from the asset tree
 // (server/petz/native_texture_resources.py, the Bunny's with its look textures), in its skeleton's default clip
 // (render.mjs DEFAULT_CLIPS) at the game's size on a transparent background. What is checked: every pixel drawn or
-// transparent, no more colours than a GIF holds, a size of a pet, the same pixels for the same fur seed, and the built
-// bundle drawing as the asset tree does. The measures are the tests' diagnostics. PETZ_PET_PICTURE_OUT, a folder, also
-// gets each pet's pictures and measures (named by role); without it nothing is written.
+// transparent, the pet's balls covered by the drawing in every frame (render.mjs frameCoverage), no more colours than a
+// GIF holds, a size of a pet, the white bunny's coat in the colours the game reads its texture in, the same pixels for
+// the same fur seed, and the built bundle drawing as the asset tree does. The measures are the tests' diagnostics.
+// PETZ_PET_PICTURE_OUT, a folder, also gets each pet's pictures and measures (named by role); without it nothing is
+// written.
 // Needs the imported originals and the project Python, as every pet built by role does.
 installSoftwareCanvas();
 const root=fileURLToPath(new URL('../..',import.meta.url)),available=nativeBuiltPetAvailable();
@@ -66,9 +68,13 @@ const setup=()=>ready??=(async()=>{
 async function picture(models,breed,appearance,frames,furSeed=1){
  const start=performance.now(),loaded=await loadClip({models,breed,appearance,clip:DEFAULT_CLIPS[appearance.species]}),loadMs=performance.now()-start;
  const renderer=clipRenderer(loaded,appearance,{furSeed});
- try{return{...drawFrames(renderer,frames(renderer.model.frames.length)),loadMs,clipFrames:renderer.model.frames.length};}finally{renderer.dispose();}
+ try{return{...drawFrames(renderer,frames(renderer.model.frames.length)),loadMs,clipFrames:renderer.model.frames.length,palette:loaded.base.palette};}finally{renderer.dispose();}
 }
-const ms=value=>Math.round(value*10)/10;
+const ms=value=>Math.round(value*10)/10,thousandths=value=>Math.round(value*1000)/1000;
+// The least share of the pet's balls a frame of a drawing may cover. A drawn ball covers its core whole whatever its
+// fur (render.mjs frameCoverage), so a drawn pet covers all of it; a frame that covers less than this is mostly
+// transparent, as when a coat draws nothing.
+const COVERED=.9;
 
 for(const [role,label] of Object.entries(ROLES)){
  test(`the ${label} built by role is drawn on a transparent background, in its skeleton's default clip at the game's size, in colours a GIF holds`,{skip:!available&&BUILT_PET_REQUIRED},async context=>{
@@ -78,6 +84,8 @@ for(const [role,label] of Object.entries(ROLES)){
   for(const drawn of [still,clip]){
    assert.ok(binaryAlpha(drawn.frames),'every pixel drawn or transparent');
    assert.deepEqual([drawn.clipped,drawn.fills,drawn.clips],[false,drawn.frames.length,0],'one skipped fill a frame, the shadow');
+   const least=Math.min(...drawn.coverage);
+   assert.ok(least>=COVERED,`the drawing covers ${thousandths(least)} of the pet's balls in the frame that covers least (frame ${drawn.coverage.indexOf(least)})`);
   }
   assert.ok(still.width>=16&&still.height>=16&&still.width<=512&&still.height<=512,`a pet's size: ${still.width} x ${still.height}`);
   const colours=opaqueColours(clip.frames).size;
@@ -88,6 +96,7 @@ for(const [role,label] of Object.entries(ROLES)){
   assert.equal(String.fromCharCode(...gif.subarray(0,6)),'GIF89a');
   const sorted=[...clip.times].sort((a,b)=>a-b),measures={role,breed:appearance.breedName,species:appearance.species,age:appearance.age,fatness:appearance.fatness,
    clip:number,ballBounds:still.ballBounds,still:[still.width,still.height],animation:[clip.width,clip.height],clipFrames:clip.clipFrames,framesDrawn:clip.frames.length,colours,
+   coverage:{still:thousandths(still.coverage[0]),clip:thousandths(Math.min(...clip.coverage))},
    loadMs:ms(still.loadMs),drawMs:{median:ms(sorted[Math.floor(sorted.length/2)]),max:ms(sorted.at(-1))},bytes:{png:png.length,gif:gif.length,[`gif-x${factor}`]:large.length},
    memoryMiB:Math.round(process.memoryUsage().rss/1048576)};
   context.diagnostic(JSON.stringify(measures));
@@ -98,6 +107,16 @@ for(const [role,label] of Object.entries(ROLES)){
   }
  });
 }
+
+// The male bunny is a white bunny. Its coat texture, COTTONWHITE, has a colour table of its own: its specks are pixel
+// 64 there, a pale grey that the game reads as palette 11 (editor/preview-model.js previewTextureSources), which the
+// coat's shades keep among the greys of 10 to 19. Read raw, the specks took the orange of the palette's 60 to 69, a
+// colour no part of a white bunny has.
+test('the male bunny\'s white coat is drawn with pale grey specks, as the game reads its texture',{skip:!available&&BUILT_PET_REQUIRED},async()=>{
+ const {looks,reader,models}=await setup(),appearance=looks.buck,still=await picture(models,breedRow(reader,appearance),appearance,()=>[0]);
+ const orange=new Set(still.palette.slice(60,70)),colours=[...opaqueColours(still.frames)].map(value=>`#${value.toString(16).padStart(6,'0')}`);
+ assert.deepEqual(colours.filter(colour=>orange.has(colour)),[],'no colour of the palette\'s 60 to 69');
+});
 
 test('the same fur seed draws the male cat with the same pixels, another seed with other fur',{skip:!available&&BUILT_PET_REQUIRED},async()=>{
  const {looks,reader,models}=await setup(),appearance=looks.maleCat,breed=breedRow(reader,appearance),first=()=>[0];

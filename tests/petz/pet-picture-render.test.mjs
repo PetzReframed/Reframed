@@ -7,7 +7,7 @@ import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '
 import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-tool.js';
 import {installSoftwareCanvas,SoftwareCanvas,opaqueColours,binaryAlpha,enlargementFactor,enlargeRgba} from '../../tools/petz/pet_picture/canvas.mjs';
 import {encodeAnimatedGif} from '../../tools/petz/pet_picture/gif.mjs';
-import {previewSource,breedRow,loadClip,clipRenderer,drawFrames,speciesResource,rankClips,shortlistClips,nativePassSpecs} from '../../tools/petz/pet_picture/render.mjs';
+import {previewSource,breedRow,loadClip,clipRenderer,drawFrames,frameCoverage,speciesResource,rankClips,shortlistClips,nativePassSpecs} from '../../tools/petz/pet_picture/render.mjs';
 
 // The pet pictures of the rehoming bot (tools/petz/pet_picture), drawn by the editor's preview outside the game with no
 // original file: the software canvas, the GIF writer, and a pet of a breed written here drawn on a transparent
@@ -214,6 +214,11 @@ test('a pet of a breed written here is drawn by the editor\'s preview on a trans
  // a row of a ball by one or two pixels) and a ball's raster one pixel narrower than its diameter.
  assert.ok(drawn.ballBounds.width>0&&Math.abs(drawn.width-drawn.ballBounds.width)<=8&&Math.abs(drawn.height-drawn.ballBounds.height)<=8,
   `${drawn.width} x ${drawn.height} drawn for balls over ${drawn.ballBounds.width} x ${drawn.ballBounds.height}`);
+ // How much of the pet's balls the drawing covers (render.mjs frameCoverage): all of it here. Measured on a canvas left
+ // clear it is none, on one drawn all over all of it.
+ assert.ok(drawn.coverage.length===2&&drawn.coverage.every(share=>share>=.9),`coverage ${drawn.coverage}`);
+ const measured=clipRenderer(await loadClip({models,breed,appearance:APPEARANCE,clip:0}),APPEARANCE,{furSeed:7}),canvas=value=>new Uint8ClampedArray(400*300*4).fill(value);
+ try{assert.deepEqual([0,255].map(value=>frameCoverage(measured.model,0,canvas(value),400,300,200,150)),[0,1]);}finally{measured.dispose();}
  assert.deepEqual((await draw(7)).frames,drawn.frames,'the same seed draws the same pixels');
  assert.notDeepEqual((await draw(8)).frames,drawn.frames,'another seed draws other fur');
  assert.deepEqual((await draw(7,{age:250,fatness:-40})).frames,(await draw(7,{age:100,fatness:0})).frames,'a saved age or fatness outside 0 to 100 draws at the nearest end');
