@@ -10,6 +10,8 @@ Discord listings show breed, gender, age group, spay or neuter status, and when 
 
 The original `.pet` stores a 24-bit portrait with a navy background. Rehoming previews and newly posted Discord pictures use the captured foreground mask when available, preserving navy markings on the pet. Without a mask, every pixel matching the original navy backdrop (RGB 0, 0, 128) becomes transparent, including enclosed gaps. Existing Discord attachments retain the image uploaded with the announcement.
 
+Larger pictures of a waiting pet, a still of it standing as in its portrait and up to nine animations, are drawn from its file outside the game by [the pet picture renderer](pet-picture-renderer.md), which reads this store's folder and writes them into a folder of its own for the bot. A pet the renderer gives up on is marked with a reason code, so that the bot can post the pet's own picture instead.
+
 The Adoption Center has a small rehoming button at the left end of the Go
 To row of its right-hand button panel (a port addition; Petz 5 has none). It shows
 a white house with a pink heart. Go To is narrower by the button's 30 pixels and

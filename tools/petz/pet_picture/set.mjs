@@ -7,7 +7,7 @@
 // (canvas.mjs enlargementFactor), all by the same factor.
 // A set's folder holds still.png, anim-01.gif, anim-02.gif... (animationFile), report.json (setReport: how the set was
 // made, for people) and set.json (setContract: what the rehoming bot reads), written last (writeSetFolder).
-import { writeFile, rename } from 'node:fs/promises';
+import { writeFile, rename, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadClip, clipRenderer, drawFrames, headShot, frameClip, speciesResource, compatibleClips, nextInSet,
  DEFAULT_ANIMATIONS } from './render.mjs';
@@ -171,9 +171,11 @@ export async function writeSetFolder(dir, set, extra = {}) {
  return contract;
 }
 
-// set.json written atomically: a temporary name in the same folder, then a rename.
+// set.json written atomically: a temporary name in the same folder, then a rename. Its mode, 0644, is set rather than
+// left to the umask, so that the rehoming bot's user reads it whoever wrote it.
 export async function writeSetJson(dir, contract) {
  const temporary = join(dir, '.set.json.tmp');
  await writeFile(temporary, JSON.stringify(contract, null, 1) + '\n');
+ await chmod(temporary, 0o644);
  await rename(temporary, join(dir, 'set.json'));
 }

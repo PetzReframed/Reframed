@@ -2,18 +2,24 @@
 // (server/petz/rehoming.py: available/ and claimed/), and draws each waiting pet's set for the rehoming bot into
 // PICTURES_DIR, one pet at a time, each in a child process of its own (child.mjs) with a heap cap and a time limit.
 //
-// What the rehoming bot reads:
-// - PICTURES_DIR/<id>/ holds still.png, anim-01.gif ... and set.json (set.mjs setContract, version 1), written last and
-//   atomically (a temporary name in the same folder, then a rename), so that a folder with set.json is complete.
-//   report.json beside them says how the set was made (set.mjs setReport); the bot does not read it.
+// What the rehoming bot reads (rehome_bot/drawn.py in the bot's repository):
+// - PICTURES_DIR/<id>/ holds still.png, anim-01.gif, anim-02.gif ... (no gap) and set.json (set.mjs setContract,
+//   version 1), written last and atomically (a temporary name in the same folder, then a rename), so that a folder
+//   with set.json is complete. report.json beside them says how the set was made (set.mjs setReport); the bot does not
+//   read it.
 // - PICTURES_DIR/<id>.failed when the renderer gave up on the pet: {version: 1, reason, source, bundle}, the reason one
 //   of FAILURES and no text of a player's. The bot then posts the pet's own small picture.
-// - PICTURES_DIR/.heartbeat, written on every pass.
+// - PICTURES_DIR/.heartbeat, written at the start of every pass and every HEARTBEAT_SECONDS while the service runs,
+//   whatever it does (a child drawing, the wait between passes): the time in milliseconds, its modification time the
+//   last sign of life. The bot takes one older than two minutes for a stopped renderer.
+// The bot reads them as UID 10001, the user of the image: whoever runs the service, its folders are given mode 0755 and
+// its files 0644, set explicitly rather than left to the umask.
 // <id> is the pet's ID as the store names its file, 24 lower-case hexadecimal digits (PET_ID), checked before it names
-// any path. A pet whose file has gone has its folder and its .failed removed on a later pass. A failed pet is drawn
-// again only when its file changes, or, when the bundle failed it, when the bundle changes. Nothing is written outside
+// any path. A pet whose file has gone keeps its folder and its .failed for KEEP_SECONDS, so that the bot can show the
+// still again when it takes the buttons away, and loses them on the first pass after. A failed pet is drawn again
+// only when its file changes, or, when the bundle failed it, when the bundle changes. Nothing is written outside
 // PICTURES_DIR and the cache folder.
-import { readdir, stat, lstat, mkdir, writeFile, rename, rm, readFile } from 'node:fs/promises';
+import { readdir, stat, lstat, mkdir, writeFile, rename, rm, readFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -32,12 +38,15 @@ const CHILD = fileURLToPath(new URL('./child.mjs', import.meta.url));
 // pictures did not keep to the contract.
 export const FAILURES = Object.freeze(['pet-unreadable', 'breed-missing', 'bundle-format', 'draw-failed', 'limits', 'timeout', 'memory',
  'child-failed', 'output-invalid']);
-// A child's answers that leave the pet waiting, without a .failed: its file went while it was drawn (a later pass
-// removes what it has), or the bundle could not be fetched (a later pass tries again).
+// A child's answers that leave the pet waiting, without a .failed: its file went while it was drawn (what it has goes as
+// any pet's that left), or the bundle could not be fetched (a later pass tries again).
 const WAITING = new Set(['pet-gone', 'bundle-unavailable']);
 // The service's limits: seconds between passes, seconds a pet's child may take, its heap in MiB, the most pets a pass
-// takes up, the most folders a pass removes.
-export const SERVICE = Object.freeze({ interval: 30, timeout: 60, heap: 768, queue: 20, removals: 100 });
+// takes up, the most folders a pass removes, seconds a pet's pictures stay after its file has gone, seconds between
+// heartbeats (the bot waits two minutes).
+export const SERVICE = Object.freeze({ interval: 30, timeout: 60, heap: 768, queue: 20, removals: 100, keep: 600, heartbeat: 10 });
+// What the bot's user may do with the folder's entries: read a file, read and enter a folder.
+const FILE_MODE = 0o644, FOLDER_MODE = 0o755;
 const MAX_OUTPUT = 1024 * 1024;
 // A child's environment: PATH and, on Windows, SystemRoot (which Windows' network layer needs), none of the service's
 // own settings.
@@ -76,22 +85,30 @@ export function contractValid(set, { size, fileBytes, maxSide }) {
 }
 
 // options: rehomingDir, picturesDir, cacheDir (default PICTURES_DIR/.cache), bundle ({url} of a game server, or {dir}),
-// interval, timeout (seconds), heap (MiB), queue, removals (SERVICE), size, bytes, fileBytes, maxSide (set.mjs SET),
-// seed (the fur's). command and args: how a child is started (by default this Node with child.mjs), log: where a line
-// of JSON about each event goes, clock: the time in milliseconds.
+// interval, timeout, keep, heartbeat (seconds), heap (MiB), queue, removals (SERVICE), size, bytes, fileBytes, maxSide
+// (set.mjs SET), seed (the fur's). command and args: how a child is started (by default this Node with child.mjs), log:
+// where a line of JSON about each event goes, clock: the time in milliseconds.
 export function createService({ rehomingDir, picturesDir, cacheDir = join(picturesDir, '.cache'), bundle, interval = SERVICE.interval,
- timeout = SERVICE.timeout, heap = SERVICE.heap, queue = SERVICE.queue, removals = SERVICE.removals, size = SET.size, bytes = SET.bytes,
- fileBytes = SET.fileBytes, maxSide = SET.maxSide, seed = 1, command = process.execPath,
- args = job => [`--max-old-space-size=${heap}`, CHILD, JSON.stringify(job)], log = line => console.log(JSON.stringify(line)),
- clock = Date.now }) {
+ timeout = SERVICE.timeout, heap = SERVICE.heap, queue = SERVICE.queue, removals = SERVICE.removals, keep = SERVICE.keep,
+ heartbeat = SERVICE.heartbeat, size = SET.size, bytes = SET.bytes, fileBytes = SET.fileBytes, maxSide = SET.maxSide, seed = 1,
+ command = process.execPath, args = job => [`--max-old-space-size=${heap}`, CHILD, JSON.stringify(job)],
+ log = line => console.log(JSON.stringify(line)), clock = Date.now }) {
  const source = bundle?.url ? httpSource({ url: bundle.url, cacheDir }) : folderSource(bundle.dir);
  const sets = { size, bytes, fileBytes, maxSide };
- let stopping = false, child = null, wake = null, pruned = null, missing = new Set();
+ // left: since when (clock) each pet with pictures has been missing from the store.
+ let stopping = false, child = null, wake = null, pruned = null, left = new Map();
 
  async function writeAtomic(file, text) {
   const temporary = join(picturesDir, `.${randomBytes(6).toString('hex')}.tmp`);
   await writeFile(temporary, text);
+  await chmod(temporary, FILE_MODE);
   await rename(temporary, file);
+ }
+ // Written in place: the bot reads its modification time only, and a pass's sweep may run while it is written.
+ async function beat() {
+  const file = join(picturesDir, '.heartbeat');
+  await writeFile(file, `${clock()}\n`);
+  await chmod(file, FILE_MODE);
  }
  async function failure(id) {
   return readFile(join(picturesDir, `${id}.failed`), 'utf8').then(JSON.parse).catch(() => null);
@@ -103,24 +120,25 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
   log({ event: 'failed', id: pet.id, reason });
  }
 
- // Removes, at most removals of them, the folders and failures of pets the store has not held on two passes in a row
- // (the store moves a pet between available/ and claimed/ by a rename, which one listing can miss), and the staging
- // folders and temporary files a stopped pass left. Only names of these forms are touched.
+ // Removes, at most removals of them, the folders and failures of pets the store has not held for keep seconds, and
+ // the staging folders and temporary files a stopped pass left. Only names of these forms are touched. A pet is never
+ // removed on the pass that first misses it: the store moves a pet between available/ and claimed/ by a rename, which
+ // one listing can miss, and the next finds it again.
  async function sweep(pets) {
+  const now = clock(), seen = new Map();
   let removed = 0;
-  const gone = new Set();
   for (const entry of await readdir(picturesDir, { withFileTypes: true })) {
    const folder = entry.isDirectory() && PET_ID.test(entry.name) ? entry.name : null;
    const failed = entry.isFile() ? /^([0-9a-f]{24})\.failed$/.exec(entry.name)?.[1] ?? null : null;
    const leftover = (entry.isDirectory() && /^\.staging-[0-9a-f]{24}$/.test(entry.name)) || (entry.isFile() && /^\.[0-9a-f]{12}\.tmp$/.test(entry.name));
-   const id = folder ?? failed, left = id !== null && !pets.has(id);
-   if (left) gone.add(id);
-   if (removed < removals && (leftover || (left && missing.has(id)))) {
+   const id = folder ?? failed, gone = id !== null && !pets.has(id);
+   if (gone) seen.set(id, left.get(id) ?? now);
+   if (removed < removals && (leftover || (gone && now - seen.get(id) >= keep * 1000))) {
     await rm(join(picturesDir, entry.name), { recursive: true, force: true });
     removed++;
    }
   }
-  missing = gone;
+  left = seen;
   return removed;
  }
 
@@ -180,6 +198,7 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
   const staging = join(picturesDir, `.staging-${pet.id}`), started = clock();
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging);
+  await chmod(staging, FOLDER_MODE);
   const result = await runChild({ pet: pet.path, out: staging, bundle: bundle.url ? { url: bundle.url, cacheDir } : { dir: bundle.dir },
    cacheDir, ...sets, seed });
   if (result.ok && contractValid(result.set, sets)) {
@@ -187,6 +206,8 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
    const files = await readdir(staging).catch(() => []);
    const present = await Promise.all(listed.map(item => lstat(join(staging, item.file)).then(info => info.isFile() && info.size === item.bytes, () => false)));
    if (present.every(Boolean) && files.every(name => name === 'report.json' || listed.some(item => item.file === name))) {
+    // The child's files have the modes its umask gave them; the bot's user must read them.
+    for (const name of files) await chmod(join(staging, name), FILE_MODE);
     const target = join(picturesDir, pet.id);
     await rm(target, { recursive: true, force: true });
     await rename(staging, target);
@@ -203,8 +224,8 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
 
  // One pass: the heartbeat, the pets that left, then the pets waiting, one at a time.
  async function pass() {
-  await mkdir(picturesDir, { recursive: true });
-  await writeFile(join(picturesDir, '.heartbeat'), `${clock()}\n`);
+  if (await mkdir(picturesDir, { recursive: true }) !== undefined) await chmod(picturesDir, FOLDER_MODE);
+  await beat();
   const pets = await rehomedPets(rehomingDir), removed = await sweep(pets), manifest = await probe();
   if (manifest.error === 'bundle-unavailable') log({ event: 'bundle', state: 'unavailable' });
   const chosen = manifest.error === 'bundle-unavailable' ? [] : await pending(pets, manifest);
@@ -215,16 +236,21 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
   }
  }
 
+ // Passes until stopped, and the heartbeat every heartbeat seconds meanwhile: from this process, so that it goes on
+ // while a child draws and between passes.
  async function run() {
-  while (!stopping) {
-   try { await pass(); } catch (error) { log({ event: 'pass-failed', error: String(error?.message ?? error) }); }
-   if (stopping) break;
-   await new Promise(resolve => {
-    const timer = setTimeout(resolve, interval * 1000);
-    wake = () => { clearTimeout(timer); resolve(); };
-   });
-   wake = null;
-  }
+  const ticker = setInterval(() => beat().catch(() => {}), heartbeat * 1000);
+  try {
+   while (!stopping) {
+    try { await pass(); } catch (error) { log({ event: 'pass-failed', error: String(error?.message ?? error) }); }
+    if (stopping) break;
+    await new Promise(resolve => {
+     const timer = setTimeout(resolve, interval * 1000);
+     wake = () => { clearTimeout(timer); resolve(); };
+    });
+    wake = null;
+   }
+  } finally { clearInterval(ticker); }
  }
 
  // Stops after the pet in hand: its child is ended and its staging folder removed.
@@ -242,8 +268,9 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
 
 // The service's options from command-line options (flags, as main.mjs parses them) over environment variables (env):
 // REHOMING_DIR, PICTURES_DIR, CACHE_DIR, BUNDLE_URL (or --bundle DIR, a bundle folder), INTERVAL_SECONDS,
-// TIMEOUT_SECONDS, HEAP_MB, QUEUE_SIZE, REMOVALS_PER_PASS, SET_SIZE, SET_BYTES, FILE_BYTES, MAX_SIDE. Throws a
-// sentence that names what is missing or wrong.
+// TIMEOUT_SECONDS, HEAP_MB, QUEUE_SIZE, REMOVALS_PER_PASS, KEEP_SECONDS, HEARTBEAT_SECONDS, SET_SIZE, SET_BYTES,
+// FILE_BYTES, MAX_SIDE. A heartbeat is at most 30 seconds apart, and a set at most what the bot takes (set.mjs SET).
+// Throws a sentence that names what is missing or wrong.
 export function serviceOptions(flags, env) {
  const pick = (flag, name) => flags[flag] ?? env[name];
  const number = (flag, name, fallback, low, high) => {
@@ -260,7 +287,8 @@ export function serviceOptions(flags, env) {
  return { rehomingDir, picturesDir, cacheDir: pick('cache', 'CACHE_DIR') || join(picturesDir, '.cache'), bundle: url ? { url } : { dir },
   interval: number('interval', 'INTERVAL_SECONDS', SERVICE.interval, 1, 86400), timeout: number('timeout', 'TIMEOUT_SECONDS', SERVICE.timeout, 5, 3600),
   heap: number('heap', 'HEAP_MB', SERVICE.heap, 128, 16384), queue: number('queue', 'QUEUE_SIZE', SERVICE.queue, 1, 10000),
-  removals: number('removals', 'REMOVALS_PER_PASS', SERVICE.removals, 1, 100000), size: number('set-size', 'SET_SIZE', SET.size, 0, SET.size),
-  bytes: number('set-bytes', 'SET_BYTES', SET.bytes, 1024, 1073741824), fileBytes: number('file-bytes', 'FILE_BYTES', SET.fileBytes, 1024, 1073741824),
-  maxSide: number('max-side', 'MAX_SIDE', SET.maxSide, 64, 16384) };
+  removals: number('removals', 'REMOVALS_PER_PASS', SERVICE.removals, 1, 100000), keep: number('keep', 'KEEP_SECONDS', SERVICE.keep, 1, 604800),
+  heartbeat: number('heartbeat', 'HEARTBEAT_SECONDS', SERVICE.heartbeat, 1, 30), size: number('set-size', 'SET_SIZE', SET.size, 0, SET.size),
+  bytes: number('set-bytes', 'SET_BYTES', SET.bytes, 1024, 1073741824), fileBytes: number('file-bytes', 'FILE_BYTES', SET.fileBytes, 1024, SET.fileBytes),
+  maxSide: number('max-side', 'MAX_SIDE', SET.maxSide, 64, SET.maxSide) };
 }

@@ -139,6 +139,39 @@ Set `PETZ_IMAGE=petz5reframed:local` in the deployment `.env`, then run
 `compose pull` for this local tag. The same data and log mappings apply.
 Deployment Compose contains no `build` section.
 
+## The pet picture renderer
+
+The rehoming bot's [pet picture renderer](../petz/interface/pet-picture-renderer.md) has an image of its own, the
+Dockerfile's `pet-picture` target: Node (the `node:26-bookworm-slim` base of the build stages), the browser modules of
+`web/` it draws with and `tools/petz/pet_picture/`, and no game file. It runs as UID 10001, the user that owns the game
+server's data, so that it can read the rehoming store, and it writes only its pictures folder and the cache inside it,
+so its root can be read-only. The container workflow builds and checks it but does not publish it
+([CI](ci.md#the-pet-picture-renderer-image)); a deployment builds it from a checkout:
+
+```sh
+docker buildx build --load --target pet-picture -t petz5reframed-pet-picture:local .
+```
+
+It runs beside the game container, which serves it the breeds: `BUNDLE_URL` is the game server's bundle address as the
+renderer reaches it, such as the game container's name on a Docker network both join. The game server's rehoming folder
+(`PETZ_REHOMING_DIR`, `<data>/rehoming` under Compose) is mounted read only at `/rehoming`, and a folder of its own at
+`/pictures`, which the bot mounts read only. A named volume there takes the image's owner (UID 10001); a host folder
+must be writable by UID 10001.
+
+```sh
+docker run -d --name pet-picture --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+  --network <the game container's network> \
+  --mount type=bind,src=<data>/rehoming,dst=/rehoming,readonly \
+  --mount type=bind,src=<pictures>,dst=/pictures \
+  -e BUNDLE_URL=http://<game container>:8081/api/native-application/ \
+  petz5reframed-pet-picture:local
+```
+
+Its other settings are in [the service's table](../petz/interface/pet-picture-renderer.md#the-service). A stop
+(SIGTERM) ends the pet in hand and the service; that pet is drawn again after the next start. This repository's
+Compose file holds the game server alone: the renderer belongs to the bot's deployment. Neither the image's build nor
+its check has run yet.
+
 ## Loading and refresh caching
 
 The build bundles the application, game worker, voice worker and audio worklet

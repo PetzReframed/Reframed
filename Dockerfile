@@ -43,6 +43,22 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
     CMD ["python", "-m", "deploy.healthcheck"]
 CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-release-dir", "/app/web-release", "--engine-compression-dir", "/app/web-compression", "--release-cache-dir", "/data/engine-releases", "--bind", "0.0.0.0", "--port", "8081"]
 
+# The rehoming bot's pet picture renderer (tools/petz/pet_picture/service.mjs, docs petz/interface/pet-picture-renderer.md):
+# Node and the browser modules it draws with, no game asset. It fetches the breeds from a running game server's bundle
+# (BUNDLE_URL), reads the rehoming store (REHOMING_DIR) and writes only PICTURES_DIR and its cache folder, so its root
+# can be read-only. Built and checked by game-container.yml; not published.
+FROM node-tools AS pet-picture
+ENV REHOMING_DIR=/rehoming PICTURES_DIR=/pictures
+WORKDIR /app
+RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \
+    && mkdir -p /pictures && chown petz:petz /pictures && chmod 0755 /pictures
+COPY web/ web/
+COPY tools/petz/pet_picture/ tools/petz/pet_picture/
+USER 10001:10001
+# Every module the service, its child and the command-line tool import loads, as the user that runs them.
+RUN node --input-type=module -e "for (const name of ['service', 'child', 'sheet']) await import('/app/tools/petz/pet_picture/' + name + '.mjs');"
+CMD ["node", "tools/petz/pet_picture/main.mjs", "serve"]
+
 # The server (Python) cannot decode brotli: Node decodes every prepared brotli file of the supplied context and
 # compares it with its raw file before the image may contain it.
 FROM node-tools AS asset-brotli-check

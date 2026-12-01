@@ -9,8 +9,8 @@
 // rehoming bot) until it is ended (SIGTERM or SIGINT). Its options, each over its environment variable: --rehoming DIR
 // (REHOMING_DIR), --pictures DIR (PICTURES_DIR), --cache DIR (CACHE_DIR, default PICTURES_DIR/.cache), --bundle-url URL
 // (BUNDLE_URL; or --bundle DIR, a bundle folder), --interval (INTERVAL_SECONDS), --timeout (TIMEOUT_SECONDS), --heap
-// (HEAP_MB), --queue (QUEUE_SIZE), --removals (REMOVALS_PER_PASS), --set-size (SET_SIZE), --set-bytes (SET_BYTES),
-// --file-bytes (FILE_BYTES), --max-side (MAX_SIDE).
+// (HEAP_MB), --queue (QUEUE_SIZE), --removals (REMOVALS_PER_PASS), --keep (KEEP_SECONDS), --heartbeat
+// (HEARTBEAT_SECONDS), --set-size (SET_SIZE), --set-bytes (SET_BYTES), --file-bytes (FILE_BYTES), --max-side (MAX_SIDE).
 //
 // PET: a .pet file, or a folder whose .pet files are all taken. A pet is posed as in the portrait the game takes of it
 // (render.mjs headShot: its definition's [Head Shot], else its skeleton's): standing, the body in three-quarter view and
@@ -81,13 +81,12 @@ try {
   'sheet-scale': { type: 'string' }, 'depth-order': { type: 'boolean' }, shading: { type: 'boolean' }, 'set-size': { type: 'string' },
   'set-bytes': { type: 'string' }, 'file-bytes': { type: 'string' }, 'max-side': { type: 'string' }, rehoming: { type: 'string' },
   pictures: { type: 'string' }, interval: { type: 'string' }, timeout: { type: 'string' }, heap: { type: 'string' }, queue: { type: 'string' },
-  removals: { type: 'string' } } });
+  removals: { type: 'string' }, keep: { type: 'string' }, heartbeat: { type: 'string' } } });
 } catch (error) { stop(error.message); }
 const { values: options, positionals: [command, ...inputs] } = parsed;
 if (command === 'serve') {
- let config;
- try { config = serviceOptions(options, process.env); } catch (error) { stop(error.message); }
- const service = createService(config);
+ let service;
+ try { service = createService(serviceOptions(options, process.env)); } catch (error) { stop(error.message); }
  for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => service.stop());
  await service.run();
  process.exit(0);

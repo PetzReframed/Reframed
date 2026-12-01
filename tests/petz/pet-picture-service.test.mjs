@@ -12,7 +12,10 @@ import {SET,setContract,writeSetFolder,animationFile} from '../../tools/petz/pet
 // The renderer service of the rehoming bot's pet pictures (tools/petz/pet_picture/service.mjs) and the folder it hands
 // the bot, with no game resource: a rehoming store's folders and a pictures folder made here, the child that draws a
 // pet replaced by a script written here that answers as child.mjs answers, and a game server's bundle replaced by a
-// manifest or a fetch made here. The store's files hold a few bytes: no test here reads a pet.
+// manifest or a fetch made here. The store's files hold a few bytes: no test here reads a pet. What the bot checks of
+// the folder (rehome_bot/drawn.py in the bot's repository) is checked here: set.json written last, the file names, each
+// animation's clip, frames and duration, a heartbeat never two minutes old while the service runs, every entry
+// readable by the bot's user, and a pet's pictures kept for a while after it left.
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const HASH='0'.repeat(32);
@@ -189,24 +192,58 @@ test('the service reads a game server\'s bundle by its address and gives the chi
  assert.deepEqual(readdirSync(at.pictures).sort(),['.heartbeat',id(42)]);
 });
 
-test('a pet that left the store loses its folder and its failure on the second pass without it, a bounded number a pass; nothing else is touched',async t=>{
- const at=place(t),first=store(at,50),second=store(at,51);store(at,52,{claimed:true});
- const worker=service(at,{removals:1,mode:job=>job.pet===second?'fail:limits':'draw'});
+test('a pet that left the store keeps its folder and its failure for the keep time, so that the bot can show the still again, then loses them, a bounded number a pass',async t=>{
+ const at=place(t),first=store(at,50),second=store(at,51),moved=store(at,52,{claimed:true}),clock={now:0};
+ const worker=service(at,{keep:600,removals:1,clock:()=>clock.now,mode:job=>job.pet===second?'fail:limits':'draw'});
  await worker.pass();
  // Beside them, names the service does not write: two files and three folders.
  const files=['notes.txt',`${id(53)}.failed.txt`],folders=[`ABCDEF${'0'.repeat(18)}`,'0'.repeat(25),'.cache'],others=[...files,...folders];
  for(const name of files)writeFileSync(join(at.pictures,name),'');
  for(const name of folders)mkdirSync(join(at.pictures,name));
- const pictures=()=>readdirSync(at.pictures).filter(name=>!others.includes(name)).sort();
- assert.deepEqual(pictures(),['.heartbeat',id(50),`${id(51)}.failed`,id(52)]);
- rmSync(first);rmSync(second);
- await worker.pass();
- assert.deepEqual(pictures(),['.heartbeat',id(50),`${id(51)}.failed`,id(52)],'a pet missing from one listing keeps its pictures (a claim moves it)');
- await worker.pass();
- assert.equal(pictures().length,3,'one removal a pass');
- await worker.pass();
- assert.deepEqual(pictures(),['.heartbeat',id(52)]);
- assert.deepEqual(readdirSync(at.pictures).filter(name=>others.includes(name)).sort(),[...others].sort());
+ const pictures=()=>readdirSync(at.pictures).filter(name=>!others.includes(name)).sort(),all=['.heartbeat',id(50),`${id(51)}.failed`,id(52)];
+ assert.deepEqual(pictures(),all);
+ // Two pets leave; a third is missing from one listing only, as when the store moves it between its folders.
+ rmSync(first);rmSync(second);rmSync(moved);
+ clock.now=1000;await worker.pass();
+ writeFileSync(moved,'a pet file');
+ clock.now=600999;await worker.pass();
+ assert.deepEqual(pictures(),all,'kept until the keep time has run');
+ clock.now=601000;await worker.pass();
+ assert.equal(pictures().length,3,'then removed, one a pass');
+ clock.now=601001;await worker.pass();
+ assert.deepEqual(pictures(),['.heartbeat',id(52)],'the pet that was missing once keeps its pictures');
+ assert.deepEqual(readdirSync(at.pictures).filter(name=>others.includes(name)).sort(),[...others].sort(),'nothing else is touched');
+ assert.equal(runs(at).length,3,'no pet drawn again');
+});
+
+test('the service writes the heartbeat every HEARTBEAT_SECONDS from its own process, between passes and while a child draws',async t=>{
+ const value=at=>Number(existsSync(join(at.pictures,'.heartbeat'))?readFileSync(join(at.pictures,'.heartbeat'),'utf8'):0);
+ for(const mode of ['draw','hang']){
+  const at=place(t);store(at,32);
+  let tick=0,first=0;
+  const worker=service(at,{mode,timeout:60,interval:3600,heartbeat:.1,clock:()=>++tick}),running=worker.run();
+  await until(()=>mode==='draw'?existsSync(join(at.pictures,id(32),'set.json')):runs(at).length===1);
+  await until(()=>(first=value(at))>0);
+  await until(()=>value(at)>=first+3);
+  if(mode==='hang')assert.equal(process.kill(runs(at)[0].pid,0),true,'the child is still drawing');
+  worker.stop();
+  await running;
+ }
+});
+
+test('every folder and file the bot reads is readable by its user: folders 0755 and files 0644, whatever the umask',async t=>{
+ const at=place(t);store(at,80);store(at,81);
+ const posix=process.platform!=='win32',umask=posix?process.umask(0o077):null;
+ t.after(()=>{if(posix)process.umask(umask);});
+ await service(at,{mode:job=>job.pet.includes(id(81))?'fail:limits':'draw'}).pass();
+ const folder=join(at.pictures,id(80)),mode=path=>statSync(path).mode&0o777;
+ const files=[join(at.pictures,'.heartbeat'),join(at.pictures,`${id(81)}.failed`),...readdirSync(folder).map(name=>join(folder,name))];
+ assert.equal(files.length,6,'the heartbeat, the failure, set.json, report.json and the two pictures');
+ // Modes are a POSIX system's: Windows keeps none of these bits.
+ if(posix){
+  assert.deepEqual([at.pictures,folder].map(mode),[0o755,0o755],'the pictures folder the service made, and the pet\'s');
+  assert.deepEqual(files.map(mode),files.map(()=>0o644));
+ }
 });
 
 test('only the store\'s own file names are pets, by an ID of 24 lower-case hexadecimal digits; nothing else names a path',async t=>{
@@ -237,6 +274,10 @@ test('set.json, what the bot reads, gives the still\'s file, size and bytes and 
   {file:'anim-01.gif',clip:91,frames:44,durationMs:2200,width:400,height:300,bytes:4},{file:'anim-02.gif',clip:12,frames:20,durationMs:1000,width:400,height:300,bytes:1}]};
  assert.deepEqual(setContract(drawn),contract);
  assert.ok(contractValid(contract,SET));
+ // The files are still.png, then anim-01.gif to anim-09.gif in order, two digits, no gap.
+ const nine=setContract({...drawn,animations:Array.from({length:9},()=>drawn.animations[1])});
+ assert.deepEqual(nine.animations.map(item=>item.file),Array.from({length:9},(_,index)=>`anim-0${index+1}.gif`));
+ assert.ok(contractValid(nine,SET));
  const dir=temporary(t);
  assert.deepEqual(await writeSetFolder(dir,drawn,{ms:5}),contract);
  assert.deepEqual(readdirSync(dir).sort(),['anim-01.gif','anim-02.gif','report.json','set.json','still.png'],'no temporary name left');
@@ -252,7 +293,12 @@ test('a set a child answers is installed only when it keeps to the contract and 
  assert.ok(contractValid(good,limits));
  assert.ok(contractValid({...good,animations:[]},limits),'a still alone');
  const still=changes=>({...good,still:{...good.still,...changes}}),animation=changes=>({...good,animations:[{...good.animations[0],...changes}]});
+ const without=key=>{const {[key]:_,...rest}=good.animations[0];return {...good,animations:[rest]};};
+ for(const key of ['file','clip','frames','durationMs','width','height','bytes'])assert.equal(contractValid(without(key),limits),false,`an animation without ${key}`);
+ for(const file of ['anim-1.gif','anim-001.gif','ANIM-01.GIF','anim-01.png','anim-00.gif'])assert.equal(contractValid(animation({file}),limits),false,file);
+ assert.equal(contractValid({...good,animations:[good.animations[0],{...good.animations[0],file:'anim-03.gif'}]},limits),false,'a gap');
  for(const [label,set] of Object.entries({'another version':{...good,version:2},'a key more':{...good,report:{}},'a key less':{version:1,still:good.still},
+  'a still in capitals':still({file:'STILL.PNG'}),
   'a key more in the still':still({clip:0}),'another file for the still':still({file:'still.gif'}),'a still too wide':still({width:51}),'a still too large':still({bytes:101}),
   'an empty still':still({bytes:0}),'a size not whole':still({height:39.5}),'a key more in an animation':animation({coverage:1}),
   'an animation out of its place':animation({file:'anim-02.gif'}),'a path':animation({file:'../anim-01.gif'}),'another size':animation({width:49}),
@@ -266,16 +312,20 @@ test('the service\'s settings: options over environment variables with plain nam
  const env={REHOMING_DIR:'store-folder',PICTURES_DIR:'picture-folder',BUNDLE_URL:'http://game.invalid:8081/api/native-application/'};
  const config=serviceOptions({},env);
  assert.deepEqual(config,{rehomingDir:'store-folder',picturesDir:'picture-folder',cacheDir:join('picture-folder','.cache'),bundle:{url:env.BUNDLE_URL},
-  interval:30,timeout:60,heap:768,queue:20,removals:100,size:9,bytes:8388608,fileBytes:4194304,maxSide:1024});
- assert.deepEqual(serviceOptions({interval:'5',heap:'512'},{...env,INTERVAL_SECONDS:'60',TIMEOUT_SECONDS:'90',QUEUE_SIZE:'3',REMOVALS_PER_PASS:'7',SET_SIZE:'0',
-  SET_BYTES:'2048',FILE_BYTES:'1024',MAX_SIDE:'640',CACHE_DIR:'cache-folder'}),{...config,cacheDir:'cache-folder',interval:5,timeout:90,heap:512,queue:3,removals:7,
-  size:0,bytes:2048,fileBytes:1024,maxSide:640},'an option over its variable');
+  interval:30,timeout:60,heap:768,queue:20,removals:100,keep:600,heartbeat:10,size:9,bytes:8388608,fileBytes:4194304,maxSide:1024});
+ assert.deepEqual(serviceOptions({interval:'5',heap:'512',keep:'120'},{...env,INTERVAL_SECONDS:'60',TIMEOUT_SECONDS:'90',QUEUE_SIZE:'3',REMOVALS_PER_PASS:'7',
+  KEEP_SECONDS:'60',HEARTBEAT_SECONDS:'30',SET_SIZE:'0',SET_BYTES:'2048',FILE_BYTES:'1024',MAX_SIDE:'640',CACHE_DIR:'cache-folder'}),
+ {...config,cacheDir:'cache-folder',interval:5,timeout:90,heap:512,queue:3,removals:7,keep:120,heartbeat:30,size:0,bytes:2048,fileBytes:1024,maxSide:640},
+ 'an option over its variable');
  assert.deepEqual(serviceOptions({bundle:'bundle-folder'},{REHOMING_DIR:'store-folder',PICTURES_DIR:'picture-folder'}).bundle,{dir:'bundle-folder'});
  assert.throws(()=>serviceOptions({},{...env,REHOMING_DIR:''}),/Set REHOMING_DIR \(--rehoming\)/);
  assert.throws(()=>serviceOptions({},{...env,PICTURES_DIR:undefined}),/Set PICTURES_DIR \(--pictures\)/);
  assert.throws(()=>serviceOptions({},{REHOMING_DIR:'store-folder',PICTURES_DIR:'picture-folder'}),/Set BUNDLE_URL \(--bundle-url\)/,'no default address');
- for(const [name,value] of [['INTERVAL_SECONDS','0'],['TIMEOUT_SECONDS','1'],['HEAP_MB','64'],['QUEUE_SIZE','1e3'],['SET_SIZE','10'],['MAX_SIDE','-5'],['FILE_BYTES','4 MiB']]){
-  assert.throws(()=>serviceOptions({},{...env,[name]:value}),new RegExp(`${name} \\(--[a-z-]+\\) takes a whole number`),name);
+ // A heartbeat at most 30 seconds apart (the bot waits two minutes), a pet's pictures kept a second at least, and no
+ // file larger or wider than the bot takes.
+ for(const [name,value] of [['INTERVAL_SECONDS','0'],['TIMEOUT_SECONDS','1'],['HEAP_MB','64'],['QUEUE_SIZE','1e3'],['SET_SIZE','10'],['MAX_SIDE','-5'],
+  ['FILE_BYTES','4 MiB'],['HEARTBEAT_SECONDS','31'],['HEARTBEAT_SECONDS','0'],['KEEP_SECONDS','0'],['FILE_BYTES','4194305'],['MAX_SIDE','1025']]){
+  assert.throws(()=>serviceOptions({},{...env,[name]:value}),new RegExp(`${name} \\(--[a-z-]+\\) takes a whole number`),`${name}=${value}`);
  }
 });
 

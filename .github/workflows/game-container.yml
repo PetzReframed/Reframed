@@ -25,6 +25,8 @@ jobs:
       PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}
       READY_CONTAINER: petz-ready-${{ github.run_id }}-${{ github.run_attempt }}
       READY_IMAGE: petz-ready-ci:${{ github.run_id }}-${{ github.run_attempt }}
+      # The rehoming bot's pet picture renderer (Dockerfile target pet-picture): built and checked here, not published.
+      PICTURE_IMAGE: petz-pet-picture-ci:${{ github.run_id }}-${{ github.run_attempt }}
       # Matches the Python package in the source checks. CI only.
       BROWSER_IMAGE: mcr.microsoft.com/playwright/python:v1.65.2-noble@sha256:38dd67fc654b56b3cba611e4c8eb71cd33750e1cd29eea2a5dc00b484817a75f
       APPROVED_ASSETS: ${{ github.workspace }}/resources/petz
@@ -93,6 +95,15 @@ jobs:
           docker buildx build --load --platform linux/amd64 --target runtime \
             --build-arg "PETZ_BUILD_COMMIT=$engine_commit" -t "$READY_IMAGE-runtime" .
           docker run --rm --network none --entrypoint python "$READY_IMAGE-runtime" -m deploy.server --help
+      - name: Build and smoke-test the pet picture renderer
+        run: |
+          docker buildx build --load --platform linux/amd64 --target pet-picture -t "$PICTURE_IMAGE" .
+          test "$(docker image inspect --format '{{.Config.User}}' "$PICTURE_IMAGE")" = '10001:10001'
+          # No game file is inside: the renderer fetches the breeds from a game server's bundle.
+          docker run --rm --network none --entrypoint sh "$PICTURE_IMAGE" -c 'test ! -e /app/resources && test ! -e /app/assets && test ! -e /app/server && test ! -e /app/build'
+          # Without a bundle address it names the setting it needs and stops, with no default host.
+          if docker run --rm --network none --read-only "$PICTURE_IMAGE" 2> "$READY_WORK/picture-settings.txt"; then exit 1; fi
+          grep -q 'Set BUNDLE_URL' "$READY_WORK/picture-settings.txt"
       - name: Install the asset build tools
         run: |
           python -m venv "$READY_WORK/venv"
@@ -224,6 +235,64 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --browser firefox --out /out/browser-firefox-worker
+      - name: Draw a test cat's and dog's pictures from the production game's bundle
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: |
+          # The male cat and the male dog, built by role through the port's adoption and laid out as the rehoming store
+          # keeps its pets (server/petz/rehoming.py): available/<ID>.<hash>.<hash>.pet, readable by the renderer's user.
+          PETZ_TEST_PYTHON="$READY_WORK/venv/bin/python" node tests/petz/build-test-pets.mjs "$READY_WORK/pets" maleCat maleDog > "$READY_WORK/pets.json"
+          store="$READY_WORK/rehoming"
+          mkdir -p "$store/available" "$store/claimed"
+          node --input-type=module - "$READY_WORK/pets.json" "$store/available" <<'JS'
+          import {readFileSync,copyFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          const [list,folder]=process.argv.slice(2),pets=JSON.parse(readFileSync(list,'utf8').trim().split('\n').at(-1));
+          pets.forEach((pet,index)=>copyFileSync(pet.file,join(folder,`${String(index+1).padStart(24,'0')}.${'0'.repeat(32)}.${'0'.repeat(32)}.pet`)));
+          JS
+          chmod -R a+rX "$store"
+          # The service as deployed: a read-only root, the store read only, the pictures on a volume of their own.
+          docker run -d --name "$READY_CONTAINER-renderer" --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            --pids-limit 128 --memory 2g --cpus 2 --network host \
+            --mount "type=bind,src=$store,dst=/rehoming,readonly" \
+            --mount "type=volume,source=$READY_CONTAINER-pictures,target=/pictures" \
+            -e BUNDLE_URL=http://127.0.0.1:18080/api/native-application/ -e INTERVAL_SECONDS=5 -e TIMEOUT_SECONDS=180 \
+            "$PICTURE_IMAGE"
+          drawn=0
+          for attempt in $(seq 1 120); do
+            if docker exec "$READY_CONTAINER-renderer" test -f /pictures/000000000000000000000001/set.json -a -f /pictures/000000000000000000000002/set.json; then drawn=1; break; fi
+            # A failure is reported by its reason code; a service that ended is not waited for.
+            if docker exec "$READY_CONTAINER-renderer" sh -c 'cat /pictures/*.failed' 2>/dev/null; then break; fi
+            if [[ "$(docker inspect --format '{{.State.Running}}' "$READY_CONTAINER-renderer")" != true ]]; then break; fi
+            sleep 5
+          done
+          # The bot takes a heartbeat older than two minutes for a stopped renderer; the service writes it every ten seconds.
+          fresh=0
+          if docker exec "$READY_CONTAINER-renderer" sh -c 'test $(( $(date +%s) - $(stat -c %Y /pictures/.heartbeat) )) -le 30'; then fresh=1; fi
+          # SIGTERM ends the service cleanly.
+          docker stop --time 30 "$READY_CONTAINER-renderer"
+          docker logs "$READY_CONTAINER-renderer"
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$READY_CONTAINER-renderer")" = 0
+          (( drawn ))
+          (( fresh ))
+          # Each set keeps to the contract the bot reads: set.json's shape and limits, every file it names of its size,
+          # a PNG still and GIF animations of the set's size, the skeleton's default clip first; and the heartbeat.
+          docker run --rm --network none --read-only --mount "type=volume,source=$READY_CONTAINER-pictures,target=/pictures,readonly" \
+            --entrypoint node "$PICTURE_IMAGE" --input-type=module -e "
+          import {readFileSync,statSync,existsSync} from 'node:fs';
+          import {contractValid} from '/app/tools/petz/pet_picture/service.mjs';
+          import {SET} from '/app/tools/petz/pet_picture/set.mjs';
+          if(!existsSync('/pictures/.heartbeat'))throw Error('no heartbeat');
+          for(const [id,clip] of [['000000000000000000000001',91],['000000000000000000000002',427]]){
+           const dir='/pictures/'+id,set=JSON.parse(readFileSync(dir+'/set.json','utf8'));
+           if(!contractValid(set,SET)||!set.animations.length||set.animations[0].clip!==clip)throw Error(id+': '+JSON.stringify(set));
+           for(const item of [set.still,...set.animations]){
+            const bytes=readFileSync(dir+'/'+item.file),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+            const size=item.file.endsWith('.png')?[view.getUint32(16),view.getUint32(20)]:[view.getUint16(6,true),view.getUint16(8,true)];
+            const kind=item.file.endsWith('.png')?bytes.subarray(0,16).equals(Buffer.from('89504e470d0a1a0a0000000d49484452','hex')):bytes.subarray(0,6).toString()==='GIF89a';
+            if(!kind||statSync(dir+'/'+item.file).size!==item.bytes||size[0]!==item.width||size[1]!==item.height)throw Error(id+': '+item.file);
+           }
+           console.log(id,set.animations.length,'animations',set.animations.map(item=>item.clip).join(' '));
+          }"
       - name: Require a private registry destination and publish validated tags
         id: registry
         # No status function: the implied success() still requires every check above to pass.
@@ -267,9 +336,12 @@ jobs:
         run: |
           docker rm -f "$READY_CONTAINER-browsers" 2>/dev/null || true
           docker rm -f "$READY_CONTAINER" 2>/dev/null || true
+          docker rm -f "$READY_CONTAINER-renderer" 2>/dev/null || true
           docker volume rm "$READY_CONTAINER-data" "$READY_CONTAINER-logs" 2>/dev/null || true
+          docker volume rm "$READY_CONTAINER-pictures" 2>/dev/null || true
           docker image rm "$READY_IMAGE" 2>/dev/null || true
           docker image rm "$READY_IMAGE-runtime" 2>/dev/null || true
+          docker image rm "$PICTURE_IMAGE" 2>/dev/null || true
           docker logout ghcr.io || true
           python - <<'PY'
           import os, shutil

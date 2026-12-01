@@ -521,6 +521,37 @@ and deployment of this image remain unverified. The previously deployed image st
 the new image is published and deployed; remove that mount during rollout so it
 does not hide the included files. See [deployment commands](docker.md#published-image).
 
+## The pet picture renderer image
+
+`game-container.yml` also builds the Dockerfile's `pet-picture` target, the rehoming bot's
+[pet picture renderer](../petz/interface/pet-picture-renderer.md) ([its image](docker.md#the-pet-picture-renderer)),
+and checks it in the same job:
+
+- After the standalone runtime, before the assets are built: the image builds, its user is `10001:10001`, it holds no
+  `resources/`, `assets/`, `server/` or `build/` folder, and without `BUNDLE_URL` the service stops with the sentence
+  that names it.
+- After the browser checks of the production image, against that running container: the job builds a male cat and a
+  male dog by role (`tests/petz/build-test-pets.mjs`, with the asset build's Python), lays their files out as the
+  rehoming store keeps its pets and starts the renderer as it is deployed (a read-only root, no capabilities, the store
+  read only, the pictures on a volume of their own), its `BUNDLE_URL` the production container's bundle. It waits for
+  both pets' `set.json`; a `.failed` file or an ended service stops the wait and fails the step. It requires a
+  heartbeat at most 30 seconds old (the bot gives up on one of two minutes), stops the service with SIGTERM and
+  requires exit code 0, prints the service's log, then checks each `set.json` against the form the bot reads
+  (`service.mjs` `contractValid`), every file it names by its size and bytes, the PNG signature with its first chunk
+  and the GIF signature, and the skeleton's default clip first.
+
+The image is not published. The deployment rules publish one package, `ghcr.io/<owner>/reframed`, holding the game
+with its assets, without a second channel; the renderer's image holds no asset, so publishing it would add a second
+package or an image without assets in that one, which the rules do not provide for. These steps are outside what
+`tests.shared.test_production_image_inputs` and `deploy.test_browser` pin (the production build's target, the two
+publishing steps, the four browser checks before publication).
+
+The asset-free tests of the renderer, `tests/petz/pet-picture-render.test.mjs` and
+`tests/petz/pet-picture-service.test.mjs`, are in `tests/shared/required-component-suites.txt`: the source job runs
+them and requires every test in them to pass, none skipped. `tests/petz/pet-picture-original.test.mjs` needs the asset
+tree and the project Python and runs in no workflow. None of this has run on GitHub: the steps, the image and the
+service test were written without being run.
+
 ## Versioned engine and prepared assets
 
 The normal Docker build compiles the four browser entrypoints with locked
