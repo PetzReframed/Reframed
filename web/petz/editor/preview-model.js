@@ -698,7 +698,13 @@ export function createPreviewModels(source) {
     if (!Number.isInteger(animation) || animation < 0 || animation >= directory.groups.length) {
       fail("model.animation", { last: directory.groups.length - 1 });
     }
-    const group = library("BDT", `${kind}${animation}`), master = lnzSections(library("LNZ", `${kind}MASTER`));
+    // The master gives a definition without [Eyes] or [256 Eyelid Color] its rows; a saved pet's definition has both,
+    // since the game's LnZ writer always writes them (native-lnz-materialized-writing.js with
+    // native-lnz-materialized-sections.js). A breed whose definitions name no master (the Bunny's BN.lnz has no
+    // [Default Linez File]) does not have it in its packet, so the game holds none for it: the master is then empty,
+    // and a definition without [Eyes] is refused by the eyes' own check (model.eyeRows).
+    const masterBytes = found.get(`LNZ:${kind}MASTER`)?.[1];
+    const group = library("BDT", `${kind}${animation}`), master = masterBytes ? lnzSections(masterBytes) : new Map();
     const compact = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette });
     const requests = previewTextureRequests(compact, textures.length);
     const bitmaps = new Map(names.map(name => [name, found.get(`BMP:${name}`) ?? []]));
