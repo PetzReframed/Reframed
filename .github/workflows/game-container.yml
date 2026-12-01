@@ -31,7 +31,6 @@ jobs:
       # Matches the Python package in the source checks. CI only.
       BROWSER_IMAGE: mcr.microsoft.com/playwright/python:v1.65.2-noble@sha256:38dd67fc654b56b3cba611e4c8eb71cd33750e1cd29eea2a5dc00b484817a75f
       APPROVED_ASSETS: ${{ github.workspace }}/resources/petz
-      OWNER_KIND: ${{ github.event.repository.owner.type }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,8 +106,26 @@ jobs:
             --label "org.opencontainers.image.revision=$engine_commit" \
             -t "$PICTURE_IMAGE" .
           test "$(docker image inspect --format '{{.Config.User}}' "$PICTURE_IMAGE")" = '10001:10001'
-          # No game file is inside: the renderer fetches the breeds from a game server's bundle.
-          docker run --rm --network none --entrypoint sh "$PICTURE_IMAGE" -c 'test ! -e /app/resources && test ! -e /app/assets && test ! -e /app/server && test ! -e /app/build'
+          # No game file is inside: the renderer fetches the breeds from a game server's bundle. /app holds exactly the
+          # tracked files of web/ and tools/petz/pet_picture/, so no resources tree, nothing of build/ or local/ and no
+          # .env; none of them has the name of a game file's format or is a Windows program (the game's modules and
+          # breed files are); and the image has no folder of the game's or a deployment's data.
+          git ls-files -z -- web tools/petz/pet_picture | tr '\0' '\n' | LC_ALL=C sort > "$READY_WORK/picture-expected.txt"
+          docker run --rm --network none --entrypoint sh "$PICTURE_IMAGE" -c 'cd /app && find . -type f -o -type l | sed "s|^\./||" | LC_ALL=C sort' > "$READY_WORK/picture-files.txt"
+          diff "$READY_WORK/picture-expected.txt" "$READY_WORK/picture-files.txt"
+          if grep -iE '\.(pet|dog|cat|lnz|clz|bhd|bdt|scp|flh|clo|toy|spr|cur|wav|bmp|mid|avi|hlp|cnt|rdb|sdb|stb|dll|exe)$' "$READY_WORK/picture-files.txt"; then exit 1; fi
+          docker run --rm --network none --entrypoint sh "$PICTURE_IMAGE" -c 'for path in /resources /assets /build /local /data /app/.env; do if [ -e "$path" ]; then echo "$path"; exit 1; fi; done'
+          docker run --rm --network none --entrypoint node "$PICTURE_IMAGE" -e "
+          const {readdirSync,openSync,readSync,closeSync}=require('fs'),{join}=require('path'),found=[];
+          (function walk(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);
+           if(entry.isDirectory()){walk(path);continue;}
+           if(!entry.isFile())continue;
+           const file=openSync(path,'r'),head=Buffer.alloc(64),length=readSync(file,head,0,64,0),pe=Buffer.alloc(4);
+           if(length===64&&head.toString('latin1',0,2)==='MZ'&&readSync(file,pe,0,4,head.readUInt32LE(60))===4&&pe.toString('latin1')==='PE\0\0')found.push(path);
+           closeSync(file);}})('/app');
+          if(found.length){console.error(found.join('\n'));process.exit(1);}"
+          # The image published is the one checked here and drawn with below.
+          echo "PICTURE_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$PICTURE_IMAGE")" >> "$GITHUB_ENV"
           # Without a bundle address it names the setting it needs and stops, with no default host.
           if docker run --rm --network none --read-only "$PICTURE_IMAGE" 2> "$READY_WORK/picture-settings.txt"; then exit 1; fi
           grep -q 'Set BUNDLE_URL' "$READY_WORK/picture-settings.txt"
@@ -197,7 +214,10 @@ jobs:
             --label "org.petzreframed.assets.sha256=$READY_ASSET_SHA" \
             -t "$READY_IMAGE" .
           test "$(docker image inspect --format '{{.Config.User}}' "$READY_IMAGE")" = '10001:10001'
-          docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git'])"
+          # What /app holds: the validated runtime export (load_runtime_assets refuses an unlisted or altered file), the
+          # server, the browser code, its release and their compressed forms, nothing else; no original installation or
+          # source tree, no .env, nothing of local/, build/ or Git; and no player file in the data folder.
+          docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git']); top = sorted(p.name for p in Path('/app').iterdir()); assert top == ['LICENSE', 'asset-compression', 'asset-compression-brotli-verified', 'assets', 'deploy', 'server', 'web', 'web-compression', 'web-release'], top; assert not list(Path('/app').rglob('.env')); assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]"
       - name: Start the image and verify Oddballz and HTTP readiness
         id: ready
         run: |
@@ -301,7 +321,7 @@ jobs:
            }
            console.log(id,set.animations.length,'animations',set.animations.map(item=>item.clip).join(' '));
           }"
-      - name: Require private registry destinations and publish validated tags
+      - name: Publish validated tags
         id: registry
         # No status function: the implied success() still requires every check above to pass, the pet picture
         # renderer's among them.
@@ -309,33 +329,12 @@ jobs:
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
-          check() { "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND" --image "$@"; }
-          # Assignments, so that under the runner's bash -e any answer but a private package or "missing" stops here,
-          # for the game's package and the pet picture renderer's, before anything is pushed.
-          game_state="$(check "$PRODUCTION_IMAGE" --missing-ok)"
-          picture_state="$(check "$PRODUCTION_PICTURE_IMAGE" --missing-ok)"
-          echo "$PRODUCTION_IMAGE: $game_state; $PRODUCTION_PICTURE_IMAGE: $picture_state"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          # A package name that does not exist yet (the first publication, or a new name: GitHub does not rename a
-          # package with its repository) is created with a placeholder that holds no file of the project. Pushed with
-          # this job's token and labelled with this repository, the package belongs to it. No image follows until the
-          # new package reads as a private container package; one that does not stops the job before any image.
-          create() {
-            placeholder="$RUNNER_TEMP/package-placeholder"
-            mkdir -p "$placeholder"
-            printf 'Placeholder that created this Reframed image package; it holds no file of the project.\n' > "$placeholder/README"
-            printf 'FROM scratch\nCOPY README /README\n' > "$placeholder/Dockerfile"
-            docker buildx build --load --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$1:package-created" "$placeholder"
-            docker push "$1:package-created"
-            for attempt in 1 2 3 4 5 6; do
-              if check "$1"; then return; fi
-              if [[ $attempt == 6 ]]; then echo "The new package $1 does not read as a private container package: check its visibility, then run the job again." >&2; exit 1; fi
-              sleep 10
-            done
-          }
-          if [[ "$game_state" == missing ]]; then create "$PRODUCTION_IMAGE"; fi
-          if [[ "$picture_state" == missing ]]; then create "$PRODUCTION_PICTURE_IMAGE"; fi
-          # The renderer takes the game image's tags, so that a deployment pins both with one tag.
+          # The renderer pushed is the image whose contents were checked and which drew the test pets above.
+          test "$(docker image inspect --format '{{.Id}}' "$PICTURE_IMAGE")" = "$PICTURE_IMAGE_ID"
+          # The renderer takes the game image's tags, so that a deployment pins both with one tag. Pushed with this job's
+          # token and labelled with this repository, a package that a first push creates belongs to it. A private
+          # package and a public one take the same pushes, and their settings are left as they are.
           tag="sha-$GITHUB_SHA-assets-${READY_ASSET_SHA:0:12}"
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$tag"
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"

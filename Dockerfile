@@ -46,9 +46,11 @@ CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-rele
 # The rehoming bot's pet picture renderer (tools/petz/pet_picture/service.mjs, docs petz/interface/pet-picture-renderer.md):
 # Node and the browser modules it draws with, no game asset. It fetches the breeds from a running game server's bundle
 # (BUNDLE_URL), reads the rehoming store (REHOMING_DIR) and writes only PICTURES_DIR and its cache folder, so its root
-# can be read-only. game-container.yml checks it and publishes it as a package of its own, beside the game image.
-# /pictures and /cache belong to the user, so that a named volume mounted at either starts writable by it.
-FROM node-tools AS pet-picture
+# can be read-only. game-container.yml checks that it holds no game file and publishes it as a package of its own,
+# beside the game image. It starts from the Node image itself, not from the build stages: nothing of theirs, not even
+# an empty /build, is in it. /pictures and /cache belong to the user, so that a named volume mounted at either starts
+# writable by it.
+FROM node:26-bookworm-slim AS pet-picture
 ENV REHOMING_DIR=/rehoming PICTURES_DIR=/pictures
 WORKDIR /app
 RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \

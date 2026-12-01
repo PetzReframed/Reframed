@@ -157,12 +157,12 @@ that produced it.
   `game-container.yml` publisher after they pass. Publish the same repository
   GHCR package with assets included, without a separate prepared-image channel.
   The game image stays the one image with assets. The same publisher job also
-  pushes the asset-free pet picture renderer (Dockerfile target `pet-picture`) as
-  a second private package, `<owner>/reframed-pet-picture`, with the game image's
-  tags, only after the same checks and its own hosted check.
+  pushes the pet picture renderer (Dockerfile target `pet-picture`), which holds
+  no game files, as a second package, `<owner>/reframed-pet-picture`, with the game
+  image's tags, only after the same checks and its own hosted check.
   The GitHub-hosted publisher checks out the committed assets and exports only
-  runtime inputs. Publication requires actual image HTTP/browser
-  checks and verification that each registry package is private.
+  runtime inputs. Publication requires actual image HTTP/browser checks. The
+  packages may be public: they hold only what this public repository tracks.
   Registry writes require successful checks and a trusted default-branch or
   version-tag run; PR jobs must not publish. Keep token permissions job-scoped.
 - Declare Python test dependencies in the workflow. Its diagnostics tests use

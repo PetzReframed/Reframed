@@ -299,8 +299,7 @@ class ImageInputsTests(unittest.TestCase):
                         for word in line.split()]
         for suite in ('deploy.test_cache', 'deploy.test_compression', 'deploy.test_web_releases',
                       'tests.petz.test_asset_checkout_bytes', 'tests.petz.test_runtime_assets',
-                      'tests.petz.test_server_runtime_assets', 'tests.petz.test_private_image_destination',
-                      'deploy.test_container_readiness', 'deploy.test_check_oddballz_image'):
+                      'tests.petz.test_server_runtime_assets', 'deploy.test_container_readiness', 'deploy.test_check_oddballz_image'):
             with self.subTest(suite=suite):
                 self.assertEqual(source_tests.count(suite), 1)
                 self.assertNotIn(suite, container.split())
@@ -430,7 +429,7 @@ class ImageInputsTests(unittest.TestCase):
             self.assertEqual(pr_image_scope.affects_image(['tests/shared/test_changelog.py', path, 'AGENTS.md'], needed), path)
         unrelated = ['tests/shared/test_changelog.py', 'tests/shared/test_production_image_inputs.py', 'tests/petz/a-new.test.mjs',
                      'tests/shared/build-web-release.test.mjs', 'tests/petz/test_asset_checkout_bytes.py',
-                     'tests/petz/test_server_runtime_assets.py', 'tests/petz/test_private_image_destination.py',
+                     'tests/petz/test_server_runtime_assets.py', 'tests/petz/test_runtime_config.py',
                      'tests/oddballz/check_browser_oddballz_playpen.py', 'docs/README.md', 'docs/petz/pets/README.md',
                      '.github/wiki/build_wiki.py', *pr_image_scope.UNRELATED, *pr_image_scope.UNRELATED_WORKFLOWS]
         self.assertIsNone(pr_image_scope.affects_image(unrelated, needed))
