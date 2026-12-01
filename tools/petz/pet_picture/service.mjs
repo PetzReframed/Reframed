@@ -219,7 +219,10 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
   while (!stopping) {
    try { await pass(); } catch (error) { log({ event: 'pass-failed', error: String(error?.message ?? error) }); }
    if (stopping) break;
-   await new Promise(resolve => { wake = resolve; setTimeout(resolve, interval * 1000); });
+   await new Promise(resolve => {
+    const timer = setTimeout(resolve, interval * 1000);
+    wake = () => { clearTimeout(timer); resolve(); };
+   });
    wake = null;
   }
  }

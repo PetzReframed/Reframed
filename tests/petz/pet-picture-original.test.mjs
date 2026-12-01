@@ -13,7 +13,8 @@ import {createPreviewModels} from '../../web/petz/editor/preview-model.js';
 import {encodePhotoRgbaPng} from '../../web/shared/browser-photo-encoding.js';
 import {petAppearance,previewSource,breedRow,loadClip,clipRenderer,drawFrames,speciesResource,headShot,frameClip,rankClips,compatibleClips,
  DEFAULT_ANIMATIONS} from '../../tools/petz/pet_picture/render.mjs';
-import {drawSet,SET} from '../../tools/petz/pet_picture/set.mjs';
+import {drawSet,setContract,writeSetFolder,SET} from '../../tools/petz/pet_picture/set.mjs';
+import {contractValid} from '../../tools/petz/pet_picture/service.mjs';
 import {openBundleBreeds} from '../../tools/petz/pet_picture/bundle.mjs';
 import {encodeAnimatedGif} from '../../tools/petz/pet_picture/gif.mjs';
 import {installSoftwareCanvas,opaqueColours,binaryAlpha,enlargementFactor,enlargeRgba} from '../../tools/petz/pet_picture/canvas.mjs';
@@ -185,15 +186,15 @@ for(const role of ['maleCat','maleDog']){
   assert.deepEqual([pngSize(set.still.png),...set.animations.map(animation=>gifSize(animation.gif))],
    Array(set.animations.length+1).fill([set.framing.width,set.framing.height]));
   assert.ok(set.bytes<=SET.bytes,`${set.bytes} bytes`);
-  assert.ok(set.rejected.every(item=>['clipped','coverage','colours','bounds','error','budget','cap'].includes(item.reason)));
+  assert.ok(set.rejected.every(item=>['clipped','coverage','colours','bounds','side','error','file-bytes','budget','cap'].includes(item.reason)));
   assert.ok(set.rejected.some(item=>item.reason==='cap'),'more compatible clips than the set takes');
+  assert.ok(contractValid(setContract(set),{...SET,size:3}),'set.json as the rehoming bot reads it, within the limits of a posted file');
   context.diagnostic(JSON.stringify({role,compatible:compatible.length,framing:set.framing,bytes:set.bytes,
    animations:set.animations.map(({gif,...animation})=>animation),rejected:set.rejected.filter(item=>item.reason!=='cap')}));
   if(out){
    const dir=join(out,`${role}-set`);
    mkdirSync(dir,{recursive:true});
-   writeFileSync(join(dir,'still.png'),set.still.png);
-   set.animations.forEach((animation,index)=>writeFileSync(join(dir,`anim-${String(index+1).padStart(2,'0')}.gif`),animation.gif));
+   await writeSetFolder(dir,set);
   }
  });
 }

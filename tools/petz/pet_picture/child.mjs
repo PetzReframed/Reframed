@@ -8,7 +8,7 @@
 //
 // JOB (JSON): {pet: the pet's file, out: the folder to write, bundle: {url, cacheDir} or {dir}, cacheDir: the folder of
 // the cached rankings, size, bytes, fileBytes, maxSide (set.mjs SET), seed (the fur's)}.
-import { readFile, writeFile, rename, stat } from 'node:fs/promises';
+import { readFile, writeFile, rename, stat, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,7 @@ export async function cachedRanking(cacheDir, bundleId, species, read) {
  const kept = await readFile(file, 'utf8').then(JSON.parse).catch(() => null);
  if (Array.isArray(kept)) return kept;
  const ranking = rankClips(read, species), temporary = `${file}.${randomBytes(6).toString('hex')}.tmp`;
+ await mkdir(cacheDir, { recursive: true });
  await writeFile(temporary, JSON.stringify(ranking));
  await rename(temporary, file);
  return ranking;

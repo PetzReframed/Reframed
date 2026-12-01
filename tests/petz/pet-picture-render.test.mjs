@@ -8,12 +8,13 @@ import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-t
 import {installSoftwareCanvas,SoftwareCanvas,opaqueColours,binaryAlpha,enlargementFactor,enlargeRgba} from '../../tools/petz/pet_picture/canvas.mjs';
 import {encodeAnimatedGif} from '../../tools/petz/pet_picture/gif.mjs';
 import {previewSource,breedRow,loadClip,clipRenderer,drawFrames,frameCoverage,speciesResource,rankClips,shortlistClips,nativePassSpecs,
- headShot,frameClip,compatibleClips,nextInSet} from '../../tools/petz/pet_picture/render.mjs';
+ headShot,frameClip,compatibleClips,nextInSet,DRAW_LIMITS} from '../../tools/petz/pet_picture/render.mjs';
 import {unionBox,reframe,unsound,withinBudget} from '../../tools/petz/pet_picture/set.mjs';
 
 // The pet pictures of the rehoming bot (tools/petz/pet_picture), drawn by the editor's preview outside the game with no
 // original file: the software canvas, the GIF writer, a pet of a breed written here drawn on a transparent background
-// in the editor's front view and posed by a head shot, and the ranking of the clips. The breed is the one
+// in the editor's front view and posed by a head shot, the headless draw's limits and missing textures, and the
+// ranking of the clips. The breed is the one
 // tests/petz/pet-editor-preview-model.test.mjs writes (a cat skeleton of 67 balls with two clips, a master definition, a
 // breed module with its palette bitmap and a coat texture), its builders copied, with fur on every other ball so that
 // the fur's seed shows.
@@ -94,14 +95,15 @@ const COAT=bmp(4,2,[10,11,12,13,20,21,22,23]);
 // The default members of the cat's head (the native body categories), as pet-editor-preview-model.test.mjs lists them.
 const CAT_HEAD=[4,5,7,8,9,10,11,14,15,24,27,28,29,30,31,36,37,40,55,56,57,58,59,60,61,62];
 // The breed as the game would hold it, and the editor's reader and models over it. master: false leaves the species'
-// master definition out, as the Bunny's packet does (its definition names none).
-function testcat({master=true}={}){
+// master definition out, as the Bunny's packet does (its definition names none); coat: false leaves out the texture
+// the definitions name.
+function testcat({master=true,coat=true}={}){
  const registry=createNativeResourceModuleRegistry(),BREED=breedModule(bmp(1,1,[0]));
  const resource=(container,type,name,bytes)=>({metadata:Object.freeze({name,type,language:'1033',offset:0,size:bytes.length,sha256:'0'.repeat(64),container}),bytes});
  const species='Catz 5 Rez.dll',modules=registerNativeResourceModules(registry,[
   {module:{container:'Catz/Testcat.cat',size:BREED.length,sha256:'1'.repeat(64)},resources:[]},
   {module:{container:species,size:1,sha256:'2'.repeat(64)},resources:[resource(species,'BHD','CAT',bhd()),resource(species,'BDT','CAT0',bdt(CLIPS[0])),
-   resource(species,'BDT','CAT1',bdt(CLIPS[1])),...(master?[resource(species,'LNZ','CATMASTER',encodeLnzText(MASTER))]:[]),resource(species,'BMP','COAT',COAT)]},
+   resource(species,'BDT','CAT1',bdt(CLIPS[1])),...(master?[resource(species,'LNZ','CATMASTER',encodeLnzText(MASTER))]:[]),...(coat?[resource(species,'BMP','COAT',COAT)]:[])]},
   {module:{container:'Petz 5 Rez.dll',size:1,sha256:'3'.repeat(64)},resources:[]}]);
  const reader=createBrowserPetEditorPreview({breeds:[{provider:{breedId:'cat-0123456789abcdef',species:'cat',modules,breedModuleBytes:BREED}}],registry});
  return{reader,models:createPreviewModels(previewSource(reader))};
@@ -243,6 +245,39 @@ test('a breed whose packet holds no master definition is drawn from its own [Eye
  const blind={...APPEARANCE,adult:APPEARANCE.adult.replace('[Eyes]\r\n40 41\r\n42 43\r\n','')};
  assert.notEqual(blind.adult,APPEARANCE.adult);
  await assert.rejects(loadClip({models,breed,appearance:blind,clip:0}),/two \[Eyes\] rows/);
+});
+
+test('the headless draw leaves a texture the breed lacks undrawn, as the game draws a ball whose texture did not load; the editor\'s preview still refuses it',async()=>{
+ const {reader,models}=testcat({coat:false}),breed=breedRow(reader,APPEARANCE);
+ await assert.rejects(loadClip({models,breed,appearance:APPEARANCE,clip:0}),/Texture COAT has no matching local BMP resource/,'the editor\'s mode, the default');
+ assert.throws(()=>createPreviewModels(previewSource(reader),{missingTextures:'skip'}),/missing-texture mode/);
+ const loaded=await loadClip({models:createPreviewModels(previewSource(reader),{missingTextures:'undrawn'}),breed,appearance:APPEARANCE,clip:0});
+ assert.deepEqual([loaded.missingTextures,loaded.textureSources.size],[['COAT'],0],'the texture named, no ball or line asks for it');
+ const renderer=clipRenderer(loaded,APPEARANCE,{furSeed:7});
+ try{
+  const drawn=drawFrames(renderer,[0,1]);
+  assert.ok(binaryAlpha(drawn.frames)&&drawn.coverage.every(share=>share>=.9),`the ball drawn in its colour: coverage ${drawn.coverage}`);
+ }finally{renderer.dispose();}
+ const whole=testcat(),full=await loadClip({models:createPreviewModels(previewSource(whole.reader),{missingTextures:'undrawn'}),
+  breed:breedRow(whole.reader,APPEARANCE),appearance:APPEARANCE,clip:0});
+ assert.deepEqual([full.missingTextures,full.textureSources.has(0)],[[],true],'a texture the breed holds is drawn');
+});
+
+test('the headless draw stops, with an error of code limits, a pet whose balls reach beyond its side or whose frame composes more pixels than its budget',async()=>{
+ assert.deepEqual(DRAW_LIMITS,{maxSide:512,pixelBudget:2000000});
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const renderer=clipRenderer(await loadClip({models,breed,appearance:APPEARANCE,clip:0}),APPEARANCE,{furSeed:7});
+ try{
+  const drawn=drawFrames(renderer,[0]),side=Math.max(drawn.ballBounds.width,drawn.ballBounds.height);
+  assert.ok(side>2&&side<=DRAW_LIMITS.maxSide);
+  assert.equal(drawFrames(renderer,[0],{maxSide:Math.ceil(side)}).width,drawn.width,'balls within the side are drawn');
+  assert.throws(()=>drawFrames(renderer,[0],{maxSide:Math.floor(side)-1}),error=>error.code==='limits'&&/beyond/.test(error.message));
+  assert.throws(()=>drawFrames(renderer,[0],{pixelBudget:100}),error=>error.code==='limits'&&/more than 100 pixels/.test(error.message));
+ }finally{renderer.dispose();}
+ // The budget counts what every drawImage of a frame covers; drawFrames sets it again for each frame.
+ const context=new SoftwareCanvas(8,8).getContext('2d'),tile=new SoftwareCanvas(3,3);
+ context.budget=18;context.drawImage(tile,0,0);context.drawImage(tile,4,4);context.drawImage(tile,0,0,0,3);
+ assert.throws(()=>context.drawImage(tile,2,2),error=>error.code==='limits');
 });
 
 test('the game\'s draw order and depth shading read the key balls and head members the editor leaves out, and draw when asked',async()=>{
