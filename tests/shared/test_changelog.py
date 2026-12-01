@@ -304,7 +304,7 @@ class ChangelogTests(unittest.TestCase):
         self.assertNotIn('release-changelog:', workflow)
         self.assertNotIn('git push', workflow)
         self.assertIn('permissions:\n  contents: read\n', workflow.split('\njobs:', 1)[0])
-        self.assertIn('needs: [publish]', workflow)
+        self.assertIn('needs: [publish, desktop-release]', workflow)
 
 
 if __name__ == '__main__':

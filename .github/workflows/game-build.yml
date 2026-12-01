@@ -255,11 +255,12 @@ jobs:
           fi
 
   announce-changelog:
-    # Announce new lines only after the image containing the dated files is published.
-    # Only confirmed Discord deliveries enter the receipt artifact.
-    needs: [publish]
+    # Announce new lines only after every build of them is out: the image containing the dated files is
+    # published and the desktop installers are released. Only confirmed Discord deliveries enter the receipt artifact.
+    needs: [publish, desktop-release]
     if: >-
       needs.publish.result == 'success' &&
+      needs.desktop-release.result == 'success' &&
       github.repository == 'PetzReframed/Reframed'
     concurrency:
       group: game-changelog-discord
