@@ -10,6 +10,23 @@ import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/petz/native-arabia-construction.js';
 import {NATIVE_ARABIA_HOST_ARGUMENTS} from '../../web/petz/native-arabia-lifecycle.js';
+import {restoredAreaTables,restoredExclusiveRooms} from '../../web/petz/native-restored-area-tables.js';
+
+test('restored closets and travel transitions never consult ordinary visitor preferences',()=>{
+ const settings=createBrowserHostSettings(),world={nativeHostOptions:settings};
+ for(const name of restoredExclusiveRooms){
+  const area={field0:restoredAreaTables(name,{container:'Area/'+name+'.env'}).root};
+  assert.equal(nativeRoomHostKey(area),null,name);
+  assert.equal(nativeRoomHostAllowed(world,area),false,name);
+  assert.equal(nativeRoomHostAllowed({},area),false,name);
+  assert.equal(reconcileNativeRoomHost(world,area),false,name);
+ }
+ assert.equal(restoredExclusiveRooms.length,7);
+ assert.equal(nativeRoomHostAllowed(world,'Circus'),true);
+ settings.set('circus','none');assert.equal(nativeRoomHostAllowed(world,'Circus'),false);
+ assert.equal(nativeRoomHostAllowed(world,'South Seas'),true);
+ assert.equal(nativeRoomHostAllowed(world,{field0:{}}),null);
+});
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={flag3f0:1,field278:2},settings=createBrowserHostSettings(),world={...heap.hostServices,nativeHostOptions:settings,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>shell,getNativeHostCharacterStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)};
  const area=createNativeArabiaConstruction(world).construct(world.allocateNativePetConstruction(0xcb4),{container:'Area/Arabia.env',sha256:NATIVE_ARABIA_MODULE_SHA256});world.global66a820=area;return{heap,world,area,settings,shell};

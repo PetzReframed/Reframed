@@ -278,7 +278,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    function rows(parent,items,parentPath,sourceMenu){
     let pendingSeparator=false,hasRow=false;
     if(parentPath==='menu.options'&&uiConfiguration.roomSet==='restored'&&!policy.hidden('menu.options.cleanup')&&!policy.hidden('command.20014')){
-     items=items.flatMap(item=>item.id===20014?[item,...[[20045,'Cleanup Toy Closet'],[20046,'Cleanup Clothes Closet']].map(([id,text])=>({...item,id,text,flags:item.flags|(!policy.allowed('menu.options.cleanup')||!policy.allowed('command.20014')?1:0)}))]:[item]);
+     items=items.flatMap(item=>item.id===20014?[{...item,displayText:'Cleanup Area'},...[[20045,'Cleanup Toy Closet'],[20046,'Cleanup Clothes Closet']].map(([id,text])=>({...item,id,text,displayText:text,flags:item.flags|(!policy.allowed('menu.options.cleanup')||!policy.allowed('command.20014')?1:0)}))]:[item]);
     }
     for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}

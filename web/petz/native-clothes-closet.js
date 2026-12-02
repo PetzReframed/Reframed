@@ -47,6 +47,80 @@ const salon=new WeakSet();
 export function registerNativeSalonClosetTables(module){const t=nativeSalonTables(module);if(!salon.has(t.closet)){salon.add(t.closet);registerNativeScenePropTables('salonclosetcase',t.closet,NATIVE_CLOTHES_CLOSET_TABLES.host);}return t;}
 export const isNativeClothesClosetTable=t=>nativeKitchenPropKind(t)==='salonclosetcase';
 const SIZE=0x3d34,HEAD=0x3d28,BUTTONS=['ButtA','ButtB']; //names 64aa9c
+// Resource 10/1003 rows offered by stock Petz 5 but absent or unflagged in Petz 4.
+// Verified against both installations by test_native_restored_toy_closet_source.py.
+// Check both LoadInfo ID and filename so an imported module can use its own shelf flag.
+const laterClosetStock = new Map([
+ [15125,"admiral hat southhost.clo"],
+ [15127,"admiral shirt southhost.clo"],
+ [15105,"chainmail sock.clo"],
+ [15119,"clown pants circhost.clo"],
+ [15121,"clown sweater circhost.clo"],
+ [15051,"cowboy hat westhost.clo"],
+ [15056,"cowboy vest westhost.clo"],
+ [15103,"desert camouflage sock.clo"],
+ [15110,"duck pj sweater.clo"],
+ [15042,"earmuffs snowhost.clo"],
+ [15106,"easter sweater.clo"],
+ [15043,"glasses snowhost.clo"],
+ [15107,"golf sweater.clo"],
+ [15044,"hat snowhost.clo"],
+ [15108,"heart sweater.clo"],
+ [15181,"jones knife arabhost.clo"],
+ [15182,"jones pants arabhost.clo"],
+ [15184,"jones shirt arabhost.clo"],
+ [15117,"jughead hat circhost.clo"],
+ [15104,"jungle camouflage sock.clo"],
+ [15055,"mexican shirt westhost.clo"],
+ [15053,"mustache westhost.clo"],
+ [15109,"pilgrim sweater.clo"],
+ [15126,"pirate hat southhost.clo"],
+ [15128,"pirate shirt southhost.clo"],
+ [15169,"pith hat.clo"],
+ [15111,"reindeer sweater.clo"],
+ [15118,"ringmaster hat circhost.clo"],
+ [15122,"ringmaster sweater circhost.clo"],
+ [15112,"santa sweater.clo"],
+ [15099,"ski pants.clo"],
+ [15113,"ski sweater.clo"],
+ [15052,"sombrero westhost.clo"],
+ [15172,"sombrero.clo"],
+ [15045,"sox dark snowhost.clo"],
+ [15046,"sox preppy snowhost.clo"],
+ [15178,"sphinx beard arabhost.clo"],
+ [15180,"sphinx hat arabhost.clo"],
+ [15183,"sphinx pants arabhost.clo"],
+ [15049,"spur left westhost.clo"],
+ [15050,"spur right westhost.clo"],
+ [15048,"sweater plaid snowhost.clo"],
+ [15100,"tiedye pants.clo"],
+ [15115,"tiedye sweater.clo"],
+ [15114,"uncle sam sweater.clo"],
+ [15102,"witch pants.clo"],
+ [15116,"witch sweater.clo"],
+ [10094,"arrowhead.toy"],
+ [10203,"bacon treat box.toy"],
+ [10198,"bird feeder.toy"],
+ [10199,"cat night light.toy"],
+ [10065,"driftwood.toy"],
+ [10201,"enchanted box.toy"],
+ [10009,"fish bone.toy"],
+ [10095,"fossil.toy"],
+ [10055,"green shell.toy"],
+ [10004,"hair ball.toy"],
+ [10180,"haunted box.toy"],
+ [10027,"hermit crab.toy"],
+ [10096,"longhorn skull.toy"],
+ [10185,"nest bed.toy"],
+ [10200,"paw night light.toy"],
+ [10056,"purple shell.toy"],
+ [10097,"rattlesnake tail.toy"],
+ [10057,"red shell.toy"],
+ [10183,"scarecrow ragdoll.toy"],
+ [10181,"spider snacks box.toy"],
+ [10184,"unicorn.toy"],
+ [10058,"white shell.toy"],
+]);
 const earlierClosets=new WeakMap();
 const shelfOffsets={'Clothes Closet':[10,10,10,11,12],'Toy Closet':[7,8,10,10,10]};
 const VECTORS=[0x3c98,0x3ca4,0x3cb0,0x3cbc,0x3d00,0x3d0c,0x3d18];
@@ -160,7 +234,9 @@ export function createNativeClothesCloset(world,updateScenePhase){
   try{count.field0=0;read(sizeKey,h.bytes(raw,0x10,4),4);const stored=count.field0;
    if(stored>0){reserve(h,names,stored,260);if(stored>names.field4)h.bytes(names.field0).fill(0,names.field4*260,stored*260);names.field4=stored;read(namesKey,names.field0,Math.imul(count.field0,260));}
    const listed=[],unlisted=[],rows=nativeLoadInfoRows(world.global66a348);
-   for(let i=0;i<world.global66a34c;i++){const info=rows[i];if(!(info.field314&2)||(((info.field0<<16)>>16)<15000)!==(stock==='Toy Closet'))continue; //LoadInfo::IsClothingSpec 4c9130
+   for(let i=0;i<world.global66a34c;i++){const info=rows[i];if(!(info.field314&2)||(((info.field0<<16)>>16)<15000)!==(stock==='Toy Closet'))continue;
+    const laterOnly=earlierClosets.has(s)&&laterClosetStock.get(info.field0);
+    if(laterOnly&&text(info.field202).split(/[\\/]/).pop().toLowerCase()===laterOnly)continue; //LoadInfo::IsClothingSpec 4c9130
     const path=text(info.field202);let found=false;for(let j=0;j<names.field4;j++)if(text(h.bytes(names.field0,j*260,260))===path){found=true;break;}(found?listed:unlisted).push(info);}
    const loadInfo=createNativeBreedLoadInfo(world);
    const add=(info,fresh)=>{reserve(h,s.field3ca4,(s.field3ca4.field4+1)|0,0x430);const n=(s.field3ca4.field4+1)|0;s.field3ca4.field4=n;const dest=nativeLoadInfoRows(s.field3ca4.field0)[n-1];dest.backing.fill(0);loadInfo.construct(dest);copyNativeLoadInfoBytes(dest,info,0x430);

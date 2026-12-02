@@ -28,3 +28,15 @@ export function restoredTravelName(name) {
   if (name === 'South SeasTrn') return 'South Seas IslandTrn';
   return name;
 }
+
+export function restoredTravelLabel(name) {
+  if (name === 'Circus') return 'Gypsy Circus';
+  if (name === 'South Seas') return 'South Seas Island';
+  return name;
+}
+
+export function nativeTravelLabel(name) {
+  if (name === 'Gypsy Circus') return 'Circus';
+  if (name === 'South Seas Island') return 'South Seas';
+  return name;
+}

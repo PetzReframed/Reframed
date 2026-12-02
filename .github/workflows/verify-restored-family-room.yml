@@ -73,10 +73,15 @@ jobs:
             tests/petz/native-snow-scene-props.test.mjs \
             tests/petz/native-wild-west-area-lifecycle.test.mjs \
             tests/petz/native-goto-menu-order.test.mjs \
+            tests/petz/native-goto-scene-list.test.mjs \
+            tests/petz/native-room-hosts.test.mjs \
             tests/petz/native-application-menu-command.test.mjs \
             tests/petz/native-pet-update-phases.test.mjs \
             tests/petz/native-clothes-closet-input.test.mjs \
             tests/petz/native-case-cleanup.test.mjs \
+            tests/petz/native-scene-membership.test.mjs \
+            tests/petz/native-garment-sprite.test.mjs \
+            tests/petz/native-banner-parser.test.mjs \
             tests/petz/native-adoption-area-initialization.test.mjs \
             tests/petz/native-circus-room-contents.test.mjs \
             tests/petz/browser-general-options-extension.test.mjs \

@@ -14,12 +14,13 @@ test('restored closets load separate clothing and toy stock into forty shelf cel
   writeNativeShellOption477ab0(_owner,key,src,size){saved.set(key,heap.bytes(src,0,size).slice());},
   loadNativeClothesClosetDownload(type,path){assert.equal(type,3);thumbnails.push(String.fromCharCode(...path.subarray(0,path.indexOf(0))));return null;}};
  const rooms=createNativeRestoredClosets(world),api=createNativeClothesCloset(world);
- world.global66a34c=3;world.global66a348=world.allocateNativePetConstruction(3*0x430);
+ world.global66a34c=6;world.global66a348=world.allocateNativePetConstruction(world.global66a34c*0x430);
  const catalog=nativeLoadInfoRows(world.global66a348);
- for(const [i,id,path,flags] of [[0,15001,'garment.clo',2],[1,10001,'toy.toy',3],[2,10002,'hidden.toy',1]]){
+ for(const [i,id,path,flags] of [[0,15001,'garment.clo',2],[1,10203,'custom toy.toy',3],[2,10002,'hidden.toy',1],
+   [3,10094,'Resource\\Toyz\\Arrowhead.toy',3],[4,15117,'Jughead Hat CircHost.clo',3],[5,10184,'Unicorn.toy',3]]){
   catalog[i].field0=id;catalog[i].field314=flags;catalog[i].field202.set(new TextEncoder().encode(path));
  }
- for(const [name,path,mark,classId,mode] of [['Clothes Closet','garment.clo',1,0xca,2],['Toy Closet','toy.toy',0,0xd2,1]]){
+ for(const [name,path,mark,classId,mode] of [['Clothes Closet','garment.clo',1,0xca,2],['Toy Closet','custom toy.toy',0,0xd2,1]]){
   const actor=api.construct(world.allocateNativePetConstruction(0x3d34),1,name),s=actor.execution;
   assert.deepEqual([s.field3cf0,s.field3cf4,s.field3d00.field4,s.field3d0c.field4],[8,5,40,40]);
   assert.equal(api.invoke(actor,s.field0,0x188),classId);assert.equal(rooms.shellMode(name),mode);

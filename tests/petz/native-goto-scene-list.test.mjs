@@ -4,6 +4,16 @@ import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.j
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+test('More Travel Scenes displays the restored names and selects the native transition',()=>{
+ for(const restored of [false,true]){
+  const f=fixture();
+  Object.assign(f.world,{restoredRoomSet:restored,global66a578:['Circus','South Seas'].map(name=>({field102:ansi(name),field314:65})),global66a57c:2,selection:1});
+  f.api.procedure('d',0x110,0,0x2ede);
+  assert.deepEqual(f.rows,restored?['Gypsy Circus','South Seas Island']:['Circus','South Seas']);
+  f.api.procedure('d',0x111,1,0);
+  assert.deepEqual(f.requested,['South SeasTrn']);
+ }
+});
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field550:0,field518:'module',field540:'parent'},globals={field34:0},rows=[],deleted=[],requested=[],calls=[],titles=[];
  const world={...heap.hostServices,getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>globals,getNativeGotoSceneListStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativeOberonAreaLoadingStackBytes:n=>new Uint8Array(n),global66a810:{},global66a820:{field32a:ansi('Current')},global66a578:[],global66a57c:0,global66a368:0,global6626a8:null,global658868:{field68:13,field10:'checker'},

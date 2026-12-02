@@ -59,7 +59,7 @@ export function createNativeRestoredClosets(world){
   if(name==='Toy Closet'){
    const ledges=createNativeAdoptionAreaInitialization(world);
    const ledge=ledges.constructLedge(closets.allocate(48),rectangle([600,300,715,305]),1,1);
-   ledges.appendLedge(area,ledge);area.field664=area.field65c-1;
+   ledges.appendLedge(area,ledge);
   }
   const actor=closets.construct(closets.allocate(0x3d34),1,name),s=actor.execution;
   s.field0=t.root;s.field364c.field0=t.member;s.field3d28.field0=t.head;

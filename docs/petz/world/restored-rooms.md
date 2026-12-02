@@ -20,15 +20,15 @@ python -m tools.petz.export_restored_room_art --out local/restored-room-art
 Use `--room "Family Room"` to export one room. The full set contains 17 original backdrops and 38 prop animations.
 Each room folder holds its JPEG XL backdrop, the JSON recipe for recovering its indexed bitmap, and an SPR for each
 animation. The accompanying FLH table gives the original placement rectangles and frame flags. The room list and
-resource names are in `rooms.json`.
+resource names are in `rooms.json`. The two closets and the five travel scenes also include their original strings and LoadInfo. The travel scenes carry 80 recordings.
 
 ## Testing room changes
 
-With the prepared game and Edge available, run the round trip on each runtime from the repository root.
+The GitHub room checks run the same trip in the worker and main-thread runtimes. The probe also accepts a prepared game on a test machine.
 
 ```sh
-python -m tests.petz.check_browser_native_application_close --restored-family-room
-python -m tests.petz.check_browser_native_application_close --worker --restored-family-room
+python -m tests.petz.check_browser_native_application_close --restored-family-room --restored-room-tour
+python -m tests.petz.check_browser_native_application_close --worker --restored-family-room --restored-room-tour
 ```
 
 The check adopts a cat and moves the scratching post. It cancels the first switch, enters the restored room,

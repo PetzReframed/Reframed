@@ -1,12 +1,15 @@
 """Observe the active restored rooms behind real Go To menu selections in an already running browser."""
+import json
+import sys
 import time
 
-from tests.petz.native_application_context import native, answer_certificates
+from tests.petz.native_application_context import native, answer_certificates, application_worker
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, ROWS, press
 
 TRAVEL = ('Arabia', 'Gypsy Circus', 'Snow Scene', 'South Seas Island', 'Wild West')
-DESTINATIONS = ('Kitchen', 'Back Yard', 'Beach', 'Clothes Closet', 'Toy Closet', *TRAVEL,
-                'Adoption Center', 'Family Room')
+CLOSETS = ('Clothes Closet', 'Toy Closet')
+HOME = ('Kitchen', 'Back Yard', 'Beach')
+DESTINATIONS = (*CLOSETS, *HOME, *TRAVEL, 'Adoption Center', 'Family Room')
 ALIASES = {'Circus': 'Gypsy Circus', 'South Seas': 'South Seas Island'}
 
 # Observe the original backdrop setter synchronously inside the native runtime. A short transition can finish
@@ -48,21 +51,65 @@ INSTALL = """async (R,C,G,[petName,petId])=>{
  }
  function capture(renderer,bitmap){
   try{record(renderer,bitmap);}
-  catch(e){const name=areas()[1];events.push({name,tick:R.currentTick()});problems.push({name,error:String(e.stack??e)});}
+  catch(e){let name='(unknown Area)';try{name=areas()[1];}catch{}events.push({name});problems.push({name,error:String(e.stack??e)});}
  }
  const hook=function(renderer,bitmap){const result=original.call(this,renderer,bitmap);capture(renderer,bitmap);return result;};
  if(typeof original!=='function')throw Error('Missing native backdrop setter');
+ const [initial]=areas(),initialBitmap=heap.readPointer(initial,0x698);pets();
  w.setNativeAreaMediaBackdrop48df40=hook;
  G.restoredTour={events,problems,pets,stop(){if(w[key]===hook){if(prior)Object.defineProperty(w,key,prior);else delete w[key];}delete G.restoredTour;}};
- const [initial]=areas();capture(w.global668e30,heap.readPointer(initial,0x698));pets();
+ capture(w.global668e30,initialBitmap);
 }"""
 READ = """(R,C,G)=>({events:G.restoredTour.events,problems:G.restoredTour.problems,owners:G.restoredTour.pets()})"""
 
 
-def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick):
+def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=False):
     """Visit both closets, all counterparts and the five native travel scenes, returning to the Family Room."""
     failures = []
     visit_problems = []
+    route = (*TRAVEL,*HOME,*CLOSETS,'Adoption Center','Family Room') if worker else DESTINATIONS
+    current = destination = 'Family Room'
+    pack = """s=>{
+      const stack=e=>e?.stack??e?.s??e?.message??e?.m??(typeof e==='string'?e:e?JSON.stringify(e):null);
+      const a=s?.application??s;
+      return {phase:s?.phase,state:a?.state,tick:a?.tick,sessionError:stack(s?.error),runtimeError:stack(a?.error),
+        loopFault:stack(a?.loop?.fault),messageFault:stack(a?.messages?.fault),faulted:Boolean(a?.loop?.faulted||a?.messages?.faulted)};
+    }"""
+    def runtime_state():
+        return page.evaluate("()=>("+pack+")(entryModule.applicationSession.snapshot())")
+
+    def fail_runtime(reason, host):
+        diagnostic={'from':current,'to':destination,'reason':reason,'host':host,'errors':errors,'requests':failures}
+        if worker:
+            owner=application_worker(page)
+            if owner is not None:
+                try:
+                    diagnostic['worker']=owner.evaluate("()=>("+pack+")(self.nativeApplicationRuntime?.snapshot())")
+                except Exception as failure:
+                    diagnostic['workerInspection']=str(failure)
+        detail=json.dumps(diagnostic,ensure_ascii=False,indent=2)
+        print('Restored tour runtime failure',detail,flush=True)
+        for key in ('host','worker'):
+            for value in (diagnostic.get(key) or {}).values():
+                if isinstance(value,str) and '\n' in value:
+                    print(value,flush=True)
+        raise RuntimeError(detail)
+
+    def healthy():
+        state=runtime_state()
+        if (state.get('state') in ('failed','closed') or state.get('phase')=='failed' or
+                any(state.get(k) for k in ('sessionError','runtimeError','loopFault','messageFault','faulted')) or errors or failures):
+            fail_runtime('runtime or request failure',state)
+
+    def checked_tick():
+        try:
+            value=tick()
+        except Exception as failure:
+            fail_runtime('tick inspection failed: '+str(failure),runtime_state())
+        if value is None:
+            fail_runtime('runtime returned no tick',runtime_state())
+        return value
+
 
     def failed_response(response):
         if response.status >= 400 and '/icons/favicon' not in response.url:
@@ -76,27 +123,30 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick):
     page.on('requestfailed',failed_request)
     installed = False
     try:
+        healthy()
         native(page, INSTALL, [pet_name, pet_id])
         installed = True
 
         def check():
-            assert not errors and not failures, (errors, failures)
-            runtime_error = page.evaluate("()=>{const e=entryModule.applicationSession.snapshot().error;return e?e.stack??String(e):null}")
-            assert not runtime_error, runtime_error
-            state = native(page, READ)
-            return state
+            healthy()
+            checked_tick()
+            try:
+                return native(page, READ)
+            except Exception as failure:
+                fail_runtime('native inspection failed: '+str(failure),runtime_state())
 
         assert native(page, AREA) == 'Family Room'
-        for destination in DESTINATIONS:
+        for destination in route:
             answer_certificates(page)
             initial = check()
             current = native(page, AREA)
+            print('Restored tour',current,'->',destination,'(worker)' if worker else '(main)',flush=True)
             button = ('global66aacc', 0x3c90) if current == 'Adoption Center' else ('global66ab54', 0x3ca4)
             popup = page.locator('[data-native-track-popup=true]')
             for attempt in range(8):
                 point = native(page, BUTTON, [*button, None])['rect']
                 covered = native(page, PETS_AT, [(point[0]+point[2])//2, (point[1]+point[3])//2])
-                press(page, poll, tick, *button)
+                press(page, poll, checked_tick, *button)
                 deadline = time.monotonic() + (2 if covered else 10)
                 while not popup.count() and time.monotonic() < deadline:
                     check()
@@ -128,8 +178,12 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick):
                     break
                 assert time.monotonic()<deadline, {'destination':destination,'active':active,'events':state['events']}
                 page.wait_for_timeout(75)
-            start = tick()
-            poll('t=>entryModule.applicationSession.runtime.currentTick()>=t', start+3)
+            target=checked_tick()+3
+            deadline=time.monotonic()+90
+            while checked_tick()<target:
+                healthy()
+                assert time.monotonic()<deadline, {'from':current,'to':destination,'waitingForTick':target}
+                page.wait_for_timeout(75)
             events = check()['events'][len(initial['events']):]
             observed = [event['name'] for event in events]
             if destination not in observed:
@@ -147,6 +201,11 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick):
             'missing':sorted(expected-observed),'unexpected':sorted(observed-expected)}
     finally:
         if installed and not page.is_closed():
-            native(page,'(R,C,G)=>G.restoredTour?.stop()')
+            failing=sys.exc_info()[0] is not None
+            try:
+                native(page,'(R,C,G)=>G.restoredTour?.stop()')
+            except Exception:
+                if not failing:
+                    raise
         page.remove_listener('response',failed_response)
         page.remove_listener('requestfailed',failed_request)

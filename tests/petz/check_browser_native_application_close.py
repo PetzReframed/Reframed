@@ -218,7 +218,7 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
                 assert native_eval(page,WAITING,pet_id)['out'], 'The cat left the Family Room before its update check'
         if tour and attempt == 1:
             from tests.petz.check_browser_restored_room_tour import check_restored_room_tour
-            check_restored_room_tour(page,Path(cat_name).stem,pet_id,errors,poll,tick)
+            check_restored_room_tour(page,Path(cat_name).stem,pet_id,errors,poll,tick,worker)
             assert native_eval(page,AREA)=='Family Room'
             assert family_room()['rect']==moved
         if answer == 'No':

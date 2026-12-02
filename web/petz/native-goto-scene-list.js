@@ -1,3 +1,4 @@
+import {restoredTravelLabel,nativeTravelLabel} from './native-restored-area-tables.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
@@ -13,6 +14,7 @@ import {translateNativeShellLabel} from './native-shell-labels.js';
 // Original unsorted OWNERDRAWVARIABLE list1256; entries retain enumeration order.
 export const NATIVE_GOTO_SCENE_LIST_DIALOG=Object.freeze({address:0x410410});
 // 65887c..65897b: shared label scratch; 65897c is the certificate font handle.
+const restoredTravelDialog=new WeakMap();
 export function initializeNativeGotoSceneListGlobals(world,heap){
  if(world.global65887c===undefined)world.global65887c=heap.registerStaticStorage(new Uint8Array(0x100));
 }
@@ -39,6 +41,7 @@ export function createNativeGotoSceneList(world){
   {const s=shell();s.field550=(s.field550-1)|0;}
  }
  function init(hwnd,command,b,h,raw){
+  if(world.restoredRoomSet&&command===0x2ede)restoredTravelDialog.set(world,hwnd);else restoredTravelDialog.delete(world);
   const prefix=b.subarray(0x18,0x4a),label=b.subarray(0x58,0x158),canonical=b.subarray(0x158,0x258);
   use('loadNativeShellString441950',(m,id,out,n)=>createNativeLoadStringA(world).loadStringA(m,id,out,n),shell().field518,0x1c08,prefix,50);
   world.global65953c=call('createSolidBrush',call('getSysColor',5));world.global659540=call('createSolidBrush',call('getSysColor',13));
@@ -60,7 +63,7 @@ export function createNativeGotoSceneList(world){
     const area=find(name);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)&&text(name)!=='Family Room')continue;
     if(home){if(row.field314&0x60)continue;const n=text(canonical);if(world.compareNativeGotoNames!==undefined){if(call('compareNativeGotoNames',canonical,'Nursery')===0)continue;}else{if([...n].some(c=>c.charCodeAt(0)>=128))fail('CRT locale case comparison');if(n.toLowerCase()==='nursery')continue;}}
     else if((row.field314&0x20)||!(row.field314&0x40))continue;
-    const out=global('global65887c');put(bytes(out),text(name));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),out);send(hwnd,0x180,0,out);
+    const out=global('global65887c');put(bytes(out),text(name));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),out);if(restoredTravelDialog.get(world)===hwnd)put(bytes(out),restoredTravelLabel(text(out)));send(hwnd,0x180,0,out);
    }category=home?'Home Scenes':'Travel Scenes';
   }
   if(category!==undefined)put(label,text(prefix)+category);
@@ -84,7 +87,8 @@ export function createNativeGotoSceneList(world){
  });}
  function draw(hwnd,p,b){
   const name=b.subarray(0x58,0x158);send(hwnd,0x189,p.field8,name);
-  const icon=use('getNativeOberonMenuBitmap4ce6c0',(m,n)=>createNativeOberonMenuBitmap(world).lookup(m,n),global('global66a810'),name),dc=p.field18,rect=b.subarray(8,24),r=new DataView(rect.buffer,rect.byteOffset,16);
+  const iconName=restoredTravelDialog.get(world)===hwnd?ansi(nativeTravelLabel(text(name))):name;
+  const icon=use('getNativeOberonMenuBitmap4ce6c0',(m,n)=>createNativeOberonMenuBitmap(world).lookup(m,n),global('global66a810'),iconName),dc=p.field18,rect=b.subarray(8,24),r=new DataView(rect.buffer,rect.byteOffset,16);
   const box=()=>[p.field1c,p.field20,p.field24,p.field28],write=a=>a.forEach((x,i)=>r.setInt32(i*4,x,true));let oldPalette=null;
   const palette=global('global6626a8');if(!nil(palette)){oldPalette=call('selectPalette',dc,palette,0);call('realizePalette',dc);}
   write(box());if(!nil(icon)){r.setInt32(8,(p.field1c+30)|0,true);call('fillRect',dc,rect,global('global65953c'));use('drawNativeGotoBitmap407aa0',bitmap,global('global658868'),dc,(p.field1c+3)|0,(p.field20+2)|0,icon,0xcc0020,0,0);
@@ -124,7 +128,7 @@ export function createNativeGotoSceneList(world){
   if(control===2){retireBrushes();close(hwnd,0);return 1;}
   if(control!==1)return 0;
   const selected=send(hwnd,0x188,0,0);if(selected===-1)return 0;const name=b.subarray(0x258,0x458);if(send(hwnd,0x189,selected,name)===-1)return 0;
-  const original=text(name);put(name,original+'Trn');if(nil(find(name)))name[original.length]=0;request(name);retireBrushes();close(hwnd,1);return 1;
+  const original=restoredTravelDialog.get(world)===hwnd?nativeTravelLabel(text(name)):text(name);put(name,original+'Trn');if(nil(find(name)))name[original.length]=0;request(name);retireBrushes();close(hwnd,1);return 1;
  });}
  return{openTask,procedure,measure,bitmap};
 }
