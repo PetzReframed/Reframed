@@ -102,7 +102,7 @@ export function createNativeAdoptionDoor(world){
    heap.releaseStackStorage(raw);
   }catch(error){if(native(error)){if(live)query.destroyPredicate(predicate);heap.releaseStackStorage(raw);}throw error;}
  }
- function initialize(actor,id,name){
+ function initialize(actor,id,name,library){
   const s=actor.execution,supplied=call('getNativeDoorInitializationScratch',actor,0x544),heap=nativeRuntimeMemoryFor(actor),owned=!nativeRuntimeMemoryFor(supplied);if(!heap||!(supplied instanceof Uint8Array)||supplied.length<0x544)fail('actual automatic scratch');const raw=owned?heap.registerStackStorage(supplied):supplied;if(nativeRuntimeMemoryFor(raw)!==heap)fail('shared automatic scratch');
   try{
   const b=heap.bytes(raw);if(b.length<0x544)fail('0x544 automatic bytes');
@@ -116,7 +116,7 @@ export function createNativeAdoptionDoor(world){
   const string=()=>{for(let i=0;;i++){if(i>=input.length)fail('terminated ANSI name');const n=input[i];if(n===0)break;put(n);}};
   literal('\\Art\\Sprites\\');string();literal('\\');string();literal('Door.spr');put(0);
   const allocation=alloc(0x150);let strip;
-  try{strip=use('constructNativePetz5Filmstrip',(r,l)=>film.construct(r,l),allocation,s.field4);}
+  try{strip=use('constructNativePetz5Filmstrip',(r,l)=>film.construct(r,l),allocation,library ?? s.field4);}
   catch(e){if(native(e))free(allocation);throw e;}
   s.field3c24=strip;use('loadNativePetz5Filmstrip',(r,p)=>film.load(r,p),strip,b.subarray(0x14));
   let captured=s.field3c24;

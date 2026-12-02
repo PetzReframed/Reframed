@@ -3,6 +3,13 @@ import {registerNativeSceneAreaTables} from './native-scene-area-tables.js';
 
 export const restoredExclusiveRooms = Object.freeze(Object.keys(restoredRoomInventory)
   .filter(name => restoredRoomInventory[name].sourceModule));
+// The closets have fixed commands in the restored Go To menu. The remaining
+// names are stock Petz 5 rooms without a Petz 4 counterpart.
+const omittedRestoredMenuRows = new Set([
+  'Clothes Closet', 'Toy Closet', 'Salon', 'AsianTemple', 'Asian Temple', 'Haunted Mansion', 'Fantasy Castle',
+]);
+export const omitRestoredMenuRow = name => omittedRestoredMenuRows.has(name);
+
 const byModule = new WeakMap();
 const byHead = new WeakMap();
 

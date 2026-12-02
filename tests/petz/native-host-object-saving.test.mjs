@@ -2,14 +2,16 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
+import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
+import {reserveInactiveRoomObjects} from '../../web/petz/native-restored-host-rows.js';
 import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
 import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
 import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 const str=s=>new TextEncoder().encode(s+'\0');
-function fixture(){
- const stored=new Map(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserOptionPlatform({namespace:'host-test',storage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)}});
+function fixture(stored=new Map()){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserOptionPlatform({namespace:'host-test',storage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)}});
  const shell={flag2c:1,field30:1},ssv={flag10:0},world={...heap.hostServices,...platform.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:ssv}),getNativeHostSaveStackBytes:n=>new Uint8Array(n).fill(0xa5)};
  const options=createNativeOptionStorage(world);world.global6658d0=options.initialize(heap.registerStaticStorage(new Uint8Array(0x3000)));
  const raw=world.allocateNativePetConstruction(0x120),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0x110);
@@ -21,6 +23,41 @@ function fixture(){
  const read=(name,size)=>{const out=new Uint8Array(size);return options.read(world.global6658d0,`Host Room's ${name}`,out,size,3,1)?out:null;};
  return{heap,world,shell,ssv,host,events,children,actor,read,platform,api:createNativeHostObjectSaving(world),writer:createNativeOptionWriting(world)};
 }
+test('Back Yard native replay shares the seed packet and restores each room set’s planted flowers after reload',()=>{
+ const storage=new Map();
+ function open(restored){
+  const f=fixture(storage);
+  f.host.field9.fill(0);f.host.field9.set(str('Back Yard'));
+  if(restored)f.world.restoredRoomSet={'Back Yard':{}};
+  reserveInactiveRoomObjects(f.world);
+  const loaded=[];
+  f.world.getNativeHostLoadStackBytes=n=>new Uint8Array(n);
+  f.world.loadNativeHostToyDownload=(_type,row,selector)=>{
+   const path=String.fromCharCode(...row.subarray(0,row.indexOf(0)));
+   loaded.push([path.split('\\').pop(),selector,new DataView(row.buffer,row.byteOffset).getInt16(0x20c,true)]);
+   return null;
+  };
+  function save(rows){
+   f.children(rows.map(([file,selector,id])=>{const a=f.actor(id);
+    Object.assign(a.execution,{field3896:str('\\Resource\\Toyz\\'+file),field399c:selector,field3694:id});
+    return a;}));
+   f.api.save(f.host,1);
+  }
+  function load(){loaded.length=0;createNativeHostSavedObjects(f.world).load(f.host);return loaded.slice();}
+  return {load,save,reserved:f.world.nativeInactiveRoomIds};
+ }
+ const daisy=['Daisy Seeds.toy',1,16],rose=['Rose Seeds.toy',1,19],box=['Daisy Seeds.toy',0,11];
+ open(false).save([daisy,box]); // An existing unversioned Petz 5 save.
+ const restored=open(true);assert.deepEqual([...restored.reserved],[16]);assert.deepEqual(restored.load(),[box]);
+ restored.save([box,rose]);assert.deepEqual(restored.load(),[box,rose]);
+ assert.deepEqual(open(true).load(),[box,rose]);
+ const classic=open(false);assert.deepEqual([...classic.reserved],[19]);assert.deepEqual(classic.load(),[box,daisy]);
+ open(false).save([daisy]);assert.deepEqual(open(true).load(),[rose]);
+ open(true).save([]);assert.deepEqual(open(true).load(),[]);
+ assert.deepEqual(open(false).load(),[daisy]);
+ open(false).save([]);assert.deepEqual(open(false).load(),[]);
+});
+
 test('Host saving applies original gates but still allocates and retires both empty vectors',()=>{
  for(const gate of ['host','shell','ready','running','ssv']){const f=fixture();if(gate==='host')f.host.flag8=0;if(gate==='shell')f.world.getShlGlobals=()=>null;if(gate==='ready')f.shell.flag2c=0;if(gate==='running')f.shell.field30=0;if(gate==='ssv')f.ssv.flag10=1;
   f.writer.write(f.world.global6658d0,"Host Room's ListSize",Uint8Array.of(9,0,0,0),4,3);const before=f.heap.diagnostics().heapAllocations;f.api.save(f.host,1);assert.equal(f.read('ListSize',4)[0],9);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.deepEqual(f.events,[]);

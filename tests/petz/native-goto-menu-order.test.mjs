@@ -68,6 +68,11 @@ test('the restored closets are distinct fixed commands ahead of the first separa
  assert.equal(rows.filter(row=>row[0]==='Toy Closet'||row[0]==='Clothes Closet').length,2);
  assert.ok(build(catalog).every(row=>row[1]!==11001&&row[1]!==11002));
 });
+test('restored Go To excludes the four Petz 5 rooms before counting menu places',()=>{
+ const rows=build(INSTALLED,768,true).filter(Array.isArray).map(([label])=>label);
+ for(const name of ['Salon','AsianTemple','Haunted Mansion','Fantasy Castle'])assert.ok(!rows.includes(name),name);
+ for(const name of ['Back Yard','Beach','Gypsy Circus','Wild West','Clothes Closet','Toy Closet'])assert.ok(rows.includes(name),name);
+});
 test('Go To has the home scenes after the first separator and the travel scenes after the second',()=>{
  assert.deepEqual(build(INSTALLED),[['Adoption Center',11000],'-',
   ['Back Yard',0x2b5e],['Beach',0x2b5f],['Family Room',0x2b60],['Fantasy Castle',0x2b61],['Haunted Mansion',0x2b62],['Kitchen',0x2b63],['Salon',0x2b64],'-',

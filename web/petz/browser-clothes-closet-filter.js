@@ -136,19 +136,19 @@ export function clothesClosetArt(world,r,textures){
 // The filtered rows of the closet's rows: what drawing, the cell press, the arrows and the wheel use.
 // count and rows replace +3ca4's count and the row index; column replaces +3ccc and runs 0..last.
 // kinds (when the list exists) is told the kinds the closet holds, once for its present rows.
-export function createNativeClothesClosetFilter(world,{show=()=>{},hide=()=>{},place=()=>{},shade=()=>{},result=()=>{},kinds=null}={}){
+export function createNativeClothesClosetFilter(world,{show=()=>{},hide=()=>{},place=()=>{},shade=()=>{},result=()=>{},kinds=null,toys=false}={}){
  const textures=createNativeTextureDrawing(world);
- let text='',category='',pending=null,open=false,at=null,source=null,size=-1,seen=false,level=8,classes=null,listed=false,told=-1,switched=0;
+ let text='',category='',pending=null,open=false,at=null,source=null,size=-1,seen=false,level=8,classes=null,classSource=null,listed=false,told=-1,switched=0;
  // Port addition (Local Files' check boxes, native-content-switch.js): a garment the player switched off is left out
  // of the same view, with or without a query, so the closet does not offer it; its row and the saved list stay.
- const unoffered=()=>{const owner=world.nativeContentSwitch;return owner&&owner.count('clothes')>0?owner:null;};
+ const unoffered=()=>{const owner=world.nativeContentSwitch;return owner&&owner.count(toys?'toyz':'clothes')>0?owner:null;};
  // With no query the shelves start where the original's do (LoadClotData: the middle column, inside the ends).
  const middle=s=>{refresh(s);filtered.column=Math.max(0,Math.min(filtered.last,(Math.trunc(Math.trunc(filtered.count/s.field3cf4)/2)-Math.trunc(s.field3cf0/2))|0));};
  const filtered={rows:[],count:0,column:0,last:0};
  // Each row's kind, read once for the closet's present rows (LoadClotData 4e6670 replaces them: changed()).
  function classify(s){
   const count=s.field3ca4.field4;
-  if(!classes||classes.length!==count){const infos=count>0?nativeLoadInfoRows(s.field3ca4.field0):[];classes=Array.from({length:count},(_,i)=>clothesClosetCategory(clothesClosetRowClothing(world,infos[i])));} //an empty closet (before its first LoadClotData) has no row storage to read
+  if(!classes||classes.length!==count||classSource!==s.field3ca4.field0){classSource=s.field3ca4.field0;const infos=count>0?nativeLoadInfoRows(classSource):[];classes=Array.from({length:count},(_,i)=>clothesClosetCategory(clothesClosetRowClothing(world,infos[i])));} //an empty closet (before its first LoadClotData) has no row storage to read
   return classes;
  }
  function refresh(s){
@@ -164,10 +164,12 @@ export function createNativeClothesClosetFilter(world,{show=()=>{},hide=()=>{},p
  // (the opening, the cabinet's ends and the wood as drawn now, once FixRects 4e61e0 has set SizeA; the
  // middle of the inventory +3cd0 for the "nothing matches" line), the kinds the closet holds, a new query
  // (redraw: every cooldown cleared and the closet dirty, as a scroll does), and the count shown.
- function input(actor,redraw){
+ function input(actor,redraw,restored=false){
   seen=true;const s=actor.execution;if(!open){open=true;at=null;switched=-1;show();}
   const r=s.field3ce0,inv=s.field3cd0;
   if(r.field8>r.field0){const art=clothesClosetArt(world,r,textures)??{left:r.field0,right:r.field8,outerLeft:r.field0,outerRight:r.field8,frame:-1,rail:-1,inset:-1,line:-1},now=[art.left,r.field4,art.right,(inv.field0+inv.field8)>>1,(inv.field4+inv.fieldc)>>1,art.outerLeft,art.outerRight,art.frame,art.rail,art.inset,art.line];
+   // The restored backdrops have no spare room on the highest shelf. Put their field on the crown.
+   if(restored){now[0]=now[5]=inv.field0;now[1]=inv.field4-BROWSER_CLOSET_STRIP_HEIGHT;now[2]=now[6]=inv.field8;now.push(inv.fieldc);}
    if(at===null||now.some((v,i)=>v!==at[i])){at=now;place(...now);}}
   if(kinds&&!listed&&at!==null){listed=true;const present=new Set(classify(s));kinds(CLOTHES_CLOSET_CATEGORIES.filter(kind=>present.has(kind)));}
   if(pending!==null){const next=pending;pending=null;if(next[0]!==text||next[1]!==category){text=next[0];category=next[1];source=null;filtered.column=0;if(text===''&&category===''&&unoffered())middle(s);redraw();}}
@@ -214,8 +216,8 @@ export function clothesClosetLook(frame,rail,inset,line){
  if(frame<0)[frame,rail,inset,line]=[0x6a6a6a,0x4a4a4a,0x1c1c1c,0x000000];
  return{frame:css(frame),rail:css(rail),inset:css(inset),line:css(line),text:css(light(inset)<128?mix(frame,0xffffff,0.85):mix(frame,0x000000,0.85))};
 }
-export function createBrowserClothesClosetFilter(world,{uiConfiguration={},client,overlay,i18n}){
- const policy=createUiAvailability(uiConfiguration),searching=policy.allowed('closet.search'),sorting=policy.allowed('closet.category');if(!searching&&!sorting)return null;
+export function createBrowserClothesClosetFilter(world,{uiConfiguration={},client,overlay,i18n,toys=false}){
+ const searchKey=toys?'case.search':'closet.search',policy=createUiAvailability(uiConfiguration),searching=policy.allowed(searchKey),sorting=!toys&&policy.allowed('closet.category');if(!searching&&!sorting)return null;
  let root=null,strip=null,bar=null,edit=null,select=null,hint=null,host=null,seq=0,x=0,y=0,applied='',hiddenNow=true,options=[],icons=[],colours=null;
  const icon=(doc,rows)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',width:'1px',height:'1px',pointerEvents:'none'});icons.push([i,rows]);return i;};
  const send=()=>filter.setQuery(edit?edit.value:'',select?select.value:'');
@@ -227,8 +229,8 @@ export function createBrowserClothesClosetFilter(world,{uiConfiguration={},clien
   strip=doc.createElement('div');strip.dataset.closetFilterStrip='true';Object.assign(strip.style,{position:'absolute',left:'0',top:'0',width:`${width}px`,height:`${BROWSER_CLOSET_STRIP_HEIGHT}px`,pointerEvents:'none'});
   bar=doc.createElement('div');bar.dataset.closetFilterBar='true';Object.assign(bar.style,{position:'absolute',left:'0',bottom:'0',width:'100%',height:'100%',boxSizing:'border-box',display:'flex',gap:'3px',padding:'2px',borderStyle:'solid',borderWidth:'1px',pointerEvents:'none'});
   if(searching){
-   const field=doc.createElement('div');field.dataset.closetFilterField='true';field.dataset.uiControl='closet.search';Object.assign(field.style,{position:'relative',flex:'1 1 0',minWidth:'0',pointerEvents:'none'});
-   edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',i18n.t('closet.find'));
+   const field=doc.createElement('div');field.dataset.closetFilterField='true';field.dataset.uiControl=searchKey;Object.assign(field.style,{position:'relative',flex:'1 1 0',minWidth:'0',pointerEvents:'none'});
+   edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',i18n.t(toys?'toyCloset.find':'closet.find'));
    Object.assign(edit.style,inset,{position:'absolute',left:'0',top:'0',width:'100%',height:'100%',padding:'0 16px 0 17px'});
    const clear=doc.createElement('button');clear.type='button';clear.dataset.closetFilterClear='true';clear.setAttribute('aria-label',i18n.t('closet.clear'));
    Object.assign(clear.style,{position:'absolute',right:'0',top:'0',width:'16px',height:'100%',margin:'0',padding:'0',border:'0',outline:'none',background:'transparent',pointerEvents:'auto'});
@@ -248,7 +250,7 @@ export function createBrowserClothesClosetFilter(world,{uiConfiguration={},clien
   }
   // Escape empties the query and gives the keys back to the game.
   bar.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.preventDefault();e.stopPropagation();if(edit)edit.value='';if(select)select.value='';send();host.focus({preventScroll:true});});
-  hint=doc.createElement('div');hint.dataset.closetFilterEmpty='true';hint.setAttribute('role','status');hint.textContent=i18n.t('closet.empty');
+  hint=doc.createElement('div');hint.dataset.closetFilterEmpty='true';hint.setAttribute('role','status');hint.textContent=i18n.t(toys?'toyCloset.empty':'closet.empty');
   Object.assign(hint.style,{position:'absolute',left:`${hintLeft}px`,top:`${hintTop}px`,transform:'translate(-50%,-50%)',display:'none',boxSizing:'border-box',padding:'4px 8px',whiteSpace:'nowrap',borderWidth:'1px',borderStyle:'solid',font:FONT,pointerEvents:'none'});
   strip.appendChild(bar);root.appendChild(strip);root.appendChild(hint);root.hidden=true;host.appendChild(root);return true;
  }
@@ -266,14 +268,16 @@ export function createBrowserClothesClosetFilter(world,{uiConfiguration={},clien
  const filterFor=browserSurfaceShade(()=>root,'closet');
  function shadeStyles(){const f=filterFor(filter.level());if(f===applied)return[];applied=f;return[[bar,'filter',f],[hint,'filter',f]];}
  const filter=createNativeClothesClosetFilter(world,{
+  toys,
   hide(){if(!root)return;if(edit)edit.value='';if(select)select.value='';hiddenNow=true;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[[hint,'display','none']]});},
   shade(){if(!root)return;const styles=shadeStyles();if(styles.length)overlay({seq:++seq,element:root,x,y,hidden:hiddenNow,actor:null,styles});},
   // The opening from post to post under the crown, the inventory's middle for the line, the cabinet's own ends
   // (where the bar stands in phone mode) and the artwork's colours.
-  place(left,top,right,middleX,middleY,outerLeft,outerRight,frame,rail,inset,line){
+  place(left,top,right,middleX,middleY,outerLeft,outerRight,frame,rail,inset,line,below){
    const width=(right-left)|0,styles=[];x=left;y=top;
    if(!root){if(!build(width,middleX-x,middleY-y))return;}else styles.push([strip,'width',`${width}px`],[hint,'left',`${middleX-x}px`],[hint,'top',`${middleY-y}px`]);
    strip.dataset.closetFilterStand=`${outerLeft-left},${outerRight-outerLeft}`;
+   if(below!==undefined)strip.dataset.closetFilterBelow=String(below-top);else delete strip.dataset.closetFilterBelow;
    const next=clothesClosetLook(frame,rail,inset,line);if(!colours||Object.keys(next).some(key=>next[key]!==colours[key])){colours=next;styles.push(...paint());}
    styles.push(...shadeStyles());hiddenNow=false;overlay({seq:++seq,element:root,x,y,hidden:false,actor:null,styles});
   },
@@ -282,5 +286,5 @@ export function createBrowserClothesClosetFilter(world,{uiConfiguration={},clien
   // Shown with the frame that has the empty shelves.
   result(count){if(root)overlay({seq:++seq,element:root,x,y,hidden:hiddenNow,actor:null,styles:[[hint,'display',count===0?'block':'none']]});},
  });
- world.nativeClothesClosetFilter=filter;return filter;
+ if(toys)world.nativeToyClosetFilter=filter;else world.nativeClothesClosetFilter=filter;return filter;
 }

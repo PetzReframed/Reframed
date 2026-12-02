@@ -113,9 +113,16 @@ export function createNativeWildWestPump(world){
  }
  function properties(actor,explicit,_a){return frame(actor,4,()=>{if(!(Number(explicit)&255))return;const s=actor.execution;invoke(actor,s.field0,0x190,6,9);invoke(actor,s.field0,0x190,7,14);for(const[i,base]of[[11,45],[12,75],[14,90]]){const value=rand()%11+base;invoke(actor,s.field0,0x190,i,value);}});}
  function* hostUpdateTask(actor,runAlpo,kind=nativeKitchenPropKind(actor.execution.field0)){actor=nativeWildWestPumpView(actor,kind.slice(4));const s=actor.execution,f=automatic(actor,kind==='westpump'?24:kind==='westtrough'?44:4);try{
-  if(kind==='westtrough'){if(idle(s))s.flag3c70=0;const r=f.v.record(28,16);filmBounds(actor,r);if(s.field3c68===3){const index=(frames.find(s.field3c24,'Refill3to3')+10)|0,result=filmBounds(actor,f.v.record(12,16),index);r.field0=result.field0;r.field8=result.field8;r.field4=result.field4;r.fieldc=result.fieldc;}invoke(actor,s.field0,0x2c,r);yield*common.hostUpdateTask(actor,runAlpo,'westprop');}
+  const restored=Boolean(world.restoredRoomSet?.['Wild West']);
+  if(kind==='westtrough' && restored){
+   // 100019a0 refreshes the already-positioned trough after Alpo::RunUpdate.
+   if(idle(s))s.flag3c70=0;
+   yield*runAlpo(actor);
+   invoke(actor,s.field0,0x1f8);
+  }
+  else if(kind==='westtrough'){if(idle(s))s.flag3c70=0;const r=f.v.record(28,16);filmBounds(actor,r);if(s.field3c68===3){const index=(frames.find(s.field3c24,'Refill3to3')+10)|0,result=filmBounds(actor,f.v.record(12,16),index);r.field0=result.field0;r.field8=result.field8;r.field4=result.field4;r.fieldc=result.fieldc;}invoke(actor,s.field0,0x2c,r);yield*common.hostUpdateTask(actor,runAlpo,'westprop');}
   else{yield*runAlpo(actor);if(kind==='westpump'){if((call('getShlGlobals').field368|0)%20===0&&!waterBusy(s.field3c68)&&rand()%50===0){const index=rand()%5;sound(actor,f.v.record(4,20),index);waterAnimation(s.field3c68);}}else invoke(actor,s.field0,0x1f8);}
-  if(kind!=='westpump'){const parent=kind==='westtrough'?s.field3c64:s.field3c60;if(!nil(parent))alignPumpDepth(actor,parent);}
+  if(!restored && kind!=='westpump'){const parent=kind==='westtrough'?s.field3c64:s.field3c60;if(!nil(parent))alignPumpDepth(actor,parent);}
   // The native sorter otherwise preserves overlapping pairs indefinitely.
   // Re-evaluate this foreground assembly when pets walk across its depth.
   s.flag3b78=1;

@@ -18,7 +18,7 @@ on:
       - 'tests/petz/browser-room-session-restart.test.mjs'
       - 'tests/petz/check_browser_native_application_close.py'
   push:
-    branches: [verify/restored-family-room]
+    branches: [verify/restored-family-room, verify/petz4-room-fixes]
 
 permissions:
   contents: read
@@ -77,6 +77,14 @@ jobs:
             tests/petz/native-room-hosts.test.mjs \
             tests/petz/native-application-menu-command.test.mjs \
             tests/petz/native-pet-update-phases.test.mjs \
+            tests/petz/native-clothes-closet-filter.test.mjs \
+            tests/petz/native-family-room-night-light-outlet.test.mjs \
+            tests/petz/native-back-yard-garden-input.test.mjs \
+            tests/petz/native-host-object-saving.test.mjs \
+            tests/petz/native-adoption-sprite-initialization.test.mjs \
+            tests/petz/native-wild-west-pump.test.mjs \
+            tests/petz/native-wild-west-props.test.mjs \
+            tests/petz/native-texture-sprite-pixels.test.mjs \
             tests/petz/native-clothes-closet-input.test.mjs \
             tests/petz/native-case-cleanup.test.mjs \
             tests/petz/native-scene-membership.test.mjs \

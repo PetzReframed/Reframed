@@ -1,3 +1,4 @@
+import {familyRoomOutlet} from './native-restored-room-outlets.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeRegionAdd} from './native-region-add.js';
@@ -59,7 +60,7 @@ export function createNativeFamilyRoomInitialization(world){
   let target=region(area.field668,0x9c);store([126,140,224,152]);add(target,rect);
   target=region(area.field668,0x9c);store([813,233,1024,289]);add(target,rect);
   if(world.restoredFamilyRoom===true)return;
-  rect.field0=32;target=region(area.field668,0x2a4);rect.field4=234;rect.field8=77;rect.fieldc=292;add(target,rect);
+  target=region(area.field668,0x2a4);store(familyRoomOutlet);add(target,rect);
  }
  function onceOnly(area,mode,explicit){return scratch(area,8,point=>onceOnlyBody(area,mode,explicit,point));}
  function onceOnlyBody(area,mode,explicit,point){

@@ -31,7 +31,7 @@ test('the shipped rooms open with their verified backdrops, props and surface ma
   assert.deepEqual(Object.keys(set).sort(),index.map(r=>r.room).sort());
   assert.equal(index.length,17);
   assert.equal(index.filter(r=>r.surface).length,9);
-  assert.equal(index.reduce((sum,r)=>sum+r.films.length,0),38);
+  assert.equal(index.reduce((sum,r)=>sum+r.films.length,0),44);
   for (const row of index) {
     const art = set[row.room];
     assert.equal(art.day.name,row.backdrop);
@@ -54,6 +54,10 @@ test('the shipped rooms open with their verified backdrops, props and surface ma
   corrupt[0] ^= 1;
   await installRestoredRoomSet(registry,set);
   assert.equal(registry.restoredRoomModule('Adoption Center'),module);
+  for (const stem of ['ADPT','ADPTDOOR','ADPTICON_CATF','ADPTICON_CATM','ADPTICON_DOGF','ADPTICON_DOGM']) {
+    const resource = host.findResource(module,stem,'SPR');
+    assert.equal(resource?.sha256,restoredRoomInventory['Adoption Center'].props['SPR:'+stem][1]);
+  }
   assert.equal(registry.restoredRoomModule('missing'),null);
   const originals = Object.entries(restoredRoomInventory).filter(([,pin])=>pin.sourceModule);
   assert.equal(originals.length,7);

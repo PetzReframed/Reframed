@@ -8,6 +8,7 @@ import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {restoredHostRows,preservedClassicRows,savePrivateHostRows} from './native-restored-host-rows.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
@@ -97,6 +98,7 @@ export function createNativeHostObjectSaving(world){
    selected.field0=null;selected.field4=0;selected.field8=0;selected.field0=call('allocateNativePetConstruction',0);stage=0;
    saved.field0=null;saved.field4=0;saved.field8=0;saved.field0=call('allocateNativePetConstruction',0);stage=1;
    if(host.flag8&&allowed()){
+    const hostName=text(host.field9),partition=restoredHostRows(world,hostName),privateRows=[];
     if(persist&255){
      (heads??=createNativeWorldFrameOutput(world)).constructPredicate(predicate,0);predicate.field0=NATIVE_CASE_TOY_PREDICATE;predicate.fieldc=0;stage=2;
      const count=(geometry??=createNativeCaseGeometry(world)).enumerateToys(host,selected,predicate,0);
@@ -105,22 +107,31 @@ export function createNativeHostObjectSaving(world){
       for(let i=0;i<selected.field4;i++){
        const actor=heap.readPointer(selected.field0,i*4);if(selection)selection.push(actor);
        if(allowed()&&(invoke(actor,0x178)&255)&&!(actor.execution.field39a8&0x200)){
-        snapshot(scratch,heap.readPointer(selected.field0,i*4));copyRow(append(saved,heap),scratch);
+        snapshot(scratch,heap.readPointer(selected.field0,i*4));
+        if(partition?.local(scratch)){
+         if(partition.privateName){const row=new Uint8Array(0x2b4);copyRow(row,scratch);privateRows.push(row);}
+         continue;
+        }
+        copyRow(append(saved,heap),scratch);
         if(nativeFamilyRoomToyKind(actor.execution.field0)==='xmastree')treeEntries.push({index:saved.field4-1,actor,...snapshotTree(actor)});
        }
       }
-      if(saved.field4>0){
-       const count=saved.field4,cell=raw.subarray(24,28);new DataView(cell.buffer,cell.byteOffset,4).setInt32(0,count,true);
-       writing??=createNativeOptionWriting(world);writing.write(world.global6658d0,name('ListSize'),cell,4,3);
-       writing.write(world.global6658d0,name('AlpoInfo'),saved.field0,Math.imul(count,0x2b4),3);
-      }
      }
+    }
+    if(partition){
+     for(const row of preservedClassicRows(world,hostName,partition))heap.bytes(append(saved,heap)).set(row);
+     if(partition.privateName)savePrivateHostRows(world,partition.privateName,privateRows);
+    }
+    if(saved.field4>0){
+     const count=saved.field4,cell=raw.subarray(24,28);new DataView(cell.buffer,cell.byteOffset,4).setInt32(0,count,true);
+     writing??=createNativeOptionWriting(world);writing.write(world.global6658d0,name('ListSize'),cell,4,3);
+     writing.write(world.global6658d0,name('AlpoInfo'),saved.field0,Math.imul(count,0x2b4),3);
     }
     if(saved.field4===0){remove(name('ListSize'));remove(name('AlpoInfo'));}
     // Tree decorations belong to the exact saved Host row, including an empty
     // decoration list. Publish alongside native rows in the caller's journal.
     // Readback precedes migration claims because native option writes can fail.
-    const hostName=text(host.field9),key=treeHostKey(hostName);
+    const key=treeHostKey(hostName);
     if(treeEntries.length||readBlob(world,key)!==null){
      const rows=saved.field4?heap.bytes(saved.field0,0,saved.field4*0x2b4):new Uint8Array(0);
      verifyTreeHostRows(world,hostName,rows);

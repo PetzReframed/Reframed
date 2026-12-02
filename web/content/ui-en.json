@@ -1423,6 +1423,8 @@
   "menuBar.hide": "Hide menu bar",
   "caseSearch.clear": "Clear the search",
   "closet.find": "Find clothes in the closet",
+  "toyCloset.find": "Find a toy in the closet",
+  "toyCloset.empty": "No toys match",
   "closet.clear": "Clear the search",
   "closet.category": "Kind of clothes",
   "closet.category.all": "All clothes",

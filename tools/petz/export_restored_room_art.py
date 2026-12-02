@@ -79,11 +79,16 @@ def export_room(installation, room, out):
     (out / (backdrop + '.jxl')).write_bytes(image)
     write_json(out / (backdrop + '.json'), recipe)
     films = []
-    for resource in source.resources:
-        if resource.kind != 'FLH':
-            continue
-        name = resource.name
-        header, pixels = source.get('FLH', name), source.get('FLM', name)
+    film_sources = [(source, row.name) for row in source.resources if row.kind == 'FLH']
+    if room == 'Adoption Center':
+        # The executable draws the shelter, controls and animated door from the shared Rez library.
+        rez = PeFile(installation / 'Resource' / 'Petz 4 Rez.dll')
+        if hashlib.sha256(rez.data).hexdigest() != '80c08158ba80030d31c6aa5bd2078da36a10652caf2fdb7bdd6701ef8f675277':
+            raise AssetError('Unsupported Petz 4 Adoption Center sprite library')
+        film_sources.extend((rez, name) for name in
+                            ('ADPT', 'ADPTDOOR', 'ADPTICON_CATF', 'ADPTICON_CATM', 'ADPTICON_DOGF', 'ADPTICON_DOGM'))
+    for library, name in film_sources:
+        header, pixels = library.get('FLH', name), library.get('FLM', name)
         sprite = legacy_filmstrip_sprite(header, pixels)
         (out / (name + '.spr')).write_bytes(sprite)
         # The legacy frame table also carries placement rectangles and flags for the room logic.

@@ -1,4 +1,4 @@
-import {restoredTravelLabel} from './native-restored-area-tables.js';
+import {restoredTravelLabel,omitRestoredMenuRow} from './native-restored-area-tables.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeMenuStrings} from './native-menu-strings.js';
@@ -37,7 +37,7 @@ export function createNativeGotoMenu(world){
   const itemInfo=(id,input,index)=>{m.set(0,44);m.set(4,0x3b);m.set(8,0x100);m.set(12,0);m.set(16,id);m.ptr(24,bitmap(input));m.ptr(28,null);m.set(32,v.field4-1);m.set(40,0);};
   const rowAt=i=>Array.isArray(world.global66a578)?world.global66a578[i]:nativeLoadInfoRows(world.global66a578)[i];
   const compare=(a,s)=>{if(world.compareNativeGotoNames!==undefined)return call('compareNativeGotoNames',a,s)===0;const value=text(a);if([...value,s].some(c=>c.charCodeAt(0)>=128))fail('CRT locale case comparison');return value.toLowerCase()===s.toLowerCase();};
-  const selected=(row,second)=>{if(world.restoredRoomSet&&(text(row.field102)==='Clothes Closet'||text(row.field102)==='Toy Closet'))return false;write(canonical,text(row.field102));translate(canonical);const area=use('findNativeArea4ced30',(manager,input)=>createNativeAreaLookup(world).find(manager,input),world.global66a810,row.field102);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)!==0&&text(second?row.field102:canonical)!=='Family Room')return false;if(row.field314&0x20)return false;return !compare(canonical,'Nursery');};
+  const selected=(row,second)=>{if(world.restoredRoomSet&&omitRestoredMenuRow(text(row.field102)))return false;write(canonical,text(row.field102));translate(canonical);const area=use('findNativeArea4ced30',(manager,input)=>createNativeAreaLookup(world).find(manager,input),world.global66a810,row.field102);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)!==0&&text(second?row.field102:canonical)!=='Family Room')return false;if(row.field314&0x20)return false;return !compare(canonical,'Nursery');};
   try{
    const initial=shell(),available=Math.trunc(((initial.field2a8-initial.field2a0-350)|0)/30),halfHome=Math.trunc(available/2),halfTravel=available-halfHome;let home=0,travel=0,overflowHome=false,overflowTravel=false,insertHome=0,insertTravel=0;
    load(0x1c08,prefix,50);clear(menu);menu.field60=call('loadMenuA',shell().field518,122);menu.field5c=call('getSubMenu',menu.field60,0);menu.field64=call('createMenu');

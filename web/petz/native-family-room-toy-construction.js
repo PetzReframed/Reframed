@@ -201,6 +201,8 @@ const definitions={
  // and, at selector 1, Sprite_BFly_X1 (10001110 over ToySprite 4eb7d0).
  'Toyz/Flowers.toy':{kind:'bowl',size:0x3c9c,head:0x3c90,tables:[0x5980,0x594c,0x593c,0x592c],vb:[0x5c84,0x5c7c],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754],treat:{kind:'bfly',size:0x3cbc,head:0x3cb0,tables:[0x5580,0x554c,0x553c,0x552c],vb:[0x5894,0x588c],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]}},
 };
+const seedFileNames=new Set(Object.entries(definitions).filter(([,entry])=>entry.treat?.kind==='seed').map(([path])=>path.split('/').pop().toLowerCase()));
+export const isNativeSeedFileName=name=>seedFileNames.has(name.toLowerCase());
 export const nativeFamilyRoomToyKind=table=>roots.get(table)??null;
 // Root +27c GetSpeed of the three Family toy classes whose module overrides it with `fld qword [k]; ret`:
 // Flowers Sprite_BFly 100012b0 (1.0 at 100058a0), Surprise Sprite_Bubl 10001230 (1.0 at 100048a0),

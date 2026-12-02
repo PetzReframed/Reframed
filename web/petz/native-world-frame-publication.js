@@ -169,6 +169,7 @@ export function createNativeWorldFramePublication(world) {
             // Port addition: the Case search (browser-case-search.js) is shaded as this frame is.
             world.nativeCaseSearch?.shade(state.fieldb8);
             world.nativeClothesClosetFilter?.shade(state.fieldb8); // the clothes closet's search row (browser-clothes-closet-filter.js)
+            world.nativeToyClosetFilter?.shade(state.fieldb8);
           }
         }
         for (let i = 0; i < count(pending); i++) {

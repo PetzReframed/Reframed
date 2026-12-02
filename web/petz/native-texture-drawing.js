@@ -183,7 +183,7 @@ export function createNativeTextureDrawing(world) {
     return true;
   }
   function blitIndexed(dib, surface, area, sourcePoint) { return blitIndexedIn(fresh(), dib, surface, area, sourcePoint); }
-  function draw(bitmap, frame, surface, requested, clip, color) {
+  function draw(bitmap, frame, surface, requested, clip, color, clipSpritePixels=false) {
     record(bitmap);
     const initialKind = signed(bitmap.fieldc);
     if (initialKind !== 1) cancelStackedPortrait(surface);
@@ -253,8 +253,8 @@ export function createNativeTextureDrawing(world) {
     } else if (kind === 1) {
       if (world?.drawNativeBitmapSpriteClipped !== undefined) {
         call("drawNativeBitmapSpriteClipped", bitmap, frame, surface, area, sourcePoint);
-      } else if (memo.pure && initialKind === 1) sprites.drawClipped(bitmap, frame, surface, area, sourcePoint, shared, chosen);
-      else sprites.drawClipped(bitmap, frame, surface, area, sourcePoint);
+      } else if (memo.pure && initialKind === 1) sprites.drawClipped(bitmap, frame, surface, area, sourcePoint, shared, chosen, clipSpritePixels);
+      else sprites.drawClipped(bitmap, frame, surface, area, sourcePoint, undefined, undefined, clipSpritePixels);
     }
   }
   return { draw, blitIndexed, blitDib, rectangle, origin, stride, bitDepth, lock, unlock, palette };

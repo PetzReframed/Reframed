@@ -253,7 +253,8 @@ export function createNativeAlpoIdAllocation(actor, world) {
     // pointer order, retaining each observation for subsequent comparisons.
     // With no reserved callbacks, at most count occupied WORDs can form a
     // consecutive run from start. Values beyond that window cannot be reached.
-    const snapshotOnly = reservedCount <= 0, firstWord = candidate & 65535;
+    const inactive=world.nativeInactiveRoomIds;
+    const snapshotOnly = reservedCount <= 0 && !inactive?.size, firstWord = candidate & 65535;
     const windowSize = Math.min(count, 65536);
     let occupied = null, firstBits = 0, changed, firstPass = true, ids = null;
     do {
@@ -305,6 +306,7 @@ export function createNativeAlpoIdAllocation(actor, world) {
           }
         }
       }
+      if(inactive?.has(candidate&65535)){advance();changed=true;}
     } while (changed);
     if (backing !== null) invoke("freeNativePetConstruction", backing);
     return (candidate << 16) >> 16;

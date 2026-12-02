@@ -3,7 +3,14 @@
     "room": "Adoption Center",
     "sourceSha256": "b080dbbd2d565fdad5dbdf88966f2a879fdfc92a732a0dc37667d983dd843444",
     "backdrop": "ADOPTIONCENTER",
-    "films": [],
+    "films": [
+      "ADPT",
+      "ADPTDOOR",
+      "ADPTICON_CATF",
+      "ADPTICON_CATM",
+      "ADPTICON_DOGF",
+      "ADPTICON_DOGM"
+    ],
     "surface": "ADOPTIONCENTER"
   },
   {

@@ -43,6 +43,16 @@ function fixture(mode = 0) {
   world.moveNativeActorToArea = (manager, door, host, flags) => { assert.equal(host, actor.execution.field3430); assert.equal(flags, 0); events.push(['move']); };
   return { memory, world, actor, events, scratch, api: createNativeAdoptionSpriteInitialization(world) };
 }
+test('restored shelter, selector icons and door use the Adoption Center art library', () => {
+  const f = fixture(), library = {};
+  let doorLibrary;
+  f.world.initializeNativeAdoptionDoor = (_door, _id, _name, lib) => { doorLibrary = lib; };
+  f.api.initialize(f.actor, 1000, library);
+  const films = f.events.filter(([name]) => name === 'film-construct');
+  assert.equal(films.length, 5);
+  for (const [,owner] of films) assert.equal(owner, library);
+  assert.equal(doorLibrary, library);
+});
 test('InitAdpt publishes each strip before load and selects actual shell-dependent frame geometry', () => {
   for (const mode of [0, 1, 2]) {
     const f = fixture(mode); f.api.initialize(f.actor, 1000);

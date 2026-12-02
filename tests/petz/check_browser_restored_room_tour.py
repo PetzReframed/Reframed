@@ -10,6 +10,7 @@ TRAVEL = ('Arabia', 'Gypsy Circus', 'Snow Scene', 'South Seas Island', 'Wild Wes
 CLOSETS = ('Clothes Closet', 'Toy Closet')
 HOME = ('Kitchen', 'Back Yard', 'Beach')
 DESTINATIONS = (*CLOSETS, *HOME, *TRAVEL, 'Adoption Center', 'Family Room')
+PETZ_5_ONLY = {'Salon', 'AsianTemple', 'Asian Temple', 'Haunted Mansion', 'Fantasy Castle'}
 ALIASES = {'Circus': 'Gypsy Circus', 'South Seas': 'South Seas Island'}
 
 # Observe the original backdrop setter synchronously inside the native runtime. A short transition can finish
@@ -155,6 +156,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                     break
                 assert covered and attempt < 7, {'from':current,'to':destination,'covered':covered}
             rows = page.evaluate(ROWS)
+            assert PETZ_5_ONLY.isdisjoint(r['text'] for r in rows), rows
             choices = [r['text'] for r in rows if not r['disabled'] and ALIASES.get(r['text'],r['text']) == destination]
             if choices:
                 assert len(choices)==1, choices
@@ -167,6 +169,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 listing=page.locator('[data-native-dialog-id="215"] [data-native-control-id="1256"]')
                 listing.wait_for(timeout=15000)
                 options=listing.get_by_role('option').all_text_contents()
+                assert PETZ_5_ONLY.isdisjoint(options), options
                 match=[label for label in options if ALIASES.get(label,label)==destination]
                 assert len(match)==1, {'destination':destination,'options':options}
                 listing.get_by_role('option',name=match[0],exact=True).dblclick()
@@ -184,6 +187,14 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 healthy()
                 assert time.monotonic()<deadline, {'from':current,'to':destination,'waitingForTick':target}
                 page.wait_for_timeout(75)
+            if destination in CLOSETS:
+                toys = destination == 'Toy Closet'
+                field = page.get_by_role('textbox', name='Find a toy in the closet' if toys else 'Find clothes in the closet')
+                empty = page.get_by_text('No toys match' if toys else 'No clothes match', exact=True)
+                field.fill('no-such-restored-closet-item', timeout=15000)
+                empty.wait_for(state='visible', timeout=15000)
+                field.fill('')
+                empty.wait_for(state='hidden', timeout=15000)
             events = check()['events'][len(initial['events']):]
             observed = [event['name'] for event in events]
             if destination not in observed:

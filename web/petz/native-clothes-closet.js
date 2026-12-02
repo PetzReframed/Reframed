@@ -139,7 +139,7 @@ export function nativeClothesClosetView(raw){
  Object.defineProperty(s,'field'+HEAD.toString(16),{configurable:true,value:c.record(HEAD,12)});projected.add(actor);return actor;
 }
 export function createNativeClothesCloset(world,updateScenePhase){
- const filterFor=s=>earlierClosets.has(s)?null:world.nativeClothesClosetFilter;
+ const filterFor=s=>earlierClosets.get(s)==='Toy Closet'?world.nativeToyClosetFilter:world.nativeClothesClosetFilter;
  const originalScroll=s=>earlierClosets.has(s)||world.nativeClothesClosetOriginalScroll;
  const fail=n=>{throw Error(`Native clothes closet requires ${n}.`);},nil=x=>x===null||x===0;
  const call=(n,...a)=>{const fn=world[n];if(typeof fn!=='function')fail(n);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
@@ -182,7 +182,8 @@ export function createNativeClothesCloset(world,updateScenePhase){
   for(const o of[0x3665,0x3667,0x3668,0x3669,0x366a])h.bytes(raw,o,1)[0]=0;
   for(let i=0;i<2;i++){h.bytes(raw,0x3c60+i*16,16).fill(0);s['field'+(0x3c88+i*4).toString(16)]=0;s['field'+(0x3c80+i*4).toString(16)]=0;s['flag'+(0x3c90+i).toString(16)]=0;}
   s.field3c98.field4=0;s.field3ca4.field4=0;s.field3cb0.field4=0;s.field3cbc.field4=0;s.flag3cc8=1;s.field3ccc=0;h.bytes(raw,0x3cd0,0x20).fill(0);
-  s.field3cf0=room?8:5;s.field3cf4=room?5:3;s.field3cf8=0;s.field3cfc=0;
+  // The restored film spans seven column widths. Center seven complete columns between its posts.
+  s.field3cf0=room?7:5;s.field3cf4=room?5:3;s.field3cf8=0;s.field3cfc=0;
   const cells=s.field3cf4*s.field3cf0;
   resize(h,s.field3d00,cells,16);resize(h,s.field3d0c,cells,4);
   return actor;}
@@ -208,13 +209,18 @@ export function createNativeClothesCloset(world,updateScenePhase){
    const inv=v.record(0x10,16);copy(inv,frames.namedRectangle(film,v.record(0x20,16),'ToysA'));move(inv,dx,dy);copy(s.field3cd0,inv);
    if(earlierClosets.has(s)){copy(s.field3ce0,inv);s.field3ce0.fieldc+=20;}
    else copy(s.field3ce0,frames.namedRectangle(film,v.record(0x20,16),'SizeA'));
-   s.field3cf8=(div((inv.field8-inv.field0)|0,(s.field3cf0-1)|0)+1)|0;s.field3cfc=(div((inv.fieldc-inv.field4)|0,s.field3cf4)+1)|0;
+   const restored=earlierClosets.has(s),width=inv.field8-inv.field0;
+   s.field3cf8=restored?div(width,s.field3cf0):(div(width,s.field3cf0-1)+1);s.field3cfc=(div((inv.fieldc-inv.field4)|0,s.field3cf4)+1)|0;
    for(let n=0;n<s.field3d00.field4;n++){const col=div(n,s.field3cf4),row=n-Math.imul(col,s.field3cf4),w=s.field3cf8,half=Math.trunc(w/2),c=cell(h,s,n);
-    c.field0=(Math.imul(col,w)-half+inv.field0-2)|0;c.field8=(Math.imul(col+1,w)-half+inv.field0-2)|0;c.field4=(s.field3cd0.field4+Math.imul(row,s.field3cfc))|0;c.fieldc=(s.field3cd0.field4+Math.imul(row+1,s.field3cfc))|0;}
+    c.field0=restored?inv.field0+div(col*width,s.field3cf0):(col*w-half+inv.field0-2);
+    c.field8=restored?inv.field0+div((col+1)*width,s.field3cf0):((col+1)*w-half+inv.field0-2);
+    c.field4=(s.field3cd0.field4+Math.imul(row,s.field3cfc))|0;c.fieldc=(s.field3cd0.field4+Math.imul(row+1,s.field3cfc))|0;}
    for(let b=0;b<2;b++){const r=s['field'+(0x3c60+b*16).toString(16)];copy(r,frames.namedRectangle(film,v.record(0x30,16),BUTTONS[b]));move(r,dx,dy);}});}
  // Shared by drawing and the narrow outer-cell hit allowance: exactly the displayed frame bounds.
  function thumbnailBounds(s,n,strip,b,temp,c){const frame=(((frames.find(strip,'AwayA')<<16)>>16)+n%s.field3cf4)|0;
-  copy(b,frames.rectangle(strip,temp,frame));move(b,(div((c.field8+c.field0)|0,2)-div((b.field8+b.field0)|0,2))|0,(div((c.fieldc+c.field4)|0,2)-div((b.fieldc+b.field4)|0,2))|0);move(b,0,(c.fieldc-shelfHeight(s,n)-b.fieldc)|0);return frame;}
+  copy(b,frames.rectangle(strip,temp,frame));move(b,(div((c.field8+c.field0)|0,2)-div((b.field8+b.field0)|0,2))|0,(div((c.fieldc+c.field4)|0,2)-div((b.fieldc+b.field4)|0,2))|0);move(b,0,(c.fieldc-shelfHeight(s,n)-b.fieldc)|0);
+  if(earlierClosets.has(s)){const opening=s.field3cd0;move(b,Math.max(opening.field0-b.field0,Math.min(0,opening.field8-b.field8)),0);}
+  return frame;}
  function shelfHeight(s,n){return shelfOffsets[earlierClosets.get(s)]?.[n%s.field3cf4]??10;}
  function visibleThumbnailHit(actor,n,row,x,y){const s=actor.execution,h=nativeRuntimeMemoryFor(actor);if(!inside(x,y,s.field3ce0))return false;const strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc))return false;
   return scratch(actor,0x20,(hh,raw,v)=>{const b=v.record(0,16);thumbnailBounds(s,n,strip,b,v.record(0x10,16),cell(h,s,n));return inside(x,y,b);});}
@@ -264,7 +270,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
  function releaseButtons(actor){const s=actor.execution;for(let b=0;b<2;b++){const k=button(s,b);if(s[k.state]!==1)continue;s[k.state]=0;if(s[k.out])s[k.out]=0;else{s[k.frame]=(s[k.frame]-1)|0;dirtyRect(actor,k.rect);}}}
  // RunClicks 4e5bf0 (Host receiver).
  function runClicks(host,baseInput){const actor=host?.execution?host:owner(host),s=actor.execution,h=nativeRuntimeMemoryFor(actor);baseInput(actor);
-  const filter=filterFor(s);if(filter)filter.input(actor,()=>{for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);invoke(actor,s.field0,0x4c,1);}); //port addition: the closet's search and kind filter (browser-clothes-closet-filter.js)
+  const filter=filterFor(s);if(filter)filter.input(actor,()=>{for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);invoke(actor,s.field0,0x4c,1);},earlierClosets.has(s)); //port addition: the closet's search and kind filter (browser-clothes-closet-filter.js)
   if(world.nativeMouseWheelDelta)wheel(actor); //port addition: the mouse wheel over the shelves
   const narrowed=filter?filter.view(actor):null; //port addition: the filtered rows and their own column
   if(!nil(world.global66a094)||(!nil(world.global66a0a4)&&world.global66a0a4!==actor)){releaseButtons(actor);return;}
@@ -356,16 +362,18 @@ export function createNativeClothesCloset(world,updateScenePhase){
   const narrowed=filterFor(s)?.view(actor); //port addition: the closet filter's rows and column (browser-clothes-closet-filter.js)
   return scratch(actor,0x20,(hh,raw,v)=>{for(let n=0;n<s.field3d00.field4;n++){const at=(Math.imul(narrowed?narrowed.column:s.field3ccc,s.field3cf4)+n)|0;if(at<0||at>=(narrowed?narrowed.count:s.field3ca4.field4))continue;const row=narrowed?narrowed.rows[at]:at,strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc)||cooldown(h,s,n)!==0)continue;
     const b=v.record(0,16),frame=thumbnailBounds(s,n,strip,b,v.record(0x10,16),cell(h,s,n));
-    if(meets(b))textures.draw(strip,frame,port,b,s.field3ce0,0xfd);} //DrawFilmstripImage 435540
+    if(meets(b))textures.draw(strip,frame,port,b,s.field3ce0,0xfd,earlierClosets.has(s));} //DrawFilmstripImage 435540
    if(earlierClosets.has(s)){
     const strip=s.field3c24,first=frames.find(strip,'NewsA'),rows=s.field3cf4;
-    for(let n=rows;n<s.field3d00.field4-rows;n++){
-     const index=s.field3ccc*rows+n;
+    for(let n=0;n<s.field3d00.field4;n++){
+     const at=(narrowed?narrowed.column:s.field3ccc)*rows+n;
+     const index=narrowed?narrowed.rows[at]:at;
+     if(index===undefined)continue;
      if(index<0||index>=s.field3cb0.field4||!h.bytes(s.field3cb0.field0,index,1)[0])continue;
      const c=cell(h,s,n),frame=first+n%rows,r=v.record(0,16);
      copy(r,frames.rectangle(strip,v.record(0x10,16),frame));
      move(r,div(c.field0+c.field8,2)-div(r.field0+r.field8,2),c.fieldc-shelfHeight(s,n)-r.field4);
-     if(meets(r))textures.draw(strip,frame,port,r,s.field3ce0,0xfd);
+     if(meets(r))textures.draw(strip,frame,port,r,s.field3ce0,0xfd,true);
     }
    }
    for(let b=0;b<2;b++){const k=button(s,b);if(meets(k.rect)&&movable(actor,b===0?-1:1))textures.draw(s.field3c24,(((frames.find(s.field3c24,BUTTONS[b])<<16)>>16)+((s[k.frame]<<16)>>16))|0,port,k.rect,k.rect,0xfd);}});}

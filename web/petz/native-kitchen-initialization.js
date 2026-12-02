@@ -1,3 +1,4 @@
+import {kitchenOutlet} from './native-restored-room-outlets.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeKitchenConstruction,nativeKitchenTables,isNativeKitchenAreaTable} from './native-kitchen-construction.js';
@@ -36,7 +37,7 @@ export function createNativeKitchenInitialization(world){
   }
   set([0xe0,0xad,0x3d8,0xbc]);add(record(h,area.field668,0x9c,52,[0,12]),rect);
   set([0,0x164,0x400,0x300]);add(record(h,area.field668,0xd0,52,[0,12]),rect);
-  set([0x301,0x61,0x32e,0x9b]);add(record(h,area.field668,0x2a4,52,[0,12]),rect);});}
+  set(kitchenOutlet);add(record(h,area.field668,0x2a4,52,[0,12]),rect);});}
  const LEDGES=[[0x2f3,0x55,0x35a,0x59],[0x281,0xaf,0x39b,0xb2],[0x112,0xaf,0x1aa,0xb2],[0x3a9,0x47,0x400,0x4c]];
  const LAIRS=[[0xed,0x160,0xee,0x161],[0x3ef,0x160,0x3f0,0x161],[0x44c,0x1c2,0x44d,0x1c3]];
  function initialize(area){if(!isNativeKitchenAreaTable(area.field0))throw Error('Native Kitchen requires canonical captured Area.');const module=area.field0.module,t=nativeKitchenTables(module);

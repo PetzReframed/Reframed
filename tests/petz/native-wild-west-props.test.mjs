@@ -17,6 +17,21 @@ test('Wild West common prop and Door retain original padding, canonical alias id
   f.s.field3c24=createNativeFilmstripLoading(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);const ref={field0:NATIVE_SPRITE_REFERENCE_LINK_VTABLE,fieldc:null};ref.field4=ref;ref.field8=ref;f.world.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];createNativeReferenceLink(f.world).assign(ref,f.actor);f.api.deleteActor(f.actor);assert.equal(ref.fieldc,null);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
+test('restored saloon door is centered on the point supplied by the room',()=>{
+ const f=fixture(),strip=film(),centers=[];
+ strip.field148.field84[0].field10=new TextEncoder().encode('In\0');
+ Object.assign(f.world,{
+  restoredRoomSet:{'Wild West':{}},constructNativeWildWestFilmstrip:()=>strip,
+  loadNativeWildWestFilmstrip(){},registerNativeWildWestProp(){},moveNativeWildWestPropHere(){},
+  loadNativeWildWestPropSounds(){},
+  invokeNativeWildWestPropVirtual(_actor,_table,slot,...args){
+   if(slot===0x38)centers.push(args.slice(1));
+   assert.notEqual(slot,0x2c);
+  },
+ });
+ f.api.initialize('door',f.actor,1000,null,{field0:588,field4:144});
+ assert.deepEqual(centers,[[588,144]]);
+});
 test('Door initialization uses original film frame zero bounds and ignores the supplied point',()=>{
  const f=fixture(),strip=film(),library={},copy={};let allocation;
  Object.assign(f.world,{cloneNativeWildWestPropLibrary:l=>{assert.equal(l,library);return copy;},constructNativeWildWestFilmstrip:(p,l)=>{allocation=p;assert.equal(l,copy);assert.ok(f.heap.bytes(p).every(x=>x===0));return strip;},loadNativeWildWestFilmstrip:(film,path)=>f.events.push(['film',path]),registerNativeWildWestProp:()=>f.events.push(['register',f.s.field3b6c]),moveNativeWildWestPropHere:()=>f.events.push(['here',f.s.field3b6c,f.s.flag3b78]),getNativeWildWestPropFilmBounds:(film,out)=>{assert.equal(film,strip);out.field0=581;out.field4=140;out.field8=710;out.fieldc=350;return{field0:-1,field4:-2,field8:-3,fieldc:-4};},loadNativeWildWestPropSounds:(_a,name)=>f.events.push(['sounds',name]),invokeNativeWildWestPropVirtual:(_a,_t,slot,...args)=>{if(slot===0x1f4)assert.equal(args[1],4);if(slot===0x2c)f.events.push(['rect',...['field0','field4','field8','fieldc'].map(k=>args[0][k])]);}});

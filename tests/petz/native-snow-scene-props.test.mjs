@@ -14,6 +14,20 @@ for(const kind of ['tree','geeseNS','geeseEW'])test('restored Snow Scene constru
  f.api.deleteActor(f.actor);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 function film(){const names=['snowscenelites','SmokeDay','SmokeNight'],rows=names.map((name,i)=>{const bytes=new Uint8Array(24),d=new DataView(bytes.buffer);d.setInt16(0,10+i,true);d.setInt16(2,20+i,true);d.setUint16(8,30,true);d.setUint16(10,40,true);return{field10:new TextEncoder().encode(name+'\0'),field14:i,field1c:1,field18:bytes};});return{fieldc:1,field112:-1,field118:0,field114:{field90:0,field98:0,words:Array(64).fill(0)},field148:{field84:rows,field88:3}};}
+test('restored smoke anchors its film to the cabin chimney',()=>{
+ const f=fixture('smoke'),strip=film(),bounds=[];
+ strip.field148.field84[1].field10=new TextEncoder().encode('Smoke\0');
+ Object.assign(f.world,{
+  restoredRoomSet:{'Snow Scene':{}},mapNativeLoadInfoId:id=>id,
+  constructNativeSnowSceneFilmstrip:()=>strip,loadNativeSnowSceneFilmstrip(){},
+  registerNativeSnowSceneProp(){},moveNativeSnowScenePropHere(){},
+  invokeNativeSnowScenePropVirtual(_a,_t,slot,r){
+   if(slot===0x2c)bounds.push([r.field0,r.field4,r.field8,r.fieldc]);
+  },
+ });
+ f.api.initialize(f.actor,4000,null);
+ assert.deepEqual(bounds,[[583,0,623,30]]);
+});
 for(const kind of['lights','smoke'])test(`${kind} actual constructor preserves padding and deleting destructor releases film, base owners and external links`,()=>{
  const f=fixture(kind),t=nativeSnowScenePropTables(module)[kind];assert.equal(f.s.field0,t.root);assert.equal(f.s.field3430.field0,t.host);assert.equal(f.s.field3c68.field0,t.head);assert.equal(f.s.flag3c60,0);assert.ok(f.raw.subarray(0x3c61,0x3c68).every(x=>x===0xa5));assert.equal(f.s.flag366a,kind==='lights'?1:0);
  const strip=createNativeFilmstripLoading(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);f.s.field3c24=strip;const ref={field0:NATIVE_SPRITE_REFERENCE_LINK_VTABLE,fieldc:null};ref.field4=ref;ref.field8=ref;f.world.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];createNativeReferenceLink(f.world).assign(ref,f.actor);

@@ -1,4 +1,4 @@
-import {restoredTravelLabel,nativeTravelLabel} from './native-restored-area-tables.js';
+import {restoredTravelLabel,nativeTravelLabel,omitRestoredMenuRow} from './native-restored-area-tables.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
@@ -58,6 +58,7 @@ export function createNativeGotoSceneList(world){
    const bitmaps=createNativeOberonMenuBitmap(world),home=command===0x2cea;
    for(let i=0;i<global('global66a57c');i++){
     const source=global('global66a578'),row=Array.isArray(source)?source[i]:nativeLoadInfoRows(source)[i],name=row.field102;
+    if(world.restoredRoomSet&&omitRestoredMenuRow(text(name)))continue;
     if(text(name)===text(global('global66a820').field32a))continue;
     if(home){put(canonical,text(name));use('translateNativeOberonAreaName',(s,p)=>createNativeOberonInitialization(world).translate(s,p),shell(),canonical);}
     const area=find(name);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)&&text(name)!=='Family Room')continue;

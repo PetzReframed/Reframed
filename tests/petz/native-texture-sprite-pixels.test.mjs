@@ -37,6 +37,21 @@ test("43a970 mode2 writes the original length-prefixed 2x2 BGR rows bottom-up an
   assert.deepEqual(f.events, ["lock","stride","origin","rectangle","origin","rectangle","rectangle","rectangle","depth","unlock"]);
 });
 
+test("restored shelf posts clip each encoded sprite mode at either edge",()=>{
+ for(const [mode,run] of [[1,[2,1,2]],[2,[2,10,20,30,40,50,60]],
+                         [3,[130,10,20,30,40,50,60]],[4,[130,2]]]){
+  const reference=fixture(mode,[...run,...run]);reference.draw();
+  for(const column of [0,1]){
+   const f=fixture(mode,[...run,...run]),api=createNativeTextureSprite(f.world,f.views);
+   const area=rect(column,1,column+1,2),point={field0:column,field4:1};
+   assert.equal(api.blit(f.sprite,0,f.surface,area,point,true),true);
+   const expected=new Uint8Array(48).fill(9),at=24+column*3;
+   expected.set(reference.pixels.subarray(at,at+3),at);
+   assert.deepEqual(f.pixels,expected,`mode ${mode} column ${column}`);
+  }
+ }
+});
+
 test("43a8d0 defaults to the native pixels with injected shared views and keeps synchronous override", () => {
   const f = fixture(), api = createNativeTextureSprite(f.world, f.views);
   assert.equal(api.blit(f.sprite, 0, f.surface, f.area, f.point), true);

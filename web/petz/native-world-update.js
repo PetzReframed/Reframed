@@ -205,6 +205,7 @@ export function createNativeWorldUpdate(shell, world) {
       world.nativeCaseMenuToggle?.close();
       // Port addition: and the clothes closet's search row (browser-clothes-closet-filter.js).
       if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.close();
+      world.nativeToyClosetFilter?.close();
       sceneLifecycle(currentScene(value), 0x74);
       yield* resolveSceneChangesTask(value);
       const previous = resource(value, "field4");
@@ -310,6 +311,7 @@ export function createNativeWorldUpdate(shell, world) {
     world.nativeCaseMenuToggle?.endUpdate();
     // Port addition: a closet search row no closet ran input for this update closes (browser-clothes-closet-filter.js).
     if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.endUpdate();
+    world.nativeToyClosetFilter?.endUpdate();
     // Port addition: the camera button's zone follows the Case that ran input (browser-camera-options.js).
     if (world.nativeCameraOptions) world.nativeCameraOptions.endUpdate();
     if (voice) voice.endFrame();

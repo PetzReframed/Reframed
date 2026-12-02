@@ -95,7 +95,7 @@ export function createNativeAdoptionAreaInitialization(world){
   if(!isNativeAdoptionAreaTable(area.field0))fail('canonical ENV Area receiver');
   const module=area.field0.module;
   use('initializeNativeAdoptionDownloadArea',owner=>createNativeDownloadAreaInitialization(world).initialize(owner),area);
-  createNativeAdoptionSpriteInitialization(world).createEnvironmentSprite(module);
+  createNativeAdoptionSpriteInitialization(world).createEnvironmentSprite(module,world.restoredRoomSet?.['Adoption Center'] ? area.fieldaec : undefined);
   const captured=area.field0;invoke(area,captured,0x14,world.global66aacc,0);
   const sample=call('nextRandom');if(!Number.isInteger(sample)||sample<0||sample>32767)fail('MSVCRT rand');
   area.flagc6c=Number(((sample>>2)%100)<25);

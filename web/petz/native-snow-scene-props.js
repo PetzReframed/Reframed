@@ -85,7 +85,13 @@ export function createNativeSnowSceneProps(world){
    }else{
     playback.reset(s.field3c24,0);playback.selectNamed(s.field3c24,group(s));register(actor);const night=s.flag3c60;s.field3b6c=-50000;s.flag3b78=1;
     const bounds=frames.namedRectangle(s.field3c24,v.record(night?0x1c:0x2c,16),group(s)),out=v.record(8,16);
-    out.field0=bounds.field0;out.field8=bounds.field8;out.field4=bounds.field4;out.fieldc=bounds.fieldc;invoke(actor,s.field0,0x2c,out);here(actor);
+    // The Petz 4 smoke film starts in sheet coordinates. Sprite_Smoke at
+    // 10001b50 moves its top left to the chimney while preserving its dimensions.
+    out.field0=world.restoredRoomSet?.['Snow Scene']?583:bounds.field0;
+    out.field4=world.restoredRoomSet?.['Snow Scene']?0:bounds.field4;
+    out.field8=out.field0+bounds.field8-bounds.field0;
+    out.fieldc=out.field4+bounds.fieldc-bounds.field4;
+    invoke(actor,s.field0,0x2c,out);here(actor);
    }
    invoke(actor,s.field0,0x1f8);heap.releaseStackStorage(raw);
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(pending)call('freeNativePetConstruction',heap.readPointer(raw,temp));heap.releaseStackStorage(raw);}throw e;}
