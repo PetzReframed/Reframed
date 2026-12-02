@@ -215,7 +215,8 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     let salon = byte(shell().flag2da, "shell.flag2da") && !byte(shell().flag2db, "shell.flag2db");
     const secondary = byte(shell().flag2d0, "shell.flag2d0") && !byte(shell().flag2d1, "shell.flag2d1");
     salon = salon && !secondary &&
-      pointer(call("findPetUpdateScene", "Salon"), "Salon") === currentScene() &&
+      (pointer(call("findPetUpdateScene", "Salon"), "Salon") === currentScene() ||
+       world.restoredRoomSet && pointer(call("findPetUpdateScene", "Clothes Closet"), "Clothes Closet") === currentScene()) &&
       !byte(state().flag3e0c, "flag3e0c");
     const liveShell = shell();
     const bounds = rect(actor);

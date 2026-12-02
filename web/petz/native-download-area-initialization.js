@@ -42,17 +42,17 @@ export function createNativeDownloadAreaInitialization(world) {
     if (slot === 0xf4 && isNativeFamilyRoomAreaTable(captured)) return createNativeFamilyRoomInitialization(world).configureRegions(area);
     return call('invokeUnknownNativeDownloadAreaVirtual', area, captured, slot, ...args);
   }
-  function initialize(area) {
+  function initialize(area, transition = false) {
     const heap = nativeRuntimeMemoryFor(area); if (!heap) fail('shared Area allocation');
     const supplied = call('getNativeDownloadAreaInitializationScratch', area, 0x20c), owner = nativeRuntimeMemoryFor(supplied);
     const owned = owner === null || owner === undefined;
     if (owned && (!(supplied instanceof Uint8Array) || supplied.length < 0x20c)) fail('0x20c automatic bytes');
     if (!owned && (owner !== heap || heap.bytes(supplied).length < 0x20c)) fail('automatic bytes in Area heap');
     const raw = owned ? heap.registerStackStorage(supplied) : supplied;
-    try { const result = initializeBody(area, raw); if (owned) heap.releaseStackStorage(raw); return result; }
+    try { const result = initializeBody(area, raw, transition); if (owned) heap.releaseStackStorage(raw); return result; }
     catch (error) { if (owned && Number.isInteger(error?.nativeCode)) heap.releaseStackStorage(raw); throw error; }
   }
-  function initializeBody(area, raw) {
+  function initializeBody(area, raw, transition) {
     const heap = nativeRuntimeMemoryFor(area);
     const bytes = heap.bytes(raw);
     const views = createNativeHeapRecordViews(heap, raw), name = bytes.subarray(8, 0x108), path = bytes.subarray(0x108);
@@ -75,21 +75,23 @@ export function createNativeDownloadAreaInitialization(world) {
     const sound = area.fieldae8, soundActor = { execution: sound, backing: sound.backing };
     heap.bindView(soundActor, heap.owner(sound));
     use('loadNativeDownloadAreaSounds', (owner, value) => createNativeSoundStartup(owner, world).load(value), soundActor, format('Sounds_Area_', '.txt'));
-    const banner = area.fieldc18;
-    use('loadNativeDownloadAreaBanner', (owner, member, table, value, output) => createNativeBannerLoading(world).loadNativeDownloadAreaBanner(owner, member, table, value, output),
-      area, banner, banner.field0, format('BEvent_', '.txt'), createNativeHeapRecordViews(heap, area).record(0xc1c, 12));
-    format('', '.srf');
-    const allocation = call('allocateNativePetConstruction', 0x20);
-    if (nil(allocation)) {
-      const state = call('getRawMemoryErrorState'); state.parameter = '32'; state.code = 1;
-      call('reportRawMemoryDiagnostic', 0x63ac58, 0x640a98, 0x16f, 1);
-      throw Object.assign(new Error('Native SurfaceMap allocation failed.'), { nativeCode: state.code, parameter: state.parameter });
+    if (!transition) {
+      const banner = area.fieldc18;
+      use('loadNativeDownloadAreaBanner', (owner, member, table, value, output) => createNativeBannerLoading(world).loadNativeDownloadAreaBanner(owner, member, table, value, output),
+        area, banner, banner.field0, format('BEvent_', '.txt'), createNativeHeapRecordViews(heap, area).record(0xc1c, 12));
+      format('', '.srf');
+      const allocation = call('allocateNativePetConstruction', 0x20);
+      if (nil(allocation)) {
+        const state = call('getRawMemoryErrorState'); state.parameter = '32'; state.code = 1;
+        call('reportRawMemoryDiagnostic', 0x63ac58, 0x640a98, 0x16f, 1);
+        throw Object.assign(new Error('Native SurfaceMap allocation failed.'), { nativeCode: state.code, parameter: state.parameter });
+      }
+      heap.bytes(allocation).fill(0);
+      let map;
+      try { map = use('constructNativeDownloadAreaSurfaceMap', (owner, value, libraries) => createNativeAreaSurfaceMap(world).construct(owner, value, libraries), allocation, path, area.fieldaec); }
+      catch (error) { if (Number.isInteger(error?.nativeCode)) call('freeNativePetConstruction', allocation); throw error; }
+      area.fieldc28 = map;
     }
-    heap.bytes(allocation).fill(0);
-    let map;
-    try { map = use('constructNativeDownloadAreaSurfaceMap', (owner, value, libraries) => createNativeAreaSurfaceMap(world).construct(owner, value, libraries), allocation, path, area.fieldaec); }
-    catch (error) { if (Number.isInteger(error?.nativeCode)) call('freeNativePetConstruction', allocation); throw error; }
-    area.fieldc28 = map;
     const rect = world.global66a0c8; if (!rect) fail('live global66a0c8 rectangle');
     if (rect.field0 >= rect.field8 || rect.field4 >= rect.fieldc) {
       const table = area.field0, width = views.record(4, 4), height = views.record(0, 4);
@@ -102,7 +104,7 @@ export function createNativeDownloadAreaInitialization(world) {
     use('registerNativeDownloadArea', owner => createNativeAreaRegistration(world).add(world.global66a810, owner), area);
     use('initializeNativeDownloadAreaHost', owner => createNativeHostInitialization(owner, world).init(owner, 3, 0, 0), area);
     invoke(area, area.field0, 0xf4);
-    invoke(area, area.field0, 0xc);
+    if (!transition) invoke(area, area.field0, 0xc);
   }
   return { initialize };
 }

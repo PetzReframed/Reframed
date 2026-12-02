@@ -713,6 +713,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-sprite-bask.js": ("petz/native-sprite-bask.js", "text/javascript; charset=utf-8"),
           "/petz/native-sprite-shel.js": ("petz/native-sprite-shel.js", "text/javascript; charset=utf-8"),
           "/petz/native-general-options.js": ("petz/native-general-options.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-counterpart-text.js": ("petz/native-restored-counterpart-text.js", "text/javascript; charset=utf-8"),
           "/petz/native-about-dialogs.js": ("petz/native-about-dialogs.js", "text/javascript; charset=utf-8"),
           "/petz/native-birth-dialog.js": ("petz/native-birth-dialog.js", "text/javascript; charset=utf-8"),
           "/petz/native-birth-command.js": ("petz/native-birth-command.js", "text/javascript; charset=utf-8"),
@@ -1290,6 +1291,13 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-world-checkpoint.js": ("petz/browser-world-checkpoint.js", "text/javascript; charset=utf-8"),
           "/petz/browser-option-file-platform.js": ("petz/browser-option-file-platform.js", "text/javascript; charset=utf-8"),
           "/petz/native-family-room-lifecycle.js": ("petz/native-family-room-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-restored-room-set.js": ("petz/browser-restored-room-set.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-room-inventory.js": ("petz/native-restored-room-inventory.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-area-tables.js": ("petz/native-restored-area-tables.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-areas.js": ("petz/native-restored-areas.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-closets.js": ("petz/native-restored-closets.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-area-lifecycle.js": ("petz/native-restored-area-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-room-set.js": ("petz/native-restored-room-set.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-family-room-art.js": ("petz/native-restored-family-room-art.js", "text/javascript; charset=utf-8"),
           "/petz/browser-restored-family-room-art.js": ("petz/browser-restored-family-room-art.js", "text/javascript; charset=utf-8"),
           "/petz/native-family-room-resources.js": ("petz/native-family-room-resources.js", "text/javascript; charset=utf-8"),
@@ -2218,6 +2226,25 @@ def listed_file(directory: Path | None, name: str, *, outside_error: str | None 
     return None
 
 
+RESTORED_ROOM_PREFIX = "/petz/restored-rooms/"
+RESTORED_ROOM_ROOT = WEB_ROOT.parent / "resources" / "restored-rooms"
+
+
+@lru_cache(maxsize=1)
+def restored_room_files(directory: Path) -> dict:
+    """Public paths are restricted to the shipped inventory, including its named films."""
+    manifest = directory / "rooms.json"
+    if not manifest.is_file():
+        return {}
+    from server.petz.restored_room_files import restored_room_inventory
+    routes = {}
+    types = {".jxl": "image/jxl", ".json": "application/json", ".wav": "audio/wav", ".txt": "text/plain"}
+    for path in restored_room_inventory(directory) - {"rooms.json"}:
+        name, filename = path.split("/")
+        routes[RESTORED_ROOM_PREFIX + quote(path)] = (name, filename, types.get(Path(filename).suffix, "application/octet-stream"))
+    return routes
+
+
 def restored_family_room_art(directory: Path) -> dict:
     root = directory.resolve()
     room = (root / "Family Room").resolve()
@@ -2300,6 +2327,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         kept_voice_root = kept_voice_root or load_voice_engine_dir() or voice_root
         application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
         help_packet = font_packet_path.parent / HELP_PACKET
+    restored_root = prepared_runtime.restored_rooms_root if prepared_runtime is not None else RESTORED_ROOM_ROOT
     runtime_config = dict(load_runtime_config() if runtime_config is None else runtime_config)
     build_id = report_build_id(web_root)
     reports = CrashReportStore(crash_report_config or load_crash_report_config(),
@@ -2774,7 +2802,17 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     self.send_json(404, {'error': 'Not found'})
                     return
             try:
-                if parsed.path == "/api/runtime-config":
+                if parsed.path.startswith(RESTORED_ROOM_PREFIX):
+                    route = restored_room_files(restored_root).get(parsed.path) if restored_root else None
+                    if route and not parsed.query:
+                        name, filename, kind = route
+                        directory = (restored_root / name).resolve()
+                        target = listed_file(directory, filename) if directory.is_relative_to(restored_root.resolve()) else None
+                        if target is not None:
+                            self.send_file(target, kind)
+                            return
+                    self.send_json(404, {"error": "Not found"})
+                elif parsed.path == "/api/runtime-config":
                     self.send_json(200, runtime_config)
                 elif parsed.path == PETZ_PAGE and retired_petz_mode(parsed.query):
                     # The game page has no prototype or workbench mode.

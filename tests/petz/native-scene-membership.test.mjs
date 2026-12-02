@@ -10,6 +10,58 @@ import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memor
 import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals,
   nativeOberonSceneReferences, NATIVE_OBERON_REFERENCE_VTABLE } from "../../web/petz/native-oberon-construction.js";
 import { createNativeReferenceLink } from "../../web/petz/native-reference-link.js";
+import { createNativeClothesCloset } from "../../web/petz/native-clothes-closet.js";
+import { createNativeHeapRecordViews } from "../../web/petz/native-actor-storage.js";
+import { nativeLoadInfoRows } from "../../web/petz/native-breed-load-info.js";
+
+test('Toy Closet shelf click acquires the catalog toy and moves it from the shelf into the current room', async () => {
+  const {createNativeFamilyRoomToyConstruction} = await import('../../web/petz/native-family-room-toy-construction.js');
+  const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} = await import('../../web/petz/native-family-room-toy-resource-inventory.js');
+  const f = fixture(true), w = f.world, room = f.scene(), cursor = {}, transitions = [], slots = [];
+  f.manager.field4.fieldc = room;
+  const module = NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m => m.container === 'Toyz/Carrot Seeds.toy');
+  w.nextRandom = () => 0;
+  const toy = createNativeFamilyRoomToyConstruction(w).construct(w.allocateNativePetConstruction(0x3ca4), module, true);
+  Object.assign(w, {
+    global66a094: null, global66a0a4: null, global66a338: cursor, global647d28: w.allocateNativePetConstruction(0x240),
+    getShlGlobals: () => f.shell, getNativeClothesClosetStackBytes: (_, n) => new Uint8Array(n),
+    invokeNativeClothesClosetVirtual: (_a, _t, slot) => assert.equal(slot, 0x4c),
+    resetNativeAlpoInputCursor() {}, setNativeAlpoInputCursor() {},
+    readNativeShellOption477e40() {}, writeNativeShellOption477ab0() {},
+    loadNativeClothesClosetDownload(type, path) {
+      assert.equal(String.fromCharCode(...path.subarray(0, path.indexOf(0))), 'Carrot Seeds.toy');
+      if (type === 3) return null;
+      assert.equal(type, 2); return toy;
+    },
+    invokeNativeCasePhaseVirtual(actor, _table, slot, ...args) {
+      assert.equal(actor, toy); slots.push(slot);
+      if (slot === 0x220) assert.equal(args[0], cursor);
+      if (slot === 0x180) return 1;
+      assert.ok([0x2d8, 0x220, 0x2a8].includes(slot));
+    },
+    notifyNativeSceneMembership(scene, slot, actor) { assert.equal(actor, toy); transitions.push([scene, slot]); },
+    notifyNativeActorSceneMembership() {},
+  });
+  toy.execution.field3650 = w.allocateNativePetConstruction(0x240);
+  w.global66a34c = 1;
+  w.global66a348 = w.allocateNativePetConstruction(0x430);
+  const info = nativeLoadInfoRows(w.global66a348)[0];
+  info.field0 = 10001; info.field314 = 2; info.field202.fill(0); info.field202.set(new TextEncoder().encode('Carrot Seeds.toy'));
+  const closet = createNativeClothesCloset(w), actor = closet.construct(w.allocateNativePetConstruction(0x3d34), 1, 'Toy Closet'), s = actor.execution;
+  closet.loadClotData(actor);
+  const firstStockedCell = -s.field3ccc * s.field3cf4;
+  const bounds = { field0: 5, field4: 5, field8: 15, fieldc: 15 };
+  Object.assign(createNativeHeapRecordViews(f.heap, s.field3d00.field0).record(16 * firstStockedCell, 16), bounds);
+  Object.assign(s.field3cd0, bounds);
+  Object.assign(f.shell, { flag2da: 1, flag2db: 0, field2f8: 10, field2fc: 10 });
+  closet.runClicks(actor, () => {});
+  assert.deepEqual(slots, [0x2d8, 0x220, 0x2a8, 0x180]);
+  assert.deepEqual(transitions, [[s.field3430, 0x28], [s.field3430, 0x2c], [room, 0x28]]);
+  assert.equal(toy.execution.field3b58.fieldc, room);
+  assert.equal(f.slots(room)[0], toy);
+  assert.equal(f.shell.field514, 10);
+  assert.equal(f.heap.bytes(s.field3cb0.field0)[0], 0);
+});
 
 test('actual scene removal preserves Carrot module decoration group instead of inherited Seed RestingB',async()=>{
  const {createNativeFamilyRoomToyConstruction}=await import('../../web/petz/native-family-room-toy-construction.js');

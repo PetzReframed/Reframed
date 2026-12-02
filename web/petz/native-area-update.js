@@ -87,7 +87,7 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
       ['Arabia', 'Arabia Help', 0x20b5], ['Haunted Mansion', 'HauntedMan Help', 0x20b4],
       ['AsianTemple', 'AsianTem Help', 0x20b6],
     ].find(row => row[0].toLowerCase() === name.toLowerCase());
-    if (notice) {
+    if (notice && !(['Arabia','Wild West'].includes(notice[0]) && world.restoredRoomSet?.[notice[0]])) {
       call('readNativeAreaHelpOption', world.global6658d0, notice[1], option, 4, 3, 0);
       if (option[0] !== 1) {
         option[0] = 1;
@@ -124,6 +124,10 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
         if (world.moveNativeActorToArea === undefined) createNativeSceneMembership(world).moveToArea(world.global66a810, actor, crib, -1); else call('moveNativeActorToArea', world.global66a810, actor, crib, -1); //Oberon::MoveAlpoToHost 4cdf00
       }
     }
+    updateLairPhase(area);
+  }
+  function updateLairPhase(area) {
+    const data = raw(area);
     if (data.getUint8(0x68c) !== raw(shell()).getUint8(0x3ef)) {
       data.setUint8(0x68c, raw(shell()).getUint8(0x3ef));
       for (let index = 0; index < data.getInt32(0x684, true); index++) {
@@ -133,5 +137,5 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
       }
     }
   }
-  return { runUpdate: area=>runNativeSynchronousTask(runUpdateTask(area)), runUpdateTask };
+  return { runUpdate: area=>runNativeSynchronousTask(runUpdateTask(area)), runUpdateTask, updateLairPhase };
 }

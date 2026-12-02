@@ -22,7 +22,7 @@ export function createNativeBeachInitialization(world){
  function record(h,p,o,n,pointers=[]){const owner=h.owner(p),start=h.bytes(p).byteOffset-h.bytes(owner).byteOffset,v=createNativeHeapRecordViews(h,owner);for(const x of pointers)v.pointers.add(start+o+x);return v.record(start+o,n);}
  // SetAdjRegion 10002ba0: five rectangles through XRegion::RealAppend 47b240.
  function configureRegions(area){if(!isNativeBeachAreaTable(area.field0))throw Error('Native Beach requires canonical captured Area.');return frame(area,16,(h,raw)=>{const rect=record(h,raw,0,16),add=createNativeRegionAdd(world);
-  for(const [offset,r] of NATIVE_BEACH_REGIONS){[rect.field0,rect.field4,rect.field8,rect.fieldc]=r;add.add(record(h,area.field668,offset,52,[0,12]),rect);}});}
+  for(const [offset,r] of NATIVE_BEACH_REGIONS){[rect.field0,rect.field4,rect.field8,rect.fieldc]=world.restoredRoomSet?.Beach&&offset===0x138?[0,0,1024,75]:r;add.add(record(h,area.field668,offset,52,[0,12]),rect);}});}
  // RealInitArea +30: the imported DownloadArea::RealInitArea 4b0060.
  function initialize(area){if(!isNativeBeachAreaTable(area.field0))throw Error('Native Beach requires canonical captured Area.');return use('initializeNativeBeachDownloadArea',a=>createNativeDownloadAreaInitialization(world).initialize(a),area);}
  function invoke(area,table,slot,...args){if(isNativeBeachAreaTable(table)&&slot===0xf4)return configureRegions(area);if(isNativeBeachAreaTable(table)&&slot===0x30)return initialize(area);return call('invokeUnknownNativeBeachVirtual',area,table,slot,...args);}

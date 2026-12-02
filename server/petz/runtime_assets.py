@@ -10,6 +10,8 @@ import re
 import shutil
 import stat
 
+from server.petz.restored_room_files import restored_room_inventory
+
 FORMAT = 'petz-prepared-runtime-v1'
 DESCRIPTOR = 'runtime-manifest.json'
 HELP = 'help/petz5-help.json'
@@ -248,6 +250,7 @@ class RuntimeAssets:
     manifest: dict
     voice_vocabulary: list
     oddballz_bundle_root: Path | None = None
+    restored_rooms_root: Path | None = None
 
     @property
     def application_bundle_root(self): return self.root / 'native-application'
@@ -288,6 +291,10 @@ def load_runtime_assets(root):
         odd_rows = {name[len(ODDBALLZ_PREFIX):]: metadata for name, metadata in verified.items()
                     if name.startswith(ODDBALLZ_PREFIX)}
         expected.update(ODDBALLZ_PREFIX + name for name in oddballz_inventory(oddballz, odd_rows))
+    restored_rooms = None
+    if 'restored-rooms/rooms.json' in names:
+        restored_rooms = checked_path(root, 'restored-rooms')
+        expected.update('restored-rooms/' + name for name in restored_room_inventory(restored_rooms))
     if names != expected or manifest['voice'] != voice:
         raise ValueError('Runtime inventory is not the exact served inventory')
     actual = set()
@@ -297,10 +304,10 @@ def load_runtime_assets(root):
     if actual != names | {DESCRIPTOR}:
         raise ValueError('Runtime tree contains unlisted files')
     vocabulary = validate_vocabulary(read_json(checked_path(root, VOCABULARY), 3*1024*1024))
-    return RuntimeAssets(root, manifest, vocabulary, oddballz)
+    return RuntimeAssets(root, manifest, vocabulary, oddballz, restored_rooms)
 
 
-def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
+def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None):
     """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
@@ -335,6 +342,15 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
         for filename, digest in oddballz_inventory(bundle).items():
             approved_hashes[ODDBALLZ_PREFIX + filename] = digest
             sources[ODDBALLZ_PREFIX + filename] = checked_path(bundle, filename)
+    if restored_rooms is not None:
+        rooms = Path(restored_rooms).absolute()
+        if destination.resolve().is_relative_to(rooms.resolve()):
+            raise ValueError('Export destination must be outside the restored rooms')
+        for filename in restored_room_inventory(rooms):
+            source = checked_path(rooms, filename)
+            key = 'restored-rooms/' + filename
+            sources[key] = source
+            approved_hashes[key] = digest_file(source)
     destination.mkdir(parents=True, exist_ok=False)
     rows = []
     for name, source in sorted(sources.items()):
@@ -354,6 +370,7 @@ if __name__ == '__main__':
     parser.add_argument('--assets-dir', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--oddballz-bundle', type=Path, help='Also export this prepared Oddballz bundle')
+    parser.add_argument('--restored-rooms', type=Path, help='Also export this converted Petz 4 room set')
     args = parser.parse_args()
-    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle)
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms)
     print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

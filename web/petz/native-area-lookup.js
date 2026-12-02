@@ -1,3 +1,4 @@
+import {restoredTravelName} from './native-restored-area-tables.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativeOberonSceneReferences} from './native-oberon-construction.js';
 // Oberon4ced30 copies its ANSI argument, translates through Shell47b130,
@@ -24,6 +25,7 @@ export function createNativeAreaLookup(world){
    if(result===0)break;index++;
   }
   if(index!==(shell.field378>>>0)){name=text(at(shell.field374,index));if(name.length>=260)fail('260-byte translated name');}
+  if(world.restoredRoomSet)name=restoredTravelName(name);
   const count=manager.field38|0;if(count<=0)return null;
   const rows=nativeOberonSceneReferences(manager.field34);
   for(let i=0;i<count;i++){const scene=rows[i].fieldc;if(scene!==null&&scene!==0&&text(scene.field32a)===name)return rows[i].fieldc;}

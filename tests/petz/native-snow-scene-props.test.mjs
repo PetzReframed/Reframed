@@ -6,8 +6,13 @@ import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../
 import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
 const module={container:'Area/Snow Scene.env',sha256:'3648acbad9c0cf02f4ebc93ca745dd267264668358a227c9cf9988a8210d0d63'};
 function fixture(kind='lights'){
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),error={},world={...heap.hostServices,getNativeSnowScenePropsStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(){},global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1,field368:0})},api=createNativeSnowSceneProps(world),raw=world.allocateNativePetConstruction(0x3c74),actor=api.construct(kind,raw,module);return{heap,world,api,actor,s:actor.execution,raw};
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),error={},world={...heap.hostServices,getNativeSnowScenePropsStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(){},global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1,field368:0})},api=createNativeSnowSceneProps(world),raw=world.allocateNativePetConstruction(kind==='tree'?0x3c6c:0x3c74),actor=api.construct(kind,raw,module);return{heap,world,api,actor,s:actor.execution,raw};
 }
+for(const kind of ['tree','geeseNS','geeseEW'])test('restored Snow Scene constructs and destroys '+kind+' with the original tables',()=>{
+ const f=fixture(kind),tables=nativeSnowScenePropTables(module)[kind],head=kind==='tree'?f.s.field3c60:f.s.field3c68;
+ assert.equal(f.s.field0,tables.root);assert.equal(f.s.field3430.field0,tables.host);assert.equal(head.field0,tables.head);
+ f.api.deleteActor(f.actor);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
 function film(){const names=['snowscenelites','SmokeDay','SmokeNight'],rows=names.map((name,i)=>{const bytes=new Uint8Array(24),d=new DataView(bytes.buffer);d.setInt16(0,10+i,true);d.setInt16(2,20+i,true);d.setUint16(8,30,true);d.setUint16(10,40,true);return{field10:new TextEncoder().encode(name+'\0'),field14:i,field1c:1,field18:bytes};});return{fieldc:1,field112:-1,field118:0,field114:{field90:0,field98:0,words:Array(64).fill(0)},field148:{field84:rows,field88:3}};}
 for(const kind of['lights','smoke'])test(`${kind} actual constructor preserves padding and deleting destructor releases film, base owners and external links`,()=>{
  const f=fixture(kind),t=nativeSnowScenePropTables(module)[kind];assert.equal(f.s.field0,t.root);assert.equal(f.s.field3430.field0,t.host);assert.equal(f.s.field3c68.field0,t.head);assert.equal(f.s.flag3c60,0);assert.ok(f.raw.subarray(0x3c61,0x3c68).every(x=>x===0xa5));assert.equal(f.s.flag366a,kind==='lights'?1:0);

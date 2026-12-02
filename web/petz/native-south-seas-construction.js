@@ -35,7 +35,7 @@ export function createNativeSouthSeasConstruction(world){
   // The RunUpdate countdown +c88 and the ship +c8c are cleared; day/night (+694), the night
   // backdrop (+6a9) and weather +9bd set, +9bc cleared. No CRT draw. The made-this-visit flag
   // +c84 is left to RealInitArea.
-  area.fieldc88=0;area.fieldc8c=null;area.flag694=1;area.flag6a9=1;area.flag9bc=0;area.flag9bd=1;
+  area.fieldc88=0;area.fieldc8c=null;if(!world.restoredRoomSet?.['South Seas Island']){area.flag694=1;area.flag6a9=1;area.flag9bc=0;area.flag9bd=1;}
   return area;
  }
  return{construct};

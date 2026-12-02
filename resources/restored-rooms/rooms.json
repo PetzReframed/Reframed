@@ -1,0 +1,311 @@
+[
+  {
+    "room": "Adoption Center",
+    "sourceSha256": "b080dbbd2d565fdad5dbdf88966f2a879fdfc92a732a0dc37667d983dd843444",
+    "backdrop": "ADOPTIONCENTER",
+    "films": [],
+    "surface": "ADOPTIONCENTER"
+  },
+  {
+    "room": "Arabia",
+    "sourceSha256": "7b2e6f94ae311c38dbb97b4cae8a24048c922c7cc38064ea11aad9fbc9aae6ba",
+    "backdrop": "ARABIA",
+    "films": []
+  },
+  {
+    "room": "ArabiaTrn",
+    "sourceSha256": "a299db298443abf74d79b2c2117eb90e3c5c528161655e2f13bd1533fc53daec",
+    "backdrop": "ARABIATRN",
+    "films": [],
+    "surface": "ARABIATRN",
+    "files": [
+      "1.str",
+      "1003.rcdata",
+      "63.str",
+      "ABOUT_ARABIATRN.txt",
+      "BEVENT_ARABIATRN.txt",
+      "CAMEL01.pzsf",
+      "CAMEL02.pzsf",
+      "CREAK01.pzsf",
+      "ENV_JINGLE01.pzsf",
+      "ENV_JINGLE02.pzsf",
+      "ENV_SAND01.pzsf",
+      "ENV_SAND02.pzsf",
+      "ENV_SAND03.pzsf",
+      "HORSE01.pzsf",
+      "HORSE02.pzsf",
+      "HORSE03.pzsf",
+      "HORSE04.pzsf",
+      "HORSE05.pzsf",
+      "ICON_ARABIATRN.json",
+      "ICON_ARABIATRN.jxl",
+      "SOUNDS_AREA_ARABIATRN.txt"
+    ]
+  },
+  {
+    "room": "Back Yard",
+    "sourceSha256": "c418c559d9f9d804364ac5f3ab0ba9b681bd7a75995ee89134177e0899b7c5ad",
+    "backdrop": "BACKYARD",
+    "films": [
+      "BACKYARD_BLINDS",
+      "BACKYARD_LEAF_A",
+      "BACKYARD_LEAF_B",
+      "BACKYARD_LEAF_C"
+    ]
+  },
+  {
+    "room": "Beach",
+    "sourceSha256": "50e93f25ec6ada55a21804beb9847acc6d2de8486b97f11169c5f33d3fdcfbaf",
+    "backdrop": "BEACH",
+    "films": [
+      "BEACH_CLOUDS",
+      "BEACH_PLANES",
+      "BEACH_WAVES"
+    ]
+  },
+  {
+    "room": "Clothes Closet",
+    "sourceSha256": "0d35d7b5e9e51acf8c6bf2672dcdbcf2f00504d281b8283130f5460e08e3953e",
+    "backdrop": "CLOTHESCLOSET",
+    "films": [
+      "CCLO"
+    ],
+    "surface": "CLOTHESCLOSET",
+    "files": [
+      "1.str",
+      "1003.rcdata",
+      "63.str",
+      "ABOUT_CLOTHESCLOSET.txt",
+      "BEVENT_CLOTHESCLOSET.txt",
+      "ICON_CLOTHESCLOSET.json",
+      "ICON_CLOTHESCLOSET.jxl",
+      "SOUNDS_AREA_CLOTHESCLOSET.txt"
+    ]
+  },
+  {
+    "room": "Family Room",
+    "sourceSha256": "6651d9fff199cab47af615bedd01d867eb6ec32732bf09fec842f63e8aac6972",
+    "backdrop": "FAMILYROOM",
+    "films": [
+      "FAMILYROOM_FIRE",
+      "FAMILYROOM_LAIR_A",
+      "FAMILYROOM_LAIR_B",
+      "FAMILYROOM_SEAT",
+      "FAMILYROOM_WINDOWA"
+    ]
+  },
+  {
+    "room": "Gypsy Circus",
+    "sourceSha256": "7376974c651ec67e813491f6c7fa0ae511b88ac4daf57d7452d6122aa0cf6963",
+    "backdrop": "CIRCUS",
+    "films": [
+      "BAND_X1",
+      "BLLN_M1",
+      "DIAL01",
+      "DIAL02",
+      "HANDLE"
+    ]
+  },
+  {
+    "room": "Gypsy CircusTrn",
+    "sourceSha256": "6e8a9f54eaebbdbfe40c9547f6290638982fe5d5f9fda742f3963ea2cf0fb389",
+    "backdrop": "CIRCUSTRN",
+    "films": [],
+    "surface": "CIRCUSTRN",
+    "files": [
+      "1.str",
+      "1003.rcdata",
+      "63.str",
+      "ABOUT_CIRCUSTRN.txt",
+      "AUD_CLAP01.pzsf",
+      "AUD_CLAP02.pzsf",
+      "AUD_CLAP03.pzsf",
+      "BEVENT_CIRCUSTRN.txt",
+      "ELEPHANT01.pzsf",
+      "ELEPHANT02.pzsf",
+      "HORSE01.pzsf",
+      "HORSE02.pzsf",
+      "ICON_CIRCUSTRN.json",
+      "ICON_CIRCUSTRN.jxl",
+      "ORGAN01.pzsf",
+      "ORGAN02.pzsf",
+      "ORGAN03.pzsf",
+      "ORGAN04.pzsf",
+      "ORGAN05.pzsf",
+      "SOUNDS_AREA_CIRCUSTRN.txt"
+    ]
+  },
+  {
+    "room": "Kitchen",
+    "sourceSha256": "66d8c249253f4855f323841a1e0cf067c5e45f9152bb455d8c1622cd4476b301",
+    "backdrop": "KITCHEN",
+    "films": [
+      "KITCHEN_CABINETA",
+      "KITCHEN_CABINETB",
+      "KITCHEN_CABINETC",
+      "KITCHEN_CABINETD",
+      "KITCHEN_CABINETE",
+      "KITCHEN_SINK",
+      "KITCHEN_WINDOWA",
+      "KITCHEN_WINDOWB"
+    ]
+  },
+  {
+    "room": "Snow Scene",
+    "sourceSha256": "9d013f9f215c1683266e915edd46abce8eb1d1e7e4cd6481d36fad7e48fecc48",
+    "backdrop": "SNOWSCENE",
+    "films": [
+      "GEES_H1",
+      "GEES_V1",
+      "SMKE_X1",
+      "TREE_X1"
+    ]
+  },
+  {
+    "room": "Snow SceneTrn",
+    "sourceSha256": "6f23ac15873c82f8931bd8e2be443eb4ad808571f4f874d41c5cae852ae125ac",
+    "backdrop": "SNOWSCENETRN",
+    "films": [],
+    "surface": "SNOWSCENETRN",
+    "files": [
+      "1.str",
+      "1003.rcdata",
+      "63.str",
+      "ABOUT_SNOWSCENETRN.txt",
+      "BEVENT_SNOWSCENETRN.txt",
+      "ENV_BIRDCALLS01.pzsf",
+      "ENV_BIRDCALLS02.pzsf",
+      "ENV_BIRDCALLS03.pzsf",
+      "ENV_BIRDCALLS04.pzsf",
+      "ENV_BIRDCALLS05.pzsf",
+      "ENV_BIRDCALLS06.pzsf",
+      "ENV_BIRDCALLS07.pzsf",
+      "ENV_BIRDCALLS08.pzsf",
+      "ENV_BIRDCALLS09.pzsf",
+      "ENV_CHAINSAW01.wav",
+      "ENV_GEESE01.pzsf",
+      "ENV_GEESE02.pzsf",
+      "ENV_SLEIGHBELLS01.pzsf",
+      "ENV_WIND01.pzsf",
+      "ENV_WIND02.pzsf",
+      "ENV_WIND03.pzsf",
+      "ENV_WIND04.pzsf",
+      "ENV_WOLFDISTANT01.pzsf",
+      "ENV_WOLFDISTANT02.pzsf",
+      "ENV_WOLFNEARBY01.pzsf",
+      "ICON_SNOWSCENETRN.json",
+      "ICON_SNOWSCENETRN.jxl",
+      "SOUNDS_AREA_SNOWSCENETRN.txt"
+    ]
+  },
+  {
+    "room": "South Seas Island",
+    "sourceSha256": "54afd5d55f46a53089086b757f1895213ed1d8df635e4897e3728edfff45ec58",
+    "backdrop": "SOUTHSEAS",
+    "films": [
+      "PIRATESHIP"
+    ]
+  },
+  {
+    "room": "South Seas IslandTrn",
+    "sourceSha256": "4db09b65ccc88e6251d63959c52740e1a95d620823484cb1232eafce086610b6",
+    "backdrop": "SOUTHSEASTRN",
+    "films": [],
+    "surface": "SOUTHSEASTRN",
+    "files": [
+      "1.str",
+      "1003.rcdata",
+      "63.str",
+      "ABOUT_SOUTHSEASTRN.txt",
+      "BEVENT_SOUTHSEASTRN.txt",
+      "ENV_OCEAN01.pzsf",
+      "ENV_OCEAN02.pzsf",
+      "ICON_SOUTHSEASTRN.json",
+      "ICON_SOUTHSEASTRN.jxl",
+      "SOUNDS_AREA_SOUTHSEASTRN.txt",
+      "SOUTH_ENV01.pzsf",
+      "SOUTH_ENV02.pzsf",
+      "SOUTH_ENV03.pzsf",
+      "SOUTH_ENV04.pzsf",
+      "SOUTH_ENV05.pzsf",
+      "SOUTH_ENV06.pzsf",
+      "SOUTH_ENV07.pzsf",
+      "SOUTH_ENV08.pzsf"
+    ]
+  },
+  {
+    "room": "Toy Closet",
+    "sourceSha256": "5ad595f497395663e8efcf2a5b0c53a3a9f5236de91b0755a97726155b946957",
+    "backdrop": "TOYCLOSET",
+    "films": [
+      "TCLO"
+    ],
+    "surface": "TOYCLOSET",
+    "files": [
+      "1.str",
+      "1003.rcdata",
+      "63.str",
+      "ABOUT_TOYCLOSET.txt",
+      "BEVENT_TOYCLOSET.txt",
+      "ICON_TOYCLOSET.json",
+      "ICON_TOYCLOSET.jxl",
+      "SOUNDS_AREA_TOYCLOSET.txt"
+    ]
+  },
+  {
+    "room": "Wild West",
+    "sourceSha256": "6aba16a7a8fc2c3c4466dea973bee58400e500c148163eb2099bedd9c0e20422",
+    "backdrop": "WILDWEST",
+    "films": [
+      "DOOR_X1",
+      "PMPH_X1",
+      "PUMP_X1",
+      "PUMP_X2",
+      "TRGH_X1",
+      "WANT_X1"
+    ],
+    "surface": "WILDWEST"
+  },
+  {
+    "room": "Wild WestTrn",
+    "sourceSha256": "9f06607e32f5bfe797f30fa206dc21c6a8b8f08ceecfd30f719ece349092f7c6",
+    "backdrop": "WILDWESTTRN",
+    "films": [],
+    "surface": "WILDWESTTRN",
+    "files": [
+      "1.str",
+      "1003.rcdata",
+      "63.str",
+      "ABOUT_WILDWESTTRN.txt",
+      "BEVENT_WILDWESTTRN.txt",
+      "COYOTE01.pzsf",
+      "COYOTE02.pzsf",
+      "COYOTE03.pzsf",
+      "CREAK01.pzsf",
+      "CREAK02.pzsf",
+      "CREAK03.pzsf",
+      "DESBIRD01.pzsf",
+      "DESBIRD02.pzsf",
+      "DESBIRD03.pzsf",
+      "DESBIRD04.pzsf",
+      "DESBIRD06.pzsf",
+      "DESBIRD07.pzsf",
+      "DESBIRD08.pzsf",
+      "DESBIRDCHIRP01.pzsf",
+      "DESBIRDCHIRP02.pzsf",
+      "DESBIRDCHIRP03.pzsf",
+      "ENV_FROGS00.pzsf",
+      "ENV_WILDWIND01.pzsf",
+      "ENV_WILDWIND02.wav",
+      "ENV_WILDWIND03.pzsf",
+      "ICON_WILDWESTTRN.json",
+      "ICON_WILDWESTTRN.jxl",
+      "PIANO01.pzsf",
+      "PIANO02.pzsf",
+      "PIANO03.pzsf",
+      "SOUNDS_AREA_WILDWESTTRN.txt",
+      "TRAIN01.pzsf",
+      "TRAIN02.pzsf"
+    ]
+  }
+]

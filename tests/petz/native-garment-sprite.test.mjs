@@ -8,10 +8,31 @@ import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.
 import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
 import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
 import {nativeStarterToyKind,nativeStarterToyHostKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
 import {isNativeGarmentTable,isNativeGarmentSlot,nativeGarmentClot,createNativeGarmentSprite,NATIVE_GARMENT_EXE_TABLES} from '../../web/petz/native-garment-sprite.js';
 // Sprite_Clot_Flat (496bb0) through a Flat module's GetSprite (100012a0): the ToySprite at +0x20
 // of the 0x3c94 allocation, behind the Clot base.
 const module=container=>NATIVE_GARMENT_RESOURCE_INVENTORY.find(m=>m.container===container);
+test('dropping a garment checks the pet species and available clothing slots only in the restored Clothes Closet',()=>{
+ const f=fixture(),w=f.world,m=module('Clothes/Red Sweater.clo');
+ const garment=f.api.invokeExport(m,f.api.getProcAddress(m,'GetSprite'),f.info,{});
+ let attempts=0;
+ const info={get field1414(){attempts++;return {field18:2};},field462c:{field4:0,field10:0}};
+ const host=()=>({flag8:1,flag109:0,field10c:3,field110:[],field114:0});
+ const pet={execution:{field0:{address:0x5b7e28},field140:1,field144:1,field148:50,field14c:50,flag1c8:0,field3430:host(),field4b64:info}};
+ const room=name=>({...host(),field32a:name,field110:[pet],field114:1});
+ const clothes=room('Clothes Closet'),toys=room('Toy Closet');
+ const entries=w.allocateNativePetConstruction(32),rows=nativeOberonSceneReferences(entries);
+ rows[0].fieldc=clothes;rows[1].fieldc=toys;
+ Object.assign(w,{global66a810:{field34:entries,field38:2},getShlGlobals:()=>({field378:0}),
+  global66ab54:{execution:{field140:60,field144:60,field148:80,field14c:80}}});
+ const api=createNativeGarmentSprite(w);
+ for(const [restored,current,count] of [[false,clothes,0],[true,toys,0],[true,clothes,1]]){
+  w.restoredRoomSet=restored;w.global66a820=current;
+  assert.equal(api.dropOnPet(garment,10,10),false); // The test garment has no loaded slots for this dog.
+  assert.equal(attempts,count);
+ }
+});
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null},info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));info.field308=0;info.field0=15001;return{heap,world,info,api:createNativeGarmentFactory(world,heap)};}
 
 test('GetSprite builds the garment: an interior ToySprite at +0x20, the Clot base, the module tables',()=>{

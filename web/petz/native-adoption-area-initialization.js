@@ -39,9 +39,15 @@ export function createNativeAdoptionAreaInitialization(world){
  function configureRegionsBody(area,raw){
   const rect=record(raw,0,16),add=createNativeRegionAdd(world).add;
   // Reload field668 for every append: callbacks may replace the region vector.
-  for(const [offset,x0,y0,x1,y1] of [[0xd0,0,352,1024,768],[0xd0,595,306,1024,352],
+  const rows=world.restoredRoomSet?.['Adoption Center'] ? [
+   [0,50,350,230,750],[0,500,350,950,550],[0x1a0,50,350,230,750],[0x1a0,500,350,950,550],
+   [0x68,0,320,240,768],[0x68,240,333,279,374],[0x68,240,606,345,768],[0x68,345,666,475,768],
+   [0x68,462,320,1024,560],[0x68,406,396,462,521],[0x68,567,560,1024,635],[0x68,675,635,1024,700],
+   [0x68,842,700,1024,768],[0x1d4,830,310,831,311]
+  ] : [[0xd0,0,352,1024,768],[0xd0,595,306,1024,352],
    [0x104,68,550,91,570],[0x104,710,573,733,594],[0x104,932,442,950,460],[0x104,35,430,53,445],
-   [0x16c,469,621,745,765],[0x16c,337,504,586,603],[0x1d4,830,310,831,311]]){
+   [0x16c,469,621,745,765],[0x16c,337,504,586,603],[0x1d4,830,310,831,311]];
+  for(const [offset,x0,y0,x1,y1] of rows){
    rect.field0=x0;rect.field4=y0;rect.field8=x1;rect.fieldc=y1;
    const target=record(area.field668,offset,0x34,[0,12]);add(target,rect);
   }
@@ -100,6 +106,6 @@ export function createNativeAdoptionAreaInitialization(world){
   if(!ledgeTables.has(module))ledgeTables.set(module,Object.freeze({module,rva:0x5e04}));
   ledge.field0=ledgeTables.get(module);appendLedge(area,ledge);
  }
- return {getSprite,initialize,configureRegions,onceOnly,constructLedge,invoke,
+ return {getSprite,initialize,configureRegions,onceOnly,constructLedge,appendLedge,invoke,
   hostServices:{invokeNativeAdoptionAreaVirtual:invoke}};
 }

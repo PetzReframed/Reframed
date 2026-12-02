@@ -30,7 +30,8 @@ UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/wo
                        '.github/workflows/babyz-nursery.yml', '.github/workflows/desktop-dependencies.yml',
                        '.github/workflows/oddballz-playpen.yml', '.github/workflows/petz-file-backup.yml',
                        '.github/workflows/petz-windows-fonts.yml',
-                       '.github/workflows/reviewed-mod-room.yml', '.github/workflows/wiki.yml')
+                       '.github/workflows/reviewed-mod-room.yml', '.github/workflows/verify-restored-family-room.yml',
+                       '.github/workflows/wiki.yml')
 
 
 def imported(path, root, changed_tests):

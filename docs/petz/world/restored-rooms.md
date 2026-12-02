@@ -2,14 +2,11 @@
 
 [Documentation](../../README.md) | [World](README.md)
 
-What is established about running the rooms of the earlier game (Petz 4) on the port's Petz 5 room code: each
-routine of a room module paired with its Petz 5 namesake and classified from the bytes, the room's data and its prop
-art, and the profile a room would need. It describes what only the earlier game has (the Clothes Closet, the Toy
-Closet, the Go To menu and the transition scenes) and answers how Petz 5 treats a room without a night picture and
-what the port's module platform would need for a second set of modules.
+Petz 4 has ten play scenes that also appear in Petz 5, plus the Clothes Closet, the Toy Closet and five travel scenes. Each travel scene plays on the way to its destination. For example, choosing Arabia in the Toy Case brings up the caravan before the pets arrive in the room.
 
-The source comparison covers ten rooms with Petz 5 counterparts, both closets, the Go To menu and the travel scenes.
-The Family Room has a playable test profile. The other rooms are covered by the source and artwork comparisons below.
+In **Options → General Options → Gameplay**, choose **Petz 4** or **Petz 5** under **Room set**. Close General Options and confirm the save prompt. Choosing **No** keeps the current session open. The game remembers your choice after a successful switch. Both sets use the same adopted pet files.
+
+The comparisons below identify which artwork, props, room boundaries, sounds and interactions come from each original room. The Petz 4 set uses the converted resources shipped with Reframed.
 
 ## Exporting the room art
 
@@ -23,25 +20,15 @@ python -m tools.petz.export_restored_room_art --out local/restored-room-art
 Use `--room "Family Room"` to export one room. The full set contains 17 original backdrops and 38 prop animations.
 Each room folder holds its JPEG XL backdrop, the JSON recipe for recovering its indexed bitmap, and an SPR for each
 animation. The accompanying FLH table gives the original placement rectangles and frame flags. The room list and
-resource names are in `rooms.json`.
+resource names are in `rooms.json`. The two closets and the five travel scenes also include their original strings and LoadInfo. The travel scenes carry 80 recordings.
 
-## Trying the Family Room
+## Testing room changes
 
-Point `PETZ_RESTORED_ROOM_ART` at `resources/restored-rooms` before starting the test server. That directory
-contains the Family Room artwork. A fresh export from the command above works too.
-
-Start Petz and enter the Family Room. In the browser console, run the following command and accept the game's save
-prompt. Use `false` to switch back to Petz 5. Cancelling leaves the current room open.
-
-```js
-await (await import('/petz/app.js')).applicationSession.restart({restoredFamilyRoom: true})
-```
-
-With the prepared game and Edge available, run the round trip on each runtime from the repository root.
+The GitHub room checks run the same trip in the worker and main-thread runtimes. The probe also accepts a prepared game on a test machine.
 
 ```sh
-python -m tests.petz.check_browser_native_application_close --restored-family-room
-python -m tests.petz.check_browser_native_application_close --worker --restored-family-room
+python -m tests.petz.check_browser_native_application_close --restored-family-room --restored-room-tour
+python -m tests.petz.check_browser_native_application_close --worker --restored-family-room --restored-room-tour
 ```
 
 The check adopts a cat and moves the scratching post. It cancels the first switch, enters the restored room,
@@ -1148,7 +1135,7 @@ Yard's next flower check, `rand2(30, 200)` seconds after each check, the Beach's
 after the room is entered and the next `10 or 20 + r%20` seconds after each, and the countdown to the next pet coming
 out, `r%5 + 15` seconds, that entering the Adoption Center sets. The fire was rescaled too.
 
-Some counts kept their value. The shell constructor's first countdown to a pet coming out is `(r % 10 + 15)` × 14
+Some counts kept their value. The shell constructor's first countdown to a pet coming out is `(r % 10 + 15)` ֳ— 14
 ticks in both executables (`474ac9`, Petz 5 `478e74`), although Petz 5 reloads the countdown in 20ths. The fire plays
 its lighting sound 8 ticks after it is lit in both, the Gypsy Circus, the South Seas Island and the Snow Scene make
 their first host only once the shell tick is past 50 in both, and the Snow Scene's smoke steps its film every 3 ticks
@@ -1161,7 +1148,7 @@ second, its own clock says 14.
 **Recommendation.** The port runs logic at Petz 5's 20 updates a second. A restored room should give each timer the
 seconds the earlier game's own clock gives it, which are the seconds Petz 5's rescaled counts keep:
 
-- where Petz 5's routine has the rescaled count, the restored room uses Petz 5's count (the earlier count × 10/7);
+- where Petz 5's routine has the rescaled count, the restored room uses Petz 5's count (the earlier count ֳ— 10/7);
 - where only the earlier routine has a count of seconds, the count is multiplied by 10/7 (the earlier counts of
   seconds are multiples of 7, so the product is exact): the one found so far, the Snow Scene's geese flight 28 ticks
   after their call, becomes 40;

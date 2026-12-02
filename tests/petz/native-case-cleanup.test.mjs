@@ -3,6 +3,10 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeCaseCleanup} from '../../web/petz/native-case-cleanup.js';
 import {registerNativeExeFamilyRoomToy} from '../../web/petz/native-family-room-toy-construction.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeApplicationMenuCommand} from '../../web/petz/native-application-menu-command.js';
+import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
+import {createNativeClothesCloset} from '../../web/petz/native-clothes-closet.js';
 // Options > Cleanup: CleanUpPlaypen 4e2f70, NukeClot 4e6c20, DestroyAllToys 4e31a0
 // and the 4046b0 arm. Toys use a registered EXE toy table (Sprite_Hole's kind),
 // so the cleanup slots run their real AlpoSprite bodies.
@@ -63,6 +67,33 @@ test('DestroyAllToys deletes only the Case Host toys, first to last; NukeClot wi
  f.api.destroyAllToys(f.caseActor);assert.equal(inside.execution.flag1c8,1);assert.equal(pet.execution.flag1c8,0);
  assert.doesNotThrow(()=>f.api.nukeClot(null));
  f.world.invokeNativeCaseCleanupVirtual=(a,t,slot)=>slot===0x68?0:slot===0x24?1:0;assert.throws(()=>f.api.nukeClot(null),/g_CClo/);
+});
+test('restored Toy Closet cleanup takes only toys with adjective 4 equal to minus one and no pet inside',()=>{
+ const f=fixture(),keep=f.toy('keep'),putAway=f.toy('put away');
+ keep.execution.field3ad4=0;putAway.execution.field3ad4=-1;
+ f.set(f.area,[keep,putAway]);
+ const returned=[];f.world.invokeNativeClothingCaseHostVirtual=(host,slot,actor)=>{assert.equal(slot,0x14);returned.push(actor);};
+ f.api.nukeClot({execution:{field3430:{}}},true);
+ assert.deepEqual(returned,[putAway]);
+});
+test('confirmed Toy Closet cleanup returns the eligible room toy to the closet, cancel preserves it',()=>{
+ const f=fixture(),w=f.world,closets=createNativeClothesCloset(w),queued=[];
+ Object.assign(w,{restoredRoomSet:{},getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>({field540:{}}),
+  getNativeApplicationCommandStackBytes:n=>new Uint8Array(n),queueNativeApplicationTask:task=>queued.push(task)});
+ const closet=closets.construct(closets.allocate(0x3d34),1,'Toy Closet');
+ w.restoredClosets=new Map([['Toy Closet',closet]]);
+ const toy=f.toy('loose toy');toy.execution.field3694=31;toy.execution.field3ad4=-1;
+ f.set(f.area,[toy]);const app=createNativeApplicationStorage(f.heap.registerStaticStorage(new Uint8Array(0x48)));
+ for(const answer of [2,1]){
+  assert.equal(createNativeApplicationMenuCommand(w).dispatch(app,null,20045,0),1);
+  const task=claimNativeTaskContinuation(queued.shift());
+  assert.equal(task.next().value.kind,'message-box');
+  assert.equal(toy.execution.flag1c8,0);
+  assert.deepEqual(task.next(answer),{done:true,value:1});
+  assert.equal(toy.execution.flag1c8,Number(answer===1));
+ }
+ const ids=closet.execution.field3d18;assert.equal(ids.field4,1);
+ const bytes=f.heap.bytes(ids.field0);assert.equal(new DataView(bytes.buffer,bytes.byteOffset).getInt16(0,true),31);
 });
 test('the 0x4e2e arm runs CleanUpPlaypen(1), NukeClot and DestroyAllToys through two Case references',()=>{
  const f=fixture(),room=f.toy('room'),stored=f.toy('stored',{holder:f.caseHost,saveable:0});f.set(f.area,[room]);f.set(f.caseHost,[stored]);

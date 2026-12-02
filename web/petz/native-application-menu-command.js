@@ -50,7 +50,7 @@ export function createNativeApplicationMenuCommand(world){
   }
   if(command===0x4e23||command===0x2b0d){call('postMessageA',call('getShlGlobals').field540,0x10,0,0);return 1;}
   if(command===NATIVE_DESKTOP_COMMAND&&world.desktopSceneAvailable!==true)return 1;
-  const area=AREAS[command];
+  const area=world.restoredRoomSet&&command===11001?'Clothes Closet':world.restoredRoomSet&&command===11002?'Toy Closet':AREAS[command];
   if(area!==undefined){use('requestNativeOberonArea4ceb10',(m,n)=>createNativeOberonInitialization(world).request(m,n),world.global66a810,Uint8Array.from([...area].map(c=>c.charCodeAt(0)).concat(0)));return 1;}
   if(command===0x4e2a){yield* createNativeGeneralOptions(world).open();return 1;}
   if(command===0x4e2c){yield* createNativeScreenSaverOptions(world).open();return 1;}
@@ -59,11 +59,16 @@ export function createNativeApplicationMenuCommand(world){
   if(command===0x4e38){yield* createNativeAboutDialogs(world).about();return 1;} //404d88: DoAboutDialog 40bef0
   if(command===0x4e39){yield* createNativeAboutDialogs(world).aboutArea();return 1;} //404da2: 40c350
   if(command>=0x4e44&&command<=0x4e47||command===NATIVE_IMPORT_PETZ_4_COMMAND)return yield* createNativeImportAnyPetz(world).command(command); //the Dogz 1.0/Catz 1.0 arms, 404b4b/404c05 and the port's Petz 4 row, all return 1
-  if(command===0x4e2e){
+  if(command===0x4e2e||world.restoredRoomSet&&(command===20045||command===20046)){
    // Browser confirmation precedes every effect of the original 404a2d..404aec arm.
    const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0));
-   const answer=yield Object.freeze({kind:'message-box',parent:call('getShlGlobals').field540,title:ansi('Cleanup'),message:ansi('Clean up this room? Toys and clothing will be put away.'),flags:0x121});
-   if(answer===1)use('nativeApplicationCleanup4e2e',()=>createNativeCaseCleanup(world).command());return 1;
+   const prompt=command===20045?'Put away the loose toys in this room?':command===20046?'Put away the clothing in this room?':'Clean up this room? Toys and clothing will be put away.';
+   const answer=yield Object.freeze({kind:'message-box',parent:call('getShlGlobals').field540,title:ansi('Cleanup'),message:ansi(prompt),flags:0x121});
+   if(answer===1){
+    if(command===0x4e2e)use('nativeApplicationCleanup4e2e',()=>createNativeCaseCleanup(world).command());
+    else{const toys=command===20045,closet=world.restoredClosets?.get(toys?'Toy Closet':'Clothes Closet');if(closet)createNativeCaseCleanup(world).nukeClot(closet,toys);}
+   }
+   return 1;
   }
   if(command===0x4e92){yield* createNativeImportSkin(world).open();return 1;} //404aef: DoImportSkin 40a2a0
   if(SHELL_LAUNCH.has(command))return yield* createNativeShellLaunchCommands(world).command(command); //4b2c80, 404ef0, 4050b0, GoToWeb(0x1eaf) 405950; all return 1

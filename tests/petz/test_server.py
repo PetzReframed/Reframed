@@ -91,6 +91,28 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.headers.get_content_type(), 'text/javascript')
                 self.assertEqual(response.read(), (WEB_ROOT / path).read_bytes())
 
+    def test_restored_room_art_uses_the_shipped_inventory(self):
+        root = WEB_ROOT.parent / 'resources' / 'restored-rooms'
+        if not (root / 'rooms.json').is_file():
+            self.skipTest('The converted room assets are absent from this checkout')
+        for room, filename, mime in [
+            ('Beach', 'BEACH.jxl', 'image/jxl'),
+            ('Clothes Closet', 'CCLO.spr', 'application/octet-stream'),
+            ('Adoption Center', 'ADOPTIONCENTER.srf', 'application/octet-stream'),
+            ('South Seas IslandTrn', 'SOUTHSEASTRN.json', 'application/json'),
+            ('Gypsy CircusTrn', 'ORGAN01.pzsf', 'application/octet-stream'),
+            ('Toy Closet', '1003.rcdata', 'application/octet-stream'),
+            ('Toy Closet', 'BEVENT_TOYCLOSET.txt', 'text/plain'),
+        ]:
+            url = '/petz/restored-rooms/' + room.replace(' ', '%20') + '/' + filename
+            with self.subTest(url=url), self.fetch(url) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get_content_type(), mime)
+                self.assertEqual(response.read(), (root / room / filename).read_bytes())
+        for name in ('Beach/UNKNOWN.spr', 'Beach/BEACH.jxl?name=anything', 'Beach/%2e%2e%2frooms.json', 'rooms.json'):
+            with self.fetch('/petz/restored-rooms/' + name) as response:
+                self.assertEqual(response.status, 404)
+
     def test_restored_family_room_serves_only_the_exported_art(self):
         url = "/api/restored-family-room-art"
         with patch.dict(os.environ, PETZ_RESTORED_ROOM_ART=""), self.fetch(url) as response:

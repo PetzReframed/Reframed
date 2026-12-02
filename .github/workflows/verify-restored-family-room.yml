@@ -1,15 +1,20 @@
-name: Verify restored Family Room
+name: Verify Petz 4 rooms
 on:
   workflow_dispatch:
   pull_request:
     paths:
       - '.github/workflows/verify-restored-family-room.yml'
-      - 'resources/restored-rooms/Family Room/**'
+      - 'resources/restored-rooms/**'
+      - 'web/petz/*restored-room*.js'
+      - 'web/petz/browser-general-options-extension.js'
       - 'web/petz/*restored-family-room*.js'
       - 'web/petz/native-family-room-*.js'
       - 'web/petz/native-application-page.js'
       - 'web/petz/native-texture-resources.js'
-      - 'tests/petz/*restored-family-room*.mjs'
+      - 'web/petz/native-restored-*.js'
+      - 'tests/petz/*restored*.mjs'
+      - 'tests/petz/check_browser_native_worker_import.py'
+      - 'tests/petz/check_browser_restored_room_tour.py'
       - 'tests/petz/browser-room-session-restart.test.mjs'
       - 'tests/petz/check_browser_native_application_close.py'
   push:
@@ -17,7 +22,6 @@ on:
 
 permissions:
   contents: read
-
 concurrency:
   group: verify-restored-family-room-${{ github.ref }}
   cancel-in-progress: true
@@ -61,7 +65,26 @@ jobs:
           npm ci --ignore-scripts
       - name: Check art, room behavior and session replacement
         run: |
-          node --test --test-concurrency=1 \
+          timeout --kill-after=5s 3m node --test --test-concurrency=1 \
+            tests/petz/restored-room-set.test.mjs \
+            tests/petz/native-restored-area-lifecycle.test.mjs \
+            tests/petz/native-restored-counterpart-runtime.test.mjs \
+            tests/petz/native-restored-counterpart-text.test.mjs \
+            tests/petz/native-snow-scene-props.test.mjs \
+            tests/petz/native-wild-west-area-lifecycle.test.mjs \
+            tests/petz/native-goto-menu-order.test.mjs \
+            tests/petz/native-goto-scene-list.test.mjs \
+            tests/petz/native-room-hosts.test.mjs \
+            tests/petz/native-application-menu-command.test.mjs \
+            tests/petz/native-pet-update-phases.test.mjs \
+            tests/petz/native-clothes-closet-input.test.mjs \
+            tests/petz/native-case-cleanup.test.mjs \
+            tests/petz/native-scene-membership.test.mjs \
+            tests/petz/native-garment-sprite.test.mjs \
+            tests/petz/native-banner-parser.test.mjs \
+            tests/petz/native-adoption-area-initialization.test.mjs \
+            tests/petz/native-circus-room-contents.test.mjs \
+            tests/petz/browser-general-options-extension.test.mjs \
             tests/petz/native-restored-family-room-art.test.mjs \
             tests/petz/native-restored-family-room-runtime.test.mjs \
             tests/petz/native-family-room-background.test.mjs \
@@ -74,7 +97,9 @@ jobs:
             tests/petz/browser-mod-boot.test.mjs \
             tests/petz/browser-game-controls.test.mjs
           python -m unittest \
+            tests.petz.test_runtime_assets.RuntimeAssetsTests.test_restored_rooms_export_and_reopen_only_indexed_art \
             tests.petz.test_legacy_filmstrip_conversion \
+            tests.petz.test_server.ServerTests.test_restored_room_art_uses_the_shipped_inventory \
             tests.petz.test_server.ServerTests.test_restored_family_room_serves_only_the_exported_art \
             tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served
       - name: Build the native application bundle and install Chromium
@@ -82,12 +107,15 @@ jobs:
         run: |
           python -m tools.petz.assets build --out build/resources/petz
           python -m playwright install --with-deps --only-shell chromium
-      - name: Switch the Family Room twice in the worker runtime
+      - name: Load the module worker over HTTP
+        run: python -m tests.petz.check_browser_native_worker_import
+      - name: Visit the restored rooms in the worker runtime
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           PETZ_NATIVE_CLOSE_OUT: ${{ runner.temp }}/family-room-worker
-        run: python -u -m tests.petz.check_browser_native_application_close --worker --restored-family-room
-      - name: Switch the Family Room twice in the main-thread runtime
+        run: python -u -m tests.petz.check_browser_native_application_close --worker --restored-family-room --restored-room-tour
+      - name: Visit the restored rooms in the main-thread runtime
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           PETZ_NATIVE_CLOSE_OUT: ${{ runner.temp }}/family-room-main
-        run: python -u -m tests.petz.check_browser_native_application_close --restored-family-room
+        run: python -u -m tests.petz.check_browser_native_application_close --restored-family-room --restored-room-tour

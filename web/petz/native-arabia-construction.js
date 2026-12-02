@@ -25,7 +25,7 @@ export function createNativeArabiaConstruction(world){
   // XTSmartPtr links: the host at +c6c (pointer +c78) and the themed toy at +c98 (pointer +ca4).
   for(const [link,table] of [[area.fieldc6c,t.hostLink],[area.fieldc98,t.toyLink]]){link.field8=link;link.field4=link;link.fieldc=null;link.field0=table;}
   const vb=area.field4;area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(vb.field4+4).toString(16)].field0=t.head;
-  area.flag9d8=1;area.fieldae0=4;area.flag694=1;for(let o=0xc88;o<=0xc94;o+=4)area['field'+o.toString(16)]=null;
+  if(!world.restoredRoomSet?.['Arabia']){area.flag9d8=1;area.fieldae0=4;area.flag694=1;}for(let o=0xc88;o<=0xc94;o+=4)area['field'+o.toString(16)]=null;
   return area;
  }
  return{construct};

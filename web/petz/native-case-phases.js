@@ -326,5 +326,5 @@ export function createNativeCasePhases(world,updateScenePhase){
   if(table===NATIVE_CASE_TABLES.host){if(slot===0)return input(actor);if(slot===4)return history(actor);if(slot===8)return run(actor);}
   return call('invokeUnknownNativeCaseHostPhase',actor,table,slot,...args);
  }
- return{invokeHost,input,history,run,root,scroll,wheel,velocity,used};
+ return{invokeHost,input,history,run,root,scroll,wheel,velocity,used,castInventory,inventoryVirtual};
 }

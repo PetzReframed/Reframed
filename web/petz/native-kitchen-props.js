@@ -110,8 +110,8 @@ function kitchenProps(world,kind){
   s.field4=nil(library)?null:createNativeResourceLibrary(world).clone(library);
   let strip=film(actor,0,h,raw,module);s.field3c24=strip;films.load(strip,text);
   const captured=s.field3c24;if(((frames.find(captured,'OpenA')<<16)>>16)>=0)frames.select(captured,frames.find(captured,'OpenA'));
-  strip=film(actor,4,h,raw,module);s.field3c64=strip;films.load(strip,'\\Art\\Sprites\\Area\\Kitchen\\Kitchen_HandleA.spr');
-  strip=film(actor,8,h,raw,module);s.field3c68=strip;films.load(strip,'\\Art\\Sprites\\Area\\Kitchen\\Kitchen_HandleB.spr');
+  if(!world.restoredRoomSet?.Kitchen){strip=film(actor,4,h,raw,module);s.field3c64=strip;films.load(strip,'\\Art\\Sprites\\Area\\Kitchen\\Kitchen_HandleA.spr');
+  strip=film(actor,8,h,raw,module);s.field3c68=strip;films.load(strip,'\\Art\\Sprites\\Area\\Kitchen\\Kitchen_HandleB.spr');}
   const root=s.field0,rectangle=frames.namedRectangle(s.field3c24,c.record(4,16),'OpenA');invoke(actor,root,0x2c,rectangle);
   sounds(actor,'\\Art\\Sprites\\Area\\Kitchen\\Sounds_Area_Kitchen_Window.txt');
   s.flag3c61=s.flag3c62?Number(invoke(actor,s.field0,0x2b8,25))&255:0;
@@ -128,7 +128,7 @@ function kitchenProps(world,kind){
   const root=s.field0,rectangle=frames.namedRectangle(s.field3c24,c.record(4,16),'SinkA');invoke(actor,root,0x2c,rectangle);
   s.field3c68=handleA;s.field3c6c=handleB;sounds(actor,'\\Art\\Sprites\\Area\\Kitchen\\Sounds_Area_Kitchen_Sink.txt');register(actor);
   const text=h.bytes(raw,0x14,260);writeText(text,name(s,'WarmPour'));readOption(text,h.bytes(actor,0x3c60,1));writeText(text,name(s,'ColdPour'));readOption(text,h.bytes(actor,0x3c61,1));
-  handleVirtual(s.field3c68,0x2dc,s.flag3c60);handleVirtual(s.field3c6c,0x2dc,s.flag3c61);
+  if(!world.restoredRoomSet?.Kitchen){handleVirtual(s.field3c68,0x2dc,s.flag3c60);handleVirtual(s.field3c6c,0x2dc,s.flag3c61);}
  });}
  function handleVirtual(handle,slot,...args){const owner=handle instanceof Uint8Array?nativeKitchenPropView(handle,'window'):handle,table=owner.execution.field0;if(nativeKitchenPropKind(table)==='window')return createNativeKitchenWindow(world).invoke(owner,table,slot,...args);return call('invokeUnknownNativeKitchenPropVirtual',owner,table,slot,...args);}
  // Deleting bodies 10001240/10001b70: destructor, then the fixed head; bit 0 frees.

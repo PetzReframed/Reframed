@@ -103,7 +103,7 @@ export function createNativeDownloadAreaConstruction(world) {
     if (!world.global66aac0) fail('constructed global66aac0');
     assignNativeAdoptionReference(world.global66aac0, null, world);
     area.fieldc74 = 0;
-    for (const offset of [0x694,0x6a9,0x9bc,0x9bd]) area[`flag${offset.toString(16)}`] = 1;
+    if (!world.restoredRoomSet?.['Adoption Center']) for (const offset of [0x694,0x6a9,0x9bc,0x9bd]) area[`flag${offset.toString(16)}`] = 1;
     return area;
   }
   return { construct, constructAdoption };

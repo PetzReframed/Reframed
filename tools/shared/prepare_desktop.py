@@ -56,6 +56,8 @@ def write_release(root, releases, game):
 def write_petz_payload(root, assets):
     bundle = root / 'api' / 'native-application'
     shutil.copytree(assets.application_bundle_root, bundle)
+    if assets.restored_rooms_root is not None:
+        shutil.copytree(assets.restored_rooms_root, root / 'petz' / 'restored-rooms')
     sizes = {path.name: path.stat().st_size for path in bundle.iterdir()}
     write_json(bundle / 'sizes.json', {'format': 'petz-native-application-sizes-v1', 'coding': 'identity', 'files': sizes})
     shutil.copyfile(assets.help_packet, root / 'api/native-help')
