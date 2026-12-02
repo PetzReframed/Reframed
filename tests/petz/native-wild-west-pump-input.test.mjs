@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
 import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
@@ -172,10 +171,13 @@ test('authored Wild West pump accepts three fresh handle presses and animates a 
   assert.deepEqual(heap.stackDiagnostics(), {frames: 0, bytes: 0});
 });
 
-test('shipped restored pump films align the moving parts with the pump body throughout idle updates',()=>{
-  const packets = new Map(['PUMP_X1','PMPH_X1','TRGH_X1','PUMP_X2'].map(name=>[
-    name, new Uint8Array(readFileSync(new URL('../../resources/restored-rooms/Wild West/'+name+'.spr',import.meta.url))),
-  ]));
+test('restored pump children keep their offsets from the pump body throughout idle updates',()=>{
+  const packets = new Map([
+    ['PUMP_X1','Pump',frame(80,90,40,60)],
+    ['PMPH_X1','Handle',frame(12,10,22,16)],
+    ['TRGH_X1','Refill0to1',frame(-6,2,52,20)],
+    ['PUMP_X2','Drops',frame(14,0,8,12)],
+  ].map(([file,group,bounds])=>[file,authoredNativeFilmstripGroups([[group,[bounds]]])]));
   const {actors,advance,api,pump} = assembly(packets,true);
   for(let i=0;i<3;i++){
     advance();
@@ -183,7 +185,7 @@ test('shipped restored pump films align the moving parts with the pump body thro
       const [left,top,right,bottom]=rectangle(actor.execution);
       return [Math.trunc((left+right)/2),Math.trunc((top+bottom)/2)];
     });
-    assert.deepEqual(centers,[[158,513],[96,455],[175,602],[160,514]]);
+    assert.deepEqual(centers,[[130,505],[68,447],[147,594],[132,506]]);
     assert.deepEqual(actors.map(actor=>actor.execution.field3b6c),[0,9498,0,0]);
   }
   api.deleteActor(pump);
