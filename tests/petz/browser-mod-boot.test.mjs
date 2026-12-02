@@ -48,6 +48,17 @@ test('a start that follows an unfinished one leaves mods out and says so; Try Ag
  const other=fixture({store:storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":5,"count":1}',[BROWSER_MODS_BOOT_KEY]:'{"generation":4,"state":"starting"}'})});assert.equal(other.boot.begin().modsActive,true);
  const fine=fixture({store:storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":4,"count":1}',[BROWSER_MODS_BOOT_KEY]:'{"generation":4,"state":"ok"}'})});assert.equal(fine.boot.begin().modsActive,true);
 });
+test('cancelling room preparation restores only its own starting record',()=>{
+ const store=storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":4,"count":1}'}),{boot}=fixture({store});
+ assert.equal(boot.begin().modsActive,true);
+ boot.release({cancelStart:true});assert.equal(store.getItem(BROWSER_MODS_BOOT_KEY),null);
+ const previous='{"generation":4,"state":"ok"}';
+ store.setItem(BROWSER_MODS_BOOT_KEY,previous);assert.equal(boot.begin().modsActive,true);
+ boot.release({cancelStart:true});assert.equal(store.getItem(BROWSER_MODS_BOOT_KEY),previous);
+ assert.equal(boot.begin().modsActive,true);
+ const other='{"generation":4,"state":"starting","session":"other-tab"}';
+ store.setItem(BROWSER_MODS_BOOT_KEY,other);boot.release({cancelStart:true});assert.equal(store.getItem(BROWSER_MODS_BOOT_KEY),other);
+});
 test('only the current mod startup can confirm its recovery record',()=>{
  const store=storage(),timers=[],view={setTimeout:fn=>timers.push(fn)};
  const page=()=>createBrowserModBoot({configuration:{mods:{enabled:true}},storage:store,view});

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from base64 import b64encode
 from functools import lru_cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1289,6 +1290,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-world-checkpoint.js": ("petz/browser-world-checkpoint.js", "text/javascript; charset=utf-8"),
           "/petz/browser-option-file-platform.js": ("petz/browser-option-file-platform.js", "text/javascript; charset=utf-8"),
           "/petz/native-family-room-lifecycle.js": ("petz/native-family-room-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-family-room-art.js": ("petz/native-restored-family-room-art.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-restored-family-room-art.js": ("petz/browser-restored-family-room-art.js", "text/javascript; charset=utf-8"),
           "/petz/native-family-room-resources.js": ("petz/native-family-room-resources.js", "text/javascript; charset=utf-8"),
           "/petz/native-nursery-resources.js": ("petz/native-nursery-resources.js", "text/javascript; charset=utf-8"),
           "/petz/native-enchanted-box-drawing.js": ("petz/native-enchanted-box-drawing.js", "text/javascript; charset=utf-8"),
@@ -2215,6 +2218,33 @@ def listed_file(directory: Path | None, name: str, *, outside_error: str | None 
     return None
 
 
+def restored_family_room_art(directory: Path) -> dict:
+    root = directory.resolve()
+    room = (root / "Family Room").resolve()
+    if not room.is_relative_to(root):
+        raise AssetError("Restored Family Room directory is outside its export")
+
+    def resource(filename: str) -> Path:
+        path = listed_file(room, filename)
+        if path is None:
+            raise AssetError(f"Restored Family Room export is missing {filename}")
+        return path
+
+    def encoded(filename: str) -> str:
+        return b64encode(resource(filename).read_bytes()).decode("ascii")
+
+    try:
+        recipe = json.loads(resource("FAMILYROOM.json").read_text(encoding="utf-8"))
+    except (UnicodeError, ValueError) as exc:
+        raise AssetError("Invalid restored Family Room bitmap recipe") from exc
+    films = []
+    for prop in ("FIRE", "LAIR_A", "LAIR_B", "SEAT", "WINDOWA"):
+        name = "FAMILYROOM_" + prop
+        for kind in ("SPR", "FLH"):
+            films.append({"name": name, "type": kind, "encoded": encoded(f"{name}.{kind.lower()}")})
+    return {"backdrop": {"image": encoded("FAMILYROOM.jxl"), "recipe": recipe}, "films": films}
+
+
 def query_value(query: dict[str, list[str]], key: str) -> str | None:
     values = query.get(key)
     if values is None:
@@ -2734,7 +2764,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 # used without the deployment wrapper, never enter research
                 # handlers that require an imported source AssetStore.
                 public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                    '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports'} or re.fullmatch(
+                    '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports', '/api/restored-family-room-art'} or re.fullmatch(
                     r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin'
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
@@ -2969,6 +2999,14 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     if parsed.query:
                         raise RequestError("Native adoption resources do not accept query parameters")
                     self.send_json(200, native_adoption_resource_packet(store))
+                elif parsed.path == "/api/restored-family-room-art":
+                    directory = os.environ.get("PETZ_RESTORED_ROOM_ART")
+                    if not directory:
+                        self.send_json(404, {"error": "Not found"})
+                    elif parsed.query:
+                        raise RequestError("Restored Family Room art does not accept query parameters")
+                    else:
+                        self.send_json(200, restored_family_room_art(Path(directory)))
                 elif parsed.path == "/api/native-family-room-resources":
                     if parsed.query:
                         raise RequestError("Native Family Room resources do not accept query parameters")

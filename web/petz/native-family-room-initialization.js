@@ -58,6 +58,7 @@ export function createNativeFamilyRoomInitialization(world){
   // The last three source blocks capture the region receiver amid stores.
   let target=region(area.field668,0x9c);store([126,140,224,152]);add(target,rect);
   target=region(area.field668,0x9c);store([813,233,1024,289]);add(target,rect);
+  if(world.restoredFamilyRoom===true)return;
   rect.field0=32;target=region(area.field668,0x2a4);rect.field4=234;rect.field8=77;rect.fieldc=292;add(target,rect);
  }
  function onceOnly(area,mode,explicit){return scratch(area,8,point=>onceOnlyBody(area,mode,explicit,point));}

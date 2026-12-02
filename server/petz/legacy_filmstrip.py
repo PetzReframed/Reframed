@@ -122,8 +122,8 @@ def legacy_filmstrip_sprite(header: bytes, pixels: bytes) -> bytes:
             groups.append((name, current))
         elif frame['name']:
             raise AssetError('Legacy SPR conversion cannot overlap named groups')
-        if not frame['width'] or not frame['height']:
-            raise AssetError('Legacy SPR conversion requires nonempty frame bounds')
+        if (frame['width'] == 0) != (frame['height'] == 0):
+            raise AssetError('Legacy SPR empty frames require zero width and height')
         current.append(frame)
         if frame['flags'] & 4:
             current = None
@@ -135,6 +135,12 @@ def legacy_filmstrip_sprite(header: bytes, pixels: bytes) -> bytes:
         records, payload, raw_size = bytearray(), bytearray(), 0
         for frame in frames:
             width, height, stride = frame['width'], frame['height'], frame['stride']
+            if width == 0:
+                # As in the original pirate ship SPR, a blank frame advances playback
+                # without consuming any encoded or uncompressed pixel bytes.
+                records.extend(struct.pack('<hhhhHHIII', frame['left'], frame['top'], 0, 0,
+                                           0, 0, len(payload), raw_size, 5))
+                continue
             runs = bytearray(4)
             for y in range(height - 1, -1, -1):
                 row = frame['pixels'][y * stride:y * stride + width]

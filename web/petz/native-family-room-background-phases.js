@@ -98,6 +98,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   }
   const empty=use('getNativeFamilyRoomEmptySprite',()=>{if(!('global66acf8' in world))throw Error('Native Family Room phases require global66acf8.');return world.global66acf8;},0);use('pushNativeFamilyRoomEventToAllPets',(e,a,b,c)=>createNativeAlpoDestruction(world).notify(e,a,b,c),event,actor,empty,0);
   if(fire)child(actor,0x48,rect,1);
+  else if(world.restoredFamilyRoom===true)child(actor,0x4c,1);
   else{
    const name=s.flag3c60?'OpenA':'ClosedA',text=heap.bytes(raw,20,32);for(let n=0;n<name.length;n++)text[n]=name.charCodeAt(n);text[name.length]=0;
    const strip=s.field3c24,find=world.findNativeFamilyRoomFrame??((p,n)=>createNativeFilmstripFrames(world).find(p,n));const index=find.call(world,strip,text);if(index?.then)throw Error('Native Family Room phases require synchronous frame lookup.');if((Number(index)<<16>>16)>=0){const again=find.call(world,strip,text);if(again?.then)throw Error('Native Family Room phases require synchronous frame lookup.');use('selectNativeFamilyRoomFrame',(p,n)=>createNativeFilmstripFrames(world).select(p,n),strip,again);}
@@ -143,7 +144,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,s.field0,0x120,1);}
   if(slot===0x74){
-   if(kind==='weather'&&!s.flag3c60)return;
+   if(!s.flag3c60&&(kind==='weather'||(kind==='foreground'&&world.restoredFamilyRoom===true)))return;
    use('drawNativeFamilyRoomAlpo',(a,...v)=>createNativeToyDrawing(world).drawAlpo(a,...v),actor,...args);
    if(kind==='background'&&s.flag3c70){
     const heap=nativeRuntimeMemoryFor(actor),rect=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c60,16),strip=s.field3c24;

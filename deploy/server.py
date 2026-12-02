@@ -33,7 +33,7 @@ from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 # that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
 GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                       '/api/crash-reports'))
+                       '/api/crash-reports', '/api/restored-family-room-art'))
 
 
 def allowed_get(path):

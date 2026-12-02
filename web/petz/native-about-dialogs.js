@@ -25,6 +25,12 @@ import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 export const NATIVE_ABOUT_DIALOG=Object.freeze({address:0x40bf70});
 export const NATIVE_ABOUT_AREA_DIALOG=Object.freeze({address:0x40c140});
 const TRN=3; //strlen("Trn") at 63b2b8
+// The restored Family Room's ABOUT_FAMILYROOM is literal text, including the final line about flowers.
+const restoredFamilyRoomAbout = [
+ 'Relax by the fireside and watch your Petz play!  Use the mantle to store ',
+ 'your souvenirs from other Play Scenes.  Hang clocks or pictures on the wall',
+ 'or put Flowers from the Backyard in the Vase.',
+].join('\r\n');
 export function createNativeAboutDialogs(world){
  const fail=n=>{throw Error(`Native About dialogs require ${n}.`);},nil=x=>x===null||x===0||x===undefined;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -74,6 +80,9 @@ export function createNativeAboutDialogs(world){
  // Area +a0: which body the current Area's table reaches.
  function aboutText(area,name,out,size){
   const t=area.field0;
+  if(world.restoredFamilyRoom===true&&isNativeFamilyRoomAreaTable(t)){
+   put(out.subarray(0,size),restoredFamilyRoomAbout);return out;
+  }
   if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib)return 0; //Area 4aee40: xor eax,eax; ret 0xc
   if(isNativePlaypenAreaTable(t))return 0; //the port's Playpen keeps 4aee40 (Petz 4's own text, string 7860, is left out)
   if(isNativeEditorAreaTable(t))return loadEditorAreaAboutText(area,name,out,size);

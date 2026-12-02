@@ -1,3 +1,4 @@
+import {validateRestoredFamilyRoomArt} from './native-restored-family-room-art.js';
 import {nativeResourceFailure as fail,nativeResourceName as nameKey,isNativeResourceName,lnzResourceName,nativeLnzInventory as lnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 export {nativeLnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from './native-case-toy-resource-inventory.js';
@@ -102,7 +103,9 @@ export function createNativeResourceModuleRegistry() {
     return row;
   };
   const resourceRecord = (module, resource) => {
-    const row = live(module), value = row.resources.get(`${resource?.type}:${resource?.name?.toUpperCase()}`);
+    const row = live(module), key = `${resource?.type}:${resource?.name?.toUpperCase()}`;
+    const restored = row.restoredArt?.get(key);
+    const value = restored && restored.resource === resource ? restored : row.resources.get(key);
     if (!value || value.resource !== resource) fail("foreign module/resource handle");
     return value;
   };
@@ -128,7 +131,8 @@ export function createNativeResourceModuleRegistry() {
       // checked form. Two dog breeds' sound lists have such rows (forward slashes, a time typed into a file name):
       // the raw memory loader asks for them as they are, and the original plays nothing for them.
       if (typeof name === "string" && !isNativeResourceName(name)) return null;
-      return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
+      const key = `${kind}:${nameKey(name)}`;
+      return (row.restoredArt?.get(key) ?? row.resources.get(key))?.resource ?? null;
     },
     sizeofResource(module, resource) { return loaded(resourceRecord(module, resource)).length; },
     loadResource(module, resource) {
@@ -147,6 +151,21 @@ export function createNativeResourceModuleRegistry() {
   });
   moduleRegistries.set(registry, {modules, records, observe(callback) { observer = callback; }});
   return registry;
+}
+
+// The original rows still receive deferred scene bytes. Older handles and outstanding
+// leases keep their original contents while new FindResource calls see the restored art.
+export async function installRestoredFamilyRoomArt(registry, familyModule, rows) {
+  const records = moduleRegistries.get(registry)?.records;
+  const owner = records?.get(familyModule);
+  if (!owner) fail("foreign Family Room module handle");
+  if (familyModule.container !== 'Area/Family Room.env' || familyModule.size !== 15849282 ||
+      familyModule.sha256 !== 'aa780ca840e5b7834451639e9aad0c655eb1e113fc49b4de0933074569bd58cb') {
+    fail("restored Family Room art requires the original Family Room module");
+  }
+  const art = await validateRestoredFamilyRoomArt(rows);
+  if (records.get(familyModule) !== owner) fail("foreign Family Room module handle");
+  owner.restoredArt ??= art;
 }
 
 // observer(resource) is called for every row SizeofResource/LoadResource read from then on (null: none).

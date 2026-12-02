@@ -8,9 +8,40 @@ art, and the profile a room would need. It describes what only the earlier game 
 Closet, the Go To menu and the transition scenes) and answers how Petz 5 treats a room without a night picture and
 what the port's module platform would need for a second set of modules.
 
-Nothing here changes the game. The Family Room, the Kitchen, the Back Yard, the Beach, the Adoption Center, the
-Gypsy Circus, the South Seas Island, the Snow Scene, Arabia and the Wild West are done completely. Of what only the
-earlier game has, the Clothes Closet, the Go To menu, the transition scenes and the Toy Closet are done.
+The source comparison covers ten rooms with Petz 5 counterparts, both closets, the Go To menu and the travel scenes.
+The Family Room has a playable test profile. The other rooms are covered by the source and artwork comparisons below.
+
+## Exporting the room art
+
+Set `PETZ4_GAME_DIR` to a Petz 4 installation and `PETZ_JXL_TOOLS` to the folder containing `cjxl` and `djxl`.
+From the repository root, run the following command with a new output directory.
+
+```sh
+python -m tools.petz.export_restored_room_art --out local/restored-room-art
+```
+
+Use `--room "Family Room"` to export one room. The full set contains 17 original backdrops and 38 prop animations.
+Each room folder holds its JPEG XL backdrop, the JSON recipe for recovering its indexed bitmap, and an SPR for each
+animation. The accompanying FLH table gives the original placement rectangles and frame flags. The room list and
+resource names are in `rooms.json`.
+
+For the Family Room trial, set `PETZ_RESTORED_ROOM_ART` to the export directory containing the `Family Room`
+folder before starting the server. The ordinary game starts with Petz 5 rooms. The browser check requests the
+earlier room explicitly and verifies the artwork before asking the player to save and close the current session.
+
+With the prepared game and Edge available, run the round trip on each runtime from the repository root.
+
+```sh
+python -m tests.petz.check_browser_native_application_close --restored-family-room
+python -m tests.petz.check_browser_native_application_close --worker --restored-family-room
+```
+
+The check adopts a cat and moves the scratching post. It cancels the first switch, enters the restored room,
+then returns to Petz 5. At each step it checks the saved cat, the post's position and the loaded window animation.
+
+Area activation expands the bitmap using its embedded palette before drawing the room onto a 24-bit surface.
+The Beach waves, Kitchen sink and South Seas pirate ship include frames with zero width and height. In the
+corresponding Petz 5 sprites these use encoding 5. They take one place in the animation and draw no pixels.
 
 ## How a routine is compared
 

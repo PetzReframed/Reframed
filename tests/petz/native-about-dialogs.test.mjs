@@ -1,9 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
 import {NATIVE_AREA_TABLES,createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 import {nativeEditorAreaTables,isNativeEditorAreaTable} from '../../web/petz/native-editor-area-construction.js';
 import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 import {createNativeAboutDialogs,NATIVE_ABOUT_DIALOG,NATIVE_ABOUT_AREA_DIALOG} from '../../web/petz/native-about-dialogs.js';
@@ -84,6 +86,17 @@ test('About Area reads the module About text through the Area library and format
  assert.deepEqual(f.log.filter(e=>e[0]==='string').map(e=>e.slice(1)),[['env',0x3ea],['exe',733],['exe',734]]);
  assert.deepEqual(f.log.filter(e=>e[0]==='translate'),[['translate','Family Room']]);
  assert.equal(f.leases(),0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(f.heap.diagnostics().globalAllocations,0);
+});
+
+test('About Area shows the original literal resource only in the restored Family Room',()=>{
+ const table=nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}).root;
+ const f=fixture({table});
+ f.world.restoredFamilyRoom=true;f.api.areaProcedure(HWND,0x110,0,0);
+ assert.equal(createHash('sha256').update(f.texts.get(0x4bc),'latin1').digest('hex'),'fe19e4984e5b4c41d5f635bb3763ee868d09a921b80ea889f40a2905315d3e81');
+ f.world.restoredFamilyRoom=false;f.api.areaProcedure(HWND,0x110,0,0);
+ assert.equal(f.texts.get(0x4bc),'Relax by the fireside\r\nYour souvenirs');
+ const other=fixture();other.world.restoredFamilyRoom=true;other.api.areaProcedure(HWND,0x110,0,0);
+ assert.equal(other.texts.get(0x4bc),'Relax by the fireside\r\nYour souvenirs');
 });
 
 test('About Area cuts three characters for a LoadInfo 0x20 Area and appends " Transition"',()=>{
