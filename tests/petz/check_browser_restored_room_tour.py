@@ -64,6 +64,17 @@ INSTALL = """async (R,C,G,[petName,petId])=>{
  capture(w.global668e30,initialBitmap);
 }"""
 READ = """(R,C,G)=>({events:G.restoredTour.events,problems:G.restoredTour.problems,owners:G.restoredTour.pets()})"""
+WILD_WEST_PUMP = """async R=>{
+ const w=R.owners.world,root=w.global66a820.fieldc88.execution;
+ const {createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');
+ const frames=createNativeFilmstripFrames(w);
+ return [root,root.field3c60.execution,root.field3c64.execution,root.field3c68.execution].map(s=>{
+  const film=s.field3c24,first=frames.rectangle(film,{},0),now=frames.rectangle(film,{},film.field112);
+  // Compare centers in the resting pose, even if a handle stroke changes its frame bounds.
+  return [s.field140-now.field0+Math.trunc((first.field0+first.field8)/2),
+          s.field144-now.field4+Math.trunc((first.field4+first.fieldc)/2)];
+ });
+}"""
 
 
 def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=False):
@@ -202,6 +213,10 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 out = Path(screenshot_dir)
                 out.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=out / (destination + '.png'))
+            if destination == 'Wild West':
+                centers = native(page, WILD_WEST_PUMP)
+                if centers != [[158,513],[96,455],[175,602],[160,514]]:
+                    visit_problems.append({'pumpHandleTroughWaterCenters':centers})
             events = check()['events'][len(initial['events']):]
             observed = [event['name'] for event in events]
             if destination not in observed:

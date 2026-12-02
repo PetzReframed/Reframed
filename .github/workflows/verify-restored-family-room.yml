@@ -83,6 +83,8 @@ jobs:
             tests/petz/native-host-object-saving.test.mjs \
             tests/petz/native-adoption-sprite-initialization.test.mjs \
             tests/petz/native-wild-west-pump.test.mjs \
+            tests/petz/native-wild-west-pump-input.test.mjs \
+            tests/petz/native-adoption-sprite-drawing.test.mjs \
             tests/petz/native-wild-west-props.test.mjs \
             tests/petz/native-texture-sprite-pixels.test.mjs \
             tests/petz/native-clothes-closet-input.test.mjs \

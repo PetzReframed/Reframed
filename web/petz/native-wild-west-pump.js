@@ -66,12 +66,15 @@ export function createNativeWildWestPump(world){
  function attach(actor,parent){const ref=actor.execution.field3b7c;if(ref.fieldc!==parent){if(ref.field4!==ref)links.detach(ref);ref.fieldc=parent;if(!nil(parent)){const s=parent.execution;links.link(ref,s['field'+(s.field130.field4+0x130).toString(16)]);}}actor.execution.field3b8c=nil(parent)?-1:2;}
  function initInfo(actor,f,offset,id,name){const info=createNativeBreedLoadInfo(world).construct(f.h.bytes(f.raw,offset,0x430),id,name);invoke(actor,actor.execution.field0,0x1f4,info,5);}
  function initialize(kind,actor,id,library,parent){actor=nativeWildWestPumpView(actor,kind);const s=actor.execution,module=s.field0.module;
+  const restored=Boolean(world.restoredRoomSet?.['Wild West']);
+  const baseDepth=restored?0:-50000;
   if(kind==='pump')return frame(actor,0x4c0,f=>{
-   initInfo(actor,f,128,id,'Pump');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X1.spr','Pump',-50000);
+   initInfo(actor,f,128,id,'Pump');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X1.spr','Pump',baseDepth);
    const named=use('getNativeWildWestPumpNamedBounds',(a,out,name)=>frames.namedRectangle(a.execution.field3c24,out,name),actor,f.v.record(112,16),'Pump'),rect=f.v.record(1200,16);rect.field0=named.field0;rect.field8=named.field8;rect.field4=named.field4;rect.fieldc=named.fieldc;if(world.restoredRoomSet?.['Wild West']){rect.field0+=30;rect.field8+=30;rect.field4+=385;rect.fieldc+=385;}invoke(actor,s.field0,0x2c,rect);
    function child(childKind,key,pending){const raw=allocate(INFO[childKind][0]);f.h.writePointer(f.raw,pending,raw);let made;try{made=construct(childKind,raw,module,1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',f.h.readPointer(f.raw,pending));throw e;}s[key]=made;const next=call('mapNativeLoadInfoId',1000);initialize(childKind,s[key],next,library,actor);
     if(world.restoredRoomSet?.['Wild West']){
-     const [dx,dy]={handle:[-62,-58],trough:[-45,31],water:[-43,32]}[childKind];
+     // 10001e60 reads the pump's center again before positioning each child.
+     const [dx,dy]={handle:[-62,-58],trough:[17,89],water:[2,1]}[childKind];
      const x=Math.trunc((rect.field0+rect.field8)/2)+dx,y=Math.trunc((rect.field4+rect.fieldc)/2)+dy;
      invoke(s[key],s[key].execution.field0,0x38,f.v.record(112,8),x,y);
     }}
@@ -83,9 +86,9 @@ export function createNativeWildWestPump(world){
    if(world.restoredRoomSet?.['Wild West'])return;
    s.field3b6c=0;for(const key of['field3c60','field3c64','field3c68'])alignPumpDepth(s[key],actor);
   });
-  if(kind==='handle')return frame(actor,0x464,f=>{s.field3c60=parent;initInfo(actor,f,36,id,'PmpH');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\PmpH_X1.spr',world.restoredRoomSet?.['Wild West']?'Handle':'waterpumpanim',9498);const r=f.v.record(1108,16);filmBounds(actor,r);const y=Math.trunc(((r.fieldc+r.field4)|0)/2),x=Math.trunc(((r.field8+r.field0)|0)/2);invoke(actor,s.field0,0x38,f.v.record(20,8),x,y);use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Pump.txt');invoke(actor,s.field0,0x1f8);s.field3b6c=-50000;});
-  if(kind==='trough')return frame(actor,0x44c,f=>{s.field3c64=parent;initInfo(actor,f,8,id,'Trough');saveLevel(actor,0);const group=['Refill0to1','Refill1to2','Refill2to3','Refill3to3'][s.field3c68>>>0]??'Refill0to1';common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Trgh_X1.spr',group,-50000);invoke(actor,s.field0,0x2d8,0,0);const rect=f.v.record(1084,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);invoke(actor,s.field0,0x1f8);s.field3b6c=-50000;});
-  if(kind==='water')return frame(actor,0x444,f=>{s.field3c60=parent;initInfo(actor,f,4,id,'Pmp2');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X2.spr','Drops',-50000);const rect=f.v.record(1076,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);s.field3b6c=-50000;invoke(actor,s.field0,0x1f8);});
+  if(kind==='handle')return frame(actor,0x464,f=>{s.field3c60=parent;initInfo(actor,f,36,id,'PmpH');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\PmpH_X1.spr',world.restoredRoomSet?.['Wild West']?'Handle':'waterpumpanim',9498);const r=f.v.record(1108,16);filmBounds(actor,r);const y=Math.trunc(((r.fieldc+r.field4)|0)/2),x=Math.trunc(((r.field8+r.field0)|0)/2);invoke(actor,s.field0,0x38,f.v.record(20,8),x,y);use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Pump.txt');invoke(actor,s.field0,0x1f8);if(!restored)s.field3b6c=-50000;});
+  if(kind==='trough')return frame(actor,0x44c,f=>{s.field3c64=parent;initInfo(actor,f,8,id,'Trough');saveLevel(actor,0);const group=['Refill0to1','Refill1to2','Refill2to3','Refill3to3'][s.field3c68>>>0]??'Refill0to1';common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Trgh_X1.spr',group,baseDepth);invoke(actor,s.field0,0x2d8,0,0);const rect=f.v.record(1084,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);invoke(actor,s.field0,0x1f8);s.field3b6c=baseDepth;});
+  if(kind==='water')return frame(actor,0x444,f=>{s.field3c60=parent;initInfo(actor,f,4,id,'Pmp2');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X2.spr','Drops',baseDepth);const rect=f.v.record(1076,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);s.field3b6c=baseDepth;invoke(actor,s.field0,0x1f8);});
  }
  const idle=s=>{const q=s.field3c24.field114;return q.field90<=q.field98;};
  function select(actor,name){return play.selectNamed(actor.execution.field3c24,name);}

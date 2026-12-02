@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
 import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
@@ -15,19 +16,7 @@ const frame = (left, top, width, height) => ({left, top, width, height});
 const text = bytes => new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));
 const rectangle = ({field140, field144, field148, field14c}) => [field140, field144, field148, field14c];
 
-test('authored Wild West pump accepts three fresh handle presses and animates a single trough refill', () => {
-  const packets = new Map([
-    ['PUMP_X1', [['Pump', [frame(100, 400, 60, 80)]]]],
-    ['PMPH_X1', [['waterpumpanim', [frame(120, 420, 20, 20), frame(120, 428, 20, 20), frame(120, 420, 20, 20)]]]],
-    ['TRGH_X1', [
-      ['Refill0to1', [frame(150, 445, 60, 25)]],
-      ['Refill1to2', [frame(150, 445, 60, 25), frame(150, 441, 60, 29)]],
-    ]],
-    ['PUMP_X2', [
-      ['Drops', [frame(145, 444, 4, 6)]],
-      ['Pumped', [frame(145, 433, 8, 15), frame(145, 431, 9, 17)]],
-    ]],
-  ].map(([name, groups]) => [name, authoredNativeFilmstripGroups(groups)]));
+function assembly(packets, restored=false) {
   const heap = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size)});
   const manager = {field4: {fieldc: null}, field34: [], field38: 0, field4c: null, field50: 0, field54: 0};
   const shell = {flag18: 0, flag2d: 1, flag2da: 0, flag2db: 0, field38: '', field368: 1,
@@ -37,6 +26,7 @@ test('authored Wild West pump accepts three fresh handle presses and animates a 
   const draws = [0, 2, 8, 7, 1, 6];
   const world = {
     ...heap.hostServices,
+    restoredRoomSet: restored ? {'Wild West':{}} : undefined,
     global66a810: manager,
     global66a094: null,
     global66a088: {fieldc: null},
@@ -114,6 +104,23 @@ test('authored Wild West pump accepts three fresh handle presses and animates a 
   };
   const queued = film => film.field114.field90 - film.field114.field98;
 
+  return {heap,manager,area,api,pump,p,actors,films,frames,handle,trough,water,advance,press,queued,loaded,sounds,notifications,levels,draws};
+}
+
+test('authored Wild West pump accepts three fresh handle presses and animates a single trough refill', () => {
+  const packets = new Map([
+    ['PUMP_X1', [['Pump', [frame(100, 400, 60, 80)]]]],
+    ['PMPH_X1', [['waterpumpanim', [frame(120, 420, 20, 20), frame(120, 428, 20, 20), frame(120, 420, 20, 20)]]]],
+    ['TRGH_X1', [
+      ['Refill0to1', [frame(150, 445, 60, 25)]],
+      ['Refill1to2', [frame(150, 445, 60, 25), frame(150, 441, 60, 29)]],
+    ]],
+    ['PUMP_X2', [
+      ['Drops', [frame(145, 444, 4, 6)]],
+      ['Pumped', [frame(145, 433, 8, 15), frame(145, 431, 9, 17)]],
+    ]],
+  ].map(([name, groups]) => [name, authoredNativeFilmstripGroups(groups)]));
+  const {heap,manager,area,api,pump,p,actors,films,frames,handle,trough,water,advance,press,queued,loaded,sounds,notifications,levels,draws}=assembly(packets);
   assert.deepEqual(loaded, [...packets.keys()]);
   assert.deepEqual(actors.map(actor => actor.execution.field3694), [1000, 1001, 1002, 1003]);
   assert.deepEqual(actors.slice(1).map(actor => actor.execution.field3b7c.fieldc), actors.slice(0, -1));
@@ -163,4 +170,21 @@ test('authored Wild West pump accepts three fresh handle presses and animates a 
   assert.equal(manager.field50, 0);
   for (const owner of [...actors, ...films]) assert.throws(() => heap.bytes(owner), /has not been freed/);
   assert.deepEqual(heap.stackDiagnostics(), {frames: 0, bytes: 0});
+});
+
+test('shipped restored pump films align the moving parts with the pump body throughout idle updates',()=>{
+  const packets = new Map(['PUMP_X1','PMPH_X1','TRGH_X1','PUMP_X2'].map(name=>[
+    name, new Uint8Array(readFileSync(new URL('../../resources/restored-rooms/Wild West/'+name+'.spr',import.meta.url))),
+  ]));
+  const {actors,advance,api,pump} = assembly(packets,true);
+  for(let i=0;i<3;i++){
+    advance();
+    const centers=actors.map(actor=>{
+      const [left,top,right,bottom]=rectangle(actor.execution);
+      return [Math.trunc((left+right)/2),Math.trunc((top+bottom)/2)];
+    });
+    assert.deepEqual(centers,[[158,513],[96,455],[175,602],[160,514]]);
+    assert.deepEqual(actors.map(actor=>actor.execution.field3b6c),[0,9498,0,0]);
+  }
+  api.deleteActor(pump);
 });

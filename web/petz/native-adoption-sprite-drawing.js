@@ -27,8 +27,17 @@ export function createNativeAdoptionSpriteDrawing(world){
    if(world.drawNativeAlpoSprite4ac7e0===undefined)createNativeToyDrawing(world).drawAlpo(actor,clip,bounds,destination,flags);else call('drawNativeAlpoSprite4ac7e0',actor,clip,bounds,destination,flags);
    indexWord.field0=0;
    while((indexWord.field0|0)<4){const i=indexWord.field0|0;if(i<0||i>3){indexWord.field0=(i+1)|0;continue;}
-    const button=viewsForActor().record(0x3c60+i*16,16),index=((frames.find(s.field3c24,strings[i])+readU16(actor,0x3cb0+i*4))<<16)>>16;
-    if(i===3&&world.nativeAdoptionRehome)world.nativeAdoptionRehome.drawGoTo(drawing,s.field3c24,index,destination,s);else drawing.draw(s.field3c24,index,destination,button,button,253); //port addition: the narrowed Go To (native-adoption-rehome.js)
+    const button=viewsForActor().record(0x3c60+i*16,16),pressed=readU16(actor,0x3cb0+i*4);
+    // The restored right buttons carry English lettering in both frames. ButtA has the
+    // same dimensions and an empty face. Keep the Adopt medal to the left of its lettering.
+    const captioned=i>=2&&world.restoredRoomSet?.['Adoption Center'];
+    const base=frames.find(s.field3c24,strings[captioned?0:i]),index=((base+pressed)<<16)>>16;
+    if(i===3&&world.nativeAdoptionRehome)world.nativeAdoptionRehome.drawGoTo(drawing,s.field3c24,index,destination,s,base);
+    else drawing.draw(s.field3c24,index,destination,button,button,253);
+    if(i===2&&captioned){
+     const medal={field0:button.field0,field4:button.field4,field8:button.field0+27,fieldc:button.fieldc};
+     drawing.draw(s.field3c24,frames.find(s.field3c24,strings[i])+pressed,destination,button,medal,253,true);
+    }
     let source;
     if(i<2){const pet=heap.readPointer(actor,0x3cf0+i*16);
      if(pet!==null&&pet!==0){const offset=(0x3cb0+i*4),iconRect=viewsForActor().record(0x3cc4+i*16,16),frame=(readU16(actor,offset)<<16)>>16,film=virtual(pet,0x478);drawing.draw(film,frame,destination,iconRect,iconRect,253);const delta=readI32(actor,offset);placement.field8=button.field8;placement.field0=readI32(actor,0x3ccc+i*16);placement.field4=(button.field4+delta)|0;placement.fieldc=(button.fieldc+delta)|0;source=heap.bytes(pet,0x39c4);}
