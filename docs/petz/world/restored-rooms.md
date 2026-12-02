@@ -25,9 +25,17 @@ Each room folder holds its JPEG XL backdrop, the JSON recipe for recovering its 
 animation. The accompanying FLH table gives the original placement rectangles and frame flags. The room list and
 resource names are in `rooms.json`.
 
-For the Family Room trial, set `PETZ_RESTORED_ROOM_ART` to the export directory containing the `Family Room`
-folder before starting the server. The ordinary game starts with Petz 5 rooms. The browser check requests the
-earlier room explicitly and verifies the artwork before asking the player to save and close the current session.
+## Trying the Family Room
+
+Point `PETZ_RESTORED_ROOM_ART` at `resources/restored-rooms` before starting the test server. That directory
+contains the Family Room artwork. A fresh export from the command above works too.
+
+Start Petz and enter the Family Room. In the browser console, run the following command and accept the game's save
+prompt. Use `false` to switch back to Petz 5. Cancelling leaves the current room open.
+
+```js
+await (await import('/petz/app.js')).applicationSession.restart({restoredFamilyRoom: true})
+```
 
 With the prepared game and Edge available, run the round trip on each runtime from the repository root.
 

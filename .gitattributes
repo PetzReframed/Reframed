@@ -25,3 +25,8 @@ web/content/images/** -text
 
 # Reference FLAC streams and the sample hashes recorded for them.
 tests/shared/fixtures/flac/** -text
+
+# Exported room backdrops, sprite pixels and placement tables are checked by digest.
+resources/restored-rooms/**/*.jxl -text
+resources/restored-rooms/**/*.spr -text
+resources/restored-rooms/**/*.flh -text

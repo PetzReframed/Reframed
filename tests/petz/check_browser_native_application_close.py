@@ -13,6 +13,7 @@ from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_goto import built_cat, IS_CAT, AREA, travel
 from tests.petz.check_browser_native_kitchen_interaction import POINT, centre
 
+from tests.petz.native_arabia_contained_case_parking import origin as case_parking_origin, overlaps
 from tests.petz.native_manual_close import request_close as request_public_close
 
 # The file of the test male cat built for the run (tests/petz/built_pets.py), under PETZ_NATIVE_CLOSE_OUT (default
@@ -44,7 +45,7 @@ FAMILY_ROOM = """async R => {
     }
     const backdrop = await resourceDigest('BMP','FAMILYROOM');
     const fireplace = await resourceDigest('SPR','FAMILYROOM_FIRE');
-    return {banners,fire,backdrop,fireplace,open:frames.find(strip,'OpenA'),closed:frames.find(strip,'ClosedA'),
+    return {banners,fire,backdrop,fireplace,postId:s.field3694,open:frames.find(strip,'OpenA'),closed:frames.find(strip,'ClosedA'),
         rect:[s.field140,s.field144,s.field148,s.field14c]};
 }"""
 
@@ -56,6 +57,61 @@ def check_family_art(room, restored):
          '10bc87dd894e8c146831a2c98a9246e5728360e2ec18032af9505d61232041d3'))
     assert (room['backdrop'], room['fireplace']) == (backdrop, fireplace), room
     assert room['fire'] >= 0 and room['open'] >= 0 and (room['closed'] < 0) == restored, room
+
+
+def move_family_post(page, room, wait_ticks):
+    def move(x, y):
+        point = native_eval(page, POINT, [x,y])
+        page.mouse.move(point['x'],point['y'])
+
+    case_state = """R=>{
+        const {world,heap}=R.owners, actor=world.global66ab54, s=actor.execution;
+        const handle=heap.bytes(actor,0x3bb0,16), view=new DataView(handle.buffer,handle.byteOffset,16);
+        return {rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===world.global66a338,
+            handle:[0,4,8,12].map(i=>view.getInt32(i,true))};
+    }"""
+    post_state = """(R,C,G,id)=>{
+        const {world,manager}=R.owners;
+        const actor=manager.actors.slice(0,manager.actorCount).find(a=>a?.execution.field3694===id &&
+            a.execution.field0?.module?.container==='Toyz/Wool Scratching Post.toy');
+        if(!actor)throw Error('Missing original scratching post during carry');
+        const s=actor.execution;
+        return {rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===world.global66a338};
+    }"""
+    destination = [550,495]
+    # Reserve the full width and height of a dropped post around the pointer.
+    left,top,right,bottom = room['rect']
+    width,height = right-left,bottom-top
+    dx,dy = destination
+    protected = [room['rect'],[dx-width,dy-height,dx+width,dy+height]]
+    case = native_eval(page,case_state)
+    for _ in range(3):
+        if not any(overlaps(case['rect'],rect) for rect in protected):
+            break
+        target = case_parking_origin(case,[0,0,1024,768],protected)
+        assert target is not None, {'case':case,'protected':protected}
+        x,y = centre(case['handle'])
+        move(x,y);wait_ticks(2);page.mouse.down();wait_ticks(3)
+        if native_eval(page,case_state)['held']:
+            dx,dy = target[0]-case['rect'][0],target[1]-case['rect'][1]
+            for step in range(1,11):
+                move(x+dx*step/10,y+dy*step/10);wait_ticks(2)
+        page.mouse.up();wait_ticks(5)
+        case = native_eval(page,case_state)
+    assert not case['held'] and not any(overlaps(case['rect'],rect) for rect in protected), (case,protected)
+
+    for fx,fy in ((.5,.5),(.4,.7),(.6,.7),(.3,.5),(.7,.5),(.5,.8),(.5,.3)):
+        left,top,right,bottom = native_eval(page,post_state,room['postId'])['rect']
+        move(left+(right-left)*fx,top+(bottom-top)*fy);wait_ticks(2)
+        page.mouse.down();wait_ticks(3)
+        if native_eval(page,post_state,room['postId'])['held']:
+            end = native_eval(page,POINT,destination)
+            page.mouse.move(end['x'],end['y'],steps=12);wait_ticks(3);page.mouse.up();wait_ticks(25)
+            post = native_eval(page,post_state,room['postId'])
+            assert not post['held'] and abs(centre(post['rect'])[0]-centre(room['rect'])[0]) > 100, post
+            return post['rect']
+        page.mouse.up();wait_ticks(3)
+    raise AssertionError({'pickupFailed':native_eval(page,post_state,room['postId']),'case':case})
 
 
 def check_restart(page, cat_name, errors, poll, switch_room, worker):
@@ -93,19 +149,24 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker):
         assert room['banners'] == banners, room
         pet_id = native_eval(page,CAT_ID,Path(cat_name).stem)
         assert pet_id is not None
-        start = native_eval(page,POINT,centre(room['rect']))
-        end = native_eval(page,POINT,[550,495])
-        page.mouse.move(start['x'],start['y']);page.mouse.down();wait_ticks(3)
-        page.mouse.move(end['x'],end['y'],steps=12);wait_ticks(3);page.mouse.up();wait_ticks(25)
-        moved = family_room()['rect']
-        assert abs(centre(moved)[0]-centre(room['rect'])[0]) > 100, (room,moved)
+        moved = move_family_post(page, room, wait_ticks)
     initial_head = page.evaluate(head_script, cat_name)
     for attempt, answer in enumerate(('No', 'Yes', 'Yes')):
         page.evaluate("""options => {
             const session = entryModule.applicationSession;
             window.previousRuntime = session.runtime;
+            window.restartOutcome = null;
             window.restartResult = options ? session.restart(options) : session.restart();
+            window.restartResult.then(result=>{window.restartOutcome={result};},
+                error=>{window.restartOutcome={error:error.stack || String(error)};});
         }""", {'restoredFamilyRoom':attempt < 2} if switch_room else None)
+        poll("""() => {
+            if (restartOutcome) {
+                const notice=document.querySelector('[data-game-status]')?.textContent;
+                throw Error('Restart ended before confirmation: '+(restartOutcome.error || notice || JSON.stringify(restartOutcome)));
+            }
+            return [...document.querySelectorAll('[role=alertdialog] button')].some(b=>b.textContent.trim()==='Yes');
+        }""")
         page.get_by_role('alertdialog').get_by_role('button', name=answer, exact=True).click()
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
