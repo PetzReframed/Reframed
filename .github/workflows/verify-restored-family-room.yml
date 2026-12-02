@@ -1,0 +1,80 @@
+name: Verify restored Family Room
+on:
+  push:
+    branches: [verify/restored-family-room]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-restored-family-room
+  cancel-in-progress: true
+
+jobs:
+  family-room:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PETZ_RESTORED_ROOM_ART: ${{ github.workspace }}/resources/restored-rooms
+      PETZ_RESTORED_ROOM_ART_DIR: ${{ github.workspace }}/resources/restored-rooms/Family Room
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs
+            resources/petz
+            resources/shared
+            resources/restored-rooms
+            deploy
+            server
+            tests
+            tools
+            wasm
+            web
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install test dependencies
+        run: |
+          python -m pip install -r tests/shared/requirements.txt
+          npm ci --ignore-scripts
+      - name: Check art, room behavior and session replacement
+        run: |
+          node --test --test-concurrency=1 \
+            tests/petz/native-restored-family-room-art.test.mjs \
+            tests/petz/native-restored-family-room-runtime.test.mjs \
+            tests/petz/native-family-room-background.test.mjs \
+            tests/petz/native-family-room-background-phases.test.mjs \
+            tests/petz/native-family-room-initialization.test.mjs \
+            tests/petz/native-family-room-lifecycle.test.mjs \
+            tests/petz/native-about-dialogs.test.mjs \
+            tests/petz/native-world-backdrop.test.mjs \
+            tests/petz/browser-room-session-restart.test.mjs \
+            tests/petz/browser-mod-boot.test.mjs \
+            tests/petz/browser-game-controls.test.mjs
+          python -m unittest \
+            tests.petz.test_legacy_filmstrip_conversion \
+            tests.petz.test_server.ServerTests.test_restored_family_room_serves_only_the_exported_art \
+            tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served
+      - name: Build the native application bundle and install Chromium
+        id: prepare
+        run: |
+          python -m tools.petz.assets build --out build/resources/petz
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Switch the Family Room twice in the worker runtime
+        env:
+          PETZ_NATIVE_CLOSE_OUT: ${{ runner.temp }}/family-room-worker
+        run: python -u -m tests.petz.check_browser_native_application_close --worker --restored-family-room
+      - name: Switch the Family Room twice in the main-thread runtime
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          PETZ_NATIVE_CLOSE_OUT: ${{ runner.temp }}/family-room-main
+        run: python -u -m tests.petz.check_browser_native_application_close --restored-family-room
