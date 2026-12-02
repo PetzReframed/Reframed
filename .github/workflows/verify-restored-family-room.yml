@@ -44,6 +44,7 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install test dependencies
         run: |
+          echo "PETZ_TEST_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
           python -m pip install -r tests/shared/requirements.txt
           npm ci --ignore-scripts
       - name: Check art, room behavior and session replacement
