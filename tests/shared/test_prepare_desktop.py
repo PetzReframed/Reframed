@@ -37,11 +37,20 @@ class PrepareDesktopTests(unittest.TestCase):
             root = Path(temp)
             build, _, files = make_image(root / 'web', oddballz=True)
             manifest = test_runtime_assets.RuntimeAssetsTests().fixture(root / 'source')
-            export_runtime_assets(root / 'source', root / 'assets')
+            room = root / 'rooms' / 'Toy Closet'
+            room.mkdir(parents=True)
+            (room.parent / 'rooms.json').write_text(json.dumps([
+                {'room': 'Toy Closet', 'backdrop': 'TOYCLOSET', 'films': [], 'files': ['63.str']}
+            ]))
+            for name in ('TOYCLOSET.json', 'TOYCLOSET.jxl', '63.str'):
+                (room / name).write_bytes(name.encode('ascii'))
+            export_runtime_assets(root / 'source', root / 'assets', restored_rooms=room.parent)
             out = root / 'payload'
             with patch.dict('os.environ', {'PETZ_FPS': 'invalid', 'PETZ_REHOMING_ENABLED': 'false'}), \
                     patch('socket.socket.connect', side_effect=AssertionError('desktop preparation must be offline')):
                 prepare_desktop('petz', root / 'web', out, assets=root / 'assets')
+            for name in ('TOYCLOSET.json', 'TOYCLOSET.jxl', '63.str'):
+                self.assertEqual((out / 'petz/restored-rooms/Toy Closet' / name).read_bytes(), (room / name).read_bytes())
             release = out / 'releases' / build
             self.assertEqual((release / 'app.js').read_bytes(), files['app.js'])
             self.assertFalse((release / 'oddballz-app.js').exists())
