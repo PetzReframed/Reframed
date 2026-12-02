@@ -59,9 +59,7 @@ export async function buildBrowserHostPanel(p,{node,hosts,isActive,i18n}){
  }
  const line=node('label');disable=node('input');disable.type='checkbox';disable.style.font='inherit';disable.disabled=true;disable.setAttribute('aria-label',t('hosts.disableAll','Disable all hosts'));Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});line.appendChild(disable);line.appendChild(node('span',t('hosts.disableAll','Disable all hosts')));p.body.appendChild(line);p.controls.push({element:disable,allowed:()=>initial!==null});
  disable.addEventListener('change',()=>changed(disable));
- const restoredHostRooms=Object.freeze(BROWSER_HOST_ROOMS.filter(room=>!isPetz5OnlyRoom(room.label)));
-export const browserHostRooms=restored=>restored?restoredHostRooms:BROWSER_HOST_ROOMS;
-// Most hosts at once and Hosts visit even with many pets out, each on a line of its own below Disable all hosts with
+ // Most hosts at once and Hosts visit even with many pets out, each on a line of its own below Disable all hosts with
  // its label beside it, applied like the rooms; a deployment hides or disables each by its key (hosts.control).
  const gate=key=>hosts.control?.(key)??{hidden:false,allowed:true},mostGate=gate(BROWSER_HOST_MOST_CONTROL),manyGate=gate(BROWSER_HOST_MANY_PETS_CONTROL);
  function visitLine(element,label,allowed){const row=node('label'),text=node('span',label);Object.assign(row.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});element.disabled=true;element.setAttribute('aria-label',label);

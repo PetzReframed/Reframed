@@ -6,7 +6,7 @@ import {createNativeCaseOptions} from './native-case-options.js';
 
 const stride=0x2b4;
 const gardenName='Petz 4 Back Yard Garden';
-function gardenPlant(row,world,actor){
+export function isSavedGardenPlant(row,world,actor){
  const data=new DataView(row.buffer,row.byteOffset,row.byteLength),selector=data.getInt32(0x208,true);
  if(selector!==1)return false;
  const path=row.subarray(0,260),end=path.indexOf(0);
@@ -33,7 +33,7 @@ function gardenPlant(row,world,actor){
 }
 export function restoredHostRows(world,room){
  if(room==='Back Yard'&&world.restoredRoomSet?.['Back Yard'])
-  return {privateName:gardenName,local:(row,actor)=>gardenPlant(row,world,actor)};
+  return {privateName:gardenName,local:(row,actor)=>isSavedGardenPlant(row,world,actor)};
  if((room==='Family Room'&&world.restoredFamilyRoom)||(room==='Kitchen'&&world.restoredRoomSet?.Kitchen))
   return {privateName:null,local:row=>isSavedOutletLight(room,row,world)};
  return null;

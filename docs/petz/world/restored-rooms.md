@@ -6,7 +6,7 @@ Petz 4 has ten play scenes that also appear in Petz 5, plus the Clothes Closet, 
 
 In **Options → General Options → Gameplay**, choose **Petz 4** or **Petz 5** under **Room set**. Close General Options and confirm the save prompt. Choosing **No** keeps the current session open. The game remembers your choice after a successful switch. Both sets use the same adopted pet files.
 
-The Petz 4 Go To menu includes both closets. Each shelf shows seven items at a time. Search the Toy Closet by toy name or filter the Clothes Closet by name and clothing category. Both closets have a working outlet for the Cat and Paw Night Lights. A light plugged into the Petz 5 Kitchen or Family Room stays there when you switch room sets.
+The Petz 4 Go To menu includes both closets. Each closet displays five shelves with up to seven items per shelf. Search the Toy Closet by toy name or filter the Clothes Closet by name and clothing category. Both closets have a working outlet for the Cat and Paw Night Lights. A light plugged into the Petz 5 Kitchen or Family Room stays there when you switch room sets.
 
 Each Back Yard keeps its own planted flowers and vegetables. Loose toys and seed packets travel between room sets with the rest of the household.
 

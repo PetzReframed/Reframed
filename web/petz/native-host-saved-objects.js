@@ -1,7 +1,7 @@
 import {treePayloadForRow,withTreeRestore} from './native-tree-host-payload.js';
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {readBlob,treeHostKey} from './native-tree-host-options.js';
-import {withNativeSavedToyReadIdentity,nativeSavedHostReadName} from './native-saved-toy-read-identity.js';
+import {withNativeSavedToyReadIdentity,nativeSavedHostReadName,withPrivateGardenPlant} from './native-saved-toy-read-identity.js';
 import {createNativePaintCan} from './native-paint-can.js';
 import {createNativeLegacyEasterBasket} from './native-legacy-easter-basket.js';
 import {createNativeMarbleVase} from './native-marble-vase.js';
@@ -66,7 +66,7 @@ export function createNativeHostSavedObjects(world){
   const hostName=()=>privateName??nativeSavedHostReadName(host)??text(host.field9);
   const key=heap.bytes(raw,32,256),format=suffix=>{const value=`Host ${hostName()}'s ${suffix}`;if(value.length>=key.length)fail('native256-byte option key');for(let i=0;i<value.length;i++)key[i]=value.charCodeAt(i);key[value.length]=0;return key;};
   const read=(name,dest,size)=>use('readNativeHostSavedOption',(owner,k,b,n,t,z)=>createNativeOptionStorage(world).read(owner,k,b,n,t,z),world.global6658d0,name,dest,size,3,0);
-  const partition=host.flag8&&privateName===null?restoredHostRows(world,hostName()):null;
+  const partition=host.flag8&&privateName===null&&(world.restoredRoomSet||world.restoredFamilyRoom)?restoredHostRows(world,hostName()):null;
   try{vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=allocate(0);stage=0;
    if(host.flag8){cell.field0=0;const name=format('ListSize');if(world.readNativeHostOption!==undefined)call('readNativeHostOption',host,text(name),cell,4,3,0);else read(name,heap.bytes(raw,16,4),4);
     const count=cell.field0;if(count>0){reserve(vector,count,heap);if(count>vector.field4)heap.bytes(vector.field0,Math.imul(vector.field4,0x2b4),Math.imul(count-vector.field4,0x2b4)).fill(0);vector.field4=count;
@@ -83,6 +83,7 @@ export function createNativeHostSavedObjects(world){
         for(let j=0;j<37;j++)toy(actor,0x190,j,ld.getInt32(0x220+j*4,true));
         const receiver=views.record(12,4).field0;
         const restore=body=>{
+         if(privateName!==null)return withPrivateGardenPlant(actor,body);
          if(nativeFamilyRoomToyKind(actor.execution.field0)!=='xmastree')return body();
          if(!treePayloadRead){treePayload=readBlob(world,treeHostKey(nativeSavedHostReadName(host)??text(host.field9)));treePayloadRead=true;}
          return withTreeRestore(actor,treePayloadForRow(treePayload,i,savedRow,vector.field4),body);

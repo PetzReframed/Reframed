@@ -3,7 +3,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
 import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
-import {reserveInactiveRoomObjects} from '../../web/petz/native-restored-host-rows.js';
+import {reserveInactiveRoomObjects,isSavedGardenPlant} from '../../web/petz/native-restored-host-rows.js';
 import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
 import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
 import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
@@ -58,6 +58,41 @@ test('Back Yard native replay shares the seed packet and restores each room setâ
  open(false).save([]);assert.deepEqual(open(false).load(),[]);
 });
 
+test('legacy garden carrots use saved Snow position and Physical to distinguish decoration from a growing plant',()=>{
+ const f=fixture(),row=new Uint8Array(0x2b4),d=new DataView(row.buffer);
+ row.set(str('Carrot Seeds.toy'));d.setInt32(0x208,1,true);
+ d.setInt32(0x210,10,true);d.setInt32(0x218,20,true);
+ const write=(key,data)=>f.writer.write(f.world.global6658d0,key,data,data.length,3);
+ assert.equal(isSavedGardenPlant(row,f.world),true);
+ write('Carrot IDTotal Key',Uint8Array.of(1,0,0,0));
+ write("Carrot 0's Location",Uint8Array.of(15,0,0,0,0,0,0,0));
+ write("Carrot 0's Physical",Uint8Array.of(0));assert.equal(isSavedGardenPlant(row,f.world),false);
+ write("Carrot 0's Physical",Uint8Array.of(1));assert.equal(isSavedGardenPlant(row,f.world),true);
+});
+test('both restored rooms preserve mounted light IDs through an empty save and share the loose light',()=>{
+ for(const room of ['Family Room','Kitchen']){
+  const storage=new Map();
+  function open(restored){
+   const f=fixture(storage);f.host.field9.fill(0);f.host.field9.set(str(room));
+   if(restored){f.world.restoredFamilyRoom=true;f.world.restoredRoomSet={Kitchen:{}};}
+   reserveInactiveRoomObjects(f.world);return f;
+  }
+  function loadIds(f){
+   const ids=[];f.world.getNativeHostLoadStackBytes=n=>new Uint8Array(n);
+   f.world.loadNativeHostToyDownload=(_type,row)=>{ids.push(new DataView(row.buffer,row.byteOffset).getInt16(0x20c,true));return null;};
+   createNativeHostSavedObjects(f.world).load(f.host);return ids;
+  }
+  const classic=open(false);
+  classic.children([16,19].map(id=>{const a=classic.actor(id);
+   Object.assign(a.execution,{field3896:str('Cat Night Light.toy'),field399c:0,field3694:id});
+   classic.writer.write(classic.world.global6658d0,`Display ${id}'s Physical`,Uint8Array.of(id===16?0:1),1,3);
+   return a;}));
+  classic.api.save(classic.host,1);const restored=open(true);
+  assert.deepEqual([...restored.world.nativeInactiveRoomIds],[16]);assert.deepEqual(loadIds(restored),[19]);
+  restored.children([]);restored.api.save(restored.host,1);
+  assert.deepEqual(loadIds(open(true)),[]);assert.deepEqual(loadIds(open(false)),[16]);
+ }
+});
 test('Host saving applies original gates but still allocates and retires both empty vectors',()=>{
  for(const gate of ['host','shell','ready','running','ssv']){const f=fixture();if(gate==='host')f.host.flag8=0;if(gate==='shell')f.world.getShlGlobals=()=>null;if(gate==='ready')f.shell.flag2c=0;if(gate==='running')f.shell.field30=0;if(gate==='ssv')f.ssv.flag10=1;
   f.writer.write(f.world.global6658d0,"Host Room's ListSize",Uint8Array.of(9,0,0,0),4,3);const before=f.heap.diagnostics().heapAllocations;f.api.save(f.host,1);assert.equal(f.read('ListSize',4)[0],9);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.deepEqual(f.events,[]);

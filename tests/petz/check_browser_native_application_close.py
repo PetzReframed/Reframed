@@ -139,6 +139,8 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
                    0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
         return native_eval(page,FAMILY_ROOM)
 
+    pet_id = native_eval(page,CAT_ID,Path(cat_name).stem)
+    assert pet_id is not None
     if switch_room:
         room = family_room()
         check_family_art(room, restored=False)
@@ -146,11 +148,10 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
         strings = json.loads(strings_path.read_text(encoding='utf-8'))
         banners = [strings[str(key)] for key in (145,146,147)]
         assert room['banners'] == banners, room
-        pet_id = native_eval(page,CAT_ID,Path(cat_name).stem)
-        assert pet_id is not None
         moved = move_family_post(page, room, wait_ticks)
-    initial_head = page.evaluate(head_script, cat_name)
     for attempt, answer in enumerate(('No', 'Yes', 'Yes')):
+        if attempt == 1 and not native_eval(page,WAITING,pet_id)['out']:
+            admit_native_case_pet_out(page,poll,pet_id)
         page.evaluate("""() => {
             window.previousRuntime = entryModule.applicationSession.runtime;
             window.restartOutcome = null;
@@ -160,6 +161,14 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
             open_general(page)
             choice = page.locator(DIALOG).get_by_role('combobox', name='Room set', exact=True)
             assert choice.input_value() == ('restored' if attempt == 2 else 'classic')
+        # General Options has its own modal message loop. Ordinary gameplay can
+        # save a departing cat during this dialog or while room art is fetched.
+        # Stop its timer before requesting the switch so only the close operation
+        # can change the durable head between these two measurements.
+        if answer == 'No':
+            cancelled_at = native_eval(page, 'R=>{R.stop();return R.currentTick();}')
+            before_cancel = page.evaluate(head_script, cat_name)
+        if switch_room:
             choice.select_option('restored' if attempt < 2 else 'classic')
             close_general(page)
         else:
@@ -175,6 +184,9 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
             }
             return [...document.querySelectorAll('[role=alertdialog] button')].some(b=>b.textContent.trim()==='Yes');
         }""")
+        prompt_head = page.evaluate(head_script, cat_name)
+        if answer == 'No':
+            assert prompt_head == before_cancel, ('Requesting the restart changed the saved cat', before_cancel, prompt_head)
         page.get_by_role('alertdialog').get_by_role('button', name=answer, exact=True).click()
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
@@ -200,6 +212,10 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
         assert state['fresh'] == (answer == 'Yes'), state
         assert page.evaluate('() => initialDocument === document && initialPage === document.body.firstElementChild')
         head = page.evaluate(head_script, cat_name)
+        if answer == 'No':
+            assert native_eval(page, 'R=>R.currentTick()') == cancelled_at
+            assert head == before_cancel, ('Cancelling the restart changed the saved cat', before_cancel, head)
+            native_eval(page, 'R=>R.start()')
         if switch_room:
             assert bool(application_worker(page)) == worker
             room = family_room()
@@ -221,12 +237,10 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
             check_restored_room_tour(page,Path(cat_name).stem,pet_id,errors,poll,tick,worker)
             assert native_eval(page,AREA)=='Family Room'
             assert family_room()['rect']==moved
-        if answer == 'No':
-            assert head == initial_head, 'Cancelling the restart changed the saved cat'
-        else:
+        if answer == 'Yes':
             assert page.evaluate("() => previousRuntime.snapshot().state") == 'closed'
             if attempt == 1:
-                assert head != initial_head, 'Confirmed restart did not save the active cat'
+                assert head != prompt_head, 'Confirmed restart did not save the active cat'
     print('Two same-document restarts preserved the adopted cat and both retired runtimes closed.', flush=True)
     if switch_room:
         print('Stock and restored Family Room backdrops, fireplaces and windows loaded in turn and the moved scratching post kept its position.', flush=True)

@@ -1,5 +1,7 @@
 """Observe the active restored rooms behind real Go To menu selections in an already running browser."""
 import json
+import os
+from pathlib import Path
 import sys
 import time
 
@@ -195,6 +197,11 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 empty.wait_for(state='visible', timeout=15000)
                 field.fill('')
                 empty.wait_for(state='hidden', timeout=15000)
+            screenshot_dir = os.environ.get('PETZ_ROOM_SCREENSHOTS')
+            if screenshot_dir:
+                out = Path(screenshot_dir)
+                out.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=out / (destination + '.png'))
             events = check()['events'][len(initial['events']):]
             observed = [event['name'] for event in events]
             if destination not in observed:
