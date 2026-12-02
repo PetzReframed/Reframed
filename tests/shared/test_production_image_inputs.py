@@ -359,33 +359,21 @@ class ImageInputsTests(unittest.TestCase):
         for word in ('continue-on-error', '|| true', 'shell:'):
             self.assertNotIn(word, gate)
 
-    def test_each_package_reads_as_private_before_its_image_and_a_missing_one_starts_with_a_placeholder(self):
+    def test_publication_pushes_only_the_two_checked_images_under_matching_tags(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
-        start = workflow.index('      - name: Require private registry destinations and publish validated tags\n')
-        step = workflow[start:workflow.index('\n      - name: ', start + 1)]
-        # One privacy check, the same for both packages: the game's (with its assets) and the pet picture renderer's.
-        self.assertIn('check() { "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --owner "$GITHUB_REPOSITORY_OWNER" '
-                      '--owner-kind "$OWNER_KIND" --image "$@"; }', step)
-        # Both first answers are kept in assignments, so any answer but a private package or "missing" stops the step
-        # before the login; a placeholder is pushed only for a missing package, which must then read as private; the
-        # images come last, the renderer under the game image's tags.
-        order = [step.index(text) for text in (
-            'game_state="$(check "$PRODUCTION_IMAGE" --missing-ok)"', 'picture_state="$(check "$PRODUCTION_PICTURE_IMAGE" --missing-ok)"',
-            'docker login ghcr.io', 'create() {', 'docker push "$1:package-created"', 'if check "$1"; then return; fi',
-            'if [[ "$game_state" == missing ]]; then create "$PRODUCTION_IMAGE"; fi',
-            'if [[ "$picture_state" == missing ]]; then create "$PRODUCTION_PICTURE_IMAGE"; fi',
-            'docker push "$PRODUCTION_IMAGE:$tag"', 'docker push "$PRODUCTION_PICTURE_IMAGE:$tag"')]
-        self.assertEqual(order, sorted(order))
+        step, = [step for step in workflow.split('      - name: ') if 'docker push' in step]
+        self.assertIn("        if: env.PUBLISH == 'true'\n", step)
+        self.assertIn('GHCR_TOKEN: ${{ github.token }}', step)
+        self.assertLess(step.index('docker login ghcr.io'), step.index('docker push'))
+        self.assertLess(step.index('"$PICTURE_IMAGE_ID"'), step.index('docker tag'))
         # The exact pushes and tags, and no push anywhere else in the workflow.
-        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$1:package-created', '$PRODUCTION_IMAGE:$tag',
+        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$PRODUCTION_IMAGE:$tag',
                          '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_PICTURE_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL'])
         self.assertEqual(workflow.count('docker push'), step.count('docker push'))
         self.assertEqual(re.findall(r'docker tag "([^"]+)" "([^"]+)"', step), [
             ('$READY_IMAGE', '$PRODUCTION_IMAGE:$tag'), ('$READY_IMAGE', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'),
             ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$tag'), ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL')])
         self.assertEqual(workflow.count('docker tag'), step.count('docker tag'))
-        # The placeholder holds no file of the project: an empty base and one text file.
-        self.assertIn("printf 'FROM scratch\\nCOPY README /README\\n' > \"$placeholder/Dockerfile\"", step)
 
     def test_the_pet_picture_renderer_is_checked_before_either_package_is_published(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
@@ -721,7 +709,7 @@ class ImageInputsTests(unittest.TestCase):
         smoke = workflow.index('deploy/smoke.py')
         worker = workflow.index('--runtime worker')
         main = workflow.index('--runtime main')
-        private = workflow.index('-m tools.shared.require_private_image')
+        login = workflow.index('docker login ghcr.io')
         push = workflow.index('docker push')
         self.assertLess(tree, export)
         self.assertLess(export, compress)
@@ -735,8 +723,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(workflow.index('actions/setup-node'), compress)
         for check in (smoke, worker, main):
             self.assertLess(build, check)
-            self.assertLess(check, push)
-        self.assertLess(private, push)
+            self.assertLess(check, login)
+        self.assertLess(login, push)
         build_command = workflow[build:smoke]
         self.assertIn('--target runtime', runtime_command)
         self.assertIn('--build-arg "PETZ_BUILD_COMMIT=$engine_commit"', runtime_command)

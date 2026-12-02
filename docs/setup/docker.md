@@ -68,18 +68,15 @@ source tag alone is not a byte-reproducibility guarantee. The same run publishes
 [pet picture renderer](#the-pet-picture-renderer) beside it, as `ghcr.io/petzreframed/reframed-pet-picture` with the
 same tags.
 
-Publication uses the workflow's `GITHUB_TOKEN`; no publishing PAT is needed.
-The existing package must be private; the workflow verifies that before publishing.
-The deployment account needs package read access. Log
-in with a personal access token (classic) restricted to `read:packages`, enabling
-organization SSO if required:
+The workflow publishes with the repository's `GITHUB_TOKEN`. Public packages allow anonymous pulls.
+For private packages, log in on the deployment host with a classic personal access token that has
+`read:packages` and any SSO authorization your organization requires.
 
 ```sh
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
 ```
 
-Keep the token out of Compose files and images. Publishing does not change
-package visibility; a missing or public destination fails the publication check. See
+Keep the token out of Compose files and images. See
 [GitHub's container registry authentication guidance](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
 
 Set `PETZ_IMAGE` in your `.env` to the published image you want:
@@ -115,7 +112,7 @@ python -m tools.shared.prepare_http_compression --kind help --root local/runtime
 docker buildx build --load --build-context runtime_assets=local/runtime-context -t petz5reframed:local .
 ```
 
-The private image workflow packages all thirteen Oddballz eggs (the retail seven and the six downloadable ones) in the same container. The browser verifies the resources with Web Crypto, which requires HTTPS on a public site. Localhost also supports this API. Set `PETZ_GAME_CHOOSER=true` to serve `/games/` and `/oddballz/`. Petz opens at `/petz/`. A local Petz-only build can omit the Oddballz preparation command and `--oddballz-bundle`. The bundle command has no option that chooses eggs: `python -m tools.oddballz.assets bundle --include-food` always writes all thirteen, and the image check requires them.
+The production image workflow packages all thirteen Oddballz eggs (the retail seven and the six downloadable ones) in the same container. The browser verifies the resources with Web Crypto, which requires HTTPS on a public site. Localhost also supports this API. Set `PETZ_GAME_CHOOSER=true` to serve `/games/` and `/oddballz/`. Petz opens at `/petz/`. A local Petz-only build can omit the Oddballz preparation command and `--oddballz-bundle`. The bundle command has no option that chooses eggs: `python -m tools.oddballz.assets bundle --include-food` always writes all thirteen, and the image check requires them.
 
 Brotli (quality 11) is made by `tools/shared/http_brotli.mjs` with Node's zlib, because Python has no brotli in its
 standard library: `prepare_http_compression` runs it when Node is installed (`--brotli node` requires it,
@@ -149,7 +146,7 @@ Dockerfile's `pet-picture` target: Node (the `node:26-bookworm-slim` base of the
 server's data, so that it can read the rehoming store, and it writes only its pictures folder and its cache, so its
 root can be read-only.
 
-A trusted run of the container workflow publishes it as a second private package,
+A trusted run of the container workflow publishes it as a separate package,
 `ghcr.io/petzreframed/reframed-pet-picture`, with the game image's tags ([CI](ci.md#the-pet-picture-renderer-image)):
 `:main`, a version tag, or `:sha-<full-source-commit>-assets-<descriptor-hash>`. Run the renderer with the same tag as
 the game image, which is the one it was checked with; pulling it needs the same read access as the game image. It can
@@ -406,16 +403,15 @@ trusted main/default-branch builds and version tags. The container job exports
 only the approved runtime packet inventory, Help, the voice vocabulary (the
 original game's word resources) and notices; the Vosk engine and the dictionary
 are never exported ([Voice files](#voice-files)). It excludes original executables, research caches
-and player files, validates the image, and publishes to the same existing
-private `ghcr.io/petzreframed/reframed` package. There is no separate prepared
+and player files, validates the image, and publishes to the
+`ghcr.io/petzreframed/reframed` package. There is no separate prepared
 package or `ready` deployment channel.
 
 The production workflow runs on GitHub-hosted `ubuntu-24.04`, checks out the
 tracked `resources/petz/` directory and exports its runtime files before building.
 It uses the existing repository `GITHUB_TOKEN` with package write access. Normal
 publication needs no self-hosted runner, separate asset-directory variable or
-protected asset environment. The existing GHCR package must be private and
-permit this repository's Actions to write it.
+protected asset environment. Existing GHCR packages must grant this repository write access.
 
 A pull request builds the same image and runs the same checks on it, with a read-only token and without any
 registry login, push or package request; only a default-branch or version-tag run publishes, and it publishes the

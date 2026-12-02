@@ -183,7 +183,7 @@ pass. When the manifest changes, the cache loses the files it no longer names an
 format this renderer does not read fails the waiting pets with `bundle-format`, without starting a child, and the
 service keeps running; a bundle out of reach leaves them waiting.
 
-The image is the Dockerfile's `pet-picture` target, published as the private package
+The image is the Dockerfile's `pet-picture` target, published as the GHCR package
 `ghcr.io/petzreframed/reframed-pet-picture` with the game image's tags; the rehoming bot's deployment runs it beside
 the game container ([Docker](../../setup/docker.md#the-pet-picture-renderer)).
 
