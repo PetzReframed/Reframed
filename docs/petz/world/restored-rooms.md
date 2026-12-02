@@ -2,14 +2,11 @@
 
 [Documentation](../../README.md) | [World](README.md)
 
-What is established about running the rooms of the earlier game (Petz 4) on the port's Petz 5 room code: each
-routine of a room module paired with its Petz 5 namesake and classified from the bytes, the room's data and its prop
-art, and the profile a room would need. It describes what only the earlier game has (the Clothes Closet, the Toy
-Closet, the Go To menu and the transition scenes) and answers how Petz 5 treats a room without a night picture and
-what the port's module platform would need for a second set of modules.
+Petz 4 has ten play scenes that also appear in Petz 5, plus the Clothes Closet, the Toy Closet and five travel scenes. Each travel scene plays on the way to its destination. For example, choosing Arabia in the Toy Case brings up the caravan before the pets arrive in the room.
 
-The source comparison covers ten rooms with Petz 5 counterparts, both closets, the Go To menu and the travel scenes.
-The Family Room has a playable test profile. The other rooms are covered by the source and artwork comparisons below.
+In **Options → General Options → Gameplay**, choose **Petz 4** or **Petz 5** under **Room set**. Close General Options and confirm the save prompt. Choosing **No** keeps the current session open. The game remembers your choice after a successful switch. Both sets use the same adopted pet files.
+
+The comparisons below identify which artwork, props, room boundaries, sounds and interactions come from each original room. The Petz 4 set uses the converted resources shipped with Reframed.
 
 ## Exporting the room art
 
@@ -25,11 +22,7 @@ Each room folder holds its JPEG XL backdrop, the JSON recipe for recovering its 
 animation. The accompanying FLH table gives the original placement rectangles and frame flags. The room list and
 resource names are in `rooms.json`.
 
-## Switching rooms in the game
-
-Open **Options → General Options**. Under **Gameplay**, choose **Petz 4** or **Petz 5** in the **Room set** list.
-Close General Options and confirm the save prompt. The game remembers the room set after the switch succeeds.
-Choosing No at the save prompt keeps the current game running.
+## Testing room changes
 
 With the prepared game and Edge available, run the round trip on each runtime from the repository root.
 

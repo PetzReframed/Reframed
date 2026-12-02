@@ -113,7 +113,7 @@ def move_family_post(page, room, wait_ticks):
     raise AssertionError({'pickupFailed':native_eval(page,post_state,room['postId']),'case':case})
 
 
-def check_restart(page, cat_name, errors, poll, switch_room, worker):
+def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False):
     """Use the native quit confirmation and durable pet store across two replacement runtimes."""
     page.evaluate("""() => {
         window.initialDocument = document;
@@ -216,6 +216,11 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker):
                 updates = native_eval(page,'(R,C,G)=>G.roomCatUpdates.snapshot()')
                 assert updates['count'] > 0 and updates['ownerInstances'] == 1, updates
                 assert native_eval(page,WAITING,pet_id)['out'], 'The cat left the Family Room before its update check'
+        if tour and attempt == 1:
+            from tests.petz.check_browser_restored_room_tour import check_restored_room_tour
+            check_restored_room_tour(page,Path(cat_name).stem,pet_id,errors,poll,tick)
+            assert native_eval(page,AREA)=='Family Room'
+            assert family_room()['rect']==moved
         if answer == 'No':
             assert head == initial_head, 'Cancelling the restart changed the saved cat'
         else:
@@ -229,6 +234,8 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker):
 
 def main(worker=False):
  switch_room='--restored-family-room' in sys.argv[1:]
+ tour='--restored-room-tour' in sys.argv[1:]
+ if tour and not switch_room:raise ValueError('--restored-room-tour requires --restored-family-room')
  global CAT_FILE;CAT_FILE=built_cat(Path(os.environ.get('PETZ_NATIVE_CLOSE_OUT','local/application-close')))
  restart='--restart' in sys.argv[1:] or switch_room
  populated=restart or os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
@@ -338,7 +345,7 @@ def main(worker=False):
     if restart:
      # The old session was tested offline. Its replacement needs access to the bundle again.
      page.context.set_offline(False);page.context.unroute('**/*',block)
-     check_restart(page,Path(CAT_FILE).name,errors,poll,switch_room,worker)
+     check_restart(page,Path(CAT_FILE).name,errors,poll,switch_room,worker,tour)
      return
     durable_before_close=None
     if populated:durable_before_close=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='"+Path(CAT_FILE).name+"').id;}finally{store.close();}}")
