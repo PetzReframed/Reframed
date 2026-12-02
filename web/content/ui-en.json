@@ -1476,7 +1476,7 @@
   "rehome.lookingNone": "No petz are looking for a home right now.",
   "rehome.error.too-large": "This pet's file is too large to offer to other players. Nothing was changed.",
   "rehome.error.invalid": "This pet's file could not be checked, so it cannot be passed on. Nothing was changed.",
-  "rehome.error.full": "The Adoption Center has no room for more petz right now. Nothing was changed. Try again later, or return the pet without offering it.",
+  "rehome.error.full": "The Adoption Center is full. Your pet is still with you. Try again later, or return your pet without offering it to another player.",
   "rehome.error.duplicate": "This pet is already looking for a home. Nothing was changed.",
   "rehome.error.upload-limit": "You have offered as many petz as you can for today. Nothing was changed.",
   "rehome.error.adoption-limit": "You have adopted as many petz from other players as you can for today.",

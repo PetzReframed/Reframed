@@ -69,6 +69,11 @@ already waiting, the day's offers used up, server unreachable), the dialog says 
 and the pet stays. If the game
 cannot return the pet after the server stored it, the offer is withdrawn.
 
+Shared pets can wait indefinitely for a new home. The Adoption Center has room for
+up to 300 shared pets, including pets out for a visit. A server can set a lower
+limit. When the center is full, you keep your pet and can try again after another
+pet is adopted or an offer is withdrawn.
+
 **What travels with a shared pet.** The pet itself: its looks, genes, age,
 personality, history, family tree and saved picture. The pet visits under its current
 name, and the adopting player can keep it or choose another name. What the previous owner typed about

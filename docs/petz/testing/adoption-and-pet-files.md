@@ -806,7 +806,7 @@ server expiry is covered by the store tests), do not observe a claim expiring in
 game before Adopt Now, do not show a newborn's or a mother's row in the side panel (the
 reason line is checked on the row of a pet that is out), do not fill the list (measured
 once by hand with the listing answered by the test, in headless Edge without a GPU: 100
-pets, the default limit, were listed in 0.14 s and 10000, the largest limit, in about 1 s;
+pets were listed in 0.14 s and a simulated list of 10000 in about 1 s;
 forty arrow-key steps down either list asked the server for two previews, the first
 row's and the last's), and do not cover a modified client's crafted LnZ values (see
 [Rehoming between players](../../setup/deployment-settings.md#rehoming-between-players)).

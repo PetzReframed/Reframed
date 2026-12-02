@@ -521,8 +521,8 @@ open game pages after changing these settings.
 | --- | --- | --- |
 | `PETZ_REHOMING_ENABLED` | `false` | Store offered pets and list them for adoption. |
 | `PETZ_REHOMING_DIR` | `local/rehoming` | Private directory for waiting pets; relative paths resolve against the code checkout. Docker Compose sets `/data/rehoming` on the private data volume. |
-| `PETZ_REHOMING_MAX_PETS` | `100` | Most pets stored at once, waiting or claimed; allowed range 1–10000. |
-| `PETZ_REHOMING_MAX_TOTAL_BYTES` | `33554432` | All stored pet bytes (32 MiB); allowed range 1048576–1073741824. |
+| `PETZ_REHOMING_MAX_PETS` | `300` | Most pets stored at once, including pets out for a visit. Set 1–300. Older settings from 301 to 10000 use the ceiling of 300. |
+| `PETZ_REHOMING_MAX_TOTAL_BYTES` | `83886080` | Combined storage for pet files and portrait masks (80 MiB by default). Allowed range 1048576–1073741824. |
 | `PETZ_REHOMING_MAX_PET_BYTES` | `262144` | Largest pet file (256 KiB); allowed range 65536–1048576. Game-made pets are about 60 KiB. |
 | `PETZ_REHOMING_UPLOADS_PER_IP_DAY` | `3` | Offers per client address in 24 hours; allowed range 1–100. Every admitted attempt counts, valid or not. |
 | `PETZ_REHOMING_ADOPTIONS_PER_IP_DAY` | `5` | Adoptions per client address in 24 hours; allowed range 1–100. Counted when the server accepts an adoption; an address with none left cannot start a visit either. |
@@ -539,9 +539,11 @@ directories. File names are generated (`<id>.<hash>.<hash>.pet`); no request nam
 a path, and nothing in the directory is served. Any other file in `available/` or
 `claimed/` stops the feature with HTTP 503 until an operator removes it. Quotas count
 waiting, claimed and interrupted (`.pending-*`) files and are checked under a lock file
-shared by server processes; at capacity offers fail with HTTP 507 and the player keeps
-the pet. A waiting pet never expires: it waits until someone adopts it. To remove one,
-delete its file while the server is stopped.
+shared by server processes. At either limit, offers fail with HTTP 507 and the player
+keeps the pet. Waiting pets stay listed regardless of age. A visit reserves the pet's
+place until adoption or its return to the list. Adoption or withdrawal frees the place.
+Lowering a limit preserves existing pets and blocks new offers until they fit again.
+An operator can remove a waiting pet by deleting its file while the server is stopped.
 
 **Limits per client.** The daily allowances use the crash-report address rules: the
 direct peer address, or, from `deploy/server.py`, the single `X-Petz-Client-IP` value
