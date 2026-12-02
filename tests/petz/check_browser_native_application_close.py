@@ -6,7 +6,7 @@ import json,os,re,sys,threading,time,base64,hashlib,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from tests.petz.native_case_admission_browser import admit_native_case_pet,admit_native_case_pet_out,CAT_ID,WAITING
-from tests.petz.native_application_context import native as native_eval,RUNTIME_STOPPED,load_native_fixtures,application_worker
+from tests.petz.native_application_context import native as native_eval,RUNTIME_STOPPED,load_native_fixtures,application_worker,wait_native
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_goto import built_cat, IS_CAT, AREA, travel
@@ -166,7 +166,10 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
         # Stop its timer before requesting the switch so only the close operation
         # can change the durable head between these two measurements.
         if answer == 'No':
-            cancelled_at = native_eval(page, 'R=>{R.stop();return R.currentTick();}')
+            native_eval(page, 'R=>R.stop()')
+            # KillTimer leaves an already-queued WM_TIMER for the modal pump.
+            wait_native(page, 'R=>{const m=R.owners.messages.diagnostics();return !m.timers&&!m.scheduled;}')
+            cancelled_at = native_eval(page, 'R=>R.currentTick()')
             before_cancel = page.evaluate(head_script, cat_name)
         if switch_room:
             choice.select_option('restored' if attempt < 2 else 'classic')
