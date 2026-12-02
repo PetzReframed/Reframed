@@ -19,7 +19,7 @@ CLAIM_MARGIN however often renewed, returns the pet to the list. When the player
 adopts it, the game asks the server to accept the adoption before completing
 it: only a claim that is still held is accepted, and accepting deletes the
 file. So at most one game completes an adoption, and a pet whose visit ends any
-other way (or whose page is gone) is listed again.
+other way (or whose page is gone) is listed again. Waiting pets have no expiry.
 
 Layout under the private directory (never under a served root):
   available/<id>.<withdraw hash>.<last claim hash>.pet
@@ -73,8 +73,8 @@ TOKEN = re.compile(r'[0-9a-f]{32}')
 class RehomingConfig:
     enabled: bool = False
     directory: Path = ROOT / 'local' / 'rehoming'
-    max_pets: int = 100
-    max_total_bytes: int = 33554432
+    max_pets: int = 300
+    max_total_bytes: int = 80 * 1024 * 1024
     max_pet_bytes: int = 262144
     uploads_per_ip: int = 3
     adoptions_per_ip: int = 5
@@ -112,8 +112,9 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
     if not directory.is_absolute():
         directory = ROOT / directory
     return RehomingConfig(enabled == 'true', directory.resolve(),
-        integer('PETZ_REHOMING_MAX_PETS', 100, 1, 10000),
-        integer('PETZ_REHOMING_MAX_TOTAL_BYTES', 33554432, 1048576, 1073741824),
+        # Older configurations allowed up to 10000. Keep serving their pets at the new ceiling.
+        min(RehomingConfig.max_pets, integer('PETZ_REHOMING_MAX_PETS', RehomingConfig.max_pets, 1, 10000)),
+        integer('PETZ_REHOMING_MAX_TOTAL_BYTES', RehomingConfig.max_total_bytes, 1048576, 1073741824),
         integer('PETZ_REHOMING_MAX_PET_BYTES', 262144, 65536, 1048576),
         integer('PETZ_REHOMING_UPLOADS_PER_IP_DAY', 3, 1, 100),
         integer('PETZ_REHOMING_ADOPTIONS_PER_IP_DAY', 5, 1, 100),

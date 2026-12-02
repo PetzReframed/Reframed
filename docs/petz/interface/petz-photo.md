@@ -5,6 +5,8 @@
 The Case camera with its Petz Photo dialog and postcards, each with what the player sees and
 how the original routines are ported, and how pet pictures (portraits, the mother-and-newborn picture) are rendered
 and stored. The Picture Gallery, which both games share, has [a page of its own](../../interface/picture-gallery.md).
+The pictures the rehoming bot posts of a waiting pet, posed as its portrait, are drawn outside the game by
+[the pet picture renderer](pet-picture-renderer.md).
 
 ## Petz Photo (the Case camera)
 

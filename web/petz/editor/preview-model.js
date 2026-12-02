@@ -6,6 +6,7 @@ import { createNativeLiveRawResources } from "../native-live-raw-resources.js";
 import { materializeNativeIndividualFrames } from "../native-individual-resources.js";
 import { remapIndividualTexture } from "../individual-model.js";
 import { NATIVE_TEXTURE_REMAP, NATIVE_TEXTURE_BAND_REMAP } from "../native-texture-images.js";
+import { createNativeBitmapPaletteTables } from "../native-texture-codec.js";
 import { NATIVE_BASE_BODY_AREAS } from "../native-lnz-ball-groups.js";
 import { NATIVE_HEAD_FLAGS } from "../native-base-ball-sizes.js";
 import { nativeDefinitionColor, nativeCircleColor } from "../color-state.js";
@@ -22,9 +23,12 @@ import { PetEditorRefusal } from "./pet-editor-refusal.js";
 // readers: lnz_sections is custom-breed-file.js lnzSections, the BHD/BDT readers raw-frame-directory.js and
 // raw-frame-data.js, raw frames come through the native raw-frame cache (native-individual-resources.js), the body
 // areas, colour aliases and texture shade tables are the native ones. tests/petz/pet-editor-preview-original.test.mjs
-// holds the two assemblies equal. Only what the editor's renderer reads is made: the script-motion fields (default glue
-// ball; frame headings are left empty) and the native passes the editor does not turn on (head rotation, frame
-// composition, shading, actor tilt, depth order) are not, nor are the checks of their rows.
+// holds the two assemblies equal. One rule here is the game's and not the server's: a coat texture's pixels are read
+// through the texture's own colour table, as the game's bitmap decode reads them (previewTextureSources). The two agree
+// on a texture whose pixels are not 0 or 255 and have the palette's own colours, as the coats that test compares do.
+// Only what the editor's renderer reads is made: the script-motion fields (default glue ball; frame headings are left
+// empty) and the native passes the editor does not turn on (head rotation, frame composition, shading, actor tilt,
+// depth order) are not, nor are the checks of their rows.
 // The errors are the server's sentences, each a refusal of the catalog (pet-editor-refusal.js:
 // petEditor.refusal.model.<code>) whose English message is that sentence; the editor's error line says it in the page's
 // words. A section's name, a texture's, a file's and the numbers are values; a word the sentence is made of (a life
@@ -438,7 +442,10 @@ function breedGeometry(sections, sizes, frames, colors) {
   const beforeValues = before.length === 1 ? numbers(before[0]) : [];
   if (beforeValues.length !== 1 || !int32(beforeValues[0])) fail("model.drawLinezBefore");
   const defaultDrawAfter = beforeValues[0] === 0;
-  const lines = rows(sections, "linez").map(line => {
+  // The game keeps at most 512 lines (the LnZ's line records, 40 bytes each from +37d4 to +87d4).
+  const linez = rows(sections, "linez");
+  if (linez.length > 512) fail("model.linezCount");
+  const lines = linez.map(line => {
     const row = rowValues("Linez", line, 8);
     const start = index(row[0], balls.length, "lineStart"), end = index(row[1], balls.length, "lineEnd");
     if (Math.min(row[6], row[7]) < 0) fail("model.lineThickness");
@@ -640,9 +647,31 @@ export function textureRemaps(mode) {
   return remaps;
 }
 
+// A texture's pixels as the game reads them, through the texture's own colour table (native-texture-codec.js decode,
+// 4376e0, which the texture load 4919a0 reaches through 4361b0): a pixel keeps its index where the table's colour is
+// the palette's. Pixel 0, pixel 255 and every pixel of another colour take the palette's nearest colour (the lookup
+// 464c00 builds, createNativeBitmapPaletteTables). palette: the breed's colours, which this preview draws in.
+// Petz 5's COTTONWHITE, the white bunny's coat, has a table of its own. Its specks are pixel 64, pale grey in that
+// table, which the game reads as palette 11. Read raw, 64 is in the game palette's orange band. Its white, pixel 0, is
+// read as 245.
+function gameTextureIndices(indices, colors, palette) {
+  // A colour "#rrggbb" as the blue, green and red bytes of a Windows colour table entry.
+  const bgr = color => [5, 3, 1].map(at => parseInt(color.slice(at, at + 2), 16));
+  const tables = new Uint8Array(1024);
+  palette.forEach((color, index) => tables.set(bgr(color), index * 4));
+  const { lookup } = createNativeBitmapPaletteTables(tables);
+  const read = colors.map((color, index) => {
+    if (index !== 0 && index !== 255 && color === palette[index]) return index;
+    const [blue, green, red] = bgr(color);
+    return lookup[((blue & 0xf0) << 4) | (green & 0xf0) | (red >>> 4)];
+  });
+  return indices.map(index => read[index]);
+}
+
 // The indexed sources of the requested textures: one per texture index, found by name in the breed module, the
-// species library and Petz 5 Rez.dll (bitmaps: name -> [bytes or null per module]).
-export function previewTextureSources(requests, definitions, bitmaps) {
+// species library and Petz 5 Rez.dll (bitmaps: name -> [bytes or null per module]), their pixels read as the game
+// reads them (gameTextureIndices) against palette, the breed's colours.
+export function previewTextureSources(requests, definitions, bitmaps, palette) {
   const sources = new Map(), remaps = new Map();
   for (const [index] of requests) {
     if (sources.has(index)) continue;
@@ -652,20 +681,27 @@ export function previewTextureSources(requests, definitions, bitmaps) {
     if (found.some(bytes => bytes.length !== found[0].length || bytes.some((value, at) => value !== found[0][at]))) {
       fail("model.textureAmbiguous", { name });
     }
-    const { width, height, indices } = indexedBitmap(found[0]);
+    const { width, height, indices, colors } = indexedBitmap(found[0]);
     if (width > 256 || height > 256) fail("model.textureSize");
     if (!remaps.has(mode)) remaps.set(mode, textureRemaps(mode));
-    sources.set(index, { width, height, indices, remaps: remaps.get(mode) });
+    sources.set(index, { width, height, indices: gameTextureIndices(indices, colors, palette),
+      remaps: remaps.get(mode) });
   }
   return sources;
 }
 
 // The preview of a pet's definitions, made from the game's resources. source(request) asks the game
 // (application.petEditor.preview): source() lists the breeds, source({breed, module, resources}) reads them.
-// load({breed, adult, juvenile, animation, signal}) answers {base, pixels, textureSources} as individual-model.js
-// loadIndividualModel does; breed is a row of the list, adult and juvenile the two definitions as text.
-export function createPreviewModels(source) {
+// load({breed, adult, juvenile, animation, signal}) answers {base, pixels, textureSources, missingTextures} as
+// individual-model.js loadIndividualModel does; breed is a row of the list, adult and juvenile the two definitions as
+// text. missingTextures: "refuse" (the editor's: a texture none of the breed's modules holds is the model.textureMissing
+// refusal) or "undrawn" (port tool, tools/petz/pet_picture: as the game draws a ball whose texture did not load, without
+// it, in its colour, native-lnz-textures.js reportNativeLnzTextureLoadFailure); the load names those it left out.
+export function createPreviewModels(source, { missingTextures = "refuse" } = {}) {
   if (typeof source !== "function") throw new TypeError("The editor's preview requires the game's resources.");
+  if (missingTextures !== "refuse" && missingTextures !== "undrawn") {
+    throw new TypeError("The editor's preview requires a missing-texture mode.");
+  }
   const palettes = new Map();
   async function read(breed, request, signal) {
     const answer = await source({ breed: breed.id, ...request });
@@ -698,18 +734,30 @@ export function createPreviewModels(source) {
     if (!Number.isInteger(animation) || animation < 0 || animation >= directory.groups.length) {
       fail("model.animation", { last: directory.groups.length - 1 });
     }
-    const group = library("BDT", `${kind}${animation}`), master = lnzSections(library("LNZ", `${kind}MASTER`));
-    const compact = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette });
-    const requests = previewTextureRequests(compact, textures.length);
+    // The master gives a definition without [Eyes] or [256 Eyelid Color] its rows; a saved pet's definition has both,
+    // since the game's LnZ writer always writes them (native-lnz-materialized-writing.js with
+    // native-lnz-materialized-sections.js). A breed whose definitions name no master (the Bunny's BN.lnz has no
+    // [Default Linez File]) does not have it in its packet, so the game holds none for it: the master is then empty,
+    // and a definition without [Eyes] is refused by the eyes' own check (model.eyeRows).
+    const masterBytes = found.get(`LNZ:${kind}MASTER`)?.[1];
+    const group = library("BDT", `${kind}${animation}`), master = masterBytes ? lnzSections(masterBytes) : new Map();
+    const assembled = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette });
     const bitmaps = new Map(names.map(name => [name, found.get(`BMP:${name}`) ?? []]));
-    const textureSources = previewTextureSources(requests, textures, bitmaps);
+    const lacking = new Set(missingTextures === "undrawn"
+      ? textures.flatMap(({ name }, index) => bitmaps.get(name).some(bytes => bytes instanceof Uint8Array) ? [] : [index]) : []);
+    const bare = item => lacking.has(item.texture) ? { ...item, texture: -1 } : item;
+    const compact = lacking.size ? { ...assembled, balls: assembled.balls.map(bare), paintballs: assembled.paintballs.map(bare),
+      attachments: { ...assembled.attachments, balls: assembled.attachments.balls.map(bare),
+        paintballs: assembled.attachments.paintballs.map(bare) } } : assembled;
+    const requests = previewTextureRequests(compact, textures.length);
+    const textureSources = previewTextureSources(requests, textures, bitmaps, palette);
     const groups = new Map([[animation, group]]);
     const resources = createNativeLiveRawResources({ actor: compact, rootKey: `${species}-individual-original`, species,
       directoryBytes, groups });
     const { model: base } = materializeNativeIndividualFrames(compact, resources, groups, { signal });
     const pixels = new Map(requests.map(([index, color]) =>
       [`${index}:${color}`, remapIndividualTexture(textureSources.get(index), color, palette)]));
-    return { base, pixels, textureSources };
+    return { base, pixels, textureSources, missingTextures: [...new Set([...lacking].map(index => textures[index].name))] };
   }
   return Object.freeze({ load });
 }

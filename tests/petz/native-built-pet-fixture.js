@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {WINDOWS_SYSTEM_COLORS} from '../../web/shared/browser-palette-platform.js';
 import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';import {existsSync,readFileSync} from 'node:fs';
 import {createAdoptionAudioFixture,createAdoptionTestAudioContext} from './native-adoption-audio-fixture.js';
 import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js';
@@ -29,8 +30,11 @@ export const nativeSavedPetWorldPython=process.env.PETZ_TEST_PYTHON??`${root}/.v
 export const nativeBuiltPetAvailable=()=>existsSync(nativeSavedPetWorldPython)&&existsSync(`${root}/resources/petz/index.json`);
 // The resource packet a saved-pet world starts from. primary and companion are breed file stems.
 export function nativeSavedPetWorldSource({companion=null,primary=null,mice=false}={}){
- const args=[companion?`companion=${JSON.stringify(companion)}`:'',primary?`primary=${JSON.stringify(primary)}`:'',mice?'mouse=True':''].filter(Boolean).join(',');
- const result=spawnSync(nativeSavedPetWorldPython,['-c',"import json;from tests.petz.native_saved_pet_world_inputs import payload;print(json.dumps(payload("+args+")))"],{cwd:root,encoding:'utf8',maxBuffer:512*1024*1024});assert.equal(result.status,0,result.stderr);
+ // The browser's contained-window and menu bitmap metrics at 96 DPI, independent of the runner's desktop.
+ const display={colors:WINDOWS_SYSTEM_COLORS,metrics:{4:24,15:22,32:2,33:2,71:13,72:13}};
+ const input=JSON.stringify({primary,companion,mouse:mice,display});
+ const script='import json,sys;from tests.petz.native_saved_pet_world_inputs import payload;print(json.dumps(payload(**json.load(sys.stdin))))';
+ const result=spawnSync(nativeSavedPetWorldPython,['-c',script],{cwd:root,input,encoding:'utf8',maxBuffer:512*1024*1024});assert.equal(result.status,0,result.stderr);
  return JSON.parse(result.stdout);
 }
 

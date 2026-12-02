@@ -14,6 +14,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 | [Options windows](options-windows.md) | General Options, Screen Saver Options, Behavior Options, Keybind Options, the keyboard and Options > Cleanup. |
 | [The pet editor (Tools > Editor)](pet-editor.md) | The editor that opens one of the player's pets or a template pet over the whole window while the game is saved and paused: the chooser, the swap and the way back, where the pet's bytes come from, and the editor's tools and limits. |
 | [Petz Photo, postcards and pictures](petz-photo.md) | The Case camera and the Petz Photo dialog, postcards, and how pet pictures are rendered and stored. |
+| [The pet picture renderer](pet-picture-renderer.md) | The still and animations the rehoming bot posts of a waiting pet, drawn by the editor's preview outside the game: the pose, the choice of animations, the limits, the folder the bot reads, the service and what the pictures leave out. |
 | [Rehoming and sharing between players](rehoming-and-sharing.md) | Rehoming a pet to another player, the suitcase of toys that travels with it, and sending a Vase of flowers to another room. |
 | [The Tools menu and the Breed window](tools-menu.md) | The port's Tools menu and its Breed window, which makes kids of two pets at once through the game's own breeding routines. |
 | [Touch input and phone layout](touch-and-phone.md) | How touch input is turned into the game's mouse input, and the layout used on a phone. |
@@ -66,3 +67,5 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Report a Bug... showed no introduction](bugs/port/report-a-bug-showed-no-introduction.md) | The statement that adds it sat inside a comment. |
 | [Portraits were drawn without the native full depth sort](bugs/port/portraits-drawn-without-the-full-depth-sort.md) | The renderer read +78e8 as zero during portrait capture. |
 | [Growing up part of a litter stopped the game at the Growing Up message](bugs/port/growing-up-part-of-a-litter-stopped-the-game.md) | Grow up grew one dependent at a time, and a litter restored with its first kitten still young left the dialog's first portrait at index -1. |
+| [The editor could not show a bunny](bugs/port/the-editor-could-not-show-a-bunny.md) | The preview required a master definition, which the Bunny's packet does not hold. |
+| [The editor drew a white bunny's specks brown](bugs/port/the-editor-drew-a-white-bunnys-specks-brown.md) | The preview took a coat's pixel indices as they are, not through the texture's own colour table. |
