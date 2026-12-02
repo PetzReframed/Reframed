@@ -268,7 +268,7 @@ jobs:
         run: |
           # The male cat and the male dog, built by role through the port's adoption and laid out as the rehoming store
           # keeps its pets (server/petz/rehoming.py): available/<ID>.<hash>.<hash>.pet, readable by the renderer's user.
-          PETZ_TEST_PYTHON="$READY_WORK/venv/bin/python" node tests/petz/build-test-pets.mjs "$READY_WORK/pets" maleCat maleDog > "$READY_WORK/pets.json"
+          PETZ_ASSETS_DIR="$READY_WORK/built-assets" PETZ_TEST_PYTHON="$READY_WORK/venv/bin/python" node tests/petz/build-test-pets.mjs "$READY_WORK/pets" maleCat maleDog > "$READY_WORK/pets.json"
           store="$READY_WORK/rehoming"
           mkdir -p "$store/available" "$store/claimed"
           node --input-type=module - "$READY_WORK/pets.json" "$store/available" <<'JS'
