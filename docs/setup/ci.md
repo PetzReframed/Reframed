@@ -298,7 +298,7 @@ Production announces Petz 5 releases on Discord. Oddballz publication is deferre
 
 `tools/shared/publish_changelog_discord.py` reads the dated notes from the image's source
 commit. With no delivery receipts, it posts the full existing history, oldest date
-first. Each card is titled `Petz 5 Reframed YYYY-MM-DD`, with its summary and typed
+first. Each card is titled `Petz Reframed YYYY-MM-DD`, with its summary and typed
 marks (🆕 add, 🐛 fix, ⚒️ tweak, ❌ remove). Mentions are disabled. Later builds post
 only unrecorded `(date, type, message)` entries, including additions to an existing
 date. A changed message is a distinct entry.

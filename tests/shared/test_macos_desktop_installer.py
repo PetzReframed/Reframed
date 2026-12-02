@@ -38,7 +38,7 @@ class MacOSDesktopInstallerTests(TestCase):
     def test_launch_installed_universal_game_after_detaching_its_image(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
-            package = root / 'universal-apple-darwin/release/bundle/dmg/Petz 5 Reframed.dmg'
+            package = root / 'universal-apple-darwin/release/bundle/dmg/Petz Reframed.dmg'
             package.parent.mkdir(parents=True)
             package.touch()
             commands = []
@@ -47,7 +47,7 @@ class MacOSDesktopInstallerTests(TestCase):
                 commands.append(args)
                 if args[:2] == ('hdiutil', 'attach'):
                     volume = args[args.index('-mountpoint') + 1]
-                    binary = volume / 'Petz 5 Reframed.app/Contents/MacOS/petz-reframed'
+                    binary = volume / 'Petz Reframed.app/Contents/MacOS/petz-reframed'
                     binary.parent.mkdir(parents=True)
                     binary.touch()
 
@@ -61,7 +61,7 @@ class MacOSDesktopInstallerTests(TestCase):
                 verify('petz', 'macos-universal', root, root / 'out')
 
             mount = commands[0][commands[0].index('-mountpoint') + 1]
-            application = mount.parent.resolve() / 'Petz 5 Reframed.app'
+            application = mount.parent.resolve() / 'Petz Reframed.app'
             binary = application / 'Contents/MacOS/petz-reframed'
             self.assertEqual(commands[1:], [
                 ('ditto', mount / application.name, application),

@@ -144,7 +144,7 @@ player's playscene or a mod's scene is written `[custom scene]`.
 The same report text is displayed, copied,
 downloaded and sent, capped at 30,000 UTF-8 bytes. Free-form errors should still be
 reviewed before sharing collected logs publicly. A crash report's first line is
-`Petz 5 Reframed error report`. The server also accepts the first line used before
+`Petz Reframed error report`. The server also accepts the first line used before
 the display name changed, `Petz5Reframed error report`, so a page still running the
 earlier code is not refused after a deploy.
 
@@ -855,7 +855,7 @@ keeps the original picture, with the warning below. The engine artifact of the b
 `.jxl` files of this folder and no other image of it.
 
 The Welcome page ships with an image line,
-`![Petz 5 Reframed](images/petz5-reframed-logo.jxl)`: the project's logo,
+`![Petz Reframed](images/petz5-reframed-logo.jxl)`: the project's logo,
 720 × 405 pixels with a transparent surround, in place of the original Petz 5
 logo. Remove the line to show the original picture again (bitmap 2060 of the
 Intro module, which is unchanged). The logo's full-size masters are in
@@ -1077,9 +1077,9 @@ agree:
 
 | Kind | First line | Code | Stored as |
 | --- | --- | --- | --- |
-| Crash | `Petz 5 Reframed error report` (or the former `Petz5Reframed error report`) | `RF-` and 8 hex digits, from the error message and failure site | `<UTC time>-RF-XXXXXXXX-<24 hex digits>.log` |
-| Bug | `Petz 5 Reframed bug report` | `BUG-` and 8 hex digits, from the time the dialog opened, the game's update count and the browser | `<UTC time>-BUG-XXXXXXXX-<24 hex digits>.log` |
-| Recovered error | `Petz 5 Reframed recovered error report` | `ERR-` and 8 hex digits, from the error message and failure site, as a crash's | `<UTC time>-ERR-XXXXXXXX-<24 hex digits>.log` |
+| Crash | `Petz Reframed error report` (or the former `Petz5Reframed error report`) | `RF-` and 8 hex digits, from the error message and failure site | `<UTC time>-RF-XXXXXXXX-<24 hex digits>.log` |
+| Bug | `Petz Reframed bug report` | `BUG-` and 8 hex digits, from the time the dialog opened, the game's update count and the browser | `<UTC time>-BUG-XXXXXXXX-<24 hex digits>.log` |
+| Recovered error | `Petz Reframed recovered error report` | `ERR-` and 8 hex digits, from the error message and failure site, as a crash's | `<UTC time>-ERR-XXXXXXXX-<24 hex digits>.log` |
 
 Oddballz's reports (port addition) are the same three kinds with the same codes and names. Their first line names
 the game (`Oddballz Reframed error report`, `Oddballz Reframed bug report`, `Oddballz Reframed recovered error
@@ -1123,7 +1123,7 @@ own Help, About and Licence text:
 | File | Purpose |
 | --- | --- |
 | `web/content/help-menu.json` | Menu rows, order, labels, actions and pages. |
-| `web/content/help/contents.json` | The port's own pages of the Help window, by name, in the order of their "Petz 5 Reframed" book: `{"version": 1, "pages": ["welcome", ...]}`. A name is lowercase letters and digits in words joined by single hyphens. |
+| `web/content/help/contents.json` | The port's own pages of the Help window, by name, in the order of their "Petz Reframed" book: `{"version": 1, "pages": ["welcome", ...]}`. A name is lowercase letters and digits in words joined by single hyphens. |
 | `web/content/help/<name>.md` | One page of the Help window each, one topic as the original help has: its first `# ` heading is its title. The Help buttons of the port's windows open their page by name, so a page a window names keeps its name ([the port's help pages](../petz/interface/help-and-profile.md#the-ports-help-pages)). |
 | `web/content/about.md` | The port's box in the About Petz 5 dialog. |
 | `web/content/licence.md` | Licence dialog with component credits and licence links. |
@@ -1213,13 +1213,13 @@ window's caption:
 
 ```markdown
 ---
-title: About Petz 5 Reframed
+title: About Petz Reframed
 ---
 ```
 
 A blank or missing `title:` (or no front matter) gives "About Petz 5
 Reframed". Front matter is never shown as text. The About page's own text
-appears in a scrolling box under the group title "Petz 5 Reframed"; a heading
+appears in a scrolling box under the group title "Petz Reframed"; a heading
 there is a bold line. A link to an absolute HTTP/HTTPS
 address opens a new browser tab; a link to another Markdown page shows its
 text only. Raw HTML is shown as text; scripts, embedded images and other URLs

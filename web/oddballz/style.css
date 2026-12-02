@@ -1,4 +1,4 @@
-/* The Oddballz page (oddballz/index.html) is the game page Petz 5 Reframed has, filling the browser window:
+/* The Oddballz page (oddballz/index.html) is the game page Petz Reframed has, filling the browser window:
    shared/browser-game-page.js (fill) makes the page, the game view and the game area as large as the window, the start
    button and the loading line, and gives them and the menu bar's buttons their look. The page's colours and text are
    that game's page's (petz/style.css). The game window (app.js puts it in the game area) is the area from row 26 down

@@ -202,7 +202,7 @@ test('a Help picture sent as a JPEG XL package is rebuilt into its exact BMP whe
  assert.match(find(g,'p').textContent,/the help picture bm0 cannot be shown/);assert.equal(said.length,1);assert.match(said[0],/Help picture bm0/);assert.equal(find(g,'img'),undefined);
 });
 
-// Port addition: the port's own help pages (web/content/help, portPages) are the Petz 5 Reframed book, each a topic
+// Port addition: the port's own help pages (web/content/help, portPages) are the Petz Reframed book, each a topic
 // with its title in the title band; << and >> browse them in the book's order. A port window's Help button
 // (browser-options-panels.js) opens its page above that window.
 test('a port window\'s Help opens its own page above that window; the pages are a book, Index entries and a browse sequence',async()=>{
@@ -221,7 +221,7 @@ test('a port window\'s Help opens its own page above that window; the pages are 
  assert.deepEqual([region('nonScroll').style.display,words(region('nonScroll')),words(region('body'))],['','editor title','About editor'],'the title band, then the text');
  // The topic window is resized by the port windows' size grip (browser-window-resize.js), not by CSS resize.
  const grip=seek(root(),n=>n.dataset.windowGrip==='true');assert.ok(grip);assert.equal(grip.parentElement,region('body').parentElement.parentElement);assert.equal(grip.parentElement.style.resize,undefined);
- assert.deepEqual(data.contents.map(r=>[r.level,r.text,r.topic]),[[1,'Petz 5 Reframed',null],[2,'Breed page',1],[2,'Editor page',2],[2,'Zebra page',3],[1,'Petz 5 Original',null],[2,'Original topic',0]]);
+ assert.deepEqual(data.contents.map(r=>[r.level,r.text,r.topic]),[[1,'Petz Reframed',null],[2,'Breed page',1],[2,'Editor page',2],[2,'Zebra page',3],[1,'Petz 5 Original',null],[2,'Original topic',0]]);
  assert.deepEqual(data.keywords.map(k=>[k.text,k.topics]),[['Authored keyword',[0]],['Breed page',[1]],['Editor page',[2]],['Zebra page',[3]]]);
  assert.deepEqual(data.topics.slice(1).map(t=>[t.name,t.prev,t.next]),[['breed',null,2],['editor',1,3],['zebra',2,null]],'the book is their browse sequence');
  // << and >> browse the book, and Back returns.

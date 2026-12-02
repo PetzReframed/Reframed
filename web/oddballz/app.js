@@ -1,4 +1,4 @@
-// The Oddballz page (port addition): the game page Petz 5 Reframed has (shared/browser-game-page.js: the game area,
+// The Oddballz page (port addition): the game page Petz Reframed has (shared/browser-game-page.js: the game area,
 // the start button with the game's icon, the loading line), in its fill mode: the game area is the whole browser
 // window (Oddballz always uses the full size its browser window has), the menu bar its top edge
 // and the playpen everything below, so the playpen follows the window's size as the original's window does. A failure
@@ -933,7 +933,7 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
   return dialog;
 }
 
-// The page's menu bar is Petz 5 Reframed's own (shared/browser-application-menu-platform.js: the bar, its headings, the
+// The page's menu bar is Petz Reframed's own (shared/browser-application-menu-platform.js: the bar, its headings, the
 // drop-down menus, their dismissal and Escape, and at its right end the FPS / TPS readout, the download icon and the full
 // screen icon), attached as that game's main window attaches it. Its content is Oddballz's: the rows of the original's
 // MENU 1000 that the port has, with their captions, order and separators ([0] is a separator), the port's File additions before Exit and Sound Options

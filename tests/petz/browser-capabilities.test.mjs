@@ -42,7 +42,7 @@ test('a diagnostics refresh keeps one active memory test and reports its final r
  assert.deepEqual(JSON.parse(storage.get('petz-port.memory-test')),{mb:128,state:'refused'});
 });
 function bootstrap(entryPath='/petz/app.js'){
- const status={role:'status',textContent:'Loading Petz 5 Reframed…',getAttribute(k){return this[k];},setAttribute(k,v){this[k]=v;},appendChild(){}},entry={tagName:'SCRIPT',src:'https://game.test'+entryPath};
+ const status={role:'status',textContent:'Loading Petz Reframed…',getAttribute(k){return this[k];},setAttribute(k,v){this[k]=v;},appendChild(){}},entry={tagName:'SCRIPT',src:'https://game.test'+entryPath};
  let mounted=false;const listeners={},view=fullView();view.document={...view.document,getElementById:id=>id==='game-entry'?entry:id==='bootstrap-status'&&!mounted?status:null,createElement:()=>({set href(value){this.url=new URL(value,'https://game.test');},get href(){return this.url.href;},get protocol(){return this.url.protocol;},get host(){return this.url.host;},get pathname(){return this.url.pathname;}})};
  view.addEventListener=(name,fn)=>{listeners[name]=fn;};view.fetch=()=>Promise.resolve({ok:false});runInNewContext(bootstrapSource,{self:view});
  return{status,entry,view,error:event=>listeners.error(event),mounted:()=>{mounted=true;}};
@@ -54,7 +54,7 @@ test('a slow successful bootstrap never becomes a compatibility alert for unrela
   f.error({target:{tagName:'SCRIPT',src:'https://analytics.test/beacon.js'}});
   f.error({target:{tagName:'SCRIPT',src:'https://game.test/cdn-cgi/scripts/beacon.js'}});
   for(const filename of ['moz-extension://addon/page.js','chrome-extension://addon/page.js','https://analytics.test/module.js','https://game.test/cdn-cgi/scripts/module.js',''])f.error({target:f.view,message:'SyntaxError: Unexpected token in module',filename});
-  assert.equal(f.status.role,'status');assert.equal(f.status.textContent,'Loading Petz 5 Reframed…');
+  assert.equal(f.status.role,'status');assert.equal(f.status.textContent,'Loading Petz Reframed…');
  }
 });
 

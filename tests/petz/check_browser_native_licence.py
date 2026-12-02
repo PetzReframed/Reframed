@@ -101,7 +101,7 @@ def child(a):
     choose(20024);about=page.locator('[data-native-dialog-id="129"]');about.wait_for(state='visible',timeout=60000)
     expected=about_rows(exe_strings());page.wait_for_function('n=>document.querySelectorAll(\'[data-native-dialog-id="129"] [role=option]\').length===n',arg=len(expected))
     result['about']={'title':about.get_attribute('aria-label'),'credits':about.locator('[role=option]').all_inner_texts(),'page':about.locator('[data-port-about]').inner_text()}
-    assert result['about']['title']=='About Petz 5 Reframed' and result['about']['credits']==expected,result['about']
+    assert result['about']['title']=='About Petz Reframed' and result['about']['credits']==expected,result['about']
     assert 'browser port' in result['about']['page'] and 'Licence reload marker' not in result['about']['page']
     about.locator('[data-native-control-id="1"]').click();about.wait_for(state='detached',timeout=60000)
     request_close(page);dialog=page.get_by_role('alertdialog');dialog.wait_for(state='visible',timeout=30000)

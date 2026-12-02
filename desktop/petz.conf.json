@@ -1,8 +1,15 @@
 {
   "identifier": "org.reframed.petz",
-  "productName": "Petz 5 Reframed",
+  "productName": "Petz Reframed",
   "mainBinaryName": "petz-reframed",
   "bundle": {
+    "linux": {
+      "deb": {
+        "provides": ["petz-5-reframed"],
+        "conflicts": ["petz-5-reframed"],
+        "replaces": ["petz-5-reframed"]
+      }
+    },
     "resources": {
       "payload/": "payload/",
       "assets/petz-screensaver/": "payload/petz/screensaver/"

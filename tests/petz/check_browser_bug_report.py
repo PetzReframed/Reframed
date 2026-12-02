@@ -174,7 +174,7 @@ def reports_on(browser, store, runtime, out, e):
         wait_tick(page, opened); e['ticks'] = {'opened': opened, 'afterTyping': page.evaluate(TICK)}
         # The report shown, copied and downloaded.
         text, code = copy_and_download(page, dialog, out, 'download-on.log')
-        assert text.startswith(f'Petz 5 Reframed bug report\nCode: {code}\nTime: '), text[:200]
+        assert text.startswith(f'Petz Reframed bug report\nCode: {code}\nTime: '), text[:200]
         for part in ['\nKind: bug report written by the player; the game did not stop\n', '\nRoom: Adoption Center\n',
                      '\n\nWhat happened:\n  Quietly the dog ran through the wall\n  and the game kept going\n',
                      '\n\nWhat the player expected:\n  The dog stops at the wall\n', '\n\nSteps to make it happen again:\n  1. Adopt a dog\n  2. Q W E A S D\n',

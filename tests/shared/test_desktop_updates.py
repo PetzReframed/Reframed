@@ -55,6 +55,10 @@ class DesktopUpdates(unittest.TestCase):
         _, signature = self.collect(True)
         extras = updates.write_feeds(self.inputs, self.assets, 'v1.2.3')
         self.assertEqual(extras, {p.name for p in self.assets.iterdir()})
+        petz = json.loads((self.assets / 'petz-update.json').read_text())
+        for target, suffix in [('windows-x86_64', 'windows-x64.exe'), ('linux-x86_64', 'linux-x64.deb'),
+                               ('darwin-aarch64', 'macos-universal.app.tar.gz')]:
+            self.assertTrue(petz['platforms'][target]['url'].endswith('/Petz-5-Reframed-' + suffix))
         for game in updates.LABELS:
             feed = json.loads((self.assets / f'{game}-update.json').read_text())
             self.assertEqual((feed['version'], feed['game'], feed['tag']), (self.version, game, 'v1.2.3'))

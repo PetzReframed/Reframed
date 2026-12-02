@@ -33,7 +33,7 @@ import {createNativeSpriteShel,nativeSpriteShelRolls} from './native-sprite-shel
 
 // Complete Host::Load4c15d0..4c18ce. A saved row is AlpoInfo0x2b4;
 // the automatic vector owns bytes only, never the restored child actors.
-import {restoredHostRows} from './native-restored-host-rows.js';
+import {restoredHostRows,isFrozenRoomRow} from './native-restored-host-rows.js';
 export function createNativeHostSavedObjects(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Host saved objects requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -73,7 +73,7 @@ export function createNativeHostSavedObjects(world){
      if(read(format('AlpoInfo'),vector.field0,Math.imul(cell.field0,0x2b4))){
       let treePayload,treePayloadRead=false;
       for(let i=0,offset=0;i<vector.field4;i++,offset+=0x2b4){const row=heap.bytes(vector.field0,offset,0x2b4),d=new DataView(row.buffer,row.byteOffset,row.length);
-       if(partition?.local(row))continue;
+       if(partition&&isFrozenRoomRow(world,hostName(),partition,row))continue;
        if(text(row.subarray(0x104))!=='Hole'){const savedRow=row.slice();
         const downloaded=use('loadNativeHostToyDownload',(type,path,selector)=>createNativeDownloadLoading(world,heap).load(type,path,selector),2,row,d.getInt32(0x208,true)),table=downloaded?.execution?.field0??downloaded?.field0;
         const actor=world.castNativeHostToyDownload===undefined&&(nil(downloaded)||known(table))?downloaded:call('castNativeHostToyDownload',downloaded,'XDownload','ToySprite');if(nil(actor))continue;

@@ -1,7 +1,7 @@
 import {createBrowserHelpViewer} from '../shared/browser-help-viewer.js';
 import {browserHelpPortTopic,loadBrowserHelpPages} from '../shared/browser-help-pages.js';
 import {helpParagraphs} from '../shared/browser-help-find.js';
-// Oddballz's Help: Petz 5 Reframed's Help viewer (shared/browser-help-viewer.js) on Oddballz's own original help,
+// Oddballz's Help: Petz Reframed's Help viewer (shared/browser-help-viewer.js) on Oddballz's own original help,
 // ODDZHELP.HLP as the asset tool converted it (bundle.js loadOddballzHelp), with Oddballz's book of the port's pages
 // (web/oddballz/content/help, listed by its contents.json).
 // - The original program calls WinHelp with HELP_CONTENTS for Help... (command 108), the Shelf's Help (11b0:2c30), the

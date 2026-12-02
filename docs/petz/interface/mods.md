@@ -55,13 +55,13 @@ also follows the distinction used by mod catalogs such as Modrinth.
 
 ## Catalog repository
 
-Repository: `PetzReframed/Petz5Reframed-Mods`. It is separate from the
+Repository: `PetzReframed/Reframed-Mods`. It is separate from the
 engine and documentation repositories. Organize by publisher and stable project
 ID, rather than making duplicate copies of a multi-category pack in several
 category folders.
 
 ```text
-Petz5Reframed-Mods/
+Reframed-Mods/
   README.md
   CONTRIBUTING.md
   catalog/v1/

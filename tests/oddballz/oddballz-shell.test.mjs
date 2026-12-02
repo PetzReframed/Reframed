@@ -278,7 +278,7 @@ test('a page that cannot read its status or keep its record claims nothing, and 
 });
 
 // The File, Options and Help menus, their keys and their commands are tested on the bar itself in oddballz-menubar.test.mjs:
-// the page's own <details> menus that three tests here pinned are gone (the bar is Petz 5 Reframed's shared one).
+// the page's own <details> menus that three tests here pinned are gone (the bar is Petz Reframed's shared one).
 test('the retail Restore Original Colors commands keep the authored order and are shown without painting',()=>{
  const {html,elements}=page(),group=html.match(/<div id="odd-restore-colors" hidden>([\s\S]*?)<\/div>/)[1];
  const ids=[...group.matchAll(/<button id="([^"]+)"/g)].map(match=>match[1]);

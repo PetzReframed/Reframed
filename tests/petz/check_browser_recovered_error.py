@@ -92,7 +92,7 @@ def check(browser,out,runtime):
    assert e['window']['focusInside'] is False,'the window takes no keyboard focus when it opens'
    calm.get_by_text('Error details',exact=True).click()
    report=calm.get_by_role('textbox',name='Error report').input_value()
-   assert report.startswith('Petz 5 Reframed recovered error report\nCode: ERR-'),report[:200]
+   assert report.startswith('Petz Reframed recovered error report\nCode: ERR-'),report[:200]
    assert 'Kind: error the game recovered from; the game did not stop' in report and 'Caught: Local Files window' in report and MESSAGE in report,report[:600]
    code=report.split('\n')[1].split(': ',1)[1];e['code']=code
    goes_on('window open')
@@ -124,7 +124,7 @@ def check(browser,out,runtime):
    calm.wait_for(state='visible',timeout=30000)
    calm.get_by_text('Error details',exact=True).click()
    report=calm.get_by_role('textbox',name='Error report').input_value()
-   assert report.startswith('Petz 5 Reframed recovered error report\nCode: ERR-'),report[:200]
+   assert report.startswith('Petz Reframed recovered error report\nCode: ERR-'),report[:200]
    assert 'Caught: Options > Game Speed' in report and SPEED_MESSAGE in report,report[:600]
    e['gameSpeed']={'code':report.split('\n')[1].split(': ',1)[1]}
    goes_on('pause refused')

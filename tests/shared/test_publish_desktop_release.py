@@ -10,6 +10,7 @@ from tools.shared import publish_desktop_release as publisher
 
 SHA = 'b' * 40
 TAG = 'desktop-' + SHA
+PUBLISHED_INSTALLERS = (*publisher.ASSETS, *publisher.ALIASES)
 
 
 class DesktopReleaseTests(unittest.TestCase):
@@ -55,7 +56,7 @@ class DesktopReleaseTests(unittest.TestCase):
             result = [list(self.assets.values())]
         elif endpoint == 'releases/1':
             self.assertIn('draft=false', args)
-            self.assertTrue(set(publisher.ASSETS) <= self.assets.keys())
+            self.assertTrue(set(PUBLISHED_INSTALLERS) <= self.assets.keys())
             self.release['draft'] = False
             self.ref = {'type': 'commit', 'sha': SHA}
             result = self.release
@@ -74,14 +75,27 @@ class DesktopReleaseTests(unittest.TestCase):
         publisher.publish(self.directory, TAG, SHA)
         self.assertFalse(self.release['draft'])
         publisher.publish(self.directory, TAG, SHA)
-        self.assertEqual(self.uploads, list(publisher.ASSETS))
+        self.assertEqual(self.uploads, list(PUBLISHED_INSTALLERS))
         self.assertIn('manual.pdf', self.assets)
+
+    def test_legacy_manual_downloads_are_identical_on_unsigned_releases(self):
+        publisher.publish(self.directory, TAG, SHA)
+        for suffix in ('windows-x64.exe', 'macos-universal.dmg', 'linux-x64.deb'):
+            self.assertEqual(self.assets['Petz-5-Reframed-' + suffix]['digest'],
+                             self.assets['Petz-Reframed-' + suffix]['digest'])
+
+    def test_mismatched_local_alias_blocks_publication(self):
+        alias = next(iter(publisher.ALIASES))
+        (self.directory / alias).write_bytes(b'different')
+        with self.assertRaisesRegex(ValueError, 'Installer alias differs'):
+            publisher.publish(self.directory, TAG, SHA)
+        self.assertFalse(self.uploads)
 
     def test_signed_feeds_and_both_universal_archives_finish_on_the_same_draft(self):
         from tools.shared.desktop_updates import LABELS, TARGETS, asset_name
         with TemporaryDirectory() as temp:
             inputs = Path(temp)
-            expected = set(publisher.ASSETS)
+            expected = set(PUBLISHED_INSTALLERS)
             for game in LABELS:
                 for platform in TARGETS:
                     (inputs / f'{game}-{platform}.json').write_text(json.dumps({'version': '1.2.3', 'signature': 'YQ=='}))
@@ -100,7 +114,7 @@ class DesktopReleaseTests(unittest.TestCase):
 
     def test_missing_installers_share_one_upload_and_only_draft_replacements_use_clobber(self):
         publisher.publish(self.directory, TAG, SHA)
-        self.assertEqual(self.upload_batches, [(list(publisher.ASSETS), False)])
+        self.assertEqual(self.upload_batches, [(list(PUBLISHED_INSTALLERS), False)])
         self.release['draft'] = True
         missing, damaged = publisher.ASSETS[:2]
         del self.assets[missing]
@@ -141,7 +155,7 @@ class DesktopReleaseTests(unittest.TestCase):
         with patch.object(publisher, 'pages', side_effect=inventory):
             with self.assertRaisesRegex(ValueError, 'tag disappeared'):
                 publisher.publish(self.directory, TAG, SHA)
-        self.assertEqual(self.uploads, list(publisher.ASSETS))
+        self.assertEqual(self.uploads, list(PUBLISHED_INSTALLERS))
 
     def test_only_trusted_main_and_version_tags_select_a_release(self):
         event = {'repository': {'full_name': publisher.REPOSITORY, 'default_branch': 'main'}}

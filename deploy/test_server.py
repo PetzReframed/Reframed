@@ -139,7 +139,7 @@ class DeploymentTests(unittest.TestCase):
                 except HTTPError as error:
                     with error:return error.code,json.load(error)
             try:
-                code='BUG-1A2B3C4D';report=f'Petz 5 Reframed bug report\nCode: {code}\nKind: bug report written by the player; the game did not stop\n'
+                code='BUG-1A2B3C4D';report=f'Petz Reframed bug report\nCode: {code}\nKind: bug report written by the player; the game did not stop\n'
                 status,answer=post('/api/crash-reports',{'code':code,'report':report})
                 self.assertEqual(status,201,answer);self.assertRegex(answer['id'],r'^\d{8}T\d{6}\.\d{6}Z-BUG-1A2B3C4D-[0-9a-f]{24}$')
                 self.assertTrue((root/'reports'/(answer['id']+'.log')).read_text(encoding='utf-8').startswith(report))

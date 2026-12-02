@@ -46,7 +46,7 @@ def child(args):
        const {createBrowserCrashAttachments}=await import('/petz/browser-crash-attachments.js'),helper=createBrowserCrashAttachments({document,configuration});
        const capture=helper.capture(document.getElementById('capture'));if(!capture.available)throw Error(capture.error);
        const attachments=await helper.prepare({screenshot:true,savedData:true});helper.dispose();
-       const payload={code:'RF-1234ABCD',report:'Petz 5 Reframed error report\nCode: RF-1234ABCD\nError: attachment integration',attachments};
+       const payload={code:'RF-1234ABCD',report:'Petz Reframed error report\nCode: RF-1234ABCD\nError: attachment integration',attachments};
        const response=await fetch('/api/crash-reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit',referrerPolicy:'no-referrer'}),body=await response.json();
        const reopened=await openBrowserNativePetStorage();let after;try{after=(await reopened.loadFiles()).map(row=>({...row,bytes:Array.from(row.bytes)}));}finally{reopened.close();}
        if(JSON.stringify(after)!==JSON.stringify(before))throw Error('Crash export changed durable PET head or bytes');

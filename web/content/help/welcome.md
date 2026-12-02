@@ -1,6 +1,6 @@
-# Welcome to Petz 5 Reframed
+# Welcome to Petz Reframed
 
-Welcome to Petz 5 Reframed, Petz 5 in your web browser! You adopt, care for and play with your Petz just as you do in the original game, and the Petz 5 Original book of this Help is the original game's own manual.
+In Petz Reframed, you can raise Dogz and Catz in rooms from Petz 4 and Petz 5. Choose your room set in General Options. The Petz 5 Original book contains the original manual.
 
 The pages in this book tell you about what is new in the browser:
 

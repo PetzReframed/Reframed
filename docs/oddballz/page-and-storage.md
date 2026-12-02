@@ -88,8 +88,8 @@ belong to the Petz runtime and its stores and stayed in `web/petz/`. The crash r
 both games' ([Reports and Online Options](#reports-and-online-options)). Oddballz's sound
 output asks again at the next press if the start press was refused.
 
-**The menu bar** (the same top menu as Petz 5 Reframed). The page's menu bar is
-Petz 5 Reframed's own, not a likeness of it: `bindOddballzMenubar` in `web/oddballz/app.js` hands
+**The menu bar** (the same top menu as Petz Reframed). The page's menu bar is
+Petz Reframed's own, not a likeness of it: `bindOddballzMenubar` in `web/oddballz/app.js` hands
 `createBrowserApplicationMenuPlatform().attachMenu(..., {main: true})` of
 `web/shared/browser-application-menu-platform.js` a menu resource, as that game's main window does, and that code
 makes the grey 22-pixel bar, the headings File, Options, Web and Help, the drop-down menus, their dismissal (a press
@@ -452,7 +452,7 @@ a browser, the name tags and backup reminders boxes through this window and its 
 
 ### Help
 
-Help... (command 108) opens Petz 5 Reframed's Help viewer, the one both games share
+Help... (command 108) opens Petz Reframed's Help viewer, the one both games share
 ([Help...](../petz/interface/help-and-profile.md#help)), on Oddballz's own original help. `web/oddballz/help.js` gives
 the viewer Oddballz's part (`ODDBALLZ_HELP`: the help file `oddzhelp.hlp`, the strings `oddballz.help.*`, a white title
 band) and asks it what the original program asks WinHelp. It replaced the page's own reader (a list of topics and an
@@ -544,7 +544,7 @@ The template is page 2001 changed as Petz 5 changes its dialog 2006 (`oddballzWe
 out (the changelog box has their place), Exit (10021) reads Play and is the default button, Help (10) is hidden and
 its place and size are the port's buttons', How to Order (2005) is kept hidden because the row's spacing is measured
 from it, and the window is centred in the browser window. Its heading is "Welcome to Oddballz Reframed"
-(`oddballz.welcome.title`): the original caption with the project's name, as Petz 5's page names Petz 5 Reframed; the
+(`oddballz.welcome.title`): the original caption with the project's name, as Petz 5's page names Petz Reframed; the
 template keeps the original caption. Differences from Petz 5's page, each for a reason:
 
 - **The picture** is the game's icon (the start button's picture), 96 by 96 pixels at the top, centred. Petz 5 shows

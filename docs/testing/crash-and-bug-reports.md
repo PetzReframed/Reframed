@@ -198,7 +198,7 @@ native pet, and its canvas capture is not a further check of the game's screensh
 
 What was built is described in [the Help menu](../petz/interface/help-and-profile.md#help-menu) and
 [deployment settings](../setup/deployment-settings.md#bug-reports). The
-first line of a crash report is "Petz 5 Reframed error report"; the server still
+first line of a crash report is "Petz Reframed error report"; the server still
 accepts the former "Petz5Reframed error report". The crash tests and checks now
 use the new line, and one store test sends the former one.
 

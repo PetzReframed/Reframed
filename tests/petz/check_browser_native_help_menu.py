@@ -5,11 +5,11 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
   labels, order and separators, and the port's own rows where
   web/content/help-menu.json puts them (About Host only in a room with hosts).
 - Help > About... (WM_COMMAND 0x4e38 -> 4046b0 -> DoAboutDialog 40bef0) must show
-  dialog 129, captioned with about.md's front-matter title ("About Petz 5 Reframed"): its list box holds the original strings from 1400 on (40bf70's
+  dialog 129, captioned with about.md's front-matter title ("About Petz Reframed"): its list box holds the original strings from 1400 on (40bf70's
   loop, which skips a missing id unless it is a multiple of ten), the version
   label reads "Version:  5.00.00" (MakeVersionString 479250 of 0x5000000) and
   the world holds still until OK. Above the original client area the window
-  shows the port's About page (web/content/about.md) in a "Petz 5 Reframed"
+  shows the port's About page (web/content/about.md) in a "Petz Reframed"
   group box, as a scrolling white box like the credits list box, whose links
   open a new tab on a click or Enter; a "Petz 5 Original" group box frames the
   credits list box. The client and its controls keep the template layout. With Ctrl and
@@ -200,8 +200,8 @@ LOOK = """v=>{const t=v.querySelector('[data-help-topics=true]'),w=[...v.childre
 
 
 def port_topic(viewer, help, title, text=None):
-    """Open the port's first help page, the first topic of the open "Petz 5 Reframed" book in Help Topics Contents."""
-    row = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz 5 Reframed"] + [role=group] > [role=treeitem]').first
+    """Open the port's first help page, the first topic of the open "Petz Reframed" book in Help Topics Contents."""
+    row = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz Reframed"] + [role=group] > [role=treeitem]').first
     assert row.get_attribute('data-help-row') == title, row.get_attribute('data-help-row')
     row.dblclick()
     region = lambda name: viewer.locator(f'[data-help-region={name}]')
@@ -215,8 +215,8 @@ def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
     viewer = page.locator('[data-help-viewer=true]'); viewer.wait_for(state='visible', timeout=60000)
     panel = viewer.locator('[data-help-topics=true]'); panel.wait_for(state='visible', timeout=15000)
     titles = [port_title(name) for name in port_pages()]; title = titles[0]
-    # The port's pages are the open "Petz 5 Reframed" book, in its list's order, before the original's books.
-    books = ['Petz 5 Reframed', *titles, 'Petz 5 Original'] + [row['text'] for row in help['contents'] if row['topic'] is None]
+    # The port's pages are the open "Petz Reframed" book, in its list's order, before the original's books.
+    books = ['Petz Reframed', *titles, 'Petz 5 Original'] + [row['text'] for row in help['contents'] if row['topic'] is None]
     # HELP_FORCEFILE on a closed help file: the Help Topics dialog alone, on its Contents tab the first time.
     out = {'books': panel.locator('[role=treeitem]:visible').evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)'), 'default': viewer.get_attribute('aria-label'),
            'topicWindow': topic_window(viewer), 'tab': selected_tab(panel), 'ticksWhileOpen': running(page, tick), 'modal': native(page, MODAL)}
@@ -441,7 +441,7 @@ BOX = """d=>{const box=d.querySelector('[data-port-about]'),client=d.querySelect
 def about_box(dialog):
     out = dialog.evaluate(BOX)
     # Below the caption line (the client's old top), and the client starts where the box ends.
-    assert out['top'] == 1 and abs(out['gap']) < 1 and out['font'] and out['labels'] == ['Petz 5 Reframed', 'Petz 5 Original'], out
+    assert out['top'] == 1 and abs(out['gap']) < 1 and out['font'] and out['labels'] == ['Petz Reframed', 'Petz 5 Original'], out
     # A scrolling white box like the credits list box below it, lined up with it; "Petz 5 Original" frames that list box only.
     assert out['list']['classes'] == 'nd-list nd-sunken nd-scroll' and out['list']['height'] == 108 and out['list']['overflow'] == 'scroll', out
     assert out['list']['background'] == 'rgb(255, 255, 255)' and out['list']['font'] and out['list']['shadow'] and abs(out['list']['left']) < 1 and abs(out['list']['right']) < 1, out
@@ -524,7 +524,7 @@ def run(browser, origin, runtime):
         out['about'] = {'title': dialog.get_attribute('aria-label'), 'rows': len(listed), 'first': listed[:2], 'last': listed[-1], 'version': version,
                         'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick), 'box': about_box(dialog)}
         out['about']['layout'] = check_dialog_geometry(page, 129, banner=out['about']['box']['height'])
-        assert listed == rows and version == 'Version:  5.00.00' and out['about']['title'] == 'About Petz 5 Reframed', out
+        assert listed == rows and version == 'Version:  5.00.00' and out['about']['title'] == 'About Petz Reframed', out
         assert out['about']['box']['list']['scrolls'] and 'browser port' in out['about']['box']['text'], out
         assert [name for name, *_ in out['about']['box']['links']] == ['Source code', 'Documentation and current limitations'], out
         links = dialog.locator('[data-port-about] [role=link]')

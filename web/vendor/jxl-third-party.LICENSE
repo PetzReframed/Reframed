@@ -1,4 +1,4 @@
-JPEG XL codec vendored in Petz 5 Reframed: source, checksums and third-party notices
+JPEG XL codec vendored in Petz Reframed: source, checksums and third-party notices
 
 Package: @jsquash/jxl 1.3.0 (jSquash, Apache-2.0; its codec code is derived from Google's Squoosh, Apache-2.0).
 Source: https://registry.npmjs.org/@jsquash/jxl/-/jxl-1.3.0.tgz

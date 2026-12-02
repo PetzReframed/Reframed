@@ -6,11 +6,11 @@ export function installScreenSaverHost(view) {
   if(dialog)return;
   previousFocus=doc.activeElement;
   dialog=doc.createElement('dialog');
-  dialog.setAttribute('aria-label','Petz 5 Screen Saver');
+  dialog.setAttribute('aria-label','Petz Reframed Screen Saver');
   dialog.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;width:100vw;height:100vh;max-width:none;max-height:none;background:black;overflow:hidden';
   const frame=doc.createElement('iframe');
   frame.dataset.petzScreenSaver='true';
-  frame.title='Petz 5 Screen Saver';
+  frame.title='Petz Reframed Screen Saver';
   frame.style.cssText='display:block;width:100%;height:100%;border:0;background:black';
   frame.src='/petz/?screensaver=1';
   dialog.addEventListener('cancel',event=>{

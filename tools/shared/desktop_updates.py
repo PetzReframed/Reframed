@@ -8,7 +8,9 @@ import re
 import shutil
 
 
-LABELS = {'petz': 'Petz-5-Reframed', 'oddballz': 'Oddballz-Reframed'}
+LABELS = {'petz': 'Petz-Reframed', 'oddballz': 'Oddballz-Reframed'}
+# Installed updaters require the original Petz filename when validating their feeds.
+PETZ_UPDATE_LABEL = 'Petz-5-Reframed'
 PACKAGES = {
     'windows-x64': ('nsis', '.exe'),
     'macos-universal': ('dmg', '.dmg'),
@@ -52,7 +54,8 @@ def package_version(ref_type, ref_name, run_number):
 
 
 def asset_name(game, platform):
-    return f'{LABELS[game]}-{platform}{TARGETS[platform][1]}'
+    label = PETZ_UPDATE_LABEL if game == 'petz' else LABELS[game]
+    return f'{label}-{platform}{TARGETS[platform][1]}'
 
 
 def installer_name(game, platform):

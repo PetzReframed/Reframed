@@ -170,7 +170,7 @@ def run(browser, origin, runtime):
         # The Help viewer's topic window, with its own minimum, inside the viewer's layer.
         page.get_by_role('menubar').get_by_role('menuitem', name='Help', exact=True).click(); page.get_by_role('menuitem', name=re.compile(r'^Help\.\.\.$')).click()
         viewer = page.locator('[data-help-viewer=true]'); viewer.locator('[data-help-topics=true]').wait_for(state='visible', timeout=60000)
-        viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz 5 Reframed"] + [role=group] > [role=treeitem]').first.dblclick()
+        viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz Reframed"] + [role=group] > [role=treeitem]').first.dblclick()
         viewer.locator('[data-help-region=body]').wait_for(state='visible', timeout=15000)
         topic = '[data-help-viewer=true] > .nd-window:not([data-help-topics])'
         out['help'] = resize(page, topic, 'help', area='[data-help-viewer=true]', minimum=[320, 240])

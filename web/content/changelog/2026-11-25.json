@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "tweak",
-      "message": "The browser version's help is now a set of short pages written like the original Petz 5 help, with its yellow title band, numbered steps and magenta notes: Saving Your Petz, Sound and General Options, Keybind Options, Behavior Options, Cheat Options, The Breed Tool, The Pet Editor, Debug Options, Resetting the Game and Reporting Problems. They are in Help > Help..., in the Petz 5 Reframed book, in the Index and in Find, and << and >> page through them. Tools > Breed..., Tools > Editor..., Cheat Options, Behavior Options and Keybind Options are shorter: each keeps one line about what it does and has a Help button, on one of its rows of buttons, that opens its own page above the window, which stays open."
+      "message": "The browser version's help is now a set of short pages written like the original Petz 5 help, with its yellow title band, numbered steps and magenta notes: Saving Your Petz, Sound and General Options, Keybind Options, Behavior Options, Cheat Options, The Breed Tool, The Pet Editor, Debug Options, Resetting the Game and Reporting Problems. They are in Help > Help..., in the Petz Reframed book, in the Index and in Find, and << and >> page through them. Tools > Breed..., Tools > Editor..., Cheat Options, Behavior Options and Keybind Options are shorter: each keeps one line about what it does and has a Help button, on one of its rows of buttons, that opens its own page above the window, which stays open."
     },
     {
       "type": "tweak",

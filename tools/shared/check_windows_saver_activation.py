@@ -45,7 +45,7 @@ def window_geometry(pid):
         if owner.value == pid and user.IsWindowVisible(hwnd):
             title = ctypes.create_unicode_buffer(256)
             user.GetWindowTextW(hwnd, title, len(title))
-            if title.value == "Petz 5 Reframed":
+            if title.value == "Petz Reframed":
                 windows.append(hwnd)
         return True
 

@@ -151,7 +151,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert "script-src 'self' 'wasm-unsafe-eval'; style-src 'self'" in headers['content-security-policy'], headers
         look = page.evaluate(CHOOSER); width = look['view'][0]
         assert look['title'] == 'Reframed' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
-        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz 5'), ('oddballz', '/oddballz/', 'Oddballz')], look
+        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz Reframed'), ('oddballz', '/oddballz/', 'Oddballz')], look
         assert look['scroll'][0] == width, look
         assert look['tiles'][0]['background'] != look['tiles'][1]['background'], look
         for t in look['tiles']:
@@ -211,7 +211,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         if chooser_only:
             page.go_back()
             with page.expect_navigation(): tiles.first.tap() if touch else tiles.first.click()
-            assert page.url == origin + '/petz/' and page.title() == 'Petz 5 Reframed', page.url
+            assert page.url == origin + '/petz/' and page.title() == 'Petz Reframed', page.url
             assert not problems, problems
             return result
         assert page.evaluate("""async()=>{const wave=await import('/oddballz/sound-wave.js'),shelf=await import('/oddballz/shelf-sound.js');
@@ -268,10 +268,10 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
             result['playpenMoon'] = moon['sha256']
         # The Petz 5 tile.
         with page.expect_navigation(): tiles.nth(0).tap() if touch else tiles.nth(0).click()
-        assert page.url == origin + '/petz/' and page.title() == 'Petz 5 Reframed', (page.url, page.title())
+        assert page.url == origin + '/petz/' and page.title() == 'Petz Reframed', (page.url, page.title())
         page.close()
         game, played = playing(context, origin, runtime)
-        assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0, played
+        assert played['title'] == 'Petz Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0, played
         gone = game.evaluate("async()=>{const out={};for(const path of ['/petz5/','/chooser.js','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, gone.values())) == {(404, '{"error": "Not found"}')}, gone
         assert played['isolated'] is True, played
@@ -332,7 +332,7 @@ def chooser_off(browser, origin, runtime, size):
     context = browser.new_context(**SIZES[size])
     try:
         game, played = playing(context, origin, runtime, '/')  # through the site root, which redirects to /petz/
-        assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
+        assert played['title'] == 'Petz Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
         absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/sound-wave.js','/oddballz/shelf-sound.js','/oddballz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, absent.values())) == {(404, '{"error": "Not found"}')}, absent
         stored = game.evaluate(STORED); assert not oddballz(stored['names'] + stored['keys'] + stored['cacheNames']), stored

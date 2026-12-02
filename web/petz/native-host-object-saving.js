@@ -108,7 +108,7 @@ export function createNativeHostObjectSaving(world){
        const actor=heap.readPointer(selected.field0,i*4);if(selection)selection.push(actor);
        if(allowed()&&(invoke(actor,0x178)&255)&&!(actor.execution.field39a8&0x200)){
         snapshot(scratch,heap.readPointer(selected.field0,i*4));
-        if(partition?.local(scratch)){
+        if(partition?.local(scratch,actor)){
          if(partition.privateName){const row=new Uint8Array(0x2b4);copyRow(row,scratch);privateRows.push(row);}
          continue;
         }

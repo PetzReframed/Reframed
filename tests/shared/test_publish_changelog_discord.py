@@ -79,6 +79,15 @@ class Fake:
 
 
 class PublishChangelogDiscordTests(unittest.TestCase):
+    def test_renamed_entry_keeps_its_discord_receipt(self):
+        old = {'date': '2026-11-15', **LINE('Open Petz 5 Reframed')}
+        sent = {'version': 1, 'deliveries': [receipt(old)]}
+        day = DAY(old['date'], LINE('Open Petz Reframed'), LINE('Fresh note'))
+        self.assertEqual(tool.choose([day], sent), [DAY(old['date'], LINE('Fresh note'))])
+        first = {'date': '2026-10-19', **LINE('The project took the name Petz 5 Reframed.')}
+        updated = DAY(first['date'], LINE('The project adopted the Reframed name.'))
+        self.assertEqual(tool.choose([updated], {'deliveries': [receipt(first)]}), [])
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -326,7 +335,7 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         code,error,_,_=self.run_tool(again)
         self.assertEqual((code,error),(0,''))
         self.assertEqual(again.posts(),tool.build_messages([day]))
-        self.assertEqual(again.posts()[0]['embeds'][0]['title'],'Petz 5 Reframed 2026-11-22')
+        self.assertEqual(again.posts()[0]['embeds'][0]['title'],'Petz Reframed 2026-11-22')
         # An Oddballz step that saved receipts which are now gone stops the Oddballz run, as Petz 5's does its own.
         lost=Fake();lost.runs=[lost.run];lost.jobs=[{'name':'announce-changelog','steps':[{'name':game['step'],'conclusion':'success'}]}]
         error=io.StringIO()

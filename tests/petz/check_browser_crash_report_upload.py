@@ -114,7 +114,7 @@ def scenario(browser, output, enabled):
             layout=assert_crash_modal(page,output)
             page.get_by_text('Error details', exact=True).click()
             report = page.get_by_role('textbox', name='Error report', exact=True).input_value()
-            assert report.startswith('Petz 5 Reframed error report\nCode: RF-')
+            assert report.startswith('Petz Reframed error report\nCode: RF-')
             for text in ('Controlled crash acceptance', 'Native code: 0x00000005', 'Cause: Controlled cause',
                          'Presentation FPS: 60', 'Configured interpolation: off', 'Action: run', 'userAgent:', 'crossOriginIsolated: true',
                          'Build: ' + result['configuration']['buildId']):

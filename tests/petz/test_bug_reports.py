@@ -1,6 +1,6 @@
 """Bug reports (Help > Report a Bug...) go to the crash report endpoint and store: same schema checks, size limits,
 quotas, duplicate rule and per-peer allowance. Their code is BUG-, which names the stored file, and their first line
-is "Petz 5 Reframed bug report"."""
+is "Petz Reframed bug report"."""
 import base64
 import dataclasses
 import json
@@ -14,11 +14,11 @@ from tests.petz.test_crash_report_security import exchange, headers, server_fixt
 
 
 def bug(code='BUG-1A2B3C4D', words='The cat walked through the wall.'):
-    return {'code': code, 'report': f'Petz 5 Reframed bug report\nCode: {code}\nTime: 2026-11-12T10:00:00.000Z\n'
+    return {'code': code, 'report': f'Petz Reframed bug report\nCode: {code}\nTime: 2026-11-12T10:00:00.000Z\n'
             f'Kind: bug report written by the player; the game did not stop\nRoom: Family Room\n\nWhat happened:\n  {words}\n\nPhase: playing\n'}
 
 
-def crash(code='RF-711BCC07', title='Petz 5 Reframed error report'):
+def crash(code='RF-711BCC07', title='Petz Reframed error report'):
     return {'code': code, 'report': f'{title}\nCode: {code}\nError: test\n'}
 
 
@@ -54,10 +54,10 @@ class BugReportStoreTests(unittest.TestCase):
     def test_code_prefix_and_first_line_must_agree(self):
         store = self.store()
         for payload in (bug('BUG-1a2b3c4d'), bug('BUG-1A2B3C4'), bug('BUG-1A2B3C4D0'), bug('bug-1A2B3C4D'), bug('RB-1A2B3C4D'),
-                        {'code': 'BUG-1A2B3C4D', 'report': 'Petz 5 Reframed error report\nCode: BUG-1A2B3C4D\n'},
-                        {'code': 'RF-1A2B3C4D', 'report': 'Petz 5 Reframed bug report\nCode: RF-1A2B3C4D\n'},
+                        {'code': 'BUG-1A2B3C4D', 'report': 'Petz Reframed error report\nCode: BUG-1A2B3C4D\n'},
+                        {'code': 'RF-1A2B3C4D', 'report': 'Petz Reframed bug report\nCode: RF-1A2B3C4D\n'},
                         {'code': 'BUG-1A2B3C4D', 'report': 'Petz5Reframed bug report\nCode: BUG-1A2B3C4D\n'},
-                        {'code': 'BUG-1A2B3C4D', 'report': 'Petz 5 Reframed bug report\nCode: BUG-00000000\n'},
+                        {'code': 'BUG-1A2B3C4D', 'report': 'Petz Reframed bug report\nCode: BUG-00000000\n'},
                         {**bug(), 'kind': 'bug'}, bug(words='\x1b[31mred'), bug(words='\x00')):
             with self.subTest(payload=payload):
                 self.reject(400, store, payload)
@@ -88,7 +88,7 @@ class BugReportHttpTests(unittest.TestCase):
             self.assertEqual(self.post(server, bug('BUG-00000003')), (429, {'error': 'Crash report rate limit reached; try later'}))
             names = sorted(p.name for p in config.directory.glob('*.log'))
             self.assertEqual([name.split('-')[1] for name in names].count('BUG'), 2, names)
-            self.assertEqual((config.directory / (sent[0][1]['id'] + '.log')).read_text(encoding='utf-8').splitlines()[0], 'Petz 5 Reframed bug report')
+            self.assertEqual((config.directory / (sent[0][1]['id'] + '.log')).read_text(encoding='utf-8').splitlines()[0], 'Petz Reframed bug report')
 
     def test_oversized_bug_report_is_refused(self):
         with server_fixture(max_bytes=8192) as (server, config):

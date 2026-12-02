@@ -13,7 +13,7 @@ const kindsOf=title=>Object.freeze(Object.fromEntries(Object.entries(KINDS).map(
 // The bug tracker bot posts a report from its third line on, so an Oddballz report says its game there. Petz 5's reports
 // have no such line, as no report had one before Oddballz sent reports: a report without it is Petz 5's.
 export const BROWSER_REPORT_GAMES=Object.freeze({
- petz:Object.freeze({kinds:kindsOf('Petz 5 Reframed'),file:'petz',line:null}),
+ petz:Object.freeze({kinds:kindsOf('Petz Reframed'),file:'petz',line:null}),
  oddballz:Object.freeze({kinds:kindsOf('Oddballz Reframed'),file:'oddballz',line:'Game: Oddballz'})});
 export const BROWSER_REPORT_KINDS=BROWSER_REPORT_GAMES.petz.kinds;
 const EVERY_KIND=Object.values(BROWSER_REPORT_GAMES).flatMap(game=>Object.values(game.kinds));

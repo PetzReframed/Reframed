@@ -46,8 +46,8 @@ class OddballzReportStoreTests(unittest.TestCase):
     def test_oddballz_has_the_three_kinds_with_first_lines_of_its_own_and_petz_5_keeps_its_own(self):
         self.assertEqual(ODDBALLZ_REPORT_TITLES, {kind: (title,) for kind, title in TITLES.items()})
         self.assertEqual(ODDBALLZ_REPORT_LINE, 'Game: Oddballz')
-        self.assertEqual(REPORT_TITLES['BUG'], ('Petz 5 Reframed bug report',))
-        self.assertEqual(REPORT_TITLES['ERR'], ('Petz 5 Reframed recovered error report',))
+        self.assertEqual(REPORT_TITLES['BUG'], ('Petz Reframed bug report', 'Petz 5 Reframed bug report'))
+        self.assertEqual(REPORT_TITLES['ERR'], ('Petz Reframed recovered error report', 'Petz 5 Reframed recovered error report'))
 
     def test_each_kind_is_stored_under_the_receipt_the_report_bot_reads_with_the_game_on_its_third_line(self):
         store = self.store()
@@ -99,7 +99,7 @@ class OddballzReportHttpTests(unittest.TestCase):
         return int(head.split(b' ', 2)[1]), json.loads(body or b'{}')
 
     def test_the_endpoint_takes_oddballz_reports_with_their_attachments_and_counts_them_with_petz_5s(self):
-        petz = {'code': 'RF-711BCC07', 'report': 'Petz 5 Reframed error report\nCode: RF-711BCC07\nError: test\n'}
+        petz = {'code': 'RF-711BCC07', 'report': 'Petz Reframed error report\nCode: RF-711BCC07\nError: test\n'}
         zipped = archive()  # made once: a ZIP holds the time it was written
         shot = {'screenshot': base64.b64encode(png()).decode(), 'savedData': base64.b64encode(zipped).decode()}
         with server_fixture(per_ip=3) as (server, config):

@@ -6,7 +6,7 @@ What the camera and gallery share with Petz 5, the Photo window, postcards, and 
 
 ### What the camera and the gallery share with Petz 5
 
-The Oddballz camera and gallery are the Petz 5 Reframed ones. The code is one, kept apart per game by name:
+The Oddballz camera and gallery are the Petz Reframed ones. The code is one, kept apart per game by name:
 
 | Part | Module (both games) | Oddballz's own |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ the original's are owner-drawn. The Photo window is hidden while the Postcards w
 photo dialog, and comes back with the photo it had when Postcards closes by Save, Cancel, the close
 box or Escape; a photo taken meanwhile with the camera key is the one it comes back with. Neither stops the game, and
 there is no Help. Save asks for no file name and hands nothing to the computer (the picture can be taken
-from the gallery): Petz 5 Reframed's Save takes the suggested name without a window too, and
+from the gallery): Petz Reframed's Save takes the suggested name without a window too, and
 does not download the postcard either, so both games do the same. On a phone the Postcards window is
 shown smaller, whole: Petz 5 has no phone layout for its Postcards dialog.
 
@@ -179,7 +179,7 @@ Toy Options exposes the Transformer, Seismo-Ball, Gravitron, Atomic Ball and Rob
 
 ## The Pop Box's panel (Petz 5's Music Box controls)
 
-The Pop Box has Petz 5 Reframed's Music Box controls. Toy Options has no Pop Box
+The Pop Box has Petz Reframed's Music Box controls. Toy Options has no Pop Box
 group, a click on the box opens the window, the window is named Pop Box, and it has the Repeat button.
 The Pop Box has the window of Petz 5's Music Box ([Music Box window](../interface/music-box-jukebox.md#music-box-jukebox)): the same code,
 not a copy, titled **Pop Box** (Petz 5's is titled Music Box; the code keeps the name Jukebox).

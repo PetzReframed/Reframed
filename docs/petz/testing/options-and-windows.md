@@ -293,7 +293,7 @@ HTML and unsafe links as text, a page link as text and an http link as a
 `JumpHtml` link; that an edited `contents.json` orders the book on the next
 opening and a page it names that does not exist is a row whose topic says it
 could not be loaded; that
-About... shows the shipped `about.md` box under "About Petz 5 Reframed", then
+About... shows the shipped `about.md` box under "About Petz Reframed", then
 the edited one on the next opening (its front-matter caption, a heading as a
 bold line, front matter not shown, a link that opens a new tab, a script tag as
 text), the default caption for a blank `title:`, then an error in the box when
@@ -347,7 +347,7 @@ The check runs these steps:
    world still (Shell `+550` is 1). The caption must be "About Petz 5
    Reframed". The port's box must sit right below the caption with the client
    area starting where it ends, in the dialog's font, with the group titles
-   "Petz 5 Reframed" and "Petz 5 Original". The page must be in a 108-pixel
+   "Petz Reframed" and "Petz 5 Original". The page must be in a 108-pixel
    white `nd-list nd-sunken nd-scroll` box that scrolls, with the credits list
    box's font and edge, lined up with it; the "Petz 5 Original" frame must
    enclose the credits list and no other control. Its two links (hand
@@ -366,7 +366,7 @@ The check runs these steps:
    733 to 735 and the label must name the Family Room.
 4. **Help.** Help > Help... must open the Help Topics dialog by itself (no
    topic window) on its Contents tab, while the world keeps ticking and no
-   modal is raised. The Contents rows shown must be "Petz 5 Reframed", the
+   modal is raised. The Contents rows shown must be "Petz Reframed", the
    titles of the port's pages in the order of `web/content/help/contents.json`,
    "Petz 5 Original" and the seven original books. Both windows must be
    classic windows with classic close buttons. The dialog must be captioned

@@ -8,7 +8,7 @@ import {BROWSER_WEB_LINKS} from '../../web/shared/browser-application-menu-platf
 import {createBrowserRateOverlaySetting,BROWSER_RATE_OVERLAY_KEY} from '../../web/shared/browser-rate-overlay.js';
 import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
 
-// The Oddballz page's menu bar is Petz 5 Reframed's own (shared/browser-application-menu-platform.js); these tests run
+// The Oddballz page's menu bar is Petz Reframed's own (shared/browser-application-menu-platform.js); these tests run
 // that platform on a small document and check Oddballz's part: the menu's content, the commands' buttons, its keys.
 const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddballz/'+name,import.meta.url),'utf8');
 const element=menuElement;
@@ -98,7 +98,7 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
  // Backup reminders are boxes of General Options (app.js bindOddballzGeneralOptions), as in Petz 5, not rows here.
  assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','Restore Original Colors','-','Game Speed']);
  assert.deepEqual(options.children.map(node=>node.dataset.uiCommand).filter(Boolean),['111','61603','112','106']);
- // A submenu opens in place of its row, as Petz 5 Reframed's Import From does.
+ // A submenu opens in place of its row, as Petz Reframed's Import From does.
  f.row(options,'Restore Original Colors').click();
  assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','(menu)','-','Game Speed']);
  assert.deepEqual(f.texts(options.children.at(-3)),['Everything','-','Oddballz','Grubz','Liqui-Food','Locopop']);

@@ -70,7 +70,7 @@ export async function loadBrowserHelpPage(page,fetchImpl=globalThis.fetch){
 }
 
 // About: the About Petz 5 window (dialog 129) becomes two classic group boxes,
-// "Petz 5 Reframed" with the page in a scrolling white box like the credits list
+// "Petz Reframed" with the page in a scrolling white box like the credits list
 // box 0x437 below it, and "Petz 5 Original" around that list box. The window is
 // placed by browser-intro-dialog-platform.js banner above the original client
 // area: the boxes line up with list box 0x437 (5,8,278,114 dialog units: 8 and

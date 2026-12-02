@@ -130,7 +130,7 @@ def verify_windows_uninstall(game, exe, directory, release):
     uninstaller = directory / 'remove.exe'
     shutil.copyfile(exe.parent / 'uninstall.exe', uninstaller)
     run(uninstaller, '/S', f'_?={exe.parent}', timeout=420)
-    if exe.exists() or (game == 'petz' and (exe.parent / 'Petz 5 Reframed.scr').exists()):
+    if exe.exists() or (game == 'petz' and (exe.parent / 'Petz Reframed.scr').exists()):
         raise ValueError('Uninstall left a game executable installed')
     for path, content in retained.items():
         if not path.is_file() or path.read_bytes() != content:
@@ -155,7 +155,7 @@ def verify(game, platform, target, output, updater_config=None, *, check_windows
             exe = only(installed.rglob(binary + '.exe'), 'installed game executable')
             if game == 'petz':
                 import filecmp
-                saver = only(installed.rglob('Petz 5 Reframed.scr'), 'installed Petz screen saver')
+                saver = only(installed.rglob('Petz Reframed.scr'), 'installed Petz screen saver')
                 if saver.parent != exe.parent or not filecmp.cmp(exe, saver, shallow=False):
                     raise ValueError('The Petz screen saver must use the installed desktop executable beside its payload')
             elif list(installed.rglob('*.scr')):

@@ -18,7 +18,7 @@ function page(){
 
 const releases='https://github.com/PetzReframed/Reframed/releases/latest/download/';
 const platforms=[['Windows','windows-x64.exe'],['macOS','macos-universal.dmg'],['Linux','linux-x64.deb']];
-const games=[['petz5','/petz/','Petz 5','Petz-5-Reframed','/icons/icon-192.png'],
+const games=[['petz5','/petz/','Petz Reframed','Petz-Reframed','/icons/icon-192.png'],
  ['oddballz','/oddballz/','Oddballz','Oddballz-Reframed','/oddballz/icons/icon-192.png']];
 const downloadUrls=game=>platforms.map(([,file])=>releases+game+'-'+file);
 
@@ -59,7 +59,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
 
 test('a link preview of the chooser is the site\'s: its own title and description, the picture, card and colour of Petz 5\'s',()=>{
  const preview=source=>source.split(/\r?\n/).filter(line=>/<meta (?:name="(?:description|twitter:card|theme-color)"|property="og:)/.test(line)).map(line=>line.trim());
- const own=preview(html),petz=preview(read('petz/index.html')),description='Classic virtual pet games, rebuilt to play in your browser: Petz 5 and Oddballz.';
+ const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed and Oddballz in your browser or download them for your desktop.';
  assert.equal(own.length,12);
  assert.deepEqual(own.filter(line=>!petz.includes(line)),[`<meta name="description" content="${description}">`,'<meta property="og:title" content="Reframed">',`<meta property="og:description" content="${description}">`]);
  assert.ok(own.includes('<meta property="og:site_name" content="Reframed">'));
@@ -67,7 +67,7 @@ test('a link preview of the chooser is the site\'s: its own title and descriptio
 
 test('the texts come from the catalogue, and the page already carries the same English',()=>{
  const doc=page(),before=doc.querySelectorAll('[data-i18n]').map(e=>[e.dataset.i18n,e.textContent]);
- assert.deepEqual(before.filter(([key])=>key==='chooser.title'||key.startsWith('chooser.game.')),[['chooser.title','Choose a game'],['chooser.game.petz5','Petz 5'],['chooser.game.oddballz','Oddballz']]);
+ assert.deepEqual(before.filter(([key])=>key==='chooser.title'||key.startsWith('chooser.game.')),[['chooser.title','Choose a game'],['chooser.game.petz5','Petz Reframed'],['chooser.game.oddballz','Oddballz']]);
  assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(2).fill(['chooser.download','Download']));
  for(const [key,text] of before)assert.equal(english[key],text,key);
  mountGameChooser(doc,{t:key=>'<'+key+'>'});

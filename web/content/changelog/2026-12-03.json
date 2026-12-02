@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "tweak",
+      "message": "The game is now called Petz Reframed, with rooms and toys from Petz 4 and Petz 5."
+    },
+    {
       "type": "fix",
       "message": "Petz 4 uses its original Adoption Center, Snow Scene and Wild West props. Both closets have searchable shelves and working night-light outlets. Each Back Yard keeps its own plants, and Go To lists the rooms for the selected game."
     }

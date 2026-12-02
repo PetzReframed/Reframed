@@ -476,7 +476,7 @@ def verify_about_credits(rendered, strings):
     return {'rows': len(rows), 'first': rows[0], 'last': rows[-1]}
 
 
-# The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
+# The page's menu bar is Petz Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
 # open menu is a child of the bar, and a row carries its original MENU 1000 command number (the port's File additions
 # 61601 Local Files, 61600 Picture Gallery). The commands' own buttons are never shown.
 def menu_heading(page, name):
