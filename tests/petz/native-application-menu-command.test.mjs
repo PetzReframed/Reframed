@@ -7,6 +7,14 @@ import {createNativeShellStorage} from '../../web/petz/native-shell-construction
 import {createNativeOberonPickArea} from '../../web/petz/native-oberon-pick-area.js';
 import {NATIVE_GOTO_SCENE_LIST_DIALOG} from '../../web/petz/native-goto-scene-list.js';
 import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
+test('only the restored room set dispatches the two closet destination commands',()=>{
+ const f=fixture(),asked=[];
+ f.world.requestNativeOberonArea4ceb10=(_manager,name)=>asked.push(String.fromCharCode(...name.subarray(0,name.indexOf(0))));
+ for(const command of [11001,11002])assert.equal(f.api.dispatch(f.app,null,command,0),0);
+ f.world.restoredRoomSet={};
+ for(const command of [11001,11002])assert.equal(f.api.dispatch(f.app,null,command,0),1);
+ assert.deepEqual(asked,['Clothes Closet','Toy Closet']);
+});
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48))),target={},world={getNativeApplicationCommandStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({field540:target})};return{heap,app,target,world,api:createNativeApplicationMenuCommand(world)};}
 
 test('all More Scenes commands suspend the installed Go To service and resume the same command frame',()=>{

@@ -1,3 +1,4 @@
+import {restoredCounterpartText} from './native-restored-counterpart-text.js';
 import {isNativeEnchantedBoxBannerTable} from './native-enchanted-box-construction.js';
 import {isNativeHauntedBoxGhostBannerTable} from './native-haunted-box-ghost.js';
 import {isNativePictureFrameBannerTable} from './native-family-room-picture-frame.js';
@@ -46,6 +47,13 @@ export function createNativeBannerLoading(world) {
     if (!heap || nativeRuntimeMemoryFor(member) !== heap) fail('shared Area/member heap');
     if (heap.bytes(member).byteOffset !== heap.bytes(area).byteOffset + 0xc18) fail('actual DownloadArea BannerAble receiver');
     const table = member.field0;
+    const restored=restoredCounterpartText(world,area);
+    if(restored && isNativeDownloadAreaBannerTable(table)){
+      const owner=heap.owner(output),offset=heap.bytes(output).byteOffset-heap.bytes(owner).byteOffset;
+      const views=createNativeHeapRecordViews(heap,owner);views.pointers.add(offset);
+      const input=Uint8Array.from(restored.banner+'\0',c=>c.charCodeAt(0));
+      return createNativeBannerParser(world).parse(input,views.record(offset,12),true);
+    }
     const libraries = isNativeDownloadAreaBannerTable(table) ? area.fieldaec
       : call('invokeUnknownNativeBannerVirtual', area, member, table, 4);
     return loadFile(heap, libraries, path, output);

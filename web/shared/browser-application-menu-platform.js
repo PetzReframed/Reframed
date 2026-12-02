@@ -124,6 +124,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
  function state(item,parent){const key=menuControlKey(parent,item.text),command='command.'+item.id;return{key,hidden:policy.hidden(key)||(!item.children&&policy.hidden(command)),allowed:policy.allowed(key)&&(item.children||policy.allowed(command))};}
  function allowsCommand(hwnd,id){
   if(!policy.allowed('command.'+id))return false;
+  if(uiConfiguration.roomSet==='restored'&&(id===20045||id===20046)&&!['menu.options','menu.options.cleanup','command.20014'].every(policy.allowed))return false;
   const handle=owners.get(hwnd);if(!handle)return true;
   let allowed=true;
   function visit(menu,parent,ancestors){for(const item of resources.menuItems(menu)){const row=state(item,parent),enabled=ancestors&&row.allowed;if(item.children)visit(item.children,row.key,enabled);else if(item.id===id&&!enabled)allowed=false;}}
@@ -241,7 +242,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     ['general_options','hosts_options','sound_options','voice_commands','behavior_options','keybind_options','online_options'],
     ['screen_saver_options'],
     ['mods','cheat_options','debug_options'],
-    ['game_speed','cleanup'],
+    ['game_speed','cleanup','cleanup_toy_closet','cleanup_clothes_closet'],
    ].map(keys=>keys.flatMap(key=>{const row=items.find(node=>node.dataset.uiControl===path+'.'+key);if(!row)return [];placed.add(row);return [row];}));
    groups[0].push(...items.filter(row=>!placed.has(row)));
    for(const node of [...parent.children])node.remove();
@@ -276,6 +277,9 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    let activateSaver=null,fileExit=null;
    function rows(parent,items,parentPath,sourceMenu){
     let pendingSeparator=false,hasRow=false;
+    if(parentPath==='menu.options'&&uiConfiguration.roomSet==='restored'&&!policy.hidden('menu.options.cleanup')&&!policy.hidden('command.20014')){
+     items=items.flatMap(item=>item.id===20014?[item,...[[20045,'Cleanup Toy Closet'],[20046,'Cleanup Clothes Closet']].map(([id,text])=>({...item,id,text,flags:item.flags|(!policy.allowed('menu.options.cleanup')||!policy.allowed('command.20014')?1:0)}))]:[item]);
+    }
     for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}
      const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files

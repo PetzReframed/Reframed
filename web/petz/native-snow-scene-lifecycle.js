@@ -55,9 +55,16 @@ export function createNativeSnowSceneLifecycle(world){
   return call('invokeNativeSnowSpriteVirtual',actor,table,slot,...args);
  }
  function initTemp(area){return frame(area,0x28,(h,_raw,v)=>{const module=area.field0.module;
-  function make(kind){const p=allocate(0x3c74);try{return kind==='snow'?use('constructNativeSnowSprite',(r,f)=>createNativeSnowSprite(world).construct(r,f),p,1):props.construct(kind,p,module,1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',p);throw e;}}
+  function make(kind){const p=allocate(kind==='tree'?0x3c6c:0x3c74);try{return kind==='snow'?use('constructNativeSnowSprite',(r,f)=>createNativeSnowSprite(world).construct(r,f),p,1):props.construct(kind,p,module,1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',p);throw e;}}
   area.fieldae4=make('snow');const id=world.mapNativeLoadInfoId;if(typeof id!=='function')throw Error('Native Snow Scene requires mapNativeLoadInfoId.');let captured=area.fieldae4.execution.field0,next=id.call(world,4000);actorVirtual(area.fieldae4,captured,0x2d8,next);
   use('moveNativeSnowSceneTemporaryHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),area.fieldae4);
+  if(world.restoredRoomSet?.['Snow Scene']){
+   area.restoredSnowActors=[];area.restoredGooseTick=null;
+   for(const kind of ['tree','tree','tree','tree','geeseNS','geeseEW']){
+    const index=area.restoredSnowActors.length,actor=make(kind);area.restoredSnowActors.push(actor);
+    actorVirtual(actor,actor.execution.field0,0x2d8,id.call(world,4000),area.fieldaec,index);
+   }
+  }
   if(rand()%2===0){area.fieldce0=make('smoke');const library=area.fieldaec;captured=area.fieldce0.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce0,captured,0x2d8,next,library);}
   if(world.restoredRoomSet?.['Snow Scene'])return;
   area.fieldce4=make('lights');const library=area.fieldaec;captured=area.fieldce4.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce4,captured,0x2d8,next,library);
@@ -73,12 +80,13 @@ export function createNativeSnowSceneLifecycle(world){
   if(nil(seed))throw Object.assign(Error('Native Snow Scene39ce null Sprite_Seed cast dereference.'),{nativeCode:0xc0000005});
   createNativeFilmstripPlayback(world).selectNamed(seed.execution.field3c24,'RestingB');return seed;}
  function makeCarrotSeeds(area){return frame(area,0x28,(h,_raw,v)=>carrotSeeds(area,v));}
- function killTemp(area){for(const key of['fieldae4','fieldce0','fieldce4']){const actor=area[key];if(!nil(actor)){actorVirtual(actor,actor.execution.field0,0,1);area[key]=null;}}}
+ function killTemp(area){if(area.restoredSnowActors){for(const actor of area.restoredSnowActors)actorVirtual(actor,actor.execution.field0,0,1);area.restoredSnowActors=null;area.restoredGooseTick=null;}for(const key of['fieldae4','fieldce0','fieldce4']){const actor=area[key];if(!nil(actor)){actorVirtual(actor,actor.execution.field0,0,1);area[key]=null;}}}
  const empty=()=>world.getEmptySprite!==undefined?call('getEmptySprite'):'global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
  function event(area,key){const target=empty(),actor=area[key];return use('notifyNativeSnowSceneEvent',(n,a,b,c)=>createNativeAlpoDestruction(world).notify(n,a,b,c),13,actor,target,0);}
  function* runUpdateTask(area,updateScenePhase){const f=automatic(area,0x18),{h,raw,v}=f;try{
   let getShell=world.getShlGlobals;if(typeof getShell!=='function')throw Error('Native Snow Scene requires getShlGlobals.');const sh=getShell.call(world);if(!world.restoredRoomSet?.['Snow Scene'])nativeRuntimeMemoryFor(sh).bytes(sh,1,1)[0]=1;
   if(world.runNativeSnowSceneBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSnowSceneBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
+  if(area.restoredGooseTick!=null&&(sh.field368|0)>=area.restoredGooseTick){props.startFlight(area.restoredSnowActors[rand()%2?4:5]);area.restoredGooseTick=null;}
   const smoke=area.fieldce0;if(!world.restoredRoomSet?.['Snow Scene']&&!nil(smoke))smoke.execution.flag3c60=area.field690.flag14;
   const lights=area.fieldce4,random=world.nextRandom;if(typeof random!=='function')throw Error('Native Snow Scene requires nextRandom.');const draw=()=>random.call(world)>>2;
   if(!nil(lights)){if(area.field690.flag14){if(draw()%100<2){const current=area.fieldce4;current.execution.flag3c60=Number(!current.execution.flag3c60);}}else lights.execution.flag3c60=0;}
@@ -93,7 +101,8 @@ export function createNativeSnowSceneLifecycle(world){
    if(area.flagc9c){if(area.fieldca0<getShell.call(world).field368){area.fieldca0=(getShell.call(world).field368+200)|0;area.flagc9c=Number(draw()%100<10);const value=draw(),pan=area.fieldca4,table=area.field0;sound(table,0x101+value%3,pan);}}
    else area.flagc9c=Number(draw()%100<1&&draw()%100<10);
    if(draw()%100<20){if(draw()%100<6){const table=area.field0,value=draw();sound(table,0xfd+value%4,0);if(draw()%100<20)event(area,'fieldcb4');}
-    else if(draw()%100<1&&draw()%100<7){const value=draw(),table=area.field0,pan=range.call(world,-100,100);sound(table,0xf0+value%2,pan);}
+    else if(draw()%100<1&&draw()%100<7){const value=draw(),table=area.field0,pan=range.call(world,-100,100);if(!world.restoredRoomSet?.['Snow Scene'])sound(table,0xf0+value%2,pan);
+     else if(area.restoredSnowActors&&!area.restoredSnowActors.slice(4).some(a=>a.execution.flag3c60)&&area.restoredGooseTick==null){invoke(area,table,0x12c,out,0xf0+value%2,0,100,pan,0);area.restoredGooseTick=(getShell.call(world).field368+40)|0;}}
     else if(draw()%100<1&&draw()%100<7){const table=area.field0,pan=range.call(world,-100,100);sound(table,0xfc,pan);}}
   }h.releaseStackStorage(raw);
  }catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}}
@@ -118,7 +127,7 @@ export function createNativeSnowSceneLifecycle(world){
   const release=()=>{vectorLive=false;if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);};
   try{vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=allocate(0);vectorLive=true;frames.constructPredicate(predicate,0);predicate.field0={address:0x5a76e0};predicateLive=true;
    const scene=world.global66a810.field4.fieldc;use('queryNativeSnowScenePets',(a,o,p)=>createNativeSceneCandidateQuery(world).query(a,o,p,0),scene,vector,predicate);
-   predicateLive=false;frames.destroyPredicate(predicate);let index=0;const count=vector.field4,backing=vector.field0;for(let i=0;i<count;i++)if(h.readPointer(backing,i*4)===pet)index=i;if(index<0||index>=8)index=0;
+   predicateLive=false;frames.destroyPredicate(predicate);let index=0;const count=vector.field4,backing=vector.field0;for(let i=0;i<count;i++)if(h.readPointer(backing,i*4)===pet)index=i;if(index<0||index>=(world.restoredRoomSet?.['Snow Scene']?4:8))index=0;
    const state=pet.execution;if(state.field338c>0){release();return 0;}const pending=use('invokeNativeSnowScenePetVirtual',(a,t,slot)=>{if(slot===0x134)return a.execution.flag3389;throw Error('Native Snow pet virtual requires recovered body.');},pet,state.field0,0x134);
    if((Number(pending)&255)||state.flag3e0c||!state.field3d50.flag20){release();return 0;}
    const clock=world.timeGetTime;if(typeof clock!=='function')throw Error('Native Snow Scene requires timeGetTime.');const tick=()=>Math.floor((clock.call(world)>>>0)/17)>>>0,key='field'+(0xcc0+index*4).toString(16);
@@ -136,7 +145,7 @@ export function createNativeSnowSceneLifecycle(world){
    if(slot===0x70)return invoke(area,area.field0,0x78);if(slot===0x74)return invoke(area,area.field0,0x7c);
    if([0xcc,0xe4,0xe8].includes(slot))return 0;if(slot===0x134)return createNativeHostCharacter(world).create(area,...args);if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);
    if(slot===0x54)return 2;if(slot===0x3c||slot===0x40)return 1;if(slot===0x20)return createNativeHostToyInitialization(world).initialize(area,...args);
-   if(slot===0xbc)return createNativePetRestoredAdmission(world).floor(area,table,...args);if(slot===0x130)return createNativeDownloadAreaSound(world).invoke(area,table,slot,...args);
+   if(slot===0xbc)return createNativePetRestoredAdmission(world).floor(area,table,...args);if(slot===0x130||slot===0x12c)return createNativeDownloadAreaSound(world).invoke(area,table,slot,...args);
   }return call('invokeUnknownNativeSnowSceneLifecycleVirtual',area,table,slot,...args);
  }
  return{patch,initTemp,makeCarrotSeeds,killTemp,fillOnce,makeHost,setHostInfo,killHost,invoke,runUpdateTask,runUpdate:(...args)=>runNativeSynchronousTask(runUpdateTask(...args))};

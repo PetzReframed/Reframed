@@ -24,7 +24,7 @@ export async function verifyRestoredRoomSet(roomSet) {
       if (!pin || rows.has(key) || typeof type !== 'string' || typeof stem !== 'string' ||
           !(input instanceof Uint8Array) || input.length !== pin[0]) throw Error('Invalid restored room resource: ' + key);
       const resource = Object.freeze({type, name:stem, language:'1033', offset:null, size:pin[0], sha256:pin[1],
-        container:inventory.module?.[0] ?? null, restored:'Petz 4 ' + name});
+        container:(inventory.module ?? inventory.sourceModule)[0], restored:'Petz 4 ' + name});
       const bytes = new Uint8Array(input);
       rows.set(key, {resource, bytes});
       jobs.push({bytes, pin, label:name + '/' + key});
@@ -38,7 +38,15 @@ export async function verifyRestoredRoomSet(roomSet) {
       if (art.surface?.type !== 'SRF' || art.surface.name !== inventory.day) throw Error('Missing restored surface map: ' + name);
       capture(art.surface,inventory.surface);
     } else if (art.surface !== undefined) throw Error('Unexpected restored surface map: ' + name);
-    if (rows.size !== props.length + 1 + Number(Boolean(inventory.surface))) throw Error('Incomplete restored room: ' + name);
+    const extras = Object.keys(inventory.extra ?? {});
+    if (inventory.extra) {
+      if (!Array.isArray(art.resources) || art.resources.length !== extras.length) throw Error('Incomplete room module: ' + name);
+      for (const row of art.resources) {
+        const key = row.type + ':' + row.name;
+        capture(row, Object.hasOwn(inventory.extra,key) && inventory.extra[key].raw);
+      }
+    } else if (art.resources !== undefined) throw Error('Unexpected room module: ' + name);
+    if (rows.size !== extras.length + props.length + 1 + Number(Boolean(inventory.surface))) throw Error('Incomplete restored room: ' + name);
     staged.set(name,rows);
   }
   for (const {bytes,pin,label} of jobs) await verifyRestoredRoomBytes(bytes,pin,label);

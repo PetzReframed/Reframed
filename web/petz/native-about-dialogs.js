@@ -11,6 +11,7 @@ import {createNativeResourceLibrary} from './native-resource-library.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
+import {restoredCounterpartText} from './native-restored-counterpart-text.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -80,7 +81,7 @@ export function createNativeAboutDialogs(world){
  // Area +a0: which body the current Area's table reaches.
  function aboutText(area,name,out,size){
   const t=area.field0;
-  if(world.restoredFamilyRoom===true&&isNativeFamilyRoomAreaTable(t)){
+  if(world.restoredFamilyRoom===true&&!world.restoredRoomSet&&isNativeFamilyRoomAreaTable(t)){
    put(out.subarray(0,size),restoredFamilyRoomAbout);return out;
   }
   if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib)return 0; //Area 4aee40: xor eax,eax; ret 0xc
@@ -116,6 +117,8 @@ export function createNativeAboutDialogs(world){
  // path +154 (0x104); the XMemory is the frame's first 32 bytes. XLoadFromFile's
  // result is not checked.
  function loadAreaAboutText(area,out,size){
+  const restored=restoredCounterpartText(world,area);
+  if(restored){put(out.subarray(0,size),restored.about);return out;}
   return frame('getNativeAreaAboutTextStackBytes',0x258,(raw,m)=>{
    const local=raw,stem=m.bytes(raw,0x20,0x34),line=m.bytes(raw,0x54,0x100),path=m.bytes(raw,0x154,0x104),library=area.fieldaec;
    const memory=createNativeRawMemory(world),lines=createNativeMemoryLines(),destroy=()=>createNativeMemoryDestruction(world).destroy(local);

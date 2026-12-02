@@ -38,7 +38,7 @@ const key = n => `field${n.toString(16)}`;
 const views = new WeakMap();
 export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   if (views.has(allocation)) return views.get(allocation);
-  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], adoption: [0xc84, 0xc78], nursery: [0xc84, 0xc78], kitchen: [0xcc0, 0xcb4], arabia: [0xcb4, 0xca8], backYard: [0xd00, 0xcf4], asianTemple: [0xca0, 0xc94], fantasyCastle: [0xca8, 0xc9c], salon: [0xca0, 0xc94], beach: [0xcb4, 0xca8], southSeas: [0xcac, 0xca0], snowScene: [0xcf4, 0xce8], circus: [0xcc8, 0xcbc], wildWest: [0xcb0, 0xca4], hauntedMansion: [0xc8c, 0xc80], familyRoom: [0xc8c, 0xc80], screenSaver: [0xb34, 0xb28], transitory: [0xb08, 0xafc], editor: [0x102c, 0x1020] };
+  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], restoredTransition: [0xc90, 0xc84], adoption: [0xc84, 0xc78], nursery: [0xc84, 0xc78], kitchen: [0xcc0, 0xcb4], arabia: [0xcb4, 0xca8], backYard: [0xd00, 0xcf4], asianTemple: [0xca0, 0xc94], fantasyCastle: [0xca8, 0xc9c], salon: [0xca0, 0xc94], beach: [0xcb4, 0xca8], southSeas: [0xcac, 0xca0], snowScene: [0xcf4, 0xce8], circus: [0xcc8, 0xcbc], wildWest: [0xcb0, 0xca4], hauntedMansion: [0xc8c, 0xc80], familyRoom: [0xc8c, 0xc80], screenSaver: [0xb34, 0xb28], transitory: [0xb08, 0xafc], editor: [0x102c, 0x1020] };
   const selected = layouts[layout];
   if (!selected || memory.bytes(allocation).length !== selected[0]) fail('actual allocation for explicit Area layout');
   const [length, head] = selected;
@@ -49,7 +49,7 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
     embed(area, key(offset), backing.subarray(offset, offset + length));
   }
   embed(area, key(head), record(head, 12));
-  if (['download', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'salon', 'beach', 'southSeas', 'snowScene', 'circus', 'wildWest', 'hauntedMansion', 'familyRoom', 'editor'].includes(layout)) {
+  if (['download', 'restoredTransition', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'salon', 'beach', 'southSeas', 'snowScene', 'circus', 'wildWest', 'hauntedMansion', 'familyRoom', 'editor'].includes(layout)) {
     for (const offset of [0xae8, 0xaec, 0xb08, 0xb0c, 0xb10, 0xc18, 0xc1c, 0xc28]) pointers.add(offset);
     embed(area, 'fieldae8', record(0xae8, 0x130));
     embed(area.fieldae8, 'field2c', backing.subarray(0xb14, 0xc18));

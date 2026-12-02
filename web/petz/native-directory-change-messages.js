@@ -36,7 +36,9 @@ export function createNativeDirectoryChangeMessages(world){
    if(index===0)yield* resolveNativeTaskResultTask(invoke(0x41c510,owner,paths[index]));
    else if(index<=2){
     yield* resolveNativeTaskResultTask(invoke(0x41d490,owner,paths[index],index-1));
-    if(index===2){const actor=global('global66ab98'),heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared clothes dirty flag storage');heap.bytes(actor,0x3cc8,1)[0]=1;}
+    const restored=world.restoredClosets?.get(index===2?'Clothes Closet':'Toy Closet');
+    if(restored)nativeRuntimeMemoryFor(restored).bytes(restored,0x3cc8,1)[0]=1;
+    if(index===2){const actor=global('global66ab98'),heap=nativeRuntimeMemoryFor(actor);if(heap)heap.bytes(actor,0x3cc8,1)[0]=1;else if(!restored)fail('shared clothes dirty flag storage');}
    }else if(index<=4){
     yield* resolveNativeTaskResultTask(invoke(0x41d7a0,owner,paths[index],index===3?1:0));
     if(call('getShlGlobals').field274===0)yield* resolveNativeTaskResultTask(invoke(0x4de4b0,global('global66aacc')));

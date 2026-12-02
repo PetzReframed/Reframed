@@ -10,6 +10,7 @@ import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativePetUpdate} from './native-pet-update.js';
 import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
 import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
+import {createNativeTextureDrawing} from './native-texture-drawing.js';
 import {createNativeToyDrawing} from './native-toy-drawing.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeAlpoDropTargets} from './native-alpo-drop-targets.js';
@@ -23,7 +24,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
  const call=(name,...args)=>{const fn=world[name];if(typeof fn!=='function')throw Error(`Native Kitchen prop phases require ${name}.`);const result=fn.call(world,...args);if(result?.then)throw Error(`Native Kitchen prop phases require synchronous ${name}.`);return result;};
  const frames=createNativeFilmstripFrames(world),playback=createNativeFilmstripPlayback(world),nil=x=>x===null||x===0;
  const owner=(actor,kind)=>actor instanceof Uint8Array?nativeKitchenPropView(actor,kind):actor;
- function virtual(actor,table,slot,...args){if(world.invokeNativeKitchenPropPhaseVirtual!==undefined)return call('invokeNativeKitchenPropPhaseVirtual',actor,table,slot,...args);const kind=nativeKitchenPropKind(table);if(kind&&slot===0x21c)return actor.execution.field3c38;if(kind&&slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);if(kind&&slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);if(kind&&(slot===0x1bc||slot===0x1a4))return createNativeAlpoDropTargets(world,virtual).invoke(actor,table,slot,...args);if(kind)return createNativeKitchenProp(world,table).invoke(actor,table,slot,...args);if(world.invokeUnknownNativeKitchenPropPhaseVirtual===undefined)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);return call('invokeUnknownNativeKitchenPropPhaseVirtual',actor,table,slot,...args);}
+ function virtual(actor,table,slot,...args){if(world.invokeNativeKitchenPropPhaseVirtual!==undefined)return call('invokeNativeKitchenPropPhaseVirtual',actor,table,slot,...args);const kind=nativeKitchenPropKind(table);if(kind&&slot===0x21c)return actor.execution.field3c38;if(kind==='sink'&&slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);if(kind&&slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);if(kind&&slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);if(kind&&(slot===0x1bc||slot===0x1a4))return createNativeAlpoDropTargets(world,virtual).invoke(actor,table,slot,...args);if(kind)return createNativeKitchenProp(world,table).invoke(actor,table,slot,...args);if(world.invokeUnknownNativeKitchenPropPhaseVirtual===undefined)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);return call('invokeUnknownNativeKitchenPropPhaseVirtual',actor,table,slot,...args);}
  // A released clock hand asks every drop candidate +1bc/+1a4: a scene prop through the
  // drop-target bodies, any other sprite (a pet, a toy, the Case) as a dropped toy's input phase asks it.
  const child=(actor,slot,...args)=>virtual(actor,actor.execution.field0,slot,...args);
@@ -72,6 +73,23 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
    const open=s.flag3c60!==0;s.flag3c60=open?0:1;child(actor,0x2a4,v.record(0,20),open?1:0,0,100,0,0);notify(open?0x12:0x11,actor);child(actor,0x4c,1);shell().field514=10;release();
   }catch(error){if(Number.isInteger(error?.nativeCode))release();throw error;}
  }
+ const taps=[['KnobA','flag3c60','field3c68'],['KnobB','flag3c61','field3c6c']];
+ function knobRect(actor,v,name,frame){
+  const strip=actor.execution.field3c24,anchor=frames.namedRectangle(strip,v.record(0,16),'SinkA'),actual=child(actor,0x28);
+  const dx=actual.field0-anchor.field0,dy=actual.field4-anchor.field4;
+  const rect=frames.rectangle(strip,v.record(16,16),frame??frames.find(strip,name));
+  rect.field0+=dx;rect.field8+=dx;rect.field4+=dy;rect.fieldc+=dy;return rect;
+ }
+ function sinkClicks(actor){
+  if(world.runNativeKitchenPropBaseInput!==undefined)call('runNativeKitchenPropBaseInput',actor,updateScenePhase);else createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();
+  const mouse=shell();if(!nil(child(actor,0x21c))||!nil(world.global66a088.fieldc)||!nil(world.global66a098.fieldc)||!mouse.flag2da||mouse.flag2db)return;
+  const {v,release}=automatic(actor,52);try{for(const [name,flag] of taps){
+   const rect=knobRect(actor,v,name);if(!inside(mouse.field2f8,mouse.field2fc,rect))continue;
+   const wasOpen=actor.execution[flag];actor.execution[flag]=Number(!wasOpen);
+   child(actor,0x2a4,v.record(32,20),wasOpen?2+((random()>>2)&1):0,0,100,0,0);
+   child(actor,0x48,rect,1);break;
+  }}finally{release();}
+ }
  const handleActive=handle=>{const h=owner(handle,'window');return Number(virtual(h,h.execution.field0,0x1e4))&255;};
  // 10001ed0: follow both handles, start/stop the pour loop, then step the strip.
  function* sinkUpdateTask(actor){const {v,release,h}=automatic(actor,20),s=actor.execution,out=v.record(0,20),sound=(index,loop=0)=>child(actor,0x2a4,out,index,loop,100,0,0);
@@ -112,6 +130,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===0&&kind==='circuspump')return nativeScenePropModule(kind).factory(world).clicks(actor);
   if(slot===0&&(kind==='knightrock'||kind==='knightpaper'||kind==='knightscissor'))return nativeScenePropModule(kind).factory(world).clicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase()); //Mr Knight 58c830/58cb80/58cef0
   if(slot===0&&(kind==='ocbutton'||kind==='ocselector'))return nativeScenePropModule(kind).factory(world).clicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase()); //obstacle course 585080/585650
+  if(slot===0&&kind==='sink'&&world.restoredRoomSet?.Kitchen)return sinkClicks(actor);
   if(slot===0)return kind==='window'?windowClicks(actor):createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();
   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
   if(slot===8&&kind==='snowground'){yield* base(actor);return;} //EXE Sprite_Snow Host+8 inherits Alpo Update
@@ -157,7 +176,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===8&&['westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird','minigamesmoke'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind);
   if(slot===8&&(kind==='circusprop'||kind==='circusart'))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind); //Circus LocalCircusProp22a0/ArtPart2c20
   if(slot===8&&(kind==='circuspump'||kind==='circuswagon'))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base);
-  if(slot===8&&(kind==='snowlights'||kind==='snowsmoke'))return yield* createNativeKitchenProp(world,actor.execution.field0).hostUpdateTask(actor,base); //Snow Scene 1420/1a30
+  if(slot===8&&['snowlights','snowsmoke','snowtree','snowgeesens','snowgeeseew'].includes(kind))return yield* createNativeKitchenProp(world,actor.execution.field0).hostUpdateTask(actor,base); //Snow Scene 1420/1a30
   if(slot===8&&kind.startsWith('hm'))return yield* createNativeKitchenProp(world,actor.execution.field0).hostUpdateTask(actor,base); //Haunted Mansion: native-haunted-mansion-props.js
   if(slot===8)return yield* (kind==='window'?windowUpdateTask(actor):sinkUpdateTask(actor));
   return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeKitchenPropHostPhase',actor,table,slot));}
@@ -174,7 +193,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===0x74&&(kind==='window'||kind==='yardleaf'||kind==='yardprop'))return drawing.drawAlpo(actor,...args); //Back Yard 10001740 and Sprite_Prop: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&kind==='atcloudy')return drawing.drawAlpo(actor,...args); //AsianTemple 10001da0: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&(kind==='bhcloud'||kind==='bhplane'||kind==='bhwave'))return drawing.drawAlpo(actor,...args); //Beach: AlpoSprite::Draw 4ac7e0
-  if(slot===0x74&&(kind==='snowlights'||kind==='snowsmoke'))return createNativeKitchenProp(world,table).invoke(actor,table,slot,...args); //SnowLites1270 gates Draw; Smoke inherits Alpo Draw
+  if(slot===0x74&&['snowlights','snowsmoke','snowtree','snowgeesens','snowgeeseew'].includes(kind))return createNativeKitchenProp(world,table).invoke(actor,table,slot,...args); //SnowLites1270 gates Draw; Smoke inherits Alpo Draw
   if(slot===0x74&&kind==='ssship')return drawing.drawAlpo(actor,...args); //South Seas Sprite_Ship: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&kind==='fcbook')return drawing.drawAlpo(actor,...args);
   if(slot===0x74&&kind.startsWith('hm'))return createNativeKitchenProp(world,table).draw(actor,...args); //Haunted Mansion: native-haunted-mansion-props.js
@@ -183,7 +202,13 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===0x74&&['salondoor','saloncloudy','salontub','salonhandle','salonbubbles','salonsuds','salonhead'].includes(kind))return drawing.drawAlpo(actor,...args); //10001b70 and 10001e90: AlpoSprite::Draw 4ac7e0 //Fantasy Castle Sprite_SpellBook: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&kind==='fcarmor')return; //Sprite_Armor 10001e10: ret 0x10
   if(slot===0x74&&(kind==='vaselid'||kind==='atmonkey'||kind==='atweather'||kind==='fcarm'||kind==='fcknight')){const s=actor.execution;if(nil(s.field3c24)||!(s.flag3c60&255))return;return drawing.drawAlpo(actor,...args);} //58b570
-  if(slot===0x74){const s=actor.execution,strip=s.field3c24,current=(strip.field112<<16)>>16;if(current===((frames.find(strip,'SinkA')<<16)>>16))return;
+  if(slot===0x74){const s=actor.execution,strip=s.field3c24,current=(strip.field112<<16)>>16;if(world.restoredRoomSet?.Kitchen&&kind==='sink'){
+    const {v,release}=automatic(actor,32);try{
+     for(const [name,flag,key] of taps){if(!s[flag])continue;const frame=frames.find(strip,name)+Number(Boolean(handleActive(s[key]))),rect=knobRect(actor,v,name,frame);
+      createNativeTextureDrawing(world).draw(strip,frame,args[2],rect,rect,253);}
+     if(current!==frames.find(strip,'SinkA')){const rect=frames.rectangle(strip,v.record(0,16),current);drawing.drawAlpo(actor,rect,rect,args[2],args[3]);}
+    }finally{release();}return;
+   }if(current===((frames.find(strip,'SinkA')<<16)>>16))return;
    const {v,release}=automatic(actor,0x10);try{const rect=frames.rectangle(strip,v.record(0,16),current);const result=drawing.drawAlpo(actor,rect,rect,args[2],args[3]);release();return result;}catch(error){if(Number.isInteger(error?.nativeCode))release();throw error;}}
   return drawing.invoke(actor,table,slot,...args);
  }

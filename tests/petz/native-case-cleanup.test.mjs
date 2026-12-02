@@ -64,6 +64,14 @@ test('DestroyAllToys deletes only the Case Host toys, first to last; NukeClot wi
  assert.doesNotThrow(()=>f.api.nukeClot(null));
  f.world.invokeNativeCaseCleanupVirtual=(a,t,slot)=>slot===0x68?0:slot===0x24?1:0;assert.throws(()=>f.api.nukeClot(null),/g_CClo/);
 });
+test('restored Toy Closet cleanup takes only toys with adjective 4 equal to minus one and no pet inside',()=>{
+ const f=fixture(),keep=f.toy('keep'),putAway=f.toy('put away');
+ keep.execution.field3ad4=0;putAway.execution.field3ad4=-1;
+ f.set(f.area,[keep,putAway]);
+ const returned=[];f.world.invokeNativeClothingCaseHostVirtual=(host,slot,actor)=>{assert.equal(slot,0x14);returned.push(actor);};
+ f.api.nukeClot({execution:{field3430:{}}},true);
+ assert.deepEqual(returned,[putAway]);
+});
 test('the 0x4e2e arm runs CleanUpPlaypen(1), NukeClot and DestroyAllToys through two Case references',()=>{
  const f=fixture(),room=f.toy('room'),stored=f.toy('stored',{holder:f.caseHost,saveable:0});f.set(f.area,[room]);f.set(f.caseHost,[stored]);
  assert.equal(f.api.command(),1);

@@ -54,7 +54,7 @@ export function createNativeBackYardLifecycle(world){
  function initTemp(area){const module=area.field0.module;
   area.fieldc6c=construct(0x3cb4,p=>props.constructProp(p,module));
   props.invoke(area.fieldc6c,area.fieldc6c.execution.field0,0x2d8,call('mapNativeLoadInfoId',1000),area.fieldaec,cstring(FOLDER+'BackYard_Blinds.spr'),2,1,200,600,0);
-  for(let i=0;i<3;i++){const key='field'+(0xc70+i*4).toString(16);area[key]=construct(0x3c6c,p=>props.constructLeaf(p,module));props.initArt(area[key],area.fieldaec,cstring(FOLDER+LEAVES[i]),'PropAd',-50000);}
+  for(let i=0;i<3;i++){const key='field'+(0xc70+i*4).toString(16);if(world.restoredRoomSet?.['Back Yard']){area[key]=construct(0x3cb4,p=>props.constructProp(p,module));props.initProp(area[key],call('mapNativeLoadInfoId',1000),area.fieldaec,cstring(FOLDER+LEAVES[i]),2,0,0,0,0);continue;}area[key]=construct(0x3c6c,p=>props.constructLeaf(p,module));props.initArt(area[key],area.fieldaec,cstring(FOLDER+LEAVES[i]),'PropAd',-50000);}
  }
  // KillTempAlpo 100034a0: the blinds and leaves, each by slot 0.
  function killTemp(area){for(let o=0xc6c;o<=0xc78;o+=4){const key='field'+o.toString(16);if(!nil(area[key])){props.deleteActor(area[key],1);area[key]=null;}}}
@@ -85,12 +85,12 @@ export function createNativeBackYardLifecycle(world){
     if(rand()%100<50){const empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');createNativeAlpoDestruction(world).notify(13,area.fieldcb0,empty,0);}}} //PushEventToAllPetz 4cefd0
   else area.flagca1=Number(rand()%100<2&&rand()%100<2);
   if(rand()%100<25){
-   if(rand()%100<1){const x=rand();sound(area,out,0x10b+odd(x),0,0);for(const o of[0xc70,0xc74,0xc78])props.playGroup(area['field'+o.toString(16)],4+rand()%3);}
+   if(rand()%100<1){const x=rand();sound(area,out,0x10b+odd(x),0,0);for(const o of[0xc70,0xc74,0xc78])(world.restoredRoomSet?.['Back Yard']?props.start:props.playGroup)(area['field'+o.toString(16)],4+rand()%3);}
    else if(rand()%100<1){const x=rand(),pan=rand2(-100,100);sound(area,out,0x109+odd(x),0,pan);}
    else if(rand()%100<1){const pan=rand2(-100,100);sound(area,out,0x108,0,pan);}
    else if(rand()%100<2&&rand()%100<2){const pan=rand2(-100,100);sound(area,out,0x112,0,pan);}
    if(rand()%100<25)props.invoke(area.fieldc6c,area.fieldc6c.execution.field0,0x2dc,1); //the blinds: Sprite_Prop::Start(1)
-   else for(const o of[0xc70,0xc74,0xc78])if(rand()%100<25){props.playGroup(area['field'+o.toString(16)],2+rand()%3);break;}
+   else for(const o of[0xc70,0xc74,0xc78])if(rand()%100<25){(world.restoredRoomSet?.['Back Yard']?props.start:props.playGroup)(area['field'+o.toString(16)],2+rand()%3);break;}
   }
   if(area.fieldca8<shell().field368){area.fieldca8=(shell().field368+Math.imul(rand2(30,200),20))|0;if(rand()%100<5)flowers(area,h,raw);}
  });}

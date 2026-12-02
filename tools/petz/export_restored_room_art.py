@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -37,6 +38,32 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8', newline='\n')
 
 
+def export_module_resources(source, out):
+    """The closets and transitions bring their own LoadInfo, strings, icons and sounds."""
+    files = []
+    with TemporaryDirectory() as scratch:
+        waves = Path(scratch)
+        for resource in source.resources:
+            kind, name = resource.kind, resource.name
+            if kind == 'BMP' and name.startswith('ICON_'):
+                [(recipe, image)] = pictures.pack([source.get(kind, name)])
+                (out / (name + '.jxl')).write_bytes(image)
+                write_json(out / (name + '.json'), recipe)
+                pictures.forget()
+                files.extend([name + '.jxl', name + '.json'])
+            elif kind in ('TXT', '6', '10'):
+                ext = {'TXT': '.txt', '6': '.str', '10': '.rcdata'}[kind]
+                (out / (name + ext)).write_bytes(source.get(kind, name))
+                files.append(name + ext)
+            elif kind == 'WAV':
+                (waves / (name + '.wav')).write_bytes(source.get(kind, name))
+        if any(waves.iterdir()):
+            encoder = Path(__file__).with_name('export_restored_room_sounds.mjs')
+            run = subprocess.run(['node', str(encoder), str(waves), str(out)], capture_output=True, check=True)
+            files.extend(json.loads(run.stdout))
+    return sorted(files)
+
+
 def export_room(installation, room, out):
     backdrop, expected = ROOMS[room]
     source = PeFile(installation / 'Resource' / 'Area' / (room + '.env'))
@@ -67,6 +94,8 @@ def export_room(installation, room, out):
     if room.endswith('Trn') or room in ('Adoption Center', 'Wild West', 'Clothes Closet', 'Toy Closet'):
         (out / (backdrop + '.srf')).write_bytes(source.get('SRF', backdrop))
         record['surface'] = backdrop
+    if room.endswith('Trn') or room in ('Clothes Closet', 'Toy Closet'):
+        record['files'] = export_module_resources(source, out)
     return record
 
 

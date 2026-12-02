@@ -147,6 +147,10 @@ export function createNativeResourceModuleRegistry() {
   });
   const registry = Object.freeze({
     hostServices,
+    restoredRoomModule(name) {
+      const container = moduleRegistries.get(registry).restoredNames?.get(name);
+      return modules.get(container) ?? null;
+    },
     diagnostics: () => ({loads, releases, outstandingLoads: leases.size}),
   });
   moduleRegistries.set(registry, {modules, records, observe(callback) { observer = callback; }});
@@ -154,23 +158,26 @@ export function createNativeResourceModuleRegistry() {
 }
 
 // A restored profile overlays the ten room modules registered by the application.
-// The closets and transitions have no Petz 5 counterpart and use their own day and prop rows.
+// The two closets and five travel scenes get resource handles for their original modules.
 export async function installRestoredRoomSet(registry, roomSet) {
   const state = moduleRegistries.get(registry);
   if (!state) fail("explicit native resource module registry required");
   const [{restoredRoomInventory}, {verifyRestoredRoomSet}] = await Promise.all([
     import('./native-restored-room-inventory.js'), import('./native-restored-room-set.js')
   ]);
-  const verified = await verifyRestoredRoomSet(roomSet), pending = new Map();
+  const verified = await verifyRestoredRoomSet(roomSet), pending = new Map(), names = new Map(), originals = [];
   for (const [name, pin] of Object.entries(restoredRoomInventory)) {
-    if (!pin.module) continue;
-    const [container,size,digest] = pin.module, key = container.toLowerCase(), module = state.modules.get(key);
+    const [container,size,digest] = pin.module ?? pin.sourceModule, key = container.toLowerCase(), module = state.modules.get(key);
+    names.set(name,key);
+    if (pin.sourceModule && !module) originals.push({module:Object.freeze({container,size,sha256:digest}), resources:[]});
     const overlay = {container,size,digest,art:verified.get(name)};
     if (module) checkRestoredModule(module, overlay);
     pending.set(key, overlay);
   }
   // A room can first be registered when its deferred scene packet arrives.
+  registerNativeResourceModules(registry,originals);
   state.restoredRooms ??= pending;
+  state.restoredNames ??= names;
   for (const [key, overlay] of state.restoredRooms) {
     const owner = state.records.get(state.modules.get(key));
     if (owner) owner.restoredArt ??= overlay.art;
@@ -181,7 +188,6 @@ function checkRestoredModule(module, overlay) {
   if (module.container !== overlay.container || module.size !== overlay.size || module.sha256 !== overlay.digest) {
     fail('restored room requires the original module: ' + overlay.container);
   }
-
 }
 
 // The original rows still receive deferred scene bytes. Older handles and outstanding

@@ -50,16 +50,23 @@ class RuntimeAssetsTests(unittest.TestCase):
             rooms = root / 'rooms'
             family = rooms / 'Family Room'
             family.mkdir(parents=True)
-            index = [{'room': 'Family Room', 'backdrop': 'FAMILYROOM', 'films': ['FIRE']}]
+            index = [{'room': 'Family Room', 'backdrop': 'FAMILYROOM', 'films': ['FIRE'], 'files': ['1.str']}]
             (rooms / 'rooms.json').write_text(json.dumps(index))
-            for filename in ('FAMILYROOM.json', 'FAMILYROOM.jxl', 'FIRE.spr', 'FIRE.flh', 'extra.env'):
+            for filename in ('FAMILYROOM.json', 'FAMILYROOM.jxl', 'FIRE.spr', 'FIRE.flh', '1.str', 'extra.env'):
                 (family / filename).write_bytes(b'sample')
             export = runtime.export_runtime_assets(root / 'source', root / 'out', restored_rooms=rooms)
             files = {f.name for f in (export.restored_rooms_root / 'Family Room').iterdir()}
-            self.assertEqual(files, {'FAMILYROOM.json', 'FAMILYROOM.jxl', 'FIRE.spr', 'FIRE.flh'})
+            self.assertEqual(files, {'FAMILYROOM.json', 'FAMILYROOM.jxl', 'FIRE.spr', 'FIRE.flh', '1.str'})
             (export.restored_rooms_root / 'Family Room' / 'FIRE.flh').write_bytes(b'broken')
             with self.assertRaisesRegex(ValueError, 'integrity'):
                 runtime.load_runtime_assets(root / 'out')
+            from server.petz.restored_room_files import restored_room_inventory
+            for invalid in ('../1.str', 'C:/test.wav', 'FAMILYROOM.json', '1.env', '/A.wav'):
+                index[0]['files'] = [invalid]
+                (rooms / 'rooms.json').write_text(json.dumps(index))
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    restored_room_inventory(rooms)
+            index[0]['files'] = []
             index[0]['room'] = '../Family Room'
             (rooms / 'rooms.json').write_text(json.dumps(index))
             with self.assertRaisesRegex(ValueError, 'resource name'):

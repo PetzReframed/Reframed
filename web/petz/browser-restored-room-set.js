@@ -1,4 +1,5 @@
 import {loadBrowserPictureJxl,browserPictureJxlUnpackTurns} from '../shared/browser-picture-jxl.js';
+import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
 import {restoredRoomInventory} from './native-restored-room-inventory.js';
 import {verifyRestoredRoomBytes} from './native-restored-room-set.js';
 
@@ -26,6 +27,20 @@ export async function loadRestoredRoomSet(fetchResource = globalThis.fetch) {
     const room = {day:{type:'BMP',name:inventory.day,bytes}, props};
     if (inventory.surface) {
       room.surface = {type:'SRF', name:inventory.day, bytes:await file(inventory.day + '.srf', inventory.surface)};
+    }
+    if (inventory.extra) {
+      room.resources = await Promise.all(Object.entries(inventory.extra).map(async ([key,descriptor]) => {
+        const [type, stem] = key.split(':');
+        let bytes = await file(descriptor.file, descriptor.transport);
+        if (descriptor.recipe) {
+          const recipe = JSON.parse(new TextDecoder().decode(await file(stem + '.json', descriptor.recipe)));
+          bytes = await browserPictureJxlUnpackTurns({jxl:bytes, recipe});
+        } else if (descriptor.file.endsWith('.pzsf')) {
+          bytes = unpackBrowserSound(bytes);
+        }
+        await verifyRestoredRoomBytes(bytes,descriptor.raw,name + '/' + key);
+        return {type,name:stem,bytes};
+      }));
     }
     rooms[name] = room;
   }

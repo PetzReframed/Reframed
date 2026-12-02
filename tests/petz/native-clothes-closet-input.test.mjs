@@ -3,6 +3,35 @@ import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeClothesCloset} from '../../web/petz/native-clothes-closet.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createNativeRestoredClosets} from '../../web/petz/native-restored-closets.js';
+
+test('restored closets load separate clothing and toy stock into forty shelf cells',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={},saved=new Map(),thumbnails=[];
+ const world={...heap.hostServices,getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>shell,
+  getNativeClothesClosetStackBytes:(_a,n)=>new Uint8Array(n),resetNativeAlpoInputCursor(){},
+  readNativeShellOption477e40(_owner,key,dest){if(saved.has(key))dest.set(saved.get(key));},
+  writeNativeShellOption477ab0(_owner,key,src,size){saved.set(key,heap.bytes(src,0,size).slice());},
+  loadNativeClothesClosetDownload(type,path){assert.equal(type,3);thumbnails.push(String.fromCharCode(...path.subarray(0,path.indexOf(0))));return null;}};
+ const rooms=createNativeRestoredClosets(world),api=createNativeClothesCloset(world);
+ world.global66a34c=3;world.global66a348=world.allocateNativePetConstruction(3*0x430);
+ const catalog=nativeLoadInfoRows(world.global66a348);
+ for(const [i,id,path,flags] of [[0,15001,'garment.clo',2],[1,10001,'toy.toy',3],[2,10002,'hidden.toy',1]]){
+  catalog[i].field0=id;catalog[i].field314=flags;catalog[i].field202.set(new TextEncoder().encode(path));
+ }
+ for(const [name,path,mark,classId,mode] of [['Clothes Closet','garment.clo',1,0xca,2],['Toy Closet','toy.toy',0,0xd2,1]]){
+  const actor=api.construct(world.allocateNativePetConstruction(0x3d34),1,name),s=actor.execution;
+  assert.deepEqual([s.field3cf0,s.field3cf4,s.field3d00.field4,s.field3d0c.field4],[8,5,40,40]);
+  assert.equal(api.invoke(actor,s.field0,0x188),classId);assert.equal(rooms.shellMode(name),mode);
+  api.loadClotData(actor);
+  assert.deepEqual(thumbnails.splice(0),[path]);assert.equal(s.field3ca4.field4,1);
+  assert.equal(heap.bytes(s.field3cb0.field0)[0],mark);
+  assert.deepEqual([...saved.get(name+"'s ListSize")],[1,0,0,0]);
+  const names=saved.get(name+"'s NameInfo");assert.equal(names.length,260);
+  assert.equal(String.fromCharCode(...names.subarray(0,names.indexOf(0))),path);
+ }
+ assert.equal(saved.size,4);
+});
 
 // Captured first-entry Salon geometry. The native cell centers lie outside ToysA.
 function fixture(){

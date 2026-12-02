@@ -83,7 +83,9 @@ export function createNativeSouthSeasLifecycle(world){
  // first); MoveAlpoToHere; last MaybeMakeHole.
  function initTemp(area){const module=area.field0.module;frame(area,0x20,(h,raw,v)=>{
   area.fieldc8c=null;area.fieldc8c=props.make(module);ship(area.fieldc8c,0x2d8,call('mapNativeLoadInfoId',1000),area.fieldaec); //GetNewSessionID(1000) 4ac930
-  const box=fillBox(area,v),drawn=TOYS[(rand()>>>0)%18],forced=world.forceNativeSouthSeasThemedToy;
+  const box=fillBox(area,v),restored=world.restoredRoomSet?.['South Seas Island'];
+  if(restored)rand(); // The earlier module rolls a 100% chance before selecting a toy.
+  const toys=restored?TOYS.filter(path=>!path.endsWith('Pirate Flag.toy')&&!path.endsWith('Parrot Plush.toy')):TOYS,drawn=toys[(rand()>>>0)%toys.length],forced=world.forceNativeSouthSeasThemedToy;
   themedToy(area,h,v,box,forced===undefined?drawn:TOYZ+forced+'.toy');});
   maybeMakeHole(area);}
  // InitTempAlpo's themed-toy steps for the drawn path, or for a chosen path of the table when Cheat Options > Rooms >
@@ -147,7 +149,7 @@ export function createNativeSouthSeasLifecycle(world){
  // runs, it counts down; otherwise a 100% draw ((rand>>2)%100 < 100) starts the ship (+2dc,
  // nothing while it is in the scene) and plays 0xf0+r%2, so both happen on every tick. On
  // every twentieth tick past 50 with no host, MakeHostCharacter; last the ambient sounds.
- function* runUpdateTask(area,updateScenePhase){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;
+ function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.['South Seas Island'])nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;
   if(world.runNativeSouthSeasBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSouthSeasBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   if(!world.restoredRoomSet?.['South Seas Island']){if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);
   else if(rand()%100<100){ship(area.fieldc8c,0x2dc);frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));}}
@@ -187,13 +189,18 @@ export function createNativeSouthSeasLifecycle(world){
  function setHostInfo(area,pet){const dog=Number(createNativePetMating(world).child(pet,pet.execution.field0,0x18))&255;return frame(area,0x204,(h,raw)=>{const key=h.bytes(raw,dog?4:0x104,0x100),value=h.bytes(raw,0,4);
   key.set(cstring(dog?HOST[4]:HOST[9]));value.set(h.bytes(pet,0x4b64,4));
   createNativeOptionWriting(world).write(world.global6658d0,key,value,4,3);});} //CDataFile::SetInstData 477ab0
+ function fillOnce(area,mode,explicit){
+  if(!world.restoredRoomSet?.['South Seas Island']||(Number(explicit)&255))return;
+  return frame(area,8,(h,raw,v)=>{const point=v.record(0,8);
+   for(const [name,x,y] of [["Coconut",280,300],["Red Butterfly",980,440],["Parrot Plush",700,200],["Pirate Flag",200,500]]){point.field0=x;point.field4=y;invoke(area,area.field0,0x20,cstring(name),0,point);}
+  });
+ }
  function invoke(area,table,slot,...args){
   if(world.invokeNativeSouthSeasLifecycleVirtual!==undefined)return call('invokeNativeSouthSeasLifecycleVirtual',area,table,slot,...args);
   if(isNativeSouthSeasAreaTable(table)){
    if(slot===0x8c)return initTemp(area);
    if(slot===0x90)return killTemp(area);
-   if(slot===0x1c){if(!world.restoredRoomSet?.['South Seas Island']||(Number(args[1])&255))return;
-    return frame(area,8,(h,raw,v)=>{const point=v.record(0,8);for(const [name,x,y] of [["Coconut",280,300],["Red Butterfly",980,440],["Parrot Plush",700,200],["Pirate Flag",200,500]]){point.field0=x;point.field4=y;invoke(area,table,0x20,cstring(name),0,point);}});}
+   if(slot===0x1c)return fillOnce(area,...args);
    if(slot===0x78)return createNativeFamilyRoomLifecycle(world).enter(area); //100021a0: jmp Area::RealGoToArea 4aefd0
    if(slot===0x7c){invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);} //10001ae0: KillHostCharacter, DownloadArea::RealExitArea 4b0d50
    if(slot===0x70)return invoke(area,area.field0,0x78);
@@ -214,5 +221,5 @@ export function createNativeSouthSeasLifecycle(world){
   }
   return call('invokeUnknownNativeSouthSeasLifecycleVirtual',area,table,slot,...args);
  }
- return{initTemp,makeThemedToy,killThemedToy,maybeMakeHole,killTemp,makeHost,killHost,setHostInfo,invoke,runUpdateTask,ambience,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a))};
+ return{fillOnce,initTemp,makeThemedToy,killThemedToy,maybeMakeHole,killTemp,makeHost,killHost,setHostInfo,invoke,runUpdateTask,ambience,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a))};
 }

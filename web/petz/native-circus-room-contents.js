@@ -47,18 +47,19 @@ export function createNativeCircusRoomContents(world){
   const allocator=world.allocateNativePetConstruction,library=area.fieldaec,module=area.field0.module;
   f.views.record(0,4).field0=0;f.heap.writePointer(f.raw,4,library);
   const art=constructPart(f,0x3c7c,8,'constructNativeCircusRoomArt',(p,m)=>props.construct('art',p,m),module,allocator),bodyPoint=f.views.record(16,8);
+  const restored=world.restoredRoomSet?.['Gypsy Circus'];
   area.fieldc88=art;bodyPoint.field0=376;bodyPoint.field4=249;
   use('initializeNativeCircusRoomArt',(a,...args)=>props.initArtPart(a,...args),art,-50010,library,'Blln_M1.spr','Machine',bodyPoint,null,-1,0);
   const dial1=constructPart(f,0x3c6c,8,'constructNativeCircusRoomProp',(p,m)=>props.construct('prop',p,m),module,allocator),dialPoint=f.views.record(8,8);
   area.fieldc90=dial1;dialPoint.field0=452;dialPoint.field4=301;
-  use('initializeNativeCircusRoomProp',(a,...args)=>props.initArt(a,...args),dial1,-49950,library,'Dial01.spr','Turn',dialPoint);
+  use('initializeNativeCircusRoomProp',(a,...args)=>props.initArt(a,...args),dial1,restored?-50000:-49950,library,'Dial01.spr','Turn',dialPoint);
   const dial2=constructPart(f,0x3c6c,8,'constructNativeCircusRoomProp',(p,m)=>props.construct('prop',p,m),module);
   const secondLibrary=f.heap.readPointer(f.raw,4);area.fieldc94=dial2;dialPoint.field0=382;dialPoint.field4=240;
-  use('initializeNativeCircusRoomProp',(a,...args)=>props.initArt(a,...args),dial2,-49900,secondLibrary,'Dial02.spr','Turn',dialPoint);
+  use('initializeNativeCircusRoomProp',(a,...args)=>props.initArt(a,...args),dial2,restored?-50000:-49900,secondLibrary,'Dial02.spr','Turn',dialPoint);
   const pump=createNativeCircusPump(world),handle=constructPart(f,0x3c84,8,'constructNativeCircusRoomPump',(p,m)=>pump.construct(p,m),module),handleLibrary=f.heap.readPointer(f.raw,4),handlePoint=f.views.record(24,8);
-  area.fieldc8c=handle;handlePoint.field0=294;handlePoint.field4=268;
+  area.fieldc8c=handle;handlePoint.field0=restored?266:294;handlePoint.field4=restored?267:268;
   handle.execution.field3c64=dial1;handle.execution.field3c68=dial2;
-  use('initializeNativeCircusRoomProp',(a,...args)=>props.initArt(a,...args),handle,-49950,handleLibrary,'Handle.spr','Pump',handlePoint);
+  use('initializeNativeCircusRoomProp',(a,...args)=>props.initArt(a,...args),handle,restored?-50000:-49950,handleLibrary,'Handle.spr','Pump',handlePoint);
   f.release();
  }catch(error){if(Number.isInteger(error?.nativeCode))f.release();throw error;}}
  // InitTemp33c0..34be creates shelves on each entry, but chooses the persistent

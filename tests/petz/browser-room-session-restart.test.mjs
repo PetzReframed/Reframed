@@ -125,7 +125,7 @@ for(const mode of ['main','worker']){
   });
  }
 }
-for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room set and the next visit loads the confirmed choice',async()=>{
+for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room set and the next visit loads the confirmed choice',async t=>{
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,val)=>values.set(key,val),removeItem:key=>values.delete(key)};
  const restored={'Family Room':{},Kitchen:{}};
  let available=true,confirm=false,closes=0,fetches=0;
@@ -142,7 +142,12 @@ for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room
    fetch:async path=>{assert.equal(path,'/api/restored-room-set');fetches++;if(!available)throw Error('Room files are unavailable');return restored;},
    AudioContext:class{constructor(){this.state='running';}createGain(){return {gain:{},connect(){}};}async close(){}},
    requestAnimationFrame:cb=>setImmediate(cb),setTimeout(cb,delay){if(delay===0)return setImmediate(cb);},clearTimeout(){}});
-  return {session:mountNativeApplicationPage(root),doc:root.ownerDocument};
+  const session=mountNativeApplicationPage(root);
+  t.after(async()=>{
+   confirm=true;
+   if(session.snapshot().phase==='playing')await session.close();
+  });
+  return {session,doc:root.ownerDocument};
  }
  const {doc,session}=visit();await session.start();assert.equal(fetches,0);
  function select(value,commandId=1){
@@ -164,5 +169,6 @@ for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room
  assert.equal(await next.restart({roomSet:'classic'}),true);
  assert.equal(storage.getItem(BROWSER_ROOM_SET_KEY),'classic');assert.equal(next.snapshot().roomSet,'classic');
  assert.equal(next.runtime.owners.uiConfiguration.restoredRoomSet,undefined);
+ assert.equal(await next.close(),true);
 });
 test.after(()=>{hooks.deregister();delete globalThis.restartTest;});

@@ -177,13 +177,18 @@ export function createNativeArabiaLifecycle(world){
  function setHostInfo(area,pet){const dog=Number(createNativePetMating(world).child(pet,pet.execution.field0,0x18))&255;return frame(area,0x208,(h,raw)=>{const key=h.bytes(raw,8,0x100),value=h.bytes(raw,4,4);
   key.set(cstring(dog?HOST[4]:HOST[9]));value.set(h.bytes(pet,0x4b64,4)); //the +4b64 DWORD itself
   createNativeOptionWriting(world).write(world.global6658d0,key,value,4,3);});} //CDataFile::SetInstData 477ab0
+ function fillOnce(area,mode,explicit){
+  if(!world.restoredRoomSet?.['Arabia']||(Number(explicit)&255))return;
+  return frame(area,8,(h,raw,v)=>{const point=v.record(0,8);
+   for(const [name,x,y] of [["Olive Treat Dish",280,300],["Blue Tasselled Pillow",880,540],["Genie Lamp",900,900],["Snake Basket",1000,900]]){point.field0=x;point.field4=y;invoke(area,area.field0,0x20,cstring(name),0,point);}
+  });
+ }
  function invoke(area,table,slot,...args){
   if(world.invokeNativeArabiaLifecycleVirtual!==undefined)return call('invokeNativeArabiaLifecycleVirtual',area,table,slot,...args);
   if(isNativeArabiaAreaTable(table)){
    if(slot===0x8c)return initTemp(area);
    if(slot===0x90)return killTemp(area);
-   if(slot===0x1c){if(!world.restoredRoomSet?.['Arabia']||(Number(args[1])&255))return;
-    return frame(area,8,(h,raw,v)=>{const point=v.record(0,8);for(const [name,x,y] of [["Olive Treat Dish",280,300],["Blue Tasselled Pillow",880,540],["Genie Lamp",900,900],["Snake Basket",1000,900]]){point.field0=x;point.field4=y;invoke(area,table,0x20,cstring(name),0,point);}});}
+   if(slot===0x1c)return fillOnce(area,...args);
    if(slot===0x78)return goTo(area);
    if(slot===0x7c)return exit(area);
    if(slot===0x70)return invoke(area,area.field0,0x78);
@@ -205,6 +210,6 @@ export function createNativeArabiaLifecycle(world){
   }
   return call('invokeUnknownNativeArabiaLifecycleVirtual',area,table,slot,...args);
  }
- return{initTemp,killTemp,goTo,exit,makeHost,killHost,setHostInfo,checkMiniGame,invoke,runUpdateTask,clicksTask,
+ return{fillOnce,initTemp,killTemp,goTo,exit,makeHost,killHost,setHostInfo,checkMiniGame,invoke,runUpdateTask,clicksTask,
   runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a)),runClicks:(...a)=>runNativeSynchronousTask(clicksTask(...a))};
 }

@@ -42,7 +42,8 @@ def allowed_get(path):
     if path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
         return True
     if path.startswith(RESTORED_ROOM_PREFIX):
-        return True  # The base handler matches the exact shipped room and file inventory.
+        return bool(re.fullmatch(r'[A-Za-z0-9]+(?:%20[A-Za-z0-9]+)*/[A-Z0-9_]+\.(?:jxl|json|spr|flh|srf|str|rcdata|txt|pzsf|wav)',
+                                 path[len(RESTORED_ROOM_PREFIX):]))
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')
         return not path.startswith('/tests/') and not filename.startswith('../') and (

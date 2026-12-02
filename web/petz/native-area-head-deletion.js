@@ -1,3 +1,5 @@
+import {restoredAreaHead} from './native-restored-area-tables.js';
+import {createNativeRestoredClosets} from './native-restored-closets.js';
 import {nativeWildWestAreaTables} from './native-wild-west-area-construction.js';
 import {createNativeWildWestAreaDestruction} from './native-wild-west-area-destruction.js';
 import {nativeSnowSceneTables} from './native-snow-scene-construction.js';
@@ -63,6 +65,7 @@ export function createNativeAreaHeadDeletion(world){
   head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(head);
  }
  function kind(table){
+  const restored=restoredAreaHead(table);if(restored)return restored;
   if(table===NATIVE_AREA_TABLES.head||table===NATIVE_AREA_TABLES.cribHead)return{type:'base',offset:0xae8};
   if(table===NATIVE_PLAYPEN_AREA_TABLES.head)return{type:'base',offset:0xae8}; //the port's Playpen: a base Area's ~Area 4ad5d0
   if(table===NATIVE_DOWNLOAD_AREA_TABLES.head)return{type:'download',offset:0xc6c};
@@ -96,6 +99,10 @@ export function createNativeAreaHeadDeletion(world){
   else if(definition.type==='circus')createNativeCircusAreaDestruction(world).destroy(area,definition.tables.root);
   else if(definition.type==='family'||definition.type==='adoption')derived(area,definition);
   else if(definition.type==='scene'){for(const offset of definition.owned){const key='field'+offset.toString(16),target=area[key];if(!nil(target)){if(definition.tables.shower&&target.field0===definition.tables.shower){createNativeSalonProps(world).destroyShower(target);call('freeNativePetConstruction',nativeRuntimeMemoryFor(target).owner(target));}else owned(target);area[key]=null;}}if(definition.tables.closet){const closet=world.global66ab98;if(!nil(closet))owned(closet);world.global66ab98=null;}for(const offset of definition.links){const link=area['field'+offset.toString(16)];link.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(link.field4!==link){link.field4.field8=link.field8;link.field8.field4=link.field4;link.field8=link;link.field4=link;}}download(area);}
+  else if(definition.type==='restored'){
+   if(!definition.name.endsWith('Trn'))createNativeRestoredClosets(world).destroy(area,definition.name);
+   download(area);
+  }
   else if(definition.type==='download')download(area);
   else{if(definition.type==='special'){const reference=area.fieldae8;reference.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(reference);}base(area);}
   headDestroy(head);if(Number(flags)&1)call('freeNativePetConstruction',owner);return area;

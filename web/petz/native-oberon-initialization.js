@@ -1,3 +1,5 @@
+import {registerRestoredAreas} from './native-restored-areas.js';
+import {restoredTravelName} from './native-restored-area-tables.js';
 import {isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeCircusAreaTable} from './native-circus-area-construction.js';
@@ -118,6 +120,7 @@ export function createNativeOberonInitialization(world){
   const frame=heap.registerStackStorage(bytes),buffer=heap.bytes(frame,4,256);heap.writePointer(frame,0,manager);
   try{
    copyName(buffer,name);translate(call('getShlGlobals'),buffer);
+   if(world.restoredRoomSet)copyName(buffer,restoredTravelName(ansi(buffer)));
    const count=manager.field38|0;let chosen=null;
    if(count>0){const rows=nativeOberonSceneReferences(manager.field34);for(let i=0;i<count;i++){const scene=rows[i].fieldc;if(!nil(scene)&&ansi(buffer)===ansi(scene.field32a)){chosen=nativeOberonSceneReferences(manager.field34)[i].fieldc;break;}}}
    assign(manager.field14,chosen);const result=manager.field14.fieldc;heap.releaseStackStorage(frame);
@@ -179,6 +182,7 @@ export function createNativeOberonInitialization(world){
    // Port addition: the Playpen, built after the Desktop area as Petz 4's InitOberon 4c8b70 builds it, before the custom
    // scenes load (4ce860), so the name "Playpen" is its own: 4ce860 loads no scene of a name an Area already has.
    const playpen=construct(heap,0xaf4,p=>use('constructNativeOberonPlaypen',raw=>createNativePlaypenArea(world).construct(raw),p));invoke(playpen,0x94);
+   if(world.restoredRoomModule)registerRestoredAreas(world,heap);
    use('loadNativeOberonAreas4ce860',m=>createNativeOberonAreaLoading(world).load(m),manager);use('buildNativeOberonGotoMenu408db0',m=>createNativeGotoMenu(world).build(m),world.global658868);
    use('readNativeOberonAreaOption478100',(owner,key,out,n,flag)=>createNativeOptionStorage(world).read(owner,key,out,n,1,flag),world.global6658d0,"Oberon's Area",saved,256,0);
    copyName(translated,saved);use('translateNativeOberonArea47b130',translate,call('getShlGlobals'),translated);

@@ -80,7 +80,7 @@ export function createNativeBackYardInitialization(world){
    area.flagc7c=Number(rand()%100<25);area.flagc7d=Number(rand()%100<5);area.fieldc80=0;area.fieldc84=pan();
    area.fieldc8c=0;area.flagc88=Number(rand()%100<5);area.fieldc90=pan();area.fieldc98=0;area.flagc94=Number(rand()%100<5);area.fieldc9c=pan();
    area.flagca0=Number(rand()%100<5);area.fieldca8=(call('getShlGlobals').field368+0x960)|0;area.flagca1=Number(rand()%100<5);area.fieldca4=pan();
-   for(let o=0xcd4;o<=0xcf0;o+=4)area['field'+o.toString(16)]=0;area.fieldcac=null;area.fieldcb4=0;
+   for(let o=0xcd4;o<=(world.restoredRoomSet?.['Back Yard']?0xce0:0xcf0);o+=4)area['field'+o.toString(16)]=0;area.fieldcac=null;area.fieldcb4=0;
    // The DistantDog stimulus: an EXE Sprite_Util with the module's tables, adjective 0 = 5.
    const utilities=createNativePetUtilitySprites(area,world),p=allocate(0x3c6c);let util;
    try{util=utilities.construct(p,1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',p);throw e;}

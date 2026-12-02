@@ -50,8 +50,33 @@ test('the shipped rooms open with their verified backdrops, props and surface ma
   corrupt[0] ^= 1;
   await assert.rejects(installRestoredRoomSet(registry,set), /SHA-256 mismatch/);
   assert.equal(host.findResource(module,'ADOPTIONCENTER','BMP'),old);
+  assert.equal(registry.restoredRoomModule('Toy Closet'),null);
   corrupt[0] ^= 1;
   await installRestoredRoomSet(registry,set);
+  assert.equal(registry.restoredRoomModule('Adoption Center'),module);
+  assert.equal(registry.restoredRoomModule('missing'),null);
+  const originals = Object.entries(restoredRoomInventory).filter(([,pin])=>pin.sourceModule);
+  assert.equal(originals.length,7);
+  let recordings = 0;
+  for (const [name,pin] of originals) {
+    const handle = registry.restoredRoomModule(name), [container,size,sha256] = pin.sourceModule;
+    assert.deepEqual(handle,{container,size,sha256});
+    const room = set[name];
+    for (const row of [room.day,room.surface,...room.props,...room.resources]) {
+      const resource = host.findResource(handle,row.name,row.type);
+      assert.equal(resource.container,container);
+      const loaded = host.loadResource(handle,resource);
+      assert.deepEqual(host.lockResource(loaded),row.bytes);
+      host.freeResource(loaded);
+      if (row.type==='WAV') recordings++;
+    }
+    assert.equal(host.findResource(handle,1003,10).type,'10');
+    assert.equal(host.findResource(handle,63,6).type,'6');
+  }
+  assert.equal(recordings,80);
+  const circus = registry.restoredRoomModule('Gypsy CircusTrn');
+  assert.equal(host.findResource(circus,'ORGAN01','WAV').sha256,
+    '8326387bd8597e514c776ab21fe10562e6cc0e2699364733f73400ef371b20cb');
   assert.equal(host.lockResource(lease)[0],7);
   host.freeResource(lease);
   assert.notEqual(host.findResource(module,'ADOPTIONCENTER','BMP'),old);

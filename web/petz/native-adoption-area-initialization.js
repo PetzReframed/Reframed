@@ -106,6 +106,6 @@ export function createNativeAdoptionAreaInitialization(world){
   if(!ledgeTables.has(module))ledgeTables.set(module,Object.freeze({module,rva:0x5e04}));
   ledge.field0=ledgeTables.get(module);appendLedge(area,ledge);
  }
- return {getSprite,initialize,configureRegions,onceOnly,constructLedge,invoke,
+ return {getSprite,initialize,configureRegions,onceOnly,constructLedge,appendLedge,invoke,
   hostServices:{invokeNativeAdoptionAreaVirtual:invoke}};
 }

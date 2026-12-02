@@ -62,8 +62,14 @@ jobs:
           npm ci --ignore-scripts
       - name: Check art, room behavior and session replacement
         run: |
-          node --test --test-concurrency=1 \
+          timeout --kill-after=5s 3m node --test --test-concurrency=1 \
             tests/petz/restored-room-set.test.mjs \
+            tests/petz/native-restored-area-lifecycle.test.mjs \
+            tests/petz/native-restored-counterpart-runtime.test.mjs \
+            tests/petz/native-clothes-closet-input.test.mjs \
+            tests/petz/native-case-cleanup.test.mjs \
+            tests/petz/native-adoption-area-initialization.test.mjs \
+            tests/petz/native-circus-room-contents.test.mjs \
             tests/petz/browser-general-options-extension.test.mjs \
             tests/petz/native-restored-family-room-art.test.mjs \
             tests/petz/native-restored-family-room-runtime.test.mjs \
@@ -77,7 +83,9 @@ jobs:
             tests/petz/browser-mod-boot.test.mjs \
             tests/petz/browser-game-controls.test.mjs
           python -m unittest \
+            tests.petz.test_runtime_assets.RuntimeAssetsTests.test_restored_rooms_export_and_reopen_only_indexed_art \
             tests.petz.test_legacy_filmstrip_conversion \
+            tests.petz.test_server.ServerTests.test_restored_room_art_uses_the_shipped_inventory \
             tests.petz.test_server.ServerTests.test_restored_family_room_serves_only_the_exported_art \
             tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served
       - name: Build the native application bundle and install Chromium

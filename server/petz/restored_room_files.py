@@ -28,4 +28,13 @@ def restored_room_inventory(directory):
         seen.add(name)
         files.update(f"{name}/{backdrop}.{ext}" for ext in ("jxl", "json"))
         files.update(f"{name}/{stem}.{ext}" for stem in films for ext in ("spr", "flh"))
+        extras = room.get("files", [])
+        if not isinstance(extras, list) or len(extras) > 512:
+            raise ValueError("Invalid restored room file list")
+        for filename in extras:
+            if (not isinstance(filename, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}\.(?:jxl|json|txt|str|rcdata|pzsf|wav)", filename)
+                    or f"{name}/{filename}" in files):
+                raise ValueError("Invalid restored room file")
+            files.add(f"{name}/{filename}")
     return files

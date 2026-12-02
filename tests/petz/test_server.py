@@ -100,6 +100,9 @@ class ServerTests(unittest.TestCase):
             ('Clothes Closet', 'CCLO.spr', 'application/octet-stream'),
             ('Adoption Center', 'ADOPTIONCENTER.srf', 'application/octet-stream'),
             ('South Seas IslandTrn', 'SOUTHSEASTRN.json', 'application/json'),
+            ('Gypsy CircusTrn', 'ORGAN01.pzsf', 'application/octet-stream'),
+            ('Toy Closet', '1003.rcdata', 'application/octet-stream'),
+            ('Toy Closet', 'BEVENT_TOYCLOSET.txt', 'text/plain'),
         ]:
             url = '/petz/restored-rooms/' + room.replace(' ', '%20') + '/' + filename
             with self.subTest(url=url), self.fetch(url) as response:

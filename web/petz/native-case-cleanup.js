@@ -2,6 +2,7 @@ import {isNativeSalonAreaTable} from './native-salon-construction.js';
 import {nativeSalonToyKind} from './native-salon-toys.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {createNativeClothesCloset,NATIVE_CLOTHES_CLOSET_TABLES} from './native-clothes-closet.js';
+import {createNativeCaseDropTarget} from './native-case-drop-target.js';
 import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
@@ -159,11 +160,16 @@ export function createNativeCaseCleanup(world){
  }
  // Sprite_CClo::NukeClot 4e6c20, each garment handed to the closet's Host +14 (MoveAlpoInside 4e6510).
  const moveClothing=(host,alpo)=>{if(world.invokeNativeClothingCaseHostVirtual!==undefined)return call('invokeNativeClothingCaseHostVirtual',host,0x14,alpo,0);if(host.field0!==NATIVE_CLOTHES_CLOSET_TABLES.host)fail('Sprite_CClo Host +14');return createNativeClothesCloset(world).moveInside(host,alpo,0);};
- function nukeClot(clothingCase){
+ function nukeClot(clothingCase,toys=false){
   const v=vector();
   try{
-   const clothes=match(CLOT_MATCH);query.query(global('global66a820'),v,clothes,8,0);retire(clothes);
-   for(let i=0;i<v.field4;i++){if(nil(clothingCase))fail('g_CClo (NukeClot dereferences its null receiver at 4e6ceb)');moveClothing(clothingCase.execution.field3430,at(v,i));}
+   const filter=match(toys?TOYZ_MATCH:CLOT_MATCH);query.query(global('global66a820'),v,filter,8,0);retire(filter);
+   for(let i=0;i<v.field4;i++){
+    const actor=at(v,i);
+    if(toys&&(child(actor,0x18c,4)!==-1||createNativeCaseDropTarget(world).children(actor)))continue;
+    if(nil(clothingCase))fail(toys?'g_TClo':'g_CClo (NukeClot dereferences its null receiver at 4e6ceb)');
+    moveClothing(clothingCase.execution.field3430,actor);
+   }
   }catch(error){if(Number.isInteger(error?.nativeCode))release(v);throw error;}
   release(v);
  }
@@ -180,7 +186,7 @@ export function createNativeCaseCleanup(world){
   let local=references.caseReference();
   try{caseVirtual(local.fieldc,0x2ec,1,true);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
   links.destroy(local,0);
-  nukeClot(global('global66ab98'));
+  if(!world.restoredRoomSet)nukeClot(global('global66ab98'));
   local=references.caseReference();
   try{caseVirtual(local.fieldc,0x2f0);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
   links.destroy(local,0);

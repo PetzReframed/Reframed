@@ -713,6 +713,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-sprite-bask.js": ("petz/native-sprite-bask.js", "text/javascript; charset=utf-8"),
           "/petz/native-sprite-shel.js": ("petz/native-sprite-shel.js", "text/javascript; charset=utf-8"),
           "/petz/native-general-options.js": ("petz/native-general-options.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-counterpart-text.js": ("petz/native-restored-counterpart-text.js", "text/javascript; charset=utf-8"),
           "/petz/native-about-dialogs.js": ("petz/native-about-dialogs.js", "text/javascript; charset=utf-8"),
           "/petz/native-birth-dialog.js": ("petz/native-birth-dialog.js", "text/javascript; charset=utf-8"),
           "/petz/native-birth-command.js": ("petz/native-birth-command.js", "text/javascript; charset=utf-8"),
@@ -1292,6 +1293,10 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-family-room-lifecycle.js": ("petz/native-family-room-lifecycle.js", "text/javascript; charset=utf-8"),
           "/petz/browser-restored-room-set.js": ("petz/browser-restored-room-set.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-room-inventory.js": ("petz/native-restored-room-inventory.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-area-tables.js": ("petz/native-restored-area-tables.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-areas.js": ("petz/native-restored-areas.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-closets.js": ("petz/native-restored-closets.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-area-lifecycle.js": ("petz/native-restored-area-lifecycle.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-room-set.js": ("petz/native-restored-room-set.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-family-room-art.js": ("petz/native-restored-family-room-art.js", "text/javascript; charset=utf-8"),
           "/petz/browser-restored-family-room-art.js": ("petz/browser-restored-family-room-art.js", "text/javascript; charset=utf-8"),
@@ -2233,10 +2238,10 @@ def restored_room_files(directory: Path) -> dict:
         return {}
     from server.petz.restored_room_files import restored_room_inventory
     routes = {}
-    types = {".jxl": "image/jxl", ".json": "application/json", ".spr": "application/octet-stream", ".flh": "application/octet-stream", ".srf": "application/octet-stream"}
+    types = {".jxl": "image/jxl", ".json": "application/json", ".wav": "audio/wav", ".txt": "text/plain"}
     for path in restored_room_inventory(directory) - {"rooms.json"}:
         name, filename = path.split("/")
-        routes[RESTORED_ROOM_PREFIX + quote(path)] = (name, filename, types[Path(filename).suffix])
+        routes[RESTORED_ROOM_PREFIX + quote(path)] = (name, filename, types.get(Path(filename).suffix, "application/octet-stream"))
     return routes
 
 
