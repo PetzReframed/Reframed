@@ -8,7 +8,7 @@ const startup=source.slice(start+'else '.length,end).replaceAll('import(', 'impo
 const defer=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const makeStore=name=>({name,closed:0,close(){this.closed++;}});
-function fixture({importPending=false,assetPending=false,paintError=null,introError=null,constructorError=null,closeError=null}={}){
+function fixture({importPending=false,assetPending=false,paintError=null,introError=null,constructorError=null,creationError=null,closeError=null}={}){
  const opens={playscene:defer(),photo:defer(),upload:defer()},stores=Object.fromEntries(Object.keys(opens).map(name=>[name,makeStore(name)]));
  if(closeError)stores.playscene.close=function(){this.closed++;throw closeError;};
  const pet=makeStore('borrowed pet'),applicationImport=defer(),assets=defer(),runtime={created:true},calls=[];
@@ -20,11 +20,11 @@ function fixture({importPending=false,assetPending=false,paintError=null,introEr
   const found=name.match(/^(?:\.|\.\.\/shared)\/browser-native-(playscene|photo|upload)-storage\.js$/);assert.ok(found,name);
   const kind=found[1],title=kind[0].toUpperCase()+kind.slice(1);return Promise.resolve({['openBrowserNative'+title+'Storage']:()=>opens[kind].promise});
  };
- const scope=new Function('importModule','pet','painted','introReady','loaderProgress',`
+ const scope=new Function('importModule','pet','painted','introReady','loaderProgress','creationError',`
   let application=null,petStorage=pet,playsceneStorage=null,photoStorage=null,uploadStorage=null,storagePromise=Promise.resolve(pet);
   const storage=()=>storagePromise,runtimeConfiguration={},owners={},assetStatus=()=>{},recovered=()=>{};
   return{async launch(){${startup};return application;},snapshot:()=>({petStorage,playsceneStorage,photoStorage,uploadStorage,storagePromise}),replace(name,value){if(name==='playscene')playsceneStorage=value;else if(name==='photo')photoStorage=value;else uploadStorage=value;}};
- `)(importModule,pet,async()=>{if(paintError)throw paintError;},async()=>{if(introError)throw introError;},()=>{});
+ `)(importModule,pet,async()=>{if(paintError)throw paintError;},async()=>{if(introError)throw introError;},()=>{},creationError);
  return{...scope,opens,stores,pet,calls,runtime,applicationImport,assets,finish(){for(const[name,opening]of Object.entries(opens))opening.resolve(stores[name]);}};
 }
 const assertReleased=f=>{for(const store of Object.values(f.stores))assert.equal(store.closed,1,store.name);assert.equal(f.pet.closed,0);};
@@ -53,6 +53,15 @@ for(const constructorError of[null,Error('native constructor failed')])test(cons
  const f=fixture({constructorError}),pending=f.launch(),outcome=constructorError?assert.rejects(pending,error=>error===constructorError):pending;f.finish();
  if(constructorError)await outcome;else assert.equal(await outcome,f.runtime);
  assert.equal(f.calls.length,1);for(const[name,store]of Object.entries(f.stores)){assert.equal(store.closed,Number(constructorError!==null));assert.equal(f.calls[0][name+'Storage'],store);assert.equal(f.snapshot()[name+'Storage'],constructorError?null:store);}assert.equal(f.calls[0].petStorage,f.pet);assert.equal(f.pet.closed,0);
+});
+test('MAIN surfaces the pending session failure after the constructor takes ownership',async()=>{
+ const reason=Error('reported before runtime construction'),f=fixture({creationError:reason});
+ const rejected=assert.rejects(f.launch(),error=>error===reason);f.finish();await rejected;
+ assert.equal(f.calls.length,1);
+ for(const [name,store] of Object.entries(f.stores)){
+  assert.equal(f.calls[0][name+'Storage'],store);assert.equal(store.closed,0);
+ }
+ assert.equal(f.pet.closed,0);
 });
 test('MAIN storage cleanup preserves the startup failure and attempts every completed close',async()=>{
  const reason=Error('intro failed'),f=fixture({introError:reason,closeError:Error('first close failed')}),failed=assert.rejects(f.launch(),error=>error===reason);f.finish();await failed;

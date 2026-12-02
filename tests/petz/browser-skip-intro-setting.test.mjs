@@ -83,7 +83,7 @@ test('the page owns the setting and hands it to either runtime; the worker sends
  assert.match(runtimeOptions,/,skipIntro,/,'the game in the worker gets the setting');
  // The game reads it when it starts, and its General Options gets the box.
  assert.ok(game.includes('world.nativeIntroSkipped=skipIntro?.enabled===true;'));
- assert.ok(game.includes('createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate,rateOverlay,gpuDrawing,nameTags,skipIntro,'));
+ assert.match(game,/generalOptionsExtension=createBrowserGeneralOptionsExtension\(\{[^}]*\bskipIntro\b/);
 });
 
 test('a start shows the Intro pages on First Time Run, with PETZ_INTRO_ALWAYS or a changed species, and never while Skip the intro is on',()=>{

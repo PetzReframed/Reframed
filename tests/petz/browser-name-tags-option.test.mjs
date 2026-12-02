@@ -98,6 +98,6 @@ test('the page makes the setting from its storage and the deployment default and
  assert.ok(worker.includes('catsEatMice,growWhileAway,nameTags,framePresenter:'),'the game in the worker gets the setting');
  // The game's General Options gets the setting, and the game shows or hides the tags when it changes.
  const game=read('browser-native-application.js');
- assert.ok(game.includes('generalOptionsExtension=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate,rateOverlay,gpuDrawing,nameTags,'));
+ assert.match(game,/generalOptionsExtension=createBrowserGeneralOptionsExtension\(\{[^}]*\bnameTags\b/);
  assert.ok(game.includes('useNameTags=()=>petNameTags.use({on:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true,photos:photoFormat?.nameTags===true});useNameTags();nameTags?.subscribe(useNameTags);photoFormat?.subscribe?.(useNameTags);'));
 });

@@ -88,6 +88,15 @@ class DeploymentTests(unittest.TestCase):
                      '/api/rehoming/pets/x/preview', '/api/rehoming/pets/' + 'a1' * 12 + '/preview/..'):
             self.assertFalse(allowed_get(path), path)
 
+    def test_restored_room_routes_accept_art_and_sound_names(self):
+        prefix = '/petz/restored-rooms/'
+        for path in ('Family%20Room/FAMROOM.jxl', 'Gypsy%20CircusTrn/BACKDROP.json',
+                     'Kitchen/SINK.flh', 'South%20Seas%20IslandTrn/sound-1.pzsf'):
+            self.assertTrue(allowed_get(prefix + path), path)
+        for path in ('rooms.json', 'Arabia/extra/image.jxl', 'Arabia/image.exe',
+                     'Room%2FName/image.jxl', 'A' * 65 + '/image.jxl', 'Arabia/' + 'A' * 101 + '.spr'):
+            self.assertFalse(allowed_get(prefix + path), path)
+
     def test_proxy_identity_only_trusted_peer(self):
         headers = Message(); headers['X-Petz-Client-IP'] = '203.0.113.4'
         resolver = lambda *args, **kwargs: [(2, 1, 6, '', ('172.19.0.2', 0))]
