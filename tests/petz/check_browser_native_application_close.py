@@ -1,8 +1,7 @@
 """Actual page native confirmation and shutdown using the prepared bundle, offline.
 --worker opens the default worker runtime (native inspection runs inside the
 worker); otherwise ?runtime=main. --restart checks two in-page restarts with an adopted cat.
---restored-family-room also switches the room art in both directions with a moved toy.
-Set PETZ_RESTORED_ROOM_ART to the exported art directory containing Family Room."""
+--restored-family-room selects both room sets through General Options with a moved toy."""
 import json,os,re,sys,threading,time,base64,hashlib,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -152,14 +151,23 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker):
         moved = move_family_post(page, room, wait_ticks)
     initial_head = page.evaluate(head_script, cat_name)
     for attempt, answer in enumerate(('No', 'Yes', 'Yes')):
-        page.evaluate("""options => {
-            const session = entryModule.applicationSession;
-            window.previousRuntime = session.runtime;
+        page.evaluate("""() => {
+            window.previousRuntime = entryModule.applicationSession.runtime;
             window.restartOutcome = null;
-            window.restartResult = options ? session.restart(options) : session.restart();
-            window.restartResult.then(result=>{window.restartOutcome={result};},
-                error=>{window.restartOutcome={error:error.stack || String(error)};});
-        }""", {'restoredFamilyRoom':attempt < 2} if switch_room else None)
+        }""")
+        if switch_room:
+            from tests.petz.check_browser_native_options import DIALOG, close_general, open_general
+            open_general(page)
+            choice = page.locator(DIALOG).get_by_role('combobox', name='Room set', exact=True)
+            assert choice.input_value() == ('restored' if attempt == 2 else 'classic')
+            choice.select_option('restored' if attempt < 2 else 'classic')
+            close_general(page)
+        else:
+            page.evaluate("""() => {
+                window.restartResult = entryModule.applicationSession.restart();
+                restartResult.then(result=>{window.restartOutcome={result};},
+                    error=>{window.restartOutcome={error:error.stack || String(error)};});
+            }""")
         poll("""() => {
             if (restartOutcome) {
                 const notice=document.querySelector('[data-game-status]')?.textContent;
@@ -182,7 +190,13 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker):
             page.wait_for_timeout(100)
         else:
             raise AssertionError(f'Restart {answer} did not return to gameplay: {state}')
-        assert page.evaluate('() => restartResult') == (answer == 'Yes')
+        if switch_room:
+            expected_set = 'restored' if attempt == 1 else 'classic'
+            poll('set => entryModule.applicationSession.snapshot().roomSet === set', expected_set)
+            stored = page.evaluate("localStorage.getItem('petz-port.room-set')")
+            assert stored == (None if answer == 'No' else expected_set), stored
+        else:
+            assert page.evaluate('() => restartResult') == (answer == 'Yes')
         assert state['fresh'] == (answer == 'Yes'), state
         assert page.evaluate('() => initialDocument === document && initialPage === document.body.firstElementChild')
         head = page.evaluate(head_script, cat_name)
@@ -215,8 +229,6 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker):
 
 def main(worker=False):
  switch_room='--restored-family-room' in sys.argv[1:]
- if switch_room and not os.environ.get('PETZ_RESTORED_ROOM_ART'):
-  raise SystemExit('Set PETZ_RESTORED_ROOM_ART to the exported art directory containing Family Room.')
  global CAT_FILE;CAT_FILE=built_cat(Path(os.environ.get('PETZ_NATIVE_CLOSE_OUT','local/application-close')))
  restart='--restart' in sys.argv[1:] or switch_room
  populated=restart or os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'

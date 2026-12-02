@@ -29,7 +29,7 @@ export function createNativeWildWestAreaConstruction(world){
   catch(error){if(Number.isInteger(error?.nativeCode)&&head){head.field0=NATIVE_AREA_TABLES.linkHead;while(head.field4!==head)world.unlinkReferenceLink(head.field4,head.field4.field0);head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   const link=area.fieldc6c;link.field8=link;link.field4=link;link.fieldc=null;link.field0=t.hostLink;
   for(const offset of [0xc88,0xc8c,0xc90,0xc98,0xc9c])area['field'+offset.toString(16)]=null;
-  area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(area.field4.field4+4).toString(16)].field0=t.head;area.flag694=1;area.flag9d8=1;area.fieldae0=5;area.field21c=null;area.fieldc94=null;area.fieldca0=null;
+  area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(area.field4.field4+4).toString(16)].field0=t.head;if(!world.restoredRoomSet?.['Wild West']){area.flag694=1;area.flag9d8=1;area.fieldae0=5;}area.field21c=null;area.fieldc94=null;area.fieldca0=null;
   return area;
  }
  return{construct};

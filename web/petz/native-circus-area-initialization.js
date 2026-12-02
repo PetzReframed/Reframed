@@ -7,6 +7,9 @@ import {createNativeRegionAdd} from './native-region-add.js';
 
 // Actual GetSprite4540, SetAdjRegion3210 and RealInit3350. The cached names
 // for this module are displaced; the PE root736c identifies these overrides.
+const RESTORED_REGIONS=[[0,[50,362,975,720]],
+ [416,[50,362,975,720]],
+ [520,[50,362,975,767]]];
 export const NATIVE_CIRCUS_REGIONS=Object.freeze([
  [0x208,Object.freeze([50,362,975,767])],
  [0xd0,Object.freeze([0,400,1024,768])],
@@ -47,8 +50,9 @@ export function createNativeCircusAreaInitialization(world){
    // Native321b captures the first destination before importing RealAppend;
    // subsequent calls reload the live region-vector pointer.
    const first=area.field668,append=world.appendNativeCircusRegion??createNativeRegionAdd(world).add;
-   for(let i=0;i<NATIVE_CIRCUS_REGIONS.length;i++){
-    const [offset,r]=NATIVE_CIRCUS_REGIONS[i],base=i===0?first:area.field668;
+   const regions=world.restoredRoomSet?.['Gypsy Circus']?RESTORED_REGIONS:NATIVE_CIRCUS_REGIONS;
+  for(let i=0;i<regions.length;i++){
+    const [offset,r]=regions[i],base=i===0?first:area.field668;
     const owner=heap.owner(base),start=heap.bytes(base).byteOffset-heap.bytes(owner).byteOffset,view=createNativeHeapRecordViews(heap,owner);
     view.pointers.add(start+offset);view.pointers.add(start+offset+12);
     const region=view.record(start+offset,52);

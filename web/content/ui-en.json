@@ -91,6 +91,8 @@
   "general.roomDownloads.failed": "Download failed. Try again.",
   "general.backupReminders": "Backup reminders",
   "general.gameplay.title": "Gameplay",
+  "general.gameplay.roomSet": "Room set",
+  "general.gameplay.roomSet.help": "Close General Options to switch rooms. The game will ask you to save and restart.",
   "general.gameplay.hideCertificate": "Don't show the Happy Pet Certificate",
   "general.gameplay.hideCertificate.help": "Your pet still earns the Happy Pet Certificate, and its Petz Profile still shows it. Only the certificate's window and its music are left out, so your game goes on without a stop.",
   "backup.reminder": "Keep a copy of your pets and rooms outside this browser. Press Download to make a backup now.",

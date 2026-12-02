@@ -15,6 +15,28 @@ import {createNativeBackYardBehavior} from './native-back-yard-behavior.js';
 export const NATIVE_BACK_YARD_LEDGES=Object.freeze([[[0x28,0x93,0x1e0,0x98],1,1],[[0x371,0x4f,0x390,0x5f],0,1]]);
 export const NATIVE_BACK_YARD_LAIRS=Object.freeze([[-0x32,0x2bc,-0x31,0x2bd],[0x44c,0x113,0x44d,0x114]]);
 // SetAdjRegion: region offset in the Area's adjective regions (+668) and rectangle, in append order.
+const RESTORED_REGIONS=[[0,[50,325,260,455]],
+ [104,[0,287,725,768]],
+ [104,[725,331,1024,768]],
+ [104,[918,261,1024,331]],
+ [104,[725,287,757,312]],
+ [104,[773,321,866,331]],
+ [104,[875,312,918,331]],
+ [104,[875,261,918,283]],
+ [156,[0,163,221,280]],
+ [156,[240,163,470,280]],
+ [156,[486,163,541,280]],
+ [156,[541,173,582,280]],
+ [156,[582,200,620,280]],
+ [156,[620,163,720,277]],
+ [156,[881,147,964,255]],
+ [208,[75,350,950,700]],
+ [260,[700,300,950,350]],
+ [416,[50,325,260,455]],
+ [416,[500,400,900,700]],
+ [468,[795,350,796,351]],
+ [468,[75,325,76,326]],
+ [468,[425,325,426,326]]];
 export const NATIVE_BACK_YARD_REGIONS=Object.freeze([[0xd0,[0,0x154,0x400,0x300]],[0xd0,[0,0x13b,0x37a,0x154]],[0xd0,[0,0x118,0x2e4,0x13b]],
  [0x68,[0,0x118,0x15e,0x1a9]],[0x68,[0,0x11f,0x2d5,0x300]],[0x68,[0x2d5,0x14b,0x400,0x300]],[0x68,[0x396,0x105,0x400,0x14b]],[0x68,[0x2d5,0x11f,0x2f5,0x138]],
  [0x68,[0x305,0x141,0x362,0x14b]],[0x68,[0x36b,0x138,0x396,0x14b]],[0x68,[0x36b,0x105,0x396,0x11b]],[0,[0,0x118,0x15e,0x1a9]],[0x1a0,[0,0x118,0x15e,0x1a9]],[0x9c,[0x320,0x1e,0x398,0xfa]]]);
@@ -36,12 +58,14 @@ export function createNativeBackYardInitialization(world){
  // 10003fd0 reserve, then 10004060 clears the new tail before the count is set.
  function resize(area,offset,required){const h=nativeRuntimeMemoryFor(area),k=n=>'field'+(offset+n).toString(16);grow(area,offset,required);const count=area[k(4)];if(count<required)for(let i=count;i<required;i++)h.writePointer(area[k(0)],i*4,null);area[k(4)]=required;}
  function configureRegions(area){return frame(area,16,(h,raw)=>{const rect=record(h,raw,0,16),add=createNativeRegionAdd(world).add;
-  for(const [offset,r] of NATIVE_BACK_YARD_REGIONS){rect.field0=r[0];rect.field4=r[1];rect.field8=r[2];rect.fieldc=r[3];add(record(h,area.field668,offset,52,[0,12]),rect);}});}
+  const regions=world.restoredRoomSet?.['Back Yard']?RESTORED_REGIONS:NATIVE_BACK_YARD_REGIONS;
+  for(const [offset,r] of regions){rect.field0=r[0];rect.field4=r[1];rect.field8=r[2];rect.fieldc=r[3];add(record(h,area.field668,offset,52,[0,12]),rect);}});}
  // RealInitArea 100029e0.
  function initialize(area){if(!isNativeBackYardAreaTable(area.field0))throw Error('Native Back Yard requires canonical captured Area.');const module=area.field0.module,t=nativeBackYardTables(module);
   return frame(area,0x50,(h,raw)=>{const rect=record(h,raw,0x10,16);
    use('initializeNativeBackYardDownloadArea',a=>createNativeDownloadAreaInitialization(world).initialize(a),area);
-   for(const [row,first,second] of NATIVE_BACK_YARD_LEDGES){const p=allocate(48);let ledge;rect.field0=row[0];rect.field4=row[1];rect.field8=row[2];rect.fieldc=row[3];
+   const ledges=world.restoredRoomSet?.['Back Yard']?[NATIVE_BACK_YARD_LEDGES[0],[[675,90,765,105],0,1]]:NATIVE_BACK_YARD_LEDGES;
+   for(const [row,first,second] of ledges){const p=allocate(48);let ledge;rect.field0=row[0];rect.field4=row[1];rect.field8=row[2];rect.fieldc=row[3];
     try{ledge=createNativeAdoptionAreaInitialization(world).constructLedge(p,rect,first,second);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',p);throw e;}
     ledge.field0=t.ledge;append(area,0x658,ledge);}
    if(call('getShlGlobals').field278!==1){

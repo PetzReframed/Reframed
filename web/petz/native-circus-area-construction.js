@@ -28,7 +28,7 @@ export function createNativeCircusAreaConstruction(world){
   const link=area.fieldc6c;link.field8=link;link.field4=link;link.fieldc=null;link.field0=t.hostLink;
   const vb=area.field4;
   for(let offset=0xc88;offset<=0xcb8;offset+=4)area['field'+offset.toString(16)]=null;
-  area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(vb.field4+4).toString(16)].field0=t.head;area.flag694=1;
+  area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(vb.field4+4).toString(16)].field0=t.head;if(!world.restoredRoomSet?.['Gypsy Circus']){area.flag694=1;}
   return area;
  }
  return{construct};

@@ -10,6 +10,26 @@ const all=node=>node.children.flatMap(c=>[c,...all(c)]);
 const find=(node,label)=>all(node).find(c=>c.getAttribute?.('aria-label')===label);
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
+test('Gameplay stages the room set until the General Options window is accepted',()=>{
+ const requests=[];
+ function open({roomSet='classic',disabled=[]}={}){
+  const node=createBrowserGeneralOptionsExtension({uiConfiguration:{roomSet,disabled},onOptionsRequest:value=>requests.push(value)})(doc);
+  return {node,select:find(node,'Room set')};
+ }
+ for(const [commandId,error] of [[2,null],[1,Error('Dialog failed')],[null,null]]){
+  const {node,select}=open();
+  assert.deepEqual(select.children.map(o=>[o.value,o.textContent]),[['classic','Petz 5'],['restored','Petz 4']]);
+  assert.equal(select.value,'classic');select.value='restored';
+  node.finish(0,error,{commandId});assert.deepEqual(requests,[]);
+ }
+ const unchanged=open();unchanged.node.finish(1,null,{commandId:1});assert.deepEqual(requests,[]);
+ const locked=open({disabled:['toolbar.start']});assert.equal(locked.select.disabled,true);
+ locked.select.value='restored';locked.node.finish(1,null,{commandId:1});assert.deepEqual(requests,[]);
+ const {node,select}=open({roomSet:'restored'});assert.equal(select.value,'restored');
+ select.value='classic';assert.deepEqual(requests,[]);
+ node.finish(1,null,{commandId:1});node.finish(1,null,{commandId:1});
+ assert.deepEqual(requests,[{roomSet:'classic'}]);
+});
 function roomDialog(uiConfiguration={}){
  const state={enabled:false,complete:false,downloading:false,loaded:12000,total:18000,background:'idle'},listeners=new Set(),writes=[];
  let attempts=0,done;

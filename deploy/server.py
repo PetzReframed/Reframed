@@ -26,7 +26,7 @@ from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
 from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, handler_for
+from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers. /api/crash-reports: the report settings a game
@@ -41,6 +41,8 @@ def allowed_get(path):
     # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
     if path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
         return True
+    if path.startswith(RESTORED_ROOM_PREFIX):
+        return True  # The base handler matches the exact shipped room and file inventory.
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')
         return not path.startswith('/tests/') and not filename.startswith('../') and (

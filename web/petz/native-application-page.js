@@ -19,7 +19,7 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from '../shared/browser-rate-overlay.js';
 import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDER_INTERVAL_KEY,BROWSER_BACKUP_REMINDER_STARTED_KEY,browserVoiceFeedbackHidden,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
-import {createBrowserGameplaySettings} from './browser-general-options-extension.js';
+import {BROWSER_ROOM_SET_KEY,createBrowserGameplaySettings} from './browser-general-options-extension.js';
 import {detectBrowserGpu} from './browser-gpu-detection.js';
 import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserPlayerFileCaption,browserLocalFilesKeys,browserPictureGalleryKeys,browserSelectSkinzKeys,attachBrowserIdleFileMenu,browserBreedState,browserPetEditorState} from '../shared/browser-application-menu-platform.js';
 import {createBrowserPetEditorSession} from './browser-pet-editor-session.js';
@@ -421,6 +421,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   return answer;
  }
  function requestOptions(kind){
+  if(kind?.roomSet==='classic'||kind?.roomSet==='restored'){
+   // General Options finishes its native modal continuation before the save confirmation opens.
+   const owner=application;
+   view.setTimeout(()=>{if(application===owner&&phase==='playing')void restartGame({roomSet:kind.roomSet});},0);
+   return;
+  }
   if(kind==='online'){
    if(!saving&&!importing&&['idle','playing','stopped','closed'].includes(phase)&&['menu.options','menu.options.online_options','menu.online','menu.online.online_options','command.61210'].every(availability.allowed))void onlineOptions.open('online');
    return;
@@ -571,8 +577,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(phase==='awaiting-audio'){void activateAudio();return;}
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;
   const runtimeConfiguration=launchConfiguration();
-  let constructing=false,creationError=null,abandoned=false;
-  if(restoredRoomArt)runtimeConfiguration.restoredFamilyRoomArt=restoredRoomArt;
+  let constructing=false,creationError=null,abandoned=false,roomNotice=null;
   if(restarting){runtimeConfiguration.skipPregame=true;runtimeConfiguration.introAlways=false;}
   gameStatus.hide();breadcrumb('run');phase='loading';start.disabled=true;showProgress(t('progress.files'));
   try{
@@ -590,6 +595,16 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     const running=await audioUnlock.waitUntilRunning();if(phase==='failed')return;if(!running)throw Error('Audio activation ended before startup.');
     phase='loading';runFace();spinner.style.display='';showProgress(t('progress.files'));
    }
+   if(!restarting){
+    let preference;try{preference=optionStorage?.getItem(BROWSER_ROOM_SET_KEY);}catch{}
+    if(preference==='restored'){
+     try{restoredRoomSet=await loadRoomSet();}
+     catch(reason){roomNotice=reason.message;}
+    }
+   }
+   runtimeConfiguration.roomSet=restoredRoomSet?'restored':'classic';
+   if(restoredRoomSet)runtimeConfiguration.restoredRoomSet=restoredRoomSet;
+   if(restoredRoomArt)runtimeConfiguration.restoredFamilyRoomArt=restoredRoomArt;
    Object.assign(runtimeConfiguration,modBoot.begin());if(view.__REFRAMED_DESKTOP_RESOURCES__!==true)await moveCustomBreeds();
    if(view.__REFRAMED_DESKTOP_RESOURCES__===true){
     const local=await import('./browser-local-files-store.js'),store=await local.openBrowserLocalFilesStore({configuration:uiConfiguration});
@@ -626,6 +641,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    if(creationError)throw creationError;
    if(phase==='failed')return;phase='initializing';noteStartStep('initialize');showProgress(t('progress.start'),true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
    application.start();if(phase==='failed')return;phase='playing';backupReminder.begin();noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}else if(!optionsNoticeSaid&&!browserOptionsKept(()=>optionStorage,'petz-port.storage-probe')){optionsNoticeSaid=true;gameStatus.show(t('storage.optionsNotKept'),'status',{duration:12000});} /*port addition: a browser whose site storage takes no write (full, or not saving) is said once, at the first start; one that gives no storage at all never gets here (browser-capabilities.js: Run is refused with what is missing)*/if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;reopenLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.currentTick());modBoot.confirm(()=>application.currentTick(),()=>phase);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>recovered(reason,'Local Files at the start'));void startVoice().catch(reason=>view.console.error(reason));
+   if(roomNotice)gameStatus.show(roomNotice,'alert');
   }catch(reason){
    if(roomSwitch&&!constructing&&!application&&phase!=='failed'){
     abandoned=true;
@@ -657,35 +673,37 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  // A room-set change keeps the page and its unlocked audio output. The native close still
  // confirms the save and retires the current application before the next one opens its stores.
- let restoredRoomArt=null,restartPending=false;
- async function restartGame({restoredFamilyRoom=restoredRoomArt!==null}={}){
+ let restoredRoomArt=null,restoredRoomSet=null,restartPending=false;
+ async function loadRoomSet(){return (await import('./browser-restored-room-set.js')).loadRestoredRoomSet(view.fetch.bind(view));}
+ async function restartGame({restoredFamilyRoom,roomSet}={}){
+  if(roomSet!==undefined&&roomSet!=='restored'&&roomSet!=='classic')return false;
   if(restartPending||saving||importing||!availability.allowed('toolbar.start')||!['playing','stopped'].includes(phase)||backingUp||petEditor.editing)return false;
   restartPending=true;
   try{
-   let art=null;
-   if(restoredFamilyRoom){
-    try{
-     art=restoredRoomArt??await (await import('./browser-restored-family-room-art.js')).loadRestoredFamilyRoomArt(view.fetch.bind(view));
-    }catch(reason){gameStatus.show(reason.message,'alert');return false;}
-   }
+   let art=restoredRoomArt,set=restoredRoomSet;
+   try{
+    if(roomSet!==undefined){set=roomSet==='restored'?(set??await loadRoomSet()):null;art=null;}
+    else if(restoredFamilyRoom!==undefined){set=null;art=restoredFamilyRoom?(art??await (await import('./browser-restored-family-room-art.js')).loadRestoredFamilyRoomArt(view.fetch.bind(view))):null;}
+   }catch(reason){gameStatus.show(reason.message,'alert');return false;}
    if(!await closeGame(null,{restart:true}))return false;
-   const previousArt=restoredRoomArt;
-   restoredRoomArt=art;
+   const previousArt=restoredRoomArt,previousSet=restoredRoomSet;
+   restoredRoomArt=art;restoredRoomSet=set;
    application=null;
    petStorage=null;playsceneStorage=null;photoStorage=null;uploadStorage=null;storagePromise=null;
    voice=null;voicePanel=null;voiceFeedback=null;optionsPanels=null;localPetsImported.length=0;
    prepared.clear();lastErrorSnapshot=null;lastStartStep=null;loadingStage=null;
    ++building;watching=false;roomWait=false;autosaveFailureMessage=null;
    petLimit=readPetLimit();phase='idle';
-   try{await launch(false,true,art!==previousArt);}
+   try{await launch(false,true,art!==previousArt||set!==previousSet);}
    catch(reason){
-    restoredRoomArt=previousArt;
+    restoredRoomArt=previousArt;restoredRoomSet=previousSet;
     phase='idle';prepared.clear();lastStartStep=null;loadingStage=null;
     try{await launch(false,true,true);}
     catch(fallback){failed(new AggregateError([reason,fallback],`${reason.message}; ${fallback.message}`));}
     if(phase==='playing')gameStatus.show(reason.message,'alert');
     return false;
    }
+   if(phase==='playing'&&roomSet!==undefined){try{optionStorage?.setItem(BROWSER_ROOM_SET_KEY,roomSet);}catch{}}
    return phase==='playing';
   }finally{restartPending=false;}
  }
@@ -802,5 +820,5 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  view.addEventListener('unhandledrejection',event=>{if(phase==='playing')runtimeFailed(event.reason);else recoveredErrors.report(event.reason,'unhandled rejection');});
  controls();
  if(view.__REFRAMED_DESKTOP__===true||uiConfiguration.skipPregame===true)void launch(true);
- return Object.freeze({get runtime(){return application;},get backgroundMute(){return backgroundMute.snapshot();},start:automatic=>launch(automatic),restart:restartGame,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,restoredFamilyRoom:restoredRoomArt!==null,petLimit:petLimit.snapshot(),loading:progress.hidden?null:label.textContent,application:application?.snapshot()??null})});
+ return Object.freeze({get runtime(){return application;},get backgroundMute(){return backgroundMute.snapshot();},start:automatic=>launch(automatic),restart:restartGame,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,roomSet:restoredRoomSet?'restored':'classic',restoredFamilyRoom:restoredRoomArt!==null||restoredRoomSet!==null,petLimit:petLimit.snapshot(),loading:progress.hidden?null:label.textContent,application:application?.snapshot()??null})});
 }

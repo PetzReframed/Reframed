@@ -149,8 +149,8 @@ export function createNativeSouthSeasLifecycle(world){
  // every twentieth tick past 50 with no host, MakeHostCharacter; last the ambient sounds.
  function* runUpdateTask(area,updateScenePhase){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;
   if(world.runNativeSouthSeasBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSouthSeasBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);
-  else if(rand()%100<100){ship(area.fieldc8c,0x2dc);frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));}
+  if(!world.restoredRoomSet?.['South Seas Island']){if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);
+  else if(rand()%100<100){ship(area.fieldc8c,0x2dc);frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));}}
   if(tick()%20===0&&createNativeRoomHostList(world).vacancy(area,area.fieldc6c)&&tick()>50)invoke(area,area.field0,0x138);
   ambience(area);}
  // MakeHostCharacter 100021c0: after a host this visit, 80% nothing; CreateHostCharacter with the
@@ -192,7 +192,8 @@ export function createNativeSouthSeasLifecycle(world){
   if(isNativeSouthSeasAreaTable(table)){
    if(slot===0x8c)return initTemp(area);
    if(slot===0x90)return killTemp(area);
-   if(slot===0x1c)return; //100021b0 RET 8
+   if(slot===0x1c){if(!world.restoredRoomSet?.['South Seas Island']||(Number(args[1])&255))return;
+    return frame(area,8,(h,raw,v)=>{const point=v.record(0,8);for(const [name,x,y] of [["Coconut",280,300],["Red Butterfly",980,440],["Parrot Plush",700,200],["Pirate Flag",200,500]]){point.field0=x;point.field4=y;invoke(area,table,0x20,cstring(name),0,point);}});}
    if(slot===0x78)return createNativeFamilyRoomLifecycle(world).enter(area); //100021a0: jmp Area::RealGoToArea 4aefd0
    if(slot===0x7c){invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);} //10001ae0: KillHostCharacter, DownloadArea::RealExitArea 4b0d50
    if(slot===0x70)return invoke(area,area.field0,0x78);

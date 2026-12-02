@@ -1,13 +1,26 @@
-name: Verify restored Family Room
+name: Verify Petz 4 rooms
 on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/verify-restored-family-room.yml'
+      - 'resources/restored-rooms/**'
+      - 'web/petz/*restored-room*.js'
+      - 'web/petz/browser-general-options-extension.js'
+      - 'web/petz/*restored-family-room*.js'
+      - 'web/petz/native-family-room-*.js'
+      - 'web/petz/native-application-page.js'
+      - 'web/petz/native-texture-resources.js'
+      - 'tests/petz/*restored-family-room*.mjs'
+      - 'tests/petz/browser-room-session-restart.test.mjs'
+      - 'tests/petz/check_browser_native_application_close.py'
   push:
     branches: [verify/restored-family-room]
 
 permissions:
   contents: read
-
 concurrency:
-  group: verify-restored-family-room
+  group: verify-restored-family-room-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -50,6 +63,8 @@ jobs:
       - name: Check art, room behavior and session replacement
         run: |
           node --test --test-concurrency=1 \
+            tests/petz/restored-room-set.test.mjs \
+            tests/petz/browser-general-options-extension.test.mjs \
             tests/petz/native-restored-family-room-art.test.mjs \
             tests/petz/native-restored-family-room-runtime.test.mjs \
             tests/petz/native-family-room-background.test.mjs \

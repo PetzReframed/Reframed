@@ -59,7 +59,10 @@ export function createNativeBackYardLifecycle(world){
  // KillTempAlpo 100034a0: the blinds and leaves, each by slot 0.
  function killTemp(area){for(let o=0xc6c;o<=0xc78;o+=4){const key='field'+o.toString(16);if(!nil(area[key])){props.deleteActor(area[key],1);area[key]=null;}}}
  // RealFillOnce 10002f90(mode, explicit): the Watering Can on the first fill, the Stick for dogs.
- function fillOnce(area,mode,explicit){return frame(area,16,(h,raw,v)=>{const s=shell();let left=typeof s.field2ac==="object"?s.field2ac.field0??s.field2ac.left:s.field2ac,top=s.field2b0,right=s.field2b4,bottom=s.field2b8;
+ function fillOnce(area,mode,explicit){return frame(area,16,(h,raw,v)=>{if(world.restoredRoomSet?.['Back Yard']){
+   const point=v.record(8,8),place=(name,x,y)=>{point.field0=x;point.field4=y;return world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring(name),0,point):call('initializeNativeHostToy',area,cstring(name),0,point);};
+   if(!(Number(explicit)&255))place('Watering Can',90,420);if(mode===1||mode===2)place('Stick',580,330);return;}
+  const s=shell();let left=typeof s.field2ac==="object"?s.field2ac.field0??s.field2ac.left:s.field2ac,top=s.field2b0,right=s.field2b4,bottom=s.field2b8;
   const point=v.record(0,8);point.field0=Math.trunc((right+left)/2);point.field4=Math.trunc((top+bottom)/2);
   const horizon=invoke(area,area.field0,0xbc,point);top=Math.max((bottom-250)|0,horizon);left=(left+50)|0;top=(top+50)|0;right=(right-50)|0;bottom=(bottom-50)|0;
   const place=name=>{const height=(bottom-top)|0,x=rand(),width=(right-left)|0,y=rand();if(height===0||width===0)throw Error('Native Back Yard integer divide by zero.');const out=v.record(8,8);out.field4=((y%height)+top)|0;out.field0=((x%width)+left)|0;world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring(name),0,out):call('initializeNativeHostToy',area,cstring(name),0,out);};
@@ -121,15 +124,15 @@ export function createNativeBackYardLifecycle(world){
   return count;}
  const butterflyCount=area=>frame(area,0x60,(h,raw)=>butterflies(h,raw));
  const makeButterfly=area=>frame(area,0x60,(h,raw)=>flowers(area,h,raw));
- function* runUpdateTask(area,updateScenePhase){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
+ function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.['Back Yard'])nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
   if(world.runNativeBackYardBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeBackYardBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   if((shell().field368%20)===0)ambience(area);
-  if((shell().field368%20)===0&&createNativeRoomHostList(world).vacancy(area,area.fieldcb8)&&shell().field368>50)invoke(area,area.field0,0x138);
+  if(!world.restoredRoomSet?.['Back Yard']&&(shell().field368%20)===0&&createNativeRoomHostList(world).vacancy(area,area.fieldcb8)&&shell().field368>50)invoke(area,area.field0,0x138);
  }
  // XTSmartPtr<...>::operator= (inline): unlink, store, link to the target's head.
  function assign(link,target){if(target===link.fieldc)return;if(link.field4!==link)links.detach(link);link.fieldc=target;if(!nil(target)){const s=target.execution,head=s['field'+((s.field130.field4+0x130)|0).toString(16)];links.link(link,head);}}
  // MakeHostCharacter 10003970.
- function makeHost(area){if((area.flagcc8&255)&&rand()%100<80)return;
+ function makeHost(area){if(world.restoredRoomSet?.['Back Yard'])return;if((area.flagcc8&255)&&rand()%100<80)return;
   const pet=invoke(area,area.field0,0x134,...HOST);assign(area.fieldcb8,nil(pet)?null:pet);const host=area.fieldcb8.fieldc;if(nil(host))return;area.flagcc8=1;
   if(rand()%100<50){const manager=host.execution.field3d50;createNativePetAreaExit(world).invoke(host,manager,manager.field0,0x34,-1,0);}} //GoalManager +34 DeleteAllGoalsBeyondIndex
  // KillHostCharacter 10003a60: DetachSprites(5,0x29a), delete (+6c), clear the link and visit flag, post 0x85d.
@@ -147,7 +150,7 @@ export function createNativeBackYardLifecycle(world){
   const list=frame(area,12,(h,raw,v)=>{const vector=v.record(0,12),frames=createNativeWorldFrameOutput(world);vector.field4=0;vector.field8=0;vector.field0=call('allocateNativePetConstruction',0);const predicate=frames.constructPredicate({},0);predicate.field0={address:0x5a76e0};
    try{createNativeSceneCandidateQuery(world).query(world.global66a820,vector,predicate,0);}finally{frames.destroyPredicate(predicate);}
    const out=[];for(let i=0;i<vector.field4;i++)out.push(h.readPointer(vector.field0,i*4));if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);return out;});
-  let slot=0;if(list.length>0){for(let i=0;i<list.length;i++)if(list[i]===pet)slot=i;if(slot<0||slot>=8)slot=0;}
+  let slot=0;if(list.length>0){for(let i=0;i<list.length;i++)if(list[i]===pet)slot=i;if(slot<0||slot>=(world.restoredRoomSet?.['Back Yard']?4:8))slot=0;}
   const p=pet.execution;
   if(p.field338c>0)return 0;
   if(Number(world.invokeNativeBackYardPetVirtual===undefined?p.flag3389:call('invokeNativeBackYardPetVirtual',pet,p.field0,0x134))&255)return 0; //GetHasRemoveDownloadActionReqest 420d20

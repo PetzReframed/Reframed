@@ -67,7 +67,7 @@ export function createNativeArabiaLifecycle(world){
   const captured=loaded?.execution?.field0??loaded?.field0;if(world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(captured))return loaded; //a known toy class casts to itself, as in Host::InitFillToyz
   return call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');} //__RTDynamicCast XDownload -> ToySprite
  // RealGoToArea 100012e0: four lids (GetNewSessionID(4000), the Area library), each shown and posed; then Area 4aefd0.
- function goTo(area){const module=area.field0.module;
+ function goTo(area){if(world.restoredRoomSet?.Arabia)return createNativeFamilyRoomLifecycle(world).enter(area);const module=area.field0.module;
   for(let i=0;i<4;i++){const raw=allocate(0x3c74);let lid;try{lid=lids.construct(raw,module,i);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',raw);throw e;}area[lidKey(i)]=lid;
    const id=call('mapNativeLoadInfoId',4000);lids.initialize(area[lidKey(i)],id,area.fieldaec);lids.invoke(area[lidKey(i)],area[lidKey(i)].execution.field0,0x2d8,1);lids.playAnim(area[lidKey(i)],i);}
   return createNativeFamilyRoomLifecycle(world).enter(area);}
@@ -77,7 +77,7 @@ export function createNativeArabiaLifecycle(world){
 // Test hook (documented in petz/testing/rooms-general.md, "Scene module travel"): world.forceNativeArabiaThemedToy
 // names the toy to load; the CRT draw is still made, so the sequence is unchanged. Cheat Options > Rooms > Room items
 // (browser-cheat-room-items.js) sets it around one InitTempAlpo to make a chosen toy of the table now.
- function initTemp(area){return frame(area,0x20,(h,raw,v)=>{const r=shell(),left=typeof r.field2ac==="object"?r.field2ac.field0??r.field2ac.left:r.field2ac,top=r.field2b0,right=r.field2b4,bottom=r.field2b8,point=v.record(0,8);
+ function initTemp(area){if(world.restoredRoomSet?.Arabia)return;return frame(area,0x20,(h,raw,v)=>{const r=shell(),left=typeof r.field2ac==="object"?r.field2ac.field0??r.field2ac.left:r.field2ac,top=r.field2b0,right=r.field2b4,bottom=r.field2b8,point=v.record(0,8);
   point.field0=Math.trunc((right+left)/2);point.field4=Math.trunc((top+bottom)/2);const horizon=invoke(area,area.field0,0xbc,point);
   const box=[(left+50)|0,(Math.max((bottom-250)|0,horizon)+50)|0,(right-50)|0,(bottom-50)|0];
   const drawn=(rand()>>>0)%5,index=TOYS.includes(world.forceNativeArabiaThemedToy)?TOYS.indexOf(world.forceNativeArabiaThemedToy):drawn;const toy=loadToy(h,cstring('\\Resource\\Toyz\\'+TOYS[index]+'.toy'));assign(area.fieldc98,toy);
@@ -86,7 +86,7 @@ export function createNativeArabiaLifecycle(world){
   toyVirtual(area.fieldc98.fieldc,0x38,v.record(8,8),((x%width)+box[0])|0,((y%height)+box[1])|0);
   createNativeSceneMembership(world).addToCurrent(world.global66a810,area.fieldc98.fieldc,-1);});} //Oberon::MoveAlpoToHere
  // KillTempAlpo 10001c30: delete the toy only while the Area itself hosts it (a pet carrying it keeps it).
- function killTemp(area){const link=area.fieldc98,toy=link.fieldc;if(nil(toy))return;if(toy.execution.field3b64!==area)return;toyVirtual(toy,0x6c,1);clear(link);}
+ function killTemp(area){if(world.restoredRoomSet?.Arabia)return;const link=area.fieldc98,toy=link.fieldc;if(nil(toy))return;if(toy.execution.field3b64!==area)return;toyVirtual(toy,0x6c,1);clear(link);}
  // CheckForMiniGameStart Area 4adb70: a press in the rect with no held sprite starts the
  // Area's mini-game with exactly one pet, else posts the 0x20a9 (none) or 0x20aa (too many) notice
  // (the port starts it with one or more pets; see the port addition below).
@@ -122,7 +122,7 @@ export function createNativeArabiaLifecycle(world){
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(predicateOwned){predicateOwned=false;frames.destroyPredicate(predicate);}if(vectorOwned)free(true);}throw e;}
  });}
  // RunClicks 100016f0.
- function* clicksTask(area,updateScenePhase){yield* updateScenePhase(area,0); //Host::RunClicks 4c0b50
+ function* clicksTask(area,updateScenePhase){yield* updateScenePhase(area,0);if(world.restoredRoomSet?.Arabia)return; //Host::RunClicks 4c0b50
   const started=frame(area,0x10,(h,raw,v)=>{const rect=v.record(0,16);[rect.field0,rect.field4,rect.field8,rect.fieldc]=MINI_GAME_RECT;return invoke(area,area.field0,0x120,rect);});
   if(Number(started)&255){for(let i=0;i<4;i++)lids.invoke(area[lidKey(i)],area[lidKey(i)].execution.field0,0x2d8,0);return;}
   const controller=area.field9d4;if(nil(controller)||(controller.flag14&255))return;
@@ -136,9 +136,9 @@ export function createNativeArabiaLifecycle(world){
   if(rand()%100<8){sound(area,out,0xf7+rand()%3,0);return;}
   for(const [chance,base,count] of [[10,0x105,4],[1,0xfa,3],[10,0xfd,5],[10,0x102,2],[1,0x104,2]])if(rand()%100<6&&rand()%100<chance){const id=base+rand()%count;sound(area,out,id,rand2());return;}});}
  // RunUpdate 10001680.
- function* runUpdateTask(area,updateScenePhase){h0(area);
+ function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.Arabia)h0(area);
   if(world.runNativeArabiaBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeArabiaBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  const controller=area.field9d4;if(!nil(controller)&&!(controller.flag14&255)&&(shell().field368%20)===0&&hosts.vacancy(area,area.fieldc6c)&&shell().field368>50)invoke(area,area.field0,0x138);
+  const controller=area.field9d4;if((world.restoredRoomSet?.Arabia||(!nil(controller)&&!(controller.flag14&255)))&&(shell().field368%20)===0&&hosts.vacancy(area,area.fieldc6c)&&shell().field368>50)invoke(area,area.field0,0x138);
   streetSounds(area);}
  function h0(area){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;} //Shell +1 = 0
  // MakeHostCharacter 10001cf0.
@@ -182,7 +182,8 @@ export function createNativeArabiaLifecycle(world){
   if(isNativeArabiaAreaTable(table)){
    if(slot===0x8c)return initTemp(area);
    if(slot===0x90)return killTemp(area);
-   if(slot===0x1c)return; //10001ce0 RET 8
+   if(slot===0x1c){if(!world.restoredRoomSet?.['Arabia']||(Number(args[1])&255))return;
+    return frame(area,8,(h,raw,v)=>{const point=v.record(0,8);for(const [name,x,y] of [["Olive Treat Dish",280,300],["Blue Tasselled Pillow",880,540],["Genie Lamp",900,900],["Snake Basket",1000,900]]){point.field0=x;point.field4=y;invoke(area,table,0x20,cstring(name),0,point);}});}
    if(slot===0x78)return goTo(area);
    if(slot===0x7c)return exit(area);
    if(slot===0x70)return invoke(area,area.field0,0x78);

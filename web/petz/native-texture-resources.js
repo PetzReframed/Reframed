@@ -153,6 +153,37 @@ export function createNativeResourceModuleRegistry() {
   return registry;
 }
 
+// A restored profile overlays the ten room modules registered by the application.
+// The closets and transitions have no Petz 5 counterpart and use their own day and prop rows.
+export async function installRestoredRoomSet(registry, roomSet) {
+  const state = moduleRegistries.get(registry);
+  if (!state) fail("explicit native resource module registry required");
+  const [{restoredRoomInventory}, {verifyRestoredRoomSet}] = await Promise.all([
+    import('./native-restored-room-inventory.js'), import('./native-restored-room-set.js')
+  ]);
+  const verified = await verifyRestoredRoomSet(roomSet), pending = new Map();
+  for (const [name, pin] of Object.entries(restoredRoomInventory)) {
+    if (!pin.module) continue;
+    const [container,size,digest] = pin.module, key = container.toLowerCase(), module = state.modules.get(key);
+    const overlay = {container,size,digest,art:verified.get(name)};
+    if (module) checkRestoredModule(module, overlay);
+    pending.set(key, overlay);
+  }
+  // A room can first be registered when its deferred scene packet arrives.
+  state.restoredRooms ??= pending;
+  for (const [key, overlay] of state.restoredRooms) {
+    const owner = state.records.get(state.modules.get(key));
+    if (owner) owner.restoredArt ??= overlay.art;
+  }
+}
+
+function checkRestoredModule(module, overlay) {
+  if (module.container !== overlay.container || module.size !== overlay.size || module.sha256 !== overlay.digest) {
+    fail('restored room requires the original module: ' + overlay.container);
+  }
+
+}
+
 // The original rows still receive deferred scene bytes. Older handles and outstanding
 // leases keep their original contents while new FindResource calls see the restored art.
 export async function installRestoredFamilyRoomArt(registry, familyModule, rows) {
@@ -214,6 +245,8 @@ export function registerNativeResourceModules(registry, entries, {pinned = true,
   const state = moduleRegistries.get(registry);
   if (!state) fail("explicit native resource module registry required");
   for (const {module, resources} of entries) {
+    const overlay = state.restoredRooms?.get(module.container.toLowerCase());
+    if (overlay) checkRestoredModule(module, overlay);
     const existing = state.modules.get(module.container.toLowerCase());
     if (existing && (existing.size !== module.size || existing.sha256 !== module.sha256)) fail("module identity conflict");
     if (!existing) continue;
@@ -236,6 +269,8 @@ export function registerNativeResourceModules(registry, entries, {pinned = true,
       onRollback?.(() => { state.modules.delete(key); state.records.delete(canonical); });
     }
     const row = state.records.get(canonical);
+    const overlay = state.restoredRooms?.get(key);
+    if (overlay) row.restoredArt ??= overlay.art;
     if(existing && !row.pinned && pinned)onRollback?.(() => { row.pinned=false; });
     row.pinned ||= pinned;
     for (const {metadata, bytes} of resources) {

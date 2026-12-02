@@ -30,3 +30,4 @@ tests/shared/fixtures/flac/** -text
 resources/restored-rooms/**/*.jxl -text
 resources/restored-rooms/**/*.spr -text
 resources/restored-rooms/**/*.flh -text
+resources/restored-rooms/**/*.srf -text

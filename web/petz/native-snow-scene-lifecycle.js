@@ -45,7 +45,8 @@ export function createNativeSnowSceneLifecycle(world){
  function box(area,point){const shell=call('getShlGlobals'),r=shell.field2ac,left=typeof r==='object'?(r.field0??r.left):r,right=shell.field2b4??r.field8??r.right,top=shell.field2b0??r.field4??r.top,bottom=shell.field2b8??r.fieldc??r.bottom;
   point.field0=Math.trunc(((left+right)|0)/2);point.field4=Math.trunc(((top+bottom)|0)/2);const horizon=invoke(area,area.field0,0xbc,point);return[(left+50)|0,(Math.max((bottom-250)|0,horizon)+50)|0,(right-50)|0,(bottom-50)|0];}
  function placement(point,bounds,random){const x=random(),y=random(),width=(bounds[2]-bounds[0])|0,height=(bounds[3]-bounds[1])|0;if(width===0||height===0)throw Object.assign(Error('Native Snow placement IDIV by zero.'),{nativeCode:0xc0000094});point.field4=((y%height)+bounds[1])|0;point.field0=((x%width)+bounds[0])|0;return point;}
- function fillOnce(area,mode,explicit){return frame(area,0x24,(_h,_raw,v)=>{const bounds=box(area,v.record(4,8));if(Number(explicit)&255)return;const random=world.nextRandom;if(typeof random!=='function')throw Error('Native Snow Scene requires nextRandom.');const draw=()=>random.call(world)>>2;
+ function fillOnce(area,mode,explicit){return frame(area,0x24,(_h,_raw,v)=>{if(world.restoredRoomSet?.['Snow Scene']&&(Number(explicit)&255))return;if(world.restoredRoomSet?.['Snow Scene']){const point=v.record(12,8);
+   for(const [name,x,y] of [["Coal Bag",280,300],["Sled",580,440]]){point.field0=x;point.field4=y;invoke(area,area.field0,0x20,cstring(name),0,point);}return;}const bounds=box(area,v.record(4,8));if(Number(explicit)&255)return;const random=world.nextRandom;if(typeof random!=='function')throw Error('Native Snow Scene requires nextRandom.');const draw=()=>random.call(world)>>2;
   for(const name of['Coal Bag','Sled']){const point=placement(v.record(12,8),bounds,draw);invoke(area,area.field0,0x20,cstring(name),0,point);}});}
  function actorVirtual(actor,table,slot,...args){if(world.invokeNativeSnowSceneTemporaryVirtual!==undefined)return call('invokeNativeSnowSceneTemporaryVirtual',actor,table,slot,...args);
   if(table?.module?.container==='Area/Snow Scene.env')return props.invoke(actor,table,slot,...args);
@@ -58,6 +59,7 @@ export function createNativeSnowSceneLifecycle(world){
   area.fieldae4=make('snow');const id=world.mapNativeLoadInfoId;if(typeof id!=='function')throw Error('Native Snow Scene requires mapNativeLoadInfoId.');let captured=area.fieldae4.execution.field0,next=id.call(world,4000);actorVirtual(area.fieldae4,captured,0x2d8,next);
   use('moveNativeSnowSceneTemporaryHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),area.fieldae4);
   if(rand()%2===0){area.fieldce0=make('smoke');const library=area.fieldaec;captured=area.fieldce0.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce0,captured,0x2d8,next,library);}
+  if(world.restoredRoomSet?.['Snow Scene'])return;
   area.fieldce4=make('lights');const library=area.fieldaec;captured=area.fieldce4.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce4,captured,0x2d8,next,library);
   carrotSeeds(area,v);
  });}
@@ -75,9 +77,9 @@ export function createNativeSnowSceneLifecycle(world){
  const empty=()=>world.getEmptySprite!==undefined?call('getEmptySprite'):'global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
  function event(area,key){const target=empty(),actor=area[key];return use('notifyNativeSnowSceneEvent',(n,a,b,c)=>createNativeAlpoDestruction(world).notify(n,a,b,c),13,actor,target,0);}
  function* runUpdateTask(area,updateScenePhase){const f=automatic(area,0x18),{h,raw,v}=f;try{
-  let getShell=world.getShlGlobals;if(typeof getShell!=='function')throw Error('Native Snow Scene requires getShlGlobals.');const sh=getShell.call(world);nativeRuntimeMemoryFor(sh).bytes(sh,1,1)[0]=1;
+  let getShell=world.getShlGlobals;if(typeof getShell!=='function')throw Error('Native Snow Scene requires getShlGlobals.');const sh=getShell.call(world);if(!world.restoredRoomSet?.['Snow Scene'])nativeRuntimeMemoryFor(sh).bytes(sh,1,1)[0]=1;
   if(world.runNativeSnowSceneBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSnowSceneBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  const smoke=area.fieldce0;if(!nil(smoke))smoke.execution.flag3c60=area.field690.flag14;
+  const smoke=area.fieldce0;if(!world.restoredRoomSet?.['Snow Scene']&&!nil(smoke))smoke.execution.flag3c60=area.field690.flag14;
   const lights=area.fieldce4,random=world.nextRandom;if(typeof random!=='function')throw Error('Native Snow Scene requires nextRandom.');const draw=()=>random.call(world)>>2;
   if(!nil(lights)){if(area.field690.flag14){if(draw()%100<2){const current=area.fieldce4;current.execution.flag3c60=Number(!current.execution.flag3c60);}}else lights.execution.flag3c60=0;}
   if((getShell.call(world).field368|0)%20===0){let range=world.rand2??rand2;const out=v.record(4,20),sound=(table,id,pan)=>invoke(area,table,0x130,out,id,0,100,pan,0);

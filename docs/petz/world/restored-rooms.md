@@ -25,9 +25,11 @@ Each room folder holds its JPEG XL backdrop, the JSON recipe for recovering its 
 animation. The accompanying FLH table gives the original placement rectangles and frame flags. The room list and
 resource names are in `rooms.json`.
 
-For the Family Room trial, set `PETZ_RESTORED_ROOM_ART` to the export directory containing the `Family Room`
-folder before starting the server. The ordinary game starts with Petz 5 rooms. The browser check requests the
-earlier room explicitly and verifies the artwork before asking the player to save and close the current session.
+## Switching rooms in the game
+
+Open **Options → General Options**. Under **Gameplay**, choose **Petz 4** or **Petz 5** in the **Room set** list.
+Close General Options and confirm the save prompt. The game remembers the room set after the switch succeeds.
+Choosing No at the save prompt keeps the current game running.
 
 With the prepared game and Edge available, run the round trip on each runtime from the repository root.
 
@@ -1140,7 +1142,7 @@ Yard's next flower check, `rand2(30, 200)` seconds after each check, the Beach's
 after the room is entered and the next `10 or 20 + r%20` seconds after each, and the countdown to the next pet coming
 out, `r%5 + 15` seconds, that entering the Adoption Center sets. The fire was rescaled too.
 
-Some counts kept their value. The shell constructor's first countdown to a pet coming out is `(r % 10 + 15)` × 14
+Some counts kept their value. The shell constructor's first countdown to a pet coming out is `(r % 10 + 15)` ֳ— 14
 ticks in both executables (`474ac9`, Petz 5 `478e74`), although Petz 5 reloads the countdown in 20ths. The fire plays
 its lighting sound 8 ticks after it is lit in both, the Gypsy Circus, the South Seas Island and the Snow Scene make
 their first host only once the shell tick is past 50 in both, and the Snow Scene's smoke steps its film every 3 ticks
@@ -1153,7 +1155,7 @@ second, its own clock says 14.
 **Recommendation.** The port runs logic at Petz 5's 20 updates a second. A restored room should give each timer the
 seconds the earlier game's own clock gives it, which are the seconds Petz 5's rescaled counts keep:
 
-- where Petz 5's routine has the rescaled count, the restored room uses Petz 5's count (the earlier count × 10/7);
+- where Petz 5's routine has the rescaled count, the restored room uses Petz 5's count (the earlier count ֳ— 10/7);
 - where only the earlier routine has a count of seconds, the count is multiplied by 10/7 (the earlier counts of
   seconds are multiples of 7, so the product is exact): the one found so far, the Snow Scene's geese flight 28 ticks
   after their call, becomes 40;

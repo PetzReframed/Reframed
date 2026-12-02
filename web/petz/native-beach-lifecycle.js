@@ -69,6 +69,7 @@ export function createNativeBeachLifecycle(world){
   prop(wave,0x190,2,0x24);prop(wave,0x2d8,id(),area.fieldaec,cstring('\\Art\\Sprites\\Area\\Beach\\BeachWaves.spr'),1,0,0,0,0);
   if(rand()%100<30||world.acceptNativeBeachCrabDraw===true)crabToy(area,h,v,box);
   if(rand()%100<30)shellToy(h,v,box,SHELLS[rand()%4]);
+  if(world.restoredRoomSet?.Beach)return;
   const again=fillBox(area,v),drawn=TOYS[(rand()>>>0)%3],forced=world.forceNativeBeachThemedToy;
   themedToy(area,h,v,again,forced===undefined?drawn:'\\Resource\\Toyz\\'+forced+'.toy');});}
  // InitTempAlpo's three toy branches: for its own draws, or for Cheat Options > Rooms > Room items
@@ -102,7 +103,7 @@ export function createNativeBeachLifecycle(world){
   props.toyVirtual(toy,0x6c,1);clear(link);}
  // RealFillOnce 10002d60(mode, explicit): with mode 1 or 2, the Green Flying Disk at (140, 350)
  // through Host +20 InitFillToyz; explicit is not read.
- function fillOnce(area,mode){if(mode!==1&&mode!==2)return;return frame(area,8,(h,raw,v)=>{const p=v.record(0,8);p.field0=0x8c;p.field4=0x15e;
+ function fillOnce(area,mode,explicit){if(world.restoredRoomSet?.Beach&&!(Number(explicit)&255))frame(area,8,(h,raw,v)=>{const point=v.record(0,8);point.field0=580;point.field4=440;return world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring('Beach Ball'),0,point):call('initializeNativeHostToy',area,cstring('Beach Ball'),0,point);});if(mode!==1&&mode!==2)return;return frame(area,8,(h,raw,v)=>{const p=v.record(0,8);p.field0=0x8c;p.field4=0x15e;
   return world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring('Green Flying Disk'),0,p):call('initializeNativeHostToy',area,cstring('Green Flying Disk'),0,p);});}
  // RealGoToArea 10002cd0: the wave's first start (+c84 = tick + 20*(5 + r%10)), the clouds'
  // direction (+c88, an odd draw), the cloud timer (+c8c = 200 + r%200), the plane timer
@@ -126,7 +127,7 @@ export function createNativeBeachLifecycle(world){
   if(tick()>(area.fieldc80|0)){const n=rand()%6;sound(area,out,0xf0+n,0);area.fieldc80=(tick()+GULL_WAIT[n])|0;}
   if(area.flagc7c&255){if(rand()%100<40){const n=rand()%14;sound(area,out,0xf6+n,rand2(-100,100));}area.flagc7c=Number(rand()%100<90);}else area.flagc7c=Number(rand()%100<5);
   if(rand()%100<10&&rand()%100<5){rand();sound(area,out,0x104,rand2(-100,100));}});}
- function* runUpdateTask(area,updateScenePhase){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
+ function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.Beach)nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
   if(world.runNativeBeachBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeBeachBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   ambience(area);}
  function invoke(area,table,slot,...args){

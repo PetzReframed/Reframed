@@ -24,6 +24,7 @@ export function createNativeArabiaInitialization(world){
   const count=(area[k(4)]+1)|0;area[k(4)]=count;h.writePointer(area[k(0)],(count-1)*4,null);h.writePointer(area[k(0)],(count-1)*4,value);}
  // SetAdjRegion 100017d0: two rectangles appended to region +d0.
  function configureRegions(area){return frame(area,16,(h,raw)=>{const rect=record(h,raw,0,16),add=createNativeRegionAdd(world).add,set=r=>{rect.field0=r[0];rect.field4=r[1];rect.field8=r[2];rect.fieldc=r[3];};
+  if(world.restoredRoomSet?.Arabia){for(const row of [[493,53,547,163],[547,13,591,163],[591,0,735,65],[735,0,778,289],[778,0,803,218],[803,0,901,321],[901,0,966,322],[966,0,982,294],[982,0,1008,224],[1008,0,1023,315]]){set(row);add(record(h,area.field668,3*52,52,[0,12]),rect);}return;}
   set([0,0x1ea,0x400,0x300]);add(record(h,area.field668,0xd0,52,[0,12]),rect);
   set([0x99,0x1b4,0x274,0x1ea]);add(record(h,area.field668,0xd0,52,[0,12]),rect);});}
  const LEDGES=[[[0xb1,0x160,0xf2,0x166],0],[[0x14a,0xaa,0x1bd,0xaf],1]];
@@ -31,7 +32,7 @@ export function createNativeArabiaInitialization(world){
  function initialize(area){if(!isNativeArabiaAreaTable(area.field0))throw Error('Native Arabia requires canonical captured Area.');const t=nativeArabiaTables(area.field0.module);
   return frame(area,0x30,(h,raw)=>{const rect=record(h,raw,0x14,16);
    use('initializeNativeArabiaDownloadArea',a=>createNativeDownloadAreaInitialization(world).initialize(a),area);
-   for(const [row,flag] of LEDGES){const p=allocate(48);let ledge;rect.field0=row[0];rect.field4=row[1];rect.field8=row[2];rect.fieldc=row[3];
+   for(const [row,flag] of (world.restoredRoomSet?.Arabia?[[[337,205,452,210],1],[[807,375,936,380],1],[[174,385,212,389],0],[[210,324,238,328],0],[[508,354,536,358],0]]:LEDGES)){const p=allocate(48);let ledge;rect.field0=row[0];rect.field4=row[1];rect.field8=row[2];rect.fieldc=row[3];
     try{ledge=createNativeAdoptionAreaInitialization(world).constructLedge(p,rect,flag,flag);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',p);throw e;}
     ledge.field0=t.ledge;append(area,0x658,ledge);}
    const host=area.fieldc6c;if(!nil(host.fieldc)){createNativeReferenceLink(world).detach(host);host.fieldc=null;}

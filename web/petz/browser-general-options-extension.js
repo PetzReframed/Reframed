@@ -6,6 +6,7 @@ import {createUiAvailability} from '../shared/ui-availability.js';
 import {BROWSER_LOCALES,createBrowserI18n} from '../shared/browser-i18n.js';
 import {BROWSER_PET_AUTOSAVE_INTERVALS} from './browser-pet-autosave-settings.js';
 export const BROWSER_LANGUAGE_CONTROL='menu.options.general_options.language';
+export const BROWSER_ROOM_SET_KEY='petz-port.room-set';
 export const BROWSER_PET_AUTOSAVE_CONTROL='menu.options.general_options.pet_autosave';
 export const BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL='menu.options.general_options.pet_autosave_interval';
 export const BROWSER_FPS_OVERLAY_CONTROL='menu.options.general_options.fps_overlay';
@@ -206,7 +207,7 @@ const GAMEPLAY={x:356,y:122,width:170},GAMEPLAY_PER_LINE=Math.max(1,Math.floor((
 // - A third column at the right holds the Playpen Wallpaper group from the top, at Petz 4's size (92 by 114) with its
 //   preview, scroll bar and name where Petz 4's dialog 128 places them in it (docs petz/world/playpen.md), and under it
 //   the Gameplay group (above), which makes the column 170 wide: the window is then 530 units wide, else 452.
-function generalOptionsPlan(policy,roomDownloads){
+function generalOptionsPlan(policy,roomDownloads,roomSet){
  const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
  const shown={fps:!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay:!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu:!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),
   feedback:!browserVoiceFeedbackHidden(policy),autosave:!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),interval:!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL),
@@ -243,18 +244,20 @@ function generalOptionsPlan(policy,roomDownloads){
   bottom+=64;
  }
  put(0x52f,356,4,92,114);put(0x405,364,17,76,60);put(0x3fc,364,82,76,17);put(0x3fe,366,104,71,8);
- const gameplay=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>shown['gameplay.'+toggle.key]),lines=Math.ceil(gameplay.length/GAMEPLAY_PER_LINE);
- if(gameplay.length){
+ const gameplay=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>shown['gameplay.'+toggle.key]),toggleLines=Math.ceil(gameplay.length/GAMEPLAY_PER_LINE);
+ const hasRoomSet=roomSet==='classic'||roomSet==='restored',lines=toggleLines+(hasRoomSet?1:0);
+ if(lines){
   put('gameplay',GAMEPLAY.x,GAMEPLAY.y,GAMEPLAY.width,high(lines));
   gameplay.forEach((toggle,i)=>put('gameplay.'+toggle.key,GAMEPLAY.x+8+178*(i%GAMEPLAY_PER_LINE),GAMEPLAY.y+10+13*Math.floor(i/GAMEPLAY_PER_LINE),154,12));
+  if(hasRoomSet)put('roomSet',GAMEPLAY.x+8,GAMEPLAY.y+10+13*toggleLines,154,13);
   bottom=Math.max(bottom,GAMEPLAY.y+high(lines)+4);
  }
- const width=gameplay.length?GAMEPLAY.x+GAMEPLAY.width+4:452;
+ const width=lines?GAMEPLAY.x+GAMEPLAY.width+4:452;
  put(1,width-226,bottom,70,15);put(2,width-150,bottom,70,15);put(9,width-74,bottom,70,15);
  return{shown,places,width,height:bottom+23};
 }
 export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={}}={}){
- const plan=generalOptionsPlan(createUiAvailability(uiConfiguration),roomDownloads);
+ const plan=generalOptionsPlan(createUiAvailability(uiConfiguration),roomDownloads,uiConfiguration.roomSet);
  const hide=c=>({...c,style:(c.style&~0x10000000)>>>0}),move=(c,[x,y,width,height])=>({...c,x,y,width,height});
  return{...template,width:plan.width,height:plan.height,controls:template.controls.map(c=>{
   // No OK button: the options apply as they are changed. The control stays, hidden, for the IDOK that the caption's X,
@@ -265,19 +268,20 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   return at?move(c,at):c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   // The places come from the deployment's keys alone, as the native controls' do (generalOptionsPlan): a service not
   // given here leaves its place empty.
-  const {shown,places}=generalOptionsPlan(policy,roomDownloads),rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
+  const {shown,places}=generalOptionsPlan(policy,roomDownloads,uiConfiguration.roomSet),rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
+  const roomSet=onOptionsRequest&&places.has('roomSet');
   const fps=frameRate&&shown.fps,overlay=rateOverlay&&shown.overlay,gpu=gpuDrawing&&shown.gpu,feedback=voiceFeedback&&shown.feedback;
   const autosave=petAutosave&&shown.autosave,autosaveInterval=petAutosave&&shown.interval;
   const showLanguage=language&&shown.locale;
   const reminders=backupReminders&&shown.reminders,tags=nameTags&&shown.tags,intro=skipIntro&&shown.skipIntro;
   const roomBox=shown.roomBox,roomButton=shown.roomButton;
   const toggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
-  if(!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
+  if(!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -336,13 +340,24 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
   }
   // Gameplay (port addition): a check box a toggle of BROWSER_GAMEPLAY_TOGGLES, its help the row's tooltip. A change
   // applies as it is made and Cancel puts back what the window opened with, as for the other rows.
-  if(toggles.length){
+  let commitRoomSet=null;
+  if(toggles.length||roomSet){
    group('gameplay',i18n.t('general.gameplay.title'));
    for(const toggle of toggles){
     const service=gameplay[toggle.key],label=i18n.t(toggle.label),help=i18n.t(toggle.help),box=doc.createElement('input');
     box.type='checkbox';box.setAttribute('aria-label',label);box.title=help;box.disabled=!policy.allowed(toggle.control);
     const update=()=>{box.checked=service.enabled;};update();box.addEventListener('change',()=>{if(policy.allowed(toggle.control))service.set(box.checked);update();});
     observe(service,service.enabled,update);row(box,label,'gameplay','gameplay.'+toggle.key).title=help;
+   }
+   if(roomSet){
+    const select=doc.createElement('select'),label=i18n.t('general.gameplay.roomSet');
+    select.className='nd-combo';select.setAttribute('aria-label',label);
+    for(const [value,title] of [['classic','Petz 5'],['restored','Petz 4']]){
+     const option=doc.createElement('option');option.value=value;option.textContent=title;select.appendChild(option);
+    }
+    select.value=uiConfiguration.roomSet;select.disabled=!policy.allowed('toolbar.start');
+    select.title=i18n.t('general.gameplay.roomSet.help');row(select,label,'gameplay','roomSet').title=select.title;
+    commitRoomSet=()=>{const value=select.value;if(!select.disabled&&value!==uiConfiguration.roomSet&&['classic','restored'].includes(value))onOptionsRequest({roomSet:value});};
    }
   }
   let finished=false,commitRoomPreference=null;
@@ -392,7 +407,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    if(!name)return;const tell=()=>bar.setAttribute('aria-valuetext',name.textContent);tell();
    const Watch=doc.defaultView?.MutationObserver;if(typeof Watch==='function'){const watch=new Watch(tell);watch.observe(name,{childList:true,characterData:true,subtree:true});unsubscribers.push(()=>watch.disconnect());}
   };
-  node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error){for(const restore of snapshots)restore();}else commitRoomPreference?.();};
+  node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error){for(const restore of snapshots)restore();}else{commitRoomPreference?.();commitRoomSet?.();}};
   return node;
  };
 }

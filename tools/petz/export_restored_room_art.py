@@ -62,7 +62,12 @@ def export_room(installation, room, out):
         # The legacy frame table also carries placement rectangles and flags for the room logic.
         (out / (name + '.flh')).write_bytes(header)
         films.append(name)
-    return {'room': room, 'sourceSha256': expected, 'backdrop': backdrop, 'films': films}
+    record = {'room': room, 'sourceSha256': expected, 'backdrop': backdrop, 'films': films}
+    # All other counterpart SRFs match the original room byte-for-byte.
+    if room.endswith('Trn') or room in ('Adoption Center', 'Wild West', 'Clothes Closet', 'Toy Closet'):
+        (out / (backdrop + '.srf')).write_bytes(source.get('SRF', backdrop))
+        record['surface'] = backdrop
+    return record
 
 
 def main():

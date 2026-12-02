@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {loadRestoredRoomSet} from '../../web/petz/browser-restored-room-set.js';
+import {restoredRoomInventory} from '../../web/petz/native-restored-room-inventory.js';
+import {createNativeResourceModuleRegistry, installRestoredRoomSet, registerNativeResourceModules}
+  from '../../web/petz/native-texture-resources.js';
+
+const root = new URL('../../resources/restored-rooms/', import.meta.url);
+const prefix = '/petz/restored-rooms/';
+const present = existsSync(new URL('rooms.json', root));
+
+test('the restored room loader rejects a missing first resource and the registry rejects an incomplete set', async () => {
+  const registry = createNativeResourceModuleRegistry();
+  await assert.rejects(installRestoredRoomSet(registry, {}), /Incomplete restored room set/);
+  await assert.rejects(loadRestoredRoomSet(async () => new Response(null, {status:404})), /HTTP 404/);
+});
+
+test('the shipped rooms open with their verified backdrops, props and surface maps', {
+  skip:!present && 'The converted room assets are absent from this checkout.'
+}, async () => {
+  const requested = new Set();
+  const set = await loadRestoredRoomSet(async path => {
+    assert.ok(path.startsWith(prefix));
+    assert.ok(!requested.has(path), path);
+    requested.add(path);
+    return new Response(await readFile(new URL(path.slice(prefix.length),root)));
+  });
+  const index = JSON.parse(await readFile(new URL('rooms.json',root),'utf8'));
+  assert.deepEqual(Object.keys(set).sort(),index.map(r=>r.room).sort());
+  assert.equal(index.length,17);
+  assert.equal(index.filter(r=>r.surface).length,9);
+  assert.equal(index.reduce((sum,r)=>sum+r.films.length,0),38);
+  for (const row of index) {
+    const art = set[row.room];
+    assert.equal(art.day.name,row.backdrop);
+    assert.deepEqual(art.props.map(p=>p.type+':'+p.name).sort(),
+      row.films.flatMap(name=>['SPR:'+name,'FLH:'+name]).sort());
+    assert.equal(art.surface?.name,row.surface);
+  }
+
+  const registry = createNativeResourceModuleRegistry(), host = registry.hostServices;
+  const pin = restoredRoomInventory['Adoption Center'].module;
+  const module = {container:pin[0],size:pin[1],sha256:pin[2]};
+  const native = [{metadata:{type:'BMP',name:'ADOPTIONCENTER'},bytes:Uint8Array.of(7)}];
+  registerNativeResourceModules(registry,[{module,resources:native}]);
+  const old = host.findResource(module,'ADOPTIONCENTER','BMP'), lease = host.loadResource(module,old);
+  const corrupt = set['Wild WestTrn'].surface.bytes;
+  corrupt[0] ^= 1;
+  await assert.rejects(installRestoredRoomSet(registry,set), /SHA-256 mismatch/);
+  assert.equal(host.findResource(module,'ADOPTIONCENTER','BMP'),old);
+  corrupt[0] ^= 1;
+  await installRestoredRoomSet(registry,set);
+  assert.equal(host.lockResource(lease)[0],7);
+  host.freeResource(lease);
+  assert.notEqual(host.findResource(module,'ADOPTIONCENTER','BMP'),old);
+  assert.equal(host.findResource(module,'ADOPTIONCENTER','SRF').sha256,restoredRoomInventory['Adoption Center'].surface[1]);
+
+  // The Kitchen's first scene packet can arrive after profile installation.
+  const kitchen = restoredRoomInventory.Kitchen.module;
+  const scene = {container:kitchen[0],size:kitchen[1],sha256:kitchen[2]};
+  assert.throws(()=>registerNativeResourceModules(registry,[{module:{...scene,size:1},resources:[]}]), /original module/);
+  registerNativeResourceModules(registry,[{module:scene,resources:[]}]);
+  const sink = set.Kitchen.props.find(row=>row.name==='KITCHEN_SINK' && row.type==='SPR');
+  const before = sink.bytes[0];
+  sink.bytes[0] ^= 1;
+  const restoredSink = host.loadResource(scene,host.findResource(scene,sink.name,sink.type));
+  assert.equal(host.lockResource(restoredSink)[0],before);
+  host.freeResource(restoredSink);
+  assert.equal(registry.diagnostics().outstandingLoads,0);
+});

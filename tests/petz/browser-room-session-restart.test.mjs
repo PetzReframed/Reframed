@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
+import {BROWSER_ROOM_SET_KEY,createBrowserGeneralOptionsExtension} from '../../web/petz/browser-general-options-extension.js';
 
 const fixture=readFileSync(new URL('./ui-availability.test.mjs',import.meta.url),'utf8');
 const dom=Function(fixture.slice(fixture.indexOf('function dom(view={}){'),fixture.indexOf('// Every button'))+';return dom;')();
@@ -13,6 +14,7 @@ const replacements=new Map(Object.entries({
  './browser-native-application-host.js':"export const browserNativeApplicationWorkerAvailable=()=>true,createBrowserNativeApplicationWorker=owners=>globalThis.restartTest.makeRuntime(owners,'worker');",
  './browser-native-application.js':"export const createBrowserNativeApplication=owners=>globalThis.restartTest.makeRuntime(owners,'main');",
  './browser-restored-family-room-art.js':"export const loadRestoredFamilyRoomArt=fetch=>fetch('/api/restored-family-room-art');",
+ './browser-restored-room-set.js':"export const loadRestoredRoomSet=fetch=>fetch('/api/restored-room-set');",
  './native-asset-store.js':"export const withNativeApplicationAssets=(_,create)=>create(Promise.resolve({payload:{},assets:{}}));",
 }));
 for(const [path,name] of Object.entries({'./browser-native-pet-storage.js':'Pet','./browser-native-playscene-storage.js':'Playscene','./browser-native-upload-storage.js':'Upload','../shared/browser-native-photo-storage.js':'Photo'})){
@@ -123,4 +125,44 @@ for(const mode of ['main','worker']){
   });
  }
 }
+for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room set and the next visit loads the confirmed choice',async()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,val)=>values.set(key,val),removeItem:key=>values.delete(key)};
+ const restored={'Family Room':{},Kitchen:{}};
+ let available=true,confirm=false,closes=0,fetches=0;
+ globalThis.restartTest={
+  openStore:()=>({close(){}}),
+  makeRuntime(owners,runtime){
+   assert.equal(runtime,mode);
+   return {runtime,owners,currentTick:()=>2,redToyCarOut:()=>false,snapshot:()=>({tick:2,state:'initialized'}),
+    async initialize(){return true;},start(){},async close(){closes++;return confirm;}};
+  },
+ };
+ function visit(){
+  const {root}=dom({location:{search:'',origin:'https://example.test'},crossOriginIsolated:mode==='worker',localStorage:storage,
+   fetch:async path=>{assert.equal(path,'/api/restored-room-set');fetches++;if(!available)throw Error('Room files are unavailable');return restored;},
+   AudioContext:class{constructor(){this.state='running';}createGain(){return {gain:{},connect(){}};}async close(){}},
+   requestAnimationFrame:cb=>setImmediate(cb),setTimeout(cb,delay){if(delay===0)return setImmediate(cb);},clearTimeout(){}});
+  return {session:mountNativeApplicationPage(root),doc:root.ownerDocument};
+ }
+ const {doc,session}=visit();await session.start();assert.equal(fetches,0);
+ function select(value,commandId=1){
+  const {uiConfiguration,onOptionsRequest}=session.runtime.owners;
+  const node=createBrowserGeneralOptionsExtension({uiConfiguration,onOptionsRequest})(doc);
+  const menu=node.focusable().find(control=>control['aria-label']==='Room set');
+  assert.equal(menu.value,session.snapshot().roomSet);menu.value=value;node.finish(1,null,{commandId});
+ }
+ const settle=async predicate=>{for(let i=0;i<150&&!predicate();i++)await new Promise(resolve=>setImmediate(resolve));assert.ok(predicate());};
+ select('restored',2);assert.equal(fetches,0);
+ available=false;select('restored');await settle(()=>fetches===1);assert.equal(closes,0);
+ available=true;select('restored');await settle(()=>closes===1);
+ assert.equal(storage.getItem(BROWSER_ROOM_SET_KEY),null);assert.equal(session.snapshot().roomSet,'classic');
+ confirm=true;select('restored');await settle(()=>storage.getItem(BROWSER_ROOM_SET_KEY)==='restored');
+ assert.equal(session.runtime.owners.uiConfiguration.restoredRoomSet,restored);
+ assert.equal(await session.close(),true);
+ const next=visit().session;await next.start();assert.equal(next.snapshot().roomSet,'restored');
+ assert.equal(next.runtime.owners.uiConfiguration.restoredRoomSet,restored);
+ assert.equal(await next.restart({roomSet:'classic'}),true);
+ assert.equal(storage.getItem(BROWSER_ROOM_SET_KEY),'classic');assert.equal(next.snapshot().roomSet,'classic');
+ assert.equal(next.runtime.owners.uiConfiguration.restoredRoomSet,undefined);
+});
 test.after(()=>{hooks.deregister();delete globalThis.restartTest;});
