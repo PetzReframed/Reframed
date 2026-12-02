@@ -3,9 +3,14 @@ ROOT=Path(__file__).resolve().parents[2]
 OLD="function killTemp(area){const link=area.fieldc98,toy=link.fieldc;if(nil(toy))return;if(toy.execution.field3b64!==area)return;toyVirtual(toy,0x6c,1);clear(link);}"
 def sources():
     path=ROOT/'web/petz/native-arabia-lifecycle.js';text=path.read_text()
-    assert text.count(OLD)==1,'Exact original KillTemp source changed'
-    replacement=OLD.replace('function killTemp(area)', 'function killTempOriginal(area)')+'\n function killTemp(area){return observeArabiaKillTemp(area,()=>killTempOriginal(area));}'
-    result={'native-arabia-lifecycle.js':"import {observe as observeArabiaKillTemp} from '/__arabia/observer.mjs';\n"+text.replace(OLD,replacement)}
+    # Petz 4 Arabia has no entry toy. Keep its early return outside the observer
+    # and require the complete original Petz 5 body to match after that guard.
+    signature='function killTemp(area){'
+    guard='if(world.restoredRoomSet?.Arabia)return;'
+    guarded=OLD.replace(signature,signature+guard,1)
+    assert text.count(guarded)==1,'Exact original KillTemp source or restored-room guard changed'
+    replacement=OLD.replace(signature,'function killTempOriginal(area){',1)+'\n '+signature+guard+'return observeArabiaKillTemp(area,()=>killTempOriginal(area));}'
+    result={'native-arabia-lifecycle.js':"import {observe as observeArabiaKillTemp} from '/__arabia/observer.mjs';\n"+text.replace(guarded,replacement)}
 
     lifecycle=result['native-arabia-lifecycle.js']
     prefix=' function initTemp(area){';assert lifecycle.count(prefix)==1
