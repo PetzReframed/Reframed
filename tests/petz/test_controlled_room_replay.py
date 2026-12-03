@@ -23,6 +23,40 @@ def observed():
 
 
 class ControlledRoomReplay(unittest.TestCase):
+    def test_durations_exclude_start_boundary_and_do_not_participate_in_identity(self):
+        row = observed()
+        row['updateDurationsMilliseconds'] = [1000] * FIRST_MEASURED + [17, 31]
+        other = copy.deepcopy(row)
+        other['updateDurationsMilliseconds'][-1] = 999
+        compare(identity(row, row['updates']), identity(other, other['updates']), 'different clocks')
+        self.assertEqual(replay.measured_durations(row, row['updates']), [17, 31])
+        end = FIRST_MEASURED + 120
+        row.update(updates=end, updateDurationsMilliseconds=list(range(end)))
+        self.assertEqual(replay.measured_durations(row, end), list(range(FIRST_MEASURED, end)))
+
+    def test_invalid_durations_fail_even_with_a_valid_fingerprint(self):
+        row = observed()
+        for tail in ([1], [2, -1], [2, float('nan')], [float('inf'), 2], [False, 2]):
+            with self.subTest(tail=tail):
+                row['updateDurationsMilliseconds'] = [0] * FIRST_MEASURED + tail
+                with self.assertRaisesRegex(ValueError, 'completed native update'):
+                    replay.measured_durations(row, row['updates'])
+
+    def test_repeat_timings_pair_same_runtime_and_update(self):
+        lanes = {}
+        for suffix in ('main', 'worker'):
+            extra = 0 if suffix == 'main' else 20
+            for k, values in [('A1', [1, 10, 20]), ('B1', [12, 11, 19]), ('A2', [5, 6, 8]), ('B2', [6, 7, 9])]:
+                lanes[k + '-' + suffix] = [v + extra for v in values]
+        timing = replay.matched_timings(lanes, True)
+        self.assertEqual(timing['firstUpdate'], FIRST_MEASURED + 1)
+        self.assertEqual(timing['lastUpdate'], FIRST_MEASURED + 3)
+        self.assertEqual(timing['summaries']['A1-worker'], dict(p50Ms=30, p95Ms=40, totalMs=91))
+        first = timing['comparisons']['B1-main minus A1-main']
+        self.assertEqual(first['summaryDelta'], dict(p50Ms=2, p95Ms=-1, totalMs=11))
+        self.assertEqual(first['matchedUpdateDelta'], dict(p50Ms=1, p95Ms=11, totalMs=11))
+        self.assertEqual(timing['comparisons']['B2-worker minus A2-worker']['matchedUpdateDelta']['p95Ms'], 1)
+
     def test_bounded_bundle_uses_preconverted_application_fonts(self):
         names = ['Alley Cat.cat', 'Dalmatian.dog', 'B+W Shorthair.cat', 'Siamese.cat']
         assets = SimpleNamespace(breeds={i: (None, Path(name)) for i, name in enumerate(names)})

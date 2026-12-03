@@ -54,8 +54,12 @@ export function nativeStackStorage(allocation) {
   if (bytes.byteLength < 0xa4) throw new Error("Native stack storage requires 0xa4 allocated bytes.");
   const words = nativeStackWords(allocation);
   for (const offset of [4, 0x58, 0x84, 0x88, 0x8c, 0x90, 0x94, 0x98, 0xa0]) {
+    // The shared word array has an immutable accessor at each allocated
+    // index. Bind it to that array, preserving its live heap read or write.
+    const index = offset / 4, cell = Object.getOwnPropertyDescriptor(words, index);
     Object.defineProperty(allocation, `field${offset.toString(16)}`, {
-      enumerable: true, get: () => words[offset / 4], set: value => { words[offset / 4] = value; },
+      enumerable: true, get: cell?.get?.bind(words) ?? (() => words[index]),
+      set: cell?.set?.bind(words) ?? (value => { words[index] = value; }),
     });
   }
   Object.defineProperty(allocation, "field0", {

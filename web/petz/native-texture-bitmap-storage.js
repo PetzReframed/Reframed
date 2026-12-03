@@ -8,6 +8,19 @@ export function createNativeTextureBitmapStorage(backing) {
     heap.bytes(backing);
     if (bitmapViews.has(backing)) return backing;
     const data = () => { const raw = heap.bytes(backing); return new DataView(raw.buffer, raw.byteOffset, raw.byteLength); };
+    // Reload the heap and its three view arguments on each DIB scalar access.
+    // A private byte view reports zero length if its storage detaches or
+    // shrinks below the cached range, so construction still faults as usual.
+    let range, view;
+    const dibData = () => {
+      const raw = heap.bytes(backing), buffer = raw.buffer, offset = raw.byteOffset, length = raw.byteLength;
+      if (range && range.buffer === buffer && range.byteOffset === offset && range.byteLength === length && length > 0) return view;
+      const result = new DataView(buffer, offset, length);
+      if (raw === backing && Number.isInteger(offset) && Number.isInteger(length) && length > 0) {
+        range = new Uint8Array(buffer, offset, length); view = result;
+      }
+      return result;
+    };
     const dib = { backing: heap.bytes(backing, 0x11c, 0x28) };
     heap.bindView(dib, heap.owner(backing));
     Object.defineProperty(backing, "field11c", { value: dib, enumerable: true });
@@ -27,8 +40,8 @@ export function createNativeTextureBitmapStorage(backing) {
     for (const offset of [0, 4, 8, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x21, 0x24]) {
       const small = offset === 0x20 || offset === 0x21;
       Object.defineProperty(dib, `field${offset.toString(16)}`, { enumerable: true,
-        get: () => small ? data().getUint8(0x11c + offset) : data().getInt32(0x11c + offset, true),
-        set: value => small ? data().setUint8(0x11c + offset, value) : data().setInt32(0x11c + offset, value, true),
+        get: () => small ? dibData().getUint8(0x11c + offset) : dibData().getInt32(0x11c + offset, true),
+        set: value => small ? dibData().setUint8(0x11c + offset, value) : dibData().setInt32(0x11c + offset, value, true),
       });
     }
     bitmapViews.add(backing); return backing;

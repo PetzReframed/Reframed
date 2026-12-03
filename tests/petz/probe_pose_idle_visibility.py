@@ -9,6 +9,7 @@ This measures JS callbacks in a hidden, unfrozen tab. It does not measure machin
 """
 import argparse
 import json
+import os
 import threading
 import time
 from contextlib import closing
@@ -32,7 +33,18 @@ class Handler(BaseHTTPRequestHandler):
             body, mime = b'<!doctype html><title>Pose visibility</title><body></body>', 'text/html'
         else:
             file = (ROOT / route.lstrip('/')).resolve()
-            if (route != FIXTURE and not (file.is_relative_to(ROOT / 'web') and file.suffix in ('.js', '.wasm'))) or not file.is_file():
+            bundles = os.environ.get('PETZ_PERF_PROBE_MODULES')
+            if bundles and route == FIXTURE:
+                file = Path(bundles) / 'tests/petz/pose-idle-visibility.js'
+            elif bundles and route in ('/web/petz/browser-worker-bridge.js','/web/petz/browser-frame-motion.js'):
+                file = Path(bundles) / route.lstrip('/')
+            elif route.startswith('/tests/petz/') and file.name in ('native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm'):
+                file = ROOT / 'web/petz' / file.name
+            elif not (route == FIXTURE or (file.is_relative_to(ROOT / 'web') and file.suffix in ('.js', '.wasm'))):
+                self.send_error(404)
+                return
+            if not file.is_file():
+                print(f'Missing probe module {route}', flush=True)
                 self.send_error(404)
                 return
             body, mime = file.read_bytes(), 'application/wasm' if file.suffix == '.wasm' else 'text/javascript'
@@ -62,6 +74,8 @@ def measure(browser, origin, worker, gate):
         game = context.new_page()
         cover = context.new_page()
         cover.goto(origin)
+        game.on('requestfailed', lambda request: print(f'{request.url} {request.failure}', flush=True))
+        game.on('pageerror', lambda error: print(f'Browser error: {error}', flush=True))
         game.goto(origin)
         game.bring_to_front()
         if game.evaluate('document.hidden'):

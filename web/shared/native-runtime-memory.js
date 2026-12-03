@@ -494,6 +494,10 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     registered.set(view, record);
     return view;
   }
+  // A fixed byte view stays within the same allocation after validation, even
+  // on detachment (both views then have zero offset and length). The lifetime
+  // marker identifies the allocation without keeping the heap alive.
+  const checkedWholeViews = new WeakMap();
   function bytes(value, offset = 0, length) { return checkedBytes(checked(value), value, offset, length); }
   // bytes(value, offset, length) once checked(value) has returned record.
   function checkedBytes(record, value, offset, length) {
@@ -503,7 +507,13 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     let source = ArrayBuffer.isView(value) ? value : value?.backing;
     if (!ArrayBuffer.isView(source)) source = record.raw;
     const raw = record.raw;
+    const whole = value !== source && offset === 0 && length === undefined && source instanceof Uint8Array;
+    if (whole && (source === raw || (record.life && checkedWholeViews.get(source) === record.life))) return source;
     if (viewBuffer(source) !== typedBuffer.call(raw) || viewOffset(source) < typedOffset.call(raw) || viewOffset(source) + viewBytes(source) > typedOffset.call(raw) + typedBytes.call(raw)) fail('view within owned allocation');
+    if (whole) {
+      if (fixedLength(raw)) checkedWholeViews.set(source, lifeOf(record));
+      return source;
+    }
     uint(offset); length ??= viewBytes(source) - offset; uint(length);
     if (offset + length > viewBytes(source)) fail('in-bounds byte view');
     if (offset === 0 && length === viewBytes(source) && source instanceof Uint8Array) return source;

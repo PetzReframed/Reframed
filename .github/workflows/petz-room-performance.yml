@@ -111,7 +111,9 @@ jobs:
           node --test --test-concurrency=1 tests/petz/native-actor-storage.test.mjs tests/petz/native-runtime-memory.test.mjs \
             tests/petz/native-pet-update-phases.test.mjs tests/petz/native-scene-candidate-query.test.mjs \
             tests/petz/native-ballz-raster-differential.test.mjs tests/petz/native-lnz-added-storage.test.mjs tests/petz/native-ballz-draw-kernel.test.mjs tests/petz/browser-frame-gpu.test.mjs \
-            tests/petz/browser-frame-producer.test.mjs tests/petz/browser-frame-motion-packed.test.mjs
+            tests/petz/browser-frame-producer.test.mjs tests/petz/browser-frame-motion-packed.test.mjs \
+            tests/petz/browser-frame-motion-small-clips.test.mjs tests/petz/browser-worker-motion-transfer.test.mjs \
+            tests/petz/native-runtime-memory-alignment.test.mjs tests/petz/native-stack-storage.test.mjs tests/petz/native-texture-bitmap-storage.test.mjs
           python -m tests.petz.check_browser_gpu_drawing --channel chromium --only backends --out "$RUNNER_TEMP/petz-gpu-backends"
           python -m tests.petz.check_browser_gpu_drawing --channel chromium --only desktop --out "$RUNNER_TEMP/petz-gpu-desktop"
       - name: Prepare the baseline room server
@@ -146,7 +148,7 @@ jobs:
           done
           timeout --kill-after=10s 21m python -u -m tests.petz.check_browser_controlled_room_replay \
             --before http://127.0.0.1:8181 --after http://127.0.0.1:8182 \
-            --updates 12 --seconds 180 --out "$evidence/fixed-replay"
+            --updates 60 --abba --seconds 180 --out "$evidence/fixed-replay"
       - name: Summarize fixed replay
         if: ${{ !cancelled() && steps.pair.outputs.workload == 'fixed-replay' }}
         shell: python
@@ -246,8 +248,22 @@ jobs:
           for engine in chromium firefox webkit; do
             timeout --kill-after=5s 90s python -m tests.petz.probe_canvas_dib_upload --engine "$engine" --production-only --out "$RUNNER_TEMP/petz-room-rates/canvas-$engine.json"
           done
+      - name: Bundle browser measurement entry points
+        if: steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain'
+        run: |
+          out="$RUNNER_TEMP/browser-probe-modules"
+          node_modules/.bin/esbuild tests/petz/pose-idle-visibility.mjs web/petz/browser-worker-bridge.js web/petz/browser-frame-motion.js \
+            --bundle --platform=browser --format=esm --keep-names --external:node:* --outbase=. --outdir="$out"
+          echo "PETZ_PERF_PROBE_MODULES=$out" >> "$GITHUB_ENV"
+      - name: Compare worker frame transport and canvas readback using the measured room
+        if: steps.pair.outputs.workload == 'back-yard-rain'
+        run: |
+          evidence="$RUNNER_TEMP/petz-room-rates"
+          timeout 2m python -m tests.petz.probe_worker_motion_transfer "$evidence/after/worker-motion-volume.json" --out "$evidence/worker-transfer.json"
+          timeout 3m python -m tests.petz.probe_motion_phase_restore "$evidence/after/main-motion-volume.json" --out "$evidence/phase-restore.json"
+          timeout 2m python -m tests.petz.probe_motion_readback_ranges "$evidence/after/worker-motion-volume.json" --out "$evidence/readback-ranges.json"
       - name: Check pose timer activity during real tab switches
-        if: steps.pair.outputs.workload == 'restored-yard'
+        if: steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain'
         run: |
           python -m playwright install --with-deps chromium
           timeout --kill-after=5s 3m xvfb-run -a python -u -m tests.petz.probe_pose_idle_visibility \

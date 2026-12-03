@@ -8,6 +8,7 @@ import argparse
 import base64
 import hashlib
 import json
+import math
 import re
 import subprocess
 import tempfile
@@ -89,6 +90,39 @@ def compare(first, other, label):
         raise ValueError(f'{label}: {key} differs.')
 
 
+def timing_summary(values):
+    ordered = sorted(values)
+    return {'p50Ms': ordered[math.ceil(len(values) * .5) - 1],
+            'p95Ms': ordered[math.ceil(len(values) * .95) - 1], 'totalMs': math.fsum(values)}
+
+
+def measured_durations(row, end):
+    # Array index zero is update 1. The fingerprint at FIRST_MEASURED is the
+    # starting boundary; the timed transitions end on the following updates.
+    values = row['updateDurationsMilliseconds']
+    if (row['updates'] != end or len(values) != end or end <= FIRST_MEASURED
+            or any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in values)):
+        raise ValueError('Expected one finite nonnegative duration for each completed native update.')
+    return values[FIRST_MEASURED:end]
+
+
+def matched_timings(lanes, abba):
+    # Called only after all fingerprints, including both runtimes, compare equal.
+    pairs = [('A1', 'B1'), ('A2', 'B2')] if abba else [('A1', 'B'), ('A2', 'B')]
+    summaries = {k: timing_summary(v) for k, v in lanes.items()}
+    deltas = {}
+    for first, second in pairs:
+        for runtime in ('main', 'worker'):
+            a, b = first + '-' + runtime, second + '-' + runtime
+            tick_deltas = [y - x for x, y in zip(lanes[a], lanes[b], strict=True)]
+            deltas[b + ' minus ' + a] = {
+                'summaryDelta': {k: summaries[b][k] - value for k, value in summaries[a].items()},
+                'matchedUpdateDelta': timing_summary(tick_deltas)}
+    return {'firstUpdate': FIRST_MEASURED + 1, 'lastUpdate': FIRST_MEASURED + len(next(iter(lanes.values()))),
+            'scope': 'Elapsed native update time includes the RNG draw observer. Actor hashing and canvas readback/pixel hashing occur after the timer stops.',
+            'percentile': 'nearest rank', 'perUpdateMs': lanes, 'summaries': summaries, 'comparisons': deltas}
+
+
 def prepare(directory):
     files = []
     try:
@@ -143,7 +177,8 @@ def run_lane(browser, origin, worker, files, bundle, end, seconds):
                 status = page.evaluate('window.replayStatus')
                 if 'error' in status:
                     raise RuntimeError(status['error'])
-                return identity(status['result'], end)
+                row = status['result']
+                return identity(row, end), measured_durations(row, end)
             # Initialization and native Save/Close may present a warning. The native
             # timer is stopped at these boundaries; no real pointer input enters the game.
             box = page.locator('dialog[role=alertdialog][open]').last
@@ -160,7 +195,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('before', 'after'):
         parser.add_argument('--' + name, required=True, help='loopback release server origin')
-    parser.add_argument('--updates', type=int, choices=range(2, 61), default=12, metavar='2..60')
+    parser.add_argument('--updates', type=int, choices=range(2, 121), default=12, metavar='2..120')
+    parser.add_argument('--abba', action='store_true', help='repeat both release builds in A1/B1/B2/A2 order in both runtimes')
     parser.add_argument('--seconds', type=int, choices=range(30, 301), default=180, metavar='30..300')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
@@ -185,24 +221,28 @@ def main():
             report['manifestSha256'] = hashlib.sha256((bundle / 'manifest.json').read_bytes()).hexdigest()
             browser = playwright.chromium.launch(headless=True)
             reference = None
+            durations = {}
             try:
-                # Prove baseline repeatability in both isolates before admitting a candidate.
-                for label, origin in [('A1', args.before), ('A2', args.before), ('B', args.after)]:
+                order = ('A1', 'B1', 'B2', 'A2') if args.abba else ('A1', 'A2', 'B')
+                for label in order:
+                    origin = args.before if label.startswith('A') else args.after
                     for runtime in ('main', 'worker'):
                         name = label + '-' + runtime
                         report['activeLane'] = name
                         record()
-                        fingerprint = run_lane(browser, origin, runtime == 'worker', files, bundle,
-                                               FIRST_MEASURED + args.updates, args.seconds)
+                        fingerprint, elapsed = run_lane(browser, origin, runtime == 'worker', files, bundle,
+                                                        FIRST_MEASURED + args.updates, args.seconds)
                         (args.out / (name + '.json')).write_text(json.dumps(fingerprint, indent=1), encoding='utf-8')
                         if reference is not None:
                             compare(reference, fingerprint, name)
                         else:
                             reference = fingerprint
+                        durations[name] = elapsed
                         report['lanes'].append(name)
                         record()
             finally:
                 browser.close()
+            report['timing'] = matched_timings(durations, args.abba)
         report['status'] = 'passed'
     except BaseException as error:
         report.update(status='failed', error=str(error)[:2000])

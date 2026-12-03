@@ -1,7 +1,7 @@
-import {createBrowserFramePresenter} from '/web/petz/browser-frame-presenter.js';
-import {createBrowserApplicationInputPlatform} from '/web/petz/browser-application-input-platform.js';
-import {connectBrowserPageWorker} from '/web/petz/browser-native-application-host.js';
-import {connectBrowserWorkerPage} from '/web/petz/browser-worker-bridge.js';
+import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
+import {connectBrowserPageWorker} from '../../web/petz/browser-native-application-host.js';
+import {connectBrowserWorkerPage} from '../../web/petz/browser-worker-bridge.js';
 
 // Only this fixture's game realm has its timer wrapped. Identify the sampler
 // at registration, then count deliveries of exactly that function by identity.
@@ -9,9 +9,9 @@ function observe(container,presenter,gate){
  const schedule=globalThis.setTimeout,doc=container.ownerDocument;
  const backing=doc.createElement('canvas'),visible=doc.createElement('canvas');
  backing.width=visible.width=4;backing.height=visible.height=4;
- let idle=null,count=0;
+ let idle=null,count=0,identifying=false;
  globalThis.setTimeout=function(fn,delay,...args){
-  if(!idle&&delay===2&&fn.name==='idle'&&new Error().stack.includes('/web/petz/browser-frame-producer.js'))idle=fn;
+  if(!idle&&identifying&&delay===2&&fn.name==='idle')idle=fn;
   if(fn!==idle||!idle)return schedule.call(this,fn,delay,...args);
   return schedule.call(this,(...values)=>{count++;return fn(...values);},delay,...args);
  };
@@ -21,7 +21,8 @@ function observe(container,presenter,gate){
   events.push({hidden,count,at:performance.now()});
  }});
  const poses=presenter.poses({world:{},heap:{},surface:{}});
- presenter.bind(backing,visible);
+ identifying=true;
+ try{presenter.bind(backing,visible);}finally{identifying=false;}
  return {
   sample:()=>({count,events:events.slice(),sampling:poses.stats().idleSampling,at:performance.now(),
    identified:idle!==null,worker:typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope}),

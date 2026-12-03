@@ -16,7 +16,7 @@ const emptyPosePlan=Object.freeze([]);
 const nativeRandomWord=value=>Number.isInteger(value)&&value>=0&&value<=32767&&!Object.is(value,-0);
 export {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 
-export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true,clipMotionToBitmap=false}){
+export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true,clipMotionToBitmap=false,packMotionLayers=null}){
   const bindings=new Map(),visibles=new Map(),overlays=new Map(),UPDATE=50,SAFETY=6;
   let pending=new Set(),publishing=new Set();
   // phases: in-between frames per update for the selected frame rate (none at 20).
@@ -355,7 +355,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    },
    unbind(backing){visibles.delete(backing);bindings.delete(backing);pending.delete(backing);publishing.delete(backing);overlays.delete(backing);capture?.unbind(backing);if(!visibles.size&&idleTimer){clearTimeout(idleTimer);idleTimer=0;}},
    invalidate,
-   motion(surface){if(interpolation==='off')return undefined;capture=createBrowserFrameMotionCapture({surface,viewportFor:clipMotionToBitmap?canvasFor:null});capture.setActive(phases.length>0);return capture;},
+   motion(surface){if(interpolation==='off')return undefined;capture=createBrowserFrameMotionCapture({surface,viewportFor:clipMotionToBitmap?canvasFor:null,packMotionLayers});capture.setActive(phases.length>0);return capture;},
    poses(owners){if(interpolation!=='pose')return undefined;remote?.dispose();remote=null;poses=createBrowserBallzPoseFrames(owners,()=>idleTimer!==0);poses.setCapturing(false);if(poseWorker){remote=createRemote(owners);poses.setRemote(remote,{reportsCopies:poseWorker.reportsCopies===true});}idleMode();return poses;},
    setFrameRate(fps){if(fps===selected)return;phases=browserFramePhases(fps,speed);selected=fps;capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
    setPaused(value){paused=Boolean(value);idleMode();},

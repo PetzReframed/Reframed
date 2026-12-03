@@ -1,7 +1,7 @@
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {BROWSER_FRAME_RATES} from './browser-frame-rate-setting.js';
-import {nativeWasmKernels,nativeMotionScratch} from './native-wasm-kernels.js';
+import {nativeWasmKernels,nativeMotionInput,nativeMotionScratch} from './native-wasm-kernels.js';
 
 // In-between frames. Presentation only: the capture reads back-surface pixels
 // and actor bounds after the native code wrote them; it never writes native
@@ -42,7 +42,7 @@ export function browserFramePhase(t,fps=60){
 
 // wasm: the pixel kernels, used once ready (null or not ready runs the JS
 // loops; both give the same bytes).
-export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,viewportFor=null}){
+export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,viewportFor=null,packMotionLayers=null}){
  // Inactive (20 presented frames per second) the capture does nothing.
  const frames=createNativeFilmstripFrames({}),anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
  const spriteFrame={field0:0,field4:0,field8:0,fieldc:0};
@@ -158,7 +158,13 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   const z=++state.depth;let mask,any=false,color=null,dirtyTop=p.top,dirtyBottom=p.bottom,dirtyLeft=p.left,dirtyRight=p.right;
   // WASM: the rectangle's current rows, its previous copy and owner rows go to
   // scratch (16 slack bytes after each pixel block for the SIMD reads).
-  if(p.copy&&wasm?.ready){
+  // A rain streak often has five pixels spread over five separate scanlines.
+  // Comparing it in place avoids a separate scratch upload for each scanline.
+  const ready=p.copy&&wasm?.ready;
+  const tiny=ready&&width===1&&height>=3&&height<=8&&wasm===nativeWasmKernels&&p.right<=info.width&&p.bottom<=info.height&&
+   Number.isSafeInteger(info.stride)&&info.stride>=p.right*3&&isPlainBgr(pixels)&&
+   (info.topDown?p.bottom-1:info.height-1-p.top)*info.stride+p.right*3<=pixels.length&&nativeMotionInput(wasm,pixels);
+  if(ready&&!tiny){
    const n=width*height,previous=n*3+16,maskAt=previous+n*3+16,ownerAt=(maskAt+n+1)>>1,reserve=wasm.reserve;
    const {u8,u16}=invoke(reserve,wasm,ownerAt*2+n*2);
    const first=p.top*info.width+p.left,end=first+(height-1)*info.width+width;
@@ -275,7 +281,13 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
    color=new Uint8Array(width*height*3);
    const packed=packedBgr(info,pixels,p.left,p.top,width,height);
    if(packed)color.set(packed);
-   else for(let y=0;y<height;y++){
+   else if(tiny){
+    const step=info.topDown?info.stride:-info.stride;
+    let s=row(info,p.top)+p.left*3;
+    for(let d=0;d<color.length;d+=3,s+=step){
+     color[d]=pixels[s];color[d+1]=pixels[s+1];color[d+2]=pixels[s+2];
+    }
+   }else for(let y=0;y<height;y++){
     const at=row(info,p.top+y)+p.left*3;
     color.set(pixels.subarray(at,at+width*3),y*width*3);
    }
@@ -418,6 +430,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
    l.mask=l.color=l.under=null;
   }
   frame.length=count;
+  if(packMotionLayers&&(wasm===null||wasm===nativeWasmKernels))packMotionLayers(frame,patchOwner);
   return{x:x0+dx,y:y0+dy,width,height,owner:patchOwner,layers:frame};
  }
  // Display offset (display - bitmap) and source bitmap of a display's blits.

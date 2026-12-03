@@ -18,6 +18,14 @@ const FILES={simd:'./native-wasm-kernels.wasm',scalar:'./native-wasm-kernels-sca
 // Node reads file: URLs directly.
 const displayRows=new WeakMap();
 const motionScratch=new WeakMap();
+// Tiny private bitmap clips can compare their few pixels in place. An adapter
+// with a replaced kernel or reserve function still receives every call.
+export function nativeMotionInput(adapter,pixels){
+ const owned=motionScratch.get(adapter);
+ return !!owned&&pixels.buffer!==owned.memory.buffer&&
+  Object.getOwnPropertyDescriptor(adapter,'reserve')?.value===owned.reserve&&
+  Object.getOwnPropertyDescriptor(adapter,'motionMask')?.value===owned.mask;
+}
 export function nativeMotionScratch(adapter,reserve,u8,u16,mask){
  const owned=motionScratch.get(adapter);
  return !!owned&&reserve===owned.reserve&&u8===owned.bytes&&u16===owned.words&&
@@ -60,7 +68,7 @@ export async function createNativeWasmKernels({simd=true}={}){
  let k=null;
  for(const name of simd?['simd','scalar']:['scalar']){try{k=await instantiate(FILES[name]);simd=name==='simd';break;}catch{}}
  if(!k)return null;
- const memory=k.memory,base=k.scratchBase(),motion={};let views=null;
+ const memory=k.memory,base=k.scratchBase(),motion={memory};let views=null;
  // Views over at least size bytes of scratch (grown in whole pages).
  function reserve(size){
   if(base+size>memory.buffer.byteLength)memory.grow(Math.ceil((base+size-memory.buffer.byteLength)/PAGE));
