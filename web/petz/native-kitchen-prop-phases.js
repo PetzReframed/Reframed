@@ -54,7 +54,11 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
    if(world.runNativeKitchenPropBaseInput!==undefined)call('runNativeKitchenPropBaseInput',actor,updateScenePhase);else createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();
    if(!nil(child(actor,0x21c))||!nil(world.global66a088.fieldc)||!nil(world.global66a098.fieldc)||shell().flag2da===0||shell().flag2db!==0){release();return;}
    const rect=child(actor,0x28),mouse=shell();if(!inside(mouse.field2f8,mouse.field2fc,rect)){release();return;}
-   if(!world.restoredRoomSet?.Kitchen)for(const offset of['field3c64','field3c68']){
+   if(world.restoredRoomSet?.Kitchen){
+    // Both windows receive RunClicks, even when the sink already handled this press.
+    const sink=s.field3b64?.fieldc80;
+    if(sink&&taps.some(([name])=>inside(mouse.field2f8,mouse.field2fc,knobRect(sink,v,name)))){release();return;}
+   }else for(const offset of['field3c64','field3c68']){
     if(s.flag3c6c!==0)continue;
     for(let n=0;n<2;n++){const m=shell(),bounds=frames.namedRectangle(s[offset],v.record(4,16),'ClosedA');if(inside(m.field2f8,m.field2fc,bounds)){release();return;}}
    }
@@ -78,7 +82,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   // The sink's draw rect follows the water frame. Both knob positions are stored in room coordinates.
   const strip=actor.execution.field3c24,anchor=frames.rectangle(strip,v.record(0,16),strip.field112),actual=child(actor,0x28);
   const dx=actual.field0-anchor.field0,dy=actual.field4-anchor.field4;
-  const rect=frames.namedRectangle(strip,v.record(16,16),name);
+  const rect=frames.namedRectangle(strip,v.record(0,16),name);
   rect.field0+=dx;rect.field8+=dx;rect.field4+=dy;rect.fieldc+=dy;return rect;
  }
  function sinkClicks(actor){

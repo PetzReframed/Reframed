@@ -6,7 +6,7 @@
     },
     {
       "type": "fix",
-      "message": "Both taps in the Petz 4 Kitchen stay on the sink when the water runs. Click the same handle again to turn it off."
+      "message": "The hot and cold taps in the Petz 4 Kitchen stay in place when the water runs. Clicking a handle toggles the water and leaves the window behind it alone."
     },
     {
       "type": "fix",

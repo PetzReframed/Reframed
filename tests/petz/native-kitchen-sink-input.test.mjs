@@ -228,6 +228,39 @@ test('authored Kitchen tap input follows both handles and restores the sink by i
   assert.deepEqual(fixture.heap.stackDiagnostics(), {frames: 0, bytes: 0});
 });
 
+test('Petz 4 Kitchen dispatches overlapping presses to the tap and adjacent presses to the window', () => {
+  const {enter, leave, step, events} = kitchen(true);
+  const {sink, warm: leftWindow, cold: rightWindow} = enter();
+  step([950, 650], false);
+  const state = () => [
+    sink.execution.flag3c60, sink.execution.flag3c61, sink.execution.flag3c62,
+    leftWindow.execution.flag3c60, rightWindow.execution.flag3c60,
+  ];
+  const windowEvents = () => events.filter(([, actor]) => actor === leftWindow || actor === rightWindow);
+  function press(window, x, y, expected) {
+    const s = window.execution;
+    assert.ok(x >= s.field140 && x < s.field148 && y >= s.field144 && y < s.field14c,
+      'the window under the pointer must also contain the point');
+    step([x, y], true);
+    assert.deepEqual(state(), expected);
+    step([x, y], false);
+  }
+  // Both windows receive RunClicks before the sink. The points share a scanline
+  // with both knob films, including after the sink advances to PourB.
+  press(leftWindow, 499, 126, [1, 0, 1, 0, 0]);
+  press(rightWindow, 542, 126, [1, 1, 1, 0, 0]);
+  assert.deepEqual(windowEvents(), []);
+  press(leftWindow, 500, 126, [1, 1, 1, 1, 0]);
+  press(rightWindow, 541, 126, [1, 1, 1, 1, 1]);
+  press(leftWindow, 499, 126, [0, 1, 1, 1, 1]);
+  press(rightWindow, 542, 126, [0, 0, 0, 1, 1]);
+  const reported = windowEvents();
+  assert.deepEqual(reported.map(([event]) => event), [0x11, 0x11]);
+  assert.equal(reported[0][1], leftWindow);
+  assert.equal(reported[1][1], rightWindow);
+  leave();
+});
+
 test('restored tap hit areas and knob artwork stay on the faucet during pouring', () => {
   const {enter,leave,step,world,frames,phases,heap} = kitchen(true);
   const {sink,warm,cold} = enter();
