@@ -94,9 +94,17 @@ function putBorrowedDisplayImage(display,upload,template,rgba,width,height,x,y){
     Object.getOwnPropertyDescriptor(globalThis,'ImageData')?.value!==browserImage||
     Object.getPrototypeOf(template)!==browserImage.prototype)return false;
  const colorSpace=Reflect.apply(imageSpace,template,[]);
- const image=new browserImage(rgba,width,height,{colorSpace});
- if(display.desktopTransparency)clearDesktopPixels(rgba);
- Reflect.apply(writer.put,target,[image,x,y]);
+ try{
+  const image=new browserImage(rgba,width,height,{colorSpace});
+  if(Reflect.apply(imageSpace,image,[])!==colorSpace){upload.copyOnly=true;return false;}
+  if(display.desktopTransparency)clearDesktopPixels(rgba);
+  Reflect.apply(writer.put,target,[image,x,y]);
+ }catch(error){
+  // Some Canvas implementations expose the overload but reject a WASM view
+  // or the source color space. Retry with this context's own ImageData.
+  if(!(error instanceof TypeError)&&error?.name!=='NotSupportedError'&&error?.name!=='InvalidStateError')throw error;
+  upload.copyOnly=true;return false;
+ }
  worker?.dirty();
  upload.image=template;
  return true;
@@ -605,7 +613,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
        else for(let row=startY,out=at;row<endY;row++,out+=width*4)wasm.bgrToRgba(rowAt(row)-low,out,width);
       }
       const output=clamped.subarray(at,at+rgba.length);
-      if(canWrapOutput&&upload&&capacity===null&&width*(endY-startY)>=directUploadPixels&&
+      if(canWrapOutput&&upload&&!upload.copyOnly&&capacity===null&&width*(endY-startY)>=directUploadPixels&&
          !Object.hasOwn(rgba,'set')&&!Object.hasOwn(Uint8ClampedArray.prototype,'set')&&
          Object.getOwnPropertyDescriptor(typedArrayPrototype,'set')?.value===clampedSet&&
          nativeDisplayOutput(wasm,clamped,output,at,rgba.length)&&

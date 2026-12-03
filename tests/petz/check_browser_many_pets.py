@@ -516,7 +516,29 @@ def yard_rain(game):
     return None
 
 
-def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False, shared=None, profile_worker=False, release=False, workload='family'):
+def motion_volume_census(game, path, room, fps, pets):
+    # The native capture object is also held by the producing presenter. Observe
+    # its return before the worker transfers the buffers, only after timing and CDP.
+    source = Path(__file__).with_name('motion-volume-census.mjs').read_text(encoding='utf-8')
+    installer = source.replace('export default function installMotionVolumeCensus', 'function installMotionVolumeCensus', 1)
+    game.native('(R,C,G)=>{' + installer + """
+        G.__stopRoomMotionCensus=installMotionVolumeCensus(R.owners.world.nativeFrameMotion,24);
+        return true;
+    }""")
+    try:
+        game.wait(24, timeout=30)
+    finally:
+        result = game.native("""(R,C,G)=>{const stop=G.__stopRoomMotionCensus;
+          delete G.__stopRoomMotionCensus;return stop();}""")
+        result.update(runtime=game.runtime, room=room, fps=fps, pets=pets)
+        path.write_text(json.dumps(result, indent=1), encoding='utf-8')
+    if result['error']:
+        raise RuntimeError(result['error'])
+    if not result['calls']:
+        raise RuntimeError('Motion capture received no publications in the census window.')
+
+
+def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False, shared=None, profile_worker=False, release=False, workload='family', census=False):
     viewport = {'width': 1200, 'height': 900}
     context = None
     out = {'counts': counts, 'runtimes': runtimes, 'presentationFps': rates, 'settle': settle, 'updates': updates, 'seconds': seconds, 'rows': [], 'closes': [], 'petsByCount': {}}
@@ -608,6 +630,8 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                         record()
                     if n == counts[0] and n < len(roster):
                         out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
+                if census and fps == max(rates):
+                    motion_volume_census(g, out_dir / f'{runtime}-motion-volume.json', room, fps, counts[-1])
                 g.reloading = True; closed = close_game(g.page, g.poll)
                 saved = g.page.evaluate(FILES)  # loadFiles reads and verifies every saved PET blob
                 assert saved == sorted(pet['name'] for pet in household), 'Saved household changed'
@@ -634,7 +658,9 @@ def main():
     parser.add_argument('--seconds', type=int, default=90, help='measure mode: seconds measured at most')
     parser.add_argument('--profile-main', action='store_true', help='record a separate CPU sample after the largest main-thread room measurement')
     parser.add_argument('--profile-worker', action='store_true', help='sample the simulation worker after its largest room measurement')
+    parser.add_argument('--motion-census', action='store_true', help='sample motion bytes separately after the largest high-rate room lane')
     parser.add_argument('--baseline-origin', help='compare a second loopback game server using one newly adopted household')
+    parser.add_argument('--repeat-main-20', action='store_true', help='measure eight pets at 20 FPS in release main in A1/B1/B2/A2 order, profiling B2 and A2 after timing')
     parser.add_argument('--release', action='store_true', help='serve and verify the release-transformed game modules')
     parser.add_argument('--workload', choices=['family', 'back-yard-rain'], default='family', help='room measurement workload')
     parser.add_argument('--out', default=None, help='a new folder for the JSON result')
@@ -648,11 +674,16 @@ def main():
         parser.error('--profile-worker requires --measure, --out and the worker runtime')
     if a.fps and not counts: parser.error('--fps requires --measure')
     if a.workload != 'family' and not counts: parser.error('--workload requires --measure')
+    if a.motion_census and not (a.out and counts and a.fps and max(a.fps) > 20):
+        parser.error('--motion-census requires --measure, --out and a presentation FPS above 20')
     if a.baseline_origin:
         from urllib.parse import urlsplit
         url = urlsplit(a.baseline_origin)
         if not counts or not a.out or url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port or url.username or url.password or url.path or url.query or url.fragment:
             parser.error('--baseline-origin requires --measure, --out and an http://127.0.0.1:PORT origin')
+    if a.repeat_main_20 and not (a.baseline_origin and a.release and a.workload == 'family' and runtimes == ['main']
+                                 and counts == [8] and (a.fps or [20]) == [20] and not a.profile_worker):
+        parser.error('--repeat-main-20 requires --baseline-origin, --release, --measure 8, --runtime main and 20 FPS in Family Room')
     if counts and (min(counts) < 2 or max(counts) > 100 or len(counts) != len(set(counts))):
         parser.error('--measure requires distinct counts between 2 and 100')
     if counts and (a.settle < 0 or a.updates <= 0 or a.seconds <= 0):
@@ -675,14 +706,32 @@ def main():
                 if counts:
                     args = (runtimes, counts, a.settle, a.updates, a.seconds, log)
                     options = {'rates': a.fps or [20], 'profile_main': a.profile_main, 'profile_worker': a.profile_worker,
-                               'release': a.release, 'workload': a.workload}
+                               'release': a.release, 'workload': a.workload, 'census': a.motion_census}
                     if a.baseline_origin:
                         shared, results = {}, {}
-                        for label, server_origin in [('before', a.baseline_origin), ('after', origin)]:
+                        lanes = [('before', a.baseline_origin), ('after', origin)]
+                        if a.repeat_main_20:
+                            lanes = [('A1', a.baseline_origin), ('B1', origin), ('B2', origin), ('A2', a.baseline_origin)]
+                        frozen = None
+                        for label, server_origin in lanes:
                             directory = out_dir / label
                             directory.mkdir()
-                            results[label] = measure(browser, server_origin, *args, directory, **options, shared=shared)
-                        result = paired_frame_delivery(results['before'], results['after'])
+                            lane_options = options
+                            if a.repeat_main_20:
+                                lane_options = {**options, 'profile_main': label in ('A2', 'B2')}
+                            results[label] = measure(browser, server_origin, *args, directory, **lane_options,
+                                                     shared=json.loads(frozen) if frozen is not None else shared)
+                            if a.repeat_main_20 and frozen is None:
+                                frozen = json.dumps(shared)
+                        if a.repeat_main_20:
+                            result = paired_frame_delivery(results['A1'], results['B1'])
+                            for label in ('B2', 'A2'):
+                                paired_frame_delivery(results['A1'], results[label])
+                                if results[label]['served'] != results[label[0] + '1']['served']:
+                                    raise ValueError(f'{label} served different modules from the first measurement.')
+                            result['repeats'] = {label: run['rows'][0] for label, run in results.items()}
+                        else:
+                            result = paired_frame_delivery(results['before'], results['after'])
                     else:
                         result = measure(browser, origin, *args, out_dir, **options)
                 else:

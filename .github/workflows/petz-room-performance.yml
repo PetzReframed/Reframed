@@ -12,9 +12,9 @@ on:
         options: [source, release]
         default: source
       workload:
-        description: Populated room to measure, or fixed replay on two releases (requires baseline)
+        description: Room workload (fixed-replay and main-20-abba require a baseline and serve releases)
         type: choice
-        options: [family, back-yard-rain, fixed-replay]
+        options: [family, back-yard-rain, fixed-replay, main-20-abba]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -67,9 +67,9 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == fixed-replay ]]
-          if [[ "$workload" == fixed-replay ]]; then
-            [[ -n "$baseline" ]] || { echo 'Fixed replay requires a baseline commit SHA.' >&2; exit 1; }
+          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == fixed-replay || "$workload" == main-20-abba ]]
+          if [[ "$workload" == fixed-replay || "$workload" == main-20-abba ]]; then
+            [[ -n "$baseline" ]] || { echo 'The selected workload requires a baseline commit SHA.' >&2; exit 1; }
             modules=release
           fi
           printf 'modules=%s\nworkload=%s\n' "$modules" "$workload" >> "$GITHUB_OUTPUT"
@@ -105,7 +105,7 @@ jobs:
           python -m tools.petz.assets build --out build/resources/petz
           python -m playwright install --with-deps --only-shell chromium
       - name: Check gameplay and presentation changes
-        if: steps.pair.outputs.workload != 'fixed-replay'
+        if: steps.pair.outputs.workload != 'fixed-replay' && steps.pair.outputs.workload != 'main-20-abba'
         run: |
           python -m unittest tests.shared.test_build_release
           node --test --test-concurrency=1 tests/petz/native-actor-storage.test.mjs tests/petz/native-runtime-memory.test.mjs \
@@ -168,6 +168,12 @@ jobs:
           python -m unittest tests.petz.test_many_pets_frame_delivery tests.petz.test_worker_profile_session
           pair_args=()
           module_args=()
+          room="$WORKLOAD"
+          lanes=(--runtime worker,main --measure 2,4,8 --fps 20 40 60 --motion-census)
+          if [[ "$WORKLOAD" == main-20-abba ]]; then
+            lanes=(--repeat-main-20 --runtime main --measure 8 --fps 20)
+            room=family
+          fi
           if [[ "$MODULES" == release ]]; then module_args+=(--release); fi
           if [[ -d baseline-game/.git ]]; then
             (
@@ -180,12 +186,13 @@ jobs:
             trap 'kill "$server_pid" 2>/dev/null || true' EXIT
             curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
               --max-time 5 http://127.0.0.1:8181/content/ui-en.json -o /dev/null
-            pair_args+=(--baseline-origin http://127.0.0.1:8181 --profile-worker)
+            pair_args+=(--baseline-origin http://127.0.0.1:8181)
+            if [[ "$WORKLOAD" != main-20-abba ]]; then pair_args+=(--profile-worker); fi
           fi
           python -u -m tests.petz.check_browser_many_pets --channel chromium \
-            --runtime worker,main --measure 2,4,8 --fps 20 40 60 --profile-main \
+            "${lanes[@]}" --profile-main \
             --settle 40 --updates 120 --seconds 60 --out "$RUNNER_TEMP/petz-room-rates" \
-            --workload "$WORKLOAD" "${module_args[@]}" "${pair_args[@]}"
+            --workload "$room" "${module_args[@]}" "${pair_args[@]}"
           if [[ -n "${server_pid:-}" ]]; then
             printf 'before %s\nafter %s\n' "$(git -C baseline-game rev-parse HEAD)" "$(git rev-parse HEAD)" \
               > "$RUNNER_TEMP/petz-room-rates/revisions.txt"
@@ -204,14 +211,36 @@ jobs:
               print(f"Room: {room['room']}. Weather: {room['weather']}. Time: {room['time']}. "
                     f"Served modules: {report['served']['before']['modules']} / {report['served']['after']['modules']}.\n", file=summary)
               print((folder / 'revisions.txt').read_text().replace('\n', '  \n'), file=summary)
+              if 'repeats' in report:
+                  runs = report['repeats']
+                  print('| Lane | Updates | Actors at end | FPS | Update p50 (ms) | Update p95 (ms) | Visible p95 (ms) |', file=summary)
+                  print('|---|---:|---:|---:|---:|---:|---:|', file=summary)
+                  for lane, r in runs.items():
+                      print('|', lane, '|', r['updates'], '|', r['actors'], '|', r['fps'], '|', r['updateMedian'],
+                            '|', r['updateP95'], '|', r['visibleFramePacing']['p95Ms'], '|', file=summary)
+                  print('\n| Metric | Baseline range (A1, A2) | Candidate range (B1, B2) | Candidate minus baseline mean |', file=summary)
+                  print('|---|---:|---:|---:|', file=summary)
+                  for name, unit in [('fps', 'FPS'), ('updateMedian', 'Update p50 (ms)'), ('updateP95', 'Update p95 (ms)')]:
+                      a, b = ([runs[s + n][name] for n in ('1', '2')] for s in ('A', 'B'))
+                      print(f'| {unit} | {min(a):.2f}–{max(a):.2f} | {min(b):.2f}–{max(b):.2f} | {(sum(b)-sum(a))/2:+.2f} |', file=summary)
+                  raise SystemExit(0)
               print('| Runtime | Target FPS | Pets | Measured FPS | Update p95 (ms) | Interval p95 (ms) |', file=summary)
               print('|---|---:|---:|---:|---:|---:|', file=summary)
               for row in report['rows']:
                   metrics = [f"{row[key]['before']} → {row[key]['after']}" for key in ('fps', 'updateP95', 'intervalP95')]
                   print('|', row['runtime'], '|', row['presentationFps'], '|', row['pets'], '|', ' | '.join(metrics), '|', file=summary)
       - name: Measure scratch-backed Canvas uploads
-        if: ${{ !cancelled() && steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload != 'fixed-replay' }}
+        if: ${{ !cancelled() && steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload != 'fixed-replay' && steps.pair.outputs.workload != 'main-20-abba' }}
         run: python -m tests.petz.probe_canvas_dib_upload --out "$RUNNER_TEMP/petz-room-rates/canvas-dib-upload.json"
+      - name: Verify native canvas uploads on desktop browser engines
+        if: ${{ !cancelled() && steps.pair.outputs.workload == 'main-20-abba' }}
+        env:
+          PETZ_CHECK_WEBKIT: 1
+        run: |
+          python -m playwright install --with-deps firefox webkit
+          for engine in chromium firefox webkit; do
+            timeout --kill-after=5s 90s python -m tests.petz.probe_canvas_dib_upload --engine "$engine" --production-only --out "$RUNNER_TEMP/petz-room-rates/canvas-$engine.json"
+          done
       - name: Measure Snow Globe use and return to the Case
         if: steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload == 'back-yard-rain'
         run: |

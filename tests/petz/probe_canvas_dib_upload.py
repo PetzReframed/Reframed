@@ -1,7 +1,9 @@
-"""Measure Chromium Canvas2D uploads from converted DIB bytes in WebAssembly memory.
+"""Verify Canvas2D uploads from converted DIB bytes in WebAssembly memory.
 
 Run with python -m tests.petz.probe_canvas_dib_upload [--out result.json].
-Requires Playwright Chromium and the tracked SIMD kernel. No running game is needed.
+Chromium runs the paired timing probe by default. With the Playwright engine installed,
+PETZ_CHECK_WEBKIT=1 and --engine firefox or webkit --production-only verify
+page and dedicated-worker canvas uploads. No running game is needed.
 """
 import argparse
 import base64
@@ -9,6 +11,8 @@ import hashlib
 import json
 import os
 import platform
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -111,15 +115,31 @@ PROBE = r"""async wasmBase64 => {
 }"""
 
 
-# Exercise production GDI-to-canvas uploads without replacing any native canvas methods.
-PRODUCTION = r"""async () => {
+# Exercise production GDI-to-canvas uploads, optionally rejecting the native borrowed path.
+PRODUCTION = r"""async ({worker,requireDirect,rejectAt}) => {
+ let rejections=0;
+ if(rejectAt){
+  // In a fresh page, emulate a host that advertises the overload but
+  // rejects externally backed ImageData at construction or publication.
+  const wrapped=new WeakSet();
+  globalThis.ImageData=new Proxy(ImageData,{construct(target,args){
+   if(rejectAt==='construct'){rejections++;throw new TypeError('Unsupported external pixels');}
+   const image=Reflect.construct(target,args);wrapped.add(image);return image;
+  }});
+  if(rejectAt==='put'){
+   const prototype=CanvasRenderingContext2D.prototype;
+   prototype.putImageData=new Proxy(prototype.putImageData,{apply(target,receiver,args){
+    if(wrapped.has(args[0])){rejections++;throw new DOMException('Unsupported external pixels','NotSupportedError');}
+    return Reflect.apply(target,receiver,args);
+   }});
+  }
+ }
  const {createBrowserSurfacePlatform}=await import('/web/petz/browser-surface-platform.js');
  const {createNativeWasmKernels}=await import('/web/petz/native-wasm-kernels.js');
  const {createNativeRuntimeMemory}=await import('/web/shared/native-runtime-memory.js');
  const {createBrowserWorkerCanvases}=await import('/web/petz/browser-worker-canvas.js');
- const results=[];
- for(const worker of [false,true]){
   const w=320,h=180,wasm=await createNativeWasmKernels(),width=w*2;
+  if(!wasm)throw Error('The production WASM converters did not load.');
   const canvas=worker?createBrowserWorkerCanvases({send:()=>{}}).wrap({}):document.createElement('canvas');
   canvas.width=width;canvas.height=h;
   const ctx=canvas.getContext('2d',{colorSpace:'display-p3'}),hwnd={};
@@ -141,10 +161,12 @@ PRODUCTION = r"""async () => {
   const keyedOnScratch=()=>wasm.reserve(0).u8[rgbaAt+3]===0;
   {
    seed([33,80,140]);paint();
-   if(!keyedOnScratch())throw Error('Production upload copied WASM RGBA on '+(worker?'worker':'main'));
+   const direct=keyedOnScratch()&&!rejections;
+   if(requireDirect&&!direct)throw Error('Production upload copied WASM RGBA on '+(worker?'worker':'main'));
    const sourceSpace=ctx.createImageData(1,1).colorSpace;
    const read=(x)=>Array.from(ctx.getImageData(x,0,1,1,{colorSpace:sourceSpace}).data);
-   const ref=document.createElement('canvas').getContext('2d',{colorSpace:'display-p3'});
+   const refCanvas=worker?new OffscreenCanvas(1,1):document.createElement('canvas');
+   const ref=refCanvas.getContext('2d',{colorSpace:'display-p3'});
    const reference=(r,g,b)=>{const i=ref.createImageData(1,1);i.data.set([r,g,b,255]);ref.putImageData(i,0,0);
     return Array.from(ref.getImageData(0,0,1,1,{colorSpace:sourceSpace}).data).join();};
    const pixel=read(1),transparent=read(0);
@@ -153,7 +175,8 @@ PRODUCTION = r"""async () => {
    if(read(1).join()!==pixel.join()||read(w+1).join()!==reference(128,35,10))throw Error('WASM reuse or growth changed canvas pixels');
    // A delegated converter can replace a writer during conversion. On the
    // main context it can retain both images or reenter before reading one.
-   if(!worker){
+   if(rejectAt&&(rejections!==1||keyedOnScratch()))throw Error('Rejected upload did not switch to independent pixels.');
+   if(!worker&&!rejectAt){
     const saved=wasm.bgrToRgba,held=[];let nested=false;
     wasm.bgrToRgba=(...args)=>{
      saved(...args);
@@ -168,43 +191,81 @@ PRODUCTION = r"""async () => {
        held[0].data.slice(4,8).join()!=='33,22,11,255'||held[1].data.slice(4,8).join()!=='33,4,77,255')
      throw Error('A delegated writer did not receive independent converted pixels');
    }
-   if(worker&&!keyedOnScratch())throw Error('Worker upload stopped borrowing after memory growth');
-   results.push({worker,sourceSpace,pixel,transparent});
+   if(worker&&keyedOnScratch()!==direct)throw Error('Worker upload changed its path after memory growth');
+   return {worker,sourceSpace:sourceSpace??null,pixel,transparent,direct,rejectAt,rejections};
   }
- }
- return results;
 }"""
 
 
-def production_probe(page, root):
-    def serve(route):
-        url = urlparse(route.request.url)
-        if url.path == '/':
-            route.fulfill(content_type='text/html', body='<title>Canvas upload</title>')
-            return
-        path = (root / url.path.lstrip('/')).resolve()
-        if not path.is_relative_to(root / 'web') or path.suffix not in ('.wasm', '.js'):
-            route.abort()
-            return
-        route.fulfill(path=path, content_type='application/wasm' if path.suffix == '.wasm' else 'text/javascript')
+def production_probe(page, root, engine):
+    # Serve over loopback so a dedicated worker loads the exact modules independently of the page.
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
 
-    page.route('https://canvas.test/**', serve)
-    page.goto('https://canvas.test/')
-    return page.evaluate(PRODUCTION)
+        def do_GET(self):
+            route = urlparse(self.path).path
+            if route == '/':
+                kind, data = 'text/html', b'<title>Canvas upload</title>'
+            elif route == '/probe-worker.js':
+                kind = 'text/javascript'
+                data = ('const run=' + PRODUCTION + ';self.onmessage=({data})=>run(data).then('
+                        'result=>postMessage({result}),error=>postMessage({error:String(error.stack??error)}));').encode()
+            else:
+                path = (root / route.lstrip('/')).resolve()
+                if not path.is_relative_to(root / 'web') or path.suffix not in ('.wasm', '.js') or not path.is_file():
+                    self.send_error(404)
+                    return
+                kind = 'application/wasm' if path.suffix == '.wasm' else 'text/javascript'
+                data = path.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', kind)
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            origin = f'http://127.0.0.1:{server.server_port}/'
+            page.goto(origin)
+            options = dict(worker=False, requireDirect=engine == 'chromium', rejectAt=None)
+            rows = [page.evaluate(PRODUCTION, options)]
+            rows.append(page.evaluate("""options=>new Promise((resolve,reject)=>{
+              const thread=new Worker('/probe-worker.js',{type:'module'});
+              const timeout=setTimeout(()=>{thread.terminate();reject(Error('Worker upload timed out.'));},30000);
+              thread.onmessage=({data})=>{clearTimeout(timeout);thread.terminate();data.error?reject(Error(data.error)):resolve(data.result);};
+              thread.onerror=e=>{clearTimeout(timeout);thread.terminate();reject(Error(e.message));};
+              thread.postMessage({...options,worker:true});
+            })""", options))
+            if engine == 'chromium':
+                for kind in ('construct', 'put'):
+                    page.reload()
+                    rows.append(page.evaluate(PRODUCTION, {**options, 'requireDirect': False, 'rejectAt': kind}))
+            return rows
+        finally:
+            server.shutdown()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--engine', choices=('chromium', 'firefox', 'webkit'), default='chromium')
+    parser.add_argument('--production-only', action='store_true', help='only the GDI upload, readback and fallback checks')
     parser.add_argument('--out', type=Path, help='write the JSON report to this file')
     args = parser.parse_args()
-    kernel = (Path(__file__).resolve().parents[2] / 'web/petz/native-wasm-kernels.wasm').read_bytes()
+    if args.engine != 'chromium' and not args.production_only:
+        parser.error('Use --production-only to check production compatibility on Firefox or WebKit.')
+    root = Path(__file__).resolve().parents[2]
+    kernel = (root / 'web/petz/native-wasm-kernels.wasm').read_bytes()
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(**guarded('chromium', {'headless': True}))
+        browser = getattr(playwright, args.engine).launch(**guarded(args.engine, {'headless': True}))
         try:
             page = browser.new_page(viewport={'width': 1100, 'height': 800})
-            result = page.evaluate(PROBE, base64.b64encode(kernel).decode('ascii'))
-            result['production'] = production_probe(page, Path(__file__).resolve().parents[2])
-            result.update(chromium=browser.version, platform=platform.platform(),
+            result = ({'userAgent': page.evaluate('navigator.userAgent')} if args.production_only else
+                      page.evaluate(PROBE, base64.b64encode(kernel).decode('ascii')))
+            result['production'] = production_probe(page, root, args.engine)
+            result[args.engine] = browser.version
+            result.update(engine=args.engine, platform=platform.platform(),
                           gpuAllowed=os.environ.get('PETZ_CHECK_GPU') == '1',
                           wasmSha256=hashlib.sha256(kernel).hexdigest())
         finally:
