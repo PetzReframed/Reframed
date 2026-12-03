@@ -422,9 +422,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  function requestOptions(kind){
   if(kind?.roomSet==='classic'||kind?.roomSet==='restored'){
-   // General Options finishes its native modal continuation before the save confirmation opens.
+   // Apply at a game update after General Options has finished its modal continuation.
    const owner=application;
-   view.setTimeout(()=>{if(application===owner&&phase==='playing')void restartGame({roomSet:kind.roomSet});},0);
+   view.setTimeout(()=>{if(application===owner&&phase==='playing')void switchRoomSet(kind.roomSet);},0);
    return;
   }
   if(kind==='online'){
@@ -446,7 +446,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   // Tools > Breed and Tools > Editor (kinds 'breed', 'editor') are not Options rows: their own keys decide.
   if(phase!=='playing'||saving||importing||(kind==='editor'?!browserPetEditorState(availability).allowed:kind==='breed'?!browserBreedState(availability,uiConfiguration).allowed:!['debug','sound','cheat','hosts','behavior','keybind'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202,hosts:61204,keybind:61206,behavior:61207}[kind]))))return;
   // Options panels open centred in the game area (workspace), as DS_CENTER does for General Options.
-  optionsPanels??=createBrowserOptionsPanels({container:workspace,keybinds:{snapshot:()=>application.keybindOptions.snapshot(),apply:value=>application.keybindOptions.apply(value)},hosts:{rooms:browserHostRooms(Boolean(restoredRoomSet)),snapshot:()=>application.hostOptions.snapshot(),apply:value=>application.hostOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},behavior:{snapshot:()=>application.behaviorOptions.snapshot(),apply:value=>application.behaviorOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},breed:{snapshot:()=>application.breedOptions.snapshot(),apply:value=>application.breedOptions.apply(value)},editor:{snapshot:()=>application.petEditor.snapshot(),open:request=>openPetEditor(request)},i18n,
+  optionsPanels??=createBrowserOptionsPanels({container:workspace,keybinds:{snapshot:()=>application.keybindOptions.snapshot(),apply:value=>application.keybindOptions.apply(value)},hosts:{get rooms(){return browserHostRooms(Boolean(restoredRoomSet));},snapshot:()=>application.hostOptions.snapshot(),apply:value=>application.hostOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},behavior:{snapshot:()=>application.behaviorOptions.snapshot(),apply:value=>application.behaviorOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},breed:{snapshot:()=>application.breedOptions.snapshot(),apply:value=>application.breedOptions.apply(value)},editor:{snapshot:()=>application.petEditor.snapshot(),open:request=>openPetEditor(request)},i18n,
    sound:{snapshot:()=>soundLevels.snapshot(),apply:value=>soundLevels.apply(value),subscribe:listener=>soundLevels.subscribe(listener),backgroundMute:availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)?null:{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>availability.allowed(BROWSER_BACKGROUND_MUTE_CONTROL)}},
    cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value),hostStatus:()=>application.cheatOptions.hostStatus(),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)}),i18n,petLimit:{cap:petLimit.cap,snapshot:petLimit.snapshot,set:value=>{if(!availability.allowed(BROWSER_PET_LIMIT_CONTROL))throw Error(t('petLimit.disabled'));try{return petLimit.set(value);}catch(error){throw Error(t('petLimit.saveFailed',{message:error.message}));}}}},
    debug:{...Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),testCrash:uiConfiguration.testCrash!==true||availability.hidden('menu.options.debug_options.test_crash')?undefined:requestTestCrash,canTestCrash:()=>availability.allowed('menu.options.debug_options.test_crash'),touchControls:{shown:()=>mobileControls.visible,set:value=>mobileControls.setVisible(value)},backupReminder:browserPlayerFileKeys('backup').some(availability.hidden)?undefined:showBackupReminder},
@@ -576,7 +576,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  async function launch(automatic=false,restarting=false,roomSwitch=false){
   if(phase==='awaiting-audio'){void activateAudio();return;}
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;
-  const runtimeConfiguration=launchConfiguration();
+  const runtimeConfiguration=launchConfiguration();activeRoomConfiguration=runtimeConfiguration;
   let constructing=false,creationError=null,abandoned=false,roomNotice=null;
   if(restarting){runtimeConfiguration.skipPregame=true;runtimeConfiguration.introAlways=false;}
   gameStatus.hide();breadcrumb('run');phase='loading';start.disabled=true;showProgress(t('progress.files'));
@@ -671,19 +671,48 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   catch(reason){gameStatus.show(t('save.failed'),'alert');view.console.error(reason);if(application.snapshot().state==='failed')failed(reason);}
   finally{saving=false;controls();}
  }
- // A room-set change keeps the page and its unlocked audio output. The native close still
- // confirms the save and retires the current application before the next one opens its stores.
- let restoredRoomArt=null,restoredRoomSet=null,restartPending=false;
- async function loadRoomSet(){return (await import('./browser-restored-room-set.js')).loadRestoredRoomSet(view.fetch.bind(view));}
+ let restoredRoomArt=null,restoredRoomSet=null,activeRoomConfiguration=null,roomChangePending=false,restartPending=false;
+ let roomSetDownload=null;
+ function loadRoomSet(){
+  if(!roomSetDownload){
+   const pending=import('./browser-restored-room-set.js').then(module=>module.loadRestoredRoomSet(view.fetch.bind(view)));
+   roomSetDownload=pending;
+   pending.catch(()=>{if(roomSetDownload===pending)roomSetDownload=null;});
+  }
+  return roomSetDownload;
+ }
+ async function switchRoomSet(mode){
+  if(!['classic','restored'].includes(mode)||phase!=='playing'||!availability.allowed('menu.options.general_options'))return false;
+  if(roomChangePending||restartPending||saving||importing||backingUp||petEditor.editing){
+   gameStatus.show(t('general.gameplay.roomSet.busy'),'status');return false;
+  }
+  if(mode===(restoredRoomSet?'restored':'classic')&&!restoredRoomArt)return true;
+  const owner=application;
+  roomChangePending=true;gameStatus.show(t('general.gameplay.roomSet.changing'),'status');
+  try{
+   const rooms=mode==='restored'?await loadRoomSet():null;
+   if(application!==owner||phase!=='playing')return false;
+   const applied=await owner.switchRoomSet(mode,rooms);
+   if(application!==owner||phase!=='playing')return false;
+   if(!applied){gameStatus.show(t('general.gameplay.roomSet.busy'),'status');return false;}
+   restoredRoomSet=rooms;restoredRoomArt=null;
+   activeRoomConfiguration.roomSet=mode;
+   if(rooms)activeRoomConfiguration.restoredRoomSet=rooms;else delete activeRoomConfiguration.restoredRoomSet;
+   delete activeRoomConfiguration.restoredFamilyRoomArt;
+   gameStatus.hide();
+   try{optionStorage?.setItem(BROWSER_ROOM_SET_KEY,mode);}catch{gameStatus.show(t('storage.optionsNotKept'),'status');}
+   return true;
+  }catch(reason){if(application===owner&&phase==='playing')gameStatus.show(reason?.message??String(reason),'alert');return false;}
+  finally{roomChangePending=false;}
+ }
  async function restartGame({restoredFamilyRoom,roomSet}={}){
-  if(roomSet!==undefined&&roomSet!=='restored'&&roomSet!=='classic')return false;
-  if(restartPending||saving||importing||!availability.allowed('toolbar.start')||!['playing','stopped'].includes(phase)||backingUp||petEditor.editing)return false;
+  if(roomSet!==undefined)return switchRoomSet(roomSet);
+  if(roomChangePending||restartPending||saving||importing||!availability.allowed('toolbar.start')||!['playing','stopped'].includes(phase)||backingUp||petEditor.editing)return false;
   restartPending=true;
   try{
    let art=restoredRoomArt,set=restoredRoomSet;
    try{
-    if(roomSet!==undefined){set=roomSet==='restored'?(set??await loadRoomSet()):null;art=null;}
-    else if(restoredFamilyRoom!==undefined){set=null;art=restoredFamilyRoom?(art??await (await import('./browser-restored-family-room-art.js')).loadRestoredFamilyRoomArt(view.fetch.bind(view))):null;}
+    if(restoredFamilyRoom!==undefined){set=null;art=restoredFamilyRoom?(art??await (await import('./browser-restored-family-room-art.js')).loadRestoredFamilyRoomArt(view.fetch.bind(view))):null;}
    }catch(reason){gameStatus.show(reason.message,'alert');return false;}
    if(!await closeGame(null,{restart:true}))return false;
    const previousArt=restoredRoomArt,previousSet=restoredRoomSet;
@@ -703,7 +732,6 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     if(phase==='playing')gameStatus.show(reason.message,'alert');
     return false;
    }
-   if(phase==='playing'&&roomSet!==undefined){try{optionStorage?.setItem(BROWSER_ROOM_SET_KEY,roomSet);}catch{}}
    return phase==='playing';
   }finally{restartPending=false;}
  }
@@ -713,7 +741,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||(importing&&!restore)){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   setDesktopWindow(false);onlineOptions.close();closeModWindows();backupReminder.close();jukeboxPanel.close();rehomingPanel.close();vaseSendPanel.close();rehomingPanel.endVisit();optionsPanels?.close();void localFilesPanel?.then(panel=>panel.close()).catch(()=>{});void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});modBoot.release();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();if(!restart){audioUnlock?.dispose();await audio.close();gameAudio=null;}if(nativeExit&&view.__REFRAMED_DESKTOP__===true)view.location.assign('/__desktop/close');else if(!restart)gameStatus.show(t('status.closed'));return true;
+   setDesktopWindow(false);onlineOptions.close();closeModWindows();backupReminder.close();jukeboxPanel.close();rehomingPanel.close();vaseSendPanel.close();rehomingPanel.endVisit();optionsPanels?.close();void localFilesPanel?.then(panel=>panel.close()).catch(()=>{});void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});modBoot.release();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();if(!restart){roomSetDownload=null;restoredRoomSet=null;delete activeRoomConfiguration.restoredRoomSet;audioUnlock?.dispose();await audio.close();gameAudio=null;}if(nativeExit&&view.__REFRAMED_DESKTOP__===true)view.location.assign('/__desktop/close');else if(!restart)gameStatus.show(t('status.closed'));return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }
@@ -820,5 +848,5 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  view.addEventListener('unhandledrejection',event=>{if(phase==='playing')runtimeFailed(event.reason);else recoveredErrors.report(event.reason,'unhandled rejection');});
  controls();
  if(view.__REFRAMED_DESKTOP__===true||uiConfiguration.skipPregame===true)void launch(true);
- return Object.freeze({get runtime(){return application;},get backgroundMute(){return backgroundMute.snapshot();},start:automatic=>launch(automatic),restart:restartGame,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,roomSet:restoredRoomSet?'restored':'classic',restoredFamilyRoom:restoredRoomArt!==null||restoredRoomSet!==null,petLimit:petLimit.snapshot(),loading:progress.hidden?null:label.textContent,application:application?.snapshot()??null})});
+ return Object.freeze({get runtime(){return application;},get backgroundMute(){return backgroundMute.snapshot();},start:automatic=>launch(automatic),restart:restartGame,switchRoomSet,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,roomSet:activeRoomConfiguration?.roomSet??'classic',restoredFamilyRoom:restoredRoomArt!==null||activeRoomConfiguration?.roomSet==='restored',petLimit:petLimit.snapshot(),loading:progress.hidden?null:label.textContent,application:application?.snapshot()??null})});
 }

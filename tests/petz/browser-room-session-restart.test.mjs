@@ -128,13 +128,15 @@ for(const mode of ['main','worker']){
 for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room set and the next visit loads the confirmed choice',async t=>{
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,val)=>values.set(key,val),removeItem:key=>values.delete(key)};
  const restored={'Family Room':{},Kitchen:{}};
- let available=true,confirm=false,closes=0,fetches=0;
+ let available=true,closes=0,fetches=0,resolveSwitch,rejectSwitch;
+ const switches=[],stores=[];
  globalThis.restartTest={
-  openStore:()=>({close(){}}),
+  openStore(){const store={closed:false,close(){this.closed=true;}};stores.push(store);return store;},
   makeRuntime(owners,runtime){
    assert.equal(runtime,mode);
    return {runtime,owners,currentTick:()=>2,redToyCarOut:()=>false,snapshot:()=>({tick:2,state:'initialized'}),
-    async initialize(){return true;},start(){},async close(){closes++;return confirm;}};
+    async initialize(){return true;},start(){},async close(){closes++;return true;},
+    switchRoomSet(mode,rooms){switches.push([mode,rooms]);return new Promise((resolve,reject)=>{resolveSwitch=resolve;rejectSwitch=reject;});}};
   },
  };
  function visit(){
@@ -144,12 +146,12 @@ for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room
    requestAnimationFrame:cb=>setImmediate(cb),setTimeout(cb,delay){if(delay===0)return setImmediate(cb);},clearTimeout(){}});
   const session=mountNativeApplicationPage(root);
   t.after(async()=>{
-   confirm=true;
    if(session.snapshot().phase==='playing')await session.close();
   });
-  return {session,doc:root.ownerDocument};
+  const findStatus=node=>node.dataset?.gameStatus==='true'?node:node.children.map(findStatus).find(Boolean);
+  return {session,doc:root.ownerDocument,status:findStatus(root)};
  }
- const {doc,session}=visit();await session.start();assert.equal(fetches,0);
+ const {doc,session,status}=visit();await session.start();assert.equal(fetches,0);const original=session.runtime;
  function select(value,commandId=1){
   const {uiConfiguration,onOptionsRequest}=session.runtime.owners;
   const node=createBrowserGeneralOptionsExtension({uiConfiguration,onOptionsRequest})(doc);
@@ -158,17 +160,33 @@ for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room
  }
  const settle=async predicate=>{for(let i=0;i<150&&!predicate();i++)await new Promise(resolve=>setImmediate(resolve));assert.ok(predicate());};
  select('restored',2);assert.equal(fetches,0);
- available=false;select('restored');await settle(()=>fetches===1);assert.equal(closes,0);
- available=true;select('restored');await settle(()=>closes===1);
+ available=false;select('restored');await settle(()=>status.textContent==='Room files are unavailable');assert.equal(closes,0);
+ assert.deepEqual(switches,[]);available=true;
+ select('restored');await settle(()=>switches.length===1);
+ assert.deepEqual(switches[0],['restored',restored]);
  assert.equal(storage.getItem(BROWSER_ROOM_SET_KEY),null);assert.equal(session.snapshot().roomSet,'classic');
- confirm=true;select('restored');await settle(()=>storage.getItem(BROWSER_ROOM_SET_KEY)==='restored');
+ assert.equal(await session.switchRoomSet('restored'),false,'a second request cannot enter during the first');
+ rejectSwitch(Error('Room transition failed'));await settle(()=>status.textContent==='Room transition failed');
+ assert.equal(storage.getItem(BROWSER_ROOM_SET_KEY),null);assert.equal(session.snapshot().roomSet,'classic');
+ const refused=session.switchRoomSet('restored');await settle(()=>switches.length===2);resolveSwitch(false);assert.equal(await refused,false);
+ assert.equal(storage.getItem(BROWSER_ROOM_SET_KEY),null);
+ select('restored');await settle(()=>switches.length===3);resolveSwitch(true);await settle(()=>storage.getItem(BROWSER_ROOM_SET_KEY)==='restored');
+ assert.equal(fetches,2,'a failed fetch is retried and the verified room data survives a refused switch');
+ assert.equal(closes,0);assert.equal(session.runtime,original);assert.ok(stores.every(store=>!store.closed));
  assert.equal(session.runtime.owners.uiConfiguration.restoredRoomSet,restored);
  assert.equal(await session.close(),true);
  const next=visit().session;await next.start();assert.equal(next.snapshot().roomSet,'restored');
+ assert.equal(fetches,3,'a new session loads its own room data');
  assert.equal(next.runtime.owners.uiConfiguration.restoredRoomSet,restored);
- assert.equal(await next.restart({roomSet:'classic'}),true);
+ const back=next.switchRoomSet('classic');await settle(()=>switches.length===4);
+ assert.deepEqual(switches.at(-1),['classic',null]);assert.equal(storage.getItem(BROWSER_ROOM_SET_KEY),'restored');
+ resolveSwitch(true);assert.equal(await back,true);
  assert.equal(storage.getItem(BROWSER_ROOM_SET_KEY),'classic');assert.equal(next.snapshot().roomSet,'classic');
  assert.equal(next.runtime.owners.uiConfiguration.restoredRoomSet,undefined);
+ const again=next.switchRoomSet('restored');await settle(()=>switches.length===5);
+ assert.equal(fetches,3,'the data loaded on startup is reused after switching to classic');
+ assert.deepEqual(switches.at(-1),['restored',restored]);resolveSwitch(true);assert.equal(await again,true);
  assert.equal(await next.close(),true);
+ assert.equal(next.snapshot().roomSet,'restored');assert.equal(next.runtime.owners.uiConfiguration.restoredRoomSet,undefined);
 });
 test.after(()=>{hooks.deregister();delete globalThis.restartTest;});

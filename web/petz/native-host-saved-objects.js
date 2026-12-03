@@ -73,6 +73,7 @@ export function createNativeHostSavedObjects(world){
      if(read(format('AlpoInfo'),vector.field0,Math.imul(cell.field0,0x2b4))){
       let treePayload,treePayloadRead=false;
       for(let i=0,offset=0;i<vector.field4;i++,offset+=0x2b4){const row=heap.bytes(vector.field0,offset,0x2b4),d=new DataView(row.buffer,row.byteOffset,row.length);
+       if(world.nativeSwitchLoadRoomRow && !world.nativeSwitchLoadRoomRow(host,privateName,row))continue;
        if(partition&&isFrozenRoomRow(world,hostName(),partition,row))continue;
        if(text(row.subarray(0x104))!=='Hole'){const savedRow=row.slice();
         const downloaded=use('loadNativeHostToyDownload',(type,path,selector)=>createNativeDownloadLoading(world,heap).load(type,path,selector),2,row,d.getInt32(0x208,true)),table=downloaded?.execution?.field0??downloaded?.field0;

@@ -1295,6 +1295,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-restored-room-inventory.js": ("petz/native-restored-room-inventory.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-room-outlets.js": ("petz/native-restored-room-outlets.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-area-tables.js": ("petz/native-restored-area-tables.js", "text/javascript; charset=utf-8"),
+          "/petz/native-room-set-switch.js": ("petz/native-room-set-switch.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-areas.js": ("petz/native-restored-areas.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-closets.js": ("petz/native-restored-closets.js", "text/javascript; charset=utf-8"),
           "/petz/native-restored-area-lifecycle.js": ("petz/native-restored-area-lifecycle.js", "text/javascript; charset=utf-8"),

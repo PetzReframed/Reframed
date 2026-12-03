@@ -4,7 +4,7 @@
 
 Petz 4 has ten play scenes that also appear in Petz 5, plus the Clothes Closet, the Toy Closet and five travel scenes. Each travel scene plays on the way to its destination. For example, choosing Arabia in the Toy Case brings up the caravan before the pets arrive in the room.
 
-In **Options → General Options → Gameplay**, choose **Petz 4** or **Petz 5** under **Room set**. Close General Options and confirm the save prompt. Choosing **No** keeps the current session open. The game remembers your choice after a successful switch. Both sets use the same adopted pet files.
+In **Options → General Options → Gameplay**, choose **Petz 4** or **Petz 5** under **Room set**. Close General Options to switch during play. Your pets stay out. If the other set has a version of your current room, you stay in that room. Otherwise you arrive in the Family Room. The game remembers your choice for the next visit.
 
 The Petz 4 Go To menu includes both closets. Each closet displays five shelves with up to seven items per shelf. Search the Toy Closet by toy name or filter the Clothes Closet by name and clothing category. Both closets have a working outlet for the Cat and Paw Night Lights. A light plugged into the Petz 5 Kitchen or Family Room stays there when you switch room sets.
 
@@ -36,7 +36,8 @@ python -m tests.petz.check_browser_native_application_close --worker --restored-
 ```
 
 The check adopts a cat and moves the scratching post. It cancels the first switch, enters the restored room,
-then returns to Petz 5. At each step it checks the saved cat, the post's position and the loaded window animation.
+then returns to Petz 5. It checks that the same game session and cat stay active, the post stays where it was placed,
+and the Family Room window uses the selected artwork. It also switches from rooms that exist in only one set.
 
 Area activation expands the bitmap using its embedded palette before drawing the room onto a 24-bit surface.
 The Beach waves, Kitchen sink and South Seas pirate ship include frames with zero width and height. In the

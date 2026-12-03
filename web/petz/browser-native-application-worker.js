@@ -140,6 +140,7 @@ const commands={
  setTouchArrow:(code,held)=>application.setTouchArrow(code,held),
  // The page's space for the Playpen may have changed (browser-native-stage.js): applied at the next update.
  stageChanged:()=>application.stageChanged(),
+ switchRoomSet:(mode,data)=>application.switchRoomSet(mode,data),
  jukeboxSnapshot:id=>application.jukebox.snapshot(id),
  jukeboxCommand:(id,action,index)=>application.jukebox.command(id,action,index),
  soundSnapshot:()=>application.soundOptions.snapshot(),

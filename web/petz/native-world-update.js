@@ -194,12 +194,13 @@ export function createNativeWorldUpdate(shell, world) {
   const sceneLifecycle=(receiver,slot)=>world.dispatchWorldSceneLifecycle===undefined
     ?createNativeAdoptionAreaLifecycle(world).invoke(receiver,receiver.field0,slot)
     :call('dispatchWorldSceneLifecycle',receiver,slot);
-  function* transitionOrPauseTask() {
+  function* transitionOrPauseTask(changeRoomSet) {
     const value = manager();
     const pending = resource(value, "field14");
-    if (pending !== null && pending !== resource(value, "field4")) {
+    if (changeRoomSet || (pending !== null && pending !== resource(value, "field4"))) {
       // Port addition (load on demand, native-asset-store.js): the pending room's files, before the old room is left.
-      if (world.nativeAssets) { const wait = world.nativeAssets.sceneGate(pending, isNativeEditorAreaTable(pending.field0)); if (wait) yield wait; }
+      const destination = changeRoomSet?.destination ?? pending;
+      if (world.nativeAssets) { const wait = world.nativeAssets.sceneGate(destination, isNativeEditorAreaTable(destination.field0)); if (wait) yield wait; }
       // Port addition: a scene change closes the Case search (browser-case-search.js).
       if (world.nativeCaseSearch) world.nativeCaseSearch.close();
       world.nativeCaseMenuToggle?.close();
@@ -212,6 +213,7 @@ export function createNativeWorldUpdate(shell, world) {
       if (previous !== resource(value, "field24")) {
         call("assignWorldSceneReference", reference(value, "field24"), previous);
       }
+      if (changeRoomSet) changeRoomSet.activate();
       const next = resource(value, "field14");
       if (next !== resource(value, "field4")) {
         call("assignWorldSceneReference", reference(value, "field4"), next);

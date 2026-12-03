@@ -11,10 +11,13 @@ on:
       - 'web/petz/native-family-room-*.js'
       - 'web/petz/native-application-page.js'
       - 'web/petz/native-texture-resources.js'
+      - 'web/petz/native-room-set-switch.js'
+      - 'web/petz/native-world-update.js'
       - 'web/petz/native-restored-*.js'
       - 'tests/petz/*restored*.mjs'
       - 'tests/petz/check_browser_native_worker_import.py'
       - 'tests/petz/check_browser_restored_room_tour.py'
+      - 'tests/petz/check_browser_live_room_set.py'
       - 'tests/petz/browser-room-session-restart.test.mjs'
       - 'tests/petz/check_browser_native_application_close.py'
   push:
@@ -63,9 +66,10 @@ jobs:
           echo "PETZ_TEST_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
           python -m pip install -r tests/shared/requirements.txt
           npm ci --ignore-scripts
-      - name: Check art, room behavior and session replacement
+      - name: Check art, room behavior and live switching
         run: |
           timeout --kill-after=5s 3m node --test --test-concurrency=1 \
+            tests/petz/native-filmstrip-loading.test.mjs \
             tests/petz/restored-room-set.test.mjs \
             tests/petz/native-restored-area-lifecycle.test.mjs \
             tests/petz/native-restored-counterpart-runtime.test.mjs \
@@ -119,13 +123,13 @@ jobs:
           python -m playwright install --with-deps --only-shell chromium
       - name: Load the module worker over HTTP
         run: python -m tests.petz.check_browser_native_worker_import
-      - name: Visit the restored rooms in the worker runtime
+      - name: Switch room sets live and visit restored rooms in the worker runtime
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           PETZ_ROOM_SCREENSHOTS: ${{ runner.temp }}/petz4-room-screenshots
           PETZ_NATIVE_CLOSE_OUT: ${{ runner.temp }}/family-room-worker
         run: python -u -m tests.petz.check_browser_native_application_close --worker --restored-family-room --restored-room-tour
-      - name: Visit the restored rooms in the main-thread runtime
+      - name: Switch room sets live and visit restored rooms in the main-thread runtime
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           PETZ_NATIVE_CLOSE_OUT: ${{ runner.temp }}/family-room-main

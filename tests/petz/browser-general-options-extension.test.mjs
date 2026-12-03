@@ -23,7 +23,8 @@ test('Gameplay stages the room set until the General Options window is accepted'
   node.finish(0,error,{commandId});assert.deepEqual(requests,[]);
  }
  const unchanged=open();unchanged.node.finish(1,null,{commandId:1});assert.deepEqual(requests,[]);
- const locked=open({disabled:['toolbar.start']});assert.equal(locked.select.disabled,true);
+ assert.equal(open({disabled:['toolbar.start']}).select.disabled,false,'switching rooms does not start a new game');
+ const locked=open({disabled:['menu.options.general_options']});assert.equal(locked.select.disabled,true);
  locked.select.value='restored';locked.node.finish(1,null,{commandId:1});assert.deepEqual(requests,[]);
  const {node,select}=open({roomSet:'restored'});assert.equal(select.value,'restored');
  select.value='classic';assert.deepEqual(requests,[]);

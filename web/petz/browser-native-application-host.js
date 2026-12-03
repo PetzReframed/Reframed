@@ -142,6 +142,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
+ let workerHasRooms=Boolean(uiConfiguration?.restoredRoomSet);
  const pictureSlots=view.navigator?browserPictureKeepSlots(view.navigator):undefined;
  await command('create',{pictureSlots,saveData:view.navigator?.connection?.saveData===true,buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,backupReminders:backupReminders?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true,growWhileAway:growWhileAway?growWhileAway.enabled===true:uiConfiguration.growWhileAway===true,skipIntro:skipIntro?.enabled===true,rehomeEnabled:rehome?.enabled!==false,rehomeDefault:rehome?.defaultServer,rehomeServer:rehome?.serverUrl,nameTags:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true,gameplay:gameplay?browserGameplayValues(gameplay):null});
  unsubscribeRehome=rehome?.subscribe(value=>{if(!terminated)void command('setRehomeEnabled',value).catch(fail);});
@@ -157,6 +158,11 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   saveOnLeave:(hidden=true)=>{if(!terminated)void command('saveOnLeave',hidden===true).catch(()=>{});},
   setTouchArrow:(code,held)=>command('setTouchArrow',code,held),
   // The page's space for the Playpen may have changed: the worker's game applies it at its next update. Nothing waits.
+  async switchRoomSet(mode,data){
+   const applied=await command('switchRoomSet',mode,workerHasRooms?null:data);
+   if(applied&&mode==='restored')workerHasRooms=true;
+   return applied;
+  },
   stageChanged:()=>{if(!terminated)void command('stageChanged').catch(()=>{});},
   jukebox:{snapshot:id=>command('jukeboxSnapshot',id),command:(id,action,index)=>command('jukeboxCommand',id,action,index)},
   soundOptions:{snapshot:()=>command('soundSnapshot'),apply:value=>command('soundApply',value)},

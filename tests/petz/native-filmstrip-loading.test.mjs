@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeFilmstripLoading, initializeNativeFilmstripCache, getNativeFilmstripCache } from '../../web/petz/native-filmstrip-loading.js';
+import { createNativeTextureBitmap } from '../../web/petz/native-texture-bitmap.js';
 import { createNativeBreedConstruction } from '../../web/petz/native-breed-construction.js';
 import { initializeNativeBehaviorRegistries } from '../../web/petz/native-behavior-registry.js';
 import { createNativeSpecialBreedInitialization } from '../../web/petz/native-special-breed-initialization.js';
@@ -57,6 +58,57 @@ test('cache path comparison is case-sensitive and null paths retain an unloaded 
   assert.equal(f.api.load(first, null), false); assert.equal(first.field110, 0);
   f.api.load(first, 'Icon.spr'); f.api.load(f.construct(), 'icon.spr');
   assert.equal(getNativeFilmstripCache(f.world).field4, 2);
+});
+test('parked room owners keep their frames across live switches, including bare Circus filenames', () => {
+  const f = fixture(packet()), original = packet(), restored = packet();
+  restored[45] = 9;
+  let restoredSource = false;
+  f.world.findResource = () => restoredSource
+    ? {bytes: restored, restored: 'Petz 4 Circus'} : {bytes: original};
+  function load(path) {
+    const film = f.construct();
+    assert.equal(f.api.load(film, path), true);
+    return film;
+  }
+  const paths = ['Band_X1.spr', '\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom_Fire.spr', '\\Art\\Sprites\\Adpt\\Adpt.spr'];
+  const classic = paths.map(load);
+  f.world.restoredRoomSet = {};
+  restoredSource = true;
+  const changed = paths.map(load);
+  for (const [index, path] of paths.entries()) {
+    const old = classic[index].field148, current = changed[index].field148;
+    assert.notEqual(old, current);
+    assert.equal(f.memory.bytes(old.field84[0].field8)[0], 1);
+    assert.equal(f.memory.bytes(current.field84[0].field8)[0], 9);
+    assert.equal(new TextDecoder().decode(current.name.subarray(0, current.name.indexOf(0))), path);
+  }
+  f.world.restoredRoomSet = null;
+  restoredSource = false;
+  for (const [index, path] of paths.entries()) {
+    assert.equal(load(path).field148, classic[index].field148);
+    createNativeTextureBitmap(f.world).destroy(changed[index], 1);
+    assert.equal(classic[index].field148.field0, 2);
+  }
+  restoredSource = true;
+  f.world.restoredRoomSet = {};
+  for (const path of paths) assert.equal(f.memory.bytes(load(path).field148.field84[0].field8)[0], 9);
+  assert.equal(getNativeFilmstripCache(f.world).field4, paths.length * 2);
+});
+test('unchanged breed and toy strips share their native entries in both room sets, even for a pinned basename', () => {
+  const f = fixture(packet());
+  const paths = ['Toyz\\Ball.spr', 'AdptIcon_BunnyF.spr', 'Handle.spr'];
+  const originals = paths.map(path => {
+    const film = f.construct();
+    f.api.load(film, path);
+    return film.field148;
+  });
+  f.world.restoredRoomSet = {};
+  for (const [index, path] of paths.entries()) {
+    const film = f.construct();
+    f.api.load(film, path);
+    assert.equal(film.field148, originals[index]);
+  }
+  assert.equal(getNativeFilmstripCache(f.world).field4, paths.length);
 });
 test('process cache662120 is reached through a breed module scoped world and adapters of the initialized world', () => {
   // registerStartupProvider gives every breed module a Proxy of the world; pet

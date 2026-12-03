@@ -4,7 +4,7 @@ import {existsSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {loadRestoredRoomSet} from '../../web/petz/browser-restored-room-set.js';
 import {restoredRoomInventory} from '../../web/petz/native-restored-room-inventory.js';
-import {createNativeResourceModuleRegistry, installRestoredRoomSet, registerNativeResourceModules}
+import {createNativeResourceModuleRegistry, installRestoredRoomSet, registerNativeResourceModules, prepareRestoredRoomSet, setNativeRoomResourceProfile}
   from '../../web/petz/native-texture-resources.js';
 
 const root = new URL('../../resources/restored-rooms/', import.meta.url);
@@ -52,7 +52,10 @@ test('the shipped rooms open with their verified backdrops, props and surface ma
   assert.equal(host.findResource(module,'ADOPTIONCENTER','BMP'),old);
   assert.equal(registry.restoredRoomModule('Toy Closet'),null);
   corrupt[0] ^= 1;
-  await installRestoredRoomSet(registry,set);
+  await prepareRestoredRoomSet(registry,set);
+  assert.equal(host.findResource(module,'ADOPTIONCENTER','BMP'),old);
+  assert.equal(registry.restoredRoomModule('Toy Closet'),null);
+  setNativeRoomResourceProfile(registry,'restored');
   assert.equal(registry.restoredRoomModule('Adoption Center'),module);
   for (const stem of ['ADPT','ADPTDOOR','ADPTICON_CATF','ADPTICON_CATM','ADPTICON_DOGF','ADPTICON_DOGM']) {
     const resource = host.findResource(module,stem,'SPR');
@@ -96,6 +99,15 @@ test('the shipped rooms open with their verified backdrops, props and surface ma
   sink.bytes[0] ^= 1;
   const restoredSink = host.loadResource(scene,host.findResource(scene,sink.name,sink.type));
   assert.equal(host.lockResource(restoredSink)[0],before);
+  const restoredResource=host.findResource(scene,sink.name,sink.type);
+  setNativeRoomResourceProfile(registry,'classic');
+  assert.equal(registry.restoredRoomModule('Toy Closet'),null);
+  assert.equal(host.findResource(scene,sink.name,sink.type),null);
+  assert.equal(host.findResource(module,'ADOPTIONCENTER','BMP'),old);
+  assert.equal(host.sizeofResource(scene,restoredResource),sink.bytes.length);
+  assert.equal(host.lockResource(restoredSink)[0],before);
+  setNativeRoomResourceProfile(registry,'restored');
+  assert.equal(host.findResource(scene,sink.name,sink.type),restoredResource);
   host.freeResource(restoredSink);
   assert.equal(registry.diagnostics().outstandingLoads,0);
 });

@@ -95,6 +95,7 @@ const wordResourceNames = Object.freeze({
 // remain isolated: identical metadata alone never authorizes a foreign handle.
 export function createNativeResourceModuleRegistry() {
   const modules = new Map(), records = new Map(), leases = new Map();
+  const state = {modules, records, profile:null};
   let loadedBytes = 0, loads = 0, releases = 0;
   const live = module => {
     const row = records.get(module);
@@ -104,8 +105,8 @@ export function createNativeResourceModuleRegistry() {
   };
   const resourceRecord = (module, resource) => {
     const row = live(module), key = `${resource?.type}:${resource?.name?.toUpperCase()}`;
-    const restored = row.restoredArt?.get(key);
-    const value = restored && restored.resource === resource ? restored : row.resources.get(key);
+    const variant = row.roomArt?.get(key), family = row.restoredArt?.get(key);
+    const value = variant?.resource === resource ? variant : family?.resource === resource ? family : row.resources.get(key);
     if (!value || value.resource !== resource) fail("foreign module/resource handle");
     return value;
   };
@@ -132,7 +133,8 @@ export function createNativeResourceModuleRegistry() {
       // the raw memory loader asks for them as they are, and the original plays nothing for them.
       if (typeof name === "string" && !isNativeResourceName(name)) return null;
       const key = `${kind}:${nameKey(name)}`;
-      return (row.restoredArt?.get(key) ?? row.resources.get(key))?.resource ?? null;
+      const art = state.profile === 'restored' ? row.roomArt : state.profile === null ? row.restoredArt : null;
+      return (art?.get(key) ?? row.resources.get(key))?.resource ?? null;
     },
     sizeofResource(module, resource) { return loaded(resourceRecord(module, resource)).length; },
     loadResource(module, resource) {
@@ -148,18 +150,32 @@ export function createNativeResourceModuleRegistry() {
   const registry = Object.freeze({
     hostServices,
     restoredRoomModule(name) {
-      const container = moduleRegistries.get(registry).restoredNames?.get(name);
+      const container = state.profile === "restored" && state.restoredNames?.get(name);
       return modules.get(container) ?? null;
     },
     diagnostics: () => ({loads, releases, outstandingLoads: leases.size}),
   });
-  moduleRegistries.set(registry, {modules, records, observe(callback) { observer = callback; }});
+  state.observe = callback => { observer = callback; };
+  moduleRegistries.set(registry, state);
   return registry;
 }
 
 // A restored profile overlays the ten room modules registered by the application.
 // The two closets and five travel scenes get resource handles for their original modules.
+export function setNativeRoomResourceProfile(registry, profile) {
+  const state = moduleRegistries.get(registry);
+  if (!state || (profile !== 'classic' && !(profile === 'restored' && state.restoredRooms))) {
+    fail('room resource profile is unavailable');
+  }
+  state.profile = profile;
+}
+
 export async function installRestoredRoomSet(registry, roomSet) {
+  await prepareRestoredRoomSet(registry, roomSet);
+  setNativeRoomResourceProfile(registry, 'restored');
+}
+
+export async function prepareRestoredRoomSet(registry, roomSet) {
   const state = moduleRegistries.get(registry);
   if (!state) fail("explicit native resource module registry required");
   const [{restoredRoomInventory}, {verifyRestoredRoomSet}] = await Promise.all([
@@ -180,7 +196,7 @@ export async function installRestoredRoomSet(registry, roomSet) {
   state.restoredNames ??= names;
   for (const [key, overlay] of state.restoredRooms) {
     const owner = state.records.get(state.modules.get(key));
-    if (owner) owner.restoredArt ??= overlay.art;
+    if (owner) owner.roomArt ??= overlay.art;
   }
 }
 
@@ -276,7 +292,7 @@ export function registerNativeResourceModules(registry, entries, {pinned = true,
     }
     const row = state.records.get(canonical);
     const overlay = state.restoredRooms?.get(key);
-    if (overlay) row.restoredArt ??= overlay.art;
+    if (overlay) row.roomArt ??= overlay.art;
     if(existing && !row.pinned && pinned)onRollback?.(() => { row.pinned=false; });
     row.pinned ||= pinned;
     for (const {metadata, bytes} of resources) {

@@ -1,119 +1,24 @@
 """Actual page native confirmation and shutdown using the prepared bundle, offline.
 --worker opens the default worker runtime (native inspection runs inside the
 worker); otherwise ?runtime=main. --restart checks two in-page restarts with an adopted cat.
---restored-family-room selects both room sets through General Options with a moved toy."""
+--restored-family-room checks live General Options room-set changes with a cat and a moved toy."""
 import json,os,re,sys,threading,time,base64,hashlib,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from tests.petz.native_case_admission_browser import admit_native_case_pet,admit_native_case_pet_out,CAT_ID,WAITING
-from tests.petz.native_application_context import native as native_eval,RUNTIME_STOPPED,load_native_fixtures,application_worker,wait_native
+from tests.petz.native_application_context import native as native_eval,RUNTIME_STOPPED,load_native_fixtures,wait_native
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.check_browser_native_goto import built_cat, IS_CAT, AREA, travel
-from tests.petz.check_browser_native_kitchen_interaction import POINT, centre
+from tests.petz.check_browser_native_goto import built_cat, IS_CAT
 
-from tests.petz.native_arabia_contained_case_parking import origin as case_parking_origin, overlaps
 from tests.petz.native_manual_close import request_close as request_public_close
 
 # The file of the test male cat built for the run (tests/petz/built_pets.py), under PETZ_NATIVE_CLOSE_OUT (default
 # local/application-close), where the check's other artifacts lie.
 CAT_FILE=None
-FAMILY_ROOM = """async R => {
-    const {world,manager,heap} = R.owners, area = world.global66a820;
-    const {createNativeFilmstripFrames} = await import('/petz/native-filmstrip-frames.js');
-    const frames = createNativeFilmstripFrames(world), strip = area.fieldc70.execution.field3c24;
-    const posts = manager.actors.slice(0,manager.actorCount).filter(a =>
-        a?.execution.field3b64 === area && a.execution.field0?.module?.container === 'Toyz/Wool Scratching Post.toy');
-    if (posts.length !== 1) throw Error('Expected one Wool Scratching Post, found '+posts.length);
-    const s = posts[0].execution;
-    const records=heap.readPointer(area,0xc1c);
-    const banners=Array.from({length:area.fieldc20},(_,i)=>{
-        const text=heap.bytes(records,i*0x240,260);
-        return String.fromCharCode(...text.subarray(0,text.indexOf(0)));
-    });
-    const fire = frames.find(area.fieldc6c.execution.field3c24, 'FireA');
-    const module = area.field0.module;
-    async function resourceDigest(type,name) {
-        const resource = world.findResource(module,name,type);
-        if (!resource) throw Error('Missing mounted '+name+' '+type);
-        const lease = world.loadResource(module,resource);
-        try {
-            const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256',world.lockResource(lease)));
-            return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-        } finally { world.freeResource(lease); }
-    }
-    const backdrop = await resourceDigest('BMP','FAMILYROOM');
-    const fireplace = await resourceDigest('SPR','FAMILYROOM_FIRE');
-    return {banners,fire,backdrop,fireplace,postId:s.field3694,open:frames.find(strip,'OpenA'),closed:frames.find(strip,'ClosedA'),
-        rect:[s.field140,s.field144,s.field148,s.field14c]};
-}"""
-
-def check_family_art(room, restored):
-    backdrop, fireplace = (
-        ('b713b37fbfa385af4a44564300ef5f8ee0467f02b900f6e3b1f928534941a7a3',
-         'a9a7da6f986a0a4fa3767fed047cd934672d57673a49ee583c15a0e162c5e2cc') if restored else
-        ('572a14c59dd2c618dc91e4275c08a5a73590e36a35d535dbe1bad6792e04003c',
-         '10bc87dd894e8c146831a2c98a9246e5728360e2ec18032af9505d61232041d3'))
-    assert (room['backdrop'], room['fireplace']) == (backdrop, fireplace), room
-    assert room['fire'] >= 0 and room['open'] >= 0 and (room['closed'] < 0) == restored, room
 
 
-def move_family_post(page, room, wait_ticks):
-    def move(x, y):
-        point = native_eval(page, POINT, [x,y])
-        page.mouse.move(point['x'],point['y'])
-
-    case_state = """R=>{
-        const {world,heap}=R.owners, actor=world.global66ab54, s=actor.execution;
-        const handle=heap.bytes(actor,0x3bb0,16), view=new DataView(handle.buffer,handle.byteOffset,16);
-        return {rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===world.global66a338,
-            handle:[0,4,8,12].map(i=>view.getInt32(i,true))};
-    }"""
-    post_state = """(R,C,G,id)=>{
-        const {world,manager}=R.owners;
-        const actor=manager.actors.slice(0,manager.actorCount).find(a=>a?.execution.field3694===id &&
-            a.execution.field0?.module?.container==='Toyz/Wool Scratching Post.toy');
-        if(!actor)throw Error('Missing original scratching post during carry');
-        const s=actor.execution;
-        return {rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===world.global66a338};
-    }"""
-    destination = [550,495]
-    # Reserve the full width and height of a dropped post around the pointer.
-    left,top,right,bottom = room['rect']
-    width,height = right-left,bottom-top
-    dx,dy = destination
-    protected = [room['rect'],[dx-width,dy-height,dx+width,dy+height]]
-    case = native_eval(page,case_state)
-    for _ in range(3):
-        if not any(overlaps(case['rect'],rect) for rect in protected):
-            break
-        target = case_parking_origin(case,[0,0,1024,768],protected)
-        assert target is not None, {'case':case,'protected':protected}
-        x,y = centre(case['handle'])
-        move(x,y);wait_ticks(2);page.mouse.down();wait_ticks(3)
-        if native_eval(page,case_state)['held']:
-            dx,dy = target[0]-case['rect'][0],target[1]-case['rect'][1]
-            for step in range(1,11):
-                move(x+dx*step/10,y+dy*step/10);wait_ticks(2)
-        page.mouse.up();wait_ticks(5)
-        case = native_eval(page,case_state)
-    assert not case['held'] and not any(overlaps(case['rect'],rect) for rect in protected), (case,protected)
-
-    for fx,fy in ((.5,.5),(.4,.7),(.6,.7),(.3,.5),(.7,.5),(.5,.8),(.5,.3)):
-        left,top,right,bottom = native_eval(page,post_state,room['postId'])['rect']
-        move(left+(right-left)*fx,top+(bottom-top)*fy);wait_ticks(2)
-        page.mouse.down();wait_ticks(3)
-        if native_eval(page,post_state,room['postId'])['held']:
-            end = native_eval(page,POINT,destination)
-            page.mouse.move(end['x'],end['y'],steps=12);wait_ticks(3);page.mouse.up();wait_ticks(25)
-            post = native_eval(page,post_state,room['postId'])
-            assert not post['held'] and abs(centre(post['rect'])[0]-centre(room['rect'])[0]) > 100, post
-            return post['rect']
-        page.mouse.up();wait_ticks(3)
-    raise AssertionError({'pickupFailed':native_eval(page,post_state,room['postId']),'case':case})
-
-
-def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False):
+def check_restart(page, cat_name, errors, poll):
     """Use the native quit confirmation and durable pet store across two replacement runtimes."""
     page.evaluate("""() => {
         window.initialDocument = document;
@@ -128,27 +33,8 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
             return row.id;
         } finally { store.close(); }
     }"""
-    tick = lambda: page.evaluate('entryModule.applicationSession.runtime.currentTick()')
-    def wait_ticks(count):
-        poll('t=>entryModule.applicationSession.runtime.currentTick()>=t', tick()+count)
-
-    def family_room():
-        current = native_eval(page, AREA)
-        if current != 'Family Room':
-            travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',
-                   0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
-        return native_eval(page,FAMILY_ROOM)
-
     pet_id = native_eval(page,CAT_ID,Path(cat_name).stem)
     assert pet_id is not None
-    if switch_room:
-        room = family_room()
-        check_family_art(room, restored=False)
-        strings_path = Path(__file__).resolve().parents[2] / 'resources/petz/program/strings.json'
-        strings = json.loads(strings_path.read_text(encoding='utf-8'))
-        banners = [strings[str(key)] for key in (145,146,147)]
-        assert room['banners'] == banners, room
-        moved = move_family_post(page, room, wait_ticks)
     for attempt, answer in enumerate(('No', 'Yes', 'Yes')):
         if attempt == 1 and not native_eval(page,WAITING,pet_id)['out']:
             admit_native_case_pet_out(page,poll,pet_id)
@@ -156,30 +42,17 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
             window.previousRuntime = entryModule.applicationSession.runtime;
             window.restartOutcome = null;
         }""")
-        if switch_room:
-            from tests.petz.check_browser_native_options import DIALOG, close_general, open_general
-            open_general(page)
-            choice = page.locator(DIALOG).get_by_role('combobox', name='Room set', exact=True)
-            assert choice.input_value() == ('restored' if attempt == 2 else 'classic')
-        # General Options has its own modal message loop. Ordinary gameplay can
-        # save a departing cat during this dialog or while room art is fetched.
-        # Stop its timer before requesting the switch so only the close operation
-        # can change the durable head between these two measurements.
         if answer == 'No':
             native_eval(page, 'R=>R.stop()')
-            # KillTimer leaves an already-queued WM_TIMER for the modal pump.
+            # KillTimer leaves an already-queued WM_TIMER for the message pump.
             wait_native(page, 'R=>{const m=R.owners.messages.diagnostics();return !m.timers&&!m.scheduled;}')
             cancelled_at = native_eval(page, 'R=>R.currentTick()')
             before_cancel = page.evaluate(head_script, cat_name)
-        if switch_room:
-            choice.select_option('restored' if attempt < 2 else 'classic')
-            close_general(page)
-        else:
-            page.evaluate("""() => {
-                window.restartResult = entryModule.applicationSession.restart();
-                restartResult.then(result=>{window.restartOutcome={result};},
-                    error=>{window.restartOutcome={error:error.stack || String(error)};});
-            }""")
+        page.evaluate("""() => {
+            window.restartResult = entryModule.applicationSession.restart();
+            restartResult.then(result=>{window.restartOutcome={result};},
+                error=>{window.restartOutcome={error:error.stack || String(error)};});
+        }""")
         poll("""() => {
             if (restartOutcome) {
                 const notice=document.querySelector('[data-game-status]')?.textContent;
@@ -205,13 +78,7 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
             page.wait_for_timeout(100)
         else:
             raise AssertionError(f'Restart {answer} did not return to gameplay: {state}')
-        if switch_room:
-            expected_set = 'restored' if attempt == 1 else 'classic'
-            poll('set => entryModule.applicationSession.snapshot().roomSet === set', expected_set)
-            stored = page.evaluate("localStorage.getItem('petz-port.room-set')")
-            assert stored == (None if answer == 'No' else expected_set), stored
-        else:
-            assert page.evaluate('() => restartResult') == (answer == 'Yes')
+        assert page.evaluate('() => restartResult') == (answer == 'Yes')
         assert state['fresh'] == (answer == 'Yes'), state
         assert page.evaluate('() => initialDocument === document && initialPage === document.body.firstElementChild')
         head = page.evaluate(head_script, cat_name)
@@ -219,34 +86,11 @@ def check_restart(page, cat_name, errors, poll, switch_room, worker, tour=False)
             assert native_eval(page, 'R=>R.currentTick()') == cancelled_at
             assert head == before_cancel, ('Cancelling the restart changed the saved cat', before_cancel, head)
             native_eval(page, 'R=>R.start()')
-        if switch_room:
-            assert bool(application_worker(page)) == worker
-            room = family_room()
-            check_family_art(room, restored=attempt == 1)
-            assert room['banners'] == banners, room
-            assert room['rect'] == moved, (room,moved)
-            assert native_eval(page,CAT_ID,Path(cat_name).stem) == pet_id, 'The adopted cat is missing from the roster'
-            if answer == 'Yes':
-                if not native_eval(page,WAITING,pet_id)['out']:
-                    admit_native_case_pet_out(page,poll,pet_id)
-                assert native_eval(page,WAITING,pet_id)['out'], 'The cat did not come out into the Family Room'
-                native_eval(page,'(R,C,G)=>{G.roomCatUpdates=C.observeApplicationPetUpdates(R);}')
-                wait_ticks(3)
-                updates = native_eval(page,'(R,C,G)=>G.roomCatUpdates.snapshot()')
-                assert updates['count'] > 0 and updates['ownerInstances'] == 1, updates
-                assert native_eval(page,WAITING,pet_id)['out'], 'The cat left the Family Room before its update check'
-        if tour and attempt == 1:
-            from tests.petz.check_browser_restored_room_tour import check_restored_room_tour
-            check_restored_room_tour(page,Path(cat_name).stem,pet_id,errors,poll,tick,worker)
-            assert native_eval(page,AREA)=='Family Room'
-            assert family_room()['rect']==moved
         if answer == 'Yes':
             assert page.evaluate("() => previousRuntime.snapshot().state") == 'closed'
             if attempt == 1:
                 assert head != prompt_head, 'Confirmed restart did not save the active cat'
     print('Two same-document restarts preserved the adopted cat and both retired runtimes closed.', flush=True)
-    if switch_room:
-        print('Stock and restored Family Room backdrops, fireplaces and windows loaded in turn and the moved scratching post kept its position.', flush=True)
 
 
 def main(worker=False):
@@ -254,8 +98,8 @@ def main(worker=False):
  tour='--restored-room-tour' in sys.argv[1:]
  if tour and not switch_room:raise ValueError('--restored-room-tour requires --restored-family-room')
  global CAT_FILE;CAT_FILE=built_cat(Path(os.environ.get('PETZ_NATIVE_CLOSE_OUT','local/application-close')))
- restart='--restart' in sys.argv[1:] or switch_room
- populated=restart or os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
+ restart='--restart' in sys.argv[1:]
+ populated=restart or switch_room or os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
  live_ticks=int(os.environ.get('PETZ_NATIVE_CLOSE_WORLD_TICKS','10'));assert live_ticks>=10
  menu_exit=populated or os.environ.get('PETZ_NATIVE_MENU_EXIT')=='1'
  heap_audit=os.environ.get('PETZ_NATIVE_HEAP_AUDIT')=='1'
@@ -301,7 +145,8 @@ def main(worker=False):
       if failure:raise RuntimeError(failure)
       if page.evaluate(expression,arg):return
       page.wait_for_timeout(50)
-     raise AssertionError('Populated close condition timed out: '+json.dumps(page.evaluate('entryModule.applicationSession.snapshot()')))
+     snapshot=page.evaluate("()=>({session:entryModule.applicationSession.snapshot(),notice:document.querySelector('[data-game-status]:not([hidden])')?.textContent})")
+     raise AssertionError('Game condition timed out: '+json.dumps(snapshot))
 
     page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
     # The browser's own request for the page icon (index.html) is not the game's; a longer run (the populated close)
@@ -359,10 +204,14 @@ def main(worker=False):
     assert not any(url.endswith('/petz/simulation-clock.js') for url in requests),requests
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
-    if restart:
-     # The old session was tested offline. Its replacement needs access to the bundle again.
+    if restart or switch_room:
+     # Live room switching fetches room art. An ordinary restart fetches the bundle again.
      page.context.set_offline(False);page.context.unroute('**/*',block)
-     check_restart(page,Path(CAT_FILE).name,errors,poll,switch_room,worker,tour)
+     if switch_room:
+      from tests.petz.check_browser_live_room_set import check_live_room_set
+      check_live_room_set(page,Path(CAT_FILE).name,errors,poll,worker,tour)
+     else:
+      check_restart(page,Path(CAT_FILE).name,errors,poll)
      return
     durable_before_close=None
     if populated:durable_before_close=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='"+Path(CAT_FILE).name+"').id;}finally{store.close();}}")

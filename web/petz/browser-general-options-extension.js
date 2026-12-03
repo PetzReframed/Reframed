@@ -355,7 +355,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
     for(const [value,title] of [['classic','Petz 5'],['restored','Petz 4']]){
      const option=doc.createElement('option');option.value=value;option.textContent=title;select.appendChild(option);
     }
-    select.value=uiConfiguration.roomSet;select.disabled=!policy.allowed('toolbar.start');
+    select.value=uiConfiguration.roomSet;select.disabled=!policy.allowed('menu.options.general_options');
     select.title=i18n.t('general.gameplay.roomSet.help');row(select,label,'gameplay','roomSet').title=select.title;
     commitRoomSet=()=>{const value=select.value;if(!select.disabled&&value!==uiConfiguration.roomSet&&['classic','restored'].includes(value))onOptionsRequest({roomSet:value});};
    }
