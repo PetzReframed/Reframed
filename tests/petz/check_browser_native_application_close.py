@@ -115,18 +115,24 @@ def main(worker=False):
    browser=p.chromium.launch(channel='msedge' if sys.platform=='win32' else None,headless=True)
    try:
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(e.stack or str(e)));page.on('requestfailed',lambda r:None if r.url.endswith('/icons/favicon-32.png') else (failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
-    if heap_audit:
-     page.add_init_script('Error.stackTraceLimit=40')
+    if heap_audit or switch_room:
      def instrument_memory(route):
       response=route.fetch();source=response.text()
-      needle='const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: new Map() };'
-      assert source.count(needle)==1
-      source=source.replace(needle,needle+' if(kind === "heap" || kind === "global") record.allocationStack = new Error("allocation").stack;')
-      needle='memory = { hostServices, owner, bytes,'
-      assert source.count(needle)==1
-      source=source.replace(needle,'memory = { allocationInventory:()=>[...live].map(r=>({size:r.raw.length,kind:r.kind,stack:r.allocationStack,firstBytes:Array.from(r.raw.subarray(0,32))})), hostServices, owner, bytes,')
+      hooks={
+       'function register(raw, kind) {': 'const auditOwners=new Set(); function register(raw, kind) {',
+       'registered.set(raw, record);': '''if(kind==='heap'||kind==='global'){
+         Error.captureStackTrace(record,register);auditOwners.add(record);
+       } registered.set(raw, record);''',
+       'function release(record) {': 'function release(record) { auditOwners.delete(record);',
+       'memory = { hostServices, owner, bytes,': '''memory = { allocationInventory:()=>Array.from(auditOwners,r=>({
+         size:r.raw.length,kind:r.kind,stack:r.stack,firstBytes:Array.from(r.raw.subarray(0,32))
+       })), hostServices, owner, bytes,''',
+      }
+      for needle,replacement in hooks.items():
+       assert source.count(needle)==1,needle
+       source=source.replace(needle,replacement)
       route.fulfill(response=response,body=source)
-     page.route('**/native-runtime-memory.js',instrument_memory)
+     page.context.route('**/native-runtime-memory.js',instrument_memory)
     response=page.goto(origin+('/petz/' if worker else '/petz/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     page.evaluate('(value)=>window.nativeMenuExit=value',menu_exit)
@@ -208,8 +214,13 @@ def main(worker=False):
      # Live room switching fetches room art. An ordinary restart fetches the bundle again.
      page.context.set_offline(False);page.context.unroute('**/*',block)
      if switch_room:
-      from tests.petz.check_browser_live_room_set import check_live_room_set
-      check_live_room_set(page,Path(CAT_FILE).name,errors,poll,worker,tour)
+      from tests.petz.check_browser_live_room_set import check_live_room_set,room_switch_diagnostic
+      try:
+       check_live_room_set(page,Path(CAT_FILE).name,errors,poll,worker,tour)
+      except Exception:
+       try:print('Live room-set failure:',json.dumps({'game':room_switch_diagnostic(page),'pageErrors':errors},indent=2),flush=True)
+       except Exception as diagnostic_error:print('Page diagnostic unavailable:',diagnostic_error,flush=True)
+       raise
      else:
       check_restart(page,Path(CAT_FILE).name,errors,poll)
      return

@@ -502,6 +502,27 @@ test("switching equivalent areas rebinds the same actor without pickup, release 
   assert.equal(toy.execution.field3b74,1);
   assert.equal(toy.execution.field3ad4,19);
   f.api.rebindEquivalentArea(toy,source);
-  assert.equal(f.slots(source)[1],toy);
+  assert.equal(f.slots(source)[0],toy);
   assert.equal(toy.execution.field3b58.fieldc,source);
+  const capacities=[source.field118,target.field118];
+  for(let i=0;i<64;i++){
+    f.api.rebindEquivalentArea(toy,target);
+    assert.deepEqual([source.field114,target.field114],[0,2]);
+    assert.deepEqual(f.slots(target).slice(0,2),[existing,toy]);
+    f.api.rebindEquivalentArea(toy,source);
+    assert.deepEqual([source.field114,target.field114],[1,1]);
+    assert.deepEqual([source.field118,target.field118],capacities);
+  }
+});
+
+test('equivalent rooms retain interior holes and existing child indices',()=>{
+  const f=fixture(),source=f.scene(),target=f.scene();
+  const [moved,anchor,last]=[f.actor(),f.actor(),f.actor()];
+  for(const actor of [moved,anchor,last])f.api.add(source,actor,-1);
+  f.api.rebindEquivalentArea(moved,target);
+  assert.deepEqual(f.slots(source).slice(0,3),[0,anchor,last]);
+  f.api.rebindEquivalentArea(last,target);
+  assert.equal(source.field114,2);
+  assert.equal(anchor.execution.field3b74,1);
+  assert.deepEqual(f.slots(target).slice(0,2),[moved,last]);
 });

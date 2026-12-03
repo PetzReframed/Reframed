@@ -8,6 +8,7 @@ from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
 from tests.petz.native_application_context import application_worker, native
 from tests.petz.native_case_admission_browser import CAT_ID, WAITING, admit_native_case_pet_out
+from tests.petz.native_castle_notice import KNIGHT_NOTICE, acknowledge
 from tests.petz.native_manual_close import request_close
 
 
@@ -123,11 +124,27 @@ IDENTITY = """(R,C,G)=>{
 }"""
 
 
+def room_switch_diagnostic(page):
+    return page.evaluate("""()=>{
+                const s=entryModule.applicationSession.snapshot(),a=s.application;
+                const error=e=>e?.stack??e?.message??(e?String(e):null);
+                const visible=e=>e.getClientRects().length&&!e.hidden;
+                return {phase:s.phase,roomSet:s.roomSet,state:a?.state,scene:a?.scene,tick:a?.tick,
+                    error:error(s.error),runtimeError:error(a?.error),loopFault:error(a?.loop?.fault),
+                    messages:a?.messages,stack:a?.stack,activeElement:document.activeElement?.outerHTML.slice(0,300),
+                    dialogs:[...document.querySelectorAll('dialog,[role=dialog],[role=alertdialog]')].filter(visible).map(d=>({
+                        id:d.dataset.nativeDialogId,role:d.getAttribute('role'),text:d.innerText.slice(0,500),
+                        buttons:[...d.querySelectorAll('button')].filter(visible).map(b=>b.innerText)})),
+                    status:document.querySelector('[data-game-status]:not([hidden])')?.textContent};
+            }""")
+
+
 def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     session = 'entryModule.applicationSession'
     native(page, 'R=>R.start()')
     first_worker = application_worker(page)
     assert bool(first_worker) == worker
+    assert native(page,"R=>typeof R.owners.heap.allocationInventory==='function'"), 'Native allocation stack audit did not load'
     page.evaluate(f'()=>{{window.roomSwitchSession={session};window.roomSwitchRuntime={session}.runtime;}}')
     pet_name = Path(cat_name).stem
     pet_id = native(page, CAT_ID, pet_name)
@@ -149,24 +166,35 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
         choice = page.locator(DIALOG).get_by_role('combobox', name='Room set', exact=True)
         assert choice.input_value() == before
         choice.select_option(after)
+        page.evaluate("""()=>{
+            const status=document.querySelector('[data-game-status]');
+            window.roomSwitchNoticeObserver?.disconnect();
+            window.roomSwitchNotices=[];
+            const observer=new MutationObserver(()=>{
+                if(!status.hidden)roomSwitchNotices.push({role:status.getAttribute('role'),text:status.textContent});
+            });
+            observer.observe(status,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','role']});
+            window.roomSwitchNoticeObserver=observer;
+        }""")
         if cancel:
             control(page, 2).click()
         else:
             close_general(page)
         page.locator(DIALOG).wait_for(state='detached')
 
-    def expect(mode, stored):
-        poll("""([mode,stored])=>{
+    def expect(mode, stored, expected_error=None):
+        poll("""([mode,stored,expectedError,busy])=>{
             const session=entryModule.applicationSession;
             if(session!==roomSwitchSession||session.runtime!==roomSwitchRuntime)
                 throw Error('Changing room sets replaced the running Application');
             if([...document.querySelectorAll('[role=alertdialog] button')].some(b=>b.textContent.trim()==='Yes'))
                 throw Error('Unexpected quit confirmation during a live switch');
-            const notice=document.querySelector('[data-game-status][role="alert"]:not([hidden])');
-            if(stored!==null && notice && !notice.textContent.includes('503'))throw Error(notice.textContent);
+            for(const notice of roomSwitchNotices){
+                if(notice.text===busy || (notice.role==='alert'&&notice.text!==expectedError))throw Error(notice.text);
+            }
             return session.snapshot().phase==='playing' && session.snapshot().roomSet===mode &&
                    localStorage.getItem('petz-port.room-set')===stored;
-        }""",[mode,stored])
+        }""",[mode,stored,expected_error,busy_notice])
         assert application_worker(page) == first_worker
         assert not errors, errors
 
@@ -183,6 +211,8 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     room = native(page,FAMILY_ROOM)
     check_family_art(room,False)
     strings = json.loads((Path(__file__).resolve().parents[2]/'resources/petz/program/strings.json').read_text(encoding='utf-8'))
+    ui = json.loads((Path(__file__).resolve().parents[2]/'web/content/ui-en.json').read_text(encoding='utf-8'))
+    busy_notice = ui['general.gameplay.roomSet.busy']
     banners = [strings[str(key)] for key in (145,146,147)]
     moved = move_family_post(page,room,wait_ticks)
 
@@ -206,9 +236,10 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
         expect('classic',None)
         assert not attempts, attempts
         select('classic','restored')
-        page.locator('[data-game-status]').filter(has_text='503').wait_for(state='visible')
+        failure=page.locator('[data-game-status][role=alert]').filter(has_text='ADOPTIONCENTER.jxl (HTTP 503)')
+        failure.wait_for(state='visible')
         assert len(attempts)==1, attempts
-        expect('classic',None)
+        expect('classic',None,failure.inner_text())
         check_family(False)
         check_cat()
     finally:
@@ -236,6 +267,10 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
         } finally {store.close();}
     }""",cat_name)
     go('Fantasy Castle')
+    # Its first update posts shell notice 8370. The modal loop still advances
+    # ticks, so Go To's arrival check can finish before the player presses OK.
+    page.get_by_role('alertdialog').filter(has_text=KNIGHT_NOTICE).wait_for(state='visible',timeout=30000)
+    assert acknowledge(page,lambda event:print('Fantasy Castle notice',event,flush=True),'before switching room set')
     capture_cat()
     select('classic','restored')
     expect('restored','restored')
@@ -251,10 +286,29 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     check_family(False)
     assert native(page,CAT_ID,pet_name)==pet_id
     # Closing now must release the parked edition as well as the active room.
+    native(page,"""R=>{
+        const {heap,surface}=R.owners,original=surface.diagnostics,unbind=surface.unbindWindow;
+        let unbound=false;
+        surface.unbindWindow=(...args)=>{const result=unbind(...args);unbound=true;return result;};
+        surface.diagnostics=()=>{
+            const graphics=original(),totals=heap.diagnostics();
+            if(!unbound||(!graphics.ownedBitmaps&&!graphics.ownedBytes&&!totals.heapAllocations&&!totals.globalAllocations))
+                return graphics;
+            const groups=new Map();
+            for(const row of heap.allocationInventory()){
+                const key=row.kind+' '+row.size+' '+row.stack,group=groups.get(key)??{kind:row.kind,size:row.size,count:0,stack:row.stack};
+                group.count++;groups.set(key,group);
+            }
+            return {...graphics,remainingAllocationStacks:[...groups.values()].sort((a,b)=>b.count*b.size-a.count*a.size)};
+        };
+    }""")
     request_close(page)
     page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True).click(timeout=60000)
     poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=120)
     closed=page.evaluate('()=>entryModule.applicationSession.snapshot().application')
+    if any(closed['heap'].values()) or closed['graphics']['ownedBitmaps'] or closed['graphics']['ownedBytes']:
+        print('Retained native allocations after room switches:',json.dumps(closed['graphics'].get('remainingAllocationStacks'),indent=2),flush=True)
+    assert closed['state']=='closed',closed
     assert closed['stack']=={'frames':0,'bytes':0},closed
     assert closed['heap']=={'heapAllocations':0,'globalAllocations':0,'globalLocks':0,'allocatedBytes':0},closed
     assert closed['graphics']['ownedBitmaps']==0 and closed['graphics']['ownedBytes']==0,closed

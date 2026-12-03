@@ -551,6 +551,11 @@ export function createNativeSceneMembership(world) {
     collectOrdinals(manager);
     return actor;
   }
+  function trimEmptyTail(scene) {
+    let count=scene.field114;
+    while(count>0&&nil(at(scene.field110,count-1)))count--;
+    scene.field114=count;
+  }
   // A room-set change replaces the room beneath a toy. A native removal
   // or pickup dispatch would also unhang ornaments, empty bowls and reset
   // seed state. Rebind the original child pointer and its embedded smart
@@ -561,9 +566,11 @@ export function createNativeSceneMembership(world) {
     let index=0;
     while(index<previous.field114&&!samePointer(at(previous.field110,index),actor))index++;
     if(index===previous.field114)fail("room child slot");
+    trimEmptyTail(scene);
     const slot=appendSlot(sceneVector(scene),false);
     put(slot.output,slot.index,at(previous.field110,index));
     put(previous.field110,index,0);
+    trimEmptyTail(previous);
     state(actor).field3b74=slot.index;
     assignScene(actor,scene);
   }

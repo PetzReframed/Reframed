@@ -138,18 +138,23 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
   function moveSharedObjects(source,target) {
     const membership=createNativeSceneMembership(world);
     const row=new Uint8Array(0x2b4),fields=new DataView(row.buffer);
-    const destination=new Map();
-    for(const [name,area] of source.rooms)if(target.rooms.has(name))destination.set(nativeRuntimePointerKey(area),[name,target.rooms.get(name)]);
-    for(const actor of actors()) {
-      const state=actor?.execution,pair=destination.get(nativeRuntimePointerKey(state.field3b58.fieldc));
-      if(!pair||!/[.](toy|clo)$/i.test(ansi(state.field3896)))continue;
-      const [name,to]=pair;
-      if(name==='Back Yard'||name==='Family Room'||name==='Kitchen'){
-        row.set(state.field3896.subarray(0,260));
-        fields.setInt32(0x208,state.field399c,true);
-        if(privateRow(name,row,actor))continue;
+    for(const [name,area] of source.rooms){
+      const to=target.rooms.get(name);
+      if(!to)continue;
+      // Host child order also determines drawing order for equal-depth toys.
+      for(let i=0;i<area.field114;i++){
+        const pointer=heap.readPointer(area.field110,i*4);
+        if(!pointer)continue;
+        const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer);
+        const state=actor.execution;
+        if(!/[.](toy|clo)$/i.test(ansi(state.field3896)))continue;
+        if(name==='Back Yard'||name==='Family Room'||name==='Kitchen'){
+          row.set(state.field3896.subarray(0,260));
+          fields.setInt32(0x208,state.field399c,true);
+          if(privateRow(name,row,actor))continue;
+        }
+        membership.rebindEquivalentArea(actor,to);
       }
-      membership.rebindEquivalentArea(actor,to);
     }
   }
   return async function switchRoomSet(mode,data) {
