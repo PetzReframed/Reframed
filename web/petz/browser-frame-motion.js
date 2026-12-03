@@ -86,7 +86,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   // Rain streaks and other narrow clips otherwise allocate a typed-array view for every row.
   if(rowBytes<=24&&bottom-top>=3&&Number.isSafeInteger(info.stride)&&info.stride>=right*3&&
      Number.isSafeInteger(info.height)&&isPlainBgr(pixels)&&isPlainBgr(copy)&&
-     copy.set===nativeBgrSet&&!Object.hasOwn(copy,'set')&&copy.length===size&&copy.buffer!==pixels.buffer){
+     !Object.hasOwn(copy,'set')&&copy.set===nativeBgrSet&&copy.length===size&&copy.buffer!==pixels.buffer){
    const lastRow=info.topDown?bottom-1:info.height-top-1;
    if(lastRow*info.stride+right*3<=pixels.length){
     const step=info.topDown?info.stride:-info.stride;

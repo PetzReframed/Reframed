@@ -14,7 +14,7 @@ on:
       workload:
         description: Room workload (fixed-replay and main-20-abba require a baseline and serve releases)
         type: choice
-        options: [family, back-yard-rain, fixed-replay, main-20-abba]
+        options: [family, back-yard-rain, restored-yard, fixed-replay, main-20-abba]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -67,7 +67,7 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == fixed-replay || "$workload" == main-20-abba ]]
+          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == main-20-abba ]]
           if [[ "$workload" == fixed-replay || "$workload" == main-20-abba ]]; then
             [[ -n "$baseline" ]] || { echo 'The selected workload requires a baseline commit SHA.' >&2; exit 1; }
             modules=release
@@ -171,7 +171,11 @@ jobs:
           module_args=()
           room="$WORKLOAD"
           lanes=(--runtime worker,main --measure 2,4,8 --fps 20 40 60 --motion-census)
-          if [[ "$WORKLOAD" == main-20-abba ]]; then
+          max_pets=8
+          if [[ "$WORKLOAD" == restored-yard ]]; then
+            max_pets=12
+            lanes=(--runtime worker,main --measure 4,8,12 --fps 20 40 60 --motion-census)
+          elif [[ "$WORKLOAD" == main-20-abba ]]; then
             lanes=(--repeat-main-20 --runtime main --measure 8 --fps 20)
             room=family
           fi
@@ -179,7 +183,7 @@ jobs:
           if [[ -d baseline-game/.git ]]; then
             (
               cd baseline-game
-              export PETZ_SKIP_PREGAME=true PETZ_MAX_PETS=8 PETZ_MAX_PETS_CAP=8
+              export PETZ_SKIP_PREGAME=true PETZ_MAX_PETS="$max_pets" PETZ_MAX_PETS_CAP="$max_pets"
               export PYTHONPATH="$PWD"
               exec python -u "$GITHUB_WORKSPACE/tests/petz/room_performance_server.py" --port 8181 "${module_args[@]}"
             ) >"$RUNNER_TEMP/petz-baseline-server.log" 2>&1 &
@@ -242,6 +246,12 @@ jobs:
           for engine in chromium firefox webkit; do
             timeout --kill-after=5s 90s python -m tests.petz.probe_canvas_dib_upload --engine "$engine" --production-only --out "$RUNNER_TEMP/petz-room-rates/canvas-$engine.json"
           done
+      - name: Check pose timer activity during real tab switches
+        if: steps.pair.outputs.workload == 'restored-yard'
+        run: |
+          python -m playwright install --with-deps chromium
+          timeout --kill-after=5s 3m xvfb-run -a python -u -m tests.petz.probe_pose_idle_visibility \
+            --out "$RUNNER_TEMP/petz-room-rates/pose-idle-visibility.json"
       - name: Measure Snow Globe use and return to the Case
         if: steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload == 'back-yard-rain'
         run: |

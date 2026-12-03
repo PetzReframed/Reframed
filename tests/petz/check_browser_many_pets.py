@@ -547,8 +547,12 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
     try:
         out['served'] = runtime_evidence(origin, release)
         rain = workload == 'back-yard-rain'
-        room = 'Back Yard' if rain else 'Family Room'
+        restored = workload == 'restored-yard'
+        room = 'Back Yard' if rain or restored else 'Family Room'
+        room_set = 'classic' if rain else 'restored' if restored else None
         out['roomOptions'] = {'room': room, 'weather': 'rain' if rain else 'natural', 'time': 'day' if rain else 'default'}
+        if room_set:
+            out['roomOptions']['roomSet'] = room_set
         record()
         heap = "R=>Math.round(R.owners.heap.diagnostics().allocatedBytes/1048576*10)/10"
         if shared:
@@ -577,7 +581,7 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                 out['reached'] = {'runtime': runtime, 'presentationFps': fps, 'out': 0}; record()
                 context = browser.new_context(viewport=viewport, storage_state=settings); g = None
                 seed = context.new_page(); seed.goto(origin + '/content/ui-en.json')
-                assert seed.evaluate(RESTORE, {'household': household, 'fps': fps, 'roomSet': 'classic' if rain else None}) == out['householdIds']
+                assert seed.evaluate(RESTORE, {'household': household, 'fps': fps, 'roomSet': room_set}) == out['householdIds']
                 seed.close(); g = Game(browser, context, origin, runtime, log)
                 assert ('worker' if application_worker(g.page) else 'main') == runtime
                 assert sorted(g.state()['roster']) == roster
@@ -587,8 +591,11 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                 if g.area() != room: g.go(room)
                 assert g.area() == room
                 g.help_boxes()
+                if room_set:
+                    assert g.page.evaluate("()=>entryModule.applicationSession.snapshot().roomSet") == room_set
+                if restored:
+                    assert g.native("R=>Boolean(R.owners.world.restoredRoomSet?.['Back Yard'])"), 'Petz 4 Back Yard failed to load.'
                 if rain:
-                    assert g.page.evaluate("()=>entryModule.applicationSession.snapshot().roomSet") == 'classic'
                     g.native("""async R=>{const room=(await R.cheatOptions.snapshot()).room,roomId=room.id;
                       if(!room.time.supported||!room.weather.supported)throw Error('Rain benchmark room capabilities: '+JSON.stringify(room));
                       await R.cheatOptions.apply({action:'set-room-time',roomId,mode:'day'});
@@ -662,7 +669,7 @@ def main():
     parser.add_argument('--baseline-origin', help='compare a second loopback game server using one newly adopted household')
     parser.add_argument('--repeat-main-20', action='store_true', help='measure eight pets at 20 FPS in release main in A1/B1/B2/A2 order, profiling B2 and A2 after timing')
     parser.add_argument('--release', action='store_true', help='serve and verify the release-transformed game modules')
-    parser.add_argument('--workload', choices=['family', 'back-yard-rain'], default='family', help='room measurement workload')
+    parser.add_argument('--workload', choices=['family', 'back-yard-rain', 'restored-yard'], default='family', help='room measurement workload')
     parser.add_argument('--out', default=None, help='a new folder for the JSON result')
     a = parser.parse_args()
     runtimes = a.runtime.split(',')
