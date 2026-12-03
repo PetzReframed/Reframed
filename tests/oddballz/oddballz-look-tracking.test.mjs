@@ -3,7 +3,8 @@
 // No original resources; the body supplies the already-projected neck point.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createOddballzScriptSprite,stepOddballzScript,ODDBALLZ_OPCODES as OP} from '../../web/oddballz/script.js';
+import {createOddballzScriptSprite,stepOddballzScript,lookAtPoint,ODDBALLZ_OPCODES as OP} from '../../web/oddballz/script.js';
+import {x87Chop,x87Double,x87Int,x87Mul,x87Sqrt} from '../../web/oddballz/raster.js';
 import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
 import {stepOddballzLocomotion} from '../../web/oddballz/locomotion.js';
 const indices=[3,4,10,11],values=f=>indices.map(i=>f.bank[i].target);
@@ -15,6 +16,26 @@ function fixture(words,point={x:100,y:100}){
   lookPoint(){events.push('point');return point;},prepareSwing(){events.push('swing');},endOfUpdate(){events.push('body');}};
  return{sprite,bank,body,events,draws:()=>draws,run:()=>stepOddballzScript(sprite,body)};
 }
+
+test('tracking near integer distance boundaries matches the extended-precision calculation',()=>{
+ const point={x:0,y:0},f=fixture([],point),calls=[];
+ for(const i of indices)f.bank[i].setTarget=n=>calls.push([i,n]);
+ for(const k of [1,4,21,64,127]){
+  const edge=2*k*k+1;
+  // Squared distances are edge^2-1, edge^2 and edge^2+1. The final case reaches 2^31.
+  for(const [dx,dy] of [[edge-1,2*k],[edge,0],[edge,1],[-32768,-32768]]){
+   for(const reverse of [0,1]){
+    point.x=dx;point.y=dy;f.sprite.reverseTrack=reverse;
+    const divisor=edge%3===0?edge/3:edge;f.sprite.acuteness=divisor;
+    const x=reverse?-dx:dx,y=reverse?-dy:dy,angle=Math.atan2(y,x);
+    const radius=Math.min(64,Math.trunc(x87Chop(x87Sqrt(x87Int(x*x+y*y)))/divisor));
+    const component=trig=>x87Chop(x87Mul(x87Int(radius),x87Double(trig(angle))));
+    calls.length=0;lookAtPoint(f.sprite,f.body,{x:0,y:0});
+    assert.deepEqual(calls.slice(-2),[[3,component(Math.cos)],[4,component(Math.sin)]]);
+   }
+  }
+ }
+});
 
 test('look forward resets only head rotation/tilt and eye targets in native order without posing',()=>{
  const f=fixture([OP.lookFoward]),calls=[];

@@ -138,6 +138,20 @@ test('a version 11 BHD and BDT: ball sizes, animations, frames with their size c
  assert.throws(()=>readOddballzBallzFrames(bdt,header,1),/no animation 1/);
 });
 
+test('BDT position words are signed little-endian and privately writable at either alignment',()=>{
+ const {bhd,bdt}=animation(),header=readOddballzBallzHeader(bhd),at=header.offsets[0]+14;
+ for(const offset of [0,1]){
+  const src=new Uint8Array(bdt.length+offset).subarray(offset);src.set(bdt);
+  const words=new DataView(src.buffer,src.byteOffset,src.byteLength);
+  words.setInt16(at,-32768,true);words.setInt16(at+2,32767,true);
+  const [a,b]=readOddballzBallzFrames(src,header,0);
+  assert.deepEqual([...a.positions.slice(0,2)],[-32768,32767]);
+  a.positions[1]=81;assert.equal(words.getInt16(at+2,true),32767);
+  words.setInt16(at,35,true);assert.equal(a.positions[0],-32768);
+  assert.notEqual(a.positions.buffer,b.positions.buffer);
+ }
+});
+
 // ---- The pose, against the program's statements written out again, one by one, in their own order. ----
 // tables as the program reaches them: c(a) and s(a) for a in -128..128.
 const c=a=>ODDBALLZ_COS[a+128],s=a=>ODDBALLZ_SIN[a+128],w=v=>(v<<16)>>16,l=v=>v|0,m=(a,b)=>l(Math.imul(a,b)),sar=(v,n)=>l(v)>>n;
@@ -219,6 +233,20 @@ test('the pose, turn by turn, against the program\'s statements written out agai
  // With no lean of its own (a tilt of 0) nothing leans; with the neck and the butt the same ball no line is taken.
  for(const tilt of [0,-7,20])for(const butt of [1,0])same(poseOddballzFrame(raw,{...ballz,tilt},{...model,keyBalls:{...model.keyBalls,butt}},{scale:125,ballScale:125,pan:70}),poseByHand(raw,{...ballz,tilt},{...model,keyBalls:{...model.keyBalls,butt}},{scale:125,ballScale:125,pan:70}),`tilt ${tilt} butt ${butt}`);
 });
+test('active pose buffers retain only their published coordinates and preserve an inactive neck pivot',()=>{
+ const {model,ballz,raw}=small(),state={scale:256,ballScale:256,head:[-32,15,9]};
+ ballz.tilt=0;
+ for(const neck of [model.keyBalls.neck,349,350]){
+  const rig={...model,keyBalls:{...model.keyBalls,neck}};
+  const first=poseOddballzFrame(raw,ballz,rig,state),second=poseOddballzFrame(raw,ballz,rig,state);
+  same(first,poseByHand(raw,ballz,rig,state),'neck '+neck);
+  for(const key of ['positions','radii']){
+   assert.equal(first[key].byteLength,first[key].buffer.byteLength);
+   assert.notEqual(first[key].buffer,second[key].buffer);
+  }
+ }
+});
+
 test('the pose: what each rule does, on small numbers',()=>{
  const {model,ballz,raw}=small(),at=(pose,i)=>[...pose.positions.subarray(3*i,3*i+3)];
  // Scale 256 and no turn but the lean: x is kept; the lean is -7 - |0 + 64| / 10 = -13 (the butt is straight behind the neck).

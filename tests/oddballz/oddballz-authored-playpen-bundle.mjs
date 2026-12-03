@@ -3,6 +3,30 @@ import {addAuthoredHatching} from './oddballz-authored-creature-resources.mjs';
 import {pcmWave} from './oddballz-local-files-fixture.mjs';
 import {ODDBALLZ_BUNDLE_FORMAT,ODDBALLZ_BUNDLE_ROUTE,openOddballzBundle} from '../../web/oddballz/bundle.js';
 
+// An authored Brain event table. Response 181 records the event without starting an activity.
+export function enableAuthoredBrain(scene,eventIds){
+ const events=new Uint8Array(3960).fill(255),words=new DataView(events.buffer);
+ for(const event of eventIds){
+  const offset=event*20;
+  words.setInt16(offset,25,true);words.setInt16(offset+2,181,true);words.setInt16(offset+4,100,true);
+ }
+ scene.brainDefaults={events,responses:new Uint8Array(716),groups:new Uint8Array(600)};
+ scene.resolveTransformation??=()=>null;
+}
+
+export function enableAuthoredFloorHatch(scene){
+ enableAuthoredBrain(scene,[]);
+ // Original WAD segment 60 at 2d56 and 3cce. Event 41 (throw) has no response.
+ // Event 40 (gentle drop) admits response 101 at priority 100.
+ const {events,responses}=scene.brainDefaults;
+ const eventWords=new DataView(events.buffer),responseWords=new DataView(responses.buffer);
+ for(const [event,row] of [[40,[100,101,10,100,-1,10,100,-1,0,100]],[41,[0,-1,10,100,-1,10,100,-1,0,100]]]){
+  row.forEach((word,i)=>eventWords.setInt16(event*20+i*2,word,true));
+ }
+ responseWords.setInt16(101*4,20,true);
+ responseWords.setInt16(101*4+2,-1,true);
+}
+
 export async function openAuthoredBundle(authored){
  const origin=process.env.ODDBALLZ_FIXTURE_ORIGIN;
  if(origin&&!authored)return openOddballzBundle({fetch:(route,options)=>fetch(new URL(route,origin),options)});
@@ -48,7 +72,7 @@ function addStrip(add,key,frames){
 
 // Bytes to serve under ODDBALLZ_BUNDLE_ROUTE. All entries are ordinary literals
 // in one supported raw packet, including the indexed BMP sheets for each strip.
-export function authoredPlaypenBundle({shelfWidth=72,secondEgg=false,animatedWobble=false,ageModels=false,infoButtons=false,popupHelp=false,sizeButton=false,crateTab=false,shelfTab=false,trayArrows=false,paintButtons=false,flavorViewer=false,dropperTool=false,seismoBall=false,gravitron=false,roboPogo=false,popBox=false,atomicBall=false,snoBlaster=false,transformer=false,forms=false,camera=false,liquiFood=false,locopop=false,switchFrames=false,tutorial=false,backgroundTile=false,oddLoveBreedName,sleepSchedule=false,whistleVoices=false,trayVoices=false,eggHandlingSounds=false}={}){
+export function authoredPlaypenBundle({shelfWidth=72,secondEgg=false,animatedWobble=false,ageModels=false,infoButtons=false,popupHelp=false,sizeButton=false,crateTab=false,shelfTab=false,trayArrows=false,paintButtons=false,flavorViewer=false,dropperTool=false,seismoBall=false,gravitron=false,roboPogo=false,popBox=false,atomicBall=false,snoBlaster=false,transformer=false,forms=false,camera=false,liquiFood=false,locopop=false,switchFrames=false,tutorial=false,backgroundTile=false,oddLoveBreedName,sleepSchedule=false,whistleVoices=false,trayVoices=false,eggHandlingSounds=false,movingAlder=false}={}){
  const parts=[],files={},blobs=new Map();let offset=0;
  function add(key,bytes,metadata={}){
   files[key]={packet:'start',offset,...record(bytes),...metadata};
@@ -270,7 +294,7 @@ export function authoredPlaypenBundle({shelfWidth=72,secondEgg=false,animatedWob
    add('sounds/'+name,wave,{resource:record(wave),source:{module,type:'WAV',name,path:'sounds/'+name+'.wav'}});
   }
  }
- const hatching=addAuthoredHatching(add,record,{forms,snoBlaster,ageModels,locopop,oddLoveBreedName,sleepSchedule,paintButtons,eggSounds:whistleVoices||trayVoices||forms});
+ const hatching=addAuthoredHatching(add,record,{forms,snoBlaster,ageModels,locopop,oddLoveBreedName,sleepSchedule,paintButtons,movingAlder,eggSounds:whistleVoices||trayVoices||forms});
  const bytes=Buffer.concat(parts),packet=record(bytes),file=packet.sha256+'.bin';
  blobs.set(file,bytes);
  return {manifest:{format:ODDBALLZ_BUNDLE_FORMAT,playpens,eggs,

@@ -34,6 +34,8 @@ nothing more (the first step gave it a view from the start; one unalternated run
 view was moved to the making of the second unit). `world.units` lists the units; it is not an enumerable field of
 the world.
 
+The update and the page both check which units have an egg out. While eggs stay in opening order, the recorded egg entry is usually at its unit number in the crate's list. Each check first compares the entry there by identity. If it differs, the check searches the current list, so a return that shifts the other entries takes effect immediately. Reopening the same tray and slot creates a fresh entry. With all eggs out in unit order, filtering the roster once for the update and once for the page takes 19 entry comparisons for ten units or 199 for 100. Searching from the start each time takes 109 or 10,099 respectively.
+
 - **Who is meant.** The frame, the shelf and the toys hold the world: the room. A creature's routines hold its view,
   and `w.cat`, `w.egg`, `w.event(n)` there are that creature's.
 - **Writes.** An assignment through a view would make a field on the view and leave the world's unchanged. The

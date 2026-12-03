@@ -53,6 +53,24 @@ test('damping applies after the output and clipping zeroes velocity at either li
  }
 });
 
+test('settled target retains the original value, limits, direction history and signed zeros',()=>{
+ const cases=[
+  // input, target, type, min, max, reference, previous direction, output, next direction
+  [0,-0,0,-10,10,-4,0,-0,1],[-0,-0,1,-10,10,-4,0,0,1],
+  [128,128,2,-200,200,0,0,128,1],[-128,-128,1,-200,200,0,1,-128,0],
+  [129,129,1,-200,200,0,1,-127,0],[7,7,0,-3,7,0,0,7,1],
+  [-4,-4,0,-3,7,0,1,-3,0],[1,1,0,-3,7,0,0,0,1],
+ ];
+ for(const [input,target,type,min,max,reference,direction,value,next] of cases){
+  const f=createOddballzFudger({type,min,max});
+  Object.assign(f,{mode:1,target,reference,direction,oldDirection:42,velocity:-0});
+  const expected={...f,value,velocity:0,oldDirection:direction,direction:next};
+  assert.ok(Object.is(f.update(input),value));assert.deepEqual({...f},expected);
+ }
+ const invalid=createOddballzFudger();invalid.setTarget(0);invalid.lookahead=65535;invalid.velocity=-0;
+ assert.throws(()=>invalid.update(0),/zero braking divisor/);assert.ok(Object.is(invalid.velocity,-0));
+});
+
 test('target kinds distinguish signed-word displacement, shortest angle and direct signed-long displacement',()=>{
  const plain=createOddballzFudger({rate:400,steps:2,damping:100});plain.setTarget(40000);
  assert.equal(plain.update(0),-2,'type zero subtracts the low signed words before extending');
@@ -67,6 +85,15 @@ test('target output truncates the extended sum before storing the signed long',(
  // The exact sum is just below101; a binary64 addition rounds to101 first.
  assert.equal(100+f.maxSpeed,101);assert.equal(f.update(100),100);
  assert.equal(f.velocity,1-2**-53);
+});
+
+test('a rejected controller kind and a later edit of the kind keep the original behavior',()=>{
+ assert.throws(()=>createOddballzFudger({type:3}),/type 3 is not ported/);
+ const f=createOddballzFudger({rate:400,steps:2,damping:100});
+ Object.assign(f,{mode:1,type:3,target:40000});
+ assert.equal(f.update(0),2,'a mutated kind takes the signed-long displacement branch');
+ Object.assign(f,{target:-0,velocity:-0});
+ assert.ok(Object.is(f.update(0),0));assert.ok(Object.is(f.velocity,0));
 });
 
 test('immediate value overrides exactly one update, and active near-reference direction flips snap',()=>{

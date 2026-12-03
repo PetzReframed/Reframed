@@ -119,7 +119,7 @@ Not measured: a phone, a browser drawing with its GPU, and more than twenty crea
 game logic alone took 9.6 ms an update with twenty out and about 28 ms with eighty before these changes; the bit
 counting cuts part of that.
 
-## What is left
+## Costs in the original twenty-creature capture
 
 With twenty out, the largest parts of a busy update are drawing lines (2.1 ms, of which the four corners' exact
 divisions and the length's root are in the x87 routines below), the browser's own work outside scripts (1.7 ms: with
@@ -127,19 +127,38 @@ the GPU off this includes putting the changed box on the canvas), drawing balls 
 (1.3 and 0.8 ms), the changed rows of the paint (0.5 ms) and the Shelf's and the crate's frames (0.5 ms, copied a pixel
 at a time with the transparent index skipped). With one creature out, the browser's own work is most of what is left.
 
-Candidates not built:
-
-- The Shelf's, the crate's and the toys' frames copied as runs of non-transparent pixels found once per frame.
-- A line's corners from doubles, with the exact divisions only where a quotient lies within a millionth of a whole
-  number (the same cut away from whole numbers).
-- Fewer objects made for each line drawn (its corner arrays and helper functions) and for each pose (two typed arrays
-  per pose made).
-- The longest updates in Node with ten and twenty out are an animation's first use (its frames read and shaped, as the
-  program does at `1030:427a`) and long stretches inside the resting state's watching step; they are not explained
-  further yet.
+That capture predates the Shelf blit and line raster changes. A later component comparison replayed 720 stock Walret strokes, including 672 textured strokes, and measured a median paired time of 20% of the earlier line renderer. Each of the 24 frames matched pixel for pixel. Long Node updates with ten and twenty creatures also included a clip's first read and shape (`1030:427a`) and the resting state's watching step. The clip measurements below isolate first use. The watching step still needs a current capture with its active state and elapsed time per call. [Line comparison](playpen-and-creature-drawing.md)
 
 For an aligned stage, the presentation comparison bounds the display-history copy by the first and last changed four-byte words and checks the final zero to three trailing indices. At 1280 × 757 an identical frame avoids a 968,960-byte write. A single changed index inside a whole word copies four bytes. An index change still advances history when both indices share a colour. The indexed-frame fixtures compare pixel output and verify the copy size and destination. Hosted frame-time measurements remain open.
 
 Drawing only what changed was considered and not proposed: every owner's drawing has effects the next update reads
 (whisker strokes draw from the game's random numbers, a body's ball order and shades carry over, the eyelid keeps its
 angle, the Shelf's layout is published), so every drawing must run.
+
+### Shelf drawing and canvas uploads
+
+The open stock Shelf, funnel, shadow, tray egg and thirteen toy icons cover 122,571 indexed pixels in the component benchmark. Testing four source indices together reduced median drawing time for the visible group from 0.292 to 0.172 ms, and for the clipped group from 0.191 to 0.122 ms. The renderer checks the original bytes on each draw, so editing a mounted frame takes effect immediately. Overlapping source and destination views still use the ordered byte loop. Repeat with `node tests/oddballz/benchmark-shelf-blit.mjs`.
+
+An asset-free Chromium canvas comparison measured the existing dirty-rectangle upload, a zero-copy row band and a packed tile. At 1280 × 757 a small moving rectangle took roughly 0.005, 0.006 and 0.034 ms respectively. The row band showed no consistent advantage across both tested canvas sizes. The measurements cover canvas uploads alone. Run `python -m tests.oddballz.probe_dirty_rectangle_upload` to repeat the comparison.
+
+### First use of an animation
+
+On the first request for a clip, the creature reads its signed little-endian BDT positions into private writable arrays, then shapes all its frames. Reading the words directly removed a callback per coordinate. On an initialized Walret, median read-plus-shape time was 2.660 to 1.743 ms for clip 0 and 2.216 to 1.410 ms for clip 76. Clip 1 was effectively flat at 0.989 and 1.025 ms (median paired ratio 1.003). The comparison checked every decoded and shaped record and every facing. These Node component times exclude file access, playpen updates and browser presentation. Repeat with `node tests/oddballz/benchmark-line-raster.mjs --first-use 6d108dd9`.
+
+### Script loading on hatch
+
+Hatching reads the selected creature's SCP library. Each food owner also reads its script library during initialization. The parser now reads signed little-endian words directly into each owner's pool. Each load still validates action offsets and script headers and returns its own writable actions and pool. Script installation can then update AUTO actions and advance that sprite's random stream.
+
+| Stock library | Actions | Pool words | Previous parser, ms | Current parser, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Walret | 1,043 | 23,307 | 1.213 | 0.222 |
+| GRUB | 42 | 500 | 0.035 | 0.010 |
+| LOLP | 2 | 9 | 0.005 | 0.0033 |
+
+These medians cover the complete parser on in-memory bytes. Both versions returned identical actions and pool words. File access, script installation and the rest of hatching are outside the timer. Repeat with `node tests/oddballz/benchmark-script-load.mjs 6d108dd9`.
+
+### Desktop-capacity simulation and presentation
+
+The authored moving replay advances 100 creatures through 64 ticks (6,400 script steps). Two runs per revision gave median update times of 9.51 and 9.20 ms on `6d108dd9` and 4.44 and 6.07 ms after the simulation changes. Median indexed drawing took about 1.90 ms on the baseline and 1.82 and 2.02 ms on the candidate. All trajectories and visible frame hashes matched, including 49 distinct images. The harness sets both crate capacities to 100 because the baseline defaults to a maximum of 80. Repeat with `node tests/oddballz/compare-authored-updates.mjs 6d108dd9 --moving 100`. The replay runs in Node with authored assets. Measuring zoom or canvas presentation in a busy desktop room requires a browser or webview capture at that zoom. [Replay details](creature-behaviour.md)
+
+On 24 stock Walret poses, replacing scalar texture-row writes with packed four-byte reads and writes took 1.426 times as long in the paired full-body draw. All three placements matched. The playpen retains the scalar span writer.

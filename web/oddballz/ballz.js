@@ -34,8 +34,12 @@ export function readOddballzBallzFrames(bytes,header,animation){
   if(header.offsets[range.first+n]!==at)fail('The BDT\'s frames do not follow one another.');
   const rows=at+14+6*balls;if(rows+2>bytes.length)fail('A BDT frame runs past the end.');
   const changes=view.getInt16(rows,true);if(changes<0||changes>balls||rows+2+4*changes>bytes.length)fail('A BDT frame has an invalid size-change count.');
-  const frame={bounds:Array.from({length:6},(_,i)=>view.getInt16(at+2*i,true)),word:view.getInt16(at+12,true),
-   positions:Int16Array.from({length:3*balls},(_,i)=>view.getInt16(at+14+2*i,true)),
+  const bounds=Array.from({length:6},(_,i)=>view.getInt16(at+2*i,true)),word=view.getInt16(at+12,true);
+  // Shaping mutates these words, so every frame owns its positions. BDT
+  // headers can end on an odd byte; DataView reads either alignment.
+  const positions=new Int16Array(3*balls);
+  for(let i=0;i<positions.length;i++)positions[i]=view.getInt16(at+14+2*i,true);
+  const frame={bounds,word,positions,
    sizeChanges:Array.from({length:changes},(_,i)=>[view.getInt16(rows+2+4*i,true),view.getInt16(rows+4+4*i,true)])};
   if(frame.sizeChanges.some(([ball])=>ball<0||ball>=balls))fail('A BDT size change names no ball.');
   at=rows+2+4*changes;return frame;
@@ -307,7 +311,7 @@ export function blendOddballzFrames(base,first,frame,balls,model){
 export function poseOddballzFrame(frame,ballz,model,state){
  const total=ballz.balls+ballz.added,{balls}=ballz;
  if(ballz.added<1||total>ODDBALLZ_MAX_BALLS)fail('The ballz has an invalid number of added balls.');
- const p=new Int16Array(3*ODDBALLZ_MAX_BALLS),radii=new Int16Array(ODDBALLZ_MAX_BALLS),shown=i=>i<balls||ballz.shown[i-balls]>0;
+ const p=new Int16Array(3*total),radii=new Int16Array(total),shown=i=>i<balls||ballz.shown[i-balls]>0;
  p.set(frame.positions.subarray(0,3*balls));
  shapeOddballzPose(p,radii,ballz,model,state.shape);
  // Added balls: where their base ball is, plus their offset; a base that is an added ball of a group that is not
@@ -327,7 +331,9 @@ export function poseOddballzFrame(frame,ballz,model,state){
  // The head turns about the neck (key ball at +0x2557) by three angles; the balls of [Head Balls] that are shown.
  const neck=model.keyBalls.neck,[a17,a18,a19]=(state.head??[0,0,0]).map(angle=>checkAngle(angle,'head'));
  if(neck>=0){
-  const nx=p[3*neck],ny=p[3*neck+1],nz=p[3*neck+2];
+  // An inactive neck within the native 350-slot pose has zero coordinates.
+  const inactive=neck>=total&&neck<ODDBALLZ_MAX_BALLS&&Number.isInteger(neck);
+  const nx=inactive?0:p[3*neck],ny=inactive?0:p[3*neck+1],nz=inactive?0:p[3*neck+2];
   for(let i=0;i<total;i++){
    if(!ballz.limbs[8][i]||!shown(i))continue;
    const x=p[3*i]-nx,y=p[3*i+1]-ny,z=p[3*i+2]-nz;
@@ -392,5 +398,5 @@ export function poseOddballzFrame(frame,ballz,model,state){
   left=Math.min(left,x-r);right=Math.max(right,x+r);top=Math.min(top,y-r);bottom=Math.max(bottom,y+r);near=Math.min(near,z-r);far=Math.max(far,z+r);
  }
  const margin=(state.margin??0)+5;
- return{count:total,positions:p.subarray(0,3*total),radii:radii.subarray(0,total),bounds:{left:s16(left-margin),top:s16(top-margin),right:s16(right+margin),bottom:s16(bottom+margin)},zMin:s16(near),zRange:s16(far-near)};
+ return{count:total,positions:p,radii,bounds:{left:s16(left-margin),top:s16(top-margin),right:s16(right+margin),bottom:s16(bottom+margin)},zMin:s16(near),zRange:s16(far-near)};
 }

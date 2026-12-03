@@ -185,7 +185,10 @@ export function readOddballzBitmapFrame(bmp,rgb,colours,transparent=250){
  // Rows are bottom-up: the leading bytes are the picture's bottom rows.
  const bottom=height-Math.trunc(lead/stride),top=Math.trunc(trail/stride),column=x=>{for(let y=top;y<bottom;y++)if(mapped[(height-1-y)*stride+x]!==clear)return true;return false;};
  let left=0;while(!column(left))left++;let right=stride;while(!column(right-1))right--;
- const out={left,top,right,bottom,width:right-left,height:bottom-top,stride:right-left+3&~3};out.pixels=new Uint8Array(out.stride*out.height).fill(clear);
+ const out={left,top,right,bottom,width:right-left,height:bottom-top,stride:right-left+3&~3};
+ // Full-height rows starting at zero already have clear padding and bottom-up order.
+ if(left===0&&top===0&&bottom===height&&out.stride===stride){out.pixels=mapped;return out;}
+ out.pixels=new Uint8Array(out.stride*out.height).fill(clear);
  for(let y=0;y<out.height;y++)out.pixels.set(mapped.subarray((height-bottom+y)*stride+left,(height-bottom+y)*stride+right),y*out.stride);
  return out;
 }

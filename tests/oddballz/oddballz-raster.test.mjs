@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {createOddballzRandom,createOddballzSpanTables,drawOddballzBall,drawOddballzLine,ODDBALLZ_NOSE_COLOURS,ODDBALLZ_FUZZ_SEED,x87Round,x87Sqrt} from '../../web/oddballz/raster.js';
+import {createOddballzRandom,createOddballzSpanTables,drawOddballzBall,drawOddballzBallPen,drawOddballzLine,ODDBALLZ_NOSE_COLOURS,ODDBALLZ_FUZZ_SEED,x87Round,x87Sqrt} from '../../web/oddballz/raster.js';
 import {ODDBALLZ_TEXTURE_SHADES,createOddballzPaintPreview,oddballzTextureFor,readOddballzTexture} from '../../web/oddballz/texture.js';
 import {remapOddballzFlavorFrames} from '../../web/oddballz/food-filmstrip.js';
 import {readOddballzPalette,oddballzColourLookup} from '../../web/oddballz/art.js';
@@ -19,6 +19,18 @@ import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 const root=fileURLToPath(new URL('../..',import.meta.url)),s16=v=>(v<<16)>>16,sha=b=>createHash('sha256').update(b).digest('hex');
 function rng(seed){return()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
 const S=1024,index=c=>(c*7+3)&255;   // a made-up colour look-up: the drawing must pass every colour through it
+
+test('private pens and retained public pens match, including the nose discs and an angled eyelid',()=>{
+ const tables=createOddballzSpanTables();
+ for(const outlineType of [-3,-2,-1,0,1]){
+  const source=Object.freeze({mode:0,left:12,top:10,right:58,bottom:54,diameter:60,fuzz:-1,colour:30,edge:2,angle:12,texture:null,outlineType});
+  const pen={...source},surface=()=>({width:80,height:64,pixels:new Uint8Array(80*64)});
+  const expected=surface(),actual=surface();
+  drawOddballzBall(expected,tables,source,index);drawOddballzBallPen(actual,tables,pen,index);
+  assert.deepEqual(actual.pixels,expected.pixels);assert.ok(actual.pixels.some(Boolean));
+  assert.equal(source.diameter,60);assert.equal(pen.diameter,44);
+ }
+});
 
 // ---- x87 a second way: exact fractions, rounded to p bits (nearest, ties to even). ----
 const frac=(n,d=1n)=>({n,d});
@@ -250,21 +262,26 @@ function lineByHand(buf,block){
   if(param_4[iVar10+1]===local_10){local_10++;if(local_10===param_5+1)local_10=0;local_20=sl(local_10,param_4[iVar10+1]);}
  }
 }
-test('creature lines convert each stored x87 length once across solid and textured strokes',t=>{
+test('creature line offsets match x87 truncation without converting the length to a multiprecision number',t=>{
  const lines=[
   {x1:220,y1:240,x2:251,y2:210,r1:4,r2:13,texture:null},
   {x1:310,y1:265,x2:280,y2:325,r1:11,r2:5,texture:texture(rng(7),40)},
   {x1:473,y1:412,x2:473,y2:367,r1:8,r2:8,texture:null},
+  // Products at and across signed WORD wraparound. The first two lengths
+  // lie immediately above an integer, and the third is an exact hypotenuse.
+  {x1:450,y1:400,x2:578,y2:401,r1:255,r2:256,texture:null},
+  {x1:578,y1:401,x2:450,y2:400,r1:257,r2:256,texture:null},
+  {x1:430,y1:405,x2:526,y2:477,r1:250,r2:125,texture:null},
  ].map(line=>({...line,mode:0,colour:7,left:9,right:12}));
  const expected=new Uint8Array(S*S),surface=surfaceOf();
  for(const line of lines)lineByHand(expected,line);
- const views=new Set(),write=DataView.prototype.setFloat64;let conversions=0;
+ const write=DataView.prototype.setFloat64;let conversions=0;
  t.mock.method(DataView.prototype,'setFloat64',function(...args){
-  conversions++;views.add(this);return write.apply(this,args);
+  conversions++;return write.apply(this,args);
  });
  for(const line of lines)drawOddballzLine(surface,line,index);
  assert.deepEqual(surface.pixels,expected);
- assert.deepEqual([conversions,views.size],[lines.length,1]);
+ assert.equal(conversions,0);
 });
 
 test('a line of every direction, length and width, plain and textured, as 1040:3a80 and 1040:3368 draw it',()=>{

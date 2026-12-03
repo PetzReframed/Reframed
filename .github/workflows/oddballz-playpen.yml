@@ -125,13 +125,16 @@ jobs:
         timeout-minutes: 3
         run: |
           node --test tests/oddballz/oddballz-moving-crate-probe.test.mjs
+          node tests/oddballz/benchmark-authored-updates.mjs --moving 50 > "$RUNNER_TEMP/oddballz-moving-50.json"
           python -m tests.oddballz.probe_dirty_rectangle_upload --moving-crate > "$RUNNER_TEMP/oddballz-zoom.json"
       - name: Keep the zoom timings and image hashes
         if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: oddballz-shelf-zoom
-          path: ${{ runner.temp }}/oddballz-zoom.json
+          path: |
+            ${{ runner.temp }}/oddballz-zoom.json
+            ${{ runner.temp }}/oddballz-moving-50.json
           retention-days: 7
   playpen:
     if: >-

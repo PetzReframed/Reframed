@@ -161,6 +161,11 @@ test('a unit\'s egg is out while the entry it put on the crate\'s list is there'
  // The first unit's egg goes home; the same tray and slot taken later by another unit is not the first one's.
  world.crate.out.splice(0,1);world.crate.out.push({tray:1,slot:0});
  assert.deepEqual([oddballzUnitBusy(first),oddballzUnitBusy(second),oddballzOwnEggOut(first)],[false,true,false]);
+ const third=createOddballzCreatureView(world,2);
+ world.unitEntries[2]=world.crate.out[1];
+ for(const unit of [first,second,third])assert.equal(oddballzUnitBusy(unit),world.crate.out.includes(world.unitEntries[unit.unit]));
+ world.crate.out.reverse();
+ assert.deepEqual([first,second,third].map(oddballzUnitBusy),[false,true,true]);
 });
 
 test('with several out, a toy concerns the creature that has it, else the nearest one shown',()=>{

@@ -72,7 +72,12 @@ export function oddballzSnowCounter(w,snow=w.resolveSprite(29),cat=w.cat){
 }
 // A unit has an egg out: the entry it put on the crate's list of eggs out (1150:3033) is still there. The tray and
 // slot alone would not say so, since another unit may take the same egg later.
-export const oddballzUnitBusy=w=>!!w.unitEntries&&w.crate.out.includes(w.unitEntries[w.unit??0]);
+export function oddballzUnitBusy(w){
+ if(!w.unitEntries)return false;
+ const index=w.unit??0,out=w.crate.out,entry=w.unitEntries[index];
+ // Opening eggs in unit order leaves each entry at its unit number. Returning an egg can shift the others.
+ return (entry!==undefined&&out[index]===entry)||out.includes(entry);
+}
 // The units that have an egg out, for the page (title, camera, name tags, Egg Info): in the order they were made.
 // With one unit made it is the world when the crate lists an egg out, as the page asked before there were units.
 export const oddballzUnitsOut=world=>world.allUnits?.length>1?world.allUnits.filter(unit=>oddballzUnitBusy(unit)):world.crate?.out?.length?[world]:[];

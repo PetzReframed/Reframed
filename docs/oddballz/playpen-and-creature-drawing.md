@@ -327,6 +327,14 @@ the travel (the eye's radius less ftol(radius · 0.63)) when longer, its length 
 eye, one pixel to the left, shrunk by 2 a side when wider than 7. The iris balls themselves are never drawn. Walret's
 eyes are its ear balls 9 and 11 with irises 27 and 28.
 
+The line renderer uses the width and direction of each stroke to find its integer edge offsets. The x87 reference and the browser must agree on the truncated quotient even when the line is almost an exact length. The raster tests compare the resulting pixels across 3,000 lines and exercise signed 16-bit endpoints separately.
+
+The paired line benchmark replays 720 strokes from 24 frames of Walret's standing animation, including 672 textured strokes. With the same test texture and palette, all 24 frames matched pixel for pixel. The median paired drawing time was 20% of the previous implementation on Node 26 for Windows. The benchmark times the strokes alone. [Benchmark](../../tests/oddballz/benchmark-line-raster.mjs)
+
+On the same 24 poses, textured circles wrote 510,546 texels across 22,054 spans and textured lines wrote 231,543 across 12,890 spans. All these spans fit inside the centered test surface. Checking each span's destination bounds once lets the inner loop write both bytes of a texture pair directly while preserving the palette carry between bytes. Two runs timing complete centered creature draws gave median ratios of 0.890 and 0.883 relative to the previous drawing time. Every frame also matched byte for byte with the creature crossing either edge of the surface. The replay uses stock geometry and a deterministic test texture. [Span census and benchmark](../../tests/oddballz/benchmark-line-raster.mjs)
+
+The depth-shading pass uses double precision for a changed ball's shade when its quotient is safely clear of an integer. Near an integer, or when the depth range is outside the safe integer domain, it uses the original extended-precision arithmetic before truncation. A paired benchmark measures sorting and shading for 12 synthetic 68-ball poses. With 1, 10 and 100 moving creatures, the median time was about 7.5% of the previous implementation's time. With ten stationary creatures it was 99%, and with ten creatures at integer boundaries it was 103.5%. Both implementations produced identical drawing order, shade and stored depth for every checked frame. [Depth benchmark](../../tests/oddballz/benchmark-depth-shades.mjs)
+
 ### On the stage
 
 The stage draws its sprites from the front of its list (`1080:19f5`) and puts a new sprite at the front

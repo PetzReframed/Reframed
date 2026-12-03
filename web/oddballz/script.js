@@ -7,7 +7,7 @@
 // script to the next, the sprite's rectangle) is the body's (creature.js). Fudger verbs apply when the sprite supplies
 // its controller bank; trace-only bodies retain the milestone-5 interface. Look tracking also uses supplied banks;
 // target tracking samples the resolved stage owner twice per update, before gaze and the script layers.
-import {x87Int,x87Double,x87Mul,x87Div,x87Round,x87Store,x87Sqrt,x87Chop} from './raster.js';
+import {x87Int,x87Double,x87Mul,x87Div,x87Round,x87Store,x87Chop} from './raster.js';
 import {playOddballzTransformedSound} from './response-sound.js';
 const fail=message=>{throw Error(message);};
 const s16=v=>(v<<16)>>16;
@@ -54,7 +54,8 @@ export function readOddballzScripts(bytes){
  const actions=Array.from({length:count},()=>{const row={count:word(),start:word(),end:word(),glue:word(),word8:word(),transition:word()};if(at+4>bytes.length)fail('The script library is truncated.');row.offset=view.getUint32(at,true);at+=4;return row;});
  if(at+4>bytes.length)fail('The script library is truncated.');
  const size=view.getUint32(at,true);at+=4;if(at+2*size>bytes.length)fail('The script pool runs past the end.');
- const pool=Int16Array.from({length:size},(_,i)=>view.getInt16(at+2*i,true));
+ const pool=new Int16Array(size);
+ for(let i=0;i<size;i++)pool[i]=view.getInt16(at+2*i,true);
  actions.forEach((row,n)=>{
   if(row.count<1)fail(`Action ${n} has no script.`);
   let o=row.offset;
@@ -489,7 +490,10 @@ export function lookAtPoint(sprite,body,point){
  let rotation=0,tilt=0;
  if(x!==0||y!==0){
   const divisor=s16(sprite.acuteness);if(divisor===0)fail('Look tracking requires nonzero acuteness divisor.');
-  const angle=Math.atan2(y,x),distance=x87Chop(x87Sqrt(x87Int(x*x+y*y)));
+  // Both signed WORD differences (also after reversal) are exact, so their squared sum is an integer <= 2^31.
+  // Squares have exact integer roots. Every nonsquare root differs from the nearest integer k by
+  // |n-k*k|/(sqrt(n)+k) > 1/92700, well above one double or extended-precision rounding step here.
+  const angle=Math.atan2(y,x),distance=Math.trunc(Math.sqrt(x*x+y*y));
   const radius=Math.max(-64,Math.min(64,Math.trunc(distance/divisor)));
   rotation=s16(x87Chop(x87Mul(x87Int(radius),x87Double(Math.cos(angle)))));
   tilt=s16(x87Chop(x87Mul(x87Int(radius),x87Double(Math.sin(angle)))));
