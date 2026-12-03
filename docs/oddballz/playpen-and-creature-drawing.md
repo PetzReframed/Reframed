@@ -481,36 +481,11 @@ player who compares with the original on one of those systems (real, or emulated
 Which system that comparison was made with is not known; a comparison with the second row would show almost no gap, so the
 report itself points at the first row.
 
-**The option.** Options > Game Speed is Petz 5's row and submenu (`web/shared/browser-application-menu-platform.js`
-`gameSpeedRows`, which takes a game's own rows as `gameSpeed.menu`), at the end of Oddballz's Options menu, with
-Oddballz's speeds (`web/oddballz/game-speed.js`):
+**General Options > Game Speed** sets the interval between complete updates. The slider offers Pause, 0.5×, 1× (Normal), 1.5×, 2×, 2.5× and 3×. Divide the normal interval of 54.925 ms by the multiplier to get the interval at each running speed. Pause stops updates while the page is visible or hidden. Moving the slider to a running speed resumes play without catching up for time spent paused.
 
-| Row | Period | Is |
-|---|---|---|
-| Normal | 54.925 ms | The default (stored as `original`): one update a system timer tick, the original's speed on Windows 3.1 and 95; worded as Petz 5's own row |
-| 2x | 27.46 ms | Twice the original, as Petz 5's 2x |
-| 3x | 18.31 ms | Three times the original, as Petz 5's 3x |
+Oddballz applies the speed immediately and saves it in the browser preference `oddballz.game-speed`, which backups include. Cancel restores the speed the dialog opened with. Existing preferences for Normal, 2× and 3× still work. The browser scenarios and the image check can set a stored value of `timer` to run at the program's nominal 30 ms period. With no saved preference, the game starts at Normal.
 
-A separate 30 ms ("Windows XP") row, never
-released, was dropped because 2x nearly equals it. The 30 ms period stays accepted as the stored value `timer`, without
-a menu row, solely so the browser checks' paused-clock contexts and the image check keep counting in the program's
-nominal 30 ms steps.
-
-There is no Pause row: nothing stops Oddballz's updates. A speed is the time between two updates and nothing else. The
-playpen reads the period at each frame, so a choice takes effect at the next frame; the hidden page's ticker is started
-with the period of the moment. The choice is kept in Oddballz's preferences (`oddballz.game-speed`, written through
-`storage.js`, in the backup with the other preferences); a browser with nothing kept, or a value not in the list, plays
-at Normal. Unlike Petz 5, whose speed is not kept and scales the game's whole tick clock, Oddballz keeps its choice
-and leaves the machine clock real: what the program reads from the clock (the sound queues' deadlines, the sliders'
-`1020:001d`) is real time at every speed, as it is in the original, where those clocks did not slow down with the
-timer either. At Normal the ratio of real time to updates is therefore the one of Windows 95.
-
-**Limits.** No original was run or timed: the rows of the table are Windows' documented behaviour, not measurements.
-No row gives the 30 or 31.25 ms of Windows XP; 2x (27.46 ms) is the nearest. Node tests cover the periods, the default,
-the kept choice, the menu rows, and that a seeded mounted run gives the same random stream, canvas values and picture at
-all four periods. The browser scenarios on a paused clock, and the image check, run at the stored `timer` value, set
-before the page starts, so their update counts are as before; the scenarios check that the Game Speed rows can be
-reached on a phone, and choose none.
+Oddballz leaves the machine clock real at every speed. The sound queues' deadlines and the sliders' `1020:001d` continue to read real time. At Normal the ratio of real time to updates follows the documented Windows 95 timer behavior. The original executable was not timed. The mounted playpen test compares the random stream, canvas values and picture after the same number of updates at each running speed.
 
 ### Draw name tags on Oddballz
 

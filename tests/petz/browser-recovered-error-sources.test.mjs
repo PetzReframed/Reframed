@@ -1,29 +1,30 @@
 // The errors the game recovers from that are caught in the game itself (port additions), and their way to the page's
-// calm report window: Options > Game Speed's pause or resume refused, the pose drawing worker's own report of an
+// calm report window: General Options > Game Speed's pause or resume refused, the pose drawing worker's own report of an
 // exception while drawing, and an asset deferral plan that failed (native-asset-store.test.mjs has the loader's
 // side). In the worker runtime the game worker sends them to the page in a message of their own; on the main thread
 // they reach the page's reporter directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createBrowserGameSpeedControl} from '../../web/petz/browser-game-speed-control.js';
 import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 
 const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 const STACK='RangeError: no such pose\n    at receive (drawer.js:3:4)';
 
-test('Options > Game Speed: a pause or resume the game refuses is kept in diagnostics and reported as recovered from',async()=>{
- const source=read('browser-native-application.js'),start=source.indexOf('function chooseGameSpeed(speed){'),end=source.indexOf('\n',start);assert.ok(start>0&&end>start);
- const make=new Function('debugOptions','gameSpeed','diagnostics','onRecoveredError',source.slice(start,end)+'\nreturn chooseGameSpeed;');
+test('General Options > Game Speed: a pause or resume the game refuses is kept in diagnostics and reported as recovered from',async()=>{
  const pauseRefused=new TypeError('pause refused'),resumeRefused=Error('resume refused');
  const run=(status,{pause=()=>Promise.reject(pauseRefused),resume=()=>Promise.reject(resumeRefused)}={},reporter=true)=>{
   const diagnostics=[],reported=[],speeds=[];
-  return{diagnostics,reported,speeds,choose:make({status:()=>status,pause,resume},{set:value=>speeds.push(value)},diagnostics,reporter?(error,where)=>reported.push([error,where]):null)};
+  const control=createBrowserGameSpeedControl({gameSpeed:{set:value=>speeds.push(value)},debugOptions:{status:()=>status,pause,resume},runWhenIdle:fn=>fn(),
+   diagnostics,onRecoveredError:reporter?(error,where)=>reported.push([error,where]):null});
+  return {diagnostics,reported,speeds,choose:control.choose};
  };
  const running={paused:false,canPause:true,canResume:false},paused={paused:true,canPause:false,canResume:true};
  let f=run(running);await f.choose(0);
- assert.deepEqual([f.diagnostics,f.reported],[[['game-speed',pauseRefused]],[[pauseRefused,'Options > Game Speed']]]);
+ assert.deepEqual([f.diagnostics,f.reported],[[['game-speed',pauseRefused]],[[pauseRefused,'General Options > Game Speed']]]);
  f=run(paused);await f.choose(2);
- assert.deepEqual([f.speeds,f.diagnostics,f.reported],[[2],[['game-speed',resumeRefused]],[[resumeRefused,'Options > Game Speed']]],'a speed chosen while paused');
+ assert.deepEqual([f.speeds,f.diagnostics,f.reported],[[2],[['game-speed',resumeRefused]],[[resumeRefused,'General Options > Game Speed']]],'a speed chosen while paused');
  f=run(running,{pause:async()=>{}});await f.choose(0);assert.deepEqual([f.diagnostics,f.reported],[[],[]],'an accepted pause reports nothing');
  f=run(running,{},false);await f.choose(0);assert.deepEqual(f.diagnostics,[['game-speed',pauseRefused]],'without a reporter it is still kept');
 });
@@ -72,7 +73,7 @@ test('the page side hears that message and gives its reporter the error rebuilt 
  assert.equal(reported.length,1);const [error,where]=reported[0];assert.ok(error instanceof Error);
  assert.deepEqual([error.name,error.message,error.stack,where],['RangeError','no such pose',STACK,'pose drawing worker']);
  assert.equal(application.snapshot().state,'prepared','the game goes on: no failure');
- await application.close();receive({k:'recovered',e:{m:'late',n:'Error',s:''},w:'Options > Game Speed'});assert.equal(reported.length,1,'nothing after the worker ended');
+ await application.close();receive({k:'recovered',e:{m:'late',n:'Error',s:''},w:'General Options > Game Speed'});assert.equal(reported.length,1,'nothing after the worker ended');
  await factory(options);assert.doesNotThrow(()=>receive({k:'recovered',e:{m:'unheard',n:'Error',s:''},w:'asset deferral plan'}),'a page without a reporter');
 });
 

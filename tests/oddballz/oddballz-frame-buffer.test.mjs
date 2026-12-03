@@ -1401,10 +1401,15 @@ test('a hidden page keeps its updates at the game\'s rate on the background tick
  // The animation frames take over on the same clock: a frame stamped before the last hidden turn is no time at all.
  f.callbacks.shift()(10680);assert.equal(f.canvas.dataset.updates,'25');
  f.callbacks.shift()(10720);assert.equal(f.canvas.dataset.updates,'26');
+ time=10720;visibility('hidden');f.options.gameSpeed.chooseRate(0);
+ time=90720;ticker.turn();visibility('visible');
+ assert.equal(f.canvas.dataset.updates,'26','a hidden ticker turn while paused produces no updates');
+ visibility('hidden');f.options.gameSpeed.chooseRate(0.5);
+ time+=110;ticker.turn();visibility('visible');assert.equal(f.canvas.dataset.updates,'27');
  assert.equal(f.callbacks.length,1);
 });
 
-// The game's running speed against the original's. Options > Game Speed
+// The game's running speed against the original's. General Options > Game Speed
 // (web/oddballz/game-speed.js) is the time between two updates; an update is the same update at every speed.
 test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by default, and a seeded run is the same run at every speed',async t=>{
  t.mock.method(performance,'now',()=>0x1234*17);
@@ -1421,7 +1426,7 @@ test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by
  const original=await play(null);
  // Twenty updates: the first frame at or after 20 periods (1098.5 ms, 600 ms, 549.3 ms, 366.2 ms).
  assert.equal(original.time,1100,'nothing chosen is the original speed');
- for(const [speed,time] of [['original',1100],['timer',600],['double',550],['triple',370]]){
+ for(const [speed,time] of [['0.5',2200],['original',1100],['1.5',735],['timer',600],['double',550],['2.5',440],['triple',370]]){
   const run=await play(speed);
   assert.equal(run.time,time,speed);
   assert.deepEqual(run.random,original.random,speed+': the random stream');
@@ -1430,10 +1435,13 @@ test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by
  }
  // A change of speed is taken at the next frame: one more update after the new period, not the old one.
  const f=fixture(),gameSpeed=createOddballzGameSpeed(null);
- await mountOddballzPlaypen(f.doc,{...f.options,gameSpeed});
+ let now=0;await mountOddballzPlaypen(f.doc,{...f.options,gameSpeed,now:()=>now});
  f.callbacks.shift()(0);f.callbacks.shift()(30);assert.equal(Number(f.canvas.dataset.updates??0),0,'30 ms is no update at the original speed');
  f.callbacks.shift()(55);assert.equal(f.canvas.dataset.updates,'1');
  gameSpeed.choose('timer');f.callbacks.shift()(85);assert.equal(f.canvas.dataset.updates,'2');
+ now=85;gameSpeed.chooseRate(0);f.callbacks.shift()(1000);assert.equal(f.canvas.dataset.updates,'2');
+ now=5000;gameSpeed.chooseRate(2.5);f.callbacks.shift()(5001);assert.equal(f.canvas.dataset.updates,'2','paused time creates no updates');
+ f.callbacks.shift()(5022);assert.equal(f.canvas.dataset.updates,'3');
 });
 
 // The load hardening: a start that throws before the playpen's own failure path (nothing known does) is said

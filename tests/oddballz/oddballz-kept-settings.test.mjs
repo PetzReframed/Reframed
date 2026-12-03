@@ -55,7 +55,7 @@ const PREFERENCES=[
  {option:'Sound Options: Mute',...level('muted',true)},
  {option:'Sound Options: Mute when the game is in the background',key:'petz-port.background-mute',initial:false,changed:true,change:win=>backgroundMute(win).set(true),read:win=>backgroundMute(win).enabled},
  {option:'Sound Options: Mute Oddballz in their eggs',key:'sound-no-creature-mute',initial:false,changed:true,change:win=>createOddballzNoCreatureMute(kept(win),()=>null).set(true),read:win=>createOddballzNoCreatureMute(kept(win),()=>null).enabled},
- {option:'Options > Game Speed',key:'game-speed',initial:'original',changed:'double',change:win=>createOddballzGameSpeed(kept(win)).choose('double'),read:win=>createOddballzGameSpeed(kept(win)).speed},
+ {option:'General Options > Game Speed',key:'game-speed',initial:'original',changed:'double',change:win=>createOddballzGameSpeed(kept(win)).choose('double'),read:win=>createOddballzGameSpeed(kept(win)).speed},
  // The Shelf's gear (button 3: app.js bindOddballzMenuBarCommand) shows or hides the menu bar; a start shows it as kept.
  {option:'The Shelf\'s gear: the menu bar shown or hidden',key:BROWSER_MENU_BAR_VISIBLE_KEY,initial:true,changed:false,change:win=>menuBar(win).toggle(),read:win=>menuBar(win).kept},
  // Petz 5's setting (shared/browser-rate-overlay.js), handed these preferences (app.js oddballzRateOverlayOf).

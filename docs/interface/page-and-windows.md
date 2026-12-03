@@ -107,8 +107,8 @@ development-status sentence.
   Mods, Picture Gallery or Local Files window reports as unexpected, a failed
   touch-bar arrow, a failed save when the page is left, a failed read of
   Local Files at the start of play, and three errors caught in the game itself:
-  a pause or resume that Options > Game Speed asked for and the game refused (it
-  stays as it was; `Caught: Options > Game Speed`), the pose drawing worker's
+  a pause or resume requested by the Game Speed slider in General Options and the game refused (it
+  stays as it was; `Caught: General Options > Game Speed`), the pose drawing worker's
   own report of an exception while drawing (the game then draws the in-between
   poses itself; `Caught: pose drawing worker`), and an asset deferral plan that
   failed, so that the start loaded every file instead

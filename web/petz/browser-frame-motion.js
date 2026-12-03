@@ -1,4 +1,5 @@
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
+import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {BROWSER_FRAME_RATES} from './browser-frame-rate-setting.js';
 import {nativeWasmKernels,nativeMotionScratch} from './native-wasm-kernels.js';
 
@@ -28,9 +29,9 @@ const invoke=Function.prototype.call.bind(Function.prototype.call);
 // 20 shows each published frame as is; 40 adds one in-between frame (1/2) and 60
 // two (1/3, 2/3). Phases are chosen by elapsed time, not by display refresh.
 export {BROWSER_FRAME_RATES};
-export function browserFramePhases(fps=60){
+export function browserFramePhases(fps=60,speed=1){
  if(!BROWSER_FRAME_RATES.includes(fps))throw RangeError('Frame rate must be 20, 40 or 60.');
- const steps=fps/20;return Array.from({length:steps-1},(_,i)=>(i+1)/steps);
+ const steps=browserFramePhaseRate(fps,speed)/20;return Array.from({length:steps-1},(_,i)=>(i+1)/steps);
 }
 // The phase shown at a fraction t of the update interval: the next phase not
 // yet reached, and 1 (the published frame) in the last slice and afterwards.

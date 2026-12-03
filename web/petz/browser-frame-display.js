@@ -528,7 +528,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    const poses=waiting.get(key);if(poses)poses.push(pose);else{waiting.set(key,[pose]);if(waiting.size>32){const first=waiting.keys().next().value;poseCounts.dropped+=waiting.get(first).length;waiting.delete(first);}}
   },
   setFrameRate(value){if(disposed)return;browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);producer?.setFrameRate(value);},
-  // Options > Game Speed: updates arrive 2 or 3 times as often, so fewer phases fit between them.
+  // General Options changes the number of presentation phases that fit between updates.
   setGameSpeed(value){if(disposed)return;speed=value;fps=browserFramePhaseRate(selected,speed);producer?.setGameSpeed(value);},
   pending:()=>pending.size+submitted.size+motions.size+snapshots.size,
   stats:()=>({...counts,intervals:recentIntervals(),...(poseCounts.joined+poseCounts.dropped?{poses:{...poseCounts}}:{})}),

@@ -76,11 +76,11 @@ def run(browser, origin, hidden_origin, runtime):
         out['gotoDefault'] = goto_rows(page, poll, tick)
         assert '11020' in out['gotoDefault'] and '11022' in out['gotoDefault'], out
 
-        # Options has its original rows, the port's panels (Hosts Options among them) and the port Game Speed submenu, and no Frame Rate submenu.
+        # Options has its original rows, the port's panels (Hosts Options among them) with Game Speed and Presentation FPS inside General Options.
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         page.locator('[role=menubar] [role=menu]').wait_for(state='visible')
         out['optionsRows'] = page.evaluate(OPTIONS_ROWS); page.keyboard.press('Escape')
-        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Keybind Options...', 'Online Options...', '-', 'Cheat Options...', 'Debug Options...', '-', 'Game Speed', 'Cleanup'], out['optionsRows']
+        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Keybind Options...', 'Online Options...', '-', 'Cheat Options...', 'Debug Options...', '-', 'Cleanup'], out['optionsRows']
         assert page.locator('[data-ui-control="menu.options.frame_rate"],[data-port-command="frame-rate"]').count() == 0
 
         # Debug Options no longer holds the FPS select.
@@ -149,23 +149,21 @@ def run(browser, origin, hidden_origin, runtime):
         dialog.wait_for(state='detached', timeout=60000)
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") == '60'
         # The two neglect switches in Behavior Options (Extra Options, below the tabs): a tick applies at once, and the
-        # window has no OK and no Cancel: Close keeps what was ticked.
+        # title bar X keeps the change and Cancel restores the opening choices.
         panel = open_behavior(page)
         assert not panel.get_by_label(PUT_AWAY, exact=True).is_checked() and not panel.get_by_label(OFFLINE, exact=True).is_checked()
-        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 0
+        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
         panel.get_by_label(PUT_AWAY, exact=True).check()
         neglect_state(page, [True, False])
         panel.get_by_label(OFFLINE, exact=True).check()
         neglect_state(page, [True, True])
-        panel.get_by_role('button', name='Close', exact=True).click(); panel.wait_for(state='detached')
+        panel.get_by_role('button', name='Close window', exact=True).click(); panel.wait_for(state='detached')
         neglect_state(page, [True, True])
         panel = open_behavior(page)
         assert panel.get_by_label(PUT_AWAY, exact=True).is_checked() and panel.get_by_label(OFFLINE, exact=True).is_checked()
         panel.get_by_label(OFFLINE, exact=True).uncheck()
         neglect_state(page, [True, False])
-        panel.get_by_label(OFFLINE, exact=True).check()
-        neglect_state(page, [True, True])
-        panel.get_by_role('button', name='Close', exact=True).click(); panel.wait_for(state='detached')
+        panel.get_by_role('button', name='Cancel', exact=True).click(); panel.wait_for(state='detached')
         neglect_state(page, [True, True])
         # The overlay's TPS must follow the native update counter: compare it with the
         # tick rate measured from the page snapshot over the same seconds (a loaded

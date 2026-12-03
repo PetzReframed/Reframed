@@ -629,8 +629,7 @@ edge and a drag move nothing. See
 
 Game Speed uses `python -m tests.petz.check_browser_game_speed --runtime worker` and
 `--runtime main` (its own server on a free port). With real input it requires
-Options > Game Speed to list Pause, Normal (checked), 2x and 3x, saves a menu
-screenshot, and measures native updates per second where
+the Game Speed slider in General Options to open at 1× (Normal) and range from Pause to 3× in half steps. It saves a screenshot and measures native updates per second where
 the Application runs over five seconds at each speed. Normal must not exceed
 22, and 2x and 3x must not be slower than Normal. When the host holds 20 at
 Normal (its updates fit in 50 ms), 2x must reach 1.5 times Normal and 3x must
@@ -638,11 +637,7 @@ not fall below 2x; an update-bound host cannot go faster, and the check records
 that as `headroom: false`. In one run, with other work loading the host,
 Adoption Center updates took 150 to 300 ms: the main runtime measured 6.1, 6.1
 and 6.0 updates a second at Normal, 2x and 3x, and the worker 3.4, 4.3 and 4.8,
-so neither had headroom. Pause from the menu stops the ticks and Debug Options
-reports Paused; Resume there keeps 3x checked; a Debug pause checks Pause in
-the menu; Normal from the menu resumes (at least 18 a second with headroom,
-never above 22); a reload starts at Normal. The general port settings check
-expects the Options rows to end with a separator and Game Speed.
+so neither had headroom. The check selects Pause in General Options and closes the window, then checks that ticks stop and Debug Options reports Paused. Resume there restores 3×. Pausing from Debug Options shows Pause on the slider. Selecting 1× (Normal) and closing resumes play (at least 18 updates a second with headroom, never above 22). A reload starts at Normal.
 
 `python -m tests.petz.check_browser_game_speed_determinism --updates 60` (add
 `--worker` for the worker runtime) runs the virtual-time startup case of
@@ -659,7 +654,7 @@ values as at Normal in a half or a third of the real time; a slow host gets
 fewer updates, never a backlog; with real timers and a cheap update, 2x and 3x
 deliver more than Normal and never more than 40 and 60 a second (19.8, 31.2 and
 49.8 on the loaded host); a speed change re-arms the wake; in-between phases
-per speed; the menu rows, checks, Debug pause state and
+per speed; Debug pause state and
 `PETZ_UI_HIDDEN`/`PETZ_UI_DISABLED`).
 
 `python -m tests.petz.check_browser_sound_options` separately renders real PCM through
@@ -683,8 +678,8 @@ clipboard fallback, stale asynchronous UI results, deployment restrictions and
 close cancellation before storage changes.
 
 Main-menu dismissal uses `python -m tests.petz.check_browser_native_menu_dismissal
---runtime main` and `--runtime worker`. Each run checks ten outside clicks
-across File, Options, Help and the nested Options > Game Speed rows, including
+--runtime main` and `--runtime worker`. Each run checks nine outside clicks
+across File, Options and Help, including
 canvas, page background and empty menu-bar space. Menu switching, Escape,
 About dialog selection and continued game updates must also pass. Component
 tests cover native menu-loop exit messages and listener cleanup. 

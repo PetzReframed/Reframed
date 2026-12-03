@@ -321,7 +321,7 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | --- | --- | --- | --- |
 | `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | "Makes kids of two of your petz at once, with the game's own breeding." and the mother's name |
 | `pet-editor` | [Tools > Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
-| `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Close | "Untick a goal and that kind of pet no longer starts it by itself." |
+| `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
 | `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 

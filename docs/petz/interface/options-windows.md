@@ -19,10 +19,10 @@ keeps running behind the dialog, as in the original, whose modal loop still
 delivers the game's timer (see
 [Options: General Options](#options-general-options)).
 
-**Every option applies as it is changed, and the window has no OK button (port design).**
+**Closing General Options.**
 The original writes every option when OK is pressed. In the port a change takes
-effect at once, with the window still open, for the original options and the
-port's own alike, so the window has nothing left for OK to do and shows only
+effect at once for the original options. Game Speed and Room set take effect when the window closes.
+The footer shows
 **Cancel** and **Help**. **Cancel** puts back everything the window opened with:
 each original option it changed, with its stored value, and each port option.
 The title-bar **Close** button (X), **Escape** and **Enter** close the window and
@@ -49,7 +49,7 @@ holding or touching finishes that first.
 
 **Gameplay** is the first group in General Options. Its first control, **Room set**,
 starts at **Petz 4** unless you have saved another choice. Choose **Petz 5**
-and close General Options to switch rooms. Gameplay also contains **Mouse Holes
+and close General Options to switch rooms. Gameplay also contains **Game Speed**, **Mouse Holes
 Closed**, **Draw name tags on petz** and **Don't show the Happy Pet Certificate**.
 See [switching room sets](../world/restored-rooms.md) for what happens to pets
 and room contents when you switch.
@@ -106,13 +106,12 @@ The original never reads Weather Effects back and enables it at each start.
 Reframed restores the saved preference; see the
 [Weather Effects correction](bugs/original/weather-effects-resets-at-startup.md)
 and [Options: General Options](#options-general-options).
-Browser preferences share these groups with the original controls. Changes
-apply at once; Escape, Enter and the title-bar Close button keep them in this
-browser, while the Cancel button restores
-their values from when the dialog opened.
+Browser preferences share these groups with the original controls. Escape, Enter and the title-bar X keep the choices. Cancel restores the opening values.
 The adoption catalog switch takes effect on the next game load.
+
+- **Game Speed** in Gameplay ranges from Pause to 3× in half steps. The title-bar X, Escape or Enter applies the chosen speed. Cancel discards it. Each session starts at 1× (Normal). Debug Options shares the same pause state.
 - **Presentation FPS** chooses how many frames are presented per second.
-  The game always updates 20 times a second; 40 and 60 add one or two
+  At Normal, the game targets 20 updates a second; 40 and 60 add one or two
   in-between frames per update (see
   [In-between frames](../performance/presentation.md#in-between-frames)). It previews immediately
   in both runtimes and is kept under `petz-port.frame-rate`, so the original
@@ -774,9 +773,8 @@ production page with real input (see
 ## Behavior Options
 
 **Behavior Options...** (command 61207; port addition) is the row after Hosts Options. It opens a port panel like Hosts
-Options: the game keeps running behind it and every change applies at once, so the window has no OK and no Cancel.
-**Close**, Escape and the title-bar close button (X) only close it: nothing is put back. The window keeps one line
-("Untick a goal and that kind of pet no longer starts it by itself."); its **Help** button, after Close on its row,
+Options. Changes apply while the game keeps running. **Cancel** restores the goals, affinity rules and switches the window opened with. Escape and the title-bar X keep the changes. The window keeps one line
+("Untick a goal and that kind of pet no longer starts it by itself."); its **Help** button, after Cancel on its row,
 opens the window's Help page, Behavior Options, which holds the rest of the explanation ([Help buttons of the port's
 windows](help-and-profile.md#help-buttons-of-the-ports-windows)).
 
@@ -784,7 +782,7 @@ windows](help-and-profile.md#help-buttons-of-the-ports-windows)).
 switches) through the application's `behaviorOptions`, the worker's command in the worker runtime. The page sends one
 write at a time; a change made while one is under way waits, and a newer change takes its place, so a list ticked and
 unticked quickly costs at most one write more and the game ends with the last state
-(`browserLatestWrites` in `web/shared/browser-options-panels.js`). Closing waits for the write under way. A write
+(`browserLatestWrites` in `web/shared/browser-options-panels.js`). Cancel sends the opening settings through the same queue. Closing waits for pending writes. If restoring the opening settings fails, the window stays open so the player can retry. A write
 that fails says why on the window's error line until a later one succeeds; the boxes then show a choice the game does
 not have, and reopening the window shows what it has.
 
@@ -954,7 +952,7 @@ on [Affinity Goals](../pets/affinity.md#the-group-in-behavior-options).
 view leaves 718 pixels below the menu row and the window area's 12-pixel margins, and 690 keeps a little of that free.
 The panel's largest height is its room (`maxHeight: 100%`), so in a smaller room the window is that room's height and
 never goes past the game view. Its text is a column (flex layout) in which only the two lists stretch. The note, the
-tab row, Extra Options, the error line and the Close and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
+tab row, Extra Options, the error line and the Cancel and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
 window taller, and the window's text has no scroll bar of its own at that height.
 
 - The Affinity Goals list grows to six lines (118 pixels) at most, and the Goals list takes the rest. At 690 pixels the
@@ -964,7 +962,7 @@ window taller, and the window's text has no scroll bar of its own at that height
 - When the window is short of height (a "?" box of Extra Options opened, or a smaller room on a phone), both lists
   give up height, down to four lines (76 pixels) each, before the text scrolls. At 690 pixels that leaves about 215
   pixels of opened "?" boxes before the text scrolls (counted from the heights above, not measured in a browser). The
-  text then scrolls and the Close and Help row stays at the window's bottom.
+  text then scrolls and the Cancel and Help row stays at the window's bottom.
 - The size grip gives the Goals list the height a taller window adds (`data-window-grow`), as before, up to the bottom
   of the window's area (about 26 pixels more at 690). It cannot make the window shorter than it opened.
 - The heights are written in the window's own lines (`calc(76lh / 13)`, after a pixel value for a browser without the
@@ -972,7 +970,7 @@ window taller, and the window's text has no scroll bar of its own at that height
   `classicTabs` shows a tab as a block.
 
 On a phone (`web/shared/browser-mobile-layout.js`) the window is as tall as the room the phone gives it, its text
-keeps the column, and the Close and Help row stays at its bottom. The phone layout needs nothing of its own for this
+keeps the column, and the Cancel and Help row stays at its bottom. The phone layout needs nothing of its own for this
 window. It sets the window's width, its largest height, a 16-pixel font on 22-pixel lines and touch-sized rows and
 buttons (44 pixels), and it flattens only the Hosts Options list, so both of these lists keep their own scrolling
 there and their scroll position is kept across a new layout. On 22-pixel lines a list's least height is about 129

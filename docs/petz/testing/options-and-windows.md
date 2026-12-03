@@ -1067,7 +1067,7 @@ New:
   other kinds; frames, frame hashes, random draws and every live actor's bytes must be equal.
 - `tests/petz/browser-behavior-panel.test.mjs`: the window on a stand-in page: the four tabs and their keys through
   the shared tab row, one Goals list a tab, locked rows ticked and greyed, a change applied at once, one write at a
-  time (quick changes while one is under way end in the last state with one write more), no OK and no Cancel, Close,
+  time (quick changes while one is under way end in the last state with one write more), Cancel restoring the opening settings, retry after a failed restore,
   X, Escape and another window keeping, each line's "?" (its name, its box shown and hidden without touching the
   line's box, its kinds of pet and established facts, no Plans line anywhere, every text of the catalog used), the
   switches' places (Cats hunt and eat mice in the Catz Goals list, the others in Extra Options), the "(Reframed)" mark
@@ -1186,7 +1186,7 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   lines with its room as its largest height, its text a column, the shown tab a column again after a click or a key,
   the two groups the tab's whole column, and their lists stretching (each list at least four lines and scrolling
   inside itself, the Affinity Goals list and its group at most six lines, only the Goals list taking a taller window's
-  room), the note, the tab row, Extra Options' place, the error line and the Close and Help row keeping their height,
+  room), the note, the tab row, Extra Options' place, the error line and the Cancel and Help row keeping their height,
   and that row sticky at the bottom. An opened "?" box stays inside its list and the window keeps its height.
 - `tests/petz/browser-behavior-panel.test.mjs` (the Behavior Options window's own tests): a locked goal is one line,
   the next thing in its list being its own "?" box, whose last line says why it can't be turned off, and the lists hold

@@ -13,7 +13,7 @@ from tests.petz.check_browser_native_back_yard_inventory import STATE,validate
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import travel,SNAPSHOT
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
-from tests.petz.check_browser_game_speed import choose,rows
+from tests.petz.check_browser_game_speed import choose,selected_rate
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.native_back_yard_checkpoint import decode_alpo_info, assert_saved_bijection
 ROOT=Path(__file__).parents[2]
@@ -89,8 +89,8 @@ def run(browser,origin,out,proof):
         travel(page,poll,tick,'global66aacc',0x3c90,'Back Yard')
         first=native(page,STATE,False);save('entry',initial=first);validate(first)
         assert not any(r['module']=='Toyz/Flowers.toy' and r['selector']==0 for r in first['toys']),first
-        choose(page,'3x');menu=rows(page);save('public-speed',menu=menu)
-        assert [r[1] for r in menu]==['false','false','false','true'],menu
+        choose(page,'3x');speed=selected_rate(page);save('public-speed',speed=speed)
+        assert speed==3,speed
         start_tick=tick();started=time.monotonic();baseline=native(page,TRACE)
         # Entry-created events, if any, are retained but do not count as a3x observation.
         baseline_count=len(baseline['opportunities']);baseline_spawn=len(baseline['spawns'])

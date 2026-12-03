@@ -3,7 +3,7 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 // the edited copy back into the game, and when the player goes back. The port's menus and windows never pause the game;
 // the editor is the one exception, by design: it works on the pet's saved file, so the game is first paused and saved,
 // and stays paused, in memory, until Back to the game.
-// 1. Pause: the Debug pause (Options > Game Speed's Pause is the same). A game the player had already paused stays as
+// 1. Pause: the Debug pause (General Options > Game Speed's Pause is the same). A game the player had already paused stays as
 //    it is, and Back to the game leaves it paused: the editor resumes only a pause it made.
 // 2. Save: File > Save Petz, with its messages (the page's savePets). A save that is refused, or that could not save
 //    every pet, stops here.

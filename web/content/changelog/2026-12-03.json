@@ -11,6 +11,14 @@
     {
       "type": "tweak",
       "message": "General Options now opens with Gameplay. Room set is its first control and defaults to Petz 4. Mouse Holes Closed and Draw name tags on petz are also in Gameplay. Automatic saving for active pets is under Backups."
+    },
+    {
+      "type": "tweak",
+      "message": "Game Speed is now a slider under Gameplay in General Options. Pause or choose 0.5× to 3× in half steps. Close the window to apply your speed, or choose Cancel to keep playing at the previous speed."
+    },
+    {
+      "type": "tweak",
+      "message": "Behavior Options now has a Cancel button that restores the settings you opened it with. To keep your changes, use the title-bar X or press Esc."
     }
   ]
 }

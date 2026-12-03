@@ -199,7 +199,7 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 ## Options menu organization
 
 The menu groups General Options, Sound Options, Keybind Options and Voice
-Commands together. Hosts Options, Behavior Options, Game Speed and Cleanup
+Commands together. Hosts Options, Behavior Options and Cleanup
 follow in a second group. Mods has its own group when available; Cheat Options and Debug Options
 are last. Separators appear only between groups that contain visible rows.
 This ordering affects presentation only: native menu positions, command IDs,
@@ -404,16 +404,16 @@ controls belong to `web/petz/browser-options-panels.js`. The panel window (overl
 **Leaving an options panel: X and Escape keep**. In every panel
 built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Cheat and Debug Options;
 both games: Online Options; Oddballz: Sound Options) the title-bar X and Escape keep what was changed. Only a Cancel
-button puts it back (the panel's `dismiss`), and only Sound and Keybind Options have one. What that means in each panel:
+button puts it back (the panel's `dismiss`), and Sound, Keybind and Behavior Options have one. What that means in each panel:
 
 - Sound Options: the levels, Mute, the background mute and a game's own check boxes stay as set. A
   preview write that failed is tried again and the panel stays open with the error if it fails again.
 - Keybind Options: the chosen keys stay. Nothing happens while a change is still being written; the
   next press closes.
-- Hosts, Behavior and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
+- [Behavior Options](options-windows.md#behavior-options) applies each change immediately. Cancel restores the settings the window opened with. X, Escape and opening another panel keep the changes.
+- Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
   the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write
-  still under way and never puts anything back (Hosts Options below; [Behavior](options-windows.md#behavior-options)
-  and [Online Options](options-windows.md#online-options)).
+  still under way (Hosts Options below and [Online Options](options-windows.md#online-options)).
 - Cheat and Debug Options have nothing to put back and close as before; their X is their only Close.
 
 Inner meanings of Escape that are kept: the Neglect confirmation of Cheat Options takes Escape itself and answers
@@ -526,31 +526,9 @@ as in Petz 4.
 Audio is processed in the browser and never stored or sent. The item is command
 61203 under the control key `menu.options.voice_commands`.
 
-**Game Speed** (port addition, not in the original) is the last entry of the
-Options menu, after a separator. Its radio items **Pause**, **Normal**, **2x**
-and **3x** set how fast the game runs, and a checkmark marks the current one.
-Normal is the original rate: 20 updates a second. 2x and 3x run the same
-updates 40 or 60 times a second; each update is exactly the update Normal
-would run, so the same updates and input give the same game (see
-[Game speed](../performance/presentation.md#game-speed)). If the computer cannot keep
-up, the game runs as fast as it can and never catches up in a burst; the
-FPS / TPS overlay shows the rate reached. **Pause** is the Debug Options pause:
-pausing or resuming in either place shows in the other, choosing a speed while
-paused resumes at that speed, and Resume in Debug Options keeps the chosen
-speed. A pause or resume that the game refuses leaves it as it was and opens
-the calm report window ([errors the game recovers
-from](../../interface/page-and-windows.md)). Saving and closing work at any speed. Every page load starts at Normal;
-the speed is not stored. Things the original times by the calendar clock do not
-speed up: Mr. Bonez still lights one tile per second of the real clock, the
-other mini-game second counters, Real Time day-night and weather follow the
-real clock, and pets' needs and emotions that the original counts in real
-seconds change at the real-time pace. Sounds keep their pitch and length, so at
-2x and 3x more of them overlap. The items are commands 61300 (Pause), 61301
-(Normal), 61302 (2x) and 61303 (3x), outside the original's range, under the
-control key `menu.options.game_speed`; they never reach the native window
-procedure and can be hidden or disabled like other commands (see
-[deployment settings](../../setup/deployment-settings.md)). There are no keyboard
-shortcuts.
+**Game Speed** is a slider under Gameplay in General Options. Choose Pause or a rate from 0.5× to 3× in half steps. Closing the window applies the choice. Cancel discards it. Each session starts at 1× (Normal), which targets 20 updates per second. The FPS / TPS overlay shows the rate the computer achieves.
+
+Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
 **Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
 Rooms shows the current scene and applies dropdown changes immediately. Weather
@@ -994,7 +972,7 @@ pause or dialog can prevent that operation from advancing the game tick.
 Saving and closing still use the normal persistence boundary. File > Exit also
 works while Debug-paused: No keeps the same game paused, and Yes closes normally
 without resuming simulation. Closing Debug does not
-resume a paused game. Options > Game Speed > Pause is the same pause.
+resume a paused game. Choosing Pause under Gameplay in General Options uses the same pause.
 Presentation FPS is in General Options. The **Show phone controls** check box
 shows whether the touch bar is on the page and turns it on or off whatever the
 device reports, so the bar can be tried on a mouse-only desktop. The choice

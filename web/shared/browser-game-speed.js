@@ -1,8 +1,5 @@
-// Port addition (not in the original): Options > Game Speed. Normal is the
-// original rate; 2x and 3x deliver the original 50 ms WM_TIMER 1003 twice or
-// three times as often in real time. Every update still runs the unchanged
-// native timer path (404310 / 402f30); only the machine tick clock runs faster.
-//
+import {BROWSER_GAME_SPEED_STEPS} from './browser-game-speed-slider.js';
+
 // now() is the game's tick clock: GetTickCount, timeGetTime,
 // QueryPerformanceCounter, MSG.time and USER timer deadlines read it, so at 2x
 // the whole game sees the machine timer run twice as fast and every update sees
@@ -16,10 +13,7 @@
 // host timer must wait again: advancing its clock would accumulate extra game time.
 // The speed is not stored: every page load starts at Normal. Pause is the Debug
 // Options pause, owned by the Application (browser-debug-options.js).
-export const BROWSER_GAME_SPEEDS=Object.freeze([1,2,3]);
-export const BROWSER_GAME_SPEED_MENU=Object.freeze({parent:'menu.options',text:'Game Speed',items:Object.freeze([
- Object.freeze({id:61300,text:'Pause',speed:0,message:'menu.speed.pause'}),Object.freeze({id:61301,text:'Normal',speed:1,message:'menu.speed.normal'}),
- Object.freeze({id:61302,text:'2x',speed:2,message:'menu.speed.double'}),Object.freeze({id:61303,text:'3x',speed:3,message:'menu.speed.triple'})])});
+export const BROWSER_GAME_SPEEDS=Object.freeze(BROWSER_GAME_SPEED_STEPS.filter(rate=>rate>0));
 export function createBrowserGameSpeed({now}){
  if(typeof now!=='function')throw TypeError('Game speed requires a monotonic clock.');
  let rate=1,realAt=0,gameAt=0,frozen=null,holds=0;const listeners=new Set();
@@ -38,7 +32,7 @@ export function createBrowserGameSpeed({now}){
   freeze(){if(holds++===0)frozen=clock();},
   thaw(){if(holds===0)throw Error('Game speed has no hold to end.');if(--holds===0){gameAt=frozen;realAt=now();frozen=null;}},
   set(value){
-   if(!BROWSER_GAME_SPEEDS.includes(value))throw RangeError('Game speed must be 1, 2 or 3.');
+   if(!BROWSER_GAME_SPEEDS.includes(value))throw RangeError('Unsupported game speed.');
    if(value===rate)return;if(frozen===null){gameAt=clock();realAt=now();}rate=value;
    for(const listener of listeners)listener(value);
   },

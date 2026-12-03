@@ -26,7 +26,7 @@ const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'}),on
 // A refusal of Cheat Options keeps the record of its sentence (said, browser-cheat-options.js), so that the page says it
 // in its own words.
 const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{}),...(error?.said?{said:JSON.parse(JSON.stringify(error.said))}:{})});
-// An error the game recovered from (port addition), caught here while the game goes on: Options > Game Speed's pause
+// An error the game recovered from (port addition), caught here while the game goes on: General Options > Game Speed's pause
 // or resume refused, the pose drawing worker's own report, an asset deferral plan that failed. The page shows it in its
 // calm report window (browser-native-application-host.js, onRecoveredError); the message carries the error's message,
 // name and stack and where it was caught, no game state.
@@ -117,7 +117,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  });
  // Same inspection surface as the page's applicationSession.runtime (owners).
  self.nativeApplicationRuntime=application;
- // Options > Game Speed runs here (the menu is in the worker); the page presenter needs the speed for its in-between phases.
+ // General Options runs in the game worker. Send speed changes to the page presenter for its in-between frames.
  application.gameSpeed.subscribe(value=>post({k:'gameSpeed',v:value}));
  snapshotTimer=setInterval(publishSnapshot,50);
 }

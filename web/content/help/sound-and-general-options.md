@@ -14,6 +14,8 @@ You hear each change at once. Click on the X in the title bar, or press Esc, to 
 
 Gameplay comes first. Its first control, Room set, starts at Petz 4. Select Petz 5 and close the window to switch to its rooms. In Gameplay, tick Mouse Holes Closed to keep mice in their holes, or Draw name tags on petz to show each pet’s name above its head.
 
+In Gameplay, use the Game Speed slider to pause or choose a speed from 0.5× to 3× in half steps. Close General Options to start playing at that speed, or choose Cancel to discard the change. Each new game session starts at 1× (Normal).
+
 Under Backups, you can turn automatic saving for active pets on or off, choose how often they are saved and set backup reminders. Presentation FPS is under Display.
 
 Click on the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every option back as it was when you opened the window.

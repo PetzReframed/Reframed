@@ -75,9 +75,9 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});footer(p,{closeLabel:i18n?.t('hosts.close')??'Close'});await loading;
   }},
   // Behavior Options (browser-behavior-panel.js): written as Hosts Options' choices are.
-  behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,isActive}){
+  behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,isActive,close}){
    const service={control:behavior.control,flush:behaviorWrites.flush,snapshot:async()=>{await behaviorWrites.flush();return behavior.snapshot();},apply:behaviorWrites.write};
-   const loading=buildBrowserBehaviorPanel(p,{node,behavior:service,isActive,i18n});footer(p,{closeLabel:t('behavior.close'),help:'behavior-options'});await loading;
+   const loading=buildBrowserBehaviorPanel(p,{node,behavior:service,isActive,i18n,close});footer(p,{cancel:true,cancelLabel:t('behavior.cancel'),help:'behavior-options'});await loading;
   }},
   // Tools > Breed (browser-breed-panel.js): nothing to put back, so the window just closes.
   breed:{title:()=>t('breed.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){

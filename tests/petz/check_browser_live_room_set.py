@@ -5,6 +5,7 @@ from pathlib import Path
 from tests.petz.check_browser_native_kitchen_interaction import POINT, centre
 from tests.petz.native_arabia_contained_case_parking import origin as case_parking_origin, overlaps
 from tests.petz.check_browser_native_goto import AREA, travel
+from tests.petz.check_browser_game_speed import choose as choose_speed, open_speed, until
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
 from tests.petz.native_application_context import application_worker, native
 from tests.petz.native_case_admission_browser import CAT_ID, WAITING, admit_native_case_pet_out
@@ -208,6 +209,18 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
         assert native(page,CAT_ID,pet_name) == pet_id
 
     go('Family Room')
+    choose_speed(page, 'pause')
+    until(lambda: native(page, 'R=>R.debugOptions.status().paused'), page)
+    paused_tick = tick()
+    speed = open_speed(page)
+    assert float(speed.input_value()) == 0
+    speed.press('End')
+    control(page, 2).click()
+    page.locator(DIALOG).wait_for(state='detached')
+    assert native(page, 'R=>R.debugOptions.status().paused') and tick() == paused_tick
+    choose_speed(page, '0.5x')
+    wait_ticks(2)
+    choose_speed(page, 'normal')
     room = native(page,FAMILY_ROOM)
     check_family_art(room,False)
     strings = json.loads((Path(__file__).resolve().parents[2]/'resources/petz/program/strings.json').read_text(encoding='utf-8'))

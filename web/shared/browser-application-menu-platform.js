@@ -1,7 +1,6 @@
 import {presentBrowserMenubar,presentBrowserMenuItem,presentBrowserMenuPanel,bindBrowserMenuDismissal} from './browser-menubar.js';
 import {createBrowserI18n} from './browser-i18n.js';
 import {createUiAvailability,menuControlKey} from './ui-availability.js';
-import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
 const petzWebLinks=new Map([
  [20044,{text:'Reframed',url:'https://reframed.petzonline.party'}],
  [20047,{text:'GitHub',url:'https://github.com/PetzReframed/Reframed'}],
@@ -116,7 +115,7 @@ const nativeMenuLabels=[
  ['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],
  ['1.3','menu.options',20014,'&Cleanup','command.20014'],
 ];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,backUpNow=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,backUpNow=null,optionsPanels=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -213,26 +212,6 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const item=button({displayText:i18n.t('editor.delete'),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand='delete-playscene';
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();send(hwnd,0x111,id,0);});parent.appendChild(item);
   }
-  // Port addition: Options > Game Speed (browser-game-speed.js). Its radio rows
-  // Pause, Normal, 2x and 3x (commands 61300-61303) never reach the native window
-  // procedure; gameSpeed ({state, choose}) owns them and Pause is the Debug pause.
-  // A game with speeds of its own (Oddballz) gives its rows as gameSpeed.menu.
-  function gameSpeedRows(parent,path,anchor){
-   const {parent:speedParent,text,items}=gameSpeed?.menu??BROWSER_GAME_SPEED_MENU,key=menuControlKey(speedParent,text);
-   if(!gameSpeed||path!==speedParent||policy.hidden(key))return;
-   const speeds=items.map(item=>({...item,key:menuControlKey(key,item.text),command:'command.'+item.id})).filter(row=>!policy.hidden(row.key)&&!policy.hidden(row.command));if(!speeds.length)return;
-   const allowed=row=>policy.allowed(path)&&policy.allowed(key)&&(!row||policy.allowed(row.key)&&policy.allowed(row.command));
-   const available=(row,s)=>allowed(row)&&(row.speed===0?s.canPause||s.paused:!s.paused||s.canResume);
-   separator(parent);
-   const b=button({displayText:i18n.t('menu.speed.title'),children:true,flags:0,id:0},{key,allowed:allowed()});b.setAttribute('aria-haspopup','menu');b.dataset.portCommand='game-speed';
-   b.addEventListener('click',()=>{if(b.disabled||!allowed())return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});
-    const now=gameSpeed.state();
-    for(const row of speeds){const current=row.speed===0?now.paused:!now.paused&&now.rate===row.speed,item=button({displayText:(current?'✓ ':'')+i18n.t(row.message),flags:0,id:row.id},{key:row.key,allowed:available(row,now)});
-     item.setAttribute('role','menuitemradio');item.setAttribute('aria-checked',String(current));item.dataset.portCommand='game-speed';
-     item.addEventListener('click',()=>{if(item.disabled||!available(row,gameSpeed.state()))return;close();anchor.focus();gameSpeed.choose(row.speed);});children.appendChild(item);}
-    b.replaceWith(children);});
-   parent.appendChild(b);
-  }
   // Group only the rendered rows: native menu positions, command IDs and
   // deployment keys still belong to their original owners.
   function organizeOptions(parent,path){
@@ -242,7 +221,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     ['general_options','hosts_options','sound_options','voice_commands','behavior_options','keybind_options','online_options'],
     ['screen_saver_options'],
     ['mods','cheat_options','debug_options'],
-    ['game_speed','cleanup','cleanup_toy_closet','cleanup_clothes_closet'],
+    ['cleanup','cleanup_toy_closet','cleanup_clothes_closet'],
    ].map(keys=>keys.flatMap(key=>{const row=items.find(node=>node.dataset.uiControl===path+'.'+key);if(!row)return [];placed.add(row);return [row];}));
    groups[0].push(...items.filter(row=>!placed.has(row)));
    for(const node of [...parent.children])node.remove();
@@ -309,7 +288,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
-   if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);
+   if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);organizeOptions(panel,path);
    for(const item of [activateSaver,fileExit]){
     if(!item)continue;
     if(panel.children.length)separator(panel);

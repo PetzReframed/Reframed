@@ -451,12 +451,12 @@ test('Petz orders Options and separates only the visible groups',()=>{
   const root={},options={},native=[['Cleanup',20011],['Screen Saver Options...',20012],['General Options...',20010]];
   const resources={menuItems:h=>h===root?[{text:'Options',children:options,flags:0}]:native.map(([text,id])=>({text,id,flags:0}))};
   const optionsPanels=Object.fromEntries(['hosts','sound','voice','behavior','keybind','online','cheat','debug'].map(kind=>[kind,()=>{}]));
-  const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{desktopScreenSaver},optionsPanels,gameSpeed:{},sendMessage:()=>0});
+  const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{desktopScreenSaver},optionsPanels,sendMessage:()=>0});
   const binding=platform.attachMenu(root,f.root,{}, {main:true});
   f.root.children[0].fire('click');
   assert.deepEqual(f.panel().children.map(row=>row.tag==='hr'?'-':row.textContent),[
    'General Options...','Hosts Options...','Sound Options...','Voice Commands Options...','Behavior Options...','Keybind Options...','Online Options...',
-   ...(desktopScreenSaver?['-','Screen Saver Options...']:[]),'-','Cheat Options...','Debug Options...','-','Game Speed','Cleanup']);
+   ...(desktopScreenSaver?['-','Screen Saver Options...']:[]),'-','Cheat Options...','Debug Options...','-','Cleanup']);
   binding.dispose();
  }
 });

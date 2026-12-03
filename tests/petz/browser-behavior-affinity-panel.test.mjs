@@ -81,13 +81,13 @@ test('every Affinity Goals line, the four goals and every rule, is marked (Refra
 // a taller window adds); both give up height, down to four lines each, before the text scrolls. The heights are counted
 // in the window's own lines (the lh unit), so they grow with a phone's taller lines; a browser without the unit keeps
 // the pixel value written first.
-test('the window opens 690 pixels tall and never past its room, on every tab; only the two lists stretch, each scrolling inside itself and at least four lines tall, the Affinity list at most six; the other parts keep their height and the Close and Help row stays at the bottom',async()=>{
+test('the window opens 690 pixels tall and never past its room, on every tab; only the two lists stretch, each scrolling inside itself and at least four lines tall, the Affinity list at most six; the other parts keep their height and the Cancel and Help row stays at the bottom',async()=>{
  const f=fixture();await f.api.open('behavior');
  const dialog=f.dialog(),body=dialog.children[1],flex=e=>[e.style.display,e.style.flexDirection,e.style.flex];
  assert.deepEqual([dialog.style.height,dialog.style.maxHeight],['calc(690lh / 13)','100%']);assert.deepEqual([body.style.display,body.style.flexDirection],['flex','column']);
  // The parts that keep their height: the note, the tab row (the note's margin is the gap above it), the place below
- // the tabs with Extra Options, the error line and the Close and Help row (11 pixels below Extra Options, as before).
- const [note,tabs]=body.children,below=f.every().find(e=>e.dataset.behaviorReframed==='all').parentElement,error=f.every().find(e=>e.getAttribute('role')==='alert'),row=f.button('Close').parentElement;
+ // the tabs with Extra Options, the error line and the Cancel and Help row (11 pixels below Extra Options, as before).
+ const [note,tabs]=body.children,below=f.every().find(e=>e.dataset.behaviorReframed==='all').parentElement,error=f.every().find(e=>e.getAttribute('role')==='alert'),row=f.button('Cancel').parentElement;
  assert.deepEqual([note.tag,note.style.flex,tabs.getAttribute('role'),tabs.style.flex,tabs.style.marginTop,below.parentElement,below.style.flex,error.style.flex,error.style.margin],['p','none','tablist','none','0',body,'none','none','0']);
  assert.deepEqual(body.children.slice(-3),[below,error,row]);assert.equal(row.dataset.windowFooter,'true');
  assert.deepEqual([row.style.flex,row.style.marginTop,row.style.position,row.style.bottom,row.style.background,row.style.zIndex],['none','3px','sticky','-10px','#d4d0c8','1'],'sticky at the bottom of the window\'s text, as on a phone');
@@ -149,8 +149,13 @@ test('unticked, a goal for two buddies is its tab\'s cleared goal and the game\'
  // Cats hunt and eat mice, a line of the Catz Goals list that is off to begin with, keeps its tick too.
  f.flip(f.friend('catz'),false);await settle();f.press(f.goals('catz').parentElement,'Enable all');await settle();
  assert.equal(f.services.catsEatMice.enabled,false);assert.equal(f.friend('catz').checked,false);assert.deepEqual(f.settings.snapshot().off.catz,[0x7101]);
- f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);await f.api.open('behavior');
- assert.deepEqual([f.friend('catz').checked,f.friend('pigz').checked],[false,false]);f.api.dispose();
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);await f.api.open('behavior');
+ assert.deepEqual([f.friend('catz').checked,f.friend('pigz').checked],[false,false]);
+ const opening=f.settings.affinity();
+ f.flip(f.rule('catz','friendsFallOut'),true);f.flip(f.friend('catz'),true);await settle();
+ assert.notDeepEqual(f.settings.affinity(),opening);
+ f.button('Cancel').fire('click');await settle();
+ assert.deepEqual(f.settings.affinity(),opening);assert.deepEqual(f.settings.snapshot().off.catz,[0x7101]);f.api.dispose();
 });
 
 test('every tab lists its rules under their headings, off to begin with; a ticked rule is applied at once and the game reads it; with every rule off the record keeps none',async()=>{
@@ -224,7 +229,7 @@ test('Mixed looks is one setting on all four tabs, in one write; it is greyed wi
  for(const name of ['catzBunnyzMateScene','catzBunnyzLitter']){f.flip(f.rule('bunnyz',name),true);await settle();}
  assert.deepEqual(looks(),Array(4).fill([true,false]));assert.equal(nativeAffinityRules(f.settings.affinity()).pairs.has('mixedLooks'),true);
  // Opened again: the same, from the stored choice.
- f.button('Close').fire('click');await settle();await f.api.open('behavior');assert.deepEqual(looks(),Array(4).fill([true,false]));f.api.dispose();
+ f.overlay().fire('keydown',{key:'Escape'});await settle();await f.api.open('behavior');assert.deepEqual(looks(),Array(4).fill([true,false]));f.api.dispose();
 });
 
 test('a rule that needs another is greyed while that one is off and keeps its tick; ticking the other again brings it back',async()=>{
@@ -240,7 +245,7 @@ test('a rule that needs another is greyed while that one is off and keeps its ti
  // A change event forced on a greyed box changes nothing.
  const writes=f.applied.length;f.flip(f.rule('catz','femaleLitter'),false);await settle();assert.equal(f.applied.length,writes);assert.deepEqual(f.settings.affinity().catz,['femaleMateScene','femaleLitter']);
  // Opened again: the same, from the stored choice.
- f.button('Close').fire('click');await settle();await f.api.open('behavior');
+ f.overlay().fire('keydown',{key:'Escape'});await settle();await f.api.open('behavior');
  assert.deepEqual(state(['femaleCourtship','femaleMateScene','femaleLitter']),[[false,false],[true,true],[true,true]]);
  f.flip(f.rule('catz','femaleCourtship'),true);await settle();assert.deepEqual(greyed('catz'),[false,false]);
  assert.deepEqual([...nativeAffinityRules(f.settings.affinity()).kinds.catz],['femaleCourtship','femaleMateScene','femaleLitter'],'ticking it again brings them back');f.api.dispose();

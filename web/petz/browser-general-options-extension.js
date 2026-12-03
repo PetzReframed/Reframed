@@ -2,6 +2,7 @@
 // in the same client area. Every option applies as it is changed and the window has no OK button: the caption's X,
 // Escape and Enter keep the changes (this dialog gets X and Escape as IDOK, the dialog platform's closeCommand, and
 // Enter presses the hidden default OK), and the Cancel button puts back what the dialog opened with.
+import {BROWSER_GAME_SPEED_STEPS,browserGameSpeedLabel} from '../shared/browser-game-speed-slider.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {BROWSER_LOCALES,createBrowserI18n} from '../shared/browser-i18n.js';
 import {BROWSER_PET_AUTOSAVE_INTERVALS} from './browser-pet-autosave-settings.js';
@@ -188,7 +189,13 @@ export function browserGameplayWorldFlags(gameplay){
 }
 // Native and browser controls share dialog units. Hidden rows collapse before the
 // two columns are measured. The wallpaper preview keeps its native proportions.
-function generalOptionsPlan(policy,roomDownloads,roomSet){
+const speedKey='menu.options.general_options.game_speed',oldSpeedKey='menu.options.game_speed';
+const oldSpeedRows=new Map([[0,['pause',61300]],[1,['normal',61301]],[2,['2x',61302]],[3,['3x',61303]]]);
+function speedKeys(rate){
+ const old=oldSpeedRows.get(rate);
+ return old?[oldSpeedKey+'.'+old[0],'command.'+old[1]]:[];
+}
+function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
  const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
  const shown={fps:!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay:!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu:!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),
   feedback:!browserVoiceFeedbackHidden(policy),autosave:!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),interval:!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL),
@@ -197,6 +204,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet){
  for(const toggle of BROWSER_GAMEPLAY_TOGGLES)shown['gameplay.'+toggle.key]=!policy.hidden(toggle.control);
  const places=new Map(),put=(key,x,y,width,height)=>places.set(key,[x,y,width,height]),high=rows=>13*rows+13;
  shown.roomSet=roomSet==='classic'||roomSet==='restored';
+ shown.speed=Boolean(gameSpeed)&&!policy.hidden(speedKey)&&!policy.hidden(oldSpeedKey)&&BROWSER_GAME_SPEED_STEPS.some(rate=>!speedKeys(rate).some(policy.hidden));
  const column=(x,groups)=>{
   let y=4;
   for(const [key,keys] of groups){
@@ -207,7 +215,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet){
   }
   return y;
  };
- const gameplayRows=['roomSet',0x3fb,'tags',...BROWSER_GAMEPLAY_TOGGLES.map(toggle=>'gameplay.'+toggle.key)];
+ const gameplayRows=['roomSet','speed',0x3fb,'tags',...BROWSER_GAMEPLAY_TOGGLES.map(toggle=>'gameplay.'+toggle.key)];
  const left=column(4,[['gameplay',gameplayRows],['Supply Case',[0x404]],['Help',[0x3fd,'feedback']],['Startup',[0x3ff,0x400]],['Warnings and Confirmations',[0x473]]]);
  const right=column(182,[['display',['fps','overlay','gpu']],[0x527,[0x40b]],[0x528,[0x4f8,0x4f9,0x4fa,0x4fb]],['intro',['skipIntro']],['language',['locale']],['backups',['reminders','autosave','interval']]]);
  const [x,y]=places.get(0x473);put('Turn All Warnings && Confirmations On',x+32,y+3,122,11);
@@ -221,8 +229,8 @@ function generalOptionsPlan(policy,roomDownloads,roomSet){
  put(1,width-226,bottom,70,15);put(2,width-150,bottom,70,15);put(9,width-74,bottom,70,15);
  return{shown,places,width,height:bottom+23};
 }
-export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={}}={}){
- const plan=generalOptionsPlan(createUiAvailability(uiConfiguration),roomDownloads,uiConfiguration.roomSet);
+export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={},gameSpeed=false}={}){
+ const plan=generalOptionsPlan(createUiAvailability(uiConfiguration),roomDownloads,uiConfiguration.roomSet,gameSpeed);
  const hide=c=>({...c,style:(c.style&~0x10000000)>>>0}),move=(c,[x,y,width,height])=>({...c,x,y,width,height});
  return{...template,width:plan.width,height:plan.height,controls:template.controls.map(c=>{
   // No OK button: the options apply as they are changed. The control stays, hidden, for the IDOK that the caption's X,
@@ -233,12 +241,12 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   return at?move(c,at):c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,gameSpeed=null,frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   // The places come from the deployment's keys alone, as the native controls' do (generalOptionsPlan): a service not
   // given here leaves its place empty.
-  const {shown,places}=generalOptionsPlan(policy,roomDownloads,uiConfiguration.roomSet),rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
+  const {shown,places}=generalOptionsPlan(policy,roomDownloads,uiConfiguration.roomSet,gameSpeed),rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
   const roomSet=onOptionsRequest&&places.has('roomSet');
   const fps=frameRate&&shown.fps,overlay=rateOverlay&&shown.overlay,gpu=gpuDrawing&&shown.gpu,feedback=voiceFeedback&&shown.feedback;
   const autosave=petAutosave&&shown.autosave,autosaveInterval=petAutosave&&shown.interval;
@@ -246,7 +254,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
   const reminders=backupReminders&&shown.reminders,tags=nameTags&&shown.tags,intro=skipIntro&&shown.skipIntro;
   const roomBox=shown.roomBox,roomButton=shown.roomButton;
   const toggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
-  if(!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
+  if(!shown.speed&&!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -274,6 +282,27 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    select.value=uiConfiguration.roomSet;select.disabled=!policy.allowed('menu.options.general_options');
    select.title=i18n.t('general.gameplay.roomSet.help');row(select,label,'gameplay','roomSet').title=select.title;
    commitRoomSet=()=>{const value=select.value;if(!select.disabled&&value!==uiConfiguration.roomSet&&['classic','restored'].includes(value))onOptionsRequest({roomSet:value});};
+  }
+  let commitSpeed=null;
+  if(shown.speed){
+   const state=gameSpeed.state(),opening=state.paused?0:state.rate;
+   const allowed=rate=>speedKeys(rate).every(policy.allowed);
+   const stops=BROWSER_GAME_SPEED_STEPS.filter(rate=>rate===opening||allowed(rate));
+   const slider=doc.createElement('input'),title=i18n.t('menu.speed.title');
+   slider.type='range';
+   slider.setAttribute('min','0');slider.setAttribute('max',String((stops.length-1)/2));slider.setAttribute('step','0.5');
+   slider.setAttribute('aria-label',title);slider.style.width='42%';
+   slider.disabled=!policy.allowed(speedKey)||!policy.allowed(oldSpeedKey)||stops.length<=1;
+   slider.value=String(stops.indexOf(opening)/2);
+   const label=row(slider,title,'gameplay','speed'),value=doc.createElement('span');
+   label.appendChild(value);
+   let selected=opening;
+   const preview=()=>{
+    selected=stops[Math.round(Number(slider.value)*2)]??opening;
+    const text=browserGameSpeedLabel(selected,i18n.t);value.textContent=' '+text;slider.setAttribute('aria-valuetext',text);
+   };
+   preview();slider.addEventListener('input',preview);slider.addEventListener('change',preview);
+   commitSpeed=()=>{if(!slider.disabled&&selected!==opening&&allowed(selected))gameSpeed.choose(selected);};
   }
   if(tags)check(nameTags,BROWSER_NAME_TAGS_CONTROL,i18n.t('general.nameTags'),'gameplay','tags');
   for(const toggle of toggles){
@@ -362,7 +391,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    if(!name)return;const tell=()=>bar.setAttribute('aria-valuetext',name.textContent);tell();
    const Watch=doc.defaultView?.MutationObserver;if(typeof Watch==='function'){const watch=new Watch(tell);watch.observe(name,{childList:true,characterData:true,subtree:true});unsubscribers.push(()=>watch.disconnect());}
   };
-  node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error){for(const restore of snapshots)restore();}else{commitRoomPreference?.();commitRoomSet?.();}};
+  node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error){for(const restore of snapshots)restore();}else{commitRoomPreference?.();commitSpeed?.();commitRoomSet?.();}};
   return node;
  };
 }

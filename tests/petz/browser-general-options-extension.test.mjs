@@ -31,6 +31,35 @@ test('Gameplay stages the room set until the General Options window is accepted'
  node.finish(1,null,{commandId:1});node.finish(1,null,{commandId:1});
  assert.deepEqual(requests,[{roomSet:'classic'}]);
 });
+function speedDialog({rate=1,paused=false,uiConfiguration={},i18n}={}){
+ const chosen=[],gameSpeed={state:()=>({rate,paused}),choose:value=>chosen.push(value)};
+ const node=createBrowserGeneralOptionsExtension({gameSpeed,uiConfiguration,i18n})(doc);
+ return{node,slider:node&&find(node,'Game Speed'),chosen};
+}
+test('Gameplay speed previews each half step and applies it when the dialog closes',()=>{
+ for(const [speed,label] of [[0,'Pause'],[0.5,'0.5×'],[1,'1× (Normal)'],[1.5,'1.5×'],[2,'2×'],[2.5,'2.5×'],[3,'3×']]){
+  const {node,slider,chosen}=speedDialog();
+  assert.equal(slider.type,'range');assert.equal(slider.value,'1');
+  assert.deepEqual(['min','max','step'].map(key=>slider.getAttribute(key)),['0','3','0.5']);
+  slider.value=String(speed);slider.fire('input');assert.equal(slider.getAttribute('aria-valuetext'),label);
+  assert.deepEqual(chosen,[]);node.finish(0,null,{commandId:1});
+  assert.deepEqual(chosen,speed===1?[]:[speed]);
+ }
+ const paused=speedDialog({rate:2,paused:true});assert.equal(paused.slider.value,'0');
+ paused.slider.value='0.5';paused.slider.fire('change');paused.node.finish(0,null,{commandId:2});assert.deepEqual(paused.chosen,[]);
+ const translated=speedDialog({i18n:createBrowserI18n({messages:{'menu.speed.rateNormal':'Standard'}})});
+ assert.equal(translated.slider.getAttribute('aria-valuetext'),'Standard');
+});
+test('the speed slider keeps deployment restrictions on the control and individual choices',()=>{
+ for(const key of ['menu.options.game_speed','menu.options.general_options.game_speed']){
+  assert.equal(speedDialog({uiConfiguration:{hidden:[key]}}).node,null);
+  const {slider,node,chosen}=speedDialog({uiConfiguration:{disabled:[key]}});
+  assert.ok(slider.disabled);slider.value='3';slider.fire('change');node.finish(0,null,{commandId:1});assert.deepEqual(chosen,[]);
+ }
+ const {node,slider,chosen}=speedDialog({uiConfiguration:{hidden:['command.61300'],disabled:['menu.options.game_speed.2x']}});
+ assert.equal(slider.getAttribute('max'),'2');slider.value='1.5';slider.fire('input');
+ assert.equal(slider.getAttribute('aria-valuetext'),'2.5×');node.finish(0,null,{commandId:1});assert.deepEqual(chosen,[2.5]);
+});
 function roomDialog(uiConfiguration={}){
  const state={enabled:false,complete:false,downloading:false,loaded:12000,total:18000,background:'idle'},listeners=new Set(),writes=[];
  let attempts=0,done;

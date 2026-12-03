@@ -17,7 +17,7 @@ class BackYardButterflyObserver(unittest.TestCase):
  def test_fixed_budget_and_public_speed_contract(self):
   self.assertEqual(BUDGET,{'opportunities':24,'updates':60000,'wallSeconds':1200})
   source=(ROOT/'web/shared/browser-game-speed.js').read_text(encoding='utf-8')
-  self.assertIn("Object.freeze({id:61303,text:'3x',speed:3})",source)
+  self.assertIn('Object.freeze([0,0.5,1,1.5,2,2.5,3])',(ROOT/'web/shared/browser-game-speed-slider.js').read_text(encoding='utf-8'))
   self.assertIn('delay:ms=>ms/rate',source)
   self.assertIn('calendar clock (time, localtime, GetLocalTime, GetSystemTime) stays real',source)
 

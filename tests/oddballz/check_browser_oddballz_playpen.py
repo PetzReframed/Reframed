@@ -1304,8 +1304,6 @@ def phone_menu_geometry(page):
             reach = """(list, last) => {
             const bar = document.getElementById('oddballz-menubar').getBoundingClientRect();
             const button = list.querySelector(`[data-ui-command="${last}"]`);
-            // Brought into view by the dropdown's own scroll area. (The menu's end is not this row's place any more:
-            // the port's own Game Speed comes after the original's last row.)
             list.scrollTop = list.scrollHeight; button.scrollIntoView({block:'nearest'});
             const rect = button.getBoundingClientRect(), panel = list.getBoundingClientRect();
             return {open:list.isConnected, below:panel.top >= bar.bottom - 1, room:innerHeight - bar.bottom,
@@ -1317,13 +1315,18 @@ def phone_menu_geometry(page):
             state = menu.evaluate(reach, last)
             assert all(state[key] for key in ('open','below','inside','reachable')), (width,height,name,state)
             result[name] = state
-            if name == 'options':
-                # Game Speed, the shared bar's own submenu, ends the menu after it: its last row (3x, command 61608)
-                # is reachable too. Opened in place and not chosen: the speed stays as it is.
-                tap_control(menu.locator(':scope > [data-port-command="game-speed"]'))
-                speed = menu.evaluate(reach, 61608)
-                assert all(speed[key] for key in ('open','below','inside','reachable')), (width,height,'game speed',speed)
             close_menu()
+        tap_heading('options')
+        assert page.locator('#oddballz-menubar [data-port-command="game-speed"]').count() == 0
+        tap_control(menu_row(page, 111))
+        slider = page.locator('#odd-general-speed')
+        tap_control(slider)
+        slider.press('Home')
+        assert slider.get_attribute('aria-valuetext') == 'Pause'
+        slider.press('ArrowRight')
+        assert slider.get_attribute('aria-valuetext') == '0.5×'
+        tap_control(page.locator('#odd-general-cancel'))
+        assert page.evaluate("localStorage.getItem('oddballz.game-speed')") == 'timer'
         tap_heading('help')
         tap_control(menu_row(page, 108))
         # The Help lies under the menus and under a window opened after it: the page's order of its windows.

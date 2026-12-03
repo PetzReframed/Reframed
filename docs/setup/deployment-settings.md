@@ -1423,20 +1423,17 @@ hides and never shows one of them.
 | Options > Voice Commands Options... | `menu.options.voice_commands` | `command.61203` |
 | Options > Mods... (only with `PETZ_MODS_ENABLED=true`) | `menu.options.mods` | `command.61205` |
 | Options > General Options: Presentation FPS | `menu.options.frame_rate` | `command.61020`, `command.61040`, `command.61060` (20, 40, 60) |
-| Options > Game Speed | `menu.options.game_speed` | Container |
-| Options > Game Speed > Pause | `menu.options.game_speed.pause` | `command.61300` |
-| Options > Game Speed > Normal | `menu.options.game_speed.normal` | `command.61301` |
-| Options > Game Speed > 2x | `menu.options.game_speed.2x` | `command.61302` |
-| Options > Game Speed > 3x | `menu.options.game_speed.3x` | `command.61303` |
+| General Options > Gameplay > Game Speed | `menu.options.general_options.game_speed` | Legacy control key `menu.options.game_speed` |
+| Game Speed slider > Pause | `menu.options.game_speed.pause` | `command.61300` |
+| Game Speed slider > Normal | `menu.options.game_speed.normal` | `command.61301` |
+| Game Speed slider > 2x | `menu.options.game_speed.2x` | `command.61302` |
+| Game Speed slider > 3x | `menu.options.game_speed.3x` | `command.61303` |
 | Options > Online Options... | `menu.options.online_options` | `command.61210` |
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
 | Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
 
-For example `PETZ_UI_HIDDEN=menu.options.game_speed` removes the Game Speed
-menu, and `PETZ_UI_DISABLED=command.61303` keeps 3x visible but unavailable.
-Hiding the submenu leaves Debug Options' Pause and Resume as they are. Game
-Speed has no deployment default: every page load starts at Normal.
+For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
 Each Cheat Options action has its own key below `menu.options.cheat_options`:
 `unlock_toys`, `unlock_rooms`, `satisfy_needs`, `heal_pet`, `set_age`,

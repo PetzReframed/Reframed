@@ -18,8 +18,8 @@ import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_N
 // it and the facts of its row (native-behavior-options.js ABOUT), for a rule what it does, all in the player's words.
 // A line only this port has (a row whose port flag is set: the Affinity Goals goals and rules, the switches) has the
 // "(Reframed)" mark just before its "?" (classicReframedMark), which its box names as its description.
-// A change applies at once (behavior.apply, one write at a time). The window has no OK: Close, the caption's X and
-// Escape close it, and nothing is put back. The error line shows a write that failed until a later one succeeds.
+// A change applies at once (behavior.apply, one write at a time). Cancel restores the opening settings. The caption's X and
+// Escape keep changes. The error line shows a write that failed until a later one succeeds.
 // The window keeps one line on what unticking a goal does; the rest is in its Help page
 // (web/content/help/behavior-options.md), which the Help button opens.
 // behavior: {snapshot(), apply(value), flush(), control(key)}; a value is {off:{dogz:[ids],...}, switches:{name:
@@ -37,7 +37,7 @@ import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_N
 // which only the two lists stretch: the Affinity Goals list up to six lines, the Goals list whatever is left (and the
 // room a taller window adds, browser-window-resize.js). When the window is short of height (a phone, or a "?" box of
 // Extra Options opened), both lists give up height, down to four lines each, before the text
-// scrolls, and the Close and Help row then stays at the bottom. A list's "?" boxes are in the list, so they scroll with
+// scrolls, and the Cancel and Help row then stays at the bottom. A list's "?" boxes are in the list, so they scroll with
 // it. The heights count the window's own lines: 13 pixels in the classic window, 22 on a phone
 // (browser-mobile-layout.js), whose lines and rows are taller; a browser without the line unit keeps the pixel heights.
 const WINDOW_HEIGHT=690,LIST_LEAST=76,AFFINITY_MOST=118;
@@ -45,8 +45,8 @@ const inLines=(style,property,pixels)=>{style[property]=pixels+'px';style[proper
 // The switches: [name, its deployment key, its label, the tab whose Goals list has it (null: Extra Options), whether
 // only the port has it]. Every switch is the port's own.
 const SWITCHES=Object.freeze([['catsEatMice',BROWSER_CATS_EAT_MICE_CONTROL,'general.catsEatMice','catz',true],['neglectPutAway',BROWSER_NEGLECT_PUT_AWAY_CONTROL,'general.neglectPutAway',null,true],['neglectOffline',BROWSER_NEGLECT_OFFLINE_CONTROL,'general.neglectOffline',null,true],['growWhileAway',BROWSER_GROW_WHILE_AWAY_CONTROL,'general.growWhileAway',null,true]].map(Object.freeze));
-export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n}){
- const {t}=i18n;let initial=null;
+export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,close}){
+ const {t}=i18n;let initial=null,edited=false,cancel=false;
  const goals={},switches={},locked=new Set();
  // Affinity Goals: friends[species] {id, box}, the tab's goal; rules name -> [{species, rule, box}], one entry a tab.
  const friends={},rules=new Map();
@@ -57,7 +57,7 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n})
  const ticked=other=>other!==undefined&&other.box.checked&&needed(other);
  const needed=entry=>{const needs=entry.rule.needs;return needs===null||(Array.isArray(needs)?needs.some(name=>ticked(rules.get(name)?.[0])):ticked(entryOf(entry.species,needs)));}; //a list: any one, on its own tabs
  const sync=box=>{const name=box.dataset?.behaviorAffinityRule;if(!name)return;const entries=rules.get(name);if(entries[0].rule.kinds)for(const entry of entries)entry.box.checked=box.checked;for(const list of rules.values())for(const entry of list)if(entry.rule.needs)entry.box.disabled=!needed(entry);};
- const changed=box=>{if(!isActive()||box.disabled||p.closing||!initial)return;sync(box);void behavior.apply(values()).then(()=>{if(isActive())p.error.textContent='';},error=>{if(isActive())p.error.textContent=String(error.message??error);});};
+ const changed=box=>{if(!isActive()||box.disabled||p.closing||!initial)return;edited=true;sync(box);void behavior.apply(values()).then(()=>{if(isActive())p.error.textContent='';},error=>{if(isActive())p.error.textContent=String(error.message??error);});};
  // Enable all / Disable all: the goal boxes of one tab, sent as one change: that tab's unlocked goals. They touch no
  // switch, another tab, Affinity Goals or Extra Options, and their description (the title, which assistive technology
  // reads) says so. targets(): the boxes.
@@ -171,11 +171,15 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n})
  const enable=on=>{for(const boxes of Object.values(goals))for(const box of boxes.values())box.disabled=!on||locked.has(box);for(const [box,allowed] of rows)box.disabled=!on||!allowed;for(const b of bulk)b.disabled=!on;
   for(const {box} of Object.values(friends))box.disabled=!on;for(const list of rules.values())for(const entry of list)entry.box.disabled=!on||!needed(entry);};
  select(NATIVE_BEHAVIOR_SPECIES[0]);column();
- // Closing (Close, X, Escape, another window opened) waits for the writes under way with the boxes disabled, so the
- // last change is kept when the window is gone; it never fails and puts nothing back.
- p.beforeClose=()=>{enable(false);return behavior.flush();};
+ // The same queue carries previews and the rollback, including changes still crossing the worker boundary.
+ p.dismiss=()=>{if(!isActive()||p.closing)return;cancel=true;return close();};
+ p.beforeClose=()=>{
+  enable(false);p.dialog.setAttribute('aria-busy','true');
+  return cancel&&edited?behavior.apply(initial):behavior.flush();
+ };
+ p.closeFailed=()=>{cancel=false;enable(initial!==null);p.dialog.setAttribute('aria-busy','false');};
  try{const value=await behavior.snapshot();if(!isActive())return;
-  // The Close and Help row (browser-options-panels.js footer, there once the window is made) keeps its height, 11
+  // The Cancel and Help row (browser-options-panels.js footer, there once the window is made) keeps its height, 11
   // pixels below Extra Options as before, and stays at the window's bottom while its text scrolls, as the phone layout
   // keeps it (browser-mobile-layout.js); that changes nothing while the text fits.
   const bottom=[...p.body.children].find(e=>e.dataset?.windowFooter==='true');if(bottom)Object.assign(bottom.style,{flex:'none',marginTop:'3px',position:'sticky',bottom:'-10px',background:'#d4d0c8',zIndex:'1'});

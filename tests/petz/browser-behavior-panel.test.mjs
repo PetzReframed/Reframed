@@ -1,7 +1,7 @@
 // Options > Behavior Options (port addition): the window. Four tabs with the tab row Cheat Options has, one list
 // of Goals a tab, locked goals ticked and greyed, the switches that were General Options' (Cats hunt and eat mice in the
 // Catz list, Extra Options below the tabs), the "(Reframed)" mark of the port's own lines, a change applied at once, no
-// OK, Close, X and Escape only closing, and the "?" of every line.
+// OK, Cancel restoring changes, X and Escape keeping them, and the "?" of every line.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -79,7 +79,7 @@ test('each list goes on, under a heading of their own, with the goals of toys an
  // Cleared like any goal: applied at once, kept when the window closes, and each tab its own.
  f.flip(f.goal('catz',20114),false);f.flip(f.goal('dogz',20069),false);f.flip(f.goal('bunnyz',20047),false);await settle();
  assert.deepEqual(f.settings.snapshot().off,{dogz:[20069],catz:[20114],pigz:[],bunnyz:[20047]});assert.deepEqual([...nativeBehaviorVeto(f.settings.snapshot().off).dogz],[20069]);
- f.button('Close').fire('click');await settle();await f.api.open('behavior');
+ f.overlay().fire('keydown',{key:'Escape'});await settle();await f.api.open('behavior');
  assert.deepEqual([f.goal('catz',20114).checked,f.goal('dogz',20069).checked,f.goal('bunnyz',20047).checked,f.goal('dogz',20114).checked,f.goal('catz',20069).checked],[false,false,false,true,true]);f.api.dispose();
 });
 test('locked goals are ticked, greyed, one line each with the reason in their "?", and cannot be unticked',async()=>{
@@ -96,38 +96,57 @@ test('locked goals are ticked, greyed, one line each with the reason in their "?
  const idle=f.goal('catz',20045);idle.checked=false;idle.fire('change');await settle();assert.deepEqual(f.applied,[]);assert.deepEqual(f.settings.snapshot().off.catz,[]);
  f.api.dispose();
 });
-test('a cleared box applies at once and is the game\'s veto; Close keeps it and the window opens with it again',async()=>{
+test('a cleared box applies at once and is the game\'s veto; Escape keeps it and the window opens with it again',async()=>{
  const f=fixture();await f.api.open('behavior');
  f.flip(f.goal('catz',20015),false);await settle();
  assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[20015],pigz:[],bunnyz:[]},'while the window is open');assert.deepEqual([...nativeBehaviorVeto(f.settings.snapshot().off).catz],[20015]);
  assert.equal(f.goal('dogz',20015).checked,true,'the same goal on another tab is its own box');
- f.flip(f.goal('pigz',20110),false);await settle();f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);
+ f.flip(f.goal('pigz',20110),false);await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);
  assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[20015],pigz:[20110],bunnyz:[]});
  await f.api.open('behavior');assert.equal(f.goal('catz',20015).checked,false);assert.equal(f.goal('pigz',20110).checked,false);assert.equal(f.goal('catz',20081).checked,true);
  f.flip(f.goal('catz',20015),true);await settle();assert.deepEqual(f.settings.snapshot().off.catz,[],'ticked again: on again at once');f.api.dispose();
 });
-test('the window has no OK and nothing puts back: Close, the caption X, Escape and another window opened over it keep every change',async()=>{
+test('Cancel restores opening settings while the caption X, Escape and another window keep edits',async()=>{
  const f=fixture();f.settings.apply({off:{dogz:[20081]}});f.services.neglectOffline.set(true);
- await f.api.open('behavior');assert.deepEqual([f.button('OK'),f.button('Cancel'),f.button('Close')?.className],[undefined,undefined,'nd-push']);
+ await f.api.open('behavior');assert.deepEqual([f.button('OK'),f.button('Close'),f.button('Cancel')?.className],[undefined,undefined,'nd-push']);
  f.flip(f.goal('dogz',20081),true);f.flip(f.goal('dogz',20015),false);f.flip(f.switchBox('neglectOffline'),false);f.flip(f.switchBox('catsEatMice'),true);await settle();
  assert.deepEqual(f.settings.snapshot().off.dogz,[20015]);assert.equal(f.services.neglectOffline.enabled,false);assert.equal(f.services.catsEatMice.enabled,true);
- const writes=f.applied.length;f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(f.applied.length,writes,'Close writes nothing');
- assert.deepEqual(f.settings.snapshot().off,{dogz:[20015],catz:[],pigz:[],bunnyz:[]});assert.equal(f.services.neglectOffline.enabled,false);assert.equal(f.services.catsEatMice.enabled,true);
+ f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:[],pigz:[],bunnyz:[]});assert.equal(f.services.neglectOffline.enabled,true);assert.equal(f.services.catsEatMice.enabled,false);
  await f.api.open('behavior');f.flip(f.goal('bunnyz',20013),false);await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off.bunnyz,[20013],'Escape keeps');
  await f.api.open('behavior');f.flip(f.goal('bunnyz',20098),false);f.flip(f.switchBox('growWhileAway'),true);await settle();f.every().find(e=>e.className==='nd-close').fire('click');await settle();assert.equal(f.overlay(),undefined);
  assert.deepEqual(f.settings.snapshot().off.bunnyz,[20013,20098],'the caption X keeps');assert.equal(f.services.growWhileAway.enabled,true);
- await f.api.open('behavior');f.flip(f.goal('dogz',20081),false);await f.api.open('behavior');assert.deepEqual(f.settings.snapshot().off.dogz,[20015,20081],'another window opened over it keeps too');assert.equal(f.goal('dogz',20081).checked,false);f.api.dispose();
+ await f.api.open('behavior');f.flip(f.goal('dogz',20015),false);await f.api.open('behavior');assert.deepEqual(f.settings.snapshot().off.dogz,[20015,20081],'another window opened over it keeps too');assert.equal(f.goal('dogz',20081).checked,false);f.api.dispose();
 });
 // A goal list ticked and unticked quickly, through the worker: one write at a time, and the game ends in the last state.
-test('quick changes while a write is under way end in the last state, with one write more; Close waits for them',async()=>{
+test('quick changes while a write is under way end in the last state, with one write more; Escape waits for them',async()=>{
  const f=fixture(),apply=f.behavior.apply,pending=[];f.behavior.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
  await f.api.open('behavior');const chase=f.goal('catz',20015),inside=name=>{const out=[];const visit=n=>{for(const c of n.children){out.push(c);visit(c);}};visit(f.panel('catz'));return out.find(e=>e.tag==='button'&&e.textContent===name);};
  f.flip(chase,false);await settle();assert.equal(pending.length,1);
  for(let i=0;i<5;i++){inside('Disable all').fire('click');inside('Enable all').fire('click');f.flip(chase,i%2===0);}
  await settle();assert.equal(pending.length,1,'the later changes wait');pending.shift()();await settle();assert.equal(pending.length,1,'then one write');
- f.button('Close').fire('click');await settle();assert.ok(f.overlay(),'Close waits for the write under way');assert.equal(chase.disabled,true);
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.ok(f.overlay(),'Escape waits for the write under way');assert.equal(chase.disabled,true);
  pending.shift()();await settle();assert.equal(f.overlay(),undefined);assert.equal(pending.length,0,'nothing is put back');
  assert.deepEqual(f.settings.snapshot().off.catz,[],'the last state: everything enabled, Chase Sprite ticked');assert.equal(f.applied.length,2);f.api.dispose();
+});
+test('Cancel queues the opening settings behind an in-flight preview and allows retry if restoring fails',async()=>{
+ const f=fixture(),apply=f.behavior.apply,pending=[];
+ f.behavior.apply=value=>new Promise((resolve,reject)=>pending.push({save:()=>resolve(apply(value)),reject}));
+ await f.api.open('behavior');
+ const box=f.goal('catz',20015);
+ f.flip(box,false);await settle();
+ f.flip(f.switchBox('growWhileAway'),true);
+ f.button('Cancel').fire('click');await settle();
+ assert.equal(pending.length,1);assert.equal(box.disabled,true);
+ assert.equal(f.dialog().getAttribute('aria-busy'),'true');
+ pending.shift().save();await settle();
+ assert.deepEqual(f.settings.snapshot().off.catz,[20015]);
+ pending.shift().reject(Error('Write failed'));await settle();
+ assert.equal(f.every().find(e=>e.getAttribute('role')==='alert').textContent,'Write failed');
+ assert.equal(box.disabled,false);assert.equal(f.dialog().getAttribute('aria-busy'),'false');
+ f.button('Cancel').fire('click');await settle();pending.shift().save();await settle();
+ assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off.catz,[]);
+ assert.equal(f.services.growWhileAway.enabled,false);f.api.dispose();
 });
 // Enable all and Disable all, for the tab they are on.
 test('Enable all and Disable all are on every tab; Disable all unticks that tab\'s unlocked goals in one change and leaves locked rows, other tabs and Reframed alone; Enable all restores; closing keeps',async()=>{
@@ -156,8 +175,8 @@ test('Enable all and Disable all are on every tab; Disable all unticks that tab\
  // Enable all on a tab with a cleared goal ticks it; the other tabs stay.
  inside('pigz','Disable all').fire('click');inside('dogz','Enable all').fire('click');await settle();
  assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[]});assert.equal(clearable('pigz').length,79);
- // Close, X and Escape keep: nothing is put back.
- f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[]});assert.equal(f.services.neglectOffline.enabled,true);
+ // X and Escape keep: nothing is put back.
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[]});assert.equal(f.services.neglectOffline.enabled,true);
  await f.api.open('behavior');inside('bunnyz','Disable all').fire('click');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off.bunnyz,clearable('bunnyz'));
  await f.api.open('behavior');assert.ok(boxes('bunnyz').every(([goal,box])=>box.checked===goal.locked));inside('bunnyz','Enable all').fire('click');await settle();f.every().find(e=>e.className==='nd-close').fire('click');await settle();assert.deepEqual(f.settings.snapshot().off.bunnyz,[]);
  // Before the choices have arrived the buttons do nothing.
@@ -193,8 +212,8 @@ test('Cats hunt and eat mice is a line of the Catz Goals list, in alphabetical o
  before=f.applied.length;press(goalsBox('catz'),'Enable all');await settle();assert.equal(f.applied.length,before+1);assert.deepEqual(f.settings.snapshot().off.catz,[]);assert.equal(f.services.catsEatMice.enabled,true);
  f.flip(cats,false);await settle();press(goalsBox('catz'),'Enable all');await settle();assert.equal(f.services.catsEatMice.enabled,false,'Enable all does not tick it');assert.equal(cats.checked,false);
  assert.deepEqual([f.services.neglectPutAway.enabled,f.services.neglectOffline.enabled,f.services.growWhileAway.enabled],[true,false,false],'Extra Options is not touched');
- // Close keeps the switch, as X and Escape do, and the window opens with it again.
- f.flip(cats,true);press(goalsBox('catz'),'Disable all');await settle();f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);
+ // Escape keeps the switch, and the window opens with it again.
+ f.flip(cats,true);press(goalsBox('catz'),'Disable all');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);
  assert.equal(f.services.catsEatMice.enabled,true);assert.equal(f.settings.snapshot().off.catz.length,75);assert.equal(f.services.neglectPutAway.enabled,true);
  await f.api.open('behavior');assert.equal(f.switchBox('catsEatMice').checked,true);f.flip(f.switchBox('catsEatMice'),false);await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.services.catsEatMice.enabled,false,'Escape keeps');f.api.dispose();
  // A deployment that disables the switch: the line is greyed and the pair still leaves it. One that hides it: no line.
@@ -231,7 +250,7 @@ test('Reframed: Cats hunt and eat mice in the Catz list, the three rules for eve
  assert.equal(f.switchBox('catsEatMice').parentElement.parentElement,f.every().find(e=>e.dataset.behaviorList==='catz'));
  assert.deepEqual(labels(all),[['neglectPutAway','Prevent neglect while put away'],['neglectOffline','Prevent neglect while game is closed'],['growWhileAway','Petz grow up while game is closed']]);
  // Below the tabs: not inside a tab's panel, after the last one and before the buttons.
- const body=all.parentElement.parentElement;assert.ok(NATIVE_BEHAVIOR_SPECIES.every(key=>f.panel(key).parentElement===body));assert.ok(body.children.indexOf(all.parentElement)>body.children.indexOf(f.panel('bunnyz')));assert.ok(body.children.indexOf(all.parentElement)<body.children.indexOf(f.button('Close').parentElement));
+ const body=all.parentElement.parentElement;assert.ok(NATIVE_BEHAVIOR_SPECIES.every(key=>f.panel(key).parentElement===body));assert.ok(body.children.indexOf(all.parentElement)>body.children.indexOf(f.panel('bunnyz')));assert.ok(body.children.indexOf(all.parentElement)<body.children.indexOf(f.button('Cancel').parentElement));
  assert.ok(f.every().filter(e=>e.dataset.behaviorSwitch).every(box=>box.checked===false&&box.disabled===false),'off by default');
  for(const name of ['catsEatMice','neglectPutAway','neglectOffline','growWhileAway']){f.flip(f.switchBox(name),true);await settle();assert.equal(f.services[name].enabled,true,name);}
  assert.equal(f.values.get(BROWSER_CATS_EAT_MICE_KEY),'true','the stored key is the one it always had');
@@ -245,18 +264,18 @@ test('a deployment hides or disables each moved switch by its key; a hidden one 
  assert.deepEqual(hidden.every().filter(e=>e.dataset.behaviorReframed).map(g=>g.dataset.behaviorReframed),['all'],'Extra Options only');assert.equal(hidden.every().some(e=>e.dataset.reframed==='true'&&e.parentElement?.children[0]?.dataset?.behaviorSwitch==='catsEatMice'),false,'and no mark left for the hidden line');hidden.api.dispose();
  const none=fixture({uiConfiguration:{hidden:[BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL]}});none.services.catsEatMice.set(true);await none.api.open('behavior');
  assert.equal(none.every().filter(e=>e.dataset.behaviorReframed).length,0);assert.equal(none.every().filter(e=>e.tag==='fieldset').length,4,'the four Goals boxes only');
- // A hidden switch keeps its value through a change and Close.
- none.flip(none.goal('catz',20015),false);await settle();assert.equal(none.services.catsEatMice.enabled,true);none.button('Close').fire('click');await settle();assert.equal(none.services.catsEatMice.enabled,true);assert.deepEqual(none.settings.snapshot().off.catz,[20015]);none.api.dispose();
+ // A hidden switch keeps its value through a change and Escape.
+ none.flip(none.goal('catz',20015),false);await settle();assert.equal(none.services.catsEatMice.enabled,true);none.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(none.services.catsEatMice.enabled,true);assert.deepEqual(none.settings.snapshot().off.catz,[20015]);none.api.dispose();
  const disabled=fixture({uiConfiguration:{disabled:[BROWSER_GROW_WHILE_AWAY_CONTROL]}});await disabled.api.open('behavior');
  const grow=disabled.switchBox('growWhileAway');assert.equal(grow.disabled,true);grow.checked=true;grow.fire('change');await settle();assert.equal(disabled.services.growWhileAway.enabled,false);assert.equal(disabled.switchBox('neglectPutAway').disabled,false);disabled.api.dispose();
  // A game started without a switch has no row for it.
  const without=fixture({without:['catsEatMice','growWhileAway']});await without.api.open('behavior');assert.equal(without.switchBox('catsEatMice'),undefined);assert.equal(without.switchBox('growWhileAway'),undefined);assert.ok(without.switchBox('neglectOffline'));without.api.dispose();
 });
-test('a failed read leaves every box disabled, shows the reason, and Close still closes',async()=>{
+test('a failed read leaves every box disabled, shows the reason, and Cancel still closes',async()=>{
  const g=dom(),failing=createBrowserOptionsPanels({container:g.container,behavior:{snapshot:async()=>{throw Error('read unavailable');},apply:async()=>{},control:()=>({hidden:false,allowed:true})},onError:()=>{}});
  await failing.open('behavior');const every=[];const visit=n=>{for(const c of n.children){every.push(c);visit(c);}};visit(g.container);
  assert.ok(every.filter(e=>e.tag==='input').every(box=>box.disabled===true));assert.ok(every.some(e=>e.getAttribute('role')==='alert'&&/read unavailable/.test(e.textContent)));
- every.find(e=>e.tag==='button'&&e.textContent==='Close').fire('click');await settle();assert.equal(g.container.children.some(e=>e.dataset.browserOptions),false);
+ every.find(e=>e.tag==='button'&&e.textContent==='Cancel').fire('click');await settle();assert.equal(g.container.children.some(e=>e.dataset.browserOptions),false);
 });
 test('Reset Game removes the stored choice and Back Up carries it, like the other petz-port settings',async()=>{
  const {resetBrowserGame}=await import('../../web/petz/browser-game-reset.js'),{browserSettingsBackupKey}=await import('../../web/petz/browser-player-backup.js'),{BROWSER_BEHAVIOR_OPTIONS_KEY}=await import('../../web/petz/browser-behavior-options.js');
@@ -277,14 +296,14 @@ test('the window is wired: menu row 61207 with the options rows, the page panel,
  const messages=JSON.parse(source('content/ui-en.json'));assert.equal(messages['menu.options.behavior'],'Behavior Options...');assert.equal(messages['behavior.title'],'Behavior Options');assert.match(messages['behavior.note'],/no longer starts it by itself/);
 });
 
-test('Behavior Options keeps one line, and its Help button, after Close on its row, opens the window\'s Help page',async()=>{
+test('Behavior Options keeps one line, and its Help button, after Cancel on its row, opens the window\'s Help page',async()=>{
  const asked=[],f=fixture({help:(page,dialog)=>asked.push([page,dialog])});await f.api.open('behavior');
  const texts=f.every().map(e=>e.textContent);
  assert.ok(texts.includes('Untick a goal and that kind of pet no longer starts it by itself.'));
  // The rest of the explanation is in the window's Help page (web/content/help/behavior-options.md).
  for(const moved of ['A goal is something','The game starts these when'])assert.ok(!texts.some(text=>text.startsWith(moved)),moved);
- // Help joins the row Close already has, with its size: no row of its own.
- const row=f.button('Help').parentElement;assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Close','23px','75px'],['Help','23px','75px']]);
+ // Help joins the row Cancel already has, with its size: no row of its own.
+ const row=f.button('Help').parentElement;assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Cancel','23px','75px'],['Help','23px','75px']]);
  f.button('Help').fire('click');assert.deepEqual(asked,[['behavior-options',f.dialog()]]);assert.ok(f.overlay(),'Help leaves the window open');f.api.dispose();
 });
 
