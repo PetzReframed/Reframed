@@ -109,7 +109,7 @@ class WindowsDesktopInstallerTests(TestCase):
                             (installed / f'{game}-reframed.exe').write_bytes(b'game')
                             (installed / 'uninstall.exe').write_bytes(b'uninstaller')
                             if game == 'petz':
-                                (installed / 'Petz 5 Reframed.scr').write_bytes(b'game')
+                                (installed / 'Petz Reframed.scr').write_bytes(b'game')
                         elif '--smoke-test' in args:
                             self.assertEqual(command.name, f'{game}-reframed.exe')
                         elif isinstance(args[0], Path) and args[0].name in ('check_windows_overlay.py', 'check_windows_saver_activation.py'):
@@ -122,7 +122,7 @@ class WindowsDesktopInstallerTests(TestCase):
                             if failure != 'executable':
                                 (installed / f'{game}-reframed.exe').unlink()
                             if game == 'petz' and failure != 'screen saver':
-                                (installed / 'Petz 5 Reframed.scr').unlink()
+                                (installed / 'Petz Reframed.scr').unlink()
                             app_data = local / f'org.reframed.{game}'
                             resource = Path('resources') / game / (
                                 'Adopted Petz/retention.pet' if game == 'petz' else 'Eggz/retention.egg'

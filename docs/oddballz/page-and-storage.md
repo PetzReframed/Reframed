@@ -88,8 +88,8 @@ belong to the Petz runtime and its stores and stayed in `web/petz/`. The crash r
 both games' ([Reports and Online Options](#reports-and-online-options)). Oddballz's sound
 output asks again at the next press if the start press was refused.
 
-**The menu bar** (the same top menu as Petz 5 Reframed). The page's menu bar is
-Petz 5 Reframed's own, not a likeness of it: `bindOddballzMenubar` in `web/oddballz/app.js` hands
+**The menu bar** (the same top menu as Petz Reframed). The page's menu bar is
+Petz Reframed's own, not a likeness of it: `bindOddballzMenubar` in `web/oddballz/app.js` hands
 `createBrowserApplicationMenuPlatform().attachMenu(..., {main: true})` of
 `web/shared/browser-application-menu-platform.js` a menu resource, as that game's main window does, and that code
 makes the grey 22-pixel bar, the headings File, Options, Web and Help, the drop-down menus, their dismissal (a press
@@ -188,7 +188,7 @@ What that silences. With every egg in the crate the original lets the eggs call 
 
 Sound Options' X and Escape keep what was changed (it has no Close button); only Cancel puts it back ([Leaving an options panel](../interface/README.md)). A change writes only the level that was moved (or Mute), and Cancel puts back only what was changed in Sound Options: a Music volume set in the Pop Box panel meanwhile is kept unless Sound Options changed it too (see Sound Options in [Interface](../interface/README.md)). The egg box is output only (`createOddballzPlaypenWaveOutput` in `shelf-sound.js`, option `eggVoices`; the choice is `createOddballzNoCreatureMute` in `app.js`). The mixer already connects each sample to the gain of its kind; an Oddball sample that starts while the creature is in its egg is connected to one more gain in front of that kind's, which is 0 while the box is ticked and 1 otherwise, so the box works at once on a voice already sounding from the tray, and a voice that started before a hatch does not come back in the middle. No other sample ever passes that gain. The single Wave slot, the fallback of a machine without mixing, has no gains of its own: there the output is told the kind of the file the program read into the slot (`resourcePlatform`), and an Oddball sound that would start in the egg while the box is ticked is not sounded; the slot falls silent, as it does when any new sound takes it, and the program gets the same answer. The game starts, queues and stops every sound as it does without the box, nothing of the game reads it, and the random stream does not move. The panel takes the box through `checks`, a list of a game's own check boxes (`{labelKey, enabled(), set(value)}`) that the shared Sound panel puts after the background mute: set at once, put back by Cancel, kept by the X and Escape, as the background mute is. Petz 5 passes none. `web/shared/browser-sound-output.js` is unchanged.
 
-**General Options without empty boxes.** The dressing (`withoutEmptyGroups` in `web/oddballz/classic-dialogs.js`) leaves out every group box whose controls were all left out, in any dialog: in 613 that is Camera Options (104, after Auto Save Photos) and Sound Effects (102, after Play Sound Effects). What stands below such a group in its columns moves up into its place. System Options (103) is left out as well, since its own box, Display Logo in Fullscreen Mode, is not shown (below). The port's three groups, Name Tags, Backups and Display, stand under the template's last control in the port's template (`oddballzGeneralOptionsTemplate`), so they move up into the room those three leave, under the tips' group: Name Tags at 91, Backups at 121, Display at 151 ([General Options](#general-options)). The dialog becomes lower by what its lowest shown control came up. In 613 that is the Display group (OK is not shown), which ends 16 units below Cancel, so the window is 184 units high, with the template's margin under that group kept. The transcribed templates are unchanged. A group whose rows are only hidden by the page (a Starter without Grubz, say) keeps its box: the rows are still the dialog's controls. No other dressed dialog had such a leftover: Photo (614) and Select Tunes (10065) have no group box, and Toy Options' groups (606) hide with their wrappers.
+**General Options without empty boxes.** The dressing (`withoutEmptyGroups` in `web/oddballz/classic-dialogs.js`) leaves out every group box whose controls were all left out, in any dialog: in 613 that is Camera Options (104, after Auto Save Photos) and Sound Effects (102, after Play Sound Effects). What stands below such a group in its columns moves up into its place. System Options (103) is left out as well, since its own box, Display Logo in Fullscreen Mode, is not shown (below). The port's four groups, Name Tags, Backups, Display and Game Speed, stand under the template's last control in the port's template (`oddballzGeneralOptionsTemplate`), so they move up into the room those three leave, under the tips' group: Name Tags at 91, Backups at 121, Display at 151 and Game Speed at 181 ([General Options](#general-options)). The dialog becomes lower by what its lowest shown control came up. In 613 that is the Game Speed group, so the window is 214 units high, with the template's margin under that group kept. The transcribed templates are unchanged. A group whose rows are only hidden by the page (a Starter without Grubz, say) keeps its box: the rows are still the dialog's controls. No other dressed dialog had such a leftover: Photo (614) and Select Tunes (10065) have no group box, and Toy Options' groups (606) hide with their wrappers.
 
 **The Shelf's Fullscreen button works.** The Shelf's third button (`Shlf_Button2A`, four arrows pointing outwards; Popup Help calls it Fullscreen, and Playpen while in that mode: strings 9403 and 9404) is the original's switch between the playpen window and Fullscreen mode. What the original does, read from `ODDBALLZ.WAD` (not observed on a running Windows):
 
@@ -357,7 +357,7 @@ unchanged, so each control does and saves what it did.
 
 | Dialog | Original resource | How it is laid out |
 | --- | --- | --- |
-| General Options | program 613 | from the template, with the port's Name Tags, Backups and Display groups; the page's check box rows, the Playpen Background picker in its frames. No OK: every option applies as it is changed ([General Options](#general-options)). Play Sound Effects, Auto Save Photos and Display Logo in Fullscreen Mode are not shown, and their emptied group boxes (Sound Effects, Camera Options, System Options) are left out (every photo is kept; the page's full screen has no logo mode) |
+| General Options | program 613 | from the template, with the port's Name Tags, Backups, Display and Game Speed groups; the page's check box rows, the Playpen Background picker in its frames. No OK: every option applies as it is changed ([General Options](#general-options)). Play Sound Effects, Auto Save Photos and Display Logo in Fullscreen Mode are not shown, and their emptied group boxes (Sound Effects, Camera Options, System Options) are left out (every photo is kept; the page's full screen has no logo mode) |
 | Toy Options (modeless) | program 606 | from the template; number fields are the Edits, range inputs the ScrollBars, selects the ComboBoxes |
 | Info (Get Oddballz Info) | program 602 | from the template; picture frame 10000, description frame 10012 with its bar 10013 (the page's scrolling text: a pane, which takes the added height with the notes), notes Edit 10019 |
 | About Oddballz | program 611 | from the template; the credits are ListBox 10023 |
@@ -383,7 +383,7 @@ export the other seven.
 
 **Plans.** A plan (`ODDBALLZ_DIALOG_PLANS`) names the page element of each template control. Differences from the
 templates, all deliberate: 613's "Display Logo in Fullscreen Mode" and its System Options group are not shown (the
-page's full screen is the same playpen, with no logo mode), nor is its OK, and the port's three groups are added
+page's full screen is the same playpen, with no logo mode), nor is its OK, and the port's four groups are added
 ([General Options](#general-options)); 602's description uses the frame and the
 scroll bar beside it as one scrolling text; status lines the port added (loading, saving, failure) have places in free
 areas of 602, 611, 616 and the startup window; the texts of labels remain the page's translated strings.
@@ -420,6 +420,7 @@ its profile row).
 - **The Playpen Background slider** shows a background in the playpen as soon as its picture has loaded and saves row
   `toy/46` (`background-options.js`). Opening the window only shows the current one; a picture still loading when the
   window closes is not shown.
+- **Game Speed** pauses play or adjusts the time between updates from half speed to triple speed. [Game Speed](playpen-and-creature-drawing.md#game-speed)
 - **Draw name tags on Oddballz**, **Backup reminders** and **Show FPS / TPS overlay**, the port's three options on or
   off, are boxes of this window, each in a group of its own with the words of Petz 5's General Options groups for
   them, **Name Tags**, **Backups** and **Display** (`general.nameTags.title`, `general.backups.title`,
@@ -452,7 +453,7 @@ a browser, the name tags and backup reminders boxes through this window and its 
 
 ### Help
 
-Help... (command 108) opens Petz 5 Reframed's Help viewer, the one both games share
+Help... (command 108) opens Petz Reframed's Help viewer, the one both games share
 ([Help...](../petz/interface/help-and-profile.md#help)), on Oddballz's own original help. `web/oddballz/help.js` gives
 the viewer Oddballz's part (`ODDBALLZ_HELP`: the help file `oddzhelp.hlp`, the strings `oddballz.help.*`, a white title
 band) and asks it what the original program asks WinHelp. It replaced the page's own reader (a list of topics and an
@@ -544,7 +545,7 @@ The template is page 2001 changed as Petz 5 changes its dialog 2006 (`oddballzWe
 out (the changelog box has their place), Exit (10021) reads Play and is the default button, Help (10) is hidden and
 its place and size are the port's buttons', How to Order (2005) is kept hidden because the row's spacing is measured
 from it, and the window is centred in the browser window. Its heading is "Welcome to Oddballz Reframed"
-(`oddballz.welcome.title`): the original caption with the project's name, as Petz 5's page names Petz 5 Reframed; the
+(`oddballz.welcome.title`): the original caption with the project's name, as Petz 5's page names Petz Reframed; the
 template keeps the original caption. Differences from Petz 5's page, each for a reason:
 
 - **The picture** is the game's icon (the start button's picture), 96 by 96 pixels at the top, centred. Petz 5 shows
@@ -1124,7 +1125,7 @@ countdown stamp, which is this browser's own).
 | Master, Oddballz, Toys and effects, Music volume; Mute | Options → Sound Options; the Pop Box panel's volume bar (Music) | preference `sound-output` | at each change (Cancel writes the opening values back) | `createBrowserSoundOutput`, when the sound output is made |
 | Mute when the game is in the background | Sound Options | preference `petz-port.background-mute` | at the change | `createBrowserBackgroundMute`, in `mountOddballzPlaypen` |
 | Mute Oddballz in their eggs | Sound Options | preference `sound-no-creature-mute` | at the change | `createOddballzNoCreatureMute` |
-| Game Speed | Options → Game Speed | preference `game-speed` | at the choice | `createOddballzGameSpeed` (`oddballzGameSpeedOf`) |
+| Game Speed | Options → General Options → Game Speed | preference `game-speed` | at the choice | `createOddballzGameSpeed` (`oddballzGameSpeedOf`) |
 | The menu bar shown or hidden | the Shelf's gear ([The Shelf's gear](#the-shelfs-gear)) | preference `petz-port.menu-bar-visible` (shown unless `false`) | at the press | `createBrowserMenuBarSwitch`, in `bindOddballzMenubar` when the page is mounted |
 | Draw name tags on Oddballz | Options → General Options | preference `name-tags` | at the change (Cancel writes the opening value back) | `createOddballzNameTagsSetting` (`oddballzNameTagsOf`) |
 | Show FPS / TPS overlay | Options → General Options | preference `petz-port.fps-overlay` (Petz 5's name, off unless `true`) | at the change (Cancel writes the opening value back) | `createBrowserRateOverlaySetting` (`oddballzRateOverlayOf`), when the playpen starts |
@@ -1641,3 +1642,4 @@ Coordinator verification passed for the completed loose-egg tap, sampled touch-d
 ## Bugs
 
 - [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md)
+- [General Options kept its portrait size after the viewport shrank](bugs/port/general-options-kept-portrait-size.md)

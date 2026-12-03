@@ -1,3 +1,4 @@
+import {validateRestoredFamilyRoomArt} from './native-restored-family-room-art.js';
 import {nativeResourceFailure as fail,nativeResourceName as nameKey,isNativeResourceName,lnzResourceName,nativeLnzInventory as lnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 export {nativeLnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from './native-case-toy-resource-inventory.js';
@@ -94,6 +95,7 @@ const wordResourceNames = Object.freeze({
 // remain isolated: identical metadata alone never authorizes a foreign handle.
 export function createNativeResourceModuleRegistry() {
   const modules = new Map(), records = new Map(), leases = new Map();
+  const state = {modules, records, profile:null};
   let loadedBytes = 0, loads = 0, releases = 0;
   const live = module => {
     const row = records.get(module);
@@ -102,7 +104,9 @@ export function createNativeResourceModuleRegistry() {
     return row;
   };
   const resourceRecord = (module, resource) => {
-    const row = live(module), value = row.resources.get(`${resource?.type}:${resource?.name?.toUpperCase()}`);
+    const row = live(module), key = `${resource?.type}:${resource?.name?.toUpperCase()}`;
+    const variant = row.roomArt?.get(key), family = row.restoredArt?.get(key);
+    const value = variant?.resource === resource ? variant : family?.resource === resource ? family : row.resources.get(key);
     if (!value || value.resource !== resource) fail("foreign module/resource handle");
     return value;
   };
@@ -128,7 +132,9 @@ export function createNativeResourceModuleRegistry() {
       // checked form. Two dog breeds' sound lists have such rows (forward slashes, a time typed into a file name):
       // the raw memory loader asks for them as they are, and the original plays nothing for them.
       if (typeof name === "string" && !isNativeResourceName(name)) return null;
-      return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
+      const key = `${kind}:${nameKey(name)}`;
+      const art = state.profile === 'restored' ? row.roomArt : state.profile === null ? row.restoredArt : null;
+      return (art?.get(key) ?? row.resources.get(key))?.resource ?? null;
     },
     sizeofResource(module, resource) { return loaded(resourceRecord(module, resource)).length; },
     loadResource(module, resource) {
@@ -143,10 +149,76 @@ export function createNativeResourceModuleRegistry() {
   });
   const registry = Object.freeze({
     hostServices,
+    restoredRoomModule(name) {
+      const container = state.profile === "restored" && state.restoredNames?.get(name);
+      return modules.get(container) ?? null;
+    },
     diagnostics: () => ({loads, releases, outstandingLoads: leases.size}),
   });
-  moduleRegistries.set(registry, {modules, records, observe(callback) { observer = callback; }});
+  state.observe = callback => { observer = callback; };
+  moduleRegistries.set(registry, state);
   return registry;
+}
+
+// A restored profile overlays the ten room modules registered by the application.
+// The two closets and five travel scenes get resource handles for their original modules.
+export function setNativeRoomResourceProfile(registry, profile) {
+  const state = moduleRegistries.get(registry);
+  if (!state || (profile !== 'classic' && !(profile === 'restored' && state.restoredRooms))) {
+    fail('room resource profile is unavailable');
+  }
+  state.profile = profile;
+}
+
+export async function installRestoredRoomSet(registry, roomSet) {
+  await prepareRestoredRoomSet(registry, roomSet);
+  setNativeRoomResourceProfile(registry, 'restored');
+}
+
+export async function prepareRestoredRoomSet(registry, roomSet) {
+  const state = moduleRegistries.get(registry);
+  if (!state) fail("explicit native resource module registry required");
+  const [{restoredRoomInventory}, {verifyRestoredRoomSet}] = await Promise.all([
+    import('./native-restored-room-inventory.js'), import('./native-restored-room-set.js')
+  ]);
+  const verified = await verifyRestoredRoomSet(roomSet), pending = new Map(), names = new Map(), originals = [];
+  for (const [name, pin] of Object.entries(restoredRoomInventory)) {
+    const [container,size,digest] = pin.module ?? pin.sourceModule, key = container.toLowerCase(), module = state.modules.get(key);
+    names.set(name,key);
+    if (pin.sourceModule && !module) originals.push({module:Object.freeze({container,size,sha256:digest}), resources:[]});
+    const overlay = {container,size,digest,art:verified.get(name)};
+    if (module) checkRestoredModule(module, overlay);
+    pending.set(key, overlay);
+  }
+  // A room can first be registered when its deferred scene packet arrives.
+  registerNativeResourceModules(registry,originals);
+  state.restoredRooms ??= pending;
+  state.restoredNames ??= names;
+  for (const [key, overlay] of state.restoredRooms) {
+    const owner = state.records.get(state.modules.get(key));
+    if (owner) owner.roomArt ??= overlay.art;
+  }
+}
+
+function checkRestoredModule(module, overlay) {
+  if (module.container !== overlay.container || module.size !== overlay.size || module.sha256 !== overlay.digest) {
+    fail('restored room requires the original module: ' + overlay.container);
+  }
+}
+
+// The original rows still receive deferred scene bytes. Older handles and outstanding
+// leases keep their original contents while new FindResource calls see the restored art.
+export async function installRestoredFamilyRoomArt(registry, familyModule, rows) {
+  const records = moduleRegistries.get(registry)?.records;
+  const owner = records?.get(familyModule);
+  if (!owner) fail("foreign Family Room module handle");
+  if (familyModule.container !== 'Area/Family Room.env' || familyModule.size !== 15849282 ||
+      familyModule.sha256 !== 'aa780ca840e5b7834451639e9aad0c655eb1e113fc49b4de0933074569bd58cb') {
+    fail("restored Family Room art requires the original Family Room module");
+  }
+  const art = await validateRestoredFamilyRoomArt(rows);
+  if (records.get(familyModule) !== owner) fail("foreign Family Room module handle");
+  owner.restoredArt ??= art;
 }
 
 // observer(resource) is called for every row SizeofResource/LoadResource read from then on (null: none).
@@ -195,6 +267,8 @@ export function registerNativeResourceModules(registry, entries, {pinned = true,
   const state = moduleRegistries.get(registry);
   if (!state) fail("explicit native resource module registry required");
   for (const {module, resources} of entries) {
+    const overlay = state.restoredRooms?.get(module.container.toLowerCase());
+    if (overlay) checkRestoredModule(module, overlay);
     const existing = state.modules.get(module.container.toLowerCase());
     if (existing && (existing.size !== module.size || existing.sha256 !== module.sha256)) fail("module identity conflict");
     if (!existing) continue;
@@ -217,6 +291,8 @@ export function registerNativeResourceModules(registry, entries, {pinned = true,
       onRollback?.(() => { state.modules.delete(key); state.records.delete(canonical); });
     }
     const row = state.records.get(canonical);
+    const overlay = state.restoredRooms?.get(key);
+    if (overlay) row.roomArt ??= overlay.art;
     if(existing && !row.pinned && pinned)onRollback?.(() => { row.pinned=false; });
     row.pinned ||= pinned;
     for (const {metadata, bytes} of resources) {

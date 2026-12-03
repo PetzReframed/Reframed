@@ -10,6 +10,56 @@ const all=node=>node.children.flatMap(c=>[c,...all(c)]);
 const find=(node,label)=>all(node).find(c=>c.getAttribute?.('aria-label')===label);
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
+test('Gameplay stages the room set until the General Options window is accepted',()=>{
+ const requests=[];
+ function open({roomSet='classic',disabled=[]}={}){
+  const node=createBrowserGeneralOptionsExtension({uiConfiguration:{roomSet,disabled},onOptionsRequest:value=>requests.push(value)})(doc);
+  return {node,select:find(node,'Room set')};
+ }
+ for(const [commandId,error] of [[2,null],[1,Error('Dialog failed')],[null,null]]){
+  const {node,select}=open();
+  assert.deepEqual(select.children.map(o=>[o.value,o.textContent]),[['restored','Petz 4'],['classic','Petz 5']]);
+  assert.equal(select.value,'classic');select.value='restored';
+  node.finish(0,error,{commandId});assert.deepEqual(requests,[]);
+ }
+ const unchanged=open();unchanged.node.finish(1,null,{commandId:1});assert.deepEqual(requests,[]);
+ assert.equal(open({disabled:['toolbar.start']}).select.disabled,false,'switching rooms does not start a new game');
+ const locked=open({disabled:['menu.options.general_options']});assert.equal(locked.select.disabled,true);
+ locked.select.value='restored';locked.node.finish(1,null,{commandId:1});assert.deepEqual(requests,[]);
+ const {node,select}=open({roomSet:'restored'});assert.equal(select.value,'restored');
+ select.value='classic';assert.deepEqual(requests,[]);
+ node.finish(1,null,{commandId:1});node.finish(1,null,{commandId:1});
+ assert.deepEqual(requests,[{roomSet:'classic'}]);
+});
+function speedDialog({rate=1,paused=false,uiConfiguration={},i18n}={}){
+ const chosen=[],gameSpeed={state:()=>({rate,paused}),choose:value=>chosen.push(value)};
+ const node=createBrowserGeneralOptionsExtension({gameSpeed,uiConfiguration,i18n})(doc);
+ return{node,slider:node&&find(node,'Game Speed'),chosen};
+}
+test('Gameplay speed previews each half step and applies it when the dialog closes',()=>{
+ for(const [speed,label] of [[0,'Pause'],[0.5,'0.5×'],[1,'1× (Normal)'],[1.5,'1.5×'],[2,'2×'],[2.5,'2.5×'],[3,'3×']]){
+  const {node,slider,chosen}=speedDialog();
+  assert.equal(slider.type,'range');assert.equal(slider.value,'1');
+  assert.deepEqual(['min','max','step'].map(key=>slider.getAttribute(key)),['0','3','0.5']);
+  slider.value=String(speed);slider.fire('input');assert.equal(slider.getAttribute('aria-valuetext'),label);
+  assert.deepEqual(chosen,[]);node.finish(0,null,{commandId:1});
+  assert.deepEqual(chosen,speed===1?[]:[speed]);
+ }
+ const paused=speedDialog({rate:2,paused:true});assert.equal(paused.slider.value,'0');
+ paused.slider.value='0.5';paused.slider.fire('change');paused.node.finish(0,null,{commandId:2});assert.deepEqual(paused.chosen,[]);
+ const translated=speedDialog({i18n:createBrowserI18n({messages:{'menu.speed.rateNormal':'Standard'}})});
+ assert.equal(translated.slider.getAttribute('aria-valuetext'),'Standard');
+});
+test('the speed slider keeps deployment restrictions on the control and individual choices',()=>{
+ for(const key of ['menu.options.game_speed','menu.options.general_options.game_speed']){
+  assert.equal(speedDialog({uiConfiguration:{hidden:[key]}}).node,null);
+  const {slider,node,chosen}=speedDialog({uiConfiguration:{disabled:[key]}});
+  assert.ok(slider.disabled);slider.value='3';slider.fire('change');node.finish(0,null,{commandId:1});assert.deepEqual(chosen,[]);
+ }
+ const {node,slider,chosen}=speedDialog({uiConfiguration:{hidden:['command.61300'],disabled:['menu.options.game_speed.2x']}});
+ assert.equal(slider.getAttribute('max'),'2');slider.value='1.5';slider.fire('input');
+ assert.equal(slider.getAttribute('aria-valuetext'),'2.5×');node.finish(0,null,{commandId:1});assert.deepEqual(chosen,[2.5]);
+});
 function roomDialog(uiConfiguration={}){
  const state={enabled:false,complete:false,downloading:false,loaded:12000,total:18000,background:'idle'},listeners=new Set(),writes=[];
  let attempts=0,done;
@@ -33,13 +83,13 @@ test('room downloads preview the preference, restore edits on Cancel, store it o
  const template={controls:[{id:1},{id:2},{id:9}]},original=browserGeneralOptionsLayout(template);
  assert.deepEqual(browserGeneralOptionsLayout(template,{roomDownloads:f.roomDownloads,uiConfiguration:hidden}),original);
  const expanded=browserGeneralOptionsLayout(template,{roomDownloads:f.roomDownloads});
- // Room downloads (60 high) spans both columns 4 under them (262), and the buttons stand 4 under it.
- assert.deepEqual([original.height,...original.controls.map(c=>c.y)],[289,266,266,266]);
- assert.deepEqual([expanded.height,...expanded.controls.map(c=>c.y)],[353,330,330,330]);
+ const top=original.controls[0].y;
+ assert.deepEqual(expanded.controls.map(c=>c.y),original.controls.map(c=>c.y+64));
+ assert.equal(expanded.height,original.height+64);
  const group=f.node.children.find(c=>c.dataset.optionsGroup==='roomDownloads'&&c.getAttribute('role')==='group');
- assert.deepEqual([group.style.left,group.style.top,group.style.width,group.style.height],['4px','266px','348px','60px']);
+ assert.deepEqual([group.style.left,group.style.top,group.style.width,group.style.height],['4px',top+'px','348px','60px']);
  const row=all(f.node).find(c=>c.children?.includes(f.box));
- assert.deepEqual([row.style.top,f.button.style.top],['276px','274px'],'the box on the group\'s first row, the button beside it');
+ assert.deepEqual([row.style.top,f.button.style.top],[(top+10)+'px',(top+8)+'px']);
 });
 test('room downloads report session bytes, block repeated or unavailable transfers and follow live progress',async()=>{
  const f=roomDialog(),text=()=>all(f.node).map(c=>c.textContent).join(' ');
@@ -118,12 +168,12 @@ test('the overlay switch has its own key, and with nothing to show there is no e
 test('the voice command feedback switch (default on) has its own key and storage, and follows Voice Commands',()=>{
  assert.equal(BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.general_options.voice_feedback');
  const f=fixture({},{withFeedback:true});assert.equal(f.feedback.type,'checkbox');assert.equal(f.feedback.checked,true);
- assert.deepEqual(all(f.node).filter(c=>c.tag==='span'&&c.textContent&&c.textContent!=='Display').map(c=>c.textContent),['Presentation FPS','Show FPS / TPS overlay','Show voice command feedback']);
+ assert.deepEqual(all(f.node).filter(c=>c.tag==='span'&&c.textContent&&!['Gameplay','Display'].includes(c.textContent)).map(c=>c.textContent),['Presentation FPS','Show FPS / TPS overlay','Show voice command feedback']);
  f.feedback.checked=false;f.feedback.fire('change');assert.deepEqual(f.calls,[['feedback',false]]);assert.equal(f.voiceFeedback.enabled,false);
  assert.equal(fixture({},{withFeedback:true,feedback:false}).feedback.checked,false);
  for(const key of [BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.voice_commands','command.61203'])assert.equal(fixture({hidden:[key]},{withFeedback:true}).feedback,undefined,key);
  const locked=fixture({disabled:[BROWSER_VOICE_FEEDBACK_CONTROL]},{withFeedback:true});assert.equal(locked.feedback.disabled,true);locked.feedback.checked=false;locked.feedback.fire('change');assert.deepEqual(locked.calls,[]);assert.equal(locked.feedback.checked,true);
- assert.equal(fixture({hidden:['menu.options.frame_rate']},{withOverlay:false,withFeedback:true}).node.children.length,1,'feedback row within existing Help group');
+ assert.equal(fixture({hidden:['menu.options.frame_rate']},{withOverlay:false,withFeedback:true}).node.children.filter(c=>c.tag==='label').length,1,'feedback row within existing Help group');
  assert.equal(fixture({hidden:['menu.options.frame_rate',BROWSER_VOICE_FEEDBACK_CONTROL]},{withOverlay:false,withFeedback:true}).node,null);
 });
 
@@ -151,9 +201,7 @@ const DIALOG_128=[[1,'OK',171,225,92,15,0x50010001],[2,'Cancel',171,243,92,15,0x
 const dialog128=()=>Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(DIALOG_128.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
 test('the General Options port layout hides the Sound Effects and Camera Options groups and OK, shows the Playpen Wallpaper group in a third column and keeps every native ID',()=>{
  const template=dialog128(),out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
- // 530 wide with the Gameplay group under Playpen Wallpaper (browser-gameplay-options.test.mjs), 452 without it.
- assert.equal(out.width,530);assert.equal(out.height,289);assert.equal(out.style,template.style);
- assert.equal(browserGeneralOptionsLayout(template,{uiConfiguration:{hidden:['menu.options.general_options.hide_happy_pet_certificate']}}).width,452);
+ assert.equal(out.width,452);assert.equal(out.style,template.style);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
  assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
  for(const id of [0x3f8,0x401,0x403,0x3f9,0x3fa,0x402])assert.equal(shown(at(id)),false);
@@ -164,18 +212,19 @@ test('the General Options port layout hides the Sound Effects and Camera Options
  // No OK button: the options apply as they are changed. The control stays, hidden and still the default button, for the
  // IDOK that the caption's X, Escape and Enter send; Cancel and Help keep the footer's right end.
  assert.equal(shown(at(1)),false);assert.equal(at(1).style&15,1,'BS_DEFPUSHBUTTON');
- assert.deepEqual([2,9].map(id=>[at(id).x,at(id).y,at(id).width,at(id).height]),[[380,266,70,15],[456,266,70,15]],'common footer');
+ assert.deepEqual([2,9].map(id=>[at(id).x,at(id).y,at(id).width,at(id).height]),[[302,out.height-23,70,15],[378,out.height-23,70,15]],'common footer');
  assert.ok(out.controls.filter(shown).every(c=>c.x>=0&&c.x+c.width<=out.width&&c.y+c.height<=out.height));
  assert.equal(template.controls.find(c=>c.id===0x527).y,122,'the parsed template is not changed');
 });
 // Every group and row of the window, the native ones (from the layout) and the port's (from the extension given every
 // service), each a rectangle [x, y, width, height] in dialog units.
-async function generalOptionsBoxes(uiConfiguration={},roomDownloads=null){
+async function generalOptionsBoxes(overrides={},roomDownloads=null){
+ const uiConfiguration={roomSet:'restored',...overrides};
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
  const setting=enabled=>({enabled,set(value){this.enabled=value;}});
  const out=browserGeneralOptionsLayout(dialog128(),{uiConfiguration,roomDownloads}),shown=c=>Boolean(c.style&0x10000000);
  const node=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate:{fps:20,set(){}},rateOverlay:setting(false),gpuDrawing:{...setting(false),available:true},voiceFeedback:setting(true),
-  nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
+  onOptionsRequest(){},gameplay:{hideCertificate:setting(false)},nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
  const px=element=>['left','top','width','height'].map(key=>Number.parseFloat(element.style[key]));
  const groups=[...out.controls.filter(c=>shown(c)&&(c.style&15)===7).map(c=>({name:c.title.length>1?c.title:c.id,rect:[c.x,c.y,c.width,c.height]})),
   ...node.children.filter(c=>c.getAttribute('role')==='group').map(c=>({name:c.dataset.optionsGroup,rect:px(c)}))];
@@ -183,8 +232,8 @@ async function generalOptionsBoxes(uiConfiguration={},roomDownloads=null){
   ...node.children.filter(c=>c.tag==='label').map(c=>({name:c.children[1].textContent,rect:px(c)}))];
  return{out,node,groups,rows,footer:[2,9].map(id=>out.controls.find(c=>c.id===id))};
 }
-const inside=([x,y],[gx,gy,gw,gh])=>x>=gx&&x<gx+gw&&y>=gy&&y<gy+gh;
-test('General Options stands every group on one grid, 4 units apart, and both columns end together above Cancel and Help',async()=>{
+const inside=([x,y,w,h],[gx,gy,gw,gh])=>x>=gx&&x+w<=gx+gw&&y>=gy&&y+h<=gy+gh;
+test('General Options stands every group on one grid, 4 units apart, and Cancel and Help sit under the taller column',async()=>{
  // The Playpen Wallpaper group keeps Petz 4's own places (checked in the layout test above), off this grid.
  const boxes=await generalOptionsBoxes(),wallpaper=new Set(['Playpen Wallpaper',0x405,0x3fc,0x3fe]),{footer,out}=boxes;
  const groups=boxes.groups.filter(g=>!wallpaper.has(g.name)),rows=boxes.rows.filter(r=>!wallpaper.has(r.name));
@@ -201,36 +250,36 @@ test('General Options stands every group on one grid, 4 units apart, and both co
   assert.equal(gh,13*Math.max(...columns.map(x=>mine.filter(row=>row.rect[0]===x).length))+13,String(name));
   assert.ok(columns.every(x=>x===gx+8||x===190),String(name));
  }
- for(const row of rows)if(row.name!==0x473)assert.deepEqual([row.rect[2],row.rect[3]],[154,12],String(row.name));
- // Display spans both columns at the top; under it the two columns of groups, 4 apart, end at the same place.
- const display=groups.find(group=>group.name==='display');assert.deepEqual(display.rect,[4,4,348,39]);
- const column=x=>groups.filter(group=>group.rect[0]===x&&group.rect[2]===170).sort((a,b)=>a.rect[1]-b.rect[1]);
+ for(const row of rows)if(row.name!==0x473)assert.equal(row.rect[2],154,String(row.name));
+ const column=x=>groups.filter(group=>group.rect[0]===x).sort((a,b)=>a.rect[1]-b.rect[1]);
  const left=column(4),right=column(182);
- assert.deepEqual(left.map(group=>group.name),['Supply Case','Play Scenes','Help','Startup','Warnings and Confirmations','pet autosave']);
- assert.deepEqual(right.map(group=>group.name),[0x527,0x528,'nameTags','intro','language','backups']);
+ assert.deepEqual(left.map(group=>group.name),['gameplay','Supply Case','Help','Startup','Warnings and Confirmations']);
+ assert.deepEqual(right.map(group=>group.name),['display',0x527,0x528,'intro','language','backups']);
  for(const list of [left,right]){
-  assert.equal(list[0].rect[1],4+39+4);
+  assert.equal(list[0].rect[1],4);
   for(let i=1;i<list.length;i++)assert.equal(list[i].rect[1],list[i-1].rect[1]+list[i-1].rect[3]+4,String(list[i].name));
  }
- const end=list=>list.at(-1).rect[1]+list.at(-1).rect[3];
- assert.equal(end(left),262);assert.equal(end(right),262,'the columns end together');
- assert.deepEqual(footer.map(c=>c.y),[266,266]);assert.equal(out.height,266+15+8);
- // Reset keeps its size, with its text beside it, on the Warnings group's row.
+ const groupRows=group=>rows.filter(row=>inside(row.rect,group.rect)).sort((a,b)=>a.rect[1]-b.rect[1]).map(row=>row.name);
+ assert.deepEqual(groupRows(left[0]),['Room set',0x3fb,'Draw name tags on petz',"Don't show the Happy Pet Certificate"]);
+ assert.deepEqual(new Set(groupRows(right.at(-1))),new Set(['Backup reminders','Automatically save active pets','Save every']));
+ assert.equal(boxes.node.focusable()[0],find(boxes.node,'Room set'));
+ const end=list=>list.at(-1).rect[1]+list.at(-1).rect[3],bottom=Math.max(end(left),end(right))+4;
+ assert.deepEqual(footer.map(c=>c.y),[bottom,bottom]);assert.equal(out.height,bottom+15+8);
  const reset=out.controls.find(c=>c.id===0x473),text=out.controls.find(c=>c.title==='Turn All Warnings && Confirmations On');
- assert.deepEqual([reset.x,reset.y,reset.width,reset.height],[12,203,28,13]);assert.deepEqual([text.x,text.y,text.width,text.height],[44,206,122,11]);
+ assert.deepEqual([reset.width,reset.height],[28,13]);assert.deepEqual([text.x,text.y,text.width,text.height],[reset.x+32,reset.y+3,122,11]);
 });
 test('General Options closes the gap of a row a deployment hides and puts Room downloads under both columns',async()=>{
- // Without voice commands the Help group has its one original row, and the left column's groups below it move up.
- const without=await generalOptionsBoxes({hidden:['menu.options.voice_commands']}),group=(boxes,name)=>boxes.groups.find(g=>g.name===name).rect;
- assert.deepEqual(group(without,'Help'),[4,107,170,26]);assert.deepEqual(group(without,'Startup'),[4,137,170,39]);assert.deepEqual(group(without,'pet autosave'),[4,210,170,39]);
- assert.deepEqual(without.footer.map(c=>c.y),[266,266],'under the taller column');
- // Without the Display group's rows the columns start at the top.
+ const full=await generalOptionsBoxes(),without=await generalOptionsBoxes({hidden:['menu.options.voice_commands']});
+ const group=(boxes,name)=>boxes.groups.find(g=>g.name===name)?.rect;
+ assert.equal(group(without,'Help')[3],26);assert.equal(group(without,'Startup')[1],group(full,'Startup')[1]-13);
  const plain=await generalOptionsBoxes({hidden:['menu.options.frame_rate','menu.options.general_options.fps_overlay','menu.options.general_options.gpu_drawing']});
- assert.equal(plain.groups.find(g=>g.name==='display'),undefined);assert.deepEqual([group(plain,'Supply Case')[1],group(plain,0x527)[1]],[4,4]);
- assert.deepEqual(plain.footer.map(c=>c.y),[223,223]);assert.equal(plain.out.height,246);
- // Room downloads: 60 high, 4 under the columns, and the buttons 4 under it.
+ assert.equal(group(plain,'display'),undefined);assert.deepEqual([group(plain,'gameplay')[1],group(plain,0x527)[1]],[4,4]);
+ const hidden=await generalOptionsBoxes({hidden:[BROWSER_BACKUP_REMINDERS_CONTROL,'menu.options.general_options.name_tags']});
+ assert.equal(group(hidden,'gameplay')[3],group(full,'gameplay')[3]-13);
+ assert.equal(group(hidden,'backups')[3],group(full,'backups')[3]-13);
  const rooms=await generalOptionsBoxes({},{snapshot:()=>({enabled:true,loaded:0,total:1,background:'idle'}),subscribe:()=>()=>{}});
- assert.deepEqual(group(rooms,'roomDownloads'),[4,266,348,60]);assert.deepEqual(rooms.footer.map(c=>c.y),[330,330]);assert.equal(rooms.out.height,353);
+ const top=full.footer[0].y;
+ assert.deepEqual(group(rooms,'roomDownloads'),[4,top,348,60]);assert.deepEqual(rooms.footer.map(c=>c.y),[top+64,top+64]);assert.equal(rooms.out.height,full.out.height+64);
 });
 
 // The window on the actual dialog platform and window platform over a small DOM (built as
@@ -327,7 +376,7 @@ test('General translated Display labels retain rate values, numeric writes, roll
  const i18n=createBrowserI18n({messages:{'general.display.title':'<Display>','general.presentationFps':'Draw rate','general.originalRate':'Original speed','general.fpsOverlay':'Show counters'}});
  const node=createBrowserGeneralOptionsExtension({frameRate,rateOverlay,i18n})(doc,{units:{x:n=>n*2,y:n=>n*3}}),fps=find(node,'Draw rate'),overlay=find(node,'Show counters');
  assert.ok(fps&&overlay);assert.deepEqual(fps.children.map(o=>[o.value,o.textContent]),[['20','Original speed'],['40','40'],['60','60']]);
- const group=node.children.find(c=>c.getAttribute('role')==='group');assert.equal(group.dataset.optionsGroup,'display');assert.equal(group.getAttribute('aria-label'),'<Display>');assert.equal(group.style.left,'8px','across both columns, from the left edge');assert.equal(group.children[1].textContent,'<Display>');assert.equal(group.children[1].children.length,0);
+ const group=node.children.find(c=>c.dataset.optionsGroup==='display'&&c.getAttribute('role')==='group');assert.equal(group.getAttribute('aria-label'),'<Display>');assert.equal(group.style.left,'364px','right column in scaled dialog units');assert.equal(group.children[1].textContent,'<Display>');assert.equal(group.children[1].children.length,0);
  fps.value='60';fps.fire('change');overlay.checked=true;overlay.fire('change');assert.equal(frameRate.fps,60);assert.equal(rateOverlay.enabled,true);node.finish(2);assert.deepEqual(calls,[60,20]);assert.equal(rateOverlay.enabled,false);
 });
 
@@ -353,8 +402,8 @@ test('General translated labels cannot bypass hidden and disabled stable policy 
 
 test('General translated existing group titles preserve English dataset identities and fallback',async()=>{
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
- const i18n=createBrowserI18n({messages:{'general.language.title':'Locale choices','general.autosave.title':'Scheduled saving','general.display.title':'Screen'}}),language={locale:'en',set(){}};
+ const i18n=createBrowserI18n({messages:{'general.language.title':'Locale choices','general.backups.title':'Backup settings','general.display.title':'Screen'}}),language={locale:'en',set(){}};
  const node=createBrowserGeneralOptionsExtension({i18n,language,petAutosave:createBrowserPetAutosaveSettings(),frameRate:{fps:20,set(){}}})(doc);
- const groups=node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,c.getAttribute('aria-label')]);assert.deepEqual(groups,[['display','Screen'],['language','Locale choices'],['pet autosave','Scheduled saving']]);
+ const groups=node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,c.getAttribute('aria-label')]);assert.deepEqual(Object.fromEntries(groups),{gameplay:'Gameplay',display:'Screen',language:'Locale choices',backups:'Backup settings'});
  assert.ok(find(node,'Presentation FPS'));assert.ok(find(node,'Language'));assert.ok(find(node,'Automatically save active pets'));node.finish(0,null,{commandId:1});
 });

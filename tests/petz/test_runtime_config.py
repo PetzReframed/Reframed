@@ -190,6 +190,7 @@ class RuntimeConfigTests(unittest.TestCase):
      self.assertRegex(public.pop('buildId'),r'^[0-9a-f]{20}$')
      self.assertIs(public.pop('gameChooser'),True)  # the game chooser is on by default since 2026-11-21 (server/shared/game_chooser.py)
      self.assertEqual(public.pop('oddballzMaxCreatures'),10)  # told with the chooser on: the most Oddballz creatures out (ODDBALLZ_MAX_CREATURES)
+     self.assertEqual(public.pop('roomSet'), 'restored' if (WEB_ROOT.parent/'resources/restored-rooms/rooms.json').is_file() else 'classic')
      self.assertEqual(public,config);self.assertEqual(response.headers['Cache-Control'],'no-store')
     with self.assertRaises(HTTPError) as error:urlopen(base+'/.env')
     self.assertEqual(error.exception.code,404)

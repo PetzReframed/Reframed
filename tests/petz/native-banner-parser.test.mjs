@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {restoredCounterpartText} from '../../web/petz/native-restored-counterpart-text.js';
 import {createNativeBannerParser} from '../../web/petz/native-banner-parser.js';
 import {createNativeBannerCrt} from '../../web/petz/native-banner-crt.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -9,6 +10,17 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
  const scratch=new Uint8Array(0xa64).fill(0x5a),events=[];
  const world={...heap.hostServices,getNativeBannerParseScratch:size=>{assert.equal(size,0xa64);return scratch;},...createNativeBannerCrt({locale:'C'}).hostServices,getShlGlobals:()=>({field518:'module'}),loadStringA:(module,id,b,max)=>{assert.equal(module,'module');assert.equal(max,0x800);events.push(id);b.set(encode('resource'+id));},nativeBannerDiagnostic:(...a)=>events.push(a)};
  return {heap,vector,scratch,events,world,api:createNativeBannerParser(world)};}
+test('literal restored banners preserve the sentence and weights without looking up a translated numeric ID',()=>{
+ const f=fixture(),area={field0:{module:{container:'Area/Arabia.env'}}},world={restoredRoomSet:{Arabia:{}}};
+ const source=restoredCounterpartText(world,area).banner;
+ f.api.parse(encode(source),f.vector,true);assert.deepEqual(f.events,[]);assert.equal(f.vector.field4,2);
+ const backing=f.heap.bytes(f.vector.field0);
+ for(const [i,line] of source.trimEnd().split('\r\n').entries()){
+  const fields=line.split('\t'),record=backing.subarray(0x240*i,0x240*(i+1)),data=new DataView(record.buffer,record.byteOffset,record.length);
+  assert.equal(string(record),fields[0]);assert.equal(string(record.subarray(0x104)),fields[1]);
+  assert.deepEqual(Array.from({length:14},(_,n)=>data.getInt32(0x208+n*4,true)),fields.slice(2).map(Number));
+ }
+});
 const row=(id,n=1)=>`${id}\tname\t${Array.from({length:14},(_,i)=>i+n).join('\t')}`;
 test('real shared vector grows and copies0x240records, preserving unwritten string bytes and uninitialized capacity',()=>{const f=fixture();f.api.parse(encode('\r\n'+[row(10),row(20,21),row(30,41)].join('\r\n')+'\n'),f.vector);assert.deepEqual(f.events,[10,20,30]);assert.equal(f.vector.field4,3);assert.equal(f.vector.field8,4);const b=f.heap.bytes(f.vector.field0),d=new DataView(b.buffer,b.byteOffset,b.length);assert.equal(string(b),'resource10');assert.equal(string(b.subarray(0x240+0x104)),'name');assert.equal(d.getInt32(0x200,true),0x5a5a5a5a);assert.equal(d.getInt32(0x208,true),1);assert.equal(d.getInt32(2*0x240+0x23c,true),54);assert.equal(b[3*0x240],0xcd);assert.equal(f.heap.diagnostics().heapAllocations,2);});
 test('last unterminated line is dropped and nonterminated backing fails only at reached read',()=>{const f=fixture();f.api.parse(encode(row(12)),f.vector);assert.equal(f.vector.field4,0);assert.throws(()=>f.api.parse(new TextEncoder().encode('123'),f.vector),/reached byte/);assert.equal(f.vector.field4,0);});

@@ -308,6 +308,71 @@ test('visible Ballz reads the live retained-vector length once per attachment lo
  assert.equal(kernel.reads,checked.reads,'null, attached and out-of-range slots each use one live count');
 });
 
+test('a textured head pen skips identity rotations and preserves the first invalid angle failure',async()=>{
+ const names=['rotateNativeAddedOffsetInPlace','rotateHeadPointInPlace','rotateNativeActorPointInPlace'];
+ let source=localSource('native-ballz-draw-kernel.js');
+ const imports=names.map((name,i)=>name+' as rotation'+i).join(',');
+ source=source.replace('import {'+names.join(',')+'}', 'import {'+imports+'}');
+ source+='\nexport const calls=[0,0,0];\n'+names.map((name,i)=>
+  'function '+name+'(...args){calls['+i+']++;return rotation'+i+'(...args);}').join('\n');
+ const url=moduleUrl(source),{calls}=await import(url);
+ const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',url)));
+ for(const [offset,head,actor,counts] of [[0,0,0,[0,0,0]],[5,-8,12,[3,3,3]],[0,129,-129,[0,1,0]],[0,0,-129,[0,0,1]]]){
+  const draw=mode=>{
+   const f=fixture(mode);scene(f,()=>0.6);
+   f.ballz.field150=1;f.ballz.field10c0=0;f.ballz.field9a20[0]=0;
+   put(f,f.model,0x8e0,1,1);put(f,f.model,0x87d4,0);put(f,f.model,0x74,8);
+   for(let i=6;i<=8;i++)put(f,f.points,i,i===7?offset:0,1);
+   for(const field of [0x40,0x44,0x48,0x4c,0x54,0x58,0x5c])put(f,f.state,field,field===0x44?actor:field===0x58?head:0);
+   // Observe the completed pen at its first consumer. The rotated texture's
+   // sampling coordinates belong to the separate circle-rendering fixture.
+   f.world.drawNativeSurfaceCircle467500=(_surface,pen)=>{
+    const angles=f.heap.readPointer(pen,0x30);
+    f.calls.push(['pen angles',angles.field0,angles.field4]);
+    return 0;
+   };
+   if(mode==='kernel')f.api=observed.createNativeBallzDrawing(f.world);
+   return run(f);
+  };
+  const checked=draw('checked');calls.fill(0);
+  assert.deepEqual(draw('kernel'),checked);
+  assert.deepEqual(calls,counts);
+  if(head===129||actor===-129)assert.match(checked.outcome.error,head===129?/Head rotation/:/Actor rotation/);
+  else {
+   assert.equal(checked.outcome.error,undefined);
+   assert.equal(checked.calls.filter(call=>call[0]==='pen angles').length,1);
+  }
+ }
+});
+
+test('successive textured balls reuse clean ordinary pen scratch and retain custom provider frames',async()=>{
+ const source=localSource('native-ballz-draw-kernel.js').replace(
+  'const stackBuffer=raw.buffer;', 'frames.push({raw,initial:raw.slice()});const stackBuffer=raw.buffer;');
+ const url=moduleUrl(source+'\nexport const frames=[];'),{frames}=await import(url);
+ const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',url)));
+ function draw(mode,custom){
+  const f=fixture(mode);scene(f,()=>0.6);
+  f.ballz.field150=4;f.ballz.field10c0=0;
+  for(let i=0;i<4;i++){
+   f.ballz.field9a20[i]=i;put(f,f.model,0x8e0+i*20,1,1);put(f,f.model,0x87d4+i*40,0);
+  }
+  if(!custom)f.world.getNativeBallzPenStackBytes=allocateNativeAutomaticBytes;
+  f.world.drawNativeSurfaceCircle467500=()=>0;
+  if(mode==='kernel')f.api=observed.createNativeBallzDrawing(f.world);
+  frames.length=0;
+  const state=run(f);
+  assert.equal(state.outcome.error,undefined);
+  return {state,entries:frames.slice()};
+ }
+ for(const custom of [false,true]){
+  const {state,entries}=draw('kernel',custom);
+  assert.deepEqual(state,draw('checked',custom).state);
+  assert.equal(entries.length,4);
+  assert.equal(new Set(entries.map(entry=>entry.raw)).size,custom?4:1);
+  for(const entry of entries)assert.deepEqual(entry.initial,new Uint8Array(0x50).fill(custom?0xa5:0));
+ }
+});
+
 test('rotating a textured Ballz pen reuses private current orientation coefficients only during the product',async()=>{
  // Ordinary deferred automatic frames use FrameBytes, while the checked
  // renderer reads the same scratch through DataView. Count their real reads.

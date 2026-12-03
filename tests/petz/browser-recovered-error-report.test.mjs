@@ -39,7 +39,7 @@ test('a recovered error opens a calm window with its own ERR report, its message
  const f=fixture();assert.equal(f.reporter.report(Error('The list could not be read'),'Local Files window'),true);
  const [dialog]=shown(f.doc);assert.ok(dialog);assert.equal(dialog.dataset.recoveredError,'true');assert.equal(dialog.modal,undefined,'not modal');
  const text=all(dialog).find(n=>n.tag==='textarea').value;
- assert.match(text,/^Petz 5 Reframed recovered error report\nCode: ERR-[0-9A-F]{8}\nTime: 2000-01-01T00:00:00\.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: Error: The list could not be read\n/);
+ assert.match(text,/^Petz Reframed recovered error report\nCode: ERR-[0-9A-F]{8}\nTime: 2000-01-01T00:00:00\.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: Error: The list could not be read\n/);
  const code=text.split('\n')[1].slice(6),message=all(dialog).find(n=>n.tag==='p');
  assert.equal(message.textContent,'error.recovered '+JSON.stringify({code,message:'The list could not be read'}));
  assert.equal(f.evidence.captured,1);

@@ -2,15 +2,46 @@
 
 [Documentation](../../README.md) | [World](README.md)
 
-What is established about running the rooms of the earlier game (Petz 4) on the port's Petz 5 room code: each
-routine of a room module paired with its Petz 5 namesake and classified from the bytes, the room's data and its prop
-art, and the profile a room would need. It describes what only the earlier game has (the Clothes Closet, the Toy
-Closet, the Go To menu and the transition scenes) and answers how Petz 5 treats a room without a night picture and
-what the port's module platform would need for a second set of modules.
+Petz 4 has ten play scenes that also appear in Petz 5, plus the Clothes Closet, the Toy Closet and five travel scenes. Each travel scene plays on the way to its destination. For example, choosing Arabia in the Toy Case brings up the caravan before the pets arrive in the room.
 
-Nothing here changes the game. The Family Room, the Kitchen, the Back Yard, the Beach, the Adoption Center, the
-Gypsy Circus, the South Seas Island, the Snow Scene, Arabia and the Wild West are done completely. Of what only the
-earlier game has, the Clothes Closet, the Go To menu, the transition scenes and the Toy Closet are done.
+New games start with the **Petz 4** room set. In **Options → General Options → Gameplay**, choose **Petz 4** or **Petz 5** under **Room set**. Close General Options to use the selected rooms during play. Your pets stay out. If the other set has a version of your current room, you stay in that room. Otherwise you arrive in the Family Room. The game remembers your choice for the next visit.
+
+The Petz 4 Go To menu includes both closets. Each closet displays five shelves with up to seven items per shelf. Search the Toy Closet by toy name or filter the Clothes Closet by name and clothing category. Both closets have a working outlet for the Cat and Paw Night Lights. A light plugged into the Petz 5 Kitchen or Family Room stays there when you switch room sets.
+
+Each Back Yard keeps its own planted flowers and vegetables. Loose toys and seed packets travel between room sets with the rest of the household.
+
+The comparisons below identify which artwork, props, room boundaries, sounds and interactions come from each original room. The Petz 4 set uses the converted resources shipped with Reframed.
+
+## Exporting the room art
+
+Set `PETZ4_GAME_DIR` to a Petz 4 installation and `PETZ_JXL_TOOLS` to the folder containing `cjxl` and `djxl`.
+From the repository root, run the following command with a new output directory.
+
+```sh
+python -m tools.petz.export_restored_room_art --out local/restored-room-art
+```
+
+Use `--room "Family Room"` to export one room. The full set contains 17 original backdrops and 44 prop animations.
+Each room folder holds its JPEG XL backdrop, the JSON recipe for recovering its indexed bitmap, and an SPR for each
+animation. The accompanying FLH table gives the original placement rectangles and frame flags. The room list and
+resource names are in `rooms.json`. The two closets and the five travel scenes also include their original strings and LoadInfo. The travel scenes carry 80 recordings.
+
+## Testing room changes
+
+The GitHub room checks run the same trip in the worker and main-thread runtimes. The probe also accepts a prepared game on a test machine.
+
+```sh
+python -m tests.petz.check_browser_native_application_close --restored-family-room --restored-room-tour
+python -m tests.petz.check_browser_native_application_close --worker --restored-family-room --restored-room-tour
+```
+
+The check adopts a cat and moves the scratching post. It cancels the first switch, enters the restored room,
+then returns to Petz 5. It checks that the same game session and cat stay active, the post stays where it was placed,
+and the Family Room window uses the selected artwork. It also switches from rooms that exist in only one set.
+
+Area activation expands the bitmap using its embedded palette before drawing the room onto a 24-bit surface.
+The Beach waves, Kitchen sink and South Seas pirate ship include frames with zero width and height. In the
+corresponding Petz 5 sprites these use encoding 5. They take one place in the animation and draw no pixels.
 
 ## How a routine is compared
 
@@ -218,7 +249,8 @@ carries a DAYTOCLOUDY film that none of its code names ([prop table](../../data/
   second ledge; InitTempAlpo, KillTempAlpo and RunUpdate with three Sprite_Prop leaves (the earlier films, PropA and
   PropB) instead of Sprite_BackyardProp; PatchDownloadedScripts and RealInitArea with four stamps; Petz 5's timer
   counts ([tick counts](#tick-counts)); banner and About texts read as text.
-- **Off:** the host and its gate, Sprite_BackyardProp, the night, dusk and rain pictures, the weather flags and the
+- **Visitors:** the Petz 5 Pig and Bunny can visit this yard. Hosts Options controls visits in both room sets.
+- **Off:** Sprite_BackyardProp, the night, dusk and rain pictures, the weather flags and the
   Shell `+1` write.
 - **The goal's numbers:** register 0x4e91, keep Petz 5's plan numbers. No blocker was found.
 
@@ -1057,7 +1089,7 @@ NukeToyz; Go To reaches the room through its own row and arm, 0x2afa ([Go To](#g
 ### What a port of the Toy Closet needs
 
 - **New code:** a toy closet built on the port's Sprite_CClo (`web/petz/native-clothes-closet.js`) with the class id
-  0xd2, LoadInfo "Toy Closet", the TCLO film, the 8 by 5 grid, the lowered ToysA as clip and drop rectangle, the NewsA
+  0xd2, LoadInfo "Toy Closet", the TCLO film, the original 8 by 5 grid, the lowered ToysA as clip and drop rectangle, the original NewsA
   mark, the row offsets 7, 8, 10, 10 and 10, the reversed clothing test, the toy test of MoveAlpoInside, NukeToyz and
   the two options; the room with its ledge, regions, shell mode 1, backdrop and texts; the Options row and the Go To
   arm. The Case's own drop needs nothing new.
@@ -1070,7 +1102,8 @@ NukeToyz; Go To reaches the room through its own row and arm, 0x2afa ([Go To](#g
   modules, without the Sponge and the Towel. The decided offer needs the earlier flag for the 145 shared modules (the
   101 rows) and, for the twelve added modules, either their own flag (ten) or a rule that also takes the Sponge and the
   Towel; the treat records of the new boxes stay out like the earlier boxes' treats. The new mark (flag 0x01 clear)
-  marks no stock toy of either game.
+  marks no stock toy of either game. Reframed omits the badge in the Toy Closet. The Sunflower Seeds box has a
+  padded top-shelf image with stray pixels across its upper edge. The closet uses the next shelf-sized view for drawing and picking it up.
 - **Open for stage 7:** what the port's Case does with a toy dropped from the closet was not compared with the earlier
   Case; shell mode 1 beyond the banners.
 
@@ -1109,7 +1142,7 @@ Yard's next flower check, `rand2(30, 200)` seconds after each check, the Beach's
 after the room is entered and the next `10 or 20 + r%20` seconds after each, and the countdown to the next pet coming
 out, `r%5 + 15` seconds, that entering the Adoption Center sets. The fire was rescaled too.
 
-Some counts kept their value. The shell constructor's first countdown to a pet coming out is `(r % 10 + 15)` × 14
+Some counts kept their value. The shell constructor's first countdown to a pet coming out is `(r % 10 + 15)` ֳ— 14
 ticks in both executables (`474ac9`, Petz 5 `478e74`), although Petz 5 reloads the countdown in 20ths. The fire plays
 its lighting sound 8 ticks after it is lit in both, the Gypsy Circus, the South Seas Island and the Snow Scene make
 their first host only once the shell tick is past 50 in both, and the Snow Scene's smoke steps its film every 3 ticks
@@ -1122,7 +1155,7 @@ second, its own clock says 14.
 **Recommendation.** The port runs logic at Petz 5's 20 updates a second. A restored room should give each timer the
 seconds the earlier game's own clock gives it, which are the seconds Petz 5's rescaled counts keep:
 
-- where Petz 5's routine has the rescaled count, the restored room uses Petz 5's count (the earlier count × 10/7);
+- where Petz 5's routine has the rescaled count, the restored room uses Petz 5's count (the earlier count ֳ— 10/7);
 - where only the earlier routine has a count of seconds, the count is multiplied by 10/7 (the earlier counts of
   seconds are multiples of 7, so the product is exact): the one found so far, the Snow Scene's geese flight 28 ticks
   after their call, becomes 40;

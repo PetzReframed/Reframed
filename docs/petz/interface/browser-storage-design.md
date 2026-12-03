@@ -2,6 +2,8 @@
 
 Petz keeps the player’s files in the browser profile for the current origin. The native game sees Windows filenames and folders. The browser adapter translates their reads, writes and moves into IndexedDB records. File > Local Files lists adopted pets, downloads the last saved file and removes an eligible pet through the game’s own removal routine. File > Back Up and Restore transfer a collection between profiles or origins. [Player storage](file-storage.md) · [Local Files](../../interface/local-files.md) · [Backup and restore](../../interface/backup-and-restore.md)
 
+At startup, the game reads Adopted Petz in case-insensitive filename order, as on a Windows NTFS drive. The Case and Profile pickers follow the resulting roster. A pet adopted during play joins the end until the next start.
+
 ## File identity and publication
 
 An immutable blob has a SHA-256 content ID. A pet’s mutable head has its current content ID, filename, folder and native file times. Distinct pets can share identical bytes. A save writes and verifies the bytes before publishing a new head. The head transaction compares the previous ID with the one the writer read. If another tab has saved a new revision or quota runs out, the earlier committed head remains readable. Preserve the native filename limits and folder semantics when adding metadata. [File library](../../../web/petz/browser-file-library.js) · [Native pet storage](../../../web/petz/browser-native-pet-storage.js)

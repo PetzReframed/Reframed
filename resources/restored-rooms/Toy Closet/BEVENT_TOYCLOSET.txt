@@ -1,0 +1,2 @@
+Drag a new toy from the Toy Closet to an empty space on your Supply Case.		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	140	0
+Bring the new toyz in your Supply Case to other Play Scenes.		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	140	0

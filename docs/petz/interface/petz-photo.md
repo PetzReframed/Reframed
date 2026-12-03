@@ -127,7 +127,7 @@ numbers.
 - **Name tags** (port addition; off unless ticked;
   beside Transparent): a photo has the name tags of the named pets in it,
   drawn by the module that draws them over the game
-  (Options > General Options > Draw name tags on petz), whether or
+  (Options > General Options > Gameplay > Draw name tags on petz), whether or
   not that option is on. Unticked, a photo is exactly what it was before the
   box existed. Ticked:
   - the photo's rectangle is moved up at its top, by at most 19 pixels, until

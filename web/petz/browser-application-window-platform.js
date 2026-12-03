@@ -32,7 +32,7 @@ export function browserWindowPointerGesture(node,begin){
  node.addEventListener('pointerdown',down);return()=>{finish();node.removeEventListener('pointerdown',down);};
 }
 
-export function createBrowserApplicationWindowPlatform(memory,{container,windowPlatform,messagePlatform,viewport,resolveProcedure,menuPlatform,surface,getSystemColor,clientInput,presenter=null,optionStorage=null,i18n=createBrowserI18n(),uiConfiguration={}}={}){
+export function createBrowserApplicationWindowPlatform(memory,{container,foregroundWindowIndex,windowPlatform,messagePlatform,viewport,resolveProcedure,menuPlatform,surface,getSystemColor,clientInput,presenter=null,optionStorage=null,i18n=createBrowserI18n(),uiConfiguration={}}={}){
  const fail=detail=>{throw Error(`Browser application window adapter requires ${detail}.`);};
  if(!memory?.bytes||!container?.ownerDocument?.createElement||typeof container.appendChild!=='function'||!windowPlatform?.bindWindow||!messagePlatform?.createWindow||typeof viewport!=='function'||typeof resolveProcedure!=='function')fail('shared memory, DOM game container, window/message owners, viewport and procedure resolver');
  const policy=createUiAvailability(uiConfiguration);
@@ -189,6 +189,16 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  }
  // Modeless dialogs share placement ownership with application windows.
  // Its live-handle and visibility checks also apply to foreground activation.
+ function getForegroundWindow(){
+  if(foregroundWindowIndex){
+   const entries=[...windows];
+   const index=foregroundWindowIndex(entries.map(([,w])=>w.element));
+   return index<0?null:entries[index][0];
+  }
+  const active=container.ownerDocument.activeElement;
+  for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;
+  return null;
+ }
  function setForegroundWindow(hwnd){return windowPlatform.hostServices.bringWindowToTop(hwnd);}
  function defWindowProcA(hwnd,message,wParam,lParam){
   const w=windows.get(hwnd);if(!w)fail('live default-procedure owner');if(message===0x81)return 1;
@@ -230,5 +240,5 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  function setWindowLongA(hwnd,index,value){const w=windows.get(hwnd);if(!w)return 0;if(index!==-21||!Number.isInteger(value))fail('GWL_USERDATA DWORD');const old=w.userData;w.userData=value|0;return old;}
  function setWindowTextA(hwnd,text){if(!windows.has(hwnd))return false;return Boolean(send(hwnd,12,0,text));}
  function getSystemMetrics(index){const value={4:24,15:22,32:2,33:2}[index];if(value===undefined)fail('implemented contained-window metric');return value;}
- return{setDesktopBounds,caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
+ return{setDesktopBounds,caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow,isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
 }

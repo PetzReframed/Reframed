@@ -33,6 +33,17 @@ test('Back Yard slots: the module overrides, +cc false, +e4 false, +e8 true, and
 test('Back Yard RunUpdate draws nothing off the twentieth tick and asks for a host only past tick 50 with none held',()=>{const f=fixture(),area=f.construct(),tick={value:41};const shell=shellAt(f,tick);f.world.getShlGlobals=()=>shell;f.world.nextRandom=()=>{throw Error('unexpected draw');};
  f.world.runNativeBackYardBaseAreaUpdateTask=()=>undefined;let hosts=0;const life=createNativeBackYardLifecycle({...f.world,invokeNativeBackYardLifecycleVirtual:(a,t,slot)=>{if(slot===0x138)hosts++;}});
  runNativeSynchronousTask(life.runUpdateTask(area,()=>{}));assert.equal(hosts,0);assert.equal(shell[1],0);});
+test('the Petz 4 Back Yard requests a visitor on the normal arrival tick while its host slot is empty',()=>{
+ const f=fixture(),tick={value:40},shell=shellAt(f,tick),requests=[];
+ Object.assign(f.world,{restoredRoomSet:{'Back Yard':{}},getShlGlobals:()=>shell,nextRandom:()=>396,
+  runNativeBackYardBaseAreaUpdateTask:()=>{},invokeNativeBackYardLifecycleVirtual:(_area,_table,slot)=>requests.push([tick.value,slot])});
+ const yard=f.construct(),life=createNativeBackYardLifecycle(f.world);
+ const update=n=>{tick.value=n;runNativeSynchronousTask(life.runUpdateTask(yard,()=>{}));};
+ update(40);update(59);update(60);
+ yard.fieldcb8.fieldc=f.world.allocateNativePetConstruction(16);
+ update(80);
+ assert.deepEqual(requests,[[60,0x138]]);
+});
 test('Back Yard MakeHostCharacter skips 80% of calls after a host was made this visit',()=>{const f=fixture(),area=f.construct();const draws=[79];f.world.nextRandom=()=>draws.shift()*4;area.flagcc8=1;
  createNativeBackYardLifecycle(f.world).makeHost(area);assert.equal(draws.length,0);assert.equal(area.fieldcb8.fieldc,null);});
 test('Back Yard PatchDownloadedScripts refuses a pet with downloaded actions before any clock read',()=>{const f=fixture(),area=f.construct();f.world.global66a820=area;f.world.timeGetTime=()=>{throw Error('no clock read expected');};
@@ -129,8 +140,10 @@ import {NATIVE_ARABIA_HOST_ARGUMENTS}from'../../web/petz/native-arabia-lifecycle
 // center's coats or classic looks. This +464 asks the service, as that load asks it, what a bunny's drawn LnZ seed of
 // 100 becomes at that moment (rule: 100 outside the scope), and stops. Another room's host is made outside the scope,
 // and the draws before +464 are the same with the service and without it.
-test('the Back Yard pig and bunny hosts are made in the Adoption Center look scope, with the draws they had',()=>{
- const f=fixture(),{heap,world}=f,yard=f.construct(),ansi=t=>Uint8Array.from(t+'\0',c=>c.charCodeAt(0)),bn=ansi('\\ptzfiles\\cat\\bn\\bn.lnz');
+for(const edition of [4,5])test('Petz '+edition+' Back Yard picks either breed, respects Hosts Options and uses the Adoption Center looks',()=>{
+ const f=fixture(),{heap,world}=f;
+ if(edition===4)world.restoredRoomSet={'Back Yard':{}};
+ const yard=f.construct(),ansi=t=>Uint8Array.from(t+'\0',c=>c.charCodeAt(0)),bn=ansi('\\ptzfiles\\cat\\bn\\bn.lnz');
  const arabia=createNativeArabiaConstruction(world).construct(world.allocateNativePetConstruction(0xcb4),{container:'Area/Arabia.env',sha256:NATIVE_ARABIA_MODULE_SHA256});
  for(const area of[yard,arabia]){area.field110=null;area.field114=0;}yard.flagcc8=0; //no pets in either scene; the Back Yard's first visit
  const rows=world.allocateNativePetConstruction(0x430*4);heap.bytes(rows).fill(0);
@@ -141,6 +154,10 @@ test('the Back Yard pig and bunny hosts are made in the Adoption Center look sco
   initializeNativeBreedVariant:(_pet,info,lnz,load,mix)=>{seen.push({breed:text(info.field202),lnz,load,mix,draws,rule:world.nativeBunnyLooks?world.nativeBunnyLooks.adoptionSeed(bn,100):100});throw stop;}});
  // Two arrival draws of 340 (85 once shifted, both accepted), then the species draw: 340 gives the cat slot, 0 the dog slot.
  const make=(area,species,run)=>{world.global66a820=area;samples=[340,340,species];draws=0;assert.throws(run,e=>e===stop);assert.equal(heap.stackDiagnostics().frames,0);};
+ world.nativeHostOptions={get:key=>{assert.equal(key,'backYard');return 'none';}};
+ createNativeBackYardLifecycle(world).makeHost(yard);
+ assert.equal(draws,0);assert.equal(yard.fieldcb8.fieldc,null);
+ world.nativeHostOptions={get:()=> 'original'};
  const coat=nativeBunnyAdoptionSeed(100);assert.equal(isNativeBunnyCoatSeed(coat),true);
  for(const looks of[true,false]){
   if(looks)world.nativeBunnyLooks=createNativeBunnyLooks([{modules:[{container:'Catz/Bunny.cat',resources:[]}]}],{resources:[]});else delete world.nativeBunnyLooks;

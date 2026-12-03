@@ -1,5 +1,5 @@
 {
-  "name": "petz5reframed-browser-vendors",
+  "name": "petz-reframed-browser-vendors",
   "private": true,
   "scripts": {
     "build:web": "node tools/shared/build_web_release.mjs",

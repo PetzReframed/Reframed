@@ -54,7 +54,7 @@ test('with uploads off: the three answers, Copy and Download, no Send or attachm
  assert.deepEqual([s.happened.maxLength,s.expected.maxLength,s.steps.maxLength],[2000,1000,2000]);assert.equal(s.happened.required,true);assert.equal(s.happened.attributes['aria-required'],'true');assert.equal(s.text.readOnly,true);
  assert.equal(s.send.hidden,true);assert.equal(all(s.dialog).filter(n=>n.tag==='input').length,0);assert.equal(s.note.textContent,'bugReport.uploadsOff');
  assert.deepEqual(all(s.dialog).filter(n=>n.tag==='button'&&n!==s.closer).map(n=>[n.textContent,n.className]),[['bugReport.copy','nd-push'],['error.download','nd-push'],['error.send','nd-push'],['bugReport.cancel','nd-push']]);
- assert.ok(s.text.value.startsWith('Petz 5 Reframed bug report\nCode: BUG-'),s.text.value);
+ assert.ok(s.text.value.startsWith('Petz Reframed bug report\nCode: BUG-'),s.text.value);
  for(const value of ['','  \n\t ']){s.happened.value=value;s.happened.fire('input');await click(s.download);await click(s.copy);assert.equal(downloads.length,0);assert.deepEqual(doc.defaultView.navigator.clipboard.written,[]);assert.equal(s.status.textContent,'bugReport.needHappened');assert.equal(s.happened.getAttribute('aria-invalid'),'true');assert.equal(doc.activeElement,s.happened);}
  s.happened.value='The dog walked through the wall';s.happened.fire('input');assert.equal(s.happened.getAttribute('aria-invalid'),null);s.steps.value='1. Open the Case';s.steps.fire('input');
  assert.ok(s.text.value.includes('\nRoom: Family Room\n')&&s.text.value.includes('\nWhat happened:\n  The dog walked through the wall\n\nSteps to make it happen again:\n  1. Open the Case\n'),s.text.value);

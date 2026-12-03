@@ -46,6 +46,7 @@ jobs:
             deploy
             resources/petz
             resources/oddballz
+            resources/restored-rooms
             resources/shared
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -187,7 +188,7 @@ jobs:
           JS
       - name: Export runtime assets and record the manifest digest
         run: |
-          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz"
+          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --restored-rooms resources/restored-rooms
           python - <<'PY'
           import hashlib, os
           from pathlib import Path

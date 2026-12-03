@@ -87,7 +87,7 @@ def voice_engine_available(root: Path = VOICE_ROOT) -> bool:
 
 
 def _download(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": "Petz5Reframed-fetch-voice-engine"})
+    request = urllib.request.Request(url, headers={"User-Agent": "PetzReframed-fetch-voice-engine"})
     with urllib.request.urlopen(request, timeout=600) as response:  # noqa: S310 - pinned https URLs
         return response.read()
 

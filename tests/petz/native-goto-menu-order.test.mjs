@@ -32,7 +32,7 @@ function menuHost(heap){
  return{hostServices,rows:handle=>menus.get(handle)};
 }
 // The Go To rows 408db0 builds for a catalog of [name, flags] and a work area this many pixels high: [label, id], or '-'.
-function build(scenes,height=768){
+function build(scenes,height=768,restored=false,inspect=null){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xcc)}),host=menuHost(heap),flags=new Map(scenes),shell={field518:{},field2a8:height,field2a0:0,field378:0};
  const world={...heap.hostServices,...host.hostServices,getNativeGotoMenuStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativeOberonAreaLoadingStackBytes:n=>new Uint8Array(n).fill(0x55),getShlGlobals:()=>shell,
   global66a578:scenes.map(([name,f])=>({field102:ansi(name),field314:f})),global66a57c:scenes.length,global66a368:0,global66a810:{},
@@ -40,9 +40,39 @@ function build(scenes,height=768){
   // GetIsNeeded (4afc40): the 0x04 bit of the Area's LoadInfo flags.
   findNativeArea4ced30:(_manager,name)=>({needed:(flags.get(text(name))??0)&4}),getNativeGotoAreaHidden:area=>area.needed,getNativeOberonMenuBitmap4ce6c0:()=>({icon:true}),deleteObject:()=>{}};
  const raw=world.allocateNativePetConstruction(0x84),views=createNativeHeapRecordViews(heap,raw),menu=views.record(0,0x84);for(const at of[0x5c,0x60,0x64,0x6c]){views.pointers.add(at);menu['field'+at.toString(16)]=null;}menu.field70=0;menu.field74=0;
+ if(restored)world.restoredRoomSet={};
  const goto=createNativeGotoMenu(world);goto.build(menu);
+ if(inspect)inspect(world,menu);
  return host.rows(menu.field5c).map(row=>row.type&0x800?'-':[goto.text(menu,row.data),row.id]);
 }
+test('original travel labels select their native rooms with the same dynamic command',async()=>{
+ const {createNativeOberonPickArea}=await import('../../web/petz/native-oberon-pick-area.js');
+ for(const restored of [false,true]){
+  const requests=[],rows=build([['Circus',65],['South Seas',65]],768,restored,(world,menu)=>{
+   world.getNativeGotoAreaSelectionStackBytes=n=>new Uint8Array(n);
+   world.findNativeArea4ced30=()=>null;
+   world.requestNativeOberonArea4ceb10=(_m,p)=>requests.push(text(p));
+   const picker=createNativeOberonPickArea(world),first=0x2cef+(restored?2:0);
+   picker.select(menu,first);picker.select(menu,first+1);
+  });
+  const first=0x2cef+(restored?2:0);
+  assert.deepEqual(rows.filter(row=>row[1]===first||row[1]===first+1),
+    [[restored?'Gypsy Circus':'Circus',first],[restored?'South Seas Island':'South Seas',first+1]]);
+  assert.deepEqual(requests,['Circus','South Seas']);
+ }
+});
+test('the restored closets are distinct fixed commands ahead of the first separator',()=>{
+ const catalog=[['Adoption Center',5],['Clothes Closet',5],['Toy Closet',5],['Family Room',5]];
+ const rows=build(catalog,768,true);
+ assert.deepEqual(rows.slice(0,4),[['Adoption Center',11000],['Clothes Closet',11001],['Toy Closet',11002],'-']);
+ assert.equal(rows.filter(row=>row[0]==='Toy Closet'||row[0]==='Clothes Closet').length,2);
+ assert.ok(build(catalog).every(row=>row[1]!==11001&&row[1]!==11002));
+});
+test('restored Go To excludes the four Petz 5 rooms before counting menu places',()=>{
+ const rows=build(INSTALLED,768,true).filter(Array.isArray).map(([label])=>label);
+ for(const name of ['Salon','AsianTemple','Haunted Mansion','Fantasy Castle'])assert.ok(!rows.includes(name),name);
+ for(const name of ['Back Yard','Beach','Gypsy Circus','Wild West','Clothes Closet','Toy Closet'])assert.ok(rows.includes(name),name);
+});
 test('Go To has the home scenes after the first separator and the travel scenes after the second',()=>{
  assert.deepEqual(build(INSTALLED),[['Adoption Center',11000],'-',
   ['Back Yard',0x2b5e],['Beach',0x2b5f],['Family Room',0x2b60],['Fantasy Castle',0x2b61],['Haunted Mansion',0x2b62],['Kitchen',0x2b63],['Salon',0x2b64],'-',

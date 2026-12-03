@@ -854,11 +854,9 @@ module and its decoder are fetched only when a page names a `.jxl` image. Transp
 (`INTRO_PICTURE_FACE`, the classic dialog style's), so a picture with a transparent surround sits on the dialog
 without a box of another grey.
 
-The Welcome page as shipped shows the project's logo, `web/content/images/petz5-reframed-logo.jxl`: 720 × 405 pixels
-with an alpha channel (a transparent surround), 162,298 bytes, drawn at 359 × 202 in the page's 409 × 202 picture
-area. Its full-size masters are in `resources/shared/branding/` in the code repository (`petz5-reframed-logo.jxl`, 707,544 bytes, and
-`petz5-reframed-logo-transparent.jxl`, 542,311 bytes); nothing serves or reads them. The engine artifact carries the
-`.jxl` files of `web/content/images` and no other file of that folder (`tools/shared/build_game_artifact.py`).
+The Welcome page displays a 720 × 405 transparent Petz Reframed logo from
+`web/content/images/petz5-reframed-logo.jxl`. Its full-size master is
+`resources/shared/branding/petz-reframed-logo.jxl`. The engine artifact includes the welcome image.
 
 The page waits for the Intro pages' texts while it starts, not for their JPEG XL pictures (`loadIntroPages` with
 `{later}`, `web/petz/app.js`): a JPEG XL picture's place holds nothing while the page mounts, and only then is the logo

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createBrowserSurfacePlatform,registerBrowserWorkerDisplayContext,UnsupportedBrowserSurfaceError} from '../../web/petz/browser-surface-platform.js';
+import {isBrowserBitmapDescription} from '../../web/petz/browser-bitmap-description.js';
 import {createBrowserShellBitmapPlatform} from '../../web/petz/browser-shell-bitmap-platform.js';
 import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
 import {createNativeSurfaceFill} from '../../web/petz/native-surface-fill.js';
@@ -80,6 +81,8 @@ test('automatic Profile headshots clear enclosed navy and preserve the saved DIB
 test('24-bit DIB owns actual output pointer and publishes bottom-up BGR rows ignoring padding',()=>{
  const f=setup(),handle=f.dib(1,2),pixels=f.memory.readPointer(f.output,0);
  assert.equal(pixels,f.api.bitmapPixels(handle));assert.deepEqual(f.api.describeBitmap(handle),{width:1,height:2,bitsPerPixel:24,stride:4,topDown:false,kind:'DIB',paletteEntries:0});
+ assert.equal(isBrowserBitmapDescription(f.api.describeBitmap(handle)),true);
+ assert.equal(isBrowserBitmapDescription(new Proxy(f.api.describeBitmap(handle),{})),false);
  pixels.set([255,0,0,19,0,0,255,29]);const image=f.api.present(f.surface,f.ctx,{x:3,y:4});
  assert.deepEqual([...image.data],[255,0,0,255,0,0,255,255]);assert.equal(f.ctx.frames[0].x,3);assert.equal(f.ctx.frames[0].y,4);
  pixels[6]=50;assert.equal(f.api.present(f.surface,f.ctx).data[0],50);

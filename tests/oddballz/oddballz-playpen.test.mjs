@@ -145,6 +145,19 @@ test('a bitmap background: an index is kept only where the bitmap\'s colour is t
 });
 function canonOf(colours,index){return colours.index(index);}
 
+test('bitmap crops sharing the source stride keep private bottom-up rows and clear padding',()=>{
+ const rgb=readOddballzPalette(paletteText(varied)),colours=oddballzColourLookup(rgb),c=colours.index(250);
+ const table=i=>rgb.subarray(3*i,3*i+3);
+ const rows=[[30,31,32,33,34,c,c],[35,36,37,38,39,c,c]];
+ const bmp=bitmapBytes(rows,table),frame=readOddballzBitmapFrame(bmp,rgb,colours);
+ assert.deepEqual([frame.left,frame.top,frame.right,frame.bottom,frame.stride],[0,0,5,2,8]);
+ bmp.fill(0,1078);
+ assert.deepEqual([...frame.pixels],[35,36,37,38,39,c,c,c,30,31,32,33,34,c,c,c]);
+ const shifted=readOddballzBitmapFrame(bitmapBytes(rows.map(row=>[c,...row]),table),rgb,colours);
+ assert.deepEqual([shifted.left,shifted.right,shifted.stride],[1,6,8]);
+ assert.deepEqual(shifted.pixels,frame.pixels);
+});
+
 test('a background resolves each changed palette entry once across rows',()=>{
  const rgb=readOddballzPalette(paletteText(varied)),colours=oddballzColourLookup(rgb);
  const colourAt=i=>Array.from(rgb.subarray(i*3,i*3+3));
@@ -203,6 +216,33 @@ test('drawing a frame: top left at the place, rows the right way up, clipped, th
  drawOddballzFrame(surface,frameOf([[1,1],[1,2]]),-1,-1);assert.equal(surface.pixels[0],2);
  drawOddballzFrame(surface,frameOf([[3]]),9,9);drawOddballzFrame(surface,frameOf([[3]]),-5,0);
  assert.deepEqual(grid(surface)[0],[2,9,9,9,9]);
+});
+
+test('wide filmstrip rows preserve transparent bytes, clipped tails and subsequent edits to the same frame',()=>{
+ for(const clear of [0,1,127,253,255])for(const x of [-3,0,5]){
+  const width=79,height=5,stride=83,pixels=new Uint8Array(2+height*stride).subarray(2);
+  const frame={width,height,stride,pixels},surface={width:83,height:4,pixels:new Uint8Array(1+83*4).subarray(1)};
+  const expected=surface.pixels.slice();surface.pixels.fill(177);expected.fill(177);
+  for(let i=0;i<pixels.length;i++)pixels[i]=i%16<4?clear:i%16<8?(clear^1):(i%4===i%3?clear:i&255);
+  for(let pass=0;pass<2;pass++){
+   if(pass)pixels.set([clear,clear^1,clear,clear^255],stride+11);
+   for(let y=0;y<4;y++)for(let sx=0;sx<surface.width;sx++){
+    const fx=sx-x;if(fx<0||fx>=width)continue;
+    const ink=pixels[(height-2-y)*stride+fx];if(ink!==clear)expected[y*surface.width+sx]=ink;
+   }
+   drawOddballzFrame(surface,frame,x,-1,clear);assert.deepEqual(surface.pixels,expected);
+  }
+ }
+});
+
+test('aliased filmstrip pixels retain forward byte writes and short frames keep typed array semantics',()=>{
+ const bytes=Uint8Array.from({length:81},(_,i)=>i+1);
+ drawOddballzFrame({width:80,height:1,pixels:bytes.subarray(1)},
+  {width:80,height:1,stride:80,pixels:bytes.subarray(0,80)},0,0,253);
+ assert.ok(bytes.every(ink=>ink===1),'every overlapping byte sees the previous write');
+ const surface=createOddballzSurface(80,1);surface.pixels.fill(123);
+ drawOddballzFrame(surface,{width:80,height:1,stride:80,pixels:Uint8Array.of(7,253,8)},0,0,253);
+ assert.deepEqual([...surface.pixels.slice(0,4)],[7,123,8,0]);assert.ok(surface.pixels.slice(4).every(v=>v===0));
 });
 
 test('the background: a pattern of whole tiles a little over 256 pixels each way, repeated from the stage\'s corner',()=>{

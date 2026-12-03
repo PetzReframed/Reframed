@@ -16,6 +16,7 @@ on:
       - 'web/petz/browser-pet-portrait.js'
       - 'web/petz/native-pet-portrait-coverage.js'
       - 'web/petz/browser-surface-platform.js'
+      - 'web/petz/browser-bitmap-description.js'
       - 'web/petz/browser-desktop-pixels.js'
       - 'web/petz/native-base64.js'
       - 'web/petz/native-palette-spans.js'
@@ -48,6 +49,7 @@ jobs:
             /web/petz/browser-pet-portrait.js
             /web/petz/native-pet-portrait-coverage.js
             /web/petz/browser-surface-platform.js
+            /web/petz/browser-bitmap-description.js
             /web/petz/browser-desktop-pixels.js
             /web/petz/native-base64.js
             /web/petz/native-palette-spans.js

@@ -34,7 +34,7 @@ The port's menus and windows never pause the game. The editor is the deliberate 
 it works on the pet's saved file, so the game is saved first and must not move on while the file is open. The page
 (`web/petz/browser-pet-editor-session.js`) does, in order:
 
-1. Pause with the Debug pause, the same pause as Options > Game Speed > Pause. A game the player had paused already
+1. Pause with the Debug pause, the same pause as choosing Pause under Gameplay in General Options. A game the player had paused already
    stays as it is, and the editor never resumes a pause it did not make.
 2. Save as File > Save Petz does, with its messages. A save that is refused, or one that could not save every pet,
    stops here and the editor does not open.

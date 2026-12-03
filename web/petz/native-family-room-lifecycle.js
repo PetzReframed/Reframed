@@ -17,8 +17,10 @@ export function createNativeFamilyRoomLifecycle(world){
  function clearBackground(area){for(const key of['fieldc6c','fieldc70','fieldc74','fieldc78','fieldc7c']){const actor=area[key];if(actor!==null&&actor!==0){createNativeFamilyRoomBackgroundDestruction(world).deleteActor(actor,1);area[key]=null;}}}
  function* updateTask(area,updateScenePhase){
   const byte=(p,o,value)=>{const memory=nativeRuntimeMemoryFor(p);if(!memory)throw Error('Native Family Room update requires real byte storage.');const b=memory.bytes(p);if(value===undefined)return b[o];b[o]=value;};
-  const shell=call('getShlGlobals');byte(shell,1,1);
+  const restored=world.restoredFamilyRoom===true;
+  if(!restored)byte(call('getShlGlobals'),1,1);
   if(world.runNativeFamilyRoomBaseAreaUpdateTask!==undefined)yield* resolveNativeTaskResultTask(call('runNativeFamilyRoomBaseAreaUpdateTask',area));else if(world.runNativeFamilyRoomBaseAreaUpdate===undefined)yield* createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);else yield* resolveNativeTaskResultTask(call('runNativeFamilyRoomBaseAreaUpdate',area));
+  if(restored)return;
   const captured=world.resetNativeFamilyRoomFilmstrip,reset=film=>captured===undefined?createNativeFilmstripPlayback(world).reset(film,0):captured.call(world,film,0),state=a=>a.execution??a;
   for(const offset of ['fieldc78','fieldc74']){
    const night=Number(byte(area.field690,0x14)===0),actor=area[offset],s=state(actor);if(night!==byte(actor,0x3c81)){byte(actor,0x3c81,night);reset(s.field3c24);}

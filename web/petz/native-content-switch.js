@@ -70,6 +70,7 @@ export function createNativeContentSwitch(world,{off=null}={}){
  // The Case's view exists even where a deployment leaves the name search out (browser-case-search.js makes none then).
  if(!world.nativeCaseSearch)world.nativeCaseSearch=createNativeCaseSearch(world);
  if(!world.nativeClothesClosetFilter)world.nativeClothesClosetFilter=createNativeClothesClosetFilter(world);
+ if(!world.nativeToyClosetFilter)world.nativeToyClosetFilter=createNativeClothesClosetFilter(world,{toys:true});
  const has=(folder,name)=>unticked.has(localFileOffKey(folder,name))&&localFileKept(folder,name)===null;
  // A LoadInfo row's file (+202) is switched off.
  const pathOff=path=>{if(unticked.size===0)return false;const key=nativeContentSwitchKey(typeof path==='string'?path:text(path));return key!==null&&unticked.has(key)&&localFileKept(...key.split('\\'))===null;};

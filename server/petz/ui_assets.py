@@ -50,10 +50,15 @@ def decode_ui_sprite(data: bytes) -> dict[str, list[dict]]:
                 sequence, "<hhhhHHIII", records + index * 24)
             pixels = width * height
             total_pixels += pixels
-            if extra_x or extra_y or encoding != 1 or not pixels or total_pixels > MAX_PIXELS:
-                raise AssetError("Unsupported UI sprite metadata or pixel limit")
             if offset != next_offset or raw_offset != raw_size:
                 raise AssetError("UI sprite frame offsets are not contiguous")
+            if extra_x or extra_y or total_pixels > MAX_PIXELS:
+                raise AssetError("Unsupported UI sprite metadata or pixel limit")
+            if encoding == 5 and width == height == 0:
+                decoded.append({"left": left, "top": top, "width": 0, "height": 0, "indices": []})
+                continue
+            if encoding != 1 or not pixels:
+                raise AssetError("Unsupported UI sprite encoding or frame dimensions")
             cursor = payload + offset
             run_size = unpack(sequence, "<I", cursor)[0]
             run_end = cursor + run_size

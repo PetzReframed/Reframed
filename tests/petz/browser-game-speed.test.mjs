@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
-import {createBrowserGameSpeed,browserFramePhaseRate,BROWSER_GAME_SPEED_MENU} from '../../web/shared/browser-game-speed.js';
+import {createBrowserGameSpeed,browserFramePhaseRate,BROWSER_GAME_SPEEDS} from '../../web/shared/browser-game-speed.js';
+import {createBrowserDebugOptions,createBrowserDebugPauseBoundary} from '../../web/petz/browser-debug-options.js';
+import {createBrowserGameSpeedControl} from '../../web/petz/browser-game-speed-control.js';
 import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
-import {createBrowserApplicationMenuPlatform} from '../../web/shared/browser-application-menu-platform.js';
 import {browserFramePhases} from '../../web/petz/browser-frame-motion.js';
 
 test('Normal speed is the host clock itself until a speed is chosen',()=>{
@@ -13,7 +13,7 @@ test('Normal speed is the host clock itself until a speed is chosen',()=>{
  assert.equal(speed.rate,1);assert.equal(speed.delay(50),50);
  t=100;speed.reach(500);assert.equal(speed.now(),100,'reach never moves the clock at Normal');
  assert.throws(()=>createBrowserGameSpeed({}),/monotonic clock/);
- for(const bad of [0,4,1.5,'2',null])assert.throws(()=>speed.set(bad),/1, 2 or 3/);
+ for(const bad of [0,4,1.25,'2',null])assert.throws(()=>speed.set(bad),/Unsupported game speed/);
 });
 
 test('a speed change keeps the tick clock continuous and scales its rate',()=>{
@@ -54,7 +54,7 @@ test('N updates at 2x and 3x see exactly the tick values of N updates at Normal,
 });
 
 test('integer timer delays and dispatch overhead never advance the periodic timeline',()=>{
- for(const rate of [1,2,3]){
+ for(const rate of BROWSER_GAME_SPEEDS){
   const run=speedRun(rate,{updates:600,lateBy:0.2,quantize:ms=>Math.max(1,Math.floor(ms))});
   for(const [i,at] of run.delivered.entries())assert.ok(at*rate+1e-7>=50*(i+1),`${rate}x update ${i+1} arrived at ${at} ms`);
  }
@@ -100,73 +100,14 @@ test('in-between phases per update follow the game speed',()=>{
  assert.deepEqual(browserFramePhases(browserFramePhaseRate(60,2)),[0.5]);
 });
 
-// Minimal DOM: the operations the menu platform performs.
-function element(doc,tag){
- const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],attributes:{},listeners:{},disabled:false,offsetLeft:0,parent:null,textContent:'',
-  setAttribute(k,v){this.attributes[k]=String(v);},getAttribute(k){return this.attributes[k]??null;},
-  appendChild(c){c.parent=this;this.children.push(c);return c;},remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);},
-  replaceWith(n){const i=this.parent.children.indexOf(this);n.parent=this.parent;this.parent.children[i]=n;},
-  addEventListener(type,fn){this.listeners[type]=fn;},removeEventListener(){},focus(){},
-  querySelector(){return null;},click(){this.listeners.click?.();}};
- return e;
-}
-function harness({config={},i18n,state={rate:1,paused:false,canPause:true,canResume:false}}={}){
- const doc={addEventListener(){},removeEventListener(){},defaultView:{addEventListener(){},removeEventListener(){}},createElement:tag=>element(doc,tag)},root=element(doc,'div');root.parentElement={clientHeight:500};
- const sent=[],chosen=[],options={},handle={},current={...state};
- const trees=new Map([[handle,[{text:'&Options',id:null,flags:0,children:options}]],[options,[{text:'&Sound',id:40001,flags:0}]]]);
- const platform=createBrowserApplicationMenuPlatform({menuItems:h=>trees.get(h)},{uiConfiguration:config,i18n,gameSpeed:{state:()=>({...current}),choose:speed=>chosen.push(speed)},sendMessage:(...a)=>sent.push(a)});
- platform.attachMenu(handle,root,{});
- const open=()=>{root.children[0].click();return root.children.at(-1);};
- const speeds=panel=>{const sub=panel.children.find(c=>c.dataset?.uiControl==='menu.options.game_speed');if(!sub)return null;sub.click();return panel.children.find(c=>c.tag==='div').children;};
- return {sent,chosen,current,open,speeds};
-}
-
-test('Options gains a port-only Game Speed submenu with radio rows',()=>{
- const h=harness(),panel=h.open();
- assert.ok(panel.children.some(c=>c.textContent==='Sound'),'original items are kept');
- const items=h.speeds(panel);
- assert.deepEqual(items.map(i=>i.dataset.uiCommand),['61300','61301','61302','61303']);
- assert.deepEqual(items.map(i=>i.dataset.uiControl),['menu.options.game_speed.pause','menu.options.game_speed.normal','menu.options.game_speed.2x','menu.options.game_speed.3x']);
- assert.deepEqual(items.map(i=>i.textContent),['Pause','✓ Normal','2x','3x']);
- assert.deepEqual(items.map(i=>i.getAttribute('aria-checked')),['false','true','false','false']);
- assert.ok(items.every(i=>i.getAttribute('role')==='menuitemradio'));
- assert.deepEqual(BROWSER_GAME_SPEED_MENU.items.map(i=>i.speed),[0,1,2,3]);
-});
-
-test('localized Game Speed choices keep numeric rates, checkmarks and original policy keys',()=>{
- const messages={'menu.speed.title':'Pace & timing','menu.speed.pause':'Stop','menu.speed.normal':'Default','menu.speed.double':'Twice','menu.speed.triple':'Triple'};
- const h=harness({i18n:createBrowserI18n({messages}),config:{disabled:['menu.options.game_speed.pause']}}),panel=h.open();
- assert.equal(panel.children.find(c=>c.dataset.uiControl==='menu.options.game_speed').textContent,'Pace & timing');
- const rows=h.speeds(panel);assert.deepEqual(rows.map(c=>c.textContent),['Stop','✓ Default','Twice','Triple']);
- assert.equal(rows[0].disabled,true);rows[0].click();rows[2].click();assert.deepEqual(h.chosen,[2]);
-});
-
-test('choosing a row asks the Application and never reaches the native window',()=>{
- const h=harness(),before=h.sent.length;
- h.speeds(h.open())[3].click();h.speeds(h.open())[0].click();
- assert.deepEqual(h.chosen,[3,0]);assert.ok(h.sent.slice(before).every(([,message])=>message!==0x111),'no WM_COMMAND for port commands');
-});
-
-test('the check follows the Debug pause and the current speed',()=>{
- const paused=harness({state:{rate:2,paused:true,canPause:false,canResume:true}});
- assert.deepEqual(paused.speeds(paused.open()).map(i=>i.getAttribute('aria-checked')),['true','false','false','false']);
- const fast=harness({state:{rate:2,paused:false,canPause:true,canResume:false}});
- assert.deepEqual(fast.speeds(fast.open()).map(i=>i.textContent),['Pause','Normal','✓ 2x','3x']);
- // Busy (a save or dialog): Pause cannot start and a paused game cannot resume.
- const busy=harness({state:{rate:1,paused:false,canPause:false,canResume:false}}),rows=busy.speeds(busy.open());
- assert.deepEqual(rows.map(i=>i.disabled),[true,false,false,false]);rows[0].click();assert.deepEqual(busy.chosen,[]);
- const busyPaused=harness({state:{rate:1,paused:true,canPause:false,canResume:false}});
- assert.deepEqual(busyPaused.speeds(busyPaused.open()).map(i=>i.disabled),[false,true,true,true]);
-});
-
-test('Game Speed follows PETZ_UI_HIDDEN and PETZ_UI_DISABLED',()=>{
- const hidden=harness({config:{hidden:['menu.options.game_speed']}});assert.equal(hidden.speeds(hidden.open()),null,'the submenu can be hidden');
- const row=harness({config:{hidden:['command.61302']}});assert.deepEqual(row.speeds(row.open()).map(i=>i.textContent),['Pause','✓ Normal','3x']);
- const path=harness({config:{hidden:['menu.options.game_speed.pause']}});assert.deepEqual(path.speeds(path.open()).map(i=>i.dataset.uiCommand),['61301','61302','61303']);
- const disabled=harness({config:{disabled:['command.61303']}}),items=disabled.speeds(disabled.open());
- assert.equal(items[3].disabled,true);items[3].click();assert.deepEqual(disabled.chosen,[],'a disabled speed cannot be chosen');
- const all=harness({config:{disabled:['menu.options.game_speed']}}),sub=all.open().children.find(c=>c.dataset?.uiControl==='menu.options.game_speed');
- assert.equal(sub.disabled,true);
+test('half-step rates deliver the same native ticks and use the available presentation phases',()=>{
+ const normal=speedRun(1);
+ for(const rate of [0.5,1.5,2.5]){
+  const run=speedRun(rate);
+  assert.deepEqual(run.ticks,normal.ticks);
+  assert.ok(Math.abs(run.real-normal.real/rate)<1e-6);
+ }
+ assert.deepEqual(browserFramePhases(60,0.5),[1/6,2/6,3/6,4/6,5/6]);
 });
 
 test("a held world's wait does not pass on the tick clock: it stands still, then goes on from where it stopped",()=>{
@@ -177,4 +118,34 @@ test("a held world's wait does not pass on the tick clock: it stands still, then
  speed.set(2);real=9100;assert.equal(speed.now(),1150);speed.freeze();speed.freeze();real=9500;speed.reach(5000);assert.equal(speed.now(),1150);speed.set(3);speed.thaw();real=9900;assert.equal(speed.now(),1150);
  speed.thaw();assert.equal(speed.now(),1150);real=10000;assert.equal(speed.now(),1450);
  assert.throws(()=>speed.thaw(),/no hold to end/);
+});
+
+test('General Options can cancel or resume inside the Debug pause boundary',async()=>{
+ let running=true,dialog=null,dismiss,opened=0;
+ function owner(){
+  let held=false;
+  return {get held(){return held;},suspend(){assert.equal(held,false);held=true;return()=>{held=false;};}};
+ }
+ const messages=owner(),input=owner();
+ const debugPause=createBrowserDebugPauseBoundary({messages,input,start:()=>{running=true;},stop:()=>{running=false;}});
+ const debugOptions=createBrowserDebugOptions({snapshot:()=>({state:'initialized',loop:{running}}),
+  isBusy:()=>debugPause.active,start:debugPause.resume,stop:debugPause.pause});
+ const gameSpeed=createBrowserGameSpeed({now:()=>0}),runWhenIdle=fn=>dialog?dialog.then(fn):fn();
+ const control=createBrowserGameSpeedControl({gameSpeed,debugOptions,debugPause,runWhenIdle,onFailure:assert.fail,diagnostics:[],onRecoveredError:assert.fail,
+  dispatchMenu:(_hwnd,message,command)=>{
+   if(message!==0x111||command!==0x4e2a)return 7;
+   assert.deepEqual([messages.held,input.held,running],[false,false,false]);
+   opened++;dialog=new Promise(resolve=>{dismiss=()=>{dialog=null;resolve();};});
+   return 1;
+  }});
+ control.choose(1.5);await control.choose(0);
+ assert.equal(control.state().paused,true);assert.equal(control.sendMenuMessage(1,0x117,0,0),7);
+ assert.equal(control.sendMenuMessage(1,0x111,0x4e2a,0),1);
+ control.sendMenuMessage(1,0x111,0x4e2a,0);assert.equal(opened,1);
+ dismiss();await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual([messages.held,input.held,running,gameSpeed.rate],[true,true,false,1.5]);
+ control.sendMenuMessage(1,0x111,0x4e2a,0);
+ const resumed=control.choose(2.5);assert.equal(control.state().rate,1.5);
+ dismiss();await resumed;
+ assert.deepEqual([messages.held,input.held,running,control.state().rate],[false,false,true,2.5]);
 });

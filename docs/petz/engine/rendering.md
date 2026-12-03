@@ -1089,5 +1089,6 @@ its balls and lines and sends `ClothesAddBallzChanged`, as `TakeOff` does.
 - [Green outlines on toys in Desktop mode](bugs/port/green-outlines-on-desktop-toys.md)
 - [Sprite compression reads beyond the last source pixel](bugs/original/sprite-compression-reads-past-the-last-pixel.md) (original game): The sprite encoder reads one DWORD past an exactly sized bitmap.
 - [Bitmap fills use pixel width as bit depth](bugs/original/bitmap-fills-use-width-as-bit-depth.md) (original game): The surface fill derives the bit depth from the rectangle's width.
+- [Circle drawing loses row padding on some surface widths](bugs/original/circle-drawing-loses-row-padding.md)
 - [Scaled bitmap rows disagree with their allocated stride](bugs/original/scaled-bitmap-rows-use-a-wrong-stride.md) (original game): The scaler and the allocator disagree on the row stride of a scaled bitmap.
 - [The palette used the browser's CSS system colors](bugs/port/palette-used-the-browsers-css-system-colors.md) (port): Chromium's CSS system colors made ten palette entries wrong.

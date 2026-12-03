@@ -52,3 +52,56 @@ test('pointer tokens keep their owner checks',()=>{
  heap.hostServices.freeNativePetConstruction(target);
  assert.deepEqual(outcome(()=>heap.token(record)),{error:'Native runtime memory requires allocation that has not been freed.'});
 });
+
+test('detaching a fixed vector or resizing a length-tracking vector rechecks accessible words',()=>{
+ const fixed=setup(new ArrayBuffer(16)), slots=nativeRuntimePointerSlots(fixed.raw);
+ assert.equal(slots.count,4);
+ structuredClone(fixed.raw.buffer,{transfer:[fixed.raw.buffer]});
+ assert.equal(nativeRuntimePointerSlots(fixed.raw),null);
+ assert.throws(()=>fixed.heap.readPointer(fixed.raw,0),/in-bounds/);
+ const variable=setup(new ArrayBuffer(16,{maxByteLength:32})), {heap,raw}=variable;
+ const dynamic=nativeRuntimePointerSlots(raw);
+ assert.equal(dynamic.count,4);
+ heap.writePointer(raw,12,15);
+ raw.buffer.resize(32);
+ heap.writePointer(raw,28,44);
+ assert.equal(heap.readPointer(raw,28),44);
+ assert.equal(dynamic.count,8);assert.equal(dynamic.read(28),44);
+ raw.buffer.resize(4);
+ assert.equal(dynamic.count,1);
+ assert.throws(()=>heap.readPointer(raw,4),/in-bounds/);
+ heap.writePointer(raw,0,16);
+ assert.equal(heap.readPointer(raw,0),16);
+ function setup(buffer){
+  const heap=createNativeRuntimeMemory({allocateBytes:()=>new Uint8Array(buffer)});
+  return {heap,raw:heap.hostServices.allocateNativePetConstruction(16)};
+ }
+});
+
+test('a temporarily out-of-bounds vector rechecks alignment after its buffer grows',()=>{
+ const buffer=new ArrayBuffer(20,{maxByteLength:24});
+ const heap=createNativeRuntimeMemory({allocateBytes:()=>new Uint8Array(buffer,1,12)});
+ const raw=heap.hostServices.allocateNativePetConstruction(12);
+ assert.equal(nativeRuntimePointerSlots(raw),null);
+ buffer.resize(0);
+ const empty=nativeRuntimePointerSlots(raw);
+ assert.equal(empty.count,0);
+ buffer.resize(20);
+ assert.equal(raw.byteOffset,1);
+ assert.equal(nativeRuntimePointerSlots(raw),null);
+});
+
+test('a fresh BallState can promote its lone pointer to a multi-slot layout and clear it again',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const allocate=heap.hostServices.allocateNativePetConstruction;
+ const actor=allocate(0x4be4),value=allocate(4),high=0x329c,low=0x31b8;
+ const views=createNativeHeapRecordViews(heap,actor),state=views.record(low,0x134);
+ heap.writePointer(actor,high,value);heap.writePointer(actor,low,value);
+ const token=heap.token(value)|0,slots=views.pointers;
+ assert.equal(state.fielde4,token);
+ slots.add(high).add(high);assert.equal(state.fielde4,value);assert.equal(state.field0,token);
+ slots.add(low);assert.equal(state.field0,value);assert.equal(state.fielde4,value);
+ assert.equal(slots.delete(high),true);assert.equal(state.fielde4,token);
+ slots.clear();slots.add(high);assert.equal(state.field0,token);assert.equal(state.fielde4,value);
+ slots.delete(high);assert.equal(state.fielde4,token);
+});

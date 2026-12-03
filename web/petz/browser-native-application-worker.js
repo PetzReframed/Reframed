@@ -26,7 +26,7 @@ const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'}),on
 // A refusal of Cheat Options keeps the record of its sentence (said, browser-cheat-options.js), so that the page says it
 // in its own words.
 const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{}),...(error?.said?{said:JSON.parse(JSON.stringify(error.said))}:{})});
-// An error the game recovered from (port addition), caught here while the game goes on: Options > Game Speed's pause
+// An error the game recovered from (port addition), caught here while the game goes on: General Options > Game Speed's pause
 // or resume refused, the pose drawing worker's own report, an asset deferral plan that failed. The page shows it in its
 // calm report window (browser-native-application-host.js, onRecoveredError); the message carries the error's message,
 // name and stack and where it was caught, no game state.
@@ -54,10 +54,11 @@ function fatalRuntimeFailure(error){
 }
 
 
+const importNativeApplication=()=>import('./browser-native-application.js');
 async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,gameplay:gameplayValues=null,rehomeEnabled=true,rehomeDefault,rehomeServer}){
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
- bridge=connectBrowserWorkerPage({buffer,roots,post});
+ bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
  const {container,optionStorage,audioContext,viewport}=bridge;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
  frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
@@ -90,9 +91,10 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const language=createBrowserLanguageSettings({storage:{getItem:()=>locale,setItem:(_key,value)=>post({k:'language',v:value})}});
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
- const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
+ const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([importNativeApplication(),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
  return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,gameplay,rehome,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+  foregroundWindowIndex:bridge.foregroundWindowIndex,
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
   onRecoveredError:recovered,
@@ -116,13 +118,16 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  });
  // Same inspection surface as the page's applicationSession.runtime (owners).
  self.nativeApplicationRuntime=application;
- // Options > Game Speed runs here (the menu is in the worker); the page presenter needs the speed for its in-between phases.
+ // General Options runs in the game worker. Send speed changes to the page presenter for its in-between frames.
  application.gameSpeed.subscribe(value=>post({k:'gameSpeed',v:value}));
  snapshotTimer=setInterval(publishSnapshot,50);
 }
 
 let workerRehomeSetting;
 const commands={
+ // Probe the same dynamic import as create(), before requesting assets, opening stores or starting timers.
+ checkImports:async()=>({nativeApplication:typeof (await importNativeApplication()).createBrowserNativeApplication,
+  constructed:application!==null}),
  setRehomeEnabled:value=>workerRehomeSetting.set(value),
  setRehomeServer:value=>workerRehomeSetting.setServerUrl(value),
  create,
@@ -136,6 +141,7 @@ const commands={
  setTouchArrow:(code,held)=>application.setTouchArrow(code,held),
  // The page's space for the Playpen may have changed (browser-native-stage.js): applied at the next update.
  stageChanged:()=>application.stageChanged(),
+ switchRoomSet:(mode,data)=>application.switchRoomSet(mode,data),
  jukeboxSnapshot:id=>application.jukebox.snapshot(id),
  jukeboxCommand:(id,action,index)=>application.jukebox.command(id,action,index),
  soundSnapshot:()=>application.soundOptions.snapshot(),

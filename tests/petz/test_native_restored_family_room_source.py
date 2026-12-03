@@ -5,6 +5,8 @@ classified from the bytes of both original installations; nothing is run. The co
 tests/petz/restored_room_source.py, the findings in docs/petz/world/restored-rooms.md and docs/data/rooms/.
 """
 import hashlib
+import json
+from pathlib import Path
 import struct
 import unittest
 
@@ -385,9 +387,10 @@ class RestoredFamilyRoomSource(unittest.TestCase):
         earlier, later = rows(old[('TXT', 'BEVENT_FAMILYROOM')]), rows(new[('TXT', 'BEVENT_FAMILYROOM')])
         self.assertEqual([row[1:] for row in earlier], [row[1:] for row in later])
         self.assertEqual([row[0] for row in later], [b'145', b'146', b'147'])
-        self.assertTrue(earlier[0][0].startswith(b'Click on the Fireplace switch'))
+        strings = json.loads((Path(__file__).resolve().parents[2] / 'resources/petz/program/strings.json').read_text(encoding='utf-8'))
+        self.assertEqual([row[0].decode('ascii') for row in earlier], [strings[row[0].decode('ascii')] for row in later])
         self.assertEqual(new[('TXT', 'ABOUT_FAMILYROOM')], b'733\r\n734\r\n735\r\n')
-        self.assertTrue(old[('TXT', 'ABOUT_FAMILYROOM')].startswith(b'Relax by the fireside'))
+        self.assertEqual(hashlib.sha256(old[('TXT', 'ABOUT_FAMILYROOM')]).hexdigest(), 'fe19e4984e5b4c41d5f635bb3763ee868d09a921b80ea889f40a2905315d3e81')
 
     def test_prop_art(self):
         old, new = self.room[4].resources(), self.room[5].resources()

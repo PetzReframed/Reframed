@@ -74,9 +74,17 @@ export function createNativeWildWestProps(world){
    use('registerNativeWildWestProp',a=>createNativePetUtilitySprites(a,world).register(a),actor);s.field3b6c=depth;s.flag3b78=1;use('moveNativeWildWestPropHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),actor);release();
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(pending!==null)call('freeNativePetConstruction',pending);release();}throw e;}
  }
- function initialize(kind,actor,id,library,_point){
+ function initialize(kind,actor,id,library,point){
   if(kind!=='door')throw Error('Native Wild West initializer kind is not implemented.');actor=nativeWildWestPropView(actor);const s=actor.execution,{h,raw,v,release}=stack(actor,0x444);
-  try{const info=createNativeBreedLoadInfo(world).construct(h.bytes(raw,4,0x430),id,'Door');invoke(actor,s.field0,0x1f4,info,4);initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Door_X1.spr','doorSwingIn',-50500);const film=s.field3c24,bounds=v.record(0x434,16);use('getNativeWildWestPropFilmBounds',(f,out)=>frames.rectangle(f,out,0),film,bounds);invoke(actor,s.field0,0x2c,bounds);use('loadNativeWildWestPropSounds',(a,n)=>createNativeSoundStartup(a,world).load(n),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Doors.txt');invoke(actor,s.field0,0x1f8);release();}
+  try{const info=createNativeBreedLoadInfo(world).construct(h.bytes(raw,4,0x430),id,'Door');invoke(actor,s.field0,0x1f4,info,4);initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Door_X1.spr',world.restoredRoomSet?.['Wild West']?'In':'doorSwingIn',world.restoredRoomSet?.['Wild West']?-50000:-50500);
+   if(world.restoredRoomSet?.['Wild West']){
+    invoke(actor,s.field0,0x38,v.record(0x434,8),point.field0,point.field4);
+   }else{
+    const film=s.field3c24,bounds=v.record(0x434,16);
+    use('getNativeWildWestPropFilmBounds',(f,out)=>frames.rectangle(f,out,0),film,bounds);
+    invoke(actor,s.field0,0x2c,bounds);
+   }
+   use('loadNativeWildWestPropSounds',(a,n)=>createNativeSoundStartup(a,world).load(n),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Doors.txt');invoke(actor,s.field0,0x1f8);release();}
   catch(e){if(Number.isInteger(e?.nativeCode))release();throw e;}
  }
  const random=()=>{const n=call('nextRandom');if(!Number.isInteger(n)||n<0||n>32767)throw Error('Native Wild West props require CRT rand.');return n;};
@@ -85,7 +93,7 @@ export function createNativeWildWestProps(world){
   actor=nativeWildWestPropView(actor);const s=actor.execution,{v,release}=stack(actor,0x38);let clicked=false;
   try{runAlpo(actor);if(nil(invoke(actor,s.field0,0x21c))&&nil(world.global66a088.fieldc)&&nil(world.global66a098.fieldc)&&call('getShlGlobals').flag2da&&!call('getShlGlobals').flag2db){const mouse=call('getShlGlobals'),rect=invoke(actor,s.field0,0x28);if(mouse.field2f8>=rect.field0&&mouse.field2f8<rect.field8&&mouse.field2fc>=rect.field4&&mouse.field2fc<rect.fieldc){clicked=true;s.flag3c60=1;}}
    if(s.flag3c60&&!call('getShlGlobals').flag2da)s.flag3c60=0;
-   const q=s.field3c24.field114;if(q.field90<=q.field98&&clicked){s.flag3c61=Number(((random()>>2)%2)===0);playback.selectNamed(s.field3c24,s.flag3c61?'doorSwingIn':'doorSwingOut');const index=((random()>>2)%4)+4,table=s.field0;invoke(actor,table,0x2a4,v.record(0x20,20),index,0,100,0,0);notify(actor);s.flag3c62=1;}release();
+   const q=s.field3c24.field114;if(q.field90<=q.field98&&clicked){s.flag3c61=Number(((random()>>2)%2)===0);playback.selectNamed(s.field3c24,world.restoredRoomSet?.['Wild West']?(s.flag3c61?'In':'Out'):(s.flag3c61?'doorSwingIn':'doorSwingOut'));const index=((random()>>2)%4)+4,table=s.field0;invoke(actor,table,0x2a4,v.record(0x20,20),index,0,100,0,0);notify(actor);s.flag3c62=1;}release();
   }catch(e){if(Number.isInteger(e?.nativeCode))release();throw e;}
  }
  function* hostUpdateTask(actor,runAlpo,kind=nativeKitchenPropKind(actor.execution.field0)){

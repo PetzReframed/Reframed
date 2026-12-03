@@ -23,6 +23,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ImageInputsTests(unittest.TestCase):
+    def test_room_performance_only_checks_out_baselines_from_the_event_commit_history(self):
+        path = '.github/workflows/petz-room-performance.yml'
+        workflow = (ROOT / path).read_text(encoding='utf-8')
+        checkouts = re.findall(r'uses: actions/checkout@[^\n]+\n        with:\n((?:          [^\n]+\n)+)', workflow)
+        self.assertEqual(len(checkouts), 2)
+        for options in checkouts:
+            self.assertNotIn('ref:', options)
+            self.assertIn('persist-credentials: false', options)
+        self.assertIn('path: baseline-game', checkouts[1])
+        self.assertIn('fetch-depth: 0', checkouts[1])
+        selection = workflow.split('working-directory: baseline-game', 1)[1].split('\n      - ', 1)[0]
+        self.assertIn('trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {', selection)
+        self.assertIn('git checkout --detach "$trusted"', selection)
+        self.assertIsNone(pr_image_scope.affects_image([path], set()))
+
     def test_authored_playpen_checkout_contains_transitive_test_dependencies(self):
         workflow = (ROOT / '.github/workflows/oddballz-playpen.yml').read_text(encoding='utf-8')
         authored = workflow.split('  authored-playpen:\n', 1)[1].split('\n  playpen:\n', 1)[0]

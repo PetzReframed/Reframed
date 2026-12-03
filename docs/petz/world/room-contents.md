@@ -987,9 +987,9 @@ host clothing: 32 breeds, 36 resource packets and 475,312,101 bytes. These are
 historical bundle counts, not the current catalog. Both
 main-thread and worker page checks pass two real Go To visits, ground dragging
 to create a Snowball, cursor attachment and release, and native Close game.
-Coal Bag and Sled remain single stock owners, a canonical planted Carrot is
-created on each visit, ground and lights are recreated, and optional Smoke
-follows the original random branch. The Lairs retain their exact original
+The Coal Bag and Sled stay in the room. A visit reuses the carrot on the floor or
+snowman, including after a switch between Petz 4 and Petz 5. The ground and lights
+are recreated, and optional Smoke follows the original random branch. The Lairs retain their exact original
 rectangles. Temporary owners are freed on exit, and Close reaches zero tracked
 heap, stack and audio owners. A separate bounded worker visit also admitted
 a natural Sheepdog host. The Area deleting head follows the original
@@ -1007,8 +1007,7 @@ Abrupt browser refresh also passes in both runtimes using
 contains only one Coal Bag and one Sled; all eight suitcase filenames remain
 unchanged. Ground and lights are recreated once, Smoke follows its unforced
 random branch, and the unsaved planted Carrot is recreated in the fresh
-document. A subsequent ordinary re-entry creates another planted Carrot,
-matching the original per-visit construction. Both runs finish native Close
+document. Later visits reuse that carrot. Both runs finish native Close
 with zero tracked owners and unchanged original file hashes.
 
 Real Coal and Carrot backdrop decoration passes in both runtimes, including
@@ -1033,7 +1032,7 @@ whole-goal completion and persistence remain unverified. See
 [the scoped browser evidence](../testing/rooms-snow-scene.md#bounded-selected-sled-ride-in-worker). Fresh Catz-only and Dogz-only installations also pass both-runtime stock
 inventory, abrupt refresh, Family Room re-entry and full zero-owner Close.
 Native resource availability selects the mode: Catz has two Lairs, Dogz none;
-both retain one Coal Bag and Sled and create one unsaved Carrot per visit.
+both retain one Coal Bag and Sled. A loose carrot is unsaved until it decorates the snowman.
 Exact stock IDs, selectors, 37 properties and rectangles match live, committed,
 restored and re-entered state. These four checks complement the earlier Both
 inventory coverage; they do not extend the mode-2 decoration gesture to both
@@ -1436,6 +1435,10 @@ Findings of the survey about single modules:
   override for it.
 
 ## Bugs
+
+- [Turning on a Petz 4 Kitchen tap drew a second handle](bugs/port/restored-kitchen-tap-placement.md)
+
+- [Pets could appear between parts of the Petz 4 Wild West pump](bugs/port/restored-wild-west-pump-draw-order.md)
 
 - [WatchSnowman rejects both coal and carrots](bugs/original/watchsnowman-rejects-coal-and-carrots.md) (original game): The Snow Scene's WatchSnowman goal requires a target that is coal and carrot at once.
 - [Snow Scene selects an unrelated animation instead of sliding](bugs/original/snow-slide-plays-an-unrelated-animation.md) (original game): RunAndSlide passes a generic action as a species action, so the pet does not slide.

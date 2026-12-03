@@ -12,12 +12,15 @@ import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js
 import {createNativeAreaPermissions} from './native-area-permissions.js';
 import {createNativeToyPickup} from './native-toy-pickup.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
+import {readingPrivateGardenPlant} from './native-saved-toy-read-identity.js';
+import {nativeSceneOfAreaTable} from './native-scene-area-tables.js';
 
 // Carrot Seeds.toy Sprite_Seed_C1: an extended Sprite_Seed, not the Daisy
 // module. Its head is +3c98; +3c90 is the six-way Snow decoration orientation.
 // Constructor1110, restoration1640/16a0, removal19d0 and persistence1230.
 export const NATIVE_CARROT_ORIENTATIONS=Object.freeze(['UsedBA','UsedBB','UsedBC','UsedBD','UsedBE','UsedBF']);
 export const isNativeCarrotSeedTable=t=>nativeFamilyRoomToyKind(t)==='seed'&&t.module.container==='Toyz/Carrot Seeds.toy';
+export const isBackYardRoot=s=>Boolean(s.flag3c70&&nativeSceneOfAreaTable(s.field3b64?.field0)==='backYard');
 const CURRENT='Carrot IDCurrent Key',TOTAL='Carrot IDTotal Key';
 const nil=x=>x===null||x===0;
 export function createNativeCarrotSeed(world,invokeVirtual){
@@ -46,7 +49,7 @@ export function createNativeCarrotSeed(world,invokeVirtual){
   const s=actor.execution,point=v.record(0x14,8),pointResult=virtual(actor,0x34,point),x=pointResult.field0|0,y=pointResult.field4|0;
   const word=offset=>v.record(offset,4),savedPoint=v.record(8,8),count=word(0x10),name=h.bytes(actor,0x3696);
   let found=-1;
-  if(x!==0||y!==0){
+  if((x!==0||y!==0)&&!readingPrivateGardenPlant(actor)){
    const sprintf=world.sprintf;if(typeof sprintf!=='function')fail('sprintf');
    const total=h.bytes(raw,0x11c,256),location=h.bytes(raw,0x21c,256),key=h.bytes(raw,0x1c,256);
    sprintf.call(world,total,TOTAL);count.field0=0;
@@ -149,7 +152,7 @@ export function createNativeCarrotSeed(world,invokeVirtual){
   const s=actor.execution,getShell=world.getShlGlobals;if(typeof getShell!=='function')fail('getShlGlobals');
   const shell=()=>getShell.call(world),index=v.record(0,4);index.field0=-1;
   if(nil(shell())||!shell().flag2c||(!nil(shell())&&shell().field30===0)||call('getNativeShellGlobalStorage').global668a84.flag10)return;
-  if(!(Number(virtual(actor,0x178))&255)||(s.field39a8&0x200)||!shell().flag2d||s.flag3669||s.flag3c68)return;
+  if(!(Number(virtual(actor,0x178))&255)||(s.field39a8&0x200)||!shell().flag2d||s.flag3669||s.flag3c68||isBackYardRoot(s))return;
   const sprintf=world.sprintf;if(typeof sprintf!=='function')fail('sprintf');
   const current=h.bytes(raw,0x414,256),total=h.bytes(raw,0x14,256),physical=h.bytes(raw,0x314,256),angle=h.bytes(raw,0x114,256),location=h.bytes(raw,0x214,256),name=h.bytes(actor,0x3696);
   sprintf.call(world,current,CURRENT);sprintf.call(world,total,TOTAL);

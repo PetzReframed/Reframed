@@ -13,7 +13,7 @@ import {bindOddballzHelp} from '../../web/oddballz/help.js';
 import {helpViewerDom,helpViewerText} from '../shared/help-viewer-dom.mjs';
 
 const html=readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
-// The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar), no longer <details> menus of the
+// The page's menu bar is Petz Reframed's shared one (app.js bindOddballzMenubar), no longer <details> menus of the
 // page's own: run the real bar on the test's document. menu.open: a menu is open; summary: the Help heading, which
 // takes the focus back when a dialog opened from the menu closes.
 function wireHelpMenu(doc,nodes){

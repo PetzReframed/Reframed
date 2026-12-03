@@ -24,7 +24,7 @@ test('each game names itself in its reports: the first line, Oddballz\'s Game li
  assert.equal(BROWSER_REPORT_KINDS,BROWSER_REPORT_GAMES.petz.kinds,'the kinds as they were are Petz 5\'s');
  assert.deepEqual(JSON.parse(JSON.stringify(BROWSER_REPORT_GAMES.oddballz.kinds)),{crash:{prefix:'RF',title:'Oddballz Reframed error report'},bug:{prefix:'BUG',title:'Oddballz Reframed bug report'},recovered:{prefix:'ERR',title:'Oddballz Reframed recovered error report'}});
  const petz=createBrowserErrorReport(failure(),{now:NOW}),odd=createBrowserErrorReport(failure(),{game:'oddballz',now:NOW});
- assert.ok(petz.text.startsWith(`Petz 5 Reframed error report\nCode: ${petz.code}\nTime: 2000-01-01T00:00:00.000Z\nError: `),petz.text);
+ assert.ok(petz.text.startsWith(`Petz Reframed error report\nCode: ${petz.code}\nTime: 2000-01-01T00:00:00.000Z\nError: `),petz.text);
  assert.ok(odd.text.startsWith(`Oddballz Reframed error report\nCode: ${odd.code}\nGame: Oddballz\nTime: 2000-01-01T00:00:00.000Z\nError: `),odd.text);
  assert.equal(odd.code,petz.code,'the code names the failure, whichever game reports it');assert.equal(odd.kind,'crash');
  assert.ok(!petz.text.includes('Game:'),'Petz 5\'s report has no Game line');
@@ -130,13 +130,13 @@ test('the calm window of Oddballz: an ERR report that names the game, its file n
  const other=dom(),petz=createBrowserRecoveredErrorReporter({document:other,t,context:()=>({now:NOW}),download:file=>downloads.push(file)});
  assert.equal(petz.report(failure(),'Mods window'),true);
  const [own]=other.body.children,ownText=all(own).find(n=>n.tag==='textarea').value;
- assert.match(ownText,/^Petz 5 Reframed recovered error report\nCode: ERR-[0-9A-F]{8}\nTime: /);
+ assert.match(ownText,/^Petz Reframed recovered error report\nCode: ERR-[0-9A-F]{8}\nTime: /);
  await click(all(own).find(n=>n.tag==='button'&&n.textContent==='error.download'));assert.match(downloads[1].name,/^petz-error-ERR-[0-9A-F]{8}\.log$/);
 });
 
 test('Report a Bug... of Oddballz: its own introduction, its report naming the game, and its file; Petz 5\'s is unchanged',async()=>{
  const context={phase:'playing',runtime:'main',snapshot:{tick:120},now:NOW};
- for(const [options,intro,title,file] of [[{game:'oddballz',intro:'oddballz.bugReport.intro'},'oddballz.bugReport.intro','Oddballz Reframed bug report','oddballz-bug-'],[{},'bugReport.intro','Petz 5 Reframed bug report','petz-bug-']]){
+ for(const [options,intro,title,file] of [[{game:'oddballz',intro:'oddballz.bugReport.intro'},'oddballz.bugReport.intro','Oddballz Reframed bug report','oddballz-bug-'],[{},'bugReport.intro','Petz Reframed bug report','petz-bug-']]){
   const doc=dom(),downloads=[],api=createBrowserBugReportDialog({document:doc,i18n:{t},...options,download:file=>downloads.push(file)}),s=api.open(context);
   assert.equal(all(s.dialog).find(n=>n.tag==='p').textContent,intro);
   s.happened.value='The egg rolled off the shelf.';s.happened.fire('input');

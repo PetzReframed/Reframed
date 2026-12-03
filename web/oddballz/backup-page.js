@@ -102,7 +102,9 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
  const i18n={t,list},say=(text,kind,options)=>{try{notice?.(text,kind,options);}catch{}};
  stores??=oddballzBackupStores({win});
  const settings=async()=>stores.settings((await core()).createBackupSettingsStore);
+ let transfers=0;
  async function backUp(){
+  transfers++;
   try{
    const backup=await load();
    playpens.get(doc)?.checkpoint();
@@ -113,8 +115,10 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
    reminder.restart(); // a backup made by any way: the next reminder is counted from now
    return result;
   }catch(reason){say(t('backup.failed',{message:browserRefusalText(reason,t)}),'alert');globalThis.console?.error(reason);throw reason;}
+  finally{transfers--;}
  }
  async function restore(file){
+  transfers++;
   let stopped=false;
   try{
    const backup=await load();
@@ -130,12 +134,13 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
    // The playpen no longer saves: the page starts again from what is stored, and says what happened.
    if(stopped){if(!oddballzRestoreNotice(win).leave(said))say(said,'alert');reload();return true;}
    say(said,'alert');throw reason;
-  }
+  }finally{transfers--;}
  }
  // Back Up with "Original" chosen: the files the original Oddballz keeps (original-files.js) and what the window lists
  // as left out. While the playpen runs it first saves what is in play, as Back Up does. No backup: the reminder's
  // countdown is not started anew.
  async function originalFiles(){
+  transfers++;
   try{
    const made=await original();
    playpens.get(doc)?.checkpoint();
@@ -145,6 +150,7 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
    say(items?t('oddballz.exportTarget.complete',{items}):t('oddballz.exportTarget.none'),'status',{duration:6000});
    return{file:result.file,said:items?t('oddballz.exportTarget.ready',{items}):t('oddballz.exportTarget.none'),notes,notesTitle:t('oddballz.exportTarget.leftTitle')};
   }catch(reason){say(t('backup.failed',{message:browserRefusalText(reason,t)}),'alert');globalThis.console?.error(reason);throw reason;}
+  finally{transfers--;}
  }
  preferences??=oddballzPreferenceStorage(win);
  // Back Up's window: Petz 5's, with the choice of the game its download is made for and the note of Original.
@@ -179,6 +185,6 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
  // What the restore before this start did.
  const said=oddballzRestoreNotice(win).take();
  if(said)say(said,'status',{duration:20000});
- const binding={open:panel.open,backUp,backUpNow,restore};backups.set(doc,binding);
+ const binding={open:panel.open,backUp,backUpNow,restore,get busy(){return transfers>0||backingUp;}};backups.set(doc,binding);
  return binding;
 }

@@ -18,6 +18,14 @@ const FILES={simd:'./native-wasm-kernels.wasm',scalar:'./native-wasm-kernels-sca
 // Node reads file: URLs directly.
 const displayRows=new WeakMap();
 const motionScratch=new WeakMap();
+// Tiny private bitmap clips can compare their few pixels in place. An adapter
+// with a replaced kernel or reserve function still receives every call.
+export function nativeMotionInput(adapter,pixels){
+ const owned=motionScratch.get(adapter);
+ return !!owned&&pixels.buffer!==owned.memory.buffer&&
+  Object.getOwnPropertyDescriptor(adapter,'reserve')?.value===owned.reserve&&
+  Object.getOwnPropertyDescriptor(adapter,'motionMask')?.value===owned.mask;
+}
 export function nativeMotionScratch(adapter,reserve,u8,u16,mask){
  const owned=motionScratch.get(adapter);
  return !!owned&&reserve===owned.reserve&&u8===owned.bytes&&u16===owned.words&&
@@ -29,6 +37,19 @@ export function nativeDisplayRows(adapter){
  const owned=displayRows.get(adapter);
  if(!owned)return null;
  return Object.getOwnPropertyDescriptor(adapter,'bgrToRgba')?.value===owned.single?owned.rows:null;
+}
+// A delegated converter or reserve can run user code and supply its own
+// storage. Only the adapter that owns these unchanged methods can lend its
+// current converted output to a synchronous native canvas writer.
+export function nativeDisplayOutput(adapter,clamped,output,offset,length){
+ const owned=displayRows.get(adapter);
+ return !!owned&&owned.clamped===clamped&&ArrayBuffer.isView(output)&&Object.getPrototypeOf(output)===Uint8ClampedArray.prototype&&
+  !Object.hasOwn(output,'buffer')&&!Object.hasOwn(output,'byteOffset')&&!Object.hasOwn(output,'length')&&
+  output.length===length&&output.buffer===owned.memory.buffer&&
+  output.byteOffset===clamped.byteOffset+offset&&
+  Object.getOwnPropertyDescriptor(adapter,'reserve')?.value===owned.reserve&&
+  Object.getOwnPropertyDescriptor(adapter,'aliasedCapacity')?.value===owned.capacity&&
+  Object.getOwnPropertyDescriptor(adapter,'bgrToRgba')?.value===owned.single;
 }
 async function instantiate(file){
  const url=new URL(file,import.meta.url);
@@ -47,13 +68,14 @@ export async function createNativeWasmKernels({simd=true}={}){
  let k=null;
  for(const name of simd?['simd','scalar']:['scalar']){try{k=await instantiate(FILES[name]);simd=name==='simd';break;}catch{}}
  if(!k)return null;
- const memory=k.memory,base=k.scratchBase(),motion={};let views=null;
+ const memory=k.memory,base=k.scratchBase(),motion={memory};let views=null;
  // Views over at least size bytes of scratch (grown in whole pages).
  function reserve(size){
   if(base+size>memory.buffer.byteLength)memory.grow(Math.ceil((base+size-memory.buffer.byteLength)/PAGE));
   if(!views||views.u8.buffer!==memory.buffer){
    const b=memory.buffer;views={u8:new Uint8Array(b,base),clamped:new Uint8ClampedArray(b,base),u16:new Uint16Array(b,base)};
    motion.bytes=views.u8;motion.words=views.u16;
+   display.clamped=views.clamped;
   }
   return views;
  }
@@ -65,8 +87,9 @@ export async function createNativeWasmKernels({simd=true}={}){
  const adapter={ready:true,simd,reserve,aliasedCapacity,
   bgrToRgba:(src,dst,n)=>k.bgrToRgba(base+src,base+dst,n),
   motionMask:(current,previous,mask,owner,n,z)=>k.motionMask(base+current,base+previous,base+mask,base+owner,n,z)};
- if(typeof k.bgrRowsToRgba==='function')displayRows.set(adapter,{single:adapter.bgrToRgba,
-  rows:(src,dst,width,height,pitch)=>k.bgrRowsToRgba(base+src,base+dst,width,height,pitch)});
+ const display={single:adapter.bgrToRgba,reserve,capacity:aliasedCapacity,memory,clamped:null,
+  rows:typeof k.bgrRowsToRgba==='function'?(src,dst,width,height,pitch)=>k.bgrRowsToRgba(base+src,base+dst,width,height,pitch):null};
+ displayRows.set(adapter,display);
  motion.reserve=reserve;motion.mask=adapter.motionMask;motionScratch.set(adapter,motion);
  return adapter;
 }

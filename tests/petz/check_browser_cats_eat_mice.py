@@ -3,7 +3,7 @@
 The box: Options > Behavior Options > Catz > Goals lists "Cats hunt and eat mice" among the cats' goals, marked
 "(Reframed)", off (General Options must no longer show it, nor a Pets group). Ticking it applies at once
 (world.nativeCatsEatMice) and stores petz-port.cats-eat-mice, unticking it does the same at once, the window has no
-OK and no Cancel, Close and Escape keep, a reload keeps it. A deployment with catsEatMice true starts ticked with
+OK, Cancel restores, the caption X and Escape keep, a reload keeps it. A deployment with catsEatMice true starts ticked with
 nothing stored; one that hides
 menu.options.behavior_options.cats_eat_mice shows no such line in the Catz Goals list; one that disables it shows a
 box that cannot be changed.
@@ -73,7 +73,7 @@ def set_option(page, on):
     panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True)
     if on: box.check()
     else: box.uncheck()
-    flag(page, on); close_behavior(panel, 'Close'); flag(page, on)
+    flag(page, on); close_behavior(panel, 'Close window'); flag(page, on)
 
 
 def box_checks(browser, origins, runtime, out_dir):
@@ -101,30 +101,31 @@ def box_checks(browser, origins, runtime, out_dir):
         panel.get_by_role('tab', name='Dogz', exact=True).click(); assert not box.is_visible(); panel.get_by_role('tab', name='Catz', exact=True).click()
         box.check(); flag(page, True); poll("k=>localStorage.getItem(k)==='true'", KEY)  # a change applies (and is stored) at once
         box.uncheck(); flag(page, False); poll("k=>localStorage.getItem(k)==='false'", KEY)  # and so does the change back
-        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 0
-        close_behavior(panel, 'Close')
-        flag(page, False); assert page.evaluate(STORED) == 'false', 'Close keeps what the box shows'
+        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
+        box.check(); flag(page, True)
+        close_behavior(panel, 'Cancel')
+        flag(page, False); assert page.evaluate(STORED) == 'false', 'Cancel restores the opening value'
         panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True); assert not box.is_checked()
         box.check(); flag(page, True)
-        close_behavior(panel, 'Close')
-        flag(page, True); assert page.evaluate(STORED) == 'true', 'Close keeps it'
+        close_behavior(panel, 'Close window')
+        flag(page, True); assert page.evaluate(STORED) == 'true', 'the caption X keeps it'
         assert not errors, errors
         page.close()
         page, errors, poll, tick = start(context, origins['plain'], runtime)
         assert native(page, FLAG) is True and page.evaluate(STORED) == 'true', 'a reload keeps the choice'
         panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True); assert box.is_checked()
         box.uncheck(); flag(page, False)
-        page.keyboard.press('Escape'); panel.wait_for(state='detached', timeout=60000)   # Escape keeps, as Close does
+        page.keyboard.press('Escape'); panel.wait_for(state='detached', timeout=60000)   # Escape keeps, as the caption X does
         flag(page, False); poll("k=>localStorage.getItem(k)==='false'", KEY)
         assert native(page, FLAG) is False and not errors, errors
-        out['plain'] = 'off by default; on the Catz tab only; live both ways; no OK or Cancel; Close, Escape and a reload keep it'
+        out['plain'] = 'off by default; on the Catz tab only; live both ways; Cancel restores; the caption X, Escape and a reload keep it'
         page.close()
 
         page, errors, poll, tick = start(context, origins['default_on'], runtime)
         assert page.evaluate(STORED) is None and native(page, FLAG) is True, 'the deployment default applies without a stored choice'
         panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True); assert box.is_checked()
         box.uncheck(); flag(page, False)
-        close_behavior(panel, 'Close')
+        close_behavior(panel, 'Close window')
         assert page.evaluate(STORED) == 'false', 'a stored choice overrides the deployment default'
         page.close(); page, errors, poll, tick = start(context, origins['default_on'], runtime)
         assert native(page, FLAG) is False and not errors, errors
@@ -134,7 +135,7 @@ def box_checks(browser, origins, runtime, out_dir):
         page, errors, poll, tick = start(context, origins['hidden'], runtime)
         panel = open_behavior(page)
         assert panel.get_by_label(LABEL, exact=True).count() == 0 and panel.locator('[data-behavior-list="catz"] [data-behavior-switch]').count() == 0 and native(page, FLAG) is False
-        close_behavior(panel, 'Close')
+        close_behavior(panel, 'Close window')
         assert not errors, errors
         out['hidden'] = 'no line in the Catz Goals list'
         page.close()
@@ -142,7 +143,7 @@ def box_checks(browser, origins, runtime, out_dir):
         page, errors, poll, tick = start(context, origins['disabled'], runtime)
         panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True)
         assert box.count() == 1 and not box.is_checked() and not box.is_enabled()
-        close_behavior(panel, 'Close')
+        close_behavior(panel, 'Close window')
         assert native(page, FLAG) is False and page.evaluate(STORED) is None and not errors, errors
         out['disabled'] = 'a box that cannot be changed'
         page.close()

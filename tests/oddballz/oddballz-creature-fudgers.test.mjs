@@ -65,6 +65,18 @@ test('real creature body applies Y then X translation after bounds alignment and
  assert.deepEqual(c.scriptBounds,{left:c.state[0x3a],top:c.state[0x3b],right:c.state[0x3c],bottom:c.state[0x3d]});
 });
 
+test('body dispatch reads a later controller and its signed input after the preceding callback',()=>{
+ const c=fixture(),banks=c.sprite.fudgers,seen=[];
+ banks[3].update=()=>{
+  c.state[0x18]=-32768;
+  banks[4]={update(input){seen.push([this===banks[4],input]);return input-1;}};
+  return 65535;
+ };
+ apply(c);
+ assert.deepEqual(seen,[[true,-32768]]);
+ assert.deepEqual([c.state[0x17],c.state[0x18]],[-1,32767]);
+});
+
 test('translated edges narrow to signed words before the existing stage constraints',()=>{
  const c=fixture();c.rect={left:32760,right:32766,top:2,bottom:10};c.sprite.fudgers[12].setDrift(10);c.sprite.fudgers[13].setDrift(-20);
  c.body.endOfUpdate(-1);assert.deepEqual(c.rect,{left:-6,right:0,top:-8,bottom:0});

@@ -28,6 +28,9 @@ const KNOWN_ADDRESSES = new Set([0x5b7e28, 0x5b88c0, 0x5b92d8]);
 const rectFields = rect => ({ get field0() { return rect.left; }, get field4() { return rect.top; },
   get field8() { return rect.right; }, get fieldc() { return rect.bottom; } });
 export function createNativePetCaseZSort(world) {
+  let framePoints, frameConstraints;
+  const points = () => framePoints ??= createNativeFramePointVirtuals(world, false);
+  const constraints = () => frameConstraints ??= createNativeFrameConstraints(world, points());
   const fail = name => { throw new Error(`Native pet case z-sort requires ${name}.`); };
   const call = (name, ...args) => {
     if (typeof world[name] !== 'function') fail(name);
@@ -42,8 +45,8 @@ export function createNativePetCaseZSort(world) {
   const rectangle = value => ({ field0: i32(value.field0), field4: i32(value.field4), field8: i32(value.field8), fieldc: i32(value.fieldc) });
   function invoke(actor, table, slot, ...args) {
     if(table===NATIVE_CASE_TABLES.root&&world.invokeNativePetCaseVirtual===undefined){
-      if(slot===0x28)return rectFields(createNativeFramePointVirtuals(world).invoke(actor,table,slot));
-      if(slot===0x34){const point=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
+      if(slot===0x28)return rectFields(points().invoke(actor,table,slot));
+      if(slot===0x34){const point=points().invoke(actor,table,slot);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
       if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
       if(slot===0x1ac)return createNativeCaseGeometry(world).update(actor,...args);
       if(slot===0x298)return createNativeCasePhases(world).root(actor,table,slot,...args);
@@ -60,9 +63,9 @@ export function createNativePetCaseZSort(world) {
         if(slot===0x21c)return actor.execution.field3c38;
       }
       if (slot === 0x354) return createNativePetCasePosition(world).test(actor, ...args);
-      if (slot === 0xec) return createNativeFrameConstraints(world).invoke(actor, table, slot, ...args);
+      if (slot === 0xec) return constraints().invoke(actor, table, slot, ...args);
       if (slot === 0xf8) {
-        const value = createNativeFrameConstraints(world).invoke(actor, table, slot, args[1]);
+        const value = constraints().invoke(actor, table, slot, args[1]);
         args[0].field0 = value.x; args[0].field4 = value.y; return args[0];
       }
       if (slot === 0x514) return footPoint(actor, args[0]);
@@ -77,10 +80,10 @@ export function createNativePetCaseZSort(world) {
       if (slot === 0x2b8) return (randomSample(() => call('nextRandom')) >> 2) % 100 < args[0];
       if (slot === 0xe8) return nativePettingModelBall(actor, world, args[0]);
       if (slot === 0x34) {
-        const value = createNativeFramePointVirtuals(world).invoke(actor, table, slot);
+        const value = points().invoke(actor, table, slot);
         Object.assign(args[0], { field0: value.x, field4: value.y }); return args[0];
       }
-      if (slot === 0x28) return rectFields(createNativeFramePointVirtuals(world).invoke(actor, table, slot));
+      if (slot === 0x28) return rectFields(points().invoke(actor, table, slot));
     }
     return call('invokeNativePetCaseVirtual', actor, table, slot, ...args);
   }

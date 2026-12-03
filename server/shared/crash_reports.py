@@ -26,10 +26,12 @@ ROOT = ENV_PATH.parent
 LOG = logging.getLogger('petz')
 # The first line of each kind of report, by its code's prefix (web/shared/browser-error-report.js): a crash report (RF-),
 # a bug report the player wrote in Help > Report a Bug... (BUG-) or the report of an error the game recovered from (ERR-,
-# the crash window's calm form). REPORT_TITLES are Petz 5's: a crash report made by a page still running the code from
-# before the display name became "Petz 5 Reframed" has the old first line and is accepted too.
-REPORT_TITLES = {'RF': ('Petz 5 Reframed error report', 'Petz5Reframed error report'), 'BUG': ('Petz 5 Reframed bug report',),
-                 'ERR': ('Petz 5 Reframed recovered error report',)}
+# the crash window's calm form). Accept the report headers emitted by earlier releases as well.
+REPORT_TITLES = {
+    'RF': ('Petz Reframed error report', 'Petz 5 Reframed error report', 'Petz5Reframed error report'),
+    'BUG': ('Petz Reframed bug report', 'Petz 5 Reframed bug report'),
+    'ERR': ('Petz Reframed recovered error report', 'Petz 5 Reframed recovered error report'),
+}
 # Oddballz's (port addition): the same kinds and codes, a first line that names the game and, after the code, the line
 # ODDBALLZ_REPORT_LINE, required here. The report bot posts a report from its third line on, so that line tells its
 # readers the game; the stored file is named and closed as any other report's, so the bot reads it as it reads Petz 5's.

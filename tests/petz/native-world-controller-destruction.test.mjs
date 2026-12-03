@@ -38,3 +38,12 @@ test('active Editor lifecycle routing rejects a copied table before dispatch',()
  assert.throws(()=>f.api.retireWorld(f.world.global66a810),/canonical active Area exit/);
  assert.equal(f.heap.stackDiagnostics().bytes,256,'unsupported boundary retains its diagnostic frame');
 });
+
+test('parked rooms retire after the active native area vector completes its Host saves',()=>{
+  const f=fixture(),events=[];
+  f.world.deleteNativeWorldAreaVector4cf1f0=()=>events.push('save and retire active rooms');
+  f.world.destroyDormantRoomAreas=()=>events.push('retire parked rooms');
+  f.api.retireWorld(f.world.global66a810);
+  assert.deepEqual(events,['save and retire active rooms','retire parked rooms']);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+});

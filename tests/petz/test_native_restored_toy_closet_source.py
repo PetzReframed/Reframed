@@ -10,6 +10,7 @@ import hashlib
 import re
 import struct
 import unittest
+from pathlib import Path
 
 from tests.petz.restored_room_source import (Executable, ExecutableCode, Module, Routine, Rules, compare,
                                              export_names, flh_groups, installation, missing_installation)
@@ -285,6 +286,24 @@ class RestoredToyClosetSource(unittest.TestCase):
         self.assertEqual(changed, PETZ5_FLAGGED)
         for name in PETZ5_FLAGGED:
             self.assertEqual([info[3] & 2 for info in earlier[name]], [0] * len(earlier[name]), name)
+
+    def test_runtime_restored_shelf_differences_follow_both_catalogs(self):
+        expected = set()
+        for category, pattern in [('Toyz', '*.toy'), ('Clothes', '*.clo')]:
+            catalogs = []
+            for version in [4, 5]:
+                catalogs.append({(path.name.lower(), i): (id_, flags)
+                                 for path in (installation(version) / 'Resource' / category).glob(pattern)
+                                 for i, (_, _, id_, flags) in enumerate(load_infos(path))})
+            earlier, later = catalogs
+            for key, (_, flags) in earlier.items():
+                if flags & 2:
+                    self.assertTrue(later.get(key, (0, 0))[1] & 2, key)
+            expected.update((id_, filename) for (filename, i), (id_, flags) in later.items()
+                            if flags & 2 and not earlier.get((filename, i), (0, 0))[1] & 2)
+        code = (Path(__file__).resolve().parents[2] / 'web/petz/native-clothes-closet.js').read_text()
+        table = code.split('const laterClosetStock = new Map([', 1)[1].split(']);', 1)[0]
+        self.assertEqual({(int(id_), filename) for id_, filename in re.findall(r'\[(\d+),"([^"]+)"\]', table)}, expected)
 
     def test_room_resources(self):
         res = self.room.resources()

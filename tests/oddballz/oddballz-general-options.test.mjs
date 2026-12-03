@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {ODDBALLZ_MENU,bindOddballzGeneralOptions,manageOddballzDialogs,oddballzNameTagsOf,oddballzRateOverlayOf} from '../../web/oddballz/app.js';
+import {createOddballzGameSpeed} from '../../web/oddballz/game-speed.js';
 import {ODDBALLZ_NAME_TAGS_KEY,createOddballzNameTagsSetting} from '../../web/oddballz/name-tags.js';
 import {ODDBALLZ_BACKUP_REMINDERS_KEY,createOddballzBackupRemindersSetting,oddballzBackupRemindersOf} from '../../web/oddballz/backup-page.js';
 import {ODDBALLZ_DIALOG_PLANS,ODDBALLZ_GENERAL_PORT_CONTROLS,oddballzGeneralOptionsTemplate} from '../../web/oddballz/classic-dialogs.js';
@@ -19,20 +20,20 @@ const html=fs.readFileSync(new URL('../../web/oddballz/index.html',import.meta.u
 const kept=()=>{const values=new Map();return{values,getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))};};
 // The window with every box: the world's four options (Shell words and their profile rows), the port's three, and the
 // buttons. change() ticks or unticks a box as a browser does: its checked state, then its change event.
-function generalOptions({nameTags=createOddballzNameTagsSetting(kept()),backupReminders=createOddballzBackupRemindersSetting(kept()),rateOverlay=createBrowserRateOverlaySetting({storage:kept()}),shell={field43a:0,field440:1,field442:1,field436:0}}={}){
+function generalOptions({gameSpeed=createOddballzGameSpeed(kept()),nameTags=createOddballzNameTagsSetting(kept()),backupReminders=createOddballzBackupRemindersSetting(kept()),rateOverlay=createBrowserRateOverlaySetting({storage:kept()}),shell={field43a:0,field440:1,field442:1,field436:0}}={}){
  const box=()=>Object.assign(new EventTarget(),{checked:false,focus(){}}),writes=[];
  const form=new EventTarget(),button=new EventTarget(),cancel=new EventTarget();
  const dialog=Object.assign(new EventTarget(),{open:false,show(){this.open=true;},close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:()=>form});
- const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-cancel':cancel,
+ const nodes={'odd-general-speed':Object.assign(box(),{setAttribute(key,value){this[key]=value;}}),'odd-general-speed-value':{},'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-cancel':cancel,
   'odd-general-feed':box(),'odd-general-popup':box(),'odd-general-tips':box(),'odd-general-grub':box(),'odd-general-name-tags':box(),'odd-general-backup-reminders':box(),'odd-general-fps-overlay':box()};
  // As the page has them: the rows the world may not have are hidden until the binder shows them; Show On-screen Tips is shown.
  for(const id of ['feed','popup','tips','grub'])nodes[`odd-general-${id}-row`]={hidden:id!=='tips'};
- for(const id of ['name-tags','backups','display'])nodes[`odd-general-${id}-group`]={hidden:true};
+ for(const id of ['name-tags','backups','display','speed'])nodes[`odd-general-${id}-group`]={hidden:true};
  const world={retail:true,slimeFood:{},shelfPopup:{},textTips:{},foodOwners:[],shell:{...shell},scene:{writeToyOptions:changes=>{writes.push([...changes]);return true;}}};
- const bound=bindOddballzGeneralOptions({getElementById:id=>nodes[id]},world,()=>{},{nameTags,backupReminders,rateOverlay});
+ const bound=bindOddballzGeneralOptions({getElementById:id=>nodes[id]},world,()=>{},{nameTags,backupReminders,rateOverlay,gameSpeed});
  const input=name=>nodes['odd-general-'+name];
  const change=(name,checked)=>{input(name).checked=checked;input(name).dispatchEvent(new Event('change'));};
- return{bound,dialog,form,nodes,world,writes,nameTags,backupReminders,rateOverlay,input,change,open:()=>button.dispatchEvent(new Event('click')),cancel:()=>cancel.dispatchEvent(new Event('click'))};
+ return{bound,dialog,form,nodes,world,writes,nameTags,backupReminders,rateOverlay,gameSpeed,input,change,open:()=>button.dispatchEvent(new Event('click')),cancel:()=>cancel.dispatchEvent(new Event('click'))};
 }
 
 test('every check box applies as it is changed, and Cancel puts back what the window opened with',()=>{
@@ -88,7 +89,7 @@ test('Draw name tags on Oddballz and Backup reminders are boxes of General Optio
  const options=ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows;
  const flat=rows=>rows.flatMap(row=>Array.isArray(row)?[row]:flat(row.rows));
  assert.equal(flat(options).some(row=>[61609,61610].includes(row[0])||['oddballz-name-tags','oddballz-backup-reminders'].includes(row[2])),false);
- assert.deepEqual(options.at(-1).text,'&Restore Original Colors','the menu\'s own rows end with Restore Original Colors (Game Speed follows)');
+ assert.deepEqual(options.at(-1).text,'&Restore Original Colors','the menu\'s own rows end with Restore Original Colors');
  assert.doesNotMatch(html,/id="oddballz-name-tags"|id="oddballz-backup-reminders"/);
  // In the window: each in a group of its own, with the catalogue's words (Petz 5's General Options groups for them).
  const general=/<dialog id="odd-general-dialog"[^>]*>([\s\S]*?)<\/dialog>/.exec(html)[1];
@@ -140,16 +141,29 @@ test('Show FPS / TPS overlay is a box of General Options in a Display group, app
  assert.equal(generalOptions({rateOverlay:null}).nodes['odd-general-display-group'].hidden,true);
 });
 
-test('the window has no OK, and the port\'s three groups stand where the left-out groups were, the window as much shorter',()=>{
+test('the window has no OK, and the port\'s four groups stand where the left-out groups were, the window as much shorter',()=>{
  assert.doesNotMatch(/<dialog id="odd-general-dialog"[^>]*>([\s\S]*?)<\/dialog>/.exec(html)[1],/type="submit"|data-i18n="oddballz\.toys\.ok"/);
  const plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613);assert.equal(plan.controls[1],false,'OK (1) is left out');
  assert.deepEqual(oddballzDialogTemplate(613).controls.find(c=>c.id===1).title,'OK','the transcribed template keeps it');
- // The template the page lays out: dialog 613 with the three groups and their boxes under its last control.
+ // The template the page lays out: dialog 613 with the four groups and their boxes under its last control.
  const made=oddballzGeneralOptionsTemplate(),{nameTags,backupReminders,nameTagsGroup,backupsGroup,rateOverlay,displayGroup}=ODDBALLZ_GENERAL_PORT_CONTROLS;
  assert.equal(plan.template.controls.length,made.controls.length);
  const place=id=>{const c=made.controls.find(item=>item.id===id);return[c.title,c.x,c.y,c.width,c.height,c.style];};
  assert.deepEqual([nameTagsGroup,nameTags,backupsGroup,backupReminders,displayGroup,rateOverlay].map(place),[['Name Tags',4,183,160,26,0x50000007],['',8,193,146,12,0x50010003],['Backups',4,213,160,26,0x50000007],['',8,223,146,12,0x50010003],['Display',4,243,160,26,0x50000007],['',8,253,146,12,0x50010003]]);
- assert.deepEqual([made.width,made.height],[268,276]);
+ assert.deepEqual([made.width,made.height],[268,306]);
  assert.deepEqual([rateOverlay,displayGroup],[61615,61616],'the port\'s numbers after those of the other two and their groups');
  assert.deepEqual([plan.controls[nameTags],plan.controls[backupReminders],plan.controls[rateOverlay],plan.parents[nameTagsGroup],plan.parents[backupsGroup],plan.parents[displayGroup]],['#odd-general-name-tags-row','#odd-general-backup-reminders-row','#odd-general-fps-overlay-row','#odd-general-name-tags-group','#odd-general-backups-group','#odd-general-display-group']);
+});
+
+test('the Game Speed slider applies each step immediately, keeps it on close and restores the opening speed on Cancel',()=>{
+ const storage=kept(),gameSpeed=createOddballzGameSpeed(storage),f=generalOptions({gameSpeed}),slider=f.input('speed');
+ const select=rate=>{slider.value=String(rate);slider.dispatchEvent(new Event('input'));};
+ assert.match(html,/<input type="range" id="odd-general-speed" min="0" max="3" step="0.5"/);
+ f.open();assert.equal(slider.value,'1');
+ for(const [rate,label] of [[0,'Pause'],[0.5,'0.5×'],[1,'1× (Normal)'],[1.5,'1.5×'],[2,'2×'],[2.5,'2.5×'],[3,'3×']]){
+  select(rate);assert.equal(gameSpeed.rate,rate);assert.equal(slider['aria-valuetext'],label);assert.equal(f.input('speed-value').textContent,label);
+ }
+ f.cancel();assert.equal(storage.values.get('game-speed'),'original');
+ f.open();select(0);f.dialog.close();assert.equal(createOddballzGameSpeed(storage).rate,0);
+ gameSpeed.choose('timer');f.open();select(1.5);f.cancel();assert.equal(gameSpeed.speed,'timer');
 });

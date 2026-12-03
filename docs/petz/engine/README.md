@@ -40,6 +40,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Empty SurfaceMap construction leaks its temporary buffers](bugs/original/empty-surfacemap-leaks-its-temporary-buffers.md) | A SurfaceMap built without inputs loses its temporary buffers. |
 | [Sprite compression reads beyond the last source pixel](bugs/original/sprite-compression-reads-past-the-last-pixel.md) | The sprite encoder reads one DWORD past an exactly sized bitmap. |
 | [Bitmap fills use pixel width as bit depth](bugs/original/bitmap-fills-use-width-as-bit-depth.md) | The surface fill derives the bit depth from the rectangle's width. |
+| [Circle drawing loses row padding on some surface widths](bugs/original/circle-drawing-loses-row-padding.md) | Circle drawing drops row padding when converting a byte stride to whole pixels. |
 | [Scaled bitmap rows disagree with their allocated stride](bugs/original/scaled-bitmap-rows-use-a-wrong-stride.md) | The scaler and the allocator disagree on the row stride of a scaled bitmap. |
 | [XMemory line reading peeks past an unterminated final line](bugs/original/xmemory-line-reading-peeks-past-the-end.md) | Reading an unterminated last line looks one byte past the allocation. |
 | [Close confirmation can decrement the modal counter twice](bugs/original/close-confirmation-decrements-the-modal-counter-twice.md) | A confirmed close of another window can leave the modal counter at -1 and input blocked. |

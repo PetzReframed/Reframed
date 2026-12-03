@@ -60,7 +60,7 @@ export function createNativeSnowSceneInitialization(world){
    area.flagc90=Number(draw()%100<25);const second=draw();area.fieldc94=0;area.flagc91=Number(second%100<5);
    const pan=draw()%100<50?[-90,-50]:[50,90],randomRange=world.rand2??((a,b)=>rand2(a,b));area.fieldc98=randomRange.call(world,...pan);
    const third=draw();area.fieldca0=0;area.flagc9c=Number(third%100<5);area.fieldca4=randomRange.call(world,...(draw()%100<50?[-90,-50]:[50,90]));
-   for(let o=0xcc0;o<=0xcdc;o+=4)area['field'+o.toString(16)]=0;area.fieldcb0=null;area.fieldcbc=0;area.flagc7c=0;
+   for(let o=0xcc0;o<=(world.restoredRoomSet?.['Snow Scene']?0xccc:0xcdc);o+=4)area['field'+o.toString(16)]=0;area.fieldcb0=null;area.fieldcbc=0;area.flagc7c=0;
    const utilities=createNativePetUtilitySprites(area,world);let p=allocate(0x3c6c),util;try{util=utilities.construct(p,1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',p);throw e;}
    const s=util.execution;s.field0=t.util;s.field364c.field0=t.utilMember;s.field3c60.field0=t.utilHead;area.fieldcb4=util;
    const firstID=call('mapNativeLoadInfoId',4000),initUtil=world.initializeNativeSnowSceneUtility??utilities.initialize;initUtil.call(world,area.fieldcb4,firstID,null);

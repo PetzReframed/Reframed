@@ -885,7 +885,7 @@ def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only
         licence.get_by_label('Installed mod credits').select_option(key['chime'])
         licence.get_by_text('By Test author', exact=True).wait_for()
         licence.get_by_label('Notice', exact=True).select_option(label='notices/LICENSE.txt')
-        licence.get_by_text('Authored synthetic test data for Petz 5 Reframed checks. MIT.', exact=True).wait_for()
+        licence.get_by_text('Authored synthetic test data for Petz Reframed checks. MIT.', exact=True).wait_for()
         licence.get_by_role('button', name='OK', exact=True).click()
         licence.wait_for(state='detached')
         open_mods()

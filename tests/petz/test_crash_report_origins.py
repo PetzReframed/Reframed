@@ -38,7 +38,7 @@ class CrashReportOriginTests(unittest.TestCase):
         # As the forwarder sends it: the selected origin, this server's own, without Sec-Fetch-Site or cookies.
         with server_fixture() as (server, config):
             origin = f'http://127.0.0.1:{server.server_port}'
-            report = 'Petz 5 Reframed error report\nCode: RF-1234ABCD\nError: Error: desktop\nBuild: desktop-release-build\n'
+            report = 'Petz Reframed error report\nCode: RF-1234ABCD\nError: Error: desktop\nBuild: desktop-release-build\n'
             status, _, data = request(server, 'POST', '/api/crash-reports', {'Origin': origin, 'Content-Type': 'application/json', 'Accept': 'application/json'},
                                       json.dumps({'code': 'RF-1234ABCD', 'report': report}))
             self.assertEqual(status, 201, data)

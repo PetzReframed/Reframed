@@ -1,12 +1,12 @@
 // General Options > Gameplay (port addition, docs petz/interface/options-windows.md): its toggles from one descriptor list
 // (BROWSER_GAMEPLAY_TOGGLES), the first "Don't show the Happy Pet Certificate": the per-browser setting with its
-// deployment default and control key, the group in the third column and on a phone, Cancel, Reset rooms and settings,
+// deployment default and control key, the group at the upper left and on a phone, Cancel, Reset rooms and settings,
 // Back Up, the way between the page and the game's worker, and what the game reads. The game's side is in
 // native-happy-pet-certificate.test.mjs and native-happy-pet-certificate-original.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {BROWSER_GAMEPLAY_TOGGLES,createBrowserGameplaySettings,browserGameplayValues,browserGameplayWorldFlags,createBrowserGeneralOptionsExtension,browserGeneralOptionsLayout} from '../../web/petz/browser-general-options-extension.js';
+import {BROWSER_GAMEPLAY_TOGGLES,createBrowserGameplaySettings,browserGameplayValues,browserGameplayWorldFlags,createBrowserGeneralOptionsExtension} from '../../web/petz/browser-general-options-extension.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
@@ -50,17 +50,11 @@ test('the game reads the toggle live, so a change applies at once',()=>{
  assert.equal(browserGameplayWorldFlags(null).hideCertificate,false);assert.ok(Object.isFrozen(flags));
 });
 
-test('Gameplay stands in the third column under Playpen Wallpaper: the window is 530 units wide, no taller, and 452 without it',()=>{
- const template={controls:[{id:1},{id:2},{id:9},{id:0x52f}]},layout=browserGeneralOptionsLayout(template),at=id=>layout.controls.find(c=>c.id===id);
- assert.deepEqual([layout.width,layout.height],[530,289]);
- assert.deepEqual([2,9].map(id=>[at(id).x,at(id).y,at(id).width,at(id).height]),[[380,266,70,15],[456,266,70,15]],'Cancel and Help at the right end');
- assert.deepEqual([at(0x52f).x,at(0x52f).y,at(0x52f).width,at(0x52f).height],[356,4,92,114],'Playpen Wallpaper keeps its place');
- const without=browserGeneralOptionsLayout(template,{uiConfiguration:{hidden:[CONTROL]}});
- assert.deepEqual([without.width,without.controls.find(c=>c.id===9).x],[452,378],'hidden by the deployment: no group, the narrower window');
+test('Gameplay stands at the upper left, with the certificate toggle below the other gameplay choices',()=>{
  const settings=createBrowserGameplaySettings(),node=createBrowserGeneralOptionsExtension({gameplay:settings})(doc),box=find(node,LABEL);
  const group=node.children.find(c=>c.dataset.optionsGroup==='gameplay'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','356px','122px','170px','26px']);
- assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.style.height,row.children[1].textContent],['gameplay','364px','132px','154px','12px',LABEL]);
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','52px']);
+ assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.style.height,row.children[1].textContent],['gameplay','12px','40px','154px','12px',LABEL]);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  assert.equal(box.title,t('general.gameplay.hideCertificate.help'));assert.equal(row.children[1].title,box.title,'its help is the row\'s tooltip');
  assert.deepEqual(node.focusable(),[box]);
@@ -98,19 +92,25 @@ function fakePhone(width,height){
  return{page,main,viewport,workspace:element(),touchBar:{element:bar,capable:()=>true}};
 }
 
-test('on a phone the Gameplay row is a 44-pixel touch row in its group, in the one scrolling column',()=>{
- const p=fakePhone(412,732),extension=createBrowserGeneralOptionsExtension({gameplay:createBrowserGameplaySettings()})(p.page);
+test('on a phone Gameplay opens the scrolling column with Room set, the native mouse holes box and the two port toggles',()=>{
+ const p=fakePhone(412,732),extension=createBrowserGeneralOptionsExtension({gameplay:createBrowserGameplaySettings(),nameTags:{enabled:false,set(){}},uiConfiguration:{roomSet:'restored'},onOptionsRequest(){}})(p.page);
  const client=p.page.createElement('div'),dialog=p.page.createElement('div'),ok=p.page.createElement('button');
- client.appendChild(extension);ok.dataset.nativeControlId='1';client.appendChild(ok);
+ const mouse=p.page.createElement('button');mouse.dataset.nativeControlId=String(0x3fb);
+ Object.assign(mouse.style,{left:'12px',top:'27px',width:'154px',height:'12px'});
+ client.appendChild(mouse);client.appendChild(extension);ok.dataset.nativeControlId='1';client.appendChild(ok);
  dialog.dataset.nativeDialogId='128';dialog.querySelector=selector=>selector==='[data-port-general-options]'?extension:null;
  p.workspace.querySelectorAll=selector=>selector==='[data-native-dialog-id]'?[dialog]:[];
  const layout=createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,touchBar:p.touchBar});
  try{
-  const group=extension.children.find(el=>el.className==='nd-group'),row=extension.children.find(el=>el.tagName==='LABEL');
+  const group=extension.children.find(el=>el.className==='nd-group');
+  const rows=extension.children.filter(el=>el.tagName==='LABEL');
+  assert.deepEqual(rows.map(row=>row.children[1].textContent),['Room set','Draw name tags on petz',LABEL]);
   assert.equal(client.style.overflow,'auto','one scrolling column');
-  assert.deepEqual([group.style.left,group.style.top,group.style.height],['2px','4px','74px']);
-  assert.deepEqual([row.style.left,row.style.top,row.style.height],['12px','30px','44px']);
-  assert.equal(ok.style.top,'90px','the window\'s buttons under the groups');
+  assert.deepEqual([group.style.left,group.style.top,group.style.height],['2px','4px','218px']);
+  for(const [i,row] of [rows[0],mouse,rows[1],rows[2]].entries()){
+   assert.deepEqual([row.style.left,row.style.top,row.style.height],['12px',(30+i*48)+'px','44px']);
+  }
+  assert.equal(ok.style.top,'234px');
  }finally{layout.dispose();}
 });
 

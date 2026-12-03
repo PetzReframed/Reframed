@@ -6,6 +6,22 @@ import {copyNativeBallStateRaw,clearNativeBallStateRaw,createNativeFrameReferenc
 import {createNativeScriptSpriteConstruction} from '../../web/petz/native-script-sprite-construction.js';
 import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+
+for(const trigger of ['flag2d48','field3168']){
+ test(`frame advance observes a source getter installed by ${trigger} before the copy`,()=>{
+  const {source,frame}=actors(),s=source.execution,retained=s.field3168;
+  let reads=0;
+  const install=()=>Object.defineProperty(s,'field31b8',{configurable:true,get(){reads++;return 123456;}});
+  if(trigger==='flag2d48')Object.defineProperty(s,trigger,{configurable:true,set:install});
+  else {
+   let list=retained;
+   Object.defineProperty(s,trigger,{configurable:true,get(){install();return list;},set(value){list=value;}});
+  }
+  frame.advanceToNextBallState(false);
+  assert.equal(s.field3084,123456);assert.equal(reads,1);
+  assert.equal(s.field3168,retained);
+ });
+}
 function fixture(count){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),allocate=heap.hostServices.allocateNativePetConstruction;
  const row=()=>{const raw=allocate(Math.max(1,count*16)),views=createNativeHeapRecordViews(heap,raw);for(const n of [0,4,8,12])views.pointers.add(n);return {raw,ref:count?constructNativeSpriteReference(views.record(0,16)):null};};

@@ -1,4 +1,4 @@
-// The Oddballz page (port addition): the game page Petz 5 Reframed has (shared/browser-game-page.js: the game area,
+// The Oddballz page (port addition): the game page Petz Reframed has (shared/browser-game-page.js: the game area,
 // the start button with the game's icon, the loading line), in its fill mode: the game area is the whole browser
 // window (Oddballz always uses the full size its browser window has), the menu bar its top edge
 // and the playpen everything below, so the playpen follows the window's size as the original's window does. A failure
@@ -23,6 +23,7 @@ import {openOddballzLocalFilesStore,bindOddballzLocalSongs,oddballzTickedPalette
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzLocalFiles} from './local-files-page.js';
 import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,finishOddballzDesktopVisit} from './backup-page.js';
+import {bindDesktopUpdate} from '../shared/browser-desktop-update.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
@@ -34,11 +35,12 @@ import {oddballzShelfWithGear} from './shelf-gear.js';
 import {resetOddballzPaint} from './ballz.js';
 import {createOddballzPlaypen,createOddballzSurface,oddballzStageLayout,oddballzPackedPalette,updateOddballzShownPicture} from './playpen.js';
 import {oddballzStartupSeed} from './raster.js';
+import {browserGameSpeedLabel} from '../shared/browser-game-speed-slider.js';
 import {createOddballzGameSpeed} from './game-speed.js';
 import {createOddballzNameTagsSetting,oddballzNameTags} from './name-tags.js';
 import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
 import {oddballzEggLeftHit,oddballzOnCrate} from './egg.js';
-import {oddballzUnitEgg,oddballzUnits,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT} from './units.js';
+import {oddballzUnitEgg,oddballzUnits,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT} from './units.js';
 import {oddballzToysOutText} from './toy-copies.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {loadOddballzShelfWaves,bindOddballzShelfWaves,createOddballzPlaypenWaveOutput,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
@@ -102,7 +104,7 @@ export async function mountOddballzShell(doc,{t=createBrowserI18n().t,fetch=glob
 // data-frame its frame, data-egg the code of the egg out, data-states the creature's global state and state, data-cursor
 // the cursor resource shown and data-pointer the pointer's place in stage pixels.
 // The updates (port's timing, the original's rate): the program asks Windows for a 30 ms timer (11b0:18a3) and does
-// one update a timer message; the time between two updates here is Options > Game Speed's (game-speed.js: by default
+// one update a timer message; the time between two updates here is General Options > Game Speed's (game-speed.js: by default
 // what that timer gave on Windows 95). The page's animation frames count the time and run the updates
 // that are due, at most two a frame (a timer message missed is not made up for later, as Windows posts one for a timer
 // that has elapsed more than once); each update's stage is drawn, as the original draws after every update, and the
@@ -553,7 +555,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  };
  retire.finish=(drain=false)=>drain?finishDesktop():hide({persisted:false});
  async function finishDesktop(){
-  if(retired||!storage||!scene.writeCreatureProfile)return;
+  if(retired||!storage||!scene.writeCreatureProfile)return false;
   // Saving can fail while the window remains open. Snapshot the live Brain and coat
   // as for a continuing visit; the player can keep playing or retry the close.
   const group=together(()=>{checkpoint({continuing:true});retryFailed();});
@@ -563,6 +565,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   const failed=[...unfinished].find(entry=>entry.failed);
   if(failed)throw failed.error;
   retire();
+  return true;
  }
  function resume(){
   if(!suspended||retired)return;
@@ -933,12 +936,12 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
   return dialog;
 }
 
-// The page's menu bar is Petz 5 Reframed's own (shared/browser-application-menu-platform.js: the bar, its headings, the
+// The page's menu bar is Petz Reframed's own (shared/browser-application-menu-platform.js: the bar, its headings, the
 // drop-down menus, their dismissal and Escape, and at its right end the FPS / TPS readout, the download icon and the full
 // screen icon), attached as that game's main window attaches it. Its content is Oddballz's: the rows of the original's
 // MENU 1000 that the port has, with their captions, order and separators ([0] is a separator), the port's File additions before Exit and Sound Options
 // after General Options, where Petz 5 has it (commands 61600 to 61603, the port's own numbers; their captions are
-// their buttons'). Game Speed, Petz 5's row with Oddballz's speeds, ends the Options menu (the bar adds it: gameSpeed).
+// their buttons').
 // A row both games have is worded and placed as Petz 5's is
 // (Local Files... with Picture Gallery... right under it, Cleanup), and a row that opens a dialog ends in three full
 // stops. Local Files... (61601: local-files-page.js) is where an egg's profile is added, the row Import Egg Profile...
@@ -1015,7 +1018,7 @@ export function oddballzNameTagsOf(doc,win=globalThis.window??null){
  if(!oddballzNameTagSettings.has(doc))oddballzNameTagSettings.set(doc,createOddballzNameTagsSetting(oddballzPreferenceStorage(win)));
  return oddballzNameTagSettings.get(doc);
 }
-// Options > Game Speed (game-speed.js), one for a page: the menu's rows choose it and the playpen counts its updates by it.
+// General Options and the playpen share the page's game speed.
 const oddballzGameSpeeds=new WeakMap();
 export function oddballzGameSpeedOf(doc,win=globalThis.window??null){
  if(!oddballzGameSpeeds.has(doc))oddballzGameSpeeds.set(doc,createOddballzGameSpeed(oddballzPreferenceStorage(win)));
@@ -1087,7 +1090,7 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
  const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},i18n:{t},sendMessage:(_hwnd,message,id)=>{
   if(message===0x111)resources.source(id)?.click();
   return 0;
- },gameSpeed:oddballzGameSpeedOf(doc,win),backUpNow});
+ },backUpNow});
  installBrowserBackUpNowStyle(doc);
  const binding=platform.attachMenu(resources.root,bar,bar,{main:true,originalOrder:true});
  // The Shelf's gear shows or hides the bar (bindOddballzMenuBarCommand) with Petz 5's switch
@@ -1273,7 +1276,7 @@ export function bindOddballzRestoreColors(doc,world,redraw){
 // the window opened with and saves the rows it put back; the caption's X, Escape and Enter close it and keep it all. A
 // save that failed is made again with the window's next save: a change, Cancel or a close that keeps.
 // Play Sound Effects (control 10064, shell +432, row 0x2b) is not shown: retireOddballzSoundEffectsChoice.
-export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backupReminders=null,rateOverlay=null}={}){
+export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backupReminders=null,rateOverlay=null,gameSpeed=null,t=createBrowserI18n().t}={}){
  const button=doc.getElementById('oddballz-general'),dialog=doc.getElementById('odd-general-dialog');
  if(!button||!dialog)return;
  const background=world.retail&&world.scene.backgroundNames?.length>1&&bindOddballzBackgroundOptions(doc,dialog,world.scene,redraw,()=>{
@@ -1282,7 +1285,20 @@ export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backu
  const popup=world.shelfPopup&&doc.getElementById('odd-general-popup');
  const tags=nameTags&&doc.getElementById('odd-general-name-tags'),reminders=backupReminders&&doc.getElementById('odd-general-backup-reminders');
  const rates=rateOverlay&&doc.getElementById('odd-general-fps-overlay');
- if(!world.textTips&&!world.foodOwners&&!world.slimeFood&&!background&&!popup&&!tags&&!reminders&&!rates)return;
+ const speed=gameSpeed&&doc.getElementById('odd-general-speed');
+ function showSpeed(){
+  const rate=gameSpeed.rate;
+  // The stored 30 ms test timer falls between steps. Show its actual multiplier until the player moves the slider.
+  speed.value=String(Math.round(rate*2)/2);
+  const label=browserGameSpeedLabel(Math.round(rate*100)/100,t);
+  doc.getElementById('odd-general-speed-value').textContent=label;
+  speed.setAttribute('aria-valuetext',label);
+ }
+ if(speed){
+  doc.getElementById('odd-general-speed-group').hidden=false;
+  speed.addEventListener('input',()=>{if(dialog.open){gameSpeed.chooseRate(Number(speed.value));showSpeed();}});
+ }
+ if(!world.textTips&&!world.foodOwners&&!world.slimeFood&&!background&&!popup&&!tags&&!reminders&&!rates&&!speed)return;
  if(popup)doc.getElementById('odd-general-popup-row').hidden=false;
  const tips=world.textTips&&doc.getElementById('odd-general-tips');
  if(!tips)doc.getElementById('odd-general-tips-row').hidden=true;
@@ -1322,7 +1338,8 @@ export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backu
    input.checked=Boolean(world.shell[field]);opening.set(id,input.checked);
   }
   for(const [input,setting] of settings){input.checked=setting.enabled;opening.set(setting,setting.enabled);}
-  dialog.show();if(background)background.open();(grub||feed||popup||tips||tags||reminders||rates||background.control).focus();
+  if(speed){opening.set(gameSpeed,gameSpeed.speed);showSpeed();}
+  dialog.show();if(background)background.open();(grub||feed||popup||tips||tags||reminders||rates||speed||background.control).focus();
  });
  for(const [input,field,id] of checkboxes)input.addEventListener('change',()=>{
   if(!dialog.open)return;
@@ -1338,6 +1355,7 @@ export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backu
    if(world.shell[field]!==value){world.shell[field]=value;changes.set(id,value);}
   }
   for(const [input,setting] of settings){setting.set(opening.get(setting));input.checked=setting.enabled;}
+  if(speed){gameSpeed.choose(opening.get(gameSpeed));showSpeed();}
   if(background)background.revert(changes);
   cancelled=true;dialog.close();
   void save(changes);
@@ -1348,7 +1366,7 @@ export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backu
  // The original dialog uses Alt plus its underlined letter. Browser
  // accesskey modifiers vary, so handle that exact chord while the form owns it.
  form.addEventListener('keydown',event=>{
-  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,tags,reminders,rates,background?.control].includes(event.target)){
+  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,tags,reminders,rates,speed,background?.control].includes(event.target)){
    submitOptionOnEnter(event,form);return;
   }
   if(!dialog.open||event.defaultPrevented||event.isComposing||!event.altKey||event.shiftKey||event.ctrlKey||event.metaKey)return;
@@ -1705,7 +1723,7 @@ export function createOddballzBackgroundTicker(win,onTick,{Worker=win?.Worker,pe
 export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
  onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win),
- rateOverlay=oddballzRateOverlayOf(doc,win),creatures=ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null}={}){
+ rateOverlay=oddballzRateOverlayOf(doc,win),creatures=win?.__REFRAMED_DESKTOP__===true?ODDBALLZ_UNITS_LIMIT:ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
  const bundleStatus=doc.getElementById('oddballz-bundle-status');
  const params=new URLSearchParams(search);
@@ -1953,7 +1971,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const generalDialog=bindOddballzGeneralOptions(doc,playpen.world,()=>{
    canvas.dataset.background=playpen.world.scene.background;
    paint(playpen.draw(indexedSurface));
-  },{nameTags,backupReminders:oddballzBackupRemindersOf(doc),rateOverlay});
+  },{nameTags,backupReminders:oddballzBackupRemindersOf(doc),rateOverlay,gameSpeed,t});
   let eggInfoData;
   const dispatchEggInfo=bindOddballzEggInfo(doc,playpen.world,t,()=>{
    eggInfoData??=loadOddballzEggInfo(bundle).catch(error=>{eggInfoData=undefined;throw error;});
@@ -2002,7 +2020,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    let last=null,owed=0,unshown=null,checkpointed=0;
    const hidden=()=>doc.visibilityState==='hidden';
    function advance(time,shown){
-    if(last!==null&&time>last){
+    if(gameSpeed.rate!==0&&last!==null&&time>last){
      owed+=time-last;let latest=null;const period=gameSpeed.period;
      for(let n=0;owed>=period&&n<ODDBALLZ_UPDATES_A_FRAME;n++){
       owed-=period;dispatchCameraKey?.();mouseDisplaced.sampleWindowMove();playpen.update();
@@ -2024,7 +2042,12 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
     if(!hidden())return;
     const time=now();advance(time,false);
     if(time-checkpointed>=ODDBALLZ_HIDDEN_CHECKPOINT_MS){checkpointed=time;releaseProfiles?.checkpointHidden?.();}
-   }),{period:()=>gameSpeed.period});
+   }),{period:()=>gameSpeed.rate===0?ODDBALLZ_HIDDEN_CHECKPOINT_MS:gameSpeed.period});
+   const unsubscribeSpeed=gameSpeed.subscribe((speed,previous)=>{
+    if(speed==='pause'||previous==='pause'){owed=0;last=now();}
+    if(hidden()){ticker.stop();ticker.start();}
+   });
+   lifetime.signal.addEventListener('abort',unsubscribeSpeed,{once:true});
    const visibilityChanged=whilePlaying(()=>{
     if(hidden()){checkpointed=now();ticker.start();return;}
     ticker.stop();
@@ -2151,6 +2174,10 @@ function showOddballzPlainFailure(doc,error,win){
 // a server without the Oddballz art says so in the game window and is no failure.
 // When the loading line is done the Welcome page opens (welcome-page.js: Petz 5's Welcome page with Oddballz's changelog),
 // over the playpen, which is running: no dialog of this page stops it.
+export function bindOddballzDesktopUpdate(doc,win,phase,onError){
+ return bindDesktopUpdate(win,{phase,busy:()=>Boolean(oddballzBackupOf(doc)?.busy),
+  finish:()=>finishOddballzDesktopVisit(doc),onError});
+}
 export async function mountOddballzPage(doc,options={}){
  const t=options.t??createBrowserI18n().t,win=options.win===undefined?globalThis.window??null:options.win;
  // The dialogs take their classic windows before anything opens one; the elements and their listeners are unchanged.
@@ -2171,7 +2198,7 @@ export async function mountOddballzPage(doc,options={}){
  const controls=()=>{start.hidden=start.disabled=phase!=='idle';overlay.style.display=start.hidden&&progress.hidden?'none':'flex';};
  const showProgress=text=>{label.textContent=text;progress.hidden=false;controls();};
  async function launch(event){
-  if(phase!=='idle')return;
+  if(phase!=='idle'||desktopUpdate.pending)return;
   phase='loading';showProgress(t('progress.files'));
   const onFailure=(error,duringPlay)=>{
    failedFrom=phase;phase='failed';progress.hidden=true;controls();
@@ -2184,8 +2211,9 @@ export async function mountOddballzPage(doc,options={}){
   // way, so a start never ends on the loading line with only a console error.
   // The deployment's limit of creatures out is asked for at the press and never waited for: the playpen takes the
   // answer that is there when it is made, after the bundle's files, and the default when none has come.
-  let most=ODDBALLZ_UNITS_DEFAULT;
-  oddballzMostCreatures(options.fetch).then(value=>{most=value;});
+  const desktop=win?.__REFRAMED_DESKTOP__===true;
+  let most=desktop?ODDBALLZ_UNITS_LIMIT:ODDBALLZ_UNITS_DEFAULT;
+  if(!desktop)oddballzMostCreatures(options.fetch).then(value=>{most=value;});
   try{
    // toyCopies (toy-copies.js): the page's Shelf hands a toy out again while that toy is out.
    await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,recovered:frame.recovered,
@@ -2200,6 +2228,8 @@ export async function mountOddballzPage(doc,options={}){
  }
  // File > Back Up... and Restore... are there from the first picture, as Petz 5's are before Run.
  bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});
+ const desktopUpdate=bindOddballzDesktopUpdate(doc,win,()=>phase,
+  error=>frame.notice(t('oddballz.profileSaveFailed',{reason:String(error?.message??error)}),'alert'));
  bindOddballzMenubar(doc,t,win);
  start.addEventListener('click',launch);controls();
  if(win?.__REFRAMED_DESKTOP__===true)void launch();

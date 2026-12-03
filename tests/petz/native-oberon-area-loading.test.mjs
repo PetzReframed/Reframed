@@ -13,3 +13,18 @@ test('catalog tail reads live count while the selected row remains captured acro
 test('FileList stem uses basename and first dot, and reloads captured strchr result before CString allocation',()=>{const f=fixture(),list=files(f,['Room.extra.env']),out={};let calls=0;f.world.findNativeOberonAreaCharacter=(b,c)=>{assert.equal(c,46);calls++;return 4;};f.api.filename(list,out,0);assert.equal(str(f.heap.bytes(out.field0)),'Room');assert.equal(calls,2);assert.equal(f.heap.bytes(out.field0).length,5);f.world.freeNativePetConstruction(out.field0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('file pass translates for matching but passes original owned stem to application and frees it',()=>{const f=fixture();files(f,['Source.env','Existing.env']);rows(f,['Existing']);const seen=[];f.world.translateNativeOberonAreaName=(_s,b)=>{if(str(b)==='Source')put(b,'Different');};f.world.invokeNativeOberonAreaApplicationVirtual=(a,t,slot,p)=>{assert.equal(a,f.world.global66a800);assert.equal(t,a.field0);assert.equal(slot,0x98);seen.push([p,str(f.heap.bytes(p))]);};f.api.load(f.manager);assert.equal(seen.length,1);assert.equal(seen[0][1],'Source');assert.throws(()=>f.heap.bytes(seen[0][0]),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('native application failure frees owned stem; host failure preserves its completed allocation',()=>{for(const native of[true,false]){const f=fixture();files(f,['Area.env']);const error=Error('load');if(native)error.nativeCode=8;let owned;f.world.invokeNativeOberonAreaApplicationVirtual=(_a,_t,_s,p)=>{owned=p;throw error;};assert.throws(()=>f.api.load(f.manager),e=>e===error);if(native){assert.throws(()=>f.heap.bytes(owned),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);}else{assert.equal(str(f.heap.bytes(owned)),'Area');assert.equal(f.heap.stackDiagnostics().frames,1);}}});
+
+test('second catalog load reads the filename from a previously tokenized raw descriptor pointer',()=>{
+ const f=fixture(),raw=f.alloc(0x430),slot=f.alloc(4);
+ f.heap.writePointer(slot,0,raw);
+ const row=createNativeBreedLoadInfo(f.world).construct(raw);
+ put(row.field102,'Missing');put(row.field202,'Missing.env');
+ f.world.global66a578=raw;f.world.global66a57c=1;
+ assert.equal(f.heap.readPointer(slot,0),raw);
+ const paths=[];
+ f.world.loadNativeOberonArea463600=(_type,path)=>{paths.push(str(path));return null;};
+ f.world.castNativeOberonDownloadArea=value=>value;
+ f.api.load(f.manager);
+ assert.deepEqual(paths,['Missing.env']);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

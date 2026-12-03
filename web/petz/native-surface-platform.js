@@ -1,6 +1,12 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 
+// Ballz circle lookup tables count 24-bit pixels between rows. Give those
+// bitmaps an integral number of BGR triples per DWORD-aligned row.
+export function nativeSurfaceBitmapWidth(width,depth,circleTables){
+ return depth===24&&(Number(circleTables)&255)?Math.ceil(width/4)*4:width;
+}
+
 //43d970..43dbb4. Actual GDI handle acquisition stays with the synchronous
 //CreateCompatibleBitmap/CreateDIBSection providers. BITMAPINFO global662cb0
 //must already be initialized by its native owner; this body changes only its
@@ -11,8 +17,8 @@ export function createNativeSurfacePlatform(world){
  const call=(name,...args)=>invoke(world[name],name,...args);
  const global=name=>{const value=world[name];if(value===undefined)fail(name);return value;};
  const nil=v=>v===null||v===0;
- function initializeNativeSurfacePlatform43d970(s,unused,dib,secondary){
-  s.field8c=s.field14;s.field90=s.field18;s.flag24=Number(dib)&255;
+ function initializeNativeSurfacePlatform43d970(s,circleTables,dib,secondary){
+  s.field8c=nativeSurfaceBitmapWidth(s.field14,s.field8,circleTables);s.field90=s.field18;s.flag24=Number(dib)&255;
   const info=global('global662cb0'),raw=nativeRuntimeMemoryFor(info)?.bytes(info);if(!raw)fail('shared BITMAPINFO662cb0');
   const d=new DataView(raw.buffer,raw.byteOffset,raw.length);
   d.setInt32(8,s.field90,true);d.setInt32(4,s.field8c,true);d.setUint16(14,s.field8,true);

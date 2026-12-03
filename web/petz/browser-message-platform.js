@@ -138,7 +138,7 @@ export function createBrowserMessagePlatform(memory, {
   data.setUint32(16,next.time,true);data.setInt32(20,next.x,true);data.setInt32(24,next.y,true);
   if(remove){if(next.hwnd===null&&next.message===0x12)pendingQuit=null;else queue.splice(index,1);}arm();return true;
  }
- // The clock changed rate (Options > Game Speed): recompute the armed wake's delay.
+ // The clock changed rate (General Options > Game Speed): recompute the armed wake's delay.
  function retime(){if(wake!==null)arm();}
  function suspend(){live();if(suspended||dispatching)fail('exclusive suspension outside window dispatch');suspended=true;cancelWake();let released=false;return()=>{if(released)return;released=true;suspended=false;arm();};}
  // These capabilities belong only to the deferred native Exit continuation.

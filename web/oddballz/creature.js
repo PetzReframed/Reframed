@@ -117,7 +117,6 @@ const sameKey=(a,b)=>{for(let i=0;i<KEY;i++)if(a[i]!==b[i])return false;return t
 const writePoseBounds=(words,pose)=>{const b=pose.bounds;words[0x3a]=b.left;words[0x3c]=b.right;words[0x3b]=b.top;words[0x3d]=b.bottom;return pose;};
 const fudgeAt=(banks,i)=>banks?.[i]??fail(`The creature requires fudger ${i}.`);
 const fudgeWord=(banks,state,i,word)=>{state[word]=s16(fudgeAt(banks,i).update(state[word]));};
-const BODY_FUDGE_WORDS=[[3,0x17],[4,0x18],[5,0x19],[9,0x1a],[8,0x1b],[7,0x1f],[6,0x1e],[10,0x2d],[11,0x2e]];
 // 1070:2d8a..3431, common body type1/type2 and Cat-only type2. The caller
 // owns the supplied controller bank and its constructor/lifecycle. Native
 // long inputs narrow through AX before the signed long scale/axis stores.
@@ -130,7 +129,11 @@ export function applyOddballzCreatureFudgers(c){
  //2ec4..3431 block below is Cat-only; glue, spatial correction and Y/X
  //translation remain in the shared real body tail for both modes.
  if(c.bodyMode!==2)return;
- for(const [bank,word] of BODY_FUDGE_WORDS)fudgeWord(banks,w,bank,word);
+ // Head angles, eyelids, then the two eye-target coordinates, in native dispatch order.
+ fudgeWord(banks,w,3,0x17);fudgeWord(banks,w,4,0x18);fudgeWord(banks,w,5,0x19);
+ fudgeWord(banks,w,9,0x1a);fudgeWord(banks,w,8,0x1b);
+ fudgeWord(banks,w,7,0x1f);fudgeWord(banks,w,6,0x1e);
+ fudgeWord(banks,w,10,0x2d);fudgeWord(banks,w,11,0x2e);
  for(let i=0;i<3;i++)setLong(w,1+2*i,s16(fudgeAt(banks,14+i).update(long(w,1+2*i))));
  for(let i=0;i<9;i++)fudgeWord(banks,w,30+i,0xc+i);
  const morph=fudgeAt(banks,75);morph.update(morph.value);

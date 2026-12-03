@@ -40,7 +40,7 @@ Windows 2000, in the classic colours and metrics of the game's other dialogs
   file. Cancel there closes the help. Its Contents tab ("Click a book, and
   then click Open. Or click another tab, such as Index.") is a white tree
   with closed and open book icons and "?" page icons. It has two open
-  books: **Petz 5 Reframed** with a row for each of the port's own help
+  books: **Petz Reframed** with a row for each of the port's own help
   pages ([below](#the-ports-help-pages)), and
   **Petz 5 Original** with the help file's books and topics. The Index tab
   ("1 Type the first few letters of the word you're looking for." / "2 Click
@@ -198,7 +198,7 @@ strings), and Oddballz shows its own original help in it ([Oddballz's Help](../.
   ([The port's help pages](#the-ports-help-pages)). They are reread at each
   opening, and a page the shorter list of a later opening no longer has leaves
   the help, Back's history and the topic window. Contents then starts with two
-  open books, "Petz 5 Reframed" (a row for each page, in the list's order) and
+  open books, "Petz Reframed" (a row for each page, in the list's order) and
   "Petz 5 Original" (the file's contents one level deeper), and the Index lists
   each page under its title. `<<` and `>>` browse the pages in the book's
   order: the first page has no `<<` and the last no `>>`.
@@ -265,7 +265,7 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 
 | Page | Title | Opened by, besides Contents, the Index and Find |
 | --- | --- | --- |
-| `welcome` | Welcome to Petz 5 Reframed | |
+| `welcome` | Welcome to Petz Reframed | |
 | `saving-your-petz` | Saving Your Petz | |
 | `sound-and-general-options` | Sound and General Options | |
 | `playpen` | The Playpen | |
@@ -321,7 +321,7 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | --- | --- | --- | --- |
 | `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | "Makes kids of two of your petz at once, with the game's own breeding." and the mother's name |
 | `pet-editor` | [Tools > Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
-| `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Close | "Untick a goal and that kind of pet no longer starts it by itself." |
+| `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
 | `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 
@@ -401,7 +401,7 @@ well (`menu.help.startup_screens` and `command.20022`, added for `desktopBuild` 
 **About...** shows the original About dialog, captioned "About Petz 5
 Reframed" (the `title:` line of `web/content/about.md`'s front matter;
 blank or missing gives that default). It has two classic group boxes:
-- **Petz 5 Reframed** holds the port's `about.md` in a white scrolling box
+- **Petz Reframed** holds the port's `about.md` in a white scrolling box
   like the credits list below it (sunken edge, scroll bar, dialog font), 8
   rows tall. Its links (blue, underlined, with a hand pointer) open a new
   browser tab on a click, or on Enter when focused (Tab reaches them).
@@ -415,7 +415,7 @@ Its size grip makes it larger ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)):
 the credits list and the "Petz 5 Original" frame take the added height, the
 web site, Version and copyright lines and OK keep their distance from the
-bottom edge, and the "Petz 5 Reframed" box stays as it is.
+bottom edge, and the "Petz Reframed" box stays as it is.
 Holding Ctrl and Shift while it opens shows the build's version text instead
 of "5.00.00", as in the original. Edit `about.md` and open About again to
 see the change; no server restart is needed.
@@ -442,8 +442,8 @@ Port addition: the deployment's About page (`web/content/about.md`) joins
 dialog 129. It is read before each opening, while the opening task holds the
 world still (`resolveDialog` in `browser-native-application.js`).
 `templateOverride` replaces only the template's caption with the page's
-front-matter `title:` (default "About Petz 5 Reframed"). The dialog platform
-(`browser-intro-dialog-platform.js` `banner`) places the "Petz 5 Reframed"
+front-matter `title:` (default "About Petz Reframed"). The dialog platform
+(`browser-intro-dialog-platform.js` `banner`) places the "Petz Reframed"
 group box (`createBrowserAboutBox` in `browser-help-content.js`: the page in a
 108-pixel `nd-list nd-sunken nd-scroll` box lined up with list box `0x437`)
 between the caption and the client area. The box is measured once in the page
@@ -530,7 +530,7 @@ and has the crash report's content, cleaned the same way (see
 [the page around the game](../../interface/page-and-windows.md#the-page-around-the-game)): the game's state
 and counters, the recent clicks and page actions, the runtime, the line of
 browser capabilities, the user agent, device memory and viewport, and the
-step of an interrupted start. It begins "Petz 5 Reframed bug report", its
+step of an interrupted start. It begins "Petz Reframed bug report", its
 code starts with `BUG-`, a line says "Kind: bug report written by the
 player; the game did not stop", and it names the room ("Room:") and the
 player's clock with its offset from UTC ("Local time:"), which the game's

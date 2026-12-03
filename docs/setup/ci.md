@@ -51,13 +51,13 @@ Node reads browser source as ES modules using `web/package.json`. The Petz, Oddb
 After a production Docker image passes its checks and publishes, the desktop workflow reads that exact image by
 digest. It packages Petz 5 and Oddballz separately with Tauri 2. Each installer includes its game's browser code
 and data. The desktop application serves those files on loopback and keeps saves in its own WebView profile.
-The packaging tools run inside the published image with its filesystem read-only. The browser code, help pages, changelogs, in-game icons and game assets come from that image, including when verifying an older digest. The preparation job validates the shared web release once and writes both game folders directly to a temporary output directory on the runner before uploading either archive.
+The packaging tools run inside the published image with its filesystem read-only. A production release packages the browser code and game assets from that image. A verification run uses its game assets and builds the browser code, help pages and menus from the selected branch. The preparation job validates the shared web release once and writes both game folders directly to a temporary output directory on the runner before uploading either archive.
 Use the game's backup and restore controls to transfer saves from a browser.
 
 The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz packages omit the Petz Rehome settings.
 Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default), in both games. The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
 
-To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all six installers using that image's game data. The manual run leaves unsigned installers in the run artifacts. Production signing and release publication run through **Game build and Docker publish**.
+To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all six installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Game build and Docker publish** publishes the production release.
 
 | Platform | Installer for each game |
 | --- | --- |
@@ -73,9 +73,11 @@ publisher signature or Apple Developer ID notarization. [Download desktop releas
 ### Desktop updates
 
 Automatic update checks default to on. Each packaged game reads its own settings before contacting an update server. With automatic checks off it sends no update request. With the default settings it checks its game-specific feed on GitHub Releases once at startup, in the background. An offline game
-starts normally. A newer native package version offers **Install and restart** or **Later**. Save the current game
-before accepting. Windows uses the NSIS installer, macOS installs its signed update archive containing the universal
-application, and Debian uses its native package installer, which may request administrator approval.
+starts normally. A newer native package version offers **Update** or **Later**. Choosing **Update** downloads the
+package, waits for the game to save the session, then installs the update and restarts. A failed save cancels installation.
+Windows runs the NSIS installer in quiet mode. macOS installs the universal application from the
+update archive. Debian and Ubuntu use the Debian package installer. Approve an operating-system permission prompt
+if one appears. Players on an older build that offers **Open release** must install the newer build manually once.
 The application's identifier and save origin stay the same after installation. Versions are compared as SemVer.
 A tagged 1.x installation, for example, waits for a newer release than 1.x when main is publishing 0.x builds.
 Desktop preparation validates the version before downloading game data and passes it to all six packaging jobs.
@@ -84,25 +86,32 @@ Tag `v1.2.3-rc.1` produces package version `1.2.3-rc.1`. On main, run `65534` pr
 
 The desktop app reads the public release feed anonymously. When the feed is unavailable, the game starts normally and checks again on its next launch.
 
-A custom update server is an HTTPS directory containing `petz-update.json` or `oddballz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. A mirror can link to the original GitHub release artifact or host the correctly named package on its own origin. A signed installation still verifies the package against the public key embedded in the installed game. For manual updates, the configured directory should also provide the installer download page.
+Installations with an embedded updater key verify the package signature. For an installation built without that key,
+one-click updates require the default public GitHub Releases endpoint. The client checks the game-specific feed's
+SHA-256 digest against the digest GitHub reports for that feed on its tagged release. Only then does it trust the
+platform public key from the feed. Tauri uses that key to verify the downloaded package's signature before installation.
 
-To enable signed installation, generate and back up a Tauri updater signing key with `tauri signer generate`.
+A custom update server is an HTTPS directory containing `petz-update.json` or `oddballz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. One-click installation from a mirror requires a client with the matching embedded public key and a signed update. The mirror can link to the original GitHub release artifact or host the correctly named package on its own origin.
+
+To use a permanent signing key, generate and back up a Tauri updater key with `tauri signer generate`.
 Set the repository Actions variable `DESKTOP_UPDATER_PUBLIC_KEY` to the generated public file's content, the
 secret `DESKTOP_UPDATER_PRIVATE_KEY` to the contents of the private key file, and the optional secret
 `DESKTOP_UPDATER_KEY_PASSWORD` to its password. Keep the private key outside source control. The public key is
-embedded at build time. Built-in signed installation requires a client that already trusts that key.
-With both keys unset, newer releases offer **Open release** to download the installer. If only one key is
-configured, release preparation stops before building the six installers.
+embedded at build time. Keep using the same key for releases that must update these installations.
+With both keys unset, the platform jobs generate temporary signing keys for the release, sign the Windows executable,
+macOS universal application archive and Debian package, and pass the corresponding public keys to the per-game feeds.
+The DMG remains available for first-time macOS installs.
+If only one key is configured, release preparation stops before building the six installers.
 [Tauri updater signing and bundles](https://v2.tauri.app/plugin/updater/)
 
-In a signed package job the installed application verifies the exact update payload with its embedded key and
-version before it opens the game for the smoke test. The Debian executable also checks its native package type.
+In each package job the installed application verifies the exact update payload against the package signing key
+and its own version before it opens the game for the smoke test. The Debian executable also checks its native package type.
 Tagged releases require the version in each game's update feed to match the tag, including any prerelease suffix.
 The jobs then collect each signed installer or update archive and check the signature's key ID and version.
 Publication stages both feeds and all referenced artifacts on the release draft before publishing. The updater
-verifies the package signature and signed version before installing. End-to-end verification requires two
-successive signed hosted releases, an older installed version of each game, and testing the prompt, installation,
-restart and presence of saved games on each native platform.
+verifies the package signature and signed version before installation. To verify the full upgrade,
+start with an older installation of each game, publish a newer release, and check the prompt, installation,
+restart and saved games on each native platform. Exercise both the signed path and the official GitHub digest path.
 
 ## Source build artifact
 
@@ -298,7 +307,7 @@ Production announces Petz 5 releases on Discord. Oddballz publication is deferre
 
 `tools/shared/publish_changelog_discord.py` reads the dated notes from the image's source
 commit. With no delivery receipts, it posts the full existing history, oldest date
-first. Each card is titled `Petz 5 Reframed YYYY-MM-DD`, with its summary and typed
+first. Each card is titled `Petz Reframed YYYY-MM-DD`, with its summary and typed
 marks (🆕 add, 🐛 fix, ⚒️ tweak, ❌ remove). Mentions are disabled. Later builds post
 only unrecorded `(date, type, message)` entries, including additions to an existing
 date. A changed message is a distinct entry.

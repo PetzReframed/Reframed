@@ -109,9 +109,9 @@ test('Oddballz units play: the time of an update with one, two and five creature
 
 // Many creatures out: the six installed eggs of this fixture and copies of them (egg-copies.js) on as many trays as
 // they need, all taken out by the pointer one after the other, then left alone. Ten and twenty run with the other
-// tests here; forty and eighty (the most a deployment may allow) take minutes and run only when asked for:
+// tests here. Larger runs include the hosted maximum of 80 and the desktop maximum of 100:
 //   ODDBALLZ_UNITS_MANY=1 node --test --test-name-pattern "units play: many" tests/oddballz/oddballz-units-play.test.mjs
-const MANY=process.env.ODDBALLZ_UNITS_MANY==='1'?[10,20,40,80]:[10,20];
+const MANY=process.env.ODDBALLZ_UNITS_MANY==='1'?[10,20,40,80,100]:[10,20];
 test('Oddballz units play: many creatures out at once hatch and play without a throw; the time of an update with each number out',present(6),async t=>{
  const lines=[],PLAYED=600,HATCHING=1500;
  for(const count of MANY){
@@ -132,7 +132,7 @@ test('Oddballz units play: many creatures out at once hatch and play without a t
     try{
      for(let wait=0;wait<30*attempt;wait++)stage.step();
      w.crate.tray=row.tray;
-     takeOutEgg(stage,row.code,[80+(i%10)*85,120+Math.floor(i/10)*80],row);
+     takeOutEgg(stage,row.code,[80+(i%10)*85,120+Math.floor(i/10)*(count>80?60:80)],row);
     }catch(error){fail(w.updates,'taking out of egg '+(i+1),error);}
    }
    assert.equal(w.crate.out.length,i+1,`egg ${i+1} of ${count} (tray ${row.tray}, slot ${row.slot}) was not taken out`);

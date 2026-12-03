@@ -144,7 +144,7 @@ player's playscene or a mod's scene is written `[custom scene]`.
 The same report text is displayed, copied,
 downloaded and sent, capped at 30,000 UTF-8 bytes. Free-form errors should still be
 reviewed before sharing collected logs publicly. A crash report's first line is
-`Petz 5 Reframed error report`. The server also accepts the first line used before
+`Petz Reframed error report`. The server also accepts the first line used before
 the display name changed, `Petz5Reframed error report`, so a page still running the
 earlier code is not refused after a deploy.
 
@@ -309,7 +309,7 @@ without allowing a change. Reset Game removes the stored choice and Back Up
 carries it, as for the other `petz-port.` settings. See
 [Growing up while the game is closed](../petz/pets/neglect-and-growing-up.md#growing-up-while-the-game-is-closed-port-addition-deliberate-deviation-off-by-default).
 
-The Draw name tags on petz switch in General Options' Name Tags group (port
+The Draw name tags on petz switch in General Options' Gameplay group (port
 addition, after the PetzA add-on's option;
 presentation only) defaults off, the original picture:
 
@@ -855,7 +855,7 @@ keeps the original picture, with the warning below. The engine artifact of the b
 `.jxl` files of this folder and no other image of it.
 
 The Welcome page ships with an image line,
-`![Petz 5 Reframed](images/petz5-reframed-logo.jxl)`: the project's logo,
+`![Petz Reframed](images/petz5-reframed-logo.jxl)`: the project's logo,
 720 × 405 pixels with a transparent surround, in place of the original Petz 5
 logo. Remove the line to show the original picture again (bitmap 2060 of the
 Intro module, which is unchanged). The logo's full-size masters are in
@@ -1077,9 +1077,9 @@ agree:
 
 | Kind | First line | Code | Stored as |
 | --- | --- | --- | --- |
-| Crash | `Petz 5 Reframed error report` (or the former `Petz5Reframed error report`) | `RF-` and 8 hex digits, from the error message and failure site | `<UTC time>-RF-XXXXXXXX-<24 hex digits>.log` |
-| Bug | `Petz 5 Reframed bug report` | `BUG-` and 8 hex digits, from the time the dialog opened, the game's update count and the browser | `<UTC time>-BUG-XXXXXXXX-<24 hex digits>.log` |
-| Recovered error | `Petz 5 Reframed recovered error report` | `ERR-` and 8 hex digits, from the error message and failure site, as a crash's | `<UTC time>-ERR-XXXXXXXX-<24 hex digits>.log` |
+| Crash | `Petz Reframed error report` (or the former `Petz5Reframed error report`) | `RF-` and 8 hex digits, from the error message and failure site | `<UTC time>-RF-XXXXXXXX-<24 hex digits>.log` |
+| Bug | `Petz Reframed bug report` | `BUG-` and 8 hex digits, from the time the dialog opened, the game's update count and the browser | `<UTC time>-BUG-XXXXXXXX-<24 hex digits>.log` |
+| Recovered error | `Petz Reframed recovered error report` | `ERR-` and 8 hex digits, from the error message and failure site, as a crash's | `<UTC time>-ERR-XXXXXXXX-<24 hex digits>.log` |
 
 Oddballz's reports (port addition) are the same three kinds with the same codes and names. Their first line names
 the game (`Oddballz Reframed error report`, `Oddballz Reframed bug report`, `Oddballz Reframed recovered error
@@ -1123,7 +1123,7 @@ own Help, About and Licence text:
 | File | Purpose |
 | --- | --- |
 | `web/content/help-menu.json` | Menu rows, order, labels, actions and pages. |
-| `web/content/help/contents.json` | The port's own pages of the Help window, by name, in the order of their "Petz 5 Reframed" book: `{"version": 1, "pages": ["welcome", ...]}`. A name is lowercase letters and digits in words joined by single hyphens. |
+| `web/content/help/contents.json` | The port's own pages of the Help window, by name, in the order of their "Petz Reframed" book: `{"version": 1, "pages": ["welcome", ...]}`. A name is lowercase letters and digits in words joined by single hyphens. |
 | `web/content/help/<name>.md` | One page of the Help window each, one topic as the original help has: its first `# ` heading is its title. The Help buttons of the port's windows open their page by name, so a page a window names keeps its name ([the port's help pages](../petz/interface/help-and-profile.md#the-ports-help-pages)). |
 | `web/content/about.md` | The port's box in the About Petz 5 dialog. |
 | `web/content/licence.md` | Licence dialog with component credits and licence links. |
@@ -1213,13 +1213,13 @@ window's caption:
 
 ```markdown
 ---
-title: About Petz 5 Reframed
+title: About Petz Reframed
 ---
 ```
 
 A blank or missing `title:` (or no front matter) gives "About Petz 5
 Reframed". Front matter is never shown as text. The About page's own text
-appears in a scrolling box under the group title "Petz 5 Reframed"; a heading
+appears in a scrolling box under the group title "Petz Reframed"; a heading
 there is a bold line. A link to an absolute HTTP/HTTPS
 address opens a new browser tab; a link to another Markdown page shows its
 text only. Raw HTML is shown as text; scripts, embedded images and other URLs
@@ -1341,7 +1341,7 @@ for inspecting a runtime-generated option.
 | Petz Photo dialog: Toyz, Transparent, Gallery | `photo.toys`, `photo.transparent`, `photo.gallery` | — |
 | Options > General Options: FPS / TPS overlay switch | `menu.options.general_options.fps_overlay` | — |
 | Options > General Options: Use GPU drawing switch | `menu.options.general_options.gpu_drawing` | — |
-| Options > General Options: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
+| Options > General Options > Gameplay: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
 | Options > General Options: Skip the intro switch | `menu.options.general_options.skip_intro` | — |
 | Options > General Options: voice command feedback switch | `menu.options.general_options.voice_feedback` | — |
 | Options > Screen Saver Options... | `menu.options.screen_saver_options` | `command.20012` |
@@ -1423,20 +1423,17 @@ hides and never shows one of them.
 | Options > Voice Commands Options... | `menu.options.voice_commands` | `command.61203` |
 | Options > Mods... (only with `PETZ_MODS_ENABLED=true`) | `menu.options.mods` | `command.61205` |
 | Options > General Options: Presentation FPS | `menu.options.frame_rate` | `command.61020`, `command.61040`, `command.61060` (20, 40, 60) |
-| Options > Game Speed | `menu.options.game_speed` | Container |
-| Options > Game Speed > Pause | `menu.options.game_speed.pause` | `command.61300` |
-| Options > Game Speed > Normal | `menu.options.game_speed.normal` | `command.61301` |
-| Options > Game Speed > 2x | `menu.options.game_speed.2x` | `command.61302` |
-| Options > Game Speed > 3x | `menu.options.game_speed.3x` | `command.61303` |
+| General Options > Gameplay > Game Speed | `menu.options.general_options.game_speed` | Legacy control key `menu.options.game_speed` |
+| Game Speed slider > Pause | `menu.options.game_speed.pause` | `command.61300` |
+| Game Speed slider > Normal | `menu.options.game_speed.normal` | `command.61301` |
+| Game Speed slider > 2x | `menu.options.game_speed.2x` | `command.61302` |
+| Game Speed slider > 3x | `menu.options.game_speed.3x` | `command.61303` |
 | Options > Online Options... | `menu.options.online_options` | `command.61210` |
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
 | Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
 
-For example `PETZ_UI_HIDDEN=menu.options.game_speed` removes the Game Speed
-menu, and `PETZ_UI_DISABLED=command.61303` keeps 3x visible but unavailable.
-Hiding the submenu leaves Debug Options' Pause and Resume as they are. Game
-Speed has no deployment default: every page load starts at Normal.
+For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
 Each Cheat Options action has its own key below `menu.options.cheat_options`:
 `unlock_toys`, `unlock_rooms`, `satisfy_needs`, `heal_pet`, `set_age`,

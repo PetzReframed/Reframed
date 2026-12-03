@@ -21,7 +21,7 @@ class CrashReportTests(unittest.TestCase):
         return CrashReportStore(dataclasses.replace(self.config, **overrides), clock=lambda: self.now, build_id='test-build')
 
     def report(self, detail='example'):
-        return {'code': 'RF-711BCC07', 'report': f'Petz 5 Reframed error report\nCode: RF-711BCC07\nError: {detail}\n'}
+        return {'code': 'RF-711BCC07', 'report': f'Petz Reframed error report\nCode: RF-711BCC07\nError: {detail}\n'}
 
     def reject(self, status, fn, *args):
         with self.assertRaises(ReportRejected) as caught:
@@ -79,12 +79,19 @@ class CrashReportTests(unittest.TestCase):
         self.reject(413, self.make_store(max_bytes=100).save, self.report('\u2603' * 50))
         self.assertFalse(self.directory.exists())
 
+    def test_all_report_kinds_from_clients_with_the_previous_name(self):
+        for prefix, kind in [('RF', 'error'), ('BUG', 'bug'), ('ERR', 'recovered error')]:
+            code = prefix + '-12345678'
+            report = f'Petz 5 Reframed {kind} report\nCode: {code}\nDetails: old client\n'
+            receipt = self.store.save({'code': code, 'report': report})
+            self.assertIn(code, receipt)
+
     def test_old_first_line_from_a_page_before_the_rename_is_still_accepted(self):
         old = {'code': 'RF-711BCC07', 'report': 'Petz5Reframed error report\nCode: RF-711BCC07\nError: from a page loaded before a deploy\n'}
         receipt = self.store.save(old)
         self.assertRegex(receipt, r'-RF-711BCC07-')
         self.assertTrue((self.directory / (receipt + '.log')).read_text(encoding='utf-8').startswith(old['report']))
-        for title in ('Petz5Reframed bug report', 'Petz 5 Reframed bug report', 'Petz 5 reframed error report', 'Petz5 Reframed error report'):
+        for title in ('Petz5Reframed bug report', 'Petz Reframed bug report', 'Petz 5 reframed error report', 'Petz5 Reframed error report'):
             with self.subTest(title=title):
                 self.reject(400, self.store.save, {'code': 'RF-711BCC07', 'report': f'{title}\nCode: RF-711BCC07\nError: x\n'})
 

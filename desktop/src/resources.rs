@@ -344,7 +344,15 @@ async fn file(State(s):State<Shared>,Path((f,n)):Path<(String,String)>,req:Reque
 async fn batch(State(s):State<Shared>,req:Request)->Result<Response>{run(s,Route::Restore,req).await}
 
 fn install_base(_app:&AppHandle)->io::Result<PathBuf>{
- #[cfg(target_os="linux")] {return _app.path().resource_dir().map_err(io::Error::other);}
+ #[cfg(target_os="linux")] {
+  let base=_app.path().resource_dir().map_err(io::Error::other)?;
+  // Debian removes packaged files on upgrade but retains a writable installation's player files.
+  if _app.config().identifier=="org.reframed.petz" && base.ends_with("Petz Reframed"){
+   let previous=base.with_file_name("Petz 5 Reframed");
+   if previous.join("resources/petz").is_dir(){return Ok(previous);}
+  }
+  return Ok(base);
+ }
  #[cfg(windows)] {return std::env::current_exe()?.parent().map(FsPath::to_owned).ok_or_else(||io::Error::other("No executable directory"));}
  #[cfg(target_os="macos")] {
   let exe=std::env::current_exe()?;

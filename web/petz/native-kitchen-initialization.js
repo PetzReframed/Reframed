@@ -1,3 +1,4 @@
+import {kitchenOutlet} from './native-restored-room-outlets.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeKitchenConstruction,nativeKitchenTables,isNativeKitchenAreaTable} from './native-kitchen-construction.js';
@@ -28,16 +29,23 @@ export function createNativeKitchenInitialization(world){
   if(required>capacity){const grown=Math.max(required,Math.max(capacity<<1,1)),old=area[k(0)];area[k(8)]=grown;const fresh=allocate(Math.imul(grown,4)),count=area[k(4)];area[k(0)]=fresh;for(let i=0;i<count;i++)h.writePointer(fresh,i*4,null);for(let i=0;i<area[k(4)];i++)h.writePointer(area[k(0)],i*4,h.readPointer(old,i*4));if(!nil(old))call('freeNativePetConstruction',old);}
   const count=area[k(4)];if(count<required)for(let i=count;i<required;i++)h.writePointer(area[k(0)],i*4,null);area[k(4)]=required;}
  function configureRegions(area){return frame(area,16,(h,raw)=>{const rect=record(h,raw,0,16),add=createNativeRegionAdd(world).add,set=r=>{rect.field0=r[0];rect.field4=r[1];rect.field8=r[2];rect.fieldc=r[3];};
+  if(world.restoredRoomSet?.Kitchen){
+   for(const wall of [[241,0,356,64],[242,64,349,78],[244,78,353,150],[679,0,925,86],[925,0,1024,75],[674,86,727,148],[893,86,922,147],[749,100,860,148]]){
+    set(wall);add(record(h,area.field668,0x9c,52,[0,12]),rect);
+   }
+   return;
+  }
   set([0xe0,0xad,0x3d8,0xbc]);add(record(h,area.field668,0x9c,52,[0,12]),rect);
   set([0,0x164,0x400,0x300]);add(record(h,area.field668,0xd0,52,[0,12]),rect);
-  set([0x301,0x61,0x32e,0x9b]);add(record(h,area.field668,0x2a4,52,[0,12]),rect);});}
+  set(kitchenOutlet);add(record(h,area.field668,0x2a4,52,[0,12]),rect);});}
  const LEDGES=[[0x2f3,0x55,0x35a,0x59],[0x281,0xaf,0x39b,0xb2],[0x112,0xaf,0x1aa,0xb2],[0x3a9,0x47,0x400,0x4c]];
  const LAIRS=[[0xed,0x160,0xee,0x161],[0x3ef,0x160,0x3f0,0x161],[0x44c,0x1c2,0x44d,0x1c3]];
  function initialize(area){if(!isNativeKitchenAreaTable(area.field0))throw Error('Native Kitchen requires canonical captured Area.');const module=area.field0.module,t=nativeKitchenTables(module);
   return frame(area,0x30,(h,raw)=>{const rect=record(h,raw,0x14,16);
    use('initializeNativeKitchenDownloadArea',a=>createNativeDownloadAreaInitialization(world).initialize(a),area);
-   for(const row of LEDGES){const p=allocate(48);let ledge;rect.field0=row[0];rect.field4=row[1];rect.field8=row[2];rect.fieldc=row[3];
-    try{ledge=createNativeAdoptionAreaInitialization(world).constructLedge(p,rect,1,1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',p);throw e;}
+   const ledges=world.restoredRoomSet?.Kitchen?[[728,88,891,93,0],[275,150,425,165],[620,150,930,165]]:LEDGES;
+   for(const row of ledges){const p=allocate(48);let ledge;rect.field0=row[0];rect.field4=row[1];rect.field8=row[2];rect.fieldc=row[3];
+    try{ledge=createNativeAdoptionAreaInitialization(world).constructLedge(p,rect,1,row[4]??1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',p);throw e;}
     ledge.field0=t.ledge;append(area,0x658,ledge);}
    if(call('getShlGlobals').field278!==1){
     resize(area,0x680,3);const lairs=createNativeFamilyRoomLair(world);

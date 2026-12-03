@@ -9,6 +9,19 @@ import {createNativeDownloadAreaInitialization} from './native-download-area-ini
 // made-this-visit flag +c84 cleared; no ledges, no lairs).
 // SetAdjRegion appends, in this order: region 6 (+138) [0,0,658,119], then region 4 (+d0)
 // [0,290,1024,768] and [770,170,1024,290]. Region 0 is never appended.
+const RESTORED_REGIONS=[[0,[50,334,131,605]],
+ [0,[131,277,302,617]],
+ [0,[302,312,555,628]],
+ [0,[555,275,835,667]],
+ [0,[835,264,1023,435]],
+ [0,[835,540,1023,703]],
+ [208,[50,275,464,627]],
+ [208,[464,275,711,682]],
+ [208,[711,230,1023,724]],
+ [312,[0,0,658,119]],
+ [416,[50,275,464,627]],
+ [416,[464,275,711,682]],
+ [416,[711,230,1023,724]]];
 export const NATIVE_SOUTH_SEAS_REGIONS=Object.freeze([[0x138,[0,0,0x292,0x77]],[0xd0,[0,0x122,0x400,0x300]],[0xd0,[0x302,0xaa,0x400,0x122]]]);
 export function createNativeSouthSeasInitialization(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native South Seas requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native South Seas requires synchronous ${n}.`);return r;},use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a),nil=x=>x===null||x===0;
@@ -23,7 +36,8 @@ export function createNativeSouthSeasInitialization(world){
  // SetAdjRegion 100019c0: three rectangles through XRegion::RealAppend 47b240 (the region
  // vector is reloaded for each append).
  function configureRegions(area){if(!isNativeSouthSeasAreaTable(area.field0))throw Error('Native South Seas requires canonical captured Area.');return frame(area,16,(h,raw)=>{const rect=record(h,raw,0,16),add=createNativeRegionAdd(world);
-  for(const [offset,r] of NATIVE_SOUTH_SEAS_REGIONS){[rect.field0,rect.field4,rect.field8,rect.fieldc]=r;add.add(record(h,area.field668,offset,52,[0,12]),rect);}});}
+  const regions=world.restoredRoomSet?.['South Seas Island']?RESTORED_REGIONS:NATIVE_SOUTH_SEAS_REGIONS;
+  for(const [offset,r] of regions){[rect.field0,rect.field4,rect.field8,rect.fieldc]=r;add.add(record(h,area.field668,offset,52,[0,12]),rect);}});}
  // RealInitArea +30 10001a90: DownloadArea::RealInitArea 4b0060, then the host link released
  // (unlink, clear) and +c84 cleared.
  function initialize(area){if(!isNativeSouthSeasAreaTable(area.field0))throw Error('Native South Seas requires canonical captured Area.');use('initializeNativeSouthSeasDownloadArea',a=>createNativeDownloadAreaInitialization(world).initialize(a),area);

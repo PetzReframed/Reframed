@@ -15,6 +15,34 @@ test('actual surfaces own zeroed empty vectors and expose native dimension store
  assert.deepEqual([f.r.fieldc.field14,f.r.fieldc.field18,f.r.fieldc.field1c],[108,58,324]);
  for(let i=0;i<8;i++){const p=f.heap.readPointer(f.r.field8,0x2c+i*12);assert.deepEqual(Array.from(f.heap.bytes(p)),[0]);}
 });
+test('Ballz screen DIBs have whole-pixel rows while their logical bounds and the front buffer keep the monitor width',()=>{
+ for(const width of [1364,1365,1366,1367]){
+  const f=fixture(),dibs=[];
+  f.shell.field290=f.shell.field288+width;
+  f.shell.field298=24;
+  f.world.global6626b4={};
+  f.world.global662cb0=f.world.allocateNativePetConstruction(40);
+  f.world.createDIBSection=(_dc,info,_usage,out)=>{
+   const header=new DataView(f.heap.bytes(info).buffer,f.heap.bytes(info).byteOffset,40);
+   const w=header.getInt32(4,true),h=header.getInt32(8,true),stride=(w*3+3)&~3;
+   out.field0=f.world.allocateNativePetConstruction(stride*h);
+   dibs.push({w,h,stride});return {};
+  };
+  f.world.initializeNativeScreenSurface464790=()=>{};
+  f.ops.initialize(f.r,1,1);
+  const [buffer,screen]=dibs,logicalWidth=width+2*f.world.global668e20;
+  assert.equal(buffer.w,width);
+  assert.equal(screen.w,Math.ceil(logicalWidth/4)*4);
+  const bounds={};
+  invokeNativeFramePublicationVirtual(f.world,f.r.fieldc,f.r.fieldc.field0,0xc,bounds);
+  assert.equal(bounds.field8,logicalWidth);
+  assert.equal(f.r.fieldc.field1c,screen.stride);
+  assert.equal(screen.stride%3,0);
+  assert.equal(f.r.fieldc.field20,screen.stride*screen.h);
+  assert.equal(f.heap.bytes(f.r.fieldc.field94).length,f.r.fieldc.field20);
+ }
+});
+
 test('platform failure keeps published surface with completed geometry and prevents later screen destruction',()=>{
  const f=fixture(),old={field0:{address:88}};f.r.fieldc=old;
  f.world.initializeNativeSurfacePlatform43d970=()=>{throw new Error('platform acquisition failed');};

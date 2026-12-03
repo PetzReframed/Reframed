@@ -24,7 +24,7 @@ test('shipped Help menu includes Report a Bug after Help and room host informati
  // The Help window's own pages are web/content/help's (contents.json), so the Help row names none.
  assert.equal(menu.helpPage,null);assert.equal(menu.aboutPage,'about.md');
  const read=async page=>(await readFile(new URL(`../../web/content/${page}`,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
- assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz 5 Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz 5 Reframed\n---\n'));
+ assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz Reframed\n---\n'));
  assert.equal(Object.isFrozen(menu.items[0]),true);
 });
 
@@ -161,9 +161,9 @@ const words=n=>n.textContent+n.children.map(words).join('');
 
 test('About: two classic group boxes, the page in a scrolling white list box; front matter titles the window and is not shown',()=>{
  const opened=[],{node:box,focusable}=createBrowserAboutBox(dom(),'---\ntitle: My About\n---\n# Port\n\nHello **bold** *it*.\n\n## Part\n\n- [site](https://example.test) and [About](help.md)\n\n<script>alert(1)</script> [bad](javascript:alert)',url=>opened.push(url));
- assert.equal(browserAboutTitle('---\ntitle: My About\n---\nx'),'My About');for(const source of ['---\ntitle:\n---\nx','# x','---\ntitle: x',Error('HTTP 404')])assert.equal(browserAboutTitle(source),'About Petz 5 Reframed'); //blank, missing, unclosed front matter, or no page
+ assert.equal(browserAboutTitle('---\ntitle: My About\n---\nx'),'My About');for(const source of ['---\ntitle:\n---\nx','# x','---\ntitle: x',Error('HTTP 404')])assert.equal(browserAboutTitle(source),'About Petz Reframed'); //blank, missing, unclosed front matter, or no page
  assert.equal(box.dataset.portAbout,'true');const nodes=all(box),groups=nodes.filter(n=>n.className==='nd-group');
- assert.deepEqual(groups.map(g=>g.attributes['aria-label']),['Petz 5 Reframed','Petz 5 Original']);assert.deepEqual(groups.map(g=>g.children.map(c=>c.className)),[['nd-frame','nd-label','nd-list nd-sunken nd-scroll'],['nd-frame','nd-label']]);
+ assert.deepEqual(groups.map(g=>g.attributes['aria-label']),['Petz Reframed','Petz 5 Original']);assert.deepEqual(groups.map(g=>g.children.map(c=>c.className)),[['nd-frame','nd-label','nd-list nd-sunken nd-scroll'],['nd-frame','nd-label']]);
  assert.ok(groups.every(g=>g.children[0].style.pointerEvents==='none')); //the frame never covers the links
  const list=nodes.find(n=>n.dataset.portAboutList==='true');assert.deepEqual([list.style.height,list.style.overflowY],['108px','scroll']);assert.equal(groups[1].style.pointerEvents,'none');
  assert.ok(!words(box).includes('title:'));assert.match(words(list),/^PortHello bold it\./);
@@ -178,7 +178,7 @@ test('About: two classic group boxes, the page in a scrolling white list box; fr
 
 test('About, Licence and port Help fallbacks come from the catalog; authored titles and the reason stay as given',()=>{
  const english=createBrowserI18n(),i18n=createBrowserI18n({messages:{'helpPage.loadError':'Page test ({error})','helpPage.aboutTitle':'About test','helpPage.aboutReframed':'Reframed test','helpPage.aboutOriginal':'Original test'}});
- assert.deepEqual(['helpPage.aboutTitle','helpPage.aboutReframed','helpPage.aboutOriginal'].map(key=>english.t(key)),['About Petz 5 Reframed','Petz 5 Reframed','Petz 5 Original']);
+ assert.deepEqual(['helpPage.aboutTitle','helpPage.aboutReframed','helpPage.aboutOriginal'].map(key=>english.t(key)),['About Petz Reframed','Petz Reframed','Petz 5 Original']);
  const reason=Error('HTTP 404 <b>{error}</b>'),groups=box=>all(box).filter(n=>n.className==='nd-group').map(g=>g.attributes['aria-label']);
  assert.equal(english.t('helpPage.loadError',{error:reason.message}),'This page could not be loaded (HTTP 404 <b>{error}</b>).');
  assert.equal(browserAboutTitle(reason,i18n),'About test');assert.equal(browserAboutTitle('---\ntitle: Authored {title}\n---\nx',i18n),'Authored {title}');

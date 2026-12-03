@@ -43,6 +43,21 @@ function tuggingFor(world){
  return service;
 }
 
+// Petting and goal handlers keep only the actor and world. Each invocation reads the
+// current execution record, hooks and goals and owns its generator's local state.
+const interactionsByWorld = new WeakMap();
+function interactionsFor(actor, world) {
+  let actors = interactionsByWorld.get(world);
+  if (!actors) interactionsByWorld.set(world, actors = new WeakMap());
+  let handlers = actors.get(actor);
+  if (!handlers) {
+    const goals = createNativePettingCleanup(actor, world);
+    handlers = { goals, petting: createNativePetting(actor, world, goals) };
+    actors.set(actor, handlers);
+  }
+  return handlers;
+}
+
 export function getNativePetUpdateSceneName(world) {
   const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
   const bytes = memory ? memory.bytes(scene, 0x32a, 256) : scene?.field32a;
@@ -164,11 +179,6 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   const data = () => record(state().field4b64, "pet data");
   const shell = () => record(call("getScriptCallbackGlobals"), "shell");
   const links = createNativeReferenceLink(world);
-  // Built on first use: building them reads and changes nothing, and the
-  // Alpo updates of toys, footprints and the mouse never use them.
-  let pettingModule, goalsModule;
-  const petting = () => pettingModule ??= createNativePetting(actor, world);
-  const goals = () => goalsModule ??= createNativePettingCleanup(actor, world);
   const sceneIs = expected => {
     const value = world.getPetUpdateSceneName === undefined ? getNativePetUpdateSceneName(world) : call("getPetUpdateSceneName");
     if (typeof value !== "string") fail("ANSI scene name");
@@ -268,12 +278,12 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     virtual("handleMiscLayering", () => environmentFor(world).handleMiscLayering(actor));
     virtual('handleSocialAwareness', () => createNativePetSocialAwareness(world).handleSocialAwareness(actor));
     yield* virtualTask('handleUserTugging', () => tuggingFor(world).handleUserTuggingTask(actor));
-    yield* virtualTask("handlePetting", petting().handlePettingTask);
+    yield* virtualTask("handlePetting", () => interactionsFor(actor, world).petting.handlePettingTask());
     yield* virtualTask('handleBiorhythms', () => createNativePetBiorhythmUpdate(world).handleBiorhythmsTask(actor));
     yield* virtualTask("handleEvents", () => environmentFor(world).handleEventsTask(actor));
     yield* virtualTask("updatePetEmotions", manager => createNativePetEmotions(actor, world).updateEmotionsTask(manager),
       record(state().field3d54, "emotion manager"));
-    yield* virtualTask("updatePetGoals", goals().updateGoalsTask, record(state().field3d50, "goal manager"));
+    yield* virtualTask("updatePetGoals", manager => interactionsFor(actor, world).goals.updateGoalsTask(manager), record(state().field3d50, "goal manager"));
     yield* virtualTask("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalStateTask(machine),
       record(state().field3d48, "global state machine"));
     yield* virtualTask("updatePetState", () => createNativePetState(actor, world).updateStateTask());
@@ -289,7 +299,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
         const current = signed(record(actor?.stateMachine, "state machine").field4, "current state");
         const enabled = current !== 0x18 && current !== 0x1b;
         const ball = signed(state().field3310, "attachment ball");
-        const mapped = petting().getModelBall(3);
+        const mapped = interactionsFor(actor, world).petting.getModelBall(3);
         call("updatePetCarriedSprite", target, enabled, ball === mapped, byte(state().flag496c, "flag496c"));
       }
     }

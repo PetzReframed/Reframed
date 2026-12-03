@@ -29,13 +29,13 @@ export function createOddballzCreatureView(world,index,fill){
 // The most creatures out at once. A playpen allows one unless crate.most says more (world.js, option creatures); a
 // page is told the number by its server (ODDBALLZ_MAX_CREATURES, app.js) and takes ODDBALLZ_UNITS_DEFAULT when it is
 // not told. The original's own table of creature types (DS:476a) and its list of eggs out (1150:3033) hold five;
-// the port's lists are arrays. The default and ceiling match ODDBALLZ_MAX_CREATURES in
-// server/shared/runtime_config.py. Each creature out is another creature to update and draw, with
+// the port's lists are arrays. The desktop playpen allows 100. Hosted games use ODDBALLZ_MAX_CREATURES in
+// server/shared/game_chooser.py. Each creature out is another creature to update and draw, with
 // two more eye sprites: in Node without drawing an update took about 0.43 ms with one out, 0.60 ms with two and
 // 1.18 ms with five, of the 30 ms an update has (drawing and phones were not measured). The sound device mixes
 // seven samples at once for all of them, so many creatures mostly cut each other's voices short.
 export const ODDBALLZ_UNITS_DEFAULT=10;
-export const ODDBALLZ_UNITS_LIMIT=80;
+export const ODDBALLZ_UNITS_LIMIT=100;
 // The selected egg (shell +210/+212, eggTray and eggSlot) is one pair in the shell. A unit after the first has its
 // own pair on a view of the shell; the three shell words a creature or its egg writes (the command for the page,
 // +4, and the two words of the egg it names) pass on to the shell, and the rest is read through.
@@ -72,7 +72,12 @@ export function oddballzSnowCounter(w,snow=w.resolveSprite(29),cat=w.cat){
 }
 // A unit has an egg out: the entry it put on the crate's list of eggs out (1150:3033) is still there. The tray and
 // slot alone would not say so, since another unit may take the same egg later.
-export const oddballzUnitBusy=w=>!!w.unitEntries&&w.crate.out.includes(w.unitEntries[w.unit??0]);
+export function oddballzUnitBusy(w){
+ if(!w.unitEntries)return false;
+ const index=w.unit??0,out=w.crate.out,entry=w.unitEntries[index];
+ // Opening eggs in unit order leaves each entry at its unit number. Returning an egg can shift the others.
+ return (entry!==undefined&&out[index]===entry)||out.includes(entry);
+}
 // The units that have an egg out, for the page (title, camera, name tags, Egg Info): in the order they were made.
 // With one unit made it is the world when the crate lists an egg out, as the page asked before there were units.
 export const oddballzUnitsOut=world=>world.allUnits?.length>1?world.allUnits.filter(unit=>oddballzUnitBusy(unit)):world.crate?.out?.length?[world]:[];

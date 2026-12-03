@@ -243,6 +243,9 @@ function closetFilter(workspace,scale,style){
  for(const bar of workspace.querySelectorAll('[data-closet-filter-bar]')){const k=52/(23*scale),control=(23*44/52)+'px',text=(16*23/52)+'px',paired=bar.querySelector('[data-closet-filter-field]')!==null;
   const [offset,wide]=(bar.parentElement.dataset.closetFilterStand??'0,0').split(',').map(Number);
   style(bar,{left:offset+'px',width:(wide>0?wide/k+'px':(100/k)+'%'),transformOrigin:'0 100%',transform:`translateY(-23px) scale(${k})`,alignItems:'center',padding:'0 1.5px',gap:'1.5px',borderWidth:'0.5px'});
+  // The restored cabinets reach the top of the scene. Their touch-sized field fits below the shelves.
+  const below=bar.parentElement.dataset.closetFilterBelow;
+  if(below!==undefined)style(bar,{top:below+'px',bottom:'auto',transformOrigin:'0 0',transform:`scale(${k})`});
   for(const part of bar.querySelectorAll('[data-closet-filter-clear],[data-closet-filter-icon]'))style(part,{display:'none'});
   for(const box of bar.querySelectorAll('[data-closet-filter-field],[data-closet-filter-kind]'))style(box,{height:control});
   for(const edit of bar.querySelectorAll('input'))style(edit,{fontSize:text,padding:'0 3px',borderWidth:'0.5px'});

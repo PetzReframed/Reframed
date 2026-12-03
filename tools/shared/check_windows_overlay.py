@@ -133,7 +133,10 @@ def verify(executable, name_tag_region_only=False):
             original_bounds = bounds_of(game)
             with sync_playwright() as playwright:
                 browser = playwright.chromium.connect_over_cdp(endpoint, timeout=10000)
-                page = next(p for c in browser.contexts for p in c.pages if p.url.endswith('/__desktop_overlay_smoke'))
+                context = browser.contexts[0]
+                # WebView2 may expose its target before Playwright observes its first navigation.
+                page = context.pages[0] if context.pages else context.wait_for_event('page', timeout=15000)
+                page.wait_for_url('**/__desktop_overlay_smoke', wait_until='domcontentloaded', timeout=15000)
                 if not page.evaluate("window.__REFRAMED_DESKTOP_PETZ__ && window.__REFRAMED_PETZ_MENU_RESIZE__ === true"):
                     raise RuntimeError('Packaged Petz shell does not support room menu resizing')
 

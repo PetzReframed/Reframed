@@ -929,7 +929,7 @@ test('the background ticker gives turns from a worker while started, falls back 
  // A worker the browser refuses: the page's own timer, at the same period.
  ticker.start();made[1].onerror({});
  assert.equal(made[1].ended,true);assert.deepEqual([...timers.values()].map(([,ms])=>ms),[30]);
- // The period is the game speed's when the ticker starts (Options > Game Speed).
+ // The period is the game speed's when the ticker starts (General Options > Game Speed).
  ticker.stop();period=55;ticker.start();assert.equal(made[2].period,55);made[2].onerror({});
  assert.deepEqual([...timers.values()].map(([,ms])=>ms),[55]);
  [...timers.values()][0][0]();assert.equal(turns,3);

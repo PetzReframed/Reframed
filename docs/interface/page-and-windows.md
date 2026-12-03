@@ -64,7 +64,7 @@ development-status sentence.
   without trying to save or close the failed runtime; committed browser data
   remains. Copy and Download remain available if
   collection is disabled, busy, rate-limited or full. A report's first line
-  names its game: "Petz 5 Reframed error report", or in Oddballz "Oddballz
+  names its game: "Petz Reframed error report", or in Oddballz "Oddballz
   Reframed error report", whose report says "Game: Oddballz" on the line after
   its code, where the report bot's post of it begins (a report without that line
   is Petz 5's, as every report was before Oddballz sent any). Help > Report a
@@ -95,7 +95,7 @@ development-status sentence.
   and never over the crash popup (nothing opens once the game has failed or a
   crash popup is open, and a failure closes the calm one first). `AbortError`
   and `QuotaExceededError` never open it. Its report is a recovered error
-  report: first line "Petz 5 Reframed recovered error report" (in Oddballz
+  report: first line "Petz Reframed recovered error report" (in Oddballz
   "Oddballz Reframed recovered error report", with its `Game:` line), an `ERR-`
   code made as a crash's is, a `Kind:` line that says the game did not stop and
   a `Caught:` line that says where (`web/shared/browser-recovered-error-report.js`);
@@ -107,8 +107,8 @@ development-status sentence.
   Mods, Picture Gallery or Local Files window reports as unexpected, a failed
   touch-bar arrow, a failed save when the page is left, a failed read of
   Local Files at the start of play, and three errors caught in the game itself:
-  a pause or resume that Options > Game Speed asked for and the game refused (it
-  stays as it was; `Caught: Options > Game Speed`), the pose drawing worker's
+  a pause or resume requested by the Game Speed slider in General Options and the game refused (it
+  stays as it was; `Caught: General Options > Game Speed`), the pose drawing worker's
   own report of an exception while drawing (the game then draws the in-between
   poses itself; `Caught: pose drawing worker`), and an asset deferral plan that
   failed, so that the start loaded every file instead
@@ -139,7 +139,7 @@ development-status sentence.
   [site icon](../setup/assets-and-running.md#site-icon)). It disappears as soon as loading begins. `toolbar.start` hides or
   disables it, and `PETZ_SKIP_PREGAME=true` starts the game without it (see
   [deployment settings](../setup/deployment-settings.md#skipping-the-pre-game-pages)).
-- **Before the game interface loads.** The HTML shows "Loading Petz 5 Reframed…"
+- **Before the game interface loads.** The HTML shows "Loading Petz Reframed…"
   before JavaScript is ready. The entry module then shows localized "Loading
   game settings…" and "Loading game interface…" while configuration and the
   interface import finish. Controls appear only after deployment policy loads.
@@ -471,7 +471,7 @@ Help, and its close box, Escape and Enter keep the changes
 neither caption nor button: Escape, a press outside it or its link again closes it.
 
 Port windows whose explanation ran past a couple of lines keep one short line and have a **Help** button that opens
-the window's own page of the game's Help; in Petz 5 these are pages of the Petz 5 Reframed book
+the window's own page of the game's Help; in Petz 5 these are pages of the Petz Reframed book
 ([Help buttons of the port's windows](../petz/interface/help-and-profile.md#help-buttons-of-the-ports-windows)). The
 button is part of the shared panel core (`footer(p, {help})` in `web/shared/browser-options-panels.js`) and opens the
 Help of the game whose page gives it; Oddballz gives none, as none of its windows has such an explanation. It never
@@ -559,7 +559,7 @@ and About Area) is drawn as a classic Windows dialog, in the Windows 2000
   3-pixel frame, an 18-pixel caption with its 1-pixel line, and the 2-pixel
   sunken edge some dialogs have. A dialog with `DS_CENTER` opens in the middle
   of the game area. Nothing is clipped.
-  The About dialog is the one exception in size: the port's "Petz 5 Reframed"
+  The About dialog is the one exception in size: the port's "Petz Reframed"
   box sits between the caption and the original client area, so the window is
   taller by the box's height; the client area and its controls are unchanged,
   and the "Petz 5 Original" frame is drawn in the client's margins only.

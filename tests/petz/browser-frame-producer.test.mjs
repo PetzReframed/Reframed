@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
+import {composeBrowserFrameMotion,createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
 
 // One turn of the producer: a publication runs as a microtask and sets a 0 ms timer for the poses it draws afterwards.
 // Timers of one delay run in the order they were set, so a 0 ms timer set after the publication's microtask ends after
@@ -148,7 +149,7 @@ for(const bounded of [true,false])test('translated sprite sweeps retain overlay 
   describeBitmap:()=>info,bitmapPixels:()=>pixels});
  producer.bind(backing,visible);
  try{
-  for(const x of [-10,-8,-4,-3]){
+  for(const x of [-10,-8,-4,-3,0,-5]){
    const r={field0:x,field4:1,field8:x+4,fieldc:2};pixels.fill(0);
    capture.before(actor,source,r);
    const start=info.stride+(origin+x)*3;pixels.fill(40,start,start+12);
@@ -156,16 +157,41 @@ for(const bounded of [true,false])test('translated sprite sweeps retain overlay 
    producer.overlay(backing,{actor});
    producer.invalidate(backing,{source,x:0,y:0,sourceX:origin,sourceY:0});await Promise.resolve();
   }
-  const all=[[-10,1,6,1],[-8,1,8,1],[-4,1,5,1]];
-  assert.deepEqual(reads,bounded?all.slice(-1):all);
+  const all=[[-10,1,6,1],[-8,1,8,1],[-4,1,5,1],[-3,1,7,1],[-5,1,9,1]];
+  assert.deepEqual(reads,bounded?[[0,1,1,1],[0,1,4,1],[0,1,4,1]]:all);
   assert.deepEqual(publications.map(p=>[p.id,p.slide,Boolean(p.motion)]),[
-   [1,0,false],[2,-2,!bounded],[3,-4,!bounded],[4,-1,true],
+   [1,0,false],[2,-2,!bounded],[3,-4,!bounded],[4,-1,true],[5,-3,true],[6,5,true],
   ]);
   const {patch,base}=publications[3].motion;
-  assert.deepEqual([patch.x,patch.y,patch.width,patch.height],all[2]);
-  assert.deepEqual(patch.owner,Uint16Array.of(0,1,1,1,1));
-  assert.deepEqual(patch.layers[0].color,new Uint8Array(12).fill(40));assert.equal(base.length,20);
+  assert.deepEqual([patch.x,patch.y,patch.width,patch.height],bounded?[0,1,1,1]:all[2]);
+  assert.deepEqual(patch.owner,bounded?Uint16Array.of(1):Uint16Array.of(0,1,1,1,1));
+  assert.deepEqual(patch.layers[0].color,new Uint8Array(12).fill(40));assert.equal(base.length,bounded?4:20);
+  const crossing=publications[5].motion,offset=-crossing.patch.x*4;
+  const intermediate=composeBrowserFrameMotion(crossing.patch,crossing.base,1/3);
+  assert.deepEqual([...intermediate.slice(offset,offset+12)],[40,40,40,255,40,40,40,255,0,0,0,0],
+   'the native layer is outside the viewport but its moving ink enters columns zero and one');
  }finally{producer.unbind(backing);}
+});
+
+test('translated sprite sweeps clip both axes and retain the bitmap row pitch',()=>{
+ const bitmap={},actor={},canvas={width:2,height:2};
+ const info={width:8,height:6,stride:24,bitsPerPixel:24,topDown:true};
+ const pixels=new Uint8Array(info.height*info.stride);
+ const capture=createBrowserFrameMotionCapture({wasm:null,viewportFor:()=>canvas,surface:{
+  bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),
+  describeBitmap:()=>info,bitmapPixels:()=>pixels,
+ }});
+ const r={field0:1,field4:1,field8:6,fieldc:5};
+ capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:3,sourceY:2});
+ capture.before(actor,bitmap,r);capture.after(actor,bitmap,r,r);capture.take(canvas);
+ capture.before(actor,bitmap,r);
+ for(const [x,y] of [[3,2],[4,3],[5,3]])pixels[(y*info.width+x)*3]=99;
+ capture.after(actor,bitmap,r,{...r,field0:2,field8:7});
+ const patch=capture.take(canvas);
+ assert.deepEqual([patch.x,patch.y,patch.width,patch.height],[0,0,2,2]);
+ assert.deepEqual([...patch.owner],[1,0,0,1]);
+ const [layer]=patch.layers;
+ assert.deepEqual([layer.left,layer.top,layer.width,layer.height],[-2,-1,5,4]);
 });
 
 test('native-rate publications share an empty pose plan and skip the interpolation cost lookup',async()=>{

@@ -32,6 +32,7 @@ export function createNativeWildWestAreaLifecycle(world){
  function construct(kind,raw,module){return use('constructNativeWildWestEntryActor',(k,p,m)=>{const provider=nativeScenePropModule(k);if(!provider)throw Error(`Native Wild West requires original ${k} constructor.`);return provider.factory(world).construct(p,m,1);},kind,raw,module);}
  function* enterTask(area){const f=automatic(area,36),module=area.field0.module;try{
   yield*resolveNativeTaskResultTask(use('enterNativeWildWestBaseArea',a=>createNativeFamilyRoomLifecycle(world).enter(a),area));
+  if(world.restoredRoomSet?.['Wild West']){f.release();return;}
   for(const[kind,size,key,pending,slot]of[['westgopher',0x3c74,'field21c',28,0x2dc],['westhummingbird',0x3c7c,'fieldca0',20,0x2d8]]){
    const raw=allocate(size);f.heap.writePointer(f.raw,pending,raw);let actor;try{actor=construct(kind,raw,module);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',f.heap.readPointer(f.raw,pending));throw e;}area[key]=actor;
    const library=area.fieldaec,id=call('mapNativeLoadInfoId',4000),receiver=area[key];actorVirtual(receiver,receiver.execution.field0,slot,id,library);
@@ -54,14 +55,14 @@ export function createNativeWildWestAreaLifecycle(world){
   f.release();
  }catch(e){if(Number.isInteger(e?.nativeCode))f.release();throw e;}}
  function* runUpdateTask(area,updateScenePhase){const f=automatic(area,12);try{
-  const shell=call('getShlGlobals');nativeRuntimeMemoryFor(shell).bytes(shell,1,1)[0]=0;
+  const shell=call('getShlGlobals');if(!world.restoredRoomSet?.['Wild West'])nativeRuntimeMemoryFor(shell).bytes(shell,1,1)[0]=0;
   yield*resolveNativeTaskResultTask(use('runNativeWildWestBaseAreaUpdateTask',a=>createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(a),area));
-  if(!miniGame(area)&&(call('getShlGlobals').field368|0)%20===0){if(createNativeRoomHostList(world).vacancy(area,area.fieldc6c)&&(call('getShlGlobals').field368|0)>50){if(world.invokeNativeWildWestLifecycleVirtual!==undefined)yield*resolveNativeTaskResultTask(invoke(area,area.field0,0x138));else yield*createNativeWildWestHost(world).makeHostTask(area);}ambient(area);}f.release();
+  if((world.restoredRoomSet?.['Wild West']||!miniGame(area))&&(call('getShlGlobals').field368|0)%20===0){if(createNativeRoomHostList(world).vacancy(area,area.fieldc6c)&&(call('getShlGlobals').field368|0)>50){if(world.invokeNativeWildWestLifecycleVirtual!==undefined)yield*resolveNativeTaskResultTask(invoke(area,area.field0,0x138));else yield*createNativeWildWestHost(world).makeHostTask(area);}ambient(area);}f.release();
  }catch(e){if(Number.isInteger(e?.nativeCode))f.release();throw e;}}
  // 100055f0 GetWorldBoundary: Area4aeab0 (the base body itself, as the original's import calls it), then the top 1000 higher and each side 200 wider.
  // rect: the shell client rectangle, when the caller has already read it.
  function boundary(area,out,rect){const f=automatic(area,4);try{use('getNativeWildWestBaseBoundary',(_a,p)=>createNativeAreaWorldBoundary(world).base(p,rect),area,out);out.field4=(out.field4-1000)|0;out.field8=(out.field8+200)|0;out.field0=(out.field0-200)|0;f.release();return out;}catch(e){if(Number.isInteger(e?.nativeCode))f.release();throw e;}}
- function* clicksTask(area,updateScenePhase){const f=automatic(area,60);let owned=false;try{
+ function* clicksTask(area,updateScenePhase){if(world.restoredRoomSet?.['Wild West']){if(world.runNativeWildWestHostClicksTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeWildWestHostClicksTask',area));else yield*resolveNativeTaskResultTask(updateScenePhase(area,0));return;}const f=automatic(area,60);let owned=false;try{
   const vector=f.v.record(48,12);f.v.pointers.add(48);vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=allocate(0);owned=true;
   if(world.runNativeWildWestHostClicksTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeWildWestHostClicksTask',area));else{if(typeof updateScenePhase!=='function')throw Error('Native Wild West clicks requires Host phase dispatcher.');yield*resolveNativeTaskResultTask(updateScenePhase(area,0));}
   const child=(slot,...args)=>{const a=area.field21c;return actorVirtual(a,a.execution.field0,slot,...args);};
@@ -73,7 +74,7 @@ export function createNativeWildWestAreaLifecycle(world){
   if(slot===0x70)return invoke(area,area.field0,0x78);if(slot===0x74)return invoke(area,area.field0,0x7c);if(slot===0x78)return runNativeSynchronousTask(enterTask(area));if(slot===0x7c)return runNativeSynchronousTask(exitTask(area));
   if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);if(slot===0x54)return 2;if(slot===0x3c||slot===0x40)return 1;if(slot===0xcc||slot===0xe4||slot===0xe8)return 0;
   if(slot===0xf0)return boundary(area,...args);if(slot===0x30||slot===0xf4)return createNativeWildWestAreaInitialization(world).invoke(area,table,slot,...args);
-  if(slot===0x1c)return createNativeWildWestRoomContents(world).fillOnce(area,...args);if(slot===0x90)return createNativeWildWestRoomContents(world).killTemp(area);if(slot===0x8c)return createNativeWildWestRoomContents(world).initTemp(area);
+  if(slot===0x1c){if(!world.restoredRoomSet?.['Wild West'])return createNativeWildWestRoomContents(world).fillOnce(area,...args);return;}if(slot===0x90)return createNativeWildWestRoomContents(world).killTemp(area);if(slot===0x8c)return createNativeWildWestRoomContents(world).initTemp(area);
   if(slot===0x138)return createNativeWildWestHost(world).makeHost(area);if(slot===0x13c)return createNativeRoomHostList(world).killAll(area,area.fieldc6c,()=>createNativeWildWestHost(world).killHost(area));if(slot===0xf8)return createNativeWildWestHost(world).setHostInfo(area,...args);
   if(slot===0x120)return createNativeArabiaLifecycle(world).checkMiniGame(area,...args);if(slot===0x134)return createNativeHostCharacter(world).create(area,...args);if(slot===0xbc)return createNativePetRestoredAdmission(world).floor(area,table,...args);if(slot===0x20)return createNativeHostToyInitialization(world).initialize(area,...args);if(slot===0x130)return createNativeDownloadAreaSound(world).invoke(area,table,slot,...args);
  }return call('invokeUnknownNativeWildWestLifecycleVirtual',area,table,slot,...args);}

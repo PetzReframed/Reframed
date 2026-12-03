@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createOddballzPlaypen,createOddballzSurface,oddballzSurfaceRgba,oddballzPackedPalette,updateOddballzShownPicture} from '../../web/oddballz/playpen.js';
+import {drawOddballzWorld} from '../../web/oddballz/world.js';
 import {loadOddballzPlaypen,openOddballzBundle,ODDBALLZ_BUNDLE_ROUTE} from '../../web/oddballz/bundle.js';
 import {authoredPlaypenBundle} from './oddballz-authored-playpen-bundle.mjs';
 import {bindOddballzCreatureProfiles,bindOddballzGeneralOptions,mountOddballzPage,mountOddballzPlaypen,oddballzBundleNotice} from '../../web/oddballz/app.js';
@@ -16,6 +17,36 @@ import {createOddballzGameSpeed} from '../../web/oddballz/game-speed.js';
 
 const rgb=Uint8Array.from({length:768},(_,i)=>(i*37+11)&255);
 const expected=pixels=>Uint8ClampedArray.from([...pixels].flatMap(p=>[rgb[p*3],rgb[p*3+1],rgb[p*3+2],255]));
+
+test('stage composition preserves paint order with up to one hundred egg owners',()=>{
+ for(const count of [1,2,10,100]){
+  const stage={width:2,height:1},surface=createOddballzSurface(2,1),background=createOddballzSurface(2,1);
+  background.pixels.fill(201);
+  const list=[],allUnits=[];
+  for(let i=0;i<count;i++){
+   const cat={type:8,shown:0},frame={width:1,height:1,stride:1,pixels:Uint8Array.of(i+1)};
+   const egg={type:14,shown:1,player:{strip:{frames:[frame]},current:0},rect:{left:0,top:0}};
+   allUnits.push({cat,egg});
+   list.unshift(egg,cat);
+  }
+  const world={stage,scene:{colours:{index:i=>i}},shelf:{rect:{left:0,top:0,right:0,bottom:0}},list,allUnits};
+  const draw=()=>drawOddballzWorld(world,background,surface);
+  draw();assert.deepEqual([...surface.pixels],[1,201]);
+  list.reverse();draw();assert.deepEqual([...surface.pixels],[count,201]);
+ }
+});
+
+test('stage paint resolves egg ownership again after a sprite callback changes the roster',()=>{
+ const stage={width:2,height:1},background=createOddballzSurface(2,1);
+ const egg=(left,colour)=>({type:14,shown:1,rect:{left,top:0},player:{current:0,strip:{frames:[{width:1,height:1,stride:1,pixels:Uint8Array.of(colour)}]}}});
+ const first=egg(0,31),second=egg(1,63);
+ // The second unit also names the first egg as its cat. Egg dispatch takes
+ // precedence when either unit owns the sprite as an egg.
+ const units=[{egg:first,cat:{}},{egg:{},cat:first}];
+ Object.defineProperty(first.player,'current',{get(){units[1].egg=second;return 0;}});
+ const world={stage,scene:{colours:{index:i=>i}},shelf:{rect:{left:0,top:0,right:0,bottom:0}},allUnits:units,list:[first,second]};
+ assert.deepEqual([...drawOddballzWorld(world,background).surface.pixels],[31,63]);
+});
 
 test('RGBA conversion can fill an existing offset view without allocating a replacement',()=>{
  const surface={pixels:Uint8Array.of(0,1,128,255),width:2,height:2},storage=new Uint8ClampedArray(24).fill(71),out=storage.subarray(4,20);
@@ -83,6 +114,22 @@ test('a localized index change copies only its changed word into frame history',
  assert.deepEqual(updateOddballzShownPicture(pixels,shown,words,palette,width,height),[31,1,32,2]);
  assert.deepEqual(copy,[4,width+28]);
  assert.deepEqual(Uint8Array.from(shown),pixels);
+});
+
+test('separated changed rows skip the intervening index history, including a palette alias',()=>{
+ const width=1280,height=240,pixels=new Uint8Array(width*height),shown=pixels.slice();
+ const words=new Uint32Array(pixels.length),palette=new Uint32Array(256);
+ palette[1]=211;
+ // Two visible changes on the first row and an index with the same colour on the last.
+ pixels[1]=1;pixels[width-2]=1;pixels[pixels.length-1]=2;
+ const copies=[];
+ shown.set=function(source,offset){copies.push([offset,source.length]);Uint8Array.prototype.set.call(this,source,offset);};
+ assert.deepEqual(updateOddballzShownPicture(pixels,shown,words,palette,width,height),[1,0,width-1,1]);
+ assert.deepEqual(copies,[[0,width],[pixels.length-4,4]]);
+ assert.deepEqual(Uint8Array.from(shown),pixels);
+ assert.equal(words[1],211);assert.equal(words[width-2],211);
+ assert.equal(updateOddballzShownPicture(pixels,shown,words,palette,width,height),null);
+ assert.equal(copies.length,2);
 });
 
 test('RGBA conversion retains independent default outputs and all palette entries',()=>{
@@ -500,7 +547,8 @@ test('the Oddballz page waits for its start button, shows the loading line until
 test('packaged Oddballz opens its bundle without pressing the picture',async()=>{
  const f=fixture(),p=pageFrame(),release=Promise.withResolvers();let opens=0;
  f.doc.querySelectorAll=()=>[];
- const page=await mountOddballzPage(f.doc,{...f.options,win:{__REFRAMED_DESKTOP__:true},frame:p.frame,t:key=>key,
+ const win=Object.assign(new EventTarget(),{__REFRAMED_DESKTOP__:true});
+ const page=await mountOddballzPage(f.doc,{...f.options,win,frame:p.frame,t:key=>key,
   indexedDB:memoryOrigin().indexedDB,fetch:async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})}),open:()=>{opens++;return release.promise;}});
  assert.equal(opens,1);assert.equal(page.snapshot().phase,'loading');assert.equal(p.frame.start.hidden,true);
  await page.start();assert.equal(opens,1);
@@ -1401,10 +1449,15 @@ test('a hidden page keeps its updates at the game\'s rate on the background tick
  // The animation frames take over on the same clock: a frame stamped before the last hidden turn is no time at all.
  f.callbacks.shift()(10680);assert.equal(f.canvas.dataset.updates,'25');
  f.callbacks.shift()(10720);assert.equal(f.canvas.dataset.updates,'26');
+ time=10720;visibility('hidden');f.options.gameSpeed.chooseRate(0);
+ time=90720;ticker.turn();visibility('visible');
+ assert.equal(f.canvas.dataset.updates,'26','a hidden ticker turn while paused produces no updates');
+ visibility('hidden');f.options.gameSpeed.chooseRate(0.5);
+ time+=110;ticker.turn();visibility('visible');assert.equal(f.canvas.dataset.updates,'27');
  assert.equal(f.callbacks.length,1);
 });
 
-// The game's running speed against the original's. Options > Game Speed
+// The game's running speed against the original's. General Options > Game Speed
 // (web/oddballz/game-speed.js) is the time between two updates; an update is the same update at every speed.
 test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by default, and a seeded run is the same run at every speed',async t=>{
  t.mock.method(performance,'now',()=>0x1234*17);
@@ -1421,7 +1474,7 @@ test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by
  const original=await play(null);
  // Twenty updates: the first frame at or after 20 periods (1098.5 ms, 600 ms, 549.3 ms, 366.2 ms).
  assert.equal(original.time,1100,'nothing chosen is the original speed');
- for(const [speed,time] of [['original',1100],['timer',600],['double',550],['triple',370]]){
+ for(const [speed,time] of [['0.5',2200],['original',1100],['1.5',735],['timer',600],['double',550],['2.5',440],['triple',370]]){
   const run=await play(speed);
   assert.equal(run.time,time,speed);
   assert.deepEqual(run.random,original.random,speed+': the random stream');
@@ -1430,10 +1483,13 @@ test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by
  }
  // A change of speed is taken at the next frame: one more update after the new period, not the old one.
  const f=fixture(),gameSpeed=createOddballzGameSpeed(null);
- await mountOddballzPlaypen(f.doc,{...f.options,gameSpeed});
+ let now=0;await mountOddballzPlaypen(f.doc,{...f.options,gameSpeed,now:()=>now});
  f.callbacks.shift()(0);f.callbacks.shift()(30);assert.equal(Number(f.canvas.dataset.updates??0),0,'30 ms is no update at the original speed');
  f.callbacks.shift()(55);assert.equal(f.canvas.dataset.updates,'1');
  gameSpeed.choose('timer');f.callbacks.shift()(85);assert.equal(f.canvas.dataset.updates,'2');
+ now=85;gameSpeed.chooseRate(0);f.callbacks.shift()(1000);assert.equal(f.canvas.dataset.updates,'2');
+ now=5000;gameSpeed.chooseRate(2.5);f.callbacks.shift()(5001);assert.equal(f.canvas.dataset.updates,'2','paused time creates no updates');
+ f.callbacks.shift()(5022);assert.equal(f.canvas.dataset.updates,'3');
 });
 
 // The load hardening: a start that throws before the playpen's own failure path (nothing known does) is said

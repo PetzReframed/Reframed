@@ -19,10 +19,10 @@ keeps running behind the dialog, as in the original, whose modal loop still
 delivers the game's timer (see
 [Options: General Options](#options-general-options)).
 
-**Every option applies as it is changed, and the window has no OK button (port design).**
+**Closing General Options.**
 The original writes every option when OK is pressed. In the port a change takes
-effect at once, with the window still open, for the original options and the
-port's own alike, so the window has nothing left for OK to do and shows only
+effect at once for the original options. Game Speed and Room set take effect when the window closes.
+The footer shows
 **Cancel** and **Help**. **Cancel** puts back everything the window opened with:
 each original option it changed, with its stored value, and each port option.
 The title-bar **Close** button (X), **Escape** and **Enter** close the window and
@@ -47,41 +47,18 @@ that is showing); with Mouse Holes Closed a Mouse that is roaming turns back
 to its hole at its next update and none comes out, while a Mouse a pet is
 holding or touching finishes that first.
 
-**The layout.** The port arranges dialog 128 as one 530 by 289 dialog-unit
-client area (`browserGeneralOptionsLayout` with the port's groups and rows,
-`web/petz/browser-general-options-extension.js`, one plan for both):
-- Every row stands on one grid. A group's first row is 10 units under the
-  group's top edge and each further row 13 lower; the group ends 4 units under
-  its last row, so a group of n rows is 13n+13 high (26 for one row, the size of
-  the original's Supply Case). Groups are 4 units apart. A row is 154 by 12 units
-  (the original's check box height), 8 units in from its group's left edge, and
-  Reset keeps its 28 by 13 with its text beside it.
-- **Display** spans both columns at the top: Presentation FPS at its left, the
-  overlay switch and Use GPU drawing at its right.
-- The left column has the original's left groups in their order: Supply Case,
-  Play Scenes, Help (Show On-screen Tips and the voice command feedback),
-  Startup and Warnings and Confirmations, then **Pet autosave**. The right
-  column has the original's right ones, Weather Effects and Day-Night Effects,
-  then **Name Tags**, **Intro** (beside Startup), **Language** and **Backups**
-  (beside Pet autosave). With every row shown both columns hold nine rows in six
-  groups and end together, 4 units above Cancel and Help at the right end of the
-  footer. A row a deployment hides is left out, its group with it when it was
-  the only row, and the groups below it in its column move up.
-- **Room downloads**, where the game loads rooms on demand, spans both columns
-  under them (60 units) and the footer is 4 units under it (353 units in all).
-- **Playpen Wallpaper** (port addition, Petz 4's chooser) has a third column at
-  the right, from the top: the group at Petz 4's size, 92 by 114 units, with
-  its preview, scroll bar and name at Petz 4's places in it. Cancel and Help
-  stand at the right end of the footer under it. See
-  [The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options).
-- **Gameplay** (port addition, below) stands in that column under Playpen
-  Wallpaper and makes it 170 units wide, so the window is 530 units wide. A
-  deployment that hides every Gameplay row has the 452-unit window.
-- Every other shown native control is placed by the grid, none at its template
-  place: the template's groups are sized for the rows the port hides (Play
-  Scenes for No Host Characters in Scene under Mouse Holes Closed, the Sound
-  Effects and Camera Options groups between Help and Startup) and its right
-  column for the wallpaper chooser and the buttons.
+**Gameplay** is the first group in General Options. Its first control, **Room set**,
+starts at **Petz 4** unless you have saved another choice. Choose **Petz 5**
+and close General Options to switch rooms. Gameplay also contains **Game Speed**, **Mouse Holes
+Closed**, **Draw name tags on petz** and **Don't show the Happy Pet Certificate**.
+See [switching room sets](../world/restored-rooms.md) for what happens to pets
+and room contents when you switch.
+
+Under **Backups**, you can turn automatic saving for active pets on or off,
+choose the interval and set backup reminders. **Display** has the presentation
+frame rate, FPS / TPS overlay and GPU drawing controls. **Playpen Wallpaper**
+has a preview, a scroll bar and the wallpaper name. See
+[The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options).
 
 The window has the size grip of the windows a menu opens ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)):
@@ -129,13 +106,12 @@ The original never reads Weather Effects back and enables it at each start.
 Reframed restores the saved preference; see the
 [Weather Effects correction](bugs/original/weather-effects-resets-at-startup.md)
 and [Options: General Options](#options-general-options).
-Browser preferences share these groups with the original controls. Changes
-apply at once; Escape, Enter and the title-bar Close button keep them in this
-browser, while the Cancel button restores
-their values from when the dialog opened.
+Browser preferences share these groups with the original controls. Escape, Enter and the title-bar X keep the choices. Cancel restores the opening values.
 The adoption catalog switch takes effect on the next game load.
+
+- **Game Speed** in Gameplay ranges from Pause to 3× in half steps. The title-bar X, Escape or Enter applies the chosen speed. Cancel discards it. Each session starts at 1× (Normal). Debug Options shares the same pause state.
 - **Presentation FPS** chooses how many frames are presented per second.
-  The game always updates 20 times a second; 40 and 60 add one or two
+  At Normal, the game targets 20 updates a second; 40 and 60 add one or two
   in-between frames per update (see
   [In-between frames](../performance/presentation.md#in-between-frames)). It previews immediately
   in both runtimes and is kept under `petz-port.frame-rate`, so the original
@@ -181,10 +157,9 @@ The adoption catalog switch takes effect on the next game load.
   removed at once and no new line is shown; the pets still hear every word.
   It is kept under `petz-port.voice-feedback`. The switch is left out when
   Voice Commands is hidden.
-- **Draw name tags on petz** (port addition; off
-  by default) is the one box of a **Name Tags** group in the right column,
-  under Day-Night Effects. On, every named pet that is out in the room has its name above
-  its head: white bold letters with a dark outline and no box, the project's
+- **Draw name tags on petz** is off by default. Turn it on under **Gameplay**
+  to show the name of each named pet in the room above its head in
+  white bold letters with a dark outline and no box, the project's
   choice. The option is taken from the PetzA add-on's "Draw name tags on
   pets" (see [PetzA feature review](../original-game/petza-features.md#name-tags)); PetzA's
   own look was not read.
@@ -224,9 +199,7 @@ The adoption catalog switch takes effect on the next game load.
     and registry rows; no browser run with a real pet is recorded for
     this entry. The head ball rule (largest ball of the Head
     Balls area) has not been compared across every breed on screen.
-- **Skip the intro** (on by default on desktop, off in the browser), in its own Intro group
-  in the right column under Name Tags, beside Startup (182, 176, 170 by
-  26 units; the box at 190, 186). Ticked, a start shows none of the opening
+- **Skip the intro** (on by default on desktop, off in the browser) is in the Intro group. Ticked, a start shows none of the opening
   [Intro pages](intro-pages.md): the original shows them on its First Time Run
   (Shell `+1d`) or when the species changed (`+278` against `+27c`), and
   `PETZ_INTRO_ALWAYS` at every start; the player's choice wins over all three
@@ -243,14 +216,7 @@ The adoption catalog switch takes effect on the next game load.
   box, its key, Reset Game and Back Up, the page-to-worker way and the start's
   decision for each combination (`tests/petz/browser-skip-intro-setting.test.mjs`);
   no browser run is recorded.
-- **Gameplay** (port addition) is a group in the third column under Playpen
-  Wallpaper (356, 122, 170 by 26 units; the box at 364, 132). Its rows come from
-  one list of toggles, `BROWSER_GAMEPLAY_TOGGLES` in
-  `web/petz/browser-general-options-extension.js`: each has its label and
-  tooltip, its `petz-port.` key, its control key, its deployment default and
-  whether it applies at once or at the next start, and the group holds as many
-  a line as its width allows (one in this column). Its one toggle is **Don't
-  show the Happy Pet Certificate** (off by default, from
+- **Don't show the Happy Pet Certificate** is a Gameplay option (off by default, from
   `PETZ_HIDE_HAPPY_PET_CERTIFICATE`). Ticked, a pet earns the certificate as
   before, but its window and its music do not come
   ([The Happy Pet Certificate](../pets/adoption.md#the-happy-pet-certificate)).
@@ -269,8 +235,7 @@ The adoption catalog switch takes effect on the next game load.
 - The port's pet rules (the two Prevent neglect switches, Cats hunt and eat
   mice, Petz grow up while game is closed) are not in this dialog:
   they are in [Behavior Options](#behavior-options), under
-  Reframed. The dialog has no Pets group; it is 289 units
-  high (353 with the room downloads group).
+  Reframed.
 
 ### The port of the dialog
 
@@ -282,16 +247,13 @@ timer's commands, and the arm returns 1. The jump table at `4049f2` (index
 `404e84`, targets `404e40`) sends `0x4e2a` to `4049f9` and `0x4e2c` to
 `404a13`. `native-general-options.js` ports the rest.
 
-The browser presents one 530 by 289 dialog-unit client area (above): Display
-across the top, two columns of groups under it, the Playpen Wallpaper and
-Gameplay groups at the right and a footer of Cancel and Help.
-Display, Help and Weather Effects contain the related browser controls alongside
-the native controls (the port's pet rules are in Behavior Options).
-Browser preferences apply at once; IDOK (the X, Escape and Enter) keeps them and
-the Cancel button restores the opening snapshot. The platform tracks the actual
-command because the native procedure ends both IDOK and Cancel with result 0.
-Room downloads' box starts and stops the downloads at once; its choice is stored
-when the window closes and keeps (Cancel leaves the stored choice as it was).
+The layout puts Gameplay at the upper left, Display beside it and the Playpen
+Wallpaper preview in the right column. Cancel and Help sit below the visible
+controls. The native procedure ends both IDOK and Cancel with result 0, so
+the browser uses the command to tell whether to keep or restore the opening
+settings. The room set changes when the player accepts the dialog. Room
+downloads can start or stop while the dialog is open, and accepting it saves
+the download preference.
 The original control behavior below remains in that procedure; the hidden
 Sound Effects controls are retained without a visible group.
 
@@ -646,7 +608,7 @@ its real outcome:
 
 The translated command retains its original error-dialog behavior in the shell fixture. The player-facing File and Options rows appear only in Petz for Windows. **Activate Screen Saver Now** shows the Petz saver full screen over the open game. Dismissing it returns you to the same game window. **Screen Saver Options** selects the installed Petz screen saver for the current Windows user, enables it, and opens the Screen Saver tab in Windows settings. Installing the game leaves the user's current saver selection intact.
 
-The Windows installer places `Petz 5 Reframed.scr` beside the game executable and payload. Windows uses `/s` for a full-screen session, `/p HWND` for its embedded preview and `/c` for Petz configuration. All three use the desktop game's loopback origin. When Windows starts a full-screen session while Petz is running, the game shows the saver in its existing window. The launcher waits until you dismiss the saver.
+The Windows installer places `Petz Reframed.scr` beside the game executable and payload. Windows uses `/s` for a full-screen session, `/p HWND` for its embedded preview and `/c` for Petz configuration. All three use the desktop game's loopback origin. When Windows starts a full-screen session while Petz is running, the game shows the saver in its existing window. The launcher waits until you dismiss the saver.
 
 The original `Petz 5.scr` dialog resource 2003 provides Showcase, Slide Show and RANDOM. Routine `406800` defaults to Showcase, a 20-second slide delay and sound on. The edit control clamps the delay to 1–300 seconds at `402a77`. The dialog enables the delay in Slide Show and RANDOM, and sound in Showcase and RANDOM. Original dialog 10067 describes the Slide Show fallback when no adopted pet qualifies for Showcase.
 
@@ -811,9 +773,8 @@ production page with real input (see
 ## Behavior Options
 
 **Behavior Options...** (command 61207; port addition) is the row after Hosts Options. It opens a port panel like Hosts
-Options: the game keeps running behind it and every change applies at once, so the window has no OK and no Cancel.
-**Close**, Escape and the title-bar close button (X) only close it: nothing is put back. The window keeps one line
-("Untick a goal and that kind of pet no longer starts it by itself."); its **Help** button, after Close on its row,
+Options. Changes apply while the game keeps running. **Cancel** restores the goals, affinity rules and switches the window opened with. Escape and the title-bar X keep the changes. The window keeps one line
+("Untick a goal and that kind of pet no longer starts it by itself."); its **Help** button, after Cancel on its row,
 opens the window's Help page, Behavior Options, which holds the rest of the explanation ([Help buttons of the port's
 windows](help-and-profile.md#help-buttons-of-the-ports-windows)).
 
@@ -821,7 +782,7 @@ windows](help-and-profile.md#help-buttons-of-the-ports-windows)).
 switches) through the application's `behaviorOptions`, the worker's command in the worker runtime. The page sends one
 write at a time; a change made while one is under way waits, and a newer change takes its place, so a list ticked and
 unticked quickly costs at most one write more and the game ends with the last state
-(`browserLatestWrites` in `web/shared/browser-options-panels.js`). Closing waits for the write under way. A write
+(`browserLatestWrites` in `web/shared/browser-options-panels.js`). Cancel sends the opening settings through the same queue. Closing waits for pending writes. If restoring the opening settings fails, the window stays open so the player can retry. A write
 that fails says why on the window's error line until a later one succeeds; the boxes then show a choice the game does
 not have, and reopening the window shows what it has.
 
@@ -991,7 +952,7 @@ on [Affinity Goals](../pets/affinity.md#the-group-in-behavior-options).
 view leaves 718 pixels below the menu row and the window area's 12-pixel margins, and 690 keeps a little of that free.
 The panel's largest height is its room (`maxHeight: 100%`), so in a smaller room the window is that room's height and
 never goes past the game view. Its text is a column (flex layout) in which only the two lists stretch. The note, the
-tab row, Extra Options, the error line and the Close and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
+tab row, Extra Options, the error line and the Cancel and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
 window taller, and the window's text has no scroll bar of its own at that height.
 
 - The Affinity Goals list grows to six lines (118 pixels) at most, and the Goals list takes the rest. At 690 pixels the
@@ -1001,7 +962,7 @@ window taller, and the window's text has no scroll bar of its own at that height
 - When the window is short of height (a "?" box of Extra Options opened, or a smaller room on a phone), both lists
   give up height, down to four lines (76 pixels) each, before the text scrolls. At 690 pixels that leaves about 215
   pixels of opened "?" boxes before the text scrolls (counted from the heights above, not measured in a browser). The
-  text then scrolls and the Close and Help row stays at the window's bottom.
+  text then scrolls and the Cancel and Help row stays at the window's bottom.
 - The size grip gives the Goals list the height a taller window adds (`data-window-grow`), as before, up to the bottom
   of the window's area (about 26 pixels more at 690). It cannot make the window shorter than it opened.
 - The heights are written in the window's own lines (`calc(76lh / 13)`, after a pixel value for a browser without the
@@ -1009,7 +970,7 @@ window taller, and the window's text has no scroll bar of its own at that height
   `classicTabs` shows a tab as a block.
 
 On a phone (`web/shared/browser-mobile-layout.js`) the window is as tall as the room the phone gives it, its text
-keeps the column, and the Close and Help row stays at its bottom. The phone layout needs nothing of its own for this
+keeps the column, and the Cancel and Help row stays at its bottom. The phone layout needs nothing of its own for this
 window. It sets the window's width, its largest height, a 16-pixel font on 22-pixel lines and touch-sized rows and
 buttons (44 pixels), and it flattens only the Hosts Options list, so both of these lists keep their own scrolling
 there and their scroll position is kept across a new layout. On 22-pixel lines a list's least height is about 129

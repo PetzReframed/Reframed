@@ -293,7 +293,7 @@ HTML and unsafe links as text, a page link as text and an http link as a
 `JumpHtml` link; that an edited `contents.json` orders the book on the next
 opening and a page it names that does not exist is a row whose topic says it
 could not be loaded; that
-About... shows the shipped `about.md` box under "About Petz 5 Reframed", then
+About... shows the shipped `about.md` box under "About Petz Reframed", then
 the edited one on the next opening (its front-matter caption, a heading as a
 bold line, front matter not shown, a link that opens a new tab, a script tag as
 text), the default caption for a blank `title:`, then an error in the box when
@@ -347,7 +347,7 @@ The check runs these steps:
    world still (Shell `+550` is 1). The caption must be "About Petz 5
    Reframed". The port's box must sit right below the caption with the client
    area starting where it ends, in the dialog's font, with the group titles
-   "Petz 5 Reframed" and "Petz 5 Original". The page must be in a 108-pixel
+   "Petz Reframed" and "Petz 5 Original". The page must be in a 108-pixel
    white `nd-list nd-sunken nd-scroll` box that scrolls, with the credits list
    box's font and edge, lined up with it; the "Petz 5 Original" frame must
    enclose the credits list and no other control. Its two links (hand
@@ -366,7 +366,7 @@ The check runs these steps:
    733 to 735 and the label must name the Family Room.
 4. **Help.** Help > Help... must open the Help Topics dialog by itself (no
    topic window) on its Contents tab, while the world keeps ticking and no
-   modal is raised. The Contents rows shown must be "Petz 5 Reframed", the
+   modal is raised. The Contents rows shown must be "Petz Reframed", the
    titles of the port's pages in the order of `web/content/help/contents.json`,
    "Petz 5 Original" and the seven original books. Both windows must be
    classic windows with classic close buttons. The dialog must be captioned
@@ -1067,7 +1067,7 @@ New:
   other kinds; frames, frame hashes, random draws and every live actor's bytes must be equal.
 - `tests/petz/browser-behavior-panel.test.mjs`: the window on a stand-in page: the four tabs and their keys through
   the shared tab row, one Goals list a tab, locked rows ticked and greyed, a change applied at once, one write at a
-  time (quick changes while one is under way end in the last state with one write more), no OK and no Cancel, Close,
+  time (quick changes while one is under way end in the last state with one write more), Cancel restoring the opening settings, retry after a failed restore,
   X, Escape and another window keeping, each line's "?" (its name, its box shown and hidden without touching the
   line's box, its kinds of pet and established facts, no Plans line anywhere, every text of the catalog used), the
   switches' places (Cats hunt and eat mice in the Catz Goals list, the others in Extra Options), the "(Reframed)" mark
@@ -1186,7 +1186,7 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   lines with its room as its largest height, its text a column, the shown tab a column again after a click or a key,
   the two groups the tab's whole column, and their lists stretching (each list at least four lines and scrolling
   inside itself, the Affinity Goals list and its group at most six lines, only the Goals list taking a taller window's
-  room), the note, the tab row, Extra Options' place, the error line and the Close and Help row keeping their height,
+  room), the note, the tab row, Extra Options' place, the error line and the Cancel and Help row keeping their height,
   and that row sticky at the bottom. An opened "?" box stays inside its list and the window keeps its height.
 - `tests/petz/browser-behavior-panel.test.mjs` (the Behavior Options window's own tests): a locked goal is one line,
   the next thing in its list being its own "?" box, whose last line says why it can't be turned off, and the lists hold

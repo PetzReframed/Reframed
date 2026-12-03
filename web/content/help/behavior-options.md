@@ -37,4 +37,4 @@ A line marked (Reframed) is something only the browser version has, such as Cats
 
 Extra Options, below the tabs, has the browser version's rules for every kind of Petz. Click on the ? at the end of a line to see what it does.
 
-Note: Your changes work at once and are kept. Close, the X in the title bar and Esc only close the window.
+Your changes take effect immediately. Choose Cancel to restore the settings you opened the window with. Use the X in the title bar or press Esc to keep your changes.

@@ -206,7 +206,11 @@ function specialResponse(w,packet,sourceToy){
 // learned selection history even for a losing slot. A tied priority retains
 // the earlier winner. takePending consumes the sole group before any scoring.
 export function selectOddballzCatEvent(cat,brain){
- const snapshot=cat.events.slice();
+ const events=cat.events;
+ let first=0;while(first<events.length&&events[first]===-1)first++;
+ // An empty queue has nothing to snapshot. The live slots and toy ownership
+ // are still cleared before the Brain can enqueue anything for the next tick.
+ const snapshot=first===events.length?null:events.slice();
  const toys=cat.eventToys;
  if(toys)cat.eventToys=null;
  cat.events.fill(-1);
@@ -215,8 +219,9 @@ export function selectOddballzCatEvent(cat,brain){
   packet[0]=5;
   return packet;
  }
+ if(snapshot===null)return null;
  let winner=null,priority=0,winningSlot=-1;
- for(let i=0;i<snapshot.length;i++){
+ for(let i=first;i<snapshot.length;i++){
   const event=snapshot[i];
   if(event===-1)continue;
   const packet=brain.chooseEvent(event);

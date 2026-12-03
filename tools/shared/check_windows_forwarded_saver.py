@@ -33,7 +33,7 @@ def verify(executable, payload):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         folder = Path(temp)
         game_file = folder / 'petz-reframed.exe'
-        saver_file = folder / 'Petz 5 Reframed.scr'
+        saver_file = folder / 'Petz Reframed.scr'
         shutil.copyfile(executable, game_file)
         shutil.copyfile(executable, saver_file)  # The NSIS installer installs the same bytes under both names.
         _winapi.CreateJunction(str(payload.resolve()), str(folder / 'payload'))

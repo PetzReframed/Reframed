@@ -48,7 +48,7 @@ export function createNativeWildWestHost(world){
  function* makeHostTask(area){const f=automatic(area,0x1c0),t=nativeWildWestAreaTables(area.field0.module);let temporary=null,argsFrame=null,args=[],token=null;const notifications=createNativePetGoalNotification(world);
   try{
    if(area.flagc84&&(call('nextRandom')>>2)%100<80){f.release();return;}
-   if(nativeRuntimeMemoryFor(area.field9d4).bytes(area.field9d4,0x14,1)[0]){f.release();return;}
+   if(!world.restoredRoomSet?.['Wild West']&&nativeRuntimeMemoryFor(area.field9d4).bytes(area.field9d4,0x14,1)[0]){f.release();return;}
    const host=use('createNativeWildWestHostCharacter',(a,table,...values)=>createNativeHostCharacter(world).create(a,...values),area,area.field0,...NATIVE_WILD_WEST_HOST_ARGUMENTS);
    assign(area.fieldc6c,host);const admitted=area.fieldc78;if(nil(admitted)){f.release();return;}
    const draw=()=>call('nextRandom')>>2;

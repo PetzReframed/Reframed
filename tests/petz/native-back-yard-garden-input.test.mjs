@@ -11,6 +11,7 @@ import {createNativeAreaConstruction} from '../../web/petz/native-area-construct
 import {createNativeAreaRegistration} from '../../web/petz/native-area-registration.js';
 import {createNativeBackYardConstruction, NATIVE_BACK_YARD_MODULE_SHA256} from '../../web/petz/native-back-yard-construction.js';
 import {createNativeBackYardInitialization} from '../../web/petz/native-back-yard-initialization.js';
+import {createNativeSpriteSeed} from '../../web/petz/native-sprite-seed.js';
 import {createNativeBreedLoadInfo} from '../../web/petz/native-breed-load-info.js';
 import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
 import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
@@ -40,7 +41,7 @@ const dimensions = actor => {
   return [right - left, bottom - top];
 };
 
-function garden({withSeedBox = false} = {}) {
+function garden({withSeedBox = false, restored = false} = {}) {
   const heap = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size)});
   const shell = {flag18: 0, flag2b: 0, flag2d: 0, flag2d0: 0, flag2d1: 0, flag2da: 0, flag2db: 0,
     field38: '', field278: 0, field378: 0, field4fc: 0, field288: 0, field28c: 0, field290: 1024, field294: 768,
@@ -148,6 +149,7 @@ function garden({withSeedBox = false} = {}) {
   }
   areaRegistry.assign(manager.field4, area);
   areaRegistry.assign(manager.field14, area);
+  if(restored)world.restoredRoomSet={'Back Yard':{}};
   createNativeBackYardInitialization(world).configureRegions(area);
   const cursor = world.global66a338 = constructNativeCursor(heap, allocate(0x3cdc), world);
   membership.addToCurrent(manager, cursor, -1);
@@ -192,7 +194,7 @@ function garden({withSeedBox = false} = {}) {
     for (const slot of [0, 4, 8]) updateChildren(area, slot);
     if (world.global66a098.fieldc !== null) links.assign(world.global66a098, null);
   }
-  return {heap, area, cursor, can, seed, box, contents, step, registry,
+  return {heap, world, area, cursor, can, seed, box, contents, step, registry,
     assertGroup(actor, name) {
       const film = actor.execution.field3c24, index = frames.find(film, name);
       assert.notEqual(index & 0xffff, 0xffff, name);
@@ -235,6 +237,16 @@ test('authored Back Yard Daisy Seeds box refills when its seed is dragged onto t
   assert.equal(box.execution.field3b64, area);
   assert.deepEqual(bounds(box), [276, 214, 324, 246]);
   assert.deepEqual(heap.stackDiagnostics(), {frames: 0, bytes: 0});
+});
+
+test('native seed planting follows each Back Yard’s authored region 2',()=>{
+ for(const restored of [false,true]){
+  const {world,area}=garden({restored});
+  const seeds=createNativeSpriteSeed(world);
+  assert.equal(seeds.plantable(area,{field0:100,field4:283}),Number(!restored));
+  assert.equal(seeds.plantable(area,{field0:100,field4:300}),1);
+  assert.equal(seeds.plantable(area,{field0:100,field4:260}),0);
+ }
 });
 
 test('authored Back Yard Watering Can helps a loose Daisy seed root and grow', () => {

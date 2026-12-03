@@ -1,6 +1,6 @@
 """Reports of an error the game recovered from (the crash window's calm form) go to the crash report endpoint and store
 as crash and bug reports do: same schema checks, size limits, quotas and per-peer allowance. Their code is ERR-, which
-names the stored file, and their first line is "Petz 5 Reframed recovered error report"."""
+names the stored file, and their first line is "Petz Reframed recovered error report"."""
 import base64
 import dataclasses
 import json
@@ -12,7 +12,7 @@ from server.shared.crash_reports import REPORT_TITLES, CrashReportConfig, CrashR
 from tests.petz.test_crash_report_attachments import archive, png
 from tests.petz.test_crash_report_security import exchange, headers, server_fixture
 
-TITLE = 'Petz 5 Reframed recovered error report'
+TITLE = 'Petz Reframed recovered error report'
 
 
 def recovered(code='ERR-1A2B3C4D', title=TITLE, message='something was undefined'):
@@ -37,7 +37,7 @@ class RecoveredErrorReportStoreTests(unittest.TestCase):
         self.assertEqual(caught.exception.status, status)
 
     def test_the_kind_has_its_own_first_line(self):
-        self.assertEqual(REPORT_TITLES['ERR'], (TITLE,))
+        self.assertEqual(REPORT_TITLES['ERR'], (TITLE, 'Petz 5 Reframed recovered error report'))
 
     def test_stored_with_its_kind_in_the_name_and_first_line(self):
         store, payload = self.store(), recovered()
@@ -55,7 +55,7 @@ class RecoveredErrorReportStoreTests(unittest.TestCase):
     def test_code_prefix_and_first_line_must_agree(self):
         store = self.store()
         for payload in (recovered('ERR-1a2b3c4d'), recovered('ERR-1A2B3C4'), recovered('err-1A2B3C4D'), recovered('ERR-1A2B3C4D0'),
-                        recovered(title='Petz 5 Reframed error report'), recovered(title='Petz 5 Reframed bug report'),
+                        recovered(title='Petz Reframed error report'), recovered(title='Petz Reframed bug report'),
                         recovered('RF-1A2B3C4D'), recovered('BUG-1A2B3C4D'),
                         {'code': 'ERR-1A2B3C4D', 'report': TITLE + '\nCode: ERR-00000000\n'},
                         {**recovered(), 'kind': 'recovered'}, recovered(message='\x1b[31mred')):

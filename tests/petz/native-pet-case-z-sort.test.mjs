@@ -17,6 +17,29 @@ function fixture() {
   const world = { global66ab54: null,getNativePetCaseZSortStackBytes:n=>new Uint8Array(n).fill(0xa5) }, ops = createNativePetCaseZSort(world);
   return { actor, s: actor.execution, world, ops, heap };
 }
+test('repeated Case foot projections reload the geometry callback and expose distinct live rectangles', () => {
+  const {actor, s, world, ops} = fixture();
+  const table = s.field0 = {address: 0x5b88c0};
+  s.field140 = 3;
+  let first;
+  world.getGazeBallOffset = function(receiver, ballz, offset, rect, ball) {
+    assert.equal(this, world);
+    assert.equal(receiver, actor);
+    first = rect;
+    rect.marker = true;
+    return {x: rect.left, y: ball};
+  };
+  assert.deepEqual(ops.invoke(actor, table, 0xf8, {}, 6), {field0: 3, field4: 6});
+  s.field140 = 8;
+  world.getGazeBallOffset = function(receiver, ballz, offset, rect, ball) {
+    assert.equal(this, world);
+    assert.notEqual(first, rect);
+    assert.equal(rect.marker, undefined);
+    assert.equal(first.left, 8);
+    return {x: rect.left + 1, y: ball};
+  };
+  assert.deepEqual(ops.invoke(actor, table, 0xf8, {}, 7), {field0: 9, field4: 7});
+});
 test('no shelf still queries feet twice and stores final feet/center after retiring actual case reference', () => {
   const f = fixture(), calls = []; let feet = 0;
   f.world.invokeNativePetCaseVirtual = (actor, table, slot, ...args) => {

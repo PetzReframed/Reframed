@@ -1,5 +1,5 @@
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {nativeRuntimeKnownPointer,nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 
 //464790 screen offsets;464870 byte lookup tables;469730/469880 resize.
 //Global663328 is eight actual12-byte vectors, global663530 an8385-byte array,
@@ -93,12 +93,54 @@ export function createNativeScreenSurface(world){
    }
   }
  }
+ // Once the stride callback returns, ordinary native vectors have stable storage
+ // for the whole expansion. Resolve each view once for all 8,385 rows.
+ function expandOwnedOffsets(surface,step){
+  const source=Object.getOwnPropertyDescriptor(world,'global663328')?.value;
+  if(!(source instanceof Uint8Array))return false;
+  const sourceOwner=nativeRuntimeSpan(source),surfaceOwner=nativeRuntimeSpan(surface);
+  if(!sourceOwner||sourceOwner.length<8*12||!surfaceOwner||surfaceOwner.length<0x2c+8*12)return false;
+  if(((sourceOwner.data.byteOffset+sourceOwner.offset)|(surfaceOwner.data.byteOffset+surfaceOwner.offset))&3)return false;
+  const buffers=new Set([sourceOwner.bytes.buffer,surfaceOwner.bytes.buffer]);
+  const pairs=[];
+  for(let i=0;i<8;i++){
+   const input=vector(source,i),output=vector(surface,i,0x2c);
+   if(!nativeHeapRecordHasDirectFields(input,['field0'])||!nativeHeapRecordHasDirectFields(output,['field0']))return false;
+   // A replaced, freed or unrecognised pointer goes through the checked loop
+   // in row order, including all writes leading up to a possible failure.
+   const sourceWord=sourceOwner.data.getUint32(sourceOwner.offset+i*12,true);
+   const targetWord=surfaceOwner.data.getUint32(surfaceOwner.offset+0x2c+i*12,true);
+   const ownedInput=nativeRuntimeKnownPointer(sourceOwner.memory,sourceWord);
+   const ownedOutput=nativeRuntimeKnownPointer(surfaceOwner.memory,targetWord);
+   if(!(ownedInput instanceof Uint8Array)||!(ownedOutput instanceof Uint8Array))return false;
+   const src=nativeRuntimeSpan(ownedInput),dst=nativeRuntimeSpan(ownedOutput);
+   if(!src||!dst||src.backed||dst.backed||src.length<8385||dst.length<8385*2)return false;
+   if(!(src.bytes.buffer instanceof ArrayBuffer)||!(dst.bytes.buffer instanceof ArrayBuffer)||src.bytes.buffer.resizable||dst.bytes.buffer.resizable)return false;
+   if(buffers.has(src.bytes.buffer)||buffers.has(dst.bytes.buffer)||src.bytes.buffer===dst.bytes.buffer)return false;
+   buffers.add(src.bytes.buffer);buffers.add(dst.bytes.buffer);
+   pairs.push([src,dst]);
+  }
+  for(const [src,dst] of pairs){
+   let index=0;
+   for(let size=1;size<=129;size++){
+    let previous=0;
+    for(let row=0;row<size;row++,index++){
+     const current=src.data.getInt8(src.offset+index);
+     dst.data.setInt16(dst.offset+index*2,row===0?current:current+step-previous,true);
+     previous=current;
+    }
+   }
+  }
+  return true;
+ }
  function initializeNativeScreenSurface464790(s){
   if(!(Number(global('global66561c'))&255)){buildTables();world.global66561c=1;}
   for(let i=0;i<8;i++)resize(vector(s,i,0x2c),0x20c1,2);
   const table=s.field0;
   const stride=(table?.address??table)===0x5aa34c?s.field1c:call('invokeNativeScreenSurfaceVirtual',s,table,0x10);
-  const step=Math.trunc(stride/3);let index=0;
+  const step=Math.trunc(stride/3);
+  if(expandOwnedOffsets(s,step))return;
+  let index=0;
   for(let size=1;size<=129;size++)for(let row=1;row<=size;row++,index++)for(let i=0;i<8;i++){
    const v=vector(s,i,0x2c),b=getByte(i,index);data(v.field0).setInt16(index*2,b,true);
    if(row>1){const destination=vector(s,i,0x2c).field0,prior=getByte(i,index-1),d=data(destination);d.setInt16(index*2,d.getInt16(index*2,true)+step-prior,true);}

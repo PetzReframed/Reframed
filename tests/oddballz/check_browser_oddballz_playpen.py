@@ -476,7 +476,7 @@ def verify_about_credits(rendered, strings):
     return {'rows': len(rows), 'first': rows[0], 'last': rows[-1]}
 
 
-# The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
+# The page's menu bar is Petz Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
 # open menu is a child of the bar, and a row carries its original MENU 1000 command number (the port's File additions
 # 61601 Local Files, 61600 Picture Gallery). The commands' own buttons are never shown.
 def menu_heading(page, name):
@@ -1258,8 +1258,9 @@ def phone_menu_geometry(page):
           el.scrollIntoView({block:'nearest',behavior:'instant'});
           const rect = el.getBoundingClientRect();
           const x = Math.floor((rect.left + rect.right)/2), y = Math.floor((rect.top + rect.bottom)/2);
-          return {x,y, exposed:rect.width > 0 && rect.height > 0 && x >= 0 && y >= 0 &&
-            x < innerWidth && y < innerHeight && el.contains(document.elementFromPoint(x,y)),
+          const hit=document.elementFromPoint(x,y);
+          return {x,y, viewport:[innerWidth,innerHeight], hit:hit?.id || hit?.tagName, exposed:rect.width > 0 && rect.height > 0 && x >= 0 && y >= 0 &&
+            x < innerWidth && y < innerHeight && el.contains(hit),
             overlapsHelp:aboveHelp && document.elementsFromPoint(x,y).some(e=>e.matches('[data-help-viewer] .nd-window'))};
         }""", above_help)
         assert point['exposed'] and (not above_help or point['overlapsHelp']), (control, point)
@@ -1304,8 +1305,6 @@ def phone_menu_geometry(page):
             reach = """(list, last) => {
             const bar = document.getElementById('oddballz-menubar').getBoundingClientRect();
             const button = list.querySelector(`[data-ui-command="${last}"]`);
-            // Brought into view by the dropdown's own scroll area. (The menu's end is not this row's place any more:
-            // the port's own Game Speed comes after the original's last row.)
             list.scrollTop = list.scrollHeight; button.scrollIntoView({block:'nearest'});
             const rect = button.getBoundingClientRect(), panel = list.getBoundingClientRect();
             return {open:list.isConnected, below:panel.top >= bar.bottom - 1, room:innerHeight - bar.bottom,
@@ -1317,13 +1316,18 @@ def phone_menu_geometry(page):
             state = menu.evaluate(reach, last)
             assert all(state[key] for key in ('open','below','inside','reachable')), (width,height,name,state)
             result[name] = state
-            if name == 'options':
-                # Game Speed, the shared bar's own submenu, ends the menu after it: its last row (3x, command 61608)
-                # is reachable too. Opened in place and not chosen: the speed stays as it is.
-                tap_control(menu.locator(':scope > [data-port-command="game-speed"]'))
-                speed = menu.evaluate(reach, 61608)
-                assert all(speed[key] for key in ('open','below','inside','reachable')), (width,height,'game speed',speed)
             close_menu()
+        tap_heading('options')
+        assert page.locator('#oddballz-menubar [data-port-command="game-speed"]').count() == 0
+        tap_control(menu_row(page, 111))
+        slider = page.locator('#odd-general-speed')
+        tap_control(slider)
+        slider.press('Home')
+        assert slider.get_attribute('aria-valuetext') == 'Pause'
+        slider.press('ArrowRight')
+        assert slider.get_attribute('aria-valuetext') == '0.5×'
+        tap_control(page.locator('#odd-general-cancel'))
+        assert page.evaluate("localStorage.getItem('oddballz.game-speed')") == 'timer'
         tap_heading('help')
         tap_control(menu_row(page, 108))
         # The Help lies under the menus and under a window opened after it: the page's order of its windows.

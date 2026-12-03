@@ -14,7 +14,7 @@ hidden How To Order and Startup Screens.
   does not exist is a row whose topic says it could not be loaded.
 - About... opens the original About Petz 5 dialog with the About page in a box
   above the original contents, captioned with its front-matter title (blank:
-  "About Petz 5 Reframed"); an edited about.md shows on the next opening,
+  "About Petz Reframed"); an edited about.md shows on the next opening,
   and a missing one shows an error in the box while the dialog still works.
 """
 import argparse
@@ -113,7 +113,7 @@ def run(browser, origin, runtime, pages):
         last = json.loads((ROOT / 'web/content/help/contents.json').read_text(encoding='utf-8'))['pages'][-1]
         (pages / 'help/contents.json').write_text(json.dumps({'version': 1, 'pages': [last, first, 'missing-page']}), encoding='utf-8')
         choose(20020); viewer.wait_for(state='visible', timeout=60000); viewer.locator('[data-help-topics=true]').wait_for(state='visible', timeout=15000)
-        book = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz 5 Reframed"] + [role=group] > [role=treeitem]')
+        book = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz Reframed"] + [role=group] > [role=treeitem]')
         out['editedList'] = book.evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)')
         assert out['editedList'] == [(ROOT / f'web/content/help/{last}.md').read_text(encoding='utf-8').splitlines()[0].removeprefix('# '), 'Edited browser guide', 'missing-page'], out
         book.last.dblclick(); viewer_topic(viewer, help, 'missing-page'); out['missingPage'] = viewer.locator('[data-help-region=body]').inner_text()
@@ -132,7 +132,7 @@ def run(browser, origin, runtime, pages):
             dialog.locator('[data-native-control-id="1"]').click(); dialog.wait_for(state='detached', timeout=60000)
 
         dialog = about(); out['about'] = about_box(dialog); close(dialog)
-        assert out['about']['caption'] == 'About Petz 5 Reframed', out
+        assert out['about']['caption'] == 'About Petz Reframed', out
         (pages / 'about.md').write_text(ABOUT, encoding='utf-8')
         dialog = about(); out['editedAbout'] = about_box(dialog)
         assert out['editedAbout']['caption'] == 'Edited about window' and out['editedAbout']['text'].startswith('Edited about box\nEdited about text with a link.'), out
@@ -143,7 +143,7 @@ def run(browser, origin, runtime, pages):
         close(dialog)
         (pages / 'about.md').write_text('---\ntitle:\n---\nNo title.', encoding='utf-8')
         dialog = about(); out['blankTitle'] = dialog.get_attribute('aria-label'); close(dialog)
-        assert out['blankTitle'] == 'About Petz 5 Reframed', out
+        assert out['blankTitle'] == 'About Petz Reframed', out
         (pages / 'about.md').unlink()
         dialog = about()
         out['missingAbout'] = dialog.locator('[data-port-about] [role=alert]').inner_text()

@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
+import {createNativeTextureDib} from '../../web/petz/native-texture-dib.js';
 import {createNativeWorldBackdrop} from '../../web/petz/native-world-backdrop.js';
 import {createNativeSurfaceDestruction} from '../../web/petz/native-surface-destruction.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
@@ -28,6 +29,23 @@ test('indexed backdrop uses current global BGR palette and preserves original tr
  Object.assign(f.bitmap.field11c,{field8:8,fieldc:Uint8Array.from([1,250,2,1])});f.api.set(f.renderer,f.bitmap);
  const pixels=f.platform.bitmapPixels(f.platform.bitmapForSurface(f.renderer.field4));
  assert.deepEqual([...pixels],[3,5,7,0x77,0x77,0x77,0x77,0x77,11,13,17,3,5,7,0x77,0x77]);f.api.clear(f.renderer);
+});
+test('an indexed room loaded as an area backdrop keeps its own palette, row order and opaque colours',()=>{
+ const f=fixture(),width=3,height=2,offset=54+256*4;
+ const bitmap=new Uint8Array(offset+8),header=new DataView(bitmap.buffer);
+ bitmap.set([0x42,0x4d]);
+ for(const [at,value] of [[2,bitmap.length],[10,offset],[14,40],[18,width],[22,height],[34,8]])header.setUint32(at,value,true);
+ header.setUint16(26,1,true);header.setUint16(28,8,true);
+ const red=[0,0,192],green=[0,137,0],blue=[233,0,0];
+ for(const [index,bgr] of [[1,red],[250,green],[253,blue]])bitmap.set(bgr,54+index*4);
+ bitmap.set([250,253,1,0xaa,1,250,253,0xbb],offset);
+ const dib=f.bitmap.field11c;dib.fieldc=null;
+ // Area activation loads a room BMP with both conversion flags set.
+ assert.equal(createNativeTextureDib(f.world).load(dib,bitmap,1,1),true);
+ f.api.set(f.renderer,f.bitmap);
+ const pixels=f.platform.bitmapPixels(f.platform.bitmapForSurface(f.renderer.field4));
+ assert.deepEqual([...pixels],[...green,...blue,...red,0x77,0x77,0x77,...red,...green,...blue,0x77,0x77,0x77]);
+ f.api.clear(f.renderer);f.world.freeNativePetConstruction(dib.fieldc);
 });
 test('native surface constructor failure frees completed vectors and outer owner after retiring previous backdrop',()=>{
  const f=fixture();const baseline=f.heap.diagnostics();f.api.set(f.renderer,f.bitmap);const old=f.renderer.field4,allocate=f.world.allocateNativePetConstruction;let calls=0;

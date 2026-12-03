@@ -1,0 +1,23 @@
+// The desktop installer waits for the page's normal save boundary. Keep launch
+// locked after a successful handoff until native install or recovery reloads it.
+export function bindDesktopUpdate(win,{phase,busy,finish,onError}) {
+  let pending = null;
+  async function prepare() {
+    const state = phase();
+    if (busy()) return false;
+    if (state === 'idle' || state === 'closed') return true;
+    if (state !== 'playing' && state !== 'stopped') return false;
+    return await finish() === true;
+  }
+  if (win?.__REFRAMED_DESKTOP__ === true) win.addEventListener('reframed-prepare-update',event => {
+    pending ??= Promise.resolve().then(async () => {
+      let ready = false;
+      try { ready = await prepare(); }
+      catch (error) { onError(error); }
+      finally { if (!ready) pending = null; }
+      return ready;
+    });
+    event.detail.waitUntil(pending);
+  });
+  return {get pending() { return pending !== null; }};
+}

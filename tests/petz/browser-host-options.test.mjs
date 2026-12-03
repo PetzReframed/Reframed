@@ -94,3 +94,12 @@ test('a choice made in Cheat Options before carries over until Hosts Options kee
 test('the most at once is the game\'s (native-room-host-list.js, which the page module does not import)',async()=>{
  const {NATIVE_ROOM_HOST_MOST}=await import('../../web/petz/native-room-host-list.js');assert.equal(BROWSER_HOST_MOST,NATIVE_ROOM_HOST_MOST);
 });
+
+test('Hosts Options follows the active room set', async()=>{
+ const {browserHostRooms}=await import('../../web/petz/browser-host-options.js');
+ for(const name of ['Asian Temple','Haunted Mansion','Fantasy Castle']){
+  assert.ok(browserHostRooms(false).some(room=>room.label===name),name);
+  assert.ok(browserHostRooms(true).every(room=>room.label!==name),name);
+ }
+ assert.ok(browserHostRooms(true).some(room=>room.label==='Back Yard'));
+});

@@ -46,21 +46,21 @@ export function createNativeAdoptionSpriteInitialization(world) {
     if (slot === 0x1ac) return use('updateNativeAdoptionGeometry', (a, force) => createNativeAdoptionGeometry(world).update(a, force), actor, ...args);
     fail(`virtual ${slot.toString(16)}`);
   }
-  function filmstrip(actor, field, path) {
+  function filmstrip(actor, field, path, library) {
     const raw = allocate(0x150); let strip;
-    try { strip = use('constructNativePetz5Filmstrip', (r, library) => films.construct(r, library), raw, actor.execution.field4); }
+    try { strip = use('constructNativePetz5Filmstrip', (r, library) => films.construct(r, library), raw, library ?? actor.execution.field4); }
     catch (error) { if (Number.isInteger(error?.nativeCode)) call('freeNativePetConstruction', raw); throw error; }
     actor.execution[field] = strip;
     use('loadNativePetz5Filmstrip', (s, p) => films.load(s, p), strip, path);
     return strip;
   }
-  function initialize(actor, id) {
+  function initialize(actor, id, library) {
     const heap=nativeRuntimeMemoryFor(actor),supplied=call('getNativeAdoptionInitializationScratch',actor,0x464),owner=nativeRuntimeMemoryFor(supplied),owned=!owner;
     if(!heap||(owned&&(!(supplied instanceof Uint8Array)||supplied.length<0x464))||(!owned&&(owner!==heap||heap.bytes(supplied).length<0x464)))fail('actual0x464 automatic bytes');
     const raw=owned?heap.registerStackStorage(supplied):supplied;
-    try{const result=initializeBody(actor,id,raw);if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+    try{const result=initializeBody(actor,id,raw,library);if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
   }
-  function initializeBody(actor,id,raw){
+  function initializeBody(actor,id,raw,library){
     const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=heap.bytes(raw);
     const views = createNativeHeapRecordViews(heap, raw), captured = s.field0;
     const info = createNativeBreedLoadInfo(world).construct(bytes.subarray(0x34, 0x464), id, 'Adpt');
@@ -68,7 +68,7 @@ export function createNativeAdoptionSpriteInitialization(world) {
     const firstTable = s.field0; s.field3b6c = -40000; s.flag3b78 = 1;
     invoke(actor, firstTable, 0x190, 6, 9);
     for (const [index, value] of [[7, 12], [8, 100], [9, 100], [10, 100]]) invoke(actor, s.field0, 0x190, index, value);
-    filmstrip(actor, 'field3c24', '\\Art\\Sprites\\Adpt\\Adpt.spr');
+    filmstrip(actor, 'field3c24', '\\Art\\Sprites\\Adpt\\Adpt.spr', library);
     const size = frames.find(s.field3c24, 'SizeA');
     const mode = call('getShell').field278;
     if (mode === 0 || mode === 1 || mode === 2) {
@@ -78,7 +78,7 @@ export function createNativeAdoptionSpriteInitialization(world) {
       invoke(actor, table, 0x2c, frames.rectangle(strip, output, index));
     }
     for (const [field, name] of [['field3d08', 'CatF'], ['field3d0c', 'CatM'], ['field3d10', 'DogF'], ['field3d14', 'DogM']]) {
-      filmstrip(actor, field, `\\Art\\Sprites\\Adpt\\AdptIcon_${name}.spr`);
+      filmstrip(actor, field, `\\Art\\Sprites\\Adpt\\AdptIcon_${name}.spr`, library);
     }
     use('loadNativeAdoptionSounds', (a, path) => createNativeSoundStartup(a, world).load(path), actor, '\\Art\\Sprites\\Adpt\\Sounds_Adpt.txt');
     use('registerNativeAdoptionSprite', a => createNativePetUtilitySprites(a, world).register(a), actor);
@@ -89,7 +89,7 @@ export function createNativeAdoptionSpriteInitialization(world) {
     catch (error) { if (Number.isInteger(error?.nativeCode)) call('freeNativePetConstruction', doorRaw); throw error; }
     s.field3d1c = door;
     const doorId = use('getNativeAdoptionSessionId', value => createNativeAlpoIdAllocation(actor, world).getUniqueId(value), id);
-    use('initializeNativeAdoptionDoor', (a, value, name) => doors.initialize(a, value, name), s.field3d1c, doorId, 'Adpt');
+    use('initializeNativeAdoptionDoor', (a, value, name, lib) => doors.initialize(a, value, name, lib), s.field3d1c, doorId, 'Adpt', library);
     use('moveNativeActorToArea', (manager, child, host, index) => createNativeSceneMembership(world).moveToArea(manager, child, host, index),
       world.global66a810, s.field3d1c, update, 0);
     invoke(actor, s.field0, 0x1ac, 0);
@@ -97,7 +97,7 @@ export function createNativeAdoptionSpriteInitialization(world) {
   // Exact ENV10002843..100028f8 new-expression/publication/InitAdpt sequence.
   // The enclosing ENV Area RealInitArea calls its base before this sequence
   // and its virtual14 afterwards; neither is silently claimed complete here.
-  function createEnvironmentSprite(module) {
+  function createEnvironmentSprite(module, library) {
     const raw = allocate(0x3d2c); let actor;
     try { actor = constructNativeAdoptionEnvironmentSprite(nativeRuntimeMemoryFor(raw), raw, world, module); }
     catch (error) { if (Number.isInteger(error?.nativeCode)) call('freeNativePetConstruction', raw); throw error; }
@@ -105,7 +105,7 @@ export function createNativeAdoptionSpriteInitialization(world) {
     assignNativeAdoptionReference(world.global66aac0, actor, world);
     const captured = world.global66aacc;
     const id = use('getNativeAdoptionSessionId', value => createNativeAlpoIdAllocation(captured, world).getUniqueId(value), 1000);
-    use('initializeNativeAdoptionSprite', (a, value) => initialize(a, value), captured, id);
+    use('initializeNativeAdoptionSprite', (a, value, lib) => initialize(a, value, lib), captured, id, library);
     return actor;
   }
   return { initialize, createEnvironmentSprite };

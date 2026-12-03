@@ -227,7 +227,7 @@ def run(browser, origin, runtime):
             page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
             page.get_by_role('menuitem', name=re.compile(item)).click()
         out['helpRows'] = rows = {}
-        for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'Cancel'), ('behavior', lambda: menu(page, '^Behavior Options'), 'Close'),
+        for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'Cancel'), ('behavior', lambda: menu(page, '^Behavior Options'), 'Cancel'),
                                          ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
             open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
             if kind == 'behavior':

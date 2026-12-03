@@ -170,7 +170,8 @@ export function createNativeGarmentSprite(world){
  // Case's rectangle and the pet is not in front of the Case (+1b4), gets the garment's vector
  // for its species on its nearest empty slot; then CreateHeadShot(0xf3) and Clot +4 = the pet.
  function dropOnPet(actor,x,y){
-  const salon=createNativeAreaLookup(world).find(world.global66a810,'Salon');if(world.global66a820!==salon)return false;
+  const areas=createNativeAreaLookup(world),current=world.global66a820;
+  if(current!==areas.find(world.global66a810,'Salon')&&!(world.restoredRoomSet&&current===areas.find(world.global66a810,'Clothes Closet')))return false;
   const v={field0:allocate(0),field4:0,field8:0},query=createNativeSceneCandidateQuery(world),links=createNativeReferenceLink(world);
   const filter={field0:NATIVE_PET_SCENE_PREDICATE,fieldc:0};filter.field4=filter;filter.field8=filter;
   const inside=r=>r.field0<=x&&x<r.field8&&r.field4<=y&&y<r.fieldc;

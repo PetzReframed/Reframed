@@ -91,6 +91,59 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.headers.get_content_type(), 'text/javascript')
                 self.assertEqual(response.read(), (WEB_ROOT / path).read_bytes())
 
+    def test_restored_room_art_uses_the_shipped_inventory(self):
+        root = WEB_ROOT.parent / 'resources' / 'restored-rooms'
+        if not (root / 'rooms.json').is_file():
+            self.skipTest('The converted room assets are absent from this checkout')
+        for room, filename, mime in [
+            ('Beach', 'BEACH.jxl', 'image/jxl'),
+            ('Clothes Closet', 'CCLO.spr', 'application/octet-stream'),
+            ('Adoption Center', 'ADOPTIONCENTER.srf', 'application/octet-stream'),
+            ('South Seas IslandTrn', 'SOUTHSEASTRN.json', 'application/json'),
+            ('Gypsy CircusTrn', 'ORGAN01.pzsf', 'application/octet-stream'),
+            ('Toy Closet', '1003.rcdata', 'application/octet-stream'),
+            ('Toy Closet', 'BEVENT_TOYCLOSET.txt', 'text/plain'),
+        ]:
+            url = '/petz/restored-rooms/' + room.replace(' ', '%20') + '/' + filename
+            with self.subTest(url=url), self.fetch(url) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get_content_type(), mime)
+                self.assertEqual(response.read(), (root / room / filename).read_bytes())
+        for name in ('Beach/UNKNOWN.spr', 'Beach/BEACH.jxl?name=anything', 'Beach/%2e%2e%2frooms.json', 'rooms.json'):
+            with self.fetch('/petz/restored-rooms/' + name) as response:
+                self.assertEqual(response.status, 404)
+
+    def test_restored_family_room_serves_only_the_exported_art(self):
+        url = "/api/restored-family-room-art"
+        with patch.dict(os.environ, PETZ_RESTORED_ROOM_ART=""), self.fetch(url) as response:
+            self.assertEqual(response.status, 404)
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, PETZ_RESTORED_ROOM_ART=folder):
+            room = Path(folder) / "Family Room"
+            room.mkdir()
+            (room / "FAMILYROOM.jxl").write_bytes(b"image")
+            (room / "FAMILYROOM.json").write_text('{"bpp":8}', encoding="utf-8")
+            (room / "unlisted.spr").write_bytes(b"private")
+            expected = {}
+            for prop in ("FIRE", "LAIR_A", "LAIR_B", "SEAT", "WINDOWA"):
+                for kind in ("SPR", "FLH"):
+                    name = "FAMILYROOM_" + prop
+                    filename = f"{name}.{kind.lower()}"
+                    expected[name, kind] = filename.encode("ascii")
+                    (room / filename).write_bytes(expected[name, kind])
+            with self.fetch(url) as response:
+                self.assertEqual(response.status, 200)
+                packet = json.load(response)
+            self.assertEqual(b64decode(packet["backdrop"]["image"]), b"image")
+            self.assertEqual(packet["backdrop"]["recipe"], {"bpp": 8})
+            self.assertEqual(len(packet["films"]), len(expected))
+            self.assertEqual({(row["name"], row["type"]): b64decode(row["encoded"]) for row in packet["films"]}, expected)
+            for suffix, status in (("?path=unlisted.spr", 400), ("/unlisted.spr", 404)):
+                with self.subTest(suffix=suffix), self.fetch(url + suffix) as response:
+                    self.assertEqual(response.status, status)
+            (room / "FAMILYROOM_FIRE.spr").unlink()
+            with self.fetch(url) as response:
+                self.assertEqual(response.status, 422)
+
     def test_portrait_coverage_modules_are_served_to_game_startup(self):
         for name in ('browser-pet-portrait-store', 'native-pet-portrait-coverage'):
             path = f'petz/{name}.js'

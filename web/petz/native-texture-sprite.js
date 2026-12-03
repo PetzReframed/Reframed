@@ -84,19 +84,19 @@ export function createNativeTextureSprite(world, views) {
   // no views one drawing serves every blit: building one reads nothing and its
   // services keep no state, so each new drawing would act the same.
   let drawing = null;
-  function blit(sprite, frame, surface, area, sourcePoint) {
+  function blit(sprite, frame, surface, area, sourcePoint, clipPixels=false) {
     // 43a8d0 forwards all four stack arguments without inspecting them.
     if (world?.blitNativeBitmapSpriteFrame !== undefined) {
       return call("blitNativeBitmapSpriteFrame", sprite, frame, surface, area, sourcePoint);
     }
     const source = views ?? (drawing ??= createNativeTextureDrawing(world));
     return blitNativeTextureSpritePixels(typeof source.held === "function" ? source.held() : source,
-      sprite, frame, surface, area, sourcePoint, world?.desktopSpriteCoverage);
+      sprite, frame, surface, area, sourcePoint, world?.desktopSpriteCoverage,clipPixels);
   }
   // chosen: the selection draw's bounds made for owner shared, passed only
   // when only reads ran since; for the same owner and a frame that is not
   // negative select reads the same values again and returns the same.
-  function drawClipped(bitmap, frame, surface, area, sourcePoint, shared, chosen) {
+  function drawClipped(bitmap, frame, surface, area, sourcePoint, shared, chosen, clipPixels=false) {
     const owner = record(bitmap).field148, at = short(frame);
     const selected = chosen !== undefined && owner === shared && at >= 0 ? chosen : select(owner, at);
     if (!selected) return;
@@ -110,7 +110,7 @@ export function createNativeTextureSprite(world, views) {
     if(readDiscardedSpritePalette(world[paletteRead],world,handle)?.then)fail(`synchronous ${paletteRead}`);
     // The native tail reloads the owner and entry after BOTH reentrant calls,
     // but retains the previously selected index and relative frame.
-    blit(entry(bitmap.field148, selected.index), selected.frame, castSurface, area, sourcePoint);
+    blit(entry(bitmap.field148, selected.index), selected.frame, castSurface, area, sourcePoint, clipPixels);
   }
   return { rectangle, bounds, frameRectangle, drawClipped, blit };
 }

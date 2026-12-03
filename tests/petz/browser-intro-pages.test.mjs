@@ -221,11 +221,11 @@ test('changelog lines are typed and shown after their mark, as on Discord; a pla
 });
 test('the Welcome page\'s own texts never come back: blank with no paragraph, and with its file missing',async()=>{
  const load=files=>loadIntroPages(async url=>{const body=files[url]??null;return body===null?{ok:false,status:404}:{ok:true,status:200,text:async()=>body,blob:async()=>body};},async()=>null,()=>{});
- const only=await load({'/content/intro-page-1.md':'---\ntitle: Welcome to Petz 5 Reframed\n---\n'});
- assert.deepEqual(only[2006],{title:'Welcome to Petz 5 Reframed',texts:[],paragraphs:[],pictures:[],changelog:null});
+ const only=await load({'/content/intro-page-1.md':'---\ntitle: Welcome to Petz Reframed\n---\n'});
+ assert.deepEqual(only[2006],{title:'Welcome to Petz Reframed',texts:[],paragraphs:[],pictures:[],changelog:null});
  const missing=await load({});assert.deepEqual(Object.keys(missing),['2006']);assert.deepEqual(missing[2006],{title:null,texts:[],paragraphs:[],pictures:[],changelog:null});
  // The shipped Welcome page has its title and logo only: its dated history comes from the changelog.
- assert.deepEqual(parseIntroPage(content(introPageFile(1))),{title:'Welcome to Petz 5 Reframed',texts:null,images:['images/petz5-reframed-logo.jxl']});
+ assert.deepEqual(parseIntroPage(content(introPageFile(1))),{title:'Welcome to Petz Reframed',texts:null,images:['images/petz5-reframed-logo.jxl']});
 });
 test('the Welcome page: Files and then Discord in the button row after Play, the whole history in a scrolling box above it',()=>{
  const element=tag=>({tag,style:{},dataset:{},children:[],listeners:{},appendChild(child){this.children.push(child);return child;},addEventListener(type,fn){this.listeners[type]=fn;}}),doc={createElement:element};

@@ -137,6 +137,8 @@ moves it into the scene like every other host (`native-host-character.js`).
 requires a Pig or Bunny host in the scene's Area and its release on leaving,
 and passes.
 
+The Petz 4 Back Yard uses the same visitors, arrival timing and Back Yard setting in Hosts Options.
+
 **The visiting pig's and bunny's looks (port addition).** The Back Yard's
 pig or bunny gets its look the way a pig or bunny on offer in the Adoption
 Center gets its own: `CreateHostCharacter` runs its `+464` inside the bunny

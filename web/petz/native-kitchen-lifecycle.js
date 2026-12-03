@@ -32,12 +32,15 @@ export function createNativeKitchenLifecycle(world){
    cabinets.invoke(actor,actor.execution.field0,0x2d8,5000+i,'Kitchen_Cabinet '+CABINETS[i],i,library,`\\Art\\Sprites\\Area\\Kitchen\\Kitchen_Cabinet${CABINETS[i]}.spr`,COLUMNS[i],ROWS[i],`\\Art\\Sprites\\Area\\Kitchen\\Sounds_Area_Kitchen_${i===0?'Fridge':'Cabinet'}.txt`);
    if(i===0)cabinets.invoke(area.fieldc6c,area.fieldc6c.execution.field0,0x2dc,1);
    here(area['field'+(0xc6c+i*4).toString(16)]);}
-  for(const [offset,name,handle] of [[0xc84,'WindowA',0],[0xc88,'WindowB',0],[0xc8c,'HandleA',1],[0xc90,'HandleB',1]]){const key='field'+offset.toString(16);
+  const restored=Boolean(world.restoredRoomSet?.Kitchen);
+  const windowsAndHandles=[[0xc84,'WindowA',0],[0xc88,'WindowB',0]];
+  if(!restored)windowsAndHandles.push([0xc8c,'HandleA',1],[0xc90,'HandleB',1]);
+  for(const [offset,name,handle] of windowsAndHandles){const key='field'+offset.toString(16);
    const actor=construct(0x3c7c,p=>windows.construct(p,module));area[key]=actor;const id=call('mapNativeLoadInfoId',1000);
-   windows.invoke(area[key],area[key].execution.field0,0x2d8,id,library,cstring(`Kitchen\\Kitchen_${name}.spr`),0);
+   windows.invoke(area[key],area[key].execution.field0,0x2d8,id,library,cstring(`Kitchen\\Kitchen_${name}.spr`),Number(restored));
    if(handle)windows.invoke(area[key],area[key].execution.field0,0x2e0,1);here(area[key]);}
   const sink=construct(0x3c9c,p=>sinks.construct(p,module));area.fieldc80=sink;const id=call('mapNativeLoadInfoId',1000);
-  sinks.invoke(area.fieldc80,area.fieldc80.execution.field0,0x2d8,id,library,area.fieldc8c,area.fieldc90);here(area.fieldc80);
+  sinks.invoke(area.fieldc80,area.fieldc80.execution.field0,0x2d8,id,library,restored?area.fieldc84:area.fieldc8c,restored?area.fieldc88:area.fieldc90);here(area.fieldc80);
  }
  // KillTempAlpo 10003190: cabinets, then sink, windows and handles, each by slot 0.
  function killTemp(area){const cabinets=createNativeKitchenCabinet(world);
@@ -46,7 +49,18 @@ export function createNativeKitchenLifecycle(world){
  }
  // RealFillOnce 10002b00: bowls at random points of the shell rectangle below
  // max(bottom-250, horizon at its centre), deflated by 50; the second argument is unused.
- function fillOnce(area,mode){return frame(area,16,(h,raw,v)=>{const shell=call('getShlGlobals');let left=typeof shell.field2ac==="object"?shell.field2ac.field0??shell.field2ac.left:shell.field2ac,top=shell.field2b0,right=shell.field2b4,bottom=shell.field2b8;
+ function fillOnce(area,mode){return frame(area,16,(h,raw,v)=>{
+  if(world.restoredRoomSet?.Kitchen){const point=v.record(8,8);
+   for(const [species,coords] of [[[0,2],[[575,380],[500,370]]],[[1,2],[[225,395],[285,375]]]]){
+    if(!species.includes(mode))continue;
+    for(const [index,name] of BOWLS[species[0]].entries()){
+     [point.field0,point.field4]=coords[index];
+     if(world.initializeNativeHostToy===undefined)createNativeHostToyInitialization(world).initialize(area,cstring(name),0,point);else call('initializeNativeHostToy',area,cstring(name),0,point);
+    }
+   }
+   return;
+  }
+  const shell=call('getShlGlobals');let left=typeof shell.field2ac==="object"?shell.field2ac.field0??shell.field2ac.left:shell.field2ac,top=shell.field2b0,right=shell.field2b4,bottom=shell.field2b8;
   const point=v.record(0,8);point.field0=Math.trunc((right+left)/2);point.field4=Math.trunc((top+bottom)/2);
   const horizon=invoke(area,area.field0,0xbc,point);top=Math.max((bottom-250)|0,horizon);left=(left+50)|0;top=(top+50)|0;right=(right-50)|0;bottom=(bottom-50)|0;
   const place=name=>{const x=call('nextRandom')>>2,y=call('nextRandom')>>2,height=(bottom-top)|0,width=(right-left)|0;if(height===0||width===0)throw Error('Native Kitchen integer divide by zero.');const out=v.record(8,8);out.field4=((y%height)+top)|0;out.field0=((x%width)+left)|0;world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring(name),0,out):call('initializeNativeHostToy',area,cstring(name),0,out);};
@@ -55,7 +69,7 @@ export function createNativeKitchenLifecycle(world){
  function sound(area,out,id,loop){return createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,loop,100,-40,0);}
  function soundActor(area){const h=nativeRuntimeMemoryFor(area),s=area.fieldae8,actor={execution:s,backing:s.backing};h.bindView(actor,h.owner(s));return actor;}
  function* runUpdateTask(area,updateScenePhase){
-  const shell=()=>call('getShlGlobals'),h=nativeRuntimeMemoryFor(area);h.bytes(shell(),1,1)[0]=1;
+  const shell=()=>call('getShlGlobals'),h=nativeRuntimeMemoryFor(area);if(!world.restoredRoomSet?.Kitchen)h.bytes(shell(),1,1)[0]=1;
   if(world.runNativeKitchenBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeKitchenBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   if((shell().field368%20)!==0)return;
   frame(area,20,(h,raw,v)=>{const out=v.record(0,20);

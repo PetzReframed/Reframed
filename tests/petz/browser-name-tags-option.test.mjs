@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserGeneralOptionsExtension,browserGeneralOptionsLayout,createBrowserNameTagsSetting,BROWSER_NAME_TAGS_KEY,BROWSER_NAME_TAGS_CONTROL} from '../../web/petz/browser-general-options-extension.js';
+import {createBrowserGeneralOptionsExtension,createBrowserNameTagsSetting,BROWSER_NAME_TAGS_KEY,BROWSER_NAME_TAGS_CONTROL} from '../../web/petz/browser-general-options-extension.js';
 import {BROWSER_PHOTO_NAME_TAGS_KEY} from '../../web/petz/browser-photo-format-settings.js';
 import {loadUiConfiguration} from '../../web/shared/ui-availability.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
@@ -34,21 +34,16 @@ test('the setting is off by default; a stored choice overrides the deployment de
  assert.equal(createBrowserNameTagsSetting({storage}).enabled,true,'kept for the next start');
 });
 
-test('General Options has the box in a Name Tags group under Day-Night Effects; ticking applies at once and Cancel puts it back',()=>{
- const t=createBrowserI18n().t;assert.equal(t('general.nameTags'),LABEL);assert.equal(t('general.nameTags.title'),'Name Tags');
+test('General Options has the box in Gameplay; ticking applies at once and Cancel puts it back',()=>{
+ const t=createBrowserI18n().t;assert.equal(t('general.nameTags'),LABEL);
  assert.equal(createBrowserGeneralOptionsExtension({})(doc),null);
  const setting=createBrowserNameTagsSetting(),heard=[];setting.subscribe(value=>heard.push(value));
  const node=createBrowserGeneralOptionsExtension({nameTags:setting})(doc),box=find(node,LABEL);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
- const group=node.children.find(c=>c.dataset.optionsGroup==='nameTags'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Name Tags','182px','146px','170px','26px']);
- assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['nameTags','190px','156px','154px',LABEL]);
+ const group=node.children.find(c=>c.dataset.optionsGroup==='gameplay'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','52px']);
+ assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['gameplay','12px','27px','154px',LABEL]);
  assert.deepEqual(node.focusable(),[box]);
- // In the right column with Backups, which ends it above the dialog's buttons (266).
- const both=createBrowserGeneralOptionsExtension({nameTags:createBrowserNameTagsSetting(),backupReminders:createBrowserNameTagsSetting()})(doc);
- const tops=Object.fromEntries(both.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.left,c.style.top,c.style.height]]));
- assert.deepEqual(tops,{backups:['182px','236px','26px'],nameTags:['182px','146px','26px']});
- assert.equal(browserGeneralOptionsLayout({controls:[{id:2}]}).controls[0].y,266,'the dialog is no taller for it');
  box.checked=true;box.fire('change');assert.equal(setting.enabled,true);assert.deepEqual(heard,[true],'applies at once');
  node.finish(2,null,{commandId:2});assert.equal(setting.enabled,false,'Cancel puts back what the dialog opened with');assert.deepEqual(heard,[true,false]);
  // The close box, Escape and Enter (IDOK here; the window has no OK button) keep the change.
@@ -98,6 +93,6 @@ test('the page makes the setting from its storage and the deployment default and
  assert.ok(worker.includes('catsEatMice,growWhileAway,nameTags,framePresenter:'),'the game in the worker gets the setting');
  // The game's General Options gets the setting, and the game shows or hides the tags when it changes.
  const game=read('browser-native-application.js');
- assert.ok(game.includes('generalOptionsExtension=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate,rateOverlay,gpuDrawing,nameTags,'));
+ assert.match(game,/generalOptionsExtension=createBrowserGeneralOptionsExtension\(\{[^}]*\bnameTags\b/);
  assert.ok(game.includes('useNameTags=()=>petNameTags.use({on:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true,photos:photoFormat?.nameTags===true});useNameTags();nameTags?.subscribe(useNameTags);photoFormat?.subscribe?.(useNameTags);'));
 });

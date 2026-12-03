@@ -198,7 +198,7 @@ native pet, and its canvas capture is not a further check of the game's screensh
 
 What was built is described in [the Help menu](../petz/interface/help-and-profile.md#help-menu) and
 [deployment settings](../setup/deployment-settings.md#bug-reports). The
-first line of a crash report is "Petz 5 Reframed error report"; the server still
+first line of a crash report is "Petz Reframed error report"; the server still
 accepts the former "Petz5Reframed error report". The crash tests and checks now
 use the new line, and one store test sends the former one.
 
@@ -345,9 +345,8 @@ python -m tests.petz.check_browser_recovered_error --runtime main|worker --out <
   failure, and the page's wiring of its error handlers and catch sites.
 - `tests/petz/browser-error-report.test.mjs`: the three kinds with their prefixes and first lines; the recovered
   report's `Kind:` and `Caught:` lines, its code made as a crash's, and Send taking it.
-- `tests/petz/browser-recovered-error-sources.test.mjs`: the errors caught in the game itself. Options > Game Speed's
-  refused pause and refused resume (the speed still set) kept in diagnostics and reported as caught in Options > Game
-  Speed, an accepted pause reporting nothing; the pose drawing worker's own report of an exception while drawing, with
+- `tests/petz/browser-recovered-error-sources.test.mjs`: the errors caught in the game itself. the Game Speed slider's
+  refused pause and refused resume (the speed still set) kept in diagnostics and reported as caught in General Options > Game Speed, an accepted pause reporting nothing; the pose drawing worker's own report of an exception while drawing, with
   the error's message, name and stack; the pose link ending at that report and passing it on once as an Error, caught
   in the pose drawing worker, but not its other ends (an error event, a message error, a post that fails, `fail()`);
   the game worker's `recovered` message (the error's message, name and stack and where, plain data) and the three
@@ -365,8 +364,8 @@ python -m tests.petz.check_browser_recovered_error --runtime main|worker --out <
   the calm window (not modal, no focus taken, caption "The game ran into a problem", no Reload game) with an `ERR-`
   report naming the Local Files window; the game's updates go on with no crash window; Send stores the report under
   its code; the X closes it and the game goes on; the same failure again opens no second window. The served copy of
-  the game then refuses Options > Game Speed's Pause once, armed where the game runs (the game worker in the worker
-  runtime): Pause from the menu opens the calm window with a report caught in Options > Game Speed, and the game keeps
+  the game then refuses a Pause from the Game Speed slider once, armed where the game runs (the game worker in the worker
+  runtime): applying Pause opens the calm window with a report caught in General Options > Game Speed, and the game keeps
   playing before and after its X closes it.
 - The bug tracker bot's own test (`tests/test_bot.py` in its repository) reads and posts an `ERR-` report as a
   "Recovered error report".

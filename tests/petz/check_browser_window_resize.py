@@ -170,7 +170,7 @@ def run(browser, origin, runtime):
         # The Help viewer's topic window, with its own minimum, inside the viewer's layer.
         page.get_by_role('menubar').get_by_role('menuitem', name='Help', exact=True).click(); page.get_by_role('menuitem', name=re.compile(r'^Help\.\.\.$')).click()
         viewer = page.locator('[data-help-viewer=true]'); viewer.locator('[data-help-topics=true]').wait_for(state='visible', timeout=60000)
-        viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz 5 Reframed"] + [role=group] > [role=treeitem]').first.dblclick()
+        viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz Reframed"] + [role=group] > [role=treeitem]').first.dblclick()
         viewer.locator('[data-help-region=body]').wait_for(state='visible', timeout=15000)
         topic = '[data-help-viewer=true] > .nd-window:not([data-help-topics])'
         out['help'] = resize(page, topic, 'help', area='[data-help-viewer=true]', minimum=[320, 240])
@@ -181,10 +181,10 @@ def run(browser, origin, runtime):
         out['bugReport'] = resize(page, bug, 'bug-report', area=GAME); assert len(out['bugReport']['opened']['grow']) == 1, out['bugReport']
         page.keyboard.press('Escape'); page.locator(bug).wait_for(state='detached', timeout=15000)
         # The original game's General Options: Cancel and Help (no OK: the options apply as they are changed) stay at its
-        # bottom edge; the template's Play Scenes group and Reset (inside its group box), and the port's groups, stay
+        # bottom edge; the native Mouse Holes Closed and Reset controls, and the port's groups, stay
         # where they are.
         open_general(page); page.locator(DIALOG).wait_for(state='visible', timeout=60000); page.wait_for_timeout(500)
-        out['generalOptions'] = template_resize(page, DIALOG, 'general-options', bottom=[2, 9], kept=[1030, 1139], still=['[data-port-general-options] [data-options-group]'])
+        out['generalOptions'] = template_resize(page, DIALOG, 'general-options', bottom=[2, 9], kept=[0x3fb, 1139], still=['[data-port-general-options] [data-options-group]'])
         control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         # About: the credits list takes the added height and so does the "Petz 5 Original" frame around it; the Version
         # line and OK below it keep their distance from the bottom edge; the port's own box above stays.

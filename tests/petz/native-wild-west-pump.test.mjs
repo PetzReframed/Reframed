@@ -66,6 +66,23 @@ test('all four constructed Pump owners retain inherited parent exclusion and hal
 });
 
 
+test('restored trough keeps its world placement when idle, animating and full',()=>{
+ const f=fixture('trough'),strip=film(),refreshes=[];
+ f.world.restoredRoomSet={'Wild West':{}};
+ f.s.field3c24=strip;
+ f.s.field3c68=3;
+ f.s.field140=61;f.s.field144=502;f.s.field3b6c=-50000;
+ f.world.invokeNativeWildWestPumpVirtual=(_actor,_table,slot)=>refreshes.push(slot);
+ for(const queued of [1,0]){
+  strip.field114.field90=queued;
+  f.s.flag3c70=1;
+  f.api.hostUpdate(f.actor,function*(){refreshes.push('base');},'westtrough');
+  assert.equal(f.s.flag3c70,queued);
+  assert.deepEqual([f.s.field140,f.s.field144,f.s.field3b6c],[61,502,-50000]);
+ }
+ assert.deepEqual(refreshes,['base',0x1f8,'base',0x1f8]);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
 test('animated pump parts keep the root ground depth after their normal bounds refresh',()=>{
  for(const kind of ['handle','trough','water']){
   const f=fixture(kind),root=f.make('pump');root.execution.field14c=690;

@@ -44,7 +44,7 @@ def server_fixture(**options):
 
 
 def body():
-    return json.dumps({'code': 'RF-1234ABCD', 'report': 'Petz 5 Reframed error report\nCode: RF-1234ABCD\nError: test'}).encode()
+    return json.dumps({'code': 'RF-1234ABCD', 'report': 'Petz Reframed error report\nCode: RF-1234ABCD\nError: test'}).encode()
 
 
 def headers(server, extra=b'', length=None):

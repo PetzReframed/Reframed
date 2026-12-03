@@ -156,8 +156,8 @@ tests below cover it.
   Area's Host, under its own name, beside the other rooms.
 - `tests/petz/native-general-options.test.mjs`: the rows from `*.bmp` without Logo.bmp, the range, the preview at its
   own size, a scroll stored and applied at once, Cancel, OK's reload and its 8-bit boundary.
-- `tests/petz/browser-general-options-extension.test.mjs`: the third column and the footer at the new right edge, with
-  the Gameplay group under Playpen Wallpaper and without it.
+- `tests/petz/browser-general-options-extension.test.mjs`: Gameplay at the upper left, the Playpen Wallpaper preview in the
+  right column, and the footer below the visible controls.
 - `tests/shared/browser-classic-scroll-bar.test.mjs`: the classic scroll bar on a layout double, 124 by 17 pixels with
   the 61 rows' range: its arrows, thumb and track, a thumb's value and the part a point is on, SetScrollInfo's
   clamping, a held arrow repeating after 200 ms and every 50 ms, a thumb drag and a pointer taken far from it, the

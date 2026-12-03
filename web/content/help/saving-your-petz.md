@@ -10,7 +10,7 @@ Your Petz are saved in this browser every minute while you play. You can also sa
 ## Changing How Often Your Petz Are Saved
 
 1. Click on the Options menu and choose General Options.
-2. In Pet autosave, turn saving on or off, or choose to save every 30 seconds, 1 minute, 2 minutes or 5 minutes. Your choice takes effect at once.
+2. Under Backups, turn automatic saving for active pets on or off, or choose to save every 30 seconds, 1 minute, 2 minutes or 5 minutes. Your choice takes effect at once.
 3. Click on the X in the title bar, or press Esc, to close the window.
 
 ## Keeping a Copy of Your Petz

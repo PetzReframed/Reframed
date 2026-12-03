@@ -474,3 +474,14 @@ function setupTrackbar(w,c){const input=doc.createElement('input');input.type='r
  setDlgItemInt:(hwnd,id,value,signed)=>{const c=lookup(hwnd,id);return c?controlMessage(c,12,0,String(signed?value|0:value>>>0)):dialogs.has(hwnd)?0:other('setDlgItemInt',[hwnd,id,value,signed]);},sendMessageA,sendDlgItemMessageA:(hwnd,id,m,w,l)=>{const c=lookup(hwnd,id);return c?controlMessage(c,m,w,l):dialogs.has(hwnd)?0:other('sendDlgItemMessageA',[hwnd,id,m,w,l]);},enableWindow,setFocus,showWindow,screenToClient,inflateRect,getWindowRect,moveWindow,beginPaint,endPaint,getClientRect,mapDialogRect,setWindowPos,checkDlgButton,isDlgButtonChecked,setScrollInfo,setWindowTextA:(hwnd,title)=>{const c=controls.get(hwnd);if(c)return controlMessage(c,12,0,title); /*SetWindowTextA on a control sends WM_SETTEXT*/const w=dialogs.get(hwnd);if(!w)return other('setWindowTextA',[hwnd,title]);changeTitle(w,ansi(title));return 1;}},diagnostics:()=>({dialogs:dialogs.size,controls:controls.size,paints:paints.size}),element:hwnd=>dialogs.get(hwnd)?.element??controls.get(hwnd)?.node??null,
   dialog:hwnd=>{const w=dialogs.get(hwnd);return w?{module:w.module,id:w.id,entry:w.entry}:null;},controlSize:(hwnd,id)=>{const c=lookup(hwnd,id);return c?{width:c.local.width,height:c.local.height}:null;}};
 }
+
+
+// Native windows own their menu messages. A dialog WM_COMMAND can begin a
+// continuation and must enter the dialog's final-message handler exactly once.
+export function createBrowserDialogMenuDispatch({windows,world,dialogs}){
+ return (hwnd,message,wParam,lParam)=>{
+  if(windows.windowElement(hwnd))return windows.sendMessage(hwnd,message,wParam,lParam);
+  if(message===0x111)return dialogs.sendFinalMessageA(hwnd,message,wParam,lParam);
+  return world.sendMessageA(hwnd,message,wParam,lParam);
+ };
+}

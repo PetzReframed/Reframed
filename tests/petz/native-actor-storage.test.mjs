@@ -28,6 +28,25 @@ test('four Ballz draw stacks project plain native fields without classifying fre
  assert.equal(arrays.size,0);
 });
 
+test('all 59 Fudger records share native widths and retain each actor allocation lifetime', () => {
+  const first = fixture("alpo", 0x3c6c), second = fixture("alpo", 0x3c6c);
+  for (const [i, f] of [first, second].entries()) {
+    for (let channel = 0; channel < 59; channel++) {
+      const offset = 0x1e0 + channel * 0xb8;
+      const record = f.actor.fudgers[`0x${offset.toString(16)}`];
+      record.field4 = 0x146 + i;
+      record.field8 = -1 - channel;
+      record.fieldb4 = 0xffffffff - channel;
+      assert.equal(f.data.getUint32(offset + 4, true), 0xa5a5a546 + i);
+      assert.equal(record.field8, -1 - channel);
+      assert.equal(record.fieldb4, 0xffffffff - channel);
+    }
+  }
+  first.world.freeNativePetConstruction(first.raw);
+  assert.throws(() => first.actor.fudgers["0x1e0"].fieldb4, /freed/);
+  assert.equal(second.actor.fudgers["0x1e0"].field4, 0x47);
+});
+
 test('record projection preserves first and overflow identities during native binding',()=>{
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const raw=memory.hostServices.allocateNativePetConstruction(32),bind=memory.bindView;

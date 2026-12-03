@@ -22,10 +22,28 @@ export const REMOTE_ATTACH=Symbol('remote attach');
 function encodeNumber(v){return Number.isNaN(v)?{[MARK]:'n',v:'NaN'}:v===Infinity?{[MARK]:'n',v:'Infinity'}:v===-Infinity?{[MARK]:'n',v:'-Infinity'}:Object.is(v,-0)?{[MARK]:'n',v:'-0'}:v;}
 function decodeNumber(v){return v==='NaN'?NaN:v==='Infinity'?Infinity:v==='-Infinity'?-Infinity:-0;}
 const typedArrays=new Map([Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array].map(type=>[type.name,type]));
-function encodeTyped(value){const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);let text='';for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return {[MARK]:'t',c:value.constructor.name,d:btoa(text)};}
-function decodeTyped(value){
- const text=atob(value.d),bytes=new Uint8Array(text.length);
+function encodeTyped(value){
+ const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);
+ if(typeof bytes.toBase64==='function'){
+  const encoded=bytes.toBase64();
+  return {[MARK]:'t',c:value.constructor.name,d:encoded};
+ }
+ let text='';
+ for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ return {[MARK]:'t',c:value.constructor.name,d:btoa(text)};
+}
+function decodeBytes(encoded){
+ if(typeof encoded==='string'&&typeof Uint8Array.fromBase64==='function'){
+  try{return Uint8Array.fromBase64(encoded);}
+  catch(error){if(!(error instanceof SyntaxError))throw error;}
+ }
+ // Preserve atob's input coercion and InvalidCharacterError for malformed messages.
+ const text=atob(encoded),bytes=new Uint8Array(text.length);
  for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);
+ return bytes;
+}
+function decodeTyped(value){
+ const bytes=decodeBytes(value.d);
  switch(value.c){
   case 'Uint8Array':return bytes;
   case 'Uint8ClampedArray':return new Uint8ClampedArray(bytes.buffer);

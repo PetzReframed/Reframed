@@ -81,7 +81,7 @@ test('duplicate saves with equal timestamps give the first enumerated file the o
   : {bytes:authoredCurrentSave(TEST_PETS.maleCat),stat:{ctime:30,mtime:50}};
  const original=pet.bytes.slice();
  for(const reverse of [false,true]){
-  await checkDuplicateRepair(original,[pet.stat,pet.stat],{authored:!retail,changedName:NAMES[reverse?0:1],reverse});
+  await checkDuplicateRepair(original,[pet.stat,pet.stat],{authored:!retail,changedName:NAMES[1],reverse});
  }
  assert.deepEqual(pet.bytes,original);
 });

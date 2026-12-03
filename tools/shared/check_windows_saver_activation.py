@@ -45,7 +45,7 @@ def window_geometry(pid):
         if owner.value == pid and user.IsWindowVisible(hwnd):
             title = ctypes.create_unicode_buffer(256)
             user.GetWindowTextW(hwnd, title, len(title))
-            if title.value == "Petz 5 Reframed":
+            if title.value == "Petz Reframed":
                 windows.append(hwnd)
         return True
 
@@ -237,7 +237,9 @@ def verify(executable, showcase=False):
                 raise RuntimeError('The isolated Petz WebView did not start')
             with sync_playwright() as pw:
                 browser = pw.chromium.connect_over_cdp(endpoint, timeout=15000)
-                page = next(p for c in browser.contexts for p in c.pages if urlsplit(p.url).path == '/petz/')
+                context = browser.contexts[0]
+                page = context.pages[0] if context.pages else context.wait_for_event('page', timeout=15000)
+                page.wait_for_url('**/petz/', wait_until='domcontentloaded', timeout=15000)
                 origin = urlsplit(page.url)
                 assert origin.hostname == '127.0.0.1' and origin.port != 47551, 'Expected an isolated game origin'
                 wait_for_game(page)

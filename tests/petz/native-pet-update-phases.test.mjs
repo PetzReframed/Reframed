@@ -197,6 +197,30 @@ test("input captures old mouse/rectangle before base but checks live cursor and 
   assert.deepEqual(named(f), ["base", "pose", "cast"]);
 });
 
+test("off-pet input reads all four saved edges and short-circuits the live cursor and bounds", () => {
+  const f = fixture(), reads = [];
+  let afterBase = false;
+  for (const [key, coordinate] of [["field2f8", "x"], ["field2fc", "y"]]) {
+    Object.defineProperty(f.shell, key, { get() {
+      reads.push(coordinate);
+      return afterBase ? -1 : 50;
+    } });
+  }
+  f.world.getPettingSpriteRect = () => ({
+    get left() { reads.push("left"); return 0; },
+    get top() { reads.push("top"); return 0; },
+    get right() { reads.push("right"); return 100; },
+    get bottom() { reads.push("bottom"); return 100; },
+  });
+  const api = createNativePetUpdatePhases(f.actor, f.world, () => {
+    reads.push("base");
+    afterBase = true;
+  });
+  api.runInputPhase();
+  assert.deepEqual(reads, ["x", "y", "left", "top", "right", "bottom", "base", "x", "left"]);
+  assert.deepEqual(f.events, []);
+});
+
 test("hover reject paths still run common state9 tail without reaching later services", () => {
   for (const reject of ["holder", "held", "transient", "outside", "no-ball", "no-secondary", "flag"]) {
     const f = fixture();
@@ -458,8 +482,27 @@ test("expanded picker activity, omission, garment flags, strict radius and ordin
   }
 });
 
-test("Salon accessory services run in native order with descriptor and sprite identities", () => {
+test("restored Clothes Closet permits undressing and Toy Closet keeps ordinary pet input", () => {
+  const clothes = {}, toys = {};
+  for (const [scene, expected] of [[clothes, 1], [toys, 0]]) {
+    const f = fixture();
+    f.world.restoredRoomSet = true;
+    f.world.global66a810.field4.fieldc = scene;
+    f.world.findPetUpdateScene = (_, name) => ({ Salon: f.salon, "Clothes Closet": clothes })[name];
+    f.shell.flag2da = 1;
+    let queries = 0;
+    f.world.queryPetUpdateAccessory = () => { queries++; return false; };
+    f.api.runInputPhase();
+    assert.equal(queries, expected);
+  }
+});
+
+for(const room of ["Salon","Clothes Closet"])test(room+" accessory services run in native order with descriptor and sprite identities", () => {
   const f = fixture(), accessory = {}, loaded = {};
+  if(room==="Clothes Closet"){
+    const clothes={};f.world.restoredRoomSet=true;f.world.global66a810.field4.fieldc=clothes;
+    f.world.findPetUpdateScene=(_,name)=>{f.events.push("find");return name==="Salon"?f.salon:clothes;};
+  }
   f.shell.flag2da = 1;
   let name;
   f.world.queryPetUpdateAccessory = (_, manager, ball, descriptor) => {
@@ -484,7 +527,7 @@ test("Salon accessory services run in native order with descriptor and sprite id
     assert.equal(manager, f.world.global66a810); assert.equal(value, accessory); assert.equal(index, -1); f.events.push("add");
   };
   f.api.runInputPhase();
-  assert.deepEqual(named(f), ["base", "find", "pose", "query", "action", "load", "cast",
+  assert.deepEqual(named(f), ["base", "find", ...(room==="Clothes Closet"?["find"]:[]), "pose", "query", "action", "load", "cast",
     "cursor", "notify", "flags", "cursor", "grab", "place", "add"]);
 });
 

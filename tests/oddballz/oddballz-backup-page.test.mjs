@@ -10,7 +10,8 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBackupSettingsStore} from '../../web/shared/browser-backup-core.js';
 import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,oddballzBackupStores,createOddballzBackupRemindersSetting,ODDBALLZ_BACKUP_REMINDERS_KEY,ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/oddballz/backup-page.js';
 import {oddballzBackupEmpty,oddballzBackupItems,oddballzBackupLeftOut,oddballzRestoreSaid} from '../../web/oddballz/backup.js';
-import {ODDBALLZ_MENU,manageOddballzDialogs,watchOddballzDialog} from '../../web/oddballz/app.js';
+import {ODDBALLZ_MENU,manageOddballzDialogs,mountOddballzPage,watchOddballzDialog} from '../../web/oddballz/app.js';
+import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 import {localFilesOrigin} from '../shared/local-files-origin-model.mjs';
 
 const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddballz/'+name,import.meta.url),'utf8');
@@ -58,7 +59,7 @@ function parts({made=null,restored=null,refuse=null,fail=null}={}){
 const FILE={name:'made.zip'},MADE={file:FILE,rows:13,songs:2,songBytes:10,photos:1,settings:3,leftOut:{rows:0,songs:0}};
 const RESTORED={songs:{imported:2,duplicates:0,kept:0,total:2},photos:{imported:0,duplicates:1,kept:0,total:1},rows:13,settings:3};
 
-test('Back Up... and Restore... follow a separator in the File menu and Exit ends it, as Petz 5\'s do, and their commands are on the page',()=>{
+test('Back Up... and Restore... follow a separator in the File menu and Exit ends it, as Petz 5\'s do, and their commands are on the page',async()=>{
  assert.deepEqual(ODDBALLZ_MENU[0].rows.slice(-5),[[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]);
  const html=read('index.html'),commands=html.match(/<div id="oddballz-commands" hidden>([\s\S]*?)\n  <\/div>/)[1];
  assert.match(commands,/<button type="button" id="oddballz-backup" aria-haspopup="dialog" data-i18n="oddballz\.file\.backUp" hidden>Backup\.\.\.<\/button>\s*<button type="button" id="oddballz-restore" aria-haspopup="dialog" data-i18n="oddballz\.file\.restore" hidden>Restore\.\.\.<\/button>/);
@@ -66,9 +67,17 @@ test('Back Up... and Restore... follow a separator in the File menu and Exit end
  assert.deepEqual([english['oddballz.file.backUp'],english['oddballz.file.restore']],[english['action.backup']+'...',english['action.restore']+'...']);
  assert.equal(english['action.backup'],'Backup','the feature\'s name is one word');
  for(const key of ['oddballz.backup.title','oddballz.restore.title','oddballz.backup.none','oddballz.backup.eggs','oddballz.backup.settings','oddballz.backup.complete','oddballz.restore.complete','oddballz.restore.failed','oddballz.count.song','oddballz.backup.leftOutRows','oddballz.backup.leftOutSongs'])assert.ok(english[key],key);
- // The page binds them before its menu bar, at its first picture; the window is the one Petz 5 uses.
- const app=read('app.js'),source=read('backup-page.js');
- assert.match(app,/ bindOddballzBackup\(doc,t,\{win,notice:frame\.notice,onDialog:watchOddballzDialog\}\);\r?\n bindOddballzMenubar\(doc,t,win\);\r?\n start\.addEventListener/);
+ // A mounted page lets the player use both commands before starting the game.
+ const f=page(),frame={start:f.doc.createElement('button'),progress:{hidden:true},label:{},overlay:{style:{}},notice(){}};
+ const visit=await mountOddballzPage(f.doc,{win:f.win,t,frame,indexedDB:memoryOrigin().indexedDB,
+  fetch:async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:1,milestones:1,name:'test'})})});
+ assert.equal(visit.snapshot().phase,'idle');
+ for(const kind of ['backup','restore']){
+  f.nodes.get('oddballz-'+kind).click();
+  assert.equal(f.dialog().dataset.playerTransfer,kind);
+  f.dialog().fire('cancel');
+ }
+ const source=read('backup-page.js');
  assert.match(source,/from '\.\.\/shared\/browser-player-transfer-panel\.js'/);assert.match(source,/modal:\(\)=>!playpens\.has\(doc\)/);
  assert.doesNotMatch(source.replace(/^\s*\/\/.*$/gm,''),/showModal|\.confirm\(|\.alert\(|\.prompt\(/);
  assert.equal(fs.readFileSync(new URL('../../web/petz/browser-player-transfer-panel.js',import.meta.url),'utf8').includes("export {createBrowserPlayerTransferPanel} from '../shared/browser-player-transfer-panel.js';"),true);
@@ -80,7 +89,8 @@ test('the page shows the two commands and opens Petz 5\'s transfer window beside
  assert.equal(bindOddballzBackup(f.doc,t,{...p,win:null}),null);assert.equal(f.nodes.get('oddballz-backup').hidden,true);
  const bound=bindOddballzBackup(f.doc,t,{...p,onDialog:dialog=>seen.push(dialog)});
  assert.deepEqual([f.nodes.get('oddballz-backup').hidden,f.nodes.get('oddballz-restore').hidden],[false,false]);
- assert.deepEqual(Object.keys(bound),['open','backUp','backUpNow','restore']);
+ assert.equal(oddballzBackupOf(f.doc),bound);
+ assert.equal(bound.busy,false);
  assert.deepEqual(p.log,[],'nothing is read or made until a row is used');
  // Before the start there is no playpen to keep running and the start button stands over the game: modal, as Petz 5's.
  f.nodes.get('oddballz-restore').click();
@@ -105,8 +115,14 @@ test('the page shows the two commands and opens Petz 5\'s transfer window beside
  assert.equal(f.all().some(node=>node.tag==='a'),false);
  assert.deepEqual([dialog.children[0].className,dialog.children[0].listeners.get('pointerdown')?.length],['nd-caption nd-has-close',1]);
  // The press makes the backup (Download waits meanwhile), and the page then starts its download.
+ let release,start;
+ const preparing=new Promise(resolve=>{start=resolve;}),gate=new Promise(resolve=>{release=resolve;});
+ const prepare=p.stores.prepare;
+ p.stores.prepare=async()=>{start();await gate;await prepare();};
  download.click();assert.ok(f.all().some(node=>node.textContent===english['transfer.preparing']));assert.equal(download.disabled,true);
+ await preparing;assert.equal(bound.busy,true);release();
  await settle();
+ assert.equal(bound.busy,false);
  assert.deepEqual([p.log.map(row=>row[0]),f.downloads],[['prepare','settings','export'],[['made.zip','blob:made']]]);
  assert.deepEqual([download.disabled,download.className],[false,'nd-push']);assert.ok(f.all().some(node=>node.textContent===english['transfer.started']));
  f.all().find(node=>node.className==='nd-close').click();assert.equal(f.dialog(),undefined);

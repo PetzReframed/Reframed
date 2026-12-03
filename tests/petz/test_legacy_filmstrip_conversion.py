@@ -35,6 +35,26 @@ class LegacyFilmstripConversionTests(unittest.TestCase):
         # Drawing conversion cannot replace the retained legacy placement rect.
         self.assertEqual(struct.unpack_from('<4h', header, 20), (0, 0, 600, 600))
 
+    def test_blank_frames_before_and_after_the_art_keep_their_place_in_the_group(self):
+        header, pixels = film([('OnscreenA', 2), ('', 0), ('', 4)])
+        header = bytearray(header)
+        for index in (0, 2):
+            struct.pack_into('<4h', header, 12 + index * 40, 0, 0, 0, 0)
+        spr = legacy_filmstrip_sprite(bytes(header), pixels)
+        records = 8 + len('OnscreenA') + 10
+        first, visible, last = [struct.unpack_from('<4h2H3I', spr, records + i * 24) for i in range(3)]
+        self.assertEqual(first, (0, 0, 0, 0, 0, 0, 0, 0, 5))
+        self.assertEqual(visible[6:], (0, 0, 1))
+        payload_size = struct.unpack_from('<I', spr, records + 3 * 24)[0]
+        self.assertEqual(last[6:], (payload_size, 6, 5))
+        frames = decode_ui_sprite(spr)['OnscreenA']
+        self.assertEqual([f['indices'] for f in frames], [[], [3, 4, 5, 1, None, 2], []])
+        for offset, fmt, bad in ((10, 'H', 1), (12, 'I', 1), (16, 'I', 1), (20, 'I', 1)):
+            with self.subTest(offset=offset), self.assertRaises(AssetError):
+                malformed = bytearray(spr)
+                struct.pack_into('<' + fmt, malformed, records + offset, bad)
+                decode_ui_sprite(bytes(malformed))
+
     def test_runs_split_at_128_and_rows_preserving_all_opaque_palette_values(self):
         width = 385
         bottom = bytes([253] * 128 + [255] * 128 + [0] * 129)

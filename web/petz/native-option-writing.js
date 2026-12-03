@@ -8,6 +8,7 @@ export function createNativeOptionWriting(world){
  const bytes=value=>nativeRuntimeMemoryFor(value)?.bytes(value)??(value instanceof Uint8Array?value:fail('actual byte storage'));
  function text(value){if(typeof value==='string')return value.split('\0')[0];const b=bytes(value),end=b.indexOf(0);if(end<0)fail('terminated ANSI bytes');return String.fromCharCode(...b.subarray(0,end));}
  function write(owner,name,source,size,type){
+  if(world.retiringDormantRoom)return;
   const heap=nativeRuntimeMemoryFor(owner);if(!heap)fail('shared settings storage');
   const raw=heap.registerStackStorage(new Uint8Array(0x310)),handle={field0:null},count=new Uint32Array([260]);
   const put=(offset,value)=>{const valueText=text(value);for(let i=0;i<=valueText.length;i++){if(offset+i>=raw.length)fail('reached automatic byte');raw[offset+i]=i===valueText.length?0:valueText.charCodeAt(i);}return raw.subarray(offset);};

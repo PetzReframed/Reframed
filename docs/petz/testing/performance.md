@@ -21,6 +21,8 @@ number of world updates; the check reports completed pet updates separately. Ope
 of Chromium DevTools. Sampling adds overhead and leaves native choices untouched: the result is a development
 diagnostic, not a deployment benchmark.
 
+To rank the functions that ran during a game update, use `python -m tests.petz.room_cpu_profile worker-room.cpuprofile --stack nativeUpdate`. The report counts samples taken inside each function. It also lists long gaps between samples. In one hosted trace the first sample arrived 1.3 seconds after profiling started. Charging that delay to the first sampled function made a small helper look like the main cost of the game.
+
 ## Natural world update profiling
 
 Per-update cost in Node is measured with a scratch copy of `tests/petz/native-pet-natural-mating-original.test.mjs`
@@ -543,3 +545,57 @@ and reused digests, short destinations and palettes, overlapping buffers and acc
 callbacks, results and failures must be the same, and the test also checks that fewer digests are taken. All 19
 deliberate mutations made in a scratch copy were caught. How start-up time is measured is described under
 [Measuring on the real page](#measuring-on-the-real-page).
+
+
+### Compare presentation rates with the same household
+
+`python -m tests.petz.check_browser_many_pets --channel chromium --runtime worker,main --measure 2,10 --fps 20 40 60 --out local/petz-room-rates` runs the Family Room comparison on a prepared test machine. Give each run a new output directory. The harness adopts the household once and checks the saved content IDs as it restores those pets into a fresh browser context for each runtime and rate.
+
+Each row in `measure.json` includes elapsed page time, simulation updates and the runtime’s frame counts. The pacing sample timestamps changes in the presentation counter at browser animation callbacks. It can detect a long gap between presentations even when average FPS looks steady. Two presentations can contain the same pixels. The PNG beside each row shows the end of that sample. The pets can take different actions during live runs. Use the controlled replay for checks of animation pixels, RNG ordering and save bytes at matching simulation ticks.
+
+The hosted comparison can also run an earlier revision on the same runner. It checks the saved pet file identities and which pets leave the Case before comparing each pair of samples. In an eight-pet Family Room on Chromium, the source build gave the following results across 120 requested updates per sample. The worker and main-thread runtimes use the same simulation. [Hosted measurement and artifacts](https://github.com/PetzReframed/Reframed/actions/runs/47079695754)
+
+| Runtime | FPS setting | Measured FPS before → after | Simulation ticks/s before → after | Update p95 before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Worker | 20 | 18.0 → 20.2 | 18.2 → 20.0 | 66.0 → 52.3 ms |
+| Worker | 40 | 32.5 → 38.4 | 16.4 → 19.6 | 71.7 → 64.0 ms |
+| Worker | 60 | 51.7 → 52.7 | 18.4 → 19.1 | 63.1 → 62.5 ms |
+| Main | 20 | 17.4 → 20.1 | 17.4 → 19.9 | 66.6 → 52.9 ms |
+| Main | 40 | 16.6 → 19.9 | 16.4 → 19.8 | 73.8 → 59.6 ms |
+| Main | 60 | 16.6 → 20.4 | 16.6 → 18.7 | 71.7 → 62.7 ms |
+
+These figures cover one live session per configuration. Even with identical starting pets, their movement, overlap and choice of activity can change the cost of a frame. Each run records captures and frame counters alongside the timings.
+
+In the [release-build comparison](https://github.com/PetzReframed/Reframed/actions/runs/47083062462), the eight-pet worker at the 60 FPS setting improved from 49.7 to 53.0 FPS and from 17.6 to 19.2 simulation ticks per second. At the 40 FPS setting both runs averaged about 34.5 FPS. The main-thread 60 FPS sample improved from 16.1 to 18.7 FPS, while the 20 FPS sample dropped from 18.4 to 17.0. The saved household matched across each pair. Each pet chose its own actions during play.
+
+When reading the Chromium CPU profiles, inspect the sample count and the largest time delta alongside total time. Both worker profiles in that run had a single interval longer than a second. Assigning the whole interval to the JavaScript function at the next sample would overstate its cost.
+
+The [rainy Back Yard comparison](https://github.com/PetzReframed/Reframed/actions/runs/47091082396) used eight pets and the released game modules. At the 20 FPS setting, the worker went from 8.0 to 10.4 FPS. The 95th-percentile gap between observed presentations fell from 167 to 133 ms. At the 60 FPS setting the worker rose from 22.3 to 25.1 FPS, but the simulation still advanced only 8.5 times per second. The main-thread 60 FPS run fell from 9.1 to 8.4 FPS. This room still misses the 20-tick target by a wide margin.
+
+The same job used a Snow Globe in a separate worker session, returned it to the Case and waited for the particles to disappear. The simulation held about 20 ticks per second throughout that sequence. It did not reproduce the reported persistent 1 FPS slowdown.
+
+The [four-run main-thread check](https://github.com/PetzReframed/Reframed/actions/runs/47097823919) repeated the eight-pet Family Room at the 20 FPS setting in baseline, candidate, candidate, baseline order. The two baseline runs measured 18.69 and 18.55 FPS. The two candidate runs measured 19.06 and 18.83 FPS. Actors and allocations still differed by the end of each run. The same job checked opaque and transparent display pixels on the page and in a dedicated worker in Chromium, Firefox and WebKit. Chromium used the direct upload and recovered from simulated failures through the copy path.
+
+The [fixed-input replay](https://github.com/PetzReframed/Reframed/actions/runs/47099047639) compared two baseline runs and one candidate run in both runtimes. The Family Room, two saved pets, clock and random seed were fixed. Twelve consecutive updates matched, including the game state and drawn pixels checked by the replay.
+
+At the 20, 40 and 60 FPS settings in a later eight-pet rainy Back Yard comparison, the worker averaged 14.87, 26.49 and 41.12 FPS. The baseline measured 11.31, 22.28 and 37.27 FPS on the same runner. Rain and pet activity still limited the simulation to 14.22 ticks per second at the 60 FPS setting. In the Petz 4 Back Yard with twelve pets, a separate live session dropped from 36.27 to 34.75 FPS at that setting. More pets can change both which activities run and how much of the frame needs repainting. [Rain measurements](https://github.com/PetzReframed/Reframed/actions/runs/47100764619) · [Petz 4 Back Yard measurements](https://github.com/PetzReframed/Reframed/actions/runs/47104589146)
+
+The worker transfer probe replayed 24 motion frames in Chromium. Packing their data reduced the median number of transferred buffers per frame from 789 to 28. Median posting time fell from 0.78 to 0.50 ms, and median receiving time from 1.23 to 0.71 ms. Transfer byte counts matched. [Measurements and captured frames](https://github.com/PetzReframed/Reframed/actions/runs/47109615979)
+
+The longer fixed replay compares baseline, candidate, candidate and baseline again in each runtime. In the Family Room with two pets, all 60 measured updates matched and the timings overlapped. In the Petz 4 Back Yard, eight saved pets left the Case before travel. All eight runs matched on game state, pixels, RNG and saved data through 60 measured updates. Median update time on the main thread was 33.16–34.75 ms on the baseline and 32.44–32.48 ms on the candidate. The worker measured 34.24–34.68 ms and 33.93–34.03 ms respectively. In a separate visibility check on the same runner, a hidden tab fired 1,946 worker pose timer callbacks in eight seconds with sampling left on, and zero with sampling suspended. Sampling resumed when the tab became visible. [Family Room replay](https://github.com/PetzReframed/Reframed/actions/runs/47113434216) · [Back Yard replay and tab visibility check](https://github.com/PetzReframed/Reframed/actions/runs/47118973396)
+
+A twelve-pet live Back Yard sample at 60 FPS delivered 34.12 FPS and 11.89 updates/s on the earlier release and 41.19 FPS and 14.27 updates/s on the candidate. At 40 FPS the same comparison went from 26.50 to 25.24 FPS. The pets chose their own actions. A separate V8 worker allocation sample attributed about 15.4 MB per update to the baseline and 8.0 MB per update to the candidate. These are sampled JavaScript allocations, including objects collected during the sample. They do not measure GPU memory or the size of the live heap. [Live room, CPU profiles and sampled allocations](https://github.com/PetzReframed/Reframed/actions/runs/47121832785)
+
+A Chromium replay of 24 twelve-pet motion frames used 1.57 MB of new scratch buffers for the first interpolated image, compared with 28.64 MB across the same frames with independent allocations. At 40 FPS median composition time was 2.52 ms before and 1.92 ms after. At 60 FPS the median fell from 3.55 to 2.90 ms, while the 95th percentile rose from 5.11 to 7.61 ms. During a live twelve-pet worker sample, all 246 intermediate frames at 60 FPS reused scratch storage with no new buffer allocations in the measured interval. [Chromium composition probe and live counters](https://github.com/PetzReframed/Reframed/actions/runs/47126682635)
+
+For twelve pets in the Petz 4 Back Yard, the two baseline worker replays had median update times of 74.4 and 72.4 ms. The two candidate runs took 66.5 and 67.2 ms. Main-thread medians went from 69.2 and 71.6 ms to 64.8 and 64.1 ms. The same 60 updates produced matching pixels, pet state, random draws and saved files. The worker's 95th percentile improved in one pair and worsened in the other. A separate worker allocation sample on those same ticks recorded 516 MB before and 415 MB after outside the replay's fingerprinting code. These figures use decimal MB and include allocations that V8 collected during the sample. [Matched replay and heap profiles](https://github.com/PetzReframed/Reframed/actions/runs/47137827451)
+
+The live Back Yard comparison used 4, 8 and 12 pets on both runtimes at 20, 40 and 60 FPS. With twelve pets at 20 FPS, the worker went from 12.31 to 15.85 updates/s and the main thread from 12.39 to 16.11. At 60 FPS the worker went from 13.57 to 12.86 updates/s, while the main thread went from 12.13 to 15.38. Each live sample starts with the same pets and lets them choose their own actions. A separate transfer experiment combined each sprite's colour and mask buffers. That reduced the median number of transfers from 42 to 29, but the median time from extraction through receipt went from 0.34 to 0.38 ms. The game continues to send these planes separately. [Live comparison and transfer experiment](https://github.com/PetzReframed/Reframed/actions/runs/47142418453)
+
+A later comparison repeated the same 60 updates with twelve pets. The worker medians were 58.8 and 58.5 ms on the baseline, and 52.9 and 55.1 ms on the candidate. A separate pair checked actor state and pixels only at the start and end, while checking random draws each tick. Those worker medians were 58.1 and 58.5 ms. The allocation profiles agreed on every game fingerprint and recorded 509 MB and 364 MB outside the observer. Lower allocation was repeatable. Timing varied with the runner and the frequency of the checks. [Twelve-pet replay and allocation profiles](https://github.com/PetzReframed/Reframed/actions/runs/47146970326)
+
+Reusing the Case lookup service cut sampled allocations in 12,000 heap-backed shelf checks from 22.1 to 10.5 MB. The same number of direct Case references went from 18.3 to 6.5 MB. Both versions create and retire a fresh reference on each lookup. The two-pet Family Room replay matched across 60 updates on both runtimes. Timing overlapped between revisions. [Family Room replay](https://github.com/PetzReframed/Reframed/actions/runs/47151384615)
+
+The whisker renderer uses the same two surface layouts for every line. Reusing those layout lists reduced the median time for a batch of whisker draws by 10–13% and cut sampled raster allocations from about 11.5–11.8 MB to 9.5–9.7 MB per 120 simulated updates. Pixel output matched after every batch, including clipping. To repeat the focused comparison, run `node tests/petz/benchmark-native-whisker-record-cache.mjs --allocations`. Add `--control` to compare two copies of the baseline. The two-pet Family Room replay matched on every measured update in both runtimes. Whole-room timings overlapped. [Family Room whisker replay](https://github.com/PetzReframed/Reframed/actions/runs/47153369763)
+
+In the live twelve-pet worker runs at 60 FPS, the page presented every published frame on both builds. The 95th-percentile native update took 84.1 ms before and 93.9 ms after. A separate 24-frame capture read 36.62 MB and 41.62 MB of RGBA pixels respectively. The pets chose different movements, so this comparison cannot establish how much of the time difference came from canvas readback. A matched 60 FPS run should measure readback rectangle, bytes and duration alongside native update intervals. [Live worker frame counters and motion captures](https://github.com/PetzReframed/Reframed/actions/runs/47142418453)

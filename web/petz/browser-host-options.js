@@ -1,8 +1,10 @@
-import {NATIVE_ROOM_HOSTS} from './native-room-hosts.js';
+import {NATIVE_ROOM_HOSTS,isPetz5OnlyRoom} from './native-room-hosts.js';
 // Per-room host policy, shared by page controls and the native worker.
 export const BROWSER_HOST_OPTIONS_KEY='petz-port.host-options';
 export const BROWSER_HOST_MODES=Object.freeze([['none','No hosts'],['original','Original hosts only'],['modded','Modded hosts only'],['all','All hosts']].map(Object.freeze));
 export const BROWSER_HOST_ROOMS=Object.freeze(NATIVE_ROOM_HOSTS.filter(({key})=>!['adoptionCenter','familyRoom','nursery','kitchen','salon'].includes(key)).map(({key,label,original,modded})=>Object.freeze({key,label,hasHosts:original.length+modded.length>0})));
+const restoredHostRooms=Object.freeze(BROWSER_HOST_ROOMS.filter(room=>!isPetz5OnlyRoom(room.label)));
+export const browserHostRooms=restored=>restored?restoredHostRooms:BROWSER_HOST_ROOMS;
 // Most hosts at once and Hosts visit even with many pets out (port additions, below the room choices): the rooms read
 // them as world.nativeHostLimit (native-room-host-list.js) and CreateHostCharacter as world.nativeHostsWithManyPets.
 // 1 is the original's one host at a time; the most is 2, a room's dog and cat host together (NATIVE_ROOM_HOST_MOST,

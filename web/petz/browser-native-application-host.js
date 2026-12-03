@@ -14,6 +14,13 @@ import {browserGameplayValues} from './browser-general-options-extension.js';
 
 export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelAvailable(view)&&typeof view.Worker==='function'&&typeof view.OffscreenCanvas==='function';
 
+// Called once on the page for each native foreground query. Window order comes
+// from its worker owner and activeElement is sampled after prior bridge writes.
+export function browserForegroundWindowIndex(container,elements){
+ const active=container.ownerDocument.activeElement;
+ return elements.findIndex(element=>element===active||element.contains?.(active));
+}
+
 // Serves a worker's page calls and presents its canvases. roots maps names to
 // page objects the worker receives as proxies (connectBrowserWorkerPage);
 // onMessage receives the worker's other messages. gpuDrawing: the presenter's Use GPU drawing setting; the
@@ -51,12 +58,12 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // The worker reads the AudioContext state from shared memory; it is refreshed
  // on statechange and whenever the page serves the worker.
  channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();return objects.handle(message,posted);}});
- worker.onmessage=({data})=>{
+ worker.onmessage=({data,isTrusted})=>{
   if(disposed){if(data.k==='frame')data.b?.close?.();return;}
   if(data.k==='poke'){channel.serve();return;}
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
-  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses);
+  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);
   else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p,true);
   else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible)presenter.retire(visible);}
   else if(data.k==='pose')presenter.submitPose(data.p);
@@ -90,7 +97,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   finally{try{if(bridge?.dispose)bridge.dispose();else bridge?.endPoseWorker();}finally{worker.terminate();}}
  }
  try{
- bridge=connectBrowserPageWorker({view,worker,gpuDrawing,poses:(uiConfiguration?.frameInterpolation??'pose')==='pose',roots:{container,optionStorage,viewport,audioContext,view},onMessage:data=>{if(terminated)return;
+ bridge=connectBrowserPageWorker({view,worker,gpuDrawing,poses:(uiConfiguration?.frameInterpolation??'pose')==='pose',roots:{container,optionStorage,viewport,audioContext,view,foregroundWindowIndex:elements=>browserForegroundWindowIndex(container,elements)},onMessage:data=>{if(terminated)return;
   switch(data.k){
    case 'snapshot':latest=data.v;break;
    case 'result':{const pending=results.get(data.i);results.delete(data.i);if(!pending)break;if(data.e)pending.reject(error(data.e));else pending.resolve(data.v);break;}
@@ -142,6 +149,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
+ let workerHasRooms=Boolean(uiConfiguration?.restoredRoomSet);
  const pictureSlots=view.navigator?browserPictureKeepSlots(view.navigator):undefined;
  await command('create',{pictureSlots,saveData:view.navigator?.connection?.saveData===true,buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,backupReminders:backupReminders?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true,growWhileAway:growWhileAway?growWhileAway.enabled===true:uiConfiguration.growWhileAway===true,skipIntro:skipIntro?.enabled===true,rehomeEnabled:rehome?.enabled!==false,rehomeDefault:rehome?.defaultServer,rehomeServer:rehome?.serverUrl,nameTags:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true,gameplay:gameplay?browserGameplayValues(gameplay):null});
  unsubscribeRehome=rehome?.subscribe(value=>{if(!terminated)void command('setRehomeEnabled',value).catch(fail);});
@@ -157,6 +165,11 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   saveOnLeave:(hidden=true)=>{if(!terminated)void command('saveOnLeave',hidden===true).catch(()=>{});},
   setTouchArrow:(code,held)=>command('setTouchArrow',code,held),
   // The page's space for the Playpen may have changed: the worker's game applies it at its next update. Nothing waits.
+  async switchRoomSet(mode,data){
+   const applied=await command('switchRoomSet',mode,workerHasRooms?null:data);
+   if(applied&&mode==='restored')workerHasRooms=true;
+   return applied;
+  },
   stageChanged:()=>{if(!terminated)void command('stageChanged').catch(()=>{});},
   jukebox:{snapshot:id=>command('jukeboxSnapshot',id),command:(id,action,index)=>command('jukeboxCommand',id,action,index)},
   soundOptions:{snapshot:()=>command('soundSnapshot'),apply:value=>command('soundApply',value)},
@@ -177,7 +190,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   currentTick:()=>!terminated&&latest?.state==='initialized'?(latest.tick??null):null,
   redToyCarOut:()=>!terminated&&latest?.state==='initialized'&&latest.redToyCar===true,
   snapshot:()=>latest,
-  presentation:()=>bridge.presenter.stats(),
+  presentation:diagnostics=>bridge.presenter.stats(diagnostics),
   // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.
   rateCounters:()=>({frames:bridge.presenter.frames(),ticks:latest.tick??null,drawing:bridge.presenter.drawing()}),
  });

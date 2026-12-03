@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Petz 5 Reframed",
+  "productName": "Petz Reframed",
   "mainBinaryName": "petz-reframed",
   "version": "0.1.0",
   "identifier": "org.reframed.petz",
@@ -12,6 +12,12 @@
     "windows": [],
     "security": {
       "capabilities": []
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "windows": { "installMode": "quiet" }
     }
   },
   "bundle": {

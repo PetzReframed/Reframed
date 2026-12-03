@@ -44,6 +44,10 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/shared/
+            ${{ !inputs.publish_release && '/package*.json' || '' }}
+            ${{ !inputs.publish_release && '/web/' || '' }}
+            ${{ !inputs.publish_release && '/server/' || '' }}
+            ${{ !inputs.publish_release && '/deploy/' || '' }}
             /tools/oddballz/
             /tools/petz/
             /resources/petz/voice/notices/
@@ -69,6 +73,17 @@ jobs:
           from tools.shared.desktop_updates import package_version
           print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_RUN_NUMBER"]))
           PY
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ !inputs.publish_release }}
+        with:
+          node-version: '26'
+      - name: Build the game code under verification
+        if: ${{ !inputs.publish_release }}
+        env:
+          PETZ_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          npm ci --ignore-scripts
+          npm run build:web -- --out "$RUNNER_TEMP/desktop-web-release"
       - name: Export the two games from the verified image
         env:
           IMAGE: ${{ inputs.image }}
@@ -80,8 +95,15 @@ jobs:
           trap 'docker logout ghcr.io >/dev/null' EXIT
           docker pull "$IMAGE"
           mkdir "$RUNNER_TEMP/desktop-export"
+          source_mounts=()
+          if [[ -d "$RUNNER_TEMP/desktop-web-release" ]]; then
+            for source in web server deploy; do
+              source_mounts+=(--mount "type=bind,src=$GITHUB_WORKSPACE/$source,dst=/app/$source,readonly")
+            done
+            source_mounts+=(--mount "type=bind,src=$RUNNER_TEMP/desktop-web-release,dst=/app/web-release,readonly")
+          fi
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
-            --user "$(id -u):$(id -g)" --workdir /app \
+            --user "$(id -u):$(id -g)" --workdir /app "${source_mounts[@]}" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/resources/petz/voice,dst=/app/resources/petz/voice,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/tools,dst=/app/tools,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/desktop-export,dst=/out" \
@@ -122,7 +144,7 @@ jobs:
             bundle: nsis
             platform: windows-x64
           - os: macos-15
-            bundle: dmg
+            bundle: app,dmg
             platform: macos-universal
           - os: ubuntu-24.04
             bundle: deb
@@ -170,23 +192,31 @@ jobs:
           GAME: ${{ matrix.game }}
           BUNDLE: ${{ matrix.bundle }}
           PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
-          REFRAMED_UPDATER_PUBLIC_KEY: ${{ vars.DESKTOP_UPDATER_PUBLIC_KEY }}
+          REFRAMED_UPDATER_PUBLIC_KEY: ${{ inputs.publish_release && vars.DESKTOP_UPDATER_PUBLIC_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.publish_release && secrets.DESKTOP_UPDATER_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.publish_release && secrets.DESKTOP_UPDATER_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
           test -s "payload/$GAME/index.html"
           test -s payload/api/runtime-config
+          export PACKAGE_PUBLIC_KEY="$REFRAMED_UPDATER_PUBLIC_KEY"
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            # The release feed carries this package's public key. It is not the client's durable update key.
+            keydir=$(mktemp -d)
+            trap 'rm -f "$keydir/update.key" "$keydir/update.key.pub"; rmdir "$keydir"' EXIT
+            npx --yes --package=@tauri-apps/cli@2.12.6 -- tauri signer generate --ci --write-keys "$keydir/update.key" >/dev/null
+            TAURI_SIGNING_PRIVATE_KEY=$(cat "$keydir/update.key")
+            TAURI_SIGNING_PRIVATE_KEY_PASSWORD=''
+            PACKAGE_PUBLIC_KEY=$(cat "$keydir/update.key.pub")
+          fi
           # Give upgrades a native package version even when main has no release tag.
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           const file = process.env.GAME + '.conf.json';
           const config = JSON.parse(fs.readFileSync(file, 'utf8'));
-          const publicKey = process.env.REFRAMED_UPDATER_PUBLIC_KEY.trim();
-          config.bundle.createUpdaterArtifacts = Boolean(publicKey && process.env.TAURI_SIGNING_PRIVATE_KEY);
-          if (publicKey) {
-            config.plugins = {updater: {pubkey: publicKey}};
-          }
+          config.bundle.createUpdaterArtifacts = true;
+          const common = JSON.parse(fs.readFileSync('tauri.conf.json', 'utf8'));
+          config.plugins = {...config.plugins, updater: {...common.plugins.updater, pubkey: process.env.PACKAGE_PUBLIC_KEY.trim()}};
           config.version = process.env.PACKAGE_VERSION;
           fs.writeFileSync(file, JSON.stringify(config));
           JS
@@ -195,12 +225,9 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             rustup target add aarch64-apple-darwin x86_64-apple-darwin
             target=(--target universal-apple-darwin)
-            # The updater archives an explicitly selected app bundle. DMG alone discards it.
-            if [[ -n "$REFRAMED_UPDATER_PUBLIC_KEY" && -n "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
-              BUNDLE=app,dmg
-            fi
           fi
           npx --yes --package=@tauri-apps/cli@2.12.6 -- tauri build --config "$GAME.conf.json" --bundles "$BUNDLE" "${target[@]}" -- --locked
+          unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
           if [[ "$GAME" == petz ]]; then
             native_target=()
             if [[ "$RUNNER_OS" == macOS ]]; then

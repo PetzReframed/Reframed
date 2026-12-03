@@ -33,10 +33,10 @@ RECEIPT_FILE = 'changelog-delivery-receipt.json'
 RECEIPT_STEP = 'Preserve confirmed delivery receipts'
 MAX_RESPONSE = 4 * 1024 * 1024
 MARKS = {'add': '\U0001F195', 'fix': '\U0001F41B', 'tweak': '⚒️', 'remove': '❌'}
-TITLE = 'Petz 5 Reframed {}'
+TITLE = 'Petz Reframed {}'
 DESCRIPTION, TOTAL, EMBEDS = 4096, 6000, 10
 TRIES, LONGEST_WAIT = 5, 30.0
-AGENT = 'Petz5Reframed-changelog/1 (Python urllib)'
+AGENT = 'PetzReframed-changelog/1 (Python urllib)'
 WEBHOOK = re.compile(r'https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_-]+')
 NO_WEBHOOK = 'CHANGELOG_DISCORD_WEBHOOK is not set'
 # What differs by game. Petz 5's names are the ones its receipts have always had; page is the game's address below
@@ -56,7 +56,11 @@ def size(text):
 
 
 def key(entry):
-    return entry['date'], entry['type'], entry['message']
+    # A display-name change in an archived entry does not make it a new announcement.
+    message = entry['message'].replace('Petz 5 Reframed', 'Petz Reframed')
+    if entry['date'] == '2026-10-19' and message == 'The project took the name Petz Reframed.':
+        message = 'The project adopted the Reframed name.'
+    return entry['date'], entry['type'], message
 
 
 def date_cards(entry, link=None, title=TITLE):

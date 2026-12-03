@@ -7,6 +7,22 @@ import {createNativeAdoptionAreaInitialization} from './native-adoption-area-ini
 import {createNativeRegionAdd} from './native-region-add.js';
 
 // Wild West.env GetSprite6dd0, SetAdjRegion5520 and RealInit5640.
+const RESTORED_REGIONS=[[0,[50,382,479,713]],
+ [0,[479,327,651,568]],
+ [0,[651,394,735,507]],
+ [156,[280,38,376,246]],
+ [156,[376,0,427,249]],
+ [156,[427,126,494,249]],
+ [156,[494,0,540,249]],
+ [156,[638,0,690,252]],
+ [156,[690,133,779,241]],
+ [156,[779,0,929,187]],
+ [156,[929,0,1023,152]],
+ [260,[0,333,188,349]],
+ [260,[188,352,303,369]],
+ [312,[0,0,279,109]],
+ [416,[50,384,754,713]],
+ [416,[754,556,971,713]]];
 export const NATIVE_WILD_WEST_REGIONS=Object.freeze([
  [0x138,Object.freeze([0,0,279,109])],
  [0xd0,Object.freeze([0,380,1024,768])],
@@ -55,8 +71,9 @@ export function createNativeWildWestAreaInitialization(world){
  function configureRegions(area){return frame(area,64,(heap,raw)=>{
   const view=createNativeHeapRecordViews(heap,raw);
   // Three distinct automatic rects; the import and destination reload on each call.
-  for(let i=0;i<3;i++){
-   const [offset,values]=NATIVE_WILD_WEST_REGIONS[i],rect=view.record(48-i*16,16);
+  const regions=world.restoredRoomSet?.['Wild West']?RESTORED_REGIONS:NATIVE_WILD_WEST_REGIONS;
+  for(let i=0;i<regions.length;i++){
+   const [offset,values]=regions[i],rect=view.record(world.restoredRoomSet?.['Wild West']?48:48-i*16,16);
    [rect.field0,rect.field4,rect.field8,rect.fieldc]=values;
    const base=area.field668,owner=heap.owner(base),start=heap.bytes(base).byteOffset-heap.bytes(owner).byteOffset,views=createNativeHeapRecordViews(heap,owner);views.pointers.add(start+offset);views.pointers.add(start+offset+12);
    const target=views.record(start+offset,52),append=world.appendNativeWildWestRegion??createNativeRegionAdd(world).add;const result=append.call(world,target,rect);if(result?.then)throw Error('Native Wild West requires synchronous RealAppend.');
@@ -68,14 +85,17 @@ export function createNativeWildWestAreaInitialization(world){
   return frame(area,108,(heap,raw)=>{
    const view=createNativeHeapRecordViews(heap,raw);view.pointers.add(96);const pending=view.record(96,4),rect=view.record(80,16);
    if(world.initializeNativeWildWestDownloadArea!==undefined)call('initializeNativeWildWestDownloadArea',area);else createNativeDownloadAreaInitialization(world).initialize(area);
-   correctNativeWildWestPumpHorizon(area.fieldc28);
+   const restored=world.restoredRoomSet?.['Wild West'];
+   if(!restored)correctNativeWildWestPumpHorizon(area.fieldc28);
+   const ledges=restored?[[42,158,151,160],[175,158,265,162],[438,251,540,262],[541,251,818,270],[827,280,834,282],[198,237,256,245]]:[[75,380,300,690]];
+   for(const bounds of ledges){
    // Project the receiver before publishing its native address into the EH
    // temporary. Otherwise the shared pointer token resolves to an unprojected
    // byte owner when later physics links references through the Ledge head.
    const ledgeRaw=allocate(48),ledgeViews=createNativeHeapRecordViews(heap,ledgeRaw);
    for(const offset of[0,4,8,0x1c])ledgeViews.pointers.add(offset);
    pending.field0=ledgeViews.record(0,48);let ledge;
-   try{[rect.field0,rect.field4,rect.field8,rect.fieldc]=[75,380,300,690];ledge=createNativeAdoptionAreaInitialization(world).constructLedge(pending.field0,rect,1,1);ledge=heap.resolvePointer(heap.token(ledge));ledge.field0=tables.ledge;}
+   try{[rect.field0,rect.field4,rect.field8,rect.fieldc]=bounds;ledge=createNativeAdoptionAreaInitialization(world).constructLedge(pending.field0,rect,1,1);ledge=heap.resolvePointer(heap.token(ledge));ledge.field0=tables.ledge;}
    catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',pending.field0);throw error;}
    // Once constructed the pending owner is not covered by EH while the vector grows.
    const required=(area.field65c+1)|0;
@@ -87,6 +107,7 @@ export function createNativeWildWestAreaInitialization(world){
     if(!nil(old))call('freeNativePetConstruction',old);
    }
    area.field65c=(area.field65c+1)|0;const storage=area.field658,slot=(area.field65c-1)*4;heap.writePointer(storage,slot,null);heap.writePointer(storage,slot,ledge);
+   }
    const link=area.fieldc6c;if(!nil(link.fieldc)){if(link.field4!==link){link.field4.field8=link.field8;link.field8.field4=link.field4;link.field8=link;link.field4=link;}link.fieldc=null;}
    area.flagc84=0;
   });

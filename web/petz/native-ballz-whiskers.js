@@ -2,6 +2,7 @@ import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtim
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {nativeSignedRound as round} from './color-state.js';
 import {drawNativeBgrEdge,fillNativePaletteSpan} from './native-palette-spans.js';
+const scalarPointers=Object.freeze([]),surfacePointers=Object.freeze([0,0x94]);
 //458f00..458fc9,467e50..468006,467bf0..467e4e.
 export function createNativeBallzWhiskers(world){
  const fail=n=>{throw new Error(`Native Ballz whiskers requires ${n}.`);};
@@ -10,8 +11,8 @@ export function createNativeBallzWhiskers(world){
  // A byte view's DataView is the one nativeByteDataView keeps for it (the same bytes).
  const data=p=>nativeByteDataView(bytes(p));
  const i=(p,o)=>data(p).getInt32(o,true),w=(p,o)=>data(p).getInt16(o,true);
- const record=(p,n,ptrs=[])=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),at=h.bytes(p).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,at,n,ptrs);};
- const virtual=(surface,slot)=>{const s=record(surface,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c){if(slot===8)return;if(slot===4)return s.field94;if(slot===0x10)return s.field1c;}return call('invokeNativeWhiskerSurfaceVirtual',surface,table,slot);};
+ const record=(p,n,ptrs=scalarPointers)=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),at=h.bytes(p).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,at,n,ptrs);};
+ const virtual=(surface,slot)=>{const s=record(surface,0xa0,surfacePointers),table=s.field0;if(table?.address===0x5aa34c){if(slot===8)return;if(slot===4)return s.field94;if(slot===0x10)return s.field1c;}return call('invokeNativeWhiskerSurfaceVirtual',surface,table,slot);};
  function raster(surface,first,second,color){
   const s=record(surface,0x20);let x=first.field0,y=first.field4,endX=second.field0,endY=second.field4;
   const left=(-s.fieldc)|0,right=(s.field14-s.fieldc)|0,top=(-s.field10)|0,bottom=(s.field18-s.field10)|0;

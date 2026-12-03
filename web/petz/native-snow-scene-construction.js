@@ -30,7 +30,7 @@ export function createNativeSnowSceneConstruction(world){
   catch(error){if(Number.isInteger(error?.nativeCode)&&head){head.field0=NATIVE_AREA_TABLES.linkHead;while(head.field4!==head)world.unlinkReferenceLink(head.field4,head.field4.field0);head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   const link=area.fieldc6c;link.field8=link;link.field4=link;link.fieldc=null;link.field0=tables.hostLink;
   const vb=area.field4;area.field0=tables.root;area.fieldae8.field0=tables.download;area.fieldc18.field0=tables.banner;area['field'+(vb.field4+4).toString(16)].field0=tables.head;
-  area.fieldce0=null;area.fieldce4=null;area.flag694=1;area.flag9bc=1;area.flag9bd=1;
+  area.fieldce0=null;area.fieldce4=null;if(!world.restoredRoomSet?.['Snow Scene']){area.flag694=1;area.flag9bc=1;area.flag9bd=1;}
   return area;
  }
  return{construct};

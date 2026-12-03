@@ -7,8 +7,9 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {BROWSER_WEB_LINKS} from '../../web/shared/browser-application-menu-platform.js';
 import {createBrowserRateOverlaySetting,BROWSER_RATE_OVERLAY_KEY} from '../../web/shared/browser-rate-overlay.js';
 import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
+import {bindOddballzDesktopUpdate} from '../../web/oddballz/app.js';
 
-// The Oddballz page's menu bar is Petz 5 Reframed's own (shared/browser-application-menu-platform.js); these tests run
+// The Oddballz page's menu bar is Petz Reframed's own (shared/browser-application-menu-platform.js); these tests run
 // that platform on a small document and check Oddballz's part: the menu's content, the commands' buttons, its keys.
 const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddballz/'+name,import.meta.url),'utf8');
 const element=menuElement;
@@ -94,19 +95,13 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
  assert.equal(f.panel().style.background,'ButtonFace');assert.equal(f.panel().style.top,'22px');
  const options=f.open('menu.options');
  // Sound Options... (a port addition, command 61603) follows General Options, as in Petz 5's Options menu.
- // Game Speed, Petz 5's own submenu (a port addition), ends the menu after a separator. Draw name tags on Oddballz and
- // Backup reminders are boxes of General Options (app.js bindOddballzGeneralOptions), as in Petz 5, not rows here.
- assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','Restore Original Colors','-','Game Speed']);
+ assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','Restore Original Colors']);
  assert.deepEqual(options.children.map(node=>node.dataset.uiCommand).filter(Boolean),['111','61603','112','106']);
- // A submenu opens in place of its row, as Petz 5 Reframed's Import From does.
+ // A submenu opens in place of its row, as Petz Reframed's Import From does.
  f.row(options,'Restore Original Colors').click();
- assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','(menu)','-','Game Speed']);
- assert.deepEqual(f.texts(options.children.at(-3)),['Everything','-','Oddballz','Grubz','Liqui-Food','Locopop']);
- assert.deepEqual(options.children.at(-3).children.map(node=>node.dataset.uiCommand).filter(Boolean),['117','113','114','115','116']);
- // Its rows are Oddballz's speeds (game-speed.js), the original's checked until another is chosen.
- f.row(options,'Game Speed').click();
- assert.deepEqual(f.texts(options.children.at(-1)),['✓ Normal','2x','3x']);
- assert.deepEqual(options.children.at(-1).children.map(node=>node.dataset.uiCommand),['61606','61607','61608']);
+ assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','(menu)']);
+ assert.deepEqual(f.texts(options.children.at(-1)),['Everything','-','Oddballz','Grubz','Liqui-Food','Locopop']);
+ assert.deepEqual(options.children.at(-1).children.map(node=>node.dataset.uiCommand).filter(Boolean),['117','113','114','115','116']);
  const help=f.open('menu.help');
  assert.deepEqual(f.texts(help),['Help...','-','How To Order...','Startup Screens...','-','Get Oddballz Info...','About...']);
  assert.deepEqual(help.children.map(node=>node.dataset.uiCommand).filter(Boolean),['108','100','101','102','107']);
@@ -154,12 +149,36 @@ test('desktop titlebar close keeps the playpen alive when its final option write
  assert.deepEqual(destinations,['/__desktop/close']);
 });
 
+test('desktop update drains Oddballz option writes and leaves a failed checkpoint retryable',async()=>{
+ const win=Object.assign(listeners(),{__REFRAMED_DESKTOP__:true}),f=fixture({win}),scene={},errors=[];
+ let refused=true,closes=0,releaseWrite;
+ const store={readCreatureProfiles:async()=>({toyOptions:new Map()}),readVersion:async()=>null,
+  writeToyOptions:async()=>{if(refused)throw Error('Disk full');await new Promise(resolve=>{releaseWrite=resolve;});},
+  close:()=>closes++};
+ const visit=await bindOddballzCreatureProfiles(scene,{win,doc:f.doc,openStorage:async()=>store,
+  onFailure:()=>{},checkpoint:()=>scene.writeToyOptions(new Map([[129,2]]))});
+ const update=bindOddballzDesktopUpdate(f.doc,win,()=>'playing',error=>errors.push(error.message));
+ function prepare(){
+  let saved;
+  win.fire('reframed-prepare-update',{detail:{waitUntil(value){saved=value;}}});
+  assert.ok(saved instanceof Promise);return saved;
+ }
+ assert.equal(await prepare(),false);
+ oddballzBackupPlaypen(f.doc,{finish:drain=>visit.finish(drain)});
+ assert.equal(await prepare(),false);
+ assert.deepEqual(errors,['Disk full']);assert.equal(update.pending,false);
+ assert.equal(scene.canWriteEggInfo(),true);
+ refused=false;const saving=prepare();await settle();
+ assert.equal(closes,0);assert.equal(update.pending,true);
+ releaseWrite();assert.equal(await saving,true);assert.equal(closes,1);
+});
+
 test('a row is its command button: shown, greyed, chosen and its heading with it',()=>{
  const f=fixture({hidden:['oddballz-sound','oddballz-toys','odd-restore-colors','oddballz-help-topics','oddballz-order','oddballz-startup','oddballz-get-info','oddballz-about']});
  assert.deepEqual(['menu.file','menu.options','menu.help'].map(key=>f.heading(key).hidden),[false,false,true]);
  f.nodes.get('oddballz-cleanup').disabled=true;
  let options=f.open('menu.options');
- assert.deepEqual(f.texts(options),['General Options...','-','Cleanup','-','Game Speed']);
+ assert.deepEqual(f.texts(options),['General Options...','-','Cleanup']);
  const cleanup=f.row(options,'Cleanup');assert.equal(cleanup.disabled,true);cleanup.fire('click');
  assert.deepEqual(f.clicked,[]);assert.ok(oddballzMenuOpen(f.bar));
  f.row(options,'General Options...').click();

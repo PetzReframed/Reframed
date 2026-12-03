@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { constructNativeCursor, NATIVE_CURSOR_TABLES } from '../../web/petz/native-cursor-construction.js';
-import { createNativePetStartupWorldReferences, nativeStartupNonpetId } from '../../web/petz/native-pet-startup-world-references.js';
+import { createNativePetStartupWorldReferences, nativePetStartupWorldReferencesFor, nativeStartupNonpetId } from '../../web/petz/native-pet-startup-world-references.js';
 import { NATIVE_AREA_TABLES } from '../../web/petz/native-area-construction.js';
 import { createNativeReferenceLink, constructNativeSpriteReference, bindNativeSpriteReferenceGlobals } from '../../web/petz/native-reference-link.js';
 import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
@@ -63,6 +63,59 @@ test('case references use live singleton, link ownership and two-reference shelf
   target.execution.field3b64 = null; assert.equal(refs.shelfHere(), true);
   Object.defineProperty(world, 'global66ab54', { value: null, configurable: true });
   assert.equal(refs.shelfHere(), false);
+});
+
+test('internal services follow exact world identity while public services remain independently mutable', () => {
+  const first = {global66a338: 1}, second = Object.create(first);
+  second.global66a338 = 2;
+  const shared = nativePetStartupWorldReferencesFor(first), separate = nativePetStartupWorldReferencesFor(second);
+  assert.equal(nativePetStartupWorldReferencesFor(first), shared);
+  assert.notEqual(shared, separate);
+  const a = createNativePetStartupWorldReferences(first), b = createNativePetStartupWorldReferences(first);
+  assert.notEqual(a, b);
+  a.cursor = () => 9;
+  first.global66a338 = 3;
+  assert.deepEqual([a.cursor(), b.cursor(), shared.cursor(), separate.cursor()], [9, 3, 3, 2]);
+});
+
+test('reentrant shelf checks use the replacement resolver and retire only their own live links', () => {
+  const {world, cursor: target} = fixture(), head = target.execution.field3cd0;
+  const area = {field0: NATIVE_AREA_TABLES.root}, seen = new Set(), calls = [];
+  // Observe attachments on this Case; use the real cursor's heap-backed ring.
+  const toy = {field130: {field4: 0}, execution: {}};
+  world.global66ab54 = toy;
+  world.global66a820 = area;
+  world.resolveReferenceLinkHead = function (receiver, offset) {
+    assert.equal(this, world); assert.equal(receiver, toy); assert.equal(offset, 0x130);
+    calls.push('first');
+    this.resolveReferenceLinkHead = function (receiver, offset) {
+      assert.equal(this, world); assert.equal(receiver, toy); assert.equal(offset, 0x130);
+      calls.push('replacement'); return head;
+    };
+    return head;
+  };
+  let nested = false;
+  Object.defineProperty(toy.execution, 'field3b64', {get() {
+    const inner = head.field4, outer = inner.field4;
+    assert.notEqual(inner, outer);
+    for (const ref of [inner, outer]) {
+      assert.equal(ref.fieldc, toy); assert.ok(!seen.has(ref)); seen.add(ref);
+    }
+    calls.push('attachment');
+    if (!nested) {
+      nested = true;
+      assert.equal(nativePetStartupWorldReferencesFor(world).shelfHere(), true);
+      assert.equal(head.field4, inner); assert.equal(inner.field4, outer);
+    }
+    return area;
+  }});
+  const refs = nativePetStartupWorldReferencesFor(world);
+  assert.equal(refs.shelfHere(), true);
+  assert.equal(refs.shelfHere(), true);
+  assert.equal(seen.size, 6);
+  assert.deepEqual(calls, ['first','replacement','attachment','replacement','replacement','attachment',
+    'replacement','replacement','attachment']);
+  assert.equal(head.field4, head); assert.equal(head.field8, head);
 });
 
 test('normal shelf retirement preserves dead temporary table and links while patching shared head', () => {

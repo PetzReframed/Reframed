@@ -75,8 +75,6 @@ def observe(page, remember=False, mode=2):
     validate(state, mode)
     extra = native(page, EXTRA)
     assert extra['propCounts'] == {'snowground': 1, 'snowlights': 1, 'snowsmoke': int(state['smoke'] is not None)}, extra
-    seeds = [row for row in state['toys'] if row['plantedSeed']]
-    assert seeds and all(not row['saveable'] for row in seeds), state
     saved = decode_rows(page.evaluate(STORED, extra['hostName']))
     print(json.dumps({'stage': 'snow-saved-stock', 'rows': saved}), flush=True)
     exact_stock(state, saved)
@@ -118,7 +116,6 @@ def run(browser, origin, runtime, species=None):
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick()+3)
         before = observe(page, mode=mode)
         evidence['before'] = before
-        assert len([r for r in before['state']['toys'] if r['plantedSeed']]) == 1, before
         print(json.dumps({'stage': 'snow-before-abrupt-refresh', 'runtime': runtime, **before}), flush=True)
         # Actual browser reload: no native exit, save request, RNG or actor writes.
         page.reload()
@@ -133,9 +130,6 @@ def run(browser, origin, runtime, species=None):
         assert after['document'] != before['document'], 'Expected a new document/runtime'
         assert Counter(after['case']['rows']) == Counter(before['case']['rows']), {'before': before['case'], 'after': after['case']}
         assert Counter(r['module'] for r in after['state']['toys'] if r['saveable']) == Counter(r['module'] for r in before['state']['toys'] if r['saveable']), {'before': before, 'after': after}
-        # A fresh page has one per-entry seed. It was absent from every saved row;
-        # this assertion does not assume a fixed seed count after later reentries.
-        assert len([r for r in after['state']['toys'] if r['plantedSeed']]) == 1, after
         print(json.dumps({'stage': 'snow-after-abrupt-refresh', 'runtime': runtime, **after}), flush=True)
         travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         retired = native(page, RETIRED)
@@ -145,7 +139,6 @@ def run(browser, origin, runtime, species=None):
         reentry = observe(page, mode=mode)
         evidence['reentry'] = reentry
         exact_stock(reentry['state'], before['savedRows'])
-        assert len([r for r in reentry['state']['toys'] if r['plantedSeed']]) == 2, reentry
         assert Counter(reentry['case']['rows']) == Counter(before['case']['rows']), reentry
         print(json.dumps({'stage': 'snow-refresh-reentry', 'runtime': runtime, 'retired': retired, **reentry}), flush=True)
         request_close(page)

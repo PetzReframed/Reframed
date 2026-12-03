@@ -87,8 +87,8 @@ export function bindOddballzCameraNotice(doc,win){
 //   the original program's dialog 225, which Oddballz cannot run; the port's does what that procedure does). A photo
 //   over 432 by 306 pixels gives Petz 5's message instead. Save keeps the postcard in the Picture Gallery as a photo is
 //   kept (the next oddz<n>.jxl, up to the photo limit; nothing in the Starter), and then closes the window. It asks for
-//   no name, as Petz 5 Reframed's does not, and hands nothing to the computer (the picture can be taken from the
-//   gallery; Petz 5 Reframed's does the same). This dialog is hidden while that window is open,
+//   no name, as Petz Reframed's does not, and hands nothing to the computer (the picture can be taken from the
+//   gallery; Petz Reframed's does the same). This dialog is hidden while that window is open,
 //   as Petz 5's is;
 // - the frame at the left has the camera picture Petz 5's has (bitmap 234 of its program, 41a0a0).
 // pictures: oddballzPhotoPictures(bundle), which reads the camera picture and the postcards when the window first

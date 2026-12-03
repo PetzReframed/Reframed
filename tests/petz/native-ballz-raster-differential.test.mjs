@@ -149,11 +149,11 @@ test('wide grey spans retain shared and aliased stores and the first out-of-rang
  assert.equal(bulk,0);
 });
 
-test('authored unshifted textured spans pack independent palette colors across unaligned BGR tails',()=>{
+test('short textured rows use scalar writes and long rows pack complete BGR quartets across unaligned tails',()=>{
  const palette=Uint8Array.from({length:1024},(_,i)=>(i*73+91)&255);
- const texture=Uint8Array.from({length:32},(_,i)=>[0,255,9,10,34,45,231][i%7]);
- for(const offset of [false,true])for(let tail=0;tail<4;tail++){
-  const n=16+tail,at=1+tail,storage=new Uint8Array(80).fill(0x71),expected=storage.slice();
+ const texture=Uint8Array.from({length:272},(_,i)=>[0,255,9,10,34,45,231][i%7]);
+ for(const offset of [false,true])for(const width of [16,252,256])for(let tail=0;tail<4;tail++){
+  const n=width+tail,at=1+tail,storage=new Uint8Array(n*3+12).fill(0x71),expected=storage.slice();
   const pixels=storage.subarray(1),source=offset?5:2;
   for(let i=0;i<n;i++)for(let c=0;c<3;c++)expected[1+at+3*i+c]=palette[texture[source+i]*4+c];
   const get=DataView.prototype.getUint32,set=DataView.prototype.setUint32;
@@ -161,11 +161,11 @@ test('authored unshifted textured spans pack independent palette colors across u
   try{
    DataView.prototype.getUint32=function(...args){if(this.buffer===palette.buffer)reads++;return get.apply(this,args);};
    DataView.prototype.setUint32=function(...args){if(this.buffer===storage.buffer)writes++;return set.apply(this,args);};
-   if(offset)copyNativeTextureSpanAt(pixels,palette,at,texture,3,24,2,n,true,0);
+   if(offset)copyNativeTextureSpanAt(pixels,palette,at,texture,3,texture.length-3,2,n,true,0);
    else copyNativeTextureSpan(pixels,palette,at,texture,2,n,false,0);
   }finally{DataView.prototype.getUint32=get;DataView.prototype.setUint32=set;}
   assert.deepEqual(storage,expected);
-  assert.deepEqual([reads,writes],[16,12]);
+  assert.deepEqual([reads,writes],width===256?[256,192]:[0,0]);
  }
 });
 test('authored flat indexed texture groups load each uniform palette colour once',()=>{
@@ -292,10 +292,10 @@ test('authored long indexed patterns copy completed BGR groups up to a transpare
  }
 });
 test('authored recolored texture spans read four indices at once and preserve the selective threshold',()=>{
- const texture=Uint8Array.from({length:27},(_,i)=>[255,0,9,10,1,254,11][i%7]);
+ const texture=Uint8Array.from({length:272},(_,i)=>[255,0,9,10,1,254,11][i%7]);
  const palette=Uint8Array.from({length:1024},(_,i)=>((i>>>2)*37+(i&3)*71)&255);
- for(const selective of [false,true])for(const shift of [-257,253])for(const count of [16,17,18,19]){
-  const storage=new Uint8Array(64).fill(29),expected=storage.slice(),source=3;
+ for(const selective of [false,true])for(const shift of [-257,253])for(const count of [16,17,256,257,258,259]){
+  const storage=new Uint8Array(count*3+12).fill(29),expected=storage.slice(),source=3;
   for(let i=0;i<count;i++){
    const index=texture[source+i],color=(selective&&index>=10?index:(index+shift)&255)*4;
    for(let ch=0;ch<3;ch++)expected[2+3*i+ch]=palette[color+ch];
@@ -309,11 +309,11 @@ test('authored recolored texture spans read four indices at once and preserve th
     return get.apply(this,args);
    };
    DataView.prototype.setUint32=function(...args){if(this.buffer===storage.buffer)writes++;return set.apply(this,args);};
-   if(selective)copyNativeTextureSpanAt(storage,palette,2,texture,1,24,2,count,true,shift);
+   if(selective)copyNativeTextureSpanAt(storage,palette,2,texture,1,texture.length-1,2,count,true,shift);
    else copyNativeTextureSpan(storage,palette,2,texture,source,count,false,shift);
   }finally{DataView.prototype.getUint32=get;DataView.prototype.setUint32=set;}
   assert.deepEqual(storage,expected);
-  assert.deepEqual([inputs,colors,writes],[4,16,12]);
+  assert.deepEqual([inputs,colors,writes],count>=256?[64,256,192]:[0,0,0]);
  }
 });
 test('authored textured spans preserve overlapping palette reads and a truncated write prefix',()=>{
@@ -436,4 +436,25 @@ test('surface lines match the previous rasterizer for fills, outlines, textures 
 });
 test('whisker rasters match the previous single-pixel writer',()=>{
  compare('whisker',600,(random,f)=>{Object.assign(f.first,{field0:int(random,-4,52),field4:int(random,-4,44)});Object.assign(f.second,{field0:int(random,-4,52),field4:int(random,-4,44)});f.pen.field4=int(random,-300,300);},f=>f.api.whiskers.raster(f.s,f.first,f.second,f.pen.field4));
+});
+
+test('medium BGR texture spans keep clipped edges and reload live palette and texture values',()=>{
+ const count=48,texture=Uint8Array.from({length:64},(_,i)=>i%17);
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*31+17)&255);
+ const storage=new Uint8Array(3*count+11).fill(91),pixels=storage.subarray(1);
+ for(const [selective,shift] of [[true,0],[true,-9],[false,41]]){
+  const expected=storage.slice(),at=2;
+  for(let i=0;i<count;i++){
+   let index=texture[i+3];if(!selective||index<10)index=(index+shift)&255;
+   expected.set(palette.subarray(index*4,index*4+3),1+at+3*i);
+  }
+  copyNativeTextureSpanAt(pixels,palette,at,texture,1,texture.length-1,2,count,selective,shift);
+  assert.deepEqual(storage,expected);
+  palette[4]++;texture[3]=1;
+ }
+ const alias=new Uint8Array(1024);for(let i=0;i<alias.length;i++)alias[i]=(73*i+11)&255;
+ const expected=alias.slice();
+ for(let i=0;i<count;i++)for(let c=0;c<3;c++)expected[7+3*i+c]=expected[texture[i]*4+c];
+ copyNativeTextureSpan(alias,alias,7,texture,0,count,false,0);
+ assert.deepEqual(alias,expected);
 });
