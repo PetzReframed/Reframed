@@ -18,6 +18,50 @@ from tests.petz.native_manual_close import request_close as request_public_close
 CAT_FILE=None
 
 
+def instrument_close_heap(source, switch_room):
+    """Add per-heap allocation and retired-actor diagnostics to the served test module."""
+    definitions = 'const auditOwners = new Set();'
+    on_release = 'auditOwners.delete(record);'
+    methods = '''memory.allocationInventory = () => Array.from(auditOwners, r => ({
+      size:r.raw.length, kind:r.kind, stack:r.stack, firstBytes:Array.from(r.raw.subarray(0,32))
+    }));'''
+    if switch_room:
+        definitions += '\n  let closedActorTokens = null;'
+        on_release += '''
+    if (closedActorTokens && record.kind === 'heap' && record.raw.length >= 0x3b68 &&
+        (record.token0 !== undefined || record.pointerTokens?.size)) {
+      const raw = record.raw;
+      const text = at => {
+        const bytes = raw.subarray(at, at+256), end = bytes.indexOf(0);
+        return end < 0 ? '' : String.fromCharCode(...bytes.subarray(0,end));
+      };
+      const entry = {bytes:raw.length, id:new DataView(raw.buffer,raw.byteOffset).getInt16(0x3694,true),
+        name:text(0x3696), resource:text(0x3896), allocationStack:record.stack};
+      Error.captureStackTrace(entry,release);
+      if (record.token0 !== undefined) closedActorTokens.set(record.token0,entry);
+      if (record.pointerTokens) for (const token of record.pointerTokens.values()) closedActorTokens.set(token,entry);
+    }'''
+        methods += '''
+  memory.beginCloseActorAudit = () => { closedActorTokens = new Map(); };
+  memory.retiredActorDetails = token => {
+    const entry = closedActorTokens?.get(token);
+    return entry ? {...entry,freedStack:entry.stack} : null;
+  };'''
+    hooks = {
+        'function allocate(size, kind) {': definitions + '\n  function allocate(size, kind) {',
+        'return register(raw, kind);': '''const record = register(raw, kind);
+    Error.captureStackTrace(record, allocate);
+    auditOwners.add(record);
+    return record;''',
+        'function release(record) {': 'function release(record) {\n    ' + on_release,
+        'return memory;': methods + '\n  return memory;',
+    }
+    for needle, replacement in hooks.items():
+        assert source.count(needle) == 1, f'Expected one native close heap instrumentation point: {needle}'
+        source = source.replace(needle, replacement)
+    return source
+
+
 def check_restart(page, cat_name, errors, poll):
     """Use the native quit confirmation and durable pet store across two replacement runtimes."""
     page.evaluate("""() => {
@@ -117,36 +161,8 @@ def main(worker=False):
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(e.stack or str(e)));page.on('requestfailed',lambda r:None if r.url.endswith('/icons/favicon-32.png') else (failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
     if heap_audit or switch_room:
      def instrument_memory(route):
-      response=route.fetch();source=response.text()
-      hooks={
-       'function register(raw, kind) {': 'const auditOwners=new Set(); function register(raw, kind) {',
-       'registered.set(raw, record);': '''if(kind==='heap'||kind==='global'){
-         Error.captureStackTrace(record,register);auditOwners.add(record);
-       } registered.set(raw, record);''',
-       'function release(record) {': 'function release(record) { auditOwners.delete(record);',
-       'memory = { hostServices, owner, bytes,': '''memory = { allocationInventory:()=>Array.from(auditOwners,r=>({
-         size:r.raw.length,kind:r.kind,stack:r.stack,firstBytes:Array.from(r.raw.subarray(0,32))
-       })), hostServices, owner, bytes,''',
-      }
-      if switch_room:
-       hooks['function register(raw, kind) {']='const auditOwners=new Set(); let closedActorTokens=null; function register(raw, kind) {'
-       release_tokens='for (const value of values) { dropReference(tokenKey(value)); releasedTokens.add(value); }'
-       hooks[release_tokens]='''if(closedActorTokens!==null && record.kind==='heap' && record.raw.length>=0x3b68 && values.length){
-         const text=at=>{const b=record.raw.subarray(at,at+256),end=b.indexOf(0);return end<0?'':String.fromCharCode(...b.subarray(0,end));};
-         const entry={bytes:record.raw.length,id:new DataView(record.raw.buffer,record.raw.byteOffset).getInt16(0x3694,true),
-           name:text(0x3696),resource:text(0x3896),allocationStack:record.stack};
-         Error.captureStackTrace(entry,release);
-         for(const token of values)closedActorTokens.set(token,entry);
-       } '''+release_tokens
-       hooks['memory = { hostServices, owner, bytes,']=hooks['memory = { hostServices, owner, bytes,'].replace(
-        'allocationInventory:', '''beginCloseActorAudit:()=>{closedActorTokens=new Map();},
-         retiredActorDetails:token=>{const entry=closedActorTokens?.get(token);
-           return entry?{...entry,freedStack:entry.stack}:null;},
-         allocationInventory:''')
-      for needle,replacement in hooks.items():
-       assert source.count(needle)==1,needle
-       source=source.replace(needle,replacement)
-      route.fulfill(response=response,body=source)
+      response=route.fetch()
+      route.fulfill(response=response,body=instrument_close_heap(response.text(),switch_room))
      page.context.route('**/native-runtime-memory.js',instrument_memory)
     response=page.goto(origin+('/petz/' if worker else '/petz/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       baseline:
-        description: Optional full commit SHA to compare with this revision using the same adopted household
+        description: Optional full commit SHA in this revision's history to compare using the same adopted household
         type: string
         required: false
       modules:
@@ -21,7 +21,6 @@ on:
 
 permissions:
   contents: read
-
 concurrency:
   group: petz-room-performance-${{ github.ref }}
   cancel-in-progress: true
@@ -76,12 +75,12 @@ jobs:
             modules=release
           fi
           printf 'modules=%s\nworkload=%s\n' "$modules" "$workload" >> "$GITHUB_OUTPUT"
-      - name: Check out the baseline game
+      - name: Fetch the measured revision's history for the baseline game
         if: steps.pair.outputs.sha != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.pair.outputs.sha }}
           path: baseline-game
+          fetch-depth: 0
           persist-credentials: false
           sparse-checkout: |
             deploy
@@ -93,6 +92,17 @@ jobs:
             tools
             wasm
             web
+      - name: Select a baseline from the measured revision's history
+        if: steps.pair.outputs.sha != ''
+        working-directory: baseline-game
+        env:
+          BASELINE: ${{ steps.pair.outputs.sha }}
+        run: |
+          trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {
+            echo 'The baseline must be the measured commit or one of its ancestors.' >&2
+            exit 1
+          }
+          git checkout --detach "$trusted"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'

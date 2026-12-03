@@ -29,7 +29,7 @@ UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/mods-upgrade.yml',
                        '.github/workflows/babyz-nursery.yml', '.github/workflows/desktop-dependencies.yml',
                        '.github/workflows/oddballz-playpen.yml', '.github/workflows/petz-file-backup.yml',
-                       '.github/workflows/petz-windows-fonts.yml',
+                       '.github/workflows/petz-room-performance.yml', '.github/workflows/petz-windows-fonts.yml',
                        '.github/workflows/reviewed-mod-room.yml', '.github/workflows/verify-restored-family-room.yml',
                        '.github/workflows/wiki.yml')
 

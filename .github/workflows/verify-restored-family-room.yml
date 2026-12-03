@@ -21,6 +21,8 @@ on:
       - 'tests/petz/check_browser_live_room_set.py'
       - 'tests/petz/browser-room-session-restart.test.mjs'
       - 'tests/petz/check_browser_native_application_close.py'
+      - 'tests/petz/test_native_application_close_heap.py'
+      - 'web/shared/native-runtime-memory.js'
   push:
     branches: [verify/restored-family-room, verify/petz4-room-fixes]
 
@@ -116,6 +118,7 @@ jobs:
             tests/petz/browser-game-controls.test.mjs
           python -m unittest \
             tests.petz.test_runtime_assets.RuntimeAssetsTests.test_restored_rooms_export_and_reopen_only_indexed_art \
+            tests.petz.test_native_application_close_heap \
             tests.petz.test_legacy_filmstrip_conversion \
             tests.petz.test_server.ServerTests.test_restored_room_art_uses_the_shipped_inventory \
             tests.petz.test_server.ServerTests.test_restored_family_room_serves_only_the_exported_art \
