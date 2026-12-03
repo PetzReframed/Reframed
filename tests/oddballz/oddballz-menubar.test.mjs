@@ -7,6 +7,7 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {BROWSER_WEB_LINKS} from '../../web/shared/browser-application-menu-platform.js';
 import {createBrowserRateOverlaySetting,BROWSER_RATE_OVERLAY_KEY} from '../../web/shared/browser-rate-overlay.js';
 import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
+import {bindOddballzDesktopUpdate} from '../../web/oddballz/app.js';
 
 // The Oddballz page's menu bar is Petz Reframed's own (shared/browser-application-menu-platform.js); these tests run
 // that platform on a small document and check Oddballz's part: the menu's content, the commands' buttons, its keys.
@@ -146,6 +147,30 @@ test('desktop titlebar close keeps the playpen alive when its final option write
  assert.equal(closes,0);assert.equal(scene.canWriteEggInfo(),true);
  refused=false;await titlebar();assert.equal(closes,1);assert.equal(checkpoints,2);
  assert.deepEqual(destinations,['/__desktop/close']);
+});
+
+test('desktop update drains Oddballz option writes and leaves a failed checkpoint retryable',async()=>{
+ const win=Object.assign(listeners(),{__REFRAMED_DESKTOP__:true}),f=fixture({win}),scene={},errors=[];
+ let refused=true,closes=0,releaseWrite;
+ const store={readCreatureProfiles:async()=>({toyOptions:new Map()}),readVersion:async()=>null,
+  writeToyOptions:async()=>{if(refused)throw Error('Disk full');await new Promise(resolve=>{releaseWrite=resolve;});},
+  close:()=>closes++};
+ const visit=await bindOddballzCreatureProfiles(scene,{win,doc:f.doc,openStorage:async()=>store,
+  onFailure:()=>{},checkpoint:()=>scene.writeToyOptions(new Map([[129,2]]))});
+ const update=bindOddballzDesktopUpdate(f.doc,win,()=>'playing',error=>errors.push(error.message));
+ function prepare(){
+  let saved;
+  win.fire('reframed-prepare-update',{detail:{waitUntil(value){saved=value;}}});
+  assert.ok(saved instanceof Promise);return saved;
+ }
+ assert.equal(await prepare(),false);
+ oddballzBackupPlaypen(f.doc,{finish:drain=>visit.finish(drain)});
+ assert.equal(await prepare(),false);
+ assert.deepEqual(errors,['Disk full']);assert.equal(update.pending,false);
+ assert.equal(scene.canWriteEggInfo(),true);
+ refused=false;const saving=prepare();await settle();
+ assert.equal(closes,0);assert.equal(update.pending,true);
+ releaseWrite();assert.equal(await saving,true);assert.equal(closes,1);
 });
 
 test('a row is its command button: shown, greyed, chosen and its heading with it',()=>{

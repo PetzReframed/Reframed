@@ -27,7 +27,7 @@ RELEASES = 'https://github.com/PetzReframed/Reframed/releases'
 def validate_publish_keys(public_key, private_key_present):
     if bool(public_key.strip()) != private_key_present:
         raise ValueError('Configure both DESKTOP_UPDATER_PUBLIC_KEY and DESKTOP_UPDATER_PRIVATE_KEY '
-                         'to sign updates, or leave both unset for manual updates.')
+                         'to sign with a persistent key, or leave both unset for per-package keys.')
 
 
 def valid_version(version):
@@ -78,19 +78,20 @@ def check_signature(public_key, signature, version):
 
 def collect(game, platform, target, output, config):
     settings = json.loads(config.read_text(encoding='utf-8'))
-    metadata = {'version': settings['version']}
-    if settings.get('bundle', {}).get('createUpdaterArtifacts') is True:
-        folder, extension, _ = TARGETS[platform]
-        if platform == 'macos-universal':
-            target = target / 'universal-apple-darwin'
-        signatures = list((target / 'release/bundle' / folder).glob('*' + extension + '.sig'))
-        if len(signatures) != 1:
-            raise ValueError(f'Expected one signed {platform} updater artifact')
-        signature = signatures[0]
-        metadata['signature'] = signature.read_text(encoding='utf-8').strip()
-        check_signature(settings['plugins']['updater']['pubkey'], metadata['signature'], metadata['version'])
-        if platform == 'macos-universal':
-            shutil.copyfile(signature.with_suffix(''), output / 'installers' / asset_name(game, platform))
+    if settings.get('bundle', {}).get('createUpdaterArtifacts') is not True:
+        raise ValueError(f'Expected a signed {platform} updater artifact')
+    folder, extension, _ = TARGETS[platform]
+    if platform == 'macos-universal':
+        target = target / 'universal-apple-darwin'
+    signatures = list((target / 'release/bundle' / folder).glob('*' + extension + '.sig'))
+    if len(signatures) != 1:
+        raise ValueError(f'Expected one signed {platform} updater artifact')
+    signature = signatures[0]
+    metadata = {'version': settings['version'], 'publicKey': settings['plugins']['updater']['pubkey'].strip(),
+                'signature': signature.read_text(encoding='utf-8').strip()}
+    check_signature(metadata['publicKey'], metadata['signature'], metadata['version'])
+    if platform == 'macos-universal':
+        shutil.copyfile(signature.with_suffix(''), output / 'installers' / asset_name(game, platform))
     inputs = output / 'updates'
     inputs.mkdir(parents=True, exist_ok=True)
     (inputs / f'{game}-{platform}.json').write_text(json.dumps(metadata), encoding='utf-8')
@@ -102,22 +103,21 @@ def write_feeds(inputs, assets, tag):
         raise ValueError('Expected all six desktop update metadata files')
     extras = set()
     for game in LABELS:
-        versions, platforms, signed = set(), {}, set()
+        versions, platforms = set(), {}
         for platform, (_, _, keys) in TARGETS.items():
             metadata = json.loads((inputs / f'{game}-{platform}.json').read_text(encoding='utf-8'))
             versions.add(metadata['version'])
-            signed.add('signature' in metadata)
-            if 'signature' in metadata:
-                signature = metadata['signature']
-                if not isinstance(signature, str) or not re.fullmatch(r'[A-Za-z0-9+/]+={0,2}', signature):
-                    raise ValueError('Invalid updater signature')
-                name = asset_name(game, platform)
-                for key in keys:
-                    platforms[key] = {'signature': signature, 'url': f'{RELEASES}/download/{tag}/{name}'}
-                if platform == 'macos-universal':
-                    extras.add(name)
-        if len(versions) != 1 or len(signed) != 1:
-            raise ValueError(f'Inconsistent {game} updater version or signing configuration')
+            public_key, signature = metadata.get('publicKey'), metadata.get('signature')
+            if not isinstance(public_key, str) or not isinstance(signature, str):
+                raise ValueError(f'Missing updater key or signature for {game} {platform}')
+            check_signature(public_key, signature, metadata['version'])
+            name = asset_name(game, platform)
+            for key in keys:
+                platforms[key] = {'publicKey': public_key, 'signature': signature, 'url': f'{RELEASES}/download/{tag}/{name}'}
+            if platform == 'macos-universal':
+                extras.add(name)
+        if len(versions) != 1:
+            raise ValueError(f'Inconsistent {game} updater version')
         version = versions.pop()
         if not valid_version(version):
             raise ValueError('Invalid desktop update version')

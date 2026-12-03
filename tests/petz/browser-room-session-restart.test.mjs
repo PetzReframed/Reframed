@@ -27,6 +27,41 @@ const hooks=registerHooks({resolve(path,context,next){
  return next(path,context);
 }});
 const {mountNativeApplicationPage}=await import('../../web/petz/native-application-page.js?restart-test');
+test('desktop update waits for Petz close even with the toolbar command disabled',async()=>{
+ const listeners=new Map(),locations=[],stores=[];
+ let allowClose=false,closes=0;
+ globalThis.restartTest={
+  openStore(){const store={closed:false,close(){this.closed=true;}};stores.push(store);return store;},
+  makeRuntime(){return {initialize:async()=>true,start(){},currentTick:()=>2,
+   snapshot:()=>({tick:2,state:'initialized'}),redToyCarOut:()=>false,async close(){closes++;return allowClose;}};},
+ };
+ const {root}=dom({__REFRAMED_DESKTOP__:true,addEventListener:(type,fn)=>listeners.set(type,fn),
+  location:{search:'',origin:'http://127.0.0.1:47551',assign:path=>locations.push(path)},console,
+  localStorage:{getItem(){return null;},setItem(){},removeItem(){}},
+  AudioContext:class{constructor(){this.state='running';}createGain(){return {gain:{},connect(){}};}async close(){}},
+  requestAnimationFrame:cb=>setImmediate(cb),setTimeout(cb,delay){if(delay===0)return setImmediate(cb);},clearTimeout(){}});
+ const session=mountNativeApplicationPage(root,{uiConfiguration:{roomSet:'classic',disabled:['toolbar.close_game']}});
+ function prepare(){
+  let promise;
+  listeners.get('reframed-prepare-update')({detail:{waitUntil(value){promise=value;}}});
+  assert.ok(promise instanceof Promise);
+  return promise;
+ }
+ assert.equal(await prepare(),false);
+ const deadline=Date.now()+5000;
+ while(['loading','initializing'].includes(session.snapshot().phase)&&Date.now()<deadline)await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(session.snapshot().phase,'playing',String(session.snapshot().error?.stack));
+ assert.equal(await session.close(),false);
+ assert.equal(closes,0);
+ assert.equal(await prepare(),false);
+ assert.equal(session.snapshot().phase,'playing');
+ assert.ok(stores.every(store=>!store.closed));
+ allowClose=true;
+ assert.equal(await prepare(),true);
+ assert.equal(closes,2);assert.equal(session.snapshot().phase,'closed');
+ assert.ok(stores.every(store=>store.closed));
+ assert.deepEqual(locations,[]);
+});
 for(const mode of ['main','worker'])test(mode+' restarts twice in the same page and preserves a cancelled session',async()=>{
  let allowClose=false,audioOpened=0,audioClosed=0,closeCalls=0,downloadAvailable=false;
  const art=[{type:'BMP',name:'FAMILYROOM',bytes:Uint8Array.of(1)}];

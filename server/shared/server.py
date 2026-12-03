@@ -1622,6 +1622,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-window-resize.js": ("shared/browser-window-resize.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-area.js": ("shared/browser-game-area.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-page.js": ("shared/browser-game-page.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-desktop-update.js": ("shared/browser-desktop-update.js", "text/javascript; charset=utf-8"),
           "/shared/browser-intro-welcome.js": ("shared/browser-intro-welcome.js", "text/javascript; charset=utf-8"),
           "/shared/browser-online-options.js": ("shared/browser-online-options.js", "text/javascript; charset=utf-8"),
           "/shared/browser-options-panels.js": ("shared/browser-options-panels.js", "text/javascript; charset=utf-8"),

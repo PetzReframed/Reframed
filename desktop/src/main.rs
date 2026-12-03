@@ -74,14 +74,14 @@ fn main() {
     let overlay_smoke = cfg!(any(windows, target_os = "macos")) && std::env::args().any(|arg| arg == "--desktop-overlay-smoke");
     let saver_probe = cfg!(windows) && std::env::args().any(|arg| arg == "--desktop-saver-activation-test");
     let smoke = overlay_smoke || saver_probe || std::env::args().any(|arg| arg == "--smoke-test");
-    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
-    if !updates::PUBLIC_KEY.trim().is_empty() {
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(updates::PUBLIC_KEY.trim()).build());
-    }
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     builder.setup(move |app| {
         if smoke {
             if let Some(path) = std::env::args_os().skip_while(|arg| arg != "--verify-update-package").nth(1) {
-                updates::verify_smoke_package(app.handle(), std::path::Path::new(&path))
+                let key = std::env::args().skip_while(|arg| arg != "--verify-update-public-key").nth(1)
+                    .ok_or_else(|| io::Error::other("Missing installer smoke verification key"))?;
+                updates::verify_smoke_package(app.handle(), std::path::Path::new(&path), &key)
                     .map_err(|error| io::Error::other(error.to_string()))?;
             }
         }
@@ -204,6 +204,8 @@ fn main() {
             screensaver::build_window(app.handle(), mode, None, false)?;
             return Ok(());
         }
+        let update_save = updates::SaveRequest::default();
+        let navigation_save = update_save.clone();
         let nav_app = app.handle().clone();
         let menu_size = std::sync::Arc::new(std::sync::Mutex::new(desktop_fullscreen::RoomMenuSize::default()));
         let navigation_menu_size = menu_size.clone();
@@ -237,6 +239,10 @@ fn main() {
                     if let Some(window) = nav_app.get_webview_window("main") {
                         macos_overlay_smoke::start(window);
                     }
+                    return false;
+                }
+                if matches!(url.path(), "/__desktop/update-ready" | "/__desktop/update-cancelled") {
+                    navigation_save.finish(url.path() == "/__desktop/update-ready");
                     return false;
                 }
                 if url.path() == "/__desktop/close" {
@@ -368,7 +374,7 @@ fn main() {
             });
         }
         if !smoke {
-            updates::start(app.handle().clone(), game, label, server, update_path);
+            updates::start(app.handle().clone(), game, label, server, update_path, update_save);
         }
         Ok(())
     }).run(tauri::generate_context!()).unwrap_or_else(|error| {

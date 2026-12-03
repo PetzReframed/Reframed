@@ -143,10 +143,12 @@ def verify(game, platform, target, output, updater_config=None, *, check_windows
     release = target / 'universal-apple-darwin' if platform == 'macos-universal' else target
     package = only((release / 'release' / 'bundle' / kind).glob(f'*{extension}'), 'installer').resolve()
     smoke = ['--smoke-test']
-    if updater_config and json.loads(updater_config.read_text(encoding='utf-8'))['bundle'].get('createUpdaterArtifacts'):
+    config = json.loads(updater_config.read_text(encoding='utf-8')) if updater_config else {}
+    if config.get('bundle', {}).get('createUpdaterArtifacts'):
         update_folder, update_extension, _ = TARGETS[platform]
         artifact = only((release / 'release/bundle' / update_folder).glob('*' + update_extension), 'updater package')
-        smoke.extend(['--verify-update-package', str(artifact.resolve())])
+        smoke.extend(['--verify-update-package', str(artifact.resolve()),
+                      '--verify-update-public-key', config['plugins']['updater']['pubkey']])
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
         if platform == 'windows-x64':

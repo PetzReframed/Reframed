@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "tweak",
+      "message": "On desktop, choose Update to download the new version, save your game and restart."
+    },
+    {
       "type": "fix",
       "message": "The Petz 4 Clothes Closet and Toy Closet stop scrolling at the first and last stocked columns."
     },

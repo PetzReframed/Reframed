@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.shared import publish_desktop_release as publisher
+from tests.shared.test_desktop_updates import signing_fields
 
 
 SHA = 'b' * 40
@@ -98,7 +99,7 @@ class DesktopReleaseTests(unittest.TestCase):
             expected = set(PUBLISHED_INSTALLERS)
             for game in LABELS:
                 for platform in TARGETS:
-                    (inputs / f'{game}-{platform}.json').write_text(json.dumps({'version': '1.2.3', 'signature': 'YQ=='}))
+                    (inputs / f'{game}-{platform}.json').write_text(json.dumps({'version': '1.2.3', **signing_fields('1.2.3')}))
                 archive = asset_name(game, 'macos-universal')
                 (self.directory / archive).write_bytes(game.encode())
                 expected.update({archive, f'{game}-update.json'})

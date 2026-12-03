@@ -1,4 +1,5 @@
 import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.js';
+import {bindDesktopUpdate} from '../shared/browser-desktop-update.js';
 import './browser-capabilities.js';
 import {createDesktopScenePresentation} from './browser-desktop-scene.js';
 import {createBrowserMusicBoxJukebox} from './browser-music-box-jukebox.js';
@@ -574,6 +575,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function downloadFile({name,bytes}){const url=view.URL.createObjectURL(new view.Blob([bytes],{type:'application/octet-stream'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);}
  function activateAudio(){const attempt=audioUnlock.resume();void attempt.then(running=>{if(!running&&phase==='awaiting-audio'){label.textContent=t('audio.retry');}});return attempt;}
  async function launch(automatic=false,restarting=false,roomSwitch=false){
+  if(desktopUpdate.pending)return;
   if(phase==='awaiting-audio'){void activateAudio();return;}
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;
   const runtimeConfiguration=launchConfiguration();activeRoomConfiguration=runtimeConfiguration;
@@ -736,9 +738,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    return phase==='playing';
   }finally{restartPending=false;}
  }
- async function closeGame(request=null,{reset=false,restore=false,nativeExit=false,restart=false}={}){
+ async function closeGame(request=null,{reset=false,restore=false,nativeExit=false,restart=false,update=false}={}){
   breadcrumb('close');
-  if(!request&&!reset&&!restore&&!nativeExit&&!restart&&!availability.allowed('toolbar.close_game'))return false;
+  if(!request&&!reset&&!restore&&!nativeExit&&!restart&&!update&&!availability.allowed('toolbar.close_game'))return false;
   if(!['playing','stopped'].includes(phase)||saving||(importing&&!restore)){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
@@ -838,6 +840,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   catch(reason){report(reason.code==='mod-room-collision'?t('restore.modRoomCollision',{room:reason.room}):t('restore.failed',{message:browserRefusalText(reason,t)}),'alert');view.console.error(reason);throw reason;}
  }
  fileInput.addEventListener('change',()=>{if(fileInput.files[0])void importPet(fileInput.files[0]);});
+ const desktopUpdate=bindDesktopUpdate(view,{phase:()=>phase,
+  busy:()=>saving||importing||backingUp||roomWait||roomChangePending||restartPending||petEditor.editing||rehomingPanel.busy||vaseSendPanel.busy,
+  finish:()=>closeGame(null,{update:true}),onError:reason=>gameStatus.show(reason.message,'alert')});
  start.addEventListener('click',launch);
  function runtimeFailed(reason){if(phase!=='playing')return;try{if(typeof application.fail==='function')application.fail(reason);else{try{application.stop();}finally{failed(reason);}}}catch(reportError){view.console.error(reportError);failed(reason);}}
  // "ResizeObserver loop completed with undelivered notifications" is the browser's notice that a resize observer's

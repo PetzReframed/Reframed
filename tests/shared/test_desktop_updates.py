@@ -8,9 +8,18 @@ from unittest.mock import patch
 from tools.shared import desktop_updates as updates
 from tools.shared.check_desktop_installer import verify
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 def encode(data):
     return base64.b64encode(data).decode('ascii')
+
+
+def signing_fields(version, key_id=b'12345678'):
+    public = encode(('untrusted comment: test\n' + encode(b'Ed' + key_id + bytes(32))).encode())
+    signature = encode(('untrusted comment: test\n' + encode(b'ED' + key_id + bytes(64))
+                        + '\ntrusted comment: timestamp:0\tversion:' + version + '\nplaceholder').encode())
+    return {'publicKey': public, 'signature': signature}
 
 
 class DesktopUpdates(unittest.TestCase):
@@ -25,10 +34,8 @@ class DesktopUpdates(unittest.TestCase):
         self.version = '1.2.3'
 
     def collect(self, signed):
-        key_id = b'12345678'
-        public = encode(('untrusted comment: test\n' + encode(b'Ed' + key_id + bytes(32))).encode())
-        signature = encode(('untrusted comment: test\n' + encode(b'ED' + key_id + bytes(64))
-                            + '\ntrusted comment: timestamp:0\tversion:' + self.version + '\nplaceholder').encode())
+        fields = signing_fields(self.version)
+        public, signature = fields['publicKey'], fields['signature']
         config = self.root / 'config.json'
         config.write_text(json.dumps({'version': self.version, 'bundle': {'createUpdaterArtifacts': signed},
                                       'plugins': {'updater': {'pubkey': public}}}))
@@ -51,8 +58,20 @@ class DesktopUpdates(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Configure both'):
                     updates.validate_publish_keys(public_key, private_present)
 
+    def test_workflow_keeps_temporary_signers_separate_from_the_installed_trust_key(self):
+        config = json.loads((ROOT / 'desktop/tauri.conf.json').read_text())
+        self.assertEqual(config['plugins']['updater']['windows']['installMode'], 'quiet')
+        self.assertEqual(config['plugins']['updater']['pubkey'], '')
+        workflow = (ROOT / '.github/workflows/desktop-release.yml').read_text(encoding='utf-8')
+        self.assertIn("REFRAMED_UPDATER_PUBLIC_KEY: ${{ inputs.publish_release && vars.DESKTOP_UPDATER_PUBLIC_KEY || '' }}", workflow)
+        self.assertIn('tauri signer generate --ci --write-keys "$keydir/update.key"', workflow)
+        self.assertIn('PACKAGE_PUBLIC_KEY=$(cat "$keydir/update.key.pub")', workflow)
+        self.assertIn('...common.plugins.updater, pubkey: process.env.PACKAGE_PUBLIC_KEY.trim()', workflow)
+        self.assertIn('config.bundle.createUpdaterArtifacts = true;', workflow)
+        self.assertIn('bundle: app,dmg', workflow)
+
     def test_signed_feeds_bind_every_target_to_its_game_and_tag(self):
-        _, signature = self.collect(True)
+        public, signature = self.collect(True)
         extras = updates.write_feeds(self.inputs, self.assets, 'v1.2.3')
         self.assertEqual(extras, {p.name for p in self.assets.iterdir()})
         petz = json.loads((self.assets / 'petz-update.json').read_text())
@@ -66,17 +85,20 @@ class DesktopUpdates(unittest.TestCase):
             for platform, (_, _, keys) in updates.TARGETS.items():
                 name = updates.asset_name(game, platform)
                 for key in keys:
-                    self.assertEqual(feed['platforms'][key], {'signature': signature,
+                    self.assertEqual(feed['platforms'][key], {'publicKey': public, 'signature': signature,
                                      'url': f'{updates.RELEASES}/download/v1.2.3/{name}'})
             self.assertEqual((self.assets / updates.asset_name(game, 'macos-universal')).read_bytes(), game.encode())
 
-    def test_unsigned_installer_still_discovers_newer_release(self):
-        self.collect(False)
-        self.assertEqual(updates.write_feeds(self.inputs, self.assets, 'desktop-' + 'f' * 40),
-                         {'petz-update.json', 'oddballz-update.json'})
+    def test_each_platform_can_use_its_own_signer_and_unsigned_packages_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'signed'):
+            self.collect(False)
+        self.collect(True)
+        windows = signing_fields(self.version, b'win-sign')
+        (self.inputs / 'petz-windows-x64.json').write_text(json.dumps({'version': self.version, **windows}))
+        updates.write_feeds(self.inputs, self.assets, 'desktop-' + 'f' * 40)
         feed = json.loads((self.assets / 'petz-update.json').read_text())
-        self.assertEqual(feed['platforms'], {})
-        self.assertEqual(feed['version'], self.version)
+        self.assertEqual(feed['platforms']['windows-x86_64']['publicKey'], windows['publicKey'])
+        self.assertNotEqual(feed['platforms']['linux-x86_64']['publicKey'], windows['publicKey'])
 
     def test_main_versions_increase_across_rollover_and_tags_preserve_prereleases(self):
         self.assertEqual(updates.package_version('branch', 'main', '65534'), '0.0.65534')
@@ -99,7 +121,7 @@ class DesktopUpdates(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'embedded key'):
             updates.check_signature(other, signature, self.version)
         (self.inputs / 'petz-linux-x64.json').write_text(json.dumps({'version': self.version}))
-        with self.assertRaisesRegex(ValueError, 'Inconsistent'):
+        with self.assertRaisesRegex(ValueError, 'Missing updater key or signature'):
             updates.write_feeds(self.inputs, self.assets, 'v1.2.3')
 
     def test_debian_installed_app_verifies_its_signed_package_during_smoke(self):
@@ -108,8 +130,9 @@ class DesktopUpdates(unittest.TestCase):
         package = target / 'game.deb'
         package.write_bytes(b'deb')
         config = self.root / 'config.json'
-        config.write_text(json.dumps({'bundle': {'createUpdaterArtifacts': True}}))
+        config.write_text(json.dumps({'bundle': {'createUpdaterArtifacts': True}, 'plugins': {'updater': {'pubkey': 'smoke public key'}}}))
         with patch('tools.shared.check_desktop_installer.run') as run:
             verify('petz', 'linux-x64', self.target, self.assets, config)
         self.assertEqual(run.call_args_list[-1].args, ('xvfb-run', '-a', Path('/usr/bin/petz-reframed'),
-                         '--smoke-test', '--verify-update-package', str(package.resolve())))
+                         '--smoke-test', '--verify-update-package', str(package.resolve()),
+                         '--verify-update-public-key', 'smoke public key'))

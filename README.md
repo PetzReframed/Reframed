@@ -14,6 +14,8 @@ Play **Petz Reframed** and **Oddballz** in your browser or on your desktop. Refr
 
 Both games run on your device. When you play on the web, your saves stay in that browser. Use **File → Backup** in Petz to keep a copy or move your pets to another computer. See the [backup and restore guide](docs/interface/backup-and-restore.md) for what the backup includes.
 
+The desktop games check for updates at startup. Choose **Update** to download the update, save your session and restart the game, or **Later** to keep playing. Your operating system may ask for permission to install. If your older copy offers **Open release**, download and install the newer version once to enable one-click updates. [Desktop releases](https://github.com/PetzReframed/Reframed/releases)
+
 ## Run a local copy
 
 Install Python 3.11 or newer and Node.js. From a terminal, run:

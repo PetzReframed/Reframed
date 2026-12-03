@@ -122,7 +122,7 @@ jobs:
             bundle: nsis
             platform: windows-x64
           - os: macos-15
-            bundle: dmg
+            bundle: app,dmg
             platform: macos-universal
           - os: ubuntu-24.04
             bundle: deb
@@ -170,23 +170,31 @@ jobs:
           GAME: ${{ matrix.game }}
           BUNDLE: ${{ matrix.bundle }}
           PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
-          REFRAMED_UPDATER_PUBLIC_KEY: ${{ vars.DESKTOP_UPDATER_PUBLIC_KEY }}
+          REFRAMED_UPDATER_PUBLIC_KEY: ${{ inputs.publish_release && vars.DESKTOP_UPDATER_PUBLIC_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.publish_release && secrets.DESKTOP_UPDATER_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.publish_release && secrets.DESKTOP_UPDATER_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
           test -s "payload/$GAME/index.html"
           test -s payload/api/runtime-config
+          export PACKAGE_PUBLIC_KEY="$REFRAMED_UPDATER_PUBLIC_KEY"
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            # The release feed carries this package's public key. It is not the client's durable update key.
+            keydir=$(mktemp -d)
+            trap 'rm -f "$keydir/update.key" "$keydir/update.key.pub"; rmdir "$keydir"' EXIT
+            npx --yes --package=@tauri-apps/cli@2.12.6 -- tauri signer generate --ci --write-keys "$keydir/update.key" >/dev/null
+            TAURI_SIGNING_PRIVATE_KEY=$(cat "$keydir/update.key")
+            TAURI_SIGNING_PRIVATE_KEY_PASSWORD=''
+            PACKAGE_PUBLIC_KEY=$(cat "$keydir/update.key.pub")
+          fi
           # Give upgrades a native package version even when main has no release tag.
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           const file = process.env.GAME + '.conf.json';
           const config = JSON.parse(fs.readFileSync(file, 'utf8'));
-          const publicKey = process.env.REFRAMED_UPDATER_PUBLIC_KEY.trim();
-          config.bundle.createUpdaterArtifacts = Boolean(publicKey && process.env.TAURI_SIGNING_PRIVATE_KEY);
-          if (publicKey) {
-            config.plugins = {updater: {pubkey: publicKey}};
-          }
+          config.bundle.createUpdaterArtifacts = true;
+          const common = JSON.parse(fs.readFileSync('tauri.conf.json', 'utf8'));
+          config.plugins = {...config.plugins, updater: {...common.plugins.updater, pubkey: process.env.PACKAGE_PUBLIC_KEY.trim()}};
           config.version = process.env.PACKAGE_VERSION;
           fs.writeFileSync(file, JSON.stringify(config));
           JS
@@ -195,12 +203,9 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             rustup target add aarch64-apple-darwin x86_64-apple-darwin
             target=(--target universal-apple-darwin)
-            # The updater archives an explicitly selected app bundle. DMG alone discards it.
-            if [[ -n "$REFRAMED_UPDATER_PUBLIC_KEY" && -n "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
-              BUNDLE=app,dmg
-            fi
           fi
           npx --yes --package=@tauri-apps/cli@2.12.6 -- tauri build --config "$GAME.conf.json" --bundles "$BUNDLE" "${target[@]}" -- --locked
+          unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
           if [[ "$GAME" == petz ]]; then
             native_target=()
             if [[ "$RUNNER_OS" == macOS ]]; then

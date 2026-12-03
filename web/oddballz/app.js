@@ -23,6 +23,7 @@ import {openOddballzLocalFilesStore,bindOddballzLocalSongs,oddballzTickedPalette
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzLocalFiles} from './local-files-page.js';
 import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,finishOddballzDesktopVisit} from './backup-page.js';
+import {bindDesktopUpdate} from '../shared/browser-desktop-update.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
@@ -554,7 +555,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  };
  retire.finish=(drain=false)=>drain?finishDesktop():hide({persisted:false});
  async function finishDesktop(){
-  if(retired||!storage||!scene.writeCreatureProfile)return;
+  if(retired||!storage||!scene.writeCreatureProfile)return false;
   // Saving can fail while the window remains open. Snapshot the live Brain and coat
   // as for a continuing visit; the player can keep playing or retry the close.
   const group=together(()=>{checkpoint({continuing:true});retryFailed();});
@@ -564,6 +565,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   const failed=[...unfinished].find(entry=>entry.failed);
   if(failed)throw failed.error;
   retire();
+  return true;
  }
  function resume(){
   if(!suspended||retired)return;
@@ -2172,6 +2174,10 @@ function showOddballzPlainFailure(doc,error,win){
 // a server without the Oddballz art says so in the game window and is no failure.
 // When the loading line is done the Welcome page opens (welcome-page.js: Petz 5's Welcome page with Oddballz's changelog),
 // over the playpen, which is running: no dialog of this page stops it.
+export function bindOddballzDesktopUpdate(doc,win,phase,onError){
+ return bindDesktopUpdate(win,{phase,busy:()=>Boolean(oddballzBackupOf(doc)?.busy),
+  finish:()=>finishOddballzDesktopVisit(doc),onError});
+}
 export async function mountOddballzPage(doc,options={}){
  const t=options.t??createBrowserI18n().t,win=options.win===undefined?globalThis.window??null:options.win;
  // The dialogs take their classic windows before anything opens one; the elements and their listeners are unchanged.
@@ -2192,7 +2198,7 @@ export async function mountOddballzPage(doc,options={}){
  const controls=()=>{start.hidden=start.disabled=phase!=='idle';overlay.style.display=start.hidden&&progress.hidden?'none':'flex';};
  const showProgress=text=>{label.textContent=text;progress.hidden=false;controls();};
  async function launch(event){
-  if(phase!=='idle')return;
+  if(phase!=='idle'||desktopUpdate.pending)return;
   phase='loading';showProgress(t('progress.files'));
   const onFailure=(error,duringPlay)=>{
    failedFrom=phase;phase='failed';progress.hidden=true;controls();
@@ -2222,6 +2228,8 @@ export async function mountOddballzPage(doc,options={}){
  }
  // File > Back Up... and Restore... are there from the first picture, as Petz 5's are before Run.
  bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});
+ const desktopUpdate=bindOddballzDesktopUpdate(doc,win,()=>phase,
+  error=>frame.notice(t('oddballz.profileSaveFailed',{reason:String(error?.message??error)}),'alert'));
  bindOddballzMenubar(doc,t,win);
  start.addEventListener('click',launch);controls();
  if(win?.__REFRAMED_DESKTOP__===true)void launch();
