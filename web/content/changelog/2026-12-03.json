@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Pick a Pet loads saved pets in filename order when you start the game. Pets adopted during play join the end of the list."
+    },
+    {
+      "type": "fix",
       "message": "Both taps in the Petz 4 Kitchen stay on the sink when the water runs. Click the same handle again to turn it off."
     },
     {
