@@ -7,6 +7,7 @@ import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup
 import {NATIVE_FOOTPRINT_TABLES} from '../../web/petz/native-footprint.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 import {createNativeSceneCandidateQuery, NATIVE_PET_SCENE_PREDICATE} from '../../web/petz/native-scene-candidate-query.js';
+import {familyToyRoots, familyToyRows} from './native-family-toy-get-speed.js';
 import {authoredChildBinding} from './admitted-breed-fixture.mjs';
 
 // node tests/petz/benchmark-native-scene-candidates.mjs <baseline-commit>
@@ -22,7 +23,7 @@ const absoluteImports = source.replace(/(\bfrom\s*['"])(\.[^'"]+)(['"])/g,
 const before = (await import('data:text/javascript;base64,' + Buffer.from(absoluteImports).toString('base64'))).createNativeSceneCandidateQuery;
 const breeds = await Promise.all(NATIVE_BREED_STARTUP_EVIDENCE.slice(0, 2).map(row => authoredChildBinding(row)));
 
-function fixture(pets, footprints) {
+function fixture(pets, footprints, toys) {
   const heap = createNativeRuntimeMemory({allocateBytes:size => new Uint8Array(size)});
   const world = {...heap.hostServices};
   function record(size, pointer, bytes = []) {
@@ -37,6 +38,7 @@ function fixture(pets, footprints) {
   const tables = [NATIVE_CASE_TABLES.root];
   for (let i = 0; i < pets; i++) tables.push(breeds[i % breeds.length].vtable);
   for (let i = 0; i < footprints; i++) tables.push(NATIVE_FOOTPRINT_TABLES.root);
+  for (const row of familyToyRows.slice(0, toys)) tables.push(familyToyRoots(row)[0]);
   scene.field114 = tables.length;
   scene.field110 = world.allocateNativePetConstruction(tables.length * 4);
   for (const [i, table] of tables.entries()) {
@@ -48,8 +50,8 @@ function fixture(pets, footprints) {
   return {scene, filter, before:before(world), after:createNativeSceneCandidateQuery(world)};
 }
 
-for (const [pets, footprints] of [[2, 0], [8, 12]]) {
-  const f = fixture(pets, footprints);
+for (const [pets, footprints, toys] of [[2, 0, 0], [8, 12, 0], [8, 12, 20]]) {
+  const f = fixture(pets, footprints, toys);
   function measure(api, iterations) {
     let total = 0;
     const start = performance.now();
@@ -67,5 +69,5 @@ for (const [pets, footprints] of [[2, 0], [8, 12]]) {
     for (const name of i % 2 ? ['after', 'before'] : ['before', 'after']) times[name] = measure(f[name], iterations);
     rounds.push(times);
   }
-  console.log(JSON.stringify({pets, footprints, iterations, units:'ms per round', rounds}));
+  console.log(JSON.stringify({pets, footprints, toys, iterations, units:'ms per round', rounds}));
 }

@@ -177,7 +177,7 @@ jobs:
           MODULES: ${{ steps.pair.outputs.modules }}
           WORKLOAD: ${{ steps.pair.outputs.workload }}
         run: |
-          python -m unittest tests.petz.test_many_pets_frame_delivery tests.petz.test_worker_profile_session
+          python -m unittest tests.petz.test_many_pets_frame_delivery tests.petz.test_worker_profile_session tests.petz.test_room_allocation_profile
           pair_args=()
           module_args=()
           room="$WORKLOAD"
@@ -185,7 +185,7 @@ jobs:
           max_pets=8
           if [[ "$WORKLOAD" == restored-yard ]]; then
             max_pets=12
-            lanes=(--runtime worker,main --measure 4,8,12 --fps 20 40 60 --motion-census)
+            lanes=(--runtime worker,main --measure 4,8,12 --fps 20 40 60 --motion-census --allocation-profile worker)
           elif [[ "$WORKLOAD" == main-20-abba ]]; then
             lanes=(--repeat-main-20 --runtime main --measure 8 --fps 20)
             room=family

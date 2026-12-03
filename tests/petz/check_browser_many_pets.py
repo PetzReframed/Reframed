@@ -466,8 +466,9 @@ RESTORE = """async({household,fps,roomSet})=>{const {openBrowserNativePetStorage
  }finally{store.close();}}"""
 
 
-def profile_room(game, path, updates, seconds):
+def profile_room(game, path, updates, seconds, *, allocation_lane=None):
     from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error, save_cpu_profile
+    from tests.petz.room_allocation_profile import sample_room_allocations
 
     if game.runtime == 'worker':
         from tests.petz.worker_profile_session import WorkerProfileSession
@@ -483,6 +484,8 @@ def profile_room(game, path, updates, seconds):
             raise
     else:
         session = game.page.context.new_cdp_session(game.page)
+    if allocation_lane is not None:
+        return sample_room_allocations(session, game, path, updates, seconds, allocation_lane)
     try:
         session.send('Profiler.enable')
         session.send('Profiler.setSamplingInterval', {'interval': 1000})
@@ -494,6 +497,16 @@ def profile_room(game, path, updates, seconds):
         game.wait(updates, timeout=seconds)
     finally:
         cleanup_preserving_error(lambda: save_cpu_profile(session, path), 'Room CPU profile')
+
+
+def record_room_allocations(game, directory, row, room, workload, updates, seconds, log):
+    artifact = directory / f'{game.runtime}-room-allocations.heapprofile'
+    lane = {'room': room, 'pets': row['pets'], 'presentationFps': row['presentationFps'], 'workload': workload}
+    try:
+        row['allocationProfile'] = profile_room(game, artifact, updates, seconds, allocation_lane=lane)
+    except Exception as error:
+        row['allocationProfile'] = {'error': str(error)[:600]}
+        log('Optional allocation profile failed:', str(error)[:600])
 
 
 def yard_rain(game):
@@ -538,7 +551,7 @@ def motion_volume_census(game, path, room, fps, pets):
         raise RuntimeError('Motion capture received no publications in the census window.')
 
 
-def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False, shared=None, profile_worker=False, release=False, workload='family', census=False):
+def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False, shared=None, profile_worker=False, release=False, workload='family', census=False, allocation_profile=None):
     viewport = {'width': 1200, 'height': 900}
     context = None
     out = {'counts': counts, 'runtimes': runtimes, 'presentationFps': rates, 'settle': settle, 'updates': updates, 'seconds': seconds, 'rows': [], 'closes': [], 'petsByCount': {}}
@@ -635,6 +648,9 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                         profile_room(g, out_dir / artifact, updates, seconds)
                         row['cpuProfile'] = artifact
                         record()
+                    if allocation_profile == runtime and n == counts[-1] and fps == max(rates):
+                        record_room_allocations(g, out_dir, row, room, workload, updates, seconds, log)
+                        record()
                     if n == counts[0] and n < len(roster):
                         out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
                 if census and fps == max(rates):
@@ -665,6 +681,7 @@ def main():
     parser.add_argument('--seconds', type=int, default=90, help='measure mode: seconds measured at most')
     parser.add_argument('--profile-main', action='store_true', help='record a separate CPU sample after the largest main-thread room measurement')
     parser.add_argument('--profile-worker', action='store_true', help='sample the simulation worker after its largest room measurement')
+    parser.add_argument('--allocation-profile', choices=('main','worker'), help='sample V8 allocations after this runtime’s largest, highest-FPS room measurement')
     parser.add_argument('--motion-census', action='store_true', help='sample motion bytes separately after the largest high-rate room lane')
     parser.add_argument('--baseline-origin', help='compare a second loopback game server using one newly adopted household')
     parser.add_argument('--repeat-main-20', action='store_true', help='measure eight pets at 20 FPS in release main in A1/B1/B2/A2 order, profiling B2 and A2 after timing')
@@ -679,6 +696,8 @@ def main():
         parser.error('--profile-main requires --measure, --out and the main runtime')
     if a.profile_worker and not (a.out and counts and 'worker' in runtimes):
         parser.error('--profile-worker requires --measure, --out and the worker runtime')
+    if a.allocation_profile and not (a.out and counts and a.allocation_profile in runtimes):
+        parser.error('--allocation-profile requires --measure, --out and the selected runtime')
     if a.fps and not counts: parser.error('--fps requires --measure')
     if a.workload != 'family' and not counts: parser.error('--workload requires --measure')
     if a.motion_census and not (a.out and counts and a.fps and max(a.fps) > 20):
@@ -713,7 +732,8 @@ def main():
                 if counts:
                     args = (runtimes, counts, a.settle, a.updates, a.seconds, log)
                     options = {'rates': a.fps or [20], 'profile_main': a.profile_main, 'profile_worker': a.profile_worker,
-                               'release': a.release, 'workload': a.workload, 'census': a.motion_census}
+                               'release': a.release, 'workload': a.workload, 'census': a.motion_census,
+                               'allocation_profile': a.allocation_profile}
                     if a.baseline_origin:
                         shared, results = {}, {}
                         lanes = [('before', a.baseline_origin), ('after', origin)]
@@ -725,7 +745,8 @@ def main():
                             directory.mkdir()
                             lane_options = options
                             if a.repeat_main_20:
-                                lane_options = {**options, 'profile_main': label in ('A2', 'B2')}
+                                lane_options = {**options, 'profile_main': label in ('A2', 'B2'),
+                                                'allocation_profile': a.allocation_profile if label in ('A2','B2') else None}
                             results[label] = measure(browser, server_origin, *args, directory, **lane_options,
                                                      shared=json.loads(frozen) if frozen is not None else shared)
                             if a.repeat_main_20 and frozen is None:

@@ -52,6 +52,21 @@ test('mutable and accessor-backed foreign tables retain all classification reads
  let traps=0;a.execution.field0=new Proxy(Object.freeze({address:0x5b7e28}),{get(target,key,receiver){if(key==='address')traps++;return Reflect.get(target,key,receiver);}});
  assert.equal(f.ops.invokeActor(a,0x10),1);const firstTraps=traps;assert.equal(f.ops.invokeActor(a,0x10),1);assert.equal(traps,firstTraps*2);
 });
+test('registered external toy tables retain live classification while module toys are cached',async()=>{
+ const {registerNativeExeFamilyRoomToy}=await import('../../web/petz/native-family-room-toy-construction.js');
+ const f=fixture(),a=actor(false);
+ let address=0,reads=0;
+ const root=Object.freeze({get address(){reads++;return address;}});
+ registerNativeExeFamilyRoomToy({root,host:{},member:{}},'clot');
+ a.execution.field0=root;
+ assert.equal(f.ops.invokeActor(a,0x10),0);
+ const firstReads=reads;
+ assert.equal(f.ops.invokeActor(a,0x10),0);
+ assert.equal(reads,firstReads*2);
+ address=0x5b7e28;
+ assert.equal(f.ops.invokeActor(a,0x10),1);
+});
+
 test('social flags0 filters direct children only into real borrowed pointer vector',()=>{
  const f=fixture(),pet=actor(),hidden=actor(true,1),nonpet=actor(false),nested=actor();pet.execution.field3430={flag8:1,field110:[nested],field114:1,flag109:0};
  const scene={field110:[pet,null,hidden,nonpet],field114:4,flag109:0};assert.equal(f.ops.query(scene,f.output,f.filter,0),1);assert.equal(f.heap.pointerWords(f.output.field0)[0],pet);

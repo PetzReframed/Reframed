@@ -204,6 +204,8 @@ const definitions={
 const seedFileNames=new Set(Object.entries(definitions).filter(([,entry])=>entry.treat?.kind==='seed').map(([path])=>path.split('/').pop().toLowerCase()));
 export const isNativeSeedFileName=name=>seedFileNames.has(name.toLowerCase());
 export const nativeFamilyRoomToyKind=table=>roots.get(table)??null;
+const moduleToyRoots=new WeakSet();
+export const isNativeFamilyRoomModuleToyRoot=table=>moduleToyRoots.has(table);
 // Root +27c GetSpeed of the three Family toy classes whose module overrides it with `fld qword [k]; ret`:
 // Flowers Sprite_BFly 100012b0 (1.0 at 100058a0), Surprise Sprite_Bubl 10001230 (1.0 at 100048a0),
 // Red Toy Car 100012a0 (10.0 at 10005808). Every other Family toy root imports AlpoSprite::GetSpeed 420b50 (+3bd0): undefined.
@@ -221,8 +223,8 @@ export function registerNativeExeFamilyRoomToy(tables,kind){roots.set(tables.roo
 export function nativeFamilyRoomToyTables(module,treat=false){
  const outer=definitions[module?.container],d=treat?outer?.treat:outer,source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container===module?.container),modules=treat?treats:boxes;
  if(!d||module.sha256!==source?.sha256)throw Error('Native Family Room toy requires verified original module.');
- if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva}),t={root:opaque(d.tables[0]),host:opaque(d.tables[1]),member:opaque(d.tables[2]),head:opaque(d.tables[3]),vb:Object.freeze({module,rva:d.vb[0],field0:-0x130,field4:(d.head??0x3c68)-0x130}),hostVb:Object.freeze({module,rva:d.vb[1],field0:-4,field4:(d.head??0x3c68)-0x3434})};if(d.base){t.base={root:opaque(d.base[0]),host:opaque(d.base[1]),member:opaque(d.base[2]),head:opaque(d.base[3])};roots.set(t.base.root,d.kind);hosts.set(t.base.host,d.kind);banners.add(t.base.member);}if(d.drink!==undefined){t.drink=opaque(d.drink);drinks.add(t.drink);}// Both original post heads (RVA2448) import XDLink::Detach4032e0, not releasing unlink.
- if(d.kind==='post')registerNativeModuleDetachingReferenceTable(t.head);modules.set(module,t);if(d.plainRemoval)plainRemovals.add(t.root);roots.set(t.root,d.kind);hosts.set(t.host,d.kind);banners.add(t.member);}
+ if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva}),t={root:opaque(d.tables[0]),host:opaque(d.tables[1]),member:opaque(d.tables[2]),head:opaque(d.tables[3]),vb:Object.freeze({module,rva:d.vb[0],field0:-0x130,field4:(d.head??0x3c68)-0x130}),hostVb:Object.freeze({module,rva:d.vb[1],field0:-4,field4:(d.head??0x3c68)-0x3434})};if(d.base){t.base={root:opaque(d.base[0]),host:opaque(d.base[1]),member:opaque(d.base[2]),head:opaque(d.base[3])};moduleToyRoots.add(t.base.root);roots.set(t.base.root,d.kind);hosts.set(t.base.host,d.kind);banners.add(t.base.member);}if(d.drink!==undefined){t.drink=opaque(d.drink);drinks.add(t.drink);}// Both original post heads (RVA2448) import XDLink::Detach4032e0, not releasing unlink.
+ if(d.kind==='post')registerNativeModuleDetachingReferenceTable(t.head);modules.set(module,t);if(d.plainRemoval)plainRemovals.add(t.root);moduleToyRoots.add(t.root);roots.set(t.root,d.kind);hosts.set(t.host,d.kind);banners.add(t.member);}
  return modules.get(module);
 }
 // Exact module GetSprite inlined constructors and EXE Pillow4a0260,
