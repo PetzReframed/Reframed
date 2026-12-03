@@ -47,7 +47,7 @@ jobs:
         run: |
           python -m unittest tests.petz.test_many_pets_frame_delivery
           python -u -m tests.petz.check_browser_many_pets --channel chromium \
-            --runtime worker,main --measure 2,4 --fps 20 40 60 \
+            --runtime worker,main --measure 2,4,8 --fps 20 40 60 --profile-main \
             --settle 40 --updates 120 --seconds 60 --out "$RUNNER_TEMP/petz-room-rates"
       - name: Keep measurements and screenshots
         if: ${{ !cancelled() }}

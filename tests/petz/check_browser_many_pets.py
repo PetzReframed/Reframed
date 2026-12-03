@@ -455,7 +455,24 @@ RESTORE = """async({household,fps})=>{const {openBrowserNativePetStorage}=await 
  }finally{store.close();}}"""
 
 
-def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,)):
+def profile_main_room(game, path, updates, seconds):
+    from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error, save_cpu_profile
+
+    session = game.page.context.new_cdp_session(game.page)
+    try:
+        session.send('Profiler.enable')
+        session.send('Profiler.setSamplingInterval', {'interval': 1000})
+        session.send('Profiler.start')
+    except BaseException:
+        cleanup_preserving_error(session.detach, 'CPU profiler detach')
+        raise
+    try:
+        game.wait(updates, timeout=seconds)
+    finally:
+        cleanup_preserving_error(lambda: save_cpu_profile(session, path), 'Room CPU profile')
+
+
+def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False):
     viewport = {'width': 1200, 'height': 900}
     context = browser.new_context(viewport=viewport)
     out = {'counts': counts, 'runtimes': runtimes, 'presentationFps': rates, 'settle': settle, 'updates': updates, 'seconds': seconds, 'rows': [], 'closes': [], 'petsByCount': {}}
@@ -505,6 +522,8 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                     out['rows'].append(row); record(); log(json.dumps(row))
                     assert row['ticks'] and row['frames'] and row['updates'], ('no measured updates or visible frames', row)
                     assert sorted(g.out()) == pets, ('household changed during measurement', n)
+                    if profile_main and runtime == 'main' and n == counts[-1] and fps == rates[-1]:
+                        profile_main_room(g, out_dir / 'main-room.cpuprofile', updates, seconds)
                     if n == counts[0] and n < len(roster):
                         out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
                 g.reloading = True; closed = close_game(g.page, g.poll)
@@ -531,11 +550,14 @@ def main():
     parser.add_argument('--settle', type=int, default=60, help='measure mode: updates before each measurement')
     parser.add_argument('--updates', type=int, default=200, help='measure mode: updates measured at most')
     parser.add_argument('--seconds', type=int, default=90, help='measure mode: seconds measured at most')
+    parser.add_argument('--profile-main', action='store_true', help='record a separate CPU sample after the largest main-thread room measurement')
     parser.add_argument('--out', default=None, help='a new folder for the JSON result')
     a = parser.parse_args()
     runtimes = a.runtime.split(',')
     assert all(r in ('main', 'worker') for r in runtimes) and (a.measure or len(runtimes) == 1), a.runtime
     counts = sorted(int(x) for x in a.measure.split(',')) if a.measure else None
+    if a.profile_main and not (a.out and counts and 'main' in runtimes):
+        parser.error('--profile-main requires --measure, --out and the main runtime')
     if a.fps and not counts: parser.error('--fps requires --measure')
     if counts and (min(counts) < 2 or max(counts) > 100 or len(counts) != len(set(counts))):
         parser.error('--measure requires distinct counts between 2 and 100')
@@ -561,7 +583,7 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel=None if a.channel == 'chromium' else a.channel, headless=True)
             try:
-                result = measure(browser, origin, runtimes, counts, a.settle, a.updates, a.seconds, log, out_dir, a.fps or [20]) if counts else check(browser, origin, runtimes[0], a.pets, a.cap, log)
+                result = measure(browser, origin, runtimes, counts, a.settle, a.updates, a.seconds, log, out_dir, a.fps or [20], profile_main=a.profile_main) if counts else check(browser, origin, runtimes[0], a.pets, a.cap, log)
             finally:
                 # A browser left with a crashed page may not close: end the check after three minutes.
                 closing = threading.Timer(180, lambda: os._exit(3)); closing.daemon = True; closing.start()
