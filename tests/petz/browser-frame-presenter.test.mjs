@@ -47,6 +47,23 @@ async function nativeCanvasFixture(t,variant){
  return {images,writes,display,ctx,visible,paint:time=>f.frames.shift().callback(time)};
 }
 
+test('a preinstalled Canvas adapter retains independent images across owned publications',async t=>{
+ const {display,visible,images,paint}=await nativeCanvasFixture(t,'cross-publication');
+ display.setFrameRate(40);
+ assert.equal(display.stats().phaseScratch,undefined);
+ const before=display.stats(true).phaseScratch;assert.equal(before.intermediate,0);
+ const width=140,height=140,patch={x:0,y:0,width,height,owner:new Uint16Array(width*height),layers:[]};
+ for(const n of [1,2]){
+  const base=new Uint8ClampedArray(width*height*4).fill(n);
+  display.submit(visible,{width,height},{patch,base},n,null,false,true);
+  paint(0);paint(34);
+ }
+ assert.notEqual(images[0].data.buffer,images[2].data.buffer);
+ assert.equal(images[0].data[0],1);assert.equal(images[2].data[0],2);
+ assert.deepEqual(display.stats(true).phaseScratch,{intermediate:2,cpuIntermediate:2,pooled:0,allocations:0,allocatedBytes:0});
+ assert.equal(before.intermediate,0);assert.equal(display.stats().phaseScratch,undefined);
+});
+
 test('CPU motion reuses only a synchronously copied intermediate image within its frame',async t=>{
  const {images,writes,display,ctx,visible,paint}=await nativeCanvasFixture(t,'motion');
  const base=Uint8ClampedArray.of(90,0,0,255,0,0,0,255,0,0,0,255);

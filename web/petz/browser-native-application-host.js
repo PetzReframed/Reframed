@@ -58,12 +58,12 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // The worker reads the AudioContext state from shared memory; it is refreshed
  // on statechange and whenever the page serves the worker.
  channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();return objects.handle(message,posted);}});
- worker.onmessage=({data})=>{
+ worker.onmessage=({data,isTrusted})=>{
   if(disposed){if(data.k==='frame')data.b?.close?.();return;}
   if(data.k==='poke'){channel.serve();return;}
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
-  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses);
+  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);
   else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p,true);
   else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible)presenter.retire(visible);}
   else if(data.k==='pose')presenter.submitPose(data.p);
@@ -190,7 +190,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   currentTick:()=>!terminated&&latest?.state==='initialized'?(latest.tick??null):null,
   redToyCarOut:()=>!terminated&&latest?.state==='initialized'&&latest.redToyCar===true,
   snapshot:()=>latest,
-  presentation:()=>bridge.presenter.stats(),
+  presentation:diagnostics=>bridge.presenter.stats(diagnostics),
   // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.
   rateCounters:()=>({frames:bridge.presenter.frames(),ticks:latest.tick??null,drawing:bridge.presenter.drawing()}),
  });

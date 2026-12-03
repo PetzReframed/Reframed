@@ -28,6 +28,30 @@ function fixture() {
   return { heap, world, pet, other, shell, scene, events, makeActor: actor, api: createNativePetSocialAwareness(world) };
 }
 
+test('repeated social shelf checks use the current Case resolver and retire both fresh links', () => {
+  const {api, pet, world} = fixture();
+  world.global66ab54 = {field130: {field4: -0x130}, execution: {field3b64: null}};
+  world.global66a820 = null;
+  const heads = [{}, {}];
+  for (const head of heads) {
+    head.field4 = head.field8 = head;
+    const visits = [];
+    world.resolveReferenceLinkHead = function(target, offset) {
+      assert.equal(this, world);
+      assert.equal(target, world.global66ab54);
+      assert.equal(offset, 0);
+      visits.push(head.field4);
+      return head;
+    };
+    assert.equal(api.invoke(pet, pet.execution.field0, 0x350), true);
+    assert.equal(visits.length, 2);
+    assert.equal(visits[0], head);
+    assert.notEqual(visits[1], head);
+    assert.equal(head.field4, head);
+    assert.equal(head.field8, head);
+  }
+});
+
 test('actual first tick queries canonical scene children and frees both native temporary vectors', () => {
   const f = fixture(), before = f.heap.diagnostics().heapAllocations;
   f.api.handleSocialAwareness(f.pet);

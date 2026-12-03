@@ -23,6 +23,7 @@ import {createNativeBreedFriendlyExpression} from './native-breed-friendly-expre
 // Captured native Pet vtable slots reached by state3. Receiver fields are read
 // live, but dispatch never rereads the already captured virtual table.
 export function createNativePetStateVirtuals(world) {
+  let caseReferences, referenceLinks;
   const call = (name, ...args) => {
     if (typeof world?.[name] !== 'function') throw new Error(`Native pet state virtuals require ${name}.`);
     const result = world[name](...args);
@@ -98,12 +99,12 @@ export function createNativePetStateVirtuals(world) {
           if(world.castNativeStateAttachmentAlpo!==undefined)alpo=call('castNativeStateAttachmentAlpo',host);
           else{const heap=nativeRuntimeMemoryFor(host),receiver=heap&&heap.bytes(host).byteOffset-heap.owner(host).byteOffset===0x3430?createNativeActorStorage(heap,heap.owner(host)):owner;alpo=call('castNativeHost',receiver,host,'AlpoSprite');}
         }
-        const ref = createNativePetStartupWorldReferences(world).caseReference();
+        const ref = (caseReferences ??= createNativePetStartupWorldReferences(world)).caseReference();
         const result = alpo === ref.fieldc;
-        createNativeReferenceLink(world).destroy(ref, 0);
+        (referenceLinks ??= createNativeReferenceLink(world)).destroy(ref, 0);
         return result;
       }
-      case 0x350: return createNativePetStartupWorldReferences(world).shelfHere();
+      case 0x350: return (caseReferences ??= createNativePetStartupWorldReferences(world)).shelfHere();
       case 0xdc: return createNativePetStateGaze(owner, world).setGaze(...args);
       case 0x68c: return invoke(owner, s.field0, 0xdc, 1, args[0], 0, 2500, 1); //4f4270, EyeTrackSprite1
       case 0x3ac: { //4b7480, LookForward

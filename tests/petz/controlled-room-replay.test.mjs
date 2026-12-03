@@ -3,18 +3,20 @@ import {test} from 'node:test';
 import {controlledRoomReplay} from './controlled-room-replay.mjs';
 import {TEST_PETS} from './test-pets.js';
 
-test('restored yard identifies all eight generated actors through the extended Case targets',async()=>{
+for(const count of [8,12])test('restored yard identifies '+count+' generated actors through the extended Case targets',async()=>{
  const roles=['maleCat','femaleCat','olderMaleCat','youngMaleCat','secondMaleCat','femaleShorthair','maleDog','femaleDog'];
+ if(count===12)roles.push('secondFemaleCat','newCalico','newScottie','lazyCat');
+ const travel=3+count*38,first=travel+72;
  const files=roles.map((role,i)=>({name:TEST_PETS[role].name+'.pet',command:3070+i,encoded:'AA==',stat:{ctime:1,mtime:1}}));
- const replay=controlledRoomReplay(files,379,'restored-yard-8');
+ const replay=controlledRoomReplay(files,first,'restored-yard-'+count);
  const room={field32a:new TextEncoder().encode('Family Room\0')};
  const rows=files.map((f,i)=>{
   const b=new Uint8Array(0x430);new DataView(b.buffer).setUint16(0,3090+i,true);
   b.set(new TextEncoder().encode(f.name.slice(0,-4)),2);return b;
  }).reverse();
- const targets=Array(8).fill(null),state={},shell={field368:0},manager={actors:[],actorCount:0};
+ const targets=Array(count).fill(null),state={},shell={field368:0},manager={actors:[],actorCount:0};
  const world={global66ab54:{execution:state},global66aa04:rows.length,global66a820:room,restoredRoomSet:{'Back Yard':{},'Family Room':{}},getShlGlobals:()=>shell,
-  nativeCaseSlots:{max:8,firstEmpty:s=>{assert.equal(s,state);return targets.indexOf(null);},target:(s,i)=>targets[i]}};
+  nativeCaseSlots:{max:count,firstEmpty:s=>{assert.equal(s,state);return targets.indexOf(null);},target:(s,i)=>targets[i]}};
  let running=true;
  const runtime={stop(){running=false;},start(){running=true;},owners:{manager,heap:{bytes:(_p,at)=>rows[at/0x430],token:a=>a},messages:{hostServices:{postMessageA(_hwnd,msg,id){
   assert.equal(running,false);assert.equal(msg,273);
@@ -23,19 +25,19 @@ test('restored yard identifies all eight generated actors through the extended C
  }}}}};
  // The live workload checks pets already out before posting a command. The
  // native Case rejects a duplicate ID even if other slots are still empty.
- targets[7]={execution:{field3694:3097,field3b58:{fieldc:room}}};
- manager.actors.push(targets[7]);manager.actorCount++;
+ targets[count-1]={execution:{field3694:3090+count-1,field3b58:{fieldc:room}}};
+ manager.actors.push(targets[count-1]);manager.actorCount++;
  for(let i=0;i<files.length;i++){
   shell.field368=3+38*i;await replay.boundary(runtime,world,shell.field368,()=>shell.field368*50);
   assert.equal(replay.admissions[i].slot,i);assert.equal(replay.admissions[i].command,3090+i);
  }
- assert.equal(replay.admissions[7].alreadyOut,true);assert.equal(manager.actorCount,8);
- replay.boundary(runtime,world,307,()=>15350);
+ assert.equal(replay.admissions[count-1].alreadyOut,true);assert.equal(manager.actorCount,count);
+ replay.boundary(runtime,world,travel,()=>50*travel);
  room.field32a=new TextEncoder().encode('Back Yard\0');
- replay.boundary(runtime,world,379,()=>18950);
- assert.deepEqual(replay.effective,{room:'Back Yard',roomSet:'restored',petCount:8});
+ replay.boundary(runtime,world,first,()=>50*first);
+ assert.deepEqual(replay.effective,{room:'Back Yard',roomSet:'restored',petCount:count});
  delete world.restoredRoomSet['Back Yard'];
- assert.throws(()=>replay.boundary(runtime,world,380,()=>19000),/restored=false/);
+ assert.throws(()=>replay.boundary(runtime,world,first+1,()=>50*(first+1)),/restored=false/);
 });
 
 test('Case admissions use distinct slots on frozen updates and both actors must reach the room',async()=>{

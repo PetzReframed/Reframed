@@ -39,7 +39,8 @@ class Handler(BaseHTTPRequestHandler):
             bundles = os.environ.get('PETZ_PERF_PROBE_MODULES')
             if bundles and route == FIXTURE:
                 file = Path(bundles) / 'tests/petz/pose-idle-visibility.js'
-            elif bundles and route in ('/web/petz/browser-worker-bridge.js','/web/petz/browser-frame-motion.js'):
+            elif bundles and route in ('/web/petz/browser-worker-bridge.js','/web/petz/browser-frame-motion.js',
+                                       '/web/petz/browser-frame-display.js'):
                 file = Path(bundles) / route.lstrip('/')
             elif route.startswith('/tests/petz/') and file.name in ('native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm'):
                 file = ROOT / 'web/petz' / file.name

@@ -1,7 +1,8 @@
 // The original Case acquires each generated pet via its posted Pick A Pet
 // command. Stop only the simulation timer while the native message is pending.
 export function controlledRoomReplay(files, firstMeasured, workload='family') {
- const yard=workload==='restored-yard-8',roomName=yard?'Back Yard':'Family Room',count=yard?8:2;
+ const count=workload==='restored-yard-12'?12:workload==='restored-yard-8'?8:2;
+ const yard=count>2,roomName=yard?'Back Yard':'Family Room';
  const pets=files.map((f,i)=>({name:f.name,stat:f.stat,id:i+1,writes:0,command:f.command,
   path:'C:\\Petz\\Adopted Petz\\'+f.name,bytes:Uint8Array.from(atob(f.encoded),c=>c.charCodeAt(0))}));
  if(pets.length!==count||pets.some(p=>!Number.isInteger(p.command)||p.command<3000||p.command>3999)||
@@ -33,7 +34,7 @@ export function controlledRoomReplay(files, firstMeasured, workload='family') {
   bindRoster(runtime,world);
   const state=world.global66ab54.execution,slots=world.nativeCaseSlots,refs=[state.field3d98,state.field3da8];
   if(yard&&roomOf(world.global66a820)!=='Family Room')throw Error('Populated replay admission requires Family Room at '+update+'; observed '+roomOf(world.global66a820));
-  if(yard&&slots?.max!==count)throw Error('Expected eight native Case slots');
+  if(yard&&slots?.max!==count)throw Error('Expected '+count+' native Case slots');
   if(yard){
    for(let k=0;k<count;k++){
     const existing=slots.target(state,k),s=existing?.execution;
@@ -70,7 +71,7 @@ export function controlledRoomReplay(files, firstMeasured, workload='family') {
  return {store, admissions,get effective(){return effective;},boundary(runtime,world,update,clock){
   const index=at.indexOf(update);
   if(index>=0)return admit(runtime,world,pets[index],update,clock);
-  const departing=yard&&update===307;
+  const departing=yard&&update===3+38*count;
   if(departing||update>=firstMeasured){
    const manager=runtime.owners.manager,area=world.global66a820;
    const room=roomOf(area);

@@ -36,7 +36,7 @@ const frameTableAddresses = new Set([0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98]);
 const knownFrameTable = table => table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeUtilitySpriteTable(table) || table === NATIVE_CURSOR_TABLES.root ||
   isNativeBreedVtable(table) || nativeStarterToyKind(table) || isNativeAdoptionSpriteTable(table) || frameTableAddresses.has(table?.address);
 export const isNativeFrameRectangleTable = table => knownFrameTable(table) || isNativeAlpoDrawPointTable(table) || table === NATIVE_BANNER_SPRITE_TABLES.root;
-export function createNativeFramePointVirtuals(world) {
+export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
   const fail = name => { throw new Error(`Native frame point virtuals require ${name}.`); };
   const state = actor => { if (!actor?.execution) fail('live actor.execution'); return actor.execution; };
   const integer = value => {
@@ -65,6 +65,8 @@ export function createNativeFramePointVirtuals(world) {
       Object.defineProperty(rect,'top',{enumerable:true,get:()=>s.field144,set:value=>{s.field144=value;}});
       Object.defineProperty(rect,'right',{enumerable:true,get:()=>s.field148,set:value=>{s.field148=value;}});
       Object.defineProperty(rect,'bottom',{enumerable:true,get:()=>s.field14c,set:value=>{s.field14c=value;}});
+      // Some callers previously created one dispatcher per call. Their callbacks can retain each RECT.
+      if (!cacheRectangles) return rect;
       if(firstState===null&&(typeof s==='object'||typeof s==='function')){firstState=s;firstRect=rect;}else(rectangles??=new WeakMap()).set(s,rect);
       return rect;
     }

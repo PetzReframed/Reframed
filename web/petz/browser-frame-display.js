@@ -54,7 +54,15 @@ const imageDataConstructor=globalThis.ImageData;
 const canvasPrototype=globalThis.CanvasRenderingContext2D?.prototype;
 const canvasPutImage=canvasPrototype?.putImageData;
 const phaseImageLimit=4*1024*1024;
-export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=null,onRecoveredError=null}={},makeProducer){
+// A preinstalled JS wrapper can retain its ImageData even when it is the
+// method captured above. Only the platform constructors/writer can borrow
+// backing storage across publications.
+const platformFunction=(fn,name)=>typeof fn==='function'&&Function.prototype.toString.call(fn).trim()===`function ${name}() { [native code] }`;
+const phaseBytes=Uint8ClampedArray,phaseSet=phaseBytes.prototype.set,phaseWords=Uint32Array;
+const nativePhaseUpload=platformFunction(canvasPutImage,'putImageData')&&platformFunction(imageDataConstructor,'ImageData')&&
+ platformFunction(phaseBytes,'Uint8ClampedArray')&&platformFunction(phaseWords,'Uint32Array')&&platformFunction(phaseSet,'set');
+const motionPoolLimit=2*1024*1024,motionPoolStep=128*1024,motionPoolMin=64*1024;
+export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=null,onRecoveredError=null}={},makeProducer,stockProducer=false){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
@@ -106,12 +114,15 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    ownedPoseWorker=worker;link.attach(worker);worker.addEventListener('message',event=>{if(!disposed&&event.data?.k==='pose')api.submitPose(event.data);});
   }});
  }
+ let phasePool=null,poolEpoch=0,phaseScratchCounts=null;
+ function clearPhasePool(){phasePool=null;poolEpoch++;}
  function useGpu(on){
+  clearPhasePool();
   if(disposed)return;
   if(on===(gpu!==null))return;
   if(!on){gpu.dispose();gpu=null;return;}
   // When it stops drawing by itself, the phases showing now are composed again, by the canvas path.
-  gpu=createBrowserFrameGpu(view,{onChange(){for(const m of motions.values()){m.phase=null;m.poseBaseShown=null;m.gpuBase=null;}if(motions.size)schedule();}});
+  gpu=createBrowserFrameGpu(view,{onChange(){clearPhasePool();for(const m of motions.values()){m.phase=null;m.poseBaseShown=null;m.gpuBase=null;}if(motions.size)schedule();}});
  }
  function clearPublishedMarks(){marked.clear();}
  function published(key,unshown){
@@ -194,8 +205,33 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   finally{if(submitted.get(visible)!==source)source.close?.();}
  }
  function putMotionPhase(context,m,phase,desktop){
+  if(phaseScratchCounts&&phase<1)phaseScratchCounts.cpuIntermediate++;
   const {patch,base}=m.motion,put=context.putImageData,Image=view.ImageData;
   const previous=m.motionImage;m.motionImage=null;
+  // Reached only when GPU composition declined this motion phase. The
+  // native writer has finished synchronously before a pose can overlay it.
+  if(m.ownedMotion&&nativePhaseUpload&&!paused&&!pageHidden&&phase<1&&
+     put===canvasPutImage&&Image===imageDataConstructor&&Object.getPrototypeOf(context)===canvasPrototype&&
+     !Object.hasOwn(context,'putImageData')&&Uint8ClampedArray===phaseBytes&&Uint32Array===phaseWords&&
+     phaseBytes.prototype.set===phaseSet&&ArrayBuffer.isView(base)&&Object.getPrototypeOf(base)===phaseBytes.prototype&&
+     !Object.hasOwn(base,'length')&&!Object.hasOwn(base,'buffer')&&base.buffer instanceof ArrayBuffer&&
+     !base.buffer.resizable&&base.length>=motionPoolMin&&base.length<=motionPoolLimit&&
+     (m.poseImage?.data.length??0)<=phaseImageLimit-motionPoolLimit){
+   const size=Math.ceil(base.length/motionPoolStep)*motionPoolStep,epoch=poolEpoch;
+   let storage=phasePool;phasePool=null; // A nested draw must obtain its own storage.
+   if(!storage||storage.length<size||storage.length>=size*4){
+    storage=new phaseBytes(size);
+    if(phaseScratchCounts){phaseScratchCounts.allocations++;phaseScratchCounts.allocatedBytes+=size;}
+   }
+   const pixels=storage.length===base.length?storage:new phaseBytes(storage.buffer,0,base.length);
+   composeBrowserFrameMotion(patch,base,phase,pixels,desktop);
+   const image=new Image(pixels,patch.width,patch.height);
+   Reflect.apply(put,context,[image,patch.x,patch.y]);
+   if(phaseScratchCounts)phaseScratchCounts.pooled++;
+   if(!disposed&&epoch===poolEpoch&&!phasePool)phasePool=storage;
+   return;
+  }
+  if(phasePool&&phase<1)clearPhasePool();
   // Only the stock canvas copies the image synchronously. An adapter may keep it.
   // Keep at most 4 MiB for the second intermediate phase of this publication.
   const reuse=phase<1&&fps===60&&Image===imageDataConstructor&&put===canvasPutImage&&
@@ -224,7 +260,10 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   const put=context.putImageData;
   Reflect.apply(put,context,[image,p.x,p.y]);
   if(fps===60&&phase<2/3&&pixels.length+(m.motionImage?.data.length??0)<=phaseImageLimit&&Image===imageDataConstructor&&
-     put===canvasPutImage&&Object.getPrototypeOf(context)===canvasPrototype&&!Object.hasOwn(context,'putImageData'))m.poseImage=image;
+     put===canvasPutImage&&Object.getPrototypeOf(context)===canvasPrototype&&!Object.hasOwn(context,'putImageData')){
+   if(phasePool&&phasePool.length+pixels.length>phaseImageLimit)clearPhasePool();
+   m.poseImage=image;
+  }
  }
  let spareDrawKeys=null;
  function drainDraws(queue,visit,time){
@@ -265,6 +304,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     const context=m.motion||m.poses?visible.getContext('2d'):null;
     const inactiveGpu=gpu&&!gpu.ready?gpu:null;
     const desktop=!!visible.closest?.('[data-petz-desktop-layer] [data-petz-main-window]');
+    if(phaseScratchCounts&&drawMotion&&phase<1)phaseScratchCounts.intermediate++;
     if(drawMotion&&!gpu?.motion(context,m.motion,phase,desktop))putMotionPhase(context,m,phase,desktop);
     const header=m.poses;
     if(header){
@@ -361,7 +401,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   const context=visible.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(source,0,0);context.globalCompositeOperation='source-over';
  }
  function schedule(){if(!disposed&&!frame)frame=view.requestAnimationFrame(present);}
- function submit(visible,source,motion,frame,records,countPublication,expectsPoses){
+ function submit(visible,source,motion,frame,records,countPublication,expectsPoses,owned=false){
    if(disposed){source.close?.();return;}
    const prior=submitted.get(visible);if(countPublication)published(visible,prior!==undefined);else if(prior!==undefined)counts.skipped++;submitted.set(visible,source);
    const arrival=view.performance.now(),last=arrivals.get(visible);arrivals.set(visible,arrival);
@@ -372,7 +412,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    if(header&&header.poses.frame<=frame)early.delete(visible);
    const posePublication=header&&header.poses.frame===frame?header.poses:null;
    const bitmapOnly=expectsPoses===false&&!motion&&!records?.length;
-   motions.set(visible,{bitmapOnly,motion,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
+   motions.set(visible,{bitmapOnly,motion,ownedMotion:owned,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
    schedule();
    if(prior&&prior!==source)prior.close?.();
  }
@@ -442,7 +482,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     snapshots.set(backing,token);
     return view.createImageBitmap(backing).then(image=>{
      if(!releaseSnapshot(backing,token)||!current()){image.close();return;}
-     submit(visible,image,motion,id,records,false,expectsPoses);
+     submit(visible,image,motion,id,records,false,expectsPoses,stockProducer);
     },error=>{
      if(releaseSnapshot(backing,token)&&current())throw error;
     });
@@ -469,6 +509,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   if(records)queueDirectRecords(backing,records);if(carried)queueDirectRecords(backing,carried);if(direct)queueDirectRecords(backing,direct);
  }
  function retireVisible(visible){
+  clearPhasePool();
   if(watchedCanvases.delete(visible))visible.removeEventListener('contextrestored',restoredCanvas);
   if(visible){
    const source=submitted.get(visible);
@@ -478,6 +519,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   if(frame&&!pending.size&&!submitted.size&&!motions.size&&!overlays.length&&!waiters.length){view.cancelAnimationFrame(frame);frame=0;}
  }
  function dispose(){
+  clearPhasePool();
   if(disposed)return;disposed=true;
   try{unsubscribeGpu?.();}finally{
    unsubscribeGpu=null;if(frame){view.cancelAnimationFrame(frame);frame=0;}
@@ -494,14 +536,14 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  }
  const api=Object.freeze({
   dispose,retire:retireVisible,
-  setPaused(value){if(disposed)return;paused=Boolean(value);producer?.setPaused(paused);},
-  setPageHidden(value){if(disposed)return;pageHidden=Boolean(value);producer?.setPageHidden?.(pageHidden);},
+  setPaused(value){if(disposed)return;paused=Boolean(value);if(paused)clearPhasePool();producer?.setPaused(paused);},
+  setPageHidden(value){if(disposed)return;pageHidden=Boolean(value);if(pageHidden)clearPhasePool();producer?.setPageHidden?.(pageHidden);},
   bind(backing,visible){if(disposed)return;if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);producer?.bind(backing,visible);invalidate(backing);},
   unbind(backing){const visible=visibles.get(backing);producer?.unbind(backing);snapshots.delete(backing);snapshotRecords.delete(backing);discardDirectRecords(backing);visibles.delete(backing);pending.delete(backing);shownAt.delete(backing);retireVisible(visible);},
   invalidate,
   motion(surface){if(!disposed&&makeProducer)return production().motion(surface);},
   poses(owners){if(!disposed&&makeProducer)return production().poses(owners);},
-  submit(visible,source,motion=null,frame=0,records=null,expectsPoses){submit(visible,source,motion,frame,records,true,expectsPoses);},
+  submit(visible,source,motion=null,frame=0,records=null,expectsPoses,owned=false){submit(visible,source,motion,frame,records,true,expectsPoses,owned);},
   // Only the worker message receiver owns the structured clone of the erase planes.
   submitPoses(visible,poses,owned=false){if(disposed)return;const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poseBaseShown=null;m.gpuBase=null;m.posePublication=poses;m.ownedPosePlanes=owned;m.poses=withWaiting(poses);schedule();}else if((!m||m.frame<poses.frame)&&poses.pets.some(pet=>pet.key!==undefined)){
    // Snapshot creation is asynchronous. Only a matching or newer publication can supersede this header.
@@ -528,11 +570,15 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    // Its header has not come yet (or its frame is over): kept for the header, a few keys at most.
    const poses=waiting.get(key);if(poses)poses.push(pose);else{waiting.set(key,[pose]);if(waiting.size>32){const first=waiting.keys().next().value;poseCounts.dropped+=waiting.get(first).length;waiting.delete(first);}}
   },
-  setFrameRate(value){if(disposed)return;browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);producer?.setFrameRate(value);},
+  setFrameRate(value){if(disposed)return;browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);if(fps===20)clearPhasePool();producer?.setFrameRate(value);},
   // General Options changes the number of presentation phases that fit between updates.
-  setGameSpeed(value){if(disposed)return;speed=value;fps=browserFramePhaseRate(selected,speed);producer?.setGameSpeed(value);},
+  setGameSpeed(value){if(disposed)return;speed=value;fps=browserFramePhaseRate(selected,speed);if(fps===20)clearPhasePool();producer?.setGameSpeed(value);},
   pending:()=>pending.size+submitted.size+motions.size+snapshots.size,
-  stats:()=>({...counts,intervals:recentIntervals(),...(poseCounts.joined+poseCounts.dropped?{poses:{...poseCounts}}:{})}),
+  stats(diagnostics=false){
+   if(diagnostics===true)phaseScratchCounts??={intermediate:0,cpuIntermediate:0,pooled:0,allocations:0,allocatedBytes:0};
+   return {...counts,intervals:recentIntervals(),...(poseCounts.joined+poseCounts.dropped?{poses:{...poseCounts}}:{}),
+    ...(diagnostics===true?{phaseScratch:{...phaseScratchCounts}}:{})};
+  },
   frames:()=>frames,
   drawing:()=>gpu?.state()??null,
   unshown:()=>pending.size+submitted.size+snapshots.size>0,

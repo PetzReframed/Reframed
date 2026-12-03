@@ -74,3 +74,15 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
             frame_delivery(before, {**before, 'ms': 200, 'frames': 6})
         with self.assertRaisesRegex(ValueError, 'elapsed'):
             frame_delivery(before, before)
+
+    def test_motion_phase_deltas_include_gpu_opportunities_and_older_builds(self):
+        before = dict(ms=100, ticks=5, frames=7, published=5, presented=3, skipped=1)
+        after = {**before, 'ms': 200}
+        self.assertNotIn('phaseScratch', frame_delivery(before, after))
+        before['phaseScratch'] = dict(intermediate=10, cpuIntermediate=8, pooled=5, allocations=1, allocatedBytes=131072)
+        after['phaseScratch'] = dict(intermediate=16, cpuIntermediate=11, pooled=7, allocations=2, allocatedBytes=524288)
+        self.assertEqual(frame_delivery(before, after)['phaseScratch'],
+                         dict(intermediate=6, cpuIntermediate=3, pooled=2, allocations=1, allocatedBytes=393216))
+        after['phaseScratch']['pooled'] = 9
+        with self.assertRaisesRegex(ValueError, 'motion phase'):
+            frame_delivery(before, after)

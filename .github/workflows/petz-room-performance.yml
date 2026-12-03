@@ -14,7 +14,7 @@ on:
       workload:
         description: Room workload (fixed replays and main-20-abba compare two releases)
         type: choice
-        options: [family, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, main-20-abba]
+        options: [family, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -67,9 +67,9 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == main-20-abba ]]
+          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba ]]
           replay=false
-          if [[ "$workload" == fixed-replay || "$workload" == restored-yard-8 ]]; then replay=true; fi
+          if [[ "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 ]]; then replay=true; fi
           echo "replay=$replay" >> "$GITHUB_OUTPUT"
           if [[ "$replay" == true || "$workload" == main-20-abba ]]; then
             [[ -n "$baseline" ]] || { echo 'The selected workload requires a baseline commit SHA.' >&2; exit 1; }
@@ -152,8 +152,8 @@ jobs:
               --max-time 5 "http://127.0.0.1:$port/tests/petz/controlled-room-replay.html" -o /dev/null
           done
           replay_args=(--abba --seconds 180)
-          if [[ "$WORKLOAD" == restored-yard-8 ]]; then
-            replay_args=(--workload restored-yard-8 --abba --seconds 300)
+          if [[ "$WORKLOAD" == restored-yard-8 || "$WORKLOAD" == restored-yard-12 ]]; then
+            replay_args=(--workload "$WORKLOAD" --abba --seconds 300)
           fi
           timeout --kill-after=10s 28m python -u -m tests.petz.check_browser_controlled_room_replay \
             --before http://127.0.0.1:8181 --after http://127.0.0.1:8182 \
@@ -261,7 +261,7 @@ jobs:
         if: ${{ !cancelled() && (steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain' || steps.pair.outputs.workload == 'restored-yard-8') }}
         run: |
           out="$RUNNER_TEMP/browser-probe-modules"
-          node_modules/.bin/esbuild tests/petz/pose-idle-visibility.mjs web/petz/browser-worker-bridge.js web/petz/browser-frame-motion.js \
+          node_modules/.bin/esbuild tests/petz/pose-idle-visibility.mjs web/petz/browser-worker-bridge.js web/petz/browser-frame-motion.js web/petz/browser-frame-display.js \
             --bundle --platform=browser --format=esm --keep-names --external:node:* --outbase=. --outdir="$out"
           echo "PETZ_PERF_PROBE_MODULES=$out" >> "$GITHUB_ENV"
       - name: Compare worker frame transport and canvas readback using the measured room
@@ -271,6 +271,11 @@ jobs:
           timeout 2m python -m tests.petz.probe_worker_motion_transfer "$evidence/after/worker-motion-volume.json" --out "$evidence/worker-transfer.json"
           timeout 3m python -m tests.petz.probe_motion_phase_restore "$evidence/after/main-motion-volume.json" --out "$evidence/phase-restore.json"
           timeout 2m python -m tests.petz.probe_motion_readback_ranges "$evidence/after/worker-motion-volume.json" --out "$evidence/readback-ranges.json"
+      - name: Compare CPU motion scratch on measured Back Yard frames
+        if: steps.pair.outputs.workload == 'restored-yard'
+        run: |
+          evidence="$RUNNER_TEMP/petz-room-rates"
+          timeout 3m python -m tests.petz.probe_motion_phase_pool "$evidence/after/worker-motion-volume.json" --out "$evidence/phase-pool.json"
       - name: Check pose timer activity during real tab switches
         if: ${{ !cancelled() && (steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain' || steps.pair.outputs.workload == 'restored-yard-8') }}
         run: |

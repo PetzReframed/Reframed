@@ -52,3 +52,25 @@ test('pointer tokens keep their owner checks',()=>{
  heap.hostServices.freeNativePetConstruction(target);
  assert.deepEqual(outcome(()=>heap.token(record)),{error:'Native runtime memory requires allocation that has not been freed.'});
 });
+
+test('detaching a fixed vector or resizing a length-tracking vector rechecks accessible words',()=>{
+ const fixed=setup(new ArrayBuffer(16)), slots=nativeRuntimePointerSlots(fixed.raw);
+ assert.equal(slots.count,4);
+ structuredClone(fixed.raw.buffer,{transfer:[fixed.raw.buffer]});
+ assert.equal(nativeRuntimePointerSlots(fixed.raw),null);
+ assert.throws(()=>fixed.heap.readPointer(fixed.raw,0),/in-bounds/);
+ const variable=setup(new ArrayBuffer(16,{maxByteLength:32})), {heap,raw}=variable;
+ assert.equal(nativeRuntimePointerSlots(raw),null);
+ heap.writePointer(raw,12,15);
+ raw.buffer.resize(32);
+ heap.writePointer(raw,28,44);
+ assert.equal(heap.readPointer(raw,28),44);
+ raw.buffer.resize(4);
+ assert.throws(()=>heap.readPointer(raw,4),/in-bounds/);
+ heap.writePointer(raw,0,16);
+ assert.equal(heap.readPointer(raw,0),16);
+ function setup(buffer){
+  const heap=createNativeRuntimeMemory({allocateBytes:()=>new Uint8Array(buffer)});
+  return {heap,raw:heap.hostServices.allocateNativePetConstruction(16)};
+ }
+});

@@ -14,7 +14,7 @@ from tests.petz.probe_pose_idle_visibility import Handler
 from tests.shared.browser_launch_guard import guarded
 
 
-def run_geometry_probe(script_name, description):
+def run_geometry_probe(script_name, description, generated_frames=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('census', nargs='?', type=Path)
     parser.add_argument('--out', type=Path, required=True)
@@ -26,6 +26,8 @@ def run_geometry_probe(script_name, description):
             parser.error('Expected a complete motion census with 1–24 frames.')
         frames = [dict(patch=f['patch'], viewport=f['viewport'],
                        layers=[[l['rect'], l['z'], l['dx'], l['dy']] for l in f['layers']]) for f in patches]
+    elif generated_frames is not None:
+        frames = generated_frames()
     else:
         layers = []
         for i in range(260):
@@ -42,7 +44,8 @@ def run_geometry_probe(script_name, description):
                 page = browser.new_page()
                 page.goto(f'http://127.0.0.1:{server.server_port}/')
                 result = page.evaluate(script, frames)
-                result.update(chromium=browser.version, source=args.census.name if args.census else 'generated rainy geometry')
+                result.update(chromium=browser.version, source=args.census.name if args.census else
+                              'generated populated yard geometry' if generated_frames else 'generated rainy geometry')
             finally:
                 browser.close()
         finally:

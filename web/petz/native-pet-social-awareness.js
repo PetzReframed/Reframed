@@ -38,6 +38,7 @@ const overlaps = (a, b) => a.field0 < b.field8 && a.field4 < b.fieldc && a.field
 const inside = (p, r) => p.field0 >= r.field0 && p.field0 < r.field8 && p.field4 >= r.field4 && p.field4 < r.fieldc;
 
 export function createNativePetSocialAwareness(world) {
+  let stateVirtuals, framePoints, caseReferences;
   const call = (name, ...args) => {
     if (typeof world[name] !== 'function') fail(name);
     const value = world[name].call(world, ...args); if (value?.then) fail(`synchronous ${name}`); return value;
@@ -133,7 +134,7 @@ export function createNativePetSocialAwareness(world) {
         if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,captured,slot,...args);
       }
     }
-    if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,captured,slot,...args);
+    if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))return (stateVirtuals ??= createNativePetStateVirtuals(world)).invoke(actor,captured,slot,...args);
     if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x34c)return Number(createNativePetCaseOpen(world).invoke(actor,captured,slot));
     if (known(captured)) {
       if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
@@ -143,11 +144,11 @@ export function createNativePetSocialAwareness(world) {
       if (slot === 0x18c) return s[key(0x3ac4 + args[0] * 4)];
       if (slot === 0x608) return timestamp(actor, args[0]);
       if (slot === 0x60c) return timestamp(actor, args[0], args[1], true);
-      if ([0x348, 0x350, 0xdc].includes(slot)) return createNativePetStateVirtuals(world).invoke(actor, captured, slot, ...args);
+      if ([0x348, 0x350, 0xdc].includes(slot)) return (stateVirtuals ??= createNativePetStateVirtuals(world)).invoke(actor, captured, slot, ...args);
       if (slot === 0x34c) return Number(createNativePetCaseOpen(world).invoke(actor, captured, slot));
     }
     if (slot === 0x28 || slot === 0x34) {
-      const result = createNativeFramePointVirtuals(world).invoke(actor, captured, slot);
+      const result = (framePoints ??= createNativeFramePointVirtuals(world, false)).invoke(actor, captured, slot);
       if (slot === 0x34) { args[0].field0 = result.x; args[0].field4 = result.y; return args[0]; }
       // RelativeRectangle copies the live edges directly into its caller's RECT.
       // Other +28 callers receive the field-addressed live view below.
@@ -169,7 +170,7 @@ export function createNativePetSocialAwareness(world) {
     try {
       let point;
       if (shell().field274 !== 0 && shell().field30 !== 0) {
-        ref = createNativePetStartupWorldReferences(world).caseReference();
+        ref = (caseReferences ??= createNativePetStartupWorldReferences(world)).caseReference();
         point = virtual(ref.fieldc, 0x34, view(stack, 4, 8));
       } else point = virtual(global('global66aacc'), 0x34, view(stack, 12, 8));
       const x = point.field0, y = point.field4;

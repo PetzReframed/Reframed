@@ -29,12 +29,20 @@ from tests.petz.room_performance_server import runtime_evidence
 
 FIRST_MEASURED = 112
 YARD = 'restored-yard-8'
+LARGE_YARD = 'restored-yard-12'
 FAMILY_ROLES = ('maleCat', 'femaleCat')
 YARD_ROLES = FAMILY_ROLES + ('olderMaleCat', 'youngMaleCat', 'secondMaleCat', 'femaleShorthair', 'maleDog', 'femaleDog')
 
 
+YARD_HOUSEHOLDS = {YARD: YARD_ROLES, LARGE_YARD: YARD_ROLES + ('secondFemaleCat', 'newCalico', 'newScottie', 'lazyCat')}
+
+
 def first_measured(workload):
-    return 379 if workload == YARD else FIRST_MEASURED
+    # One arrival every 38 ticks, one last interval before travel, then 72 yard ticks.
+    return 3 + 38*len(YARD_HOUSEHOLDS[workload]) + 72 if workload in YARD_HOUSEHOLDS else FIRST_MEASURED
+
+
+
 BUNDLE = '/tests/petz/replay-assets/'
 START = """({worker,files,end,workload,firstMeasured})=>{
  window.replayStatus=null;
@@ -48,10 +56,10 @@ START = """({worker,files,end,workload,firstMeasured})=>{
   if(container.clientWidth!==1024||container.clientHeight!==768)throw Error('Unexpected replay workspace dimensions.');
   const options={virtualTime:true,seededUuids:true,replayFiles:files,updateCount:end,trace:100000,closeAfterRun:true};
   options.replayWorkload=workload;options.firstMeasured=firstMeasured;
-  if(workload==='restored-yard-8'){
+  if(workload==='restored-yard-8'||workload==='restored-yard-12'){
    const {loadRestoredRoomSet}=await import('/petz/browser-restored-room-set.js');
    options.restoredRoomSet=await loadRestoredRoomSet(window.fetch.bind(window));
-   options.travel={at:307,scene:new TextEncoder().encode('Back Yard'+String.fromCharCode(0))};
+   options.travel={at:firstMeasured-72,scene:new TextEncoder().encode('Back Yard'+String.fromCharCode(0))};
   }
   if(!worker){
    const {runApplicationStartupCase}=await import('/tests/petz/browser-application-startup-fixture.mjs');
@@ -82,8 +90,8 @@ def identity(row, end, workload='family'):
             or not trace[-1]['random']['draws'] or not row['publications'] or trace[-1]['tick'] <= trace[0]['tick']):
         raise ValueError('Missing actor, rendered pixel or RNG observations.')
     admissions, saved = row['replay']['admissions'], row['replay']['saved']
-    yard = workload == YARD
-    count = 8 if yard else 2
+    yard = workload in YARD_HOUSEHOLDS
+    count = len(YARD_HOUSEHOLDS.get(workload, FAMILY_ROLES))
     effective = dict(petCount=count, room='Back Yard' if yard else 'Family Room', roomSet='restored' if yard else 'classic')
     if row['replay']['effective'] != effective:
         raise ValueError(f'Unexpected effective replay scene or pet count: {row["replay"]["effective"]}')
@@ -146,7 +154,7 @@ def matched_timings(lanes, abba, first_update=FIRST_MEASURED):
 def prepare(directory, workload='family'):
     files = []
     try:
-        roles = [dict(role=role, reserveHouseholdIds=True) for role in YARD_ROLES] if workload == YARD else FAMILY_ROLES
+        roles = [dict(role=role, reserveHouseholdIds=True) for role in YARD_HOUSEHOLDS[workload]] if workload in YARD_HOUSEHOLDS else FAMILY_ROLES
         household = build_pets(directory / 'pets', *roles)
     except subprocess.CalledProcessError as error:
         detail = (error.stderr or error.stdout or str(error)).strip()
@@ -158,8 +166,10 @@ def prepare(directory, workload='family'):
     assets = load_project_assets()
     breeds = {v[1].name: k for k, v in assets.breeds.items()}
     required = ['Alley Cat.cat', 'Dalmatian.dog', 'B+W Shorthair.cat', 'Siamese.cat']
-    if workload == YARD:
+    if workload in YARD_HOUSEHOLDS:
         required.append('Scottie.dog')
+    if workload == LARGE_YARD:
+        required.extend(('Calico.cat', 'Persian.cat'))
     ids = [breeds[name] for name in required]
     bundle = directory / 'bundle'
     export_application_bundle(application_startup_payload(assets, breed_ids=ids,
@@ -221,7 +231,7 @@ def main():
     for name in ('before', 'after'):
         parser.add_argument('--' + name, required=True, help='loopback release server origin')
     parser.add_argument('--updates', type=int, choices=range(2, 121), default=12, metavar='2..120')
-    parser.add_argument('--workload', choices=('family', YARD), default='family')
+    parser.add_argument('--workload', choices=('family', *YARD_HOUSEHOLDS), default='family')
     parser.add_argument('--abba', action='store_true', help='repeat both release builds in A1/B1/B2/A2 order in both runtimes')
     parser.add_argument('--seconds', type=int, choices=range(30, 301), default=180, metavar='30..300')
     parser.add_argument('--out', type=Path, required=True)

@@ -1,7 +1,7 @@
 """Page-side frame delivery and update counters for one populated-room measurement."""
 PAGE_COUNTERS = """()=>{const runtime=entryModule.applicationSession.runtime;
- const {published,presented,skipped}=runtime.presentation(),{ticks,frames}=runtime.rateCounters();
- return {ms:performance.now(),published,presented,skipped,ticks,frames};}"""
+ const {published,presented,skipped,phaseScratch}=runtime.presentation(true),{ticks,frames}=runtime.rateCounters();
+ return {ms:performance.now(),published,presented,skipped,ticks,frames,...(phaseScratch?{phaseScratch}:{})};}"""
 
 
 # Count each opportunity the display had to show a different game frame.
@@ -60,7 +60,13 @@ def frame_delivery(before, after):
     deltas = {key: after[key] - before[key] for key in ('ticks', 'frames', 'published', 'presented', 'skipped')}
     if any(count < 0 for count in deltas.values()):
         raise ValueError('A measurement counter restarted inside the sample.')
-    return {'wall': seconds, 'fps': round(deltas['frames'] / seconds, 2), 'tps': round(deltas['ticks'] / seconds, 2),
+    extra = {}
+    if 'phaseScratch' in before and 'phaseScratch' in after:
+        scratch = {k: after['phaseScratch'][k] - value for k, value in before['phaseScratch'].items()}
+        if any(n < 0 for n in scratch.values()) or not scratch['pooled'] <= scratch['cpuIntermediate'] <= scratch['intermediate']:
+            raise ValueError('Inconsistent motion phase counters.')
+        extra['phaseScratch'] = scratch
+    return {**extra, 'wall': seconds, 'fps': round(deltas['frames'] / seconds, 2), 'tps': round(deltas['ticks'] / seconds, 2),
             'ticks': deltas['ticks'], 'frames': deltas['frames'],
             'delivery': {key: deltas[key] for key in ('published', 'presented', 'skipped')}}
 
@@ -92,6 +98,10 @@ def paired_frame_delivery(before, after):
             raise ValueError('Only one revision recorded visible frame pacing.')
         if old is not None:
             pair['visibleFramePacing'] = {'before': old, 'after': new}
+        scratch = {label: rows[lane]['phaseScratch'] for label, rows in zip(('before', 'after'), indexed)
+                   if 'phaseScratch' in rows[lane]}
+        if scratch:
+            pair['phaseScratch'] = scratch
         pairs.append(pair)
     return {'status': 'passed', **{k: before[k] for k in keys}, 'rows': pairs,
             'served': {'before': before['served'], 'after': after['served']}}
