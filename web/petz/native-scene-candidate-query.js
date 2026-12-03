@@ -5,7 +5,7 @@ import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createNativeGoalTargetClassQueries,supportsNativeGoalTargetClassQuery} from './native-goal-target-class-queries.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
-import {isNativeFootprintTable} from './native-footprint.js';
+import {isNativeFootprintTable,NATIVE_FOOTPRINT_TABLES} from './native-footprint.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
@@ -32,7 +32,7 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 export const NATIVE_PET_SCENE_PREDICATE=Object.freeze({address:0x5a76e0});
 export const NATIVE_SCENE_KIND_PREDICATE=Object.freeze({address:0x5a799c});
 export const NATIVE_CHARACTER_SCENE_PREDICATE=Object.freeze({address:0x5b1538});
-// Cache only positive classifications of canonical immutable EXE identities.
+// Cache only positive classifications of canonical immutable table identities.
 // Mutable/foreign tables and accessor-backed addresses keep every original
 // classification read. Actor table and unavailable-byte loads remain live.
 const actorTableClasses=new WeakMap();
@@ -74,11 +74,16 @@ export function createNativeSceneCandidateQuery(world){
   // +240 (basket): Sprite_Bask 4cfdb0 and the class-query tables answer themselves; every other class here inherits Alpo 4b2670 (false).
   if(slot===0x240&&supportsNativeGoalTargetClassQuery(table,0x240)){foreign++;return createNativeGoalTargetClassQueries(world).invoke(actor,table,0x240);}
   if(cached)return slot===0x240?0:slot===0x68?s.flag1c8:slot===0x1c?cached.mouse:slot===0xc?cached.character:cached.pet;
-  const pet=isNativeBreedVtable(table)||PET_TABLES.has(table?.address);
+  const breed=isNativeBreedVtable(table);
+  const pet=breed||PET_TABLES.has(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
-  const known=nativeEditorOutlineKind(table)||table===NATIVE_MINI_GAME_TABLES.root||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||mouse||table===NATIVE_HART_TABLES.root||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||pet||(UTILITY_TABLES.has(table?.address)||isNativeUtilitySpriteSubclass(table))||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table);
-  if(known){
-   const canonical=mouse||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
+  const known=nativeEditorOutlineKind(table)||table===NATIVE_MINI_GAME_TABLES.root||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||mouse||table===NATIVE_HART_TABLES.root||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||pet||(UTILITY_TABLES.has(table?.address)||isNativeUtilitySpriteSubclass(table))||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table);
+  const roomRoot=!known&&(isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table));
+  if(known||roomRoot){
+   // These Family Room roots are registered when the factory creates the table.
+   // The editor footprint root can be replaced, so only the EXE FootSprite qualifies.
+   const canonical=breed||table===NATIVE_FOOTPRINT_TABLES.root||roomRoot||
+    mouse||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
    if(canonical&&Object.isFrozen(table))actorTableClasses.set(table,{pet:Number(pet),mouse:Number(mouse),character:Number(mouse||pet||table.address===0x5b7648)});
    return slot===0x240?0:slot===0x68?s.flag1c8:slot===0x1c?Number(mouse):slot===0xc?Number(mouse||pet||table?.address===0x5b7648):Number(pet);
   }

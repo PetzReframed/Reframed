@@ -268,6 +268,10 @@ function layoutFor(length, bytes, words, unsigned) {
 // ScriptSprite construction) dominated actor construction. Each access still
 // reads the actor's own Fudger record, exactly as the former closures did.
 const FUDGER_ALIASES = Symbol("native fudger aliases"), FUDGER_BYTES = [4, 0x34, 0x70, 0x7c];
+const FUDGER_UNSIGNED = [0x28, 0x2c, 0x38, 0x3c, 0x40, 0x44, 0x48, 0x4c, 0x50, 0x54,
+  0x58, 0x5c, 0x60, 0x64, 0x88, 0x8c, 0x90, 0x94, 0xa0, 0xa4, 0xb0, 0xb4];
+const FUDGER_TYPES = { bytes: FUDGER_BYTES, unsigned: FUDGER_UNSIGNED };
+const fudgerLayout = layoutFor(0xb8, FUDGER_BYTES, noFieldOffsets, FUDGER_UNSIGNED);
 const fudgerRecords = new WeakMap(), fudgerAliasNames = new Map(), fudgerAliasNamesByIndex = [];
 let FudgerAliasRecord = NativeHeapRecord;
 const fudgerAliasLinks = [];
@@ -325,12 +329,13 @@ export function createNativeHeapRecordViews(memory, allocation, checkedBase = Na
   // A fixed-length, DWORD-aligned heap base allocation keeps the bound its
   // pointer reads test; otherwise -1, and each read tests the live backing.
   const slotLimit = heapBase && heapBase.fixed && !(typedOffset.call(backing) & 3) ? typedLength.call(backing) : -1;
-  function record(offset, length, { bytes = noFieldOffsets, words = noFieldOffsets, unsigned = noFieldOffsets, [FUDGER_ALIASES]: fudgerAliases = false } = defaultRecordOptions, initialBase = null) {
+  function record(offset, length, options = defaultRecordOptions, initialBase = null) {
+    const { bytes = noFieldOffsets, words = noFieldOffsets, unsigned = noFieldOffsets, [FUDGER_ALIASES]: fudgerAliases = false } = options;
     if (offset < 0 || length < 0 || offset + length > (typed ? typedLength.call(backing) : backing.length)) fail("allocated receiver backing");
     if (firstRecord !== undefined && (offset === firstOffset || (Number.isNaN(offset) && Number.isNaN(firstOffset)))) return firstRecord;
     const existing = additional?.get(offset);
     if (existing !== undefined) return existing;
-    const layout = layoutFor(length, bytes, words, unsigned);
+    const layout = options === FUDGER_TYPES ? fudgerLayout : layoutFor(length, bytes, words, unsigned);
     const value = createRecord({ layout, kinds: layout.kinds, length: layout.length, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase, slotLimit }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
     if (firstRecord === undefined) { firstOffset = offset; firstRecord = value; }
     else (additional ??= new Map()).set(offset, value);
@@ -685,12 +690,10 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
   };
   if (kind === "sprite") member(0x1cc, 12);
   else {
-    const unsigned = [0x28, 0x2c, 0x38, 0x3c, 0x40, 0x44, 0x48, 0x4c, 0x50, 0x54,
-      0x58, 0x5c, 0x60, 0x64, 0x88, 0x8c, 0x90, 0x94, 0xa0, 0xa4, 0xb0, 0xb4];
     const fudgers = [];
     for (let i = 0; i < 59; i++) {
       const offset = 0x1e0 + i * 0xb8;
-      const fudger = record(offset, 0xb8, { bytes: FUDGER_BYTES, unsigned });
+      const fudger = record(offset, 0xb8, FUDGER_TYPES);
       actor.fudgers[`0x${offset.toString(16)}`] = fudger; fudgers.push(fudger);
     }
     fudgerRecords.set(recordState(execution), fudgers);

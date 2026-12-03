@@ -573,7 +573,9 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       if (allocation.memory !== memory) fail('owned allocation');
       if (allocation.freed) fail('allocation that has not been freed');
       const source = ArrayBuffer.isView(value) ? value : value.backing;
-      pointerOffset = ArrayBuffer.isView(source) ? viewOffset(source) - typedOffset.call(allocation.raw) : 0;
+      // A base byte view already starts at offset zero within its allocation,
+      // even when the allocator placed it partway through a larger buffer.
+      pointerOffset = source !== allocation.raw && ArrayBuffer.isView(source) ? viewOffset(source) - typedOffset.call(allocation.raw) : 0;
       // Token maps hold numbers, so get() is undefined exactly when has() is
       // false. The token of offset 0 is the record's token0, not a map entry.
       const held = pointerOffset === 0 ? allocation.token0 : allocation.pointerTokens?.get(pointerOffset);

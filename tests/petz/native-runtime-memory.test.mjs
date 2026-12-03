@@ -141,6 +141,21 @@ test('same-address allocation aliases share tokens while embedded records retain
   assert.throws(() => memory.resolvePointer(rootToken), /freed/);
   assert.throws(() => memory.hostServices.resolveRawMemoryPointer(embeddedToken), /freed/);
 });
+test('pointer tokens follow a live backing from its offset base to an interior view', () => {
+  const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size + 12).subarray(12) });
+  const raw = memory.hostServices.allocateNativePetConstruction(16), inside = raw.subarray(4);
+  const rootToken = memory.token(raw), innerToken = memory.token(inside);
+  let backing = raw, reads = 0;
+  const view = memory.bindView({ get backing() { reads++; return backing; } }, raw);
+  assert.equal(memory.token(view), rootToken);
+  backing = inside;
+  assert.equal(memory.token(view), innerToken);
+  assert.notEqual(rootToken, innerToken);
+  assert.equal(reads, 2);
+  memory.hostServices.freeNativePetConstruction(raw);
+  assert.throws(() => memory.token(view), /freed/);
+  assert.equal(reads, 2);
+});
 test('fixed globals are byte pointers with no lock count; heaps remain isolated', () => {
   const memory = setup(), foreign = setup(), host = memory.hostServices;
   const handle = host.globalAlloc(0, 3);

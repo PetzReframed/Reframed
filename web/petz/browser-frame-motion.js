@@ -42,7 +42,7 @@ export function browserFramePhase(t,fps=60){
 
 // wasm: the pixel kernels, used once ready (null or not ready runs the JS
 // loops; both give the same bytes).
-export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}){
+export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,viewportFor=null}){
  // Inactive (20 presented frames per second) the capture does nothing.
  const frames=createNativeFilmstripFrames({}),anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
  const spriteFrame={field0:0,field4:0,field8:0,fieldc:0};
@@ -333,6 +333,14 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   const info=surface.describeBitmap(handle);
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(info.width,x1);y1=Math.min(info.height,y1);
   if(x0>=x1||y0>=y1){clearDepth(state);releasePixels(frame);return null;}
+  const sourceLeft=x0,sourceTop=y0,sourceRight=x1,sourceBottom=y1;
+  if(viewportFor&&Number.isInteger(dx)&&Number.isInteger(dy)){
+   const viewport=viewportFor(canvas),w=viewport.width,h=viewport.height;
+   if(Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&
+      x0+dx<w&&x1+dx>0&&y0+dy<h&&y1+dy>0){
+    x0=Math.max(x0,-dx);y0=Math.max(y0,-dy);x1=Math.min(x1,w-dx);y1=Math.min(y1,h-dy);
+   }
+  }
   const width=x1-x0,height=y1-y0,start=y0*info.width+x0;
   let patchOwner;
   const packed=height===1||width===info.width;
@@ -386,7 +394,8 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
    const l=frame[i];
    if(l.moving){
     l.taken=taken;
-    if(l.left<x1&&l.left+l.width>x0&&l.top<y1&&l.top+l.height>y0)
+    // A layer outside the viewport can slide in from its original bitmap slot.
+    if(l.left<sourceRight&&l.left+l.width>sourceLeft&&l.top<sourceBottom&&l.top+l.height>sourceTop)
      frame[count++]={...l,left:l.left-x0,top:l.top-y0};
    }
    l.mask=l.color=l.under=null;
@@ -414,6 +423,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
 }
 
 const nativeLayerFilter=Array.prototype.filter;
+const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
 function privateMotionPlane(plane,type){
  return ArrayBuffer.isView(plane)&&Object.getPrototypeOf(plane)===type.prototype&&
   !Object.hasOwn(plane,'buffer')&&plane.buffer instanceof ArrayBuffer&&!plane.buffer.resizable;
@@ -432,6 +442,56 @@ function putBgr(out,i,bgr,j,desktop){
 function matchesBgr(rgba,i,bgr,j,desktop){
  if(desktop&&rgba[i+3]===0)return bgr[j]===3&&bgr[j+1]===254&&bgr[j+2]===1;
  return rgba[i]===bgr[j+2]&&rgba[i+1]===bgr[j+1]&&rgba[i+2]===bgr[j];
+}
+
+// Native captures and their worker clones have fixed integer geometry and BGR byte
+// planes. Write each opaque RGBA pixel as one word, stepping both rows linearly.
+// Caller-provided accessors, aliased scratch and non-native layouts use the byte path.
+const geometryFields=['left','top','width','height','dx','dy','z'];
+const motionPlanes=['mask','under','color'];
+function packedMotion(out,width,height,owner,layers,progress,desktop){
+ if(!littleEndian||!Number.isInteger(width)||!Number.isInteger(height)||width*height<1024||
+    !privateMotionPlane(out,Uint8ClampedArray)||Object.hasOwn(out,'byteOffset')||Object.hasOwn(out,'length')||
+    out.byteOffset%4||out.length!==width*height*4||
+    !privateMotionPlane(owner,Uint16Array)||Object.hasOwn(owner,'length')||owner.length!==width*height||owner.buffer===out.buffer||
+    Object.getPrototypeOf(layers)!==Array.prototype)return false;
+ let depths;
+ for(let i=0;i<layers.length;i++){
+  const layer=Object.getOwnPropertyDescriptor(layers,i)?.value;
+  if(!layer||typeof Object.getOwnPropertyDescriptor(layer,'moving')?.value!=='boolean')return false;
+  if(!layer.moving)continue;
+  for(const key of geometryFields)if(!Number.isSafeInteger(Object.getOwnPropertyDescriptor(layer,key)?.value))return false;
+  const size=layer.width*layer.height;
+  for(const key of motionPlanes){
+   const plane=Object.getOwnPropertyDescriptor(layer,key)?.value;
+   if(!privateMotionPlane(plane,Uint8Array)||plane.buffer===out.buffer||Object.hasOwn(plane,'length')||
+      plane.length!==(key==='mask'?size:3*size))return false;
+  }
+  if(layers.length>1)(depths??=new Set()).add(layer.z);
+ }
+ const words=new Uint32Array(out.buffer,out.byteOffset,width*height);
+ for(let pass=0;pass<2;pass++)for(let n=0;n<layers.length;n++){
+  const erase=pass===0,l=layers[erase?layers.length-1-n:n];
+  if(!l.moving)continue;
+  const dx=Math.round(l.dx*(1-progress)),dy=Math.round(l.dy*(1-progress));
+  if(erase&&dx===0&&dy===0)continue;
+  const left=l.left+(erase?0:dx),top=l.top+(erase?0:dy);
+  const x0=Math.max(0,-left),x1=Math.min(l.width,width-left);
+  const y0=Math.max(0,-top),y1=Math.min(l.height,height-top);
+  const plane=erase?l.under:l.color,mask=l.mask,z=l.z;
+  for(let y=y0;y<y1;y++){
+   let src=y*l.width+x0,dest=(top+y)*width+left+x0;
+   const end=src+x1-x0;
+   for(;src<end;src++,dest++){
+    if(!mask[src])continue;
+    const front=owner[dest];
+    if(erase?front!==z:front>z&&!depths?.has(front))continue;
+    const j=src*3,rgb=plane[j]<<16|plane[j+1]<<8|plane[j+2];
+    words[dest]=desktop&&rgb===0x03fe01?0:0xff000000|rgb;
+   }
+  }
+ }
+ return true;
 }
 
 // Compositor state for one visible canvas. base: RGBA of the patch in frame N.
@@ -453,6 +513,7 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=fals
  for(let i=1;i<layers.length;i++){
   if(!(layers[i-1].z<layers[i].z)){inPaintOrder=false;break;}
  }
+ if(inPaintOrder&&filter===nativeLayerFilter&&packedMotion(out,width,height,owner,layers,progress,desktop))return out;
  // Remove moving actors where they are still topmost, back to front.
  const eraseOrder=inPaintOrder?layers:[...layers].sort((a,b)=>b.z-a.z);
  for(let i=0;i<eraseOrder.length;i++){

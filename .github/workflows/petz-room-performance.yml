@@ -43,6 +43,14 @@ jobs:
           npm ci --ignore-scripts
           python -m tools.petz.assets build --out build/resources/petz
           python -m playwright install --with-deps --only-shell chromium
+      - name: Check gameplay and presentation changes
+        run: |
+          node --test --test-concurrency=1 tests/petz/native-actor-storage.test.mjs tests/petz/native-runtime-memory.test.mjs \
+            tests/petz/native-pet-update-phases.test.mjs tests/petz/native-scene-candidate-query.test.mjs \
+            tests/petz/native-ballz-draw-kernel.test.mjs tests/petz/browser-frame-gpu.test.mjs \
+            tests/petz/browser-frame-producer.test.mjs tests/petz/browser-frame-motion-packed.test.mjs
+          python -m tests.petz.check_browser_gpu_drawing --channel chromium --only backends --out "$RUNNER_TEMP/petz-gpu-backends"
+          python -m tests.petz.check_browser_gpu_drawing --channel chromium --only desktop --out "$RUNNER_TEMP/petz-gpu-desktop"
       - name: Compare live frame delivery in Family Room
         run: |
           python -m unittest tests.petz.test_many_pets_frame_delivery

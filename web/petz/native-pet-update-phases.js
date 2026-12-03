@@ -111,7 +111,6 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   // Built on first use; building it reads and changes nothing.
   let contactModule;
   const contact = () => contactModule ??= createNativePettingContact(actor, world);
-  const rectFields = ["left", "top", "right", "bottom"];
   const midpoint = (a, b) => Math.trunc(((a + b) | 0) / 2);
   function rect(target) {
     return object(virtual("getPettingSpriteRect", owner => new LiveSpriteRect(object(owner.execution, "rectangle execution"), integer), target), "rectangle");
@@ -209,7 +208,7 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     const y = edge(bounds, "top"), x = edge(bounds, "left");
     return nativeBallScreenPoint(position, frameOrigin, { x, y });
   }
-  function inputBody(mouse, oldRect) {
+  function inputBody(mouseX, mouseY, originX, originY) {
     if (pointer(virtual("getPetUpdateHolder", () => state().field3c38), "holder") !== null) return;
     if (resource(world, "global66a088") !== null || resource(world, "global66a098") !== null) return;
     let salon = byte(shell().flag2da, "shell.flag2da") && !byte(shell().flag2db, "shell.flag2db");
@@ -220,9 +219,13 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
       !byte(state().flag3e0c, "flag3e0c");
     const liveShell = shell();
     const bounds = rect(actor);
-    if (!inside({ get x() { return liveShell.field2f8; }, get y() { return liveShell.field2fc; } }, bounds)) return;
+    const x = integer(liveShell.field2f8, "point.x");
+    if (x < edge(bounds, "left") || x >= edge(bounds, "right")) return;
+    const y = integer(liveShell.field2fc, "point.y");
+    if (y < edge(bounds, "top") || y >= edge(bounds, "bottom")) return;
     const resources = object(state().field3080, "Ballz");
-    const origin = { x: oldRect.left, y: oldRect.top };
+    const origin = { x: originX, y: originY };
+    const mouse = { x: mouseX, y: mouseY };
     const ball = salon ? expandedBall(resources, origin, mouse, 10) : contact().pickCartesianBall(resources, origin, mouse);
     if (ball < 0) return;
     const attachment = pointer(state().field3b64, "attachment");
@@ -304,11 +307,16 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   }
   function runInputPhase() {
     const value = shell();
-    const mouse = { x: integer(value.field2f8, "mouse.x"), y: integer(value.field2fc, "mouse.y") };
+    const mouseX = integer(value.field2f8, "mouse.x");
+    const mouseY = integer(value.field2fc, "mouse.y");
     const bounds = rect(actor);
-    const oldRect = Object.fromEntries(rectFields.map(name => [name, edge(bounds, name)]));
+    const originX = edge(bounds, "left");
+    const originY = edge(bounds, "top");
+    // The native RECT copy also reads the far edges before scene traversal.
+    edge(bounds, "right");
+    edge(bounds, "bottom");
     base(0);
-    const directTail = inputBody(mouse, oldRect);
+    const directTail = inputBody(mouseX, mouseY, originX, originY);
     // Common native tail, including early hover/input rejection. NOT a finally:
     // a missing reached service propagates without running subsequent writes.
     if ((directTail || resource(state(), "field3ed8") !== null) && machineState() !== 9) newState();

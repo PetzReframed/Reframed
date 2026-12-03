@@ -989,10 +989,13 @@ function penPrepare(K,h,index){
  };
  for(let row=0;row<3;row++){
   XYZ[0]=sd.getInt32(0x2c+row*12,true);XYZ[1]=sd.getInt32(0x2c+row*12+4,true);XYZ[2]=sd.getInt32(0x2c+row*12+8,true);
-  rotateNativeAddedOffsetInPlace(XYZ,point.getInt8(pointOffset+6),point.getInt8(pointOffset+7),point.getInt8(pointOffset+8));
+  // A zero rotation leaves the three basis words intact. Read each angle in
+  // native order so an invalid nonzero angle still faults on the same row.
+  const r0=point.getInt8(pointOffset+6),r1=point.getInt8(pointOffset+7),r2=point.getInt8(pointOffset+8);
+  if(r0!==0||r1!==0||r2!==0)rotateNativeAddedOffsetInPlace(XYZ,r0,r1,r2);
   const category=I(K,C,zModel(K),0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
-  if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){const a0=stateWord(0x54),a1=stateWord(0x58),a2=stateWord(0x5c);rotateHeadPointInPlace(XYZ,a0,a1,a2);}
-  {const yaw=stateWord(0x40),pitch=stateWord(0x48),roll=stateWord(0x44),tilt=stateWord(0x4c);rotateNativeActorPointInPlace(XYZ,yaw,pitch,roll,tilt);}
+  if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){const a0=stateWord(0x54),a1=stateWord(0x58),a2=stateWord(0x5c);if(a0!==0||a1!==0||a2!==0)rotateHeadPointInPlace(XYZ,a0,a1,a2);}
+  {const yaw=stateWord(0x40),pitch=stateWord(0x48),roll=stateWord(0x44),tilt=stateWord(0x4c);if(yaw!==0||pitch!==0||roll!==0||tilt!==0)rotateNativeActorPointInPlace(XYZ,yaw,pitch,roll,tilt);}
   for(let c=0;c<3;c++)sd.setInt32(0x2c+row*12+c*4,XYZ[c],true);
  }
  const old=0x10f8+index*52,d=viewOf(K,C,ballz);

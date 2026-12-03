@@ -367,7 +367,7 @@ test('overlapping GPU pet pairs reuse the rear stack without a map insertion',t=
 });
 
 test('nested GPU pet erasures replay higher native rectangles from front to rear',()=>{
- const uniformNames=['uRect','uDraw','uPeelCount','uPeelRect[0]','uPeelAt[0]'];
+ const uniformNames=['uRect','uDraw','uEraseAt','uPeelCount','uPeelRect[0]','uPeelAt[0]'];
  const state=startup({arguments:[],uniformNames}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
  const x=5,y=3;
  const pets=[[1,3],[1,2],[2,1]].map(([left,width],i)=>({
@@ -397,8 +397,10 @@ test('nested GPU pet erasures replay higher native rectangles from front to rear
    assert.ok(upload);return upload.slice(3,5);
   });
  }
- const frontAt=eraseSlots(pets[2]),middleAt=eraseSlots(pets[1]);
- assert.deepEqual([eraseSlots(pets[0]),middleAt,frontAt],[[0,0,3,0],[6,0,8,0],[10,0,11,0]]);
+ const frontAt=eraseSlots(pets[2]),middleAt=eraseSlots(pets[1]),rearAt=eraseSlots(pets[0]);
+ assert.deepEqual([rearAt,middleAt,frontAt],[[0,0,3,0],[6,0,8,0],[10,0,11,0]]);
+ assert.deepEqual(state.arguments.filter(([op,id])=>op==='uniform4i'&&id==='uEraseAt').map(call=>call.slice(2)),
+  [frontAt,middleAt,rearAt,rearAt,middleAt,frontAt],'each draw receives both atlas coordinates in one uniform');
  assert.deepEqual(state.arguments.filter(([name,location])=>name==='uniform1i'&&location==='uPeelCount').map(call=>call[2]),[0,1,2,1,0]);
  for(const [location,one,two] of [['uPeelRect[0]',front,[...front,...middle]],['uPeelAt[0]',frontAt,[...frontAt,...middleAt]]]){
   assert.deepEqual(state.arguments.filter(([name,id])=>name==='uniform4iv'&&id===location).map(call=>call[2]),[one,two,one],

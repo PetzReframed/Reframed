@@ -328,7 +328,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      if(patch){
       const canvas=canvasFor(backing);
       // The stock presenter sizes the visible canvas to this publication's bitmap.
-      // Keep the complete patch when even one column or row can reach it.
+      // An entirely hidden sweep still supplies the overlay controls' displacement.
       const hidden=clipMotionToBitmap&&patch.x===(patch.x|0)&&patch.y===(patch.y|0)&&canvas.width>0&&canvas.height>0&&
        (patch.x+patch.width<=0||patch.y+patch.height<=0||patch.x>=canvas.width||patch.y>=canvas.height);
       if(!hidden)motion={patch,base:canvas.getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
@@ -355,7 +355,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    },
    unbind(backing){visibles.delete(backing);bindings.delete(backing);pending.delete(backing);publishing.delete(backing);overlays.delete(backing);capture?.unbind(backing);if(!visibles.size&&idleTimer){clearTimeout(idleTimer);idleTimer=0;}},
    invalidate,
-   motion(surface){if(interpolation==='off')return undefined;capture=createBrowserFrameMotionCapture({surface});capture.setActive(phases.length>0);return capture;},
+   motion(surface){if(interpolation==='off')return undefined;capture=createBrowserFrameMotionCapture({surface,viewportFor:clipMotionToBitmap?canvasFor:null});capture.setActive(phases.length>0);return capture;},
    poses(owners){if(interpolation!=='pose')return undefined;remote?.dispose();remote=null;poses=createBrowserBallzPoseFrames(owners,()=>idleTimer!==0);poses.setCapturing(false);if(poseWorker){remote=createRemote(owners);poses.setRemote(remote,{reportsCopies:poseWorker.reportsCopies===true});}idleMode();return poses;},
    setFrameRate(fps){if(fps===selected)return;phases=browserFramePhases(fps,speed);selected=fps;capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
    setPaused(value){paused=Boolean(value);idleMode();},

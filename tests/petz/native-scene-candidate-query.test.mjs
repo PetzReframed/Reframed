@@ -5,6 +5,9 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../../web/petz/native-scene-candidate-query.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {NATIVE_FOOTPRINT_TABLES} from '../../web/petz/native-footprint.js';
+import {authoredChildBinding} from './admitted-breed-fixture.mjs';
 import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
@@ -24,6 +27,20 @@ test('canonical classification cache retains live actor table, unavailable byte 
  const unknown=Object.freeze({address:123});a.execution.field0=unknown;
  f.world.invokeNativeSceneCandidateActorVirtual=(got,table,slot)=>{assert.equal(got,a);assert.equal(table,unknown);assert.equal(slot,0x10);return 77;};
  assert.equal(f.ops.invokeActor(a,0x10),77);
+});
+
+test('pet and footprint scans reload the actor table after the unavailable byte',async()=>{
+ const f=fixture(),a=actor(),breed=await authoredChildBinding(NATIVE_BREED_STARTUP_EVIDENCE[0]);
+ for(const [table,expected] of [[breed.vtable,a],[NATIVE_FOOTPRINT_TABLES.root,null]]){
+  a.execution.field0=table;
+  assert.equal(f.ops.predicate(f.filter,a),expected);
+  assert.equal(f.ops.invokeActor(a,0xc),Number(expected!==null));
+ }
+ a.execution.field0=breed.vtable;
+ Object.defineProperty(a.execution,'flag1c8',{get(){a.execution.field0=NATIVE_FOOTPRINT_TABLES.root;return 0;}});
+ assert.equal(f.ops.predicate(f.filter,a),null);
+ a.execution.field0={...breed.vtable};
+ assert.throws(()=>f.ops.predicate(f.filter,a),/invokeNativeSceneCandidateActorVirtual/);
 });
 
 test('mutable and accessor-backed foreign tables retain all classification reads and reclassification',()=>{
