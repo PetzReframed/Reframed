@@ -51,7 +51,7 @@ START = """({worker,files,end,workload,firstMeasured})=>{
   if(workload==='restored-yard-8'){
    const {loadRestoredRoomSet}=await import('/petz/browser-restored-room-set.js');
    options.restoredRoomSet=await loadRestoredRoomSet(window.fetch.bind(window));
-   options.travel={at:3,scene:new TextEncoder().encode('Back Yard'+String.fromCharCode(0))};
+   options.travel={at:307,scene:new TextEncoder().encode('Back Yard'+String.fromCharCode(0))};
   }
   if(!worker){
    const {runApplicationStartupCase}=await import('/tests/petz/browser-application-startup-fixture.mjs');
@@ -87,8 +87,8 @@ def identity(row, end, workload='family'):
     effective = dict(petCount=count, room='Back Yard' if yard else 'Family Room', roomSet='restored' if yard else 'classic')
     if row['replay']['effective'] != effective:
         raise ValueError(f'Unexpected effective replay scene or pet count: {row["replay"]["effective"]}')
-    if ([a['update'] for a in admissions] != [(41 if yard else 3) + 38*i for i in range(count)]
-            or [a['slot'] for a in admissions] != list(range(count)) or len({a['command'] for a in admissions}) != count
+    if ([a['update'] for a in admissions] != [3 + 38*i for i in range(count)]
+            or sorted(a['slot'] for a in admissions) != list(range(count)) or len({a['command'] for a in admissions}) != count
             or [s['command'] for s in saved] != [a['command'] for a in admissions]
             or any(s['writes'] < 1 for s in saved)):
         raise ValueError('All Case admissions and saved pets are required.')

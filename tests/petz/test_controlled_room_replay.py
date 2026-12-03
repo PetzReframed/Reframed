@@ -31,7 +31,7 @@ class ControlledRoomReplay(unittest.TestCase):
         for i, sample in enumerate(row['functionalTrace']):
             sample['update'] = first + i
         row['replay'] = dict(effective=dict(petCount=8, room='Back Yard', roomSet='restored'),
-                             admissions=[dict(update=41+38*i, command=100+i, slot=i) for i in range(8)],
+                             admissions=[dict(update=3+38*i, command=100+i, slot=i) for i in range(8)],
                              saved=[dict(command=100+i, writes=1) for i in range(8)])
         identity(row, first + 2, replay.YARD)
         row['replay']['effective']['roomSet'] = 'classic'

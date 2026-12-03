@@ -77,7 +77,13 @@ class BufferAllocations extends BufferTarget {
   static set(buffer, records) { if (Object.isExtensible(buffer)) new BufferAllocations(buffer, records); else buffers.set(buffer, records); }
 }
 // A view over a buffer that can neither resize nor grow keeps its length.
-const fixedLength = view => { const buffer = typedBuffer.call(view); return !(buffer.resizable || buffer.growable); };
+const resizableBuffer = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
+const growableBuffer = typeof SharedArrayBuffer === 'function'
+  ? Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, 'growable')?.get : undefined;
+function fixedBuffer(buffer) {
+  if (buffer instanceof ArrayBuffer) return !resizableBuffer?.call(buffer);
+  return typeof SharedArrayBuffer === 'function' && buffer instanceof SharedArrayBuffer && !growableBuffer?.call(buffer);
+}
 const fail = detail => { throw new Error(`Native runtime memory requires ${detail}.`); };
 // buffer, byteOffset, byteLength and length of typed arrays read through the
 // intrinsic %TypedArray%.prototype getters, which the property spelling reaches
@@ -120,7 +126,7 @@ export class NativeRuntimeView {
     const record = internal.checked(allocation);
     if (allocation !== record.raw) return null;
     return record.view ??= {
-      access: pureAccess(record, false), life: lifeOf(record), backing: record.raw, data: baseDataView(record), fixed: fixedLength(record.raw),
+      access: pureAccess(record, false), life: lifeOf(record), backing: record.raw, data: baseDataView(record), fixed: record.fixed,
       readPointer: internal.readPointer, resolvePointer: internal.resolvePointer, bindView: internal.bindView,
       attach(view) { if (record.freed) fail('allocation that has not been freed'); view.#owner = record; },
     };
@@ -223,7 +229,6 @@ const readUint32 = pointerDataPrototype.getUint32, writeUint32 = pointerDataProt
 const dataGetter = name => Object.getOwnPropertyDescriptor(pointerDataPrototype, name).get;
 const dataBuffer = dataGetter('buffer'), dataOffset = dataGetter('byteOffset'), dataLength = dataGetter('byteLength');
 const fillBytes = Uint8Array.prototype.fill;
-const resizableBuffer = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
 const ownValue = (object, key) => Object.getOwnPropertyDescriptor(object, key)?.value;
 
 // reserve has written slot zero normally. Its cached view and slot descriptor
@@ -467,8 +472,8 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     }
     // internal is this heap's viewBases entry, so lookups need not repeat it.
     // Every record declares the slots later code fills, so all share one hidden class.
-    const fixed = !(buffer.resizable || buffer.growable);
-    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
+    const fixed = fixedBuffer(buffer);
+    const record = { raw, kind, fixed, freed: false, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
       view: undefined, slots: undefined, dataView: undefined, life: undefined, access: undefined, accessPublished: undefined, temporarySlots: undefined, handle: undefined, movable: undefined };
     registered.set(raw, record); siblings.push(record); if (!known) BufferAllocations.set(buffer, siblings);
     if (kind !== 'static') {
@@ -538,11 +543,11 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     let source = ArrayBuffer.isView(value) ? value : value?.backing;
     if (!ArrayBuffer.isView(source)) source = record.raw;
     const raw = record.raw;
-    const whole = value !== source && offset === 0 && length === undefined && source instanceof Uint8Array;
+    const whole = offset === 0 && length === undefined && source instanceof Uint8Array;
     if (whole && (source === raw || (record.life && checkedWholeViews.get(source) === record.life))) return source;
     if (viewBuffer(source) !== typedBuffer.call(raw) || viewOffset(source) < typedOffset.call(raw) || viewOffset(source) + viewBytes(source) > typedOffset.call(raw) + typedBytes.call(raw)) fail('view within owned allocation');
     if (whole) {
-      if (fixedLength(raw)) checkedWholeViews.set(source, lifeOf(record));
+      if (record.fixed) checkedWholeViews.set(source, lifeOf(record));
       return source;
     }
     uint(offset); length ??= viewBytes(source) - offset; uint(length);
@@ -569,7 +574,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     // buffer, offset and length never change (a detached buffer zeroes both
     // views alike), so only the freed check and the backing read repeat.
     let validated = null;
-    const fixed = fixedLength(record.raw);
+    const fixed = record.fixed;
     if (!ArrayBuffer.isView(value) && (registered.get(value) ?? NativeRuntimeView.owner(value)) === record) return () => {
       if (record.freed) fail('allocation that has not been freed');
       const raw = record.raw;
@@ -681,7 +686,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     if (base) return baseDataView(record);
     const storage = owner.raw, baseOffset = typedOffset.call(storage);
     // checkedBytes already verified this typed view's intrinsic buffer and bounds.
-    if ((raw === value && !(value instanceof DataView)) ||
+    if (raw === storage || (owner.life && checkedWholeViews.get(raw) === owner.life) || (raw === value && !(value instanceof DataView)) ||
         (typedBuffer.call(storage) === typedBuffer.call(raw) && rawOffset >= baseOffset && rawOffset + typedBytes.call(raw) <= baseOffset + typedBytes.call(storage))) {
       wordShift = rawOffset - baseOffset;
       return baseDataView(owner);

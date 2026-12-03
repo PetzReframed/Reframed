@@ -10,16 +10,17 @@ This measures JS callbacks in a hidden, unfrozen tab. It does not measure machin
 import argparse
 import json
 import os
+import signal
 import subprocess
 import threading
 import time
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = '/tests/petz/pose-idle-visibility.mjs'
@@ -82,7 +83,8 @@ def headed_context(chromium):
     with TemporaryDirectory() as profile:
         process = subprocess.Popen([chromium.executable_path, f'--user-data-dir={profile}',
                                     '--remote-debugging-port=0', '--no-first-run',
-                                    '--no-default-browser-check', '--no-sandbox', 'about:blank'])
+                                    '--no-default-browser-check', '--no-sandbox', 'about:blank'],
+                                   start_new_session=True)
         try:
             port_file = Path(profile) / 'DevToolsActivePort'
             deadline = time.monotonic() + 30
@@ -96,15 +98,25 @@ def headed_context(chromium):
             else:
                 raise RuntimeError('Timed out waiting for the headed Chromium debugging port.')
             with closing(chromium.connect_over_cdp(f'http://127.0.0.1:{lines[0]}', no_defaults=True)) as browser:
-                yield browser.contexts[0]
+                try:
+                    yield browser.contexts[0]
+                finally:
+                    # Closing a CDP connection only detaches the driver. Ask the
+                    # browser to flush the profile and exit with its renderers.
+                    with suppress(PlaywrightError):
+                        browser.new_browser_cdp_session().send('Browser.close')
         finally:
-            if process.poll() is None:
-                process.terminate()
             try:
-                process.wait(timeout=10)
+                process.wait(timeout=8)
             except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+                with suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    with suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGKILL)
+                    process.wait(timeout=5)
 
 
 def measure(chromium, origin, worker, gate, diagnostics):

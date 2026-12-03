@@ -68,3 +68,40 @@ test('a cached projection follows fixed detachment and resizable slice bounds',(
   }
  }
 });
+
+test('pointer reads through a whole slice recheck storage lifetime, alignment and range', () => {
+  const buffer = new ArrayBuffer(64);
+  const memory = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(buffer, 8, size)});
+  const base = memory.hostServices.allocateNativePetConstruction(32);
+  for (const view of [memory.bytes(base, 4, 12), base.subarray(4, 16)]) {
+    memory.writePointer(view, 4, 72);
+    for (let i = 0; i < 3; i++) {
+      assert.equal(memory.readPointer(base, 8), 72);
+      assert.equal(memory.readPointer(view, 4), 72);
+      assert.equal(memory.bytes(view), view);
+    }
+    assert.throws(() => memory.readPointer(view, 12), /in-bounds/);
+    assert.throws(() => memory.readPointer(view, 1), /DWORD-aligned/);
+  }
+  const view = memory.bytes(base, 8, 4);
+  assert.equal(memory.readPointer(view, 0), 72);
+  structuredClone(buffer, {transfer: [buffer]});
+  assert.throws(() => memory.readPointer(view, 0), /in-bounds/);
+  memory.hostServices.freeNativePetConstruction(base);
+  assert.throws(() => memory.bytes(view), /not been freed/);
+});
+
+test('an interior slice still checks its owner when a resizable buffer shrinks', () => {
+  const buffer = new ArrayBuffer(64, {maxByteLength: 128});
+  Object.defineProperty(buffer, 'resizable', {value: false});
+  const memory = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(buffer, 8, size)});
+  const base = memory.hostServices.allocateNativePetConstruction(32);
+  const slice = memory.bytes(base, 4, 8);
+  memory.writePointer(slice, 0, 27);
+  assert.equal(memory.readPointer(slice, 0), 27);
+  buffer.resize(28);
+  assert.throws(() => memory.bytes(slice), /within owned allocation/);
+  assert.throws(() => memory.readPointer(slice, 0), /within owned allocation/);
+  buffer.resize(64);
+  assert.equal(memory.readPointer(slice, 0), 27);
+});

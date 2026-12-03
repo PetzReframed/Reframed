@@ -2,6 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import installMotionVolumeCensus from './motion-volume-census.mjs';
 
+test('prepaint census preserves lazy clip identity, deferred counts and native slot returns',()=>{
+ const actor={execution:{field0:{module:{container:'Example.cat'},rva:60},field3d04:14,flag4918:0}};
+ const rect={field0:-2,field4:2,field8:18,fieldc:12},surface={};let active=true,invoked=0;
+ function before(a,d,r,...args){assert.equal(this,capture);assert.equal(a,actor);assert.equal(d,surface);assert.equal(r,rect);
+  return args.length?()=>++invoked:undefined;}
+ const capture={before,get beforeClip(){return active?before:null;},take:()=>null};
+ const desc=Object.getOwnPropertyDescriptor(capture,'beforeClip'),stop=installMotionVolumeCensus(capture,2);
+ assert.equal(capture.beforeClip,capture.before);
+ const paint=capture.beforeClip(actor,surface,rect,true);
+ capture.beforeClip(actor,surface,rect,true); // A native pass rejected all clips.
+ assert.equal(paint(),1);assert.equal(paint(),2);
+ assert.equal(capture.before(actor,surface,rect),undefined);
+ active=false;assert.equal(capture.beforeClip,null);
+ const result=stop().prepaint,table=result.byTable['Example.cat@60 (14/72)'];
+ assert.equal(result.observations,3);assert.equal(table.requested,3);assert.equal(table.callbacks,1);assert.equal(table.immediate,1);
+ assert.equal(table.logicalRows,10);assert.equal(table.logicalBgrBytes,600);assert.ok(table.callbackMs>=0);
+ assert.equal(capture.before,before);assert.deepEqual(Object.getOwnPropertyDescriptor(capture,'beforeClip'),desc);
+});
+
 test('motion census counts ink, both endpoints, visible bytes and unique backing stores', () => {
   const width = 6, height = 3, pixels = width * height;
   const buffer = new ArrayBuffer(7 * pixels);

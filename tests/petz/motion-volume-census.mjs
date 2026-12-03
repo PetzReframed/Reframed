@@ -7,6 +7,42 @@ export default function installMotionVolumeCensus(capture, limit) {
   }
   const patches = [];
   let calls = 0, error = null;
+  // The renderer compares beforeClip === before to select lazy capture. Keep
+  // that identity and forward inactive/null and delegated callbacks unchanged.
+  const before = capture.before, clipDescriptor = Object.getOwnPropertyDescriptor(capture, 'beforeClip');
+  const prepaint = new Map();
+  let observations = 0;
+  function intercept(actor, destination, rect, ...rest) {
+    if (observations >= 10000) return before.call(this, actor, destination, rect, ...rest);
+    observations++;
+    const state = actor?.execution, table = state?.field0;
+    const module = table?.module?.container ?? 'EXE', address = table?.rva ?? table?.address;
+    // These are state candidates. Native module identity still decides which
+    // +74 implementation a real actor dispatches to.
+    const pet = /\.(cat|dog)$/i.test(module) || [0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
+    const idle = pet && !(Number(state.flag4918)&255) && (state.field3d04===14 || state.field3d04===72);
+    let key = module+'@'+address+(idle?' (14/72)':'');
+    if (!prepaint.has(key) && prepaint.size >= 95) key = 'other tables';
+    let row = prepaint.get(key);
+    if (!row) prepaint.set(key, row = {requested:0, callbacks:0, callbackMs:0, logicalBgrBytes:0, logicalRows:0, immediate:0});
+    row.requested++;
+    const rows = Math.max(0, rect.fieldc-rect.field4), bytes = rows*Math.max(0, rect.field8-rect.field0)*3;
+    const callback = before.call(this, actor, destination, rect, ...rest);
+    if (typeof callback !== 'function') { row.immediate++; return callback; }
+    let first = true;
+    return function(...args) {
+      if (!first) return callback.apply(this,args);
+      first=false;
+      const start=performance.now();
+      try { return callback.apply(this,args); }
+      finally { row.callbackMs+=performance.now()-start;row.callbacks++;row.logicalBgrBytes+=bytes;row.logicalRows+=rows; }
+    };
+  }
+  const getClip = function() {const value=clipDescriptor.get.call(this);return value===before?intercept:value;};
+  if (typeof before==='function' && clipDescriptor?.get && clipDescriptor.configurable) {
+    capture.before=intercept;
+    Object.defineProperty(capture,'beforeClip',{...clipDescriptor,get:getClip});
+  }
 
   function union(a, b) {
     if (!a) return b;
@@ -72,7 +108,9 @@ export default function installMotionVolumeCensus(capture, limit) {
   }
   function stop() {
     if (capture.take === observe) capture.take = original;
-    return {calls, patches, error};
+    if (capture.before === intercept) capture.before=before;
+    if (Object.getOwnPropertyDescriptor(capture,'beforeClip')?.get===getClip) Object.defineProperty(capture,'beforeClip',clipDescriptor);
+    return {calls, patches, error,prepaint:{observations,limit:10000,byTable:Object.fromEntries(prepaint)}};
   }
   function observe(canvas, ...args) {
     const patch = original.call(this, canvas, ...args);
