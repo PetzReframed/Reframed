@@ -1258,8 +1258,9 @@ def phone_menu_geometry(page):
           el.scrollIntoView({block:'nearest',behavior:'instant'});
           const rect = el.getBoundingClientRect();
           const x = Math.floor((rect.left + rect.right)/2), y = Math.floor((rect.top + rect.bottom)/2);
-          return {x,y, exposed:rect.width > 0 && rect.height > 0 && x >= 0 && y >= 0 &&
-            x < innerWidth && y < innerHeight && el.contains(document.elementFromPoint(x,y)),
+          const hit=document.elementFromPoint(x,y);
+          return {x,y, viewport:[innerWidth,innerHeight], hit:hit?.id || hit?.tagName, exposed:rect.width > 0 && rect.height > 0 && x >= 0 && y >= 0 &&
+            x < innerWidth && y < innerHeight && el.contains(hit),
             overlapsHelp:aboveHelp && document.elementsFromPoint(x,y).some(e=>e.matches('[data-help-viewer] .nd-window'))};
         }""", above_help)
         assert point['exposed'] and (not above_help or point['overlapsHelp']), (control, point)

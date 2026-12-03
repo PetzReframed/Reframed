@@ -270,6 +270,21 @@ test('a window keeps its template place from the playpen, and is shown whole on 
  assert.deepEqual([node.style.scale,node.style.left,node.style.transformOrigin],['0.5','8px','0 0']);
 });
 
+test('General Options fits the visible phone viewport on opening before its window resize event',()=>{
+ const {doc,dialog}=page(),node=dialog('odd-general-dialog'),view=doc.defaultView;
+ const visual={width:390,height:844,scale:1,addEventListener(){}};
+ Object.assign(view,{innerWidth:390,innerHeight:844,visualViewport:visual});
+ const layout=layoutOddballzDialog(doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613));
+ assert.equal(Number(node.style.scale),374/layout.outer.width);
+ Object.assign(visual,{width:320,height:240});
+ node.dispatchEvent({type:'beforetoggle',newState:'open'});
+ const scale=Number(node.style.scale);
+ assert.equal(scale,224/layout.outer.height);
+ assert.ok(parseFloat(node.style.top)+layout.outer.height*scale<=240);
+ node.style.left='20px';node.dispatchEvent({type:'beforetoggle',newState:'open'});
+ assert.equal(node.style.left,'20px','reopening at the same size keeps the player’s window position');
+});
+
 test('the startup pages and How To Order take their arriving texts and pictures in the same window',()=>{
  const {doc,dialog,element}=page(),texts=[],pictures=[],node=dialog('oddballz-startup-dialog'),plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.pages);
  const body=element('div',{get p(){return texts;},get img(){return pictures;}});node.querySelector=(base=>selector=>selector==='#oddballz-startup-body'?body:base(selector))(node.querySelector);
