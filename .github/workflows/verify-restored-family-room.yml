@@ -11,6 +11,7 @@ on:
       - 'web/petz/native-family-room-*.js'
       - 'web/petz/native-application-page.js'
       - 'web/petz/native-texture-resources.js'
+      - 'web/petz/browser-live-room-set.js'
       - 'web/petz/native-room-set-switch.js'
       - 'web/petz/native-world-update.js'
       - 'web/petz/native-restored-*.js'

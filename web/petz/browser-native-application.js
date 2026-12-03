@@ -104,6 +104,7 @@ import {BROWSER_PET_REOPEN_PATH_BYTES} from './native-pet-save-path.js';
 import {createBrowserNativePlayscenePersistence} from './browser-native-playscene-storage.js';
 import {createBrowserNativePhotoPersistence,createBrowserPhotoOutputClose} from '../shared/browser-native-photo-storage.js';
 import {createBrowserNativeUploadPersistence} from './browser-native-upload-storage.js';
+import {createBrowserLiveRoomSet} from './browser-live-room-set.js';
 import {createBrowserNativeSaveBoundary} from './browser-native-save-boundary.js';
 import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
 import {saveBrowserNativePets} from './browser-native-save-pets.js';
@@ -516,32 +517,10 @@ async function copyToDownloads({source,target}){if(!target.toLowerCase().startsW
 if(persistence)world.runNativeDialogPersistence=(iterator,{resolveDialog,resolveMessageBox})=>persistence.save(iterator,{resolveRetry:errorDialog.resolveRetry,resolveDialog,resolveMessageBox,resolveOpenFile /*the Postcards Browse For Picture (416d20)*/,resolveSaveFile:intent=>intent.owner==='photo'?intent.initialDirectory.replace(/\\\.$/,'')+'\\'+intent.initialFile:downloads+intent.initialFile /*Petz Photo Save (417b30): no folder chooser, so the suggested PetzPix name*/,resolveFileCopy:copyToDownloads});
 
 function afterAutosave(operation){return petAutosaveController?.pending?petAutosaveController.pending.then(()=>afterAutosave(operation)):nativeTasks.runWhenIdle(operation);}
-let roomSwitch=null, switchingRooms=false, preparedRooms=world.restoredRoomSet;
-async function switchRoomSet(mode,data){
- if(mode!=='classic'&&mode!=='restored')throw Error('Unknown room set.');
- if(state!=='initialized'||closingOperation!==null||switchingRooms)return false;
- if(mode===(world.restoredRoomSet?'restored':'classic'))return true;
- switchingRooms=true;
- try{
-  const resources=await import('./native-texture-resources.js');
-  if(mode==='restored'&&!preparedRooms){
-   await resources.prepareRestoredRoomSet(registry,data);
-   preparedRooms=data;
-  }
-  const {createNativeRoomSetSwitch}=await import('./native-room-set-switch.js');
-  roomSwitch??=createNativeRoomSetSwitch({world,heap,registerExclusiveModules,onFatal:applicationFailure,
-   setResourceProfile:profile=>resources.setNativeRoomResourceProfile(registry,profile),
-   runTask:iterator=>persistence?persistence.save(iterator,applicationIntents):runNativeTask(iterator)});
-  return await afterAutosave(()=>{
-   if(state!=='initialized'||closingOperation!==null||saveBoundary.saving||!checkpointWorld()?.captured)return false;
-   return debugPause.run(()=>saveBoundary.run(async()=>{
-    await roomSwitch(mode,mode==='restored'?preparedRooms:null);
-    uiConfiguration.roomSet=mode;
-    return true;
-   },{keepTimer:true}));
-  });
- }finally{switchingRooms=false;}
-}
+const readyToSwitchRooms=()=>state==='initialized'&&closingOperation===null;
+const switchRoomSet=createBrowserLiveRoomSet({world,heap,registry,uiConfiguration,registerExclusiveModules,onFatal:applicationFailure,ready:readyToSwitchRooms,
+ runTask:iterator=>persistence?persistence.save(iterator,applicationIntents):runNativeTask(iterator),
+ atCheckpoint:operation=>afterAutosave(()=>readyToSwitchRooms()&&!saveBoundary.saving&&checkpointWorld()?.captured?debugPause.run(()=>saveBoundary.run(operation,{keepTimer:true})):false)});
 function savePet(actor,options){return afterAutosave(()=>debugPause.run(()=>savePetReady(actor,options)));}
 async function savePetReady(actor,{resolveRetry=errorDialog.resolveRetry}={}){
  if(state!=='initialized'||!persistence)throw Error('Native pet saving requires initialized durable storage.');
