@@ -18,11 +18,30 @@ def observed():
     return dict(updates=end, functionalTrace=trace, initialTick=0, finalTick=end, random=trace[-1]['random'],
                 initialDisplay=trace[0]['display'], finalDisplay=trace[-1]['display'], publications=end,
                 closed=dict(state='closed'),
-                replay=dict(admissions=[dict(update=3, command=10), dict(update=41, command=11)],
+                replay=dict(effective=dict(petCount=2, room='Family Room', roomSet='classic'),
+                            admissions=[dict(update=3, command=10, slot=0), dict(update=41, command=11, slot=1)],
                             saved=[dict(command=10, writes=1), dict(command=11, writes=1)]))
 
 
 class ControlledRoomReplay(unittest.TestCase):
+    def test_yard_requires_eight_distinct_case_slots_saves_and_restored_scene(self):
+        first = replay.first_measured(replay.YARD)
+        row = observed()
+        row['updates'] = first + 2
+        for i, sample in enumerate(row['functionalTrace']):
+            sample['update'] = first + i
+        row['replay'] = dict(effective=dict(petCount=8, room='Back Yard', roomSet='restored'),
+                             admissions=[dict(update=41+38*i, command=100+i, slot=i) for i in range(8)],
+                             saved=[dict(command=100+i, writes=1) for i in range(8)])
+        identity(row, first + 2, replay.YARD)
+        row['replay']['effective']['roomSet'] = 'classic'
+        with self.assertRaisesRegex(ValueError, 'effective'):
+            identity(row, first + 2, replay.YARD)
+        row['replay']['effective']['roomSet'] = 'restored'
+        row['replay']['admissions'][-1]['slot'] = 1
+        with self.assertRaisesRegex(ValueError, 'Case admissions'):
+            identity(row, first + 2, replay.YARD)
+
     def test_durations_exclude_start_boundary_and_do_not_participate_in_identity(self):
         row = observed()
         row['updateDurationsMilliseconds'] = [1000] * FIRST_MEASURED + [17, 31]

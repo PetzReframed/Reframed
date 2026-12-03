@@ -12,9 +12,9 @@ on:
         options: [source, release]
         default: source
       workload:
-        description: Room workload (fixed-replay and main-20-abba require a baseline and serve releases)
+        description: Room workload (fixed replays and main-20-abba compare two releases)
         type: choice
-        options: [family, back-yard-rain, restored-yard, fixed-replay, main-20-abba]
+        options: [family, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, main-20-abba]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -67,8 +67,11 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == main-20-abba ]]
-          if [[ "$workload" == fixed-replay || "$workload" == main-20-abba ]]; then
+          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == main-20-abba ]]
+          replay=false
+          if [[ "$workload" == fixed-replay || "$workload" == restored-yard-8 ]]; then replay=true; fi
+          echo "replay=$replay" >> "$GITHUB_OUTPUT"
+          if [[ "$replay" == true || "$workload" == main-20-abba ]]; then
             [[ -n "$baseline" ]] || { echo 'The selected workload requires a baseline commit SHA.' >&2; exit 1; }
             modules=release
           fi
@@ -105,7 +108,7 @@ jobs:
           python -m tools.petz.assets build --out build/resources/petz
           python -m playwright install --with-deps --only-shell chromium
       - name: Check gameplay and presentation changes
-        if: steps.pair.outputs.workload != 'fixed-replay' && steps.pair.outputs.workload != 'main-20-abba'
+        if: steps.pair.outputs.replay != 'true' && steps.pair.outputs.workload != 'main-20-abba'
         run: |
           python -m unittest tests.shared.test_build_release
           node --test --test-concurrency=1 tests/petz/native-actor-storage.test.mjs tests/petz/native-runtime-memory.test.mjs \
@@ -125,8 +128,10 @@ jobs:
           npm ci --ignore-scripts
           python -m tools.petz.assets build --out build/resources/petz
           if [[ "$MODULES" == release ]]; then python -m tools.shared.build_release; fi
-      - name: Compare fixed-tick Family Room replay on both releases
-        if: steps.pair.outputs.workload == 'fixed-replay'
+      - name: Compare fixed-tick room gameplay on both releases
+        if: steps.pair.outputs.replay == 'true'
+        env:
+          WORKLOAD: ${{ steps.pair.outputs.workload }}
         run: |
           export PETZ_TEST_PYTHON="$(command -v python)"
           python -m unittest tests.petz.test_controlled_room_replay
@@ -146,11 +151,15 @@ jobs:
             curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
               --max-time 5 "http://127.0.0.1:$port/tests/petz/controlled-room-replay.html" -o /dev/null
           done
-          timeout --kill-after=10s 21m python -u -m tests.petz.check_browser_controlled_room_replay \
+          replay_args=(--abba --seconds 180)
+          if [[ "$WORKLOAD" == restored-yard-8 ]]; then
+            replay_args=(--workload restored-yard-8 --abba --seconds 300)
+          fi
+          timeout --kill-after=10s 28m python -u -m tests.petz.check_browser_controlled_room_replay \
             --before http://127.0.0.1:8181 --after http://127.0.0.1:8182 \
-            --updates 60 --abba --seconds 180 --out "$evidence/fixed-replay"
+            --updates 60 "${replay_args[@]}" --out "$evidence/fixed-replay"
       - name: Summarize fixed replay
-        if: ${{ !cancelled() && steps.pair.outputs.workload == 'fixed-replay' }}
+        if: ${{ !cancelled() && steps.pair.outputs.replay == 'true' }}
         shell: python
         run: |
           import json, os
@@ -163,7 +172,7 @@ jobs:
                   if report['status'] != 'passed':
                       print(f"Last lane: {report.get('activeLane', 'setup')}. See the replay artifact for details.", file=summary)
       - name: Compare live frame delivery in the selected room
-        if: steps.pair.outputs.workload != 'fixed-replay'
+        if: steps.pair.outputs.replay != 'true'
         env:
           MODULES: ${{ steps.pair.outputs.modules }}
           WORKLOAD: ${{ steps.pair.outputs.workload }}
@@ -205,7 +214,7 @@ jobs:
               > "$RUNNER_TEMP/petz-room-rates/revisions.txt"
           fi
       - name: Summarize paired room measurements
-        if: steps.pair.outputs.sha != '' && steps.pair.outputs.workload != 'fixed-replay'
+        if: steps.pair.outputs.sha != '' && steps.pair.outputs.replay != 'true'
         shell: python
         run: |
           import json, os
@@ -237,7 +246,7 @@ jobs:
                   metrics = [f"{row[key]['before']} → {row[key]['after']}" for key in ('fps', 'updateP95', 'intervalP95')]
                   print('|', row['runtime'], '|', row['presentationFps'], '|', row['pets'], '|', ' | '.join(metrics), '|', file=summary)
       - name: Measure scratch-backed Canvas uploads
-        if: ${{ !cancelled() && steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload != 'fixed-replay' && steps.pair.outputs.workload != 'main-20-abba' }}
+        if: ${{ !cancelled() && steps.pair.outputs.modules == 'release' && steps.pair.outputs.replay != 'true' && steps.pair.outputs.workload != 'main-20-abba' }}
         run: python -m tests.petz.probe_canvas_dib_upload --out "$RUNNER_TEMP/petz-room-rates/canvas-dib-upload.json"
       - name: Verify native canvas uploads on desktop browser engines
         if: ${{ !cancelled() && steps.pair.outputs.workload == 'main-20-abba' }}
@@ -249,7 +258,7 @@ jobs:
             timeout --kill-after=5s 90s python -m tests.petz.probe_canvas_dib_upload --engine "$engine" --production-only --out "$RUNNER_TEMP/petz-room-rates/canvas-$engine.json"
           done
       - name: Bundle browser measurement entry points
-        if: steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain'
+        if: ${{ !cancelled() && (steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain' || steps.pair.outputs.workload == 'restored-yard-8') }}
         run: |
           out="$RUNNER_TEMP/browser-probe-modules"
           node_modules/.bin/esbuild tests/petz/pose-idle-visibility.mjs web/petz/browser-worker-bridge.js web/petz/browser-frame-motion.js \
@@ -263,7 +272,7 @@ jobs:
           timeout 3m python -m tests.petz.probe_motion_phase_restore "$evidence/after/main-motion-volume.json" --out "$evidence/phase-restore.json"
           timeout 2m python -m tests.petz.probe_motion_readback_ranges "$evidence/after/worker-motion-volume.json" --out "$evidence/readback-ranges.json"
       - name: Check pose timer activity during real tab switches
-        if: steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain'
+        if: ${{ !cancelled() && (steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain' || steps.pair.outputs.workload == 'restored-yard-8') }}
         run: |
           python -m playwright install --with-deps chromium
           timeout --kill-after=5s 3m xvfb-run -a python -u -m tests.petz.probe_pose_idle_visibility \

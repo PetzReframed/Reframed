@@ -218,6 +218,37 @@ export function nativeRuntimePointerSlots(storage) {
   if (memory.bytes !== internal.bytes || memory.pointerWords !== internal.pointerWords || memory.readPointer !== internal.readPointer || memory.writePointer !== internal.writePointer) return null;
   return record.slots ??= { memory, count: Math.floor(typedLength.call(storage) / 4), read: offset => internal.resolvePointer(baseDataView(record).getUint32(offset, true)) };
 }
+const pointerDataPrototype = DataView.prototype;
+const readUint32 = pointerDataPrototype.getUint32, writeUint32 = pointerDataPrototype.setUint32;
+const dataGetter = name => Object.getOwnPropertyDescriptor(pointerDataPrototype, name).get;
+const dataBuffer = dataGetter('buffer'), dataOffset = dataGetter('byteOffset'), dataLength = dataGetter('byteLength');
+const fillBytes = Uint8Array.prototype.fill;
+const resizableBuffer = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
+const ownValue = (object, key) => Object.getOwnPropertyDescriptor(object, key)?.value;
+
+// reserve has written slot zero normally. Its cached view and slot descriptor
+// now describe the writes that follow. No user code may run during the fill.
+export function tryClearNativePointerTail(storage, count) {
+  const record = registered.get(storage);
+  if (!record || record.freed || record.kind !== 'heap' || record.raw !== storage || record.temporarySlots ||
+      !Number.isInteger(count) || count < 2 || count * 4 > typedLength.call(storage)) return false;
+  const {memory, internal, slots, dataView} = record;
+  const slotCount = slots && ownValue(slots, 'count');
+  if (!Number.isInteger(slotCount) || slotCount < count || !dataView || ownValue(slots, 'memory') !== memory ||
+      ownValue(memory, 'writePointer') !== internal.writePointer || ownValue(memory, 'readPointer') !== internal.readPointer ||
+      ownValue(memory, 'bytes') !== internal.bytes || ownValue(memory, 'pointerWords') !== internal.pointerWords) return false;
+  if (Object.getPrototypeOf(dataView) !== pointerDataPrototype || Object.hasOwn(dataView, 'getUint32') ||
+      Object.hasOwn(dataView, 'setUint32') || ownValue(pointerDataPrototype, 'getUint32') !== readUint32 ||
+      ownValue(pointerDataPrototype, 'setUint32') !== writeUint32) return false;
+  const buffer = typedBuffer.call(storage), offset = typedOffset.call(storage);
+  if (Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype || offset % 4 || dataBuffer.call(dataView) !== buffer ||
+      dataOffset.call(dataView) !== offset || dataLength.call(dataView) < count * 4) return false;
+  if (resizableBuffer) {
+    try { if (resizableBuffer.call(buffer)) return false; } catch { return false; }
+  }
+  fillBytes.call(storage, 0, 4, count * 4);
+  return true;
+}
 // A fixed-length byte view has one equivalent DataView. Callers still obtain
 // the bytes through their checked access first, so freed storage still fails.
 // A registered view keeps it in its data slot; other views in a WeakMap.

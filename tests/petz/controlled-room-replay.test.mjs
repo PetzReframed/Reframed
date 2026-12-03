@@ -3,6 +3,30 @@ import {test} from 'node:test';
 import {controlledRoomReplay} from './controlled-room-replay.mjs';
 import {TEST_PETS} from './test-pets.js';
 
+test('restored yard identifies all eight generated actors through the extended Case targets',async()=>{
+ const roles=['maleCat','femaleCat','olderMaleCat','youngMaleCat','secondMaleCat','femaleShorthair','maleDog','femaleDog'];
+ const files=roles.map((role,i)=>({name:TEST_PETS[role].name+'.pet',command:3070+i,encoded:'AA==',stat:{ctime:1,mtime:1}}));
+ const replay=controlledRoomReplay(files,379,'restored-yard-8');
+ const room={field32a:new TextEncoder().encode('Back Yard\0')};
+ const targets=Array(8).fill(null),state={},shell={field368:0},manager={actors:[],actorCount:0};
+ const world={global66ab54:{execution:state},global66a820:room,restoredRoomSet:{'Back Yard':{}},getShlGlobals:()=>shell,
+  nativeCaseSlots:{max:8,firstEmpty:s=>{assert.equal(s,state);return targets.indexOf(null);},target:(s,i)=>targets[i]}};
+ let running=true;
+ const runtime={stop(){running=false;},start(){running=true;},owners:{manager,messages:{hostServices:{postMessageA(_hwnd,msg,id){
+  assert.equal(running,false);assert.equal(msg,273);
+  targets[state.field3dc0]={execution:{field3694:id,field3b58:{fieldc:room}}};
+  manager.actors.push(targets[state.field3dc0]);manager.actorCount++;return true;
+ }}}}};
+ for(const [i,pet] of files.entries()){
+  shell.field368=41+38*i;await replay.boundary(runtime,world,shell.field368,()=>shell.field368*50);
+  assert.equal(replay.admissions[i].slot,i);assert.equal(replay.admissions[i].command,pet.command);
+ }
+ replay.boundary(runtime,world,379,()=>18950);
+ assert.deepEqual(replay.effective,{room:'Back Yard',roomSet:'restored',petCount:8});
+ delete world.restoredRoomSet['Back Yard'];
+ assert.throws(()=>replay.boundary(runtime,world,380,()=>19000),/restored=false/);
+});
+
 test('Case admissions use distinct slots on frozen updates and both actors must reach the room',async()=>{
  const files=[TEST_PETS.maleCat,TEST_PETS.femaleCat].map((spec,i)=>({
   name:spec.name+'.pet',command:3000+i,encoded:'AA==',stat:{ctime:1,mtime:1}
@@ -33,7 +57,7 @@ test('Case admissions use distinct slots on frozen updates and both actors must 
   [[3,3,150,3000,0],[41,41,2050,3001,1]]);
  replay.boundary(runtime,world,112,()=>5600);
  manager.actors[1].execution.field3b58.fieldc=null;
- assert.throws(()=>replay.boundary(runtime,world,113,()=>5650),/Both generated pets/);
+ assert.throws(()=>replay.boundary(runtime,world,113,()=>5650),/2 generated pets/);
  const [first]=await replay.store.loadFiles();
  await replay.store.commit({name:first.name,expectedId:first.id,stat:first.stat,bytes:Uint8Array.of(23)});
  const saved=await replay.saved();

@@ -25,10 +25,10 @@ import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js
 // pages) and warnings (the message texts).
 // seededUuids: UuidCreate (the GUID of a pet made in the session) draws from a fixed byte
 // sequence instead of the browser's random source, so two runs make the same GUIDs.
-export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false,speed=1,deferredRefresh=false,optionStorage=globalThis.sessionStorage,audioContext=null,framePresenter=null,travel=null,closeAfterRun=false,trace=false,assets=null,petStore=false,answerDialogs=false,seededUuids=false,replayFiles=null,firstMeasured=112}={}){
+export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false,speed=1,deferredRefresh=false,optionStorage=globalThis.sessionStorage,audioContext=null,framePresenter=null,travel=null,closeAfterRun=false,trace=false,assets=null,petStore=false,answerDialogs=false,seededUuids=false,replayFiles=null,replayWorkload='family',restoredRoomSet=null,firstMeasured=112}={}){
  if(!Number.isInteger(updateCount)||updateCount<0||updateCount>20000)throw Error('Bounded Application update count required.');
  let virtual=0;const clocks=virtualTime?{monotonicMilliseconds:()=>virtual,unixMilliseconds:()=>Date.UTC(2026,9,26,12)+(speed===1?virtual:Math.round(virtual*speed)),scheduleTimeout:(fn,ms)=>{const due=virtual+ms;return setTimeout(()=>{virtual=Math.max(virtual,due);fn();},0);}}:{};
- const replay=replayFiles?(await import('./controlled-room-replay.mjs')).controlledRoomReplay(replayFiles,firstMeasured):null;
+ const replay=replayFiles?(await import('./controlled-room-replay.mjs')).controlledRoomReplay(replayFiles,firstMeasured,replayWorkload):null;
  const refresh={calls:0,tails:0,commits:0,pending:null};
  // Synthetic write intent isolates browser startup continuation plumbing; it
  // does not stand in for a converted legacy pet or native deletion coverage.
@@ -44,7 +44,7 @@ export async function runApplicationStartupCase(payload,container,{updateCount=0
   const pages=[...document.querySelectorAll('[role=dialog][data-native-dialog-id]')];if(answeredDialog!==null){if(pages.some(page=>page.dataset.nativeDialogId===answeredDialog))return;answeredDialog=null;}const page=pages.at(-1);if(!page)return;const id=page.dataset.nativeDialogId,button=(id==='176'?['1']:['10001','10002']).map(control=>page.querySelector(`[data-native-control-id="${control}"]`)).find(node=>node&&!node.disabled);if(!button)throw Error('Intro page needs unsupported input: '+id);dialogs.push(id);answeredDialog=id;button.click();};
  const dialogPoll=answerDialogs?setInterval(answerDialog,50):null;
  if(travel?.report)(function count(){animationFrames++;globalThis.requestAnimationFrame?.(count);})();
- const runtime=await createBrowserNativeApplication({payload,assets,container,optionStorage,petStorage:replay?.store??petStorage,storageNamespace:'application-startup',audioContext:audioContext??new AudioContext(),framePresenter,...clocks,...(replay?{frameRate:{fps:20,subscribe:()=>{}},uiConfiguration:{skipPregame:true}}:{}),...(travel?.report?{onSceneLoad:load=>travelled.loads.push(load)}:{})}),{world,heap,application:app,windows,desktopWindow:hwnd,desktopCanvas:canvas}=runtime.owners;
+ const runtime=await createBrowserNativeApplication({payload,assets,container,optionStorage,petStorage:replay?.store??petStorage,storageNamespace:'application-startup',audioContext:audioContext??new AudioContext(),framePresenter,...clocks,...(replay?{frameRate:{fps:20,subscribe:()=>{}},uiConfiguration:{skipPregame:true,...(replayWorkload==='restored-yard-8'?{maxPets:8,maxPetsCap:8,restoredRoomSet}:{})}}:{}),...(travel?.report?{onSceneLoad:load=>travelled.loads.push(load)}:{})}),{world,heap,application:app,windows,desktopWindow:hwnd,desktopCanvas:canvas}=runtime.owners;
 if(seededUuids){let state=0x9e3779b9;Object.assign(world,createBrowserUuidPlatform({crypto:{getRandomValues(bytes){for(let i=0;i<bytes.length;i++){state=(Math.imul(state^(state>>>15),0x2c1b3c6d)+0x9e3779b9)|0;bytes[i]=state>>>24;}return bytes;}}}).hostServices);}
 // Options > Game Speed for the whole run. The calendar clock is an input: virtual time gives it the value it has after the same updates at Normal.
 if(speed!==1)runtime.gameSpeed.choose(speed);
@@ -76,6 +76,8 @@ const observe=()=>{let hash=2166136261,bytes=0,canonical=2166136261;const each=[
 if(trace&&!replay)functionalTrace.push(observe());
 const initialTick=world.getShlGlobals().field368;if(updateCount){const loopStarted=performance.now();const applicationUpdate=createNativeApplicationUpdate(world);
 try{await new Promise((resolve,reject)=>{const failed=event=>{clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(event.error??Error(event.message));};globalThis.addEventListener('error',failed);const timeout=setTimeout(()=>{globalThis.removeEventListener('error',failed);reject(Error('Application timer did not complete'+updateCount+'updates.'));},Math.max(180000,updateCount*600));world.updateNativeApplication402f30Task=function*(owner){try{if(travelled.requested!==null&&travelled.framesBeforeBuild===null)travelled.framesBeforeBuild=animationFrames-travelled.requested;const began=performance.now();yield* applicationUpdate.updateNativeApplication402f30Task(owner);updateDurationsMilliseconds.push(performance.now()-began);updates++;
+// The native update timer stops above. Replay boundary checks, actor hashing,
+// canvas readback and pixel hashing below are outside the measured duration.
 if(replay)replay.boundary(runtime,world,updates,()=>virtual)?.catch(reject);
 if(trace&&(!replay||updates>=firstMeasured))functionalTrace.push(observe());if(answerDialogs)answerDialog();
 if(travel&&updates===travel.at){travelled.requested=animationFrames;createNativeOberonInitialization(world).request(runtime.owners.manager,travel.scene);}for(const step of travel?.then??[])if(updates===step.at)createNativeOberonInitialization(world).request(runtime.owners.manager,step.scene);if(updates===updateCount){runtime.stop();clearTimeout(timeout);globalThis.removeEventListener('error',failed);resolve();}}catch(error){clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(error);throw error;}};clearInterval(dialogPoll);runtime.start();});}catch(error){error.message+=' Application loop owners: '+JSON.stringify({phase:app.fieldc,updates,actorTables:actorTableCensus(),tick:world.getShlGlobals().field368,scene:world.global66a820?.field0?.module?.container??world.global66a820?.field0?.address,actors:world.global66a810.actorCount,stack:heap.stackDiagnostics(),updateDurationsMilliseconds});throw error;}loopElapsedMilliseconds=performance.now()-loopStarted;}
@@ -89,6 +91,6 @@ if(closeAfterRun){
  for(const group of ['heap','stack','audio','watchers','windows','display','graphics'])for(const [name,value] of Object.entries(closed[group]))if(typeof value==='number'&&value!==0)throw Error('Close retained '+group+'.'+name+':'+value);
  if(closed.state!=='closed'||closed.mixers!==0||closed.messages.timers!==0||closed.messages.queued!==0||closed.messages.scheduled||closed.messages.faulted||!closed.input.disposed)throw Error('Close retained runtime owners');
 }
-if(replay)result.replay={admissions:replay.admissions,saved:await replay.saved(),virtual};
+if(replay)result.replay={effective:replay.effective,admissions:replay.admissions,saved:await replay.saved(),virtual};
 return result;
 }

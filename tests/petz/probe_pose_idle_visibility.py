@@ -10,11 +10,13 @@ This measures JS callbacks in a hidden, unfrozen tab. It does not measure machin
 import argparse
 import json
 import os
+import subprocess
 import threading
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
@@ -57,37 +59,91 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def transition(game, front, hidden):
-    front.bring_to_front()
+def transition(game, cover, session, tabs, hidden):
+    front = tabs['cover' if hidden else 'game']
+    session.send('Target.activateTarget', {'targetId': front['targetId']})
     deadline = time.monotonic() + 8
     while time.monotonic() < deadline:
         snapshot = game.evaluate('async()=>({hidden:document.hidden,observed:await probe.sample()})')
+        cover_hidden = cover.evaluate('document.hidden')
         observed = snapshot['observed']
-        if snapshot['hidden'] == hidden and observed['events'][-1]['hidden'] == hidden:
+        if snapshot['hidden'] == hidden and cover_hidden != hidden and observed['events'][-1]['hidden'] == hidden:
             return observed
         time.sleep(.1)
-    raise RuntimeError(f'The page and producer did not both observe hidden={hidden}. A real headed tab change is required.')
+    raise RuntimeError(f'Expected game.hidden={hidden}, cover.hidden={not hidden}. '
+                       f'Observed game={snapshot}, cover.hidden={cover_hidden}, tabs={tabs}')
 
 
-def measure(browser, origin, worker, gate):
-    with closing(browser.new_context()) as context:
-        game = context.new_page()
-        cover = context.new_page()
+@contextmanager
+def headed_context(chromium):
+    # Playwright's normal launch sets Emulation.setFocusEmulationEnabled on
+    # every page. The default context of a no_defaults CDP connection keeps
+    # Chromium's genuine focus, visibility and timer policy.
+    with TemporaryDirectory() as profile:
+        process = subprocess.Popen([chromium.executable_path, f'--user-data-dir={profile}',
+                                    '--remote-debugging-port=0', '--no-first-run',
+                                    '--no-default-browser-check', '--no-sandbox', 'about:blank'])
+        try:
+            port_file = Path(profile) / 'DevToolsActivePort'
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError(f'Headed Chromium exited with {process.returncode} before CDP startup.')
+                lines = port_file.read_text().splitlines() if port_file.exists() else []
+                if lines and lines[0].isdigit():
+                    break
+                time.sleep(.1)
+            else:
+                raise RuntimeError('Timed out waiting for the headed Chromium debugging port.')
+            with closing(chromium.connect_over_cdp(f'http://127.0.0.1:{lines[0]}', no_defaults=True)) as browser:
+                yield browser.contexts[0]
+        finally:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
+def measure(chromium, origin, worker, gate, diagnostics):
+    with headed_context(chromium) as context:
+        game = context.pages[0]
+        session = context.new_cdp_session(game)
+        diagnostics['chromium'] = session.send('Browser.getVersion')['product']
+        with context.expect_page() as created:
+            target = session.send('Target.createTarget', {'url': 'about:blank', 'newWindow': False})
+        cover = created.value
         cover.goto(origin)
         game.on('requestfailed', lambda request: print(f'{request.url} {request.failure}', flush=True))
         game.on('pageerror', lambda error: print(f'Browser error: {error}', flush=True))
         game.goto(origin)
-        game.bring_to_front()
-        if game.evaluate('document.hidden'):
-            raise RuntimeError('The starting game tab must be in the foreground.')
+        tabs = diagnostics['tabs'] = {}
+        for name, tab in [('game', game), ('cover', cover)]:
+            tab_session = context.new_cdp_session(tab)
+            target_id = tab_session.send('Target.getTargetInfo')['targetInfo']['targetId']
+            window_id = tab_session.send('Browser.getWindowForTarget', {'targetId': target_id})['windowId']
+            tabs[name] = {'targetId': target_id, 'windowId': window_id}
+        if tabs['cover']['targetId'] != target['targetId'] or tabs['cover']['windowId'] != tabs['game']['windowId']:
+            raise RuntimeError(f'Expected two tabs in one Chromium window, got {tabs}.')
+        session.send('Target.activateTarget', {'targetId': tabs['game']['targetId']})
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            visibility = {name: page.evaluate('document.visibilityState') for name, page in
+                          [('game', game), ('cover', cover)]}
+            if visibility == {'game': 'visible', 'cover': 'hidden'}:
+                break
+            time.sleep(.1)
+        else:
+            raise RuntimeError(f'Failed initial tab activation: visibility={visibility}, tabs={tabs}.')
         game.evaluate("""async ([path,worker,gate])=>{
           window.probe=await (await import(path)).startProbe(worker,gate);
         }""", [FIXTURE, worker, gate])
         try:
             rows = []
-            for phase, front, hidden, seconds in [('visible', game, False, 2), ('hidden', cover, True, 8),
-                                                  ('resumed', game, False, 2)]:
-                start = transition(game, front, hidden)
+            for phase, hidden, seconds in [('visible', False, 2), ('hidden', True, 8), ('resumed', False, 2)]:
+                start = transition(game, cover, session, tabs, hidden)
                 time.sleep(seconds)  # Count in the game realm without repeatedly waking it.
                 end = game.evaluate('()=>probe.sample()')
                 if not end['identified'] or end['worker'] != worker or end['events'] != start['events']:
@@ -120,17 +176,16 @@ def main():
         with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
-                with closing(pw.chromium.launch(headless=False, ignore_default_args=[
-                    '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-                    '--disable-backgrounding-occluded-windows'])) as browser:
-                    report['chromium'] = browser.version
-                    for worker in (False, True):
-                        for gate in (False, True):
-                            label = ('worker' if worker else 'main') + ('-gated' if gate else '-control')
-                            report['activeLane'] = label
-                            record()
-                            report['lanes'][label] = measure(browser, f'http://127.0.0.1:{server.server_port}/', worker, gate)
-                            record()
+                for worker in (False, True):
+                    for gate in (False, True):
+                        label = ('worker' if worker else 'main') + ('-gated' if gate else '-control')
+                        report['activeLane'] = label
+                        diagnostics = report.setdefault('diagnostics', {}).setdefault(label, {})
+                        record()
+                        report['lanes'][label] = measure(pw.chromium, f'http://127.0.0.1:{server.server_port}/',
+                                                         worker, gate, diagnostics)
+                        report['chromium'] = diagnostics['chromium']
+                        record()
             finally:
                 server.shutdown()
         report['status'] = 'passed'

@@ -16,7 +16,9 @@ export function nativeDefinitionColor(value) {
 
 export function nativeSignedRound(value) {
   if (!Number.isFinite(value)) throw new Error("Native signed rounding requires a finite value.");
-  const rounded = Math.trunc(value) + (Math.abs(value % 1) >= .5 ? Math.sign(value) : 0);
+  const integer = Math.trunc(value);
+  const fraction = value - integer;
+  const rounded = fraction >= .5 ? integer + 1 : fraction <= -.5 ? integer - 1 : integer;
   if (!signed32(rounded)) throw new Error("Native signed rounding exceeds the supported integer range.");
   return rounded || 0;
 }

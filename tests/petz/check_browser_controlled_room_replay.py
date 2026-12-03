@@ -1,4 +1,4 @@
-"""Compare fixed-tick Family Room gameplay on two loopback release servers.
+"""Compare fixed-tick Family Room or restored Back Yard gameplay on two loopback release servers.
 
 Start both with room_performance_server.py --release, using the same test harness.
 The gate builds a fresh male/female cat pair and one shared, four-breed application
@@ -28,8 +28,15 @@ from tests.petz.built_pets import build_pets, pet_id
 from tests.petz.room_performance_server import runtime_evidence
 
 FIRST_MEASURED = 112
+YARD = 'restored-yard-8'
+FAMILY_ROLES = ('maleCat', 'femaleCat')
+YARD_ROLES = FAMILY_ROLES + ('olderMaleCat', 'youngMaleCat', 'secondMaleCat', 'femaleShorthair', 'maleDog', 'femaleDog')
+
+
+def first_measured(workload):
+    return 379 if workload == YARD else FIRST_MEASURED
 BUNDLE = '/tests/petz/replay-assets/'
-START = """({worker,files,end})=>{
+START = """({worker,files,end,workload,firstMeasured})=>{
  window.replayStatus=null;
  (async()=>{
   const {loadNativeApplicationPayload}=await import('/petz/native-application-loader.js');
@@ -40,6 +47,12 @@ START = """({worker,files,end})=>{
   Object.assign(container.style,{width:'1024px',height:'768px',position:'relative'});
   if(container.clientWidth!==1024||container.clientHeight!==768)throw Error('Unexpected replay workspace dimensions.');
   const options={virtualTime:true,seededUuids:true,replayFiles:files,updateCount:end,trace:100000,closeAfterRun:true};
+  options.replayWorkload=workload;options.firstMeasured=firstMeasured;
+  if(workload==='restored-yard-8'){
+   const {loadRestoredRoomSet}=await import('/petz/browser-restored-room-set.js');
+   options.restoredRoomSet=await loadRestoredRoomSet(window.fetch.bind(window));
+   options.travel={at:3,scene:new TextEncoder().encode('Back Yard'+String.fromCharCode(0))};
+  }
   if(!worker){
    const {runApplicationStartupCase}=await import('/tests/petz/browser-application-startup-fixture.mjs');
    return await runApplicationStartupCase(payload,container,{...options,optionStorage:sessionStorage,audioContext});
@@ -60,18 +73,25 @@ START = """({worker,files,end})=>{
 }"""
 
 
-def identity(row, end):
+def identity(row, end, workload='family'):
+    first = first_measured(workload)
     trace = row['functionalTrace']
-    if [s['update'] for s in trace] != list(range(FIRST_MEASURED, end + 1)) or row['updates'] != end:
+    if [s['update'] for s in trace] != list(range(first, end + 1)) or row['updates'] != end:
         raise ValueError('Missing measured update boundaries.')
     if (any(not s['actors']['bytes'] or s['display']['colors'] < 2 for s in trace)
             or not trace[-1]['random']['draws'] or not row['publications'] or trace[-1]['tick'] <= trace[0]['tick']):
         raise ValueError('Missing actor, rendered pixel or RNG observations.')
     admissions, saved = row['replay']['admissions'], row['replay']['saved']
-    if ([a['update'] for a in admissions] != [3, 41] or len({a['command'] for a in admissions}) != 2
+    yard = workload == YARD
+    count = 8 if yard else 2
+    effective = dict(petCount=count, room='Back Yard' if yard else 'Family Room', roomSet='restored' if yard else 'classic')
+    if row['replay']['effective'] != effective:
+        raise ValueError(f'Unexpected effective replay scene or pet count: {row["replay"]["effective"]}')
+    if ([a['update'] for a in admissions] != [(41 if yard else 3) + 38*i for i in range(count)]
+            or [a['slot'] for a in admissions] != list(range(count)) or len({a['command'] for a in admissions}) != count
             or [s['command'] for s in saved] != [a['command'] for a in admissions]
             or any(s['writes'] < 1 for s in saved)):
-        raise ValueError('Both Case admissions and saved pets are required.')
+        raise ValueError('All Case admissions and saved pets are required.')
     if row['closed']['state'] != 'closed':
         raise ValueError('Native Close did not complete.')
     return {key: row[key] for key in ('functionalTrace', 'initialTick', 'finalTick', 'random', 'initialDisplay',
@@ -96,17 +116,17 @@ def timing_summary(values):
             'p95Ms': ordered[math.ceil(len(values) * .95) - 1], 'totalMs': math.fsum(values)}
 
 
-def measured_durations(row, end):
+def measured_durations(row, end, first=FIRST_MEASURED):
     # Array index zero is update 1. The fingerprint at FIRST_MEASURED is the
     # starting boundary; the timed transitions end on the following updates.
     values = row['updateDurationsMilliseconds']
-    if (row['updates'] != end or len(values) != end or end <= FIRST_MEASURED
+    if (row['updates'] != end or len(values) != end or end <= first
             or any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in values)):
         raise ValueError('Expected one finite nonnegative duration for each completed native update.')
-    return values[FIRST_MEASURED:end]
+    return values[first:end]
 
 
-def matched_timings(lanes, abba):
+def matched_timings(lanes, abba, first_update=FIRST_MEASURED):
     # Called only after all fingerprints, including both runtimes, compare equal.
     pairs = [('A1', 'B1'), ('A2', 'B2')] if abba else [('A1', 'B'), ('A2', 'B')]
     summaries = {k: timing_summary(v) for k, v in lanes.items()}
@@ -118,15 +138,16 @@ def matched_timings(lanes, abba):
             deltas[b + ' minus ' + a] = {
                 'summaryDelta': {k: summaries[b][k] - value for k, value in summaries[a].items()},
                 'matchedUpdateDelta': timing_summary(tick_deltas)}
-    return {'firstUpdate': FIRST_MEASURED + 1, 'lastUpdate': FIRST_MEASURED + len(next(iter(lanes.values()))),
+    return {'firstUpdate': first_update + 1, 'lastUpdate': first_update + len(next(iter(lanes.values()))),
             'scope': 'Elapsed native update time includes the RNG draw observer. Actor hashing and canvas readback/pixel hashing occur after the timer stops.',
             'percentile': 'nearest rank', 'perUpdateMs': lanes, 'summaries': summaries, 'comparisons': deltas}
 
 
-def prepare(directory):
+def prepare(directory, workload='family'):
     files = []
     try:
-        household = build_pets(directory / 'pets', 'maleCat', 'femaleCat')
+        roles = [dict(role=role, reserveHouseholdIds=True) for role in YARD_ROLES] if workload == YARD else FAMILY_ROLES
+        household = build_pets(directory / 'pets', *roles)
     except subprocess.CalledProcessError as error:
         detail = (error.stderr or error.stdout or str(error)).strip()
         raise RuntimeError(f'Could not prepare the replay household: {detail[-1500:]}') from error
@@ -136,7 +157,10 @@ def prepare(directory):
                       'encoded': base64.b64encode(file.read_bytes()).decode('ascii')})
     assets = load_project_assets()
     breeds = {v[1].name: k for k, v in assets.breeds.items()}
-    ids = [breeds[name] for name in ('Alley Cat.cat', 'Dalmatian.dog', 'B+W Shorthair.cat', 'Siamese.cat')]
+    required = ['Alley Cat.cat', 'Dalmatian.dog', 'B+W Shorthair.cat', 'Siamese.cat']
+    if workload == YARD:
+        required.append('Scottie.dog')
+    ids = [breeds[name] for name in required]
     bundle = directory / 'bundle'
     export_application_bundle(application_startup_payload(assets, breed_ids=ids,
                               fonts=load_native_font_packet(ASSET_ROOT / 'native-application-fonts.json')), bundle)
@@ -154,7 +178,7 @@ def release_evidence(origin):
     return evidence
 
 
-def run_lane(browser, origin, worker, files, bundle, end, seconds):
+def run_lane(browser, origin, worker, files, bundle, end, seconds, workload='family'):
     with closing(browser.new_context(viewport={'width': 1200, 'height': 900}, timezone_id='UTC', locale='en-US')) as context:
         def serve(route):
             name = urlsplit(route.request.url).path.removeprefix(BUNDLE)
@@ -168,7 +192,8 @@ def run_lane(browser, origin, worker, files, bundle, end, seconds):
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('crash', lambda _: errors.append('Replay page crashed.'))
         page.goto(origin + '/tests/petz/controlled-room-replay.html')
-        page.evaluate(START, {'worker': worker, 'files': files, 'end': end})
+        page.evaluate(START, {'worker': worker, 'files': files, 'end': end, 'workload': workload,
+                              'firstMeasured': first_measured(workload)})
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             if errors:
@@ -178,7 +203,7 @@ def run_lane(browser, origin, worker, files, bundle, end, seconds):
                 if 'error' in status:
                     raise RuntimeError(status['error'])
                 row = status['result']
-                return identity(row, end), measured_durations(row, end)
+                return identity(row, end, workload), measured_durations(row, end, first_measured(workload))
             # Initialization and native Save/Close may present a warning. The native
             # timer is stopped at these boundaries; no real pointer input enters the game.
             box = page.locator('dialog[role=alertdialog][open]').last
@@ -196,6 +221,7 @@ def main():
     for name in ('before', 'after'):
         parser.add_argument('--' + name, required=True, help='loopback release server origin')
     parser.add_argument('--updates', type=int, choices=range(2, 121), default=12, metavar='2..120')
+    parser.add_argument('--workload', choices=('family', YARD), default='family')
     parser.add_argument('--abba', action='store_true', help='repeat both release builds in A1/B1/B2/A2 order in both runtimes')
     parser.add_argument('--seconds', type=int, choices=range(30, 301), default=180, metavar='30..300')
     parser.add_argument('--out', type=Path, required=True)
@@ -207,7 +233,7 @@ def main():
     if args.before == args.after:
         parser.error('Use separate before and after release servers.')
     args.out.mkdir(parents=True, exist_ok=False)
-    report = {'status': 'running', 'measuredUpdates': args.updates, 'lanes': []}
+    report = {'status': 'running', 'workload': args.workload, 'measuredUpdates': args.updates, 'lanes': []}
     def record():
         (args.out / 'result.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     record()
@@ -216,7 +242,7 @@ def main():
         if report['served']['before']['replayModules'] != report['served']['after']['replayModules']:
             raise ValueError('Before and after must serve identical replay modules.')
         with tempfile.TemporaryDirectory() as scratch, sync_playwright() as playwright:
-            files, bundle = prepare(Path(scratch))
+            files, bundle = prepare(Path(scratch), args.workload)
             report['petSha256'] = [hashlib.sha256(base64.b64decode(f['encoded'])).hexdigest() for f in files]
             report['manifestSha256'] = hashlib.sha256((bundle / 'manifest.json').read_bytes()).hexdigest()
             browser = playwright.chromium.launch(headless=True)
@@ -231,18 +257,19 @@ def main():
                         report['activeLane'] = name
                         record()
                         fingerprint, elapsed = run_lane(browser, origin, runtime == 'worker', files, bundle,
-                                                        FIRST_MEASURED + args.updates, args.seconds)
+                                                        first_measured(args.workload) + args.updates, args.seconds, args.workload)
                         (args.out / (name + '.json')).write_text(json.dumps(fingerprint, indent=1), encoding='utf-8')
                         if reference is not None:
                             compare(reference, fingerprint, name)
                         else:
                             reference = fingerprint
+                            report['effective'] = fingerprint['replay']['effective']
                         durations[name] = elapsed
                         report['lanes'].append(name)
                         record()
             finally:
                 browser.close()
-            report['timing'] = matched_timings(durations, args.abba)
+            report['timing'] = matched_timings(durations, args.abba, first_measured(args.workload))
         report['status'] = 'passed'
     except BaseException as error:
         report.update(status='failed', error=str(error)[:2000])
