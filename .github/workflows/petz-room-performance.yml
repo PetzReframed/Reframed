@@ -61,6 +61,7 @@ jobs:
             resources/shared
             resources/restored-rooms
             server
+            tests
             tools
             wasm
             web
@@ -80,6 +81,7 @@ jobs:
           python -m playwright install --with-deps --only-shell chromium
       - name: Check gameplay and presentation changes
         run: |
+          python -m unittest tests.shared.test_build_release
           node --test --test-concurrency=1 tests/petz/native-actor-storage.test.mjs tests/petz/native-runtime-memory.test.mjs \
             tests/petz/native-pet-update-phases.test.mjs tests/petz/native-scene-candidate-query.test.mjs \
             tests/petz/native-ballz-raster-differential.test.mjs tests/petz/native-lnz-added-storage.test.mjs tests/petz/native-ballz-draw-kernel.test.mjs tests/petz/browser-frame-gpu.test.mjs \
