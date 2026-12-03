@@ -303,7 +303,42 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
         };
     }""")
     request_close(page)
-    page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True).click(timeout=60000)
+    yes=page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True)
+    yes.wait_for(state='visible',timeout=60000)
+    native(page,"""async R=>{
+        const {heap,world}=R.owners;
+        const {createNativeHostObjectSaving}=await import('/petz/native-host-object-saving.js');
+        const previous=world.saveNativeAlpoHost4c18d0;
+        const save=previous?(...args)=>previous.apply(world,args):createNativeHostObjectSaving(world).save;
+        const text=bytes=>{const end=bytes.indexOf(0);return end<0?'':String.fromCharCode(...bytes.subarray(0,end));};
+        heap.beginCloseActorAudit();
+        world.saveNativeAlpoHost4c18d0=function(host,persist){
+            try{return save(host,persist);}
+            catch(error){
+                const detail={persist,dormant:!!world.retiringDormantRoom,children:[]};
+                try{
+                    const name=host.field9;
+                    detail.host=text(name instanceof Uint8Array?name:heap.bytes(name));
+                    const count=detail.count=host.field114,slots=host.field110;
+                    if(count>0){
+                        const bytes=heap.bytes(slots),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+                        for(let i=0;i<Math.min(count,Math.floor(bytes.length/4));i++){
+                            const token=view.getUint32(i*4,true);
+                            try{heap.readPointer(slots,i*4);}
+                            catch(failed){
+                                detail.children.push({index:i,token:'0x'+token.toString(16),
+                                    error:failed.message,retired:heap.retiredActorDetails(token)});
+                                if(detail.children.length===4)break;
+                            }
+                        }
+                    }
+                }catch(diagnostic){detail.inspectionError=diagnostic.message;}
+                error.stack+='\\nHost save during confirmed close: '+JSON.stringify(detail,null,2);
+                throw error;
+            }
+        };
+    }""")
+    yes.click(timeout=60000)
     poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=120)
     closed=page.evaluate('()=>entryModule.applicationSession.snapshot().application')
     if any(closed['heap'].values()) or closed['graphics']['ownedBitmaps'] or closed['graphics']['ownedBytes']:

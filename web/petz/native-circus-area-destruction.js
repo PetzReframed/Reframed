@@ -7,6 +7,7 @@ import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 // Area; the deleting thunk/head cleanup remains the caller's responsibility.
 // EH7eb0: state1 -> host link -> state0 -> DownloadArea. No remaining owned
 // sprites are visited if one sprite destructor raises a native exception.
+export const nativeCircusOwnedActorOffsets=Object.freeze([0xc8c,0xc90,0xc94,0xc88,0xc98,0xc9c,0xca0,0xca4,0xca8,0xcac,0xcb0,0xcb4]);
 export function createNativeCircusAreaDestruction(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Circus destruction requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Circus destruction requires synchronous ${name}.`);return r;};
  const nil=x=>x===null||x===0;
@@ -18,7 +19,7 @@ export function createNativeCircusAreaDestruction(world){
   const base=()=>world.destroyNativeAreaDownload4afee0===undefined?createNativeDownloadAreaDestruction(world).destroy(area):call('destroyNativeAreaDownload4afee0',area);
   let stage=1;
   try{
-   for(const offset of[0xc8c,0xc90,0xc94,0xc88,0xc98,0xc9c,0xca0,0xca4,0xca8,0xcac,0xcb0,0xcb4]){
+   for(const offset of nativeCircusOwnedActorOffsets){
     const key='field'+offset.toString(16),actor=area[key];if(nil(actor))continue;
     const captured=(actor.execution??actor).field0;
     if(world.invokeNativeDerivedAreaOwnedVirtual===undefined)createNativeActorDeletion(world).invoke(actor,captured,0,1);

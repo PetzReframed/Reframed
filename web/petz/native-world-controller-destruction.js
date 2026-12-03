@@ -57,12 +57,14 @@ export function createNativeWorldControllerDestruction(world){
     else call('writeNativeShellOption477ab0',global('global6658d0'),"Oberon's Area",bytes,length+1,1);
    }
   }
-  world.destroyDormantRoomAreas?.();
   const count=manager.field38,storage=manager.field34;
   if(world.deleteNativeWorldAreaVector4cf1f0===undefined)createNativeAreaVectorRetirement(world).destroy(storage,count);else call('deleteNativeWorldAreaVector4cf1f0',storage,count);
   const retired=manager.field38,rows=retired?nativeOberonSceneReferences(manager.field34):[],links=createNativeReferenceLink(world);
   for(let i=0;i<retired;i++){const row=rows[i],table=row.field0;if(table===NATIVE_OBERON_REFERENCE_VTABLE)links.destroy(row,0);else call('destroyRetainedReference',row,0);}
-  manager.field38=0;h.releaseStackStorage(raw);
+  manager.field38=0;
+  // Active Hosts persist while all their dependencies are still live.
+  world.destroyDormantRoomAreas?.();
+  h.releaseStackStorage(raw);
  }
  function deleteController(controller,flags){
   const h=nativeRuntimeMemoryFor(controller);if(!h||h.bytes(controller).length!==4||h.readPointer(controller,0)!==NATIVE_WORLD_CONTROLLER_TABLE)fail('canonical four-byte controller');

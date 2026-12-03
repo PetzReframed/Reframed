@@ -128,6 +128,21 @@ def main(worker=False):
          size:r.raw.length,kind:r.kind,stack:r.stack,firstBytes:Array.from(r.raw.subarray(0,32))
        })), hostServices, owner, bytes,''',
       }
+      if switch_room:
+       hooks['function register(raw, kind) {']='const auditOwners=new Set(); let closedActorTokens=null; function register(raw, kind) {'
+       release_tokens='for (const value of values) { dropReference(tokenKey(value)); releasedTokens.add(value); }'
+       hooks[release_tokens]='''if(closedActorTokens!==null && record.kind==='heap' && record.raw.length>=0x3b68 && values.length){
+         const text=at=>{const b=record.raw.subarray(at,at+256),end=b.indexOf(0);return end<0?'':String.fromCharCode(...b.subarray(0,end));};
+         const entry={bytes:record.raw.length,id:new DataView(record.raw.buffer,record.raw.byteOffset).getInt16(0x3694,true),
+           name:text(0x3696),resource:text(0x3896),allocationStack:record.stack};
+         Error.captureStackTrace(entry,release);
+         for(const token of values)closedActorTokens.set(token,entry);
+       } '''+release_tokens
+       hooks['memory = { hostServices, owner, bytes,']=hooks['memory = { hostServices, owner, bytes,'].replace(
+        'allocationInventory:', '''beginCloseActorAudit:()=>{closedActorTokens=new Map();},
+         retiredActorDetails:token=>{const entry=closedActorTokens?.get(token);
+           return entry?{...entry,freedStack:entry.stack}:null;},
+         allocationInventory:''')
       for needle,replacement in hooks.items():
        assert source.count(needle)==1,needle
        source=source.replace(needle,replacement)

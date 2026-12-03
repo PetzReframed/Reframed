@@ -69,6 +69,8 @@ jobs:
       - name: Check art, room behavior and live switching
         run: |
           timeout --kill-after=5s 3m node --test --test-concurrency=1 \
+            tests/petz/native-world-controller-destruction.test.mjs \
+            tests/petz/native-oberon-area-loading.test.mjs \
             tests/petz/native-room-set-switch.test.mjs \
             tests/petz/native-filmstrip-loading.test.mjs \
             tests/petz/restored-room-set.test.mjs \

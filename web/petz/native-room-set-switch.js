@@ -1,6 +1,6 @@
 import {createNativeAreaRegistration} from './native-area-registration.js';
 import {createNativeOberonAreaLoading} from './native-oberon-area-loading.js';
-import {createNativeAreaHeadDeletion} from './native-area-head-deletion.js';
+import {createNativeAreaHeadDeletion,nativeAreaOwnedActorOffsets} from './native-area-head-deletion.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {registerRestoredAreas} from './native-restored-areas.js';
@@ -31,6 +31,20 @@ export function nativeRoomSwitchDestination(name,mode,current,rooms) {
   return current;
 }
 
+// Derived deleting heads destroy these direct owners before destroying their
+// Host. A native toy download can be such a fixture as well as a room child.
+export function nativeRoomOwnedActors(heap,rooms,adoption) {
+  const owned=new Set();
+  function keep(actor){if(actor)owned.add(nativeRuntimePointerKey(actor));}
+  keep(adoption);
+  for(const area of rooms.values()){
+    keep(area.field21c);
+    for(let i=0;i<area.field684;i++)keep(heap.readPointer(area.field680,4*i));
+    for(const offset of nativeAreaOwnedActorOffsets(area))keep(area['field'+offset.toString(16)]);
+  }
+  return owned;
+}
+
 export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registerExclusiveModules,runTask,onFatal}) {
   const manager=world.global66a810,registration=createNativeAreaRegistration(world);
   const names=area=>ansi(heap.bytes(area,0x32a,50));
@@ -46,6 +60,15 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
     throw error;
   }
   const graphs=new Map([[active,capture()]]), incomplete=new Set();
+  const originalOrder=new Map(areas().map((area,i)=>[names(area),i]));
+  // Preserve the original controller traversal, including its destructor
+  // order, across remove/add operations for counterpart rooms.
+  function restoreOrder(){
+    const ordered=areas().sort((a,b)=>(originalOrder.get(names(a))??Infinity)-(originalOrder.get(names(b))??Infinity));
+    const references=manager.sceneReferences;
+    for(let i=0;i<ordered.length;i++)if(references[i].fieldc!==ordered[i])
+      registration.assign(references[i],ordered[i]);
+  }
   const attach=rooms=>{for(const area of rooms)registration.add(manager,area);};
   const detach=rooms=>{for(const area of rooms)registration.removeScene(manager,area);};
   let dormantActors=new WeakSet();
@@ -71,8 +94,7 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
     }
   }
   world.destroyDormantRoomAreas=()=>{
-    const owner=graphs.get(active),rect=world.global66a0c8;
-    const savedRect=[rect.field0,rect.field4,rect.field8,rect.fieldc];
+    const previousAdoption=world.global66aacc;
     const destroy=area=>{
       const head=area['field'+(area.field4.field4+4).toString(16)];
       createNativeAreaHeadDeletion(world).invoke(area,head,head.field0,8,1);
@@ -85,8 +107,7 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
       }
       for(const area of incomplete)destroy(area);
     } finally {
-      [rect.field0,rect.field4,rect.field8,rect.fieldc]=savedRect;
-      world.global66aacc=owner.adoption;
+      world.global66aacc=previousAdoption;
       world.retiringDormantRoom=false;
     }
   };
@@ -132,19 +153,21 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
       configure(active,source.data);
       world.global66aacc=source.adoption;
       attach(source.rooms.values());
+      restoreOrder();
       if(graphs.has(mode))rememberDormantActors();
     }
   }
   function moveSharedObjects(source,target) {
     const membership=createNativeSceneMembership(world);
     const row=new Uint8Array(0x2b4),fields=new DataView(row.buffer);
+    const owned=nativeRoomOwnedActors(heap,source.rooms,source.adoption);
     for(const [name,area] of source.rooms){
       const to=target.rooms.get(name);
       if(!to)continue;
       // Host child order also determines drawing order for equal-depth toys.
       for(let i=0;i<area.field114;i++){
         const pointer=heap.readPointer(area.field110,i*4);
-        if(!pointer)continue;
+        if(!pointer||owned.has(nativeRuntimePointerKey(pointer)))continue;
         const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer);
         const state=actor.execution;
         if(!/[.](toy|clo)$/i.test(ansi(state.field3896)))continue;
@@ -172,6 +195,7 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
       moveSharedObjects(source,target);
       detach(source.rooms.values());
       attach(target.rooms.values());
+      restoreOrder();
       configure(mode,target.data);
       world.global66aacc=target.adoption;
       active=mode;
