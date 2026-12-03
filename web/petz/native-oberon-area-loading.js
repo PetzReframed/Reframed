@@ -45,7 +45,9 @@ export function createNativeOberonAreaLoading(world){
    while(local.field4<world.global66a57c){
     const source=world.global66a578,row=Array.isArray(source)?source[local.field8/0x430]:nativeLoadInfoRows(source)[local.field8/0x430];local.fieldc=row;
     copy(saved,row.field102);copy(translated,saved);translate(translated);
-    if(!found(manager,translated)){const selected=local.fieldc,download=use('loadNativeOberonArea463600',(type,path,selector)=>createNativeDownloadLoading(world,heap).load(type,path,selector),4,selected.field202,0);use('castNativeOberonDownloadArea',value=>api.castDownload(value),download,'XDownload','Area');}
+    // The captured pointer can resolve to the catalog's raw allocation
+    // (especially row zero) when startup already tokenized that address.
+    if(!found(manager,translated)){const path=heap.bytes(local.fieldc,0x202,260),download=use('loadNativeOberonArea463600',(type,path,selector)=>createNativeDownloadLoading(world,heap).load(type,path,selector),4,path,0);use('castNativeOberonDownloadArea',value=>api.castDownload(value),download,'XDownload','Area');}
     local.field4=(local.field4+1)|0;local.field8=(local.field8+0x430)|0;
    }
    local.field4=0;
