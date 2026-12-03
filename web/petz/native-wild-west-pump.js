@@ -81,9 +81,8 @@ export function createNativeWildWestPump(world){
    child('handle','field3c60',104);attach(s.field3c60,actor);
    child('trough','field3c64',96);const handle=s.field3c60,trough=s.field3c64;attach(trough,handle);
    child('water','field3c68',88);if(!nil(s.field3c64)){const parent=s.field3c64,water=s.field3c68;attach(water,parent);}
-   use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Trough.txt');// The original -50000 always drew the pump behind pets. Use its ground
-   // depth so pets can pass behind the walkable pump; relative parts stay linked.
-   if(world.restoredRoomSet?.['Wild West'])return;
+   use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Trough.txt');
+   // Sort the whole pump at its base so a passing pet clears every part together.
    s.field3b6c=0;for(const key of['field3c60','field3c64','field3c68'])alignPumpDepth(s[key],actor);
   });
   if(kind==='handle')return frame(actor,0x464,f=>{s.field3c60=parent;initInfo(actor,f,36,id,'PmpH');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\PmpH_X1.spr',world.restoredRoomSet?.['Wild West']?'Handle':'waterpumpanim',9498);const r=f.v.record(1108,16);filmBounds(actor,r);const y=Math.trunc(((r.fieldc+r.field4)|0)/2),x=Math.trunc(((r.field8+r.field0)|0)/2);invoke(actor,s.field0,0x38,f.v.record(20,8),x,y);use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Pump.txt');invoke(actor,s.field0,0x1f8);if(!restored)s.field3b6c=-50000;});
@@ -125,7 +124,7 @@ export function createNativeWildWestPump(world){
   }
   else if(kind==='westtrough'){if(idle(s))s.flag3c70=0;const r=f.v.record(28,16);filmBounds(actor,r);if(s.field3c68===3){const index=(frames.find(s.field3c24,'Refill3to3')+10)|0,result=filmBounds(actor,f.v.record(12,16),index);r.field0=result.field0;r.field8=result.field8;r.field4=result.field4;r.fieldc=result.fieldc;}invoke(actor,s.field0,0x2c,r);yield*common.hostUpdateTask(actor,runAlpo,'westprop');}
   else{yield*runAlpo(actor);if(kind==='westpump'){if((call('getShlGlobals').field368|0)%20===0&&!waterBusy(s.field3c68)&&rand()%50===0){const index=rand()%5;sound(actor,f.v.record(4,20),index);waterAnimation(s.field3c68);}}else invoke(actor,s.field0,0x1f8);}
-  if(!restored && kind!=='westpump'){const parent=kind==='westtrough'?s.field3c64:s.field3c60;if(!nil(parent))alignPumpDepth(actor,parent);}
+  if(kind!=='westpump'){const parent=kind==='westtrough'?s.field3c64:s.field3c60;if(!nil(parent))alignPumpDepth(actor,parent);}
   // The native sorter otherwise preserves overlapping pairs indefinitely.
   // Re-evaluate this foreground assembly when pets walk across its depth.
   s.flag3b78=1;

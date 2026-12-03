@@ -38,8 +38,9 @@ export function createNativeWildWestAreaConstruction(world){
 // Area-only pump ledges have no sprite draw-after link. Native State47 can
 // leave a Case-before link behind; keep supported pets above this assembly
 // without changing their physical support or native reference ownership.
-export function orderNativeWildWestPumpLedgePets(scene,vector){
- if(!isNativeWildWestAreaTable(scene.field0))return [];
+export function orderNativeWildWestPumpLedgePets(scene,vector,world){
+ // Petz 4 uses this ledge type for the building. Only Petz 5 has a pump ledge.
+ if(!isNativeWildWestAreaTable(scene.field0)||world.restoredRoomSet?.['Wild West'])return [];
  const heap=nativeRuntimeMemoryFor(scene),pump=scene.fieldc88;if(pump===null||pump===0)return [];
  const p=pump.execution,parts=new Set([pump,p.field3c60,p.field3c64,p.field3c68]),rows=Array.from({length:vector.field4},(_,i)=>heap.readPointer(vector.field0,i*4));
  let last=-1;for(let i=0;i<rows.length;i++)if(parts.has(rows[i]))last=i;

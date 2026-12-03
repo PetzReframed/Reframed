@@ -219,7 +219,7 @@ export function createNativeWorldSceneOrder(world) {
           const s = state(at(entries, i)); entries = null;
           if (s.flag3b90) { s.flag3b90 = 0; relative(vector, i); i = 0; processed++; }
         }
-        const pumpLedgePets=orderNativeWildWestPumpLedgePets(scene,vector);
+        const pumpLedgePets=orderNativeWildWestPumpLedgePets(scene,vector,world);
         let count = 0;
         const directScene = nativeHeapRecordHasDirectFields(scene, SCENE_STORAGE);
         entries = null;

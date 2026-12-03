@@ -1436,5 +1436,7 @@ Findings of the survey about single modules:
 
 ## Bugs
 
+- [Pets could appear between parts of the Petz 4 Wild West pump](bugs/port/restored-wild-west-pump-draw-order.md)
+
 - [WatchSnowman rejects both coal and carrots](bugs/original/watchsnowman-rejects-coal-and-carrots.md) (original game): The Snow Scene's WatchSnowman goal requires a target that is coal and carrot at once.
 - [Snow Scene selects an unrelated animation instead of sliding](bugs/original/snow-slide-plays-an-unrelated-animation.md) (original game): RunAndSlide passes a generic action as a species action, so the pet does not slide.

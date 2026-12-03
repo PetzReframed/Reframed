@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Pets walking behind the Petz 4 Wild West pump are now hidden by the whole pump. They come back into view when they walk in front."
+    },
+    {
+      "type": "fix",
       "message": "Snow Scene keeps one carrot when you revisit it or switch between Petz 4 and Petz 5. A carrot placed on the snowman stays there."
     },
     {
