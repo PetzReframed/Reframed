@@ -90,7 +90,7 @@ fn main() {
             "org.reframed.oddballz" => (47552, "/oddballz/", "oddballz", "Oddballz-Reframed"),
             other => return Err(io::Error::other(format!("Unknown game identifier {other}")).into()),
         };
-        let probe_profile = if saver_probe {
+        let probe_profile = if saver_probe || (cfg!(windows) && overlay_smoke) {
             let path = std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").map(std::path::PathBuf::from)
                 .filter(|path| path.is_absolute());
             if game != "petz" || path.is_none() {
@@ -218,7 +218,7 @@ fn main() {
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
             .initialization_script("window.__REFRAMED_DESKTOP__ = true;")
             .initialization_script("window.__REFRAMED_DESKTOP_RESOURCES__ = true;")
-            .incognito(smoke && !saver_probe)
+            .incognito(smoke && probe_profile.is_none())
             .on_navigation(move |url| {
                 // The Web menu's links, which both games' menu bars have (web/shared/browser-application-menu-platform.js).
                 if matches!(url.as_str(),
