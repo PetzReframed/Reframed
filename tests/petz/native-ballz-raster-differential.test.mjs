@@ -437,3 +437,24 @@ test('surface lines match the previous rasterizer for fills, outlines, textures 
 test('whisker rasters match the previous single-pixel writer',()=>{
  compare('whisker',600,(random,f)=>{Object.assign(f.first,{field0:int(random,-4,52),field4:int(random,-4,44)});Object.assign(f.second,{field0:int(random,-4,52),field4:int(random,-4,44)});f.pen.field4=int(random,-300,300);},f=>f.api.whiskers.raster(f.s,f.first,f.second,f.pen.field4));
 });
+
+test('medium BGR texture spans keep clipped edges and reload live palette and texture values',()=>{
+ const count=48,texture=Uint8Array.from({length:64},(_,i)=>i%17);
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*31+17)&255);
+ const storage=new Uint8Array(3*count+11).fill(91),pixels=storage.subarray(1);
+ for(const [selective,shift] of [[true,0],[true,-9],[false,41]]){
+  const expected=storage.slice(),at=2;
+  for(let i=0;i<count;i++){
+   let index=texture[i+3];if(!selective||index<10)index=(index+shift)&255;
+   expected.set(palette.subarray(index*4,index*4+3),1+at+3*i);
+  }
+  copyNativeTextureSpanAt(pixels,palette,at,texture,1,texture.length-1,2,count,selective,shift);
+  assert.deepEqual(storage,expected);
+  palette[4]++;texture[3]=1;
+ }
+ const alias=new Uint8Array(1024);for(let i=0;i<alias.length;i++)alias[i]=(73*i+11)&255;
+ const expected=alias.slice();
+ for(let i=0;i<count;i++)for(let c=0;c<3;c++)expected[7+3*i+c]=expected[texture[i]*4+c];
+ copyNativeTextureSpan(alias,alias,7,texture,0,count,false,0);
+ assert.deepEqual(alias,expected);
+});

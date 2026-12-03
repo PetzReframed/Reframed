@@ -27,13 +27,7 @@ const nil = value => value === null || value === 0;
 const low = value => (Number(value) & 255) !== 0;
 const key = offset => `field${offset.toString(16)}`;
 const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
-const copyFrameRect = (out, rect) => {
-  out.field0 = rect.left;
-  out.field4 = rect.top;
-  out.field8 = rect.right;
-  out.fieldc = rect.bottom;
-  return out;
-};
+const copyFrameRect = Symbol('copy live frame rectangle');
 const overlaps = (a, b) => a.field0 < b.field8 && a.field4 < b.fieldc && a.field8 > b.field0 && a.fieldc > b.field4;
 const inside = (p, r) => p.field0 >= r.field0 && p.field0 < r.field8 && p.field4 >= r.field4 && p.field4 < r.fieldc;
 
@@ -148,11 +142,10 @@ export function createNativePetSocialAwareness(world) {
       if (slot === 0x34c) return Number(createNativePetCaseOpen(world).invoke(actor, captured, slot));
     }
     if (slot === 0x28 || slot === 0x34) {
-      const result = (framePoints ??= createNativeFramePointVirtuals(world, false)).invoke(actor, captured, slot);
+      const points = framePoints ??= createNativeFramePointVirtuals(world, false);
+      if (slot === 0x28 && args[0] === copyFrameRect) return points.copyRect(actor, captured, args[1]);
+      const result = points.invoke(actor, captured, slot);
       if (slot === 0x34) { args[0].field0 = result.x; args[0].field4 = result.y; return args[0]; }
-      // RelativeRectangle copies the live edges directly into its caller's RECT.
-      // Other +28 callers receive the field-addressed live view below.
-      if (args[0] === copyFrameRect) return copyFrameRect(args[1], result);
       const rect = {};
       for (const [field, name] of [['field0', 'left'], ['field4', 'top'], ['field8', 'right'], ['fieldc', 'bottom']])
         Object.defineProperty(rect, field, { get: () => result[name] });

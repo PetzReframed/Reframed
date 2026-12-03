@@ -1461,6 +1461,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-wasm-kernels-scalar.wasm": ("petz/native-wasm-kernels-scalar.wasm", "application/wasm"),
           "/petz/native-draw-spans.js": ("petz/native-draw-spans.js", "text/javascript; charset=utf-8"),
           "/petz/browser-remote-channel.js": ("petz/browser-remote-channel.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-bitmap-description.js": ("petz/browser-bitmap-description.js", "text/javascript; charset=utf-8"),
           "/petz/browser-frame-motion.js": ("petz/browser-frame-motion.js", "text/javascript; charset=utf-8"),
           "/petz/browser-ballz-pose-frames.js": ("petz/browser-ballz-pose-frames.js", "text/javascript; charset=utf-8"),
           "/petz/browser-ballz-pose-source.js": ("petz/browser-ballz-pose-source.js", "text/javascript; charset=utf-8"),

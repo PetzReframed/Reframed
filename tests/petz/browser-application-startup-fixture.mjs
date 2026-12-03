@@ -25,10 +25,28 @@ import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js
 // pages) and warnings (the message texts).
 // seededUuids: UuidCreate (the GUID of a pet made in the session) draws from a fixed byte
 // sequence instead of the browser's random source, so two runs make the same GUIDs.
-export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false,speed=1,deferredRefresh=false,optionStorage=globalThis.sessionStorage,audioContext=null,framePresenter=null,travel=null,closeAfterRun=false,trace=false,assets=null,petStore=false,answerDialogs=false,seededUuids=false,replayFiles=null,replayWorkload='family',restoredRoomSet=null,firstMeasured=112}={}){
+export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false,speed=1,deferredRefresh=false,optionStorage=globalThis.sessionStorage,audioContext=null,framePresenter=null,travel=null,closeAfterRun=false,trace=false,assets=null,petStore=false,answerDialogs=false,seededUuids=false,replayFiles=null,replayWorkload='family',restoredRoomSet=null,firstMeasured=112,allocationPort=null}={}){
  if(!Number.isInteger(updateCount)||updateCount<0||updateCount>20000)throw Error('Bounded Application update count required.');
  let virtual=0;const clocks=virtualTime?{monotonicMilliseconds:()=>virtual,unixMilliseconds:()=>Date.UTC(2026,9,26,12)+(speed===1?virtual:Math.round(virtual*speed)),scheduleTimeout:(fn,ms)=>{const due=virtual+ms;return setTimeout(()=>{virtual=Math.max(virtual,due);fn();},0);}}:{};
  const replay=replayFiles?(await import('./controlled-room-replay.mjs')).controlledRoomReplay(replayFiles,firstMeasured,replayWorkload):null;
+ let allocationHold=null;
+ function allocationBoundary(phase,update,tick){
+  return new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(Error('Replay allocation boundary timed out: '+phase)),30000);
+   allocationPort.onmessage=({data})=>{
+    clearTimeout(timeout);allocationPort.onmessage=null;
+    if(data.phase===phase&&data.update===update)resolve();else reject(Error('Unexpected replay allocation acknowledgement.'));
+   };
+   allocationPort.postMessage({phase,update,tick});
+  });
+ }
+ if(allocationPort){
+  if(!virtualTime||!replay||replayWorkload!=='restored-yard-12'||updateCount!==firstMeasured+60)throw Error('Unexpected allocation replay scope.');
+  clocks.scheduleTimeout=(fn,ms)=>{
+   const due=virtual+ms,fire=()=>{virtual=Math.max(virtual,due);fn();};
+   return setTimeout(()=>{if(allocationHold)allocationHold.then(fire,()=>{});else fire();},0);
+  };
+ }
  const refresh={calls:0,tails:0,commits:0,pending:null};
  // Synthetic write intent isolates browser startup continuation plumbing; it
  // does not stand in for a converted legacy pet or native deletion coverage.
@@ -75,12 +93,17 @@ const functionalTrace=[];
 const observe=()=>{let hash=2166136261,bytes=0,canonical=2166136261;const each=[],renamed=new Map();for(const actor of runtime.owners.manager.actors.slice(0,runtime.owners.manager.actorCount)){if(!actor)continue;const raw=heap.bytes(actor),t=actor.execution.field0;bytes+=raw.length;let own=2166136261;for(const value of raw){hash=Math.imul(hash^value,16777619)>>>0;own=Math.imul(own^value,16777619)>>>0;}/*pointer tokens (0x80000000 up) renamed by first appearance: equal for two runs that differ only in pointer numbering*/{const words=new DataView(raw.buffer,raw.byteOffset,raw.length&~3);for(let i=0;i<words.byteLength;i+=4){let word=words.getUint32(i,true);if(word>=0x80000000&&word<0x90000000){let name=renamed.get(word);if(name===undefined){name=0x80000000+renamed.size;renamed.set(word,name);}word=name;}canonical=Math.imul(canonical^word,16777619)>>>0;}for(let i=raw.length&~3;i<raw.length;i++)canonical=Math.imul(canonical^raw[i],16777619)>>>0;}each.push((t.module?.container??'EXE')+':'+(t.rva===undefined?'0x'+Number(t.address).toString(16):'rva0x'+t.rva.toString(16))+'='+own);}return{update:updates,tick:world.getShlGlobals().field368,random:{...random},actors:{hash,canonical,bytes,...(typeof trace!=='number'||updates%trace===0?{tables:actorTableCensus(),each}:{})},display:displaySnapshot()};};
 if(trace&&!replay)functionalTrace.push(observe());
 const initialTick=world.getShlGlobals().field368;if(updateCount){const loopStarted=performance.now();const applicationUpdate=createNativeApplicationUpdate(world);
-try{await new Promise((resolve,reject)=>{const failed=event=>{clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(event.error??Error(event.message));};globalThis.addEventListener('error',failed);const timeout=setTimeout(()=>{globalThis.removeEventListener('error',failed);reject(Error('Application timer did not complete'+updateCount+'updates.'));},Math.max(180000,updateCount*600));world.updateNativeApplication402f30Task=function*(owner){try{if(travelled.requested!==null&&travelled.framesBeforeBuild===null)travelled.framesBeforeBuild=animationFrames-travelled.requested;const began=performance.now();yield* applicationUpdate.updateNativeApplication402f30Task(owner);updateDurationsMilliseconds.push(performance.now()-began);updates++;
+try{await new Promise((resolve,reject)=>{const failed=event=>{clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(event.error??Error(event.message));};globalThis.addEventListener('error',failed);const timeout=setTimeout(()=>{globalThis.removeEventListener('error',failed);reject(Error('Application timer did not complete'+updateCount+'updates.'));},Math.max(180000,updateCount*600));world.updateNativeApplication402f30Task=function*(owner){try{if(travelled.requested!==null&&travelled.framesBeforeBuild===null)travelled.framesBeforeBuild=animationFrames-travelled.requested;if(allocationHold)throw Error('Replay update ran before profiler acknowledgement.');const began=performance.now();yield* applicationUpdate.updateNativeApplication402f30Task(owner);updateDurationsMilliseconds.push(performance.now()-began);updates++;
 // The native update timer stops above. Replay boundary checks, actor hashing,
 // canvas readback and pixel hashing below are outside the measured duration.
 if(replay)replay.boundary(runtime,world,updates,()=>virtual)?.catch(reject);
 if(trace&&(!replay||updates>=firstMeasured))functionalTrace.push(observe());if(answerDialogs)answerDialog();
+if(allocationPort&&updates===firstMeasured){
+ allocationHold=allocationBoundary('start',updates,world.getShlGlobals().field368);
+ allocationHold.then(()=>{allocationHold=null;},reject);
+}
 if(travel&&updates===travel.at){travelled.requested=animationFrames;createNativeOberonInitialization(world).request(runtime.owners.manager,travel.scene);}for(const step of travel?.then??[])if(updates===step.at)createNativeOberonInitialization(world).request(runtime.owners.manager,step.scene);if(updates===updateCount){runtime.stop();clearTimeout(timeout);globalThis.removeEventListener('error',failed);resolve();}}catch(error){clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(error);throw error;}};clearInterval(dialogPoll);runtime.start();});}catch(error){error.message+=' Application loop owners: '+JSON.stringify({phase:app.fieldc,updates,actorTables:actorTableCensus(),tick:world.getShlGlobals().field368,scene:world.global66a820?.field0?.module?.container??world.global66a820?.field0?.address,actors:world.global66a810.actorCount,stack:heap.stackDiagnostics(),updateDurationsMilliseconds});throw error;}loopElapsedMilliseconds=performance.now()-loopStarted;}
+if(allocationPort){await allocationBoundary('stop',updates,world.getShlGlobals().field368);allocationPort.close();}
 const result={...runtime.snapshot(),assets:assets?assets.diagnostics():null,speed:runtime.gameSpeed.rate,random,travel:travel?{...travelled,scene:runtime.owners.manager.field4?.fieldc?.field32a?String.fromCharCode(...runtime.owners.manager.field4.fieldc.field32a.subarray(0,runtime.owners.manager.field4.fieldc.field32a.indexOf(0))):null}:null,resourcePackets:Object.keys(payload).length,snowSceneRegistered:true,circusRegistered:true,deferredRefresh:deferredRefresh?refresh:null,updates,publications,loopElapsedMilliseconds,updateDurationsMilliseconds,initialDisplay,finalDisplay:displaySnapshot(),initialTick,finalTick:world.getShlGlobals().field368,scriptResets,diagnostics:runtime.diagnostics};
 if(trace)result.functionalTrace=functionalTrace;
 clearInterval(dialogPoll);if(answerDialogs){result.dialogs=dialogs;result.warnings=warnings;}

@@ -155,7 +155,12 @@ jobs:
           if [[ "$WORKLOAD" == restored-yard-8 || "$WORKLOAD" == restored-yard-12 ]]; then
             replay_args=(--workload "$WORKLOAD" --abba --seconds 300)
           fi
-          timeout --kill-after=10s 28m python -u -m tests.petz.check_browser_controlled_room_replay \
+          replay_timeout=28m
+          if [[ "$WORKLOAD" == restored-yard-12 ]]; then
+            replay_args+=(--worker-allocations)
+            replay_timeout=32m
+          fi
+          timeout --kill-after=10s "$replay_timeout" python -u -m tests.petz.check_browser_controlled_room_replay \
             --before http://127.0.0.1:8181 --after http://127.0.0.1:8182 \
             --updates 60 "${replay_args[@]}" --out "$evidence/fixed-replay"
       - name: Summarize fixed replay

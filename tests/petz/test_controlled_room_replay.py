@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tests.petz import check_browser_controlled_room_replay as replay
 from tests.petz.check_browser_controlled_room_replay import FIRST_MEASURED, compare, identity
@@ -24,6 +24,43 @@ def observed():
 
 
 class ControlledRoomReplay(unittest.TestCase):
+    def test_allocation_window_waits_for_sampler_and_stops_before_close(self):
+        first = replay.first_measured(replay.LARGE_YARD)
+        start = dict(phase='start', update=first, tick=4091)
+        stop = dict(phase='stop', update=first+60, tick=4151)
+        profile = {'head': {'selfSize': 128, 'callFrame': {'url': 'worker.js', 'functionName': 'paint',
+                                                            'lineNumber': 0, 'columnNumber': 0}}, 'samples': [{}]}
+        for observed_end in (stop, dict(stop, update=first+61)):
+            with self.subTest(observed_end=observed_end), tempfile.TemporaryDirectory() as temp:
+                browser, page, session = Mock(), Mock(), Mock()
+                events = []
+                def evaluate(script, boundary=None):
+                    if boundary:
+                        events.append('ack-' + boundary['phase'])
+                    return observed_end
+                page.evaluate.side_effect = evaluate
+                def command(method, *args):
+                    events.append(method)
+                    return {'profile': profile}
+                session.send.side_effect = command
+                session.detach.side_effect = lambda: events.append('detach')
+                raw = Path(temp) / 'worker.heapprofile'
+                with patch('tests.petz.worker_profile_session.WorkerProfileSession', return_value=session) as attach:
+                    if observed_end == stop:
+                        replay.sample_replay_worker(browser, page, 'http://127.0.0.1:9', raw, start, first, first+60)
+                        self.assertTrue(raw.exists())
+                        data = json.loads(raw.with_suffix('.json').read_text())
+                        self.assertEqual((data['firstTick'], data['lastTick']), (4091, 4151))
+                        self.assertEqual(data['lane']['firstMeasuredUpdate'], first+1)
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, 'end boundary'):
+                            replay.sample_replay_worker(browser, page, 'http://127.0.0.1:9', raw, start, first, first+60)
+                        self.assertFalse(raw.exists())
+                self.assertEqual(attach.call_args.args[1], 'http://127.0.0.1:9/tests/petz/browser-application-startup-worker.js')
+                expected = ['HeapProfiler.enable', 'HeapProfiler.startSampling', 'ack-start', 'HeapProfiler.stopSampling',
+                            'HeapProfiler.disable', 'detach']
+                self.assertEqual(events, expected + (['ack-stop'] if observed_end == stop else []))
+
     def test_yard_requires_eight_distinct_case_slots_saves_and_restored_scene(self):
         first = replay.first_measured(replay.YARD)
         row = observed()

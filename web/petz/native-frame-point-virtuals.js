@@ -36,6 +36,13 @@ const frameTableAddresses = new Set([0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98]);
 const knownFrameTable = table => table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeUtilitySpriteTable(table) || table === NATIVE_CURSOR_TABLES.root ||
   isNativeBreedVtable(table) || nativeStarterToyKind(table) || isNativeAdoptionSpriteTable(table) || frameTableAddresses.has(table?.address);
 export const isNativeFrameRectangleTable = table => knownFrameTable(table) || isNativeAlpoDrawPointTable(table) || table === NATIVE_BANNER_SPRITE_TABLES.root;
+function supportsFramePoint(table, slot) {
+  return knownFrameTable(table) || isNativeAlpoSpriteTable(table)
+    || (slot === 0x28 && (isNativeAlpoDrawPointTable(table) || table === NATIVE_BANNER_SPRITE_TABLES.root))
+    || (slot === 0x34 && (nativeFamilyRoomToyKind(table) || nativeAdoptionBallKind(table) || isNativeCaseTable(table)
+      || isNativePictureFrameTable(table) || isNativeEnchantedBoxTable(table) || nativeNurseryPropKind(table)
+      || nativeKitchenPropKind(table) || isNativeKitchenCabinetTable(table) || isNativeLairTable(table)));
+}
 export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
   const fail = name => { throw new Error(`Native frame point virtuals require ${name}.`); };
   const state = actor => { if (!actor?.execution) fail('live actor.execution'); return actor.execution; };
@@ -43,18 +50,36 @@ export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
     if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail('signed DWORD');
     return value;
   };
-  const known = knownFrameTable;
   // One live RECT view per execution record, as long as this instance lives.
   // Most instances serve one call: the first record's view is held here and
   // later records' views go to a WeakMap made on demand.
   let firstState = null, firstRect = null, rectangles = null;
-  function invoke(actor, table, slot, ...args) {
-    if (!known(table) && !isNativeAlpoSpriteTable(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeLairTable(table)))) { //Lair +34 is the shared 48d490
-      if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
-      const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
-      if (result?.then) fail('synchronous owner virtual');
-      return result;
+  function unknown(actor,table,slot,args) {
+    if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
+    const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
+    if (result?.then) fail('synchronous owner virtual');
+    return result;
+  }
+  function copyRect(actor, table, out) {
+    if (!supportsFramePoint(table, 0x28)) {
+      const rect = unknown(actor, table, 0x28, []);
+      out.field0 = rect.left;
+      out.field4 = rect.top;
+      out.field8 = rect.right;
+      out.fieldc = rect.bottom;
+    } else {
+      // +28 returns a live view of this captured execution. Interleave reads
+      // and writes because each output setter may change the next edge.
+      const s = state(actor);
+      out.field0 = s.field140;
+      out.field4 = s.field144;
+      out.field8 = s.field148;
+      out.fieldc = s.field14c;
     }
+    return out;
+  }
+  function invoke(actor, table, slot, ...args) {
+    if (!supportsFramePoint(table, slot)) return unknown(actor,table,slot,args);
     const s=state(actor);
     if (slot===0x28) {
       if(s===firstState)return firstRect;
@@ -101,6 +126,6 @@ export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
     frameUpdatePointC4:(actor,point,side)=>invoke(actor,state(actor).field0,0xc4,point,side),
     frameUpdatePointC8:(actor,point)=>invoke(actor,state(actor).field0,0xc8,point),
   });
-  return Object.freeze({invoke,hostServices,...hostServices});
+  return Object.freeze({invoke,copyRect,hostServices,...hostServices});
 }
 

@@ -44,7 +44,7 @@ def first_measured(workload):
 
 
 BUNDLE = '/tests/petz/replay-assets/'
-START = """({worker,files,end,workload,firstMeasured})=>{
+START = """({worker,files,end,workload,firstMeasured,allocations})=>{
  window.replayStatus=null;
  (async()=>{
   const {loadNativeApplicationPayload}=await import('/petz/native-application-loader.js');
@@ -74,7 +74,19 @@ START = """({worker,files,end,workload,firstMeasured})=>{
     const bridge=connectBrowserPageWorker({view:window,worker:thread,roots:{container,optionStorage:sessionStorage,audioContext},
      onMessage:data=>{if(data.k==='done')data.error?reject(Error(data.error)):resolve(data.result);}});
     thread.onerror=e=>reject(Error(e.message));
-    thread.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload,...options});
+    const transfer=[];
+    if(allocations){
+     const {port1,port2}=new MessageChannel();
+     window.replayAllocationBoundary=null;
+     port1.onmessage=({data})=>{window.replayAllocationBoundary=data;};
+     window.resumeReplayAllocation=boundary=>{
+      if(boundary.phase!==window.replayAllocationBoundary?.phase||boundary.update!==window.replayAllocationBoundary?.update)
+       throw Error('Stale replay allocation boundary.');
+      window.replayAllocationBoundary=null;port1.postMessage(boundary);
+     };
+     options.allocationPort=port2;transfer.push(port2);
+    }
+    thread.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload,...options},transfer);
    });
   }finally{thread.terminate();}
  })().then(result=>window.replayStatus={result},e=>window.replayStatus={error:String(e.stack??e)});
@@ -188,7 +200,46 @@ def release_evidence(origin):
     return evidence
 
 
-def run_lane(browser, origin, worker, files, bundle, end, seconds, workload='family'):
+def sample_replay_worker(browser, page, origin, raw, start, first, end):
+    from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error
+    from tests.petz.room_allocation_profile import sample_room_allocations
+    from tests.petz.worker_profile_session import WorkerProfileSession
+
+    if start['phase'] != 'start' or start['update'] != first or end - first != 60:
+        raise ValueError(f'Unexpected worker allocation start: {start}')
+    class Window:
+        runtime = 'worker'
+        boundary = start
+
+        def tick(self):
+            return self.boundary['tick']
+
+        def wait(self, count, timeout):
+            if first + count != end:
+                raise ValueError('Unexpected worker allocation update count.')
+            page.evaluate('boundary=>window.resumeReplayAllocation(boundary)', start)
+            page.wait_for_function('window.replayAllocationBoundary || window.replayStatus', timeout=timeout*1000)
+            self.boundary = page.evaluate('window.replayAllocationBoundary')
+            if not self.boundary or self.boundary['phase'] != 'stop' or self.boundary['update'] != end:
+                raise RuntimeError(f'Worker allocation end boundary missing: {self.boundary}')
+
+    window = Window()
+    cdp = browser.new_browser_cdp_session()
+    try:
+        session = WorkerProfileSession(cdp, origin + '/tests/petz/browser-application-startup-worker.js', page.wait_for_timeout)
+    except BaseException:
+        cleanup_preserving_error(cdp.detach, 'Replay worker target discovery')
+        raise
+    result = sample_room_allocations(session, window, raw, end-first, 20,
+                                     lane={'workload': LARGE_YARD, 'firstMeasuredUpdate': first+1, 'lastMeasuredUpdate': end,
+                                           'scope': 'Worker native updates and per-update fingerprinting, before final snapshot and Save/Close.'})
+    page.evaluate('boundary=>window.resumeReplayAllocation(boundary)', window.boundary)
+    if not result['samples'] or not result['attributedBytes']:
+        raise ValueError('Worker allocation sample contained no attributed allocations.')
+    return result
+
+
+def run_lane(browser, origin, worker, files, bundle, end, seconds, workload='family', allocation_path=None):
     with closing(browser.new_context(viewport={'width': 1200, 'height': 900}, timezone_id='UTC', locale='en-US')) as context:
         def serve(route):
             name = urlsplit(route.request.url).path.removeprefix(BUNDLE)
@@ -203,17 +254,24 @@ def run_lane(browser, origin, worker, files, bundle, end, seconds, workload='fam
         page.on('crash', lambda _: errors.append('Replay page crashed.'))
         page.goto(origin + '/tests/petz/controlled-room-replay.html')
         page.evaluate(START, {'worker': worker, 'files': files, 'end': end, 'workload': workload,
-                              'firstMeasured': first_measured(workload)})
+                              'firstMeasured': first_measured(workload), 'allocations': allocation_path is not None})
+        allocation = None
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             if errors:
                 raise RuntimeError(errors[0])
+            if allocation_path is not None and allocation is None:
+                boundary = page.evaluate('window.replayAllocationBoundary || null')
+                if boundary:
+                    allocation = sample_replay_worker(browser, page, origin, allocation_path, boundary, first_measured(workload), end)
             if page.evaluate('window.replayStatus !== null'):
                 status = page.evaluate('window.replayStatus')
                 if 'error' in status:
                     raise RuntimeError(status['error'])
                 row = status['result']
-                return identity(row, end, workload), measured_durations(row, end, first_measured(workload))
+                if allocation_path is not None and allocation is None:
+                    raise ValueError('Missing worker allocation sample.')
+                return identity(row, end, workload), measured_durations(row, end, first_measured(workload)), allocation
             # Initialization and native Save/Close may present a warning. The native
             # timer is stopped at these boundaries; no real pointer input enters the game.
             box = page.locator('dialog[role=alertdialog][open]').last
@@ -233,9 +291,12 @@ def main():
     parser.add_argument('--updates', type=int, choices=range(2, 121), default=12, metavar='2..120')
     parser.add_argument('--workload', choices=('family', *YARD_HOUSEHOLDS), default='family')
     parser.add_argument('--abba', action='store_true', help='repeat both release builds in A1/B1/B2/A2 order in both runtimes')
+    parser.add_argument('--worker-allocations', action='store_true', help='after timing, sample a fresh 60-update restored-yard-12 replay on each Application worker')
     parser.add_argument('--seconds', type=int, choices=range(30, 301), default=180, metavar='30..300')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
+    if args.worker_allocations and (args.workload != LARGE_YARD or args.updates != 60):
+        parser.error('--worker-allocations requires --workload restored-yard-12 --updates 60.')
     for origin in (args.before, args.after):
         url = urlsplit(origin)
         if url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port or url.username or url.password or url.path or url.query or url.fragment:
@@ -266,7 +327,7 @@ def main():
                         name = label + '-' + runtime
                         report['activeLane'] = name
                         record()
-                        fingerprint, elapsed = run_lane(browser, origin, runtime == 'worker', files, bundle,
+                        fingerprint, elapsed, _ = run_lane(browser, origin, runtime == 'worker', files, bundle,
                                                         first_measured(args.workload) + args.updates, args.seconds, args.workload)
                         (args.out / (name + '.json')).write_text(json.dumps(fingerprint, indent=1), encoding='utf-8')
                         if reference is not None:
@@ -277,9 +338,21 @@ def main():
                         durations[name] = elapsed
                         report['lanes'].append(name)
                         record()
+                first = first_measured(args.workload)
+                report['timing'] = matched_timings(durations, args.abba, first)
+                record()
+                if args.worker_allocations:
+                    report['workerAllocations'] = {}
+                    for name, origin in [('before', args.before), ('after', args.after)]:
+                        report['activeLane'] = name + '-worker-allocation'
+                        record()
+                        fingerprint, _, allocation = run_lane(browser, origin, True, files, bundle, first + args.updates,
+                                                              args.seconds, args.workload, args.out / (name + '-worker.heapprofile'))
+                        compare(reference, fingerprint, report['activeLane'])
+                        report['workerAllocations'][name] = dict(identityMatched=True, **allocation)
+                        record()
             finally:
                 browser.close()
-            report['timing'] = matched_timings(durations, args.abba, first_measured(args.workload))
         report['status'] = 'passed'
     except BaseException as error:
         report.update(status='failed', error=str(error)[:2000])
