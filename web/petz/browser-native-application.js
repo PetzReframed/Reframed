@@ -432,6 +432,7 @@ for(const name of ['SurfaceDibExport','PetPicture','FilmstripCacheDestruction','
 // Preserve the ordinary allocator identity for private drawing scratch.
 if(automaticBytes===allocateNativeAutomaticBytes){
  world.getNativeBallzLineDrawingStackBytes=automaticBytes;
+ world.getNativeBallzPenStackBytes=automaticBytes;
  world.getNativeSurfaceLineStackBytes=automaticBytes;
  world.getNativeBallzDrawOrderStackBytes=automaticBytes;
  world.getNativeFilledCircleStackBytes=automaticBytes;

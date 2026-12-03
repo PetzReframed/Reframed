@@ -18,9 +18,11 @@ def frame_delivery(before, after):
 
 def paired_frame_delivery(before, after):
     """Match live lanes with the same saved pet bytes, roster and admission order."""
-    keys = ('counts', 'runtimes', 'presentationFps', 'settle', 'updates', 'seconds', 'householdIds', 'petsByCount')
+    keys = ('counts', 'runtimes', 'presentationFps', 'settle', 'updates', 'seconds', 'householdIds', 'petsByCount', 'roomOptions')
     if before.get('status') != 'passed' or after.get('status') != 'passed' or any(before[k] != after[k] for k in keys):
         raise ValueError('The room measurements did not complete with the same household and configuration.')
+    if before['served']['modules'] != after['served']['modules']:
+        raise ValueError('The room measurements must serve the same module mode on both revisions.')
     fields = ('runtime', 'presentationFps', 'pets')
     lanes = [(r, f, n) for r in before['runtimes'] for f in before['presentationFps'] for n in before['counts']]
     indexed = []
@@ -37,4 +39,5 @@ def paired_frame_delivery(before, after):
             pair[metric] = {'before': first, 'after': second,
                             'delta': round(second - first, 2) if first is not None and second is not None else None}
         pairs.append(pair)
-    return {'status': 'passed', **{k: before[k] for k in keys}, 'rows': pairs}
+    return {'status': 'passed', **{k: before[k] for k in keys}, 'rows': pairs,
+            'served': {'before': before['served'], 'after': after['served']}}

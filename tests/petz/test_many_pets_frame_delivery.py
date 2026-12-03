@@ -1,21 +1,42 @@
 import unittest
+from io import BytesIO
+from unittest.mock import patch
 
 from tests.petz.many_pets_frame_delivery import frame_delivery, paired_frame_delivery
+from tests.petz.room_performance_server import runtime_evidence
 
 
 class ManyPetsFrameDeliveryTests(unittest.TestCase):
+    def test_served_release_requires_both_transforms_and_a_browser_fixture(self):
+        source = b'export function createNativeHeapRecordViews() {}'
+        first = b'const RELEASE_FIELD_ACCESSORS = new Map('
+        second = b'const RELEASE_FUDGER_ALIASES = ['
+        fixture = b"import {createNativeApplicationUpdate} from '/petz/native-application-update.js'"
+        for data, release, expected in [(source, False, []), (source + first + second, True, ['record-accessors', 'fudger-aliases'])]:
+            with patch('tests.petz.room_performance_server.urlopen', side_effect=[BytesIO(data), BytesIO(fixture)]):
+                self.assertEqual(runtime_evidence('http://127.0.0.1', release)['passes'], expected)
+        for data, release, served_fixture in [(source, True, fixture), (source + first, True, fixture),
+                                               (source + first + second, False, fixture), (source, False, b'not found')]:
+            with patch('tests.petz.room_performance_server.urlopen', side_effect=[BytesIO(data), BytesIO(served_fixture)]):
+                with self.assertRaises(ValueError):
+                    runtime_evidence('http://127.0.0.1', release)
+
     def test_paired_lanes_match_pet_bytes_and_settings_independently_of_output_order(self):
         run = dict(status='passed', counts=[2], runtimes=['main'], presentationFps=[20, 60],
-                   settle=4, updates=10, seconds=3, householdIds=['hash1', 'hash2'], petsByCount={'2': [0, 1]})
+                   settle=4, updates=10, seconds=3, householdIds=['hash1', 'hash2'], petsByCount={'2': [0, 1]},
+                   roomOptions={'room': 'Back Yard', 'weather': 'rain', 'time': 'day'}, served={'modules': 'release', 'sha256': 'before'})
         first = dict(runtime='main', pets=2, presentationFps=20, fps=18.5, tps=20, updateP95=35, intervalP95=None)
         second = {**first, 'presentationFps': 60, 'fps': 46}
         before = {**run, 'rows': [first, second]}
-        after = {**run, 'rows': [{**second, 'fps': 48, 'updateP95': 32}, first]}
-        rows = paired_frame_delivery(before, after)['rows']
+        after = {**run, 'rows': [{**second, 'fps': 48, 'updateP95': 32}, first], 'served': {'modules': 'release', 'sha256': 'after'}}
+        report = paired_frame_delivery(before, after)
+        self.assertEqual(report['served'], {'before': before['served'], 'after': after['served']})
+        rows = report['rows']
         self.assertEqual(rows[1]['fps'], {'before': 46, 'after': 48, 'delta': 2})
         self.assertEqual(rows[1]['updateP95']['delta'], -3)
         self.assertIsNone(rows[0]['intervalP95']['delta'])
-        for invalid in ({'householdIds': ['other']}, {'rows': [first, first]}, {'rows': [first]}):
+        for invalid in ({'householdIds': ['other']}, {'rows': [first, first]}, {'rows': [first]},
+                        {'roomOptions': {'room': 'Family Room'}}, {'served': {'modules': 'source'}}):
             with self.assertRaises(ValueError):
                 paired_frame_delivery(before, {**after, **invalid})
 

@@ -22,22 +22,23 @@ where noted):
   and the Case has four slots.
 --measure 2,10,20,50,80 is a separate mode: it adopts the largest count (the server default and cap are then that count,
 at most 100). Each runtime and --fps choice (20, 40 or 60) starts from the same saved household in fresh storage.
-For each requested count in the Family Room the check records update time, update interval, elapsed page time,
+For each requested count the check records update time, update interval, elapsed page time,
 ticks, new-content frames, native frame publications presented or skipped, memory and machine CPU load. With
 --out it also captures the visible page after each measurement. Rates are measured on live trajectories after the
-same startup and input sequence. The last Pick A Pet row is reached with the wheel after the first count and
+same startup and input sequence. Family Room is the default. --workload back-yard-rain selects Back Yard,
+forces day and rain, and counts active rain particles before and after each sample. --release verifies the
+runtime's generated field and Fudger accessors over HTTP. The last Pick A Pet row is reached with the wheel after the first count and
 each lane ends with a clean native Close. Results go to --out as JSON, with
 every fifth pet out logged and the count reached when a run stops. Either mode fails at once when the game stops: the
 page crashes, or its worker closes while the game runs (out of memory, for one)."""
 from deploy.check_browser import request_start
 from tests.petz.many_pets_frame_delivery import PAGE_COUNTERS, frame_delivery, paired_frame_delivery
+from tests.petz.room_performance_server import room_server, runtime_evidence
 from tests.petz.native_manual_save import save_petz
 import argparse, json, os, subprocess, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from server.petz.import_assets import load_project_assets
 from server.shared.runtime_config import load_runtime_config
-from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import application_worker, native
 from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, SNAPSHOT, travel
@@ -455,10 +456,23 @@ RESTORE = """async({household,fps})=>{const {openBrowserNativePetStorage}=await 
  }finally{store.close();}}"""
 
 
-def profile_main_room(game, path, updates, seconds):
+def profile_room(game, path, updates, seconds):
     from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error, save_cpu_profile
 
-    session = game.page.context.new_cdp_session(game.page)
+    if game.runtime == 'worker':
+        from tests.petz.worker_profile_session import WorkerProfileSession
+
+        worker = application_worker(game.page)
+        if worker is None:
+            raise RuntimeError('The Application worker closed before profiling.')
+        transport = game.browser.new_browser_cdp_session()
+        try:
+            session = WorkerProfileSession(transport, worker.url, game.page.wait_for_timeout)
+        except BaseException:
+            cleanup_preserving_error(transport.detach, 'Worker target discovery')
+            raise
+    else:
+        session = game.page.context.new_cdp_session(game.page)
     try:
         session.send('Profiler.enable')
         session.send('Profiler.setSamplingInterval', {'interval': 1000})
@@ -472,13 +486,38 @@ def profile_main_room(game, path, updates, seconds):
         cleanup_preserving_error(lambda: save_cpu_profile(session, path), 'Room CPU profile')
 
 
-def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False, shared=None):
+def yard_rain(game):
+    from tests.petz.check_browser_room_cheats import OBS
+
+    state = game.native(OBS)
+    room = state['cheats']['room']
+    maker = state['rainMaker']
+    if (room['name'] == 'Back Yard' and room['weather']['mode'] == 'rain' and room['time']['mode'] == 'day'
+            and state['rain'] == 1 and state['snow'] == 0 and state['night'] == 0 and maker
+            and maker['active'] and not maker['suppressed'] and maker['count'] > 0):
+        active = game.native("""R=>{const {world,heap}=R.owners;
+          const maker=heap.readPointer(world.global66a820.field9b8,4).execution;
+          let count=0;for(let i=0;i<maker.field3c78;i++)
+            if(heap.readPointer(maker.field3c60,i*4).execution.flag3c74)count++;
+          return count;}""")
+        if active:
+            return {'rain': state['rain'], 'snow': state['snow'], 'night': state['night'],
+                    'activeRainParticles': active, 'rainParticleCapacity': maker['count']}
+    return None
+
+
+def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False, shared=None, profile_worker=False, release=False, workload='family'):
     viewport = {'width': 1200, 'height': 900}
     context = None
     out = {'counts': counts, 'runtimes': runtimes, 'presentationFps': rates, 'settle': settle, 'updates': updates, 'seconds': seconds, 'rows': [], 'closes': [], 'petsByCount': {}}
     record = lambda: out_dir and (out_dir / 'measure.json').write_text(json.dumps(out, indent=1), encoding='utf-8')
     g = None
     try:
+        out['served'] = runtime_evidence(origin, release)
+        rain = workload == 'back-yard-rain'
+        room = 'Back Yard' if rain else 'Family Room'
+        out['roomOptions'] = {'room': room, 'weather': 'rain' if rain else 'natural', 'time': 'day' if rain else 'default'}
+        record()
         heap = "R=>Math.round(R.owners.heap.diagnostics().allocatedBytes/1048576*10)/10"
         if shared:
             household, roster = shared['household'], shared['roster']
@@ -513,8 +552,17 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                 g.help_boxes(); open_general(g.page)
                 assert int(g.page.get_by_label('Presentation FPS', exact=True).input_value()) == fps
                 close_general(g.page); g.page.locator(DIALOG).wait_for(state='detached')
-                if g.area() != 'Family Room': g.go('Family Room')
+                if g.area() != room: g.go(room)
+                assert g.area() == room
                 g.help_boxes()
+                if rain:
+                    g.native("""async R=>{const roomId=(await R.cheatOptions.snapshot()).room.id;
+                      await R.cheatOptions.apply({action:'set-room-time',roomId,mode:'day'});
+                      await R.cheatOptions.apply({action:'set-room-weather',roomId,mode:'rain'});}""")
+                    deadline = time.monotonic() + 30
+                    while not yard_rain(g):
+                        if time.monotonic() >= deadline: raise AssertionError('Back Yard rain did not start.')
+                        g.page.wait_for_timeout(100)
                 for n in counts:
                     current = set(g.out())
                     for pet in roster:
@@ -527,15 +575,25 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                     assert pets == out['petsByCount'].setdefault(str(n), pets), ('different workload', n, pets)
                     out['reached']['out'] = n
                     row = {'runtime': runtime, 'presentationFps': fps, 'pets': n}
+                    if rain:
+                        row['weatherBefore'] = yard_rain(g)
+                        assert row['weatherBefore'], 'Back Yard rain stopped before measurement.'
                     row.update(g.measure(settle, updates, seconds))
+                    if rain:
+                        row['weatherAfter'] = yard_rain(g)
+                        assert row['weatherAfter'], 'Back Yard rain stopped during measurement.'
                     if out_dir:
                         row['screenshot'] = f'{runtime}-{fps}fps-{n}pets.png'
                         g.page.screenshot(path=str(out_dir / row['screenshot']))
                     out['rows'].append(row); record(); log(json.dumps(row))
                     assert row['ticks'] and row['frames'] and row['updates'], ('no measured updates or visible frames', row)
                     assert sorted(g.out()) == pets, ('household changed during measurement', n)
-                    if profile_main and runtime == 'main' and n == counts[-1] and fps == rates[-1]:
-                        profile_main_room(g, out_dir / 'main-room.cpuprofile', updates, seconds)
+                    profiling = profile_main if runtime == 'main' else profile_worker
+                    if profiling and n == counts[-1] and fps == rates[-1]:
+                        artifact = f'{runtime}-room.cpuprofile'
+                        profile_room(g, out_dir / artifact, updates, seconds)
+                        row['cpuProfile'] = artifact
+                        record()
                     if n == counts[0] and n < len(roster):
                         out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
                 g.reloading = True; closed = close_game(g.page, g.poll)
@@ -563,7 +621,10 @@ def main():
     parser.add_argument('--updates', type=int, default=200, help='measure mode: updates measured at most')
     parser.add_argument('--seconds', type=int, default=90, help='measure mode: seconds measured at most')
     parser.add_argument('--profile-main', action='store_true', help='record a separate CPU sample after the largest main-thread room measurement')
+    parser.add_argument('--profile-worker', action='store_true', help='sample the simulation worker after its largest room measurement')
     parser.add_argument('--baseline-origin', help='compare a second loopback game server using one newly adopted household')
+    parser.add_argument('--release', action='store_true', help='serve and verify the release-transformed game modules')
+    parser.add_argument('--workload', choices=['family', 'back-yard-rain'], default='family', help='room measurement workload')
     parser.add_argument('--out', default=None, help='a new folder for the JSON result')
     a = parser.parse_args()
     runtimes = a.runtime.split(',')
@@ -571,7 +632,10 @@ def main():
     counts = sorted(int(x) for x in a.measure.split(',')) if a.measure else None
     if a.profile_main and not (a.out and counts and 'main' in runtimes):
         parser.error('--profile-main requires --measure, --out and the main runtime')
+    if a.profile_worker and not (a.out and counts and 'worker' in runtimes):
+        parser.error('--profile-worker requires --measure, --out and the worker runtime')
     if a.fps and not counts: parser.error('--fps requires --measure')
+    if a.workload != 'family' and not counts: parser.error('--workload requires --measure')
     if a.baseline_origin:
         from urllib.parse import urlsplit
         url = urlsplit(a.baseline_origin)
@@ -589,12 +653,7 @@ def main():
     out_dir = Path(a.out) if a.out else None
     if out_dir: out_dir.mkdir(parents=True, exist_ok=False)
     log = lambda *x: print(time.strftime('%X'), *x, flush=True)
-    base = handler_for(load_project_assets(), runtime_config=config)
-
-    class Handler(base):
-        def log_message(self, *x): pass
-
-    server = PetzHTTPServer(('127.0.0.1', 0), Handler)
+    server = room_server(0, a.release, config)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     origin = f'http://127.0.0.1:{server.server_port}'
     try:
@@ -603,7 +662,8 @@ def main():
             try:
                 if counts:
                     args = (runtimes, counts, a.settle, a.updates, a.seconds, log)
-                    options = {'rates': a.fps or [20], 'profile_main': a.profile_main}
+                    options = {'rates': a.fps or [20], 'profile_main': a.profile_main, 'profile_worker': a.profile_worker,
+                               'release': a.release, 'workload': a.workload}
                     if a.baseline_origin:
                         shared, results = {}, {}
                         for label, server_origin in [('before', a.baseline_origin), ('after', origin)]:

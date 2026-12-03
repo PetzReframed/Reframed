@@ -345,6 +345,34 @@ test('a textured head pen skips identity rotations and preserves the first inval
  }
 });
 
+test('successive textured balls reuse clean ordinary pen scratch and retain custom provider frames',async()=>{
+ const source=localSource('native-ballz-draw-kernel.js').replace(
+  'const stackBuffer=raw.buffer;', 'frames.push({raw,initial:raw.slice()});const stackBuffer=raw.buffer;');
+ const url=moduleUrl(source+'\nexport const frames=[];'),{frames}=await import(url);
+ const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',url)));
+ function draw(mode,custom){
+  const f=fixture(mode);scene(f,()=>0.6);
+  f.ballz.field150=4;f.ballz.field10c0=0;
+  for(let i=0;i<4;i++){
+   f.ballz.field9a20[i]=i;put(f,f.model,0x8e0+i*20,1,1);put(f,f.model,0x87d4+i*40,0);
+  }
+  if(!custom)f.world.getNativeBallzPenStackBytes=allocateNativeAutomaticBytes;
+  f.world.drawNativeSurfaceCircle467500=()=>0;
+  if(mode==='kernel')f.api=observed.createNativeBallzDrawing(f.world);
+  frames.length=0;
+  const state=run(f);
+  assert.equal(state.outcome.error,undefined);
+  return {state,entries:frames.slice()};
+ }
+ for(const custom of [false,true]){
+  const {state,entries}=draw('kernel',custom);
+  assert.deepEqual(state,draw('checked',custom).state);
+  assert.equal(entries.length,4);
+  assert.equal(new Set(entries.map(entry=>entry.raw)).size,custom?4:1);
+  for(const entry of entries)assert.deepEqual(entry.initial,new Uint8Array(0x50).fill(custom?0xa5:0));
+ }
+});
+
 test('rotating a textured Ballz pen reuses private current orientation coefficients only during the product',async()=>{
  // Ordinary deferred automatic frames use FrameBytes, while the checked
  // renderer reads the same scratch through DataView. Count their real reads.
