@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Both taps in the Petz 4 Kitchen stay on the sink when the water runs. Click the same handle again to turn it off."
+    },
+    {
+      "type": "fix",
       "message": "Pets walking behind the Petz 4 Wild West pump are now hidden by the whole pump. They come back into view when they walk in front."
     },
     {

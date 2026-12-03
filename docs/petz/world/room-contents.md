@@ -1436,6 +1436,8 @@ Findings of the survey about single modules:
 
 ## Bugs
 
+- [Turning on a Petz 4 Kitchen tap drew a second handle](bugs/port/restored-kitchen-tap-placement.md)
+
 - [Pets could appear between parts of the Petz 4 Wild West pump](bugs/port/restored-wild-west-pump-draw-order.md)
 
 - [WatchSnowman rejects both coal and carrots](bugs/original/watchsnowman-rejects-coal-and-carrots.md) (original game): The Snow Scene's WatchSnowman goal requires a target that is coal and carrot at once.

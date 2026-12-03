@@ -74,10 +74,11 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   }catch(error){if(Number.isInteger(error?.nativeCode))release();throw error;}
  }
  const taps=[['KnobA','flag3c60','field3c68'],['KnobB','flag3c61','field3c6c']];
- function knobRect(actor,v,name,frame){
-  const strip=actor.execution.field3c24,anchor=frames.namedRectangle(strip,v.record(0,16),'SinkA'),actual=child(actor,0x28);
+ function knobRect(actor,v,name){
+  // The sink's draw rect follows the water frame. Both knob positions are stored in room coordinates.
+  const strip=actor.execution.field3c24,anchor=frames.rectangle(strip,v.record(0,16),strip.field112),actual=child(actor,0x28);
   const dx=actual.field0-anchor.field0,dy=actual.field4-anchor.field4;
-  const rect=frames.rectangle(strip,v.record(16,16),frame??frames.find(strip,name));
+  const rect=frames.namedRectangle(strip,v.record(16,16),name);
   rect.field0+=dx;rect.field8+=dx;rect.field4+=dy;rect.fieldc+=dy;return rect;
  }
  function sinkClicks(actor){
@@ -204,7 +205,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===0x74&&(kind==='vaselid'||kind==='atmonkey'||kind==='atweather'||kind==='fcarm'||kind==='fcknight')){const s=actor.execution;if(nil(s.field3c24)||!(s.flag3c60&255))return;return drawing.drawAlpo(actor,...args);} //58b570
   if(slot===0x74){const s=actor.execution,strip=s.field3c24,current=(strip.field112<<16)>>16;if(world.restoredRoomSet?.Kitchen&&kind==='sink'){
     const {v,release}=automatic(actor,32);try{
-     for(const [name,flag,key] of taps){if(!s[flag])continue;const frame=frames.find(strip,name)+Number(Boolean(handleActive(s[key]))),rect=knobRect(actor,v,name,frame);
+     for(const [name,flag,key] of taps){if(!s[flag])continue;const frame=frames.find(strip,name)+Number(!nil(s[key]) && Boolean(handleActive(s[key]))),rect=knobRect(actor,v,name);
       createNativeTextureDrawing(world).draw(strip,frame,args[2],rect,rect,253);}
      if(current!==frames.find(strip,'SinkA')){const rect=frames.rectangle(strip,v.record(0,16),current);drawing.drawAlpo(actor,rect,rect,args[2],args[3]);}
     }finally{release();}return;
