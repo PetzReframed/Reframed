@@ -13,14 +13,14 @@ from tests.petz.check_browser_controlled_room_replay import FIRST_MEASURED, comp
 
 def observed():
     end = FIRST_MEASURED + 2
-    trace = [dict(update=u, tick=u, actors=dict(bytes=32, hash=u), display=dict(colors=2, hash=u + 1),
+    trace = [dict(update=u, tick=u, actors=dict(bytes=32, hash=u, canonical=u+3), display=dict(width=2, height=1, colors=2, hash=u + 1),
                   random=dict(draws=u, hash=u + 2)) for u in range(FIRST_MEASURED, end + 1)]
     return dict(updates=end, functionalTrace=trace, initialTick=0, finalTick=end, random=trace[-1]['random'],
                 initialDisplay=trace[0]['display'], finalDisplay=trace[-1]['display'], publications=end,
                 closed=dict(state='closed'),
                 replay=dict(effective=dict(petCount=2, room='Family Room', roomSet='classic'),
                             admissions=[dict(update=3, command=10, slot=0), dict(update=41, command=11, slot=1)],
-                            saved=[dict(command=10, writes=1), dict(command=11, writes=1)]))
+                            saved=[dict(command=c, writes=1, sha256=f'{c:064x}') for c in (10, 11)]))
 
 
 class ControlledRoomReplay(unittest.TestCase):
@@ -86,7 +86,7 @@ class ControlledRoomReplay(unittest.TestCase):
             sample['update'] = first + i
         row['replay'] = dict(effective=dict(petCount=8, room='Back Yard', roomSet='restored'),
                              admissions=[dict(update=3+38*i, command=100+i, slot=i) for i in range(8)],
-                             saved=[dict(command=100+i, writes=1) for i in range(8)])
+                             saved=[dict(command=100+i, writes=1, sha256=f'{100+i:064x}') for i in range(8)])
         identity(row, first + 2, replay.YARD)
         row['replay']['effective']['roomSet'] = 'classic'
         with self.assertRaisesRegex(ValueError, 'effective'):
@@ -149,6 +149,35 @@ class ControlledRoomReplay(unittest.TestCase):
     def test_identical_observations(self):
         row = observed()
         compare(identity(row, row['updates']), identity(copy.deepcopy(row), row['updates']), 'worker')
+
+    def test_shared_observer_must_emit_typed_hashes_and_saved_file_digest(self):
+        for group, field, bad in [('actors', 'hash', None), ('actors', 'canonical', -1),
+                                  ('display', 'hash', True), ('random', 'hash', 1.0), ('random', 'draws', False)]:
+            with self.subTest(group=group, field=field):
+                row = observed()
+                obj = row['functionalTrace'][1][group]
+                if bad is None:
+                    del obj[field]
+                else:
+                    obj[field] = bad
+                with self.assertRaisesRegex(ValueError, field):
+                    identity(row, row['updates'])
+        for group in ('initialDisplay', 'finalDisplay', 'random'):
+            with self.subTest(group=group):
+                row = observed()
+                row[group] = dict(row[group], hash=2**32)
+                with self.assertRaisesRegex(ValueError, 'fingerprint'):
+                    identity(row, row['updates'])
+        for digest in (None, 123, 'a'*63, 'g'*64):
+            with self.subTest(digest=digest):
+                row = observed()
+                saved = row['replay']['saved'][0]
+                if digest is None:
+                    del saved['sha256']
+                else:
+                    saved['sha256'] = digest
+                with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                    identity(row, row['updates'])
 
     def test_interior_divergence_even_if_endpoint_reconverges(self):
         row = observed()

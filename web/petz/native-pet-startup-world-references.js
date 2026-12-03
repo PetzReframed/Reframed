@@ -144,3 +144,18 @@ export function createNativePetStartupWorldReferences(world) {
   }
   return { cursor, caseReference, shelfHere };
 }
+
+const referencesByWorld = new WeakMap();
+// Internal callers share the operations. Each call still reads the live world
+// and constructs its own reference (including both links in shelfHere).
+export function nativePetStartupWorldReferencesFor(world) {
+  if (world === null || (typeof world !== 'object' && typeof world !== 'function')) {
+    return createNativePetStartupWorldReferences(world);
+  }
+  let references = referencesByWorld.get(world);
+  if (references === undefined) {
+    references = Object.freeze(createNativePetStartupWorldReferences(world));
+    referencesByWorld.set(world, references);
+  }
+  return references;
+}

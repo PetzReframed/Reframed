@@ -2,7 +2,7 @@ import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { createNativePetStateGaze } from "./native-pet-state-gaze.js";
-import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
+import { nativePetStartupWorldReferencesFor } from './native-pet-startup-world-references.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { isNativeBreedStateVtable } from './native-breed-construction.js';
@@ -99,12 +99,12 @@ export function createNativePetStateVirtuals(world) {
           if(world.castNativeStateAttachmentAlpo!==undefined)alpo=call('castNativeStateAttachmentAlpo',host);
           else{const heap=nativeRuntimeMemoryFor(host),receiver=heap&&heap.bytes(host).byteOffset-heap.owner(host).byteOffset===0x3430?createNativeActorStorage(heap,heap.owner(host)):owner;alpo=call('castNativeHost',receiver,host,'AlpoSprite');}
         }
-        const ref = (caseReferences ??= createNativePetStartupWorldReferences(world)).caseReference();
+        const ref = (caseReferences ??= nativePetStartupWorldReferencesFor(world)).caseReference();
         const result = alpo === ref.fieldc;
         (referenceLinks ??= createNativeReferenceLink(world)).destroy(ref, 0);
         return result;
       }
-      case 0x350: return (caseReferences ??= createNativePetStartupWorldReferences(world)).shelfHere();
+      case 0x350: return (caseReferences ??= nativePetStartupWorldReferencesFor(world)).shelfHere();
       case 0xdc: return createNativePetStateGaze(owner, world).setGaze(...args);
       case 0x68c: return invoke(owner, s.field0, 0xdc, 1, args[0], 0, 2500, 1); //4f4270, EyeTrackSprite1
       case 0x3ac: { //4b7480, LookForward

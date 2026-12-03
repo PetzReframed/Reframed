@@ -1,6 +1,6 @@
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
-import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
+import { nativePetStartupWorldReferencesFor } from './native-pet-startup-world-references.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
 
@@ -22,7 +22,7 @@ export function createNativePetCasePosition(world) {
   const table=state(actor).field0;
   if(!known(table))return call('invokeUnknownNativePetCasePositionVirtual',actor,table,0x354,target,flag);
   if(target===null||target===0)return false;
-  const refs=createNativePetStartupWorldReferences(world);
+  const refs=nativePetStartupWorldReferencesFor(world);
   if(!refs.shelfHere())return false;
   const rect=frame(target,0x28),left=integer(rect.left),top=integer(rect.top),right=integer(rect.right),bottom=integer(rect.bottom);
   const height=(bottom-top)|0;

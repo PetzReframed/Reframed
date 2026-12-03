@@ -94,11 +94,40 @@ START = """({worker,files,end,workload,firstMeasured,allocations,endpointTiming}
 }"""
 
 
+def check_digest(data, field, location):
+    value = data.get(field) if isinstance(data, dict) else None
+    if type(value) is not int or not 0 <= value <= 0xffffffff:
+        raise ValueError(f'{location}.{field} requires an unsigned 32-bit fingerprint.')
+
+
+def check_rng(data, location):
+    check_digest(data, 'hash', location)
+    if type(data.get('draws')) is not int or data['draws'] < 0:
+        raise ValueError(f'{location}.draws requires a nonnegative integer.')
+
+
+def check_fingerprints(row):
+    for sample in row['functionalTrace']:
+        label = f'update {sample["update"]}'
+        for key in ('hash', 'canonical'):
+            check_digest(sample.get('actors'), key, label + ' actors')
+        check_digest(sample.get('display'), 'hash', label + ' display')
+        check_rng(sample.get('random'), label + ' random')
+    for key in ('initialDisplay', 'finalDisplay'):
+        check_digest(row.get(key), 'hash', key)
+    check_rng(row.get('random'), 'final random')
+    for pet in row['replay']['saved']:
+        digest = pet.get('sha256')
+        if not isinstance(digest, str) or not re.fullmatch('[0-9a-f]{64}', digest):
+            raise ValueError(f'Saved pet {pet.get("command")} requires a lowercase SHA-256 fingerprint.')
+
+
 def identity(row, end, workload='family'):
     first = first_measured(workload)
     trace = row['functionalTrace']
     if [s['update'] for s in trace] != list(range(first, end + 1)) or row['updates'] != end:
         raise ValueError('Missing measured update boundaries.')
+    check_fingerprints(row)
     if (any(not s['actors']['bytes'] or s['display']['colors'] < 2 for s in trace)
             or not trace[-1]['random']['draws'] or not row['publications'] or trace[-1]['tick'] <= trace[0]['tick']):
         raise ValueError('Missing actor, rendered pixel or RNG observations.')
@@ -136,6 +165,9 @@ def endpoint_identity(row, reference, first, end):
     trace = reference['functionalTrace']
     if row['updates'] != end or row['closed']['state'] != 'closed' or [s['update'] for s in row['functionalTrace']] != [first, end]:
         raise ValueError('Endpoint lane requires two boundary fingerprints and successful Close.')
+    check_fingerprints(row)
+    for sample in row['replayTicks']:
+        check_rng(sample.get('random'), f'endpoint update {sample["update"]} random')
     expected_ticks = [{k: s[k] for k in ('update', 'tick', 'random')} for s in trace]
     if row['replayTicks'] != expected_ticks:
         raise ValueError('Endpoint lane tick or RNG history differs from full replay.')

@@ -26,7 +26,7 @@ import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.j
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import { NATIVE_UTILITY_SPRITE_VTABLES } from "./native-pet-utility-sprites.js";
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
-import { castNativeStartupArea, castNativeStartupAlpoSprite, createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
+import { castNativeStartupArea, castNativeStartupAlpoSprite, nativePetStartupWorldReferencesFor } from './native-pet-startup-world-references.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
@@ -196,7 +196,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
     if (world.nativePlaypenLeave === true && !nil(currentScene()) && isNativePlaypenAreaTable(object(currentScene()).field0)) return;
     let bounds;
     if (!nil(currentScene())) {
-      const reference = createNativePetStartupWorldReferences(world).caseReference();
+      const reference = nativePetStartupWorldReferencesFor(world).caseReference();
       const different = actor !== reference.fieldc;
       createNativeReferenceLink(world).destroy(reference, 0);
       // Port deviation (docs petz/world/playpen.md#a-smaller-playpen): in the Playpen, while its stage is resized
