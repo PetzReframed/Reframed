@@ -1642,3 +1642,4 @@ Coordinator verification passed for the completed loose-egg tap, sampled touch-d
 ## Bugs
 
 - [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md)
+- [General Options kept its portrait size after the viewport shrank](bugs/port/general-options-kept-portrait-size.md)
