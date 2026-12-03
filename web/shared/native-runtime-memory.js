@@ -53,16 +53,20 @@ let registeredFallbackUsed = false;
 // declared with the record so every registered value takes the same fields.
 class Registered extends RegisteredTarget {
   #record; #data; #attached;
-  constructor(value, record) { super(value); this.#record = record; }
+  // Byte displacement of an aligned, fixed-size Uint8Array inside its allocation.
+  // Other registered objects can change backing and must resolve it on access.
+  #wordShift;
+  constructor(value, record, shift) { super(value); this.#record = record; this.#wordShift = shift; }
+  static alignedShift(view) { return #wordShift in view ? view.#wordShift : undefined; }
   static data(value) { return typeof value === 'object' && value !== null && #data in value ? value.#data : undefined; }
   static setData(value, data) { if (!(#data in value)) return false; value.#data = data; return true; }
   static attachments(value) { return (typeof value === 'object' ? value !== null : typeof value === 'function') && #attached in value ? value.#attached ??= Object.create(null) : null; }
   static get(value) { return (typeof value === 'object' ? value !== null : typeof value === 'function') && #record in value ? value.#record : registeredFallbackUsed ? registeredFallback.get(value) : undefined; }
   static has(value) { return Registered.get(value) !== undefined; }
-  static set(value, record) {
+  static set(value, record, shift) {
     if (#record in value) value.#record = record;
     else if (registeredFallback.has(value)) registeredFallback.set(value, record);
-    else try { new Registered(value, record); } catch { registeredFallbackUsed = true; registeredFallback.set(value, record); }
+    else try { new Registered(value, record, shift); } catch { registeredFallbackUsed = true; registeredFallback.set(value, record); }
   }
 }
 const registered = Registered;
@@ -536,7 +540,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const fixed = fixedBuffer(buffer);
     const record = { raw, kind, fixed, freed: false, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
       view: undefined, slots: undefined, nonemptySlots: false, dataView: undefined, life: undefined, access: undefined, accessPublished: undefined, temporarySlots: undefined, handle: undefined, movable: undefined };
-    registered.set(raw, record);
+    registered.set(raw, record, fixed && !(typedOffset.call(raw) & 3) ? 0 : undefined);
     rememberBufferAllocation(buffer, known, record);
     if (kind !== 'static') {
       if (!fixed) variable.add(record);
@@ -625,8 +629,9 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     uint(offset); length ??= viewBytes(source) - offset; uint(length);
     if (offset + length > viewBytes(source)) fail('in-bounds byte view');
     if (offset === 0 && length === viewBytes(source) && source instanceof Uint8Array) return source;
-    const result = new Uint8Array(viewBuffer(source), viewOffset(source) + offset, length);
-    registered.set(result, record);
+    const buffer = viewBuffer(source), start = viewOffset(source) + offset;
+    const result = new Uint8Array(buffer, start, length);
+    registered.set(result, record, record.fixed && !(source instanceof DataView) && !(start & 3) ? start - typedOffset.call(raw) : undefined);
     return result;
   }
   // Interior/custom views keep the full live backing validation.
@@ -645,7 +650,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     // it is the backing: over a buffer that can neither resize nor grow its
     // buffer, offset and length never change (a detached buffer zeroes both
     // views alike), so only the freed check and the backing read repeat.
-    let validated = null;
+    let validated = record.raw;
     const fixed = record.fixed;
     if (!ArrayBuffer.isView(value) && (registered.get(value) ?? NativeRuntimeView.owner(value)) === record) return () => {
       if (record.freed) fail('allocation that has not been freed');
@@ -740,22 +745,27 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   // word(value, offset) returns a DataView holding the slot at offset +
   // wordShift: the allocation's own DataView, shifted by the view's start,
   // when the checked bytes lie in the storage of the allocation they locate to.
-  // wordRecord is the allocation of a live base allocation of this heap (the
-  // record locate(value) returns, which never changes for a registered
-  // value), else undefined.
+  // wordRecord keeps the verified owner for writes through a base or an aligned registered slice.
   let wordShift = 0, wordRecord;
   function word(value, offset) {
     uint(offset);
-    // A live base allocation of this heap is its own checked byte view.
-    const record = registered.get(value), base = record !== undefined && value === record.raw && record.memory === memory && !record.freed;
-    // bytes(value), keeping the allocation checked(value) found: it holds raw,
-    // and any allocation holding raw reads the same bytes as locate(raw).
-    const owner = base ? record : checked(value), raw = base ? value : checkedBytes(owner, value, 0, undefined);
+    const owner = checked(value), base = value === owner.raw;
+    if (ArrayBuffer.isView(value)) {
+      // The offset is fixed, but a transferred buffer can still detach. Check its current length.
+      const shift = Registered.alignedShift(value);
+      if (shift !== undefined) {
+        if (offset % 4) fail('DWORD-aligned pointer access');
+        if (offset + 4 > typedLength.call(value)) fail('in-bounds pointer access');
+        wordShift = shift; wordRecord = owner;
+        return baseDataView(owner);
+      }
+    }
+    const raw = base ? value : checkedBytes(owner, value, 0, undefined);
     const rawOffset = typedOffset.call(raw);
     if (offset % 4 || rawOffset % 4) fail('DWORD-aligned pointer access');
     if (offset + 4 > typedLength.call(raw)) fail('in-bounds pointer access');
-    wordShift = 0; wordRecord = base ? record : undefined;
-    if (base) return baseDataView(record);
+    wordShift = 0; wordRecord = base ? owner : undefined;
+    if (base) return baseDataView(owner);
     const storage = owner.raw, baseOffset = typedOffset.call(storage);
     // checkedBytes already verified this typed view's intrinsic buffer and bounds.
     if (raw === storage || (owner.life && checkedWholeViews.get(raw) === owner.life) || (raw === value && !(value instanceof DataView)) ||

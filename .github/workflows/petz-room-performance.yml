@@ -281,6 +281,8 @@ jobs:
         run: |
           evidence="$RUNNER_TEMP/petz-room-rates"
           timeout 3m python -m tests.petz.probe_motion_phase_pool "$evidence/after/worker-motion-volume.json" --out "$evidence/phase-pool.json"
+          timeout 3m python -c "from tests.petz.probe_worker_motion_transfer import run_geometry_probe; run_geometry_probe('browser-frame-plane-transfer.js', 'Worker motion plane transfers')" \
+            "$evidence/after/worker-motion-volume.json" --out "$evidence/plane-transfer.json"
       - name: Check pose timer activity during real tab switches
         if: ${{ !cancelled() && (steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain' || steps.pair.outputs.workload == 'restored-yard-8') }}
         run: |

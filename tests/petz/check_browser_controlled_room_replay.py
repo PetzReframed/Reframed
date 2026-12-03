@@ -200,6 +200,25 @@ def release_evidence(origin):
     return evidence
 
 
+def wait_allocation_end(page, start, end, timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+        # Direct evaluation also works under the release CSP. Return only the
+        # boundary or terminal status, rather than cloning the game's trace.
+        state = page.evaluate("""() => ({boundary: window.replayAllocationBoundary,
+            terminal: window.replayStatus?.error || (window.replayStatus ? 'replay completed' : null)})""")
+        boundary = state['boundary']
+        if boundary and boundary.get('phase') == 'stop' and boundary.get('update') == end and not state['terminal']:
+            return boundary
+        detail = f"expected stop at update {end} after {start}; observed {state}"
+        if boundary or state['terminal']:
+            raise RuntimeError(f'Worker allocation end boundary missing: {detail}')
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f'Worker allocation window exceeded {timeout}s: {detail}')
+        page.wait_for_timeout(min(50, remaining * 1000))
+
+
 def sample_replay_worker(browser, page, origin, raw, start, first, end):
     from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error
     from tests.petz.room_allocation_profile import sample_room_allocations
@@ -218,10 +237,7 @@ def sample_replay_worker(browser, page, origin, raw, start, first, end):
             if first + count != end:
                 raise ValueError('Unexpected worker allocation update count.')
             page.evaluate('boundary=>window.resumeReplayAllocation(boundary)', start)
-            page.wait_for_function('window.replayAllocationBoundary || window.replayStatus', timeout=timeout*1000)
-            self.boundary = page.evaluate('window.replayAllocationBoundary')
-            if not self.boundary or self.boundary['phase'] != 'stop' or self.boundary['update'] != end:
-                raise RuntimeError(f'Worker allocation end boundary missing: {self.boundary}')
+            self.boundary = wait_allocation_end(page, start, end, timeout)
 
     window = Window()
     cdp = browser.new_browser_cdp_session()

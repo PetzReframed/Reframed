@@ -34,10 +34,12 @@ class ControlledRoomReplay(unittest.TestCase):
             with self.subTest(observed_end=observed_end), tempfile.TemporaryDirectory() as temp:
                 browser, page, session = Mock(), Mock(), Mock()
                 events = []
+                observations = iter([None, observed_end])
                 def evaluate(script, boundary=None):
                     if boundary:
                         events.append('ack-' + boundary['phase'])
-                    return observed_end
+                        return
+                    return {'boundary': next(observations), 'terminal': None}
                 page.evaluate.side_effect = evaluate
                 def command(method, *args):
                     events.append(method)
@@ -60,6 +62,21 @@ class ControlledRoomReplay(unittest.TestCase):
                 expected = ['HeapProfiler.enable', 'HeapProfiler.startSampling', 'ack-start', 'HeapProfiler.stopSampling',
                             'HeapProfiler.disable', 'detach']
                 self.assertEqual(events, expected + (['ack-stop'] if observed_end == stop else []))
+                page.wait_for_timeout.assert_called_once()
+                page.wait_for_function.assert_not_called()
+
+    def test_allocation_poll_reports_timeout_and_terminal_worker_error(self):
+        start = dict(phase='start', update=531, tick=4091)
+        page = Mock()
+        page.evaluate.return_value = dict(boundary=None, terminal=None)
+        with patch.object(replay.time, 'monotonic', side_effect=[10, 31]):
+            with self.assertRaisesRegex(TimeoutError, '20s.*591.*4091'):
+                replay.wait_allocation_end(page, start, 591, 20)
+        page.evaluate.return_value = dict(boundary=None, terminal='worker crashed during native update')
+        with self.assertRaisesRegex(RuntimeError, '591.*worker crashed during native update'):
+            replay.wait_allocation_end(page, start, 591, 20)
+        page.wait_for_timeout.assert_not_called()
+        page.wait_for_function.assert_not_called()
 
     def test_yard_requires_eight_distinct_case_slots_saves_and_restored_scene(self):
         first = replay.first_measured(replay.YARD)

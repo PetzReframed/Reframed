@@ -1,5 +1,5 @@
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
-import { nativeBallStatesEqualRaw } from "./native-frame-reference.js";
+import { tryEqualNativeHeapRecordDwords } from "./native-actor-storage.js";
 
 // Read-only Petz 5.exe: 8679424 bytes, SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -84,11 +84,18 @@ export function createNativeLightFrameUpdate(actor, world) {
     return result;
   };
   const equal57 = state => {
-    // The shared comparator accepts signed DWORDs. This live, read-only view
-    // retains our unsigned input compatibility without copying or pre-reading.
     const memory = new Proxy(state, { get: (source, name) =>
       integer(Reflect.get(source, name), String(name), -0x80000000, 0xffffffff) | 0 });
-    return nativeBallStatesEqualRaw(memory, 0x3084, memory, 0x31b8);
+    if (memory.field3084 !== memory.field31b8) return false;
+    // The first two getters may have changed the remaining fields. Check their
+    // current storage only now, and again on the comparison after setFrameRect.
+    const direct = tryEqualNativeHeapRecordDwords(state, 0x3088, state, 0x31bc, 56);
+    if (direct !== null) return direct;
+    for (let offset = 4; offset < 0xe4; offset += 4) {
+      if (memory[`field${(0x3084 + offset).toString(16)}`] !==
+          memory[`field${(0x31b8 + offset).toString(16)}`]) return false;
+    }
+    return true;
   };
   const controls = createNativeFudgerControls(actor, world);
 
