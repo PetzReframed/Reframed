@@ -71,3 +71,28 @@ test('element accessors are shared and frames carry their data privately',()=>{
  a.points[1][2]=-2;assert.equal(a.points[1][2],-2);assert.equal(b.points[1][2],0);
  assert.equal(nativeRawFrameStorageData(a).ballCount,3);assert.equal(nativeRawFrameStorageData(a.points),null);
 });
+
+test('packed-only frames allocate the three public ball tables and create each private alias array only on demand',()=>{
+ const balls=17,bytes=new Uint8Array(16+10*balls),originalArray=Array;
+ let tables=0;
+ try {
+  globalThis.Array=new Proxy(originalArray,{construct(target,args,newTarget){
+   if(args.length===1&&args[0]===balls)tables++;
+   return Reflect.construct(target,args,newTarget);
+  }});
+  const frame=createNativeRawFrameStorage(bytes,balls);
+  assert.equal(tables,3);
+  nativeRawFrameStorageData(frame).data.setInt16(14+10*9,-13,true);
+  const point=frame.points[9];
+  assert.equal(point[0],-13);assert.equal(tables,4);
+  frame.points[9]=[1,2,3];
+  assert.equal(frame.points[9],point);
+  assert.equal(point[2],3);assert.equal(tables,4);
+  frame.rotations[2]=[-2,4,6];
+  assert.equal(frame.rotations[2][1],4);assert.equal(tables,5);
+  structuredClone(bytes.buffer,{transfer:[bytes.buffer]});
+  assert.equal(frame.points[9],point);
+  assert.throws(()=>point[0],TypeError);
+  assert.throws(()=>{frame.rotations[2][1]=9;},TypeError);
+ } finally {globalThis.Array=originalArray;}
+});

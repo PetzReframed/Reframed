@@ -44,7 +44,7 @@ def first_measured(workload):
 
 
 BUNDLE = '/tests/petz/replay-assets/'
-START = """({worker,files,end,workload,firstMeasured,allocations})=>{
+START = """({worker,files,end,workload,firstMeasured,allocations,endpointTiming})=>{
  window.replayStatus=null;
  (async()=>{
   const {loadNativeApplicationPayload}=await import('/petz/native-application-loader.js');
@@ -56,6 +56,7 @@ START = """({worker,files,end,workload,firstMeasured,allocations})=>{
   if(container.clientWidth!==1024||container.clientHeight!==768)throw Error('Unexpected replay workspace dimensions.');
   const options={virtualTime:true,seededUuids:true,replayFiles:files,updateCount:end,trace:100000,closeAfterRun:true};
   options.replayWorkload=workload;options.firstMeasured=firstMeasured;
+  if(endpointTiming)options.replayEndpointsOnly=true;
   if(workload==='restored-yard-8'||workload==='restored-yard-12'){
    const {loadRestoredRoomSet}=await import('/petz/browser-restored-room-set.js');
    options.restoredRoomSet=await loadRestoredRoomSet(window.fetch.bind(window));
@@ -128,6 +129,20 @@ def compare(first, other, label):
                     fields = [k for k in a if a[k] != b[k]]
                     raise ValueError(f'{label}: update {a["update"]} differs in {fields}.')
         raise ValueError(f'{label}: {key} differs.')
+
+
+def endpoint_identity(row, reference, first, end):
+    """Check both complete boundaries and every inexpensive tick/RNG observation against the full lane."""
+    trace = reference['functionalTrace']
+    if row['updates'] != end or row['closed']['state'] != 'closed' or [s['update'] for s in row['functionalTrace']] != [first, end]:
+        raise ValueError('Endpoint lane requires two boundary fingerprints and successful Close.')
+    expected_ticks = [{k: s[k] for k in ('update', 'tick', 'random')} for s in trace]
+    if row['replayTicks'] != expected_ticks:
+        raise ValueError('Endpoint lane tick or RNG history differs from full replay.')
+    expected = dict(reference, functionalTrace=[trace[0], trace[-1]])
+    actual = {k: row[k] for k in expected}
+    compare(expected, actual, 'endpoint lane vs full replay')
+    return actual
 
 
 def timing_summary(values):
@@ -255,7 +270,7 @@ def sample_replay_worker(browser, page, origin, raw, start, first, end):
     return result
 
 
-def run_lane(browser, origin, worker, files, bundle, end, seconds, workload='family', allocation_path=None):
+def run_lane(browser, origin, worker, files, bundle, end, seconds, workload='family', allocation_path=None, endpoint_reference=None):
     with closing(browser.new_context(viewport={'width': 1200, 'height': 900}, timezone_id='UTC', locale='en-US')) as context:
         def serve(route):
             name = urlsplit(route.request.url).path.removeprefix(BUNDLE)
@@ -270,7 +285,8 @@ def run_lane(browser, origin, worker, files, bundle, end, seconds, workload='fam
         page.on('crash', lambda _: errors.append('Replay page crashed.'))
         page.goto(origin + '/tests/petz/controlled-room-replay.html')
         page.evaluate(START, {'worker': worker, 'files': files, 'end': end, 'workload': workload,
-                              'firstMeasured': first_measured(workload), 'allocations': allocation_path is not None})
+                              'firstMeasured': first_measured(workload), 'allocations': allocation_path is not None,
+                              'endpointTiming': endpoint_reference is not None})
         allocation = None
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
@@ -287,7 +303,9 @@ def run_lane(browser, origin, worker, files, bundle, end, seconds, workload='fam
                 row = status['result']
                 if allocation_path is not None and allocation is None:
                     raise ValueError('Missing worker allocation sample.')
-                return identity(row, end, workload), measured_durations(row, end, first_measured(workload)), allocation
+                first = first_measured(workload)
+                fingerprint = identity(row, end, workload) if endpoint_reference is None else endpoint_identity(row, endpoint_reference, first, end)
+                return fingerprint, measured_durations(row, end, first), allocation
             # Initialization and native Save/Close may present a warning. The native
             # timer is stopped at these boundaries; no real pointer input enters the game.
             box = page.locator('dialog[role=alertdialog][open]').last
@@ -308,11 +326,15 @@ def main():
     parser.add_argument('--workload', choices=('family', *YARD_HOUSEHOLDS), default='family')
     parser.add_argument('--abba', action='store_true', help='repeat both release builds in A1/B1/B2/A2 order in both runtimes')
     parser.add_argument('--worker-allocations', action='store_true', help='after timing, sample a fresh 60-update restored-yard-12 replay on each Application worker')
+    parser.add_argument('--worker-endpoint-timing', action='store_true',
+                        help='time two fresh fixed-12 worker lanes with actor/pixel hashes only at both boundaries')
     parser.add_argument('--seconds', type=int, choices=range(30, 301), default=180, metavar='30..300')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     if args.worker_allocations and (args.workload != LARGE_YARD or args.updates != 60):
         parser.error('--worker-allocations requires --workload restored-yard-12 --updates 60.')
+    if args.worker_endpoint_timing and (args.workload != LARGE_YARD or args.updates != 60):
+        parser.error('--worker-endpoint-timing requires --workload restored-yard-12 --updates 60.')
     for origin in (args.before, args.after):
         url = urlsplit(origin)
         if url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port or url.username or url.password or url.path or url.query or url.fragment:
@@ -357,6 +379,22 @@ def main():
                 first = first_measured(args.workload)
                 report['timing'] = matched_timings(durations, args.abba, first)
                 record()
+                if args.worker_endpoint_timing:
+                    low = report['workerEndpointTiming'] = {
+                        'scope': 'Fresh before/after worker contexts. Actor and pixel hashes at the two endpoints. Native tick and cumulative RNG checked at every boundary. Durations cover the native update, including its RNG observer.',
+                        'firstUpdate': first+1, 'lastUpdate': first+args.updates, 'lanes': {}}
+                    for name, origin in [('before', args.before), ('after', args.after)]:
+                        report['activeLane'] = name + '-worker-endpoints'
+                        record()
+                        fingerprint, elapsed, _ = run_lane(browser, origin, True, files, bundle, first+args.updates,
+                                                           args.seconds, args.workload, endpoint_reference=reference)
+                        (args.out / (report['activeLane'] + '.json')).write_text(json.dumps(fingerprint, indent=1), encoding='utf-8')
+                        low['lanes'][name] = dict(endpointIdentityMatched=True, perUpdateMs=elapsed,
+                                                  over50Ms=sum(v > 50 for v in elapsed), **timing_summary(elapsed))
+                        record()
+                    low['matchedUpdateDeltaMs'] = timing_summary([b-a for a, b in zip(
+                        low['lanes']['before']['perUpdateMs'], low['lanes']['after']['perUpdateMs'], strict=True)])
+                    record()
                 if args.worker_allocations:
                     report['workerAllocations'] = {}
                     for name, origin in [('before', args.before), ('after', args.after)]:

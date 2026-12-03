@@ -2,6 +2,7 @@
 import json
 import time
 from collections import Counter
+from urllib.parse import urlsplit
 
 from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error
 
@@ -26,17 +27,27 @@ def allocation_totals(profile):
     # Each node's selfSize excludes its children. The individual samples are a
     # second representation of the profile; adding them would count bytes twice.
     functions, sources = Counter(), Counter()
-    stack = [profile['head']]
+    observer_bytes = 0
+    stack = [(profile['head'], False)]
     while stack:
-        node = stack.pop()
-        stack.extend(node.get('children', ()))
+        node, in_observer = stack.pop()
+        frame = node['callFrame']
+        if not in_observer and frame['functionName'] in ('observe', 'displaySnapshot'):
+            url = urlsplit(frame['url'])
+            in_observer = (url.scheme in ('http', 'https') and bool(url.netloc) and
+                           url.path == '/tests/petz/browser-application-startup-fixture.mjs' and
+                           not url.query and not url.fragment)
+        stack.extend((child, in_observer) for child in node.get('children', ()))
         size = node['selfSize']
         if size:
-            frame = node['callFrame']
+            if in_observer:
+                observer_bytes += size
             key = (frame['url'], frame['functionName'], frame['lineNumber'], frame['columnNumber'])
             functions[key] += size
             sources[frame['url']] += size
-    return {'attributedBytes': sum(sources.values()), 'sampleCount': len(profile['samples']),
+    total = sum(sources.values())
+    return {'attributedBytes': total, 'replayObserverBytes': observer_bytes,
+            'outsideReplayObserverBytes': total - observer_bytes, 'sampleCount': len(profile['samples']),
             'sources': [{'url': url, 'bytes': size} for url, size in sources.most_common()],
             'functions': [{'url': url, 'name': name, 'line0': line, 'column0': column, 'bytes': size}
                           for (url, name, line, column), size in functions.most_common()]}
@@ -72,4 +83,5 @@ def sample_room_allocations(session, game, raw_path, updates, seconds, lane=None
     summary_path = raw_path.with_suffix('.json')
     summary_path.write_text(json.dumps(summary, indent=1), encoding='utf-8')
     return {'profile': raw_path.name, 'summary': summary_path.name, 'attributedBytes': summary['attributedBytes'],
+            'replayObserverBytes': summary['replayObserverBytes'], 'outsideReplayObserverBytes': summary['outsideReplayObserverBytes'],
             'samples': summary['sampleCount']}

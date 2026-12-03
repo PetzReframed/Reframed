@@ -78,6 +78,19 @@ test('detaching a fixed vector or resizing a length-tracking vector rechecks acc
  }
 });
 
+test('a temporarily out-of-bounds vector rechecks alignment after its buffer grows',()=>{
+ const buffer=new ArrayBuffer(20,{maxByteLength:24});
+ const heap=createNativeRuntimeMemory({allocateBytes:()=>new Uint8Array(buffer,1,12)});
+ const raw=heap.hostServices.allocateNativePetConstruction(12);
+ assert.equal(nativeRuntimePointerSlots(raw),null);
+ buffer.resize(0);
+ const empty=nativeRuntimePointerSlots(raw);
+ assert.equal(empty.count,0);
+ buffer.resize(20);
+ assert.equal(raw.byteOffset,1);
+ assert.equal(nativeRuntimePointerSlots(raw),null);
+});
+
 test('a fresh BallState can promote its lone pointer to a multi-slot layout and clear it again',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const allocate=heap.hostServices.allocateNativePetConstruction;

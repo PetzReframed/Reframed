@@ -13,7 +13,7 @@ self.onmessage=async({data})=>{
  if(data.k!=='run')return;
  bridge=connectBrowserWorkerPage({buffer:data.buffer,roots:data.roots});
  try{
-  const result=await runApplicationStartupCase(data.payload,bridge.container,{updateCount:data.updateCount,virtualTime:data.virtualTime,speed:data.speed??1,deferredRefresh:data.deferredRefresh,closeAfterRun:data.closeAfterRun??false,trace:data.trace??false,replayFiles:data.replayFiles,replayWorkload:data.replayWorkload,restoredRoomSet:data.restoredRoomSet,firstMeasured:data.firstMeasured,allocationPort:data.allocationPort,travel:data.travel,seededUuids:data.seededUuids,optionStorage:bridge.optionStorage,audioContext:bridge.audioContext,framePresenter:bridge.presenter()});
+  const result=await runApplicationStartupCase(data.payload,bridge.container,{updateCount:data.updateCount,virtualTime:data.virtualTime,speed:data.speed??1,deferredRefresh:data.deferredRefresh,closeAfterRun:data.closeAfterRun??false,trace:data.trace??false,replayFiles:data.replayFiles,replayWorkload:data.replayWorkload,restoredRoomSet:data.restoredRoomSet,firstMeasured:data.firstMeasured,allocationPort:data.allocationPort,replayEndpointsOnly:data.replayEndpointsOnly,travel:data.travel,seededUuids:data.seededUuids,optionStorage:bridge.optionStorage,audioContext:bridge.audioContext,framePresenter:bridge.presenter()});
   bridge.flush();self.postMessage({k:'done',result:plain(result)});
  }catch(error){bridge.flush();self.postMessage({k:'done',error:`${error?.message}\n${error?.stack}`});}
 };

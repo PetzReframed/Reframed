@@ -134,7 +134,7 @@ jobs:
           WORKLOAD: ${{ steps.pair.outputs.workload }}
         run: |
           export PETZ_TEST_PYTHON="$(command -v python)"
-          python -m unittest tests.petz.test_controlled_room_replay
+          python -m unittest tests.petz.test_controlled_room_replay tests.petz.test_controlled_room_endpoint_timing
           node --test tests/petz/controlled-room-replay.test.mjs
           python -m tools.shared.build_release
           evidence="$RUNNER_TEMP/petz-room-rates"
@@ -157,7 +157,7 @@ jobs:
           fi
           replay_timeout=28m
           if [[ "$WORKLOAD" == restored-yard-12 ]]; then
-            replay_args+=(--worker-allocations)
+            replay_args+=(--worker-allocations --worker-endpoint-timing)
             replay_timeout=32m
           fi
           timeout --kill-after=10s "$replay_timeout" python -u -m tests.petz.check_browser_controlled_room_replay \

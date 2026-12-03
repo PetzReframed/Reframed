@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from tests.petz import check_browser_many_pets as room
-from tests.petz.room_allocation_profile import INTERVAL, MAJOR, MINOR, sample_room_allocations
+from tests.petz.room_allocation_profile import INTERVAL, MAJOR, MINOR, allocation_totals, sample_room_allocations
 
 
 def node(name, url, size, *children):
@@ -20,6 +20,26 @@ PROFILE = dict(head=node('(root)', '', 0, node('paint', 'game.js', 60),
 
 
 class AllocationTests(unittest.TestCase):
+    def test_observer_subtrees_include_nested_callbacks_once_and_preserve_siblings(self):
+        fixture = 'http://127.0.0.1:8182/tests/petz/browser-application-startup-fixture.mjs'
+        head = node('(root)', '', 0,
+                    node('observe', fixture, 0, node('next', '', 19),
+                         node('callback', 'game.js', 7, node('displaySnapshot', fixture, 3))),
+                    node('displaySnapshot', fixture, 5, node('callback', 'game.js', 11)),
+                    node('callback', 'game.js', 13), node('setup', fixture, 17),
+                    node('observe', fixture.replace('/tests/', '/extra/tests/'), 23),
+                    node('displaySnapshot', 'game.js', 29), node('observe', '', 31))
+        totals = allocation_totals({'head': head, 'samples': []})
+        self.assertEqual(totals['replayObserverBytes'], 45)
+        self.assertEqual(totals['outsideReplayObserverBytes'], 113)
+        self.assertEqual(totals['attributedBytes'], 158)
+        self.assertEqual(sum(row['bytes'] for row in totals['sources']), 158)
+        self.assertEqual(sum(row['bytes'] for row in totals['functions']), 158)
+
+    def test_empty_allocation_profile(self):
+        totals = allocation_totals({'head': node('(root)', '', 0), 'samples': []})
+        self.assertEqual([totals[k] for k in ('attributedBytes', 'replayObserverBytes', 'outsideReplayObserverBytes')], [0, 0, 0])
+
     def test_optional_cdp_failure_preserves_completed_room_metrics(self):
         game = Mock(runtime='worker')
         row = {'pets': 12, 'presentationFps': 60, 'fps': 38.5, 'cpuProfile': 'worker-room.cpuprofile'}
@@ -44,6 +64,8 @@ class AllocationTests(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text())['samples'], PROFILE['samples'])
         self.assertEqual(summary['lane'], lane)
         self.assertEqual(summary['attributedBytes'], 155)
+        self.assertEqual((result['replayObserverBytes'], result['outsideReplayObserverBytes']), (0, 155))
+        self.assertEqual((summary['replayObserverBytes'], summary['outsideReplayObserverBytes']), (0, 155))
         self.assertEqual(summary['sources'], [{'url': 'game.js', 'bytes': 150}, {'url': 'probe.js', 'bytes': 5}])
         self.assertEqual(summary['functions'][0]['name'], 'paint')
         self.assertEqual(summary['functions'][0]['bytes'], 100)
