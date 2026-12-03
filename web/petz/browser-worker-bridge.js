@@ -156,7 +156,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);
  return {
   objects,
-  container:root('container'),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
+  container:root('container'),foregroundWindowIndex:root('foregroundWindowIndex',{f:1}),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
   audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,flush:objects.flush,state:createBrowserRemoteSharedWord(buffer)}),
   presenter:options=>canvases.presenter({...options,clipMotionToBitmap:true,packMotionLayers:packFrameTransfers?packBrowserWorkerMotionLayers:null}),
   flush:()=>objects.flush(),

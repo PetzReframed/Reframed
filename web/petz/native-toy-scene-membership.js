@@ -40,6 +40,7 @@ import {NATIVE_HART_TABLES,createNativeHartConstruction} from './native-hart-con
 // ToySprite::Added4ebdb0 follows base4a7e70 then conditionally refreshes its
 // visible Filmstrip. The constructed empty held reference is a real base branch.
 export function createNativeToySceneMembership(world){
+ let refreshPlayback;
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw new Error(`Native toy scene membership requires ${name}.`);const value=world[name].call(world,...args);if(value?.then)throw new Error(`Native toy scene membership requires synchronous ${name}.`);return value;};
  const nil=value=>value===null||value===0;
  // Complete Alpo Added4a7e70..4a7ee3 / Removed4a7ef0..4a7f63.
@@ -93,7 +94,7 @@ export function createNativeToySceneMembership(world){
   const source=invoke(actor,0x28),rect={field0:source.field0,field4:source.field4,field8:source.field8,fieldc:source.fieldc};
   if(!s.flag3690)return;
   const film=s.field3c24;s.flag3690=0;
-  if(!nil(film)&&(((world.stepNativeToyFilmstrip435da0===undefined?createNativeFilmstripPlayback(world).step(film,rect):call('stepNativeToyFilmstrip435da0',film,rect))&255)!==0)){
+  if(!nil(film)&&(((world.stepNativeToyFilmstrip435da0===undefined?(refreshPlayback??=createNativeFilmstripPlayback(world)).step(film,rect):call('stepNativeToyFilmstrip435da0',film,rect))&255)!==0)){
    invoke(actor,0x2c,rect);
    const cast=()=>{const host=s.field3b64;if(nil(host))return null;if(world.castNativeHost===undefined)return castNativeStartupAlpoSprite(host,unknown=>call('castNativeHost',actor,unknown,'AlpoSprite'));let owner=actor;if(isNativeBreedHostVtable(host.field0)||host.field0===NATIVE_CASE_TABLES.host||host.field0===NATIVE_DOOR_TABLES.update){const heap=nativeRuntimeMemoryFor(host);owner=createNativeActorStorage(heap,heap.owner(host));}return call('castNativeHost',owner,host,'AlpoSprite');};
    if(!nil(cast()))invoke(cast(),0x1ac,1);

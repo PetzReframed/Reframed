@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {browserForegroundWindowIndex} from '../../web/petz/browser-native-application-host.js';
 import assert from 'node:assert/strict';
 import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../../web/petz/browser-remote-objects.js';
 import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
@@ -6,10 +7,10 @@ import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-appl
 // The two halves joined in one thread: worker calls reach the page handler
 // directly; page calls into worker functions are nested while serving.
 function pair({serving=true}={}){
- let worker,page,depth=0;const posted=[],awaited=[];
+ let worker,page,depth=0,requests=0;const posted=[],awaited=[];
  page=createBrowserRemotePageObjects({nested:message=>worker.invoke(message),isServing:()=>serving&&depth>0,post:message=>posted.push(message),awaitEvent:(sequence,timeout)=>{awaited.push([sequence,timeout]);return true;}});
- worker=createBrowserRemoteWorkerObjects({call:message=>{depth++;try{return JSON.parse(JSON.stringify(page.handle(JSON.parse(JSON.stringify(message)))));}finally{depth--;}}});
- return {worker,page,posted,awaited,remote:value=>worker.proxy(page.register(value),{f:typeof value==='function'?1:undefined})};
+ worker=createBrowserRemoteWorkerObjects({call:message=>{depth++;requests++;try{return JSON.parse(JSON.stringify(page.handle(JSON.parse(JSON.stringify(message)))));}finally{depth--;}}});
+ return {worker,page,posted,awaited,requests:()=>requests,remote:value=>worker.proxy(page.register(value),{f:typeof value==='function'?1:undefined})};
 }
 
 test('reads, method calls and constructors act on the live page object',()=>{
@@ -21,6 +22,24 @@ test('reads, method calls and constructors act on the live page object',()=>{
  assert.equal(r.nested.a,1,'objects cross by handle');assert.equal(r.nested,r.nested,'one proxy per page object');
  const box=new r.Box(9);assert.equal(box.v,9);
  assert.deepEqual([...remote([5,6])],[5,6]);assert.ok('add' in r);assert.ok(!('nope' in r));
+});
+
+test('a foreground query flushes pending writes and samples current page focus in one call',()=>{
+ const {remote,requests}=pair(),doc={activeElement:null},leaf={},calls=[];
+ const first={contains(active){calls.push('first');return active===leaf;}};
+ const second={contains(active){calls.push('second');return active===leaf;}};
+ const query=remote(elements=>browserForegroundWindowIndex({ownerDocument:doc},elements));
+ const windows=[remote(first),remote(second)],documentProxy=remote(doc);
+ documentProxy.activeElement=remote(leaf);
+ const start=requests();
+ assert.equal(query(windows),0);
+ assert.deepEqual(calls,['first']);
+ doc.activeElement=second;
+ assert.equal(query(windows),1);
+ assert.deepEqual(calls,['first','first']);
+ doc.activeElement=null;
+ assert.equal(query(windows),-1);
+ assert.equal(requests()-start,3);
 });
 
 test('both endpoints accept only registered typed array names',()=>{

@@ -14,6 +14,7 @@ const nil=x=>x===null||x===0;
 export const nativeWeatherUpdateHostKind=t=>t===NATIVE_WEATHER_PARTICLE_TABLES.rain.host||t===NATIVE_WEATHER_PARTICLE_TABLES.snow.host?'particle':t===NATIVE_WEATHER_SPRITE_TABLES.rain.host||t===NATIVE_WEATHER_SPRITE_TABLES.snow.host?'maker':null;
 // WeatherParticle4f02b0 and WeatherMaker4f0bc0 retain live virtual/flag reloads.
 export function createNativeWeatherUpdate(world,updateScenePhase){
+ let sceneMembership;
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native weather update requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native weather update requires synchronous ${n}.`);return r;};
  function virtual(actor,table,slot,...args){if(nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)){
   // The record views are built for the two slots that project a record
@@ -27,7 +28,10 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
   if(slot===0x1d0)return !nil(virtual(actor,s.field0,0x21c))&&nil(s.field3c48)?1:0;
   if(slot===0x1d4)return nil(virtual(actor,s.field0,0x21c))&&!nil(s.field3c48)?1:0;
   if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
-  if(slot===0x1f8)return createNativeToySceneMembership(world).refresh(actor);
+  if(slot===0x1f8){
+   sceneMembership??=createNativeToySceneMembership(world);
+   return sceneMembership.refresh(actor);
+  }
   if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x2b8)return ((call('nextRandom')>>2)%100)<args[0]?1:0;
   if(slot===0x2e8&&nativeWeatherParticleKind(table))return createNativeWeatherParticles(world).reset(actor);
