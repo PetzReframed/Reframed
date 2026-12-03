@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "The Petz 4 Clothes Closet and Toy Closet stop scrolling at the first and last stocked columns."
+    },
+    {
+      "type": "fix",
       "message": "Pick a Pet loads saved pets in filename order when you start the game. Pets adopted during play join the end of the list."
     },
     {

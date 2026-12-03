@@ -41,6 +41,7 @@ test('restored closets offer separate searchable stock in seven complete columns
   }
   api.loadClotData(actor);
   assert.deepEqual(thumbnails.splice(0),[path]);assert.equal(s.field3ca4.field4,1);
+  assert.equal(s.field3ccc,0,'a single item starts in the first column');
   assert.equal(heap.bytes(s.field3cb0.field0)[0],mark);
   assert.deepEqual([...saved.get(name+"'s ListSize")],[1,0,0,0]);
   const names=saved.get(name+"'s NameInfo");assert.equal(names.length,260);
@@ -60,9 +61,9 @@ test('restored closets offer separate searchable stock in seven complete columns
  assert.equal(saved.size,4);
 });
 
-function closetDrawing(room){
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),draws=[];
- const world={...heap.hostServices,getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>({}),
+function closetDrawing(room,count=32){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),draws=[],shell={};
+ const world={...heap.hostServices,getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>shell,
   getNativeClothesClosetStackBytes:(_actor,n)=>new Uint8Array(n),resetNativeAlpoInputCursor(){},
   readNativeShellOption477e40(){},writeNativeShellOption477ab0(){},loadNativeClothesClosetDownload:()=>null,
   drawNativeBitmap(strip,frame,_port,bounds){draws.push({strip,frame,rect:[bounds.field0,bounds.field4,bounds.field8,bounds.fieldc]});}};
@@ -81,21 +82,61 @@ function closetDrawing(room){
  const cabinet=film([['SizeA',[[0,0,640,360]]],['ToysA',[[left,54,right-left,280]]],
   ['ButtA',[[left-30,170,22,40]]],['ButtB',[[right+10,170,22,40]]],['NewsA',Array(5).fill([0,0,34,18])]]);
  s.field3c24=cabinet;api.fixRects(actor,1);
- // The last column has two freshly cataloged entries, one on each of its top two shelves.
- world.global66a34c=32;world.global66a348=world.allocateNativePetConstruction(32*0x430);
+ // Rows 30 and 31 have authored thumbnail frames for the shelf drawing tests.
+ world.global66a34c=count;world.global66a348=world.allocateNativePetConstruction(count*0x430);
  const catalog=nativeLoadInfoRows(world.global66a348);
- for(let i=0;i<32;i++){
+ for(let i=0;i<count;i++){
   catalog[i].field0=(toys?11000:15500)+i;catalog[i].field314=i<30?3:2;
+  catalog[i].field102.set(new TextEncoder().encode('Shelf'+i));
   catalog[i].field202.set(new TextEncoder().encode(`Shelf${i}.${toys?'toy':'clo'}`));
  }
- api.loadClotData(actor);s.field3ccc=0;
+ api.loadClotData(actor);
  assert.deepEqual([...heap.bytes(s.field3cb0.field0,30,2)],[1,1]);
  const oversized=film([['AwayA',[[0,0,256,104],small,small,small,small]]]),ordinary=film([['AwayA',Array(5).fill(small)]]);
  heap.writePointer(s.field3cbc.field0,30*4,oversized);heap.writePointer(s.field3cbc.field0,31*4,ordinary);
  const all={field0:0,field4:0,field8:640,fieldc:360};
  api.draw(actor,all,all,{});
- return {draws,oversized,ordinary,cabinet,left,right};
+ return {draws,oversized,ordinary,cabinet,left,right,shell,actor,s,api,world,heap};
 }
+
+test('Petz 4 closet arrows stop at stocked columns and select the displayed catalog row',()=>{
+ for(const room of ['Clothes Closet','Toy Closet'])for(const count of [32,35,42]){
+  const {world,shell,actor,s,api,heap}=closetDrawing(room,count),toys=room==='Toy Closet';
+  const chosen=[],filter=createNativeClothesClosetFilter(world,{toys});
+  world[toys?'nativeToyClosetFilter':'nativeClothesClosetFilter']=filter;
+  world.global66a094=null;world.global66a0a4=null;
+  world.playNativeClothesClosetSound=()=>{};
+  world.invokeNativeClothesClosetVirtual=()=>{};
+  world.loadNativeClothesClosetDownload=(type,path)=>{
+   assert.equal(type,2);chosen.push(new TextDecoder().decode(path.subarray(0,path.indexOf(0))));return null;
+  };
+  function click(rect){
+   shell.field2f8=(rect.field0+rect.field8)>>1;shell.field2fc=(rect.field4+rect.fieldc)>>1;
+   for(const [down,previous] of [[1,0],[0,1]]){
+    shell.flag2da=down;shell.flag2db=previous;api.runClicks(actor,()=>{});
+   }
+  }
+  const cells=createNativeHeapRecordViews(heap,s.field3d00.field0),cell=i=>cells.record(i*16,16);
+  const name=i=>'Shelf'+i+(toys?'.toy':'.clo');
+  const last=count===42?2:0;
+  for(let i=0;i<5;i++)click(s.field3c60);
+  assert.equal(s.field3ccc,0,room+' left end');
+  click(cell(0));assert.deepEqual(chosen.splice(0),[name(0)]);
+  for(let i=0;i<5;i++)click(s.field3c70);
+  assert.equal(s.field3ccc,last,room+' right end');
+  const finalCell=count-1-5*last;
+  click(cell(finalCell));assert.deepEqual(chosen.splice(0),[name(count-1)]);
+  if(finalCell<34){click(cell(finalCell+1));assert.deepEqual(chosen,[]);}
+  if(count===42){
+   filter.setQuery('Shelf4','');
+   for(const arrow of [s.field3c70,s.field3c60])click(arrow);
+   assert.equal(filter.view(actor).column,0);
+   click(cell(2));assert.deepEqual(chosen.splice(0),[name(41)]);
+   click(cell(3));assert.deepEqual(chosen,[]);
+   filter.setQuery('','');click(cell(0));assert.deepEqual(chosen,[name(10)]);
+  }
+ }
+});
 
 test('new Toy Closet entries draw no NewsA badges and new Clothes Closet entries retain their shelf badges',()=>{
  for(const [room,expected] of [['Toy Closet',[]],['Clothes Closet',[4,5]]]){

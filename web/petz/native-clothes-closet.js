@@ -140,7 +140,6 @@ export function nativeClothesClosetView(raw){
 }
 export function createNativeClothesCloset(world,updateScenePhase){
  const filterFor=s=>earlierClosets.get(s)==='Toy Closet'?world.nativeToyClosetFilter:world.nativeClothesClosetFilter;
- const originalScroll=s=>earlierClosets.has(s)||world.nativeClothesClosetOriginalScroll;
  const fail=n=>{throw Error(`Native clothes closet requires ${n}.`);},nil=x=>x===null||x===0;
  const call=(n,...a)=>{const fn=world[n];if(typeof fn!=='function')fail(n);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
  const frames=createNativeFilmstripFrames(world),shell=()=>call('getShlGlobals'),view=nativeClothesClosetView;
@@ -271,7 +270,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
    for(let i=0;i<s.field3ca4.field4;i++){const info=nativeLoadInfoRows(s.field3ca4.field0)[i],download=use('loadNativeClothesClosetDownload',(type,path,selector)=>createNativeDownloadLoading(world,h).load(type,path,selector),3,info.field202,info.field308),strip=createNativeDownloadFilmstrip(world,h).cast(download);
     reserve(h,s.field3cbc,(s.field3cbc.field4+1)|0,4,true);const n=(s.field3cbc.field4+1)|0;s.field3cbc.field4=n;h.writePointer(s.field3cbc.field0,(n-1)*4,strip);}
    s.field3ccc=(div(div(s.field3ca4.field4,s.field3cf4),2)-div(s.field3cf0,2))|0;shell().flag2c4=1;
-   if(!originalScroll(s))s.field3ccc=Math.max(0,Math.min(lastColumn(s,s.field3ca4.field4),s.field3ccc)); //Reframed correction: inside the corrected ends (step below)
+   if(!world.nativeClothesClosetOriginalScroll)s.field3ccc=Math.max(0,Math.min(lastColumn(s,s.field3ca4.field4),s.field3ccc)); //Reframed correction: inside the corrected ends (step below)
    free(names.field0);
   }catch(e){if(Number.isInteger(e?.nativeCode))free(names.field0);throw e;}});}
  function dropThumbnails(actor){const s=actor.execution,h=nativeRuntimeMemoryFor(actor),bitmaps=createNativeTextureBitmap(world);for(let i=0;i<s.field3cbc.field4;i++){const strip=thumbnail(h,s,i);if(!nil(strip))bitmaps.destroy(strip,1);h.writePointer(s.field3cbc.field0,i*4,null);}s.field3cbc.field4=0;} //42c660
@@ -319,17 +318,17 @@ export function createNativeClothesCloset(world,updateScenePhase){
  // original ends are 2-columns on the left and rows/3-1 on the right, so its last steps show three and four bare columns
  // (4e5bf0). Corrected, the column runs 0 to the one that puts the last garment in the last shown column: no bare column
  // at either end, and a closet smaller than one view does not scroll. An arrow that can move nothing is not drawn (the
- // strip has only a normal and a pressed frame for each). originalScroll(s) keeps the original ends.
+ // strip has only a normal and a pressed frame for each). nativeClothesClosetOriginalScroll keeps the original ends.
  const lastColumn=(s,count)=>Math.max(0,(Math.ceil(count/s.field3cf4)-s.field3cf0)|0);
  function movable(actor,direction){const s=actor.execution,narrowed=filterFor(s)?.view(actor),column=narrowed?narrowed.column:s.field3ccc;
-  if(narrowed)return direction<0?column>0:column<narrowed.last;if(originalScroll(s))return true;return direction<0?column>0:column<lastColumn(s,s.field3ca4.field4);}
+  if(narrowed)return direction<0?column>0:column<narrowed.last;if(world.nativeClothesClosetOriginalScroll)return true;return direction<0?column>0:column<lastColumn(s,s.field3ca4.field4);}
  // One arrow step (4e5bf0's held-button body), times over: a column left down to 2-columns or right up to rows/3-1,
  // CaseButt01 and the shelves dirty when the column moved, every cooldown cleared. Port addition: with a closet
  // filter the step moves the filtered view's own column, 0 to its last, and +3ccc stays (browser-clothes-closet-filter.js);
  // the wheel's steps are silent.
  function step(actor,direction,times=1,silent=false){const s=actor.execution,h=nativeRuntimeMemoryFor(actor),narrowed=filterFor(s)?.view(actor),old=narrowed?narrowed.column:s.field3ccc;
   for(let n=0;n<times;n++){if(narrowed)narrowed.column=Math.max(0,Math.min(narrowed.last,narrowed.column+direction));
-   else if(originalScroll(s))s.field3ccc=direction<0?Math.max((s.field3ccc-1)|0,(2-s.field3cf0)|0):Math.min((s.field3ccc+1)|0,(div(s.field3ca4.field4,s.field3cf4)-1)|0);
+   else if(world.nativeClothesClosetOriginalScroll)s.field3ccc=direction<0?Math.max((s.field3ccc-1)|0,(2-s.field3cf0)|0):Math.min((s.field3ccc+1)|0,(div(s.field3ca4.field4,s.field3cf4)-1)|0);
    else s.field3ccc=Math.max(0,Math.min(lastColumn(s,s.field3ca4.field4),(s.field3ccc+direction)|0));}
   const moved=old!==(narrowed?narrowed.column:s.field3ccc);if(moved){if(!silent)sound(actor,0);dirtyRect(actor,s.field3ce0);for(let b=0;b<2;b++)dirtyRect(actor,button(s,b).rect);}for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);return moved;}
  // Port addition: Petz 5 has no wheel input. Over the shelves (SizeA +3ce0, the two

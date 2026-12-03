@@ -20,19 +20,17 @@ appear only when a player scrolls to an end. Drawing (`4e6e00`) and the cell
 press skip positions below 0 or past the last row, so nothing fails; the
 shelves are merely empty. The port reproduced this exactly.
 
-Reframed stops the scroll where the garments stop (no more than one empty line at either end). The column runs from 0 to the
-column that puts the last garment in the last shown column
-(`ceil(rows / 3) - columns`, 58 for the stock closet), so the shelves are full
-at both ends and no bare column is shown; zero was chosen over one because a
-step is a whole column and a bare column tells the player nothing the missing
-arrow does not. A closet with no more garments than one view does not scroll.
-The closet's strip has only a normal and a pressed picture for each arrow, so
-the arrow that can move nothing is not drawn. The same ends hold for the port's
-mouse wheel and for a searched or filtered closet, whose view starts at its
-first column whenever the query changes. The start position is kept inside the
-corrected ends. Garments, their order, taking out and putting back, and the
-saved list are unchanged. `world.nativeClothesClosetOriginalScroll` keeps the
-original bounds for the record test.
+In Reframed, the first item starts in the first shelf column. At the other end,
+the last item falls in the last visible column, even if it fills only part of
+that column. The Salon uses three shelves per column. The Petz 4 Clothes Closet
+and Toy Closet use five. Each closet calculates its last scroll position from
+its own shelf count, visible columns and number of matching items.
+
+The arrows and mouse wheel stop at the same place. An arrow disappears when
+there is nothing beyond it. If all the items fit in one view, both arrows
+disappear. Searching or changing a filter takes you to the first matching
+column. The reference test uses `world.nativeClothesClosetOriginalScroll` to
+exercise the original bounds.
 
 `tests/petz/native-clothes-closet-filter.test.mjs` pins the original numbers with
 that switch (189 rows: column -3 with three bare columns, column 62 with four,
