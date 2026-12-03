@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded} from '../../web/petz/native-wasm-kernels.js';
+import {createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
@@ -15,6 +15,22 @@ const random=seed=>()=>(seed=(Math.imul(seed,1103515245)+12345)>>>0)>>>24;
 test('this host loads both committed modules and the shared instance becomes the SIMD one',async()=>{
  assert.equal(simd.simd,true);assert.equal(scalar.simd,false);
  assert.equal(await nativeWasmKernelsLoaded!==null,true);assert.equal(nativeWasmKernels.ready,true);assert.equal(nativeWasmKernels.simd,true);
+});
+
+test('native display uploads borrow only a live exact converted range from the original WASM adapter',async()=>{
+ const adapter=await createNativeWasmKernels(),{clamped}=adapter.reserve(256),out=clamped.subarray(32,48);
+ assert.equal(nativeDisplayOutput(adapter,clamped,out,32,16),true);
+ assert.equal(nativeDisplayOutput(adapter,clamped,out,31,16),false);
+ assert.equal(nativeDisplayOutput(adapter,clamped,out,32,15),false);
+ assert.equal(nativeDisplayOutput(adapter,clamped,out.slice(),32,16),false);
+ assert.equal(nativeDisplayOutput({...adapter},clamped,out,32,16),false);
+ for(const key of ['bgrToRgba','reserve','aliasedCapacity']){
+  const saved=adapter[key];adapter[key]=(...args)=>saved(...args);
+  assert.equal(nativeDisplayOutput(adapter,clamped,out,32,16),false);
+  adapter[key]=saved;
+ }
+ adapter.reserve(clamped.length+65536);
+ assert.equal(nativeDisplayOutput(adapter,clamped,out,32,16),false);
 });
 
 test('callers given kernels that are not ready yet run the JS loops',()=>{

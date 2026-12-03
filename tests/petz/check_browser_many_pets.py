@@ -446,12 +446,13 @@ HOUSEHOLD = """async()=>{const {openBrowserNativePetStorage}=await import('/petz
   let encoded='';for(let i=0;i<bytes.length;i+=0x6000)encoded+=btoa(String.fromCharCode(...bytes.subarray(i,i+0x6000)));
   result.push({name,stat,id,encoded});}return result;
  }finally{store.close();}}"""
-RESTORE = """async({household,fps})=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js');
+RESTORE = """async({household,fps,roomSet})=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js');
  const store=await openBrowserNativePetStorage();
  try{for(const {name,stat,id,encoded} of household){
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),saved=await store.commit({name,stat,bytes,expectedId:null});
   if(saved.id!==id)throw Error('Restored pet differs from its saved baseline');}
   localStorage.setItem('petz-port.frame-rate',String(fps));
+  if(roomSet)localStorage.setItem('petz-port.room-set',roomSet);
   return (await store.loadFiles()).map(f=>f.id);
  }finally{store.close();}}"""
 
@@ -545,7 +546,7 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                 out['reached'] = {'runtime': runtime, 'presentationFps': fps, 'out': 0}; record()
                 context = browser.new_context(viewport=viewport, storage_state=settings); g = None
                 seed = context.new_page(); seed.goto(origin + '/content/ui-en.json')
-                assert seed.evaluate(RESTORE, {'household': household, 'fps': fps}) == out['householdIds']
+                assert seed.evaluate(RESTORE, {'household': household, 'fps': fps, 'roomSet': 'classic' if rain else None}) == out['householdIds']
                 seed.close(); g = Game(browser, context, origin, runtime, log)
                 assert ('worker' if application_worker(g.page) else 'main') == runtime
                 assert sorted(g.state()['roster']) == roster
@@ -556,7 +557,9 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                 assert g.area() == room
                 g.help_boxes()
                 if rain:
-                    g.native("""async R=>{const roomId=(await R.cheatOptions.snapshot()).room.id;
+                    assert g.page.evaluate("()=>entryModule.applicationSession.snapshot().roomSet") == 'classic'
+                    g.native("""async R=>{const room=(await R.cheatOptions.snapshot()).room,roomId=room.id;
+                      if(!room.time.supported||!room.weather.supported)throw Error('Rain benchmark room capabilities: '+JSON.stringify(room));
                       await R.cheatOptions.apply({action:'set-room-time',roomId,mode:'day'});
                       await R.cheatOptions.apply({action:'set-room-weather',roomId,mode:'rain'});}""")
                     deadline = time.monotonic() + 30

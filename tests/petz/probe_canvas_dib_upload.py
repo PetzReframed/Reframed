@@ -10,6 +10,7 @@ import json
 import os
 import platform
 from pathlib import Path
+from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -110,6 +111,88 @@ PROBE = r"""async wasmBase64 => {
 }"""
 
 
+# Exercise production GDI-to-canvas uploads without replacing any native canvas methods.
+PRODUCTION = r"""async () => {
+ const {createBrowserSurfacePlatform}=await import('/web/petz/browser-surface-platform.js');
+ const {createNativeWasmKernels}=await import('/web/petz/native-wasm-kernels.js');
+ const {createNativeRuntimeMemory}=await import('/web/shared/native-runtime-memory.js');
+ const {createBrowserWorkerCanvases}=await import('/web/petz/browser-worker-canvas.js');
+ const results=[];
+ for(const worker of [false,true]){
+  const w=320,h=180,wasm=await createNativeWasmKernels(),width=w*2;
+  const canvas=worker?createBrowserWorkerCanvases({send:()=>{}}).wrap({}):document.createElement('canvas');
+  canvas.width=width;canvas.height=h;
+  const ctx=canvas.getContext('2d',{colorSpace:'display-p3'}),hwnd={};
+  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+  const api=createBrowserSurfacePlatform(memory,{wasm}),g=api.hostServices;
+  api.bindWindow(hwnd,ctx);api.setDesktopWindow(hwnd);api.setDesktopTransparency(true,hwnd);
+  const dc=g.getDC(hwnd),src=g.createCompatibleDC(dc),bitmap=g.createCompatibleBitmap(dc,w,h);
+  g.selectObject(src,bitmap);const bgr=api.bitmapPixels(bitmap);
+  const paint=(x=0)=>g.bitBlt(dc,x,0,w,h,src,0,0,0xcc0020);
+  const seed=(color)=>{
+   for(let at=0;at<bgr.length;at+=3)bgr.set(color,at);
+   // The color-key sample is at x=0 on every row so either pitch direction tests alpha.
+   for(let y=0;y<h;y++)bgr.set([3,254,1],3*w*y);
+  };
+  // The converted DIB is opaque in WASM. Desktop keying clears alpha in
+  // the actual ImageData, so its scratch bytes distinguish both paths without
+  // overriding any canvas or typed-array method.
+  const rgbaAt=(w*h*3+19)&~3;
+  const keyedOnScratch=()=>wasm.reserve(0).u8[rgbaAt+3]===0;
+  {
+   seed([33,80,140]);paint();
+   if(!keyedOnScratch())throw Error('Production upload copied WASM RGBA on '+(worker?'worker':'main'));
+   const sourceSpace=ctx.createImageData(1,1).colorSpace;
+   const read=(x)=>Array.from(ctx.getImageData(x,0,1,1,{colorSpace:sourceSpace}).data);
+   const ref=document.createElement('canvas').getContext('2d',{colorSpace:'display-p3'});
+   const reference=(r,g,b)=>{const i=ref.createImageData(1,1);i.data.set([r,g,b,255]);ref.putImageData(i,0,0);
+    return Array.from(ref.getImageData(0,0,1,1,{colorSpace:sourceSpace}).data).join();};
+   const pixel=read(1),transparent=read(0);
+   if(pixel.join()!==reference(140,80,33)||transparent.join()!=='0,0,0,0')throw Error('Incorrect upload color or transparency: '+[pixel,transparent]);
+   wasm.reserve(wasm.reserve(0).u8.length+65536);seed([10,35,128]);paint(w);
+   if(read(1).join()!==pixel.join()||read(w+1).join()!==reference(128,35,10))throw Error('WASM reuse or growth changed canvas pixels');
+   // A delegated converter can replace a writer during conversion. On the
+   // main context it can retain both images or reenter before reading one.
+   if(!worker){
+    const saved=wasm.bgrToRgba,held=[];let nested=false;
+    wasm.bgrToRgba=(...args)=>{
+     saved(...args);
+     ctx.putImageData=function(image){
+      held.push(image);
+      if(!nested){nested=true;seed([77,4,33]);paint(w);}
+     };
+    };
+    seed([11,22,33]);paint();
+    delete ctx.putImageData;wasm.bgrToRgba=saved;
+    if(held.length!==2||held[0]===held[1]||held.some(img=>img.data.buffer===wasm.reserve(0).u8.buffer)||
+       held[0].data.slice(4,8).join()!=='33,22,11,255'||held[1].data.slice(4,8).join()!=='33,4,77,255')
+     throw Error('A delegated writer did not receive independent converted pixels');
+   }
+   if(worker&&!keyedOnScratch())throw Error('Worker upload stopped borrowing after memory growth');
+   results.push({worker,sourceSpace,pixel,transparent});
+  }
+ }
+ return results;
+}"""
+
+
+def production_probe(page, root):
+    def serve(route):
+        url = urlparse(route.request.url)
+        if url.path == '/':
+            route.fulfill(content_type='text/html', body='<title>Canvas upload</title>')
+            return
+        path = (root / url.path.lstrip('/')).resolve()
+        if not path.is_relative_to(root / 'web') or path.suffix not in ('.wasm', '.js'):
+            route.abort()
+            return
+        route.fulfill(path=path, content_type='application/wasm' if path.suffix == '.wasm' else 'text/javascript')
+
+    page.route('https://canvas.test/**', serve)
+    page.goto('https://canvas.test/')
+    return page.evaluate(PRODUCTION)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, help='write the JSON report to this file')
@@ -120,6 +203,7 @@ def main():
         try:
             page = browser.new_page(viewport={'width': 1100, 'height': 800})
             result = page.evaluate(PROBE, base64.b64encode(kernel).decode('ascii'))
+            result['production'] = production_probe(page, Path(__file__).resolve().parents[2])
             result.update(chromium=browser.version, platform=platform.platform(),
                           gpuAllowed=os.environ.get('PETZ_CHECK_GPU') == '1',
                           wasmSha256=hashlib.sha256(kernel).hexdigest())
