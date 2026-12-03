@@ -44,6 +44,10 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/shared/
+            ${{ !inputs.publish_release && '/package*.json' || '' }}
+            ${{ !inputs.publish_release && '/web/' || '' }}
+            ${{ !inputs.publish_release && '/server/' || '' }}
+            ${{ !inputs.publish_release && '/deploy/' || '' }}
             /tools/oddballz/
             /tools/petz/
             /resources/petz/voice/notices/
@@ -69,6 +73,17 @@ jobs:
           from tools.shared.desktop_updates import package_version
           print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_RUN_NUMBER"]))
           PY
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ !inputs.publish_release }}
+        with:
+          node-version: '26'
+      - name: Build the game code under verification
+        if: ${{ !inputs.publish_release }}
+        env:
+          PETZ_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          npm ci --ignore-scripts
+          npm run build:web -- --out "$RUNNER_TEMP/desktop-web-release"
       - name: Export the two games from the verified image
         env:
           IMAGE: ${{ inputs.image }}
@@ -80,8 +95,15 @@ jobs:
           trap 'docker logout ghcr.io >/dev/null' EXIT
           docker pull "$IMAGE"
           mkdir "$RUNNER_TEMP/desktop-export"
+          source_mounts=()
+          if [[ -d "$RUNNER_TEMP/desktop-web-release" ]]; then
+            for source in web server deploy; do
+              source_mounts+=(--mount "type=bind,src=$GITHUB_WORKSPACE/$source,dst=/app/$source,readonly")
+            done
+            source_mounts+=(--mount "type=bind,src=$RUNNER_TEMP/desktop-web-release,dst=/app/web-release,readonly")
+          fi
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
-            --user "$(id -u):$(id -g)" --workdir /app \
+            --user "$(id -u):$(id -g)" --workdir /app "${source_mounts[@]}" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/resources/petz/voice,dst=/app/resources/petz/voice,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/tools,dst=/app/tools,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/desktop-export,dst=/out" \
