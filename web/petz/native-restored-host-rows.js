@@ -1,25 +1,34 @@
 import {isNativeSeedFileName} from './native-family-room-toy-construction.js';
-import {isSavedOutletLight} from './native-restored-room-outlets.js';
+import {isOutletLightRow,isSavedOutletLight} from './native-restored-room-outlets.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeCaseOptions} from './native-case-options.js';
 
 const stride=0x2b4;
 const gardenName='Petz 4 Back Yard Garden';
-export function isSavedGardenPlant(row,world,actor){
+function seedFile(row){
  const data=new DataView(row.buffer,row.byteOffset,row.byteLength),selector=data.getInt32(0x208,true);
- if(selector!==1)return false;
+ if(selector!==1)return null;
  const path=row.subarray(0,260),end=path.indexOf(0);
- if(end<0)return false;
+ if(end<0)return null;
  const file=String.fromCharCode(...path.subarray(0,end)).split(/[\\/]/).pop();
- if(!isNativeSeedFileName(file))return false;
+ return isNativeSeedFileName(file)?file:null;
+}
+export function isEditionSpecificRoomActor(room,row,actor){
+ if(room==='Back Yard')return seedFile(row)!==null&&Boolean(actor.execution.flag3c70);
+ return isOutletLightRow(room,row)&&actor.execution.flag3669===0;
+}
+export function isSavedGardenPlant(row,world,actor){
+ if(actor)return isEditionSpecificRoomActor('Back Yard',row,actor);
+ const file=seedFile(row);
+ if(file===null)return false;
  if(file.toLowerCase()!=='carrot seeds.toy')return true; // Unrooted flowers and picked flowers have +366a clear.
- if(actor)return Boolean(actor.execution.flag3c70);
  // Sprite_Seed_C1 also saves loose Snow decorations, matched on native replay
  // by location and Physical. A packet or a decorative carrot follows ordinary
  // toys between room sets. A live plant belongs to its own garden.
  const options=createNativeOptionStorage(world),total=new Uint8Array(4);
  if(!options.read(world.global6658d0,'Carrot IDTotal Key',total,4,3,1))return true;
+ const data=new DataView(row.buffer,row.byteOffset,row.byteLength);
  const x=Math.trunc(((data.getInt32(0x210,true)+data.getInt32(0x218,true))|0)/2);
  const y=Math.trunc(((data.getInt32(0x214,true)+data.getInt32(0x21c,true))|0)/2);
  if(x===0&&y===0)return true;

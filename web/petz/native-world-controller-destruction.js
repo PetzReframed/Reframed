@@ -57,7 +57,7 @@ export function createNativeWorldControllerDestruction(world){
     else call('writeNativeShellOption477ab0',global('global6658d0'),"Oberon's Area",bytes,length+1,1);
    }
   }
-  world.registerDormantAreasForDestruction?.();
+  world.destroyDormantRoomAreas?.();
   const count=manager.field38,storage=manager.field34;
   if(world.deleteNativeWorldAreaVector4cf1f0===undefined)createNativeAreaVectorRetirement(world).destroy(storage,count);else call('deleteNativeWorldAreaVector4cf1f0',storage,count);
   const retired=manager.field38,rows=retired?nativeOberonSceneReferences(manager.field34):[],links=createNativeReferenceLink(world);

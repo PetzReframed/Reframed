@@ -8,6 +8,7 @@ from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
 from tests.petz.native_application_context import application_worker, native
 from tests.petz.native_case_admission_browser import CAT_ID, WAITING, admit_native_case_pet_out
+from tests.petz.native_manual_close import request_close
 
 
 FAMILY_ROOM = """async R => {
@@ -143,6 +144,7 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
             travel(page,poll,tick,*button,destination)
 
     def select(before, after, cancel=False):
+        print(f"General Options {before} -> {after} (cancel={cancel})",flush=True)
         open_general(page)
         choice = page.locator(DIALOG).get_by_role('combobox', name='Room set', exact=True)
         assert choice.input_value() == before
@@ -160,6 +162,8 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
                 throw Error('Changing room sets replaced the running Application');
             if([...document.querySelectorAll('[role=alertdialog] button')].some(b=>b.textContent.trim()==='Yes'))
                 throw Error('Unexpected quit confirmation during a live switch');
+            const notice=document.querySelector('[data-game-status][role="alert"]:not([hidden])');
+            if(stored!==null && notice && !notice.textContent.includes('503'))throw Error(notice.textContent);
             return session.snapshot().phase==='playing' && session.snapshot().roomSet===mode &&
                    localStorage.getItem('petz-port.room-set')===stored;
         }""",[mode,stored])
@@ -246,4 +250,12 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     expect('classic','classic')
     check_family(False)
     assert native(page,CAT_ID,pet_name)==pet_id
+    # Closing now must release the parked edition as well as the active room.
+    request_close(page)
+    page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True).click(timeout=60000)
+    poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=120)
+    closed=page.evaluate('()=>entryModule.applicationSession.snapshot().application')
+    assert closed['stack']=={'frames':0,'bytes':0},closed
+    assert closed['heap']=={'heapAllocations':0,'globalAllocations':0,'globalLocks':0,'allocatedBytes':0},closed
+    assert closed['graphics']['ownedBitmaps']==0 and closed['graphics']['ownedBytes']==0,closed
     print('Live room-set switches preserved the active cat and moved scratching post. Fantasy Castle and the Toy Closet each returned to the other set’s Family Room.',flush=True)

@@ -551,5 +551,21 @@ export function createNativeSceneMembership(world) {
     collectOrdinals(manager);
     return actor;
   }
-  return { add, remove, collectOrdinals, addToCurrent, moveToArea, enumerateFlat, isActorUnavailable: unavailable };
+  // A room-set change replaces the room beneath a toy. A native removal
+  // or pickup dispatch would also unhang ornaments, empty bowls and reset
+  // seed state. Rebind the original child pointer and its embedded smart
+  // reference while retaining its full rectangle and gameplay state.
+  function rebindEquivalentArea(actor, scene) {
+    const previous=attachment(actor).fieldc;
+    if(nil(previous)||previous.flag109||scene.flag109)fail("dynamic room child list");
+    let index=0;
+    while(index<previous.field114&&!samePointer(at(previous.field110,index),actor))index++;
+    if(index===previous.field114)fail("room child slot");
+    const slot=appendSlot(sceneVector(scene),false);
+    put(slot.output,slot.index,at(previous.field110,index));
+    put(previous.field110,index,0);
+    state(actor).field3b74=slot.index;
+    assignScene(actor,scene);
+  }
+  return { add, remove, collectOrdinals, addToCurrent, moveToArea, rebindEquivalentArea, enumerateFlat, isActorUnavailable: unavailable };
 }

@@ -529,7 +529,7 @@ async function switchRoomSet(mode,data){
    preparedRooms=data;
   }
   const {createNativeRoomSetSwitch}=await import('./native-room-set-switch.js');
-  roomSwitch??=createNativeRoomSetSwitch({world,heap,registerExclusiveModules,
+  roomSwitch??=createNativeRoomSetSwitch({world,heap,registerExclusiveModules,onFatal:applicationFailure,
    setResourceProfile:profile=>resources.setNativeRoomResourceProfile(registry,profile),
    runTask:iterator=>persistence?persistence.save(iterator,applicationIntents):runNativeTask(iterator)});
   return await afterAutosave(()=>{

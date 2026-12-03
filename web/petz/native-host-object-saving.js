@@ -87,6 +87,7 @@ export function createNativeHostObjectSaving(world){
  // selection (port addition, refresh checkpoint): when an array, receives
  // each toy the Case toy predicate selected, in order, before its +178 test.
  function save(host,persist,selection=null){
+  if(world.retiringDormantRoom)return;
   const heap=nativeRuntimeMemoryFor(host);if(!heap)fail('shared Host storage');
   const raw=heap.registerStackStorage(call('getNativeHostSaveStackBytes',0x3e0)),v=createNativeHeapRecordViews(heap,raw);
   for(const at of [0,12,28,32,36])v.pointers.add(at);

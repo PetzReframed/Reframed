@@ -3,7 +3,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
 import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
-import {reserveInactiveRoomObjects,isSavedGardenPlant} from '../../web/petz/native-restored-host-rows.js';
+import {reserveInactiveRoomObjects,isSavedGardenPlant,isEditionSpecificRoomActor} from '../../web/petz/native-restored-host-rows.js';
 import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
 import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
 import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
@@ -39,7 +39,7 @@ test('Back Yard native replay shares the seed packet and restores each room setâ
   };
   function save(rows){
    f.children(rows.map(([file,selector,id])=>{const a=f.actor(id);
-    Object.assign(a.execution,{field3896:str('\\Resource\\Toyz\\'+file),field399c:selector,field3694:id});
+    Object.assign(a.execution,{field3896:str('\\Resource\\Toyz\\'+file),field399c:selector,field3694:id,flag3c70:selector===1?1:0});
     return a;}));
    f.api.save(f.host,1);
   }
@@ -58,6 +58,22 @@ test('Back Yard native replay shares the seed packet and restores each room setâ
  open(false).save([]);assert.deepEqual(open(false).load(),[]);
 });
 
+test('a live room switch classifies roots and mounted lights from the current actor',()=>{
+ const row=new Uint8Array(0x2b4),d=new DataView(row.buffer),actor={execution:{}};
+ for(const file of ['Rose Seeds.toy','Carrot Seeds.toy']){
+  row.set(str(file));d.setInt32(0x208,1,true);
+  actor.execution.flag3c70=0;assert.equal(isEditionSpecificRoomActor('Back Yard',row,actor),false);
+  actor.execution.flag3c70=1;assert.equal(isEditionSpecificRoomActor('Back Yard',row,actor),true);
+  d.setInt32(0x208,0,true);assert.equal(isEditionSpecificRoomActor('Back Yard',row,actor),false);
+ }
+ for(const room of ['Kitchen','Family Room'])for(const file of ['Cat Night Light.toy','Paw Night Light.toy']){
+  row.set(str(file));
+  actor.execution.flag3669=0;assert.equal(isEditionSpecificRoomActor(room,row,actor),true);
+  actor.execution.flag3669=1;assert.equal(isEditionSpecificRoomActor(room,row,actor),false);
+  actor.execution.flag3669=0;assert.equal(isEditionSpecificRoomActor('Beach',row,actor),false);
+  row.set(str('Cuckoo Clock.toy'));assert.equal(isEditionSpecificRoomActor(room,row,actor),false);
+ }
+});
 test('legacy garden carrots use saved Snow position and Physical to distinguish decoration from a growing plant',()=>{
  const f=fixture(),row=new Uint8Array(0x2b4),d=new DataView(row.buffer);
  row.set(str('Carrot Seeds.toy'));d.setInt32(0x208,1,true);

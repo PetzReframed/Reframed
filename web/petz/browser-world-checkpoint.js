@@ -112,7 +112,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
  function currentUnloadedNames(){
   const manager=world.global66a810,heap=nativeRuntimeMemoryFor(manager),names=[],refs=nativeOberonSceneReferences(manager.field34);
   for(let i=0;i<manager.field38;i++){const area=refs[i].fieldc;if(!nil(area)&&!area.flag8)names.push(text(area.field9));}
-  for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution;if(!s.field3430.flag8)names.push(text(s.field3430.field9));}
+  for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor)||world.isDormantRoomActor?.(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution;if(!s.field3430.flag8)names.push(text(s.field3430.field9));}
   return names;
  }
  function capture(options){const heap=nativeRuntimeMemoryFor(world.global66a810);return heap?heap.scratchTokens(()=>captureWorld(options)):captureWorld(options);}
@@ -220,7 +220,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   // each cast (the only call here that may run other code).
   let registrySlots=nativeRuntimePointerSlots(registry);
   for(let i=0;i<n;i++){
-   const pointer=registrySlots!==null&&i<registrySlots.count?registrySlots.read(i*4):heap.readPointer(registry,i*4);if(nil(pointer))continue;
+   const pointer=registrySlots!==null&&i<registrySlots.count?registrySlots.read(i*4):heap.readPointer(registry,i*4);if(nil(pointer)||world.isDormantRoomActor?.(pointer))continue;
    const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer),s=actor.execution;
    if(!nil(cursor)&&s.field3c38===cursor)return{captured:false,reason:'pointer-capture'};
    const host=s.field3430,table=s.field0,hostTable=host.field0,known=last?.actors.get(pointer);
@@ -399,7 +399,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   const shell=world.getShlGlobals();if(nil(shell)||!shell.flag2c||!shell.field30||!shell.flag2d||world.getNativeShellGlobalStorage().global668a84.flag10)return;
   if(savedDecorationsIn(currentUnloadedNames())){
    const heap=nativeRuntimeMemoryFor(world.global66a810);
-   for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution,kind=nativeFamilyRoomToyKind(s.field0);
+   for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor)||world.isDormantRoomActor?.(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution,kind=nativeFamilyRoomToyKind(s.field0);
     if(s.flag366a&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&s.field0.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669&&!isBackYardRoot(s))))fail('partial unloaded decoration namespace during Close');
    }return;
   }

@@ -487,3 +487,21 @@ test('registered Prairie Dog native deletion removes scene attachment after publ
  api.deleteActor(actor);assert.equal(f.manager.field50,0);assert.equal(f.heap.readPointer(host.field110,0),null);assert.equal(host.field21c.field4,host.field21c);assert.throws(()=>f.heap.bytes(actor),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);
  f.world.freeNativePetConstruction(f.manager.field4c);f.world.freeNativePetConstruction(host.field110);f.world.freeNativePetConstruction(host);assert.equal(f.heap.diagnostics().heapAllocations,0);
 });
+
+test("switching equivalent areas rebinds the same actor without pickup, release or gameplay callbacks", () => {
+  const f=fixture(),source=f.scene(),target=f.scene(),toy=f.actor(),existing=f.actor();
+  f.api.add(source,toy,-1);
+  f.api.add(target,existing,-1);
+  f.world.notifyNativeSceneMembership=()=>assert.fail('unexpected room change notification');
+  f.world.notifyNativeActorSceneMembership=()=>assert.fail('unexpected actor change notification');
+  toy.execution.field3ad4=19;
+  f.api.rebindEquivalentArea(toy,target);
+  assert.equal(f.slots(source)[0],0);
+  assert.deepEqual(f.slots(target).slice(0,2),[existing,toy]);
+  assert.equal(toy.execution.field3b58.fieldc,target);
+  assert.equal(toy.execution.field3b74,1);
+  assert.equal(toy.execution.field3ad4,19);
+  f.api.rebindEquivalentArea(toy,source);
+  assert.equal(f.slots(source)[1],toy);
+  assert.equal(toy.execution.field3b58.fieldc,source);
+});

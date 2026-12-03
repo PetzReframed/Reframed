@@ -1,12 +1,15 @@
 import {createNativeAreaRegistration} from './native-area-registration.js';
 import {createNativeOberonAreaLoading} from './native-oberon-area-loading.js';
-import {createNativeRestoredAreaLifecycle} from './native-restored-area-lifecycle.js';
+import {createNativeAreaHeadDeletion} from './native-area-head-deletion.js';
+import {createNativeDownloadLoading} from './native-download-loading.js';
+import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {registerRestoredAreas} from './native-restored-areas.js';
 import {restoredExclusiveRooms} from './native-restored-area-tables.js';
 import {restoredRoomInventory} from './native-restored-room-inventory.js';
-import {isSavedGardenPlant,reserveInactiveRoomObjects} from './native-restored-host-rows.js';
+import {isEditionSpecificRoomActor,isSavedGardenPlant,reserveInactiveRoomObjects} from './native-restored-host-rows.js';
 import {isSavedOutletLight} from './native-restored-room-outlets.js';
-import {createNativeHostObjectSaving} from './native-host-object-saving.js';
+import {nativeRuntimePointerKey} from '../shared/native-runtime-memory.js';
+import {createNativeActorStorage} from './native-actor-storage.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
 import {createNativeGotoMenu} from './native-goto-menu.js';
@@ -28,7 +31,7 @@ export function nativeRoomSwitchDestination(name,mode,current,rooms) {
   return current;
 }
 
-export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registerExclusiveModules,runTask}) {
+export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registerExclusiveModules,runTask,onFatal}) {
   const manager=world.global66a810,registration=createNativeAreaRegistration(world);
   const names=area=>ansi(heap.bytes(area,0x32a,50));
   const areas=()=>manager.sceneReferences.slice(0,manager.field38).map(ref=>ref.fieldc).filter(Boolean);
@@ -36,13 +39,56 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
     return {rooms:new Map(areas().map(area=>[names(area),area]).filter(([name])=>variantRooms.has(name))),
       adoption:world.global66aacc,data:world.restoredRoomSet};
   }
-  let active=world.restoredRoomSet?'restored':'classic';
+  let active=world.restoredRoomSet?'restored':'classic',fault=null;
+  function fatal(error) {
+    fault=error;
+    onFatal?.(error);
+    throw error;
+  }
   const graphs=new Map([[active,capture()]]), incomplete=new Set();
   const attach=rooms=>{for(const area of rooms)registration.add(manager,area);};
   const detach=rooms=>{for(const area of rooms)registration.removeScene(manager,area);};
-  world.registerDormantAreasForDestruction=()=>{
-    for(const [profile,graph] of graphs)if(profile!==active)attach(graph.rooms.values());
-    attach(incomplete);
+  let dormantActors=new WeakSet();
+  world.isDormantRoomActor=actor=>dormantActors.has(nativeRuntimePointerKey(actor));
+  const actors=()=>manager.actors.slice(0,manager.actorCount).filter(Boolean)
+    .map(pointer=>pointer.execution?pointer:createNativeActorStorage(heap,pointer));
+  function rememberDormantActors() {
+    dormantActors=new WeakSet();
+    const dormant=new Set(Array.from(incomplete,nativeRuntimePointerKey));
+    for(const [profile,graph] of graphs)if(profile!==active)
+      for(const area of graph.rooms.values())dormant.add(nativeRuntimePointerKey(area));
+    const registered=actors();
+    const parents=new Map(registered.map(actor=>[nativeRuntimePointerKey(actor.execution.field3430),actor]));
+    for(const actor of registered) {
+      let parent=actor.execution.field3b64;
+      const seen=new Set();
+      while(parent&&!seen.has(parent)){
+        const key=nativeRuntimePointerKey(parent);
+        if(dormant.has(key)){dormantActors.add(nativeRuntimePointerKey(actor));break;}
+        seen.add(parent);
+        parent=parents.get(key)?.execution.field3b64;
+      }
+    }
+  }
+  world.destroyDormantRoomAreas=()=>{
+    const owner=graphs.get(active),rect=world.global66a0c8;
+    const savedRect=[rect.field0,rect.field4,rect.field8,rect.fieldc];
+    const destroy=area=>{
+      const head=area['field'+(area.field4.field4+4).toString(16)];
+      createNativeAreaHeadDeletion(world).invoke(area,head,head.field0,8,1);
+    };
+    world.retiringDormantRoom=true;
+    try {
+      for(const [profile,graph] of graphs)if(profile!==active) {
+        world.global66aacc=graph.adoption;
+        for(const area of graph.rooms.values())destroy(area);
+      }
+      for(const area of incomplete)destroy(area);
+    } finally {
+      [rect.field0,rect.field4,rect.field8,rect.fieldc]=savedRect;
+      world.global66aacc=owner.adoption;
+      world.retiringDormantRoom=false;
+    }
   };
   function configure(mode,data) {
     world.restoredRoomSet=mode==='restored'?data:null;
@@ -51,6 +97,7 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
     reserveInactiveRoomObjects(world);
   }
   function privateRow(room,row,actor) {
+    if(actor)return (active==='classic'||room==='Back Yard')&&isEditionSpecificRoomActor(room,row,actor);
     return room==='Back Yard'?isSavedGardenPlant(row,world,actor):isSavedOutletLight(room,row,world);
   }
   function prepare(mode,data) {
@@ -65,6 +112,13 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
         const room=ansi(host.field9);
         return !counterparts.has(room)||privateName!==null||(mode==='classic'&&privateRow(room,row));
       };
+      // Family Room and Adoption Center have explicit startup loads even on
+      // installations whose Go To catalog omits their rows.
+      const downloads=createNativeDownloadLoading(world,heap),oberon=createNativeOberonInitialization(world);
+      for(const name of ['Family Room','Adoption Center']){
+        const value=downloads.load(4,'\\Resource\\Area\\'+name+'.env',0);
+        if(!oberon.castDownload(value))throw Error('Could not load '+name);
+      }
       createNativeOberonAreaLoading(world).load(manager);
       if(mode==='restored')registerRestoredAreas(world,heap);
       const target=capture();
@@ -78,27 +132,35 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
       configure(active,source.data);
       world.global66aacc=source.adoption;
       attach(source.rooms.values());
+      if(graphs.has(mode))rememberDormantActors();
     }
   }
   function moveSharedObjects(source,target) {
-    const membership=createNativeSceneMembership(world),saving=createNativeHostObjectSaving(world);
+    const membership=createNativeSceneMembership(world);
+    const row=new Uint8Array(0x2b4),fields=new DataView(row.buffer);
     const destination=new Map();
-    for(const [name,area] of source.rooms)if(target.rooms.has(name))destination.set(area,[name,target.rooms.get(name)]);
-    for(const actor of Array.from(manager.actors).slice(0,manager.actorCount)) {
-      const state=actor?.execution,pair=destination.get(state?.field3b58?.fieldc);
+    for(const [name,area] of source.rooms)if(target.rooms.has(name))destination.set(nativeRuntimePointerKey(area),[name,target.rooms.get(name)]);
+    for(const actor of actors()) {
+      const state=actor?.execution,pair=destination.get(nativeRuntimePointerKey(state.field3b58.fieldc));
       if(!pair||!/[.](toy|clo)$/i.test(ansi(state.field3896)))continue;
       const [name,to]=pair;
-      if((name==='Back Yard'||name==='Family Room'||name==='Kitchen')&&
-          privateRow(name,saving.snapshot(new Uint8Array(0x2b4),actor),actor))continue;
-      membership.moveToArea(manager,actor,to,-1);
+      if(name==='Back Yard'||name==='Family Room'||name==='Kitchen'){
+        row.set(state.field3896.subarray(0,260));
+        fields.setInt32(0x208,state.field399c,true);
+        if(privateRow(name,row,actor))continue;
+      }
+      membership.rebindEquivalentArea(actor,to);
     }
   }
   return async function switchRoomSet(mode,data) {
+    if(fault)throw fault;
     if(mode!=='classic'&&mode!=='restored')throw Error('Unknown room set');
     const current=world.global66a820,name=names(current);
     if(mode===active)return {roomSet:mode,room:name};
     if(mode==='restored'&&!data)throw Error('Missing restored rooms');
-    if(!graphs.has(mode))prepare(mode,data);
+    if(!graphs.has(mode)){
+      try{prepare(mode,data);}catch(error){fatal(error);}
+    }
     const source=graphs.get(active),target=graphs.get(mode);
     const destination=nativeRoomSwitchDestination(name,mode,current,target.rooms);
     function activate() {
@@ -111,8 +173,17 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
       world.assignWorldSceneReference(manager.field14,destination);
       createNativeGotoMenu(world).build(world.global658868);
     }
-    if(current===destination)activate();
-    else await runTask(createNativeWorldUpdate(world.getShlGlobals(),world).transitionOrPauseTask({destination,activate}));
+    let leaving=false;
+    try {
+      if(current===destination){leaving=true;activate();}
+      else await runTask(createNativeWorldUpdate(world.getShlGlobals(),world)
+        .transitionOrPauseTask({destination,activate,leaving(){leaving=true;}}));
+      // Native entry has now moved the live pets, Case, cursor and held objects.
+      rememberDormantActors();
+    } catch(error) {
+      if(leaving)fatal(error);
+      throw error;
+    }
     return {roomSet:mode,room:names(destination)};
   };
 }

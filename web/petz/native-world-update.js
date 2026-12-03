@@ -201,6 +201,7 @@ export function createNativeWorldUpdate(shell, world) {
       // Port addition (load on demand, native-asset-store.js): the pending room's files, before the old room is left.
       const destination = changeRoomSet?.destination ?? pending;
       if (world.nativeAssets) { const wait = world.nativeAssets.sceneGate(destination, isNativeEditorAreaTable(destination.field0)); if (wait) yield wait; }
+      changeRoomSet?.leaving?.();
       // Port addition: a scene change closes the Case search (browser-case-search.js).
       if (world.nativeCaseSearch) world.nativeCaseSearch.close();
       world.nativeCaseMenuToggle?.close();
