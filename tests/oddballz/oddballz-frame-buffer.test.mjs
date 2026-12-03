@@ -547,7 +547,8 @@ test('the Oddballz page waits for its start button, shows the loading line until
 test('packaged Oddballz opens its bundle without pressing the picture',async()=>{
  const f=fixture(),p=pageFrame(),release=Promise.withResolvers();let opens=0;
  f.doc.querySelectorAll=()=>[];
- const page=await mountOddballzPage(f.doc,{...f.options,win:{__REFRAMED_DESKTOP__:true},frame:p.frame,t:key=>key,
+ const win=Object.assign(new EventTarget(),{__REFRAMED_DESKTOP__:true});
+ const page=await mountOddballzPage(f.doc,{...f.options,win,frame:p.frame,t:key=>key,
   indexedDB:memoryOrigin().indexedDB,fetch:async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})}),open:()=>{opens++;return release.promise;}});
  assert.equal(opens,1);assert.equal(page.snapshot().phase,'loading');assert.equal(p.frame.start.hidden,true);
  await page.start();assert.equal(opens,1);

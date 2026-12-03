@@ -170,7 +170,7 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
   ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-menu-bar-gear.js','app.js ../shared/browser-back-up-now.js',
    'app.js ../shared/browser-rate-overlay.js','app.js ../shared/browser-game-page.js',
-   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-game-speed-slider.js','app.js ../shared/browser-name-tags.js',
+   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-desktop-update.js','app.js ../shared/browser-game-speed-slider.js','app.js ../shared/browser-name-tags.js',
    'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js','backup-page.js ../shared/browser-back-up-now.js','backup-page.js ../shared/browser-game-files.js','backup-page.js ../shared/browser-refusal.js',
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
    'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-packet-form.js','bundle.js ../shared/browser-sound-flac.js',

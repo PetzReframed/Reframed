@@ -23,12 +23,17 @@ test('legitimate new launch clears old idle instructions but gated or already-pl
  const handler=source.match(/^ async function launch\([^]*?^ \}/m)?.[0];
  assert.ok(handler,'page launch handler');
  const t=createBrowserI18n().t;
- for(const [phase,allowed,starts] of [['idle',true,true],['idle',false,false],['playing',true,false]]){
+ for(const {phase,allowed,pending=false,starts=false} of [
+  {phase:'idle',allowed:true,starts:true},
+  {phase:'idle',allowed:false},
+  {phase:'playing',allowed:true},
+  {phase:'idle',allowed:true,pending:true},
+ ]){
   const f=fixture(),events=[],start={disabled:false},failures=[];
   f.api.show('Import instruction');
   // Stop at the real capability check, before audio, asset loading or game construction.
   const dependencies={
-   gameStatus:f.api,availability:{allowed:key=>key==='toolbar.start'&&allowed},phase,t,start,
+   gameStatus:f.api,desktopUpdate:{pending},availability:{allowed:key=>key==='toolbar.start'&&allowed},phase,t,start,
    importing:false,launchConfiguration:()=>{events.push('configuration');return {};},
    breadcrumb:value=>events.push(value),showProgress:value=>events.push(value),view:f.view,
    capabilityApi:{probe:()=>({missing:{required:['fixture capability']}})},failed:reason=>failures.push(reason),
