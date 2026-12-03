@@ -1,4 +1,4 @@
-// Shared world routing checks that a sprite's Host occupies its embedded slot.
+// Sprite Host ownership and registered DWORD access against the supplied revision.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -32,16 +32,51 @@ function fixture(api){
   return sum;
  };
 }
-for(const kind of ['host','whole','partial','fresh']){
- const lanes=[fixture(baseline),fixture(working)],times=[[],[]],ratios=[];
+function registeredDwords(api, fresh){
+ const memory=api.createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const allocate=memory.hostServices.allocateNativePetConstruction;
+ const bases=Array.from({length:127},()=>allocate(192));
+ const targets=Array.from({length:12},()=>allocate(28));
+ const views=fresh?null:bases.map(base=>memory.bytes(base,24,64));
+ const calls=fresh?4608:18000;
+ function run(){
+  let matches=0;
+  for(let i=0;i<calls;i++){
+   const index=i%127,word=i%12;
+   const slice=fresh?memory.bytes(bases[index],24,24):views[index];
+   const offset=fresh?4:word*4,target=targets[(word+(i>>7))%12];
+   memory.writePointer(slice,offset,target);
+   if(memory.readPointer(slice,offset)===target)matches++;
+  }
+  return matches;
+ }
+ // Independently observe the final stores through the original allocation.
+ // Reading and writing the same wrong slice displacement would pass matches.
+ run.verify=()=>{
+  for(let i=calls-bases.length;i<calls;i++){
+   const word=i%12,offset=fresh?4:word*4;
+   assert.equal(memory.readPointer(bases[i%127],24+offset),targets[(word+(i>>7))%12]);
+  }
+ };
+ return run;
+}
+for(const kind of ['host','whole','partial','fresh','registered-dword','fresh-registered-dword']){
+ const registered=kind==='registered-dword'||kind==='fresh-registered-dword';
+ const fresh=kind==='fresh-registered-dword',calls=kind==='registered-dword'?18000:4608;
+ const lanes=[baseline,working].map(api=>registered?registeredDwords(api,fresh):fixture(api));
+ const times=[[],[]],ratios=[];
  for(let i=0;i<11;i++){
   const sums=[];
   for(const n of i%2?[1,0]:[0,1]){
    const start=performance.now();sums[n]=lanes[n](kind,36);times[n].push(performance.now()-start);
   }
   assert.equal(sums[0],sums[1]);
+  if(registered){
+   assert.equal(sums[0],calls);
+   for(const lane of lanes)lane.verify();
+  }
   if(i>=3)ratios.push(times[1][i]/times[0][i]);
  }
  const median=a=>a.slice().sort((a,b)=>a-b)[a.length>>1];
- console.log(JSON.stringify({kind,calls:4608,baselineMs:median(times[0].slice(3)),candidateMs:median(times[1].slice(3)),pairedMedianRatio:median(ratios)}));
+ console.log(JSON.stringify({kind,calls,baselineMs:median(times[0].slice(3)),candidateMs:median(times[1].slice(3)),pairedMedianRatio:median(ratios)}));
 }

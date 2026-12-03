@@ -695,6 +695,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     if (allocation) {
       if (allocation.memory !== memory) fail('owned allocation');
       if (allocation.freed) fail('allocation that has not been freed');
+      if (value === allocation.raw && allocation.token0 !== undefined) return allocation.token0;
       const source = ArrayBuffer.isView(value) ? value : value.backing;
       // A base byte view already starts at offset zero within its allocation,
       // even when the allocator placed it partway through a larger buffer.

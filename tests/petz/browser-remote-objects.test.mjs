@@ -42,6 +42,36 @@ test('a foreground query flushes pending writes and samples current page focus i
  assert.equal(requests()-start,3);
 });
 
+test('remote audio and other typed views keep their exact wire bytes in both browser codecs',()=>{
+ const {page,worker}=pair();
+ const encode=Object.getOwnPropertyDescriptor(Uint8Array.prototype,'toBase64');
+ const decode=Object.getOwnPropertyDescriptor(Uint8Array,'fromBase64');
+ const data=Uint8Array.from({length:131088},(_,i)=>(i*73+11)&255);
+ function check(){
+  for(const type of [Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array]){
+   const view=new type(data.buffer,8,131064/type.BYTES_PER_ELEMENT);
+   const wire={ $:'t',c:type.name,d:Buffer.from(data.buffer,view.byteOffset,view.byteLength).toString('base64') };
+   for(const [sender,receiver] of [[worker,page],[page,worker]]){
+    assert.deepEqual(sender.encode(view),wire);
+    const received=receiver.decode(wire);
+    assert.equal(received.constructor,type);
+    assert.deepEqual(new Uint8Array(received.buffer),data.subarray(8,8+view.byteLength));
+   }
+  }
+  assert.deepEqual(worker.decode({$:'t',c:'Uint8Array',d:' YQ\n'}),Uint8Array.of(97));
+  assert.throws(()=>page.decode({$:'t',c:'Uint8Array',d:'a?'}),{name:'InvalidCharacterError'});
+ }
+ check();
+ try{
+  if(encode)Object.defineProperty(Uint8Array.prototype,'toBase64',{...encode,value:undefined});
+  if(decode)Object.defineProperty(Uint8Array,'fromBase64',{...decode,value:undefined});
+  check();
+ }finally{
+  if(encode)Object.defineProperty(Uint8Array.prototype,'toBase64',encode);
+  if(decode)Object.defineProperty(Uint8Array,'fromBase64',decode);
+ }
+});
+
 test('both endpoints accept only registered typed array names',()=>{
  const {worker,page}=pair();
  for(const endpoint of [worker,page]){
