@@ -41,7 +41,7 @@ def main():
     assert page.locator('input[type=file]').get_attribute('accept')=='.pet'
     page.locator('input[type=file]').set_input_files({'name':'Chosen.pet','mimeType':'application/octet-stream','buffer':bytes([1,2,255])});page.get_by_role('button',name='Choose test',exact=True).click();assert page.evaluate('fileResult')=={'name':'Chosen.pet','bytes':[1,2,255]}
     page.evaluate("window.fileResult=undefined;void picker.open({kind:'open-file'}).then(r=>fileResult=r)");page.keyboard.press('Escape');assert page.evaluate('fileResult===null');assert errors==[],errors;assert not any('/petz/app.js' in u or 'browser-native-application-worker' in u or '/api/' in u for u in requests),requests
-    page.evaluate("viewer.request({file:'Missing {file}.hlp',command:3})");assert page.locator('[data-help-viewer]').get_attribute('aria-label')=='Petz 5 Help';assert page.get_by_text('Cannot find the Missing {file}.hlp file.',exact=True).is_visible()
+    page.evaluate("viewer.request({file:'Missing {file}.hlp',command:3})");assert page.locator('[data-help-viewer]').get_attribute('aria-label')=='Petz Reframed Help';assert page.get_by_text('Cannot find the Missing {file}.hlp file.',exact=True).is_visible()
     (out/'evidence.json').write_text(json.dumps({'passed':True,'errors':errors,'prints':page.evaluate('prints'),'requests':requests,'scope':'Isolated real DOM; no native engine or worker startup'}),encoding='utf-8');print('PASS isolated Help and picker')
    except BaseException as error:
     (out/'failure.json').write_text(json.dumps({'error':repr(error),'traceback':traceback.format_exc()},indent=2),encoding='utf-8')
