@@ -145,6 +145,12 @@ function locateIndirect(value) {
   return null;
 }
 export function nativeRuntimeMemoryFor(value) { return locate(value)?.memory ?? null; }
+// Inspect a stored pointer without running an unresolved-pointer callback.
+// A caller that cannot batch the operation can still read the slot normally.
+export function nativeRuntimeKnownPointer(memory, word) {
+  const internal = viewBases.get(memory);
+  if (internal?.direct()) return internal.referenceOf(tokenKey(word));
+}
 // The token memory.token(value) returns without issuing one: the held token of
 // value's offset in its live allocation, while the heap's pointer methods are
 // its own; undefined otherwise (no owner, freed, not yet tokenized, replaced
@@ -773,7 +779,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       return { frames, bytes };
     } };
   const direct = () => memory.readPointer === readPointer && memory.writePointer === writePointer && memory.bytes === bytes;
-  internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView, direct, token };
+  internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, referenceOf, bindView, direct, token };
   viewBases.set(memory, internal);
   return memory;
 }

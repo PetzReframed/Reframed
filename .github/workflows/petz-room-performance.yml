@@ -1,0 +1,59 @@
+name: Measure Petz room performance
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify/petz-room-performance]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: petz-room-performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            deploy
+            resources/petz
+            resources/shared
+            resources/restored-rooms
+            server
+            tests
+            tools
+            wasm
+            web
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - name: Prepare the room assets and browser
+        run: |
+          python -m pip install -r tests/shared/requirements.txt
+          npm ci --ignore-scripts
+          python -m tools.petz.assets build --out build/resources/petz
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Compare live frame delivery in Family Room
+        run: |
+          python -m unittest tests.petz.test_many_pets_frame_delivery
+          python -u -m tests.petz.check_browser_many_pets --channel chromium \
+            --runtime worker,main --measure 2,4 --fps 20 40 60 \
+            --settle 40 --updates 120 --seconds 60 --out "$RUNNER_TEMP/petz-room-rates"
+      - name: Keep measurements and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: petz-room-rates
+          path: ${{ runner.temp }}/petz-room-rates
+          if-no-files-found: warn
+          retention-days: 7

@@ -543,3 +543,10 @@ and reused digests, short destinations and palettes, overlapping buffers and acc
 callbacks, results and failures must be the same, and the test also checks that fewer digests are taken. All 19
 deliberate mutations made in a scratch copy were caught. How start-up time is measured is described under
 [Measuring on the real page](#measuring-on-the-real-page).
+
+
+### Compare presentation rates with the same household
+
+`python -m tests.petz.check_browser_many_pets --channel chromium --runtime worker,main --measure 2,10 --fps 20 40 60 --out local/petz-room-rates` runs the Family Room comparison on a prepared test machine. Give each run a new output directory. The harness adopts the household once and checks the saved content IDs as it restores those pets into a fresh browser context for each runtime and rate.
+
+Each row in `measure.json` includes elapsed page time, simulation updates, new-content frames and the counts of published, presented and skipped native frames. The PNG beside each row shows the end of that sample. The pets can take different actions during live runs. Use the controlled replay for checks of animation pixels, RNG ordering and save bytes at matching simulation ticks.

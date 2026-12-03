@@ -21,13 +21,16 @@ where noted):
 - Cheat Options lowers the limit to 4; after Save Petz, close and reload all adopted pets are kept (roster and files)
   and the Case has four slots.
 --measure 2,10,20,50,80 is a separate mode: it adopts the largest count (the server default and cap are then that count,
-at most 100), and for each --runtime given (worker,main: the same pets, the page reloads with the other runtime) brings
-pets out to each count in the Family Room, lets them settle and measures the update (402f30) time, the interval between
-updates, the update and frame rates, memory (native heap, the page's measured memory and its parts, the Edge processes'
-private bytes) and the machine's CPU load. After the first count Pick A Pet brings out the last of all the adopted pets
-(its row reached with the wheel), and each runtime ends with a clean native Close. Results go to --out as JSON, with
+at most 100). Each runtime and --fps choice (20, 40 or 60) starts from the same saved household in fresh storage.
+For each requested count in the Family Room the check records update time, update interval, elapsed page time,
+ticks, new-content frames, native frame publications presented or skipped, memory and machine CPU load. With
+--out it also captures the visible page after each measurement. Rates are measured on live trajectories after the
+same startup and input sequence. The last Pick A Pet row is reached with the wheel after the first count and
+each lane ends with a clean native Close. Results go to --out as JSON, with
 every fifth pet out logged and the count reached when a run stops. Either mode fails at once when the game stops: the
 page crashes, or its worker closes while the game runs (out of memory, for one)."""
+from deploy.check_browser import request_start
+from tests.petz.many_pets_frame_delivery import PAGE_COUNTERS, frame_delivery
 from tests.petz.native_manual_save import save_petz
 import argparse, json, os, subprocess, tempfile, threading, time
 from pathlib import Path
@@ -35,11 +38,11 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.runtime_config import load_runtime_config
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.native_application_context import native
+from tests.petz.native_application_context import application_worker, native
 from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, SNAPSHOT, travel
 from tests.petz.check_browser_native_max_pets import STATE
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import DIALOG, close_general, menu, open_general
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 
 PLAYING = "()=>{const s=entryModule.applicationSession?.snapshot();return s?.phase==='playing'&&s.application.tick>=20;}"
@@ -65,8 +68,11 @@ FILES = """async()=>{const {openBrowserNativePetStorage}=await import('/petz/bro
 TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){const m=await import('/petz/native-application-update.js'),u=m.createNativeApplicationUpdate(w);G.__manyPets={d:[],s:[]};
  w.updateNativeApplication402f30Task=function*(app){const t=performance.now();G.__manyPets.s.push(t);yield* u.updateNativeApplication402f30Task(app);G.__manyPets.d.push(performance.now()-t);};}
  G.__manyPets.d.length=0;G.__manyPets.s.length=0;return true;}"""
-MEMORY = """async()=>{const r=await performance.measureUserAgentSpecificMemory(),parts={};
- for(const b of r.breakdown){const k=(b.attribution[0]?.scope??'shared')+':'+(b.types.join('+')||'other');parts[k]=(parts[k]??0)+b.bytes;}return{bytes:r.bytes,parts};}"""
+MEMORY = """async()=>{let timer;
+ try{const r=await Promise.race([performance.measureUserAgentSpecificMemory(),
+  new Promise(resolve=>{timer=setTimeout(()=>resolve(null),5000);})]);
+ if(!r)return null;const parts={};
+ for(const b of r.breakdown){const k=(b.attribution[0]?.scope??'shared')+':'+(b.types.join('+')||'other');parts[k]=(parts[k]??0)+b.bytes;}return{bytes:r.bytes,parts};}finally{clearTimeout(timer);}}"""
 TIMES = """(R,C,G)=>{const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.length?Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]*10)/10:null;};
  const d=G.__manyPets.d,s=G.__manyPets.s,iv=s.slice(1).map((x,i)=>x-s[i]),h=R.owners.heap.diagnostics();
  return{updates:d.length,updateMin:q(d,0),updateMedian:q(d,0.5),updateP95:q(d,0.95),updateMax:q(d,1),intervalMedian:q(iv,0.5),intervalP95:q(iv,0.95),
@@ -120,6 +126,12 @@ class Game:
         self.runtime = runtime; self.reloading = True
         self.page.goto(self.origin + ('/petz/?runtime=main' if runtime == 'main' else '/petz/'))
         self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+        self.wait_for_start()
+
+    def wait_for_start(self):
+        self.poll("()=>['awaiting-audio','playing'].includes(entryModule.applicationSession?.snapshot().phase)", timeout=300)
+        if self.check()['phase'] == 'awaiting-audio':
+            request_start(self.page)
         self.poll(PLAYING, timeout=300); self.reloading = False
 
     def check(self):
@@ -332,22 +344,24 @@ class Game:
         save_petz(self.page); self.page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=600000)
         self.reloading = True; closed = close_game(self.page, self.poll)  # a native Close ends the worker
         self.page.reload(); self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
-        self.poll(PLAYING, timeout=300); self.reloading = False; self.wait(20); self.help_boxes()
+        self.wait_for_start(); self.wait(20); self.help_boxes()
         return {'heap': closed['heap'], 'stack': closed['stack'], 'outAfterReload': len(self.out())}
 
     def measure(self, settle, updates, seconds):
         self.native(TIMING); self.wait(settle, timeout=max(600, settle * 10)); self.help_boxes()
-        self.native(TIMING); load0 = machine_load()
-        c0 = self.page.evaluate("()=>entryModule.applicationSession.runtime.rateCounters?.()??null"); w0 = time.monotonic()
-        until = w0 + seconds
+        load0 = machine_load()
+        self.native(TIMING); c0 = self.page.evaluate(PAGE_COUNTERS)
+        until = time.monotonic() + seconds
         while time.monotonic() < until and self.native("(R,C,G)=>G.__manyPets.d.length") < updates:
             self.check(); self.page.wait_for_timeout(250)
-        c1 = self.page.evaluate("()=>entryModule.applicationSession.runtime.rateCounters?.()??null"); w1 = time.monotonic()
-        m = self.native(TIMES); wall = w1 - w0
-        m.update({'wall': round(wall, 1), 'tps': round((c1['ticks'] - c0['ticks']) / wall, 2), 'fps': round((c1['frames'] - c0['frames']) / wall, 2),
-                  'machineLoad': [load0, machine_load()], 'edgePrivateMB': edge_private_mb(self.browser)})
+        c1 = self.page.evaluate(PAGE_COUNTERS)
+        m = self.native(TIMES); m.update(frame_delivery(c0, c1))
+        m.update({'machineLoad': [load0, machine_load()], 'edgePrivateMB': edge_private_mb(self.browser)})
         try:  # the page's measured memory, and its parts by scope (the page, the worker) and kind
             r = self.page.evaluate(MEMORY)
+            if r is None:
+                m['pageMeasuredMB'] = None
+                return m
             m['pageMeasuredMB'] = round(r['bytes'] / 1048576); m['pageMeasuredPartsMB'] = {k: round(v / 1048576) for k, v in r['parts'].items()}
         except Exception:
             m['pageMeasuredMB'] = None
@@ -422,9 +436,29 @@ def check(browser, origin, runtime, pets, cap, log):
         if not crashed(g): context.close()
 
 
-def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir):
-    context = browser.new_context(viewport={'width': 1200, 'height': 900})
-    out = {'counts': counts, 'runtimes': runtimes, 'settle': settle, 'updates': updates, 'seconds': seconds, 'rows': []}
+# The native library verifies each saved file's SHA-256 on read. Transfer the
+# adopted PET bytes separately from the browser's cookies and local settings.
+HOUSEHOLD = """async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js');
+ const store=await openBrowserNativePetStorage();
+ try{const result=[];for(const {name,stat,id,bytes,directory} of await store.loadFiles()){
+  if(directory!=='Adopted Petz')throw Error('Expected an adopted household');
+  let encoded='';for(let i=0;i<bytes.length;i+=0x6000)encoded+=btoa(String.fromCharCode(...bytes.subarray(i,i+0x6000)));
+  result.push({name,stat,id,encoded});}return result;
+ }finally{store.close();}}"""
+RESTORE = """async({household,fps})=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js');
+ const store=await openBrowserNativePetStorage();
+ try{for(const {name,stat,id,encoded} of household){
+  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),saved=await store.commit({name,stat,bytes,expectedId:null});
+  if(saved.id!==id)throw Error('Restored pet differs from its saved baseline');}
+  localStorage.setItem('petz-port.frame-rate',String(fps));
+  return (await store.loadFiles()).map(f=>f.id);
+ }finally{store.close();}}"""
+
+
+def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,)):
+    viewport = {'width': 1200, 'height': 900}
+    context = browser.new_context(viewport=viewport)
+    out = {'counts': counts, 'runtimes': runtimes, 'presentationFps': rates, 'settle': settle, 'updates': updates, 'seconds': seconds, 'rows': [], 'closes': [], 'petsByCount': {}}
     record = lambda: out_dir and (out_dir / 'measure.json').write_text(json.dumps(out, indent=1), encoding='utf-8')
     g = None
     try:
@@ -432,32 +466,58 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
         heap = "R=>Math.round(R.owners.heap.diagnostics().allocatedBytes/1048576*10)/10"
         out['startHeapMB'] = g.native(heap); breeds = g.native(BREEDS); t = time.monotonic()
         g.adopt(max(counts), breeds); out['adoptSeconds'] = round(time.monotonic() - t); roster = sorted(g.state()['roster'])
-        out['adoptedHeapMB'] = g.native(heap); record()
-        closes = out['closes'] = []
-        def close():  # a clean native Close (it ends the worker)
-            g.reloading = True; closes.append({k: v for k, v in close_game(g.page, g.poll).items() if k in ('heap', 'stack')})
-        for i, runtime in enumerate(runtimes):
-            if i: close(); record(); g.open(runtime)
-            if g.area() != 'Family Room': g.go('Family Room')
-            g.help_boxes()
-            for n in counts:
-                current = set(g.out())
-                for pet in roster:
-                    if len(current) >= n: break
-                    if pet not in current:
-                        g.admit(pet); current.add(pet); out['reached'] = {'runtime': runtime, 'out': len(current)}
-                        if len(current) % 5 == 0: log('out', len(current), 'native heap MB', g.native(heap)); record()
-                row = {'runtime': runtime, 'pets': len(g.out())}
-                row.update(g.measure(settle, updates, seconds)); out['rows'].append(row); record(); log(json.dumps(row))
-                if i == 0 and n == counts[0] and n < len(roster):
-                    # Pick A Pet with every adopted pet listed: the last row, reached with the wheel, brings its pet out.
-                    out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record(); log('pick', out['pickAPet'])
-        close(); assert not g.errors, g.errors
+        out['adoptedHeapMB'] = g.native(heap)
+        g.reloading = True; close_game(g.page, g.poll); assert not g.errors, g.errors
+        household = g.page.evaluate(HOUSEHOLD); settings = context.storage_state()
+        out['householdIds'] = [pet['id'] for pet in household]
+        assert len(household) == len(roster) == max(counts), 'Unexpected baseline household size'
+        context.close(); context = None; record()
+        for runtime in runtimes:
+            for fps in rates:
+                out['reached'] = {'runtime': runtime, 'presentationFps': fps, 'out': 0}; record()
+                context = browser.new_context(viewport=viewport, storage_state=settings); g = None
+                seed = context.new_page(); seed.goto(origin + '/content/ui-en.json')
+                assert seed.evaluate(RESTORE, {'household': household, 'fps': fps}) == out['householdIds']
+                seed.close(); g = Game(browser, context, origin, runtime, log)
+                assert ('worker' if application_worker(g.page) else 'main') == runtime
+                assert sorted(g.state()['roster']) == roster
+                g.help_boxes(); open_general(g.page)
+                assert int(g.page.get_by_label('Presentation FPS', exact=True).input_value()) == fps
+                close_general(g.page); g.page.locator(DIALOG).wait_for(state='detached')
+                if g.area() != 'Family Room': g.go('Family Room')
+                g.help_boxes()
+                for n in counts:
+                    current = set(g.out())
+                    for pet in roster:
+                        if len(current) >= n: break
+                        if pet not in current:
+                            g.admit(pet); current.add(pet); out['reached']['out'] = len(current)
+                            if len(current) % 5 == 0: log('out', len(current), 'native heap MB', g.native(heap)); record()
+                    pets = sorted(g.out())
+                    assert len(pets) == n, ('unexpected number of pets out', n, pets)
+                    assert pets == out['petsByCount'].setdefault(str(n), pets), ('different workload', n, pets)
+                    out['reached']['out'] = n
+                    row = {'runtime': runtime, 'presentationFps': fps, 'pets': n}
+                    row.update(g.measure(settle, updates, seconds))
+                    if out_dir:
+                        row['screenshot'] = f'{runtime}-{fps}fps-{n}pets.png'
+                        g.page.screenshot(path=str(out_dir / row['screenshot']))
+                    out['rows'].append(row); record(); log(json.dumps(row))
+                    assert row['ticks'] and row['frames'] and row['updates'], ('no measured updates or visible frames', row)
+                    assert sorted(g.out()) == pets, ('household changed during measurement', n)
+                    if n == counts[0] and n < len(roster):
+                        out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
+                g.reloading = True; closed = close_game(g.page, g.poll)
+                saved = g.page.evaluate(FILES)  # loadFiles reads and verifies every saved PET blob
+                assert saved == sorted(pet['name'] for pet in household), 'Saved household changed'
+                out['closes'].append({'runtime': runtime, 'presentationFps': fps, 'heap': closed['heap'], 'stack': closed['stack'], 'verifiedPetFiles': len(saved)})
+                assert not g.errors, g.errors
+                context.close(); context = None; record()
         out['status'] = 'passed'; record(); return out
     except BaseException as error:
         out['stopped'] = {'error': str(error)[:600], **out.get('reached', {})}; record(); raise
     finally:
-        if not crashed(g): context.close()
+        if context is not None and not crashed(g): context.close()
 
 
 def main():
@@ -466,6 +526,8 @@ def main():
     parser.add_argument('--pets', type=int, default=20, help='the limit chosen and the pets taken out (at least 5)')
     parser.add_argument('--cap', type=int, default=40, help='PETZ_MAX_PETS_CAP for the check')
     parser.add_argument('--measure', default=None, help='counts to measure, e.g. 2,10,20,50,80 (separate mode)')
+    parser.add_argument('--fps', nargs='+', type=int, choices=(20, 40, 60), help='measure mode: independently boot each listed presentation FPS (default 20)')
+    parser.add_argument('--channel', choices=('msedge', 'chromium'), default='msedge', help='browser channel (default msedge)')
     parser.add_argument('--settle', type=int, default=60, help='measure mode: updates before each measurement')
     parser.add_argument('--updates', type=int, default=200, help='measure mode: updates measured at most')
     parser.add_argument('--seconds', type=int, default=90, help='measure mode: seconds measured at most')
@@ -474,6 +536,13 @@ def main():
     runtimes = a.runtime.split(',')
     assert all(r in ('main', 'worker') for r in runtimes) and (a.measure or len(runtimes) == 1), a.runtime
     counts = sorted(int(x) for x in a.measure.split(',')) if a.measure else None
+    if a.fps and not counts: parser.error('--fps requires --measure')
+    if counts and (min(counts) < 2 or max(counts) > 100 or len(counts) != len(set(counts))):
+        parser.error('--measure requires distinct counts between 2 and 100')
+    if counts and (a.settle < 0 or a.updates <= 0 or a.seconds <= 0):
+        parser.error('measurement requires nonnegative settling and positive update/time limits')
+    if len(set(runtimes)) != len(runtimes) or a.fps and len(set(a.fps)) != len(a.fps):
+        parser.error('runtime and FPS lanes must be distinct')
     if counts: config = runtime_config(max(counts), max(counts))
     else:
         assert 5 <= a.pets <= a.cap, (a.pets, a.cap); config = runtime_config(a.cap)
@@ -490,9 +559,9 @@ def main():
     origin = f'http://127.0.0.1:{server.server_port}'
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(channel='msedge', headless=True)
+            browser = playwright.chromium.launch(channel=None if a.channel == 'chromium' else a.channel, headless=True)
             try:
-                result = measure(browser, origin, runtimes, counts, a.settle, a.updates, a.seconds, log, out_dir) if counts else check(browser, origin, runtimes[0], a.pets, a.cap, log)
+                result = measure(browser, origin, runtimes, counts, a.settle, a.updates, a.seconds, log, out_dir, a.fps or [20]) if counts else check(browser, origin, runtimes[0], a.pets, a.cap, log)
             finally:
                 # A browser left with a crashed page may not close: end the check after three minutes.
                 closing = threading.Timer(180, lambda: os._exit(3)); closing.daemon = True; closing.start()
