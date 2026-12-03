@@ -1087,7 +1087,7 @@ NukeToyz; Go To reaches the room through its own row and arm, 0x2afa ([Go To](#g
 ### What a port of the Toy Closet needs
 
 - **New code:** a toy closet built on the port's Sprite_CClo (`web/petz/native-clothes-closet.js`) with the class id
-  0xd2, LoadInfo "Toy Closet", the TCLO film, the 8 by 5 grid, the lowered ToysA as clip and drop rectangle, the NewsA
+  0xd2, LoadInfo "Toy Closet", the TCLO film, the original 8 by 5 grid, the lowered ToysA as clip and drop rectangle, the original NewsA
   mark, the row offsets 7, 8, 10, 10 and 10, the reversed clothing test, the toy test of MoveAlpoInside, NukeToyz and
   the two options; the room with its ledge, regions, shell mode 1, backdrop and texts; the Options row and the Go To
   arm. The Case's own drop needs nothing new.
@@ -1100,7 +1100,8 @@ NukeToyz; Go To reaches the room through its own row and arm, 0x2afa ([Go To](#g
   modules, without the Sponge and the Towel. The decided offer needs the earlier flag for the 145 shared modules (the
   101 rows) and, for the twelve added modules, either their own flag (ten) or a rule that also takes the Sponge and the
   Towel; the treat records of the new boxes stay out like the earlier boxes' treats. The new mark (flag 0x01 clear)
-  marks no stock toy of either game.
+  marks no stock toy of either game. Reframed omits the badge in the Toy Closet. The Sunflower Seeds box has a
+  padded top-shelf image with stray pixels across its upper edge. The closet uses the next shelf-sized view for drawing and picking it up.
 - **Open for stage 7:** what the port's Case does with a toy dropped from the closet was not compared with the earlier
   Case; shell mode 1 beyond the banners.
 

@@ -60,6 +60,63 @@ test('restored closets offer separate searchable stock in seven complete columns
  assert.equal(saved.size,4);
 });
 
+function closetDrawing(room){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),draws=[];
+ const world={...heap.hostServices,getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>({}),
+  getNativeClothesClosetStackBytes:(_actor,n)=>new Uint8Array(n),resetNativeAlpoInputCursor(){},
+  readNativeShellOption477e40(){},writeNativeShellOption477ab0(){},loadNativeClothesClosetDownload:()=>null,
+  drawNativeBitmap(strip,frame,_port,bounds){draws.push({strip,frame,rect:[bounds.field0,bounds.field4,bounds.field8,bounds.fieldc]});}};
+ const api=createNativeClothesCloset(world),actor=api.construct(world.allocateNativePetConstruction(0x3d34),1,room),s=actor.execution;
+ function film(groups){
+  let first=0;
+  const entries=groups.map(([name,rects])=>{
+   const field18=new Uint8Array(24*rects.length),view=new DataView(field18.buffer);
+   rects.forEach(([x,y,w,h],i)=>{const at=i*24;view.setInt16(at,x,true);view.setInt16(at+2,y,true);
+    view.setUint16(at+8,h,true);view.setUint16(at+10,w,true);});
+   const entry={field10:name,field14:first,field1c:rects.length,field18};first+=rects.length;return entry;
+  });
+  return {fieldc:1,field112:0,field148:{field84:entries,field88:entries.length}};
+ }
+ const toys=room==='Toy Closet',left=toys?128:206,right=toys?445:513,small=[0,0,37,37];
+ const cabinet=film([['SizeA',[[0,0,640,360]]],['ToysA',[[left,54,right-left,280]]],
+  ['ButtA',[[left-30,170,22,40]]],['ButtB',[[right+10,170,22,40]]],['NewsA',Array(5).fill([0,0,34,18])]]);
+ s.field3c24=cabinet;api.fixRects(actor,1);
+ // The last column has two freshly cataloged entries, one on each of its top two shelves.
+ world.global66a34c=32;world.global66a348=world.allocateNativePetConstruction(32*0x430);
+ const catalog=nativeLoadInfoRows(world.global66a348);
+ for(let i=0;i<32;i++){
+  catalog[i].field0=(toys?11000:15500)+i;catalog[i].field314=i<30?3:2;
+  catalog[i].field202.set(new TextEncoder().encode(`Shelf${i}.${toys?'toy':'clo'}`));
+ }
+ api.loadClotData(actor);s.field3ccc=0;
+ assert.deepEqual([...heap.bytes(s.field3cb0.field0,30,2)],[1,1]);
+ const oversized=film([['AwayA',[[0,0,256,104],small,small,small,small]]]),ordinary=film([['AwayA',Array(5).fill(small)]]);
+ heap.writePointer(s.field3cbc.field0,30*4,oversized);heap.writePointer(s.field3cbc.field0,31*4,ordinary);
+ const all={field0:0,field4:0,field8:640,fieldc:360};
+ api.draw(actor,all,all,{});
+ return {draws,oversized,ordinary,cabinet,left,right};
+}
+
+test('new Toy Closet entries draw no NewsA badges and new Clothes Closet entries retain their shelf badges',()=>{
+ for(const [room,expected] of [['Toy Closet',[]],['Clothes Closet',[4,5]]]){
+  const {cabinet,draws}=closetDrawing(room);
+  assert.deepEqual(draws.filter(d=>d.strip===cabinet&&d.frame>=4).map(d=>d.frame),expected,room);
+ }
+});
+
+test('Toy Closet fits the oversized top AwayA thumbnail inside the rightmost cell and keeps the ordinary row frame',()=>{
+ const {draws,oversized,ordinary,left,right}=closetDrawing('Toy Closet');
+ const edge=left+Math.floor((right-left)*6/7);
+ for(const [strip,row] of [[oversized,0],[ordinary,1]]){
+  const calls=draws.filter(d=>d.strip===strip);assert.equal(calls.length,1);
+  const {frame,rect:[x,y,r,b]}=calls[0];
+  if(row===0)assert.ok(frame>=1&&frame<=4,'choose an AwayA shelf frame that fits');
+  else assert.equal(frame,1);
+  assert.deepEqual([r-x,b-y],[37,37]);
+  assert.ok(x>=edge&&r<=right&&y>=54+57*row&&b<=54+57*(row+1),`outside cell: ${[x,y,r,b]}`);
+ }
+});
+
 // Captured first-entry Salon geometry. The native cell centers lie outside ToysA.
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2da:1,flag2db:0},loads=[];

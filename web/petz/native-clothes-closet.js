@@ -217,8 +217,24 @@ export function createNativeClothesCloset(world,updateScenePhase){
     c.field4=(s.field3cd0.field4+Math.imul(row,s.field3cfc))|0;c.fieldc=(s.field3cd0.field4+Math.imul(row+1,s.field3cfc))|0;}
    for(let b=0;b<2;b++){const r=s['field'+(0x3c60+b*16).toString(16)];copy(r,frames.namedRectangle(film,v.record(0x30,16),BUTTONS[b]));move(r,dx,dy);}});}
  // Shared by drawing and the narrow outer-cell hit allowance: exactly the displayed frame bounds.
- function thumbnailBounds(s,n,strip,b,temp,c){const frame=(((frames.find(strip,'AwayA')<<16)>>16)+n%s.field3cf4)|0;
-  copy(b,frames.rectangle(strip,temp,frame));move(b,(div((c.field8+c.field0)|0,2)-div((b.field8+b.field0)|0,2))|0,(div((c.fieldc+c.field4)|0,2)-div((b.fieldc+b.field4)|0,2))|0);move(b,0,(c.fieldc-shelfHeight(s,n)-b.fieldc)|0);
+ function thumbnailBounds(s,n,strip,b,temp,c){
+  const first=frames.find(strip,'AwayA'),row=n%s.field3cf4;
+  const toyFrames=earlierClosets.get(s)==='Toy Closet'&&strip.fieldc===1&&first>=0?frames.count(strip,first):0;
+  let frame=first+(toyFrames?Math.min(row,toyFrames-1):row);
+  copy(b,frames.rectangle(strip,temp,frame));
+  // The Sunflower Seeds top view has stray pixels across a padded 256-pixel frame.
+  // Use a shelf-sized view from the same toy without scaling or cropping its artwork.
+  if(toyFrames>1){
+   const width=c.field8-c.field0,height=c.fieldc-c.field4;
+   if(b.field8<=b.field0||b.fieldc<=b.field4||(b.field8-b.field0>width&&b.fieldc-b.field4>height)){
+    for(let i=0;i<toyFrames;i++){
+     frames.rectangle(strip,temp,first+i);
+     const w=temp.field8-temp.field0,h=temp.fieldc-temp.field4;
+     if(w>0&&w<=width&&h>0&&h<=height){frame=first+i;copy(b,temp);break;}
+    }
+   }
+  }
+  move(b,(div((c.field8+c.field0)|0,2)-div((b.field8+b.field0)|0,2))|0,(div((c.fieldc+c.field4)|0,2)-div((b.fieldc+b.field4)|0,2))|0);move(b,0,(c.fieldc-shelfHeight(s,n)-b.fieldc)|0);
   if(earlierClosets.has(s)){const opening=s.field3cd0;move(b,Math.max(opening.field0-b.field0,Math.min(0,opening.field8-b.field8)),0);}
   return frame;}
  function shelfHeight(s,n){return shelfOffsets[earlierClosets.get(s)]?.[n%s.field3cf4]??10;}
@@ -363,7 +379,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
   return scratch(actor,0x20,(hh,raw,v)=>{for(let n=0;n<s.field3d00.field4;n++){const at=(Math.imul(narrowed?narrowed.column:s.field3ccc,s.field3cf4)+n)|0;if(at<0||at>=(narrowed?narrowed.count:s.field3ca4.field4))continue;const row=narrowed?narrowed.rows[at]:at,strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc)||cooldown(h,s,n)!==0)continue;
     const b=v.record(0,16),frame=thumbnailBounds(s,n,strip,b,v.record(0x10,16),cell(h,s,n));
     if(meets(b))textures.draw(strip,frame,port,b,s.field3ce0,0xfd,earlierClosets.has(s));} //DrawFilmstripImage 435540
-   if(earlierClosets.has(s)){
+   if(earlierClosets.get(s)==='Clothes Closet'){
     const strip=s.field3c24,first=frames.find(strip,'NewsA'),rows=s.field3cf4;
     for(let n=0;n<s.field3d00.field4;n++){
      const at=(narrowed?narrowed.column:s.field3ccc)*rows+n;
