@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import re
+import subprocess
 import tempfile
 import time
 from contextlib import closing
@@ -89,7 +90,12 @@ def compare(first, other, label):
 
 def prepare(directory):
     files = []
-    for row in build_pets(directory / 'pets', 'maleCat', 'femaleCat'):
+    try:
+        household = build_pets(directory / 'pets', 'maleCat', 'femaleCat')
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or error.stdout or str(error)).strip()
+        raise RuntimeError(f'Could not prepare the replay household: {detail[-1500:]}') from error
+    for row in household:
         file = row['file']
         files.append({'name': file.name, 'command': pet_id(file), 'stat': row['stat'],
                       'encoded': base64.b64encode(file.read_bytes()).decode('ascii')})

@@ -126,6 +126,7 @@ jobs:
       - name: Compare fixed-tick Family Room replay on both releases
         if: steps.pair.outputs.workload == 'fixed-replay'
         run: |
+          export PETZ_TEST_PYTHON="$(command -v python)"
           python -m unittest tests.petz.test_controlled_room_replay
           node --test tests/petz/controlled-room-replay.test.mjs
           python -m tools.shared.build_release
