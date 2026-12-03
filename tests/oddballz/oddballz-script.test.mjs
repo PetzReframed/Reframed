@@ -71,6 +71,18 @@ test('a script library is read as 1068:2d9a reads it, and refused when damaged',
  assert.throws(()=>readOddballzScripts(oddballzLibrary({states:4,start:3,actions:[{start:1,end:2,scripts:[]}]})),/has no script/);
 });
 
+test('script pools retain private signed words when loaded from offset byte views',()=>{
+ const bytes=oddballzLibrary({states:2,start:1,actions:[{start:1,end:1,scripts:[[V('rand2'),-32768,32767]]}]});
+ for(const offset of [1,2]){
+  const storage=new Uint8Array(bytes.length+4),source=storage.subarray(offset,offset+bytes.length);
+  source.set(bytes);
+  const first=readOddballzScripts(source),second=readOddballzScripts(source);
+  first.pool[3]=91;source.fill(0);
+  assert.deepEqual([...second.pool],[6,30000,V('rand2'),-32768,32767,30064]);
+  assert.equal(first.pool[3],91);
+ }
+});
+
 test('a script decodes with the interpreter\'s operand counts: rand2 is three words, targetSprite4 reads four',()=>{
  const lib=readOddballzScripts(oddballzLibrary({states:2,start:1,actions:[{start:0,end:0,scripts:[[3,V('playAction2'),12,...R(1,4),V('targetSprite4'),1,2,3,4,V('soundPlay2'),5,-1,7]]}]}));
  assert.deepEqual(decodeOddballzScript(lib,0).map(i=>i.frame!==undefined?i.frame:[i.name,...i.operands]),[['startPos'],3,['playAction2',12,[1,4]],['targetSprite4',1,2,3,4],['soundPlay2',5,-1],7,['endPos']]);

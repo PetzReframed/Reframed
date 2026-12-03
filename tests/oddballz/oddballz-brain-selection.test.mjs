@@ -39,6 +39,17 @@ test('Cat event selection scores every occupied slot including later ties and pr
  assert.deepEqual(Array.from(cat.events),[20,-1,-1,-1,-1,-1,-1,-1,-1,-1]);
 });
 
+test('empty queue snapshot preserves toy cleanup and events posted by the pending check',()=>{
+ for(const pending of [0,1]){
+  const cat={events:new Int16Array(10).fill(-1),eventToys:[{}]},packet=[0,-2,37];
+  const brain={get pendingCount(){
+   assert.equal(cat.eventToys,null);cat.events[9]=19;return pending;
+  },chooseEvent(){assert.fail('later event must wait');},takePending(){return packet;}};
+  assert.equal(selectOddballzCatEvent(cat,brain),pending?packet:null);
+  assert.equal(cat.events[9],19);assert.equal(packet[0],pending?5:0);
+ }
+});
+
 test('a pending Brain group drains the ordinary ray queue before the global egg-state guard',async()=>{
  const data=tables();catEvent(data,64,100,154);
  [154,80,7,-1,-1,-1].forEach((value,i)=>put(data.groups,i,value));

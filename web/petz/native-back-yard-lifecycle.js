@@ -127,12 +127,12 @@ export function createNativeBackYardLifecycle(world){
  function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.['Back Yard'])nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
   if(world.runNativeBackYardBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeBackYardBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   if((shell().field368%20)===0)ambience(area);
-  if(!world.restoredRoomSet?.['Back Yard']&&(shell().field368%20)===0&&createNativeRoomHostList(world).vacancy(area,area.fieldcb8)&&shell().field368>50)invoke(area,area.field0,0x138);
+  if((shell().field368%20)===0&&createNativeRoomHostList(world).vacancy(area,area.fieldcb8)&&shell().field368>50)invoke(area,area.field0,0x138);
  }
  // XTSmartPtr<...>::operator= (inline): unlink, store, link to the target's head.
  function assign(link,target){if(target===link.fieldc)return;if(link.field4!==link)links.detach(link);link.fieldc=target;if(!nil(target)){const s=target.execution,head=s['field'+((s.field130.field4+0x130)|0).toString(16)];links.link(link,head);}}
  // MakeHostCharacter 10003970.
- function makeHost(area){if(world.restoredRoomSet?.['Back Yard'])return;if((area.flagcc8&255)&&rand()%100<80)return;
+ function makeHost(area){if((area.flagcc8&255)&&rand()%100<80)return;
   const pet=invoke(area,area.field0,0x134,...HOST);assign(area.fieldcb8,nil(pet)?null:pet);const host=area.fieldcb8.fieldc;if(nil(host))return;area.flagcc8=1;
   if(rand()%100<50){const manager=host.execution.field3d50;createNativePetAreaExit(world).invoke(host,manager,manager.field0,0x34,-1,0);}} //GoalManager +34 DeleteAllGoalsBeyondIndex
  // KillHostCharacter 10003a60: DetachSprites(5,0x29a), delete (+6c), clear the link and visit flag, post 0x85d.

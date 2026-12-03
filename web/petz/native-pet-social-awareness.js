@@ -27,17 +27,12 @@ const nil = value => value === null || value === 0;
 const low = value => (Number(value) & 255) !== 0;
 const key = offset => `field${offset.toString(16)}`;
 const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
-const copyFrameRect = (out, rect) => {
-  out.field0 = rect.left;
-  out.field4 = rect.top;
-  out.field8 = rect.right;
-  out.fieldc = rect.bottom;
-  return out;
-};
+const copyFrameRect = Symbol('copy live frame rectangle');
 const overlaps = (a, b) => a.field0 < b.field8 && a.field4 < b.fieldc && a.field8 > b.field0 && a.fieldc > b.field4;
 const inside = (p, r) => p.field0 >= r.field0 && p.field0 < r.field8 && p.field4 >= r.field4 && p.field4 < r.fieldc;
 
 export function createNativePetSocialAwareness(world) {
+  let stateVirtuals, framePoints, caseReferences, links, predicates, viewsCache;
   const call = (name, ...args) => {
     if (typeof world[name] !== 'function') fail(name);
     const value = world[name].call(world, ...args); if (value?.then) fail(`synchronous ${name}`); return value;
@@ -45,7 +40,6 @@ export function createNativePetSocialAwareness(world) {
   const state = actor => actor?.execution ?? fail('owning actor.execution');
   const global = name => { if(name==='global66a094'&&world[name]===undefined&&world.global66a088!==undefined)return world.global66a088.fieldc; if (!(name in world)) fail(name); return world[name]; };
   const shell = () => call('getShell');
-  const links = createNativeReferenceLink(world), predicates = createNativeWorldFrameOutput(world);
   const allocate = size => {
     const raw = call('allocateNativePetConstruction', Math.max(size >>> 0, 1));
     if (nil(raw)) { call('reportNativePetSocialAllocationFailure', size); fail('nonreturning allocation failure'); }
@@ -58,9 +52,9 @@ export function createNativePetSocialAwareness(world) {
     // A callback can replace the vector, its entries, or the heap methods.
     return readNativeRuntimePointerWord(memory, memory.pointerWords, v.field0, i);
   };
-  const viewsCache = new WeakMap();
   function view(raw, offset, length, pointers = []) {
     const heap = nativeRuntimeMemoryFor(raw); if (!heap) fail('heap or stack record');
+    viewsCache ??= new WeakMap();
     let views = viewsCache.get(raw); if (!views) { views = createNativeHeapRecordViews(heap, raw); viewsCache.set(raw, views); }
     for (const n of pointers) views.pointers.add(offset + n);
     return views.record(offset, length);
@@ -133,7 +127,7 @@ export function createNativePetSocialAwareness(world) {
         if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,captured,slot,...args);
       }
     }
-    if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,captured,slot,...args);
+    if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))return (stateVirtuals ??= createNativePetStateVirtuals(world)).invoke(actor,captured,slot,...args);
     if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x34c)return Number(createNativePetCaseOpen(world).invoke(actor,captured,slot));
     if (known(captured)) {
       if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
@@ -143,15 +137,14 @@ export function createNativePetSocialAwareness(world) {
       if (slot === 0x18c) return s[key(0x3ac4 + args[0] * 4)];
       if (slot === 0x608) return timestamp(actor, args[0]);
       if (slot === 0x60c) return timestamp(actor, args[0], args[1], true);
-      if ([0x348, 0x350, 0xdc].includes(slot)) return createNativePetStateVirtuals(world).invoke(actor, captured, slot, ...args);
+      if ([0x348, 0x350, 0xdc].includes(slot)) return (stateVirtuals ??= createNativePetStateVirtuals(world)).invoke(actor, captured, slot, ...args);
       if (slot === 0x34c) return Number(createNativePetCaseOpen(world).invoke(actor, captured, slot));
     }
     if (slot === 0x28 || slot === 0x34) {
-      const result = createNativeFramePointVirtuals(world).invoke(actor, captured, slot);
+      const points = framePoints ??= createNativeFramePointVirtuals(world, false);
+      if (slot === 0x28 && args[0] === copyFrameRect) return points.copyRect(actor, captured, args[1]);
+      const result = points.invoke(actor, captured, slot);
       if (slot === 0x34) { args[0].field0 = result.x; args[0].field4 = result.y; return args[0]; }
-      // RelativeRectangle copies the live edges directly into its caller's RECT.
-      // Other +28 callers receive the field-addressed live view below.
-      if (args[0] === copyFrameRect) return copyFrameRect(args[1], result);
       const rect = {};
       for (const [field, name] of [['field0', 'left'], ['field4', 'top'], ['field8', 'right'], ['fieldc', 'bottom']])
         Object.defineProperty(rect, field, { get: () => result[name] });
@@ -169,7 +162,7 @@ export function createNativePetSocialAwareness(world) {
     try {
       let point;
       if (shell().field274 !== 0 && shell().field30 !== 0) {
-        ref = createNativePetStartupWorldReferences(world).caseReference();
+        ref = (caseReferences ??= createNativePetStartupWorldReferences(world)).caseReference();
         point = virtual(ref.fieldc, 0x34, view(stack, 4, 8));
       } else point = virtual(global('global66aacc'), 0x34, view(stack, 12, 8));
       const x = point.field0, y = point.field4;
@@ -178,11 +171,17 @@ export function createNativePetSocialAwareness(world) {
       output.field8 = (x + 10) | 0; output.fieldc = (y + 10) | 0;
       memory.releaseStackStorage(stack); return output;
     } catch (error) {
-      if (Number.isInteger(error?.nativeCode)) { if (ref) links.destroy(ref, 0); memory.releaseStackStorage(stack); }
+      if (Number.isInteger(error?.nativeCode)) {
+        if (ref) (links ??= createNativeReferenceLink(world)).destroy(ref, 0);
+        memory.releaseStackStorage(stack);
+      }
       throw error;
     }
   }
   function handleSocialAwareness(actor) {
+    // Rectangle and timestamp queries use this same dispatcher without enumerating pets.
+    links ??= createNativeReferenceLink(world);
+    predicates ??= createNativeWorldFrameOutput(world);
     const s = state(actor), memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual owning actor');
     const stack = memory.registerStackStorage(call('getNativePetSocialStackBytes', 0x80));
     const pets = view(stack, 0x24, 12, [0]), candidates = view(stack, 0x18, 12, [0]), temporary = view(stack, 12, 12, [0]);

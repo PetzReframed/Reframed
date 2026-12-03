@@ -6,6 +6,24 @@ import * as fudgers from '../../web/oddballz/fudger.js';
 const create=()=>fudgers.createOddballzScriptFudgers();
 const NO_TARGET=0x55555555;
 
+test('script sprites own independently mutable controller fields and methods',()=>{
+ const first=create(),other=create();
+ for(let i=0;i<76;i++){
+  assert.notEqual(first[i],other[i]);
+  assert.deepEqual(Object.keys(first[i]),Object.keys(other[i]));
+  for(const [key,value] of Object.entries(first[i])){
+   assert.ok(value===null||typeof value!=='object','no shared mutable default '+key);
+   assert.ok(Object.is(value,other[i][key]),key);
+  }
+ }
+ first[1].setTarget(29);
+ first[1].setTarget=()=>{throw Error('replaced on first sprite');};
+ other[1].setTarget(-23);
+ const later=create();
+ assert.equal(first[1].target,29);assert.equal(other[1].target,-23);assert.equal(later[1].target,0);
+ assert.equal(later[1].setTarget,other[1].setTarget);assert.notEqual(later[1].setTarget,first[1].setTarget);
+});
+
 test('all76 script fudgers preserve native configured names, types, limits and targets',()=>{
  const b=create();assert.equal(b.length,76);assert.equal(new Set(b).size,76);
  assert.deepEqual(b.slice(0,6).map(f=>[f.name,f.type,f.min,f.max,f.defaultTarget,f.aimDisabled,f.mode]),[

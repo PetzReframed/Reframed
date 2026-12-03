@@ -5,6 +5,9 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../../web/petz/native-scene-candidate-query.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {NATIVE_FOOTPRINT_TABLES} from '../../web/petz/native-footprint.js';
+import {authoredChildBinding} from './admitted-breed-fixture.mjs';
 import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
@@ -26,6 +29,20 @@ test('canonical classification cache retains live actor table, unavailable byte 
  assert.equal(f.ops.invokeActor(a,0x10),77);
 });
 
+test('pet and footprint scans reload the actor table after the unavailable byte',async()=>{
+ const f=fixture(),a=actor(),breed=await authoredChildBinding(NATIVE_BREED_STARTUP_EVIDENCE[0]);
+ for(const [table,expected] of [[breed.vtable,a],[NATIVE_FOOTPRINT_TABLES.root,null]]){
+  a.execution.field0=table;
+  assert.equal(f.ops.predicate(f.filter,a),expected);
+  assert.equal(f.ops.invokeActor(a,0xc),Number(expected!==null));
+ }
+ a.execution.field0=breed.vtable;
+ Object.defineProperty(a.execution,'flag1c8',{get(){a.execution.field0=NATIVE_FOOTPRINT_TABLES.root;return 0;}});
+ assert.equal(f.ops.predicate(f.filter,a),null);
+ a.execution.field0={...breed.vtable};
+ assert.throws(()=>f.ops.predicate(f.filter,a),/invokeNativeSceneCandidateActorVirtual/);
+});
+
 test('mutable and accessor-backed foreign tables retain all classification reads and reclassification',()=>{
  const f=fixture(),a=actor(),table=a.execution.field0;
  assert.equal(f.ops.invokeActor(a,0x10),1);table.address=0x5b5510;assert.equal(f.ops.invokeActor(a,0x10),0);
@@ -35,6 +52,21 @@ test('mutable and accessor-backed foreign tables retain all classification reads
  let traps=0;a.execution.field0=new Proxy(Object.freeze({address:0x5b7e28}),{get(target,key,receiver){if(key==='address')traps++;return Reflect.get(target,key,receiver);}});
  assert.equal(f.ops.invokeActor(a,0x10),1);const firstTraps=traps;assert.equal(f.ops.invokeActor(a,0x10),1);assert.equal(traps,firstTraps*2);
 });
+test('registered external toy tables retain live classification while module toys are cached',async()=>{
+ const {registerNativeExeFamilyRoomToy}=await import('../../web/petz/native-family-room-toy-construction.js');
+ const f=fixture(),a=actor(false);
+ let address=0,reads=0;
+ const root=Object.freeze({get address(){reads++;return address;}});
+ registerNativeExeFamilyRoomToy({root,host:{},member:{}},'clot');
+ a.execution.field0=root;
+ assert.equal(f.ops.invokeActor(a,0x10),0);
+ const firstReads=reads;
+ assert.equal(f.ops.invokeActor(a,0x10),0);
+ assert.equal(reads,firstReads*2);
+ address=0x5b7e28;
+ assert.equal(f.ops.invokeActor(a,0x10),1);
+});
+
 test('social flags0 filters direct children only into real borrowed pointer vector',()=>{
  const f=fixture(),pet=actor(),hidden=actor(true,1),nonpet=actor(false),nested=actor();pet.execution.field3430={flag8:1,field110:[nested],field114:1,flag109:0};
  const scene={field110:[pet,null,hidden,nonpet],field114:4,flag109:0};assert.equal(f.ops.query(scene,f.output,f.filter,0),1);assert.equal(f.heap.pointerWords(f.output.field0)[0],pet);

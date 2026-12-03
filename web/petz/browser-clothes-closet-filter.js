@@ -133,6 +133,10 @@ export function clothesClosetArt(world,r,textures){
   return{frame,rail,inset,line,left,right,outerLeft,outerRight};
  }finally{textures.unlock(surface);}
 }
+// Petz 4 cabinet crowns: lit edge, rail, recessed wood and outline. The shelf
+// surface can contain thumbnails by the time input runs, even on the first visit.
+const TOY_CLOSET_WOOD=[0xb47316,0xa15e0c,0x603e0b,0x422707];
+const CLOTHES_CLOSET_WOOD=[0xaf6d13,0x934e04,0x603e0b,0x452719];
 // The filtered rows of the closet's rows: what drawing, the cell press, the arrows and the wheel use.
 // count and rows replace +3ca4's count and the row index; column replaces +3ccc and runs 0..last.
 // kinds (when the list exists) is told the kinds the closet holds, once for its present rows.
@@ -167,10 +171,18 @@ export function createNativeClothesClosetFilter(world,{show=()=>{},hide=()=>{},p
  function input(actor,redraw,restored=false){
   seen=true;const s=actor.execution;if(!open){open=true;at=null;switched=-1;show();}
   const r=s.field3ce0,inv=s.field3cd0;
-  if(r.field8>r.field0){const art=clothesClosetArt(world,r,textures)??{left:r.field0,right:r.field8,outerLeft:r.field0,outerRight:r.field8,frame:-1,rail:-1,inset:-1,line:-1},now=[art.left,r.field4,art.right,(inv.field0+inv.field8)>>1,(inv.field4+inv.fieldc)>>1,art.outerLeft,art.outerRight,art.frame,art.rail,art.inset,art.line];
-   // The restored backdrops have no spare room on the highest shelf. Put their field on the crown.
-   if(restored){now[0]=now[5]=inv.field0;now[1]=inv.field4-BROWSER_CLOSET_STRIP_HEIGHT;now[2]=now[6]=inv.field8;now.push(inv.fieldc);}
-   if(at===null||now.some((v,i)=>v!==at[i])){at=now;place(...now);}}
+  if(r.field8>r.field0){
+   const middleX=(inv.field0+inv.field8)>>1,middleY=(inv.field4+inv.fieldc)>>1;
+   let now;
+   if(restored){
+    const wood=toys?TOY_CLOSET_WOOD:CLOTHES_CLOSET_WOOD;
+    now=[inv.field0,inv.field4-BROWSER_CLOSET_STRIP_HEIGHT,inv.field8,middleX,middleY,inv.field0,inv.field8,...wood,inv.fieldc];
+   }else{
+    const art=clothesClosetArt(world,r,textures)??{left:r.field0,right:r.field8,outerLeft:r.field0,outerRight:r.field8,frame:-1,rail:-1,inset:-1,line:-1};
+    now=[art.left,r.field4,art.right,middleX,middleY,art.outerLeft,art.outerRight,art.frame,art.rail,art.inset,art.line];
+   }
+   if(at===null||at.length!==now.length||now.some((v,i)=>v!==at[i])){at=now;place(...now);}
+  }
   if(kinds&&!listed&&at!==null){listed=true;const present=new Set(classify(s));kinds(CLOTHES_CLOSET_CATEGORIES.filter(kind=>present.has(kind)));}
   if(pending!==null){const next=pending;pending=null;if(next[0]!==text||next[1]!==category){text=next[0];category=next[1];source=null;filtered.column=0;if(text===''&&category===''&&unoffered())middle(s);redraw();}}
   // The switched-off garments changed (or the closet just opened with some): the view is made again and the closet redrawn.

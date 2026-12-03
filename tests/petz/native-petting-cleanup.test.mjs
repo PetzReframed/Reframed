@@ -132,6 +132,21 @@ test("deletion copies in-place, retains vtables, reference rings, uncopied plan 
   assert.equal(plans[9].flag6e, 0);
 });
 
+test("goal shifting reads each plan component after the preceding destination write", () => {
+  const f = fixture(), [destination, source] = f.gm.field14;
+  const from = source.field40, to = destination.field40;
+  Object.defineProperty(to, "field98", { set(value) { from.field94 = value + 8; } });
+  from.field98 = 41;
+  from.fielda8 = -7;
+  from.fielda4 = NaN;
+  assert.throws(() => createNativePettingCleanup(f.actor, f.world).copyGoalToken(destination, source),
+    /DWORD fielda4/);
+  assert.equal(to.field94, 49);
+  assert.equal(to.fielda8, -7);
+  assert.equal(to.fielda4, 0);
+  assert.equal(destination.field134, 100);
+});
+
 test("deletion prints before updating and reloads the actor's manager after the print callback", () => {
   const f = fixture(), replacement = { field10: f.actor, field14: Array.from({ length: 10 }, (_, i) => goal(i + 30)), flag20: 0 };
   f.gm.field14[0].flag138 = 1; f.actor.execution.field3ce4 = 1;

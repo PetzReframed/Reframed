@@ -15,7 +15,7 @@ import {bindOddballzShelfWaves,createOddballzShelfSound,loadOddballzShelfWaves} 
 import {ODDBALLZ_STATE} from '../../web/oddballz/states.js';
 import {readOddballzEggProfile} from '../../web/oddballz/egg-profile-import.js';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
-import {authoredPlaypenBundle,openAuthoredBundle} from './oddballz-authored-playpen-bundle.mjs';
+import {authoredPlaypenBundle,enableAuthoredBrain,enableAuthoredFloorHatch,openAuthoredBundle} from './oddballz-authored-playpen-bundle.mjs';
 import {pcmWave} from './oddballz-local-files-fixture.mjs';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 import {panelPage} from './oddballz-pop-box-page-fixture.mjs';
@@ -23,31 +23,6 @@ import {bindOddballzPopBoxJukebox} from '../../web/oddballz/pop-box-jukebox.js';
 
 // The HTTP route probe selects just the replays that read its served bundle.
 const servedBundle={only:Boolean(process.env.ODDBALLZ_FIXTURE_ORIGIN)};
-
-// A small authored table enables the ordinary Brain receiver without a retail WAD.
-// Response 181 admits the event to the history without causing an activity.
-function enableAuthoredBrain(scene,eventIds){
- const events=new Uint8Array(3960).fill(255),words=new DataView(events.buffer);
- for(const event of eventIds){
-  const offset=event*20;
-  words.setInt16(offset,25,true);words.setInt16(offset+2,181,true);words.setInt16(offset+4,100,true);
- }
- scene.brainDefaults={events,responses:new Uint8Array(716),groups:new Uint8Array(600)};
- scene.resolveTransformation??=()=>null;
-}
-
-function enableAuthoredFloorHatch(scene){
- enableAuthoredBrain(scene,[]);
- // Original WAD segment 60 at 2d56 and 3cce. Event 41 (throw) has no
- // response. Event 40 (gentle drop) admits response 101 at priority 100.
- const {events,responses}=scene.brainDefaults;
- const eventWords=new DataView(events.buffer),responseWords=new DataView(responses.buffer);
- for(const [event,row] of [[40,[100,101,10,100,-1,10,100,-1,0,100]],[41,[0,-1,10,100,-1,10,100,-1,0,100]]]){
-  row.forEach((word,i)=>eventWords.setInt16(event*20+i*2,word,true));
- }
- responseWords.setInt16(101*4,20,true);
- responseWords.setInt16(101*4+2,-1,true);
-}
 
 function authoredShelfFrameRect(world,name){
  const {place,scene:{shelf:strip}}=world;

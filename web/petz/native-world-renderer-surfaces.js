@@ -1,7 +1,7 @@
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {createNativeSurfacePlatform} from './native-surface-platform.js';
+import {createNativeSurfacePlatform,nativeSurfaceBitmapWidth} from './native-surface-platform.js';
 import {createNativeScreenSurface} from './native-screen-surface.js';
 
 //48dd40 renderer surface setup,4641c0/43d840 surface constructor,464330
@@ -43,14 +43,15 @@ export function createNativeWorldRendererSurfaces(world){
   return s;
  }
  function newSurface(){const raw=allocate(0xac);try{return constructSurface(raw);}catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',raw);throw error;}}
- function initializeSurface(s,rect,depth,a,b,c){
+ function initializeSurface(s,rect,depth,circleTables,dib,secondary){
   s.field8=depth;
   const width=(rect.field8-rect.field0)|0,height=(rect.fieldc-rect.field4)|0;
   s.field14=width;s.field18=height;
-  const bytesPerPixel=Math.trunc(depth/8),stride=((Math.imul(bytesPerPixel,width)+3)|0)&-4;
+  const bitmapWidth=nativeSurfaceBitmapWidth(width,depth,circleTables);
+  const bytesPerPixel=Math.trunc(depth/8),stride=((Math.imul(bytesPerPixel,bitmapWidth)+3)|0)&-4;
   s.field1c=stride;s.field20=Math.imul(height,stride);
-  call('initializeNativeSurfacePlatform43d970',s,a,b,c);
-  if(Number(a)&255)call('initializeNativeScreenSurface464790',s);
+  call('initializeNativeSurfacePlatform43d970',s,circleTables,dib,secondary);
+  if(Number(circleTables)&255)call('initializeNativeScreenSurface464790',s);
  }
  function initialize(renderer,bufferEnabled,screenEnabled){
   const shell=call('getShell'),bytes=nativeRuntimeMemoryFor(shell).bytes(shell),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);

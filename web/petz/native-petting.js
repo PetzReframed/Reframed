@@ -127,10 +127,9 @@ export const NATIVE_PETTING_ACTIONS = Object.freeze({
   603: Object.freeze([688, 1237]),
 });
 
-export function createNativePetting(actor, world) {
+export function createNativePetting(actor, world, cleanup = createNativePettingCleanup(actor, world)) {
   const contact = createNativePettingContact(actor, world);
   const cursor = createNativePettingCursor(actor, world);
-  const cleanup = createNativePettingCleanup(actor, world);
   const fail = text => { throw new Error(`Native petting requires ${text}.`); };
   const signed = (value, name) => {
     if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail(`signed ${name}`);

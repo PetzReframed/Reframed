@@ -31,3 +31,19 @@ test('case rectangle native exception destroys retained temporary',()=>{
  assert.throws(()=>f.api.test(f.owner,f.target,0),e=>e.nativeCode===7);
  assert.equal(f.head.field4,f.head);assert.equal(f.head.field8,f.head);assert.equal(retained.field4,retained);
 });
+test('nested Case position queries share a dispatcher and reload the current virtual callback',()=>{
+ const f=fixture(),original=f.world.invokeUnknownNativeFramePointVirtual;
+ const inner={execution:{field0:{address:3}}},order=[];
+ f.world.invokeUnknownNativeFramePointVirtual=function(actor,table,slot){
+  assert.equal(this,f.world);
+  assert.equal(actor,f.target);assert.equal(slot,0x28);
+  f.world.invokeUnknownNativeFramePointVirtual=function(a,t,s){
+   assert.equal(this,f.world);order.push([a,s]);return original(a,t,s);
+  };
+  assert.equal(f.api.test(f.owner,inner,1),true);
+  return f.rect;
+ };
+ assert.equal(f.api.test(f.owner,f.target,1),true);
+ assert.deepEqual(order,[[inner,0x28],[f.shelf,0x28],[inner,0x34],[f.shelf,0x28],[f.target,0x34]]);
+ assert.equal(f.head.field4,f.head);assert.equal(f.head.field8,f.head);
+});

@@ -50,6 +50,23 @@ test('pixel start retains native stride divided by three quirk for padded 24-bit
  const expected=new Uint8Array(128),index=f.world.global663388[2];expected.set(f.world.global662cd8.subarray(index*4,index*4+3),(6*5+1)*3);
  assert.equal(f.s.field1c,16);assert.deepEqual(f.s.field94,expected);
 });
+test('texture selection after a callback receives the originally bound scratch even after its frame was freed',()=>{
+ const f=fixture(12,8),api=createNativeFilledCircle(f.world),owner=f.alloc(4);
+ Object.assign(f.p,{field20:2,field24:1,field28:6,field2c:5,field10:null});
+ const colors=f.world.global663388,raw=new Uint8Array(0x24),marker=Error('observed freed stride');
+ f.world.getNativeFilledCircleStackBytes=()=>raw;
+ Object.defineProperty(f.world,'global663388',{get(){
+  f.heap.releaseStackStorage(raw);
+  f.p.field10=owner;
+  return colors;
+ }});
+ f.world.prepareNativeFilledCircleTexture4643d0=(_surface,_pen,_size,out)=>{
+  assert.throws(()=>out.field0,/freed/);
+  throw marker;
+ };
+ assert.throws(()=>api.draw(f.s,f.p),error=>error===marker);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
 test('texture rows honor signed deltas, band byte wrap, selective colors, and the live release owner',()=>{
  const f=fixture(12,8),api=createNativeFilledCircle(f.world),texture=f.alloc(80),owner=f.alloc(4),replacement=f.alloc(4),table={address:123};
  f.heap.writePointer(owner,0,{address:122});f.heap.writePointer(replacement,0,table);

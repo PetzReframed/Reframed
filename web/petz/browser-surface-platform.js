@@ -1,9 +1,10 @@
 import {clearDesktopPixels} from './browser-desktop-pixels.js';
+import {createBrowserBitmapDescription} from './browser-bitmap-description.js';
 import {nativeByteDataView,nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativePetPortraitCoverage} from './native-pet-portrait-coverage.js';
 import {applyPetPortraitCoverage,clearPetPortraitBackdrop} from './browser-pet-portrait.js';
 import {tryCopyPackedNativeTextureSpan} from './native-palette-spans.js';
-import {nativeWasmKernels,nativeDisplayRows} from './native-wasm-kernels.js';
+import {nativeWasmKernels,nativeDisplayRows,nativeDisplayOutput} from './native-wasm-kernels.js';
 
 //Narrow browser storage/publication adapter, not a GDI emulator.
 //Supported: BITMAPINFOHEADER40, BI_RGB8/24, DIB_RGB_COLORS, owned sections.
@@ -26,16 +27,31 @@ const workerReadbacks=new WeakMap();
 const canvas2DPrototype=globalThis.CanvasRenderingContext2D?.prototype;
 const canvasCreateImageData=canvas2DPrototype?.createImageData,canvasPutImageData=canvas2DPrototype?.putImageData;
 const canvasGetImageData=canvas2DPrototype?.getImageData;
+const workerNativeUploads=new WeakMap();
+const offscreen2DPrototype=globalThis.OffscreenCanvasRenderingContext2D?.prototype;
+const browserImage=globalThis.ImageData;
+const nativeFunction=fn=>typeof fn==='function'&&Function.prototype.toString.call(fn).endsWith('{ [native code] }');
+function canvasWriter(prototype){
+ const create=prototype?.createImageData,put=prototype?.putImageData;
+ return nativeFunction(create)&&nativeFunction(put)?{prototype,create,put}:null;
+}
+const mainWriter=canvasWriter(canvas2DPrototype),workerWriter=canvasWriter(offscreen2DPrototype);
+const imageSpace=Object.getOwnPropertyDescriptor(browserImage?.prototype??{},'colorSpace')?.get;
+const canWrapOutput=nativeFunction(browserImage)&&nativeFunction(imageSpace);
+const directUploadPixels=320*180; // First measured win for Chromium's native Canvas2D upload.
+const clampedSet=Uint8ClampedArray.prototype.set,typedArrayPrototype=Object.getPrototypeOf(Uint8ClampedArray.prototype);
 const mainDisplayUploadPixels=1024*1024; // Retain at most 4 MiB per bound display.
 // Worker context wrappers forward these operations to the OffscreenCanvas.
 // putImageData copies the supplied bytes before returning.
-export function registerBrowserWorkerDisplayContext(wrapper,native){
+export function registerBrowserWorkerDisplayContext(wrapper,native,dirty){
  const prototype=globalThis.OffscreenCanvasRenderingContext2D?.prototype;
  if(!prototype||Object.getPrototypeOf(native)!==prototype||
     native.createImageData!==prototype.createImageData||native.putImageData!==prototype.putImageData)return;
  // Resolve the wrapper's cached forwarding methods while the native methods match.
  if(typeof wrapper.createImageData!=='function'||typeof wrapper.putImageData!=='function')return;
  workerDisplayContexts.add(wrapper);
+ if(dirty&&workerWriter&&native.createImageData===workerWriter.create&&native.putImageData===workerWriter.put)
+  workerNativeUploads.set(wrapper,{native,dirty,forward:wrapper.putImageData});
  if(typeof native.getImageData==='function'&&native.getImageData===prototype.getImageData)
   workerReadbacks.set(wrapper,{native,read:native.getImageData,forward:wrapper.getImageData});
 }
@@ -64,6 +80,35 @@ function takeDisplayImage(display,upload,width,height){
   if(image.width===width&&image.height===height)return image;
  }
  return display.context.createImageData(width,height);
+}
+// Publish borrowed WASM bytes only through an unchanged native writer. The
+// worker wrapper marks its backing dirty after that synchronous copy. Custom
+// writers receive independent storage from putDisplayImage instead.
+function putBorrowedDisplayImage(display,upload,template,rgba,width,height,x,y){
+ const worker=workerNativeUploads.get(display.context);
+ const target=worker?.native??display.context,writer=worker?workerWriter:mainWriter;
+ if(!writer||Object.getPrototypeOf(target)!==writer.prototype||
+    Object.hasOwn(target,'putImageData')||Object.hasOwn(target,'createImageData')||
+    Object.getOwnPropertyDescriptor(writer.prototype,'putImageData')?.value!==writer.put||
+    Object.getOwnPropertyDescriptor(writer.prototype,'createImageData')?.value!==writer.create||
+    (worker&&display.context.putImageData!==worker.forward)||
+    Object.getOwnPropertyDescriptor(globalThis,'ImageData')?.value!==browserImage||
+    Object.getPrototypeOf(template)!==browserImage.prototype)return false;
+ const colorSpace=Reflect.apply(imageSpace,template,[]);
+ try{
+  const image=new browserImage(rgba,width,height,{colorSpace});
+  if(Reflect.apply(imageSpace,image,[])!==colorSpace){upload.copyOnly=true;return false;}
+  if(display.desktopTransparency)clearDesktopPixels(rgba);
+  Reflect.apply(writer.put,target,[image,x,y]);
+ }catch(error){
+  // Some Canvas implementations expose the overload but reject a WASM view
+  // or the source color space. Retry with this context's own ImageData.
+  if(!(error instanceof TypeError)&&error?.name!=='NotSupportedError'&&error?.name!=='InvalidStateError')throw error;
+  upload.copyOnly=true;return false;
+ }
+ worker?.dirty();
+ upload.image=template;
+ return true;
 }
 function putDisplayImage(display,upload,image,x,y,sourceRect){
  if(display.desktopTransparency)clearDesktopPixels(image.data);
@@ -537,7 +582,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
     const upload=displayUpload(display,endX-startX,endY-startY);
     const image=takeDisplayImage(display,upload,endX-startX,endY-startY),rgba=image.data;
     if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
-    let inputBytes=sourcePixels,bias=0,converted=false;
+    let inputBytes=sourcePixels,bias=0,converted=false,submitted=false;
     // Keep a single upload for wide rows. A narrow dirty rectangle can span
     // most of the bitmap in memory, even though only its clipped rows draw.
     if(wasm?.ready){
@@ -568,7 +613,15 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
        if(rows)rows(first-low,at,width,endY-startY,source.topDown?source.stride:-source.stride);
        else for(let row=startY,out=at;row<endY;row++,out+=width*4)wasm.bgrToRgba(rowAt(row)-low,out,width);
       }
-      rgba.set(clamped.subarray(at,at+rgba.length));converted=true;
+      const output=clamped.subarray(at,at+rgba.length);
+      if(canWrapOutput&&upload&&!upload.copyOnly&&capacity===null&&width*(endY-startY)>=directUploadPixels&&
+         !Object.hasOwn(rgba,'set')&&!Object.hasOwn(Uint8ClampedArray.prototype,'set')&&
+         Object.getOwnPropertyDescriptor(typedArrayPrototype,'set')?.value===clampedSet&&
+         nativeDisplayOutput(wasm,clamped,output,at,rgba.length)&&
+         output.buffer!==sourcePixels.buffer&&output.buffer!==rgba.buffer)
+       submitted=putBorrowedDisplayImage(display,upload,image,output,width,endY-startY,x+startX,y+startY);
+      if(!submitted)rgba.set(output);
+      converted=true;
      }
     }
     if(!converted){
@@ -588,7 +641,8 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
      }
      else for(let row=startY;row<endY;row++)for(let input=rowAt(row)-bias,end=input+rowLength;input<end;input+=3,output+=4){rgba[output]=inputBytes[input+2];rgba[output+1]=inputBytes[input+1];rgba[output+2]=inputBytes[input];rgba[output+3]=255;}
     }
-    putDisplayImage(display,upload,image,x+startX,y+startY);onDisplayWrite(display.context.canvas,contexts.get(sourceDC)?.display?undefined:{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
+    if(!submitted)putDisplayImage(display,upload,image,x+startX,y+startY);
+    onDisplayWrite(display.context.canvas,contexts.get(sourceDC)?.display?undefined:{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
    }else{
     // Matching packed pitches and orientation make the entire clipped band
     // contiguous, including when the first logical row is highest in memory.
@@ -772,8 +826,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   const b=bitmap(handle);
   // Palette updates replace entries in place. Geometry, format and entry count
   // stay fixed from allocation until deletion, including across actor paints.
-  return b.description??=Object.freeze({width:b.width,height:b.height,bitsPerPixel:b.bitsPerPixel,stride:b.stride,
-   topDown:b.topDown,kind:b.kind,paletteEntries:(b.palette?.length??0)/4});
+  return b.description??=createBrowserBitmapDescription(b.width,b.height,b.bitsPerPixel,b.stride,b.topDown,b.kind,(b.palette?.length??0)/4);
  }
  function bitmapPixels(handle){return bytes(bitmap(handle).pixels);}
  // Presentation readback (browser popup menus draw the original menu bitmaps):

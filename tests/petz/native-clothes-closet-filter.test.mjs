@@ -283,6 +283,23 @@ test('the strip takes its ends and colours from the wardrobe as the game draws i
  a.put(663,157,[120,60,70]);filter.input({execution:s},()=>{});assert.equal(places.length,2);assert.deepEqual(places[1].slice(0,3).concat(places[1][7]),[690,149,952,0x783c46]);
 });
 
+test('Petz 4 closet searches keep their cabinet wood as items scroll across the top shelf',()=>{
+ for(const [toys,wood] of [[true,[0xb47316,0xa15e0c,0x603e0b,0x422707]],[false,[0xaf6d13,0x934e04,0x603e0b,0x452719]]]){
+  const a=artWorld(),places=[];
+  const filter=createNativeClothesClosetFilter(a.world,{toys,place:(...args)=>places.push(args)});
+  const s={field3ce0:a.rect,field3cd0:{field0:718,field4:159,field8:903,fieldc:423},field3ca4:{field0:null,field4:0},field3cf0:7,field3cf4:5};
+  const expected=[718,136,903,810,291,718,903,...wood,423];
+  for(const colour of [[138,22,170],[86,194,47],[255,255,255]]){
+   for(const [x,y] of [[663,157],[811,150],[811,154],[811,152]])a.put(x,y,colour);
+   filter.input({execution:s},()=>{},true);
+   assert.deepEqual(places,[expected]);
+  }
+  filter.close();
+  filter.input({execution:s},()=>{},true);
+  assert.deepEqual(places,[expected,expected]);
+ }
+});
+
 // Deployment keys: closet.search and closet.category leave their control out; without both there is no filter at all.
 test('the strip is always shown with the closet; hidden or disabled keys leave out their control, both leave no filter',()=>{
  for(const uiConfiguration of[{hidden:['closet']},{disabled:['closet']},{hidden:['closet.search'],disabled:['closet.category']}]){const world={};

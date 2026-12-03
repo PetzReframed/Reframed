@@ -13,7 +13,6 @@ from server.petz.rehoming import RehomingConfig
 from server.petz.runtime_assets import load_runtime_assets
 from tools.petz.desktop_voice import write_desktop_voice
 from server.shared.changelog import WEB_ROOT, game_root, read_changelog
-from server.shared.game_chooser import ODDBALLZ_MAX_CREATURES_DEFAULT
 from server.shared.runtime_config import load_runtime_config
 from tools.oddballz.desktop_payload import write_oddballz_payload
 
@@ -95,7 +94,7 @@ def write_game(root, releases, game, runtime, oddballz_bundle):
         if bundle is None:
             raise ValueError('Prepared runtime has no Oddballz bundle')
         write_oddballz_payload(root, bundle)
-        config['oddballzMaxCreatures'] = ODDBALLZ_MAX_CREATURES_DEFAULT
+        config['oddballzMaxCreatures'] = 100
     write_json(root / 'api/runtime-config', config)
     write_json(root / 'api/health', {'status': 'ok', 'mode': 'native-browser'})
 

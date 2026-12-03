@@ -959,6 +959,7 @@ const PEN=checked('Native Ballz pen');
 const angleViews=new WeakMap();
 // The point the pen and paint rotations turn (texture-orientation.js, in place): nothing they call can reenter them.
 const XYZ=new Int32Array(3);
+const penStackArgs=Object.freeze([0x50]);
 const penDot=(a,b,c,x,y,z)=>Math.trunc(((Math.imul(a,x)+Math.imul(b,y)+Math.imul(c,z))|0)/256);
 function penPrepare(K,h,index){
  const {world,memory,ballz}=K,C=PEN,{pen,state,frame}=h,S=K.S;
@@ -971,12 +972,18 @@ function penPrepare(K,h,index){
  let band=Math.imul((I(K,C,texture,0x140)+1)|0,10);if(I(K,C,texture,0x120)<0)band=(band-10)|0;
  p.setInt32(at+0x14,band,true);p.setUint8(at+0x18,Number(I(K,C,texture,0x120)>=0));
  if(!B(K,C,zModel(K),0x8e0+index*20)){p.setInt32(at+0x30,0,true);return;}
- const raw=world.getNativeBallzPenStackBytes?.(0x50);if(!(raw instanceof Uint8Array)||raw.length!==0x50)C.fail('getNativeBallzPenStackBytes(0x50)');
+ const provide=world.getNativeBallzPenStackBytes,ordinary=provide===allocateNativeAutomaticBytes;
+ let raw,released;
+ if(ordinary&&K.releasedBallzPen){
+  released=K.releasedBallzPen;K.releasedBallzPen=undefined;raw=released.bytes;
+  raw.fill(0);
+ }else if(provide!=null)raw=Reflect.apply(provide,world,penStackArgs);
+ if(!(raw instanceof Uint8Array)||raw.length!==0x50)C.fail('getNativeBallzPenStackBytes(0x50)');
  // The frame is the kernel's own unless a callback replaced the heap's methods.
  // A provider can return a fresh view into Ballz. Registration checks its
  // range against live allocations before the first scratch write.
  const stackBuffer=raw.buffer;
- const F=frameSpan(K,raw,stackBuffer===ballz.buffer),sd=F===null?new DataView(stackBuffer,raw.byteOffset,raw.length):F.data;
+ const F=frameSpan(K,raw,stackBuffer===ballz.buffer,released),sd=F===null?new DataView(stackBuffer,raw.byteOffset,raw.length):F.data;
  try{
  const points=framePoints(K,C,frame),point=viewOf(K,C,points),pointOffset=index*10;
  for(let j=0;j<9;j++)sd.setInt32(0x2c+j*4,j%4===0?256:0,true);
@@ -989,10 +996,13 @@ function penPrepare(K,h,index){
  };
  for(let row=0;row<3;row++){
   XYZ[0]=sd.getInt32(0x2c+row*12,true);XYZ[1]=sd.getInt32(0x2c+row*12+4,true);XYZ[2]=sd.getInt32(0x2c+row*12+8,true);
-  rotateNativeAddedOffsetInPlace(XYZ,point.getInt8(pointOffset+6),point.getInt8(pointOffset+7),point.getInt8(pointOffset+8));
+  // A zero rotation leaves the three basis words intact. Read each angle in
+  // native order so an invalid nonzero angle still faults on the same row.
+  const r0=point.getInt8(pointOffset+6),r1=point.getInt8(pointOffset+7),r2=point.getInt8(pointOffset+8);
+  if(r0!==0||r1!==0||r2!==0)rotateNativeAddedOffsetInPlace(XYZ,r0,r1,r2);
   const category=I(K,C,zModel(K),0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
-  if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){const a0=stateWord(0x54),a1=stateWord(0x58),a2=stateWord(0x5c);rotateHeadPointInPlace(XYZ,a0,a1,a2);}
-  {const yaw=stateWord(0x40),pitch=stateWord(0x48),roll=stateWord(0x44),tilt=stateWord(0x4c);rotateNativeActorPointInPlace(XYZ,yaw,pitch,roll,tilt);}
+  if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){const a0=stateWord(0x54),a1=stateWord(0x58),a2=stateWord(0x5c);if(a0!==0||a1!==0||a2!==0)rotateHeadPointInPlace(XYZ,a0,a1,a2);}
+  {const yaw=stateWord(0x40),pitch=stateWord(0x48),roll=stateWord(0x44),tilt=stateWord(0x4c);if(yaw!==0||pitch!==0||roll!==0||tilt!==0)rotateNativeActorPointInPlace(XYZ,yaw,pitch,roll,tilt);}
   for(let c=0;c<3;c++)sd.setInt32(0x2c+row*12+c*4,XYZ[c],true);
  }
  const old=0x10f8+index*52,d=viewOf(K,C,ballz);
@@ -1037,6 +1047,7 @@ function penPrepare(K,h,index){
  const key=relative+base+8;let view=views.get(key);if(!view)views.set(key,view=nativePlainHeapRecord(memory,owner,key,8));
  memory.writePointer(pen,0x30,view);
  if(F===null)memory.releaseStackStorage(raw);else frameRelease(K,F,raw);
+ if(ordinary&&F?.access===FRAME&&F.life===FRAME_FREED)K.releasedBallzPen=F;
  }catch(error){frameError(K,F,raw,error,false);throw error;}
 }
 

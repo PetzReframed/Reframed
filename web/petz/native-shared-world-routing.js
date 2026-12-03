@@ -161,6 +161,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
   // One world update serves the hosts below: building it reads and changes
   // nothing, and it keeps no state between calls.
   let worldUpdateModule;const worldUpdate=()=>worldUpdateModule??=createNativeWorldUpdate(null,world);
+  let weatherUpdateModule;
   // Likewise the frame update virtuals: building them reads and changes nothing.
   const frameUpdates=createNativeFrameUpdateVirtuals(world);
   const libraries = new WeakMap(), externalModules = new Map(), externalLeases = new Map();
@@ -265,7 +266,8 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       }
       if(nativeWeatherUpdateHostKind(capturedTable)){
         embeddedOwner(actor,host);
-        return createNativeWeatherUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
+        weatherUpdateModule??=createNativeWeatherUpdate(world,worldUpdate().updateScenePhase);
+        return weatherUpdateModule.invoke(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_CURSOR_TABLES.update){
         embeddedOwner(actor,host);

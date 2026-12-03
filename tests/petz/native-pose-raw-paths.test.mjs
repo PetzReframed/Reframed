@@ -135,6 +135,110 @@ test('native Pig walk bounds validate complete Cartesian capacity without a seco
   assert.deepEqual(observed.visits,{validation:0,bounds:9*67});
 });
 const pose = f => createNativeFramePose({}, world(f)).apply("node", f.state, f.frame, f.frames[0], f.count);
+function projectionFrame(rows, checkedTable = false, capacity = 90) {
+  const base = 67, added = capacity - base, f = fixture(91, {base, added, capacity});
+  const rules = f.lnz.field1b270;
+  rules.set(rows.flat());
+  f.lnz.field1b268 = 1; f.lnz.field1b26c = rows.length;
+  for (let i = 0; i < added; i++) {
+    f.node.field9cc[i] = 1; f.lnz.field15110[i * 14] = i;
+    f.node.field7b38[i].set([i - 8, 7, -4]);
+  }
+  f.lnz.field74.fill(0); f.state.field54 = f.state.field58 = f.state.field5c = 0;
+  if (checkedTable) Object.defineProperty(f.lnz, 'field1b270', {get: () => rules});
+  return f;
+}
+function applyProjectionFrame(f) {
+  createNativeFramePose({}, world(f)).apply('node', f.state, f.frame, f.frames[0], f.count, f.state.words);
+}
+test('native projection chains preserve signed rounding, skipped base pairs and the written prefix on invalid indices', () => {
+  const rules = [[-1, 4, 50], [3, 67, -173], [67, 68, 0x7fffffff], [68, 68, -100], [68, 7, 400]];
+  const prefix = projectionFrame(rules);
+  applyProjectionFrame(prefix);
+  for (const rows of [rules, [...rules, [67, 200, 55]], [...rules, [-1, 70, 20]]]) {
+    const fast = projectionFrame(rows), reference = projectionFrame(rows, true);
+    const a = outcome(fast, applyProjectionFrame), b = outcome(reference, applyProjectionFrame);
+    assert.deepEqual(a, b);
+    assert.equal(a.error !== null, rows.length > rules.length);
+    assert.deepEqual(fast.cartesian.bytes.slice(), prefix.cartesian.bytes.slice());
+  }
+});
+test('native projection chains retain live rule changes when the table aliases the Cartesian destination', () => {
+  const rows = [[70, 1, 0], [0, 67, 100]], frames = [projectionFrame(rows), projectionFrame(rows)];
+  for (const [i, f] of frames.entries()) {
+    // Projecting ball 1 writes offsets 10..15, including the next anchor at 12.
+    const bytes = f.cartesian.bytes, rules = new Int32Array(bytes.buffer, bytes.byteOffset, 6);
+    rules.set(rows.flat());
+    f.node.field10c0 = 0;
+    f.cartesian.points[70][1] = 127;
+    f.cartesian.points[70][2] = 0;
+    Object.defineProperty(f.lnz, 'field1b270', i ? {get: () => rules} : {value: rules});
+  }
+  const fast = outcome(frames[0], applyProjectionFrame), reference = outcome(frames[1], applyProjectionFrame);
+  assert.deepEqual(fast, reference);
+  assert.equal(frames[0].lnz.field1b270[3], 127);
+  assert.match(fast.error, /points\[127\]/);
+});
+
+function breedProjectionRows(name, file) {
+  const asset = new URL('../../resources/petz/breeds/' + name + '/lnz/' + file + '.lnz', import.meta.url);
+  if (!existsSync(asset)) return null;
+  const section = readFileSync(asset, 'latin1').match(/^\s*\[Project Ball\][^\n]*\n([^[]*)/im)[1];
+  return section.split(/\r?\n/).map(line => line.split(';')[0].trim()).filter(Boolean)
+    .map(line => line.split(/[\s,]+/).map(Number));
+}
+const projectionBreeds = [['pigz/Pig', 'PG', 36, 6], ['catz/Tabby', 'TA', 39, 34]];
+test('Pig and Tabby projection rules use the private Cartesian records and match checked geometry', t => {
+  for (const [name, file, count, expectedApplied] of projectionBreeds) {
+    const rows = breedProjectionRows(name, file);
+    if (!rows) { t.skip('requires the tracked Pig and Tabby projection definitions'); return; }
+    assert.equal(rows.length, count);
+    const applied = rows.filter(([a,b]) => a >= 67 || b >= 67).length;
+    assert.equal(applied, expectedApplied);
+    const capacity = 1 + Math.max(...rows.map(([a,b]) => Math.max(a,b)));
+    const frames = [projectionFrame(rows, false, capacity), projectionFrame(rows, true, capacity)];
+    const reads = frames.map(f => {
+      const buffer = f.cartesian.bytes.buffer, read = DataView.prototype.getInt16;
+      let count = 0;
+      try {
+        DataView.prototype.getInt16 = function(...args) { if (this.buffer === buffer) count++; return read.apply(this,args); };
+        applyProjectionFrame(f);
+      } finally { DataView.prototype.getInt16 = read; }
+      return count;
+    });
+    assert.deepEqual(snapshot(frames[0]), snapshot(frames[1]));
+    assert.equal(reads[1] - reads[0], 3 * applied, 'one redundant coordinate read per written axis');
+  }
+});
+test('benchmark Pig and Tabby pose projections against a Git revision', {skip: !process.env.PETZ_PROJECTION_BASELINE}, async () => {
+  const {execFileSync} = await import('node:child_process');
+  const {fileURLToPath} = await import('node:url');
+  const root = new URL('../../', import.meta.url), path = 'web/petz/native-frame-pose.js';
+  const revision = process.env.PETZ_PROJECTION_BASELINE;
+  const prior = execFileSync('git', ['show', revision + ':' + path], {cwd: fileURLToPath(root), encoding: 'utf8'});
+  const source = prior.replace(/from (['"])(\.[^'"]+)\1/g, (_, quote, relative) =>
+    'from ' + quote + new URL(relative, new URL(path, root)).href + quote);
+  const baseline = (await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))).createNativeFramePose;
+  for (const [name, file, ruleCount, applied] of projectionBreeds) {
+    const rows = breedProjectionRows(name, file);
+    assert.ok(rows, 'requires the tracked ' + name + ' definition');
+    const capacity = 1 + Math.max(...rows.map(([a,b]) => Math.max(a,b)));
+    const frames = [projectionFrame(rows, false, capacity), projectionFrame(rows, false, capacity)];
+    const apis = [baseline, createNativeFramePose].map((create, i) => create({}, world(frames[i])));
+    const times = [[], []];
+    for (let round = 0; round < 11; round++) {
+      for (const i of round % 2 ? [1,0] : [0,1]) {
+        const f = frames[i], start = performance.now();
+        for (let n = 0; n < 100; n++) apis[i].apply('node', f.state, f.frame, f.frames[0], f.count, f.state.words);
+        if (round >= 4) times[i].push(performance.now() - start);
+      }
+      assert.deepEqual(snapshot(frames[0]), snapshot(frames[1]));
+    }
+    const median = samples => samples.slice().sort((a,b) => a-b)[3];
+    console.log(JSON.stringify({breed: name, revision, ruleCount, applied, posesPerBatch: 100,
+      baselineMs: median(times[0]), workingMs: median(times[1]), samplesMs: times}));
+  }
+});
 test('shared Cartesian head rotations keep live neck reads and neutral writes',()=>{
  const f=fixture(17,{base:4,added:0,capacity:4,sharedCartesianBytes:40,pivot:1,areas:[8,0,8,0]});
  const buffer=f.cartesian.bytes.buffer;assert.ok(buffer instanceof SharedArrayBuffer);

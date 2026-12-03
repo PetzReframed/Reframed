@@ -4,7 +4,7 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeDownloadedScripts} from './native-downloaded-scripts.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeSnowSceneAreaTable,nativeSnowSceneTables} from './native-snow-scene-construction.js';
 import {createNativeSnowSceneProps} from './native-snow-scene-props.js';
 import {createNativeAreaUpdate} from './native-area-update.js';
@@ -66,13 +66,40 @@ export function createNativeSnowSceneLifecycle(world){
    }
   }
   if(rand()%2===0){area.fieldce0=make('smoke');const library=area.fieldaec;captured=area.fieldce0.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce0,captured,0x2d8,next,library);}
-  if(world.restoredRoomSet?.['Snow Scene'])return;
-  area.fieldce4=make('lights');const library=area.fieldaec;captured=area.fieldce4.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce4,captured,0x2d8,next,library);
+  if(!world.restoredRoomSet?.['Snow Scene']){
+   area.fieldce4=make('lights');const library=area.fieldaec;captured=area.fieldce4.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce4,captured,0x2d8,next,library);
+  }
   carrotSeeds(area,v);
  });}
- // InitTemp's Carrot Seeds (in its frame): for each visit, or now for Cheat Options > Rooms > Room items
- // (browser-cheat-room-items.js; makeCarrotSeeds).
+ // The nose is an ordinary room child, including when pinned to the snowman.
+ // Saved children and toys carried across a room-set switch are present before InitTemp.
+ function roomCarrot(area){
+  const heap=nativeRuntimeMemoryFor(area),carrots=[];
+  function isCarrot(actor){
+   const s=actor?.execution;
+   return s&&isNativeCarrotSeedTable(s.field0)&&!s.flag1c8&&!s.flag3c68&&!s.flag3c70;
+  }
+  for(let i=0;i<area.field114;i++){
+   const pointer=heap.readPointer(area.field110,i*4);
+   if(!pointer)continue;
+   const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer);
+   if(isCarrot(actor))carrots.push(actor);
+  }
+  const held=world.global66a094===undefined?world.global66a088?.fieldc:world.global66a094;
+  const keeper=(isCarrot(held)&&held)||carrots.find(actor=>actor.execution.field3c38)||
+   carrots.find(actor=>actor.execution.flag366a&&!actor.execution.flag3669)||carrots[0];
+  for(const actor of carrots){
+   if(actor===keeper)continue;
+   // An old duplicate may itself be a saved decoration. Retire its saved state
+   // as well, so closing the game cannot write its decoration record back.
+   actor.execution.flag366a=0;
+   createNativeActorRemoval(world).removeAlpo(actor,1);
+  }
+  return keeper;
+ }
  function carrotSeeds(area,v){
+  const existing=roomCarrot(area);
+  if(existing)return existing;
   const bounds=box(area,v.record(8,8)),point=placement(v.record(16,8),bounds,rand),toy=invoke(area,area.field0,0x20,cstring(NATIVE_SNOW_SCENE_THEMED_TOY),1,point);
   const seed=world.castNativeSnowSceneCarrotSeed===undefined?(isNativeCarrotSeedTable(toy?.execution?.field0)?toy:null):call('castNativeSnowSceneCarrotSeed',toy);
   if(!nil(seed))seed.execution.flag3c68=0;

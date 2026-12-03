@@ -51,7 +51,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     },
     set(target,k,value){return Reflect.set(target,k,value,target);},
    });
-   registerBrowserWorkerDisplayContext(state.context,native);
+   registerBrowserWorkerDisplayContext(state.context,native,dirty);
    return state.context;
   }
   // The proxy's target is a local object and every other trap forwards to the

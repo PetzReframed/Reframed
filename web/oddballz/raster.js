@@ -95,6 +95,14 @@ function copyAddingRow(surface,x,y,source,from,count,add){
  const {width,height,pixels}=surface;if(y<0||y>=height)return;
  const at=y*width,both=add|add<<8;let k=0;
  if(count&1){const c=((source[from]??0)+add)&255;if(x>=0&&x<width)pixels[at+x]=c;k=1;}
+ // A span inside the destination row needs no per-pixel clipping. The source pair still adds as one WORD.
+ if(x>=0&&x+count<=width){
+  for(;k<count;k+=2){
+   const sum=((source[from+k]??0)|(source[from+k+1]??0)<<8)+both;
+   pixels[at+x+k]=sum&255;pixels[at+x+k+1]=sum>>8&255;
+  }
+  return;
+ }
  for(;k<count;k+=2){
   const sum=((source[from+k]??0)|(source[from+k+1]??0)<<8)+both,p=x+k;
   if(p>=0&&p<width)pixels[at+p]=sum&255;
@@ -143,7 +151,10 @@ export const ODDBALLZ_NOSE_COLOURS=Object.freeze([27,20,19,17,14,12,10]);
 // Type -2 (1040:15d0) uses diameter as the eyelid's height and angle in 256ths of a turn. Mode (model +0x240f, [Circle Render Mode]) 1 and 2 draw with Windows (1010:30b1) and
 // are not ported.
 export function drawOddballzBall(surface,tables,ball,index){
- const b={...ball};
+ return drawOddballzBallPen(surface,tables,{...ball},index);
+}
+// The caller owns this pen and discards it after drawing. Radius and fuzz normalization may change its fields.
+export function drawOddballzBallPen(surface,tables,b,index){
  if(b.mode!==0)fail(`Circle render mode ${b.mode} is not ported.`);
  if(b.fuzz<0)b.fuzz=0;
  if(b.right-b.left+b.fuzz>0x7e){
@@ -208,10 +219,14 @@ function eyelid(surface,tables,b,colour){
 export function drawOddballzLine(surface,line,index){
  if(line.mode!==0)fail(`Line render mode ${line.mode} is not ported.`);
  const r1=Math.max(2,line.r1),r2=Math.max(2,line.r2),{x1,y1,x2,y2}=line;
- const dy=s16(-(y1-y2)),dx=s16(x1-x2),len=x87Store(x87Sqrt(x87Int(dy*dy+dx*dx)));
+ const dy=s16(-(y1-y2)),dx=s16(x1-x2),len=Math.sqrt(dy*dy+dx*dx);
  if(len===0)return;
- const lengthDivisor=x87Double(len);
- const along=(r,d)=>s16(x87Chop(x87Div(x87Int(s16(r*d)),lengthDivisor)));
+ // Only the truncated quotient is used. With signed WORD numerator n and
+ // 1 <= D = dx² + dy² <= 2^31, an exact integer n/sqrt(D) is representable.
+ // Otherwise, for the nearest integer k in magnitude, |n² - D*k²| >= 1.
+ // Hence ||n|/sqrt(D) - k| >= 1/(2*32768*sqrt(D) + D) > 1e-10,
+ // while double rounding of the root and quotient changes it by < 2e-11.
+ const along=(r,d)=>s16(Math.trunc(s16(r*d)/len));
  const a1=along(r1,dy),b1=along(r1,dx),a2=along(r2,dy),b2=along(r2,dx);
  const P=[[s16(x1+a1),s16(y1+b1)],[s16(x1-a1),s16(y1-b1)],[s16(x2-a2),s16(y2-b2)],[s16(x2+a2),s16(y2+b2)]],X=i=>P[i][0],Y=i=>P[i][1];
  const idx=[0,1,2,3];

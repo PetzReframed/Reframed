@@ -20,7 +20,7 @@ import { createNativePetStartupWorldReferences } from './native-pet-startup-worl
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
 import { createNativePetIdentityInfo, NATIVE_EMPTY_IDENTITY_TEXT } from './native-pet-identity-info.js';
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
-import {createNativeGoalInsertion} from './native-goal-insertion.js';
+import {printNativePetGoals} from './native-goal-insertion.js';
 import {NATIVE_GOAL_MANAGER_VTABLE} from './native-pet-managers.js';
 import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
 
@@ -133,7 +133,7 @@ export function createNativePetUpdateEnvironment(world) {
   function* handleEventsTask(actor){
     const s=state(actor),dirty=integer(s.flag4b54)&255;
     if(integer(s.field4b4c)!==0)return yield* resolveNativeTaskResultTask(world.handleNativeNonemptyPetEvents4ffea0===undefined?createNativePetEventDispatch(world).handleTask(actor):call('handleNativeNonemptyPetEvents4ffea0',actor));
-    if(dirty){const manager=s.field3d50,table=manager.field0;if(world.invokeNativePetUpdateGoalManagerVirtual===undefined&&table===NATIVE_GOAL_MANAGER_VTABLE)createNativeGoalInsertion(actor,world).printGoals(manager);else call('invokeNativePetUpdateGoalManagerVirtual',actor,manager,table,0x28);}
+    if(dirty){const manager=s.field3d50,table=manager.field0;if(world.invokeNativePetUpdateGoalManagerVirtual===undefined&&table===NATIVE_GOAL_MANAGER_VTABLE)printNativePetGoals(manager,world);else call('invokeNativePetUpdateGoalManagerVirtual',actor,manager,table,0x28);}
     const count=integer(s.field4b4c),storage=s.field4b48.field0;
     for(let i=0;i<count;i++)createNativePetEventDispatch(world).destroy(actor,storage,i);
     s.field4b4c=0;s.flag4b54=0;

@@ -424,6 +424,7 @@ def game(context, origin, runtime, out, cycles, detected=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--channel', choices=['msedge', 'chromium'], default='msedge')
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--frames', type=int, default=120, help='generated frames compared by both backends')
@@ -437,7 +438,7 @@ def main():
     origin = f'http://127.0.0.1:{server.server_port}'; summary = {'runtime': a.runtime}
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel='msedge', headless=True, args=ARGS)
+            browser = pw.chromium.launch(channel=None if a.channel == 'chromium' else a.channel, headless=True, args=ARGS)
             try:
                 summary['software'] = software_renderer(browser); a.out.joinpath('software-renderer.json').write_text(json.dumps(summary['software'], indent=1), encoding='utf-8')
                 def within(script, run):

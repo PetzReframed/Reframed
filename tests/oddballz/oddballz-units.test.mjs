@@ -10,7 +10,7 @@ import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLoo
  ODDBALLZ_EYE_EXCHANGE_MARGIN,ODDBALLZ_SHELL_FORWARDS,ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT,ODDBALLZ_VIEW_FORWARDS} from '../../web/oddballz/units.js';
 import {createOddballzShelfSound} from '../../web/oddballz/shelf-sound.js';
 import {initializeOddballzCatSound,playOddballzCatSound} from '../../web/oddballz/cat-sound.js';
-import {createOddballzEgg,openOddballzFunnel} from '../../web/oddballz/egg.js';
+import {createOddballzEgg,openOddballzFunnel,takeOddballzEgg,returnOddballzEgg} from '../../web/oddballz/egg.js';
 import {createOddballzCat,ODDBALLZ_STATE,tickOddballzCat} from '../../web/oddballz/states.js';
 import {createOddballzWorld} from '../../web/oddballz/world.js';
 import {attachOddballzCatTarget,detachOddballzCatTarget} from '../../web/oddballz/cat-attachment.js';
@@ -133,9 +133,26 @@ const several=(world,views)=>{
  Object.defineProperty(world,'allUnits',{value:views,writable:true,configurable:true});
 };
 
+test('the desktop playpen admits 100 eggs and frees a place when an egg returns',()=>{
+ const eggs=Array.from({length:101},(_,i)=>({code:'AA',tray:1+Math.floor(i/12),slot:1+i%12}));
+ const shelf={named:()=>({left:0,top:0,right:240,bottom:100})};
+ const world=createOddballzWorld({shelf,eggs,creatures:new Map()},{width:640,height:480},{next:()=>100},{creatures:100});
+ const slots=Array.from({length:12},(_,i)=>({left:i*20,top:0,right:i*20+16,bottom:16}));
+ const take=i=>{
+  const egg=eggs[i];world.crate.tray=egg.tray;
+  return takeOddballzEgg(world.crate,world.place,{x:[slots[egg.slot-1].left+1],y:[1]},{paintedTray:{slots}});
+ };
+ for(let i=0;i<100;i++)assert.equal(take(i).egg?.slot,eggs[i].slot);
+ assert.equal(world.crate.out.length,100);
+ assert.deepEqual(take(100),{rect:null});
+ returnOddballzEgg(world.crate,1,0);
+ assert.equal(take(100).egg.tray,9);
+ assert.equal(world.crate.out.length,100);
+});
+
 test('a unit after the first has its own selected egg on a view of the shell',()=>{
  const shell={eggTray:3,eggSlot:7,field4:0,left:[0,0],x:[5]},view=createOddballzShellView(shell);
- assert.deepEqual([ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT],[10,80]);assert.deepEqual(ODDBALLZ_SHELL_FORWARDS,['field4','field20c','field20e']);
+ assert.deepEqual([ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT],[10,100]);assert.deepEqual(ODDBALLZ_SHELL_FORWARDS,['field4','field20c','field20e']);
  assert.deepEqual([view.eggTray,view.eggSlot],[-1,-1]);
  view.eggTray=1;view.eggSlot=4;
  assert.deepEqual([shell.eggTray,shell.eggSlot,view.eggTray,view.eggSlot],[3,7,1,4]);
@@ -161,6 +178,11 @@ test('a unit\'s egg is out while the entry it put on the crate\'s list is there'
  // The first unit's egg goes home; the same tray and slot taken later by another unit is not the first one's.
  world.crate.out.splice(0,1);world.crate.out.push({tray:1,slot:0});
  assert.deepEqual([oddballzUnitBusy(first),oddballzUnitBusy(second),oddballzOwnEggOut(first)],[false,true,false]);
+ const third=createOddballzCreatureView(world,2);
+ world.unitEntries[2]=world.crate.out[1];
+ for(const unit of [first,second,third])assert.equal(oddballzUnitBusy(unit),world.crate.out.includes(world.unitEntries[unit.unit]));
+ world.crate.out.reverse();
+ assert.deepEqual([first,second,third].map(oddballzUnitBusy),[false,true,true]);
 });
 
 test('with several out, a toy concerns the creature that has it, else the nearest one shown',()=>{

@@ -153,7 +153,7 @@ void main(){ivec2 p=at(),l=p-uRect.xy;if(texelFetch(uMask,uMaskAt+l,0).r==0u)dis
 // Larger stacks use the presenter's CPU compositor for that phase. WebGL
 // needs only the intersecting rectangles in front of the current pet.
 const MAX_HIGHER_POSE_RECTS=8;
-const POSE=HEAD+`uniform usampler2D uBase,uRgb,uMask;uniform ivec2 uMaskAt,uColorAt,uNativeAt,uUnderAt;uniform ivec4 uErase;uniform int uDraw;
+const POSE=HEAD+`uniform usampler2D uBase,uRgb,uMask;uniform ivec2 uMaskAt,uColorAt;uniform ivec4 uEraseAt,uErase;uniform int uDraw;
 uniform int uPeelCount;uniform ivec4 uPeelRect[${MAX_HIGHER_POSE_RECTS}],uPeelAt[${MAX_HIGHER_POSE_RECTS}];
 void main(){ivec2 p=at(),l=p-uRect.xy,e=p-uErase.xy;
  if(uDraw!=0){
@@ -167,8 +167,8 @@ void main(){ivec2 p=at(),l=p-uRect.xy,e=p-uErase.xy;
   ivec4 offsets=uPeelAt[i];
   if(b==texelFetch(uRgb,offsets.xy+xy,0).bgr)b=texelFetch(uRgb,offsets.zw+xy,0).bgr;
  }
- if(uDraw==0){if(b!=texelFetch(uRgb,uNativeAt+l,0).bgr)discard;put(texelFetch(uRgb,uUnderAt+l,0).rgb);return;}
- if(b!=texelFetch(uRgb,uNativeAt+e,0).bgr&&b!=texelFetch(uRgb,uUnderAt+e,0).bgr)discard;
+ if(uDraw==0){if(b!=texelFetch(uRgb,uEraseAt.xy+l,0).bgr)discard;put(texelFetch(uRgb,uEraseAt.zw+l,0).rgb);return;}
+ if(b!=texelFetch(uRgb,uEraseAt.xy+e,0).bgr&&b!=texelFetch(uRgb,uEraseAt.zw+e,0).bgr)discard;
  put(texelFetch(uRgb,uColorAt+l,0).rgb);}`;
 //Canonical byte planes already have the exact upload range; other views keep
 //the original conversion and metadata-read order. No new retained owner.
@@ -424,14 +424,14 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   for(let n=draws.length-1;n>=0;n--){
    const [i]=draws[n];setOverlap(i);
    const e=data.pets[i].erase,at=loaded.poseAt.pets[i];
-   gl.uniform2i(u.uNativeAt,...at.native);gl.uniform2i(u.uUnderAt,...at.under);
+   gl.uniform4i(u.uEraseAt,at.native[0],at.native[1],at.under[0],at.under[1]);
    quad(P.pose,e.x-data.x,e.y-data.y,e.width,e.height);
   }
   gl.uniform1i(u.uDraw,1);
   for(const [i,k] of draws){
    setOverlap(i);
    const {erase:e,poses}=data.pets[i],p=poses[k],at=loaded.poseAt.pets[i],ex=e.x-data.x,ey=e.y-data.y;
-   gl.uniform2i(u.uNativeAt,...at.native);gl.uniform2i(u.uUnderAt,...at.under);
+   gl.uniform4i(u.uEraseAt,at.native[0],at.native[1],at.under[0],at.under[1]);
    gl.uniform4i(u.uErase,ex,ey,e.width,e.height);gl.uniform2i(u.uMaskAt,...at.poses[k].mask);gl.uniform2i(u.uColorAt,...at.poses[k].pixels);quad(P.pose,p.x-data.x,p.y-data.y,p.width,p.height);
   }
   return true;

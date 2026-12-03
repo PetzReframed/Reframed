@@ -74,6 +74,20 @@ test('canonical Hart and weather owners screen live unavailable flags without gu
  }
 });
 
+test('a weather deletion mark can replace the table before pet and destructor dispatch',()=>{
+ for(const kind of ['rain','snow']){
+  const f=fixture(),a=actor(21),s=a.execution,captured={address:0xa1b2c3},calls=[];
+  s.field0=NATIVE_WEATHER_PARTICLE_TABLES[kind].root;
+  Object.defineProperty(s,'flag1c8',{get(){calls.push('mark');s.field0=captured;return 0x101;}});
+  f.world.invokeNativeWorldSceneChangeVirtual=(target,table,slot,...args)=>{
+   assert.equal(target,a);assert.equal(table,captured);
+   calls.push([slot,...args]);return 0;
+  };
+  f.manager.field4c=[a];f.manager.field50=1;f.run();
+  assert.deepEqual(calls,['mark',[0x10],[0,1]]);
+ }
+});
+
 test('Family Room and Case owners use native screening and preserve captured deleting dispatch',()=>{
  const family={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(family,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.flatMap(module=>NATIVE_PICTURE_FRAME_MODULES[module.container]?[nativePictureFrameTables(module).root]:familyToyRoots(module))];
  for(const table of tables){

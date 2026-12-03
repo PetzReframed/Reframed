@@ -39,7 +39,7 @@ import {createOddballzGameSpeed} from './game-speed.js';
 import {createOddballzNameTagsSetting,oddballzNameTags} from './name-tags.js';
 import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
 import {oddballzEggLeftHit,oddballzOnCrate} from './egg.js';
-import {oddballzUnitEgg,oddballzUnits,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT} from './units.js';
+import {oddballzUnitEgg,oddballzUnits,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT} from './units.js';
 import {oddballzToysOutText} from './toy-copies.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {loadOddballzShelfWaves,bindOddballzShelfWaves,createOddballzPlaypenWaveOutput,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
@@ -1721,7 +1721,7 @@ export function createOddballzBackgroundTicker(win,onTick,{Worker=win?.Worker,pe
 export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
  onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win),
- rateOverlay=oddballzRateOverlayOf(doc,win),creatures=ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null}={}){
+ rateOverlay=oddballzRateOverlayOf(doc,win),creatures=win?.__REFRAMED_DESKTOP__===true?ODDBALLZ_UNITS_LIMIT:ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
  const bundleStatus=doc.getElementById('oddballz-bundle-status');
  const params=new URLSearchParams(search);
@@ -2205,8 +2205,9 @@ export async function mountOddballzPage(doc,options={}){
   // way, so a start never ends on the loading line with only a console error.
   // The deployment's limit of creatures out is asked for at the press and never waited for: the playpen takes the
   // answer that is there when it is made, after the bundle's files, and the default when none has come.
-  let most=ODDBALLZ_UNITS_DEFAULT;
-  oddballzMostCreatures(options.fetch).then(value=>{most=value;});
+  const desktop=win?.__REFRAMED_DESKTOP__===true;
+  let most=desktop?ODDBALLZ_UNITS_LIMIT:ODDBALLZ_UNITS_DEFAULT;
+  if(!desktop)oddballzMostCreatures(options.fetch).then(value=>{most=value;});
   try{
    // toyCopies (toy-copies.js): the page's Shelf hands a toy out again while that toy is out.
    await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,recovered:frame.recovered,

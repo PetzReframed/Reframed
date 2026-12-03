@@ -44,3 +44,18 @@ test('reverse named sequence retains unread words and native one-past-end initia
  f.api.selectReverse(f.film,'GrabbedA');assert.deepEqual(f.stack.words.slice(0,4),[77,4,3,2]);assert.equal(f.stack.field90,4);assert.equal(f.stack.field98,0);assert.equal(f.film.field112,5);
  f.api.selectReverse(f.film,null);assert.equal(f.stack.field90,4);f.api.selectReverse(f.film,'RestingA');assert.deepEqual(f.stack.words.slice(4,6),[1,0]);assert.equal(f.film.field112,5);
 });
+
+test('empty and intermediate frames read the initial name WORD before consuming queue entries',()=>{
+ const f=fixture();addFrameBytes(f);
+ const rect={field0:0,field4:0,field8:20,fieldc:20},cursorReads=[];
+ f.world.global662140={valueOf(){cursorReads.push(f.stack.field98);return cursorReads.length%2?0x41:0x4200;}};
+ assert.equal(f.api.step(f.film,rect),false);
+ f.stack.words[0]=1;f.stack.field90=1;f.film.field112=0;
+ assert.equal(f.api.step(f.film,rect),true);
+ assert.deepEqual(cursorReads,[0,0,0,0]);
+ assert.deepEqual([...f.film.field10.subarray(0,3)],[0x41,0x42,0]);
+ f.stack.words[1]=3;f.stack.field90=2;f.world.global662140=0x4200;
+ f.film.field10.fill(0x58);
+ assert.equal(f.api.step(f.film,rect),true);
+ assert.deepEqual([...f.film.field10.subarray(0,3)],[0x58,0x58,0x58]);
+});

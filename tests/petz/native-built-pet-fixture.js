@@ -73,7 +73,7 @@ const text=(owner,value)=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).con
 // housemate: a pet built earlier that already lives in this home. Its save is in the Adopted Petz folder, so
 // startup loads it into the pet registry and the new pet gets an ID of its own, as a player's second pet does;
 // two pets adopted in empty homes would both get the first ID.
-async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=null,pigsBunnies=false,bunnyCoats=false,certificate=true},housemate=null){
+async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=null,pigsBunnies=false,bunnyCoats=false,certificate=true,reservedPetIds=[]},housemate=null){
  assert.ok(['cat','dog'].includes(species)&&['male','female'].includes(sex)&&typeof name==='string'&&typeof breed==='string','built pet spec');
  const definitionPath=species==='dog'?`\\Resource\\Dogz\\${breed}.dog`:`\\Resource\\Catz\\${breed}.cat`,source=nativeSavedPetWorldSource({primary:breed,companion:housemate?.breed??null}),now=()=>ADOPTED_SECONDS*1000;
  const buildPet=async({world,heap,shell})=>{
@@ -101,7 +101,13 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
   shell.field274=0;shell.flag2b=0;adoption.execution.field3d04=0;
   if(bunnyCoats)world.nativeBunnyLooks=nativeBunnyLooksFor(source.primary);
   if(lnzSeed!==null){let first=true;world.loadPetLnzMember=(_pet,lnz,path,reference,seed)=>{createNativeLnzLoading(world).load(lnz,path,reference,first?lnzSeed:seed);first=false;};}
-  try{assert.equal(createNativeAdoptionPetInsertion(world).insert(adoption,3000+index,1,1),true);}finally{if(lnzSeed!==null)delete world.loadPetLnzMember;}
+  const previousIds=world.nativeInactiveRoomIds;
+  if(reservedPetIds.length)world.nativeInactiveRoomIds=new Set([...(previousIds??[]),...reservedPetIds]);
+  try{assert.equal(createNativeAdoptionPetInsertion(world).insert(adoption,3000+index,1,1),true);}
+  finally{
+   if(lnzSeed!==null)delete world.loadPetLnzMember;
+   if(reservedPetIds.length){if(previousIds===undefined)delete world.nativeInactiveRoomIds;else world.nativeInactiveRoomIds=previousIds;}
+  }
   const pet=adoption.execution.field3ce4.fieldc;pet.execution.flag3e0c=0;
   let bytes=null;
   const task=createNativeAdoptionAdoptNow(world).adopt(adoption);

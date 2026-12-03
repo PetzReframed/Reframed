@@ -197,6 +197,30 @@ test("input captures old mouse/rectangle before base but checks live cursor and 
   assert.deepEqual(named(f), ["base", "pose", "cast"]);
 });
 
+test("off-pet input reads all four saved edges and short-circuits the live cursor and bounds", () => {
+  const f = fixture(), reads = [];
+  let afterBase = false;
+  for (const [key, coordinate] of [["field2f8", "x"], ["field2fc", "y"]]) {
+    Object.defineProperty(f.shell, key, { get() {
+      reads.push(coordinate);
+      return afterBase ? -1 : 50;
+    } });
+  }
+  f.world.getPettingSpriteRect = () => ({
+    get left() { reads.push("left"); return 0; },
+    get top() { reads.push("top"); return 0; },
+    get right() { reads.push("right"); return 100; },
+    get bottom() { reads.push("bottom"); return 100; },
+  });
+  const api = createNativePetUpdatePhases(f.actor, f.world, () => {
+    reads.push("base");
+    afterBase = true;
+  });
+  api.runInputPhase();
+  assert.deepEqual(reads, ["x", "y", "left", "top", "right", "bottom", "base", "x", "left"]);
+  assert.deepEqual(f.events, []);
+});
+
 test("hover reject paths still run common state9 tail without reaching later services", () => {
   for (const reject of ["holder", "held", "transient", "outside", "no-ball", "no-secondary", "flag"]) {
     const f = fixture();

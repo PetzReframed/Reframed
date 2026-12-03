@@ -40,6 +40,32 @@ function fixture() {
 }
 const names = f => f.events.map(([name]) => name);
 
+test('petting handlers follow the live actor and world across updates', async()=>{
+ const url=new URL('../../web/petz/native-pet-update.js',import.meta.url);
+ const source=readFileSync(url,'utf8').replace(/from (['"])(\.\.?\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
+  .replace('import { createNativePetting }','import { createNativePetting as makePetting }');
+ const {createNativePetUpdate:update,constructed}=await import('data:text/javascript;base64,'+Buffer.from(source+`
+  export const constructed=[];
+  function createNativePetting(...args){constructed.push(args.slice(0,2));return makePetting(...args);}
+ `).toString('base64'));
+ const first=fixture(),second=fixture(),world=first.world;
+ // The fixture's phase stubs check their original actor. Petting and goals use the real actor and manager below.
+ for(const [name,fn] of Object.entries(world))world[name]=(actor,...args)=>fn.call(world,first.actor,...args);
+ const other={...world};
+ update(first.actor,world).runUpdate();
+ assert.equal(constructed.length,0,'installed game hooks handle both phases');
+ for(const w of [world,other]){delete w.handlePetting;delete w.updatePetGoals;}
+ for(const actor of [first.actor,second.actor,first.actor])update(actor,world).runUpdate();
+ update(first.actor,other).runUpdate();
+ assert.deepEqual(constructed,[[first.actor,world],[second.actor,world],[first.actor,other]]);
+ first.actor.execution={...first.state,field3d50:{flag20:-1}};
+ assert.throws(()=>update(first.actor,world).runUpdate(),/GoalManager.flag20/);
+ first.actor.execution.field3d50.flag20=0;
+ let calls=0;world.handlePetting=owner=>{assert.equal(owner,first.actor);calls++;};
+ update(first.actor,world).runUpdate();
+ assert.equal(calls,1);assert.equal(constructed.length,3);
+});
+
 test('unheld pet updates reuse the native tugging dispatcher while sampling the live held pointer',async()=>{
  const url=new URL('../../web/petz/native-pet-update.js',import.meta.url);
  const source=readFileSync(url,'utf8').replace(/from (['"])(\.\.?\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))

@@ -213,6 +213,14 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 out = Path(screenshot_dir)
                 out.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=out / (destination + '.png'))
+            if destination == 'Snow Scene':
+                carrots = native(page, """async R=>{
+                  const {world,manager}=R.owners;
+                  const {isNativeCarrotSeedTable}=await import('/petz/native-carrot-seed.js');
+                  return manager.actors.slice(0,manager.actorCount).filter(a=>a?.execution.field3b64===world.global66a820&&isNativeCarrotSeedTable(a.execution.field0)).length;
+                }""")
+                if carrots != 1:
+                    visit_problems.append({'roomCarrots':carrots})
             if destination == 'Wild West':
                 centers = native(page, WILD_WEST_PUMP)
                 if centers != [[158,513],[96,455],[175,602],[160,514]]:

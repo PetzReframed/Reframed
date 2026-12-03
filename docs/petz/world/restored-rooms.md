@@ -249,7 +249,8 @@ carries a DAYTOCLOUDY film that none of its code names ([prop table](../../data/
   second ledge; InitTempAlpo, KillTempAlpo and RunUpdate with three Sprite_Prop leaves (the earlier films, PropA and
   PropB) instead of Sprite_BackyardProp; PatchDownloadedScripts and RealInitArea with four stamps; Petz 5's timer
   counts ([tick counts](#tick-counts)); banner and About texts read as text.
-- **Off:** the host and its gate, Sprite_BackyardProp, the night, dusk and rain pictures, the weather flags and the
+- **Visitors:** the Petz 5 Pig and Bunny can visit this yard. Hosts Options controls visits in both room sets.
+- **Off:** Sprite_BackyardProp, the night, dusk and rain pictures, the weather flags and the
   Shell `+1` write.
 - **The goal's numbers:** register 0x4e91, keep Petz 5's plan numbers. No blocker was found.
 

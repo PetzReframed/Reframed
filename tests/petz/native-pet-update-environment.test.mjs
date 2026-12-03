@@ -42,6 +42,25 @@ test('dirty empty queue uses actual GoalManager print gate and preserves state o
  const f=fixture();Object.assign(f.world,f.heap.hostServices,{nextUnixTime:()=>123});const manager=createNativePetManagers(f.actor,f.world).constructGoalManager(f.world.allocateNativePetConstruction(0x174));f.s.field3d50=manager;f.s.flag4b54=1;f.s.field3ce4=null;createNativePetManagers(f.actor,f.world).initGoalManager(manager);f.ops.handleEvents(f.actor);assert.equal(f.s.flag4b54,0);assert.equal(f.s.field4b4c,0);
  f.s.flag4b54=1;f.s.field3ce4={debug:true};assert.throws(()=>f.ops.handleEvents(f.actor),/printPettingGoals/);assert.equal(f.s.flag4b54,1);f.s.field3ce4=null;manager.field0={address:0x12345678};assert.throws(()=>f.ops.handleEvents(f.actor),/invokeNativePetUpdateGoalManagerVirtual/);assert.equal(f.s.flag4b54,1);
 });
+test('debug-window event print calls the current world service with the manager owner before clearing',()=>{
+ const f=fixture();
+ Object.assign(f.world,f.heap.hostServices,{nextUnixTime:()=>123});
+ const managers=createNativePetManagers(f.actor,f.world);
+ const manager=managers.constructGoalManager(f.world.allocateNativePetConstruction(0x174));
+ managers.initGoalManager(manager);
+ f.s.field3d50=manager;f.s.field3ce4={debug:true};
+ const seen=[];
+ for(const label of ['first','second']){
+  f.s.flag4b54=1;
+  f.world.printPettingGoals=function(owner,actual){
+   assert.equal(this,f.world);assert.equal(owner,f.actor);assert.equal(actual,manager);
+   seen.push([label,f.s.flag4b54]);
+  };
+  f.ops.handleEvents(f.actor);
+  assert.equal(f.s.flag4b54,0);
+ }
+ assert.deepEqual(seen,[['first',1],['second',1]]);
+});
 test('missing event scratch and failed pending event preserve input',()=>{
  const f=fixture();f.s.field4b4c=1;assert.throws(()=>f.ops.handleEvents(f.actor),/getNativePetEventDispatchStackBytes/);assert.equal(f.s.field4b4c,1);
  f.s.flag4914=1;f.world.global66acf8=null;assert.throws(()=>f.ops.handleMiscEnvironment(f.actor),/invokeNativePetUpdateEnvironmentVirtual/);assert.equal(f.s.flag4914,1);

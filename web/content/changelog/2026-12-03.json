@@ -1,12 +1,16 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Snow Scene keeps one carrot when you revisit it or switch between Petz 4 and Petz 5. A carrot placed on the snowman stays there."
+    },
+    {
       "type": "tweak",
       "message": "The game is now called Petz Reframed, with rooms and toys from Petz 4 and Petz 5."
     },
     {
       "type": "fix",
-      "message": "Petz 4 uses its original Adoption Center, Snow Scene and Wild West props. Both closets have searchable shelves and working night-light outlets. The Toy Closet shows Sunflower Seeds in its own slot and leaves the shelves free of NEW! badges. Each Back Yard keeps its own plants, and Go To lists the rooms for the selected game. Change room sets in General Options to switch between Petz 4 and Petz 5 during play."
+      "message": "Petz 4 uses its original Adoption Center, Snow Scene and Wild West props. Both closets have searchable shelves and working night-light outlets. Their search bars match the cabinet wood as you scroll. The Toy Closet shows Sunflower Seeds in its own slot and leaves the shelves free of NEW! badges. Each Back Yard keeps its own plants, and Go To lists the rooms for the selected game. Change room sets in General Options to switch between Petz 4 and Petz 5 during play."
     },
     {
       "type": "tweak",
@@ -19,6 +23,14 @@
     {
       "type": "tweak",
       "message": "Behavior Options now has a Cancel button that restores the settings you opened it with. To keep your changes, use the title-bar X or press Esc."
+    },
+    {
+      "type": "fix",
+      "message": "Petz draw correctly in Desktop mode at screen widths such as 1366 pixels, where parts of a pet could appear shifted or discoloured."
+    },
+    {
+      "type": "tweak",
+      "message": "The Pig and Bunny can now visit the Petz 4 Back Yard. You can turn their visits on or off in Hosts Options."
     }
   ]
 }

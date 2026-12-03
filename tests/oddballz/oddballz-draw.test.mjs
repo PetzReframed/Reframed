@@ -69,6 +69,20 @@ test('the shade\'s quotient, chopped, as the x87 gives it, over every depth and 
  assert.ok(checked>60000,String(checked));
 });
 
+test('moving balls retain x87 precision at shade boundaries and skip it between them',t=>{
+ const slope=oddballzShadeSlope(140),zs=[0,0,-15,-13,13,15],range=90;
+ const want=zs.map(z=>Math.max(-6,Math.min(6,s16(x87Shade(s16(z*6),slope,range)))));
+ const positions=new Int16Array(zs.length*3);
+ zs.forEach((z,i)=>{positions[3*i+2]=z;});
+ const model=emptyOddballzLnzModel();model.zShadeSlope=140;Object.assign(model.keyBalls,{chest:0,butt:1});
+ const state=createOddballzDrawState();state.depth[0]=state.depth[1]=0;
+ const write=DataView.prototype.setFloat64;let conversions=0;
+ t.mock.method(DataView.prototype,'setFloat64',function(...args){conversions++;return write.apply(this,args);});
+ orderOddballzBalls(state,{positions,zRange:range},{balls:zs.length,added:0},model);
+ assert.deepEqual([...state.shade.subarray(0,zs.length)],want);
+ assert.equal(conversions,2,'only the two integral quotients consult the x87 path');
+});
+
 function smallScene(random,balls=12,added=[100,0,100]){
  const X={balls,added:added.length,shown:Int16Array.from(added)},model=emptyOddballzLnzModel();
  Object.assign(model.keyBalls,{chest:2,butt:5});model.zShadeSlope=100;

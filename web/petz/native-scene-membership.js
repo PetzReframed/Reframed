@@ -58,7 +58,7 @@ import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
-import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots } from "../shared/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots, tryClearNativePointerTail } from "../shared/native-runtime-memory.js";
 import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
 import { createNativeSpriteSeed } from "./native-sprite-seed.js";
 import { createNativeSpriteWateringCan } from "./native-sprite-watering-can.js";
@@ -195,7 +195,11 @@ export function createNativeSceneMembership(world) {
     const allocation = allocate((capacity * 4) >>> 0);
     const count = signed(vector.field4);
     vector.field0 = allocation;
-    for (let i = 0; i < count; i++) put(allocation, i, 0);
+    if (count > 0) {
+      put(allocation, 0, 0);
+      if (count < 16 || !tryClearNativePointerTail(allocation, count))
+        for (let i = 1; i < count; i++) put(allocation, i, 0);
+    }
     const copied = signed(vector.field4), destination = vector.field0;
     for (let i = 0; i < copied; i++) {
       const value = at(old, i);

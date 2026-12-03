@@ -143,7 +143,11 @@ test("projection byte access repeats bytes(projection) for each backing and fail
   const record = createNativeHeapRecordViews(memory, raw).record(8, 16);
   const access = memory.createByteAccess(record);
   const same = () => { assert.deepEqual(outcome(access), outcome(() => memory.bytes(record))); };
-  same(); assert.equal(access(), record.backing, "a Uint8Array backing is returned itself");
+  const original = record.backing;
+  record.backing = null;
+  same(); assert.equal(access(), raw, "a new projection access with absent backing uses the owner");
+  record.backing = original;
+  same(); assert.equal(access(), original, "a Uint8Array backing is returned itself");
   record.backing = new Int32Array(raw.buffer, raw.byteOffset + 4, 3);
   const view = access(); same();
   assert.ok(view instanceof Uint8Array && view.byteOffset === raw.byteOffset + 4 && view.length === 12);

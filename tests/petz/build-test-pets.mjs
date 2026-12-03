@@ -129,10 +129,19 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
 }
 
 let housemate=null;
+const householdIds=new Set();
 for(const {role,spec,petz4,lived} of specs){
+ // A populated replay builds a single household across the isolated adoption
+ // worlds. Reserve the command WORD actually saved by each earlier adoption.
+ if(spec.reserveHouseholdIds)spec.reservedPetIds=[...householdIds];
  const pet=lived?{...await buildNativePet(spec),bytes:await (await import('./native-lived-in-pet-fixture.js')).livedInPetBytes(role)}:
   spec.litter?await motherWithLitter(spec):await buildNativePet(spec,housemate),file=join(out,pet.name+'.pet');
  assert.ok(pet.bytes,'the pet was made: '+role);const bytes=petz4?savedPetForPetz4(pet.bytes).bytes:pet.bytes;
+ if(spec.reserveHouseholdIds){
+  const command=bytes[0]|bytes[1]<<8;
+  assert.ok(command>=3000&&command<=3999&&!householdIds.has(command),'unique native Case command for '+role);
+  householdIds.add(command);
+ }
  writeFileSync(file,bytes);
  made.push({role,name:pet.name,file,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,stat:pet.stat,...(petz4?{petz4:true}:{}),...(lived?{lived:true}:{}),...(pet.litter?{litter:pet.litter}:{})});
  housemate=pet;

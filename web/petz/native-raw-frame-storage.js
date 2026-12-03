@@ -51,7 +51,10 @@ const writeNames = { Int8: "setInt8", Uint8: "setUint8", Int16: "setInt16", Uint
 const tableAccessors = [];
 const tableAccessor = i => tableAccessors[i] ??= {
   enumerable: true,
-  get() { const s = RowState.of(this); return s.aliases[i] ??= s.make(i); },
+  get() {
+    const s = RowState.of(this), aliases = s.aliases ??= new Array(this.length);
+    return aliases[i] ??= s.make(i);
+  },
   set(value) {
     const s = RowState.of(this);
     if (s.isPoint ? !(Array.isArray(value) || ArrayBuffer.isView(value)) || value.length !== 3 :
@@ -59,7 +62,8 @@ const tableAccessor = i => tableAccessors[i] ??= {
       throw new TypeError("Native raw frame replacement requires a complete row.");
     }
     const captured = s.keys.map(key => integer(value[key]));
-    const alias = s.aliases[i] ??= s.make(i);
+    const aliases = s.aliases ??= new Array(this.length);
+    const alias = aliases[i] ??= s.make(i);
     s.keys.forEach((key, index) => { alias[key] = captured[index]; });
   },
 };
@@ -90,7 +94,8 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
   };
   // Building an alias reads no bytes; each is created once, on first use.
   const rows = (length, make, keys, isPoint) => {
-    const values = new RowState(new Array(length), { make, keys, isPoint, aliases: new Array(length) });
+    // Packed geometry can read a frame without requesting any row aliases.
+    const values = new RowState(new Array(length), { make, keys, isPoint, aliases: null });
     for (let i = 0; i < length; i++) Object.defineProperty(values, i, tableAccessor(i));
     return Object.freeze(values);
   };

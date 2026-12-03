@@ -25,6 +25,44 @@ export function browserFrameTransfers(bitmap,motion){
  return transfers;
 }
 
+// Called while capture still owns the unpublished planes. Rain commonly draws
+// 255 separate 1x5 layers. Keep the usual byte views on the wire, sharing a
+// single transferable allocation among small, independently owned planes.
+export function packBrowserWorkerMotionLayers(layers,owner){
+ if(layers.length<32)return;
+ const tiny=[];
+ let bytes=0;
+ for(const l of layers){
+  const n=l.width*l.height;
+  if(n>0&&n<=8&&l.mask?.length===n&&l.color?.length===3*n&&l.under?.length===3*n){
+   tiny.push(l);
+   bytes+=7*n;
+  }
+ }
+ if(tiny.length<32||bytes>65536)return;
+ // Leave any existing shared storage, including subviews and the depth plane,
+ // alone. Validate the whole frame before changing its first plane.
+ const seen=new Set([owner.buffer]);
+ const unique=view=>{
+  const buffer=view?.buffer;
+  if(!buffer)return true;
+  if(seen.has(buffer))return false;
+  seen.add(buffer);return true;
+ };
+ for(const l of layers)if(!unique(l.mask)||!unique(l.color)||!unique(l.under))return;
+ const owned=view=>Object.getPrototypeOf(view)===Uint8Array.prototype&&view.buffer instanceof ArrayBuffer&&
+  view.byteLength===view.buffer.byteLength&&!view.buffer.resizable;
+ for(const l of tiny)if(!owned(l.mask)||!owned(l.color)||!owned(l.under))return;
+ const slab=new Uint8Array(bytes);
+ let offset=0;
+ const copy=view=>{
+  const start=offset;
+  slab.set(view,start);offset+=view.length;
+  return slab.subarray(start,offset);
+ };
+ for(const l of tiny){l.mask=copy(l.mask);l.color=copy(l.color);l.under=copy(l.under);}
+}
+
 // Option storage is read every update; reads are cached in the worker. Writes go
 // through to the page synchronously (failures still reach native code) and
 // storage events from other documents drop the affected keys.
@@ -37,7 +75,7 @@ function cachedOptionStorage(remote,view){
   removeItem(key){key=String(key);remote.removeItem(key);cache.set(key,null);},
  });
 }
-export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[])=>self.postMessage(message,transfer)}){
+export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[])=>self.postMessage(message,transfer),packFrameTransfers=false}){
  let objects=null;
  const channel=createBrowserRemoteWorkerChannel(buffer,{poke:()=>post({k:'poke'}),handle:request=>objects.invoke(request)});
  // A frame's overlays name their page elements by handle (the page presenter places them).
@@ -118,9 +156,9 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);
  return {
   objects,
-  container:root('container'),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
+  container:root('container'),foregroundWindowIndex:root('foregroundWindowIndex',{f:1}),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
   audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,flush:objects.flush,state:createBrowserRemoteSharedWord(buffer)}),
-  presenter:options=>canvases.presenter({...options,clipMotionToBitmap:true}),
+  presenter:options=>canvases.presenter({...options,clipMotionToBitmap:true,packMotionLayers:packFrameTransfers?packBrowserWorkerMotionLayers:null}),
   flush:()=>objects.flush(),
   // A page-dispatched listener or callback runs as one worker task.
   dispatch(data){try{objects.invoke(data);}catch(error){self.reportError(error);}finally{objects.flush();if(data.e)channel.completeEvent(data.e);}},

@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeSnowSceneConstruction,nativeSnowSceneTables,isNativeSnowSceneAreaTable,NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/petz/native-snow-scene-construction.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {nativeSceneOfAreaTable,nativeSceneExtendsWorldTop} from '../../web/petz/native-scene-area-tables.js';
 import {NATIVE_REFERENCE_LINK_BASE_VTABLE,isNativeModuleReleasingReferenceTable} from '../../web/petz/native-reference-link.js';
@@ -92,6 +95,40 @@ test('Snow KillTemp clears each slot only after native deletion and preserves la
 
 import {NATIVE_SNOW_SPRITE_TABLES} from '../../web/petz/native-snow-sprite.js';
 import {nativeSnowScenePropTables} from '../../web/petz/native-snow-scene-props.js';
+test('Snow keeps its loose or mounted carrot on repeat entry and repairs older duplicates',()=>{
+ const f=lifecycleFixture(),area=f.area,module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/Carrot Seeds.toy');
+ const factory=createNativeFamilyRoomToyConstruction(f.world);
+ f.world.nextRandom=()=>0;
+ const make=()=>{const actor=factory.construct(f.world.allocateNativePetConstruction(0x3ca4),module,true);
+  actor.execution.flag3c68=0;return actor;};
+ const floor=make(),nose=make(),oldNose=make(),packet=make(),plant=make();
+ packet.execution.flag3c68=1;plant.execution.flag3c70=1;
+ for(const actor of [nose,oldNose]){actor.execution.flag366a=1;actor.execution.flag3669=0;actor.execution.field3c90=4;}
+ area.field110=f.world.allocateNativePetConstruction(20);
+ const children=[floor,packet,plant,nose,oldNose];
+ children.forEach((actor,i)=>f.heap.writePointer(area.field110,i*4,actor));
+ area.field114=3;
+ assert.equal(f.life.makeCarrotSeeds(area),floor);
+ area.field114=5;
+ assert.equal(f.life.makeCarrotSeeds(area),nose);
+ assert.deepEqual(children.map(a=>a.execution.flag1c8),[1,0,0,0,1]);
+ assert.equal(oldNose.execution.flag366a,0);
+ const counterpart=f.construct(),membership=createNativeSceneMembership(f.world);
+ area.field118=5;counterpart.field118=5;counterpart.field110=f.world.allocateNativePetConstruction(20);
+ nose.execution.field3b58.fieldc=area;
+ for(const target of [counterpart,area]){
+  membership.rebindEquivalentArea(nose,target);
+  assert.equal(f.life.makeCarrotSeeds(target),nose);
+  assert.equal(nose.execution.field3b64,target);
+  assert.equal(nose.execution.field3c90,4);
+  assert.equal(nose.execution.flag366a,1);
+ }
+ // Once the player drops it again, entry and Bring still reuse that actor.
+ nose.execution.flag366a=0;nose.execution.flag3669=1;
+ assert.equal(f.life.makeCarrotSeeds(area),nose);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
 test('Snow InitTemp constructs actual ground, optional smoke and lights, then places selector1 seed without owning its later deletion',()=>{for(const smoke of[true,false]){const f=lifecycleFixture(),a=f.area,calls=[],draws=[smoke?0:1,10,20],film={field112:-1,field114:{field90:0,field98:0,words:Array(8).fill(0)},field148:{field84:[{field10:new TextEncoder().encode('RestingB\0'),field14:0,field1c:1}],field88:1}},seed={execution:{flag3c68:1,field3c24:film}};let id=4000;f.world.mapNativeLoadInfoId=start=>{assert.equal(start,4000);return id++;};f.world.nextRandom=()=>draws.shift()*4;f.world.castNativeSnowSceneCarrotSeed=p=>{assert.equal(p,seed);return seed;};f.world.moveNativeSnowSceneTemporaryHere=p=>calls.push(['here',p]);f.world.invokeNativeSnowSceneTemporaryVirtual=(p,t,slot,...args)=>{if(slot===0)return createNativeActorDeletion(f.world).invoke(p,t,slot,...args);assert.equal(slot,0x2d8);calls.push(['init',p,t,...args]);};f.world.invokeNativeSnowSceneLifecycleVirtual=(p,t,slot,...args)=>{if(slot===0xbc)return 552;assert.equal(slot,0x20);assert.equal(new TextDecoder().decode(args[0]),'Carrot Seeds\0');assert.equal(args[1],1);assert.deepEqual([args[2].field0,args[2].field4],[60,622]);return seed;};f.life.initTemp(a);assert.equal(a.fieldae4.execution.field0,NATIVE_SNOW_SPRITE_TABLES.root);assert.equal(a.fieldce4.execution.field0,nativeSnowScenePropTables(f.module).lights.root);assert.equal(a.fieldce0!==null,smoke);assert.equal(calls.filter(c=>c[0]==='init').length,smoke?3:2);assert.equal(calls.filter(c=>c[0]==='here').length,1);assert.equal(seed.execution.flag3c68,0);assert.equal(film.field114.field90,1);assert.equal(draws.length,0);const owners=[a.fieldae4,a.fieldce0,a.fieldce4].filter(Boolean);f.shell.flag2d=1;f.world.global66a810={field4c:null,field50:0};f.life.killTemp(a);for(const p of owners)assert.throws(()=>f.heap.bytes(p),/freed/);assert.equal(seed.execution.field3c24,film);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});}});
 test('Snow patch retains vector ownership through loading and captures both clock reads before live replacement',()=>{const f=lifecycleFixture(),pet={execution:{field338c:0,flag3389:0,flag3e0c:0,field3d50:{flag20:1}}},scene={},calls=[];f.world.global66a810={field4:{fieldc:scene}};f.world.queryNativeSnowScenePets=(a,out,predicate)=>{assert.equal(a,scene);assert.equal(predicate.fieldc,0);f.world.freeNativePetConstruction(out.field0);out.field0=f.world.allocateNativePetConstruction(12);for(let i=0;i<3;i++)f.heap.writePointer(out.field0,i*4,i===0||i===2?pet:{});out.field4=3;out.field8=3;};f.area.fieldcc8=0;let clockCalls=0;f.world.timeGetTime=()=>{clockCalls++;f.world.timeGetTime=()=>assert.fail('must retain captured clock');return 17*(200+clockCalls);};f.world.loadNativeDownloadedScripts47d2f0=(a,script,flag,library)=>{assert.equal(a,pet);assert.equal(script,'script.scp');assert.equal(flag,1);assert.equal(f.area.fieldcc8,202);calls.push('load');return 1;};assert.equal(f.life.patch(f.area,pet,'script.scp',1),1);assert.equal(clockCalls,2);assert.equal(f.area.fieldcb0,pet);assert.equal(f.area.fieldcbc,2);assert.deepEqual(calls,['load']);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});});
 

@@ -105,7 +105,10 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertTrue((out / 'oddballz/index.html').is_file())
             self.assertTrue((out / 'api/oddballz/bundle/manifest.json').is_file())
             self.assertFalse((out / 'api/native-application').exists())
-            self.assertNotIn('rehoming', json.loads((out / 'api/runtime-config').read_bytes()))
+            config = json.loads((out / 'api/runtime-config').read_bytes())
+            self.assertTrue(config['desktopStorage'])
+            self.assertEqual(config['oddballzMaxCreatures'], 100)
+            self.assertNotIn('rehoming', config)
             self.assertFalse((out / 'api/rehoming').exists())
             self.assertFalse((out / 'releases' / build / 'app.js').exists())
             bundle = root / 'assets/oddballz/bundle'
