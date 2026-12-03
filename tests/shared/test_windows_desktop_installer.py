@@ -1,3 +1,5 @@
+import ctypes
+from ctypes import wintypes
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,6 +8,7 @@ from unittest.mock import patch
 
 from tools.shared.check_desktop_installer import check_uninstall_controls, verify
 from tools.shared.desktop_updates import installer_name
+from tools.shared.check_windows_overlay import client_origin
 
 
 EXPANDED_SCRIPT = """
@@ -45,6 +48,21 @@ SectionEnd
 
 
 class WindowsDesktopInstallerTests(TestCase):
+    def test_fullscreen_origin_after_windowed_poll(self):
+        # Win32 adds the current window offset to the caller's input point.
+        for fullscreen in [(0, 0), (-1920, 120)]:
+            with self.subTest(fullscreen=fullscreen):
+                for x, y in [(8, 31), fullscreen, fullscreen]:
+                    def to_screen(window, address):
+                        point = ctypes.cast(address, ctypes.POINTER(wintypes.POINT)).contents
+                        self.assertEqual((point.x, point.y), (0, 0))
+                        point.x += x
+                        point.y += y
+                        return True
+
+                    origin = client_origin(1, to_screen)
+                    self.assertEqual((origin.x, origin.y), (x, y))
+
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
