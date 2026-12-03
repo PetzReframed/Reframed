@@ -1,4 +1,5 @@
 // node tests/oddballz/compare-authored-updates.mjs <baseline revision> [--moving] [counts, default 10 20 50]
+// ODDBALLZ_BASELINE_REPO selects the checkout providing the baseline Git objects.
 // --pens holds all runtime code at the working version except the baseline's ball and body-frame drawing functions.
 // --controllers isolates ScriptSprite controller construction and measures its retained heap in separate processes.
 // Both revisions run the same authored driver in fresh serial Node processes, in ABBA order.
@@ -9,7 +10,6 @@ import {copyFileSync,cpSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSy
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {ODDBALLZ_UNITS_LIMIT} from '../../web/oddballz/units.js';
 
 if(process.argv[2]==='--controller-sample'){
  const count=Number(process.argv[4]);assert.ok(Number.isInteger(count)&&count>0&&count<=100);
@@ -45,8 +45,9 @@ assert.ok(selections.length<=1,'choose one isolated comparison');
 const selected=isolated[selections[0]];
 const counts=args.filter(arg=>arg!=='--moving'&&!Object.hasOwn(isolated,arg)).map(Number);
 if(!counts.length)counts.push(10,20,50);
-assert.ok(counts.every(n=>Number.isInteger(n)&&n>=1&&n<=ODDBALLZ_UNITS_LIMIT),'choose counts from 1 through '+ODDBALLZ_UNITS_LIMIT);
-const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trimEnd();
+assert.ok(counts.every(n=>Number.isInteger(n)&&n>=1&&n<=100),'the authored workload accepts 1 through 100 creatures');
+const baselineRepo=process.env.ODDBALLZ_BASELINE_REPO||root;
+const git=(...args)=>execFileSync('git',args,{cwd:baselineRepo,encoding:'utf8'}).trimEnd();
 const revision=git('rev-parse','--verify','--end-of-options',ref+'^{commit}');
 const scratch=mkdtempSync(join(tmpdir(),'oddballz-authored-')),folder='tests/oddballz',driver='benchmark-authored-updates.mjs';
 try{
@@ -55,7 +56,7 @@ try{
   for(const path of runtime)cpSync(join(root,path),join(scratch,path),{recursive:true});
   for(const [file,name] of selected.functions){
    const path='web/oddballz/'+file,copy=join(scratch,path);
-   const old=execFileSync('git',['show',revision+':'+path],{cwd:root}).toString('latin1');
+   const old=execFileSync('git',['show',revision+':'+path],{cwd:baselineRepo}).toString('latin1');
    const source=readFileSync(copy,'latin1'),pattern=new RegExp('^export function '+name+'\\([^\\n]*\\)\\{[\\s\\S]*?^\\}','gm');
    const previous=[...old.matchAll(pattern)],current=[...source.matchAll(pattern)];
    assert.equal(previous.length,1,name);assert.equal(current.length,1,name);

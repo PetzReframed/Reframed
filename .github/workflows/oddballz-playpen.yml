@@ -10,6 +10,10 @@ on:
         description: Measure the authored Toy Shelf at 1x and 2x zoom in Chromium
         type: boolean
         default: false
+      authored_baseline:
+        description: Optional full lowercase commit SHA from this repository for the 50-creature comparison
+        type: string
+        default: ''
   pull_request:
     # A draft runs nothing; marking it ready for review starts the check.
     types: [opened, synchronize, reopened, ready_for_review]
@@ -89,6 +93,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Validate the optional comparison commit
+        if: github.event_name == 'workflow_dispatch' && inputs.authored_baseline != ''
+        env:
+          BASELINE_SHA: ${{ inputs.authored_baseline }}
+          ZOOM_ENABLED: ${{ inputs.authored_zoom }}
+        run: |
+          if [[ "$ZOOM_ENABLED" != true || ! "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Enable authored_zoom and supply a full lowercase 40-digit commit SHA.' >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -100,6 +114,18 @@ jobs:
             tests/shared
             tools
             web
+      - name: Check out the comparison runtime
+        if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom && inputs.authored_baseline != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.authored_baseline }}
+          path: baseline-game
+          persist-credentials: false
+          sparse-checkout: |
+            web/oddballz
+            web/shared
+            web/content
+            web/vendor
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
@@ -125,8 +151,18 @@ jobs:
         timeout-minutes: 3
         run: |
           node --test tests/oddballz/oddballz-moving-crate-probe.test.mjs
-          node tests/oddballz/benchmark-authored-updates.mjs --moving 50 > "$RUNNER_TEMP/oddballz-moving-50.json"
           python -m tests.oddballz.probe_dirty_rectangle_upload --moving-crate > "$RUNNER_TEMP/oddballz-zoom.json"
+      - name: Measure the authored moving room
+        if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom
+        timeout-minutes: 5
+        env:
+          BASELINE_SHA: ${{ inputs.authored_baseline }}
+        run: |
+          if [[ -n "$BASELINE_SHA" ]]; then
+            ODDBALLZ_BASELINE_REPO="$GITHUB_WORKSPACE/baseline-game" node tests/oddballz/compare-authored-updates.mjs "$BASELINE_SHA" --moving 50 > "$RUNNER_TEMP/comparison.json"
+          else
+            node tests/oddballz/benchmark-authored-updates.mjs --moving 50 > "$RUNNER_TEMP/oddballz-moving-50.json"
+          fi
       - name: Keep the zoom timings and image hashes
         if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -135,6 +171,7 @@ jobs:
           path: |
             ${{ runner.temp }}/oddballz-zoom.json
             ${{ runner.temp }}/oddballz-moving-50.json
+            ${{ runner.temp }}/comparison.json
           retention-days: 7
   playpen:
     if: >-
