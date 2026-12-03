@@ -12,9 +12,9 @@ on:
         options: [source, release]
         default: source
       workload:
-        description: Populated room to measure
+        description: Populated room to measure, or fixed replay on two releases (requires baseline)
         type: choice
-        options: [family, back-yard-rain]
+        options: [family, back-yard-rain, fixed-replay]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -67,7 +67,11 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == back-yard-rain ]]
+          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == fixed-replay ]]
+          if [[ "$workload" == fixed-replay ]]; then
+            [[ -n "$baseline" ]] || { echo 'Fixed replay requires a baseline commit SHA.' >&2; exit 1; }
+            modules=release
+          fi
           printf 'modules=%s\nworkload=%s\n' "$modules" "$workload" >> "$GITHUB_OUTPUT"
       - name: Check out the baseline game
         if: steps.pair.outputs.sha != ''
@@ -101,6 +105,7 @@ jobs:
           python -m tools.petz.assets build --out build/resources/petz
           python -m playwright install --with-deps --only-shell chromium
       - name: Check gameplay and presentation changes
+        if: steps.pair.outputs.workload != 'fixed-replay'
         run: |
           python -m unittest tests.shared.test_build_release
           node --test --test-concurrency=1 tests/petz/native-actor-storage.test.mjs tests/petz/native-runtime-memory.test.mjs \
@@ -109,10 +114,53 @@ jobs:
             tests/petz/browser-frame-producer.test.mjs tests/petz/browser-frame-motion-packed.test.mjs
           python -m tests.petz.check_browser_gpu_drawing --channel chromium --only backends --out "$RUNNER_TEMP/petz-gpu-backends"
           python -m tests.petz.check_browser_gpu_drawing --channel chromium --only desktop --out "$RUNNER_TEMP/petz-gpu-desktop"
-      - name: Measure scratch-backed Canvas uploads
-        if: steps.pair.outputs.modules == 'release'
-        run: python -m tests.petz.probe_canvas_dib_upload --out "$RUNNER_TEMP/petz-room-rates/canvas-dib-upload.json"
+      - name: Prepare the baseline room server
+        if: steps.pair.outputs.sha != ''
+        working-directory: baseline-game
+        env:
+          MODULES: ${{ steps.pair.outputs.modules }}
+        run: |
+          npm ci --ignore-scripts
+          python -m tools.petz.assets build --out build/resources/petz
+          if [[ "$MODULES" == release ]]; then python -m tools.shared.build_release; fi
+      - name: Compare fixed-tick Family Room replay on both releases
+        if: steps.pair.outputs.workload == 'fixed-replay'
+        run: |
+          python -m unittest tests.petz.test_controlled_room_replay
+          node --test tests/petz/controlled-room-replay.test.mjs
+          python -m tools.shared.build_release
+          evidence="$RUNNER_TEMP/petz-room-rates"
+          mkdir -p "$evidence"
+          printf 'before %s\nafter %s\n' "$(git -C baseline-game rev-parse HEAD)" "$(git rev-parse HEAD)" > "$evidence/revisions.txt"
+          server="$GITHUB_WORKSPACE/tests/petz/room_performance_server.py"
+          pids=()
+          trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
+          for checkout in baseline-game .; do
+            port=8181
+            if [[ "$checkout" == . ]]; then port=8182; fi
+            (cd "$checkout" && PYTHONPATH="$PWD" exec python -u "$server" --release --port "$port") >"$evidence/server-$port.log" 2>&1 &
+            pids+=("$!")
+            curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+              --max-time 5 "http://127.0.0.1:$port/tests/petz/controlled-room-replay.html" -o /dev/null
+          done
+          timeout --kill-after=10s 21m python -u -m tests.petz.check_browser_controlled_room_replay \
+            --before http://127.0.0.1:8181 --after http://127.0.0.1:8182 \
+            --updates 12 --seconds 180 --out "$evidence/fixed-replay"
+      - name: Summarize fixed replay
+        if: ${{ !cancelled() && steps.pair.outputs.workload == 'fixed-replay' }}
+        shell: python
+        run: |
+          import json, os
+          from pathlib import Path
+          result = Path(os.environ['RUNNER_TEMP']) / 'petz-room-rates/fixed-replay/result.json'
+          if result.is_file():
+              report = json.loads(result.read_text())
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                  print(f"Fixed replay **{report['status']}**. Matched lanes: {', '.join(report['lanes']) or 'none'}.", file=summary)
+                  if report['status'] != 'passed':
+                      print(f"Last lane: {report.get('activeLane', 'setup')}. See the replay artifact for details.", file=summary)
       - name: Compare live frame delivery in the selected room
+        if: steps.pair.outputs.workload != 'fixed-replay'
         env:
           MODULES: ${{ steps.pair.outputs.modules }}
           WORKLOAD: ${{ steps.pair.outputs.workload }}
@@ -122,12 +170,6 @@ jobs:
           module_args=()
           if [[ "$MODULES" == release ]]; then module_args+=(--release); fi
           if [[ -d baseline-game/.git ]]; then
-            (
-              cd baseline-game
-              npm ci --ignore-scripts
-              python -m tools.petz.assets build --out build/resources/petz
-              if [[ "$MODULES" == release ]]; then python -m tools.shared.build_release; fi
-            )
             (
               cd baseline-game
               export PETZ_SKIP_PREGAME=true PETZ_MAX_PETS=8 PETZ_MAX_PETS_CAP=8
@@ -149,7 +191,7 @@ jobs:
               > "$RUNNER_TEMP/petz-room-rates/revisions.txt"
           fi
       - name: Summarize paired room measurements
-        if: steps.pair.outputs.sha != ''
+        if: steps.pair.outputs.sha != '' && steps.pair.outputs.workload != 'fixed-replay'
         shell: python
         run: |
           import json, os
@@ -167,6 +209,9 @@ jobs:
               for row in report['rows']:
                   metrics = [f"{row[key]['before']} → {row[key]['after']}" for key in ('fps', 'updateP95', 'intervalP95')]
                   print('|', row['runtime'], '|', row['presentationFps'], '|', row['pets'], '|', ' | '.join(metrics), '|', file=summary)
+      - name: Measure scratch-backed Canvas uploads
+        if: ${{ !cancelled() && steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload != 'fixed-replay' }}
+        run: python -m tests.petz.probe_canvas_dib_upload --out "$RUNNER_TEMP/petz-room-rates/canvas-dib-upload.json"
       - name: Measure Snow Globe use and return to the Case
         if: steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload == 'back-yard-rain'
         run: |

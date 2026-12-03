@@ -4,6 +4,55 @@ PAGE_COUNTERS = """()=>{const runtime=entryModule.applicationSession.runtime;
  return {ms:performance.now(),published,presented,skipped,ticks,frames};}"""
 
 
+# Count each opportunity the display had to show a different game frame.
+# A main-thread stall can advance several game frames between two browser paints.
+OBSERVE_PAINTS = """()=>{
+ const runtime=entryModule.applicationSession.runtime;
+ const counters=READ_COUNTERS,before=counters();
+ let previousCount=before.frames,previousPaint=null,handle;
+ let observations=0,coalesced=0,hidden=document.hidden,first=null,last=null,restarted=false;
+ const gaps=[];
+ function visibility(){hidden||=document.hidden;}
+ function paint(timestamp){
+  const count=runtime.rateCounters().frames;
+  if(count!==previousCount){
+   if(count<previousCount){restarted=true;return;}
+   coalesced+=count-previousCount-1;
+   if(previousPaint!==null&&gaps.length<32768)gaps.push(timestamp-previousPaint);
+   first??=timestamp;last=timestamp;
+   previousPaint=timestamp;previousCount=count;observations++;
+  }
+  handle=requestAnimationFrame(paint);
+ }
+ document.addEventListener('visibilitychange',visibility);
+ handle=requestAnimationFrame(paint);
+ return ()=>{cancelAnimationFrame(handle);document.removeEventListener('visibilitychange',visibility);
+  return {before,after:counters(),gaps,observations,coalesced,hidden,first,last,restarted};};
+}""".replace('READ_COUNTERS', PAGE_COUNTERS)
+
+
+def visible_frame_pacing(sample):
+    """Intervals between browser animation callbacks which observed new game content."""
+    from math import ceil, isclose, isfinite
+
+    gaps = sample['gaps']
+    if sample['hidden'] or sample['restarted'] or len(gaps) != max(0, sample['observations'] - 1):
+        raise ValueError('Visible frame sampling was interrupted or exhausted its capacity.')
+    if any(not isfinite(gap) or gap <= 0 for gap in gaps):
+        raise ValueError('Visible frames need increasing browser timestamps.')
+    if gaps and not isclose(sum(gaps), sample['last'] - sample['first'], abs_tol=0.01):
+        raise ValueError('The visible frame intervals do not cover the observation window.')
+    ordered = sorted(gaps)
+
+    def percentile(fraction):
+        return round(ordered[ceil(len(ordered) * fraction) - 1], 2) if ordered else None
+
+    return {'observations': sample['observations'], 'coalesced': sample['coalesced'],
+            'p50Ms': percentile(0.5), 'p95Ms': percentile(0.95), 'p99Ms': percentile(0.99),
+            'maxMs': round(ordered[-1], 2) if ordered else None,
+            'over50Ms': sum(gap > 50 for gap in gaps), 'over100Ms': sum(gap > 100 for gap in gaps)}
+
+
 def frame_delivery(before, after):
     seconds = (after['ms'] - before['ms']) / 1000
     if seconds <= 0:
@@ -38,6 +87,11 @@ def paired_frame_delivery(before, after):
             first, second = (rows[lane][metric] for rows in indexed)
             pair[metric] = {'before': first, 'after': second,
                             'delta': round(second - first, 2) if first is not None and second is not None else None}
+        old, new = (rows[lane].get('visibleFramePacing') for rows in indexed)
+        if (old is None) != (new is None):
+            raise ValueError('Only one revision recorded visible frame pacing.')
+        if old is not None:
+            pair['visibleFramePacing'] = {'before': old, 'after': new}
         pairs.append(pair)
     return {'status': 'passed', **{k: before[k] for k in keys}, 'rows': pairs,
             'served': {'before': before['served'], 'after': after['served']}}

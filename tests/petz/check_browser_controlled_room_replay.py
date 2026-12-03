@@ -1,0 +1,208 @@
+"""Compare fixed-tick Family Room gameplay on two loopback release servers.
+
+Start both with room_performance_server.py --release, using the same test harness.
+The gate builds a fresh male/female cat pair and one shared, four-breed application
+bundle. Each lane uses a new browser context and a fixed clock and UUID sequence.
+"""
+import argparse
+import base64
+import hashlib
+import json
+import re
+import tempfile
+import time
+from contextlib import closing
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import urlopen
+
+from playwright.sync_api import sync_playwright
+from server.petz.import_assets import load_project_assets
+from server.petz.native_application_bundle import export_application_bundle
+from server.petz.native_application_resources import application_startup_payload
+from server.petz.native_font_resources import native_font_resource_packet
+from tests.petz.built_pets import build_pets, pet_id
+from tests.petz.room_performance_server import runtime_evidence
+
+FIRST_MEASURED = 112
+BUNDLE = '/tests/petz/replay-assets/'
+START = """({worker,files,end})=>{
+ window.replayStatus=null;
+ (async()=>{
+  const {loadNativeApplicationPayload}=await import('/petz/native-application-loader.js');
+  const payload=await loadNativeApplicationPayload({manifestUrl:'/tests/petz/replay-assets/manifest.json'});
+  const wasm=await import('/petz/native-wasm-kernels.js');await wasm.nativeWasmKernelsLoaded;
+  if(!wasm.nativeWasmKernels.ready)throw Error('Replay requires the shipped WASM kernels.');
+  const container=document.querySelector('#game'),audioContext=new AudioContext();
+  Object.assign(container.style,{width:'1024px',height:'768px',position:'relative'});
+  if(container.clientWidth!==1024||container.clientHeight!==768)throw Error('Unexpected replay workspace dimensions.');
+  const options={virtualTime:true,seededUuids:true,replayFiles:files,updateCount:end,trace:100000,closeAfterRun:true};
+  if(!worker){
+   const {runApplicationStartupCase}=await import('/tests/petz/browser-application-startup-fixture.mjs');
+   return await runApplicationStartupCase(payload,container,{...options,optionStorage:sessionStorage,audioContext});
+  }
+  const {connectBrowserPageWorker}=await import('/petz/browser-native-application-host.js');
+  const thread=new Worker('/tests/petz/browser-application-startup-worker.js',{type:'module'});
+  try{
+   await new Promise((resolve,reject)=>{thread.onmessage=({data})=>{if(data.k==='ready')data.error?reject(Error(data.error)):resolve();};
+    thread.onerror=e=>reject(Error(e.message));});
+   return await new Promise((resolve,reject)=>{
+    const bridge=connectBrowserPageWorker({view:window,worker:thread,roots:{container,optionStorage:sessionStorage,audioContext},
+     onMessage:data=>{if(data.k==='done')data.error?reject(Error(data.error)):resolve(data.result);}});
+    thread.onerror=e=>reject(Error(e.message));
+    thread.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload,...options});
+   });
+  }finally{thread.terminate();}
+ })().then(result=>window.replayStatus={result},e=>window.replayStatus={error:String(e.stack??e)});
+}"""
+
+
+def identity(row, end):
+    trace = row['functionalTrace']
+    if [s['update'] for s in trace] != list(range(FIRST_MEASURED, end + 1)) or row['updates'] != end:
+        raise ValueError('Missing measured update boundaries.')
+    if (any(not s['actors']['bytes'] or s['display']['colors'] < 2 for s in trace)
+            or not trace[-1]['random']['draws'] or not row['publications'] or trace[-1]['tick'] <= trace[0]['tick']):
+        raise ValueError('Missing actor, rendered pixel or RNG observations.')
+    admissions, saved = row['replay']['admissions'], row['replay']['saved']
+    if ([a['update'] for a in admissions] != [3, 41] or len({a['command'] for a in admissions}) != 2
+            or [s['command'] for s in saved] != [a['command'] for a in admissions]
+            or any(s['writes'] < 1 for s in saved)):
+        raise ValueError('Both Case admissions and saved pets are required.')
+    if row['closed']['state'] != 'closed':
+        raise ValueError('Native Close did not complete.')
+    return {key: row[key] for key in ('functionalTrace', 'initialTick', 'finalTick', 'random', 'initialDisplay',
+                                      'finalDisplay', 'publications', 'replay')}
+
+
+def compare(first, other, label):
+    for key in first:
+        if first[key] == other[key]:
+            continue
+        if key == 'functionalTrace':
+            for a, b in zip(first[key], other[key]):
+                if a != b:
+                    fields = [k for k in a if a[k] != b[k]]
+                    raise ValueError(f'{label}: update {a["update"]} differs in {fields}.')
+        raise ValueError(f'{label}: {key} differs.')
+
+
+def prepare(directory):
+    files = []
+    for row in build_pets(directory / 'pets', 'maleCat', 'femaleCat'):
+        file = row['file']
+        files.append({'name': file.name, 'command': pet_id(file), 'stat': row['stat'],
+                      'encoded': base64.b64encode(file.read_bytes()).decode('ascii')})
+    assets = load_project_assets()
+    breeds = {v[1].name: k for k, v in assets.breeds.items()}
+    ids = [breeds[name] for name in ('Alley Cat.cat', 'Dalmatian.dog', 'B+W Shorthair.cat', 'Siamese.cat')]
+    bundle = directory / 'bundle'
+    export_application_bundle(application_startup_payload(assets, breed_ids=ids,
+                              fonts=native_font_resource_packet(splash=True, banner=True, system=True)), bundle)
+    return files, bundle
+
+
+def release_evidence(origin):
+    evidence = runtime_evidence(origin, True)
+    evidence['replayModules'] = {}
+    for name in ('controlled-room-replay.mjs', 'browser-application-startup-fixture.mjs', 'browser-application-startup-worker.js'):
+        with urlopen(origin + '/tests/petz/' + name, timeout=15) as response:
+            if response.headers.get_content_type() != 'text/javascript':
+                raise ValueError(f'Replay module {name} was not served as JavaScript.')
+            evidence['replayModules'][name] = hashlib.sha256(response.read()).hexdigest()
+    return evidence
+
+
+def run_lane(browser, origin, worker, files, bundle, end, seconds):
+    with closing(browser.new_context(viewport={'width': 1200, 'height': 900}, timezone_id='UTC', locale='en-US')) as context:
+        def serve(route):
+            name = urlsplit(route.request.url).path.removeprefix(BUNDLE)
+            if not re.fullmatch(r'manifest\.json|[0-9a-f]{64}\.(?:bin|json)', name):
+                route.abort()
+                return
+            route.fulfill(path=bundle / name, content_type='application/json' if name.endswith('.json') else 'application/octet-stream')
+        context.route(origin + BUNDLE + '*', serve)
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('crash', lambda _: errors.append('Replay page crashed.'))
+        page.goto(origin + '/tests/petz/controlled-room-replay.html')
+        page.evaluate(START, {'worker': worker, 'files': files, 'end': end})
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if errors:
+                raise RuntimeError(errors[0])
+            if page.evaluate('window.replayStatus !== null'):
+                status = page.evaluate('window.replayStatus')
+                if 'error' in status:
+                    raise RuntimeError(status['error'])
+                return identity(status['result'], end)
+            # Initialization and native Save/Close may present a warning. The native
+            # timer is stopped at these boundaries; no real pointer input enters the game.
+            box = page.locator('dialog[role=alertdialog][open]').last
+            if box.count():
+                button = box.get_by_role('button', name=re.compile('^(OK|Yes)$'))
+                if button.count() != 1:
+                    raise RuntimeError('Unexpected replay dialog: ' + box.inner_text()[:250])
+                button.evaluate('(button)=>button.click()')
+            page.wait_for_timeout(100)
+        raise TimeoutError(f'Replay lane exceeded {seconds} seconds.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('before', 'after'):
+        parser.add_argument('--' + name, required=True, help='loopback release server origin')
+    parser.add_argument('--updates', type=int, choices=range(2, 61), default=12, metavar='2..60')
+    parser.add_argument('--seconds', type=int, choices=range(30, 301), default=180, metavar='30..300')
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    for origin in (args.before, args.after):
+        url = urlsplit(origin)
+        if url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port or url.username or url.password or url.path or url.query or url.fragment:
+            parser.error('Provide a loopback server as http://127.0.0.1:PORT.')
+    if args.before == args.after:
+        parser.error('Use separate before and after release servers.')
+    args.out.mkdir(parents=True, exist_ok=False)
+    report = {'status': 'running', 'measuredUpdates': args.updates, 'lanes': []}
+    def record():
+        (args.out / 'result.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    record()
+    try:
+        report['served'] = {key: release_evidence(url) for key, url in [('before', args.before), ('after', args.after)]}
+        if report['served']['before']['replayModules'] != report['served']['after']['replayModules']:
+            raise ValueError('Before and after must serve identical replay modules.')
+        with tempfile.TemporaryDirectory() as scratch, sync_playwright() as playwright:
+            files, bundle = prepare(Path(scratch))
+            report['petSha256'] = [hashlib.sha256(base64.b64decode(f['encoded'])).hexdigest() for f in files]
+            report['manifestSha256'] = hashlib.sha256((bundle / 'manifest.json').read_bytes()).hexdigest()
+            browser = playwright.chromium.launch(headless=True)
+            reference = None
+            try:
+                # Prove baseline repeatability in both isolates before admitting a candidate.
+                for label, origin in [('A1', args.before), ('A2', args.before), ('B', args.after)]:
+                    for runtime in ('main', 'worker'):
+                        name = label + '-' + runtime
+                        report['activeLane'] = name
+                        record()
+                        fingerprint = run_lane(browser, origin, runtime == 'worker', files, bundle,
+                                               FIRST_MEASURED + args.updates, args.seconds)
+                        (args.out / (name + '.json')).write_text(json.dumps(fingerprint, indent=1), encoding='utf-8')
+                        if reference is not None:
+                            compare(reference, fingerprint, name)
+                        else:
+                            reference = fingerprint
+                        report['lanes'].append(name)
+                        record()
+            finally:
+                browser.close()
+        report['status'] = 'passed'
+    except BaseException as error:
+        report.update(status='failed', error=str(error)[:2000])
+        raise
+    finally:
+        record()
+
+
+if __name__ == '__main__':
+    main()

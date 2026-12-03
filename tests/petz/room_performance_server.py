@@ -1,6 +1,7 @@
 """Serve one checkout's game modules and the browser fixture used by the room measurement."""
 import argparse
 import hashlib
+from pathlib import Path
 from urllib.request import urlopen
 
 from server.petz.import_assets import load_project_assets
@@ -22,7 +23,17 @@ def room_server(port, release, config=None):
         def do_GET(self):
             # The checked fixture imports the actual game modules via /petz/.
             # It lives outside both web/ and the generated build/web-release/.
-            if self.path.split('?', 1)[0] == FIXTURES:
+            path = self.path.split('?', 1)[0]
+            if path == '/tests/petz/controlled-room-replay.html':
+                self.send_data(200, b'<!doctype html><div id="game"></div>',
+                               'text/html; charset=utf-8')
+            elif path in ('/tests/petz/browser-application-startup-fixture.mjs', '/tests/petz/browser-application-startup-worker.js',
+                          '/tests/petz/controlled-room-replay.mjs'):
+                # The standalone startup test serves web/ at /web/. These servers
+                # use the production module URLs, and both serve the same harness.
+                body = (Path(__file__).parent / path.rsplit('/', 1)[1]).read_bytes()
+                self.send_data(200, body.replace(b"'../../web/", b"'/"), 'text/javascript; charset=utf-8')
+            elif path == FIXTURES:
                 self.send_file(WEB_ROOT.parent / FIXTURES.lstrip('/'), 'text/javascript; charset=utf-8')
             else:
                 super().do_GET()

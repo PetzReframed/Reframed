@@ -2,7 +2,7 @@ import unittest
 from io import BytesIO
 from unittest.mock import patch
 
-from tests.petz.many_pets_frame_delivery import frame_delivery, paired_frame_delivery
+from tests.petz.many_pets_frame_delivery import frame_delivery, paired_frame_delivery, visible_frame_pacing
 from tests.petz.room_performance_server import runtime_evidence
 
 
@@ -30,6 +30,12 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         before = {**run, 'rows': [first, second]}
         after = {**run, 'rows': [{**second, 'fps': 48, 'updateP95': 32}, first], 'served': {'modules': 'release', 'sha256': 'after'}}
         report = paired_frame_delivery(before, after)
+        paired = {**first, 'visibleFramePacing': {'p95Ms': 45}}
+        changed = {**first, 'visibleFramePacing': {'p95Ms': 33}}
+        with self.assertRaisesRegex(ValueError, 'Only one'):
+            paired_frame_delivery({**before, 'rows': [paired, second]}, after)
+        sampled = paired_frame_delivery({**before, 'rows': [paired, second]}, {**after, 'rows': [changed, second]})
+        self.assertEqual(sampled['rows'][0]['visibleFramePacing'], {'before': {'p95Ms': 45}, 'after': {'p95Ms': 33}})
         self.assertEqual(report['served'], {'before': before['served'], 'after': after['served']})
         rows = report['rows']
         self.assertEqual(rows[1]['fps'], {'before': 46, 'after': 48, 'delta': 2})
@@ -47,6 +53,19 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
             'wall': 1.5, 'fps': 50.67, 'tps': 20, 'ticks': 30, 'frames': 76,
             'delivery': {'published': 30, 'presented': 27, 'skipped': 4},
         })
+
+    def test_visible_frame_pacing_includes_stalls_and_reports_coalesced_frames(self):
+        sample = dict(gaps=[16, 33, 51, 120], observations=5, coalesced=2,
+                      hidden=False, restarted=False, first=90, last=310)
+        self.assertEqual(visible_frame_pacing(sample), {
+            'observations': 5, 'coalesced': 2, 'p50Ms': 33, 'p95Ms': 120,
+            'p99Ms': 120, 'maxMs': 120, 'over50Ms': 2, 'over100Ms': 1})
+        for invalid in ({'observations': 6}, {'last': 200}, {'hidden': True},
+                        {'restarted': True}, {'gaps': [16, float('nan'), 51, 120]}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                visible_frame_pacing({**sample, **invalid})
+        empty = visible_frame_pacing({**sample, 'gaps': [], 'observations': 0, 'first': None, 'last': None})
+        self.assertIsNone(empty['p95Ms'])
 
     def test_empty_delivery_is_visible_and_restarted_counters_are_rejected(self):
         before = dict(ms=100, ticks=5, frames=7, published=5, presented=3, skipped=1)

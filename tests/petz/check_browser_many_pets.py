@@ -32,7 +32,7 @@ each lane ends with a clean native Close. Results go to --out as JSON, with
 every fifth pet out logged and the count reached when a run stops. Either mode fails at once when the game stops: the
 page crashes, or its worker closes while the game runs (out of memory, for one)."""
 from deploy.check_browser import request_start
-from tests.petz.many_pets_frame_delivery import PAGE_COUNTERS, frame_delivery, paired_frame_delivery
+from tests.petz.many_pets_frame_delivery import OBSERVE_PAINTS, frame_delivery, paired_frame_delivery, visible_frame_pacing
 from tests.petz.room_performance_server import room_server, runtime_evidence
 from tests.petz.native_manual_save import save_petz
 import argparse, json, os, subprocess, tempfile, threading, time
@@ -351,12 +351,21 @@ class Game:
     def measure(self, settle, updates, seconds):
         self.native(TIMING); self.wait(settle, timeout=max(600, settle * 10)); self.help_boxes()
         load0 = machine_load()
-        self.native(TIMING); c0 = self.page.evaluate(PAGE_COUNTERS)
-        until = time.monotonic() + seconds
-        while time.monotonic() < until and self.native("(R,C,G)=>G.__manyPets.d.length") < updates:
-            self.check(); self.page.wait_for_timeout(250)
-        c1 = self.page.evaluate(PAGE_COUNTERS)
-        m = self.native(TIMES); m.update(frame_delivery(c0, c1))
+        from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error
+
+        self.native(TIMING)
+        paints = self.page.evaluate_handle(OBSERVE_PAINTS)
+        try:
+            until = time.monotonic() + seconds
+            while time.monotonic() < until and self.native("(R,C,G)=>G.__manyPets.d.length") < updates:
+                self.check(); self.page.wait_for_timeout(250)
+        finally:
+            try:
+                paint_sample = cleanup_preserving_error(lambda: paints.evaluate("finish=>finish()"), 'Visible frame observer')
+            finally:
+                cleanup_preserving_error(paints.dispose, 'Visible frame handle')
+        m = self.native(TIMES); m.update(frame_delivery(paint_sample['before'], paint_sample['after']))
+        m['visibleFramePacing'] = visible_frame_pacing(paint_sample)
         m.update({'machineLoad': [load0, machine_load()], 'edgePrivateMB': edge_private_mb(self.browser)})
         try:  # the page's measured memory, and its parts by scope (the page, the worker) and kind
             r = self.page.evaluate(MEMORY)
