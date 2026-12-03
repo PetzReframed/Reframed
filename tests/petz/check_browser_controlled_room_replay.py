@@ -18,10 +18,11 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
+from server.petz.asset_root import ASSET_ROOT
 from server.petz.import_assets import load_project_assets
 from server.petz.native_application_bundle import export_application_bundle
 from server.petz.native_application_resources import application_startup_payload
-from server.petz.native_font_resources import native_font_resource_packet
+from server.petz.native_font_transport import load_native_font_packet
 from tests.petz.built_pets import build_pets, pet_id
 from tests.petz.room_performance_server import runtime_evidence
 
@@ -104,7 +105,7 @@ def prepare(directory):
     ids = [breeds[name] for name in ('Alley Cat.cat', 'Dalmatian.dog', 'B+W Shorthair.cat', 'Siamese.cat')]
     bundle = directory / 'bundle'
     export_application_bundle(application_startup_payload(assets, breed_ids=ids,
-                              fonts=native_font_resource_packet(splash=True, banner=True, system=True)), bundle)
+                              fonts=load_native_font_packet(ASSET_ROOT / 'native-application-fonts.json')), bundle)
     return files, bundle
 
 

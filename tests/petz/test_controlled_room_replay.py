@@ -1,7 +1,13 @@
 """Small fingerprints for the deterministic release replay gate."""
 import copy
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from tests.petz import check_browser_controlled_room_replay as replay
 from tests.petz.check_browser_controlled_room_replay import FIRST_MEASURED, compare, identity
 
 
@@ -17,6 +23,22 @@ def observed():
 
 
 class ControlledRoomReplay(unittest.TestCase):
+    def test_bounded_bundle_uses_preconverted_application_fonts(self):
+        names = ['Alley Cat.cat', 'Dalmatian.dog', 'B+W Shorthair.cat', 'Siamese.cat']
+        assets = SimpleNamespace(breeds={i: (None, Path(name)) for i, name in enumerate(names)})
+        fonts = dict(format='petz-gdi-font-v1', fonts=[{'face': 'System'}],
+                     coverageLevels=[0, 255], channelTransfer='')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'native-application-fonts.json').write_text(json.dumps(fonts), encoding='utf-8')
+            with (patch.object(replay, 'ASSET_ROOT', root), patch.object(replay, 'build_pets', return_value=[]),
+                  patch.object(replay, 'load_project_assets', return_value=assets),
+                  patch.object(replay, 'application_startup_payload') as payload,
+                  patch.object(replay, 'export_application_bundle') as export):
+                _, bundle = replay.prepare(root)
+            payload.assert_called_once_with(assets, breed_ids=list(range(4)), fonts=fonts)
+            export.assert_called_once_with(payload.return_value, bundle)
+
     def test_identical_observations(self):
         row = observed()
         compare(identity(row, row['updates']), identity(copy.deepcopy(row), row['updates']), 'worker')
