@@ -57,7 +57,7 @@ Use the game's backup and restore controls to transfer saves from a browser.
 The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz packages omit the Petz Rehome settings.
 Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default), in both games. The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
 
-To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all six installers using that image's game data. The manual run leaves unsigned installers in the run artifacts. Production signing and release publication run through **Game build and Docker publish**.
+To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all six installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Game build and Docker publish** publishes the production release.
 
 | Platform | Installer for each game |
 | --- | --- |
