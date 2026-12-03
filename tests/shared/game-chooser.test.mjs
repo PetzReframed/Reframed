@@ -32,7 +32,7 @@ test('each game has a playable tile and three static installer links',()=>{
   const tile=tags(cards[i].split('</a>')[0]);
   assert.ok(tile.some(e=>e.attributes.class==='tile'));
   assert.deepEqual(tile.find(e=>e.tag==='img').attributes,{src:icon,alt:'',width:'96',height:'96'});
-  assert.equal(tile.find(e=>e.attributes['data-i18n']==='chooser.game.'+id).text,name);
+  assert.equal(tile.find(e=>e.attributes.id===id+'-name').text,name);
   for(const [j,a] of anchors.slice(1).entries()){
    const label=a.attributes['aria-labelledby'].split(/\s+/).map(id=>elements.find(e=>e.attributes.id===id)?.text.trim());
    assert.equal(label.join(' '),'Download '+name+' '+platforms[j][0]);
@@ -67,13 +67,27 @@ test('a link preview of the chooser is the site\'s: its own title and descriptio
 
 test('the texts come from the catalogue, and the page already carries the same English',()=>{
  const doc=page(),before=doc.querySelectorAll('[data-i18n]').map(e=>[e.dataset.i18n,e.textContent]);
- assert.deepEqual(before.filter(([key])=>key==='chooser.title'||key.startsWith('chooser.game.')),[['chooser.title','Choose a game'],['chooser.game.petz5','Petz Reframed'],['chooser.game.oddballz','Oddballz']]);
+ assert.deepEqual(before.filter(([key])=>key==='chooser.title'),[['chooser.title','Choose a game']]);
  assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(2).fill(['chooser.download','Download']));
  for(const [key,text] of before)assert.equal(english[key],text,key);
  mountGameChooser(doc,{t:key=>'<'+key+'>'});
  assert.deepEqual(doc.querySelectorAll('[data-i18n]').map(e=>e.textContent),before.map(([key])=>'<'+key+'>'));
  const real=page();mountGameChooser(real,{t:createBrowserI18n().t});
  assert.deepEqual(real.querySelectorAll('[data-i18n]').map(e=>e.textContent),before.map(([,text])=>text));
+});
+
+test('a cached catalogue cannot rename the game cards or their download labels',()=>{
+ const doc=page();
+ mountGameChooser(doc,{t:key=>key==='chooser.game.petz5'?'Petz 5':english[key]});
+ for(const [id,,name] of games){
+  const heading=doc.elements.find(e=>e.attributes.id===id+'-name');
+  assert.equal(heading.textContent,name);
+  for(const [platform] of platforms){
+   const link=doc.elements.find(e=>e.attributes.id===id+'-'+platform.toLowerCase());
+   const label=link.attributes['aria-labelledby'].split(/\s+/).map(ref=>doc.elements.find(e=>e.attributes.id===ref).textContent);
+   assert.equal(label.join(' '),'Download '+name+' '+platform);
+  }
+ }
 });
 
 test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{

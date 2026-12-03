@@ -282,17 +282,17 @@ test('a restore stops the playpen\'s saving once the archive is good, reloads th
 
 test('a backup that is refused changes nothing and the game plays on; a failure after the playpen stopped saving reloads the page and says so',async()=>{
  // Refused while it is checked: the playpen is not asked to stop, the page is not reloaded, the window says why.
- const f=page(),p=parts({refuse:Error('This is a backup of Petz 5, not of Oddballz.')}),said=[],asked=[];
+ const f=page(),p=parts({refuse:Error('This is a Petz Reframed backup.')}),said=[],asked=[];
  const bound=bindOddballzBackup(f.doc,t,{...p,notice:noted(said)});
  oddballzBackupPlaypen(f.doc,{checkpoint:()=>asked.push('checkpoint'),finish:()=>asked.push('finish')});
- await assert.rejects(bound.restore({name:'theirs.zip'}),/backup of Petz 5/);
+ await assert.rejects(bound.restore({name:'theirs.zip'}),/Petz Reframed backup/);
  assert.deepEqual([asked,f.reloads,[...f.tab]],[[],[],[]]);
- assert.deepEqual(said,[['This backup could not be restored: This is a backup of Petz 5, not of Oddballz. Your saved eggs and options were not replaced.','alert']]);
+ assert.deepEqual(said,[['This backup could not be restored: This is a Petz Reframed backup. Your saved eggs and options were not replaced.','alert']]);
  f.nodes.get('oddballz-restore').click();
  const input=f.all().find(node=>node.tag==='input'),use=f.all().find(node=>node.textContent===english['transfer.restoreReload']);
  input.files=[{name:'theirs.zip'}];input.fire('change');use.click();await settle();
  assert.deepEqual(f.dialog().opened,['beside','beside'],'the window is back, beside the game');
- assert.ok(f.all().some(node=>node.textContent==='This is a backup of Petz 5, not of Oddballz.'));assert.deepEqual(f.reloads,[]);
+ assert.ok(f.all().some(node=>node.textContent==='This is a Petz Reframed backup.'));assert.deepEqual(f.reloads,[]);
  // Failed while it wrote: the playpen no longer saves, so the page starts again from what is stored.
  const g=page(),q=parts({fail:Error('The browser\'s storage failed.')}),told=[],stopped=[];
  const second=bindOddballzBackup(g.doc,t,{...q,notice:noted(told)});

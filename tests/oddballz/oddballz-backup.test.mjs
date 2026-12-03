@@ -275,16 +275,16 @@ test('each game refuses the other\'s backup and says whose it is',async()=>{
  const keeper=testKeeper(),a=await played(keeper),made=await exportOddballzBackup(a.stores);
  const never=new Proxy({},{get:(_,name)=>name==='then'?undefined:()=>assert.fail('a store was used: '+String(name))});
  const petz=file=>restoreBrowserPlayerBackup({pets:never,playscenes:never,photos:never,uploads:never,settings:never,localFiles:never,framePictures:never,file,beforeRestore:()=>assert.fail('the game was closed')});
- await assert.rejects(petz(made.file),{message:'This is a backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore... there.'});
+ await assert.rejects(petz(made.file),{message:'This is an Oddballz backup. Open File > Restore... in Oddballz.'});
  // An Oddballz backup with nothing in it has no member Petz 5's rule refuses: its mark refuses it all the same.
  const empty=await exportOddballzBackup(stores(localFilesOrigin(),keeper,album()));
- await assert.rejects(petz(empty.file),{message:'This is a backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore... there.'});
+ await assert.rejects(petz(empty.file),{message:'This is an Oddballz backup. Open File > Restore... in Oddballz.'});
  // The other way: a backup of Petz 5, with a file and without one; and an archive without a mark.
  const b=localFilesOrigin(),photos=album(),own=stores(b,keeper,photos),before=everything(b,photos);
  const oddballz=file=>restoreOddballzBackup({...own,file,beforeRestore:()=>assert.fail('the playpen was stopped')});
  const theirs={format:'petz-player-backup',version:1,pets:[],playscenes:[],photos:[]};
  for(const members of [new Map([['Pets/Rex.pet',Uint8Array.of(1,2,3)]]),new Map()])
-  await assert.rejects(oddballz(together({manifest:theirs,members})),{message:'This is a backup of Petz 5, not of Oddballz. Restore it in Petz 5, with File > Restore... there.'});
+  await assert.rejects(oddballz(together({manifest:theirs,members})),{message:'This is a Petz Reframed backup. Open File > Restore... in Petz Reframed.'});
  await assert.rejects(oddballz(together({manifest:{version:1,pets:[],playscenes:[],photos:[]},members:new Map([['Pets/Rex.pet',Uint8Array.of(1,2,3)]])})),{message:'This file is not an Oddballz backup.'});
  await assert.rejects(oddballz(together({manifest:{format:'petz-file-library',version:1},members:new Map()})),{message:'This file is not an Oddballz backup.'});
  await assert.rejects(oddballz(new File([new Uint8Array(100)],'x.zip')),/Invalid file library backup: missing ZIP end record\./);

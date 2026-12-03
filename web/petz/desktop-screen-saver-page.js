@@ -30,7 +30,7 @@ export function previewFrameResources(frame){return [3060+frame%10,3040+frame%10
 function settingsDialog(view,doc,settings){
  const form=doc.createElement('form');
  form.style.cssText='box-sizing:border-box;min-height:100vh;padding:16px;display:grid;align-content:start;gap:12px;background:ButtonFace;color:ButtonText;font:14px "Segoe UI",sans-serif';
- form.innerHTML='<fieldset><legend>Mode</legend><select name="mode" aria-label="Mode"><option>Showcase</option><option>Slide Show</option><option>RANDOM</option></select></fieldset><fieldset><legend>Other Options</legend><label>Display each picture for: <input name="delay" type="number" min="1" max="300" step="1" size="4"> Seconds</label><p><label><input name="sound" type="checkbox"> Petz 5 Sound Effects</label></p></fieldset><div><button type="submit">OK</button> <button type="button" name="cancel">Cancel</button> <button type="button" name="help">Help</button></div><p role="status"></p>';
+ form.innerHTML='<fieldset><legend>Mode</legend><select name="mode" aria-label="Mode"><option>Showcase</option><option>Slide Show</option><option>RANDOM</option></select></fieldset><fieldset><legend>Other Options</legend><label>Display each picture for: <input name="delay" type="number" min="1" max="300" step="1" size="4"> Seconds</label><p><label><input name="sound" type="checkbox"> Game Sound Effects</label></p></fieldset><div><button type="submit">OK</button> <button type="button" name="cancel">Cancel</button> <button type="button" name="help">Help</button></div><p role="status"></p>';
  const {mode,delay,sound,cancel,help}=form.elements;
  mode.selectedIndex=settings.mode;delay.value=settings.delay;sound.checked=settings.sound;
  function update(){delay.disabled=mode.selectedIndex===0;sound.disabled=mode.selectedIndex===1;}
@@ -63,7 +63,7 @@ function dismissOnInput(view,doc){
 function fallbackNotice(view,doc){
  const box=doc.createElement('dialog');
  box.style.cssText='position:fixed;margin:auto;max-width:min(380px,90vw);font:14px "Segoe UI",sans-serif;background:ButtonFace;color:ButtonText';
- box.innerHTML='<p>You can not run the Showcase screen saver until you have adopted at least one Petz. Mothers who have dependent children or who are expecting don’t count as they are too busy to come out in the screen saver.</p><p>The Slide Show is automatically used instead.</p><p>Please run Petz 5 and adopt a Petz.</p><button type="button" autofocus>OK</button>';
+ box.innerHTML='<p>You can not run the Showcase screen saver until you have adopted at least one Petz. Mothers who have dependent children or who are expecting don’t count as they are too busy to come out in the screen saver.</p><p>The Slide Show is automatically used instead.</p><p>Open Petz Reframed and adopt a pet.</p><button type="button" autofocus>OK</button>';
  doc.body.append(box);box.showModal();
  const timer=view.setInterval(()=>{
   const x=Math.max(0,view.innerWidth-box.offsetWidth-20),y=Math.max(0,view.innerHeight-box.offsetHeight-20);

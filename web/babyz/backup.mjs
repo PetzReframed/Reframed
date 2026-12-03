@@ -35,7 +35,7 @@ const encoder = new TextEncoder();
 
 function foreign(mark) {
   if (mark === BABYZ_BACKUP_FORMAT) return null;
-  if (mark === GAME_BACKUP_FORMATS.petz) return "This is a backup of Petz 5, not of Babyz. Restore it in Petz 5, with File > Restore... there.";
+  if (mark === GAME_BACKUP_FORMATS.petz) return "This is a Petz Reframed backup. Open File > Restore... in Petz Reframed.";
   if (mark === GAME_BACKUP_FORMATS.oddballz) return "This is a backup of Oddballz, not of Babyz. Restore it in Oddballz, with File > Restore... there.";
   return "This file is not a Babyz backup.";
 }

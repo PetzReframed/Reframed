@@ -820,7 +820,7 @@ def check_storage(browser, url):
         before = page.evaluate("() => JSON.stringify(Object.entries(localStorage).sort())")
         for archive, said in (
                 (other_game_backup("petz-player-backup", "Pets/Other game.pet"),
-                 "This is a backup of Petz 5, not of Babyz. Restore it in Petz 5, with File > Restore... there."),
+                 "This is a Petz Reframed backup. Open File > Restore... in Petz Reframed."),
                 (other_game_backup("oddballz-player-backup", "Oddballz/Game/saved.json"),
                  "This is a backup of Oddballz, not of Babyz. Restore it in Oddballz, with File > Restore... there."),
                 (backup[:-1], "Invalid file library backup: missing ZIP end record.")):

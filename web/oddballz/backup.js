@@ -56,7 +56,7 @@ const PALETTES='colours',PALETTE_MEMBERS='Oddballz/Palettes/',PALETTE_PATHS='pal
 // The picture folders (Local Files > Skinz and Toyz), each with its members' folder and its paths' beginning.
 const PICTURES=Object.freeze({shelf:Object.freeze({members:'Oddballz/Skinz/',paths:'skinz\\'}),toys:Object.freeze({members:'Oddballz/Toyz/',paths:'toyz\\'})});
 const MEMBER=/^(?:backup\.json|Oddballz\/Game\/saved\.json|Oddballz\/Songs\/[^/\\\x00-\x1f]+|Oddballz\/Palettes\/[^/\\\x00-\x1f]+|Oddballz\/(?:Skinz|Toyz)\/[^/\\\x00-\x1f]+|Oddballz\/Photos\/[^/\\\x00-\x1f]+|Oddballz\/Settings\/storage\.json)$/;
-const OTHER_GAME='This is a backup of Petz 5, not of Oddballz. Restore it in Petz 5, with File > Restore... there.',NOT_OURS='This file is not an Oddballz backup.';
+const OTHER_GAME='This is a Petz Reframed backup. Open File > Restore... in Petz Reframed.',NOT_OURS='This file is not an Oddballz backup.';
 const songMember=name=>SONG_MEMBERS+name,photoMember=name=>PHOTO_MEMBERS+name;
 // A song's path in a backup: its name in the box's list without the leading backslash (songs\<name>).
 const songPath=name=>oddballzSongPath(name).slice(1),songOfPath=path=>typeof path==='string'?oddballzSongName('\\'+path):null;

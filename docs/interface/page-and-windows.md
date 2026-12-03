@@ -324,12 +324,12 @@ development-status sentence.
 
 The game chooser is available at `/games/` when
 [`PETZ_GAME_CHOOSER`](../setup/deployment-settings.md#game-chooser) is on, as it is by default.
-Petz 5 is at `/petz/` even with the chooser turned off.
+Petz Reframed is at `/petz/` even with the chooser turned off.
 
 The chooser (`web/games/index.html`, `chooser.css`, `chooser.js`) shows the heading
 "Choose a game" and one tile per game on a dark teal page: a cream square with
 rounded corners and a soft shadow, the game's icon in its middle and the game's
-name under it. There are two: **Petz 5** (the site icon, the paw in a yellow
+name under it. There are two: **Petz Reframed** (the site icon, the paw in a yellow
 frame) and **Oddballz** (the icon of the original program, a blue egg with a
 yellow exclamation mark, drawn pixel for pixel).
 
@@ -343,13 +343,11 @@ yellow exclamation mark, drawn pixel for pixel).
 - The page loads nothing from outside the site and has no inline script or
   style (the server's Content-Security-Policy allows none). It is
   cross-origin isolated like the game page.
-- Its three texts are keys of the [catalog](../formats/localization.md)
-  (`chooser.title`, `chooser.download`, `chooser.game.petz5`, `chooser.game.oddballz`), put in by
-  the script; the HTML carries the same English for a browser without script.
-- The Petz 5 tile leads to `/petz/` and carries the chooser's query.
+- The game names are part of the page. The [catalog](../formats/localization.md) supplies the heading, play and download labels.
+- The Petz Reframed tile leads to `/petz/` and carries the chooser's query.
   `/games/?runtime=main` leads to `/petz/?runtime=main`.
 
-Petz 5 links to the chooser in one place: the **Games** button of its
+Petz Reframed links to the chooser in one place: the **Games** button of its
 [Welcome page](../petz/interface/intro-pages.md), which exists only with the setting on. The
 Oddballz tile opens the
 [Oddballz page](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page), whose own

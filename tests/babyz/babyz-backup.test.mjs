@@ -76,7 +76,7 @@ test("Restore refuses another game's backup and an archive that disagrees with i
   const listed = "Player backup files do not match its backup.json list.", malformed = "Babies backup has missing or malformed entries.";
   const cases = [
     [archive({format: "petz-player-backup", version: 1, pets: [], playscenes: [], photos: []}, {"Pets/Other game.pet": Uint8Array.of(1)}),
-      "This is a backup of Petz 5, not of Babyz. Restore it in Petz 5, with File > Restore... there."],
+      "This is a Petz Reframed backup. Open File > Restore... in Petz Reframed."],
     [archive({format: "oddballz-player-backup", version: 1, songs: [], photos: []}),
       "This is a backup of Oddballz, not of Babyz. Restore it in Oddballz, with File > Restore... there."],
     [archive({format: "petz-file-library", version: 1}), "This file is not a Babyz backup."],

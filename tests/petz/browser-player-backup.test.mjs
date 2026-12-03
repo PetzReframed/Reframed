@@ -54,7 +54,7 @@ test('restore validates before asking to close the game, and cancellation writes
 test('an Oddballz backup is refused with the catalog\'s sentence before anything is written',async()=>{
  const theirs=archive({format:'oddballz-player-backup',version:1},{});
  const refusal=async options=>{const target=stores();let said=null;await restoreBrowserPlayerBackup({...target,file:theirs,...options,beforeRestore:()=>assert.fail('closed the game for another game\'s backup')}).catch(error=>{said=error.message;});assert.deepEqual(target.calls,[]);return said;};
- assert.equal(await refusal({}),'This is a backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore... there.');
+ assert.equal(await refusal({}),'This is an Oddballz backup. Open File > Restore... in Oddballz.');
  assert.equal(await refusal({}),createBrowserI18n().t('restore.reason.otherGame'));
  assert.equal(await refusal({i18n:createBrowserI18n({messages:{'restore.reason.otherGame':'<b>Another game’s backup.</b>'}})}),'<b>Another game’s backup.</b>');
  assert.equal(await refusal({i18n:createBrowserI18n({messages:{'restore.reason.noRoom':'No room.'}})}),createBrowserI18n().t('restore.reason.otherGame'));
