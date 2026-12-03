@@ -23,9 +23,9 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
   let scheduled=false,capture=null,poses=null,frame=0,idleAt=now(),phases=browserFramePhases(60);
   // General Options > Game Speed: the update interval is 50 ms divided by the speed.
   let selected=60,speed=1,update=UPDATE;
-  let idleTimer=0,paused=false;
+  let idleTimer=0,paused=false,pageHidden=false;
   function idle(){idleAt=now();idleTimer=setTimeout(idle,2);}
-  function idleMode(){if(paused||!poses||!phases.length||!visibles.size){if(idleTimer)clearTimeout(idleTimer);idleTimer=0;}else if(!idleTimer)idle();}
+  function idleMode(){if(paused||pageHidden||!poses||!phases.length||!visibles.size){if(idleTimer)clearTimeout(idleTimer);idleTimer=0;}else if(!idleTimer)idle();}
   // The pose drawing worker's side of the capture (browser-ballz-pose-frames.js setRemote), or null without a link.
   // A pet is left to this thread for a while after the worker could not draw it (HOLD ms; a held toy is put down
   // again) and for longer after a published pose it drew differed from the native one (DISTRUST ms, then its replica
@@ -359,6 +359,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    poses(owners){if(interpolation!=='pose')return undefined;remote?.dispose();remote=null;poses=createBrowserBallzPoseFrames(owners,()=>idleTimer!==0);poses.setCapturing(false);if(poseWorker){remote=createRemote(owners);poses.setRemote(remote,{reportsCopies:poseWorker.reportsCopies===true});}idleMode();return poses;},
    setFrameRate(fps){if(fps===selected)return;phases=browserFramePhases(fps,speed);selected=fps;capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
    setPaused(value){paused=Boolean(value);idleMode();},
+   setPageHidden(value){pageHidden=Boolean(value);idleMode();},
    setGameSpeed(value){if(value===speed)return;phases=browserFramePhases(selected,value);speed=value;update=UPDATE/speed;capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
    pending:()=>pending.size+publishing.size,
    interpolating:()=>interpolation!=='off'&&phases.length>0,

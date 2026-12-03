@@ -21,7 +21,7 @@ export function browserApplicationPoint(container,e){
  let x=(e.clientX-rect.left)*sx,y=(e.clientY-rect.top)*sy;const view=container.getAttribute?.('data-view-zoom');
  if(view){const [z,ox,oy,l,t,w,h]=view.split(' ').map(Number);if(z>1&&x>=l&&y>=t&&x<=l+w&&y<=t+h){x=l+(x-l-ox)/z;y=t+(y-t-oy)/z;}}
  return{x:Math.trunc(x),y:Math.trunc(y),zoomed:!!view};}
-export function createBrowserApplicationInputPlatform({container,managedGameKeys=false}){
+export function createBrowserApplicationInputPlatform({container,managedGameKeys=false,onVisibilityChange}){
  const document=container?.ownerDocument;if(!document?.addEventListener||typeof container.getBoundingClientRect!=='function')throw Error('Application input requires a real game container.');
  const down=new Set(),touchKeys=new Set(),gameKeys=new Set(),pressed=new Set();let cursor=null,disposed=false,applicationPointers=new WeakMap(),pointerEpoch=0,abandonedEpoch=-1;
  let pull={x:0,y:0},clip=null,mouse=true,zoomed=false,drawn=null,watcher=null;
@@ -37,8 +37,9 @@ export function createBrowserApplicationInputPlatform({container,managedGameKeys
  const contact=e=>{if(e.pointerType==='touch'&&capturedDrag?.())return;mouse=e.pointerType==='mouse';if(!mouse)pull={x:0,y:0};report();};
  const button=(button,active)=>{const id={0:1,1:4,2:2}[button];if(id===undefined)return;if(active){if(!down.has(id))pressed.add(id);down.add(id);}else down.delete(id);};
  const blur=()=>{down.clear();touchKeys.clear();gameKeys.clear();pointerEpoch++;pull={x:0,y:0};report();};
- const visibilityChanged=()=>{if(document.hidden)blur();};
+ const visibilityChanged=()=>{const hidden=Boolean(document.hidden);if(hidden)blur();onVisibilityChange?.(hidden);};
  document.addEventListener('visibilitychange',visibilityChanged);
+ if(onVisibilityChange)onVisibilityChange(Boolean(document.hidden));
  document.defaultView.addEventListener('pagehide',blur);
  document.addEventListener('keydown',keydown);document.addEventListener('keyup',keyup);document.addEventListener('pointermove',pointer);document.addEventListener('pointerdown',contact,true);document.defaultView.addEventListener('blur',blur);
  const live=()=>{if(disposed)throw Error('Application input platform is disposed.');};

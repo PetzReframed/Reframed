@@ -21,7 +21,7 @@ import {nativeWasmKernels,nativeMotionScratch} from './native-wasm-kernels.js';
 // New actors, scene changes and jumps larger than MAX_STEP pixels snap.
 const MAX_STEP=48;
 const OwnerWords=Uint16Array,ownerSlice=Uint16Array.prototype.slice;
-const nativeBgrSubarray=Uint8Array.prototype.subarray;
+const nativeBgrSubarray=Uint8Array.prototype.subarray,nativeBgrSet=Uint8Array.prototype.set;
 const maskIndexOf=Uint8Array.prototype.indexOf,maskLastIndexOf=Uint8Array.prototype.lastIndexOf;
 const invoke=Function.prototype.call.bind(Function.prototype.call);
 
@@ -50,15 +50,18 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
  const alternateLimit=256*1024;
  let spare=null,alternate=null,storageEpoch=0;
  const row=(info,y)=>(info.topDown?y:info.height-1-y)*info.stride;
+ function isPlainBgr(pixels){
+  return ArrayBuffer.isView(pixels)&&Object.getPrototypeOf(pixels)===Uint8Array.prototype&&
+   !Object.hasOwn(pixels,'subarray')&&pixels.subarray===nativeBgrSubarray&&!Object.hasOwn(pixels,'constructor')&&
+   !Object.hasOwn(pixels,'buffer')&&!Object.hasOwn(pixels,'length')&&!Object.hasOwn(Uint8Array,Symbol.species)&&
+   pixels.buffer instanceof ArrayBuffer&&!pixels.buffer.resizable;
+ }
  // A full-width top-down clip without row padding is already in capture order.
  // Delegated row readers and short bitmaps keep their original per-row semantics.
  function packedBgr(info,pixels,left,top,width,height,destination){
   if(left!==0||width!==info.width||height<=1||!info.topDown||info.stride!==width*3)return null;
-  if(!ArrayBuffer.isView(pixels)||Object.getPrototypeOf(pixels)!==Uint8Array.prototype||
-     Object.hasOwn(pixels,'subarray')||pixels.subarray!==nativeBgrSubarray||Object.hasOwn(pixels,'constructor')||
-     Object.hasOwn(pixels,'buffer')||Object.hasOwn(pixels,'length')||Object.hasOwn(Uint8Array,Symbol.species))return null;
+  if(!isPlainBgr(pixels))return null;
   const buffer=pixels.buffer;
-  if(!(buffer instanceof ArrayBuffer)||buffer.resizable)return null;
   if(destination&&(!ArrayBuffer.isView(destination)||Object.getPrototypeOf(destination)!==Uint8Array.prototype||
      Object.hasOwn(destination,'set')||Object.hasOwn(destination,'buffer')||destination.buffer===buffer))return null;
   const start=top*info.stride,end=start+height*info.stride;
@@ -80,6 +83,20 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   const copy=loan??new Uint8Array(size);
   const packed=packedBgr(info,pixels,left,top,width,bottom-top);
   if(packed){copy.set(packed);return copy;}
+  // Rain streaks and other narrow clips otherwise allocate a typed-array view for every row.
+  if(rowBytes<=24&&bottom-top>=3&&Number.isSafeInteger(info.stride)&&info.stride>=right*3&&
+     Number.isSafeInteger(info.height)&&isPlainBgr(pixels)&&isPlainBgr(copy)&&
+     copy.set===nativeBgrSet&&!Object.hasOwn(copy,'set')&&copy.length===size&&copy.buffer!==pixels.buffer){
+   const lastRow=info.topDown?bottom-1:info.height-top-1;
+   if(lastRow*info.stride+right*3<=pixels.length){
+    const step=info.topDown?info.stride:-info.stride;
+    let source=row(info,top)+left*3,out=0;
+    for(let y=top;y<bottom;y++,source+=step){
+     for(let x=0;x<rowBytes;x++)copy[out++]=pixels[source+x];
+    }
+    return copy;
+   }
+  }
   for(let y=top;y<bottom;y++){
    const at=row(info,y)+left*3,out=(y-top)*rowBytes,source=pixels.subarray(at,at+rowBytes);
    copy.set(source,out);

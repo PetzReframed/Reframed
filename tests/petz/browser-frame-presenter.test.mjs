@@ -7,6 +7,17 @@ import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.
 import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 
+test('a lazily created main-thread producer inherits the current page visibility',()=>{
+ const {view}=fixture(),states=[];
+ const display=createBrowserFrameDisplay(view,{},()=>({
+  setPaused(){},setPageHidden:hidden=>states.push(hidden),setFrameRate(){},setGameSpeed(){},motion(){}
+ }));
+ try{
+  display.setPageHidden(true);assert.deepEqual(states,[]);
+  display.motion({});display.setPageHidden(false);assert.deepEqual(states,[true,false]);
+ }finally{display.dispose();}
+});
+
 function fixture(){
  const frames=[];let next=1;
  const view={requestAnimationFrame:callback=>{frames.push({id:next,callback});return next++;},cancelAnimationFrame:id=>{const i=frames.findIndex(f=>f.id===id);if(i>=0)frames.splice(i,1);}};

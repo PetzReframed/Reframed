@@ -40,10 +40,9 @@ export function createNativeFilmstripPlayback(world){
  }
  function step(film,output){
   const s=strip(film),stack=nativeStackStorage(s.field114);
-  // The native global662140 is a zero-initialized WORD; the remainder of
-  // this 256-byte local name is explicitly cleared even on an empty queue.
-  const name=new Uint8Array(256),initial=world.global662140??0;
-  name[0]=initial&255;name[1]=(initial>>>8)&255;
+  // Read the initial WORD before the queue check. Its remaining 254 bytes
+  // are zero until a sequence name is copied into the native local.
+  const initial=world.global662140??0,low=initial&255,high=(initial>>>8)&255;
   if(stack.field90<=stack.field98){s.field118=1;return false;}
   const cursor=stack.field98,value=stack.words[cursor];
   if(value===undefined)throw new Error('Native filmstrip step requires reached stack word.');
@@ -83,13 +82,15 @@ export function createNativeFilmstripPlayback(world){
   const count=shared.field88>>>0;let next=1;
   if(count>1){const rows=entries(shared.field84);while(next<count&&(signed>>>0)>=(rows[next].field14>>>0))next++;}
   const sprite=entries(shared.field84)[next-1];
+  let name=null;
   if((next!==count||(signed>>>0)<((sprite.field14+sprite.field1c)>>>0))&&((signed-sprite.field14)|0)===0){
    const pointer=entries(shared.field84)[next-1].field10,heap=nativeRuntimeMemoryFor(pointer);
    const source=heap?heap.bytes(pointer):pointer;
    if(!(source instanceof Uint8Array))throw new Error('Native filmstrip step requires sequence name bytes.');
+   name=new Uint8Array(256);
    let i=0;do {if(i>=source.length||i>=name.length)throw new Error('Native filmstrip step name exceeds available native stack bytes.');name[i]=source[i];}while(name[i++]!==0);
-  }
-  if(name[0]!==0){const destination=s.field10;let i=0;do{if(!(destination instanceof Uint8Array)||i>=destination.length)throw new Error('Native filmstrip step requires writable filename bytes.');destination[i]=name[i];}while(name[i++]!==0);}
+  }else if(low!==0)name=[low,high,0];
+  if(name!==null&&name[0]!==0){const destination=s.field10;let i=0;do{if(!(destination instanceof Uint8Array)||i>=destination.length)throw new Error('Native filmstrip step requires writable filename bytes.');destination[i]=name[i];}while(name[i++]!==0);}
   return true;
  }
  return {reset,selectNamed,selectReverse,step,hostServices:{stepNativeToyFilmstrip435da0:step,resetNativeToyFilmstrip435b00:reset,selectNativeToyFilmstrip4351a0:selectNamed}};

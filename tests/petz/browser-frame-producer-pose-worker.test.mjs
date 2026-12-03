@@ -20,6 +20,11 @@ test('pausing a bound game stops idle sampling and resume starts one fresh budge
   assert.equal(timers.size,0);
   producer.setPaused(false);producer.setPaused(false);
   assert.equal(timers.size,1);assert.equal(samples.at(-1),time);
+  producer.setPageHidden(true);assert.equal(timers.size,0);
+  producer.setPaused(true);producer.setPageHidden(false);assert.equal(timers.size,0);
+  producer.setPageHidden(true);producer.setPaused(false);assert.equal(timers.size,0);
+  time+=30000;producer.setPageHidden(false);producer.setPageHidden(false);
+  assert.equal(timers.size,1);assert.equal(samples.at(-1),time);
   const [id,tick]=timers.entries().next().value;timers.delete(id);
   time+=2;tick();assert.equal(timers.size,1);assert.equal(samples.at(-1),time);
   producer.setFrameRate(20);producer.setPaused(true);producer.setPaused(false);assert.equal(timers.size,0);
@@ -52,11 +57,11 @@ test('pose step bounds include reversed endpoints and retain zero-size geometry'
 // that work whatever the machine's load. (A longer timer set before the publication can end first: a timer's time is
 // read when it is set, and a slow publication sets its own some milliseconds late.)
 const turn=async()=>{await null;await new Promise(resolve=>setTimeout(resolve,0));};
-function fixture({live=true,drawCost=1}={}){
+function fixture({live=true,drawCost=1,now=()=>0}={}){
  const sent=[],headers=[],single=[],calls=[],posted=[],listeners=[],actor={},source={};let wanted=0;
  const canvas={width:8,height:8,getContext:()=>({getImageData:(_x,_y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})})};
  const link={live:()=>live,listen:fn=>listeners.push(fn),post:message=>posted.push(message),want(){wanted++;},fail(){}};
- const producer=createBrowserFrameProducer({canvasFor:()=>canvas,now:()=>0,snapshot:(...args)=>sent.push(args),sendPoses:(...args)=>headers.push(args),sendPose:(...args)=>single.push(args),poseWorker:link});
+ const producer=createBrowserFrameProducer({canvasFor:()=>canvas,now,snapshot:(...args)=>sent.push(args),sendPoses:(...args)=>headers.push(args),sendPose:(...args)=>single.push(args),poseWorker:link});
  const capture=producer.motion({}),poses=producer.poses({world:{},heap:{},surface:{}});
  Object.assign(poses,{drawCost:()=>drawCost,drawnActors:()=>[actor],continuous:()=>true,sameBitmap:()=>true,captureSpent:()=>0,
   stepArea:()=>({left:0,top:0,width:3,height:3}),
@@ -114,6 +119,18 @@ test('empty actor publications skip pose planning arrays with and without the po
    assert.deepEqual(f.calls,[[f.actor,1/3],[f.actor,2/3]]);
   }finally{f.producer.unbind(f.backing);}
  }
+});
+test('the first visible publication can capture again on the same live pose worker',async()=>{
+ let time=0;
+ const f=fixture({now:()=>time});
+ try{
+  await turn();assert.ok(f.poses.capturing);
+  f.producer.setPageHidden(true);time=30000;
+  f.publish();await turn();assert.equal(f.poses.capturing,false);assert.equal(f.sent.length,2);
+  f.producer.setPageHidden(false);f.publish();await turn();
+  assert.ok(f.poses.capturing);assert.ok(f.producer.poseWorker().live);
+  assert.equal(f.sent.length,3);assert.equal(f.headers.at(-1)[1].frame,f.sent.at(-1)[3]);
+ }finally{f.producer.unbind(f.backing);}
 });
 
 test('without budget for its two draws that pet has no header and no poses, and the frame is published',async()=>{

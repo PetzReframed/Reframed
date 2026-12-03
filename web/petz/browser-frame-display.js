@@ -63,7 +63,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  const drainingOverlays=[];
  const intervalLimit=4096;
  let oldestInterval=0;
- let gpu=null,unsubscribeGpu=null,disposed=false,paused=false,ownedPoseWorker=null,ownedPoseLink=null;
+ let gpu=null,unsubscribeGpu=null,disposed=false,paused=false,pageHidden=false,ownedPoseWorker=null,ownedPoseLink=null;
  // Pose headers that came before their frame, and poses that came before their header (by pet key).
  const early=new Map(),waiting=new Map();
  const poseKey=pose=>pose.key??pose.pet+':'+pose.sequence;
@@ -447,7 +447,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
      if(releaseSnapshot(backing,token)&&current())throw error;
     });
    },sendPoses:(visible,poses)=>api.submitPoses(visible,poses),sendPose:(_visible,pose)=>api.submitPose(pose),poseWorker:poseLink()});
-  producer.setPaused(paused);producer.setFrameRate(selected);producer.setGameSpeed(speed);
+  producer.setPaused(paused);producer.setPageHidden?.(pageHidden);producer.setFrameRate(selected);producer.setGameSpeed(speed);
   for(const [backing,visible] of visibles)producer.bind(backing,visible);
   return producer;
  }
@@ -495,6 +495,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  const api=Object.freeze({
   dispose,retire:retireVisible,
   setPaused(value){if(disposed)return;paused=Boolean(value);producer?.setPaused(paused);},
+  setPageHidden(value){if(disposed)return;pageHidden=Boolean(value);producer?.setPageHidden?.(pageHidden);},
   bind(backing,visible){if(disposed)return;if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);producer?.bind(backing,visible);invalidate(backing);},
   unbind(backing){const visible=visibles.get(backing);producer?.unbind(backing);snapshots.delete(backing);snapshotRecords.delete(backing);discardDirectRecords(backing);visibles.delete(backing);pending.delete(backing);shownAt.delete(backing);retireVisible(visible);},
   invalidate,
