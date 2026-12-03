@@ -633,13 +633,16 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     // bytes(value), keeping the allocation checked(value) found: it holds raw,
     // and any allocation holding raw reads the same bytes as locate(raw).
     const owner = base ? record : checked(value), raw = base ? value : checkedBytes(owner, value, 0, undefined);
-    if (offset % 4 || typedOffset.call(raw) % 4) fail('DWORD-aligned pointer access');
+    const rawOffset = typedOffset.call(raw);
+    if (offset % 4 || rawOffset % 4) fail('DWORD-aligned pointer access');
     if (offset + 4 > typedLength.call(raw)) fail('in-bounds pointer access');
     wordShift = 0; wordRecord = base ? record : undefined;
     if (base) return baseDataView(record);
-    const storage = owner.raw;
-    if (typedBuffer.call(storage) === typedBuffer.call(raw) && typedOffset.call(raw) >= typedOffset.call(storage) && typedOffset.call(raw) + typedBytes.call(raw) <= typedOffset.call(storage) + typedBytes.call(storage)) {
-      wordShift = typedOffset.call(raw) - typedOffset.call(storage);
+    const storage = owner.raw, baseOffset = typedOffset.call(storage);
+    // checkedBytes already verified this typed view's intrinsic buffer and bounds.
+    if ((raw === value && !(value instanceof DataView)) ||
+        (typedBuffer.call(storage) === typedBuffer.call(raw) && rawOffset >= baseOffset && rawOffset + typedBytes.call(raw) <= baseOffset + typedBytes.call(storage))) {
+      wordShift = rawOffset - baseOffset;
       return baseDataView(owner);
     }
     let data = pointerDataViews.get(raw);
