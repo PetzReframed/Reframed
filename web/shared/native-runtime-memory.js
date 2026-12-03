@@ -265,9 +265,15 @@ export function readNativeRuntimePointerWord(memory, pointerWords, storage, inde
 // and its failures. Nothing between this call and read() may run other code.
 export function nativeRuntimePointerSlots(storage) {
   const record = object(storage) ? registered.get(storage) : undefined;
-  if (record === undefined || storage !== record.raw || record.freed || !record.fixed || typedOffset.call(storage) % 4) return null;
+  if (record === undefined || storage !== record.raw || record.freed || typedOffset.call(storage) % 4) return null;
   const memory = record.memory, internal = record.internal;
   if (memory.bytes !== internal.bytes || memory.pointerWords !== internal.pointerWords || memory.readPointer !== internal.readPointer || memory.writePointer !== internal.writePointer) return null;
+  if (!record.fixed) {
+    // Length-tracking arrays may grow, and fixed-length views of a resizable
+    // buffer can temporarily fall outside it. Check the exposed bound each time.
+    return record.slots ??= { memory, get count() { return Math.floor(typedLength.call(storage) / 4); },
+      read: offset => internal.resolvePointer(baseDataView(record).getUint32(offset, true)) };
+  }
   if (record.slots) return record.nonemptySlots && !typedLength.call(storage) ? null : record.slots;
   const count = Math.floor(typedLength.call(storage) / 4);
   record.nonemptySlots = count !== 0;

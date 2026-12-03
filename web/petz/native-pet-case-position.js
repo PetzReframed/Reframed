@@ -16,7 +16,8 @@ export function createNativePetCasePosition(world) {
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const r=world[name](...args);if(r?.then)fail(`synchronous ${name}`);return r;};
  const integer=v=>{if(!Number.isInteger(v))fail('signed DWORD');return v|0;};
  const low=v=>{if(typeof v!=='boolean'&&!Number.isInteger(v))fail('native low byte');return (Number(v)&255)!==0;};
- const frame=(actor,slot)=>createNativeFramePointVirtuals(world).invoke(actor,state(actor).field0,slot);
+ let framePoints;
+ const frame=(actor,slot)=>(framePoints??=createNativeFramePointVirtuals(world,false)).invoke(actor,state(actor).field0,slot);
  function test(actor,target,flag){
   const table=state(actor).field0;
   if(!known(table))return call('invokeUnknownNativePetCasePositionVirtual',actor,table,0x354,target,flag);

@@ -98,11 +98,23 @@ function kindOf(layout, relative, flag) {
 // accessors test membership there instead of hashing.
 const POINTER_BITS = 0x100000;
 class NativePointerSlots extends Set {
-  #bits = [];
+  // A draw projects a fresh BallState with one typed pointer high in the
+  // pet allocation. Keep its offset directly until a second slot needs a bitmap.
+  #bits = -1;
   add(value) {
     super.add(value);
     if (typeof value === "number" && (value >>> 0) === value && value < POINTER_BITS) {
-      const bits = this.#bits, w = value >>> 4;
+      let bits = this.#bits;
+      if (typeof bits === "number") {
+        if (bits < 0 || bits === value) {
+          this.#bits = value;
+          return this;
+        }
+        const first = bits;
+        bits = this.#bits = new Array((first >>> 4) + 1).fill(0);
+        bits[first >>> 4] = 1 << (first & 15);
+      }
+      const w = value >>> 4;
       while (bits.length <= w) bits.push(0);
       bits[w] |= 1 << (value & 15);
     }
@@ -110,24 +122,30 @@ class NativePointerSlots extends Set {
   }
   delete(value) {
     const result = super.delete(value), bits = this.#bits;
-    if (typeof value === "number" && (value >>> 0) === value && (value >>> 4) < bits.length) bits[value >>> 4] &= ~(1 << (value & 15));
+    if (typeof bits === "number") {
+      if (value === bits) this.#bits = -1;
+    } else if (typeof value === "number" && (value >>> 0) === value && (value >>> 4) < bits.length) bits[value >>> 4] &= ~(1 << (value & 15));
     return result;
   }
-  clear() { super.clear(); this.#bits.fill(0); }
+  clear() { super.clear(); this.#bits = -1; }
   // pointers.has(absolute): one read of has and its call, or, while has is
   // the intrinsic one, the bitmap for an integer below POINTER_BITS.
   static has(p, absolute) {
     const has = p.has;
     if (has !== originalSetHas) return Reflect.apply(has, p, [absolute]);
     if ((absolute >>> 0) !== absolute || absolute >= POINTER_BITS) return originalSetHas.call(p, absolute);
-    const bits = p.#bits, w = absolute >>> 4;
+    const bits = p.#bits;
+    if (typeof bits === "number") return bits === absolute;
+    const w = absolute >>> 4;
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
   }
   // has(p, absolute) for a set whose has the caller has established is the
   // intrinsic one: the bitmap below POINTER_BITS, else the intrinsic lookup.
   static intrinsicHas(p, absolute) {
     if ((absolute >>> 0) !== absolute || absolute >= POINTER_BITS) return originalSetHas.call(p, absolute);
-    const bits = p.#bits, w = absolute >>> 4;
+    const bits = p.#bits;
+    if (typeof bits === "number") return bits === absolute;
+    const w = absolute >>> 4;
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
   }
 }

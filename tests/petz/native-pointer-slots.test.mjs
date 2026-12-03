@@ -60,12 +60,15 @@ test('detaching a fixed vector or resizing a length-tracking vector rechecks acc
  assert.equal(nativeRuntimePointerSlots(fixed.raw),null);
  assert.throws(()=>fixed.heap.readPointer(fixed.raw,0),/in-bounds/);
  const variable=setup(new ArrayBuffer(16,{maxByteLength:32})), {heap,raw}=variable;
- assert.equal(nativeRuntimePointerSlots(raw),null);
+ const dynamic=nativeRuntimePointerSlots(raw);
+ assert.equal(dynamic.count,4);
  heap.writePointer(raw,12,15);
  raw.buffer.resize(32);
  heap.writePointer(raw,28,44);
  assert.equal(heap.readPointer(raw,28),44);
+ assert.equal(dynamic.count,8);assert.equal(dynamic.read(28),44);
  raw.buffer.resize(4);
+ assert.equal(dynamic.count,1);
  assert.throws(()=>heap.readPointer(raw,4),/in-bounds/);
  heap.writePointer(raw,0,16);
  assert.equal(heap.readPointer(raw,0),16);
@@ -73,4 +76,19 @@ test('detaching a fixed vector or resizing a length-tracking vector rechecks acc
   const heap=createNativeRuntimeMemory({allocateBytes:()=>new Uint8Array(buffer)});
   return {heap,raw:heap.hostServices.allocateNativePetConstruction(16)};
  }
+});
+
+test('a fresh BallState can promote its lone pointer to a multi-slot layout and clear it again',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const allocate=heap.hostServices.allocateNativePetConstruction;
+ const actor=allocate(0x4be4),value=allocate(4),high=0x329c,low=0x31b8;
+ const views=createNativeHeapRecordViews(heap,actor),state=views.record(low,0x134);
+ heap.writePointer(actor,high,value);heap.writePointer(actor,low,value);
+ const token=heap.token(value)|0,slots=views.pointers;
+ assert.equal(state.fielde4,token);
+ slots.add(high).add(high);assert.equal(state.fielde4,value);assert.equal(state.field0,token);
+ slots.add(low);assert.equal(state.field0,value);assert.equal(state.fielde4,value);
+ assert.equal(slots.delete(high),true);assert.equal(state.fielde4,token);
+ slots.clear();slots.add(high);assert.equal(state.field0,token);assert.equal(state.fielde4,value);
+ slots.delete(high);assert.equal(state.fielde4,token);
 });

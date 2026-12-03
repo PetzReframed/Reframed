@@ -145,6 +145,9 @@ export function nativeRuntimePointerSlots(storage) {
   if (record === undefined || storage !== record.raw || record.freed || typedOffset.call(storage) % 4) return null;
   const memory = record.memory, internal = record.internal;
   if (memory.bytes !== internal.bytes || memory.pointerWords !== internal.pointerWords || memory.readPointer !== internal.readPointer || memory.writePointer !== internal.writePointer) return null;
+  // A growable fixture can resize between probes. Read its current extent
+  // directly so the reference does not reuse a word count from the old range.
+  if (storage.buffer.resizable) return { memory, count: memory.pointerWordCount(storage), read: offset => memory.readPointer(storage, offset) };
   return record.slots ??= { memory, count: Math.floor(typedLength.call(storage) / 4), read: offset => internal.resolvePointer(baseDataView(record).getUint32(offset, true)) };
 }
 // A fixed-length byte view has one equivalent DataView. Callers still obtain
@@ -160,7 +163,11 @@ export function nativeByteDataView(bytes) {
   return data;
 }
 // One DataView per allocation over its whole base storage.
-const baseDataView = record => record.dataView ??= new DataView(record.raw.buffer, record.raw.byteOffset, record.raw.byteLength);
+const baseDataView = record => {
+  const bytes = record.raw;
+  if (bytes.buffer.resizable) return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return record.dataView ??= new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+};
 // A registered byte view keeps its owner, and a typed array its bounds, so for
 // such a view inside its owner bytes(view) only repeats the freed check and
 // returns the view itself.

@@ -167,8 +167,8 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   // Built on first use: building them reads and changes nothing, and the
   // Alpo updates of toys, footprints and the mouse never use them.
   let pettingModule, goalsModule;
-  const petting = () => pettingModule ??= createNativePetting(actor, world);
   const goals = () => goalsModule ??= createNativePettingCleanup(actor, world);
+  const petting = () => pettingModule ??= createNativePetting(actor, world, goals());
   const sceneIs = expected => {
     const value = world.getPetUpdateSceneName === undefined ? getNativePetUpdateSceneName(world) : call("getPetUpdateSceneName");
     if (typeof value !== "string") fail("ANSI scene name");

@@ -1,4 +1,5 @@
 import {clearDesktopPixels} from './browser-desktop-pixels.js';
+import {createBrowserBitmapDescription} from './browser-bitmap-description.js';
 import {nativeByteDataView,nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativePetPortraitCoverage} from './native-pet-portrait-coverage.js';
 import {applyPetPortraitCoverage,clearPetPortraitBackdrop} from './browser-pet-portrait.js';
@@ -825,8 +826,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   const b=bitmap(handle);
   // Palette updates replace entries in place. Geometry, format and entry count
   // stay fixed from allocation until deletion, including across actor paints.
-  return b.description??=Object.freeze({width:b.width,height:b.height,bitsPerPixel:b.bitsPerPixel,stride:b.stride,
-   topDown:b.topDown,kind:b.kind,paletteEntries:(b.palette?.length??0)/4});
+  return b.description??=createBrowserBitmapDescription(b.width,b.height,b.bitsPerPixel,b.stride,b.topDown,b.kind,(b.palette?.length??0)/4);
  }
  function bitmapPixels(handle){return bytes(bitmap(handle).pixels);}
  // Presentation readback (browser popup menus draw the original menu bitmaps):
