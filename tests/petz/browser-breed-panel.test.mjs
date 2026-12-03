@@ -176,6 +176,37 @@ test('the window keeps its choices over a result, and its sentences come from th
  assert.deepEqual([f.input('One').value,f.input('Other').value],['id:{a}','b'],'the parents stay chosen for another press');assert.equal(f.button('Go').disabled,false);f.api.dispose();
 });
 
+test('the last litter survives a reload and resolves the parents after their room IDs change',async()=>{
+ const mother={...cats[1],guid:'a'.repeat(32)},father={...cats[0],guid:'b'.repeat(32)};
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const first=fixture([father,mother]);first.doc.defaultView.localStorage=storage;
+ await first.api.open('breed');first.choose('First parent',father.id);first.choose('Second parent',mother.id);
+ first.type('Amount of kids (1–10)',4);first.tick('Set age to');first.type('Age (12–100)',29);
+ first.tick('Sex of all kids');first.choose('Sex','half');first.tick('Trim family tree');first.type('Generations above the parents (0–20)',3);
+ first.choose('Where the kids go','room');await first.press();first.api.dispose();
+ const moved=fixture([{...mother,id:'case:9',away:true},{...father,id:'new-live-id'}]);moved.doc.defaultView.localStorage=storage;
+ await moved.api.open('breed');assert.deepEqual(moved.calls,[]);assert.equal(moved.button('Breed').disabled,false);
+ await moved.press();assert.deepEqual(moved.calls,[{firstId:'new-live-id',secondId:'case:9',count:4,age:29,sex:'half',tree:3,destination:'room'}]);moved.api.dispose();
+ const missing=fixture([father,{...mother,guid:'c'.repeat(32)}]);missing.doc.defaultView.localStorage=storage;
+ await missing.api.open('breed');assert.equal(missing.part('first').value,father.id);
+ assert.equal(missing.part('second').value,'');assert.equal(missing.button('Breed').disabled,true);missing.api.dispose();
+});
+test('a refused call leaves the last litter intact when browser storage is unavailable',async()=>{
+ let refuse=false;
+ const f=fixture(cats,{answer:(_request,state)=>refuse?{...state,refused:{code:'start'}}:{...state,result:{made:[kid('Calico2')],mother:FEMALE,father:MALE}}});
+ await f.api.open('breed');f.choose('First parent','a');f.choose('Second parent','b');
+ f.tick('Trim family tree');f.choose('Family tree','none');await f.press();
+ refuse=true;f.type('Amount of kids (1–10)',8);await f.press();
+ f.input('Close window').fire('click');await f.api.open('breed');
+ assert.equal(f.part('count').value,'1');assert.equal(f.part('tree-on').checked,true);assert.equal(f.part('tree').value,'none');
+ assert.deepEqual([f.part('first').value,f.part('second').value],['a','b']);assert.equal(f.calls.length,2);f.api.dispose();
+});
+test('an unreadable saved selection opens the tool with its defaults',async()=>{
+ const f=fixture(cats);f.doc.defaultView.localStorage={getItem:()=>'{bad'};
+ await f.api.open('breed');assert.equal(f.part('first').value,'');assert.equal(f.part('count').value,'1');
+ assert.equal(f.button('Breed').disabled,true);f.api.dispose();
+});
+
 test('the window keeps one line; its Help button, at the right end of the Refresh row, opens the window\'s Help page, and a page without Help gives none',async()=>{
  const asked=[],f=fixture(cats,{help:(page,dialog)=>asked.push([page,dialog])});await f.api.open('breed');
  const dialog=f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog'),texts=[];const visit=n=>{texts.push(n.textContent);for(const c of n.children)visit(c);};visit(dialog);

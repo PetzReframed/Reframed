@@ -123,8 +123,10 @@ const pairChain=(kinds,names=['MateScene','Litter'])=>({pair:names.map(name=>kin
 const courtChain=kinds=>pairChain(kinds,['Courtship','MateScene','Litter']);
 test('the tool lists the pets that are out and refuses, before any native call: no storage, a parent that left, one pet twice, two kinds without their rules, a mother who is pregnant or raising a litter',async()=>{
  const f=fixture(),male=addPet(f,{id:3000,name:MALE,female:false}),young=addPet(f,{id:3001,name:YOUNG,female:false,age:12}),dog=addPet(f,{id:3002,name:DOG,female:true,table:DOG_TABLE}),female=addPet(f,{id:3003,name:FEMALE,female:true}),youngFemale=addPet(f,{id:3004,name:YOUNG_FEMALE,female:true,age:3});
+ male.info.field5bbb4=f.alloc(52);
+ f.heap.bytes(male.info.field5bbb4,0x1c,16).fill(0xab);
  const {blocked,...rest}=f.tool.snapshot();
- assert.deepEqual(rest,{pets:[[MALE,'cat',false,60],[YOUNG,'cat',false,12],[DOG,'dog',true,60],[FEMALE,'cat',true,60],[YOUNG_FEMALE,'cat',true,3]].map(([name,species,female,age],i)=>({id:f.cheats.snapshot()[i].id,name,species,female,age,pregnant:false,raisingLitter:false,away:false})),room:{most:0,free:0},mixedLooks:false,partMixing:false});
+ assert.deepEqual(rest,{pets:[[MALE,'cat',false,60],[YOUNG,'cat',false,12],[DOG,'dog',true,60],[FEMALE,'cat',true,60],[YOUNG_FEMALE,'cat',true,3]].map(([name,species,female,age],i)=>({id:f.cheats.snapshot()[i].id,guid:i===0?'ab'.repeat(16):null,name,species,female,age,pregnant:false,raisingLitter:false,away:false})),room:{most:0,free:0},mixedLooks:false,partMixing:false});
  // With every rule off a cat and a dog need their pair's chain, two females of the two kinds the females' chain on both
  // tabs too, and two cats of one sex that sex's chain on the Catz tab.
  const dogCat=courtChain('dogzCatz'),females={...dogCat,sex:['femaleCourtship','femaleMateScene','femaleLitter'],tabs:['dogz','catz']};
