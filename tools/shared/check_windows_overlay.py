@@ -11,9 +11,6 @@ import tempfile
 import time
 from urllib.request import urlopen
 
-from playwright.sync_api import sync_playwright
-
-
 def wait_for(read, label, seconds=15):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -24,7 +21,17 @@ def wait_for(read, label, seconds=15):
     raise RuntimeError(f'Timed out waiting for {label}')
 
 
+def client_origin(window, to_screen):
+    # ClientToScreen overwrites its input. Each poll starts at the client's (0, 0).
+    point = wintypes.POINT()
+    if not to_screen(window, ctypes.byref(point)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return point
+
+
 def verify(executable, name_tag_region_only=False):
+    from playwright.sync_api import sync_playwright
+
     user = ctypes.WinDLL('user32', use_last_error=True)
     hwnd = wintypes.HWND
     integer = ctypes.c_int
@@ -184,7 +191,6 @@ def verify(executable, name_tag_region_only=False):
                 required = 0x8  # WS_EX_TOPMOST
                 wait_for(lambda: style(game, -20) & required == required, 'the topmost window')
                 bounds = wintypes.RECT()
-                origin = wintypes.POINT()
                 monitor = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
 
                 def covers_monitor():
@@ -193,17 +199,20 @@ def verify(executable, name_tag_region_only=False):
                     # already changed the bounds, so only the final client area, the whole monitor filled by
                     # the WebView, gives the sample points.
                     if (not monitor_info(monitor_of(game, 2), ctypes.byref(monitor))  # MONITOR_DEFAULTTONEAREST
-                            or not client(game, ctypes.byref(bounds)) or not to_screen(game, ctypes.byref(origin))):
+                            or not client(game, ctypes.byref(bounds))):
                         raise ctypes.WinError(ctypes.get_last_error())
+                    origin = client_origin(game, to_screen)
                     screen = monitor.monitor
                     view = page.evaluate('[innerWidth * devicePixelRatio, innerHeight * devicePixelRatio]')
-                    return ((origin.x, origin.y, origin.x + bounds.right, origin.y + bounds.bottom)
-                            == (screen.left, screen.top, screen.right, screen.bottom)
-                            and abs(view[0] - bounds.right) <= 1 and abs(view[1] - bounds.bottom) <= 1)
+                    client_area = origin.x, origin.y, origin.x + bounds.right, origin.y + bounds.bottom
+                    if (client_area == (screen.left, screen.top, screen.right, screen.bottom)
+                            and abs(view[0] - bounds.right) <= 1 and abs(view[1] - bounds.bottom) <= 1):
+                        return origin
 
                 try:
-                    wait_for(covers_monitor, 'the fullscreen client area and WebView covering the monitor')
+                    origin = wait_for(covers_monitor, 'the fullscreen client area and WebView covering the monitor')
                 except RuntimeError as exc:
+                    origin = client_origin(game, to_screen)
                     screen = monitor.monitor
                     raise RuntimeError(f'{exc}: client={(origin.x, origin.y, bounds.right, bounds.bottom)}, '
                                        f'monitor={(screen.left, screen.top, screen.right, screen.bottom)}, '
