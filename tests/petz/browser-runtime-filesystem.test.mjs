@@ -27,7 +27,7 @@ test('open ifstreams keep independent immutable snapshots across replacement, re
 });
 test('Adopted Petz scans use NTFS filename order and retain an open search snapshot',()=>{
  const directory='C:/Game/Adopted Petz';
- const files=['zoe.pet','Tabby2.pet','tabby10.PET','Yeti.txt'].map(name=>({path:directory+'/'+name,bytes:Uint8Array.of(1)}));
+ const files=['zoe.pet','Tabby2.pet','tabby10.PET','\x9cuf.pet','\xe9toile.pet','Yeti.txt'].map(name=>({path:directory+'/'+name,bytes:Uint8Array.of(1)}));
  const fs=createBrowserRuntimeFilesystem({files,currentDirectory:directory}),h=fs.hostServices;
  const data=new Uint8Array(320);
  const start=pattern=>h.findFirstFileA(pattern,data);
@@ -40,8 +40,8 @@ test('Adopted Petz scans use NTFS filename order and retain an open search snaps
  }
  const open=start('*.pet');
  fs.mountFile({path:directory+'/Alfie.pet',bytes:Uint8Array.of(2)});
- assert.deepEqual(collect(open),['tabby10.PET','Tabby2.pet','zoe.pet']);
- assert.deepEqual(collect(start(directory+'/*.PET')),['Alfie.pet','tabby10.PET','Tabby2.pet','zoe.pet']);
+ assert.deepEqual(collect(open),['tabby10.PET','Tabby2.pet','zoe.pet','\xe9toile.pet','\x9cuf.pet']);
+ assert.deepEqual(collect(start(directory+'/*.PET')),['Alfie.pet','tabby10.PET','Tabby2.pet','zoe.pet','\xe9toile.pet','\x9cuf.pet']);
 });
 
 test('mounted enumeration preserves recorded order and owns snapshots independently of CWD',()=>{const p=createBrowserRuntimeFilesystem({files:[{path:'C:\\Game\\Toyz\\z.toy',bytes:Uint8Array.of(1)},{path:'C:\\Game\\Toyz\\a.toy',bytes:Uint8Array.of(2)}],directories:['C:\\Game'],currentDirectory:'C:\\Game'}),h=p.hostServices,out=new Uint8Array(320);assert.equal(h.setCurrentDirectoryA('c:/game/toyz'),1);const search=h.findFirstFileA('*.TOY',out);assert.equal(str(out.subarray(44)),'z.toy');h.setCurrentDirectoryA('C:\\Game');assert.equal(h.findNextFileA(search,out),1);assert.equal(str(out.subarray(44)),'a.toy');assert.equal(h.findNextFileA(search,out),0);assert.equal(h.findClose(search),1);assert.equal(h.findClose(search),0);assert.equal(p.diagnostics().activeSearches,0);assert.equal(h.setCurrentDirectoryA('C:\\Missing'),0);});

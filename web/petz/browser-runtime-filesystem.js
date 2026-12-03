@@ -2,6 +2,7 @@ import {shareVerifiedEnvironmentResourceSnapshots,shareVerifiedPublishedResource
 import {createBrowserReadonlyFilePlatform} from './browser-readonly-file-platform.js';
 import {playsceneLookupKeys} from './browser-playscene-file.js';
 import {NATIVE_PLAYPEN_NAME} from './native-playpen-area-tables.js';
+import {NATIVE_ANSI_CHARACTERS} from './native-ansi-text.js';
 import {createNativePetSaveInput} from './native-pet-save-input.js';
 // Resource directories retain their recorded order. The adopted-pet folder models NTFS.
 // Default filebuf::openprot is420 from the inspected x86 MSVCIRT export;
@@ -26,13 +27,16 @@ async function shareResourceSnapshots(filesystem,registry,resourceRoot,published
  for(const [path,record] of mounted)if(path.startsWith(root)&&(path.endsWith('.env')||(published&&/\.(toy|clo)$/.test(path)))&&record.bytes)snapshots.push({container:path.slice(root.length).replaceAll('\\','/'),bytes:record.bytes});
  return (published?shareVerifiedPublishedResourceSnapshots:shareVerifiedEnvironmentResourceSnapshots)(registry,snapshots);
 }
-// NTFS compares single uppercased filename characters. A full Unicode uppercase
-// can expand a character (for example ß), which would change the file order.
+// NTFS compares single uppercased characters. Names in the virtual filesystem
+// hold Windows-1252 bytes, including the extended characters between 0x80 and 0x9f.
+const petFileSortUnits=NATIVE_ANSI_CHARACTERS.map(character=>{
+ const upper=character.toUpperCase();
+ return (upper.length===1?upper:character).charCodeAt(0);
+});
 function comparePetFileNames(left,right){
- const a=left.name,b=right.name;
- for(let i=0;i<Math.min(a.length,b.length);i++){
-  const x=a[i].toUpperCase(),y=b[i].toUpperCase();
-  const difference=(x.length===1?x.charCodeAt(0):a.charCodeAt(i))-(y.length===1?y.charCodeAt(0):b.charCodeAt(i));
+ const a=left.name,b=right.name,commonLength=Math.min(a.length,b.length);
+ for(let i=0;i<commonLength;i++){
+  const difference=petFileSortUnits[a.charCodeAt(i)]-petFileSortUnits[b.charCodeAt(i)];
   if(difference)return difference;
  }
  return a.length-b.length;
