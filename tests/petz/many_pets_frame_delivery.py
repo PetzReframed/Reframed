@@ -14,3 +14,27 @@ def frame_delivery(before, after):
     return {'wall': seconds, 'fps': round(deltas['frames'] / seconds, 2), 'tps': round(deltas['ticks'] / seconds, 2),
             'ticks': deltas['ticks'], 'frames': deltas['frames'],
             'delivery': {key: deltas[key] for key in ('published', 'presented', 'skipped')}}
+
+
+def paired_frame_delivery(before, after):
+    """Match live lanes with the same saved pet bytes, roster and admission order."""
+    keys = ('counts', 'runtimes', 'presentationFps', 'settle', 'updates', 'seconds', 'householdIds', 'petsByCount')
+    if before.get('status') != 'passed' or after.get('status') != 'passed' or any(before[k] != after[k] for k in keys):
+        raise ValueError('The room measurements did not complete with the same household and configuration.')
+    fields = ('runtime', 'presentationFps', 'pets')
+    lanes = [(r, f, n) for r in before['runtimes'] for f in before['presentationFps'] for n in before['counts']]
+    indexed = []
+    for run in (before, after):
+        rows = {tuple(row[k] for k in fields): row for row in run['rows']}
+        if len(rows) != len(run['rows']) or set(rows) != set(lanes):
+            raise ValueError('Each requested room lane must occur exactly once.')
+        indexed.append(rows)
+    pairs = []
+    for lane in lanes:
+        pair = dict(zip(fields, lane))
+        for metric in ('fps', 'tps', 'updateP95', 'intervalP95'):
+            first, second = (rows[lane][metric] for rows in indexed)
+            pair[metric] = {'before': first, 'after': second,
+                            'delta': round(second - first, 2) if first is not None and second is not None else None}
+        pairs.append(pair)
+    return {'status': 'passed', **{k: before[k] for k in keys}, 'rows': pairs}

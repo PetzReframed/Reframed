@@ -1,6 +1,11 @@
 name: Measure Petz room performance
 on:
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: Optional full commit SHA to compare with this revision using the same adopted household
+        type: string
+        required: false
   push:
     branches: [verify/petz-room-performance]
 
@@ -29,6 +34,36 @@ jobs:
             tools
             wasm
             web
+      - name: Select paired measurement baseline
+        id: pair
+        env:
+          INPUT_BASELINE: ${{ inputs.baseline }}
+        run: |
+          baseline="$INPUT_BASELINE"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            baseline=$(git log -1 --format='%(trailers:key=Room-Performance-Baseline,valueonly)')
+          fi
+          if [[ -n "$baseline" && ! "$baseline" =~ ^[[:xdigit:]]{40}$ ]]; then
+            echo 'The comparison baseline must be a full Git commit SHA.' >&2
+            exit 1
+          fi
+          printf 'sha=%s\n' "$baseline" >> "$GITHUB_OUTPUT"
+      - name: Check out the baseline game
+        if: steps.pair.outputs.sha != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.pair.outputs.sha }}
+          path: baseline-game
+          persist-credentials: false
+          sparse-checkout: |
+            deploy
+            resources/petz
+            resources/shared
+            resources/restored-rooms
+            server
+            tools
+            wasm
+            web
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
@@ -47,16 +82,59 @@ jobs:
         run: |
           node --test --test-concurrency=1 tests/petz/native-actor-storage.test.mjs tests/petz/native-runtime-memory.test.mjs \
             tests/petz/native-pet-update-phases.test.mjs tests/petz/native-scene-candidate-query.test.mjs \
-            tests/petz/native-ballz-draw-kernel.test.mjs tests/petz/browser-frame-gpu.test.mjs \
+            tests/petz/native-ballz-raster-differential.test.mjs tests/petz/native-lnz-added-storage.test.mjs tests/petz/native-ballz-draw-kernel.test.mjs tests/petz/browser-frame-gpu.test.mjs \
             tests/petz/browser-frame-producer.test.mjs tests/petz/browser-frame-motion-packed.test.mjs
           python -m tests.petz.check_browser_gpu_drawing --channel chromium --only backends --out "$RUNNER_TEMP/petz-gpu-backends"
           python -m tests.petz.check_browser_gpu_drawing --channel chromium --only desktop --out "$RUNNER_TEMP/petz-gpu-desktop"
       - name: Compare live frame delivery in Family Room
         run: |
           python -m unittest tests.petz.test_many_pets_frame_delivery
+          pair_args=()
+          if [[ -d baseline-game/.git ]]; then
+            (
+              cd baseline-game
+              npm ci --ignore-scripts
+              python -m tools.petz.assets build --out build/resources/petz
+            )
+            (
+              cd baseline-game
+              export PETZ_SKIP_PREGAME=true PETZ_MAX_PETS=8 PETZ_MAX_PETS_CAP=8
+              exec python -u -c '
+          from server.petz.import_assets import load_project_assets
+          from server.shared.server import handler_for, PetzHTTPServer
+          class QuietHandler(handler_for(load_project_assets())):
+              def log_message(self, *args): pass
+          PetzHTTPServer(("127.0.0.1", 8181), QuietHandler).serve_forever()'
+            ) >"$RUNNER_TEMP/petz-baseline-server.log" 2>&1 &
+            server_pid=$!
+            trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+            curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+              --max-time 5 http://127.0.0.1:8181/content/ui-en.json -o /dev/null
+            pair_args+=(--baseline-origin http://127.0.0.1:8181)
+          fi
           python -u -m tests.petz.check_browser_many_pets --channel chromium \
             --runtime worker,main --measure 2,4,8 --fps 20 40 60 --profile-main \
-            --settle 40 --updates 120 --seconds 60 --out "$RUNNER_TEMP/petz-room-rates"
+            --settle 40 --updates 120 --seconds 60 --out "$RUNNER_TEMP/petz-room-rates" "${pair_args[@]}"
+          if [[ -n "${server_pid:-}" ]]; then
+            printf 'before %s\nafter %s\n' "$(git -C baseline-game rev-parse HEAD)" "$(git rev-parse HEAD)" \
+              > "$RUNNER_TEMP/petz-room-rates/revisions.txt"
+          fi
+      - name: Summarize paired room measurements
+        if: steps.pair.outputs.sha != ''
+        shell: python
+        run: |
+          import json, os
+          from pathlib import Path
+          folder = Path(os.environ['RUNNER_TEMP']) / 'petz-room-rates'
+          report = json.loads((folder / 'result.json').read_text())
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print('Before and after on the same saved household. Each lane follows a live simulation.\n', file=summary)
+              print((folder / 'revisions.txt').read_text().replace('\n', '  \n'), file=summary)
+              print('| Runtime | Target FPS | Pets | Measured FPS | Update p95 (ms) | Interval p95 (ms) |', file=summary)
+              print('|---|---:|---:|---:|---:|---:|', file=summary)
+              for row in report['rows']:
+                  metrics = [f"{row[key]['before']} → {row[key]['after']}" for key in ('fps', 'updateP95', 'intervalP95')]
+                  print('|', row['runtime'], '|', row['presentationFps'], '|', row['pets'], '|', ' | '.join(metrics), '|', file=summary)
       - name: Keep measurements and screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

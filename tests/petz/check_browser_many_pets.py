@@ -30,7 +30,7 @@ each lane ends with a clean native Close. Results go to --out as JSON, with
 every fifth pet out logged and the count reached when a run stops. Either mode fails at once when the game stops: the
 page crashes, or its worker closes while the game runs (out of memory, for one)."""
 from deploy.check_browser import request_start
-from tests.petz.many_pets_frame_delivery import PAGE_COUNTERS, frame_delivery
+from tests.petz.many_pets_frame_delivery import PAGE_COUNTERS, frame_delivery, paired_frame_delivery
 from tests.petz.native_manual_save import save_petz
 import argparse, json, os, subprocess, tempfile, threading, time
 from pathlib import Path
@@ -472,23 +472,35 @@ def profile_main_room(game, path, updates, seconds):
         cleanup_preserving_error(lambda: save_cpu_profile(session, path), 'Room CPU profile')
 
 
-def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False):
+def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir, rates=(20,), profile_main=False, shared=None):
     viewport = {'width': 1200, 'height': 900}
-    context = browser.new_context(viewport=viewport)
+    context = None
     out = {'counts': counts, 'runtimes': runtimes, 'presentationFps': rates, 'settle': settle, 'updates': updates, 'seconds': seconds, 'rows': [], 'closes': [], 'petsByCount': {}}
     record = lambda: out_dir and (out_dir / 'measure.json').write_text(json.dumps(out, indent=1), encoding='utf-8')
     g = None
     try:
-        g = Game(browser, context, origin, runtimes[0], log)
         heap = "R=>Math.round(R.owners.heap.diagnostics().allocatedBytes/1048576*10)/10"
-        out['startHeapMB'] = g.native(heap); breeds = g.native(BREEDS); t = time.monotonic()
-        g.adopt(max(counts), breeds); out['adoptSeconds'] = round(time.monotonic() - t); roster = sorted(g.state()['roster'])
-        out['adoptedHeapMB'] = g.native(heap)
-        g.reloading = True; close_game(g.page, g.poll); assert not g.errors, g.errors
-        household = g.page.evaluate(HOUSEHOLD); settings = context.storage_state()
+        if shared:
+            household, roster = shared['household'], shared['roster']
+            # Playwright localStorage belongs to the server origin, including its port.
+            settings = {**shared['settings'], 'origins': [
+                {**entry, 'origin': origin} for entry in shared['settings']['origins']
+            ]}
+        else:
+            context = browser.new_context(viewport=viewport)
+            g = Game(browser, context, origin, runtimes[0], log)
+            out['startHeapMB'] = g.native(heap); breeds = g.native(BREEDS); t = time.monotonic()
+            g.adopt(max(counts), breeds); out['adoptSeconds'] = round(time.monotonic() - t); roster = sorted(g.state()['roster'])
+            out['adoptedHeapMB'] = g.native(heap)
+            g.reloading = True; close_game(g.page, g.poll); assert not g.errors, g.errors
+            household = g.page.evaluate(HOUSEHOLD); settings = context.storage_state()
+            if shared is not None:
+                assert all(entry['origin'] == origin for entry in settings['origins']), 'Unexpected browser storage origin'
+                shared.update(household=household, roster=roster, settings=settings)
+            context.close(); context = None
         out['householdIds'] = [pet['id'] for pet in household]
         assert len(household) == len(roster) == max(counts), 'Unexpected baseline household size'
-        context.close(); context = None; record()
+        record()
         for runtime in runtimes:
             for fps in rates:
                 out['reached'] = {'runtime': runtime, 'presentationFps': fps, 'out': 0}; record()
@@ -551,6 +563,7 @@ def main():
     parser.add_argument('--updates', type=int, default=200, help='measure mode: updates measured at most')
     parser.add_argument('--seconds', type=int, default=90, help='measure mode: seconds measured at most')
     parser.add_argument('--profile-main', action='store_true', help='record a separate CPU sample after the largest main-thread room measurement')
+    parser.add_argument('--baseline-origin', help='compare a second loopback game server using one newly adopted household')
     parser.add_argument('--out', default=None, help='a new folder for the JSON result')
     a = parser.parse_args()
     runtimes = a.runtime.split(',')
@@ -559,6 +572,11 @@ def main():
     if a.profile_main and not (a.out and counts and 'main' in runtimes):
         parser.error('--profile-main requires --measure, --out and the main runtime')
     if a.fps and not counts: parser.error('--fps requires --measure')
+    if a.baseline_origin:
+        from urllib.parse import urlsplit
+        url = urlsplit(a.baseline_origin)
+        if not counts or not a.out or url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port or url.username or url.password or url.path or url.query or url.fragment:
+            parser.error('--baseline-origin requires --measure, --out and an http://127.0.0.1:PORT origin')
     if counts and (min(counts) < 2 or max(counts) > 100 or len(counts) != len(set(counts))):
         parser.error('--measure requires distinct counts between 2 and 100')
     if counts and (a.settle < 0 or a.updates <= 0 or a.seconds <= 0):
@@ -583,7 +601,20 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel=None if a.channel == 'chromium' else a.channel, headless=True)
             try:
-                result = measure(browser, origin, runtimes, counts, a.settle, a.updates, a.seconds, log, out_dir, a.fps or [20], profile_main=a.profile_main) if counts else check(browser, origin, runtimes[0], a.pets, a.cap, log)
+                if counts:
+                    args = (runtimes, counts, a.settle, a.updates, a.seconds, log)
+                    options = {'rates': a.fps or [20], 'profile_main': a.profile_main}
+                    if a.baseline_origin:
+                        shared, results = {}, {}
+                        for label, server_origin in [('before', a.baseline_origin), ('after', origin)]:
+                            directory = out_dir / label
+                            directory.mkdir()
+                            results[label] = measure(browser, server_origin, *args, directory, **options, shared=shared)
+                        result = paired_frame_delivery(results['before'], results['after'])
+                    else:
+                        result = measure(browser, origin, *args, out_dir, **options)
+                else:
+                    result = check(browser, origin, runtimes[0], a.pets, a.cap, log)
             finally:
                 # A browser left with a crashed page may not close: end the check after three minutes.
                 closing = threading.Timer(180, lambda: os._exit(3)); closing.daemon = True; closing.start()

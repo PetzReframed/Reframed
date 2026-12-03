@@ -38,5 +38,13 @@ function row(storage, index, width, name, xyz) {
   return result;
 }
 export const nativeLnzAddedDefinition = (storage, index) => row(storage, index, 14, "field15110", true);
+// Dynamic sizing reads only the final DWORD of each 0x38-byte definition.
+export function nativeLnzAddedSizeReference(storage, index) {
+  if (!ArrayBuffer.isView(storage) || !(storage instanceof Int32Array) ||
+      !Number.isSafeInteger(index) || index < 0) return nativeLnzAddedDefinition(storage, index).field34;
+  const word = index * 14 + 13;
+  if (word >= storage.length) fail(`field15110[${index}] DWORD13`);
+  return storage[word];
+}
 export const nativeLnzProjectionDefinition = (storage, index) => row(storage, index, 3, "field1b270", false);
 export const nativeLnzMoveDefinition = (storage, index) => row(storage, index, 5, "field12908", false);

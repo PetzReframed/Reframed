@@ -18,6 +18,22 @@ test("record-array callers preserve exact identities and projection views share 
   const existing={field0:1};assert.equal(added([existing],0),existing);
   const backing=Int32Array.of(1,2,50),row=projection(backing,0);row.field8=-25;assert.equal(backing[2],-25);backing[1]=3;assert.equal(row.field4,3);
 });
+test("dynamic sizing reads the live final word and retains earlier radii on a short definition",()=>{
+  const storage=new Int32Array(27),updated=new Int32Array(28);
+  storage[13]=0;updated[27]=1;
+  const params={field15108:1,field15110:storage,field8a0:-1,field8a4:-1};
+  const node={field150:1,field10c0:2,field188:[0,10,3],field184:params};
+  const sizes=createNativeDynamicBallSizes({}, {getRawFrameNode:()=>node}),state={field3c:256};
+  const run=radii=>sizes.apply(0,state,{sizeChangeCount:0},radii);
+  const radii=Int16Array.of(5,0,0);
+  assert.throws(()=>run(radii),/field15110\[1\] DWORD13/);
+  assert.deepEqual([...radii],[5,15,0]);
+  let reads=0;
+  Object.defineProperty(params,"field15110",{get(){return ++reads===1?storage:updated;}});
+  run(radii);
+  assert.equal(reads,2);
+  assert.deepEqual([...radii],[5,15,18]);
+});
 test("flat parser definitions drive initialization and dynamic size references without a copied model",()=>{
   const defs=Int32Array.of(0,10,20,30,248,244,1,0,2,40,0,0,-1,-1);
   const lnz={fieldc:1,field8:1,field1510c:1,field15110:defs,field74:Int32Array.of(0,0),field1d270:Int32Array.of(3,4),field11904:new Int32Array(2),field12104:new Int32Array(2),field323c:1,field8a0:-1,field8a4:-1,field15108:1};

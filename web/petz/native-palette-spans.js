@@ -167,12 +167,15 @@ export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,
  }
  return true;
 }
+// Short circle and line spans already have a bounds-checked scalar loop. Setting
+// up packed views costs more there than writing three bytes for each texel.
+const packedPaletteSpanMin=256;
 export function copyNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift){
  if(count<=0)return;
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=texture.length&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
   // One loop per shift mode: selective, every index shifted, or none.
-  if(count>=16&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift))return;
+  if(count>=packedPaletteSpanMin&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift))return;
   if(selective)for(let p=at,s=source;p<end;p+=3,s++){
    let index=texture[s];if(index<10)index=(index+shift)&255;
    const color=index*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
@@ -200,7 +203,7 @@ export function copyNativeTextureSpanAt(pixels,palette,at,texture,base,size,sour
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=size&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
   const first=base+source;
-  if(count>=16&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,first,count,selective,shift))return;
+  if(count>=packedPaletteSpanMin&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,first,count,selective,shift))return;
   if(selective)for(let p=at,s=first;p<end;p+=3,s++){
    let index=texture[s];if(index<10)index=(index+shift)&255;
    const color=index*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
