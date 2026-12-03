@@ -2,9 +2,9 @@
 // DWORD storage; pose/sizing consumers use records. These views never copy,
 // initialize or resize it. Each field access checks only its reached slot.
 // Existing live record arrays remain unchanged for established callers.
-const cache = new WeakMap();
+const addedRows = new WeakMap(), projectionRows = new WeakMap(), moveRows = new WeakMap();
 const fail = name => { throw new Error(`Native LnZ record storage requires ${name}.`); };
-function row(storage, index, width, name, xyz) {
+function row(cache, storage, index, width, name, xyz) {
   if (!Number.isSafeInteger(index) || index < 0) fail(`${name}[${index}]`);
   if (Array.isArray(storage)) {
     const result = storage[index];
@@ -13,10 +13,10 @@ function row(storage, index, width, name, xyz) {
   }
   if (!(storage instanceof Int32Array)) fail(`${name} live DWORD or record array`);
   const base = index * width;
-  let layouts = cache.get(storage);
-  if (!layouts) { layouts = new Map(); cache.set(storage, layouts); }
-  const identity = `${width}:${index}`;
-  if (layouts.has(identity)) return layouts.get(identity);
+  let rows = cache.get(storage);
+  if (!rows) { rows = new Map(); cache.set(storage, rows); }
+  const existing = rows.get(index);
+  if (existing !== undefined) return existing;
   const access = (target, property, offset) => Object.defineProperty(target, property, {
     enumerable: true,
     get() { if (base + offset >= storage.length) fail(`${name}[${index}] DWORD${offset}`); return storage[base + offset]; },
@@ -34,10 +34,10 @@ function row(storage, index, width, name, xyz) {
       Object.defineProperty(result, "field4", {value: coordinates, enumerable: true});
     } else access(result, `field${(word * 4).toString(16)}`, word);
   }
-  layouts.set(identity, result);
+  rows.set(index, result);
   return result;
 }
-export const nativeLnzAddedDefinition = (storage, index) => row(storage, index, 14, "field15110", true);
+export const nativeLnzAddedDefinition = (storage, index) => row(addedRows, storage, index, 14, "field15110", true);
 // Dynamic sizing reads only the final DWORD of each 0x38-byte definition.
 export function nativeLnzAddedSizeReference(storage, index) {
   if (!ArrayBuffer.isView(storage) || !(storage instanceof Int32Array) ||
@@ -46,5 +46,5 @@ export function nativeLnzAddedSizeReference(storage, index) {
   if (word >= storage.length) fail(`field15110[${index}] DWORD13`);
   return storage[word];
 }
-export const nativeLnzProjectionDefinition = (storage, index) => row(storage, index, 3, "field1b270", false);
-export const nativeLnzMoveDefinition = (storage, index) => row(storage, index, 5, "field12908", false);
+export const nativeLnzProjectionDefinition = (storage, index) => row(projectionRows, storage, index, 3, "field1b270", false);
+export const nativeLnzMoveDefinition = (storage, index) => row(moveRows, storage, index, 5, "field12908", false);

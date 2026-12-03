@@ -550,3 +550,20 @@ deliberate mutations made in a scratch copy were caught. How start-up time is me
 `python -m tests.petz.check_browser_many_pets --channel chromium --runtime worker,main --measure 2,10 --fps 20 40 60 --out local/petz-room-rates` runs the Family Room comparison on a prepared test machine. Give each run a new output directory. The harness adopts the household once and checks the saved content IDs as it restores those pets into a fresh browser context for each runtime and rate.
 
 Each row in `measure.json` includes elapsed page time, simulation updates, new-content frames and the counts of published, presented and skipped native frames. The PNG beside each row shows the end of that sample. The pets can take different actions during live runs. Use the controlled replay for checks of animation pixels, RNG ordering and save bytes at matching simulation ticks.
+
+The hosted comparison can also run an earlier revision on the same runner. It checks the saved pet file identities and which pets leave the Case before comparing each pair of samples. In an eight-pet Family Room on Chromium, the source build gave the following results across 120 requested updates per sample. The worker and main-thread runtimes use the same simulation. [Hosted measurement and artifacts](https://github.com/PetzReframed/Reframed/actions/runs/47079695754)
+
+| Runtime | FPS setting | Measured FPS before → after | Simulation ticks/s before → after | Update p95 before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Worker | 20 | 18.0 → 20.2 | 18.2 → 20.0 | 66.0 → 52.3 ms |
+| Worker | 40 | 32.5 → 38.4 | 16.4 → 19.6 | 71.7 → 64.0 ms |
+| Worker | 60 | 51.7 → 52.7 | 18.4 → 19.1 | 63.1 → 62.5 ms |
+| Main | 20 | 17.4 → 20.1 | 17.4 → 19.9 | 66.6 → 52.9 ms |
+| Main | 40 | 16.6 → 19.9 | 16.4 → 19.8 | 73.8 → 59.6 ms |
+| Main | 60 | 16.6 → 20.4 | 16.6 → 18.7 | 71.7 → 62.7 ms |
+
+These figures cover one live session per configuration. Even with identical starting pets, their movement, overlap and choice of activity can change the cost of a frame. Each run records captures and frame counters alongside the timings.
+
+In the [release-build comparison](https://github.com/PetzReframed/Reframed/actions/runs/47083062462), the eight-pet worker at the 60 FPS setting improved from 49.7 to 53.0 FPS and from 17.6 to 19.2 simulation ticks per second. At the 40 FPS setting both runs averaged about 34.5 FPS. The main-thread 60 FPS sample improved from 16.1 to 18.7 FPS, while the 20 FPS sample dropped from 18.4 to 17.0. The saved household matched across each pair. Each pet chose its own actions during play.
+
+When reading the Chromium CPU profiles, inspect the sample count and the largest time delta alongside total time. Both worker profiles in that run had a single interval longer than a second. Assigning the whole interval to the JavaScript function at the next sample would overstate its cost.

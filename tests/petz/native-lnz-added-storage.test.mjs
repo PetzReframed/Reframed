@@ -1,9 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nativeLnzAddedDefinition as added, nativeLnzProjectionDefinition as projection } from "../../web/petz/native-lnz-added-storage.js";
+import { nativeLnzAddedDefinition as added, nativeLnzProjectionDefinition as projection, nativeLnzMoveDefinition as move } from "../../web/petz/native-lnz-added-storage.js";
 import { createNativeAddedBallInitialization } from "../../web/petz/native-added-ball-initialization.js";
 import { createNativeDynamicBallSizes } from "../../web/petz/native-dynamic-ball-sizes.js";
 import { createNativeFramePose } from "../../web/petz/native-frame-pose.js";
+
+test("one buffer keeps distinct row identities for each layout and large indices do not alias", () => {
+  const backing = Int32Array.from({length: 28}, (_, i) => i);
+  const a = added(backing, 1), p = projection(backing, 1), m = move(backing, 1);
+  assert.deepEqual([a.field0, p.field0, m.field0], [14, 3, 5]);
+  assert.equal(added(backing, 1), a);
+  assert.equal(projection(backing, 1), p);
+  assert.equal(move(backing, 1), m);
+  backing[3] = -7;
+  assert.equal(p.field0, -7);
+  const sparse = projection(backing, 2 ** 32 + 1);
+  assert.notEqual(sparse, p);
+  assert.throws(() => sparse.field0, /DWORD0/);
+});
 
 test("added row and XYZ accessors alias fourteen-DWORD source without initialization",()=>{
   const backing=Int32Array.from({length:28},(_,i)=>i-14),before=backing.slice(),row=added(backing,1);

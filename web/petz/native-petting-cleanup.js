@@ -274,6 +274,15 @@ export function clearNativePettingFuzz(actor) {
   }
 }
 
+// PlanToken assignment copies these DWORDs on either side of the three flag bytes.
+// The two vector components at +98/+94 and +a8/+a4 are copied in this order.
+const planPrefixFields = ["field28","field2c","field30","field34","field38","field3c","field40","field44",
+  "field48","field4c","field50","field54","field58","field5c","field60","field64","field68"];
+const planFlagFields = ["flag6c","flag6d","flag6e"];
+const planTailFields = ["field70","field74","field78","field7c","field80","field84","field88","field8c",
+  "field90","field98","field94","field9c","fielda0","fielda8","fielda4","fieldac","fieldb0","fieldb4",
+  "fieldb8","fieldbc","fielde0"];
+
 export function createNativePettingCleanup(actor, world) {
   const fail = name => { throw new Error(`Native petting cleanup requires ${name}.`); };
   const object = (value, name) => {
@@ -347,17 +356,9 @@ export function createNativePettingCleanup(actor, world) {
 
   function copyPlan(destination, source) {
     interaction.copy(destination, source);
-    for (let offset = 0x28; offset <= 0x68; offset += 4) {
-      const field = `field${offset.toString(16)}`;
-      destination[field] = word(source[field], field);
-    }
-    for (const field of ["flag6c", "flag6d", "flag6e"]) destination[field] = byte(source[field], field);
-    // Preserve the source read/store order of the native vector components.
-    for (const offset of [0x70,0x74,0x78,0x7c,0x80,0x84,0x88,0x8c,0x90,
-      0x98,0x94,0x9c,0xa0,0xa8,0xa4,0xac,0xb0,0xb4,0xb8,0xbc,0xe0]) {
-      const field = `field${offset.toString(16)}`;
-      destination[field] = word(source[field], field);
-    }
+    copy(destination, source, planPrefixFields);
+    for (const field of planFlagFields) destination[field] = byte(source[field], field);
+    copy(destination, source, planTailFields);
     assign(destination, "fielde4", ref(source, "fielde4").fieldc);
   }
 

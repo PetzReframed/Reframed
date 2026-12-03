@@ -3,8 +3,10 @@ import { rotateNativeAddedOffset, rotateHeadPoint, nativeActorTilt, nativeAngleT
 import { nativeLnzAddedDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
+import { nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
+import { nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
 
-// Validated raw paths for the added-ball and head loops. For the canonical
+// Validated raw paths for added balls, projection rules and head rotation. For the canonical
 // Ballz receiver, frame and Cartesian record storage, the receiver members,
 // field544, the parameter record and its arrays are read once per loop after
 // validation; points, rotations and trailing bytes are read and written
@@ -48,6 +50,55 @@ function rawAdded(node, frame) {
   } catch {
     return null;
   }
+}
+const PROJECTION_COUNT = ["field1b26c"], RAW_PROJECTION_NODE = ["field150", "field184"];
+const fixedBuffer = view => view.buffer instanceof ArrayBuffer && !view.buffer.resizable;
+function projectNativeRules(node, own, frame) {
+  if (!nativeBallzAccessorsIntact(node, RAW_PROJECTION_NODE) || !nativeHeapRecordHasDirectFields(own, PROJECTION_COUNT, true)) return false;
+  const rules = Object.getOwnPropertyDescriptor(own, "field1b270")?.value;
+  if (!ArrayBuffer.isView(rules) || Object.getPrototypeOf(rules) !== Int32Array.prototype ||
+      Object.hasOwn(rules, "length") || Object.hasOwn(rules, "buffer") || Object.hasOwn(rules, "byteOffset") ||
+      Object.hasOwn(rules, "byteLength") || !fixedBuffer(rules) || !fixedBuffer(node)) return false;
+  const backing = Object.getOwnPropertyDescriptor(own, "backing")?.value;
+  if (!(backing instanceof Uint8Array) || !fixedBuffer(backing) || !nativeRuntimeSpan(node)) return false;
+  const parameters = nativeRuntimeSpan(own);
+  if (!parameters || !fixedBuffer(parameters.data)) return false;
+  const count = own.field1b26c;
+  if (!Number.isInteger(count) || count * 3 > rules.length) return false;
+  if (count <= 0) return true;
+  const base = node.field150;
+  if (!Number.isInteger(base) || base < -0x80000000 || base > 0x7fffffff) return false;
+  const end = count * 3;
+  let first = 0;
+  while (first < end && rules[first] < base && rules[first + 1] < base) first += 3;
+  if (first === end) return true;
+  // A malformed later row must fault only after the earlier rules have written.
+  // Validate every reached ball before writing so the checked path can replay from row zero.
+  if (!(frame instanceof Uint8Array) || !fixedBuffer(frame) || !nativeRuntimeSpan(frame) ||
+      !nativeBallzAccessorsIntact(frame, RAW_FRAME)) return false;
+  let raw;
+  try {
+    if (!nativeRuntimeSpan(frame.field544)) return false;
+    raw = rawRecords(node, frame, RAW_HEAD);
+  } catch { return false; }
+  if (!raw || raw.own !== own || !fixedBuffer(raw.data) || !disjoint(raw.data, rules) ||
+      !disjoint(raw.data, parameters.data)) return false;
+  for (let i = first; i < end; i += 3) {
+    const anchor = rules[i], target = rules[i + 1];
+    if (anchor < base && target < base) continue;
+    if (anchor < 0 || target < 0 || anchor >= raw.count || target >= raw.count) return false;
+  }
+  const data = raw.data;
+  for (let i = first; i < end; i += 3) {
+    const anchor = rules[i], target = rules[i + 1];
+    if (anchor < base && target < base) continue;
+    const percent = rules[i + 2], from = anchor * 10, to = target * 10;
+    for (let axis = 0; axis < 6; axis += 2) {
+      const pivot = data.getInt16(from + axis, true), value = data.getInt16(to + axis, true);
+      data.setInt16(to + axis, pivot + Math.trunc(Math.imul(value - pivot, percent) / 100), true);
+    }
+  }
+  return true;
 }
 // The raw loops' rotations run on scalars: rotateNativeAddedOffset's and
 // rotateHeadPoint's arithmetic on the same table values (nativeAngleTrig of each
@@ -222,7 +273,7 @@ export function createNativeFramePose(actor, world) {
         }
       }
       let own = params(node);
-      if (integer(own.field1b268, "projection flag byte", 0, 255) !== 0) {
+      if (integer(own.field1b268, "projection flag byte", 0, 255) !== 0 && !projectNativeRules(node, own, frame)) {
         for (let index = 0; index < integer(own.field1b26c, "projection count"); index++) {
           const rule = nativeLnzProjectionDefinition(own.field1b270, index);
           const target = integer(rule.field4, "projection target"), base = integer(node.field150, "base count");

@@ -167,6 +167,11 @@ jobs:
       - name: Measure scratch-backed Canvas uploads
         if: steps.pair.outputs.modules == 'release'
         run: python -m tests.petz.probe_canvas_dib_upload --out "$RUNNER_TEMP/petz-room-rates/canvas-dib-upload.json"
+      - name: Measure Snow Globe use and return to the Case
+        if: steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload == 'back-yard-rain'
+        run: |
+          timeout --kill-after=10s 10m python -u -m tests.petz.check_browser_native_snow_globe_performance \
+            --runtime worker --channel chromium --release --evidence-prefix "$RUNNER_TEMP/petz-room-rates/snow-globe"
       - name: Keep measurements and screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
