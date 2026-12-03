@@ -7,6 +7,10 @@
     {
       "type": "fix",
       "message": "Petz 4 uses its original Adoption Center, Snow Scene and Wild West props. Both closets have searchable shelves and working night-light outlets. The Toy Closet shows Sunflower Seeds in its own slot and leaves the shelves free of NEW! badges. Each Back Yard keeps its own plants, and Go To lists the rooms for the selected game. Change room sets in General Options to switch between Petz 4 and Petz 5 during play."
+    },
+    {
+      "type": "tweak",
+      "message": "General Options now opens with Gameplay. Room set is its first control and defaults to Petz 4. Mouse Holes Closed and Draw name tags on petz are also in Gameplay. Automatic saving for active pets is under Backups."
     }
   ]
 }

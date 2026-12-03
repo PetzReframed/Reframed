@@ -309,7 +309,7 @@ without allowing a change. Reset Game removes the stored choice and Back Up
 carries it, as for the other `petz-port.` settings. See
 [Growing up while the game is closed](../petz/pets/neglect-and-growing-up.md#growing-up-while-the-game-is-closed-port-addition-deliberate-deviation-off-by-default).
 
-The Draw name tags on petz switch in General Options' Name Tags group (port
+The Draw name tags on petz switch in General Options' Gameplay group (port
 addition, after the PetzA add-on's option;
 presentation only) defaults off, the original picture:
 
@@ -1341,7 +1341,7 @@ for inspecting a runtime-generated option.
 | Petz Photo dialog: Toyz, Transparent, Gallery | `photo.toys`, `photo.transparent`, `photo.gallery` | — |
 | Options > General Options: FPS / TPS overlay switch | `menu.options.general_options.fps_overlay` | — |
 | Options > General Options: Use GPU drawing switch | `menu.options.general_options.gpu_drawing` | — |
-| Options > General Options: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
+| Options > General Options > Gameplay: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
 | Options > General Options: Skip the intro switch | `menu.options.general_options.skip_intro` | — |
 | Options > General Options: voice command feedback switch | `menu.options.general_options.voice_feedback` | — |
 | Options > Screen Saver Options... | `menu.options.screen_saver_options` | `command.20012` |

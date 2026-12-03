@@ -2,7 +2,7 @@
 title: About Petz Reframed
 ---
 
-Petz Reframed brings Petz 4 and Petz 5 together. Adopt and raise Dogz and Catz in your browser or on your desktop. Choose a room set in General Options to play in either game’s rooms with the same pets.
+Petz Reframed brings Petz 4 and Petz 5 together. Adopt and raise Dogz and Catz in your browser or on your desktop. Start in Petz 4 rooms, or choose Petz 5 under General Options > Gameplay to play in its rooms with the same pets.
 
 ## Original game
 

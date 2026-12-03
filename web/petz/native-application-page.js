@@ -597,7 +597,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    }
    if(!restarting){
     let preference;try{preference=optionStorage?.getItem(BROWSER_ROOM_SET_KEY);}catch{}
-    if(preference==='restored'){
+    const roomSet=['classic','restored'].includes(preference)?preference:runtimeConfiguration.roomSet??'restored';
+    if(roomSet==='restored'){
      try{restoredRoomSet=await loadRoomSet();}
      catch(reason){roomNotice=reason.message;}
     }

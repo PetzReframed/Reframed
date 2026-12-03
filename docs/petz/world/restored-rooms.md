@@ -4,7 +4,7 @@
 
 Petz 4 has ten play scenes that also appear in Petz 5, plus the Clothes Closet, the Toy Closet and five travel scenes. Each travel scene plays on the way to its destination. For example, choosing Arabia in the Toy Case brings up the caravan before the pets arrive in the room.
 
-In **Options → General Options → Gameplay**, choose **Petz 4** or **Petz 5** under **Room set**. Close General Options to use the selected rooms during play. Your pets stay out. If the other set has a version of your current room, you stay in that room. Otherwise you arrive in the Family Room. The game remembers your choice for the next visit.
+New games start with the **Petz 4** room set. In **Options → General Options → Gameplay**, choose **Petz 4** or **Petz 5** under **Room set**. Close General Options to use the selected rooms during play. Your pets stay out. If the other set has a version of your current room, you stay in that room. Otherwise you arrive in the Family Room. The game remembers your choice for the next visit.
 
 The Petz 4 Go To menu includes both closets. Each closet displays five shelves with up to seven items per shelf. Search the Toy Closet by toy name or filter the Clothes Closet by name and clothing category. Both closets have a working outlet for the Cat and Paw Night Lights. A light plugged into the Petz 5 Kitchen or Family Room stays there when you switch room sets.
 

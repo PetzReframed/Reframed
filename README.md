@@ -6,7 +6,7 @@ Play **Petz Reframed** and **Oddballz** in your browser or on your desktop. Refr
 
 ## The games
 
-**Petz Reframed** brings together Petz 4 and Petz 5. It lets you adopt, raise, and breed Dogz and Catz. If you still have pets or breeds from the original game, you can bring in your `.pet`, `.dog`, and `.cat` files. Choose either game’s room set in General Options, and bring out your favorite Petz 4 toys. You can offer a pet to another player through the Adoption Center.
+**Petz Reframed** brings together Petz 4 and Petz 5. It lets you adopt, raise, and breed Dogz and Catz. If you still have pets or breeds from the original game, you can bring in your `.pet`, `.dog`, and `.cat` files. Start in Petz 4 rooms or switch to Petz 5 in General Options > Gameplay, and bring out your favorite Petz 4 toys. You can offer a pet to another player through the Adoption Center.
 
 **Oddballz** starts with a crate of eggs. Hatch a creature, feed it, and try the toys on the shelf to see how it reacts. The port includes the six downloadable eggs and lets several creatures share the playpen.
 

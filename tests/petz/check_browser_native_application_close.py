@@ -106,7 +106,7 @@ def main(worker=False):
  # A closed worker Application has ended, so its heap cannot be inventoried.
  assert not (heap_audit and worker),'PETZ_NATIVE_HEAP_AUDIT requires the main-thread runtime'
  # Both session-stopped and runtime-paused cases use public File > Exit.
- base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[]})
+ base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'roomSet':'classic'})
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'

@@ -165,11 +165,9 @@ group as Petz 4 shows it:
   Every wallpaper the game ships is an 8-bit, one-plane bitmap, so the message `0x1b` stays an explicit boundary until
   players can add wallpapers of their own.
 
-[browser-general-options-extension.js](../../../web/petz/browser-general-options-extension.js) places the group in a
-third column at the right of the window, from the top, at Petz 4's size: the group 92 by 114 dialog units, the
-preview 76 by 60 at (8, 13) in it, the scroll bar 76 by 17 at (8, 78) and the name at (10, 100). The Gameplay group
-stands under it in the same column ([General Options](../interface/options-windows.md#options-general-options)), which
-makes the window 530 units wide (452 without it), and Cancel and Help move to the new right edge. The scroll bar is named by the group's title for assistive
+[browser-general-options-extension.js](../../../web/petz/browser-general-options-extension.js) uses Petz 4's dimensions for the
+wallpaper group (92 by 114 dialog units), its preview (76 by 60) and its scroll bar (76 by 17).
+The scroll bar is named by the group's title for assistive
 technology and tells the wallpaper's name as its value. On a phone the preview is not shown
 ([browser-mobile-layout.js](../../../web/shared/browser-mobile-layout.js)), because it is painted on the dialog's
 client canvas at its template place, which the phone layout does not show. The group keeps its scroll bar and the

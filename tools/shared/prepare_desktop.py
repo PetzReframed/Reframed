@@ -84,6 +84,7 @@ def write_game(root, releases, game, runtime, oddballz_bundle):
     config['buildId'] = build
     if game == 'petz':
         write_petz_payload(root, runtime)
+        config['roomSet'] = 'restored' if runtime.restored_rooms_root is not None else 'classic'
         # The desktop server forwards player-initiated Rehome requests. Keep startup
         # configuration local even if the hosted service is unavailable.
         rehoming = RehomingConfig(enabled=True)

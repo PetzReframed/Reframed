@@ -1,6 +1,6 @@
 # Welcome to Petz Reframed
 
-In Petz Reframed, you can raise Dogz and Catz in rooms from Petz 4 and Petz 5. Choose your room set in General Options. The Petz 5 Original book contains the original manual.
+In Petz Reframed, you can raise Dogz and Catz in rooms from Petz 4 and Petz 5. You start with Petz 4 rooms. To switch, open General Options and choose Petz 5 under Gameplay. The Petz 5 Original book contains the original manual.
 
 The pages in this book tell you about what is new in the browser:
 

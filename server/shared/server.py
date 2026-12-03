@@ -2333,6 +2333,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         help_packet = font_packet_path.parent / HELP_PACKET
     restored_root = prepared_runtime.restored_rooms_root if prepared_runtime is not None else RESTORED_ROOM_ROOT
     runtime_config = dict(load_runtime_config() if runtime_config is None else runtime_config)
+    runtime_config.setdefault('roomSet', 'restored' if restored_root and (restored_root / 'rooms.json').is_file() else 'classic')
     build_id = report_build_id(web_root)
     reports = CrashReportStore(crash_report_config or load_crash_report_config(),
         served_roots=(web_root, prepared_runtime.root if prepared_runtime is not None else ASSET_ROOT, content_images), build_id=build_id)

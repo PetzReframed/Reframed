@@ -155,6 +155,7 @@ def child(a):
                 start_handled=True
             if state['phase']=='playing' and state['application']['tick']>=20:break
             page.wait_for_timeout(100)
+        assert state['roomSet'] == e['runtimeConfig']['roomSet'], state
         worker=any(w.url.split('?',1)[0].endswith('/browser-native-application-worker.js')for w in page.workers)
         assert worker==(a.runtime=='worker') and page.evaluate('crossOriginIsolated')
         record('playing',initial=state,isolated=True,actualRuntime='worker'if worker else'main')

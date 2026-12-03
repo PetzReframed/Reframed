@@ -976,11 +976,11 @@ test('the check box is ticked by default with a GPU and unticked and disabled wi
  const build=(uiConfiguration,gpuDrawing)=>createBrowserGeneralOptionsExtension({uiConfiguration,rateOverlay,gpuDrawing,i18n})(doc,{units});
  const option=setting(false),node=build({},option),box=find(node,'Use GPU drawing');
  assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.disabled,false);
- assert.deepEqual([row(node,'Show FPS / TPS overlay').style.top,row(node,'Use GPU drawing').style.top,row(node,'Use GPU drawing').dataset.optionsGroup],['14px','27px','display']);
- const group=node.children.find(c=>c.dataset.optionsGroup==='display'&&c.getAttribute('role')==='group');assert.deepEqual([group.style.top,group.style.height],['4px','39px'],'the overlay and GPU rows at the right of the Display group, one under the other');
+ assert.deepEqual([row(node,'Show FPS / TPS overlay').style.top,row(node,'Use GPU drawing').style.top,row(node,'Use GPU drawing').dataset.optionsGroup],['27px','40px','display']);
+ const group=node.children.find(c=>c.dataset.optionsGroup==='display'&&c.getAttribute('role')==='group');assert.deepEqual([group.style.top,group.style.height],['4px','52px'],'three rows in the Display group');
  box.checked=true;box.fire('change');assert.equal(option.enabled,true);node.finish(2);assert.equal(option.enabled,false,'Cancel restores the choice');
  const kept=build({},option),keptBox=find(kept,'Use GPU drawing');keptBox.checked=true;keptBox.fire('change');kept.finish(0,null,{commandId:1});assert.equal(option.enabled,true,'OK keeps it');
- assert.equal(row(build({},null),'Show FPS / TPS overlay').style.top,'14px','without the service the overlay row keeps its place');
+ assert.equal(row(build({},null),'Show FPS / TPS overlay').style.top,'27px','without the service the overlay row keeps its place');
  assert.equal(find(build({hidden:[BROWSER_GPU_DRAWING_CONTROL]},option),'Use GPU drawing'),undefined);
  assert.equal(build({hidden:[BROWSER_GPU_DRAWING_CONTROL,'menu.options.general_options.fps_overlay']},option),null);assert.ok(createBrowserGeneralOptionsExtension({gpuDrawing:option,i18n})(doc,{units}),'the option alone shows the Display group');
  const disabled=setting(false),lockedDialog=build({disabled:[BROWSER_GPU_DRAWING_CONTROL]},disabled),locked=find(lockedDialog,'Use GPU drawing');assert.equal(locked.disabled,true);assert.equal(row(lockedDialog,'Use GPU drawing').children[1].children.length,0,'a deployment that disables the option gives no graphics-card reason');locked.checked=true;locked.fire('change');assert.equal(disabled.enabled,false);assert.equal(locked.checked,false);
@@ -998,7 +998,7 @@ test('the check box is ticked by default with a GPU and unticked and disabled wi
   assert.deepEqual([grey.checked,grey.disabled,shown.focusable().includes(grey),row(shown,'Use GPU drawing').children[1].className],[false,true,false,'nd-disabled'],'greyed like a native disabled control');
   const text=row(shown,'Use GPU drawing').children[1],why=text.children[0];assert.equal(text.textContent,'Use GPU drawing');assert.equal(why.textContent,'(no GPU detected)','the reason is shown beside the name');assert.equal(why.style.whiteSpace,'nowrap');
   assert.ok(why.id);assert.deepEqual([grey.getAttribute('aria-describedby'),grey.getAttribute('aria-label'),text.title,grey.title],[why.id,'Use GPU drawing','No graphics card (GPU) was detected, so GPU drawing cannot be used.','No graphics card (GPU) was detected, so GPU drawing cannot be used.'],'the name stays the name; the reason is its description, the longer text its tooltip');
-  assert.deepEqual([row(shown,'Use GPU drawing').style.top,row(shown,'Use GPU drawing').style.height],['27px','12px'],'on its row of the Display group, under the overlay switch');grey.checked=true;grey.fire('change');assert.deepEqual([grey.checked,absent.enabled,[...held.values]],[false,false,entries]);
+  assert.deepEqual([row(shown,'Use GPU drawing').style.top,row(shown,'Use GPU drawing').style.height],['40px','12px'],'on its row of the Display group, under the overlay switch');grey.checked=true;grey.fire('change');assert.deepEqual([grey.checked,absent.enabled,[...held.values]],[false,false,entries]);
   shown.finish(2);assert.deepEqual([...held.values],entries);
  }
  // The deployment's keys with the real setting: disabled shows the default or the stored choice and cannot change it.

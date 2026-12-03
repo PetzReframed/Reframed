@@ -47,41 +47,18 @@ that is showing); with Mouse Holes Closed a Mouse that is roaming turns back
 to its hole at its next update and none comes out, while a Mouse a pet is
 holding or touching finishes that first.
 
-**The layout.** The port arranges dialog 128 as one 530 by 289 dialog-unit
-client area (`browserGeneralOptionsLayout` with the port's groups and rows,
-`web/petz/browser-general-options-extension.js`, one plan for both):
-- Every row stands on one grid. A group's first row is 10 units under the
-  group's top edge and each further row 13 lower; the group ends 4 units under
-  its last row, so a group of n rows is 13n+13 high (26 for one row, the size of
-  the original's Supply Case). Groups are 4 units apart. A row is 154 by 12 units
-  (the original's check box height), 8 units in from its group's left edge, and
-  Reset keeps its 28 by 13 with its text beside it.
-- **Display** spans both columns at the top: Presentation FPS at its left, the
-  overlay switch and Use GPU drawing at its right.
-- The left column has the original's left groups in their order: Supply Case,
-  Play Scenes, Help (Show On-screen Tips and the voice command feedback),
-  Startup and Warnings and Confirmations, then **Pet autosave**. The right
-  column has the original's right ones, Weather Effects and Day-Night Effects,
-  then **Name Tags**, **Intro** (beside Startup), **Language** and **Backups**
-  (beside Pet autosave). With every row shown both columns hold nine rows in six
-  groups and end together, 4 units above Cancel and Help at the right end of the
-  footer. A row a deployment hides is left out, its group with it when it was
-  the only row, and the groups below it in its column move up.
-- **Room downloads**, where the game loads rooms on demand, spans both columns
-  under them (60 units) and the footer is 4 units under it (353 units in all).
-- **Playpen Wallpaper** (port addition, Petz 4's chooser) has a third column at
-  the right, from the top: the group at Petz 4's size, 92 by 114 units, with
-  its preview, scroll bar and name at Petz 4's places in it. Cancel and Help
-  stand at the right end of the footer under it. See
-  [The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options).
-- **Gameplay** (port addition, below) stands in that column under Playpen
-  Wallpaper and makes it 170 units wide, so the window is 530 units wide. A
-  deployment that hides every Gameplay row has the 452-unit window.
-- Every other shown native control is placed by the grid, none at its template
-  place: the template's groups are sized for the rows the port hides (Play
-  Scenes for No Host Characters in Scene under Mouse Holes Closed, the Sound
-  Effects and Camera Options groups between Help and Startup) and its right
-  column for the wallpaper chooser and the buttons.
+**Gameplay** is the first group in General Options. Its first control, **Room set**,
+starts at **Petz 4** unless you have saved another choice. Choose **Petz 5**
+and close General Options to switch rooms. Gameplay also contains **Mouse Holes
+Closed**, **Draw name tags on petz** and **Don't show the Happy Pet Certificate**.
+See [switching room sets](../world/restored-rooms.md) for what happens to pets
+and room contents when you switch.
+
+Under **Backups**, you can turn automatic saving for active pets on or off,
+choose the interval and set backup reminders. **Display** has the presentation
+frame rate, FPS / TPS overlay and GPU drawing controls. **Playpen Wallpaper**
+has a preview, a scroll bar and the wallpaper name. See
+[The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options).
 
 The window has the size grip of the windows a menu opens ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)):
@@ -181,10 +158,9 @@ The adoption catalog switch takes effect on the next game load.
   removed at once and no new line is shown; the pets still hear every word.
   It is kept under `petz-port.voice-feedback`. The switch is left out when
   Voice Commands is hidden.
-- **Draw name tags on petz** (port addition; off
-  by default) is the one box of a **Name Tags** group in the right column,
-  under Day-Night Effects. On, every named pet that is out in the room has its name above
-  its head: white bold letters with a dark outline and no box, the project's
+- **Draw name tags on petz** is off by default. Turn it on under **Gameplay**
+  to show the name of each named pet in the room above its head in
+  white bold letters with a dark outline and no box, the project's
   choice. The option is taken from the PetzA add-on's "Draw name tags on
   pets" (see [PetzA feature review](../original-game/petza-features.md#name-tags)); PetzA's
   own look was not read.
@@ -224,9 +200,7 @@ The adoption catalog switch takes effect on the next game load.
     and registry rows; no browser run with a real pet is recorded for
     this entry. The head ball rule (largest ball of the Head
     Balls area) has not been compared across every breed on screen.
-- **Skip the intro** (on by default on desktop, off in the browser), in its own Intro group
-  in the right column under Name Tags, beside Startup (182, 176, 170 by
-  26 units; the box at 190, 186). Ticked, a start shows none of the opening
+- **Skip the intro** (on by default on desktop, off in the browser) is in the Intro group. Ticked, a start shows none of the opening
   [Intro pages](intro-pages.md): the original shows them on its First Time Run
   (Shell `+1d`) or when the species changed (`+278` against `+27c`), and
   `PETZ_INTRO_ALWAYS` at every start; the player's choice wins over all three
@@ -243,14 +217,7 @@ The adoption catalog switch takes effect on the next game load.
   box, its key, Reset Game and Back Up, the page-to-worker way and the start's
   decision for each combination (`tests/petz/browser-skip-intro-setting.test.mjs`);
   no browser run is recorded.
-- **Gameplay** (port addition) is a group in the third column under Playpen
-  Wallpaper (356, 122, 170 by 26 units; the box at 364, 132). Its rows come from
-  one list of toggles, `BROWSER_GAMEPLAY_TOGGLES` in
-  `web/petz/browser-general-options-extension.js`: each has its label and
-  tooltip, its `petz-port.` key, its control key, its deployment default and
-  whether it applies at once or at the next start, and the group holds as many
-  a line as its width allows (one in this column). Its one toggle is **Don't
-  show the Happy Pet Certificate** (off by default, from
+- **Don't show the Happy Pet Certificate** is a Gameplay option (off by default, from
   `PETZ_HIDE_HAPPY_PET_CERTIFICATE`). Ticked, a pet earns the certificate as
   before, but its window and its music do not come
   ([The Happy Pet Certificate](../pets/adoption.md#the-happy-pet-certificate)).
@@ -269,8 +236,7 @@ The adoption catalog switch takes effect on the next game load.
 - The port's pet rules (the two Prevent neglect switches, Cats hunt and eat
   mice, Petz grow up while game is closed) are not in this dialog:
   they are in [Behavior Options](#behavior-options), under
-  Reframed. The dialog has no Pets group; it is 289 units
-  high (353 with the room downloads group).
+  Reframed.
 
 ### The port of the dialog
 
@@ -282,16 +248,13 @@ timer's commands, and the arm returns 1. The jump table at `4049f2` (index
 `404e84`, targets `404e40`) sends `0x4e2a` to `4049f9` and `0x4e2c` to
 `404a13`. `native-general-options.js` ports the rest.
 
-The browser presents one 530 by 289 dialog-unit client area (above): Display
-across the top, two columns of groups under it, the Playpen Wallpaper and
-Gameplay groups at the right and a footer of Cancel and Help.
-Display, Help and Weather Effects contain the related browser controls alongside
-the native controls (the port's pet rules are in Behavior Options).
-Browser preferences apply at once; IDOK (the X, Escape and Enter) keeps them and
-the Cancel button restores the opening snapshot. The platform tracks the actual
-command because the native procedure ends both IDOK and Cancel with result 0.
-Room downloads' box starts and stops the downloads at once; its choice is stored
-when the window closes and keeps (Cancel leaves the stored choice as it was).
+The layout puts Gameplay at the upper left, Display beside it and the Playpen
+Wallpaper preview in the right column. Cancel and Help sit below the visible
+controls. The native procedure ends both IDOK and Cancel with result 0, so
+the browser uses the command to tell whether to keep or restore the opening
+settings. The room set changes when the player accepts the dialog. Room
+downloads can start or stop while the dialog is open, and accepting it saves
+the download preference.
 The original control behavior below remains in that procedure; the hidden
 Sound Effects controls are retained without a visible group.
 
