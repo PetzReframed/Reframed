@@ -125,6 +125,35 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(world.wideKitchenDoorFor(world.allocateNativePetConstruction(16)),null);
  wide.end();
  assert.equal(world.wideKitchenDoorFor(cabinet),null);
+
+ // The restored building sprite contains an opaque rectangle of sky. Its separate
+ // door and lock need the same light, while the Case door uses its own artwork.
+ world.restoredRoomSet={'Adoption Center':{}};
+ const adoptionBitmap={},door={},building={execution:{field3d1c:door}};
+ world.global66aacc=building;
+ world.getNativeBitmapDibPalette=()=>new Uint8Array(1024);
+ world.rememberRoomBitmap(adoptionBitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\AdoptionCenter\\AdoptionCenter.bmp\0'),'Area/Adoption Center.env');
+ world.selectRoomBitmap(adoptionBitmap,source);
+ const descriptor=new Uint8Array(24),d=new DataView(descriptor.buffer);
+ d.setUint16(8,1,true);d.setUint16(10,1,true);d.setUint32(20,1,true);
+ const entry={field14:0,field1c:1,field18:descriptor,field8:Uint8Array.of(6,0,0,0,1,0)};
+ const film={fieldc:1,field148:{field84:[entry],field88:1}};
+ for(const [key,tint] of [['p4-adoptioncentern',24],['p4-adoptioncenterr',90]]){
+  art.set([tint,32,16,255],448*4);
+  assert.equal(wide.install(key,art),true);
+  for(const target of [building,door]){
+   const shaded=world.shadeWideRoomFixture(target,film,0);
+   assert.deepEqual([...shaded.field148.field84[0].field8.slice(-3)],[16,32,tint]);
+  }
+  assert.equal(world.shadeWideRoomFixture({},film,0),film);
+  shell.field4fc=0;
+  world.global66a820.field9b8=heap.registerStaticStorage(new Uint8Array(16));
+  heap.bytes(world.global66a820.field9b8)[12]=Number(key.endsWith('n'));
+  world.updateRestoredWideRoomLighting(world.global66a820);
+ }
+ assert.equal(wide.install('p4-adoptioncenter',art),true);
+ assert.equal(world.shadeWideRoomFixture(building,film,0),film);
+ wide.end();
 });
 
 test('restored backdrops retain their edition across live switches, including renamed rooms',()=>{

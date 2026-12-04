@@ -23,7 +23,7 @@ export function createNativeAdoptionDoorDrawing(world){
    if(s.flag3c94){query=createNativeWorldFrameOutput(world);query.constructPredicate(predicate,0);predicateReady=true;query.enumerate(s.field3430,vector,predicate,0);query.destroyPredicate(predicate);predicateReady=false;
     for(let i=0;i<vector.field4;i++){const child=heap.readPointer(vector.field0,i*4),table=child.execution?.field0??heap.readPointer(child,0);invoke(child,table,0x70,destination,0);}
     if(world.drawNativeAlpoSprite4ac7e0===undefined)drawNativeAlpoSprite(world,actor,clip,bounds,destination,flags);else call('drawNativeAlpoSprite4ac7e0',actor,clip,bounds,destination,flags);
-    if(s.field3c60===0){const film=s.field3c24,stack=film.field114;if(stack.field90<=stack.field98){const rectangle=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c78,16),frame=nativeByteDataView(heap.bytes(actor)).getInt16(0x3c88,true);createNativeTextureDrawing(world).draw(film,frame,destination,rectangle,rectangle,253);}}
+    if(s.field3c60===0){const film=s.field3c24,stack=film.field114;if(stack.field90<=stack.field98){const rectangle=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c78,16),frame=nativeByteDataView(heap.bytes(actor)).getInt16(0x3c88,true);const lit=world.shadeWideRoomFixture?.(actor,film,frame)??film;createNativeTextureDrawing(world).draw(lit,frame,destination,rectangle,rectangle,253);}}
    }
    if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);allocated=false;heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(predicateReady)query.destroyPredicate(predicate);if(allocated&&!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);}throw error;}

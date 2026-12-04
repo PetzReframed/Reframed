@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWideYardLighting} from '../../web/petz/native-wide-yard-lighting.js';
+import {createWideFixtureLighting} from '../../web/petz/native-wide-yard-lighting.js';
 
 test('restored yard animation keeps the lit fence, moving leaves, origin and skipped pixels',()=>{
  const dayStride=12,litStride=452*3;
@@ -16,7 +16,7 @@ test('restored yard animation keeps the lit fence, moving leaves, origin and ski
  const source=Uint8Array.of(9,0,0,0,3,2,1,2,129);
  const sprite={field14:0,field1c:1,field18:descriptor,field8:source};
  const film={fieldc:1,field148:{field84:[sprite],field88:1}};
- const shade=createWideYardLighting(day,dayStride,lit,litStride,palette);
+ const shade=createWideFixtureLighting(day,dayStride,lit,litStride,palette);
  const result=shade(film,0),frame=result.field148.field84[0];
  assert.deepEqual([...frame.field8],[15,0,0,0,3,79,69,119,10,40,5,78,68,118,129]);
  assert.equal(new DataView(frame.field18.buffer).getUint32(20,true),2);

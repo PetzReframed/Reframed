@@ -5,7 +5,8 @@ import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forge
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,hasWideKitchenDoor,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
-import {createWideYardLighting} from './native-wide-yard-lighting.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {createWideFixtureLighting} from './native-wide-yard-lighting.js';
 import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
 
 const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map(([name,room])=>[(room.module??room.sourceModule)[0],name]));
@@ -74,7 +75,7 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
- let yardLighting=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
+ let fixtureLighting=null,litRoom=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
   if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
   restoredClock??=createNativeAreaAnimation(world).presentationClock();
@@ -93,7 +94,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  }
  function end(recover=true){
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
-  yardLighting=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
+  fixtureLighting=litRoom=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
   if(!previous)return;
   const saved=previous,shell=world.getShlGlobals();
   if(recover&&saved.area===world.global66a820)recoverWideRoomPositions(world,saved.classicRect);
@@ -121,8 +122,10 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  function putArt(surface,art,expected,fixture,windowPixels){
   const out=heap.bytes(surface.field94);
   fillWideRoomPixels(out,surface.field1c,heap.bytes(source.field94),source.field1c,art,expected);
-  yardLighting=expected==='p4-backyardn'||expected==='p4-backyardr'
-   ?createWideYardLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette())
+  const base=wideRoomArtBase(expected);
+  litRoom=expected!==base&&(base==='p4-backyard'||base==='p4-adoptioncenter')?base:null;
+  fixtureLighting=litRoom
+   ?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette())
    :null;
   doorActor=doorBacking=null;
   kitchenDoor=hasWideKitchenDoor(expected)?prepareWideKitchenDoor(windowPixels):null;
@@ -160,7 +163,16 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   return true;
  }
  return {install,end,hostServices:{
-  shadeWideYardProp(film){return yardLighting?yardLighting(film,film.field112):film;},
+  shadeWideRoomFixture(actor,film,index){
+   if(!fixtureLighting)return film;
+   if(litRoom==='p4-backyard'){
+    if(nativeKitchenPropKind(actor.execution.field0)!=='yardprop')return film;
+   }else{
+    const building=world.global66aacc,door=building?.execution?.field3d1c;
+    if(actor!==building&&actor!==door)return film;
+   }
+   return fixtureLighting(film,index);
+  },
   wideKitchenDoorFor(actor){
    if(!kitchenDoor)return null;
    const fridge=world.global66a820?.fieldc6c;

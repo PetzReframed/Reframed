@@ -47,6 +47,10 @@
     {
       "type": "fix",
       "message": "Moving leaves and window blinds match the lighting in the widescreen Petz 4 Back Yard at night and during rain."
+    },
+    {
+      "type": "fix",
+      "message": "The widescreen Petz 4 Adoption Center building and its doors match the sky in rainy weather and at night."
     }
   ]
 }

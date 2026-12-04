@@ -4,10 +4,10 @@ import {CLASSIC_ROOM_HEIGHT, WIDE_ROOM_HEIGHT, WIDE_ROOM_WING} from './wide-room
 const rgbKey=(bytes,at)=>bytes[at]|bytes[at+1]<<8|bytes[at+2]<<16;
 const channel=(color,k)=>(color>>>(k*8))&255;
 
-// Petz 4's leaf and blind filmstrips contain opaque pieces of the daytime scene.
+// Petz 4's outdoor fixture filmstrips contain opaque pieces of the daytime scene.
 // Match stationary pixels to the current backdrop and moving pixels to the same
 // material nearby. Keep the original run masks, frame coordinates and timing.
-export function createWideYardLighting(day,dayStride,lit,litStride,palette){
+export function createWideFixtureLighting(day,dayStride,lit,litStride,palette){
  const groups=new WeakMap();
  function region(x,y,width,height){
   const tones=new Map();
