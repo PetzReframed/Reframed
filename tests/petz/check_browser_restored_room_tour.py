@@ -145,7 +145,7 @@ def check_wide_kitchen(page, healthy):
     # copy of the classic centre leaves a bright rectangle inside the night scene.
     day_url = '**/content/images/wide-p4-kitchen.jxl'
     held = []
-    page.route(day_url, held.append)
+    page.route(day_url, lambda route: held.append(route))
     try:
         open_general(page)
         apply(radios[0])
@@ -323,7 +323,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
         # to observe the reserved window before the first wide frame is drawn.
         family_art = '**/content/images/wide-p4-familyroom*.jxl'
         pending_art = []
-        page.route(family_art, pending_art.append)
+        page.route(family_art, lambda route: pending_art.append(route))
         try:
             previous_wide = set_widescreen(page, True)
             assert not previous_wide
