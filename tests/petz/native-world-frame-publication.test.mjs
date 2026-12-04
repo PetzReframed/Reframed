@@ -67,6 +67,22 @@ test('full redraw preserves buffer ordering and submits identical live source/de
   assert.equal(f.regions[2].field4, 1); // background is retained
 });
 
+test('a pending room draws offscreen and submits its first complete replacement before acknowledging', () => {
+  const f=fixture();
+  f.renderer.record.field8=f.buffer;
+  f.shell.field2b4=100;f.shell.field2b8=80;
+  let waiting=true;
+  f.world.holdWideRoomFrame=()=>waiting;
+  f.world.wideRoomFrameComposed=()=>f.log.push(['composed']);
+  f.renderer.record.flag10=1;
+  f.api.publish(f.renderer.raw,f.vector);
+  assert.ok(f.log.some(row=>row[0]==='copy'));
+  assert.ok(!f.log.some(row=>row[0]==='blit'||row[0]==='composed'));
+  waiting=false;f.renderer.record.flag10=1;
+  f.api.publish(f.renderer.raw,f.vector);
+  assert.deepEqual(f.log.slice(-2).map(row=>row[0]),['blit','composed']);
+});
+
 test('default region and buffer-copy bodies compose into full redraw with real heap ownership', () => {
   const f = fixture(); delete f.world.addNativeFramePublicationRegion; delete f.world.copyNativeFramePublicationBuffer;
   f.world.getNativeRegionAddStackBytes = n => new Uint8Array(n).fill(0xcc);

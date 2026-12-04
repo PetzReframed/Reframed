@@ -125,7 +125,10 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'autosaveStatus':onAutosaveStatus(data.v);break;
    case 'progress':onProgress(data.v);break;
    case 'assetStatus':onAssetStatus(data.v);break;
-   case 'sceneLoad':onSceneLoad(data.v);break;
+   case 'sceneLoad':
+    if(data.v.roomFrame?.presented)bridge.presenter.afterPresent(()=>{if(!terminated)onSceneLoad(data.v);});
+    else onSceneLoad(data.v);
+    break;
    case 'importPet':onImportRequest?.();break;
    case 'playerFiles':onPlayerFilesRequest?.(data.v);break;
    case 'pictureRequest':{void Promise.resolve().then(()=>terminated?null:onPictureRequest(data.v)).then(bytes=>{if(!terminated)worker.postMessage({k:'pictureResult',i:data.i,v:bytes});},reason=>{if(!terminated)worker.postMessage({k:'pictureResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}});});break;}
@@ -165,7 +168,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   savePets:()=>command('savePets'),
   // Leave save: the page was hidden (true) or is shown again (false). Nothing waits for the answer; a worker that has ended is not asked.
   saveOnLeave:(hidden=true)=>{if(!terminated)void command('saveOnLeave',hidden===true).catch(()=>{});},
-  setWideRoom:(key,rgba)=>postCommand('setWideRoom',[key,rgba],rgba?[rgba.buffer]:[]),
+  setWideRoom:(key,rgba,revision)=>postCommand('setWideRoom',[key,rgba,revision],rgba?[rgba.buffer]:[]),
   setTouchArrow:(code,held)=>command('setTouchArrow',code,held),
   // The page's space for the Playpen may have changed: the worker's game applies it at its next update. Nothing waits.
   async switchRoomSet(mode,data){

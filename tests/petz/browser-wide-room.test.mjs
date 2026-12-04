@@ -3,6 +3,8 @@ import test from 'node:test';
 import {fillWideRoomPixels} from '../../web/petz/native-wide-room.js';
 import {createBrowserWideRoom,wideRoomPlacement} from '../../web/petz/browser-wide-room.js';
 
+const roomWorkspace=()=>({style:{setProperty(){},removeProperty(){}},dataset:{}});
+
 test('desktop displays native pixels, clipping the added sides equally and the extra floor first',()=>{
  assert.deepEqual(wideRoomPlacement(1920,1102,22),{scale:1,cropLeft:0,width:1920,height:1102});
  assert.deepEqual(wideRoomPlacement(2560,1440,22),{scale:1,cropLeft:0,width:1920,height:1102});
@@ -22,7 +24,7 @@ test('leaving the room during decode prevents an obsolete backdrop from appearin
  const doc={defaultView:{fetch:async url=>{fetched.push(url);return {ok:true,blob:async()=>({})};}},
   createElement(){assert.fail('stale picture reached the document');}};
  const setting={enabled:true,subscribe(){}};
- const owner=createBrowserWideRoom({page:{ownerDocument:doc},setting,refresh(){},decode:()=>new Promise(resolve=>{finish=resolve;})});
+ const owner=createBrowserWideRoom({page:{ownerDocument:doc},workspace:roomWorkspace(),setting,refresh(){},decode:()=>new Promise(resolve=>{finish=resolve;})});
  owner.frame({key:'familyroom'});await new Promise(resolve=>setImmediate(resolve));
  owner.frame({key:'custom'});finish({width:1920,height:1080});await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(fetched,['/content/images/wide-familyroom.jxl']);
@@ -32,7 +34,7 @@ test('leaving the room during decode prevents an obsolete backdrop from appearin
 test('a failed optional variant leaves the native layout in place',async()=>{
  let fetched=0;
  const doc={defaultView:{fetch:async()=>{fetched++;return {ok:false};}}};
- const owner=createBrowserWideRoom({page:{ownerDocument:doc},setting:{enabled:true,subscribe(){}},refresh(){}});
+ const owner=createBrowserWideRoom({page:{ownerDocument:doc},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){}});
  owner.frame({key:'familyroomr'});await new Promise(resolve=>setImmediate(resolve));
  assert.equal(owner.active(),false);
  owner.frame({key:'familyroomr',x:100});assert.equal(fetched,1);
@@ -47,6 +49,47 @@ test('switching editions requests its own backdrop and restores classic dimensio
   owner.frame({key});await new Promise(resolve=>setImmediate(resolve));assert.equal(owner.active(),active);
  }
  assert.deepEqual(fetched,['/content/images/wide-circus.jxl','/content/images/wide-p4-circus.jxl','/content/images/wide-p4-toycloset.jxl']);
+});
+
+test('startup reserves the wide view before initialization and reveals only the presented revision',async()=>{
+ const workspace={...roomWorkspace(),querySelector:()=>null,getBoundingClientRect:()=>({left:0,top:0})},fetches=[],installs=[];
+ const view={fetch:async url=>{fetches.push(url);return {ok:true,blob:async()=>({})};}};
+ const viewport={style:{}},owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view},style:{}},viewport,workspace,setting:{enabled:true,subscribe(){}},
+  refresh(){},decode:async()=>({width:1920,height:1080,rgba:[]}),install:(key,pixels,revision)=>{installs.push([key,revision]);return Boolean(pixels);}});
+ owner.frame({key:'kitchen',revision:1},false);
+ assert.deepEqual(fetches,[]);assert.equal(owner.active(),true);assert.equal(workspace.dataset.wideRoomLoading,'true');
+ owner.arrange({width:1600,height:960,phone:false,style:(el,values)=>Object.assign(el.style,values)});
+ assert.equal(viewport.style.width,'1600px');assert.equal(viewport.style.height,'960px');
+ owner.frame({key:'kitchen',revision:1});await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(installs,[['kitchen',1]]);assert.equal(workspace.dataset.wideRoomLoading,'true');
+ owner.frame({key:null,revision:2,transition:true});
+ owner.frame({key:'kitchen',revision:3});
+ owner.frame({key:'kitchen',revision:1,presented:true});
+ assert.equal(workspace.dataset.wideRoomLoading,'true');
+ await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(installs,[['kitchen',1],['kitchen',3]]);
+ owner.frame({key:'kitchen',revision:3,presented:true});assert.equal(workspace.dataset.wideRoomLoading,undefined);
+ owner.frame({key:null,revision:4,transition:true});assert.equal(owner.active(),true);
+ owner.frame({key:null,revision:5});assert.equal(owner.active(),false);
+});
+
+test('room travel and superseded weather installs keep the last wide frame visible',async()=>{
+ const workspace=roomWorkspace(),bounds=[],pending=new Map();
+ const view={fetch:async()=>({ok:true,blob:async()=>({})}),__REFRAMED_DESKTOP_PETZ__:true,
+  __REFRAMED_PETZ_ROOM_RESIZE__:true,location:{assign:url=>bounds.push(url)}};
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace,setting:{enabled:true,subscribe(){}},
+  refresh(){},decode:async()=>({width:1920,height:1080,rgba:[]}),install:(_key,pixels,revision)=>
+   pixels?new Promise(resolve=>pending.set(revision,resolve)):false});
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ owner.frame({key:'backyard',revision:1});await settle();pending.get(1)(true);
+ owner.frame({key:'backyard',revision:1,presented:true});await settle();
+ owner.frame({key:null,revision:2,transition:true});
+ owner.frame({key:'salon',revision:3});await settle();
+ owner.frame({key:'salonn',revision:4});await settle();
+ owner.frame({key:'salon',revision:5});await settle();
+ pending.get(3)(false);pending.get(4)(false);await settle();
+ assert.equal(workspace.dataset.wideRoomLoading,undefined);assert.equal(owner.active(),true);
+ pending.get(5)(true);owner.frame({key:'salon',revision:5,presented:true});await settle();
+ assert.deepEqual(bounds,['/__desktop/room-layout/wide']);
 });
 
 test('native DIB preserves every original byte and fills the adjacent wings and floor',()=>{
@@ -68,7 +111,7 @@ test('enabling the layout loads the last stock backdrop without a simulation tic
  const fetched=[];let changed;
  const setting={enabled:false,subscribe(fn){changed=fn;}};
  const doc={defaultView:{fetch:async url=>{fetched.push(url);return {ok:false};}}};
- const owner=createBrowserWideRoom({page:{ownerDocument:doc},setting,refresh(){}});
+ const owner=createBrowserWideRoom({page:{ownerDocument:doc},workspace:roomWorkspace(),setting,refresh(){}});
  owner.frame({key:'backyardn'});assert.deepEqual(fetched,[]);
  setting.enabled=true;changed(true);await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(fetched,['/content/images/wide-backyardn.jxl']);
@@ -115,12 +158,16 @@ test('same-room lighting keeps the desktop wide until a replacement succeeds or 
   install:(key,pixels)=>{installed=pixels;installs.push([key,Boolean(pixels)]);return Boolean(pixels);}});
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  const answer=(key,ok)=>waits.get(key)({ok,blob:async()=>({})});
- owner.frame({key:'salon',revision:1});answer('salon',true);await settle();
+ owner.frame({key:'salon',revision:1});assert.equal(owner.active(),true);
+ assert.equal(workspace.dataset.wideRoomLoading,'true');
+ answer('salon',true);await settle();
+ assert.equal(workspace.dataset.wideRoomLoading,'true');
+ owner.frame({key:'salon',revision:1,presented:true});assert.equal(workspace.dataset.wideRoomLoading,undefined);
  assert.strictEqual(installed,rgba);
  assert.deepEqual([...installed.subarray(0,4),...installed.subarray(-4)],[173,2,249,255,100,81,62,255]);
  owner.frame({key:'salonn',revision:2});assert.equal(owner.active(),true);
  answer('salonn',true);await settle();assert.deepEqual(sizes,['wide']);
- owner.frame({key:'salonn',revision:3});await settle();assert.equal(owner.active(),true);
+ owner.frame({key:'salonn',revision:3});assert.equal(owner.active(),true);
  owner.frame({key:'salonr',revision:4});assert.equal(owner.active(),true);
  answer('salonr',false);await settle();assert.equal(owner.active(),false);assert.deepEqual(sizes,['wide','classic']);
  assert.deepEqual(installs,[['salon',true],['salonn',true],['salonr',false]]);
@@ -130,7 +177,7 @@ test('same-room lighting keeps the desktop wide until a replacement succeeds or 
  answer('salonn',true);await settle();assert.equal(owner.active(),false);
  setting.enabled=true;changed();answer('salonn',true);await settle();
  owner.frame({key:'backyard',revision:7});
- assert.equal(owner.active(),false);answer('backyard',true);await settle();assert.equal(owner.active(),true);
+ assert.equal(owner.active(),true);answer('backyard',true);await settle();assert.equal(owner.active(),true);
  owner.frame({key:'custom',revision:8});
  assert.deepEqual(installs.at(-1),[null,false]);assert.equal(owner.active(),false);
 });

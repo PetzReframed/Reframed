@@ -4,7 +4,7 @@ import {wideRoomArtBase} from './wide-room-art.js';
 import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forgetWideRoomLanding} from './native-wide-room-recovery.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
-import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
 
 const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map(([name,room])=>[(room.module??room.sourceModule)[0],name]));
 const metrics=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8','field2bc','field2c0'];
@@ -36,10 +36,35 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
  if(art)for(let y=nativeHeight;y<height;y++)copyArtRow(y,0,width);
 }
 
+// Store the two small 24-bit fixture crops so toggling the window only copies rows.
+export function prepareWideFamilyWindow(out,stride,art,fixture){
+ const {x,y,width:w,height:h,states}=fixture,rowSize=w*3,size=rowSize*h;
+ const closed=new Uint8Array(size),opened=new Uint8Array(size);
+ const rgba=art.subarray(width*height*4);
+ function offset(row){return (height-1-y-row)*stride+x*3;}
+ function decode(target,row,start){
+  for(let i=row*rowSize,j=start+row*w*4;i<(row+1)*rowSize;i+=3,j+=4){
+   target[i]=rgba[j+2];target[i+1]=rgba[j+1];target[i+2]=rgba[j];
+  }
+ }
+ for(let row=0;row<h;row++){
+  if(states===2)decode(closed,row,0);
+  else closed.set(out.subarray(offset(row),offset(row)+rowSize),row*rowSize);
+  decode(opened,row,states===2?w*h*4:0);
+ }
+ let current=null;
+ return open=>{
+  if(current===open)return false;
+  const source=open?opened:closed;
+  for(let row=0;row<h;row++)out.set(source.subarray(row*rowSize,(row+1)*rowSize),offset(row));
+  current=open;return true;
+ };
+}
+
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
- let restoredClock=null;
+ let familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
   if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
   restoredClock??=createNativeAreaAnimation(world).presentationClock();
@@ -57,6 +82,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(world.global663500){world.global663500.fieldc=shell.field2bc;world.global663500.field10=shell.field2c0;}
  }
  function end(recover=true){
+  if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
+  familyWindow=null;loading=false;transition=false;awaitingFrame=false;
   if(!previous)return;
   const saved=previous,shell=world.getShlGlobals();
   if(recover&&saved.area===world.global66a820)recoverWideRoomPositions(world,saved.classicRect);
@@ -70,25 +97,32 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  function select(bitmap,nativeSurface){
   const entry=bitmaps.get(bitmap),valid=nativeSurface?.field14===CLASSIC_ROOM_WIDTH&&nativeSurface.field18===CLASSIC_ROOM_HEIGHT;
   if(room!==entry?.name)restoredClock=null;
-  const next=valid?lighting(entry?.resource??null,world.global66a820):null;
-  if(next===key&&source===nativeSurface)return;
-  if(background&&next&&room===entry.name&&previous.area===world.global66a820){
-   // Preserve the live playfield during a lighting transition. The centre changes
-   // with the native bitmap, while the extensions retain their last complete image.
-   if(!entry.name.startsWith('p4-'))
-    fillWideRoomPixels(heap.bytes(background.field94),background.field1c,heap.bytes(nativeSurface.field94),nativeSurface.field1c,null,next);
-  }else{
-   const reentered=background&&next&&key===next;
-   end();
-   if(reentered)notify(null,++revision);
-  }
-  key=next;room=entry?.name??null;source=nativeSurface;notify(key,++revision);
+  const next=valid&&wideRoomArtBase(entry?.resource)?lighting(entry.resource,world.global66a820):null;
+  if(!transition&&next===key&&source===nativeSurface)return;
+  if(!next)end();
+  transition=false;key=next;room=entry?.name??null;source=nativeSurface;
+  loading=Boolean(key&&enabled());awaitingFrame=false;notify(key,++revision);
  }
- function install(expected,art){
+ function refreshWindow(){
+  if(familyWindow&&familyWindow(Boolean(world.global66a820?.fieldc70?.execution?.flag3c60)))
+   world.global668e30.flag10=1;
+ }
+ function putArt(surface,art,expected,fixture){
+  const out=heap.bytes(surface.field94);
+  fillWideRoomPixels(out,surface.field1c,heap.bytes(source.field94),source.field1c,art,expected);
+  familyWindow=fixture?prepareWideFamilyWindow(out,surface.field1c,art,fixture):null;
+  refreshWindow();
+ }
+ function install(expected,art,expectedRevision){
+  if(expectedRevision!==undefined&&expectedRevision!==revision)return false;
   if(!art){if(expected===key||expected===null)end();return false;}
-  if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4)return false;
+  const fixture=wideFamilyWindow(expected);
+  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:0;
+  if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4+fixtureBytes)return false;
   if(background){
-   fillWideRoomPixels(heap.bytes(background.field94),background.field1c,heap.bytes(source.field94),source.field1c,art,expected);
+   putArt(background,art,expected,fixture);
+   if(previous.area!==world.global66a820){previous.area=world.global66a820;restoreWideRoomPositions(world);}
+   loading=false;awaitingFrame=true;
    world.global668e30.flag10=1;
    return true;
   }
@@ -96,7 +130,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   const wide=surfaces.constructSurface(raw);
   try{
    surfaces.initializeSurface(wide,{field0:0,field4:0,field8:width,fieldc:height},24,0,1,0);
-   fillWideRoomPixels(heap.bytes(wide.field94),wide.field1c,heap.bytes(source.field94),source.field1c,art,expected);
+   putArt(wide,art,expected,fixture);
   }catch(error){createNativeSurfaceDestruction(world).invoke(wide,wide.field0,0,1);throw error;}
   background=wide;
   previous={canvasWidth:canvas.width,canvasHeight:canvas.height,metrics:metrics.map(k=>shell[k]),area:world.global66a820,
@@ -106,18 +140,34 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    [0,0,width,height,0,0,width,height,wing,0].forEach((v,i)=>{shell[metrics[i]]=v;});
    resize(true);updateDisplay();restoreWideRoomPositions(world);
   }catch(error){end();throw error;}
+  loading=false;awaitingFrame=true;
   return true;
  }
  return {install,end,hostServices:{
   forgetWideRoomLanding,
   sizingWideRoom:()=>sizing,
+  holdWideRoomFrame:()=>loading||transition,
+  wideRoomFrameComposed(){
+   if(awaitingFrame){awaitingFrame=false;notify(key,revision,false,true);}
+  },
   restoredWideRoomTimeAvailable:area=>Boolean(background&&area===previous.area&&room?.startsWith('p4-')&&wideRoomArtBase(room+'n')===room),
   updateRestoredWideRoomLighting(area){
    if(area!==world.global66a820||!room?.startsWith('p4-'))return;
    const next=lighting(room,area);
-   if(key!==next){key=next;notify(key,++revision);}
+   if(key!==next){key=next;loading=enabled();awaitingFrame=false;notify(key,++revision);}
   },
-  leaveWideRoom(area){if(previous?.area===area)end(false);if(key!==null){source=null;room=null;key=null;notify(null,++revision);}},
+  leaveWideRoom(){
+   if(key===null)return;
+   transition=enabled();loading=false;awaitingFrame=false;
+   source=null;room=null;key=null;notify(null,++revision,transition);
+  },
+  enteringWideRoom(area){
+   if(!transition)return;
+   const container=area.field0?.module?.container,restored=restoredRoomsByContainer.get(container);
+   const name=container?.match(/^Area\/(.+)\.env$/i)?.[1].replaceAll(' ','').toLowerCase();
+   if(wideRoomArtBase(name)||(restored&&world.restoredRoomSet?.[restored]))return;
+   end(false);notify(null,++revision);
+  },
   noteWideRoomMove(actor,oldX,oldY,x,y){if(background)noteWideRoomMove(world,actor,oldX,oldY,x,y);},
   rememberRoomBitmap(bitmap,bytes,container){
    // The Petz 4 counterpart may use the same module and BMP name (Circus is Gypsy Circus).
@@ -136,6 +186,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    }
    if([name,name+'n',name+'r'].includes(resource))bitmaps.set(bitmap,{name,resource});
   },
-  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideRoomBackground:()=>background
+  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideFamilyWindowActive:()=>Boolean(familyWindow),refreshWideFamilyWindow:refreshWindow,
+  wideRoomBackground:()=>{refreshWindow();return background;}
  }};
 }

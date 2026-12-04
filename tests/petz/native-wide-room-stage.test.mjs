@@ -20,7 +20,8 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  const surfaces=createNativeWorldRendererSurfaces(world),bitmap={},canvas={width:1024,height:768},changes=[];
  const source=surfaces.constructSurface(world.allocateNativePetConstruction(0xac));
  surfaces.initializeSurface(source,{field0:0,field4:0,field8:1024,fieldc:768},24,0,1,0);
- const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>changes.push(enable),notify:()=>{}});
+ const notices=[];
+ const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>changes.push(enable),notify:(...event)=>notices.push(event)});
  Object.assign(world,wide.hostServices);
  world.rememberRoomBitmap(bitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom.bmp\0'),'Area/Family Room.env');
  world.selectRoomBitmap(bitmap,source);
@@ -31,18 +32,22 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.deepEqual([shell.field2bc,canvas.width,renderer.field8.field14,renderer.field8.fieldc],[448,1920,1920,448]);
  assert.equal(renderer.field8.field1c%3,0);assert.equal(renderer.fieldc.field1c%3,0);
  assert.equal(world.global663500.fieldc,448);
- // Native selection replaces its centre before the new lighting strips arrive.
+ // The previous complete backdrop stays intact while the new centre and wings load.
  const night={},oldBackground=world.wideRoomBackground();
  world.rememberRoomBitmap(night,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoomn.bmp\0'),'Area/Family Room.env');
  const nightSurface=surfaces.constructSurface(world.allocateNativePetConstruction(0xac));
  surfaces.initializeSurface(nightSurface,{field0:0,field4:0,field8:1024,fieldc:768},24,0,1,0);
  heap.bytes(nightSurface.field94).set([1,2,3]);world.selectRoomBitmap(night,nightSurface);
  assert.equal(world.wideRoomBackground(),oldBackground);
- assert.deepEqual([...heap.bytes(oldBackground.field94).slice((312*1920+448)*3,(312*1920+448)*3+3)],[1,2,3]);
+ assert.equal(world.holdWideRoomFrame(),true);
+ assert.deepEqual([...heap.bytes(oldBackground.field94).slice((312*1920+448)*3,(312*1920+448)*3+3)],[0,0,0]);
  art.set([12,13,14,255],1079*1920*4);
  art.set([25,26,27,255],(768*1920+448)*4);
  art.set([51,52,53,255],(767*1920+448)*4);
  renderer.flag10=0;assert.equal(wide.install('familyroomn',art),true);
+ assert.equal(world.holdWideRoomFrame(),false);
+ world.wideRoomFrameComposed();
+ assert.deepEqual(notices.at(-1),['familyroomn',2,false,true]);
  assert.deepEqual([...heap.bytes(oldBackground.field94).slice(0,3)],[14,13,12]);
  const native=heap.bytes(oldBackground.field94);
  const color=(x,y)=>[...native.slice(((1079-y)*1920+x)*3,((1079-y)*1920+x)*3+3)];
@@ -51,7 +56,20 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(canvas.height,1080);assert.equal(renderer.field8.field18,1080);
  assert.equal(renderer.flag10,1);
  assert.deepEqual(changes,[true]);
- wide.end();
+ world.leaveWideRoom();
+ assert.equal(world.holdWideRoomFrame(),true);
+ assert.deepEqual(notices.at(-1),[null,3,true]);
+ world.enteringWideRoom({field0:{module:{container:'Area/Family Room.env'}}});
+ world.selectRoomBitmap(night,nightSurface);
+ assert.equal(wide.install('familyroomn',null,2),false);
+ assert.equal(wide.install(null,null,3),false);
+ assert.equal(wide.install('familyroomn',art,2),false);
+ assert.equal(world.holdWideRoomFrame(),true);
+ assert.equal(world.wideRoomBackground(),oldBackground);
+ assert.deepEqual(changes,[true]);
+ assert.equal(wide.install('familyroomn',art,4),true);
+ world.leaveWideRoom();
+ world.enteringWideRoom({field0:{}});
  assert.equal(world.wideRoomActive(),false);assert.equal(world.wideRoomBackground(),null);
  assert.deepEqual([shell.field2bc,canvas.width,renderer.field8.field14,world.global663500.fieldc],[0,1024,1024,0]);
  assert.deepEqual(changes,[true,false]);
@@ -65,6 +83,8 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.deepEqual([...relit.slice(middle,middle+3)],[53,52,51]);
  shell.field4fc=0;
  world.updateRestoredWideRoomLighting(world.global66a820);
+ assert.equal(world.holdWideRoomFrame(),true);
+ assert.deepEqual([...relit.slice(middle,middle+3)],[53,52,51]);
  assert.equal(wide.install('p4-familyroom',art),true);
  assert.deepEqual([...relit.slice(middle,middle+3)],[1,2,3]);
  wide.install(null,null);

@@ -139,7 +139,7 @@ const commands={
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),
- setWideRoom:(key,wings)=>application.setWideRoom(key,wings),
+ setWideRoom:(key,wings,revision)=>application.setWideRoom(key,wings,revision),
  setTouchArrow:(code,held)=>application.setTouchArrow(code,held),
  // The page's space for the Playpen may have changed (browser-native-stage.js): applied at the next update.
  stageChanged:()=>application.stageChanged(),

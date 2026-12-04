@@ -346,7 +346,11 @@ const manager=createNativeOberonStorage(heap,heap.registerStaticStorage(new Uint
 const wideRoom=onSceneLoad&&widescreenPlayrooms&&uiConfiguration.desktopSaverMode!=='showcase'?createNativeWideRoom({world,heap,canvas,
  enabled:()=>widescreenPlayrooms.enabled,
  resizeWindow:active=>windows.setWideRoom(world.getShlGlobals().field540,active),
- notify:(key,revision)=>onSceneLoad({roomFrame:{key,revision}})}):null;
+ notify:(key,revision,transition=false,presented=false)=>{
+  const report=()=>onSceneLoad({roomFrame:{key,revision,transition,presented}});
+  if(presented&&presenter.afterRoomFrame)presenter.afterRoomFrame(windows.canvas(world.getShlGlobals().field540),report);
+  else report();
+ }}):null;
 if(wideRoom)Object.assign(world,wideRoom.hostServices);
 if(onSceneLoad)world.nativeSceneRequested=scene=>{if(scene&&scene!==manager.field4?.fieldc){onSceneLoad({scene:sceneName(scene),tick:world.getShlGlobals()?.field368??null});if(loop&&presenter.afterPresent)paintScene=true;}};
 createNativeOberonConstruction(world).initialize();
@@ -454,13 +458,19 @@ for(const name of ['MatePlan', 'GoalManagerRequest', 'PetGoalNotification', 'Pet
 for(const name of ['BrushUpdate', 'PetPickupApproach', 'BounceDock', 'PickupState', 'PickupAttachment', 'Pouncing', 'SnagPouncing', 'SnagHanging', 'State65', 'EditorOutline', 'EditorObjectState', 'EditorAreaExit', 'EditorAreaState', 'EditorPage','EditorTimer','SalonToyHold','TowelUpdate','EditorControlInvalidation','EditorUpdate','EditorBackdrop','EditorBitmap','EditorDialog','EditorDialogDispatch','EditorDialogPaint','EditorPageInitialization', 'EditorCustomScene', 'EditorSave', 'EditorStream', 'EditorOpen', 'EditorObjects', 'EditorMedia', 'EditorSounds', 'EditorSliders', 'EditorBrowseHook', 'SmartMessageBox', 'PetLocomotionAdjustment', 'MusicBoxAction'])world['getNative'+name+'StackBytes']=(_actor,n)=>automaticBytes(n);
 world.getNativePetColorRestoreStackBytes=n=>automaticBytes(n);world.getNativeHostLoadStackBytes=n=>automaticBytes(n);
 world.getNativeSoundPlaybackFxScratch=(_actor,n)=>automaticBytes(n);
+let finishRoomInitialization;
+const roomInitialization=new Promise(resolve=>{finishRoomInitialization=resolve;});
+function setWideRoom(key,wings,revision){
+ const install=()=>state==='initialized'&&Boolean(wideRoom?.install(key,wings,revision));
+ return state==='initializing'?roomInitialization.then(install):install();
+}
 async function initialize(){
  if(state!=='prepared')throw Error('Native application initialization requires its prepared owner.');state='initializing';
  try{if(assets)await assets.beforeInitialize();let result=await createNativeApplicationInitialization(world).initializeAsync(app,mainModule,null,uiConfiguration?.desktopSaverMode==='showcase'?new TextEncoder().encode('/sn0\0'):Uint8Array.of(0),1);
  if(isNativeTaskContinuation(result)){const request=result;try{if(!nativeTasks.queue(request))throw Error('Native startup continuation requires exclusive task ownership.');}catch(error){failNativeTaskContinuation(request,error);}result=await nativeTasks.completion(request);}
  if(result!==true){state='failed';return result;}
  state='initialized';world.nativeNeglectProtection.checkpoint();return true;
- }catch(error){state='failed';throw error;}
+ }catch(error){state='failed';throw error;}finally{finishRoomInitialization();}
 }
 function start(){if(state!=='initialized')throw Error('Native application timer requires successful initialization.');loop??=createBrowserNativeRuntimeLoop({world,application:app,shell:world.getShlGlobals(),messagePlatform:messages});loop.start();presenter.setPaused?.(false);if(roomDownloads)void assets.startBackground(); /*rooms on demand: the other rooms' files, into the loader's cache*/}
 function stop(){if(state==='initialized')input.setTouchArrow(null);if(loop?.diagnostics().running)loop.stop();presenter.setPaused?.(true);}
@@ -779,5 +789,5 @@ function saveOnLeave(hidden=true){
  return true;
 }
 function setTouchArrow(code,held){if(state!=='initialized')return false;if(held&&(!loop?.diagnostics().running||debugBusy()||heap.stackDiagnostics().frames||messages.diagnostics().faulted||windows.hostServices.getForegroundWindow()!==world.getShlGlobals()?.field540))return false;input.setTouchArrow(code,held);return true;}
-return Object.freeze({fail:applicationFailure,setWideRoom:(key,wings)=>state==='initialized'&&Boolean(wideRoom?.install(key,wings)),setTouchArrow,switchRoomSet,stageChanged:()=>stage.changed(),initialize,start,stop,savePet,savePets,saveOnLeave,close,currentTick:()=>state==='initialized'?(world.getShlGlobals()?.field368??null):null,redToyCarOut:()=>state==='initialized'&&redToyCarOut(),snapshot,reportSnapshot,diagnostics,presentation:diagnostics=>presenter.stats?.(diagnostics)??null,rateCounters:()=>({frames:presenter.frames?.()??null,ticks:world.getShlGlobals()?.field368??null,drawing:presenter.drawing?.()??null}),debugOptions,gameSpeed:Object.freeze({get rate(){return gameSpeed.rate;},choose:speedControl.choose,subscribe:gameSpeed.subscribe}),soundOptions,keybindOptions,jukebox,hostOptions:browserHostOptions,behaviorOptions:browserBehaviorOptions,cheatOptions,breedOptions,petEditor:petEditorOptions,voiceOptions,rehoming,vaseSend,pictureGallery,localFiles:Object.freeze({...localFiles,snapshot:async()=>({...await localFiles.snapshot(),skins:localFileSkins(),breeds:customBreeds?.snapshot()??null,pigsBunnies:nativePigsBunniesRoster(world),pets:await localFilePets('list').catch(error=>{console.error(error);return null;})}),skin:localFileSkin,playscene:localFilePlayscene,switch:localFileSwitch,pets:localFilePets}),owners:Object.freeze({world,heap,application:app,manager,assets,filesystem:fs,messages,windows,surface,input,clientInput,audio,soundOutput,mixerGlobals,desktopWindow:hwnd,desktopCanvas:canvas})});
+return Object.freeze({fail:applicationFailure,setWideRoom,setTouchArrow,switchRoomSet,stageChanged:()=>stage.changed(),initialize,start,stop,savePet,savePets,saveOnLeave,close,currentTick:()=>state==='initialized'?(world.getShlGlobals()?.field368??null):null,redToyCarOut:()=>state==='initialized'&&redToyCarOut(),snapshot,reportSnapshot,diagnostics,presentation:diagnostics=>presenter.stats?.(diagnostics)??null,rateCounters:()=>({frames:presenter.frames?.()??null,ticks:world.getShlGlobals()?.field368??null,drawing:presenter.drawing?.()??null}),debugOptions,gameSpeed:Object.freeze({get rate(){return gameSpeed.rate;},choose:speedControl.choose,subscribe:gameSpeed.subscribe}),soundOptions,keybindOptions,jukebox,hostOptions:browserHostOptions,behaviorOptions:browserBehaviorOptions,cheatOptions,breedOptions,petEditor:petEditorOptions,voiceOptions,rehoming,vaseSend,pictureGallery,localFiles:Object.freeze({...localFiles,snapshot:async()=>({...await localFiles.snapshot(),skins:localFileSkins(),breeds:customBreeds?.snapshot()??null,pigsBunnies:nativePigsBunniesRoster(world),pets:await localFilePets('list').catch(error=>{console.error(error);return null;})}),skin:localFileSkin,playscene:localFilePlayscene,switch:localFileSwitch,pets:localFilePets}),owners:Object.freeze({world,heap,application:app,manager,assets,filesystem:fs,messages,windows,surface,input,clientInput,audio,soundOutput,mixerGlobals,desktopWindow:hwnd,desktopCanvas:canvas})});
 }

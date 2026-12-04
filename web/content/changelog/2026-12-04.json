@@ -14,7 +14,7 @@
     },
     {
       "type": "add",
-      "message": "Widescreen playrooms now extend the Petz 4 rooms and travel scenes to 1920 × 1080. Rooms with night or overcast lighting change with the time and weather."
+      "message": "Widescreen playrooms now extend the Petz 4 rooms and travel scenes to 1920 × 1080. The whole room changes lighting together, and the playfield stays wide while the next room loads."
     }
   ]
 }

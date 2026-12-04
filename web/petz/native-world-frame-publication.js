@@ -178,9 +178,14 @@ export function createNativeWorldFramePublication(world) {
             world.nativeToyClosetFilter?.shade(state.fieldb8);
           }
         }
-        for (let i = 0; i < count(pending); i++) {
-          const destination = at(pending, i), source = at(pending, i);
-          call('blitNativeFramePublicationSurface', state.fieldc, world.global663500, source, destination, 0); //43e970
+        // Continue native drawing and AfterDraw while an edition or lighting change loads.
+        // Keep the previous complete frame on screen until its replacement can be drawn in full.
+        if (!world.holdWideRoomFrame?.()) {
+          for (let i = 0; i < count(pending); i++) {
+            const destination = at(pending, i), source = at(pending, i);
+            call('blitNativeFramePublicationSurface', state.fieldc, world.global663500, source, destination, 0); //43e970
+          }
+          world.wideRoomFrameComposed?.();
         }
       }
       clear(current); clear(pending);

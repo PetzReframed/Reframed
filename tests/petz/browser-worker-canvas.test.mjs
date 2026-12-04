@@ -190,6 +190,22 @@ function controllableBitmapRequests(requests){
  };
 }
 
+test('room readiness follows the transferred new bitmap when the previous room resolves late',async()=>{
+ const old=globalThis.createImageBitmap,requests=[],events=[];
+ globalThis.createImageBitmap=controllableBitmapRequests(requests);
+ const canvases=createBrowserWorkerCanvases({send:(_visible,image)=>events.push(image)});
+ const backing=canvases.wrap({}),visible=canvases.wrap({}),presenter=canvases.presenter();
+ try{
+  presenter.setFrameRate(20);presenter.bind(backing,visible);await Promise.resolve();
+  presenter.invalidate(backing);presenter.afterRoomFrame(backing,()=>events.push('ready'));
+  await Promise.resolve();
+  requests[0].resolve('old');await requests[0].result;
+  assert.deepEqual(events,['old']);
+  requests[1].resolve('new');await requests[1].result;
+  assert.deepEqual(events,['old','new','ready']);
+ }finally{presenter.unbind(backing);globalThis.createImageBitmap=old;}
+});
+
 test('a failed worker bitmap only reports an error while its frame is still eligible for display',async()=>{
  const original=globalThis.createImageBitmap,requests=[],sent=[];
  globalThis.createImageBitmap=controllableBitmapRequests(requests);

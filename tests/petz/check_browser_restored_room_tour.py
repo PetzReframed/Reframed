@@ -102,6 +102,12 @@ def check_wide_kitchen(page, healthy):
     radios = (0x4fb, 0x4f8, 0x4f9, 0x4fa)
     open_general(page)
     mode = native(page, 'R=>R.owners.world.getShlGlobals().field4fc')
+    read_background = """(R,C,G,points)=>{
+      const {world,heap}=R.owners,s=world.wideRoomBackground();
+      if(!s||s.field14!==1920||s.field18!==1080||world.getShlGlobals().field2bc!==448)return null;
+      const data=heap.bytes(s.field94);
+      return points.map(([x,y])=>{const i=(1079-y)*s.field1c+x*3;return data[i+2]<<16|data[i+1]<<8|data[i];});
+    }"""
 
     def apply(radio):
         control(page, radio).click()
@@ -125,20 +131,46 @@ def check_wide_kitchen(page, healthy):
         deadline = time.monotonic()+60
         while True:
             healthy()
-            actual = native(page, """(R,C,G,points)=>{
-              const {world,heap}=R.owners,s=world.wideRoomBackground();
-              if(!s||s.field14!==1920||s.field18!==1080||world.getShlGlobals().field2bc!==448)return null;
-              const data=heap.bytes(s.field94);
-              return points.map(([x,y])=>{const i=(1079-y)*s.field1c+x*3;return data[i+2]<<16|data[i+1]<<8|data[i];});
-            }""", samples)
+            actual = native(page, read_background, samples)
             if actual==expected:
                 break
             assert time.monotonic()<deadline, {'key':key,'observed':actual,'expected':expected}
             page.wait_for_timeout(100)
         if not night:
             assert native(page,CENTER) is None, 'The daytime Kitchen lost its original Petz 4 centre'
+            day_pixels = native(page, read_background, points)
         assert page.locator('[data-wide-room=true] [data-petz-main-window] canvas').first.evaluate(
             'canvas=>[canvas.width,canvas.height]') == [1920,1080]
+    # Hold the real day image while the clock switches from night. A premature
+    # copy of the classic centre leaves a bright rectangle inside the night scene.
+    day_url = '**/content/images/wide-p4-kitchen.jxl'
+    held = []
+    page.route(day_url, held.append)
+    try:
+        open_general(page)
+        apply(radios[0])
+        deadline = time.monotonic() + 30
+        while not held:
+            healthy()
+            assert time.monotonic() < deadline, 'The Kitchen never requested its day picture'
+            page.wait_for_timeout(50)
+        start_tick = native(page, 'R=>R.currentTick()')
+        while native(page, 'R=>R.currentTick()') < start_tick + 3:
+            healthy()
+            assert time.monotonic() < deadline, 'Room updates stopped while waiting for artwork'
+            page.wait_for_timeout(50)
+        assert native(page, read_background, points) == expected, 'The night picture changed before the day picture arrived'
+        assert page.locator('[data-wide-room=true] [data-petz-main-window] canvas').first.evaluate(
+            'canvas=>[canvas.width,canvas.height]') == [1920,1080]
+    finally:
+        for request in held:
+            request.continue_()
+        page.unroute(day_url)
+    deadline = time.monotonic() + 30
+    while native(page, read_background, points) != day_pixels:
+        healthy()
+        assert time.monotonic() < deadline, 'The day picture never appeared after releasing the request'
+        page.wait_for_timeout(50)
     open_general(page)
     apply(radios[mode])
 
@@ -155,7 +187,7 @@ def wait_for_wide_room(page, name, healthy):
                   fading:heap.bytes(area,0x9c9,1)[0]};
         }""")
         size = page.evaluate("""()=>{
-          const c=document.querySelector('[data-wide-room=true] [data-petz-main-window] [data-desktop-client]');
+          const c=document.querySelector('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] [data-desktop-client]');
           const canvas=c?.querySelector('canvas');
           return canvas?[c.clientWidth,c.clientHeight,canvas.width,canvas.height]:null;
         }""")
@@ -242,8 +274,31 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 fail_runtime('native inspection failed: '+str(failure),runtime_state())
 
         assert native(page, AREA) == 'Family Room'
-        previous_wide = set_widescreen(page, True)
+        # The first wide room starts from a classic canvas. Delay its artwork
+        # to observe the reserved window before the first wide frame is drawn.
+        family_art = '**/content/images/wide-p4-familyroom*.jxl'
+        pending_art = []
+        page.route(family_art, pending_art.append)
+        try:
+            previous_wide = set_widescreen(page, True)
+            assert not previous_wide
+            deadline = time.monotonic() + 30
+            while not pending_art:
+                healthy()
+                assert time.monotonic() < deadline, 'No request for the first widescreen Family Room'
+                page.wait_for_timeout(50)
+            workspace = page.locator('[data-wide-room=true]')
+            canvas = workspace.locator('[data-petz-main-window] canvas').first
+            assert workspace.get_attribute('data-wide-room-loading') == 'true'
+            assert not canvas.is_visible(), 'Classic canvas flashed while the wide room was loading'
+            initial_width = workspace.evaluate('el=>el.parentElement.clientWidth')
+        finally:
+            for request in pending_art:
+                request.continue_()
+            page.unroute(family_art)
         wait_for_wide_room(page, 'Family Room', healthy)
+        assert canvas.is_visible()
+        assert workspace.evaluate('el=>el.parentElement.clientWidth') == initial_width
         for destination in route:
             answer_certificates(page)
             initial = check()
