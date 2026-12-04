@@ -238,9 +238,6 @@ export class VisualPetEditor {
       const key = event.key.toLowerCase();
       if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
         this.openContextMenu(event, true);
-      } else if ((event.ctrlKey || event.metaKey) && !event.altKey && ["z", "y"].includes(key)) {
-        event.preventDefault(); this.cancelGesture();
-        editorElement(key === "y" || event.shiftKey ? "redo" : "undo").click();
       } else if (event.key === "Escape") {
         event.preventDefault(); this.cancelGesture(); this.lineStart = null; this.controls(); this.draw();
       } else if (key === "n" && !event.ctrlKey && !event.altKey && !event.metaKey) {

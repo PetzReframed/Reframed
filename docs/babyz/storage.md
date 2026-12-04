@@ -37,7 +37,7 @@ A `babyz-care-fields` event on the document, with `detail` holding any of `energ
 
 On load the page puts the kept save's fields on the Kitchen's care line, `#baby-care`, and on the Nursery's energy line, `#baby-energy`, which also keeps brain value 3, so the next meal or sleep adds to what the last one left.
 
-The time of the last save is read and never written. `BabySprite::SavePetzInfo` writes it when the original saves a baby, and the load rules that read it are not implemented in the browser.
+The browser writes the time of the last save in whole Unix seconds when it first keeps a baby with care fields, saves a care change or records a room change. On load it compares the current time with the timestamp in the kept or supplied save. More than 180 minutes restores energy to 100 and saves the rested baby. Exactly 180 minutes leaves its energy alone. The timestamp measures time since the last write, so time spent on an open page without a save also counts. These rules reproduce the elapsed-time energy branch of `LoadBabyBiorhythms` and the timestamp of `BabySprite::SavePetzInfo`. The original's shell flags and other brain changes on load are described under [care fields in the save](feeding.md#care-fields-in-the-save).
 
 ## Back Up
 
@@ -95,7 +95,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 ## Not established
 
 - Opening a kept, changed or backed-up save in the original game. [Feeding](feeding.md#not-established) lists the same limit for the care-field tool.
-- The type 2 drift and the 180-minute rest applied on load, and writing the time of the last save.
+- Type 2 drift during play and the other brain changes on load.
 - Two tabs of one page each keep their own copy of the baby, and the later change of a care field wins. Restore does not stop another open tab from writing afterwards.
 - No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The pages with an installation-backed baby and the production container were not run with these modules.
 - How close a real household comes to the browser's storage allowance was not measured.

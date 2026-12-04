@@ -157,12 +157,16 @@ test('desktop update drains Oddballz option writes and leaves a failed checkpoin
   close:()=>closes++};
  const visit=await bindOddballzCreatureProfiles(scene,{win,doc:f.doc,openStorage:async()=>store,
   onFailure:()=>{},checkpoint:()=>scene.writeToyOptions(new Map([[129,2]]))});
- const update=bindOddballzDesktopUpdate(f.doc,win,()=>'playing',error=>errors.push(error.message));
+ let phase='loading';
+ const update=bindOddballzDesktopUpdate(f.doc,win,()=>phase,error=>errors.push(error.message));
  function prepare(){
   let saved;
   win.fire('reframed-prepare-update',{detail:{waitUntil(value){saved=value;}}});
   assert.ok(saved instanceof Promise);return saved;
  }
+ assert.equal(await prepare(),'deferred');
+ assert.equal(update.pending,false);
+ phase='playing';
  assert.equal(await prepare(),false);
  oddballzBackupPlaypen(f.doc,{finish:drain=>visit.finish(drain)});
  assert.equal(await prepare(),false);

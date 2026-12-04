@@ -47,7 +47,7 @@ test('desktop update waits for Petz close even with the toolbar command disabled
   assert.ok(promise instanceof Promise);
   return promise;
  }
- assert.equal(await prepare(),false);
+ assert.equal(await prepare(),'deferred');
  const deadline=Date.now()+5000;
  while(['loading','initializing'].includes(session.snapshot().phase)&&Date.now()<deadline)await new Promise(resolve=>setImmediate(resolve));
  assert.equal(session.snapshot().phase,'playing',String(session.snapshot().error?.stack));

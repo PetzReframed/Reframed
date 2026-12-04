@@ -18,8 +18,8 @@ export function petEditorMarkup(t) {
   <div id="editor-error" role="alert" hidden></div>
   <section class="card editor-toolbar" aria-label="${h("petEditor.doc.controls")}">
     <div class="editor-actions">
-      <button type="button" id="editor-undo" disabled>${h("petEditor.doc.undo")}</button>
-      <button type="button" id="editor-redo" disabled>${h("petEditor.doc.redo")}</button>
+      <button type="button" id="editor-undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>${h("petEditor.doc.undo")}</button>
+      <button type="button" id="editor-redo" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>${h("petEditor.doc.redo")}</button>
       <button type="button" id="editor-reset" disabled>${h("petEditor.doc.reset")}</button>
     </div>
     <p id="editor-status" role="status"></p>

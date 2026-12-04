@@ -23,11 +23,13 @@ test("the care fields are read where the game writes them, in one or two portrai
 
 test("a care-field copy changes only those fields and both checksums", () => {
   const save = authoredBaby();
-  const copy = editCareFields(save, {energy: 98, fullness: 51, fatness: 53, lastMealTime: 1_234_567_890});
+  const copy = editCareFields(save, {energy: 98, fullness: 51, fatness: 53, lastMealTime: 1_234_567_890, savedTime: 1_234_567_891});
   assert.deepEqual(readCareFields(copy).brains, [98, 51, 53, 3, 4, 5, 6, 7, 12]);
   assert.equal(readCareFields(copy).lastMealTime, 1_234_567_890);
+  assert.equal(readCareFields(copy).savedTime, 1_234_567_891);
   assert.deepEqual(readBabySaveParts(copy), readBabySaveParts(save));
-  const allowed = new Set([...range(0x31c, 4), ...range(CARE_OFFSETS.lastMeal, 4), ...range(CARE_OFFSETS.brains, 12)]);
+  const allowed = new Set([...range(0x31c, 4), ...range(CARE_OFFSETS.lastMeal, 4), ...range(CARE_OFFSETS.saved, 4),
+    ...range(CARE_OFFSETS.brains, 12)]);
   assert.deepEqual(changedOffsets(copy, save).filter(index => !allowed.has(index)), []);
   assert.equal(copy.length, save.length);
   // Fields left out keep their bytes, and a copy without changes is the save itself.
@@ -40,7 +42,7 @@ test("a care-field copy changes only those fields and both checksums", () => {
 test("a care-field copy refuses values the game does not keep and saves it cannot read", () => {
   const save = authoredBaby();
   for (const changes of [{fullness: -1}, {fatness: 101}, {energy: 1.5}, {fullness: true}, {fatness: "60"},
-    {lastMealTime: -1}, {lastMealTime: 2 ** 31}, {age: 13}, {savedTime: 1}]) {
+    {lastMealTime: -1}, {lastMealTime: 2 ** 31}, {age: 13}, {savedTime: -1}, {savedTime: 2 ** 31}]) {
     assert.throws(() => editCareFields(save, changes), Error, JSON.stringify(changes));
   }
   // The version, the body checksum word, a brain value and the portrait's size field.
@@ -105,13 +107,42 @@ function roomPage(room, save, id) {
   const doc = {getElementById: name => nodes[name] ?? null,
     addEventListener: (type, handler) => { listeners[type] = handler; }};
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
-    feed: detail => listeners["babyz-care-fields"]({detail})};
+    feed: detail => listeners["babyz-care-fields"]({detail}),
+    travel: room => listeners["babyz-room-enter"]({detail: {room}})};
 }
 
 function bound(page, storage, options = {}) {
-  bindBabyzStorage(page.doc, {getStorage: () => storage, getSession: () => options.session ?? memoryStorage(), ...options});
+  bindBabyzStorage(page.doc, {getStorage: () => storage, getSession: () => options.session ?? memoryStorage(),
+    now: () => 1_000_000_000, ...options});
   return page;
 }
+
+test("a load restores energy strictly after three hours from the last care or room save", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage();
+  let time = readCareFields(save).savedTime + 10;
+  const open = room => {
+    const page = roomPage(room, save, id);
+    page.nodes["baby-energy"] = {dataset: {}};
+    return bound(page, storage, {now: () => time});
+  };
+  const keptFields = () => readCareFields(readKeptBaby(storage, id).save);
+  const page = open("Kitchen");
+  assert.equal(keptFields().savedTime, time);
+  time += 5;
+  page.feed({energy: 38, fullness: 52, lastMealTime: time});
+  assert.equal(keptFields().savedTime, time);
+  time += 7;
+  page.travel("Nursery");
+  const before = keptFields();
+  assert.equal(before.savedTime, time);
+  time += 180 * 60;
+  assert.equal(open("Nursery").nodes["baby-energy"].dataset.energy, "38");
+  assert.deepEqual(keptFields(), before);
+  time++;
+  assert.equal(open("Nursery").nodes["baby-energy"].dataset.energy, "100");
+  assert.deepEqual(keptFields(), {...before, energy: 100, brains: [100, ...before.brains.slice(1)], savedTime: time});
+});
 
 // The Kitchen's care line (meals.mjs) starts from the kept baby, so that a meal after a reload adds to the last one.
 test("a reload puts the kept baby's care fields on the Kitchen's care line", async () => {

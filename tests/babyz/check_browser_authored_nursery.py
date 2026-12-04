@@ -783,12 +783,17 @@ def check_storage(browser, url):
                 chooser.value.set_files(file)
 
         expect(status).to_have_text(kept_line)
-        assert kept() == ("Nursery", save)
-        # A meal as the feeding loop reports it changes the kept file's fullness and meal time and nothing else.
+        room, rested = kept()
+        assert room == "Nursery"
+        initial = read_care_fields(rested)
+        assert initial.brains == (100, 47, 50, 3, 4, 5, 6, 7, 12)
+        assert initial.saved_time > read_care_fields(save).saved_time + 180 * 60
+        # A meal changes fullness and meal time, and the page stamps the save.
         feed({"fullness": 60, "lastMealTime": 1_200_000_000})
         fed = kept()[1]
         fields = read_care_fields(fed)
-        assert (fields.brains, fields.last_meal_time) == ((99, 60, 50, 3, 4, 5, 6, 7, 12), 1_200_000_000), fields
+        assert (fields.brains, fields.last_meal_time) == ((100, 60, 50, 3, 4, 5, 6, 7, 12), 1_200_000_000), fields
+        assert fields.saved_time >= initial.saved_time
         assert saved_baby_identity(fed) == saved_baby_identity(save)
         left.press("Space")
         expect(left).to_be_checked()

@@ -199,7 +199,7 @@ These deviations follow from what the page has:
 - The eyes are drawn but not shown, and the want and crying of a hungry baby at the end of the suckle state are drawn but not acted on.
 - The Milk Bottle's flavor 5 and medicine −1 are the reference installation's saved values. A released bottle is set down at once with its bottom on the floor below, and the drop plays whatever the bottle's speed: the toss, the fall, the rebound and the surface contact sound are not modelled. The page draws the bottle above the baby, and a cancelled hold puts the bottle back where it was taken.
 - Distances are computed in double precision, where the original truncates a single-precision length.
-- The drift and the load rules of [care fields in the save](#care-fields-in-the-save) are not applied.
+- The browser applies the elapsed-time energy rule on load. Type 2 drift during play and the other [load rules](#care-fields-in-the-save) remain open.
 
 ### The spoon in the browser
 
@@ -249,7 +249,7 @@ For the spoon, the [spoon's Node test](../../tests/babyz/kitchen-spoon.test.mjs)
 
 The playable feeding of issue #35 needs, in this order:
 
-1. The type 2 drift and the 180-minute rest applied on load to the care fields that the pages already keep across reloads ([Babyz browser storage](storage.md#saving-what-a-meal-changes)), and the time of the last save written as `SavePetzInfo` writes it.
+1. Type 2 drift for energy and fullness during play. The [browser save](storage.md#saving-what-a-meal-changes) carries the elapsed-time energy restoration across reloads.
 2. State 25's later chair actions, action 449 for a baby that holds a toy, the tray, and the turn toward the chair's sit angle. The bottle loop itself is described under [the feeding loop in the browser](#the-feeding-loop-in-the-browser).
 3. The face layers that show the open mouth and the chews, the layered actions' frames, the baby's facing behind state 23's action 463, and the Spoon's turn toward the mouth. The spoon loop itself is described under [the spoon in the browser](#the-spoon-in-the-browser).
 4. The vocalization kinds mapped to recordings, and the Spoon's own foley through `AlpoSprite::PlayFoleySound`.
