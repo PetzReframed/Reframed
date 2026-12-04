@@ -165,3 +165,6 @@ jobs:
           path: ${{ runner.temp }}/petz4-room-screenshots/*.png
           if-no-files-found: ignore
           retention-days: 7
+      - name: Compare classic rain and snow with the original update path
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: timeout --kill-after=5s 5m node --test --test-concurrency=1 tests/petz/native-weather-dormancy-original.test.mjs

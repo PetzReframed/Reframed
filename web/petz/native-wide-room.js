@@ -119,7 +119,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  function install(expected,art,expectedRevision,windowPixels){
   if(expectedRevision!==undefined&&expectedRevision!==revision)return false;
   if(!art){if(expected===key||expected===null)end();return false;}
-  const fixture=windowPixels?wideFamilyWindow(expected):null;
+  const fixture=wideFamilyWindow(expected);
   const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:0;
   if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4||(windowPixels?.length??0)!==fixtureBytes)return false;
   if(background){

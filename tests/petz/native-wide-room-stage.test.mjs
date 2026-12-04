@@ -6,6 +6,7 @@ import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-ren
 import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
 import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 import {createNativeWideRoom} from '../../web/petz/native-wide-room.js';
+import {wideFamilyWindow} from '../../web/petz/wide-room-geometry.js';
 
 test('a ready stock backdrop expands the native drawing surfaces and restores classic dimensions',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
@@ -28,8 +29,11 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  world.rememberRoomBitmap(bitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom.bmp\0'),'Area/Family Room.env');
  world.selectRoomBitmap(bitmap,source);
  const art=new Uint8Array(1920*1080*4);
+ const {width,height,states}=wideFamilyWindow('familyroom');
+ const stockWindowPixels=new Uint8Array(width*height*states*4);
  assert.equal(wide.install('backyard',art),false);
- assert.equal(wide.install('familyroom',art),true);
+ assert.equal(wide.install('familyroom',art),false);
+ assert.equal(wide.install('familyroom',art,undefined,stockWindowPixels),true);
  assert.equal(world.wideRoomActive(),true);
  assert.deepEqual(world.wideWeatherClassicSize(),{width:900,height:700});
  assert.deepEqual([shell.field2bc,canvas.width,renderer.field8.field14,renderer.field8.fieldc],[448,1920,1920,448]);
@@ -47,7 +51,10 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  art.set([12,13,14,255],1079*1920*4);
  art.set([25,26,27,255],(768*1920+448)*4);
  art.set([51,52,53,255],(767*1920+448)*4);
- renderer.flag10=0;assert.equal(wide.install('familyroomn',art),true);
+ renderer.flag10=0;
+ assert.equal(wide.install('familyroomn',art),false);
+ assert.equal(world.holdWideRoomFrame(),true);
+ assert.equal(wide.install('familyroomn',art,undefined,stockWindowPixels),true);
  assert.equal(world.holdWideRoomFrame(),false);
  world.wideRoomFrameComposed();
  assert.deepEqual(notices.at(-1),['familyroomn',2,false,true]);
@@ -71,7 +78,7 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(world.holdWideRoomFrame(),true);
  assert.equal(world.wideRoomBackground(),oldBackground);
  assert.deepEqual(changes,[true]);
- assert.equal(wide.install('familyroomn',art,4),true);
+ assert.equal(wide.install('familyroomn',art,4,stockWindowPixels),true);
  world.leaveWideRoom();
  world.enteringWideRoom({field0:{}});
  assert.equal(world.wideRoomActive(),false);assert.equal(world.wideRoomBackground(),null);

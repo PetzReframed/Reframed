@@ -40,8 +40,11 @@ export function familyWindowWeatherBlits(restored,open,wide,frame,clip,paint){
    tile(1024,y,Math.min(right,edge),end,112,dy);y=end;
   }
  }
- if(restored){
-  const left=wide?882:890,right=wide?1082:1024;
+ if(restored&&!wide){
+  if(open){pane(890,65,1024,128,7);pane(890,145,1024,216,20);}
+  else{pane(890,57,1024,122,-1);pane(890,143,1024,208,12);}
+ }else if(restored){
+  const left=882,right=1082;
   if(open){pane(left,65,right,128,7);pane(left,145,right,216,87);}
   else{
    pane(left,56,right,122,-2);
