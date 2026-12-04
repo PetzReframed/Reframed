@@ -31,6 +31,10 @@
     {
       "type": "fix",
       "message": "The widescreen Salon’s wallpaper and wood trim line up on both sides of the room in daylight, at night and in the rain."
+    },
+    {
+      "type": "fix",
+      "message": "The stone slabs and mosaic bands on the right side of the widescreen Petz 5 Arabia floor line up in daylight and at night."
     }
   ]
 }
