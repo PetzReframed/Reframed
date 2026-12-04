@@ -173,3 +173,18 @@ test('native and host draw failures skip completion; only native unwind retires 
     assert.throws(f.draw, e => e === error); assert.equal(f.memory.stackDiagnostics().frames, native ? 0 : 1);
   }
 });
+
+test('wing-only damage reaches the wide fridge at its existing scene slot',()=>{
+  const f=fixture([[-20,6,-18,9]]);
+  f.put(f.bounds,[0,0,236,366]);
+  f.world.wideKitchenDoorFor=actor=>actor===f.actor.raw;
+  const painted=[];
+  f.world.invokeNativeFramePublicationVirtual=(_actor,_table,slot,...args)=>{
+    if(slot===0x74)painted.push([f.coords(args[0]),f.coords(args[1])]);
+  };
+  f.draw();
+  assert.deepEqual(painted,[[[-20,6,-18,9],[-25,0,236,366]]]);
+  assert.deepEqual(f.coords(f.bounds),[0,0,236,366]);
+  f.world.wideKitchenDoorFor=()=>null;
+  f.draw();assert.equal(painted.length,1);
+});

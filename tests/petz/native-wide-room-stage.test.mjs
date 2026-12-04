@@ -112,6 +112,19 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.deepEqual([...relit.slice(middle,middle+3)],[1,2,3]);
  wide.install(null,null);
  assert.equal(world.wideRoomActive(),false);
+ // The stock cabinet may be created after its backdrop. Its identity is resolved on first draw.
+ const kitchen={},cabinet=world.allocateNativePetConstruction(0x3cd4);
+ world.restoredFamilyRoom=false;world.global66a820={fieldc6c:null};
+ world.rememberRoomBitmap(kitchen,new TextEncoder().encode('\\Art\\Sprites\\Area\\Kitchen\\Kitchen.bmp\0'),'Area/Kitchen.env');
+ world.selectRoomBitmap(kitchen,source);
+ assert.equal(wide.install('kitchen',art),false);
+ assert.equal(wide.install('kitchen',art,undefined,new Uint8Array(261*366*4)),true);
+ assert.equal(world.wideKitchenDoorFor(cabinet),null);
+ world.global66a820.fieldc6c=cabinet;
+ assert.ok(world.wideKitchenDoorFor(cabinet));
+ assert.equal(world.wideKitchenDoorFor(world.allocateNativePetConstruction(16)),null);
+ wide.end();
+ assert.equal(world.wideKitchenDoorFor(cabinet),null);
 });
 
 test('restored backdrops retain their edition across live switches, including renamed rooms',()=>{
@@ -138,4 +151,6 @@ test('restored backdrops retain their edition across live switches, including re
  rememberRoomBitmap(travel,new TextEncoder().encode('\\Art\\Sprites\\Area\\SouthSeasTrn\\SouthSeasTrn.bmp\0'),'Area/South Seas IslandTrn.env');
  selectRoomBitmap(travel,source);
  assert.equal(frames.at(-1),'p4-southseastrn');
+
+
 });

@@ -23,6 +23,10 @@
     {
       "type": "fix",
       "message": "Rain and snow reach both sides and the foreground of widescreen outdoor rooms. In the Family Room, they fill the window right up to the curtain."
+    },
+    {
+      "type": "fix",
+      "message": "In the widescreen Petz 5 Kitchen, the stove and burners extend past the old room edge, and the fridge door opens to its full width."
     }
   ]
 }

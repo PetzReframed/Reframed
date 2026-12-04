@@ -4,7 +4,8 @@ import {wideRoomArtBase} from './wide-room-art.js';
 import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forgetWideRoomLanding} from './native-wide-room-recovery.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
-import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,hasWideKitchenDoor,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
 
 const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map(([name,room])=>[(room.module??room.sourceModule)[0],name]));
 const metrics=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8','field2bc','field2c0'];
@@ -66,7 +67,7 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
- let familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
+ let kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
   if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
   restoredClock??=createNativeAreaAnimation(world).presentationClock();
@@ -85,7 +86,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  }
  function end(recover=true){
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
-  familyWindow=null;loading=false;transition=false;awaitingFrame=false;
+  kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
   if(!previous)return;
   const saved=previous,shell=world.getShlGlobals();
   if(recover&&saved.area===world.global66a820)recoverWideRoomPositions(world,saved.classicRect);
@@ -113,6 +114,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  function putArt(surface,art,expected,fixture,windowPixels){
   const out=heap.bytes(surface.field94);
   fillWideRoomPixels(out,surface.field1c,heap.bytes(source.field94),source.field1c,art,expected);
+  doorActor=doorBacking=null;
+  kitchenDoor=hasWideKitchenDoor(expected)?prepareWideKitchenDoor(windowPixels):null;
   familyWindow=fixture?prepareWideFamilyWindow(out,surface.field1c,windowPixels,fixture):null;
   refreshWindow(true);
  }
@@ -120,7 +123,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(expectedRevision!==undefined&&expectedRevision!==revision)return false;
   if(!art){if(expected===key||expected===null)end();return false;}
   const fixture=wideFamilyWindow(expected);
-  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:0;
+  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:hasWideKitchenDoor(expected)?wideKitchenDoor.width*wideKitchenDoor.height*4:0;
   if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4||(windowPixels?.length??0)!==fixtureBytes)return false;
   if(background){
    putArt(background,art,expected,fixture,windowPixels);
@@ -147,6 +150,13 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   return true;
  }
  return {install,end,hostServices:{
+  wideKitchenDoorFor(actor){
+   if(!kitchenDoor)return null;
+   const fridge=world.global66a820?.fieldc6c;
+   if(!fridge)return null;
+   if(fridge!==doorActor){doorActor=fridge;doorBacking=heap.owner(fridge);}
+   return actor===doorActor||actor===doorBacking?kitchenDoor:null;
+  },
   forgetWideRoomLanding,
   sizingWideRoom:()=>sizing,
   wideWeatherClassicSize(){

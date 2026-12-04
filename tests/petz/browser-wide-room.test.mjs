@@ -25,9 +25,9 @@ test('leaving the room during decode prevents an obsolete backdrop from appearin
   createElement(){assert.fail('stale picture reached the document');}};
  const setting={enabled:true,subscribe(){}};
  const owner=createBrowserWideRoom({page:{ownerDocument:doc},workspace:roomWorkspace(),setting,refresh(){},decode:()=>new Promise(resolve=>{finish=resolve;})});
- owner.frame({key:'kitchen'});await new Promise(resolve=>setImmediate(resolve));
+ owner.frame({key:'arabia'});await new Promise(resolve=>setImmediate(resolve));
  owner.frame({key:'custom'});finish({width:1920,height:1080});await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(fetched,['/content/images/wide-kitchen.jxl']);
+ assert.deepEqual(fetched,['/content/images/wide-arabia.jxl']);
  assert.equal(owner.active(),false);
 });
 
@@ -55,7 +55,7 @@ test('startup reserves the wide view before initialization and reveals only the 
  const workspace={...roomWorkspace(),querySelector:()=>null,getBoundingClientRect:()=>({left:0,top:0})},fetches=[],installs=[];
  const view={fetch:async url=>{fetches.push(url);return {ok:true,blob:async()=>({})};}};
  const viewport={style:{}},owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view},style:{}},viewport,workspace,setting:{enabled:true,subscribe(){}},
-  refresh(){},decode:async()=>({width:1920,height:1080,rgba:[]}),install:(key,pixels,revision)=>{installs.push([key,revision]);return Boolean(pixels);}});
+  refresh(){},decode:async(_blob,url)=>url.endsWith('fridge-door.jxl')?{width:261,height:366,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(key,pixels,revision)=>{installs.push([key,revision]);return Boolean(pixels);}});
  owner.frame({key:'kitchen',revision:1},false);
  assert.deepEqual(fetches,[]);assert.equal(owner.active(),true);assert.equal(workspace.dataset.wideRoomLoading,'true');
  owner.arrange({width:1600,height:960,phone:false,style:(el,values)=>Object.assign(el.style,values)});
@@ -205,4 +205,17 @@ test('Family Room fetches the two sash states and the backdrop together and inst
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(installs.length,1);assert.equal(installs[0][0],'p4-familyroomn');
  assert.strictEqual(installs[0][1],room);assert.equal(installs[0][2],9);assert.strictEqual(installs[0][3],sashes);
+});
+
+test('only the stock wide Kitchen installs the open fridge sprite, in both lighting states',async()=>{
+ const fetches=[],installs=[],backdrop=[],door=[];
+ const view={fetch:async url=>{fetches.push(url);return {ok:true,blob:async()=>({})};}};
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},
+  decode:async(_blob,url)=>url.endsWith('fridge-door.jxl')?{width:261,height:366,rgba:door}:{width:1920,height:1080,rgba:backdrop},
+  install:(...args)=>{installs.push(args);return true;}});
+ for(const [index,key] of ['kitchen','kitchenn','p4-kitchen','p4-kitchenn'].entries()){
+  owner.frame({key,revision:index+1});await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(installs.at(-1),index<2?[key,backdrop,index+1,door]:[key,backdrop,index+1]);
+ }
+ assert.equal(fetches.filter(url=>url.endsWith('wide-kitchen-fridge-door.jxl')).length,2);
 });

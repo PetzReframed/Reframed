@@ -6,6 +6,10 @@ on:
       - '.github/workflows/verify-restored-family-room.yml'
       - 'resources/restored-rooms/**'
       - 'resources/shared/widescreen/wide-p4-*.jxl'
+      - 'resources/shared/widescreen/wide-kitchen*.jxl'
+      - 'web/petz/native-kitchen-cabinet.js'
+      - 'web/petz/native-wide-kitchen-door.js'
+      - 'tests/petz/native-kitchen-cabinet-door-draw.test.mjs'
       - 'web/petz/*wide-room*.js'
       - 'web/petz/native-wide-weather.js'
       - 'web/petz/native-weather-*.js'
@@ -23,6 +27,7 @@ on:
       - 'tests/petz/check_browser_native_worker_import.py'
       - 'tests/petz/check_browser_restored_room_tour.py'
       - 'tests/petz/check_browser_wide_precipitation.py'
+      - 'tests/petz/check_browser_wide_kitchen_fridge.py'
       - 'tests/petz/check_browser_live_room_set.py'
       - 'tests/petz/browser-room-session-restart.test.mjs'
       - 'tests/petz/check_browser_native_application_close.py'
@@ -84,6 +89,7 @@ jobs:
             tests/petz/restored-room-set.test.mjs \
             tests/petz/restored-room-weather.test.mjs \
             tests/petz/browser-wide-room.test.mjs \
+            tests/petz/native-kitchen-cabinet-door-draw.test.mjs \
             tests/petz/browser-frame-presenter.test.mjs \
             tests/petz/browser-worker-canvas.test.mjs \
             tests/petz/native-world-frame-publication.test.mjs \

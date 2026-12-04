@@ -1,4 +1,5 @@
 import {WIDE_ROOM_WING,WIDE_ROOM_WIDTH} from './wide-room-geometry.js';
+import {wideDoorBounds} from './native-wide-kitchen-door.js';
 import {forWideWeatherCopies,outdoorWeatherField} from './native-wide-weather.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
@@ -65,6 +66,14 @@ export function createNativeWorldFramePublication(world) {
   }
   function appendActor(destination, actor, offset) {
     const source=region(actor,offset);
+    if(world.wideKitchenDoorFor?.(actor)){
+      const left=rectangle(actor,0x140).field0;
+      for(let i=0;i<count(source);i++){
+        const rect=at(source,i);
+        add(destination,rect.field0===left?wideDoorBounds(world,actor,rect):rect);
+      }
+      return;
+    }
     if(!outdoorWeatherField(actor)?.wide||!world.wideRoomActive?.())return append(destination,source);
     for(let i=0;i<count(source);i++){
       const rect=at(source,i);

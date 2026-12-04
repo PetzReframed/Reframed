@@ -1,6 +1,6 @@
 import {decodeIntroPicture} from './browser-intro-pages.js';
 import {wideRoomArtBase} from './wide-room-art.js';
-import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,hasWideKitchenDoor,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
 
 export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,phone=false){
  const artHeight=Math.max(1,availableHeight-menuHeight);
@@ -45,11 +45,12 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
    const window=wideFamilyWindow(key);
    const [backdrop,fixture]=await Promise.all([
     picture(key,width,height),
-    window?picture(key+'-window',window.width,window.height*window.states):null,
+    window?picture(key+'-window',window.width,window.height*window.states):
+     hasWideKitchenDoor(key)?picture(wideKitchenDoor.file,wideKitchenDoor.width,wideKitchenDoor.height):null,
    ]);
    if(controller.signal.aborted)return;
    installing=true;
-   accepted=window?await install(key,backdrop,version,fixture)===true:await install(key,backdrop,version)===true;
+   accepted=fixture?await install(key,backdrop,version,fixture)===true:await install(key,backdrop,version)===true;
   }catch{/* An unavailable or invalid variant falls back to the original room. */}
   if(controller.signal.aborted)return;
   if(!accepted){

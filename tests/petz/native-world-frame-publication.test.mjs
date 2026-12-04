@@ -228,3 +228,21 @@ test('a scaled frame passes its brightness to the Case search shade right after 
   assert.equal(rows[2][0], 'blit');
   assert.equal(f.world.global6443bc, 0x3f000000);
 });
+
+test('open and closed refrigerator damage reaches the wing without changing cabinet shelf regions',()=>{
+  const f=fixture(),actor=f.alloc(0x1c8),sent=[];
+  f.memory.pointerWords(f.vector.field0)[0]=actor.raw;f.vector.field4=1;
+  actor.record.flag136=actor.record.flag137=actor.record.flag13d=1;
+  for(const [index,offset] of [0x194,0x160].entries()){
+    for(const n of [0,12,44])actor.views.pointers.add(offset+n);
+    const region=actor.views.record(offset,0x34),r=f.alloc(16);
+    r.record.field0=index?35:0;r.record.field4=8;r.record.field8=200;r.record.fieldc=197;
+    region.field0=r.raw;region.field4=1;
+  }
+  f.world.wideKitchenDoorFor=a=>a===actor.raw;
+  f.world.blitNativeFramePublicationSurface=(_src,_dst,rect)=>sent.push(rect.field0);
+  f.api.publish(f.renderer.raw,f.vector);
+  assert.ok(sent.includes(-25));
+  assert.ok(sent.includes(35));
+  assert.deepEqual([...new Set(sent)],[-25,35]);
+});
