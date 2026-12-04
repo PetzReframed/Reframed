@@ -23,8 +23,8 @@ export const nativeFamilyRoomBackgroundHostKind=table=>hostKinds.get(table)??nul
 export const nativeFamilyRoomBackgroundKind=table=>kinds.get(table)??null;
 // Both glass panes of the restored Family Room, including the taller open window.
 export const restoredFamilyRoomWeatherBounds=Object.freeze({field0:890,field4:57,field8:1024,fieldc:216});
-const restoredWideWeatherBounds=Object.freeze({field0:882,field4:56,field8:1082,fieldc:216});
-const stockWideWeatherBounds=Object.freeze({field0:855,field4:57,field8:1103,fieldc:208});
+const restoredWideWeatherBounds=Object.freeze({field0:882,field4:56,field8:963,fieldc:216});
+const stockWideWeatherBounds=Object.freeze({field0:855,field4:57,field8:964,fieldc:208});
 export function familyRoomWeatherBounds(world,native){
  if(world.wideFamilyWindowActive?.())return world.restoredFamilyRoom===true?restoredWideWeatherBounds:stockWideWeatherBounds;
  return world.restoredFamilyRoom===true?restoredFamilyRoomWeatherBounds:native;

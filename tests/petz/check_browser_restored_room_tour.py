@@ -209,7 +209,7 @@ def check_family_window(page, restored, wait_ticks):
     client = page.locator('[data-wide-room=true] [data-petz-main-window] [data-desktop-client]')
     canvas = client.locator('canvas').first
     base = 'p4-familyroom' if restored else 'familyroom'
-    points = [[x,y] for x in (1474,1486,1501,1514) for y in range(60,208,2)]
+    points = [[x,y] for x in (1350,1363,1378,1390) for y in range(60,208,2)]
     before = native(page, 'R=>!!R.owners.world.global66a820.fieldc70.execution.flag3c60')
     art = {}
     for expected_open in (not before,before):
@@ -228,7 +228,7 @@ def check_family_window(page, restored, wait_ticks):
             key,pixels = canvas.evaluate("""(canvas,points)=>{
               const key=canvas.closest('[data-wide-room]').dataset.wideRoomPresentedKey;
               if(!key)return [null,[]];
-              const x=1474,y=60,w=41,h=148,c=document.createElement('canvas');c.width=w;c.height=h;
+              const x=1350,y=60,w=41,h=148,c=document.createElement('canvas');c.width=w;c.height=h;
               const ctx=c.getContext('2d');ctx.drawImage(canvas,x,y,w,h,0,0,w,h);
               const data=ctx.getImageData(0,0,w,h).data;
               return [key,points.map(([px,py])=>Array.from(data.subarray(((py-y)*w+px-x)*4,((py-y)*w+px-x)*4+3)))];

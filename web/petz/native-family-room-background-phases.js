@@ -17,6 +17,11 @@ import {createNativeSoundCache} from './native-sound-cache.js';
 import {nativeSoundCacheStorage} from './native-sound-cache-storage.js';
 import {nativeStackWords} from './native-stack-storage.js';
 
+// Classic scene coordinates of the painted inner edge of the widescreen right curtain.
+function wideGlassRight(restored,y){
+ return restored?963:955+Math.round((Math.min(209,Math.max(52,y))-52)*.055);
+}
+
 // The precipitation films have two populated bands, y=58..128 and 140..195.
 // Clip their current frame into each visible pane. The authored blank rows
 // between the two bands must never become a horizontal gap inside a pane.
@@ -28,34 +33,31 @@ export function familyWindowWeatherBlits(restored,open,wide,frame,clip,paint){
   if(mask.field0<mask.field8&&mask.field4<mask.fieldc)paint(bounds,mask);
  }
  function pane(left,top,right,bottom,dy){
-  tile(left,top,Math.min(right,1024),bottom,0,dy);
-  if(!wide||right<=1024)return;
-  if(restored){tile(1024,top,right,bottom,112,dy);return;}
-  // The stock right curtain slopes outward. Group scanlines with the same
-  // painted inner edge, matching the sash extension in pack_stock_window.
+  if(!wide||restored){tile(left,top,Math.min(right,1024),bottom,0,dy);return;}
+  // The right curtain slopes outwards from x=955 at the top of the glass.
+  const edge=y=>wideGlassRight(false,y);
   for(let y=top;y<bottom;){
-   const edge=1024+Math.round(69+(y-57)*.062);
    let end=y+1;
-   while(end<bottom&&1024+Math.round(69+(end-57)*.062)===edge)end++;
-   tile(1024,y,Math.min(right,edge),end,112,dy);y=end;
+   while(end<bottom&&edge(end)===edge(y))end++;
+   tile(left,y,Math.min(right,edge(y)),end,0,dy);y=end;
   }
  }
  if(restored&&!wide){
   if(open){pane(890,65,1024,128,7);pane(890,145,1024,216,20);}
   else{pane(890,57,1024,122,-1);pane(890,143,1024,208,12);}
  }else if(restored){
-  const left=882,right=1082;
+  const left=882,right=963;
   if(open){pane(left,65,right,128,7);pane(left,145,right,216,87);}
   else{
    pane(left,56,right,122,-2);
    // The closed latch projects above the middle rail.
-   pane(left,122,959,129,3);pane(980,122,right,129,3);
+   pane(left,122,911,129,3);pane(932,122,right,129,3);
    pane(left,143,right,208,85);
   }
  }else{
-  pane(855,58,1103,61,0);
-  pane(855,75,1103,129,0);
-  pane(855,154,1103,open?208:195,open?12:0);
+  pane(855,58,1024,61,0);
+  pane(855,75,1024,129,0);
+  pane(855,154,1024,open?208:195,open?12:0);
  }
 }
 
@@ -129,6 +131,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(!shell().flag2da||shell().flag2db)return;
   const mouse=shell(),rect=fire?createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c60,16):child(actor,0x28),x=mouse.field2f8;
   if((x|0)<(rect.field0|0)||(x|0)>=(rect.field8|0))return;const y=mouse.field2fc;if((y|0)<(rect.field4|0)||(y|0)>=(rect.fieldc|0))return;
+  if(!fire&&world.wideFamilyWindowActive?.()&&x>=wideGlassRight(world.restoredFamilyRoom===true,y))return;
   const out=views.record(fire?8:0,20),sound=(index,pan=0)=>child(actor,0x2a4,out,index,0,100,pan,0),randomSound=base=>{const table=s.field0,index=((random()>>2)%3)+base;return virtual(actor,table,0x2a4,out,index,0,100,0,0);};
   let event;
   if(fire){
@@ -194,7 +197,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,s.field0,0x120,1);}
   if(slot===0x74){
-   if(kind==='foreground'&&world.restoredFamilyRoom===true&&world.wideFamilyWindowActive?.())return;
+   if(kind==='foreground'&&world.wideFamilyWindowActive?.())return;
    if(!s.flag3c60&&(kind==='weather'||(kind==='foreground'&&world.restoredFamilyRoom===true)))return;
    if(kind==='weather'&&(world.restoredFamilyRoom===true||world.wideFamilyWindowActive?.()))return drawWindowWeather(s.field3c24,args[0],args[2]);
    use('drawNativeFamilyRoomAlpo',(a,...v)=>createNativeToyDrawing(world).drawAlpo(a,...v),actor,...args);

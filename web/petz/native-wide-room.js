@@ -51,7 +51,6 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
 function prepareWideFamilyWindow(out,stride,rgba,fixture){
  const {x,y,width:w,height:h}=fixture,rowSize=w*3,size=rowSize*h;
  const closed=new Uint8Array(size),opened=new Uint8Array(size);
- const centerBytes=Math.max(0,wing+CLASSIC_ROOM_WIDTH-x)*3;
  function offset(row){return (height-1-y-row)*stride+x*3;}
  function decode(target,row,start){
   for(let i=row*rowSize,j=start+row*w*4;i<(row+1)*rowSize;i+=3,j+=4){
@@ -60,9 +59,6 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
  }
  for(let row=0;row<h;row++){
   decode(closed,row,0);
-  // The restored closed sprite is painted into the native backdrop. Keep those
-  // installed pixels intact and replace only the extended piece of its sash.
-  if(centerBytes)closed.set(out.subarray(offset(row),offset(row)+centerBytes),row*rowSize);
   decode(opened,row,w*h*4);
  }
  let current=null;

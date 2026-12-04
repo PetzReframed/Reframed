@@ -286,7 +286,10 @@ def compare_scale(page, runtime, out, ticks, toggle, grab_pet, pet, result):
     for name in ('case','pillow','fireplace','window','fileText','menu'):
         a=classic['menu'] if name=='menu' else classic['objects'][name]['size']
         b=wide['menu'] if name=='menu' else wide['objects'][name]['size']
-        for i in (0,1):
+        if name=='window':
+            # Both curtains fit inside the original visible width. The exposed sash is narrower.
+            assert 0<b[0]<a[0], {'classic':a,'wide':b}
+        for i in ((1,) if name=='window' else (0,1)):
             assert abs(b[i]-a[i])<=1, {'subject':name,'classic':a,'wide':b}
     assert classic['pixels']==wide['pixels'],(classic['pixels'],wide['pixels'])
     assert classic['windowPixels']==wide['windowPixels'],(classic['windowPixels'],wide['windowPixels'])

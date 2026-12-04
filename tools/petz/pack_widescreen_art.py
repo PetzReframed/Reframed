@@ -14,6 +14,7 @@ import struct
 import cv2 as cv
 import numpy as np
 
+from tools.petz.compact_family_window import window_sheet_frame
 from tools.petz.room_floor_seams import blend_floor_seams
 from server.petz.ui_assets import decode_ui_sprite
 from server.petz.runtime_assets import RESTORED_WIDESCREEN_FILES, WIDESCREEN_FILES, WIDESCREEN_SOURCE
@@ -392,26 +393,12 @@ def pack_stock_window(day, suffix, args):
     states = []
     for name in ('ClosedA','OpenA'):
         top,frame = frames[name]
-        wing = day[57:210,1472:1552].copy()
+        picture = day.copy()
         h,w = frame.shape[:2]
-        # Follow the level rails. Glass highlights rise diagonally toward the
-        # right curtain; only sample glass from the same pane across that edge.
-        rails = (frame[:,:,3]==3).mean(axis=1)>.7
-        for y in range(h):
-            row = y+top-57
-            right = min(80,round(69+row*.062))
-            for x in range(right):
-                sample = frame[y,-1]
-                if not rails[y]:
-                    farther = min(h-1,y+x)
-                    if np.any(rails[y:farther+1]):
-                        sample = (0,0,0,0)
-                    else:
-                        sample = frame[farther,-1]
-                alpha = int(sample[3])
-                if alpha:
-                    wing[row,x] = (np.asarray(sample[:3],dtype='i4')*alpha+wing[row,x].astype('i4')*(3-alpha))//3
-        states.append(wing)
+        pane = picture[top:top+h,1472-w:1472]
+        coverage = frame[:,:,3:4].astype('i4')
+        pane[:] = (frame[:,:,:3].astype('i4')*coverage + pane*(3-coverage))//3
+        states.append(window_sheet_frame(picture,False))
     publish(np.vstack(states),None,'wide-familyroom'+suffix.lower()+'-window.jxl',args)
 
 
@@ -442,7 +429,7 @@ def pack_family_window(day, args):
         states = []
         for base,is_open in ((closed,False),(opened,True)):
             picture = restored_variant('FAMILYROOM',suffix,base,args.restored_lighting,window_open=is_open) if suffix else base
-            states.append(picture[top:bottom,left:right])
+            states.append(window_sheet_frame(picture,True))
         publish(np.vstack(states),None,'wide-p4-familyroom'+suffix.lower()+'-window.jxl',args)
 
 

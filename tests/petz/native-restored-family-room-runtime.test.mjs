@@ -109,6 +109,16 @@ test('Restored window uses OpenA for its click area and paints it only while ope
  }
  assert.deepEqual(events,[18,17]);
  assert.deepEqual(paint,[1,1]);
+ // The old right half of the aperture is now curtain and wallpaper.
+ world.wideFamilyWindowActive=()=>true;
+ world.getShlGlobals=()=>({flag2da:1,flag2db:0,field2f8:985,field2fc:100});
+ phases.input(window,false);
+ phases.invoke(window,state.field0,0x74);
+ assert.deepEqual(events,[18,17]);
+ assert.deepEqual(paint,[1,1]);
+ world.getShlGlobals=()=>({flag2da:1,flag2db:0,field2f8:930,field2fc:100});
+ phases.input(window,false);
+ assert.deepEqual(events,[18,17,18]);
  assert.deepEqual(names,['OpenA','OpenA']);
  assert.equal(heap.stackDiagnostics().frames,0);
 });
@@ -122,18 +132,18 @@ test('Family Room weather repeats a live film frame inside both wide panes and r
   const strips=[];
   familyWindowWeatherBlits(restored,open,true,frame,bounds,(dst,mask)=>strips.push({dst,mask}));
   const covers=(x,y)=>strips.some(({mask})=>x>=mask.field0&&x<mask.field8&&y>=mask.field4&&y<mask.fieldc);
-  for(const x of [902,1023,1024,1050]){
+  for(const x of [902,948,953]){
    assert.ok(covers(x,80));
    assert.ok(covers(x,restored?(open?215:207):(open?207:194)));
    assert.equal(covers(x,135),false);
   }
-  assert.equal(covers(restored?1083:1098,80),false);
-  if(restored&&!open){assert.equal(covers(969,125),false);assert.ok(covers(951,125));}
+  for(const x of [964,1023,1024,1050])assert.equal(covers(x,80),false);
+  if(restored&&!open){assert.equal(covers(921,125),false);assert.ok(covers(951,125));}
   for(const {dst,mask} of strips){
    const top=mask.field4-dst.field4+frame.field4,bottom=mask.fieldc-dst.field4+frame.field4;
    assert.ok((top>=58&&bottom<=129)||(top>=140&&bottom<=196));
   }
-  const wingClip=rect(1030,85,1041,90),clipped=[];
+  const wingClip=rect(930,85,941,90),clipped=[];
   familyWindowWeatherBlits(restored,open,true,frame,wingClip,(_dst,mask)=>clipped.push(mask));
   assert.deepEqual(clipped,[wingClip]);
   world.wideFamilyWindowActive=()=>false;

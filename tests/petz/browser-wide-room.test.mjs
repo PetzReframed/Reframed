@@ -210,10 +210,10 @@ test('same-room lighting keeps the desktop wide until a replacement succeeds or 
 test('Family Room fetches the two sash states and the backdrop together and installs their buffers atomically',async()=>{
  const fetches=new Map(),installs=[];
  const view={fetch:url=>new Promise(resolve=>fetches.set(url,resolve))};
- const room=new Uint8Array(1920*1080*4),sashes=new Uint8Array(211*370*4);
+ const room=new Uint8Array(1920*1080*4),sashes=new Uint8Array(409*528*4);
  const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),
   setting:{enabled:true,subscribe(){}},refresh(){},decode:async bytes=>bytes===room?
-   {width:1920,height:1080,rgba:room}:{width:211,height:370,rgba:sashes},
+   {width:1920,height:1080,rgba:room}:{width:409,height:528,rgba:sashes},
   install:(...args)=>{installs.push(args);return true;}});
  owner.frame({key:'p4-familyroomn',revision:9});
  const base='/content/images/wide-p4-familyroomn';

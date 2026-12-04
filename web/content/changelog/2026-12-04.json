@@ -35,6 +35,10 @@
     {
       "type": "fix",
       "message": "The stone slabs and mosaic bands on the right side of the widescreen Petz 5 Arabia floor line up in daylight and at night."
+    },
+    {
+      "type": "fix",
+      "message": "The widescreen Family Room window fits both curtains within the original Petz 5 window width in both room sets."
     }
   ]
 }
