@@ -15,7 +15,7 @@ test('attachment opt-ins require report feature flags, start unchecked and reset
 test('disabled report upload hides both attachment options regardless of individual flags',()=>{
  for(const configuration of [undefined,{enabled:false,screenshotEnabled:true,savedDataEnabled:true},{enabled:true}]){const m=createBrowserCrashDialog({document:dom(),t:k=>k,configuration});assert.equal(all(m.dialog).filter(e=>e.tag==='input').length,0);assert.deepEqual(m.selections(),{screenshot:false,savedData:false});}
 });
-// A report server learned after the window opened (web/petz/browser-report-server.js): offer() makes its choices then,
+// A report server learned after the window opened (web/shared/browser-report-server.js): offer() makes its choices then,
 // each time unticked and only for the attachments that server takes.
 test('offer makes the attachment choices of settings learned after the window opened, each time unticked',()=>{
  const m=createBrowserCrashDialog({document:dom(),t:k=>k}),live=node=>node.removed?[]:[node,...node.children.flatMap(live)],inputs=()=>live(m.dialog).filter(e=>e.tag==='input');

@@ -8,6 +8,8 @@ regression floor, not a hardware-independent promise of 20 TPS.
 import argparse
 import hashlib
 import json
+import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -27,7 +29,7 @@ def disable_autosave_public(page):
   assert time.monotonic()<until,'Autosave General control did not hydrate'
   page.wait_for_timeout(50)
  checkbox.set_checked(False)
- page.locator(DIALOG+' [data-native-control-id="1"]').click()
+ page.locator(DIALOG).get_by_label('Close window',exact=True).click()
  page.locator(DIALOG).wait_for(state='detached')
  page.wait_for_function("()=>{const a=entryModule.applicationSession.snapshot().application.autosave;return a&&!a.enabled&&a.state!=='saving';}")
  committed=autosave_snapshot(page)
@@ -42,14 +44,14 @@ def assert_autosave_unchanged(before,after):
  assert after['intervalSeconds']==before['intervalSeconds'],(before,after)
 
 from playwright.sync_api import sync_playwright
-from server.petz.import_assets import load_project_assets
-from server.shared.server import handler_for, PetzHTTPServer
+from server.petz.asset_root import ASSET_ROOT
+from tests.petz.room_performance_server import room_server, runtime_evidence
 from tests.petz.check_browser_native_legacy_snow_globe import STATE
 from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_case_search import STATE as SEARCH_CASE
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.native_case_admission_browser import admit_native_case_pet
+from tests.petz.native_case_admission_browser import admit_native_case_pet_out
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.built_pets import names, pet_files
 
@@ -63,9 +65,9 @@ def check_throughput(baseline,active):
     assert active>=max(MIN_TPS,baseline*MIN_BASELINE_FRACTION),(baseline,active)
 
 
-def run(browser,origin,runtime,out):
+def run(browser,origin,runtime,out,served):
     context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block')
-    result={'status':'running','runtime':runtime,'samples':[]}
+    result={'status':'running','runtime':runtime,'served':served,'samples':[]}
     page=None;closed=False;started=time.monotonic()
     def save(stage,**extra):
         result.update(stage=stage,**extra)
@@ -74,7 +76,7 @@ def run(browser,origin,runtime,out):
     try:
         page,errors,poll,tick=start(context,origin,runtime)
         pet=pet_files('maleCat')['maleCat'];pet_bytes=pet.read_bytes();pet_hash=hashlib.sha256(pet_bytes).hexdigest()
-        page.locator('input[type=file]').set_input_files({'name':(names()['maleCat']+'.pet'),'mimeType':'application/octet-stream','buffer':pet_bytes})
+        page.locator('input[type=file][accept=".pet"]').set_input_files({'name':(names()['maleCat']+'.pet'),'mimeType':'application/octet-stream','buffer':pet_bytes})
         page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         close_game(page,poll);page.close();page,errors,poll,tick=start(context,origin,runtime)
         assert bool(application_worker(page))==(runtime=='worker')
@@ -104,11 +106,11 @@ def run(browser,origin,runtime,out):
         def phase(label,updates,seconds,require_snow=False):
             autosave_before=autosave_snapshot(page)
             begin=sample(label+'-start');end=begin;deadline=time.monotonic()+seconds
-            if label=='baseline':assert not begin['state']['particles'] and not begin['state']['toys'],begin
+            if label in ('baseline','after-drain'):assert not begin['state']['particles'] and not begin['state']['toys'],begin
             while end['state']['tick']-begin['state']['tick']<updates:
                 assert time.monotonic()<deadline,(label,'phase wall budget exceeded')
                 page.wait_for_timeout(1000);end=sample(label)
-                if label=='baseline':assert not end['state']['particles'] and not end['state']['toys'],end
+                if label in ('baseline','after-drain'):assert not end['state']['particles'] and not end['state']['toys'],end
                 if require_snow:
                     assert end['state']['particles'],end
                     assert any(r['active'] for r in end['state']['toys']),end
@@ -125,7 +127,7 @@ def run(browser,origin,runtime,out):
         panel.get_by_role('button',name='Close window',exact=True).click()
         current=native(page,AREA)
         travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Back Yard')
-        admit_native_case_pet(page,poll);wait(20);assert state()['roster']==1
+        admit_native_case_pet_out(page,poll);wait(20);assert state()['roster']==1
         # Measure the populated room before acquisition can leave delayed shake history.
         baseline=phase('baseline',200,60)
         page.locator('[data-case-search-button=true]').click()
@@ -145,7 +147,10 @@ def run(browser,origin,runtime,out):
             for j in range(40):
                 page.mouse.move(t['left']+(500+(j%2)*40)*t['sx'],t['top']+(180+(j%2)*30)*t['sy']);page.wait_for_timeout(60)
             observed=sample('shaking');assert globe()['held']
-            if globe()['active'] and len(observed['state']['particles'])>=3:break
+            if globe()['active'] and len(observed['state']['particles'])>=3:
+                owners={p['parent'] for p in observed['state']['particles']}
+                assert owners=={observed['state']['toys'][0]['token']},observed
+                break
         else:raise AssertionError('No snow within bounded public shake')
         remembered=native(page,"""async(R,C,G)=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{manager:m,heap:h}=R.owners;const rows=m.actors.slice(0,m.actorCount).filter(a=>a&&nativeFamilyRoomToyKind(a.execution.field0)==='legacyglobe');if(rows.length!==1)throw Error('Expected one Globe');G.__snowPerformanceOwner=rows[0];return h.token(rows[0]);}""")
         page.mouse.up();wait(3)
@@ -156,7 +161,7 @@ def run(browser,origin,runtime,out):
         l,t,r,b=case;move((l+r)/2,(t+b)/2);page.mouse.up();wait(10)
         drain_autosave_before=autosave_snapshot(page)
         returned=sample('case-return')
-        assert not returned['state']['toys'],returned
+        assert not returned['state']['toys'] and returned['state']['particles'],returned
         assert all(p['parent']==0 for p in returned['state']['particles']),returned
         retired=native(page,"(R,C,G)=>{try{R.owners.heap.bytes(G.__snowPerformanceOwner);return false;}catch(e){if(!/has not been freed/.test(e.message))throw e;return true;}}")
         assert retired,'Case return did not retire the captured Globe'
@@ -192,19 +197,24 @@ def run(browser,origin,runtime,out):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime',choices=['main','worker'],default='worker')
+    parser.add_argument('--channel',choices=['msedge','chromium'],default='msedge',
+                        help='chromium uses the headless shell installed by Playwright')
+    parser.add_argument('--release',action='store_true',help='serve and verify release-transformed game modules')
     parser.add_argument('--evidence-prefix',required=True)
     args=parser.parse_args();out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/petz/check_browser_native_legacy_snow_globe.py',ROOT/'tests/petz/check_browser_case_search.py',ROOT/'tests/petz/native_case_admission_browser.py',ROOT/'tests/petz/native_application_context.py',ROOT/'tests/petz/check_browser_native_family_mode_upgrade.py',ROOT/'tests/petz/check_browser_native_options.py',ROOT/'tests/petz/check_browser_native_goto.py',ROOT/'tests/petz/built_pets.py',ROOT/'server/shared/server.py',ROOT/'build/resources/petz/native-application/manifest.json',pet_files('maleCat')['maleCat']]
+    # The adoption fixture uses this interpreter for its prepared resource packets.
+    os.environ.setdefault('PETZ_TEST_PYTHON',sys.executable)
+    paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/petz/check_browser_native_legacy_snow_globe.py',ROOT/'tests/petz/check_browser_case_search.py',ROOT/'tests/petz/native_case_admission_browser.py',ROOT/'tests/petz/native_application_context.py',ROOT/'tests/petz/check_browser_native_family_mode_upgrade.py',ROOT/'tests/petz/check_browser_native_options.py',ROOT/'tests/petz/check_browser_native_goto.py',ROOT/'tests/petz/built_pets.py',ROOT/'tests/petz/room_performance_server.py',ROOT/'server/shared/server.py',ASSET_ROOT/'native-application/manifest.json',pet_files('maleCat')['maleCat']]
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes()};(out/'provenance.json').write_text(json.dumps(proof,indent=2))
-    base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
-    class Handler(base):
-        def log_message(self,*args):pass
-    server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+    server=room_server(0,args.release,{'hidden':[],'disabled':[],'skipPregame':True})
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    origin=f'http://127.0.0.1:{server.server_port}'
     try:
+        served=runtime_evidence(origin,args.release)
         with sync_playwright() as p:
-            browser=p.chromium.launch(channel='msedge',headless=True)
-            try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out)
+            browser=p.chromium.launch(channel=None if args.channel=='chromium' else args.channel,headless=True)
+            try:run(browser,origin,args.runtime,out,served)
             finally:browser.close()
         assert hashes()==proof['before'],'Source changed during regression'
     finally:

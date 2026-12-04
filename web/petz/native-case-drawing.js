@@ -141,6 +141,7 @@ export function createNativeCaseDrawing(world){
      if(rect.field0>=clip.field8||rect.field4>=clip.fieldc||rect.field8<=clip.field0||rect.fieldc<=clip.field4)continue;const grid=at(0x3de8);image=heap.readPointer(s.field3dd4,item*4);paint(image,registerEDI,rect,grid);
    }}
    const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
+   world.nativeCaseControls?.painted(actor,destination,clip); //port addition: the port's controls on the Case are part of its picture (browser-case-controls.js)
    const original=heap.readPointer(raw,0x40);ready=false;if(!nil(original))call('freeNativePetConstruction',original);heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(ready){const live=heap.readPointer(raw,0x4c);if(!nil(live)){call('freeNativePetConstruction',live);heap.writePointer(raw,0x4c,null);}}heap.releaseStackStorage(raw);}throw error;}
  }

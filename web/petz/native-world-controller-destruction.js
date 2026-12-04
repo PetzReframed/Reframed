@@ -1,6 +1,8 @@
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {invokeNativeDesktopArea} from './native-desktop-area.js';
 import {invokeNativeScreenSaverArea} from './native-screen-saver-area.js';
+import {invokeNativePlaypenArea} from './native-playpen-area.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {createNativeEditorAreaLifecycle} from './native-editor-area-lifecycle.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
@@ -41,6 +43,7 @@ export function createNativeWorldControllerDestruction(world){
    if(world.invokeNativeControllerAreaVirtual!==undefined)call('invokeNativeControllerAreaVirtual',active,table,0x74);
    else if(table?.address===0x5b7b10&&world.desktopSceneAvailable)invokeNativeDesktopArea(world,active,0x74);
    else if(table?.address===0x5b5d84)invokeNativeScreenSaverArea(world,active,0x74);
+   else if(isNativePlaypenAreaTable(table))invokeNativePlaypenArea(world,active,0x74);
    else if(isNativeEditorAreaTable(table))createNativeEditorAreaLifecycle(world).invoke(active,table,0x74);
    else if(isNativeSceneAreaTable(table))createNativeSceneAreaVirtuals(world).invoke(active,table,0x74);
    else if(isNativeNurseryAreaTable(table))createNativeNurseryLifecycle(world).invoke(active,table,0x74);
@@ -58,7 +61,10 @@ export function createNativeWorldControllerDestruction(world){
   if(world.deleteNativeWorldAreaVector4cf1f0===undefined)createNativeAreaVectorRetirement(world).destroy(storage,count);else call('deleteNativeWorldAreaVector4cf1f0',storage,count);
   const retired=manager.field38,rows=retired?nativeOberonSceneReferences(manager.field34):[],links=createNativeReferenceLink(world);
   for(let i=0;i<retired;i++){const row=rows[i],table=row.field0;if(table===NATIVE_OBERON_REFERENCE_VTABLE)links.destroy(row,0);else call('destroyRetainedReference',row,0);}
-  manager.field38=0;h.releaseStackStorage(raw);
+  manager.field38=0;
+  // Active Hosts persist while all their dependencies are still live.
+  world.destroyDormantRoomAreas?.();
+  h.releaseStackStorage(raw);
  }
  function deleteController(controller,flags){
   const h=nativeRuntimeMemoryFor(controller);if(!h||h.bytes(controller).length!==4||h.readPointer(controller,0)!==NATIVE_WORLD_CONTROLLER_TABLE)fail('canonical four-byte controller');

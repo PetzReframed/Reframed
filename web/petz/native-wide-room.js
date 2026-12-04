@@ -1,8 +1,10 @@
+import {restoredRoomInventory} from './native-restored-room-inventory.js';
 import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forgetWideRoomLanding} from './native-wide-room-recovery.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
 
+const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map(([name,room])=>[(room.module??room.sourceModule)[0],name]));
 const metrics=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8','field2bc','field2c0'];
 
 // DIB sections store scanlines bottom up. The middle comes from the native surface,
@@ -90,6 +92,12 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify}){
   leaveWideRoom(area){if(previous?.area===area)end(false);if(key!==null){source=null;room=null;key=null;notify(null,++revision);}},
   noteWideRoomMove(actor,oldX,oldY,x,y){if(background)noteWideRoomMove(world,actor,oldX,oldY,x,y);},
   rememberRoomBitmap(bitmap,bytes,container){
+   // The Petz 4 counterpart may use the same module and BMP name (Circus is Gypsy Circus).
+   // Capture its edition at load time because both room graphs survive live switches.
+   if(world.restoredRoomSet?.[restoredRoomsByContainer.get(container)]||
+      (world.restoredFamilyRoom&&container==='Area/Family Room.env')){
+    bitmaps.delete(bitmap);return;
+   }
    const end=bytes.indexOf(0),path=String.fromCharCode(...bytes.subarray(0,end<0?bytes.length:end));
    const match=/^\\Art\\Sprites\\Area\\[^\\]+\\([a-z0-9]+)\.bmp$/i.exec(path);
    const name=container?.match(/^Area\/(.+)\.env$/i)?.[1].replaceAll(' ','').toLowerCase();

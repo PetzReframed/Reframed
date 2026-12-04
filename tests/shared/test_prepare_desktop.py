@@ -37,15 +37,24 @@ class PrepareDesktopTests(unittest.TestCase):
             root = Path(temp)
             build, _, files = make_image(root / 'web', oddballz=True)
             manifest = test_runtime_assets.RuntimeAssetsTests().fixture(root / 'source')
+            room = root / 'rooms' / 'Toy Closet'
+            room.mkdir(parents=True)
+            (room.parent / 'rooms.json').write_text(json.dumps([
+                {'room': 'Toy Closet', 'backdrop': 'TOYCLOSET', 'films': [], 'files': ['63.str']}
+            ]))
+            for name in ('TOYCLOSET.json', 'TOYCLOSET.jxl', '63.str'):
+                (room / name).write_bytes(name.encode('ascii'))
             art = root / 'art'
             art.mkdir()
             for name in WIDESCREEN_FILES:
                 (art / name).write_bytes(name.encode())
-            export_runtime_assets(root / 'source', root / 'assets', widescreen_art=art)
+            export_runtime_assets(root / 'source', root / 'assets', restored_rooms=room.parent, widescreen_art=art)
             out = root / 'payload'
             with patch.dict('os.environ', {'PETZ_FPS': 'invalid', 'PETZ_REHOMING_ENABLED': 'false'}), \
                     patch('socket.socket.connect', side_effect=AssertionError('desktop preparation must be offline')):
                 prepare_desktop('petz', root / 'web', out, assets=root / 'assets')
+            for name in ('TOYCLOSET.json', 'TOYCLOSET.jxl', '63.str'):
+                self.assertEqual((out / 'petz/restored-rooms/Toy Closet' / name).read_bytes(), (room / name).read_bytes())
             release = out / 'releases' / build
             self.assertEqual((release / 'app.js').read_bytes(), files['app.js'])
             self.assertFalse((release / 'oddballz-app.js').exists())
@@ -60,6 +69,7 @@ class PrepareDesktopTests(unittest.TestCase):
             config = json.loads((out / 'api/runtime-config').read_bytes())
             self.assertEqual(config['buildId'], build)
             self.assertTrue(config['desktopStorage'])
+            self.assertEqual(config['roomSet'], 'restored')
             self.assertEqual((config['maxPets'], config['maxPetsCap']), (50, 100))
             self.assertEqual(config['rehoming'], {'enabled': True, 'maxPetBytes': 262144,
                                                   'visitSeconds': 60, 'nameFilter': True})
@@ -100,7 +110,10 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertTrue((out / 'oddballz/index.html').is_file())
             self.assertTrue((out / 'api/oddballz/bundle/manifest.json').is_file())
             self.assertFalse((out / 'api/native-application').exists())
-            self.assertNotIn('rehoming', json.loads((out / 'api/runtime-config').read_bytes()))
+            config = json.loads((out / 'api/runtime-config').read_bytes())
+            self.assertTrue(config['desktopStorage'])
+            self.assertEqual(config['oddballzMaxCreatures'], 100)
+            self.assertNotIn('rehoming', config)
             self.assertFalse((out / 'api/rehoming').exists())
             self.assertFalse((out / 'releases' / build / 'app.js').exists())
             bundle = root / 'assets/oddballz/bundle'

@@ -367,8 +367,10 @@ python -m tests.petz.check_browser_mobile_general_layout
 ```
 
 - **Game** (both runtimes, both phone sizes): scroll the options body, toggle a native option and Presentation
-  FPS, verify that Cancel restores the native settings and the FPS and that OK keeps the native change. A desktop
-  viewport restores the authored geometry. Caption hit testing confirms that the menu does not cover the title.
+  FPS, verify that Cancel restores the native settings and the FPS and that the caption's close box keeps the native
+  change (the window has no OK button: its options apply as they are changed). A desktop viewport restores the
+  authored geometry. Caption hit testing confirms that the menu does not cover the title. The column has Cancel and
+  Help as its footer rows; the hidden OK takes no row.
 - **Fixture** (`check_browser_mobile_general_layout`, with the production layout helper): the menu stays below
   the native modal layers, so the caption of General Options is reachable and a later nested modal stays above
   it. With and without the optional browser controls, the identities and click handlers of the native control
@@ -484,12 +486,15 @@ Hosts, Cheat and Debug panels without starting the engine. Unscaled they have 11
 23-pixel buttons; the phone layout gives 16-pixel text, 44-pixel controls, visible titles and bounded, scrollable
 bodies at both phone sizes (landscape panels use 480 pixels of the viewport width), and 1200 by 900 restores the
 desktop styles. A real touch drag previews the Sound setting through an AudioContext gain service and Cancel
-restores it; the Hosts preview and Cancel restore the stored policy. Cheat and Debug use representative service
+restores it. Hosts Options applies each change at once and has no Cancel: the check sets the room back in the window,
+which restores the stored policy, and a tap on Close closes it. Cheat and Debug use representative service
 snapshots for layout only.
 
 In the game (`check_browser_mobile_game --runtime worker`), at both orientations: touch changes the Master volume
-and the runtime reports the preview; Cancel restores the opening Sound snapshot; a Hosts selection reaches the
-runtime and Cancel restores the opening policy. No main-runtime game run was made for this page-owned reflow.
+and the runtime reports the preview, and Cancel restores the opening Sound snapshot. A Hosts selection reaches the
+runtime at once, and the check sets the room back in the window and closes it with Close. The worker run of this
+check is from before Hosts Options lost its Cancel, when Cancel restored the opening policy. No run of either check's
+Hosts steps in this form is recorded. No main-runtime game run was made for this page-owned reflow.
 
 ## Help modal stacking
 
@@ -517,10 +522,11 @@ What [Page and windows](../../interface/page-and-windows.md#port-windows-under-t
 production page with the game running. Each run opens four port windows in turn: Debug Options, Cheat Options and
 File > Local Files in the game area, and Help > Licence..., which lies in the game view instead. With each one
 open the game opens two modal dialogs by itself, one after the other. The window covers the menu bar, so the
-check posts the main window the WM_COMMAND the menu would send: Options > Screen Saver Options (`0x4e2c`; the
-original `4b2df0` ends in its message box, the browser having no `rundll32.exe`) and Options > General Options
-(`0x4e2a`; DialogBox 128, an original dialog the dialog platform draws in the game area, as it draws the litter's
-naming dialog 188). For each dialog:
+check posts the main window the WM_COMMAND of a menu row: Web > Web Fun Pack (`0x4e4f`; the original `4050b0`
+ends in its error box because ShellExecuteA finds no program in a browser; the page's Web menu shows links of its own
+instead, but the posted command still runs the original arm) and Options > General Options (`0x4e2a`; DialogBox 128,
+an original dialog the dialog platform draws in the game area, as it draws the litter's naming dialog 188). For each
+dialog:
 
 - the dialog's button (OK, Cancel) is what lies under its own centre, and a real click on it answers the dialog;
 - the window is `inert`, marked `data-port-covered` and at z-index 99, or hidden (below); its caption has the
@@ -535,7 +541,7 @@ close box (these windows have no Close button); the Licence window closes with E
 at 1200 by 900, then at 390 by 844 with touch (phone mode: the game area scaled). There the Licence window is
 hidden while General Options is open and stays in view, greyed, under the message box (the browser's top layer).
 
-Both runtimes pass, 16 covered states each. Without the rule (`browser-port-window-stacking.js`
+Both runtimes pass, with the Web Fun Pack message box and General Options. Without the rule (`browser-port-window-stacking.js`
 served as a no-op) the message box round fails on the window not being unavailable, and the General Options round
 fails because every point of the dialog's Cancel hit-tests as Debug Options, whose window takes the click; that is
 how `tests/petz/check_browser_native_pigs_bunnies.py` had failed with the litter's naming dialog 188.

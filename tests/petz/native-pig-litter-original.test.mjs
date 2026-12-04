@@ -1,7 +1,8 @@
 // A pig litter takes after its parents (port switch; pigs cannot breed in the original). A sow and a boar with
 // different coats, sizes, tails and spots are adopted through port code with chosen LnZ seeds, then mated through
 // PetSprite::Mate 57f1b0. Every piglet's look is compared with the two parents', the saved litter is read back,
-// and each piglet's young LnZ is compared with its adult one.
+// and each piglet's young LnZ is compared with its adult one. The litter is then born in the Nursery and grows up in
+// the sow's family, from her written file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
@@ -17,6 +18,8 @@ import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construct
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {snapshotNaturalPregnancy,readBackNaturalPregnancyWrite,restoreNaturalPregnancyAndDeliver} from './native-pet-natural-birth-fixture.js';
+import {inspectPetHeader} from '../../web/petz/pet-save.js';
 
 // PG.lnz by seed: 18 is the white pig (scales 140, eyelid 19) with a curled tail, 68 a large pink one (scales 190,
 // eyelid 79) with a straight tail; their spots differ.
@@ -40,6 +43,8 @@ const edges=look=>look.linez.map(l=>l[6]+','+l[7]).sort();
 // paint from the ancestors' PG.lnz rows. Directions closer than 1e-5 in every component are one direction here,
 // the first one seen.
 const directions=[],written=look=>{for(const stage of[look.adult,look.young])for(const paint of stage.paint){const own=paint.slice(1,4),known=directions.find(d=>d.every((v,i)=>Math.abs(v-own[i])<1e-5));if(known)paint.splice(1,3,...known);else directions.push(own);}return look;};
+// The conception's write, for the birth below (native-pet-natural-birth-fixture.js), and the pair it is restored with.
+let pregnancy=null;
 
 test('piglets take their coat, size, tail and spots from the sow or the boar; litters differ; the saved litter reads back the same',async context=>{
  let ran=false;
@@ -54,6 +59,7 @@ test('piglets take their coat, size, tail and spots from the sow or the boar; li
   const task=createNativePetMating(world).mate(father,mother,{litterSize:4});let step=task.next(),saved=null;
   while(!step.done){assert.equal(step.value.kind,'write');assert.equal(step.value.relativePath,`\\Adopted Petz\\${sow.name}.pet`);saved=step.value.bytes.slice();step=task.next(true);}
   assert.equal(Number(step.value)&255,1);assert.equal(info.field5bb8c,4);assert.ok(saved);
+  {const bytes=readBackNaturalPregnancyWrite(saved),own=inspectPetHeader(bytes);assert.equal(own.name,sow.name);pregnancy={pregnancy:snapshotNaturalPregnancy(world,info,bytes),pair:{primaryPet:boar,companionName:own.name,companionBreed:own.breedName,companionDefinitionPath:own.definitionPath}};}
   const unborn=[0,1,2,3].map(i=>info['field'+(0x5bba0+i*4).toString(16)]),litter=unborn.map(look);
   // More draws from the same conception: 4c7a30 once more for each, as Mate calls it for every piglet of the litter.
   for(let i=0;i<8;i++){const raw=world.allocateNativePetConstruction(0x5a764),aggregate=objects.construct(raw),name={field0:world.allocateNativePetConstruction(1)};heap.bytes(name.field0,0,1)[0]=0;
@@ -89,4 +95,10 @@ test('piglets take their coat, size, tail and spots from the sow or the boar; li
   ran=true;return{async commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.ok([sow,boar].map(pet=>`\\Adopted Petz\\${pet.name}.pet`).includes(intent.relativePath),intent.relativePath);}};
  }});
  if(ran)context.diagnostic('The sow and the boar adopted through port code with LnZ seeds 18 and 68; 4 piglets by Mate and 8 more appearance draws from the same conception.');
+});
+// The same litter born: the sow's written file restored, the piglets delivered in the Nursery and grown up in her family,
+// as a cat's or a dog's litter is (native-pet-natural-birth-fixture.js), in the world of the Pig's switch (root C:\Petz).
+test('the sow\'s saved litter is born in the Nursery, of her kind, and grows up in her family',async context=>{
+ if(!pregnancy){context.skip('the conception above did not run (imported originals and project Python required, or it failed)');return;}
+ await restoreNaturalPregnancyAndDeliver(context,pregnancy.pregnancy,pregnancy.pair);
 });

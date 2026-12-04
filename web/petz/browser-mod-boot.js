@@ -18,6 +18,7 @@ export function createBrowserModBoot({configuration={},storage=null,view=globalT
  const write=(key,value)=>{try{if(value===null)storage?.removeItem(key);else storage?.setItem(key,JSON.stringify(value));}catch{}};
  let report=null,safe=false,started=false,port=null,live=[],running=false,session=null,startGeneration=null,sequence=0,listeners=new Set(),notice=null;
  const waiting=new Map();
+ let previousBoot=null;
  if(enabled&&typeof view.BroadcastChannel==='function'){
   port=new view.BroadcastChannel(BROWSER_MODS_CHANNEL);
   port.onmessage=({data})=>{
@@ -42,7 +43,7 @@ export function createBrowserModBoot({configuration={},storage=null,view=globalT
   const flag=active();startGeneration=flag?.generation??null;if(!flag)return{modsActive:false,modsSession:session};
   const boot=read(BROWSER_MODS_BOOT_KEY);
   if(boot?.state==='starting'&&boot.generation===flag.generation){safe=true;notice=t('mods.notice.safeMode');notify(notice,'alert');return{modsActive:false,modsSession:session};}
-  write(BROWSER_MODS_BOOT_KEY,{generation:flag.generation,state:'starting',session});started=true;running=true;return{modsActive:true,modsSession:session};
+  previousBoot=boot;write(BROWSER_MODS_BOOT_KEY,{generation:flag.generation,state:'starting',session});started=true;running=true;return{modsActive:true,modsSession:session};
  }
  // tick() gives the game's update count while it plays, else null. Two updates later the start has succeeded.
  // The page clears its notices as the game begins to play, so a notice raised during the start is shown again here.
@@ -104,6 +105,10 @@ export function createBrowserModBoot({configuration={},storage=null,view=globalT
    return[...found];
   },
   // The game closed: a main-thread game lets go of the versions it held (a worker ends with them).
-  release(){started=false;running=false;live=[];for(const finish of waiting.values())finish(null);try{port?.postMessage({session,type:'release'});}catch{}},
+  release({cancelStart=false}={}){
+   // Cancelling resource preparation permits the previous room to start with the same mod selection.
+   if(cancelStart&&started){const boot=read(BROWSER_MODS_BOOT_KEY);if(boot?.state==='starting'&&boot.session===session)write(BROWSER_MODS_BOOT_KEY,previousBoot);}
+   started=false;running=false;live=[];for(const finish of waiting.values())finish(null);try{port?.postMessage({session,type:'release'});}catch{}
+  },
  });
 }

@@ -1,0 +1,220 @@
+"""The prepared Kitchen's refrigerator: the door a press opens and shuts, the slots of its cabinet with their first
+contents, and the foods the hand takes out, sets down and puts back (babyz/kitchen.md#the-refrigerator)."""
+
+import json
+from pathlib import Path
+
+from server.petz.assets import PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from server.petz.ui_assets import sprite_png
+from tools.babyz.kitchen_preview import draw_layers
+from tools.babyz.nursery_browser import filmstrip_group, image_source, sound_bank
+from tools.babyz.nursery_preview import draw_frame, named_frame
+
+WEB = Path(__file__).resolve().parents[2] / "web/babyz"
+DOOR, CABINET = "KITCHEN_FRIDGE", "KITCHEN_FRIDGE_CABINET"
+# Area_Kitchen::InitTempAlpo builds the refrigerator's SpriteCabinet with three slots to a row and three rows. Each
+# slot's left, top, right and bottom edges count from the top-left of the EntireArea frame (Kitchen RVA 0x6590-0x6713,
+# constructor call 0x67a8). The last argument gives each row's frame offset from AwayA (RVA 0x657e-0x6595).
+COLUMNS = 3
+SLOT_EDGES = tuple(zip((76, 137, 207, 79, 140, 210, 85, 145, 215), (20, 20, 19, 112, 110, 108, 208, 204, 200),
+                       (136, 206, 268, 139, 209, 271, 144, 214, 278), (92, 91, 90, 183, 181, 179, 275, 271, 267)))
+ROW_FRAMES = (1, 2, 2)
+# initfill_contained_sprites(0) fills the refrigerator on a first visit (Babyz.exe VA 0x65c44c).
+FIRST_CONTENTS = ((0, "Milk Bottle"), (2, "Veggies Food Bowl"), (4, "Banana Food Jar"), (5, "Carrot Food Jar"))
+# The filmstrip each module's string 1002 names. ToySprite::InitToyResources and its Sprite_Food_Container
+# counterpart load "<name>.flm" and "<name>_Away.flm" (VA 0x6791ac, 0x69d990), and the cabinet draws a stored toy from
+# the second.
+FILMSTRIPS = {"Milk Bottle": "MILK_X1", "Veggies Food Bowl": "FOODBOWL_X3", "Banana Food Jar": "JAR_X1",
+              "Carrot Food Jar": "JAR_X2"}
+# The foods the hand takes out are Sprite_Food_Container toys. Each module's PlayFoleySound plays a pickup (type 0)
+# and a drop (type 1) from these slots of its own list (module RVA 0x1450). Their flavor, adjective 7, is the
+# reference installation's saved one (babyz/feeding.md#what-a-meal-changes).
+FOODS = {"Veggies Food Bowl": ({"pickup": range(8, 12), "drop": range(0, 8)}, 2),
+         "Banana Food Jar": ({"pickup": range(6, 10), "drop": range(0, 6)}, 0),
+         "Carrot Food Jar": ({"pickup": range(6, 10), "drop": range(0, 6)}, 0)}
+# Their GetHoldMagic gives (300, 300) (module RVA 0x16d0), the filmstrip point AlpoSprite::GetHoldPoint puts at the
+# hand (VA 0x642140).
+HOLD_MAGIC = (300, 300)
+# A container nothing has been taken from shows level 0 of each group (get_food_level_comment_string, VA 0x69dd31):
+# Grabbed0 in the hand, then Dropped0 and Resting0 once released.
+FOOD_GROUPS = (("grabbed", "Grabbed0"), ("dropped", "Dropped0"), ("resting", "Resting0"))
+# The spoon's portions raise the level (1 up to five taken, 2 up to eight, 3 beyond), and each portion plays the Eating
+# group of the level below (VA 0x69dd4f-0x69de20, on_new_food_level VA 0x69de46). A filmstrip without one of these
+# keeps the frame it shows, as PushGroup is skipped for a missing comment.
+LEVEL_GROUPS = (*((f"{group}-{level}", f"{comment}{level}") for level in (1, 2, 3)
+                  for group, comment in (("grabbed", "Grabbed"), ("dropped", "Dropped"), ("resting", "Resting"))),
+                *((f"eating-{level}", f"Eating{level}") for level in (0, 1, 2)))
+# Each food module's GetSprite stores a capacity of 10 portions at 0x455c (module RVA 0x1530, called at 0x1653).
+CAPACITY = 10
+# The spoon's dip requests foley type 5, which each module's PlayFoleySound plays from slot 10 + (rand >> 2) % 3 of a
+# jar's list or 12 + (rand >> 2) % 3 of the bowl's (module RVA 0x1484-0x14b0).
+FOOD_DIP_SOUNDS = {"Veggies Food Bowl": range(12, 15), "Banana Food Jar": range(10, 13),
+                   "Carrot Food Jar": range(10, 13)}
+# The palette index each module's InitToyExtraCode stores at 0x3da4 (module RVA 0x125b in the bowl, 0x1267 in the jars),
+# which SetFood gives the spoon's food balls.
+FOOD_COLORS = {"Veggies Food Bowl": 138, "Banana Food Jar": 160, "Carrot Food Jar": 209}
+# Sprite_Bi_State_Alpo::PlayFoleySound plays slot (rand >> 2) % 4 for type 0 and 4 + (rand >> 2) % 3 for type 1
+# (VA 0x659ab3). The door requests type 0 when it opens and type 1 when it shuts (Kitchen RVA 0x2540-0x2546,
+# 0x2435-0x243b).
+DOOR_SOUNDS = {"open": range(0, 4), "close": range(4, 7)}
+
+
+def frames_of(module: PeFile, name: str) -> list[dict]:
+    return decode_legacy_filmstrip(module.get("FLH", name), module.get("FLM", name))["frames"]
+
+
+def bounds(frame: dict) -> tuple[int, int, int, int]:
+    return frame["left"], frame["top"], frame["right"], frame["bottom"]
+
+
+def door_regions(rect: tuple[int, int, int, int]):
+    """Where a press opens the shut door, and the two strips where one shuts the open door."""
+    left, top, right, bottom = rect
+    # Kitchen_Fridge::RunClicks: shut, from the right edge plus three quarters of (left - right), truncated, to the
+    # right edge (Kitchen RVA 0x24a6-0x24fd). Open, the left and the right seventh, (right - left) / 7 truncated
+    # (RVA 0x2304-0x23c4).
+    opening = (right + int((left - right) * 3 / 4), top, right, bottom)
+    seventh = int((right - left) / 7)
+    return opening, ((left, top, left + seventh, bottom), (right - seventh, top, right, bottom))
+
+
+def slot_rects(area: dict) -> list[tuple[int, int, int, int]]:
+    """SpriteContainer::FixRects adds each slot's edges to EntireArea's top-left (VA 0x6655fc-0x6657c5)."""
+    return [(area["left"] + left, area["top"] + top, area["left"] + right, area["top"] + bottom)
+            for left, top, right, bottom in SLOT_EDGES]
+
+
+def away_place(frames: list[dict], slot: int, rect: tuple[int, int, int, int]) -> tuple[int, int, int]:
+    """The frame a stored toy shows in a slot and the offset that puts it there."""
+    # SpriteCabinet::Draw takes AwayA plus the row's offset, at most the last frame. With justification 1 it puts the
+    # frame's bottom on the slot's bottom and its middle on the slot's, both halved toward zero (VA 0x65cf55-0x65d134).
+    index = min(named_frame(frames, "away filmstrip", "AwayA") + ROW_FRAMES[slot // COLUMNS], len(frames) - 1)
+    frame = frames[index]
+    left, _, right, bottom = rect
+    return index, int((left + right) / 2) - int((frame["left"] + frame["right"]) / 2), bottom - frame["bottom"]
+
+
+def frame_image(frame: dict, colors: list[str], attributes: str) -> str:
+    """An SVG image of one filmstrip frame at its own bounds."""
+    w, h = frame["width"], frame["height"]
+    pixels = [None] * (w * h)
+    draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+    src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+    return f'<image {attributes} x="{frame["left"]}" y="{frame["top"]}" width="{w}" height="{h}" href="{src}"/>'
+
+
+def layers_image(layers: list[dict], colors: list[str], width: int, height: int, attributes: str = "") -> str:
+    """The layers drawn in order, cut to the part of the room they cover and scaled with the scene. Layers outside
+    the room give no image."""
+    left, top = max(0, min(layer["rect"][0] for layer in layers)), max(0, min(layer["rect"][1] for layer in layers))
+    right = min(width, max(layer["rect"][2] for layer in layers))
+    bottom = min(height, max(layer["rect"][3] for layer in layers))
+    w, h = right - left, bottom - top
+    if w <= 0 or h <= 0:
+        return ""
+    canvas = [None] * (width * height)
+    draw_layers(canvas, width, height, layers)
+    pixels = [canvas[(top + y) * width + left + x] for y in range(h) for x in range(w)]
+    style = f"left:{100 * left / width}%;top:{100 * top / height}%;width:{100 * w / width}%;height:{100 * h / height}%"
+    src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+    return f'<img{attributes} style="{style}" src="{src}" alt="">'
+
+
+def slug(toy: str) -> str:
+    return toy.lower().replace(" ", "-")
+
+
+def rect_list(rects) -> str:
+    return ";".join(",".join(map(str, rect)) for rect in rects)
+
+
+def stored_toys(game_dir: Path, colors: list[str], slots: list[tuple[int, int, int, int]]):
+    """The first contents in their slots, and the foods among them that the hand takes out. A toy whose module is
+    missing is left out, as Host::InitFillToyz leaves out a first-fill toy."""
+    stored, foods = [], []
+    for slot, toy in FIRST_CONTENTS:
+        path = game_dir / "Resource/Toyz" / f"{toy}.toy"
+        if not path.is_file():
+            continue
+        module = PeFile(path)
+        name = FILMSTRIPS[toy]
+        away = frames_of(module, name + "_AWAY")
+        places = [away_place(away, index, rect) for index, rect in enumerate(slots)]
+        food = toy in FOODS
+        # A food can go back into any slot, so it carries every frame some slot shows, each once.
+        shown = sorted({index for index, _, _ in places}) if food else [places[slot][0]]
+        images = "".join(frame_image(away[index], colors, f'data-away-frame="{index}"' +
+                                     ("" if index == places[slot][0] else ' display="none"')) for index in shown)
+        _, dx, dy = places[slot]
+        data = f' data-food="{slug(toy)}" data-places="{json.dumps(places, separators=(",", ":"))}"' if food else ""
+        stored.append(f'<g data-stored="{slug(toy)}" data-slot="{slot}"{data} transform="translate({dx} {dy})">'
+                      f'{images}</g>')
+        if food:
+            foods.append((toy, module, name))
+    return stored, foods
+
+
+def food_view(toy: str, module: PeFile, name: str, colors: list[str], width: int, height: int) -> str:
+    """A food out of the refrigerator: hidden until the hand takes it, then carried at its hold magic."""
+    frames = frames_of(module, name)
+    comments = {frame["name"] for frame in frames}
+    groups = (*FOOD_GROUPS, *((group, comment) for group, comment in LEVEL_GROUPS if comment in comments))
+    images = "".join(frame_image(frame, colors, f'data-food-frame="{group}" display="none"')
+                     for group, comment in groups
+                     for frame in filmstrip_group(frames, named_frame(frames, name, comment)))
+    left, top, right, bottom = bounds(frames[named_frame(frames, name, "Resting0")])
+    _, flavor = FOODS[toy]
+    # AlpoSprite::RunClicks takes a grab inside the draw rectangle (VA 0x64029f).
+    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{slug(toy)}" role="img" '
+            f'aria-label="{toy}" data-hold-magic="{HOLD_MAGIC[0]},{HOLD_MAGIC[1]}" data-flavor="{flavor}" '
+            f'data-capacity="{CAPACITY}" data-taken="0" display="none" transform="translate(0 0)">'
+            f'<rect x="{left}" y="{top}" width="{right - left}" '
+            f'height="{bottom - top}" fill="none" pointer-events="all" cursor="grab"/>{images}</g></svg>')
+
+
+def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, language: str,
+                cabinet: dict) -> dict:
+    """The refrigerator's parts of the page: the cabinet shut (its layer of the first visit) and open, its slots with
+    their first contents, the foods the hand carries, and the sounds of the door and of the foods."""
+    frames = frames_of(room, CABINET)
+    area = frames[named_frame(frames, CABINET, "EntireArea")]
+    door = frames_of(room, DOOR)
+    # The door's rectangle is the bounds of its Fridge_State1 frame (Sprite_Bi_State_Alpo::Init,
+    # VA 0x658d11-0x658dde).
+    opening, closing = door_regions(bounds(door[named_frame(door, DOOR, "Fridge_State1")]))
+    slots = slot_rects(area)
+    stored, foods = stored_toys(game_dir, colors, slots)
+    # Open, SpriteCabinet::Draw shows EntireArea at the cabinet's rectangle, that frame's bounds, then each stored toy
+    # clipped to it (VA 0x65ce12-0x65cec6, 0x65d212).
+    left, top, right, bottom = container = bounds(area)
+    shut = layers_image([cabinet], colors, width, height, ' data-fridge-shown="shut"')
+    opened = layers_image([{"rect": container, "draws": [(draw_frame, (area, 0, 0))]}], colors, width, height,
+                          ' data-fridge-shown="open" hidden')
+    contents = (f'<svg class="fridge-contents" id="kitchen-fridge" viewBox="0 0 {width} {height}" data-open="false" '
+                f'data-container="{rect_list([container])}" data-opening="{rect_list([opening])}" '
+                f'data-closing="{rect_list(closing)}" data-slots="{rect_list(slots)}"><defs><clipPath id="fridge-clip">'
+                f'<rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/></clipPath></defs>'
+                f'<g data-fridge-shown="open" display="none" clip-path="url(#fridge-clip)">{"".join(stored)}</g></svg>')
+    sounds = {"door": sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN_FRIDGE", DOOR_SOUNDS),
+              "foods": {slug(toy): sound_bank(module, module, language, f"SOUNDS_{name}",
+                                              {**FOODS[toy][0], "dip": FOOD_DIP_SOUNDS[toy]})
+                        for toy, module, name in foods}}
+    return {"images": shut + opened + contents, "sounds": sounds,
+            "foods": "".join(food_view(toy, module, name, colors, width, height) for toy, module, name in foods),
+            "colors": {slug(toy): FOOD_COLORS[toy] for toy, _, _ in foods}}
+
+
+def fridge_scripts(sounds: dict) -> str:
+    """The door's and the foods' sounds and the refrigerator module. They follow the page's script, whose playFoley
+    they use."""
+    module = (WEB / "kitchen-fridge.mjs").read_text(encoding="utf-8")
+    return f"""<script type="application/json" id="fridge-audio">{json.dumps(sounds)}</script>
+<script>
+const fridgeSounds = JSON.parse(document.getElementById("fridge-audio").textContent);
+const foodSounds = event => fridgeSounds.foods[event.detail.food] ?? {{}};
+document.addEventListener("babyz-fridge-door", event => playFoley(fridgeSounds.door, event.detail.open ? "open" : "close"));
+document.addEventListener("babyz-fridge-food-pickup", event => playFoley(foodSounds(event), "pickup"));
+document.addEventListener("babyz-fridge-food-drop", event => playFoley(foodSounds(event), "drop"));
+document.addEventListener("babyz-food-dip", event => playFoley(foodSounds(event), "dip"));
+</script><script type="module">{module}</script>"""

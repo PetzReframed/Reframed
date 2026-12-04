@@ -14,12 +14,15 @@ You hear each change at once. Click on the X in the title bar, or press Esc, to 
 
 ## General Options
 
-General Options has the options of the original game, which the General Options page of the original Help describes. Play Sound Effects, Auto Save Photos and Display Logo in Fullscreen Mode are not there: Sound Options sets the sounds, every photo is kept, and the whole screen of the browser has no logo.
+General Options has the options of the original game, which the General Options page of the original Help describes. Play Sound Effects, Auto Save Photos and Display Logo in Fullscreen Mode are not there: Sound Options sets the sounds, every photo is kept, and the whole screen of the browser has no logo. You can also change these browser settings.
 
-## More in the Options Menu
-
-- Game Speed sets how fast your Oddballz play: Normal, 2x or 3x.
 - Draw name tags on Oddballz shows your Oddball's name above its head once you have named it.
 - Backup reminders turns the Backup reminder window on or off.
 
-Note: Your Oddballz play on while the game's tab is in the background. Mute when the game is in the background only makes them quiet.
+Each change takes effect at once, so the window has no OK button. Click on the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every option back as it was when you opened the window.
+
+### Game Speed
+
+In General Options, move the Game Speed slider to Pause, 0.5×, 1× (Normal), 1.5×, 2×, 2.5× or 3×. Choose a running speed to resume after pausing. Oddballz remembers your speed the next time you play.
+
+Your Oddballz keep their selected speed while the game's tab is in the background. Mute when the game is in the background only makes them quiet.

@@ -155,8 +155,8 @@ the body's blue row above the native buttons, to the bottom of the second slot
 row; `PANEL` in `tests/petz/native_case_motion_observer.py`) with its settled
 native-frame template during
 public handle dragging in both directions at 20, 40 and 60 FPS, each rate
-chosen in General Options and kept with OK (Cancel would restore the rate the
-dialog opened with). The search
+chosen in General Options and kept with the window's X (it has no OK button;
+Cancel would restore the rate the dialog opened with). The search
 button must follow the same presented position. Each interpolated rate needs
 at least three distinct moving publications per direction and every expected
 intermediate phase. At 20 FPS the complete visible canvas must also match the
@@ -164,7 +164,9 @@ published native pixels exactly. The observer handles both direct main-thread
 publication and worker snapshots, and asserts the actual runtime selected.
 
 Both runtimes pass with no panel/search mismatch, no runtime errors, unchanged
-source/assets and zero native owners after Close. These empty-roster, default-skin
+source/assets and zero native owners after Close (taken while the check closed
+General Options by an OK button, which the window does not have; the check as
+it is, closing it by its X, has not been run). These empty-roster, default-skin
 checks establish alignment on the exercised trajectory, not sustained
 populated-session performance or coverage of every custom skin.
 
@@ -258,6 +260,39 @@ on the main thread. The last runs of both passed in both runtimes.
 $env:PYTHONPATH='.;tests'; python tests/petz/check_browser_case_search_modal.py
 python tests/petz/check_browser_case_search_shade.py
 python tests/petz/check_browser_case_search_shade.py --runtime main
+```
+
+### Case buttons and sprites in front of the Case
+
+The magnifier and the gear are drawn in the Case's picture, and the page buttons over them and the camera zone take
+the pointer only where the frame shows the Case's own pixels
+([the port's Case buttons were drawn over toys and pets](../interface/bugs/port/case-buttons-drawn-over-toys-and-pets.md)).
+`tests/petz/browser-case-controls.test.mjs` draws one control into a screen surface between sprites drawn before and
+after the Case, and checks the surface and the clip-path that each frame gives the control. A sprite drawn after the
+Case covers the control's pixels and leaves them out of the clip-path. One drawn before the Case stays behind it, and
+no clip-path is set. With nothing over the control nothing changes, and a covered part comes back when the Case is
+drawn again where the sprite was. Pixels outside a drawing's clip keep their part, and a Case drawing outside a frame
+publication (a photo's redrawn room) changes no part. The camera zone, which has no picture, follows the Case's own
+pixels, and a zone covered whole gets an empty clip. The last test runs the gear through the frame producer, its
+motion capture and the page presenter at 60 FPS while the Case moves 6 pixels and a toy drawn after it moves 3. In
+the phase 1/3 the drawn gear has moved with the Case, the toy is in front of it, and the gear's button is at the drawn
+gear's place with that frame's clip-path; the frame itself follows.
+`tests/petz/browser-worker-frame-retirement.test.mjs` sends the gear's clip-path through both worker bridges to the
+page. `tests/petz/native-world-frame-publication.test.mjs` checks that the publication names its screen surface to
+the controls before its first sprite and again after its last, before `43e770`, and
+`tests/petz/native-case-drawing.test.mjs` that the Case drawing hands its destination and clip to the controls after
+its door.
+
+`tests/petz/check_browser_case_controls_cover.py` drives the production page with an empty roster. In the Family Room
+with the toys unlocked and the Case open, neither page button draws anything and each takes the pointer at every
+pixel. A toy taken from the Case is then held over part of the gear, and then of the magnifier: where it changed the
+button's pixels in the presented canvas, `document.elementFromPoint` gives no button, and at the other pixels it gives
+the button. With the toy back in the Case, both buttons take every pixel again. No run of it is recorded yet.
+
+```powershell
+$env:PYTHONPATH='.;tests'; python tests/petz/check_browser_case_controls_cover.py
+python tests/petz/check_browser_case_controls_cover.py --runtime main
+python tests/petz/check_browser_case_controls_cover.py --fps 20
 ```
 
 ## Clothes closet wheel, search and kinds
@@ -492,13 +527,13 @@ rows), the Go To cases in `browser-native-popup-platform.test.mjs` and the
 `frames()` case in `browser-frame-presenter.test.mjs`.
 `check_browser_options_panels` also checks that Presentation FPS 40 chosen in
 General Options and cancelled is restored to the opening value (the control
-and `petz-port.frame-rate`), and that 40 confirmed with OK is shown when the
+and `petz-port.frame-rate`), and that 40 kept with the window's X is shown when the
 dialog is opened again and survives a reload.
 
 The classic look of the port's settings panels and the General Options port
 layout use `python -m tests.petz.check_browser_classic_panels --runtime worker` and
 `--runtime main`. With real input it opens General Options and requires:
-the logo frame not shown and no logo pixels on the dialog canvas; Weather
+the Playpen Wallpaper group shown with its preview, scroll bar and name; Weather
 Effects level with Supply Case; Day-Night Effects after the original 5-unit
 gap and above OK; Enabled and the four Day-Night radio buttons inside their
 groups; no overlap in the right column; everything inside the client area;
@@ -552,7 +587,7 @@ scroll area and in view; dragged far up and left, it must be back at its
 opening size (the Help viewer at 320 by 240), its lists and footer as they
 opened; dragged far right and down, it must stay inside its area. Options >
 General Options and Help > About..., original dialogs, are dragged by 120 and
-90 too: General Options' OK, Cancel and Help keep their distance from the
+90 too: General Options' Cancel and Help (it has no OK) keep their distance from the
 bottom edge and their places across, its Play Scenes group, Reset and the
 port's groups stay; About's credits list and its "Petz 5 Original" frame take
 the added height, its Version line and OK keep their distance from the bottom
@@ -594,8 +629,7 @@ edge and a drag move nothing. See
 
 Game Speed uses `python -m tests.petz.check_browser_game_speed --runtime worker` and
 `--runtime main` (its own server on a free port). With real input it requires
-Options > Game Speed to list Pause, Normal (checked), 2x and 3x, saves a menu
-screenshot, and measures native updates per second where
+the Game Speed slider in General Options to open at 1× (Normal) and range from Pause to 3× in half steps. It saves a screenshot and measures native updates per second where
 the Application runs over five seconds at each speed. Normal must not exceed
 22, and 2x and 3x must not be slower than Normal. When the host holds 20 at
 Normal (its updates fit in 50 ms), 2x must reach 1.5 times Normal and 3x must
@@ -603,11 +637,7 @@ not fall below 2x; an update-bound host cannot go faster, and the check records
 that as `headroom: false`. In one run, with other work loading the host,
 Adoption Center updates took 150 to 300 ms: the main runtime measured 6.1, 6.1
 and 6.0 updates a second at Normal, 2x and 3x, and the worker 3.4, 4.3 and 4.8,
-so neither had headroom. Pause from the menu stops the ticks and Debug Options
-reports Paused; Resume there keeps 3x checked; a Debug pause checks Pause in
-the menu; Normal from the menu resumes (at least 18 a second with headroom,
-never above 22); a reload starts at Normal. The general port settings check
-expects the Options rows to end with a separator and Game Speed.
+so neither had headroom. The check selects Pause in General Options and closes the window, then checks that ticks stop and Debug Options reports Paused. Resume there restores 3×. Pausing from Debug Options shows Pause on the slider. Selecting 1× (Normal) and closing resumes play (at least 18 updates a second with headroom, never above 22). A reload starts at Normal.
 
 `python -m tests.petz.check_browser_game_speed_determinism --updates 60` (add
 `--worker` for the worker runtime) runs the virtual-time startup case of
@@ -624,7 +654,7 @@ values as at Normal in a half or a third of the real time; a slow host gets
 fewer updates, never a backlog; with real timers and a cheap update, 2x and 3x
 deliver more than Normal and never more than 40 and 60 a second (19.8, 31.2 and
 49.8 on the loaded host); a speed change re-arms the wake; in-between phases
-per speed; the menu rows, checks, Debug pause state and
+per speed; Debug pause state and
 `PETZ_UI_HIDDEN`/`PETZ_UI_DISABLED`).
 
 `python -m tests.petz.check_browser_sound_options` separately renders real PCM through
@@ -648,8 +678,8 @@ clipboard fallback, stale asynchronous UI results, deployment restrictions and
 close cancellation before storage changes.
 
 Main-menu dismissal uses `python -m tests.petz.check_browser_native_menu_dismissal
---runtime main` and `--runtime worker`. Each run checks ten outside clicks
-across File, Options, Help and the nested Options > Game Speed rows, including
+--runtime main` and `--runtime worker`. Each run checks nine outside clicks
+across File, Options and Help, including
 canvas, page background and empty menu-bar space. Menu switching, Escape,
 About dialog selection and continued game updates must also pass. Component
 tests cover native menu-loop exit messages and listener cleanup. 
@@ -764,3 +794,4 @@ is asserted for these fixes.
 
 - [A window resize after a sound's mixer was deleted stopped the game](../engine/bugs/port/resize-after-a-mixer-was-deleted-stopped-the-game.md) (port): XSoundPauseAll dereferenced a stale mixer word.
 - [Part of the Case panel was drawn outside its sliding layer](../performance/bugs/port/case-panel-drawn-outside-its-sliding-layer.md) (port): Motion capture clipped without the native surface origin.
+- [The port's Case buttons were drawn over toys and pets in front of the Case](../interface/bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The magnifier and the gear were page elements over the whole game picture.

@@ -40,7 +40,7 @@ Windows 2000, in the classic colours and metrics of the game's other dialogs
   file. Cancel there closes the help. Its Contents tab ("Click a book, and
   then click Open. Or click another tab, such as Index.") is a white tree
   with closed and open book icons and "?" page icons. It has two open
-  books: **Petz 5 Reframed** with a row for each of the port's own help
+  books: **Petz Reframed** with a row for each of the port's own help
   pages ([below](#the-ports-help-pages)), and
   **Petz 5 Original** with the help file's books and topics. The Index tab
   ("1 Type the first few letters of the word you're looking for." / "2 Click
@@ -198,7 +198,7 @@ strings), and Oddballz shows its own original help in it ([Oddballz's Help](../.
   ([The port's help pages](#the-ports-help-pages)). They are reread at each
   opening, and a page the shorter list of a later opening no longer has leaves
   the help, Back's history and the topic window. Contents then starts with two
-  open books, "Petz 5 Reframed" (a row for each page, in the list's order) and
+  open books, "Petz Reframed" (a row for each page, in the list's order) and
   "Petz 5 Original" (the file's contents one level deeper), and the Index lists
   each page under its title. `<<` and `>>` browse the pages in the book's
   order: the first page has no `<<` and the last no `>>`.
@@ -265,9 +265,10 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 
 | Page | Title | Opened by, besides Contents, the Index and Find |
 | --- | --- | --- |
-| `welcome` | Welcome to Petz 5 Reframed | |
+| `welcome` | Welcome to Petz Reframed | |
 | `saving-your-petz` | Saving Your Petz | |
 | `sound-and-general-options` | Sound and General Options | |
+| `playpen` | The Playpen | |
 | `keybind-options` | Keybind Options | its window's Help button |
 | `behavior-options` | Behavior Options | its window's Help button |
 | `cheat-options` | Cheat Options | its window's Help button |
@@ -320,7 +321,7 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | --- | --- | --- | --- |
 | `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | "Makes kids of two of your petz at once, with the game's own breeding." and the mother's name |
 | `pet-editor` | [Tools > Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
-| `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel and OK | "Untick a goal and that kind of pet no longer starts it by itself." |
+| `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
 | `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 
@@ -363,8 +364,9 @@ has a Help button for a page; Oddballz's book of pages is in its Help's Contents
 ### How To Order... and Startup Screens...
 
 **How To Order...** shows the original order page. OK closes it; its Help button opens the help window.
-**Startup Screens...** walks the original start-up pages (Welcome, the gift page and How To Order) with Next,
-Previous and Done.
+**Startup Screens...** walks the start-up pages with Next, Previous and Done: the Welcome page, then How To Order
+when the Intro pages' How to Order button is shown (`intro.how_to_order`, hidden by default). The original's gift page
+between them is left out (port change).
 Both have the size grip ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)): a page's row of buttons keeps its
 distance from the bottom edge; How To Order's OK and Help, with text below them, keep their places.
@@ -376,19 +378,30 @@ driver yields each Intro page as a `{kind:'dialog'}` intent.
 
 - Mode 3 shows the Intro module's page from its string 1004: 2000, "How To
   Order".
-- Mode 2 shows the list in string base+6 (1013 with both species): 2006
+- Mode 2 takes the list in string base+6 (1013 with both species): 2006
   "Welcome to Petz 5", 2007 "Dogz 5 and Catz 5 are Great Gifts!" and 2000
-  "How To Order".
+  "How To Order". The port leaves out 2007, and 2000 while `intro.how_to_order`
+  is hidden, before it marks the first and the last page.
 
-This deployment hides both items (`menu.help.how_to_order`,
-`menu.help.startup_screens`); they work when shown.
+After the last page the sequence asks for the list's next cell, -1 (template
+0xffff). No module has that dialog, so DialogBoxParamA fails with -1 and the
+sequence ends with the last page's answer, as `419980` does (`419c1d`,
+`419c88`). The browser's dialog platform answers -1 for a template it does not
+find, so no such page is shown.
+
+By default Help shows Startup Screens... and not How To Order...: an unset
+`PETZ_UI_HIDDEN` hides `menu.help.how_to_order` and `intro.how_to_order`
+([runtime_config.py](../../../server/shared/runtime_config.py)). The desktop build hides Startup Screens... as
+well (`menu.help.startup_screens` and `command.20022`, added for `desktopBuild` in
+[ui-availability.js](../../../web/shared/ui-availability.js)), and its runtime configuration is those defaults
+([prepare_desktop.py](../../../tools/shared/prepare_desktop.py)). Both items work when shown.
 
 ### About...
 
 **About...** shows the original About dialog, captioned "About Petz 5
 Reframed" (the `title:` line of `web/content/about.md`'s front matter;
 blank or missing gives that default). It has two classic group boxes:
-- **Petz 5 Reframed** holds the port's `about.md` in a white scrolling box
+- **Petz Reframed** holds the port's `about.md` in a white scrolling box
   like the credits list below it (sunken edge, scroll bar, dialog font), 8
   rows tall. Its links (blue, underlined, with a hand pointer) open a new
   browser tab on a click, or on Enter when focused (Tab reaches them).
@@ -402,7 +415,7 @@ Its size grip makes it larger ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)):
 the credits list and the "Petz 5 Original" frame take the added height, the
 web site, Version and copyright lines and OK keep their distance from the
-bottom edge, and the "Petz 5 Reframed" box stays as it is.
+bottom edge, and the "Petz Reframed" box stays as it is.
 Holding Ctrl and Shift while it opens shows the build's version text instead
 of "5.00.00", as in the original. Edit `about.md` and open About again to
 see the change; no server restart is needed.
@@ -429,8 +442,8 @@ Port addition: the deployment's About page (`web/content/about.md`) joins
 dialog 129. It is read before each opening, while the opening task holds the
 world still (`resolveDialog` in `browser-native-application.js`).
 `templateOverride` replaces only the template's caption with the page's
-front-matter `title:` (default "About Petz 5 Reframed"). The dialog platform
-(`browser-intro-dialog-platform.js` `banner`) places the "Petz 5 Reframed"
+front-matter `title:` (default "About Petz Reframed"). The dialog platform
+(`browser-intro-dialog-platform.js` `banner`) places the "Petz Reframed"
 group box (`createBrowserAboutBox` in `browser-help-content.js`: the page in a
 108-pixel `nd-list nd-sunken nd-scroll` box lined up with list box `0x437`)
 between the caption and the client area. The box is measured once in the page
@@ -517,7 +530,7 @@ and has the crash report's content, cleaned the same way (see
 [the page around the game](../../interface/page-and-windows.md#the-page-around-the-game)): the game's state
 and counters, the recent clicks and page actions, the runtime, the line of
 browser capabilities, the user agent, device memory and viewport, and the
-step of an interrupted start. It begins "Petz 5 Reframed bug report", its
+step of an interrupted start. It begins "Petz Reframed bug report", its
 code starts with `BUG-`, a line says "Kind: bug report written by the
 player; the game did not stop", and it names the room ("Room:") and the
 player's clock with its offset from UTC ("Local time:"), which the game's
@@ -560,6 +573,9 @@ alone. A deployment hides or disables it with `menu.help.report_a_bug` (or
 `command.61312`); how reports are collected, named and limited is in
 [deployment settings](../../setup/deployment-settings.md#bug-reports), and the checks
 in [testing](../../testing/crash-and-bug-reports.md#bug-reports-help--report-a-bug).
+The dialog is both games' (`web/shared/browser-bug-report-dialog.js`): Oddballz has
+the same row, with an introduction and a report of its own
+([Oddballz: reports and Online Options](../../oddballz/page-and-storage.md#reports-and-online-options)).
 
 ### Licence...
 

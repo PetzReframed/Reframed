@@ -1033,10 +1033,11 @@ this is not an Application teardown check.
   2-second fade, and for 12 seconds no line appears while new words still
   reach the game. After a reload the switch is still off and no line appears;
   switched on again, lines return. Each change of the switch is kept with
-  General Options' OK: Cancel puts the switch back as the dialog opened with
+  General Options' X (the window has no OK button): Cancel puts the switch back as the dialog opened with
   it, so the check, which used to close with Cancel, saw a line with
   the switch it had just turned off on again. Passed in both runtimes
-  (one run of 213 s, machine load 79 %). Unit coverage:
+  (one run of 213 s, machine load 79 %) while the check closed the window by its
+  OK button; the check closing it by its X has not been run. Unit coverage:
   `browser-general-options-extension.test.mjs` and the reset case in
   `browser-game-reset.test.mjs`.
 

@@ -29,7 +29,7 @@ export function createBrowserCrashDialog({document:doc,t,configuration,area=null
  const closer=calm?node('button'):null;if(closer){closer.type='button';closer.className='nd-close';closer.tabIndex=-1;closer.setAttribute('aria-label',t('dialog.closeWindow'));title.append(closer);}
  dialog.append(title,body);body.append(message,offered);browserCaptionMove(title,dialog,{area:()=>browserDialogArea(doc,()=>area),buttons:closer?[closer]:[]}); //moved by its caption, as the port's other windows
  // The attachment choices the report server takes, unticked: made with the window from configuration, or made again
- // by offer() when the page learns another server's settings after the window opened (web/petz/browser-report-server.js).
+ // by offer() when the page learns another server's settings after the window opened (browser-report-server.js).
  function offer(settings){
   for(const row of rows.splice(0))row.remove();for(const key of Object.keys(choices))delete choices[key];
   for(const [key,flag,label]of [['screenshot','screenshotEnabled','error.includeScreenshot'],['savedData','savedDataEnabled','error.includeSavedData']])if(settings?.enabled===true&&settings[flag]===true){const row=node('label'),input=node('input');input.type='checkbox';input.checked=false;row.append(input,node('span',t(label)));offered.append(row);rows.push(row);choices[key]=input;}

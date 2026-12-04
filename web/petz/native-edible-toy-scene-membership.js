@@ -25,6 +25,7 @@ export function createNativeEdibleToySceneMembership(world){
   const ref=use('getPetStartupCaseReference',()=>createNativePetStartupWorldReferences(world).caseReference());
   let match=scene===host(ref.fieldc);
   if(!match){if(world.global66ab98===undefined)throw new Error('Native Edible scene membership requires global66ab98.');match=scene===host(world.global66ab98);}
+  if(!match&&world.restoredClosets){for(const closet of world.restoredClosets.values())if(scene===host(closet)){match=true;break;}}
   const next=ref.field4;if(next!==ref){next.field8=ref.field8;ref.field8.field4=ref.field4;}
   if(match){
    const s=actor.execution,table=s.field0,z=invoke(actor,table,0x324),y=invoke(actor,s.field0,0x320),x=invoke(actor,s.field0,0x31c);

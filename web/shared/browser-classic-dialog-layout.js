@@ -194,7 +194,10 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
     const c=s.controls.find(c=>c.kind===128&&c.id===s.defaultId);if(c&&shown(c.node)){event.preventDefault();if(!event.repeat)c.node.click();}
    }
   });
-  view.addEventListener('resize',()=>states.get(dialog).fit());
+  const refitIfResized=()=>states.get(dialog).fit(true);
+  view.addEventListener('resize',refitIfResized);
+  view.visualViewport?.addEventListener('resize',refitIfResized);
+  dialog.addEventListener('beforetoggle',event=>{if(event.newState==='open')refitIfResized();});
  }
  if(heading==null)state.caption.textContent=template.title;
  if(id!=null)dialog.dataset.nativeDialogId=String(id);
@@ -227,9 +230,17 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
   controls.push({id:item.id,index,item,kind,node,local,adopted,focus:given?.focus??node,grow:given?.grow===true});
  });
  for(const extra of extras){extra.node.classList.add('nd-static');Object.assign(extra.node.style,{position:'absolute',boxSizing:'border-box',left:`${u.x(extra.x)}px`,top:`${u.y(extra.y)}px`,width:`${u.x(extra.width)}px`,height:`${u.y(extra.height)}px`,margin:'0',overflow:'hidden'});}
- const fit=()=>{
-  if(phone?.(view.innerWidth,view.innerHeight,outer,state.client))return; // the dialog arranged itself for this window (a phone's column)
-  const w=view.innerWidth,h=view.innerHeight,scale=Math.min(1,(w-16)/outer.width,(h-16)/outer.height),shownWidth=outer.width*scale,shownHeight=outer.height*scale,box=template.style&0x800?null:anchor?.()??null;
+ let fittedWidth,fittedHeight;
+ const fit=(onlyIfResized=false)=>{
+  // A mobile browser can update its visible viewport before delivering window.resize.
+  // Check again on opening, preserving a dragged window when its viewport is unchanged.
+  const visual=view.visualViewport,unzoomed=visual?.scale===1;
+  const w=Math.min(view.innerWidth,doc.documentElement.clientWidth||view.innerWidth,unzoomed?visual.width:Infinity);
+  const h=Math.min(view.innerHeight,doc.documentElement.clientHeight||view.innerHeight,unzoomed?visual.height:Infinity);
+  if(onlyIfResized&&w===fittedWidth&&h===fittedHeight)return;
+  fittedWidth=w;fittedHeight=h;
+  if(phone?.(w,h,outer,state.client))return;
+  const scale=Math.min(1,(w-16)/outer.width,(h-16)/outer.height),shownWidth=outer.width*scale,shownHeight=outer.height*scale,box=template.style&0x800?null:anchor?.()??null;
   const hold=(n,room)=>Math.round(Math.max(8,Math.min(n,room-8))),left=hold(box?box.left+u.x(template.x)*scale:(w-shownWidth)/2,w-shownWidth),top=hold(box?box.top+u.y(template.y)*scale:(h-shownHeight)/2,h-shownHeight);
   Object.assign(dialog.style,{position:'fixed',margin:'0',left:`${left}px`,top:`${top}px`,right:'auto',bottom:'auto',zIndex:'2',transformOrigin:'0 0',scale:scale<1?String(scale):''});
  };

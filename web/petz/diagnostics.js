@@ -28,7 +28,7 @@
  })||'failed';
  facts.audio=attempt(function(){var audio=new window.AudioContext(),text=audio.state+', '+audio.sampleRate+' Hz';audio.close();return text;})||'no AudioContext';
  function reportText(result){
-  var device=api.device(window),rows=['Petz 5 Reframed browser diagnostics','Time: '+new Date().toISOString(),'Runtime this browser can start: '+result.runtime,
+  var device=api.device(window),rows=['Petz Reframed browser diagnostics','Time: '+new Date().toISOString(),'Runtime this browser can start: '+result.runtime,
    'User agent: '+device.userAgent.replace(/[^A-Za-z0-9 .,;:()_\/+-]/g,'').slice(0,400),'Platform: '+device.platform+'; touch points '+device.touchPoints+'; cores '+device.cores,
    'Device memory: '+(device.deviceMemoryGB===undefined?'not reported':device.deviceMemoryGB+' GB')+(device.jsHeapLimitMB===undefined?'':'; script heap limit '+device.jsHeapLimitMB+' MB'),
    'Screen: '+device.screen+'; viewport '+device.viewport+'; pixel ratio '+device.pixelRatio,'Secure context: '+device.secureContext+'; cross-origin isolated: '+device.crossOriginIsolated,
@@ -49,7 +49,7 @@
   while(main.firstChild)main.removeChild(main.firstChild);
   doc.body.style.margin='0';doc.body.style.background='#16181a';doc.body.style.color='#e8e8e8';doc.body.style.font='16px/1.45 Tahoma, sans-serif';
   main.style.maxWidth='760px';main.style.margin='0 auto';main.style.padding='16px';main.style.boxSizing='border-box';
-  main.appendChild(node('h1',T('diagnostics.title','Petz 5 Reframed browser diagnostics'),{fontSize:'22px',margin:'0 0 8px'}));
+  main.appendChild(node('h1',T('diagnostics.title','Petz Reframed browser diagnostics'),{fontSize:'22px',margin:'0 0 8px'}));
   main.appendChild(node('p',T('diagnostics.intro','What this browser offers the game. Nothing here reads your pets or saved files. Copy the report and send it with your problem.')));
   var verdict=node('p',T('diagnostics.verdict.'+result.runtime,result.runtime==='worker'?'This browser has everything the game needs.':result.runtime==='main'?'The game can run here on the page\'s own thread (slower): the worker runtime is not available.':'The game cannot run in this browser.'),{fontWeight:'bold',color:result.runtime==='none'?'#ff8a80':result.runtime==='main'?'#ffd180':'#b9f6ca'});
   verdict.id='diagnostics-verdict';verdict.setAttribute('data-runtime',result.runtime);main.appendChild(verdict);

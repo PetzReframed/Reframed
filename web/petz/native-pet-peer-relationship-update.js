@@ -10,6 +10,7 @@ import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
+import {nativeAffinityCourtsSameSex,nativeAffinityCourtsAcross,nativeAffinityFamilyBlocks,nativeAffinityCourtshipLasts} from './native-affinity-rules.js';
 // Pet+59c52a630..52ab6c.104 locals, then two reused incoming DWORDs.
 // Four pair EH entries5a1120..5a113b all call the empty4098f0 destructor.
 export function createNativePetPeerRelationshipUpdate(world){
@@ -35,19 +36,22 @@ export function createNativePetPeerRelationshipUpdate(world){
   function write(at,clear){const table=actor.execution.field0,p=record(at,8),key=guid(peer),personality=child(actor,table,0x2ec);store(personality,key,p,clear);const otherTable=peer.execution.field0,otherKey=guid(actor),other=child(peer,otherTable,0x2ec);store(other,otherKey,p,clear);}
   function store(personality,key,p,clear){if(world.writeNativePeerRelationshipPair!==undefined)return call('writeNativePeerRelationshipPair',personality,key,p,clear);const writer=createNativePersonalityPairWriting(world);return clear?writer.clearTemporary(personality,key):writer.setTemporary(personality,key,p);}
   function body(){
+   const affinity=world.nativeAffinityRules??null; //Affinity Goals (port addition, native-affinity-rules.js): null while every rule is off
    if(!low(raw[108])){
     const clock=world.nextUnixTime,time=now(clock),last=actor.execution.field4b64.field5bbd4;if(minute(time,last)<=20)return;peer=heap.readPointer(raw,104);
     const first=record(56,16);v(actor,0x760,peer,first,0);if(!low(first.flag4))return;const second=record(72,16);v(peer,0x760,actor,second,0);if(!low(second.flag4))return;
     ensure(24);const ownTime=now(clock);actor.execution.field4b64.field5bbd4=ownTime;const peerTime=now(clock);peer.execution.field4b64.field5bbd4=peerTime;
     const related=low(v(actor,0x594,peer)),p=pair(8),kind=first.fieldc;p.field0=2;
-    if(kind===3)p.field4=2;else if(kind===2||related)p.field4=1;else if(kind===1)p.field4=0;else{write(8,true);return;}write(8,false);return;
+    //Port addition (rule courtshipLasts): a result that would lower the pair's level, or clear its pair, is not written.
+    const lasts=affinity!==null&&nativeAffinityCourtshipLasts(affinity,actor,peer);
+    if(kind===3)p.field4=2;else if(kind===2||related)p.field4=1;else if(kind===1)p.field4=0;else{if(!lasts)write(8,true);return;}if(lasts&&first.field8===2&&kind>p.field4)return;write(8,false);return;
    }
    peer=heap.readPointer(raw,104);const first=record(40,16);v(actor,0x760,peer,first,0);if(!low(first.flag4))return;const second=record(88,16);v(peer,0x760,actor,second,0);if(!low(second.flag4))return;
-   ensure(32);const peerSpecies=v(peer,0x18c,1),ownSpecies=v(actor,0x18c,1),otherInfo=peer.execution.field4b64,ownInfo=actor.execution.field4b64,otherSex=otherInfo.flag5bbb0,ownSex=ownInfo.flag5bbb0,same=ownSpecies===peerSpecies,matureTable=actor.execution.field0;raw[2]=Number(low(ownSex)!==low(otherSex)); //Port deviation (petz/pets/bugs/original/sex-byte-other-than-0-or-1-pairs-with-both-sexes.md): the original compares the two bytes, so a sex byte other than 0 or 1 courted both sexes
+   ensure(32);const peerSpecies=v(peer,0x18c,1),ownSpecies=v(actor,0x18c,1),otherInfo=peer.execution.field4b64,ownInfo=actor.execution.field4b64,otherSex=otherInfo.flag5bbb0,ownSex=ownInfo.flag5bbb0,same=ownSpecies===peerSpecies||affinity!==null&&nativeAffinityCourtsAcross(affinity,actor,peer),matureTable=actor.execution.field0;raw[2]=Number(low(ownSex)!==low(otherSex)||affinity!==null&&nativeAffinityCourtsSameSex(affinity,actor,peer)); //Port addition (Affinity Goals): two kinds, and two pets of one sex, that a rule lets court. Port deviation (petz/pets/bugs/original/sex-byte-other-than-0-or-1-pairs-with-both-sexes.md): the original compares the two bytes, so a sex byte other than 0 or 1 courted both sexes
    let mature=low(child(actor,matureTable,0x48c));if(mature)mature=low(v(peer,0x48c));raw[108]=Number(mature);
    let recent=low(v(actor,0x574,peer));if(!recent)recent=low(v(peer,0x574,actor));raw[104]=Number(recent);
    let fertile=low(v(actor,0x578));if(fertile)fertile=low(v(peer,0x578));raw[1]=Number(fertile);
-   raw[4]=Number(v(actor,0x57c,peer))&255;const together=v(actor,0x580,peer),positiveTable=actor.execution.field0;raw[7]=Number(together)&255;const positive=child(actor,positiveTable,0x588,peer),acceptedTable=actor.execution.field0;raw[5]=Number(positive>0);const accepted=child(actor,acceptedTable,0x58c,peer),relatedTable=actor.execution.field0;raw[6]=Number(accepted)&255;raw[3]=Number(child(actor,relatedTable,0x594,peer))&255;const blocked=low(v(actor,0x590,peer));
+   raw[4]=Number(v(actor,0x57c,peer))&255;const together=v(actor,0x580,peer),positiveTable=actor.execution.field0;raw[7]=Number(together)&255;const positive=child(actor,positiveTable,0x588,peer),acceptedTable=actor.execution.field0;raw[5]=Number(positive>0);const accepted=child(actor,acceptedTable,0x58c,peer),relatedTable=actor.execution.field0;raw[6]=Number(accepted)&255;raw[3]=Number(child(actor,relatedTable,0x594,peer))&255;if(affinity!==null&&raw[3]&&!nativeAffinityFamilyBlocks(affinity,actor,peer))raw[3]=0; /*Port addition (rules raisingYoung, pregnantCourtship): a lifted part of 594 does not block*/const blocked=low(v(actor,0x590,peer));
    if(!same||!raw[2]||!raw[108]||raw[104]||!raw[1]||raw[3])return;
    if(!(raw[4]&&!blocked)&&!(raw[5]&&raw[6])&&!(raw[7]&&!blocked))return;
    const clock=world.nextUnixTime,time=now(clock),last=actor.execution.field4b64.field5bbd0,elapsed=minute(time,last),threshold=v(actor,0x598,peer);if(elapsed<threshold)return;

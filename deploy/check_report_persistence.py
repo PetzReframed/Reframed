@@ -16,7 +16,7 @@ ENV = {'PETZ_CRASH_REPORTS_ENABLED':'true','PETZ_CRASH_REPORTS_DIR':'/data/repor
        'PETZ_CRASH_SAVED_DATA_ENABLED':'false'}
 CODE='RF-C1000001'
 def payload(size=6000,marker="seed"):
-    header=f'Petz 5 Reframed error report\nCode: {CODE}\nError: synthetic deployment CI only\n'
+    header=f'Petz Reframed error report\nCode: {CODE}\nError: synthetic deployment CI only\n'
     return {'code':CODE,'report':header+marker+'x'*max(0,size-len(header)-len(marker))}
 def guard(config,project):
     if not re.fullmatch(r'petz-ci-[0-9]+-[0-9]+',project):
@@ -80,7 +80,7 @@ for f in p.iterdir():
  if f.name=='.reports.lock':continue
  assert f.is_file() and not f.is_symlink() and f.suffix=='.log'
  assert len(rows)<2 and f.stat().st_size<=8192
- b=f.read_bytes();assert b.startswith(b'Petz 5 Reframed error report\nCode: RF-C1000001\nError: synthetic deployment CI only\n')
+ b=f.read_bytes();assert b.startswith(b'Petz Reframed error report\nCode: RF-C1000001\nError: synthetic deployment CI only\n')
  rows[f.name]={'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest()}
 print(json.dumps(rows,sort_keys=True))"""
     def snapshot():

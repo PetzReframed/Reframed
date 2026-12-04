@@ -42,8 +42,7 @@ import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 //   the room's link (Arabia's and the castle's KillTempAlpo is that step alone, slot +90).
 // - The Wild West's found toy (+c90): KillTemp's own found-toy step. Tumbleweedz: the one in +c9c, which KillTemp
 //   leaves; it is deleted (+6c) while the Area itself hosts it.
-// - A Beach shell and the Snow Scene's Carrot have no slot: the one an earlier Bring made (kept here) is deleted
-//   (+6c) while the Area itself hosts it; the one the room made on entering stays.
+// - A Beach shell from an earlier Bring is replaced while the Area hosts it. Snow Scene keeps its existing carrot.
 // Not replaced: the Desert Tortoise and the Hermit Crab (one at a time, refused while one is here), butterflies (their
 // own limit) and gifts (one per host visit; a given gift is the player's).
 // A refusal is thrown as its reason code (cheats.items.reason.*).
@@ -132,7 +131,7 @@ export function createBrowserCheatRoomItems(world,{hosts}){
   if(room.key==='beach'){const beach=createNativeBeachLifecycle(world);
    if(NATIVE_BEACH_THEMED_TOYS.includes(item.path)){beach.killThemedToy(area);return beach.makeToy(area,item.path);}
    return item.single?beach.makeToy(area,item.path):again('beach.shell',area,()=>beach.makeToy(area,item.path));}
-  if(room.key==='snowScene')return again('snowScene.carrot',area,()=>createNativeSnowSceneLifecycle(world).makeCarrotSeeds(area));
+  if(room.key==='snowScene')return createNativeSnowSceneLifecycle(world).makeCarrotSeeds(area);
   if(room.key==='backYard')return createNativeBackYardLifecycle(world).makeButterfly(area);
   return null;
  }

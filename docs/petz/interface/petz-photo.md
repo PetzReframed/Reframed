@@ -5,6 +5,8 @@
 The Case camera with its Petz Photo dialog and postcards, each with what the player sees and
 how the original routines are ported, and how pet pictures (portraits, the mother-and-newborn picture) are rendered
 and stored. The Picture Gallery, which both games share, has [a page of its own](../../interface/picture-gallery.md).
+The pictures the rehoming bot posts of a waiting pet, posed as its portrait, are drawn outside the game by
+[the pet picture renderer](pet-picture-renderer.md).
 
 ## Petz Photo (the Case camera)
 
@@ -125,7 +127,7 @@ numbers.
 - **Name tags** (port addition; off unless ticked;
   beside Transparent): a photo has the name tags of the named pets in it,
   drawn by the module that draws them over the game
-  (Options > General Options > Draw name tags on petz), whether or
+  (Options > General Options > Gameplay > Draw name tags on petz), whether or
   not that option is on. Unticked, a photo is exactly what it was before the
   box existed. Ticked:
   - the photo's rectangle is moved up at its top, by at most 19 pixels, until
@@ -176,7 +178,9 @@ numbers.
   The camera button looks and works as in the original: nothing is drawn on
   it, and an ordinary press on it is the game's, at once. The place that
   takes the alternate press is the camera button itself, as small as the game
-  is shown on a phone-sized page (the two-finger zoom enlarges it). Where the
+  is shown on a phone-sized page (the two-finger zoom enlarges it), where the
+  frame shows it: on a part that a toy or pet in front of the suitcase covers,
+  an alternate press is the game's (`web/petz/browser-case-controls.js`). Where the
   deployment leaves the gallery out, every press on the camera is the game's.
 - The **Petz Photo** dialog (original dialog 135, beside the
   game, which keeps running):
@@ -746,5 +750,6 @@ reads of `662cd8..662cda` and `theirIdealBitmap +0x28 = 662cd8`) and
 - [A wide photo is drawn outside the postcard](bugs/original/wide-photo-drawn-outside-the-postcard.md) (original game): A wide photo can be moved outside the postcard, and the original writes outside the bitmap.
 - [A scene change with the Petz Photo dialog open stopped the game](bugs/port/scene-change-with-the-photo-dialog-open-stopped-the-game.md) (port): IsWindow was asked for under a name no host provides.
 - [Resizing the Case with the Petz Photo dialog open stopped the game](bugs/port/resizing-the-case-with-the-photo-dialog-open-stopped-the-game.md) (port): The Case's message to the dialog used a name no host provides.
+- [The port's Case buttons were drawn over toys and pets in front of the Case](bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The camera zone also took an alternate press on a toy over the camera button.
 - [Pet pictures and photos had a black background](bugs/port/pet-pictures-had-a-black-background.md) (port): XFillRect read a palette copy that stayed zero.
 - [Portraits were drawn without the native full depth sort](bugs/port/portraits-drawn-without-the-full-depth-sort.md) (port): The renderer read +78e8 as zero during portrait capture.

@@ -224,8 +224,8 @@ class ReleaseHTTPTests(unittest.TestCase):
         root = Path(self.temporary.name)
         image = root / 'image'
         identifier, self.directory, self.bodies = make_image(image, 'compressible' * 1000)
-        (image / 'petz').mkdir(exist_ok=True)
-        (image / 'petz/browser-rehome-network-worker.js').write_bytes(b'/* authored source worker */')
+        (image / 'shared').mkdir(exist_ok=True)
+        (image / 'shared/browser-rehome-network-worker.js').write_bytes(b'/* authored source worker */')
         self.prefix = f'/releases/{identifier}/'
         self.releases = WebReleases(image)
         prepare(image, root / 'gzip', 'engine')
@@ -286,7 +286,7 @@ class ReleaseHTTPTests(unittest.TestCase):
         missing = self.get('/releases/' + '0' * 64 + '/browser-rehome-network-worker.js')
         self.assertEqual(missing[0], 404)
         self.assertNotIn("connect-src 'self' http: https:", missing[1]['Content-Security-Policy'])
-        status, headers, _ = self.get('/petz/browser-rehome-network-worker.js')
+        status, headers, _ = self.get('/shared/browser-rehome-network-worker.js')
         self.assertEqual(status, 200)
         self.assertIn("connect-src 'self' http: https:", headers['Content-Security-Policy'])
 

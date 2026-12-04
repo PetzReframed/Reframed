@@ -1,6 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePetting, NATIVE_PETTING_ACTIONS } from "../../web/petz/native-petting.js";
+import { createNativePettingCleanup } from "../../web/petz/native-petting-cleanup.js";
+
+test("shared goal cleanup keeps the petting task and looks up the cursor service on execution", () => {
+  const actor = {}, world = {};
+  const goals = createNativePettingCleanup(actor, world);
+  const petting = createNativePetting(actor, world, goals);
+  assert.equal(petting.cleanUpAfterPetting, goals.cleanUpAfterPetting);
+  const pending = petting.cleanUpAfterPettingTask();
+  const sentinel = new Error("cursor callback");
+  world.getPettingCursorManager = function(receiver) {
+    assert.equal(this, world);
+    assert.equal(receiver, actor);
+    throw sentinel;
+  };
+  assert.throws(() => pending.next(), error => error === sentinel);
+  assert.throws(() => petting.cleanUpAfterPetting(), error => error === sentinel);
+});
 
 function fixture(kind = 0) {
   const actor = { execution: { flag4a75: 9, field339c: 1500 }, stateMachine: { field4: 0x34 },

@@ -22,3 +22,17 @@ test('playpen rereads vector target after each callback and short circuits low-b
 test('playpen early gate still allocates and releases; native predicate failure retires automatic ownership',()=>{const f=playpenFixture();f.shell.flag2d=1;let allocations=0,frees=0;const alloc=f.world.allocateNativePetConstruction,free=f.world.freeNativePetConstruction;f.world.allocateNativePetConstruction=n=>{allocations++;return alloc(n);};f.world.freeNativePetConstruction=p=>{frees++;free(p);};f.api.savePlaypen(f.shell);assert.equal(allocations,1);assert.equal(frees,1);assert.equal(f.events.length,0);f.shell.flag2d=0;f.world.enumerateNativeShellPlaypen4c9720=()=>{throw Object.assign(Error('query'),{nativeCode:9});};assert.throws(()=>f.api.savePlaypen(f.shell),/query/);assert.equal(allocations,frees);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
 test('active Shell save composes the actual playpen child and retires both automatic frames',()=>{const f=playpenFixture();f.populate([f.pet(123)]);f.api.saveShell(f.shell);assert.equal(f.events.length,21);assert.equal(f.events.at(-2)[0],'Last Run Mode');assert.deepEqual(f.events.at(-1),['Pets in Playpen',[123,...Array(15).fill(0)],16,3]);assert.equal(f.heap.stackDiagnostics().frames,0);});
+// General Options applies a box at once with the one write its OK step makes for it through saveShell
+// (web/petz/native-general-options.js).
+test('one active option is written as the active Shell save writes it, and only when that save writes it',()=>{
+ const f=playpenFixture();f.populate([]);f.heap.bytes(f.shell,0x3ef,1)[0]=1;f.heap.bytes(f.shell,0x3f3,1)[0]=1;
+ f.api.saveShell(f.shell);const whole=f.events.splice(0);
+ for(const [name,offset] of [['Cover Mouse Hole',0x3ef],['Want Banner Help',0x3f1],['Want Door Locked',0x3f2],['Start in Fullscreen',0x3f3],['Play Sound Effects',0x3ec]]){
+  f.api.saveShellOption(f.shell,offset);assert.deepEqual(f.events.splice(0),[whole.find(event=>event[0]===name)],name);
+ }
+ // The Playpen Wallpaper string at +3f4, which General Options' wallpaper scroll bar changes, is one of them too.
+ f.api.saveShellOption(f.shell,0x3f4);assert.deepEqual(f.events.splice(0),[whole.find(event=>event[0]==='Playpen Wallpaper')],'Playpen Wallpaper');
+ assert.throws(()=>f.api.saveShellOption(f.shell,0x3f5),/an active option at Shell \+3f5/);
+ f.shell.flag2c=0;f.api.saveShellOption(f.shell,0x3ef);assert.deepEqual(f.events,[],'a Shell that is not running: saveShell writes no active option either');
+ f.shell.flag2c=1;f.shell.field30=0;f.api.saveShellOption(f.shell,0x3ef);assert.deepEqual(f.events,[],'nor does it in the demo build');
+});

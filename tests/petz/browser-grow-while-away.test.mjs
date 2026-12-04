@@ -123,19 +123,18 @@ test('the setting is off by default; a stored choice overrides the deployment de
 
 // The box moved from General Options' Pets group to Behavior Options' Reframed section on 2026-11-22
 // (browser-behavior-panel.test.mjs tests it there, with its policy key).
-test('General Options no longer has the box, and the dialog is back to its height before the fourth Pets row',async()=>{
+test('General Options omits the Behavior Options rules and reserves no space for them',async()=>{
  assert.equal(JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'))['general.growWhileAway'],LABEL);
  const grow=service();assert.equal(createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:service(),growWhileAway:grow})(doc),null,'the moved services alone give no extension');
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
  const node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:service(),growWhileAway:grow,petAutosave:createBrowserPetAutosaveSettings()})(doc);
  for(const label of [...NEIGHBOURS,LABEL])assert.equal(find(node,label),undefined,label);
- assert.deepEqual(Object.fromEntries(node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.top,c.style.height]])),{'pet autosave':['189px','46px']});
- assert.deepEqual(['Automatically save active pets','Save every'].map(label=>rowOf(node,find(node,label)).style.top),['200px','218px']);
+ for(const label of ['Automatically save active pets','Save every'])assert.equal(rowOf(node,find(node,label)).dataset.optionsGroup,'backups');
  grow.set(true);node.finish(2);assert.equal(grow.enabled,true,'closing the dialog does not touch the setting');
- // The footer and the dialog's height no longer depend on the pet switches: 317, and 62 more with the room downloads group.
  const template={controls:[{id:1},{id:2},{id:9}]},footer=options=>{const out=browserGeneralOptionsLayout(template,options);return[out.height,...out.controls.map(c=>c.y)];};
- for(const options of [undefined,{catsEatMice:service()},{growWhileAway:service()},{catsEatMice:service(),growWhileAway:service()}])assert.deepEqual(footer(options),[317,294,294,294]);
- assert.deepEqual(footer({catsEatMice:service(),growWhileAway:service(),roomDownloads:{}}),[379,356,356,356],'with the room downloads group (62) under it');
+ const baseline=footer();
+ for(const options of [{catsEatMice:service()},{growWhileAway:service()},{catsEatMice:service(),growWhileAway:service()}])assert.deepEqual(footer(options),baseline);
+ assert.deepEqual(footer({catsEatMice:service(),growWhileAway:service(),roomDownloads:{}}),baseline.map(y=>y+64));
 });
 
 test('the control key is Behavior Options\'',()=>{

@@ -39,7 +39,7 @@ function tail(value, offset) {
 export function createNativeTextureSpritePixels(world, views) {
   return {blit:(sprite,frame,surface,area,sourcePoint)=>blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,world?.desktopSpriteCoverage)};
 }
-export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,desktopSpriteCoverage=false) {
+export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,desktopSpriteCoverage=false,clipPixels=false) {
     frame = signed(frame);
     if (frame < 0) return false;
     const frameCount = sprite.field1c;
@@ -52,6 +52,10 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     const table = fixedSpriteDataView(descriptors);
     const descriptor = table ?? new DataView(descriptors.buffer, descriptors.byteOffset + descriptorOffset, 24);
     const at = table ? descriptorOffset : 0;
+    // Restored cabinet sprites can meet a shelf post or the edge of the viewport.
+    // Only those draws use the clipped span supplied by native-texture-drawing.js.
+    const crop=clipPixels&&(area.field8-area.field0<descriptor.getUint16(at+10,true)||
+      area.fieldc-area.field4<descriptor.getUint16(at+8,true));
     let sourceOffset = descriptor.getUint32(at + 12, true);
     const destination = views.lock(surface), stride = signed(views.stride(surface));
     const origin = views.origin(surface, {});
@@ -63,13 +67,13 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     }
     const boundsOut = {};
     let checked = views.rectangle(surface, boundsOut);
-    if (x >= sub(signed(checked.field8), signed(checked.field0))) return false;
+    if (!crop && x >= sub(signed(checked.field8), signed(checked.field0))) return false;
     checked = views.rectangle(surface, boundsOut);
-    if (y >= sub(signed(checked.fieldc), signed(checked.field4)) || x < 0 || y < 0) return false;
+    if (!crop && (y >= sub(signed(checked.fieldc), signed(checked.field4)) || x < 0 || y < 0)) return false;
     checked = views.rectangle(surface, boundsOut);
     // Right-edge equality is rejected; y-height must remain nonnegative.
-    if (add(x, descriptor.getUint16(at + 10, true)) >= sub(signed(checked.field8), signed(checked.field0)) ||
-        sub(y, descriptor.getUint16(at + 8, true)) < 0) return false;
+    if (!crop && (add(x, descriptor.getUint16(at + 10, true)) >= sub(signed(checked.field8), signed(checked.field0)) ||
+        sub(y, descriptor.getUint16(at + 8, true)) < 0)) return false;
     let destinationOffset = add(Math.imul(y, stride), Math.trunc(Math.imul(signed(views.bitDepth(surface)), x) / 8));
     bytes(source, sourceOffset, 4);
     const stream = fixedSpriteDataView(source);
@@ -81,7 +85,7 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     if (mode === 2 || mode === 3) cancelStackedPortrait(surface);
     // A successful kernel draw needs no scalar run readers or writers.
     const desktopBlend = mode === 3 && desktopSpriteCoverage === true;
-    if (mode >= 1 && mode <= 4 && (desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
+    if (mode >= 1 && mode <= 4 && (crop || desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
         sourceOffset, destinationOffset, length, stride, mode, at))) {
       let column = 0, row = 0, palette = null, runs = 0;
       const read = () => bytes(source, sourceOffset)[sourceOffset++];
@@ -95,6 +99,7 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
         }
       }
       function copy(count) {
+        if(count===0)return;
         const size = Math.imul(count, 3);
         copyNativeTextureBytes(tail(destination, destinationOffset), tail(source, sourceOffset), size);
         sourceOffset = add(sourceOffset, size); destinationOffset = add(destinationOffset, size);
@@ -106,7 +111,20 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
       }
       while (beforeEnd()) {
         if (++runs > 1048576) fail("bounded encoded run traversal");
-        const control = read(), count = (control & (mode === 3 ? 63 : 127)) || (mode === 3 ? 64 : 128);
+        const control = read(), runLength = (control & (mode === 3 ? 63 : 127)) || (mode === 3 ? 64 : 128);
+        let count = runLength, leading = 0, trailing = 0, entrySize = 0;
+        if (crop) {
+          const left = sourcePoint.field0, top = sourcePoint.field4;
+          leading = Math.max(0, Math.min(runLength, left - column));
+          count = row < top || row >= top + area.fieldc - area.field4 ? 0 :
+            Math.max(0, Math.min(runLength, left + area.field8 - area.field0 - column) - leading);
+          trailing = runLength - leading - count;
+          // A repeated palette run stores one index for the entire run. Its handler reads it even for zero pixels.
+          if (mode === 3) entrySize = (control >>> 6) === 0 ? 0 : 3;
+          else if (!(control & 128)) entrySize = mode === 2 ? 3 : 1;
+          skip(leading);
+          sourceOffset += leading * entrySize;
+        }
         if (mode === 1) {
           if (control & 128) skip(count);
           else for (let i = 0; i < count; i++) writeIndex(read());
@@ -124,7 +142,7 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
             // moves with the toy and never stores a blend with the green backdrop.
             for (let i = 0; i < count; i++, sourceOffset += 3, destinationOffset += 3) {
               if (destination[destinationOffset] === 3 && destination[destinationOffset+1] === 254 && destination[destinationOffset+2] === 1) {
-                if ((row + column + i) % 3 < operation) {
+                if ((row + column + leading + i) % 3 < operation) {
                   destination[destinationOffset] = source[sourceOffset];
                   destination[destinationOffset+1] = source[sourceOffset+1];
                   destination[destinationOffset+2] = source[sourceOffset+2];
@@ -159,7 +177,8 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
             else writeIndex(index);
           }
         }
-        column = (column + count) >>> 0;
+        if (crop) { skip(trailing); sourceOffset += trailing * entrySize; }
+        column = (column + runLength) >>> 0;
         const width = descriptor.getUint16(at + 10, true);
         if (column >= width) {
           if (width === 0) fail("nonzero run row divisor");

@@ -10,8 +10,8 @@ const modules=new WeakMap(),roots=new WeakSet();
 export const isNativeBeachAreaTable=t=>roots.has(t);
 // Tables: root 6d3c, +ae8 6d30, +c18 6d20, virtual base 6d10, vbtable 6e88 (-4, 0xca4), the
 // secondary XDownload 71e8, the themed toy XTSmartPtr<ToySprite> 6e78 (+c6c, pointer +c78);
-// the drifting clouds (the module's "Sprite_Plns" class, 0x3c74 bytes) 668c/6658/6648/6638
-// (vbtables 6978/6970), the plane (its "Sprite_Clds" class, 0x3c6c) 6a18/69e4/69d4/69c4
+// the drifting clouds (the module's "Sprite_Clds" class, 0x3c74 bytes) 668c/6658/6648/6638
+// (vbtables 6978/6970), the plane (its "Sprite_Plns" class, 0x3c6c) 6a18/69e4/69d4/69c4
 // (6d04/6cfc), the Ocean Wave (Sprite_Wave over Sprite_Prop, 0x3cdc) 6ee8/6eb4/6ea4/6e94
 // (71dc/71d4) with its XTSmartPtr<AlpoSprite> 6624 (+3cac, pointer +3cb8), and the module's
 // Petz5Filmstrip subclass 69a8/6984. Both XTSmartPtr tables release like the EXE links
@@ -43,7 +43,7 @@ export function createNativeBeachConstruction(world){
   // +9bc cleared. (The two cloud slots +c94/+c98 are left to InitTempAlpo.)
   const draw=(call('nextRandom')>>2)%100;
   area.fieldc80=0;area.fieldc84=0;area.flagc88=0;area.fieldc8c=0;area.fieldc90=0;area.fieldc9c=null;area.fieldca0=null;area.fieldca4=null;
-  area.flag694=1;area.flag6a9=1;area.flag9bc=0;area.flag9bd=1;area.flagc7c=Number(draw<25);
+  if(!world.restoredRoomSet?.['Beach']){area.flag694=1;area.flag6a9=1;area.flag9bc=0;area.flag9bd=1;}area.flagc7c=Number(draw<25);
   return area;
  }
  return{construct};

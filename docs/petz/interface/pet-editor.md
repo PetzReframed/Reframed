@@ -34,7 +34,7 @@ The port's menus and windows never pause the game. The editor is the deliberate 
 it works on the pet's saved file, so the game is saved first and must not move on while the file is open. The page
 (`web/petz/browser-pet-editor-session.js`) does, in order:
 
-1. Pause with the Debug pause, the same pause as Options > Game Speed > Pause. A game the player had paused already
+1. Pause with the Debug pause, the same pause as choosing Pause under Gameplay in General Options. A game the player had paused already
    stays as it is, and the editor never resumes a pause it did not make.
 2. Save as File > Save Petz does, with its messages. A save that is refused, or one that could not save every pet,
    stops here and the editor does not open.
@@ -125,10 +125,18 @@ server; nothing of the pet is sent. It is the repository's individual preview (`
    native tables (`native-lnz-ball-groups.js`, `native-base-ball-sizes.js`), colour aliases by `color-state.js`. Raw
    frames, rotations, frame flags and size changes come through the native raw-frame cache
    (`native-individual-resources.js` `materializeNativeIndividualFrames`). The palette is the breed module's first
-   8-bit bitmap.
+   8-bit bitmap. The species' master definition gives a definition without `[Eyes]` or `[256 Eyelid Color]` those
+   rows; a saved pet's definition has both, since the game's LnZ writer always writes them. A breed whose definitions
+   name no master (the Bunny's) has none in its packet, so its preview goes without one, and a definition without
+   `[Eyes]` is refused by the eyes' own check.
 3. **The coat.** Each texture is found by name in the breed's three modules (absent or ambiguous is an error, as on the
-   server); its indexed pixels and the remap tables of the original's two shade tables (`native-texture-images.js`)
-   give the coloured tiles through `remapIndividualTexture`.
+   server). Its pixels are read through the texture's own colour table, as the game's bitmap decode reads them
+   (`native-texture-codec.js`, `4376e0`): a pixel keeps its index where the table has the palette's colour, and pixel
+   0, pixel 255 and a pixel of another colour take the palette's nearest colour. The server's assembly takes the
+   indices as they are. The two agree on a coat drawn in the palette's own colours, as the coats of the pets the
+   original-resource test compares are. Petz 5's COTTONWHITE, the white bunny's coat, is not: the game reads its
+   specks as pale grey 11, and taken as they are they would be brown. Those indices and the remap tables of the
+   original's two shade tables (`native-texture-images.js`) give the coloured tiles through `remapIndividualTexture`.
 
 The client assembles only what the editor's renderer reads: the script-motion fields (default glue ball, frame
 headings) and the native passes the editor does not turn on (head rotation, frame composition, shading, actor tilt,
@@ -158,6 +166,13 @@ What the repository renderer decides about the preview:
 - The renderer centres each frame on its own bounds; the editor moves the draw origin to keep one framing for the
   whole clip, and draws a ball hidden in the view from a copy of the model in which it is not visible.
 - Animations are listed by clip number.
+
+The [pet picture renderer](pet-picture-renderer.md) draws this model outside the browser with options the editor leaves
+at their defaults: `individualRenderer`'s `furSeed` (the fur drawn from its own seeded stream of the game's `rand`, so
+the same pet draws the same pixels; the editor's fur is the page's shared one) and `headRotation` (the head turned
+about the neck by the native head rotation, as a head shot turns it; the editor turns no head), and
+`createPreviewModels`' `missingTextures`: `"refuse"`, the editor's, refuses a texture none of the breed's modules holds,
+and `"undrawn"`, the renderer's, draws its balls in their colours, as the game draws a ball whose texture did not load.
 
 ## Putting the pet back into the game
 
@@ -254,9 +269,9 @@ refuses.
 | `web/petz/editor/pet-editor.js` | The editor window and its document tools. |
 | `web/petz/editor/pet-editor-markup.js`, `pet-editor-style.js` | The window's elements (labels from the catalog, `petEditor.*`) and its style sheet, scoped to the window. |
 | `web/petz/editor/visual-editor.js`, `ball-editor.js`, `lnz-fields.js`, `view-basis.js` | The visual editor, its edits of ball and line tables, the numbers of a definition with their byte positions, and the view's actor rotation as a matrix, with the allowance a drag's checks make for its rounding. |
-| `web/petz/editor/preview-model.js` | The preview's model, raw frames and coat tiles, assembled from the game's resources. |
+| `web/petz/editor/preview-model.js` | The preview's model, raw frames and coat tiles, assembled from the game's resources. Its checks of a definition are catalog entries (`petEditor.refusal.model.*`). |
 | `web/petz/editor/lnz-text.js` | The exact Windows-1252 codec. |
-| `web/petz/editor/pet-editor-refusal.js` | A refusal of an edit: its catalog entry (`petEditor.refusal.*`), English as its message, shown in the page's words by the two error lines. |
+| `web/petz/editor/pet-editor-refusal.js` | A refusal of an edit or of the preview model: its catalog entry (`petEditor.refusal.*`), English as its message, shown in the page's words by the two error lines, as a check of the pet file (`petFile.*`, `web/shared/browser-refusal.js`) is. |
 
 The game's worker carries the chooser's requests as the commands `petEditorSnapshot` and `petEditorTemplate`, the
 preview's as `petEditorPreview`, and Put back's as `petEditorAdopt` and `petEditorReplace`; a template pet's bytes,
@@ -285,10 +300,12 @@ The tool's checks are Node unit tests and two browser checks:
   at the right end of the Refresh row, asking for the `pet-editor` page.
 - `tests/petz/pet-editor-preview-model.test.mjs` (no original files): the preview assembled from a skeleton, clips, a
   master definition, a breed module and a texture written in the test, field by field on values worked out by hand;
-  the refusals of a definition and of a texture row; bitmap reading; the remap tables; the raw frames through the
-  native cache; the game side's copies of a synthetic provider; the renderer drawing the result; and the result turned
-  as the game turns an actor: every frame is the unturned one turned by `rotateNativeActorPoint`, the radii are the
-  same, and the eye pass takes the turn.
+  the refusals of a definition and of a texture row; bitmap reading; a texture read through its own colour table into
+  the indices the game's own decode (`native-texture-codec.js`) gives for the same bytes; the 512-line limit; the
+  remap tables; the raw frames through the native cache; the game side's copies of a synthetic provider; the renderer
+  drawing the result;
+  and the result turned as the game turns an actor: every frame is the unturned one turned by `rotateNativeActorPoint`,
+  the radii are the same, and the eye pass takes the turn.
 - `tests/petz/pet-editor-preview-original.test.mjs` (original files and the project Python): for pets built by role
   (the male cat and the male dog, saved appearance and a definition alone; the male pig of a home with adoptable pigs
   and bunnies on, saved appearance), the model, raw frames and coat sources equal the server's assembly. The bunny is
@@ -332,6 +349,9 @@ The tool's checks are Node unit tests and two browser checks:
   [research inspector rendering](../engine/rendering-size-and-anatomy.md#research-inspector-rendering)). A texture the
   game does not hold for the pet's breed (one the breed's own list does not name in the species library or
   `Petz 5 Rez.dll`) is reported missing.
+- A definition holds at most 512 lines (`[Linez]` rows), as many as the game keeps (the LnZ's line records, 40 bytes
+  each from `+37d4` to `+87d4`); the preview refuses more ("Linez exceeds the 512-line limit of the game",
+  `petEditor.refusal.model.linezCount`).
 - The view's angles are rounded to 1/256 of a turn, as the game's are, and the game's automatic tilt is not drawn.
   Every view change builds a new renderer, as each step of a drag does.
 - Breed files (`.cat`, `.dog`) are not opened.
@@ -343,3 +363,10 @@ The tool's checks are Node unit tests and two browser checks:
 The backup reminder does not open while the editor covers the page: the page's gate (`canShowBackupReminder` in
 `native-application-page.js`) waits while the editor is open, and the reminder comes when it is due after the player
 is back.
+
+## Bugs
+
+- [The editor could not show a bunny](bugs/port/the-editor-could-not-show-a-bunny.md) (port): The preview required a
+  master definition, which the Bunny's packet does not hold.
+- [The editor drew a white bunny's specks brown](bugs/port/the-editor-drew-a-white-bunnys-specks-brown.md) (port): The
+  preview took a coat's pixel indices as they are, not through the texture's own colour table.

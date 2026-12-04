@@ -175,12 +175,12 @@ def run(browser,origin,runtime,phase):
    # Options closes the mouse holes (the original's own box, Shell +3ef); both choices are saved with the profile.
    menu(page,'^Hosts Options');panel=page.locator('[data-browser-options="hosts"]');panel.wait_for(state='visible')
    page.wait_for_function("()=>{const s=document.querySelector('[data-host-room=backYard]');return s&&!s.disabled}")
-   panel.locator('[data-host-room="backYard"]').select_option('none');panel.get_by_role('button',name='OK',exact=True).click();panel.wait_for(state='detached')
+   panel.locator('[data-host-room="backYard"]').select_option('none');panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
    wait_native(page,"R=>R.owners.world.nativeHostOptions.get('backYard')==='none'")
    holes="R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"
    if not native(page,holes):
     open_general(page);box=page.locator(DIALOG+' [data-native-control-id="1019"]');box.wait_for(state='visible');box.click()
-    page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached');wait_native(page,holes)
+    page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached');wait_native(page,holes)
   def back_yard():
    if native(page,AREA)!='Back Yard':
     current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)

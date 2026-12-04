@@ -162,6 +162,31 @@ test('abandoned observations and short source rows preserve a moving snapshot’
  assert.deepEqual([...under],[...Array(14).fill(12),...Array(22).fill(0)]);
 });
 
+test('narrow captures preserve BGR rows, padding and delegated reads in either orientation',()=>{
+ const rect={field0:1,field4:0,field8:3,fieldc:3};
+ for(const topDown of [true,false])for(const delegated of [false,true]){
+  const f=fixture(topDown),item=f.make(),{actor,pixels,destination,canvas}=item;
+  f.paint(item,0,1,rect);f.capture.take(canvas);
+  pixels.forEach((_,i)=>{pixels[i]=i+10;});
+  const expected=[],reads=[];
+  for(let y=0;y<3;y++){
+   const at=(topDown?y:2-y)*13+3;
+   for(let i=0;i<6;i++)expected.push(delegated?pixels[at+i]^63:pixels[at+i]);
+  }
+  if(delegated)pixels.subarray=function(start,end){
+   reads.push([start,end]);
+   return Uint8Array.prototype.subarray.call(this,start,end).map(value=>value^63);
+  };
+  f.capture.before(actor,destination,rect);
+  if(delegated)delete pixels.subarray;
+  pixels.fill(222);
+  f.capture.after(actor,destination,rect,{...rect,field0:2,field8:4});
+  const patch=f.capture.take(canvas);
+  assert.deepEqual([...patch.layers[0].under],expected);
+  assert.deepEqual(reads,delegated?(topDown?[[3,9],[16,22],[29,35]]:[[29,35],[16,22],[3,9]]):[]);
+ }
+});
+
 function alternatingClips(width,height){
  const handle={},actor={},canvas={},stride=width*3,pixels=new Uint8Array(stride*height);
  const info={bitsPerPixel:24,width,height,stride,topDown:true};

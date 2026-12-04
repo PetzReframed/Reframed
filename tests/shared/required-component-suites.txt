@@ -51,9 +51,17 @@ tests/petz/native-pet-registry-duplicate-original.test.mjs
 tests/petz/native-adoption-thumbnails.test.mjs
 tests/petz/native-adoption-pet-insertion.test.mjs
 tests/babyz/nursery-entry-playback.test.mjs
+tests/babyz/kitchen-feeding.test.mjs
+tests/babyz/kitchen-fridge.test.mjs
+tests/babyz/kitchen-spoon.test.mjs
 tests/babyz/nursery-intercom.test.mjs
 tests/babyz/nursery-picture-frame.test.mjs
 tests/babyz/nursery-save-copy.test.mjs
+tests/babyz/babyz-storage.test.mjs
+tests/babyz/babyz-backup.test.mjs
+tests/babyz/house-travel.test.mjs
+tests/babyz/nursery-crib.test.mjs
+tests/babyz/room-toys.test.mjs
 tests/oddballz/oddballz-mode1-initialization.test.mjs
 tests/oddballz/oddballz-mode1-owner-construction.test.mjs
 tests/oddballz/oddballz-mode1-physical-owner.test.mjs
@@ -67,3 +75,5 @@ tests/oddballz/oddballz-gaps-specials-swat.test.mjs
 tests/oddballz/oddballz-gaps-food-eye.test.mjs
 tests/oddballz/oddballz-gaps-new-egg.test.mjs
 tests/shared/desktop-smoke-startup.test.mjs
+tests/petz/pet-picture-render.test.mjs
+tests/petz/pet-picture-service.test.mjs

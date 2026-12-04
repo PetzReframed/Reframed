@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Tools > Editor now shows bunnies too, and a white bunny's specks are pale grey there, as in the game, instead of brown."
+    }
+  ]
+}

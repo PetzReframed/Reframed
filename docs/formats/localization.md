@@ -38,7 +38,7 @@ Dynamic native headings and painted pledge content remain outside these slices.
 
 ## Catalog and covered interface
 
-The idle File menu reads its title, Picture Gallery, Back Up and Restore captions from the page catalog. During play, Local Files and Save Petz also use catalog text. Game Speed and its four radio choices use `menu.speed.*`. Both menus keep their command numbers and deployment policy keys when their captions change. The import and skin overrides apply only to the original menu rows, so a caption supplied later by the game retains its own text.
+The idle File menu reads its title, Picture Gallery, Back Up and Restore captions from the page catalog. During play, Local Files and Save Petz also use catalog text. The Game Speed slider in General Options uses `menu.speed.*` for its label and accessible value, including Pause and 1× (Normal). Menu command numbers and deployment keys are independent of the captions. The import and skin overrides apply only to the original menu rows, so a caption supplied later by the game retains its own text.
 
 The browser-added Options menu entries use six `menu.options.*` catalog keys
 for Sound, Debug, Cheat, Voice, Hosts and Mods, alongside `keybinds.menu`.
@@ -102,6 +102,9 @@ recognized concept captions, pet-name labels and heard/no-command formatting.
 Recognition vocabulary and aliases, backend errors and practice messages
 remain literal. The shared caption-close accessibility label uses
 `dialog.closeWindow` in Sound, Debug, Cheat, Hosts, Voice and About Host panels.
+The "(Reframed)" mark of a line only the port has is `dialog.reframed` (Behavior Options, drawn by
+`classicReframedMark`), and the description of Behavior Options' Enable all and Disable all names it through
+`{mark}` (`behavior.enableAll.about`, `behavior.disableAll.about`).
 The dialog helper retains its English default; Cheat captions use the same
 service-catalog precedence as their title and contents.
 
@@ -307,10 +310,12 @@ separate work.
   title and filter name with the `*.wav` pattern unchanged, both result lines and their plural forms with English
   fallback, the no-file line, unchanged chosen names and Cancel. The Editor and its native dialog are not opened.
 - **Backup and restore refusals** (`tests/petz/browser-player-backup.test.mjs`, `tests/petz/browser-local-files.test.mjs`,
-  `tests/petz/browser-local-files-limits.test.mjs`, `tests/petz/browser-export-target.test.mjs` and
+  `tests/petz/browser-local-files-limits.test.mjs`, `tests/petz/browser-export-target.test.mjs`,
+  `tests/petz/browser-files-for-petz5.test.mjs`, `tests/oddballz/oddballz-original-files.test.mjs` and
   `tests/shared/browser-backup-core.test.mjs`). English, injected and English fallback text for an Oddballz backup
   refused before any store is written, a damaged local file and one that could not be read just now on Back Up, a song
-  that could not be read for Petz 4, no room for the backup's local files before the game closes, and the count and
+  that could not be read for Petz 4 or for the original Oddballz and a local file for the original Petz 5 (the two for
+  the original games: English and injected text, not run when written), no room for the backup's local files before the game closes, and the count and
   size limits of the store and of a deployment's own bounds. File names keep their braces, and nothing is written
   before a refusal.
 - **Pet Editor refusals** (`tests/petz/pet-editor-ball-editor.test.mjs`, `tests/petz/pet-editor-lnz-fields.test.mjs`
@@ -502,7 +507,7 @@ The window's Crash and bug reports section has its legend, check box and field (
 `online.reportsEnabled`, `online.reportServer`). A report window says `error.reportServerAsking` while another report
 server is asked for its settings and `error.reportServerUnavailable` when that server takes no report from it, each
 with the server's origin as kept. Report a Bug... says `bugReport.reportsOff` when sending is turned off
-([web/petz/browser-report-server.js](../../web/petz/browser-report-server.js)).
+([web/shared/browser-report-server.js](../../web/shared/browser-report-server.js)).
 
 ## Help and About fallbacks
 
@@ -524,8 +529,9 @@ folder.
 
 A refusal of Back Up or Restore that tells the player what to do comes from the page catalog. Back Up says that a
 local file is damaged (`backup.reason.localFileDamaged`) or could not be read just now
-(`backup.reason.localFileUnreadable`). Back Up with Petz 4 chosen says that a song could not be read
-(`exportTarget.localFileUnreadable`). Restore says that the file is a backup of Oddballz (`restore.reason.otherGame`),
+(`backup.reason.localFileUnreadable`). Back Up with Petz 4 chosen says that a song could not be read, with Petz 5
+chosen that a local file could not be read, and Oddballz's with Original chosen that a song could not be read
+(`exportTarget.localFileUnreadable`, all three). Restore says that the file is a backup of Oddballz (`restore.reason.otherGame`),
 that this browser has no room for its local files (`restore.reason.noRoom`), and that it holds more local files, or
 larger ones, than this game keeps (`restore.reason.localFileCount` and `restore.reason.localFileSize`). The page shows
 each one as the reason inside `backup.failed` or `restore.failed`, and the Back Up or Restore window shows it in its
@@ -593,7 +599,11 @@ Tools > Breed already answers a refusal and a stop as codes
 ([browser-breed-tool.js](../../web/petz/browser-breed-tool.js),
 [browser-breed-options.js](../../web/petz/browser-breed-options.js)): `{refused: {code, args}}`, `{busy}` and the
 result's `stopped`. The window says them as `breed.error.*`, `breed.busy` and `breed.stopped.*`, with a pet's name as a
-value ([browser-breed-panel.js](../../web/petz/browser-breed-panel.js)). The tool's English sentences are those the
+value ([browser-breed-panel.js](../../web/petz/browser-breed-panel.js)). The refusal `needs` carries the Behavior
+Options rules not yet in effect as rule names and tab kinds; the window says them by their own labels
+(`behavior.affinity.rule.*`, `behavior.tab.*`) in one of `breed.error.needs`, `breed.error.needsTab` and
+`breed.error.needsBoth`. The snapshot's `blocked` carries the same refusals for the pairs the window greys. The
+tool's English sentences are those the
 window never shows: a malformed request (the window sends only a complete one), "The Breed tool is disabled for this
 game." (the Tools row has the same keys) and the check that a put-away parent's stand-in has left, which only a fault
 of the port could fail.

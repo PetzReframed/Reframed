@@ -1,3 +1,4 @@
+import {restoredTravelLabel,omitRestoredMenuRow} from './native-restored-area-tables.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeMenuStrings} from './native-menu-strings.js';
@@ -8,6 +9,7 @@ import {createNativeAreaLookup} from './native-area-lookup.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeLoadStringA} from './native-load-string.js';
+import {NATIVE_PLAYPEN_NAME,NATIVE_PLAYPEN_COMMAND} from './native-playpen-area-tables.js';
 // WinMenu::ClearGotoMenu408c90 and complete BuildGotoMenu408db0..4098eb.
 export function createNativeGotoMenu(world){
  const fail=n=>{throw Error(`Native Goto menu requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a),nil=x=>x===null||x===0;
@@ -35,14 +37,25 @@ export function createNativeGotoMenu(world){
   const itemInfo=(id,input,index)=>{m.set(0,44);m.set(4,0x3b);m.set(8,0x100);m.set(12,0);m.set(16,id);m.ptr(24,bitmap(input));m.ptr(28,null);m.set(32,v.field4-1);m.set(40,0);};
   const rowAt=i=>Array.isArray(world.global66a578)?world.global66a578[i]:nativeLoadInfoRows(world.global66a578)[i];
   const compare=(a,s)=>{if(world.compareNativeGotoNames!==undefined)return call('compareNativeGotoNames',a,s)===0;const value=text(a);if([...value,s].some(c=>c.charCodeAt(0)>=128))fail('CRT locale case comparison');return value.toLowerCase()===s.toLowerCase();};
-  const selected=(row,second)=>{write(canonical,text(row.field102));translate(canonical);const area=use('findNativeArea4ced30',(manager,input)=>createNativeAreaLookup(world).find(manager,input),world.global66a810,row.field102);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)!==0&&text(second?row.field102:canonical)!=='Family Room')return false;if(row.field314&0x20)return false;return !compare(canonical,'Nursery');};
+  const selected=(row,second)=>{if(world.restoredRoomSet&&omitRestoredMenuRow(text(row.field102)))return false;write(canonical,text(row.field102));translate(canonical);const area=use('findNativeArea4ced30',(manager,input)=>createNativeAreaLookup(world).find(manager,input),world.global66a810,row.field102);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)!==0&&text(second?row.field102:canonical)!=='Family Room')return false;if(row.field314&0x20)return false;return !compare(canonical,'Nursery');};
   try{
    const initial=shell(),available=Math.trunc(((initial.field2a8-initial.field2a0-350)|0)/30),halfHome=Math.trunc(available/2),halfTravel=available-halfHome;let home=0,travel=0,overflowHome=false,overflowTravel=false,insertHome=0,insertTravel=0;
    load(0x1c08,prefix,50);clear(menu);menu.field60=call('loadMenuA',shell().field518,122);menu.field5c=call('getSubMenu',menu.field60,0);menu.field64=call('createMenu');
    if(nil(menu.field5c)||nil(menu.field64)){const state=call('getRawMemoryErrorState');state.parameter='122';state.code=5;throw Object.assign(Error('Native Goto menu resource122 failed.'),{nativeCode:5,parameter:'122'});}
+   // Port addition: Petz 4's menu 122 row Playpen (11018) directly above Desktop (11019), which the loop below then
+   // takes as a row of the template: its label string, the Playpen's icon and owner drawing.
+   if(world.restoredRoomSet){
+    // Original menu 122 places both fixed closets between Adoption Center and the first separator.
+    for(const [position,id,label] of [[1,11001,'Clothes Closet'],[2,11002,'Toy Closet']]){
+     write(name,label);m.reset(0x12);m.set(16,id);m.ptr(36,name);m.set(40,label.length);call('insertMenuItemA',menu.field5c,position,1,m.b);
+    }
+   }
+   write(name,NATIVE_PLAYPEN_NAME);m.reset(0x12);m.set(16,NATIVE_PLAYPEN_COMMAND);m.ptr(36,name);m.set(40,NATIVE_PLAYPEN_NAME.length);call('insertMenuItemA',menu.field5c,0x2b0b,0,m.b);
+   // i is the row's position from 0 (ebx). The first separator gives the insert places from its own position (408f36:
+   // lea eax,[ebx+2] travel, lea edx,[eax-1] home): menu 122's is row 1, so home rows go from row 2, travel rows from 3.
    m.reset(0x12);stringInfo();for(let i=0;call('getMenuItemInfoA',menu.field5c,i,1,m.b);i++){
     write(canonical,text(name));translate(canonical);
-    if(m.get(8)&0x800){m.set(16,0x2afc);m.set(4,3);m.set(12,3);if(insertHome===0){insertTravel=2;insertHome=1;}}
+    if(m.get(8)&0x800){m.set(16,0x2afc);m.set(4,3);m.set(12,3);if(insertHome===0){insertTravel=i+2;insertHome=i+1;}}
     else{const id=m.get(16),index=clone(name);m.set(4,0x38);m.ptr(24,bitmap(canonical));m.ptr(28,null);m.set(32,v.field4-1);m.set(8,0x100);m.set(40,0);if(id===0x2b00){m.set(4,m.get(4)|4);m.ptr(20,menu.field64);}}
     call('setMenuItemInfoA',menu.field5c,i,1,m.b);stringInfo();
    }
@@ -50,7 +63,7 @@ export function createNativeGotoMenu(world){
    if(home<=halfHome){if(travel>available-home){travel=available-home;overflowTravel=true;}}
    else if(travel<=halfTravel){if(home>available-travel){home=available-travel;overflowHome=true;}}
    else{home=halfHome;travel=halfTravel;overflowHome=true;overflowTravel=true;}
-   for(let i=0;i<world.global66a57c;i++){const row=rowAt(i);if(!selected(row,true))continue;write(display,text(row.field102));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),display);const index=clone(display);itemInfo(0,row.field102,index);
+   for(let i=0;i<world.global66a57c;i++){const row=rowAt(i);if(!selected(row,true))continue;write(display,text(row.field102));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),display);if(world.restoredRoomSet&&(row.field314&0x40))write(display,restoredTravelLabel(text(display)));const index=clone(display);itemInfo(0,row.field102,index);
     if(row.field314&0x40){if(travel!==0){m.set(16,insertTravel+0x2cec);call('insertMenuItemA',menu.field5c,insertTravel,1,m.b);travel--;insertTravel++;}else{const icon=heap.readPointer(m.b,24);if(!nil(icon))call('deleteObject',icon);}}
     else if(home!==0){m.set(16,insertHome+0x2b5c);call('insertMenuItemA',menu.field5c,insertHome,1,m.b);home--;insertHome++;insertTravel++;}
     else{const icon=heap.readPointer(m.b,24);if(!nil(icon))call('deleteObject',icon);}

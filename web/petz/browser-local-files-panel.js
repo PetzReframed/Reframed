@@ -65,9 +65,9 @@
 // Below the usage line, the storage summary says what this browser keeps of the site (createBrowserStorageSummary,
 // browser-saved-data.js):
 // what the game measured of the player's files, the browser's own estimate for the whole site, and whether the
-// browser keeps the site's data, with a button that asks it again; where storage is unavailable, private or nearly
-// full, one sentence says to keep a copy with File > Backup.... The desktop games keep their files on disk and have
-// no summary.
+// browser keeps the site's data, with a button that asks it again; where storage is unavailable, private, out of room
+// (the browser refused a write) or nearly full, one sentence says to keep a copy with File > Backup.... The desktop
+// games keep their files on disk and have no summary.
 // File names are untrusted text: they are only ever set as text. Nothing is sent anywhere.
 // Drawn as the other port panels (browser-classic-dialog-style.js); the phone layout reflows it through
 // data-browser-options (browser-mobile-layout.js).
@@ -125,8 +125,9 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,limits=localFileLimits(configuration);
  let storageSummary=null; //the open window's storage summary (createBrowserStorageSummary), which its session tells what it lists
- // "Ignore errors" stands under the game a download is made for, at the toolbar's right end; it is greyed while
- // that game is Petz 5, whose downloads are never refused for their form.
+ // "Ignore errors" stands under the game a download is made for, at the toolbar's right end; it is greyed unless
+ // that game is Petz 4: a download for Reframed or for the original Petz 5 is the file as this game holds it, never
+ // refused for its form.
  const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The rows of the folder list: the game's folders, then the Voice Commands Engine.
  const listed=[...LOCAL_FILE_FOLDERS,...(voiceEngine?[Object.freeze({id:VOICE,unsupported:VOICE})]:[])];
@@ -335,7 +336,8 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   function tick(entry){if(entry.current){message(t('localFiles.skinKeep'));return Promise.resolve();}p.chosen=entry.id;return useSkin();}
   // A pet's download is its saved file as the game's folder holds it (game().pets read).
   async function petFile(entry){const owner=game();if(typeof owner?.pets!=='function')throw new LocalFileError('game-unavailable');const made=await owner.pets('read',{file:entry.file});if(made?.ok!==true||!(made.bytes instanceof Uint8Array))throw new LocalFileError('missing');return made;}
-  // Download gives the file for the game chosen at the first line's right end (browser-export-target.js): with Petz 4
+  // Download gives the file for the game chosen at the first line's right end (browser-export-target.js): with
+  // Reframed or Petz 5 the file as it is (its original form already); with Petz 4
   // a pet in Petz 4's form and a song as it is; a file Petz 4 has no form of is refused with the reason, before it is
   // read. With "Ignore errors" ticked such a file is downloaded all the same, and the status line says what was
   // passed over.
@@ -382,11 +384,13 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    decorate:(row,entry)=>{if(entry.breed)row.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';},
    downloads:folder=>folder!==VOICE,renames:folder=>!petsFolder(folder)&&folder!==VOICE,deletes:folder=>!petsFolder(folder)||petDeletion()};
  };
- // A store that cannot be opened is said by the window; the storage summary adds its sentence.
+ // A store that cannot be opened is said by the window; the storage summary adds its sentence. So is a write the browser
+ // refused for want of room (browser-quota): every refusal the window shows passes through refusal.
  const opened=async()=>{try{return await openStore();}catch(reason){storageSummary?.unavailable();throw reason;}};
+ const refusal=(reason,t)=>{if(reason?.code==='browser-quota')storageSummary?.quota();return browserLocalFileRefusal(reason,t);};
  return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore:opened,download,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'localFiles.intro',
   topTool:panelDocument=>createBrowserExportTargetSelect(panelDocument,{t,storage,onChange:greyed}).element,
   tool:panelDocument=>{const made=createBrowserExportForceCheck(panelDocument,{t});ignore.box=made.box;greyed();return made.element;},
   summary:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?null:panelDocument=>(storageSummary=createBrowserStorageSummary(panelDocument,{view:panelDocument.defaultView,storage,capabilities,i18n,size:n=>localFilesSize(t,n)})).element,
-  restart,running,place:reopenedPlace,refusal:browserLocalFileRefusal,session,i18n,onError});
+  restart,running,place:reopenedPlace,refusal,session,i18n,onError});
 }

@@ -5,7 +5,7 @@ These guides cover playing, hosting, and developing Reframed. The game notes cov
 ## Start here
 
 - To run the games on your computer, start with [local setup](setup/assets-and-running.md). For a public server, use the [Docker guide](setup/docker.md).
-- For questions about an animal, toy, or room, browse the [Petz 5](petz/README.md) or [Oddballz](oddballz/README.md) notes.
+- For questions about an animal, toy, or room, browse the [Petz Reframed](petz/README.md) or [Oddballz](oddballz/README.md) notes.
 - For saves, pictures, and other features the games share, see the [interface guides](interface/README.md).
 - If you're investigating an original Petz behavior, check the [known quirks](petz/original-game/quirks.md) and [original-game bugs](petz/original-game/README.md#bugs-of-the-original-game).
 - Contributors can start with the [architecture overview](project/architecture.md), [testing guide](testing/README.md), and [roadmap](https://github.com/orgs/PetzReframed/projects/1).
@@ -14,7 +14,7 @@ Commands in these guides run from the root of the repository.
 
 ## All pages
 
-### Petz 5
+### Petz Reframed
 
 #### [Engine](petz/engine/README.md)
 
@@ -43,6 +43,7 @@ Commands in these guides run from the root of the repository.
 #### [Pets](petz/pets/README.md)
 
 - [Adoption](petz/pets/adoption.md)
+- [Affinity Goals](petz/pets/affinity.md)
 - [Native behavior-trait values](petz/pets/behavior-traits.md)
 - [Breeding, birth and litters](petz/pets/breeding-and-litters.md)
 - [Carrying, calling and hand-feeding](petz/pets/carrying-calling-feeding.md)
@@ -73,8 +74,10 @@ Commands in these guides run from the root of the repository.
 - [The Kitchen and the Family Room](petz/world/kitchen.md)
 - [Mini-games](petz/world/mini-games.md)
 - [The Mouse](petz/world/mouse.md)
+- [The Playpen](petz/world/playpen.md)
 - [The playscene Editor and custom playscenes](petz/world/playscene-editor.md)
 - [Room contents and spawn inventory](petz/world/room-contents.md)
+- [Restored rooms: the earlier game's rooms against Petz 5's](petz/world/restored-rooms.md)
 - [Extended rooms](petz/world/extended-rooms.md)
 - [Rooms in general](petz/world/rooms.md)
 - [The Salon and the clothes closet](petz/world/salon-and-clothes-closet.md)
@@ -105,6 +108,7 @@ Commands in these guides run from the root of the repository.
 - [Options windows](petz/interface/options-windows.md)
 - [The pet editor (Tools > Editor)](petz/interface/pet-editor.md)
 - [Petz Photo, postcards and pictures](petz/interface/petz-photo.md)
+- [The pet picture renderer](petz/interface/pet-picture-renderer.md)
 - [Rehoming and sharing between players](petz/interface/rehoming-and-sharing.md)
 - [The Tools menu and the Breed window](petz/interface/tools-menu.md)
 - [Touch input and phone layout](petz/interface/touch-and-phone.md)
@@ -163,6 +167,7 @@ Commands in these guides run from the root of the repository.
 - [Circus and Wild West checks](petz/testing/rooms-circus-and-wild-west.md)
 - [Room checks in general](petz/testing/rooms-general.md)
 - [Kitchen and Family Room checks](petz/testing/rooms-kitchen-and-family-room.md)
+- [Playpen checks](petz/testing/rooms-playpen.md)
 - [Snow Scene checks](petz/testing/rooms-snow-scene.md)
 - [Salon and clothing checks](petz/testing/salon-and-clothing.md)
 - [Soaks and long sessions](petz/testing/soaks-and-long-sessions.md)
@@ -227,6 +232,15 @@ Commands in these guides run from the root of the repository.
 - [Playing and testing the Nursery](babyz/README.md)
 - [Nursery furnishings and interactions](babyz/nursery.md)
 - [Poses and saves](babyz/poses-and-saves.md)
+- [Action scheduling and autonomous play](babyz/autonomous-play.md)
+- [Room contents, closets and interaction points](babyz/rooms.md)
+- [Kitchen furniture, food storage and high chairs](babyz/kitchen.md)
+- [Travel between the rooms](babyz/travel.md)
+- [Feeding: high chairs, bottles, spoons and care fields](babyz/feeding.md)
+- [Sleep and the Nursery's crib](babyz/sleep.md)
+- [Toys: the hand, the offer and the baby's play](babyz/toys.md)
+- [Browser storage, Back Up and Restore](babyz/storage.md)
+- [Bugs](babyz/README.md#bugs)
 
 ### Project-wide
 

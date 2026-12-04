@@ -26,12 +26,26 @@ import { nativeGoalStartVetoed } from './native-behavior-options.js';
 // callNativePetGoalOwnerVirtual(owner,0x3a0,-1,0x29a).
 // UpdateGoals, PrintGoals and reference-link services retain cleanup's ABI.
 // Void native returns are undefined, including rejection/full-list returns.
+const fail = name => { throw new Error(`Native goal insertion requires ${name}.`); };
+const object = (value, name) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
+  return value;
+};
+const state = owner => object(object(owner, "owner").execution, "owner.execution");
+const owner = gm => object(gm.field10, "manager.field10");
+
+// GoalManager +28 only consults its owner's debug window.
+export function printNativePetGoals(gm, world) {
+  const receiver = owner(gm), window = state(receiver).field3ce4;
+  if (window === undefined) fail("owner.field3ce4");
+  if (window !== null && window !== 0) {
+    if (typeof world?.printPettingGoals !== "function") fail("printPettingGoals");
+    const result = world.printPettingGoals(receiver, gm);
+    if (result && typeof result.then === "function") fail("synchronous printPettingGoals");
+  }
+}
+
 export function createNativeGoalInsertion(actor, world) {
-  const fail = name => { throw new Error(`Native goal insertion requires ${name}.`); };
-  const object = (value, name) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
-    return value;
-  };
   const signed = (value, name) => {
     if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail(`signed ${name}`);
     return value;
@@ -51,8 +65,6 @@ export function createNativeGoalInsertion(actor, world) {
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
   };
-  const state = owner => object(object(owner, "owner").execution, "owner.execution");
-  const owner = gm => object(gm.field10, "manager.field10");
   const slot = (gm, index) => {
     if (!Array.isArray(gm.field14)) fail("live manager.field14");
     return object(gm.field14[index], `GoalToken[${index}]`);
@@ -162,11 +174,7 @@ export function createNativeGoalInsertion(actor, world) {
           read(execution, "field3e1c") < 200) ownerVirtual(receiver, 0x3a0, -1, 0x29a);
     }
   }
-  function printGoals(gm) {
-    const receiver = owner(gm), window = state(receiver).field3ce4;
-    if (window === undefined) fail("owner.field3ce4");
-    if (window !== null && window !== 0) invoke("printPettingGoals", receiver, gm);
-  }
+  const printGoals = gm => printNativePetGoals(gm, world);
   function limitGoalPriority(gm, priority, maximum) {
     const storage = gm.field14;
     if (!Array.isArray(storage)) fail("live manager.field14");

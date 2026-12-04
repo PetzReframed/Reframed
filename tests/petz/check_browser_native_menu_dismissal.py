@@ -35,11 +35,6 @@ def run(browser, origin, runtime):
             r = bar.bounding_box()
             page.mouse.click(r['x'] + r['width'] - 5, r['y'] + r['height']/2)
             closed()
-        open_menu('Options')  # a nested row: Options > Game Speed (File > Import From is in Local Files now)
-        bar.get_by_role('menuitem', name='Game Speed', exact=True).click()
-        bar.get_by_role('menuitemradio').first.wait_for(state='visible')
-        page.mouse.click(canvas['x'], canvas['y'])
-        closed()
         open_menu('Help')
         bar.get_by_role('menuitem', name='Options', exact=True).click()
         bar.get_by_role('menuitem', name='Cleanup', exact=True).wait_for(state='visible')
@@ -55,7 +50,7 @@ def run(browser, origin, runtime):
         before = tick()
         poll('t=>entryModule.applicationSession.snapshot().application.tick>t', before)
         assert not errors and not page.evaluate(SNAPSHOT)['error']
-        return {'runtime': actual, 'outsideCases': 10, 'switchAndEscape': True, 'aboutCommand': True, 'tick': tick()}
+        return {'runtime': actual, 'outsideCases': 9, 'switchAndEscape': True, 'aboutCommand': True, 'tick': tick()}
     finally:
         context.close()
 

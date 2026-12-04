@@ -1,3 +1,8 @@
+import {createNativeKitchenConstruction, NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
+import {createNativeKitchenInitialization} from '../../web/petz/native-kitchen-initialization.js';
+import {constructRestoredArea} from '../../web/petz/native-restored-areas.js';
+import {createNativeRestoredClosets} from '../../web/petz/native-restored-closets.js';
+import {isSavedOutletLight} from '../../web/petz/native-restored-room-outlets.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {allocateNativeAutomaticBytes, createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -42,7 +47,7 @@ const scratch = (_actor, size) => allocateNativeAutomaticBytes(size);
 const floor = [180, 260], outlet = [54, 260];
 const bounds = actor => [0x140, 0x144, 0x148, 0x14c].map(offset => actor.execution[`field${offset.toString(16)}`]);
 
-function nightLightRuntime(durable, name, stem, lightPrefix) {
+function nightLightRuntime(durable, name, stem, lightPrefix, roomName = 'Family Room', restored = false) {
   const heap = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size)});
   const journal = createBrowserOptionCheckpoint({storage: durable, namespace: 'night-light'});
   const registry = createBrowserOptionPlatform({storage: journal.storage, namespace: 'night-light'});
@@ -85,6 +90,7 @@ function nightLightRuntime(durable, name, stem, lightPrefix) {
     getNativeFamilyRoomToySoundStackBytes: scratch,
     getNativeFilmstripStackBytes: allocateNativeAutomaticBytes,
     getNativeHostLoadStackBytes: allocateNativeAutomaticBytes,
+    getNativeKitchenInitializationStackBytes: scratch,
     getNativeHostSaveStackBytes: allocateNativeAutomaticBytes,
     getNativeNightLightStackBytes: scratch,
     getNativeRegionAddStackBytes: allocateNativeAutomaticBytes,
@@ -145,9 +151,15 @@ function nightLightRuntime(durable, name, stem, lightPrefix) {
   entry.field308 = 0;
   entry.field202.set(ansi(toyPath));
 
-  const area = createNativeFamilyRoomConstruction(world).construct(allocate(0xc8c), familyModule);
+  world.restoredFamilyRoom = restored;
+  if (restored) world.restoredRoomSet = {Kitchen: true};
+  const kitchen = roomName === 'Kitchen';
+  const closet = roomName.endsWith(' Closet');
+  const area = closet ? constructRestoredArea(world, heap, {container: 'Area/' + roomName + '.env'}, roomName)
+    : kitchen ? createNativeKitchenConstruction(world).construct(allocate(0xcc0), {container: 'Area/Kitchen.env', sha256: NATIVE_KITCHEN_MODULE_SHA256})
+    : createNativeFamilyRoomConstruction(world).construct(allocate(0xc8c), familyModule);
   const crib = createNativeAreaConstruction(world).constructCrib(allocate(0xaf4));
-  for (const [room, title] of [[area, 'Family Room'], [crib, 'Crib']]) {
+  for (const [room, title] of [[area, roomName], [crib, 'Crib']]) {
     room.field9.set(ansi(title));
     room.field32a.set(ansi(title));
     room.field10c = 3;
@@ -156,7 +168,9 @@ function nightLightRuntime(durable, name, stem, lightPrefix) {
   area.flag8 = 1;
   areaRegistry.assign(manager.field4, area);
   areaRegistry.assign(manager.field14, area);
-  createNativeFamilyRoomInitialization(world).invoke(area, area.field0, 0xf4);
+  if (closet) createNativeRestoredClosets(world).configureRegions(area, roomName);
+  else if (kitchen) createNativeKitchenInitialization(world).configureRegions(area);
+  else createNativeFamilyRoomInitialization(world).invoke(area, area.field0, 0xf4);
   const cursor = world.global66a338 = constructNativeCursor(heap, allocate(0x3cdc), world);
   membership.addToCurrent(manager, cursor, -1);
 
@@ -175,7 +189,7 @@ function nightLightRuntime(durable, name, stem, lightPrefix) {
   };
   const checkpoint = createBrowserWorldCheckpoint(world);
   return {
-    heap, cursor, journal, registry,
+    heap, cursor, journal, registry, world,
     addLight() {
       const actor = createNativeDownloadLoading(world, heap).load(2, ansi(toyPath), 0);
       createNativeAdoptionStarterToyInitialization(world).initialize(actor, 1, 0);
@@ -210,6 +224,10 @@ function nightLightRuntime(durable, name, stem, lightPrefix) {
       const byte = Uint8Array.of(0xa5);
       assert.equal(options.read(world.global6658d0, key, byte, 1, 3, 0), true);
       assert.equal(byte[0], value);
+    },
+    restoreEmptyRoom() {
+      createNativeHostSavedObjects(world).load(area);
+      assert.deepEqual(heap.pointerWords(area.field110).slice(0,area.field114).filter(a => a && a !== cursor), []);
     },
     restoreLight() {
       createNativeHostSavedObjects(world).load(area);
@@ -287,5 +305,63 @@ for (const [name, stem, prefix] of [['Cat Night Light', 'CLOC_C2', 'catlight'], 
       assert.deepEqual(runtime.registry.diagnostics(), {openKeys: 0});
       assert.deepEqual(runtime.heap.stackDiagnostics(), {frames: 0, bytes: 0});
     }
+  });
+}
+
+for (const [room, socket] of [['Clothes Closet', [724, 281]], ['Toy Closet', [810, 301]]]) {
+  for (const [name, stem, prefix] of [['Cat Night Light','CLOC_C2','catlight'], ['Paw Night Light','CLOC_P1','pawlight']]) {
+    test(room + ' accepts ' + name + ' at its painted outlet and releases it elsewhere', () => {
+      const session = nightLightRuntime({getItem: () => null, setItem() {}, removeItem() {}}, name, stem, prefix, room);
+      const light = session.addLight();
+      session.step(light, floor, false);
+      session.step(light, floor, true);
+      session.step(light, socket, true);
+      session.step(light, socket, false);
+      assert.equal(light.execution.flag3669, 0);
+      assert.equal(light.execution.field3b6c, -50000);
+      for (let i = 0; i < 6; i++) session.step(light, socket, false);
+      session.assertGroup(light, prefix + 'on');
+      session.step(light, socket, true);
+      session.step(light, floor, true);
+      session.step(light, floor, false);
+      assert.equal(light.execution.flag3669, 1);
+      for (let i = 0; i < 6; i++) session.step(light, floor, false);
+      session.assertGroup(light, prefix + 'off');
+    });
+  }
+}
+
+test('older mounted light records match only the original outlet in their own room', () => {
+  const row = new Uint8Array(0x2b4), data = new DataView(row.buffer);
+  row.set(ansi('C:\\Petz\\Resource\\Toyz\\Paw Night Light.toy'));
+  for (const [room, other, x, y] of [['Family Room','Kitchen',54,260], ['Kitchen','Family Room',791,126]]) {
+    [x-12,y-14,x+12,y+14].forEach((n,i) => data.setInt32(0x210+i*4,n,true));
+    assert.equal(isSavedOutletLight(room,row),true);
+    assert.equal(isSavedOutletLight(other,row),false);
+    assert.equal(isSavedOutletLight('Toy Closet',row),false);
+  }
+  row.fill(0,0,260);row.set(ansi('Tennis Ball.toy'));
+  assert.equal(isSavedOutletLight('Kitchen',row),false);
+});
+
+for (const [room, socket] of [['Family Room', outlet], ['Kitchen', [791, 126]]]) {
+  test(room + ' keeps a Petz 5 mounted light across an empty Petz 4 room save', () => {
+    const map = new Map();
+    const storage = {getItem: k => map.get(k) ?? null, setItem: (k,v) => map.set(k,v), removeItem: k => map.delete(k)};
+    const open = restored => nightLightRuntime(storage,'Paw Night Light','CLOC_P1','pawlight',room,restored);
+    const classic = open(false), light = classic.addLight();
+    classic.step(light, floor, false);
+    classic.step(light, floor, true);
+    classic.step(light, socket, true);
+    classic.step(light, socket, false);
+    classic.capture();
+    assert.equal(classic.journal.commit(),true);
+    const earlier = open(true);
+    earlier.restoreEmptyRoom();
+    earlier.capture();
+    earlier.journal.commit();
+    const again = open(false), mounted = again.restoreLight();
+    assert.equal(mounted.execution.flag3669,0);
+    assert.deepEqual(bounds(mounted),bounds(light));
   });
 }

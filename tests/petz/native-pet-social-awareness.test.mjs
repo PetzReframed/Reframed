@@ -28,6 +28,30 @@ function fixture() {
   return { heap, world, pet, other, shell, scene, events, makeActor: actor, api: createNativePetSocialAwareness(world) };
 }
 
+test('repeated social shelf checks use the current Case resolver and retire both fresh links', () => {
+  const {api, pet, world} = fixture();
+  world.global66ab54 = {field130: {field4: -0x130}, execution: {field3b64: null}};
+  world.global66a820 = null;
+  const heads = [{}, {}];
+  for (const head of heads) {
+    head.field4 = head.field8 = head;
+    const visits = [];
+    world.resolveReferenceLinkHead = function(target, offset) {
+      assert.equal(this, world);
+      assert.equal(target, world.global66ab54);
+      assert.equal(offset, 0);
+      visits.push(head.field4);
+      return head;
+    };
+    assert.equal(api.invoke(pet, pet.execution.field0, 0x350), true);
+    assert.equal(visits.length, 2);
+    assert.equal(visits[0], head);
+    assert.notEqual(visits[1], head);
+    assert.equal(head.field4, head);
+    assert.equal(head.field8, head);
+  }
+});
+
 test('actual first tick queries canonical scene children and frees both native temporary vectors', () => {
   const f = fixture(), before = f.heap.diagnostics().heapAllocations;
   f.api.handleSocialAwareness(f.pet);
@@ -164,6 +188,33 @@ test('relative rectangle resolves real target virtual28 instead of invented prep
   const f = fixture(), outputRaw = f.heap.hostServices.allocateNativePetConstruction(16), output = createNativeHeapRecordViews(f.heap, outputRaw).record(0, 16);
   assert.equal(f.api.relativeRectangle(f.pet, output, f.other), output);
   assert.deepEqual([output.field0, output.field4, output.field8, output.fieldc], [10, 20, 30, 40]);
+});
+
+test('relative rectangle copies the captured record edge by edge when output setters replace the target execution', () => {
+  const f = fixture();
+  const state = {field0: {address: 0x5b88c0}, field140: 1, field144: 2, field148: 3, field14c: 4};
+  const cursor = {execution: state};
+  f.world.global66a338 = cursor;
+  const out = {set field0(x) {
+    assert.equal(x, 1);
+    cursor.execution = {field144: 100, field148: 200, field14c: 300};
+    state.field144 = 5;
+  }};
+  assert.equal(f.api.relativeRectangle(f.pet, out, null), out);
+  assert.deepEqual([out.field4, out.field8, out.fieldc], [5, 3, 4]);
+});
+
+test('foreign relative rectangle receives only the captured +28 call and preserves a partial copy on error', () => {
+  const f = fixture(), table = {address: 123}, cursor = {execution: {field0: table}}, out = {};
+  f.world.global66a338 = cursor;
+  function failure() { throw new Error('third edge'); }
+  f.world.invokeUnknownNativeFramePointVirtual = function(...args) {
+    assert.equal(this, f.world);
+    assert.deepEqual(args, [cursor, table, 0x28]);
+    return {left: 4, top: 6, get right() { return failure(); }};
+  };
+  assert.throws(() => f.api.relativeRectangle(f.pet, out, null), /third edge/);
+  assert.deepEqual(out, {field0: 4, field4: 6});
 });
 
 test('sixtieth tick reaches actual candidate-query virtual384 with original arguments', () => {

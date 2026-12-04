@@ -4,9 +4,10 @@ No native source transforms or asset edits. Keyboard effects, native readback an
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
-import argparse,hashlib,json,subprocess,threading,time,traceback
+import argparse,hashlib,json,subprocess,tempfile,threading,time,traceback
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
+from server.shared.browser_i18n import browser_i18n_module
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_pig_bunny_appearance import start
 from tests.petz.check_browser_native_snow_decoration import close_observed
@@ -28,10 +29,17 @@ def run(a):
  before=pins();e={'runtime':a.runtime,'scope':__doc__,'status':'running','episodes':[]};page=None;closed=False;installed=False
  def record(stage):e['stage']=stage;(a.out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf8')
  catalog=json.loads((ROOT/'web/content/ui-en.json').read_bytes());catalog.update(LABELS);encoded=json.dumps(catalog,ensure_ascii=False).encode();(a.out/'served-ui-en.json').write_bytes(encoded)
+ # The game's catalog is the one the server writes into /shared/browser-i18n.js (server/shared/browser_i18n.py), not a
+ # request for /content/ui-en.json, so that module is made the same way from the changed catalog.
+ with tempfile.TemporaryDirectory() as folder:
+  web=Path(folder);(web/'shared').mkdir();(web/'content').mkdir()
+  (web/'shared'/'browser-i18n.js').write_bytes((ROOT/'web/shared/browser-i18n.js').read_bytes());(web/'content'/'ui-en.json').write_bytes(encoded)
+  i18n_module=browser_i18n_module(web)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
   def do_GET(self):
    path=self.path.split('?',1)[0]
+   if path=='/shared/browser-i18n.js':self.send_data(200,i18n_module,'text/javascript; charset=utf-8');return
    if path in ('/content/ui-en.json',PROBE):
     data=encoded if path=='/content/ui-en.json'else(HERE/'browser-native-resource-label-observer.mjs').read_bytes();self.send_response(200);self.send_header('Content-Type','application/json'if path=='/content/ui-en.json'else'text/javascript');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data);return
    super().do_GET()
@@ -65,22 +73,27 @@ def run(a):
     def toggle():
      box=control(page,0x3fb);assert box.is_enabled();box.click()
     def endkey(key,id=None):
-     if id is None:page.locator('[data-port-general-options] select[aria-label=Language]').focus();page.keyboard.press(key)
+     if key=='X':page.locator(DIALOG).get_by_label('Close window',exact=True).click()
+     elif id is None:page.locator('[data-port-general-options] select[aria-label=Language]').focus();page.keyboard.press(key)
      else:control(page,id).focus();page.keyboard.press(key)
      page.locator(DIALOG).wait_for(state='detached');assert not errors,errors
-    for name,key,id,commits in [('escape','Escape',None,False),('cancel-space','Space',2,False),('default-enter','Enter',None,True),('ok-space','Space',1,True)]:
+    # General Options has no OK button: its options apply as they are changed. Escape, Enter (the hidden default OK) and
+    # the caption's X send IDOK (closeCommand, web/petz/browser-native-application.js), which keeps the change; only the
+    # Cancel button puts it back (docs/petz/interface/options-windows.md).
+    for name,key,id,commits in [('escape','Escape',None,True),('cancel-space','Space',2,False),('default-enter','Enter',None,True),('close-x','X',None,True)]:
      initial=native(page,BYTE);row={'name':name,'commandId':1 if commits else 2,'before':initial,**opened()};e['episodes'].append(row);record(name+'-open')
      if name=='escape':
-      control(page,1).focus();page.keyboard.press('Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='2';page.keyboard.press('Shift+Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='1';row['tabIds']=[1,2,1];page.screenshot(path=str(a.out/'translated-general.png'))
+      # Tab passes over the hidden OK: Cancel, then Help.
+      control(page,2).focus();page.keyboard.press('Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='9';page.keyboard.press('Shift+Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='2';row['tabIds']=[2,9,2];page.screenshot(path=str(a.out/'translated-general.png'))
      toggle();endkey(key,id);row['after']=native(page,BYTE);assert row['after']==(1-initial if commits else initial),row;record(name+'-closed')
-    assert native(page,BYTE)==opening
+    assert native(page,BYTE)==1-opening  # three of the four episodes commit their toggle
     initial_mode=native(page,MODE);changed_mode=2 if initial_mode!=2 else 1
     for name,selection,commits in [('day-night-cancel',changed_mode,False),('day-night-commit',changed_mode,True),('day-night-restore',initial_mode,True)]:
      row={'name':name,'beforeMode':native(page,MODE),'selection':selection,**opened()};e['episodes'].append(row)
      control(page,RADIOS[selection]).focus();page.keyboard.press('Space')
      row['checks']={str(mode):control(page,id).get_attribute('aria-checked')for mode,id in RADIOS.items()}
      assert row['checks']=={str(mode):'true'if mode==selection else'false'for mode in RADIOS},row
-     endkey('Space',1 if commits else 2);row['afterMode']=native(page,MODE)
+     endkey('Escape' if commits else 'Space',None if commits else 2);row['afterMode']=native(page,MODE)
      assert row['afterMode']==(selection if commits else row['beforeMode']),row;record(name+'-accepted')
     assert native(page,MODE)==initial_mode
     row={'name':'native-text-precedence','before':native(page,BYTE),**opened()};e['episodes'].append(row)
@@ -89,7 +102,7 @@ def run(a):
     row['laterNativeText']=native(page,'(R,C,G)=>G.generalLabelProbe.read([1019])')
     literal='Later && {literal}';assert row['laterNativeText']==[{'id':1019,'length':len(literal),'bytes':list(literal.encode())+[0]}]
     control(page,1019).focus();page.keyboard.press('Space');assert control(page,1019).inner_text()=='Later & {literal}'
-    endkey('Escape');row['after']=native(page,BYTE);assert row['before']==row['after'];record('native-text-precedence-accepted')
+    endkey('Escape');row['after']=native(page,BYTE);assert row['after']==1-row['before'];record('native-text-precedence-accepted')  # Escape keeps the Space toggle
     row={'name':'reset-space',**opened()};e['episodes'].append(row);control(page,1139).focus();page.keyboard.press('Space')
     row['warnings']=native(page,'R=>{const w=R.owners.world,h=R.owners.heap;return{screenSaver:h.bytes(w.getNativeShellGlobalStorage().global668a84,0x11,1)[0],dialog:[0x166,0x167,0x16b,0x16c,0x16d,0x16e,0x16f,0x170].map(o=>h.bytes(w.getNativeApplicationGlobals(),o,1)[0])};}')
     assert row['warnings']=={'screenSaver':1,'dialog':[1]*8},row;assert page.locator(DIALOG).is_visible();endkey('Escape');record('public-reset-accepted')

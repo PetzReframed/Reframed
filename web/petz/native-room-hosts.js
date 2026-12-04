@@ -1,4 +1,7 @@
 // Existing room visitors only. Future host support does not assign new animals.
+// AsianTemple is the catalog spelling. The menus display Asian Temple.
+const petz5OnlyRooms = new Set(['Salon', 'AsianTemple', 'Asian Temple', 'Haunted Mansion', 'Fantasy Castle']);
+export const isPetz5OnlyRoom = name => petz5OnlyRooms.has(name);
 const descriptions={
  'arabia-dog':'An explorer who visits Arabia.',
  'arabia-cat':'A Siamese visitor dressed as a Sphinx.',

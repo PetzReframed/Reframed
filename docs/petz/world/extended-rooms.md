@@ -1,10 +1,10 @@
 # Widescreen playrooms
 
-**Options → General Options → Play Scenes → Widescreen playrooms** adds playable space on both sides of the 15 built-in Petz rooms and extends their floors toward the player. Computers start in widescreen, including desktop browsers. Phones start in Classic, and the game remembers the player's choice.
+**Options → General Options → Gameplay → Widescreen playrooms** adds playable space on both sides of the 15 built-in Petz 5 rooms and extends their floors toward the player. Computers start in widescreen, including desktop browsers. Phones start in Classic, and the game remembers the player's choice.
 
 ## Room layout
 
-The widescreen playfield measures 1920 × 1080 pixels. The original 1024 × 768 room begins at (448, 0). Each side adds 448 pixels, and the floor extends 312 pixels below the original room. The original picture, built-in fixtures, pets, toys and Toy Case keep their native size. Custom playscenes use their own dimensions.
+The widescreen playfield measures 1920 × 1080 pixels. The original 1024 × 768 room begins at (448, 0). Each side adds 448 pixels, and the floor extends 312 pixels below the original room. The original picture, built-in fixtures, pets, toys and Toy Case keep their native size. Restored Petz 4 rooms and custom playscenes use their own dimensions.
 
 A desktop window that fits the original room shows it pixel for pixel. As the window gets smaller, it shows less of the two side extensions and the extra floor. Windows too small for the original room scale it down to fit. Phones fit the whole widescreen playfield when the option is enabled.
 

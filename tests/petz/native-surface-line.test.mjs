@@ -18,6 +18,16 @@ test('shared bottom-up24-bit line pixels match existing native polygon raster at
  const expected=new Uint8Array(32*96);for(let y=0;y<reference.height;y++)for(let x=0;x<reference.width;x++){const at=(y*reference.width+x)*4;if(reference.data[at+3])expected.set([11,22,33],(31-(5+reference.offsetY+y))*96+(4+reference.offsetX+x)*3);}
  assert.deepEqual(f.heap.bytes(f.pixels),expected);assert.equal(f.world.global665620,3);
 });
+// The line routine 4684a0 indexes the colour table (663388) with its whole fill colour, as the circles do: a colour
+// outside 0..255 draws the byte the original reads beside the table (native-palette-spans.js nativeColorTableByte), the
+// same pixels as an index inside the table that holds that byte.
+test('a line whose colour is outside 0..255 draws the byte the original reads beside the colour table',()=>{
+ for(const [color,byte] of [[-1,0],[-3,0x20],[-4,0xc1],[256,0]]){
+  const draw=(fill,inside)=>{const f=fixture();f.world.global662cd8.set([44,55,66,0],byte*4);if(inside)f.world.global663388[200]=byte;f.pen.field4=fill;f.run();return f.heap.bytes(f.pixels).slice();};
+  const outside=draw(color,false);
+  assert.deepEqual(outside,draw(200,true),`colour ${color}`);assert.ok(outside.includes(44),`colour ${color}: the line is drawn`);
+ }
+});
 test('a line follows texture replacements at both bounds checks and at unlock',()=>{
  const f=fixture(),textures=[0,1,2].map(()=>f.record(0x144,[0]));
  for(const texture of textures)texture.field0={address:0x123456};

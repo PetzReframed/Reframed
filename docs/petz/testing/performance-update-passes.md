@@ -156,7 +156,8 @@ See [the footstep pass](../performance/update-cost-pets-and-dispatch.md#getuniqu
 
 - `tests/petz/native-ballz-draw-kernel.test.mjs`: 400 seeded draws compare the
   kernel with the checked drawing code, and 400 compare it with the former
-  kernel (`native-ballz-draw-kernel-typed-push-reference.js`). Faults are
+  kernel (`native-ballz-draw-kernel-typed-push-reference.js`, whose colour table
+  reads are the current ones). Faults are
   injected at the shell, texture lock and stack-provider calls. An early frame
   release now targets only frames the kernel run had registered.
 - `tests/petz/native-ballz-line-seventeenth-fast.test.mjs`: a frame that is gone
@@ -510,7 +511,9 @@ mutation in the texture table read (textures are always `0x144` bytes).
 `tests/petz/native-ballz-raster-differential.test.mjs` compares the typed-array
 rasterizers with the previous DataView implementations. Those implementations
 are kept verbatim in `tests/petz/native-raster-reference-fixture.mjs`; only their
-imports are merged. Both run on twin fixtures with identical random content: a
+imports are merged, and their colour table reads are the current ones
+(`nativeColorTableByte`, which reads the original's bytes for an index outside
+0 to 255). Both run on twin fixtures with identical random content: a
 48 by 40 renderer surface with screen tables, a random color map and palette,
 and a 64 by 64 indexed texture with table `5ab550`.
 

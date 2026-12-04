@@ -71,7 +71,8 @@ button 3).
    (`data-native-track-popup`) sends `WM_INITMENUPOPUP` for the menu and for
    Custom Scenes when it is opened, lists the rows in the original order with
    their original states, except for one port presentation override: the Fantasy Castle and Haunted Mansion rows are moved from the
-   first group into the second (travel) group, each before the first row
+   home group, between the first two separators, into the travel group after
+   the second, each before the first row
    there whose label sorts after its own (`gotoOrder` in
    `browser-native-popup-platform.js`). Only the page's row order changes:
    the native menu (WinMenu `+5c`), every row's position, command ID
@@ -79,22 +80,26 @@ button 3).
    made them, `WM_INITMENUPOPUP` for Custom Scenes still carries its native
    position, and deployment hiding applies to the reordered rows. Other
    popups are not reordered. The Go To panel also draws a run of separators
-   as one line, so the two that `408db0` builds between the travel group and
-   Editor show as one; the native menu keeps both. On closing the panel sends
+   as one line: `408db0` leaves two in a row where a group has no rows (the
+   travel group of a catalog without travel scenes), and the native menu keeps
+   both. On closing the panel sends
    `WM_MENUSELECT(0xffff0000, 0)` and posts the chosen `WM_COMMAND`. In
    Windows `TrackPopupMenu` is modal; its
    menu loop keeps dispatching `WM_TIMER`, and Shell `+554`, which `405b70`
    sets, holds the world update until `WinMenu::DoHandleEvents`
    (`406920`, `native-winmenu-events.js`, its `WM_MENUSELECT` arm) clears it on
    the closing notification. The browser therefore returns at once and lets the
-   timer run, which has the same effect. The rows are owner-drawn in the
-   original (area icon and label); the browser shows the labels.
+   timer run, which has the same effect. The rows are owner-drawn
+   (`DoWMDrawItemGotoMenu` `407540`: the area icon, the label and the raised
+   box of the highlighted row), and `browser-native-popup-look.js` draws them
+   the same way, icons included.
 4. **Command (`4046b0`, `native-application-menu-command.js`).** Home and
    travel scene rows (`0x2b5c..13999`) go to `SetAreaByMenuText` (`409900`):
    it reads the row's string through `GetMenuItemInfoA` by command, prefers a
    loaded scene named `<name>Trn`, and queues the scene with `4ceb10`. The
    fixed rows go straight to `4ceb10`: Adoption Center (11000), Editor
-   (`0x2afb`) and Desktop (`0x2b0b`, "Fullscreen"); Exit (`0x2b0d`) shares the
+   (`0x2afb`), the port's Playpen (`0x2b0a`, [The Playpen](playpen.md#go-to))
+   and Desktop (`0x2b0b`, "Fullscreen"); Exit (`0x2b0d`) shares the
    `WM_CLOSE` arm with File > Exit. Command ids without an arm return 0. Desktop queues the registered Fullscreen Area. Its retail vtable at `5b7b10` selects shell mode 3 (`4cd1e0`) and runs the base Area entry from `4b2250`. The Windows build uses a color-keyed fullscreen window. macOS and Linux use a transparent native webview and map the same stage color to alpha. Both paths expose the live desktop beneath native pets and the Carrying Case. Go To another scene to restore the game window. Visual composition and input need a packaged check on each OS, including the target Linux compositor.
 5. **Scene change.** The queued scene becomes current at the next timer
    (`transitionOrPauseTask`): the old scene's exit (`+74`) and the new one's
@@ -121,18 +126,35 @@ its ring before the build blocks the thread. The worker runtime does not wait.
 With the original four scenes alone the menu reads: Adoption Center, Family Room,
 Kitchen, Editor, Custom Scenes (submenu with the disabled "No custom scenes"
 row), Desktop, www.petz.com, Petz Publisher, Exit. Nursery is never listed.
-With the current bundle `408db0` builds the rows Adoption Center, Back Yard,
-Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon,
-separator, Arabia, AsianTemple, Circus, Snow Scene, South Seas, Wild West,
-separator, separator (two in a row, as built), Editor, Custom Scenes,
-separator, Desktop, separator, www.petz.com, Petz Publisher, separator,
+With the current bundle `408db0` builds the rows Adoption Center, separator,
+Back Yard, Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon,
+separator, Arabia, Asian Temple, Circus, Snow Scene, South Seas, Wild West,
+separator, Editor, Custom Scenes,
+separator, Playpen (the port's row from Petz 4), Desktop, separator,
+www.petz.com, Petz Publisher, separator,
 Exit. The browser shows the Fantasy Castle and the Haunted Mansion in the
-second group (see step 3; observed by `tests/petz/check_browser_native_goto.py`
-in both runtimes).
+travel group (see step 3). `tests/petz/check_browser_native_goto.py` checks
+these rows and groups on the page in both runtimes.
+The places come from the template: `408db0` walks menu 122's rows by position
+(ebx from 0) and at the first separator sets the travel rows' place to its
+position + 2 and the home rows' place to + 1 (`408f36`: `lea eax, [ebx + 2]`,
+`lea edx, [eax - 1]`). Menu 122's first separator is its row 1, after the
+Adoption Center, so the home scenes go from row 2 and the travel scenes from
+row 3, after the template's second separator, both moving on as rows are
+inserted. Without travel scenes the second and third separators stand in a
+row before Editor.
+A row shows the scene's name translated through `\Resource\TranslationKit.txt`
+(Shell `47b0a0`); the row's command and icon come from the catalog row. The
+original kit names the AsianTemple scene "AsianTemple"; the kit the port bundles
+names it "Asian Temple", as the other scenes are written (port presentation change,
+[native_application_resources.py](../../../server/petz/native_application_resources.py)).
+The scene keeps its own name, so only the row's text and its deployment key
+(`goto.asian_temple`) change.
 The rows come from the Area catalog (`66a578`), which the startup scan
 (`4bb5e0`, type 4) fills from every `\Resource\Area\*.env` the deployment
 ships; a row with LoadInfo flag `0x40` is a travel scene (command
-`0x2cec`+n), any other a home scene (`0x2b5c`+n). The flags are RCDATA 1003
+`0x2cec`+n), any other a home scene (`0x2b5c`+n), n being the place the row
+is inserted at. The flags are RCDATA 1003
 `+0x48` of each `.env`: Arabia, AsianTemple, Circus, Snow Scene, South Seas
 and Wild West have `0x41`; Back Yard, Beach, Kitchen, Salon, Nursery, the
 Fantasy Castle and the Haunted Mansion `0x1`; Adoption Center, Editor and
@@ -292,14 +314,19 @@ Remaining on this path:
   [room contents](room-contents.md). No shipped
   `.env` has a `<name>Trn` variant, so the `Trn` preference of `409900` never
   applies to the installed scenes.
-- Area icons in the menu rows (`DoWMDrawItemGotoMenu` `407540`) are not drawn.
 
 Evidence: `tests/petz/test_native_oberon_pick_area.py` pins the four bodies, the
 caller points, the string table, the `4046b0` jump-table targets and the
 `HidePetz`/`MovePetz` slots and calls. `tests/petz/native-oberon-pick-area.test.mjs`
 runs the original menu 122 through `408db0` and checks row states, the queued
 command, the `Trn` lookup, the command arms and `WM_MENUSELECT`.
+`tests/petz/test_native_goto_menu_insert_places.py` pins the insert places
+(`408f36`), the loop's position counter, its two imports and menu 122's
+separators. `tests/petz/native-goto-menu-order.test.mjs` builds the menu from
+menu 122's rows, without the installation, and checks the rows and separators
+for the installed catalog, an overflowing one and one without travel scenes.
 `tests/petz/browser-native-popup-platform.test.mjs` covers the TrackPopupMenu panel.
+`tests/petz/browser-native-popup-look.test.mjs` covers the drawing of the rows, icons included.
 `tests/petz/check_browser_native_goto.py` drives the production page (see
 [testing](../testing/rooms-general.md#scene-travel-go-to)).
 `tests/petz/test_native_pet_area_exit.py` pins ResetPet's `+3a0(-1, 0x29a)` call
@@ -312,6 +339,7 @@ covers the page (see [testing](../testing/rooms-general.md#scene-module-travel))
 ## Bugs
 
 - [Go To menus and More Scenes lists leak icon bitmaps](../interface/bugs/original/go-to-menus-leak-icon-bitmaps.md) (original game): The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths.
+- [Go To put the home scenes above their separator](../interface/bugs/port/go-to-put-the-home-scenes-above-their-separator.md) (port): The scene rows were inserted at fixed places instead of after the first separator.
 - [Pet missing after Case admission and Temple travel](bugs/port/pet-missing-after-case-admission-and-temple-travel.md) (port): A check took a pet waiting at the closed Case Door as admitted; travel put it back in the Case.
 - [Go To out of the Nursery after a birth stopped the game](bugs/port/go-to-out-of-the-nursery-stopped-the-game.md) (port): The previous-scene global was not ported, so MovePetz stopped the game.
 - [Leaving a scene with a held toy stopped the game](bugs/port/leaving-a-scene-with-a-held-toy-stopped-the-game.md) (port): Pet Area exit did not run DetachSprites.

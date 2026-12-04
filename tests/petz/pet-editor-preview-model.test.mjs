@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {previewDefinition,previewTextureList,assemblePreviewModel,previewTextureRequests,previewTextureSources,indexedBitmap,
  breedPalette,textureRemaps,createPreviewModels} from '../../web/petz/editor/preview-model.js';
@@ -14,6 +17,7 @@ import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-o
 import {individualRenderer} from '../../web/petz/individual-model.js';
 import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
 import {eyelidExpressionTargets,eyelidPose} from '../../web/petz/eyelids.js';
+import {createNativeBitmapPaletteTables,createNativeTextureCodec} from '../../web/petz/native-texture-codec.js';
 
 // Tools > Editor: the visual editor's preview made in the browser (editor/preview-model.js) from resources the game
 // would hold, all written here: a cat skeleton of 67 balls with two clips (BHD and two BDT groups), a master definition,
@@ -186,10 +190,16 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
   master:new Map(),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[0]),animation:2,palette:PALETTE}),/Animation must be between 0 and 1/);
 });
 
+test('a definition holds at most the 512 lines the game keeps',()=>{
+ const linez=count=>ADULT.replace('[Linez]\r\n',`[Linez]\r\n${Array(count).fill(row(0,1,0,-1,-1,-1,100,100)).join('\r\n')}\r\n`);
+ assert.equal(assembled(linez(510)).lines.length,511,'512 rows: 511 between base balls, one to the added ball');
+ assert.throws(()=>assembled(linez(511)),/512-line limit/);
+});
+
 test('coat textures: the requested colours, their indexed sources and remaps, and the raw frames restored through the native cache',()=>{
  const model=assembled(),requests=previewTextureRequests(model,1);
  assert.deepEqual(requests,[[0,15]],'ball 0 and the line that takes its coat');
- const sources=previewTextureSources(requests,[{name:'COAT',mode:1}],new Map([['COAT',[null,COAT,null]]]));
+ const sources=previewTextureSources(requests,[{name:'COAT',mode:1}],new Map([['COAT',[null,COAT,null]]]),PALETTE);
  assert.deepEqual([sources.get(0).width,sources.get(0).height,[...sources.get(0).indices]],[4,2,[10,11,12,13,20,21,22,23]]);
  assert.deepEqual([...sources.get(0).remaps],[...textureRemaps(1)]);
  assert.throws(()=>previewTextureSources(requests,[{name:'COAT',mode:1}],new Map()),/no matching local BMP resource/);
@@ -202,6 +212,30 @@ test('coat textures: the requested colours, their indexed sources and remaps, an
  assert.deepEqual(base.frameFlags,[0x10,0x11]);assert.deepEqual(base.sizing.changes,[[{ball:5,delta:2}],[]]);
  assert.equal(model.rawFrames,undefined,'the compact model is not changed');
  assert.throws(()=>materializeNativeIndividualFrames(model,resources,new Map([[1,bdt(CLIPS[1])]])),/not supplied/);
+});
+
+// The game reads a texture through its own colour table (native-texture-codec.js decode, 4376e0): an index stays where
+// the table has the palette's colour, and pixel 0, pixel 255 and a pixel of another colour take the palette's nearest
+// colour. A coat source of the preview is read so: the same bytes give the indices the game's own decode gives with the
+// breed's colours as its palette. Petz 5's COTTONWHITE is such a texture: its specks are pixel 64 in a table of its
+// own.
+test('a coat texture is read through its own colour table, as the game\'s bitmap decode reads it',()=>{
+ const pixels=[0,10,11,64,20,21,64,255],texture=bmp(4,2,pixels);
+ // The texture's own colour at 64 is a grey the palette does not have there.
+ texture.set([200,200,200],14+40+64*4);
+ const [source]=previewTextureSources([[0,15]],[{name:'COAT',mode:0}],new Map([['COAT',[texture]]]),PALETTE).values();
+ const palette=new Uint8Array(1024);
+ PALETTE.forEach((color,i)=>palette.set([5,3,1].map(at=>parseInt(color.slice(at,at+2),16)),i*4));
+ const {lookup,colorMap}=createNativeBitmapPaletteTables(palette),state={},bitmap={field4:null,fieldc:2,field11c:{fieldc:null}};
+ const world={getShlGlobals:()=>null,globalAlloc:(_f,n)=>new Uint8Array(n).fill(0xcc),globalLock:h=>h,globalUnlock(){},globalFree(){},
+  allocateNativePetConstruction:n=>new Uint8Array(n).fill(0xee),freeNativePetConstruction(){},getNativeBitmapDibPalette:()=>palette,
+  getNativeBitmapPaletteLookup:()=>lookup,getNativeBitmapColorMap:()=>colorMap,getRawMemoryErrorState:()=>state,reportRawMemoryDiagnostic(){}};
+ createNativeTextureCodec(world).decode(bitmap,{field18:texture,field4:null,fieldc:0,field8:texture.length},-1,1);
+ // The game's rows are bottom-up, the preview's top-down.
+ const game=bitmap.field11c.fieldc;
+ assert.deepEqual([...source.indices],[...game.subarray(4,8),...game.subarray(0,4)]);
+ assert.deepEqual([1,2,4,5].map(at=>source.indices[at]),[10,11,20,21],'the palette\'s own colours keep their indices');
+ assert.ok([0,3,6,7].every(at=>source.indices[at]!==pixels[at]),'pixels 0 and 255 and the other grey are read through the lookup');
 });
 
 test('the whole preview from the game\'s resources: the breeds it lists, copies of what it holds, a model the renderer draws',async()=>{
@@ -255,4 +289,41 @@ test('the whole preview from the game\'s resources: the breeds it lists, copies 
    eyelidPose(eyelids,rotations[left.ball],rotations[right.ball],null,null,rotation)),'the eye pass takes the turn');
   assert.notDeepEqual(turned.eyelids.poses,flat.eyelids.poses,'the eyelids turn with the pet');
  }finally{flat.dispose();turned.dispose();}
+});
+
+// A check of a definition's preview model is a refusal of the catalog (pet-editor-refusal.js:
+// petEditor.refusal.model.*): its code and values, the server's English sentence as its message and the editor's words
+// in its error line, English for an entry the window's catalog leaves out. A row of the file stays as written. A word
+// the sentence was made of (a life stage, a body area, the kind of an index) has a sentence of its own, the one the
+// model made of the word.
+test('the preview model\'s checks are refusals of the catalog with the server\'s sentence, said in the editor\'s words',()=>{
+ const english=createBrowserI18n(),injected=createBrowserI18n({messages:{'petEditor.refusal.model.remapMode':'Mode {mode}?'}});
+ const caught=work=>{try{work();}catch(error){assert.ok(error instanceof PetEditorRefusal,String(error));return error;}assert.fail('not refused');};
+ const list=rowValue=>()=>previewTextureList(new Map([['texture list',[rowValue]]]));
+ const mode=caught(list('coat.bmp 5 256 256'));
+ assert.deepEqual([mode.code,mode.values,mode.message],['model.remapMode',{mode:5},'Unsupported texture remap mode: 5']);
+ assert.equal(petEditorErrorText(mode,english.t),mode.message);assert.equal(petEditorErrorText(mode,injected.t),'Mode 5?');
+ assert.equal(petEditorErrorText(caught(list('<b>{x}</b>.png 1 256 256')),injected.t),'Unsupported Texture List row: <b>{x}</b>.png 1');
+ assert.equal(caught(()=>previewDefinition('','adult','cat')).message,'Individual adult LNZ must contain 1 to 262144 characters without NUL');
+ assert.equal(petEditorErrorText(caught(()=>previewDefinition(ADULT,'adult','dog')),injected.t),'Saved LNZ species does not match the selected resource breed');
+ for(const label of ['adult','juvenile'])assert.deepEqual([english.t(`petEditor.refusal.model.${label}Length`,{max:262144}),english.t(`petEditor.refusal.model.${label}Text`)],
+  [`Individual ${label} LNZ must contain 1 to 262144 characters without NUL`,`Individual ${label} LNZ is not Windows-1252 text`]);
+ for(const area of ['head','feet']){
+  const title=area[0].toUpperCase()+area.slice(1);
+  assert.deepEqual(['Skeleton','Offsets','Sizes'].map(part=>english.t(`petEditor.refusal.model.${area}${part}`)),
+   [`${title} preview requires a stock 67-ball cat or dog skeleton`,`${title} preview requires Ballz Info size offsets`,`${title} preview requires matching BHD sizes and breed offsets`]);
+ }
+ const kinds={palette:'palette',addballParent:'addball parent',sizeReference:'size reference',omittedBall:'omitted ball',movedBall:'moved base ball',lineStart:'line start',lineEnd:'line end'};
+ for(const [code,label] of Object.entries(kinds))assert.equal(english.t('petEditor.refusal.model.index.'+code,{value:-1,count:4}),`Invalid ${label} index -1 (count 4)`,code);
+ // Every code the model names, and every word it names one by, is an entry; every entry is named; the sentences left
+ // in the module are the checks of its own arguments.
+ const source=readFileSync(new URL('../../web/petz/editor/preview-model.js',import.meta.url),'utf8'),catalog=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'));
+ const indices=[...source.matchAll(/index\([^;]*?, "([A-Za-z]+)"\)/g)].map(m=>m[1]);
+ const named=new Set([...[...source.matchAll(/fail\("(model\.[A-Za-z.]+)"/g)].map(m=>m[1]),...['adult','juvenile'].flatMap(label=>[`model.${label}Length`,`model.${label}Text`]),
+  ...['head','feet'].flatMap(area=>['Skeleton','Offsets','Sizes'].map(part=>`model.${area}${part}`)),...indices.map(code=>'model.index.'+code)]);
+ assert.deepEqual([...new Set(indices)].sort(),Object.keys(kinds).sort());assert.ok(named.size>100,'the codes were found');
+ for(const code of named)assert.equal(typeof catalog['petEditor.refusal.'+code],'string',code);
+ assert.deepEqual(Object.keys(catalog).filter(key=>key.startsWith('petEditor.refusal.model.')).sort(),[...named].map(code=>'petEditor.refusal.'+code).sort());
+ assert.deepEqual([...source.matchAll(/new (?:Type)?Error\("([^"]+)"/g)].map(m=>m[1]),["The editor's preview requires the game's resources.",
+  "The editor's preview requires a missing-texture mode."]);
 });

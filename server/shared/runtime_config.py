@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 # project's tests set it, so that a developer's private .env never reaches them).
 ENV_PATH = Path(os.environ['PETZ_ENV_FILE']) if 'PETZ_ENV_FILE' in os.environ else Path(__file__).resolve().parents[2] / '.env'
 ASSET_DELIVERY = ('all', 'shadow', 'rooms')
-KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_GROW_WHILE_AWAY', 'PETZ_NAME_TAGS', 'PETZ_TEST_CRASH', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND')
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_GROW_WHILE_AWAY', 'PETZ_NAME_TAGS', 'PETZ_TEST_CRASH', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND', 'PETZ_HIDE_HAPPY_PET_CERTIFICATE')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
 MAX_PETS_LIMIT = 100
 DEFAULT_MAX_PETS = 50
@@ -137,6 +137,8 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             'growWhileAway': boolean('PETZ_GROW_WHILE_AWAY', 'false'),
             # Draw name tags on petz (port addition, presentation only), off by default.
             'nameTags': boolean('PETZ_NAME_TAGS', 'false'),
+            # General Options > Gameplay: Don't show the Happy Pet Certificate (port addition), off by default.
+            'hideHappyPetCertificate': boolean('PETZ_HIDE_HAPPY_PET_CERTIFICATE', 'false'),
             # Debug Options' Test crash report button (a testing aid): shown only when asked for.
             'testCrash': boolean('PETZ_TEST_CRASH', 'false'),
             # Local Files (port addition): the most the player's own files may take together, in MiB, and the most files.

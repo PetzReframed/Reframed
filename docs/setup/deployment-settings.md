@@ -32,9 +32,10 @@ unchecked. Both choices appear only when `PETZ_CRASH_REPORTS_ENABLED=true` and
 their individual attachment flags are enabled. Restart the server and reload
 the page after changing these settings; reporting remains disabled by default. Selecting them sends nothing until Send report is pressed. Oversized
 or unavailable attachments produce an error; uncheck them to send text alone.
-Players choose in Options > Online Options whether Send report is offered and which server takes their reports. In a
-browser that is this server unless they name another, and the installed desktop game sends to the public site
-([Online Options](../petz/interface/options-windows.md#online-options)).
+Players choose in Options > Online Options whether Send report is offered and which server takes their reports, in
+both games. In a browser that is this server unless they name another, and the installed desktop game sends to the
+public site ([Online Options](../petz/interface/options-windows.md#online-options),
+[Oddballz's](../oddballz/page-and-storage.md#reports-and-online-options)).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -143,7 +144,7 @@ player's playscene or a mod's scene is written `[custom scene]`.
 The same report text is displayed, copied,
 downloaded and sent, capped at 30,000 UTF-8 bytes. Free-form errors should still be
 reviewed before sharing collected logs publicly. A crash report's first line is
-`Petz 5 Reframed error report`. The server also accepts the first line used before
+`Petz Reframed error report`. The server also accepts the first line used before
 the display name changed, `Petz5Reframed error report`, so a page still running the
 earlier code is not refused after a deploy.
 
@@ -180,7 +181,7 @@ Python's [HTTP server documentation](https://docs.python.org/3/library/http.serv
 describes the base development server's deployment limits. Tests and their scope
 are recorded in [Testing](../testing/crash-and-bug-reports.md#crash-report-storage-and-upload).
 
-Petz’s **Web** menu opens Reframed, GitHub and Discord in a new browser tab or, in the installed desktop game, the system browser. The Carrying Case’s **Go To** menu keeps **www.petz.com** and **Petz Publisher** disabled in both builds. Deployments can still hide those rows using `goto.www_petz_com` and `goto.petz_publisher`.
+Petz’s **Web** menu opens Reframed, GitHub and Discord in a new browser tab or, in the installed desktop game, the system browser. Oddballz’s menu bar has the same Web menu, which takes no deployment keys: `menu.web` does not hide it ([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)). The Carrying Case’s **Go To** menu keeps **www.petz.com** and **Petz Publisher** disabled in both builds. Deployments can still hide those rows using `goto.www_petz_com` and `goto.petz_publisher`.
 
 ```dotenv
 PETZ_UI_HIDDEN=menu.web,toolbar.import_pet
@@ -245,7 +246,7 @@ default for it, as for the overlay: it starts on.
 Fast weather is always active. Earlier browser preferences are ignored.
 
 The next four switches are in Options > Behavior Options (Cats hunt and eat
-mice under Goals Reframed on the Catz tab, the others under Extra Options; earlier
+mice in the Goals list of the Catz tab, the others under Extra Options; earlier
 builds had them in General Options > Pets). Their defaults, their
 browser preferences and what they do did not change. Their UI availability
 keys are now `menu.options.behavior_options.*`; the earlier
@@ -308,7 +309,7 @@ without allowing a change. Reset Game removes the stored choice and Back Up
 carries it, as for the other `petz-port.` settings. See
 [Growing up while the game is closed](../petz/pets/neglect-and-growing-up.md#growing-up-while-the-game-is-closed-port-addition-deliberate-deviation-off-by-default).
 
-The Draw name tags on petz switch in General Options' Name Tags group (port
+The Draw name tags on petz switch in General Options' Gameplay group (port
 addition, after the PetzA add-on's option;
 presentation only) defaults off, the original picture:
 
@@ -324,6 +325,19 @@ shows it without allowing a change. Reset Game removes the stored choice and
 Back Up carries it. The Petz Photo dialog's Name tags box
 (`petz-port.photo-name-tags`) has no deployment default: it starts unticked.
 See General Options in the [game interface](../interface/README.md) for what the tags are.
+
+The Don't show the Happy Pet Certificate box in General Options' Gameplay group (port addition) defaults off, the
+original:
+
+| Setting | Deployment default | Browser preference | UI availability key |
+| --- | --- | --- | --- |
+| Don't show the Happy Pet Certificate | `PETZ_HIDE_HAPPY_PET_CERTIFICATE=false` | `petz-port.hide-happy-pet-certificate` | `menu.options.general_options.hide_happy_pet_certificate` |
+
+`PETZ_HIDE_HAPPY_PET_CERTIFICATE` must be `true` or `false`, and anything else stops the server at startup. It reaches
+the page as `hideHappyPetCertificate` in `/api/runtime-config`. A stored browser choice overrides the deployment
+default, and a change applies at once. Hidden, the stored choice (or the default) still applies. Disabled, the box
+shows it without allowing a change. Reset Game removes the stored choice and Back Up carries it. See
+[The Happy Pet Certificate](../petz/pets/adoption.md#the-happy-pet-certificate).
 
 The Skip the intro switch in General Options' Intro group (port addition) is
 the player's own and has no deployment default: it starts off.
@@ -401,6 +415,11 @@ travel scenes; their keys are still `goto.fantasy_castle` and
 every original row. `menu.web` covers only the menu-bar Web menu. A hidden
 `command.<id>` of a Go To row (for example `command.11021`, Exit) also removes
 that row from Go To.
+The Playpen's row (a port addition from Petz 4, see
+[The Playpen](../petz/world/playpen.md#go-to)) is `goto.playpen` or
+`command.11018`. Hidden or disabled, Go To offers no way into the Playpen. A
+game closed in the Playpen still starts there: the keys act on the rows, not on
+the room a start returns to.
 
 The Intro pages' How to Order button is `intro.how_to_order`
 (`command.2000`); see [How to Order on the Intro pages](#how-to-order-on-the-intro-pages).
@@ -502,8 +521,8 @@ open game pages after changing these settings.
 | --- | --- | --- |
 | `PETZ_REHOMING_ENABLED` | `false` | Store offered pets and list them for adoption. |
 | `PETZ_REHOMING_DIR` | `local/rehoming` | Private directory for waiting pets; relative paths resolve against the code checkout. Docker Compose sets `/data/rehoming` on the private data volume. |
-| `PETZ_REHOMING_MAX_PETS` | `100` | Most pets stored at once, waiting or claimed; allowed range 1–10000. |
-| `PETZ_REHOMING_MAX_TOTAL_BYTES` | `33554432` | All stored pet bytes (32 MiB); allowed range 1048576–1073741824. |
+| `PETZ_REHOMING_MAX_PETS` | `300` | Most pets stored at once, including pets out for a visit. Set 1–300. Older settings from 301 to 10000 use the ceiling of 300. |
+| `PETZ_REHOMING_MAX_TOTAL_BYTES` | `83886080` | Combined storage for pet files and portrait masks (80 MiB by default). Allowed range 1048576–1073741824. |
 | `PETZ_REHOMING_MAX_PET_BYTES` | `262144` | Largest pet file (256 KiB); allowed range 65536–1048576. Game-made pets are about 60 KiB. |
 | `PETZ_REHOMING_UPLOADS_PER_IP_DAY` | `3` | Offers per client address in 24 hours; allowed range 1–100. Every admitted attempt counts, valid or not. |
 | `PETZ_REHOMING_ADOPTIONS_PER_IP_DAY` | `5` | Adoptions per client address in 24 hours; allowed range 1–100. Counted when the server accepts an adoption; an address with none left cannot start a visit either. |
@@ -520,9 +539,11 @@ directories. File names are generated (`<id>.<hash>.<hash>.pet`); no request nam
 a path, and nothing in the directory is served. Any other file in `available/` or
 `claimed/` stops the feature with HTTP 503 until an operator removes it. Quotas count
 waiting, claimed and interrupted (`.pending-*`) files and are checked under a lock file
-shared by server processes; at capacity offers fail with HTTP 507 and the player keeps
-the pet. A waiting pet never expires: it waits until someone adopts it. To remove one,
-delete its file while the server is stopped.
+shared by server processes. At either limit, offers fail with HTTP 507 and the player
+keeps the pet. Waiting pets stay listed regardless of age. A visit reserves the pet's
+place until adoption or its return to the list. Adoption or withdrawal frees the place.
+Lowering a limit preserves existing pets and blocks new offers until they fit again.
+An operator can remove a waiting pet by deleting its file while the server is stopped.
 
 **Limits per client.** The daily allowances use the crash-report address rules: the
 direct peer address, or, from `deploy/server.py`, the single `X-Petz-Client-IP` value
@@ -834,7 +855,7 @@ keeps the original picture, with the warning below. The engine artifact of the b
 `.jxl` files of this folder and no other image of it.
 
 The Welcome page ships with an image line,
-`![Petz 5 Reframed](images/petz5-reframed-logo.jxl)`: the project's logo,
+`![Petz Reframed](images/petz5-reframed-logo.jxl)`: the project's logo,
 720 × 405 pixels with a transparent surround, in place of the original Petz 5
 logo. Remove the line to show the original picture again (bitmap 2060 of the
 Intro module, which is unchanged). The logo's full-size masters are in
@@ -1056,9 +1077,15 @@ agree:
 
 | Kind | First line | Code | Stored as |
 | --- | --- | --- | --- |
-| Crash | `Petz 5 Reframed error report` (or the former `Petz5Reframed error report`) | `RF-` and 8 hex digits, from the error message and failure site | `<UTC time>-RF-XXXXXXXX-<24 hex digits>.log` |
-| Bug | `Petz 5 Reframed bug report` | `BUG-` and 8 hex digits, from the time the dialog opened, the game's update count and the browser | `<UTC time>-BUG-XXXXXXXX-<24 hex digits>.log` |
-| Recovered error | `Petz 5 Reframed recovered error report` | `ERR-` and 8 hex digits, from the error message and failure site, as a crash's | `<UTC time>-ERR-XXXXXXXX-<24 hex digits>.log` |
+| Crash | `Petz Reframed error report` (or the former `Petz5Reframed error report`) | `RF-` and 8 hex digits, from the error message and failure site | `<UTC time>-RF-XXXXXXXX-<24 hex digits>.log` |
+| Bug | `Petz Reframed bug report` | `BUG-` and 8 hex digits, from the time the dialog opened, the game's update count and the browser | `<UTC time>-BUG-XXXXXXXX-<24 hex digits>.log` |
+| Recovered error | `Petz Reframed recovered error report` | `ERR-` and 8 hex digits, from the error message and failure site, as a crash's | `<UTC time>-ERR-XXXXXXXX-<24 hex digits>.log` |
+
+Oddballz's reports (port addition) are the same three kinds with the same codes and names. Their first line names
+the game (`Oddballz Reframed error report`, `Oddballz Reframed bug report`, `Oddballz Reframed recovered error
+report`), and the server also requires the line after the code to be `Game: Oddballz`. The report bot posts a report
+from that third line on, so its post says the game; a report without the line is Petz 5's
+(`server/shared/crash_reports.py` `ODDBALLZ_REPORT_TITLES`, `ODDBALLZ_REPORT_LINE`).
 
 A report with attachments is a folder of that name holding its `.log` with the
 `.png` and/or `.zip`. The name is also the reference the player is shown, so
@@ -1096,7 +1123,7 @@ own Help, About and Licence text:
 | File | Purpose |
 | --- | --- |
 | `web/content/help-menu.json` | Menu rows, order, labels, actions and pages. |
-| `web/content/help/contents.json` | The port's own pages of the Help window, by name, in the order of their "Petz 5 Reframed" book: `{"version": 1, "pages": ["welcome", ...]}`. A name is lowercase letters and digits in words joined by single hyphens. |
+| `web/content/help/contents.json` | The port's own pages of the Help window, by name, in the order of their "Petz Reframed" book: `{"version": 1, "pages": ["welcome", ...]}`. A name is lowercase letters and digits in words joined by single hyphens. |
 | `web/content/help/<name>.md` | One page of the Help window each, one topic as the original help has: its first `# ` heading is its title. The Help buttons of the port's windows open their page by name, so a page a window names keeps its name ([the port's help pages](../petz/interface/help-and-profile.md#the-ports-help-pages)). |
 | `web/content/about.md` | The port's box in the About Petz 5 dialog. |
 | `web/content/licence.md` | Licence dialog with component credits and licence links. |
@@ -1186,13 +1213,13 @@ window's caption:
 
 ```markdown
 ---
-title: About Petz 5 Reframed
+title: About Petz Reframed
 ---
 ```
 
 A blank or missing `title:` (or no front matter) gives "About Petz 5
 Reframed". Front matter is never shown as text. The About page's own text
-appears in a scrolling box under the group title "Petz 5 Reframed"; a heading
+appears in a scrolling box under the group title "Petz Reframed"; a heading
 there is a bold line. A link to an absolute HTTP/HTTPS
 address opens a new browser tab; a link to another Markdown page shows its
 text only. Raw HTML is shown as text; scripts, embedded images and other URLs
@@ -1313,9 +1340,9 @@ for inspecting a runtime-generated option.
 | Options > Keybind Options... | `menu.options.keybind_options` | `command.61206` |
 | Petz Photo dialog: Toyz, Transparent, Gallery | `photo.toys`, `photo.transparent`, `photo.gallery` | — |
 | Options > General Options: FPS / TPS overlay switch | `menu.options.general_options.fps_overlay` | — |
-| Options > General Options > Play Scenes > Widescreen playrooms | `menu.options.general_options.widescreen_playrooms` | — |
+| Options > General Options > Gameplay > Widescreen playrooms | `menu.options.general_options.widescreen_playrooms` | — |
 | Options > General Options: Use GPU drawing switch | `menu.options.general_options.gpu_drawing` | — |
-| Options > General Options: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
+| Options > General Options > Gameplay: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
 | Options > General Options: Skip the intro switch | `menu.options.general_options.skip_intro` | — |
 | Options > General Options: voice command feedback switch | `menu.options.general_options.voice_feedback` | — |
 | Options > Screen Saver Options... | `menu.options.screen_saver_options` | `command.20012` |
@@ -1393,24 +1420,21 @@ hides and never shows one of them.
 | Options > Hosts Options... | `menu.options.hosts_options` | `command.61204` |
 | Options > Hosts Options: Most hosts at once, Hosts visit even with many pets out | `menu.options.hosts_options.most_hosts`, `menu.options.hosts_options.many_pets` (earlier `menu.options.cheat_options.max_hosts`, `menu.options.cheat_options.hosts_many_pets`) | — |
 | Options > Behavior Options... | `menu.options.behavior_options` | `command.61207` |
-| Options > Behavior Options > Goals Reframed: Cats hunt and eat mice (Catz tab); Extra Options: Prevent neglect while put away, Prevent neglect while game is closed, Petz grow up while game is closed | `menu.options.behavior_options.cats_eat_mice`, `.neglect_put_away`, `.neglect_offline`, `.grow_while_away` (earlier `menu.options.general_options.<same name>`) | — |
+| Options > Behavior Options > Goals: Cats hunt and eat mice (Catz tab); Extra Options: Prevent neglect while put away, Prevent neglect while game is closed, Petz grow up while game is closed | `menu.options.behavior_options.cats_eat_mice`, `.neglect_put_away`, `.neglect_offline`, `.grow_while_away` (earlier `menu.options.general_options.<same name>`) | — |
 | Options > Voice Commands Options... | `menu.options.voice_commands` | `command.61203` |
 | Options > Mods... (only with `PETZ_MODS_ENABLED=true`) | `menu.options.mods` | `command.61205` |
 | Options > General Options: Presentation FPS | `menu.options.frame_rate` | `command.61020`, `command.61040`, `command.61060` (20, 40, 60) |
-| Options > Game Speed | `menu.options.game_speed` | Container |
-| Options > Game Speed > Pause | `menu.options.game_speed.pause` | `command.61300` |
-| Options > Game Speed > Normal | `menu.options.game_speed.normal` | `command.61301` |
-| Options > Game Speed > 2x | `menu.options.game_speed.2x` | `command.61302` |
-| Options > Game Speed > 3x | `menu.options.game_speed.3x` | `command.61303` |
+| General Options > Gameplay > Game Speed | `menu.options.general_options.game_speed` | Legacy control key `menu.options.game_speed` |
+| Game Speed slider > Pause | `menu.options.game_speed.pause` | `command.61300` |
+| Game Speed slider > Normal | `menu.options.game_speed.normal` | `command.61301` |
+| Game Speed slider > 2x | `menu.options.game_speed.2x` | `command.61302` |
+| Game Speed slider > 3x | `menu.options.game_speed.3x` | `command.61303` |
 | Options > Online Options... | `menu.options.online_options` | `command.61210` |
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
 | Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
 
-For example `PETZ_UI_HIDDEN=menu.options.game_speed` removes the Game Speed
-menu, and `PETZ_UI_DISABLED=command.61303` keeps 3x visible but unavailable.
-Hiding the submenu leaves Debug Options' Pause and Resume as they are. Game
-Speed has no deployment default: every page load starts at Normal.
+For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
 Each Cheat Options action has its own key below `menu.options.cheat_options`:
 `unlock_toys`, `unlock_rooms`, `satisfy_needs`, `heal_pet`, `set_age`,

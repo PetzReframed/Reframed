@@ -29,6 +29,7 @@ import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from "../shared/nat
 import { NATIVE_UPDATE_INTERFACE_VTABLE } from "./native-update-interface-construction.js";
 import { nativeWorldFrameOutputVector, createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeWorldFramePublication } from './native-world-frame-publication.js';
+import { isNativePlaypenAreaTable } from './native-playpen-area-tables.js';
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only complete-body hashes and instruction/ABI pins are in
@@ -135,7 +136,7 @@ export function createNativeWorldUpdate(shell, world) {
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeFamilyRoomAreaTable(receiver.field0)){if(slot===8)yield* createNativeFamilyRoomLifecycle(world).updateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeAdoptionAreaTable(receiver.field0)){if(slot===8)yield* createNativeAdoptionAreaUpdate(world,updateScenePhaseTask).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
     else if (sprite === null && world.dispatchWorldSceneUpdate === undefined && world.dispatchWorldSceneUpdateTask === undefined &&
-        (receiver.field0 === NATIVE_AREA_TABLES.root || receiver.field0 === NATIVE_AREA_TABLES.crib)) {
+        (receiver.field0 === NATIVE_AREA_TABLES.root || receiver.field0 === NATIVE_AREA_TABLES.crib || isNativePlaypenAreaTable(receiver.field0))) { // the Playpen keeps Area::RunUpdate
       if (slot === 8) yield* createNativeAreaUpdate(world, updateScenePhaseTask).runUpdateTask(receiver);
       else yield* updateScenePhaseTask(receiver, slot);
     } else if (sprite !== null && world.dispatchWorldSpriteUpdate === undefined && world.dispatchWorldSpriteUpdateTask === undefined &&
@@ -193,23 +194,27 @@ export function createNativeWorldUpdate(shell, world) {
   const sceneLifecycle=(receiver,slot)=>world.dispatchWorldSceneLifecycle===undefined
     ?createNativeAdoptionAreaLifecycle(world).invoke(receiver,receiver.field0,slot)
     :call('dispatchWorldSceneLifecycle',receiver,slot);
-  function* transitionOrPauseTask() {
+  function* transitionOrPauseTask(changeRoomSet) {
     const value = manager();
     const pending = resource(value, "field14");
-    if (pending !== null && pending !== resource(value, "field4")) {
+    if (changeRoomSet || (pending !== null && pending !== resource(value, "field4"))) {
       // Port addition (load on demand, native-asset-store.js): the pending room's files, before the old room is left.
-      if (world.nativeAssets) { const wait = world.nativeAssets.sceneGate(pending, isNativeEditorAreaTable(pending.field0)); if (wait) yield wait; }
+      const destination = changeRoomSet?.destination ?? pending;
+      if (world.nativeAssets) { const wait = world.nativeAssets.sceneGate(destination, isNativeEditorAreaTable(destination.field0)); if (wait) yield wait; }
+      changeRoomSet?.leaving?.();
       // Port addition: a scene change closes the Case search (browser-case-search.js).
       if (world.nativeCaseSearch) world.nativeCaseSearch.close();
       world.nativeCaseMenuToggle?.close();
       // Port addition: and the clothes closet's search row (browser-clothes-closet-filter.js).
       if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.close();
+      world.nativeToyClosetFilter?.close();
       sceneLifecycle(currentScene(value), 0x74);
       yield* resolveSceneChangesTask(value);
       const previous = resource(value, "field4");
       if (previous !== resource(value, "field24")) {
         call("assignWorldSceneReference", reference(value, "field24"), previous);
       }
+      if (changeRoomSet) changeRoomSet.activate();
       const next = resource(value, "field14");
       if (next !== resource(value, "field4")) {
         call("assignWorldSceneReference", reference(value, "field4"), next);
@@ -309,6 +314,7 @@ export function createNativeWorldUpdate(shell, world) {
     world.nativeCaseMenuToggle?.endUpdate();
     // Port addition: a closet search row no closet ran input for this update closes (browser-clothes-closet-filter.js).
     if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.endUpdate();
+    world.nativeToyClosetFilter?.endUpdate();
     // Port addition: the camera button's zone follows the Case that ran input (browser-camera-options.js).
     if (world.nativeCameraOptions) world.nativeCameraOptions.endUpdate();
     if (voice) voice.endFrame();

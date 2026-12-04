@@ -69,6 +69,23 @@ outside the browser: browser storage can be cleared, evicted or unavailable.
 The download icon at the right end of the menu bar, left of the save icon, makes
 this same backup in one press and downloads it at once
 ([download and save icons](../petz/interface/menus.md#download-and-save-icons)).
+Oddballz's menu bar has the same icon, which makes its own File > Back Up... backup, and no save icon
+([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)).
+The prepared Babyz pages, which have no menu yet, make a backup of their own in the same container with Back Up
+and Restore buttons in their text, and each game refuses the others' backups
+([Babyz browser storage, Back Up and Restore](../babyz/storage.md)).
+
+**The game a download is made for.** Under its description the Backup window has a
+drop-down, **Make files for:**, kept in each browser: *Reframed*, *Petz 5* or
+*Petz 4* in Petz 5, *Reframed* or *Original* in Oddballz, one drop-down of both
+games ([`browser-game-files.js`](../../web/shared/browser-game-files.js)).
+Reframed, the default, is the backup this page describes, the one download Restore
+reads. The others make a set of files for an original game, laid out as its folders
+and in its forms, with no `backup.json`, and list under the status line what they
+left out and why: [the choice in Petz 5 and its files](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for),
+[the files for the original Oddballz](../oddballz/page-and-storage.md#files-for-the-original-oddballz).
+The download icon and the backup reminder always make the Reframed backup,
+whatever the window was last set to.
 
 ### The backup reminder
 
@@ -95,21 +112,22 @@ reminder.
   making the backup outlasted the press's user activation the file is kept, the
   line says to press Download and the window stays; that press downloads the
   kept file. A failure, or nothing to back up, leaves its reason in the line and
-  Download enabled. In Petz 5 it is always the full Petz 5 backup, whatever game
-  the Backup window was last set to; in Oddballz it is Oddballz's backup.
+  Download enabled. In both games it is always the Reframed backup, whatever game
+  the Backup window was last set to.
 - **The time** is an hour unless the player chose another. The choice is written
   the moment it is made and is the one chosen in the window next time.
 - **Don't show this again** is applied when the player closes the window (X,
   Escape, or a started download): the game's own **Backup reminders** setting goes
   off. That setting turns the reminders on again: General Options > Backups >
-  Backup reminders in Petz 5, Options > Backup reminders in Oddballz.
+  Backup reminders, in both games.
 - **The countdown carries on while the game is closed**. It is not a timer of the page: each game keeps a
   time stamp of when the countdown last started (the time of day, as `Date.now`
   gives it), and a reminder is due when the chosen time has passed since that
   stamp. Time with the game closed counts. The stamp is written:
   - when the player closes the window (X, Escape, or a started download);
-  - when a backup is made another way (the Backup window, the download icon; in
-    Petz 5 not the Petz 4 files, which are no backup);
+  - when a backup is made another way (the Backup window, the download icon; not
+    the files for another game, Petz 5's *Petz 5* and *Petz 4* and Oddballz's
+    *Original*, which are no backup);
   - when the reminders are turned on again;
   - at the first start ever, where there is no stamp yet, so that a new player
     is not met by a reminder.

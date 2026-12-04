@@ -31,7 +31,7 @@ test('actual controls callback keeps idle menu and touch phases separate, and re
  assert.equal(syncs,6);assert.deepEqual(withdrawn,[false,false,false,false,false]);
 });
 test('cancelling a slow exit confirmation resumes car arrows and backup reminders',()=>{
- const start=source.indexOf(' function sampleWhilePlaying(){'),end=source.indexOf(' const picturePicker=',start);
+ const start=source.indexOf(' function sampleWhilePlaying('),end=source.indexOf(' const picturePicker=',start);
  assert.ok(start>=0&&end>start);
  const timers=new Map(),seen=[],view={setTimeout(callback,delay){
   assert.equal(timers.has(delay),false,'each poll owns one timer');

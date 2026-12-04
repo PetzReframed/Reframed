@@ -1,7 +1,11 @@
 use reqwest::{Client, Url};
-use crate::update_settings::{self, Preferences, DEFAULT_SERVER};
+use crate::update_settings::{self, DEFAULT_SERVER};
 use std::{error::Error, time::Duration};
-use tauri::AppHandle;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Manager};
+use tokio::sync::oneshot;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_updater::UpdaterExt;
 
@@ -13,12 +17,15 @@ pub const PUBLIC_KEY: &str = match option_env!("REFRAMED_UPDATER_PUBLIC_KEY") {
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
-// Check the exact bundled updater artifact with the installed app's embedded trust key.
+// The installer smoke test supplies the public key used by this package build.
 // The smoke build has the artifact's own version, so this check admits only that version.
-pub fn verify_smoke_package(app: &AppHandle, package: &std::path::Path) -> Result<()> {
+pub fn verify_smoke_package(app: &AppHandle, package: &std::path::Path, public_key: &str) -> Result<()> {
     #[cfg(target_os = "linux")]
     if !matches!(tauri::utils::platform::bundle_type(), Some(tauri::utils::config::BundleType::Deb)) {
         return Err("The installed binary does not identify itself as a Debian package".into());
+    }
+    if !PUBLIC_KEY.trim().is_empty() && PUBLIC_KEY.trim() != public_key.trim() {
+        return Err("Packaged updater key differs from the installed game's signing key".into());
     }
     let mut signature = package.as_os_str().to_owned();
     signature.push(".sig");
@@ -27,7 +34,8 @@ pub fn verify_smoke_package(app: &AppHandle, package: &std::path::Path) -> Resul
         "signature": std::fs::read_to_string(signature)?.trim(),
         "url": RELEASES,
     });
-    let updater = app.updater_builder().endpoints(vec![Url::parse(RELEASES)?])?
+    let updater = app.updater_builder().pubkey(public_key)
+        .endpoints(vec![Url::parse(RELEASES)?])?
         .version_comparator(|current, release| current == release.version).build()?;
     let update = updater.restore_update(feed)?.ok_or("Signed smoke version mismatch")?;
     update.verify(&std::fs::read(package)?)?;
@@ -52,7 +60,55 @@ async fn confirm(app: &AppHandle, message: String, accept: &'static str) -> Resu
     }).await?)
 }
 
-async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_runtime::JoinHandle<()>, prefs: Preferences) -> Result<()> {
+#[derive(Clone, Default)]
+pub struct SaveRequest(Arc<Mutex<Option<oneshot::Sender<bool>>>>);
+
+impl SaveRequest {
+    pub fn finish(&self, saved: bool) {
+        if let Some(reply) = self.0.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            let _ = reply.send(saved);
+        }
+    }
+
+    async fn prepare(&self, window: &tauri::WebviewWindow) -> Result<()> {
+        let (send, receive) = oneshot::channel();
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(send);
+        let result = window.eval(include_str!("prepare-update.js"));
+        if result.is_ok() && matches!(receive.await, Ok(true)) {
+            return Ok(());
+        }
+        self.finish(false);
+        Err("The game could not finish saving. The update was cancelled.".into())
+    }
+}
+
+async fn read_metadata(response: reqwest::Response, limit: usize) -> Result<Vec<u8>> {
+    let mut response = response.error_for_status()?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if chunk.len() > limit - bytes.len() { return Err("Update metadata is too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
+
+// Official builds without a permanent signing key trust the feed published as an
+// asset of this repository. A mirror may only use the key embedded in the app.
+fn verify_release_feed(release: &Value, tag: &str, file: &str, bytes: &[u8]) -> Result<()> {
+    let expected_url = format!("{RELEASES}/download/{tag}/{file}");
+    let expected_digest = format!("sha256:{}", crate::digest_hex(&Sha256::digest(bytes)));
+    if release["tag_name"].as_str() == Some(tag) && release["draft"].as_bool() == Some(false)
+        && release["assets"].as_array().is_some_and(|assets| assets.iter().any(|asset|
+            asset["name"].as_str() == Some(file) && asset["state"] == "uploaded"
+            && asset["browser_download_url"] == expected_url && asset["digest"] == expected_digest)) {
+        return Ok(());
+    }
+    Err("The update feed did not match the published GitHub release".into())
+}
+
+async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_runtime::JoinHandle<()>,
+               path: &std::path::Path, save: SaveRequest) -> Result<()> {
+    let prefs = update_settings::read(path).await?;
     if !prefs.auto_update { return Ok(()); }
     let client = Client::builder().user_agent("Reframed-Desktop-Updater").https_only(true)
         .timeout(Duration::from_secs(15)).build()?;
@@ -60,55 +116,81 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_ru
     let public_feed = Url::parse(&format!("{}/{feed_name}", prefs.server))?;
     let response = client.get(public_feed.clone()).send().await?;
     if response.status() == reqwest::StatusCode::NOT_FOUND { return Ok(()); }
-    let feed: serde_json::Value = response.error_for_status()?.json().await?;
+    let bytes = read_metadata(response, 64 * 1024).await?;
+    let feed: Value = serde_json::from_slice(&bytes)?;
     if feed["game"].as_str() != Some(game) { return Err("Mismatched game update feed".into()); }
     let tag = feed["tag"].as_str().ok_or("Update tag missing")?;
-    if tag.is_empty() || tag.len() > 128 || !tag.bytes().all(|c| c.is_ascii_alphanumeric() || b".-".contains(&c)) {
+    if tag.is_empty() || tag.len() > 128 || !tag.bytes().all(|c| c.is_ascii_alphanumeric() || b".-".contains(&c)) || tag == "." || tag == ".." {
         return Err("Invalid update release tag".into());
     }
     let version = semver::Version::parse(feed["version"].as_str().ok_or("Update version missing")?)?;
     if version <= app.package_info().version { return Ok(()); }
-    let name = app.config().product_name.as_deref().unwrap_or(label);
-    let platforms = feed["platforms"].as_object().ok_or("Missing updater platforms")?;
-    if PUBLIC_KEY.trim().is_empty() || platforms.is_empty() {
-        if confirm(app,format!("{name} {version} is available. Open the download page for the installer?"),"Open release").await? {
-            let page = if prefs.server == DEFAULT_SERVER { format!("{RELEASES}/tag/{tag}") } else { prefs.server.clone() };
-            open::that_detached(page)?;
-        }
-        return Ok(());
-    }
+    let target = tauri_plugin_updater::target().ok_or("Unsupported update target")?;
+    let key = if !PUBLIC_KEY.trim().is_empty() {
+        PUBLIC_KEY.trim()
+    } else {
+        if prefs.server != DEFAULT_SERVER { return Err("Custom update servers require a signing key embedded in the game".into()); }
+        let api = format!("https://api.github.com/repos/PetzReframed/Reframed/releases/tags/{tag}");
+        let release = read_metadata(client.get(api).send().await?, 1024 * 1024).await?;
+        verify_release_feed(&serde_json::from_slice(&release)?, tag, &feed_name, &bytes)?;
+        feed["platforms"][&target]["publicKey"].as_str().filter(|k| !k.trim().is_empty())
+            .ok_or("Release has no verification key for this platform")?
+    };
     let tag = tag.to_owned();
-    let updater = app.updater_builder().endpoints(vec![public_feed])?
+    let updater = app.updater_builder().target(target).pubkey(key).endpoints(vec![public_feed])?
         .configure_client(|builder| builder.https_only(true)).build()?;
     let Some(mut update) = updater.restore_update(feed)? else { return Ok(()); };
     let platform = if cfg!(target_os = "windows") { "windows-x64.exe" }
         else if cfg!(target_os = "macos") { "macos-universal.app.tar.gz" }
         else { "linux-x64.deb" };
-    let file = format!("{label}-{platform}");
-    if !package_matches(&prefs.server, &update.download_url, &tag, &file)? {
+    if !package_matches(&prefs.server, &update.download_url, &tag, &format!("{label}-{platform}"))? {
         return Err("Updater package does not match this game and platform".into());
     }
-    if !confirm(app,format!("{name} {version} is available. Save any game in progress before installing. The game will restart."),"Install and restart").await? {
+    let name = app.config().product_name.as_deref().unwrap_or(label);
+    if !confirm(app,format!("{name} {version} is available. The game will download the update, save your session and restart."),"Update").await? {
         return Ok(());
     }
-    update.timeout = Some(Duration::from_secs(600));
-    if let Err(error) = update.download_and_install(|_, _| {}, || {}).await {
+    let window = app.get_webview_window("main").ok_or("Game window closed")?;
+    let title = window.title()?;
+    let mut saved = false;
+    let result: Result<()> = async {
+        window.set_title(&format!("{name} — Downloading update"))?;
+        update.timeout = Some(Duration::from_secs(600));
+        let (mut received, mut last) = (0_u64, 0);
+        let package = update.download(|chunk, total| {
+            received += chunk as u64;
+            if let Some(size) = total.filter(|size| *size > 0) {
+                let percent = (received.saturating_mul(100) / size).min(100);
+                if percent >= last + 5 {
+                    last = percent;
+                    let _ = window.set_title(&format!("{name} — Downloading update {percent}%"));
+                }
+            }
+        }, || {}).await?;
+        if update_settings::read(path).await? != prefs { return Err("Update settings changed. The update was cancelled.".into()); }
+        window.set_title(&format!("{name} — Saving game"))?;
+        save.prepare(&window).await?;
+        saved = true;
+        window.set_title(&format!("{name} — Installing update"))?;
+        tauri::async_runtime::spawn_blocking(move || update.install(package)).await??;
+        Ok(())
+    }.await;
+    if let Err(error) = result {
+        let _ = window.set_title(&title);
         app.dialog().message(format!("The update could not be installed. {error}"))
-            .title("Game update").show(|_| {});
-        return Err(error.into());
+            .title("Game update").show(move |_| { if saved { let _ = window.reload(); } });
+        return Err(error);
     }
-    // Tauri starts the replacement before exiting. Let it bind the same saved-game origin.
+    // Windows restarts through NSIS. On macOS and Linux release the save origin first.
     server.abort();
     let _ = server.await;
     app.restart();
 }
 
-pub fn start(app: AppHandle, game: &'static str, label: &'static str, server: tauri::async_runtime::JoinHandle<()>, path: std::path::PathBuf) {
+pub fn start(app: AppHandle, game: &'static str, label: &'static str, server: tauri::async_runtime::JoinHandle<()>,
+             path: std::path::PathBuf, save: SaveRequest) {
     tauri::async_runtime::spawn(async move {
-        let result: Result<()> = async {
-            check(&app, game, label, server, update_settings::read(&path).await?).await
-        }.await;
-        if let Err(error) = result {
+        if let Err(error) = check(&app, game, label, server, &path, save).await {
             eprintln!("Desktop update check: {error}");
         }
     });
@@ -117,6 +199,32 @@ pub fn start(app: AppHandle, game: &'static str, label: &'static str, server: ta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_update_temporary_key_requires_the_exact_published_game_feed() {
+        let tag = "v1.2.3";
+        let name = "petz-update.json";
+        let data = b"example release feed";
+        let release = serde_json::json!({
+            "tag_name": tag, "draft": false,
+            "assets": [{"name": name, "state": "uploaded",
+                "browser_download_url": format!("{RELEASES}/download/{tag}/{name}"),
+                "digest": format!("sha256:{}", crate::digest_hex(&Sha256::digest(data)))}]
+        });
+        assert!(verify_release_feed(&release, tag, name, data).is_ok());
+        assert!(verify_release_feed(&release, tag, name, b"changed key").is_err());
+        assert!(verify_release_feed(&release, tag, "oddballz-update.json", data).is_err());
+        assert!(verify_release_feed(&release, "other-tag", name, data).is_err());
+        for (path, value) in [
+            ("/draft", Value::Bool(true)), ("/assets/0/digest", Value::Null),
+            ("/assets/0/state", Value::from("new")),
+            ("/assets/0/browser_download_url", Value::from("https://example.org/petz-update.json")),
+        ] {
+            let mut invalid = release.clone();
+            *invalid.pointer_mut(path).unwrap() = value;
+            assert!(verify_release_feed(&invalid, tag, name, data).is_err(), "{path}");
+        }
+    }
 
     #[test]
     fn desktop_update_custom_feeds_pin_game_filename() {

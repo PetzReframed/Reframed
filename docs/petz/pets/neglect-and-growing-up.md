@@ -33,8 +33,8 @@ No pre-tracking history is invented for imported pets. An abrupt stop can
 leave up to the checkpoint interval unrecorded. Existing neglect is not reset;
 age, growth, other needs and the original pet/genome formats are unchanged.
 
-The Behavior Options panel applies the two switches as they are changed. OK,
-Escape and the window's X keep them; Cancel restores the opening choices.
+The Behavior Options panel applies the two switches as they are changed. The
+window has no OK and no Cancel: Close, Escape and its X only close it.
 The setting defaults, browser keys and availability controls are documented in
 [deployment settings](../../setup/deployment-settings.md). See
 [neglect timing tests](../testing/adoption-and-pet-files.md#independent-neglect-protection).

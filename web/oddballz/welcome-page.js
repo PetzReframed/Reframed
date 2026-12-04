@@ -1,4 +1,4 @@
-// Oddballz's Welcome page: the page Petz 5 Reframed opens with (shared/browser-intro-welcome.js: the same changelog
+// Oddballz's Welcome page: the page Petz Reframed opens with (shared/browser-intro-welcome.js: the same changelog
 // reader, the same port layout of the original's first startup page, the same panel with the changelog box and the
 // Discord and Games buttons), with Oddballz's content.
 // The window is the original's own "Welcome to Oddballz" page (the startup program's dialog 2001, dialog-templates.js),

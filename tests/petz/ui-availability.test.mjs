@@ -159,6 +159,9 @@ test('configuration accepts an absent or 2..cap most pets out and a 2..100 cap, 
  await assert.rejects(load({hidden:[],disabled:[],maxPetsCap:101}),/most pets out/);
  assert.equal((await load({hidden:[],disabled:[],oddballzMaxCreatures:80})).oddballzMaxCreatures,80);
  await assert.rejects(load({hidden:[],disabled:[],oddballzMaxCreatures:81}),/Oddballz creatures/);
+ const desktop={hidden:[],disabled:[],desktopStorage:true};
+ assert.equal((await load({...desktop,oddballzMaxCreatures:100})).oddballzMaxCreatures,100);
+ await assert.rejects(load({...desktop,oddballzMaxCreatures:101}),/Oddballz creatures/);
 });
 // Port keys: Go To rows (browser-native-popup-platform.js) and the General Options FPS / TPS overlay switch.
 test('Go To website rows and the FPS / TPS overlay switch have label keys under their containers',()=>{

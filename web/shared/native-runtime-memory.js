@@ -53,16 +53,20 @@ let registeredFallbackUsed = false;
 // declared with the record so every registered value takes the same fields.
 class Registered extends RegisteredTarget {
   #record; #data; #attached;
-  constructor(value, record) { super(value); this.#record = record; }
+  // Byte displacement of an aligned, fixed-size Uint8Array inside its allocation.
+  // Other registered objects can change backing and must resolve it on access.
+  #wordShift;
+  constructor(value, record, shift) { super(value); this.#record = record; this.#wordShift = shift; }
+  static alignedShift(view) { return #wordShift in view ? view.#wordShift : undefined; }
   static data(value) { return typeof value === 'object' && value !== null && #data in value ? value.#data : undefined; }
   static setData(value, data) { if (!(#data in value)) return false; value.#data = data; return true; }
   static attachments(value) { return (typeof value === 'object' ? value !== null : typeof value === 'function') && #attached in value ? value.#attached ??= Object.create(null) : null; }
   static get(value) { return (typeof value === 'object' ? value !== null : typeof value === 'function') && #record in value ? value.#record : registeredFallbackUsed ? registeredFallback.get(value) : undefined; }
   static has(value) { return Registered.get(value) !== undefined; }
-  static set(value, record) {
+  static set(value, record, shift) {
     if (#record in value) value.#record = record;
     else if (registeredFallback.has(value)) registeredFallback.set(value, record);
-    else try { new Registered(value, record); } catch { registeredFallbackUsed = true; registeredFallback.set(value, record); }
+    else try { new Registered(value, record, shift); } catch { registeredFallbackUsed = true; registeredFallback.set(value, record); }
   }
 }
 const registered = Registered;
@@ -74,10 +78,54 @@ class BufferAllocations extends BufferTarget {
   #records;
   constructor(buffer, records) { super(buffer); this.#records = records; }
   static get(buffer) { return #records in buffer ? buffer.#records : buffers.get(buffer); }
-  static set(buffer, records) { if (Object.isExtensible(buffer)) new BufferAllocations(buffer, records); else buffers.set(buffer, records); }
+  static set(buffer, records) {
+    if (#records in buffer) buffer.#records = records;
+    else if (Object.isExtensible(buffer)) new BufferAllocations(buffer, records);
+    else buffers.set(buffer, records);
+  }
+}
+function checkBufferOverlap(known, raw) {
+  const length = typedBytes.call(raw);
+  if (!length) return;
+  const start = typedOffset.call(raw), end = start + length;
+  const check = prior => {
+    if (prior.freed) return;
+    const offset = typedOffset.call(prior.raw), size = typedBytes.call(prior.raw);
+    if (size && offset < end && start < offset + size) fail('nonoverlapping live storage');
+  };
+  if (Array.isArray(known)) { for (const prior of known) check(prior); }
+  else check(known);
+}
+// Most allocations own their buffer outright. An array is needed only when two
+// ranges share the buffer. A retired fixed range completely covered by a new
+// registration can never win a fresh alias lookup again. Already registered
+// views and tokens keep their original lifetimes.
+function rememberBufferAllocation(buffer, known, record) {
+  if (!known) { BufferAllocations.set(buffer, record); return; }
+  const raw = record.raw, start = typedOffset.call(raw), end = start + typedBytes.call(raw);
+  const covered = prior => {
+    if (!prior.freed || !record.fixed) return false;
+    const offset = typedOffset.call(prior.raw);
+    return start <= offset && offset + typedBytes.call(prior.raw) <= end;
+  };
+  if (!Array.isArray(known)) {
+    BufferAllocations.set(buffer, covered(known) ? record : [known, record]);
+    return;
+  }
+  let kept = 0;
+  for (const prior of known) if (!covered(prior)) known[kept++] = prior;
+  known.length = kept;
+  if (kept) known.push(record);
+  else BufferAllocations.set(buffer, record);
 }
 // A view over a buffer that can neither resize nor grow keeps its length.
-const fixedLength = view => { const buffer = typedBuffer.call(view); return !(buffer.resizable || buffer.growable); };
+const resizableBuffer = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
+const growableBuffer = typeof SharedArrayBuffer === 'function'
+  ? Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, 'growable')?.get : undefined;
+function fixedBuffer(buffer) {
+  if (buffer instanceof ArrayBuffer) return !resizableBuffer?.call(buffer);
+  return typeof SharedArrayBuffer === 'function' && buffer instanceof SharedArrayBuffer && !growableBuffer?.call(buffer);
+}
 const fail = detail => { throw new Error(`Native runtime memory requires ${detail}.`); };
 // buffer, byteOffset, byteLength and length of typed arrays read through the
 // intrinsic %TypedArray%.prototype getters, which the property spelling reaches
@@ -120,7 +168,7 @@ export class NativeRuntimeView {
     const record = internal.checked(allocation);
     if (allocation !== record.raw) return null;
     return record.view ??= {
-      access: pureAccess(record, false), life: lifeOf(record), backing: record.raw, data: baseDataView(record), fixed: fixedLength(record.raw),
+      access: pureAccess(record, false), life: lifeOf(record), backing: record.raw, data: baseDataView(record), fixed: record.fixed,
       readPointer: internal.readPointer, resolvePointer: internal.resolvePointer, bindView: internal.bindView,
       attach(view) { if (record.freed) fail('allocation that has not been freed'); view.#owner = record; },
     };
@@ -132,19 +180,33 @@ function locate(value) {
   if (direct) return direct;
   return locateIndirect(value);
 }
+function containsView(raw, view) {
+  return viewOffset(view) >= typedOffset.call(raw) &&
+    viewOffset(view) + viewBytes(view) <= typedOffset.call(raw) + typedBytes.call(raw);
+}
 // locate(value) for an object that is neither registered nor a bound view.
 function locateIndirect(value) {
   if (ArrayBuffer.isView(value)) {
-    const candidates = BufferAllocations.get(viewBuffer(value)) ?? [];
-    for (let i = candidates.length - 1; i >= 0; i--) {
-      const record = candidates[i], raw = record.raw;
-      if (viewOffset(value) >= typedOffset.call(raw) && viewOffset(value) + viewBytes(value) <= typedOffset.call(raw) + typedBytes.call(raw)) return record;
+    const candidates = BufferAllocations.get(viewBuffer(value));
+    if (candidates) {
+      if (!Array.isArray(candidates)) {
+        if (containsView(candidates.raw, value)) return candidates;
+      } else for (let i = candidates.length - 1; i >= 0; i--) {
+        const record = candidates[i];
+        if (containsView(record.raw, value)) return record;
+      }
     }
   }
   if (value.backing && value.backing !== value) return locate(value.backing);
   return null;
 }
 export function nativeRuntimeMemoryFor(value) { return locate(value)?.memory ?? null; }
+// Inspect a stored pointer without running an unresolved-pointer callback.
+// A caller that cannot batch the operation can still read the slot normally.
+export function nativeRuntimeKnownPointer(memory, word) {
+  const internal = viewBases.get(memory);
+  if (internal?.direct()) return internal.referenceOf(tokenKey(word));
+}
 // The token memory.token(value) returns without issuing one: the held token of
 // value's offset in its live allocation, while the heap's pointer methods are
 // its own; undefined otherwise (no owner, freed, not yet tokenized, replaced
@@ -207,10 +269,57 @@ export function readNativeRuntimePointerWord(memory, pointerWords, storage, inde
 // and its failures. Nothing between this call and read() may run other code.
 export function nativeRuntimePointerSlots(storage) {
   const record = object(storage) ? registered.get(storage) : undefined;
-  if (record === undefined || storage !== record.raw || record.freed || typedOffset.call(storage) % 4) return null;
+  if (record === undefined || storage !== record.raw || record.freed) return null;
+  // A previously checked nonempty fixed vector can only retain its offset or detach.
+  if (!record.nonemptySlots && typedOffset.call(storage) % 4) return null;
   const memory = record.memory, internal = record.internal;
   if (memory.bytes !== internal.bytes || memory.pointerWords !== internal.pointerWords || memory.readPointer !== internal.readPointer || memory.writePointer !== internal.writePointer) return null;
-  return record.slots ??= { memory, count: Math.floor(typedLength.call(storage) / 4), read: offset => internal.resolvePointer(baseDataView(record).getUint32(offset, true)) };
+  if (record.slots) return record.nonemptySlots && !typedLength.call(storage) ? null : record.slots;
+  return record.slots = createPointerSlots(record);
+}
+
+// Scene traversal asks for the same vector many times. Only the first lookup
+// needs storage for a closure over the allocation and its pointer resolver.
+function createPointerSlots(record) {
+  const { memory, internal, raw } = record;
+  const read = offset => internal.resolvePointer(baseDataView(record).getUint32(offset, true));
+  if (!record.fixed) {
+    // A length-tracking view can grow or temporarily fall outside its buffer.
+    return { memory, get count() { return Math.floor(typedLength.call(raw) / 4); }, read };
+  }
+  const count = Math.floor(typedLength.call(raw) / 4);
+  record.nonemptySlots = count !== 0;
+  return { memory, count, read };
+}
+const pointerDataPrototype = DataView.prototype;
+const readUint32 = pointerDataPrototype.getUint32, writeUint32 = pointerDataPrototype.setUint32;
+const dataGetter = name => Object.getOwnPropertyDescriptor(pointerDataPrototype, name).get;
+const dataBuffer = dataGetter('buffer'), dataOffset = dataGetter('byteOffset'), dataLength = dataGetter('byteLength');
+const fillBytes = Uint8Array.prototype.fill;
+const ownValue = (object, key) => Object.getOwnPropertyDescriptor(object, key)?.value;
+
+// reserve has written slot zero normally. Its cached view and slot descriptor
+// now describe the writes that follow. No user code may run during the fill.
+export function tryClearNativePointerTail(storage, count) {
+  const record = registered.get(storage);
+  if (!record || record.freed || record.kind !== 'heap' || record.raw !== storage || record.temporarySlots ||
+      !Number.isInteger(count) || count < 2 || count * 4 > typedLength.call(storage)) return false;
+  const {memory, internal, slots, dataView} = record;
+  const slotCount = slots && ownValue(slots, 'count');
+  if (!Number.isInteger(slotCount) || slotCount < count || !dataView || ownValue(slots, 'memory') !== memory ||
+      ownValue(memory, 'writePointer') !== internal.writePointer || ownValue(memory, 'readPointer') !== internal.readPointer ||
+      ownValue(memory, 'bytes') !== internal.bytes || ownValue(memory, 'pointerWords') !== internal.pointerWords) return false;
+  if (Object.getPrototypeOf(dataView) !== pointerDataPrototype || Object.hasOwn(dataView, 'getUint32') ||
+      Object.hasOwn(dataView, 'setUint32') || ownValue(pointerDataPrototype, 'getUint32') !== readUint32 ||
+      ownValue(pointerDataPrototype, 'setUint32') !== writeUint32) return false;
+  const buffer = typedBuffer.call(storage), offset = typedOffset.call(storage);
+  if (Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype || offset % 4 || dataBuffer.call(dataView) !== buffer ||
+      dataOffset.call(dataView) !== offset || dataLength.call(dataView) < count * 4) return false;
+  if (resizableBuffer) {
+    try { if (resizableBuffer.call(buffer)) return false; } catch { return false; }
+  }
+  fillBytes.call(storage, 0, 4, count * 4);
+  return true;
 }
 // A fixed-length byte view has one equivalent DataView. Callers still obtain
 // the bytes through their checked access first, so freed storage still fails.
@@ -225,7 +334,17 @@ export function nativeByteDataView(bytes) {
   return data;
 }
 // One DataView per allocation over its whole base storage.
-const baseDataView = record => record.dataView ??= new DataView(record.raw.buffer, record.raw.byteOffset, record.raw.byteLength);
+function baseDataView(record) {
+  const raw = record.raw;
+  if (record.fixed) return record.dataView ??= new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const offset = typedOffset.call(raw), length = typedBytes.call(raw);
+  if (record.viewLength !== length || record.viewOffset !== offset) {
+    record.dataView = new DataView(typedBuffer.call(raw), offset, length);
+    record.viewLength = length;
+    record.viewOffset = offset;
+  }
+  return record.dataView;
+}
 // A registered byte view keeps its owner, and a typed array its bounds, so for
 // such a view inside its owner bytes(view) only repeats the freed check and
 // returns the view itself.
@@ -422,18 +541,15 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   function register(raw, kind) {
     if (!(raw instanceof Uint8Array)) fail('actual byte storage');
     if (registered.has(raw)) fail('distinct allocation identity, without overlapping live storage');
-    const buffer = typedBuffer.call(raw), known = BufferAllocations.get(buffer), siblings = known ?? [];
-    for (const existing of siblings) {
-      if (existing.freed) continue;
-      const prior = existing.raw;
-      if (typedBytes.call(raw) && typedBytes.call(prior) && typedOffset.call(raw) < typedOffset.call(prior) + typedBytes.call(prior) && typedOffset.call(prior) < typedOffset.call(raw) + typedBytes.call(raw)) fail('nonoverlapping live storage');
-    }
+    const buffer = typedBuffer.call(raw), known = BufferAllocations.get(buffer);
+    if (known) checkBufferOverlap(known, raw);
     // internal is this heap's viewBases entry, so lookups need not repeat it.
     // Every record declares the slots later code fills, so all share one hidden class.
-    const fixed = !(buffer.resizable || buffer.growable);
-    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
-      view: undefined, slots: undefined, dataView: undefined, life: undefined, access: undefined, accessPublished: undefined, temporarySlots: undefined, handle: undefined, movable: undefined };
-    registered.set(raw, record); siblings.push(record); if (!known) BufferAllocations.set(buffer, siblings);
+    const fixed = fixedBuffer(buffer);
+    const record = { raw, kind, fixed, freed: false, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
+      view: undefined, slots: undefined, nonemptySlots: false, dataView: undefined, life: undefined, access: undefined, accessPublished: undefined, temporarySlots: undefined, handle: undefined, movable: undefined };
+    registered.set(raw, record, fixed && !(typedOffset.call(raw) & 3) ? 0 : undefined);
+    rememberBufferAllocation(buffer, known, record);
     if (kind !== 'static') {
       if (!fixed) variable.add(record);
       else if (kind === 'stack') { totals.frames++; totals.frameBytes += typedBytes.call(raw); }
@@ -469,11 +585,21 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       else { if (record.kind === 'heap') totals.heap--; else totals.global--; totals.bytes -= typedBytes.call(record.raw); }
     }
     record.freed = true; if (record.life) record.life.freed = true;
-    const values = record.pointerTokens ? [...record.pointerTokens.values()] : [];
-    if (record.token0 !== undefined) values.push(record.token0);
-    if (record.handle && tokens.has(record.handle)) values.push(tokens.get(record.handle));
-    for (const value of values) { dropReference(tokenKey(value)); releasedTokens.add(value); }
-    if (record.temporarySlots) { const held = [...record.temporarySlots.values()]; record.temporarySlots = null; for (const value of held) dropTemporary(value); }
+    if (record.pointerTokens) for (const value of record.pointerTokens.values()) releaseToken(value);
+    if (record.token0 !== undefined) releaseToken(record.token0);
+    if (record.handle) {
+      const value = tokens.get(record.handle);
+      if (value !== undefined) releaseToken(value);
+    }
+    if (record.temporarySlots) {
+      const held = record.temporarySlots;
+      record.temporarySlots = null;
+      for (const value of held.values()) dropTemporary(value);
+    }
+  }
+  function releaseToken(value) {
+    dropReference(tokenKey(value));
+    releasedTokens.add(value);
   }
   function dropTemporary(value) {
     const state = temporaries.get(tokenKey(value));
@@ -488,6 +614,10 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     registered.set(view, record);
     return view;
   }
+  // A fixed byte view stays within the same allocation after validation, even
+  // on detachment (both views then have zero offset and length). The lifetime
+  // marker identifies the allocation without keeping the heap alive.
+  const checkedWholeViews = new WeakMap();
   function bytes(value, offset = 0, length) { return checkedBytes(checked(value), value, offset, length); }
   // bytes(value, offset, length) once checked(value) has returned record.
   function checkedBytes(record, value, offset, length) {
@@ -497,12 +627,19 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     let source = ArrayBuffer.isView(value) ? value : value?.backing;
     if (!ArrayBuffer.isView(source)) source = record.raw;
     const raw = record.raw;
+    const whole = offset === 0 && length === undefined && source instanceof Uint8Array;
+    if (whole && (source === raw || (record.life && checkedWholeViews.get(source) === record.life))) return source;
     if (viewBuffer(source) !== typedBuffer.call(raw) || viewOffset(source) < typedOffset.call(raw) || viewOffset(source) + viewBytes(source) > typedOffset.call(raw) + typedBytes.call(raw)) fail('view within owned allocation');
+    if (whole) {
+      if (record.fixed) checkedWholeViews.set(source, lifeOf(record));
+      return source;
+    }
     uint(offset); length ??= viewBytes(source) - offset; uint(length);
     if (offset + length > viewBytes(source)) fail('in-bounds byte view');
     if (offset === 0 && length === viewBytes(source) && source instanceof Uint8Array) return source;
-    const result = new Uint8Array(viewBuffer(source), viewOffset(source) + offset, length);
-    registered.set(result, record);
+    const buffer = viewBuffer(source), start = viewOffset(source) + offset;
+    const result = new Uint8Array(buffer, start, length);
+    registered.set(result, record, record.fixed && !(source instanceof DataView) && !(start & 3) ? start - typedOffset.call(raw) : undefined);
     return result;
   }
   // Interior/custom views keep the full live backing validation.
@@ -521,8 +658,8 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     // it is the backing: over a buffer that can neither resize nor grow its
     // buffer, offset and length never change (a detached buffer zeroes both
     // views alike), so only the freed check and the backing read repeat.
-    let validated = null;
-    const fixed = fixedLength(record.raw);
+    let validated = record.raw;
+    const fixed = record.fixed;
     if (!ArrayBuffer.isView(value) && (registered.get(value) ?? NativeRuntimeView.owner(value)) === record) return () => {
       if (record.freed) fail('allocation that has not been freed');
       const raw = record.raw;
@@ -566,8 +703,11 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     if (allocation) {
       if (allocation.memory !== memory) fail('owned allocation');
       if (allocation.freed) fail('allocation that has not been freed');
+      if (value === allocation.raw && allocation.token0 !== undefined) return allocation.token0;
       const source = ArrayBuffer.isView(value) ? value : value.backing;
-      pointerOffset = ArrayBuffer.isView(source) ? viewOffset(source) - typedOffset.call(allocation.raw) : 0;
+      // A base byte view already starts at offset zero within its allocation,
+      // even when the allocator placed it partway through a larger buffer.
+      pointerOffset = source !== allocation.raw && ArrayBuffer.isView(source) ? viewOffset(source) - typedOffset.call(allocation.raw) : 0;
       // Token maps hold numbers, so get() is undefined exactly when has() is
       // false. The token of offset 0 is the record's token0, not a map entry.
       const held = pointerOffset === 0 ? allocation.token0 : allocation.pointerTokens?.get(pointerOffset);
@@ -614,24 +754,32 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   // word(value, offset) returns a DataView holding the slot at offset +
   // wordShift: the allocation's own DataView, shifted by the view's start,
   // when the checked bytes lie in the storage of the allocation they locate to.
-  // wordRecord is the allocation of a live base allocation of this heap (the
-  // record locate(value) returns, which never changes for a registered
-  // value), else undefined.
+  // wordRecord keeps the verified owner for writes through a base or an aligned registered slice.
   let wordShift = 0, wordRecord;
   function word(value, offset) {
     uint(offset);
-    // A live base allocation of this heap is its own checked byte view.
-    const record = registered.get(value), base = record !== undefined && value === record.raw && record.memory === memory && !record.freed;
-    // bytes(value), keeping the allocation checked(value) found: it holds raw,
-    // and any allocation holding raw reads the same bytes as locate(raw).
-    const owner = base ? record : checked(value), raw = base ? value : checkedBytes(owner, value, 0, undefined);
-    if (offset % 4 || typedOffset.call(raw) % 4) fail('DWORD-aligned pointer access');
+    const owner = checked(value), base = value === owner.raw;
+    if (ArrayBuffer.isView(value)) {
+      // The offset is fixed, but a transferred buffer can still detach. Check its current length.
+      const shift = Registered.alignedShift(value);
+      if (shift !== undefined) {
+        if (offset % 4) fail('DWORD-aligned pointer access');
+        if (offset + 4 > typedLength.call(value)) fail('in-bounds pointer access');
+        wordShift = shift; wordRecord = owner;
+        return baseDataView(owner);
+      }
+    }
+    const raw = base ? value : checkedBytes(owner, value, 0, undefined);
+    const rawOffset = typedOffset.call(raw);
+    if (offset % 4 || rawOffset % 4) fail('DWORD-aligned pointer access');
     if (offset + 4 > typedLength.call(raw)) fail('in-bounds pointer access');
-    wordShift = 0; wordRecord = base ? record : undefined;
-    if (base) return baseDataView(record);
-    const storage = owner.raw;
-    if (typedBuffer.call(storage) === typedBuffer.call(raw) && typedOffset.call(raw) >= typedOffset.call(storage) && typedOffset.call(raw) + typedBytes.call(raw) <= typedOffset.call(storage) + typedBytes.call(storage)) {
-      wordShift = typedOffset.call(raw) - typedOffset.call(storage);
+    wordShift = 0; wordRecord = base ? owner : undefined;
+    if (base) return baseDataView(owner);
+    const storage = owner.raw, baseOffset = typedOffset.call(storage);
+    // checkedBytes already verified this typed view's intrinsic buffer and bounds.
+    if (raw === storage || (owner.life && checkedWholeViews.get(raw) === owner.life) || (raw === value && !(value instanceof DataView)) ||
+        (typedBuffer.call(storage) === typedBuffer.call(raw) && rawOffset >= baseOffset && rawOffset + typedBytes.call(raw) <= baseOffset + typedBytes.call(storage))) {
+      wordShift = rawOffset - baseOffset;
       return baseDataView(owner);
     }
     let data = pointerDataViews.get(raw);
@@ -773,7 +921,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       return { frames, bytes };
     } };
   const direct = () => memory.readPointer === readPointer && memory.writePointer === writePointer && memory.bytes === bytes;
-  internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView, direct, token };
+  internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, referenceOf, bindView, direct, token };
   viewBases.set(memory, internal);
   return memory;
 }

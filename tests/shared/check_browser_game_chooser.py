@@ -8,7 +8,8 @@ its own database (read back here from the browser's IndexedDB), and its link goe
 asset tree (resources/oddballz/; the check writes the Oddballz bundle from it into a folder of its own) the page draws
 the playpen of a first start on its canvas over the space the page gives it (the stage of
 tests/oddballz/check_browser_oddballz_playpen.py's rule), inside the window at both sizes, and the canvas's pixels are the ones
-Node draws from the same bundle for that stage (the same SHA-256); ?background=ODD_MOON draws that background; a
+Node draws from the same bundle for that stage (the same SHA-256), all but the hint strip's rows at the stage's bottom,
+which the page writes with the browser's own fonts (PLAYPEN); ?background=ODD_MOON draws that background; a
 server without the bundle says the art is not there. Without the tree those steps are left out, and said so. The Petz 5
 tile opens /petz/, where the game starts and plays as it does without the chooser
 (tests.petz.check_browser_native_options.start); a query given to /games/ goes with the tile. Then, with Petz 5's real
@@ -63,15 +64,27 @@ READY = "()=>{const d=document.getElementById('oddballz-window').dataset;return 
 START = 'button.run-button.run-icon'
 # The playpen's canvas: its size, where it is on the page, its update count (a first start: milestone 6) and the
 # SHA-256 of its pixels as the browser holds them, all read before the first await so that they belong to one update.
+# The hash leaves out the hint strip (hintStrip: its rows). From its first update on, the page writes its text tips on
+# that strip across the stage's bottom ("Click and drag out an Egg to play with Oddballz!" at a first start) with the
+# browser's own fonts, and Node's replay makes no text tips. Node hashes the same rows (oddballz_stage_pins.mjs
+# hintStrip), so the comparison holds whether the strip is shown yet or not, and only the strip goes unchecked. Its
+# height is the page's rule written again (web/oddballz/text-tips.js finishOddballzTextTipsUpdate): the height of "foo"
+# in the strip's font, as the page's own painter (web/oddballz/text-tips-canvas.js) measures it, and 7 rows. The font
+# is 12 to 24 pixels by the stage's width (1140:2acb), MS Sans Serif up to 16 and Times New Roman above. The painter's
+# measure needs no colours.
 PLAYPEN = """async()=>{const canvas=document.getElementById('oddballz-playpen'),note=document.getElementById('oddballz-playpen-note'),r=canvas.getBoundingClientRect(),b=document.getElementById('oddballz-stage').getBoundingClientRect();
  const data=canvas.hidden?null:canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
  // The chooser shares this context with Petz. Pass its actual civil clock to the
  // empty-stage replay, representing the local components in the pin runner's UTC zone.
  const now=new Date(),civilTime=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate(),now.getHours(),now.getMinutes(),now.getSeconds())).toISOString();
  const look={civilTime,startupSeed:Number(canvas.dataset.startupSeed),hidden:canvas.hidden,size:[canvas.width,canvas.height],box:[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)],view:[innerWidth,innerHeight],background:canvas.dataset.background??null,
-  label:canvas.getAttribute('aria-label'),rendering:getComputedStyle(canvas).imageRendering,note:note.textContent,noteRole:note.getAttribute('role'),sha256:null,updates:Number(canvas.dataset.updates??0),
+  label:canvas.getAttribute('aria-label'),rendering:getComputedStyle(canvas).imageRendering,note:note.textContent,noteRole:note.getAttribute('role'),sha256:null,hintStrip:null,updates:Number(canvas.dataset.updates??0),
   area:[Math.floor(b.right)-Math.ceil(b.left),Math.floor(b.bottom)-Math.ceil(b.top)],shelf:canvas.dataset.shelf??null};
- if(data)look.sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ if(data){
+  const {createOddballzTextCanvas}=await import('/oddballz/text-tips-canvas.js'),[w,h]=look.size,size=w<375?12:w>=800?24:12+Math.trunc((w-375)*12/425);
+  look.hintStrip=createOddballzTextCanvas(document,{colours:{}}).measureTextHeight('foo',-size,size<=16?'MS Sans Serif':'Times New Roman')+7;
+  look.sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data.subarray(0,(h-look.hintStrip)*w*4)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ }
  return look;}"""
 PLAYPEN_DONE = "()=>!document.getElementById('oddballz-playpen').hidden||document.getElementById('oddballz-playpen-note').textContent!==''"
 HAS_TREE = (TREE_ROOT / 'index.json').is_file()
@@ -138,7 +151,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert "script-src 'self' 'wasm-unsafe-eval'; style-src 'self'" in headers['content-security-policy'], headers
         look = page.evaluate(CHOOSER); width = look['view'][0]
         assert look['title'] == 'Reframed' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
-        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz 5'), ('oddballz', '/oddballz/', 'Oddballz')], look
+        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz Reframed'), ('oddballz', '/oddballz/', 'Oddballz')], look
         assert look['scroll'][0] == width, look
         assert look['tiles'][0]['background'] != look['tiles'][1]['background'], look
         for t in look['tiles']:
@@ -198,14 +211,15 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         if chooser_only:
             page.go_back()
             with page.expect_navigation(): tiles.first.tap() if touch else tiles.first.click()
-            assert page.url == origin + '/petz/' and page.title() == 'Petz 5 Reframed', page.url
+            assert page.url == origin + '/petz/' and page.title() == 'Petz Reframed', page.url
             assert not problems, problems
             return result
         assert page.evaluate("""async()=>{const wave=await import('/oddballz/sound-wave.js'),shelf=await import('/oddballz/shelf-sound.js');
           return typeof wave.createOddballzWaveDevice==='function' && typeof shelf.loadOddballzShelfWaves==='function';}""")
         page.wait_for_function(READY)
         shell = page.evaluate(SHELL)
-        assert shell == {'title': 'Oddballz', 'isolated': True, 'titleArea': False, 'storage': 'ready', 'notice': None, 'back': '/games/', 'start': [False, True],
+        # The page's own title (web/oddballz/index.html) until the playpen names its window (bindOddballzPlaypenTitle).
+        assert shell == {'title': 'Oddballz Reframed', 'isolated': True, 'titleArea': False, 'storage': 'ready', 'notice': None, 'back': '/games/', 'start': [False, True],
                          'background': 'rgb(247, 245, 239)', 'milestone': None, 'scroll': [SIZES[size]['viewport']['width']] * 2}, shell
         # Nothing of the playpen is loaded before the start button is pressed; the press starts it, as on Petz 5's page.
         assert page.evaluate("()=>document.getElementById('oddballz-playpen').hidden&&document.getElementById('oddballz-playpen-note').textContent===''")
@@ -214,9 +228,11 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert stored['record'] == RECORD and oddballz(stored['names']) == ['oddballz.game.v1'] and not petz(stored['names'] + stored['keys'] + stored['cacheNames']), stored
         page.wait_for_function(PLAYPEN_DONE, timeout=120000); playpen = page.evaluate(PLAYPEN); width, height = SIZES[size]['viewport']['width'], SIZES[size]['viewport']['height']
         if HAS_TREE:
-            # The stage is the space the page gives the playpen (the browser window below the menu bar); its pixels are Node's for that stage at that update.
-            stage = list(layout(*playpen['area'])[0]); want = pins(folder, [{'civilTime': playpen['civilTime'], 'startupSeed': playpen['startupSeed'], 'sizes': [stage], 'looks': [[0, playpen['updates']]], 'trayOneGlyph': tray_one_glyph(page)}])[0]['steps'][0]
+            # The stage is the space the page gives the playpen (the browser window below the menu bar); its pixels above the hint strip (PLAYPEN) are
+            # Node's for that stage at that update, made with the bundle's brain defaults as the page makes it (brain: tests/oddballz/oddballz_stage_pins.mjs).
+            stage = list(layout(*playpen['area'])[0])
             assert (playpen['hidden'], playpen['size'], playpen['background'], playpen['note'], playpen['rendering']) == (False, stage, 'PLAIN', '', 'pixelated'), playpen
+            want = pins(folder, [{'civilTime': playpen['civilTime'], 'startupSeed': playpen['startupSeed'], 'sizes': [stage], 'hintStrip': [playpen['hintStrip']], 'looks': [[0, playpen['updates']]], 'trayOneGlyph': tray_one_glyph(page), 'brain': True}])[0]['steps'][0]
             # A first start (milestone 6): the eggs in their crate, one to drag out.
             assert playpen['label'] == 'The Oddballz playpen: drag an egg out of the crate on the shelf to hatch it' and playpen['sha256'] == want['sha256'], (playpen, want)
             assert playpen['shelf'] == f"{want['shelf'][0]},{want['shelf'][1]}", (playpen, want)
@@ -231,27 +247,31 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         if out: page.screenshot(path=str(out / f'oddballz-{size}.png'))
         # More Oddballz data, through its own names: a setting and a cache.
         page.evaluate("async()=>{const {oddballzStorageName}=await import('/oddballz/storage.js');localStorage.setItem(oddballzStorageName('check'),'kept');await(await caches.open(oddballzStorageName('check.v1'))).put('/oddballz/check',new Response('kept'));}")
-        # The way back: File > Exit (the original's command 109).
-        heading, leave = page.locator('#oddballz-menubar [data-ui-control="menu.file"]'), page.locator('#oddballz-menubar [data-ui-command="109"]')
+        # The browser page has no File > Exit (the installed game's alone): its File menu ends with Restore..., and the
+        # way back is the browser's own Back.
+        heading = page.locator('#oddballz-menubar [data-ui-control="menu.file"]')
         heading.tap() if touch else heading.click()
-        with page.expect_navigation(): leave.tap() if touch else leave.click()
+        assert page.locator('#oddballz-menubar [data-ui-command="109"]').count() == 0, 'no File > Exit in the browser'
+        page.keyboard.press('Escape')
+        with page.expect_navigation(): page.go_back()
         assert page.url == origin + '/games/' and page.locator('a[data-game]').count() == 2, page.url
         result['oddballz'] = shell
         assert not problems, problems
         if HAS_TREE:
-            # Another background, by its name in the address.
+            # Another background, by its name in the address (its hint strip left out as above).
             other, more = watched(context); other.goto(origin + '/oddballz/?background=ODD_MOON'); other.locator(START).click(); other.wait_for_function(PLAYPEN_DONE, timeout=120000)
-            moon = other.evaluate(PLAYPEN); want = pins(folder, [{'civilTime': moon['civilTime'], 'startupSeed': moon['startupSeed'], 'sizes': [moon['size']], 'background': 'ODD_MOON', 'looks': [[0, moon['updates']]], 'trayOneGlyph': tray_one_glyph(other)}])[0]
-            assert (moon['background'], moon['sha256'], moon['hidden']) == ('ODD_MOON', want['steps'][0]['sha256'], False) and want['background'] == 'ODD_MOON', (moon, want)
+            moon = other.evaluate(PLAYPEN); assert (moon['hidden'], moon['background']) == (False, 'ODD_MOON'), moon
+            want = pins(folder, [{'civilTime': moon['civilTime'], 'startupSeed': moon['startupSeed'], 'sizes': [moon['size']], 'hintStrip': [moon['hintStrip']], 'background': 'ODD_MOON', 'looks': [[0, moon['updates']]], 'trayOneGlyph': tray_one_glyph(other), 'brain': True}])[0]
+            assert moon['sha256'] == want['steps'][0]['sha256'] and want['background'] == 'ODD_MOON', (moon, want)
             if out: other.locator('#oddballz-playpen').screenshot(path=str(out / f'playpen-moon-{size}.png'))
             other.close(); assert not more, more
             result['playpenMoon'] = moon['sha256']
         # The Petz 5 tile.
         with page.expect_navigation(): tiles.nth(0).tap() if touch else tiles.nth(0).click()
-        assert page.url == origin + '/petz/' and page.title() == 'Petz 5 Reframed', (page.url, page.title())
+        assert page.url == origin + '/petz/' and page.title() == 'Petz Reframed', (page.url, page.title())
         page.close()
         game, played = playing(context, origin, runtime)
-        assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0, played
+        assert played['title'] == 'Petz Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0, played
         gone = game.evaluate("async()=>{const out={};for(const path of ['/petz5/','/chooser.js','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, gone.values())) == {(404, '{"error": "Not found"}')}, gone
         assert played['isolated'] is True, played
@@ -312,7 +332,7 @@ def chooser_off(browser, origin, runtime, size):
     context = browser.new_context(**SIZES[size])
     try:
         game, played = playing(context, origin, runtime, '/')  # through the site root, which redirects to /petz/
-        assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
+        assert played['title'] == 'Petz Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
         absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/sound-wave.js','/oddballz/shelf-sound.js','/oddballz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, absent.values())) == {(404, '{"error": "Not found"}')}, absent
         stored = game.evaluate(STORED); assert not oddballz(stored['names'] + stored['keys'] + stored['cacheNames']), stored

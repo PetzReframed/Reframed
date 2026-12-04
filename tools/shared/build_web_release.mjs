@@ -15,7 +15,7 @@ const WORKERS=['browser-rehome-network-worker.js','browser-picture-keep-worker.j
 // The source is web/petz (Petz 5's own modules) and web/shared (those Oddballz uses too); a release is one flat folder of
 // their names. SHARED names the entries that live in web/shared.
 // A web root without those folders (a test's small one) holds every file at its top.
-const SHARED=new Set(['browser-picture-keep-worker.js','browser-native-photo-storage.js']);
+const SHARED=new Set(['browser-picture-keep-worker.js','browser-native-photo-storage.js','browser-rehome-network-worker.js']);
 // Oddballz, the second game (web/oddballz, when the web root has it): compiled by a build of its own into the same
 // release, so Petz 5's files are the bytes they are without it. Each of its files is named oddballz-… (the server
 // leaves those out with the game chooser off); its page is written beside index.html as oddballz.html.

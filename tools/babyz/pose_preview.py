@@ -9,7 +9,8 @@ import struct
 
 from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections, move_specs, numbers, project_ball_specs
 from server.petz.assets import _key_ball_references
-from tools.babyz.entry_animation import entry_animation
+from tools.babyz.ball_raster import Material
+from tools.babyz.entry_animation import LANDING_STATES, entry_animation
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import attached_position, default_attachments, offset_position, rotate_pair, rotation_coefficients, tear_balls
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -17,6 +18,23 @@ from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 def scaled_short(value: int, factor: int, shift: int) -> int:
     return c_int16(c_int32(value * factor).value >> shift).value
+
+
+# ToySprite3D::GetSnapToUBall gives a toy whose slot +0x350 test passes, as the Milk Bottle module's does, universal
+# ball 19 (Babyz.exe VA 0x67d1de-0x67d253). BabySprite::MapFromUBall maps it to ball 123 (table at 0x794694), an
+# added ball of the CU appearance.
+SUCKLE_BALL = 123
+
+
+def added_ball(appearance: dict, base_count: int, index: int) -> tuple[int, tuple[int, int, int]] | None:
+    """The base-ball parent and offset of one [Add Ball] row, whatever its material."""
+    rows = appearance.get("add ball", [])
+    if not 0 <= index - base_count < len(rows):
+        return None
+    fields = numbers(rows[index - base_count])
+    if len(fields) < 4 or not all(value.is_integer() for value in fields[:4]) or not 0 <= fields[0] < base_count:
+        return None
+    return int(fields[0]), tuple(int(value) for value in fields[1:4])
 
 
 def gaze_target_offset(target, neck, center):
@@ -63,15 +81,16 @@ def entry_point(position, scale: int, trig: tuple[int, int]) -> tuple[int, int, 
 
 
 def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int, adopted_count: int,
-                         *, room_pose: bool = False, play_nursery: bool = False) -> str:
+                         *, room_pose: bool = False, play_nursery: bool = False, room_name: str = "Nursery") -> str:
     """Possible draw-point centers in the unscrolled, full-backdrop shell rectangle."""
     try:
-        surface = decode_surface_map(room.get("SRF", "NURSERY"))
+        # A room's surface map is named after the room without spaces, as its backdrop is (SRF/FAMILYROOM).
+        surface = decode_surface_map(room.get("SRF", room_name.upper().replace(" ", "")))
     except (ValueError, struct.error) as exc:
-        raise AssetError(f"Invalid Nursery surface map: {exc}") from exc
+        raise AssetError(f"Invalid {room_name} surface map: {exc}") from exc
     cell, horizon = surface["cellSize"], surface["horizon"]
     if cell <= 0 or width > cell * len(horizon):
-        raise AssetError("Nursery backdrop width exceeds the surface map")
+        raise AssetError(f"{room_name} backdrop width exceeds the surface map")
     if entry_index == 1:
         offset = 150 if adopted_count == 2 else -150
     elif entry_index == 2:
@@ -100,7 +119,7 @@ def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int
     if room_pose:
         strips.append(f'<use id="room-entry-pose" {placement}href="#entry-reference-0" '
                       f'transform="translate({middle} {horizon_at(middle) + 60})"/>')
-    label = "Baby in the Nursery" if play_nursery else f"Possible baby entry centers for adopted index {entry_index} with {adopted_count} adopted"
+    label = f"Baby in the {room_name}" if play_nursery else f"Possible baby entry centers for adopted index {entry_index} with {adopted_count} adopted"
     return (f'<svg class="entry-centers" viewBox="0 0 {width} {height}" role="img" aria-label="{label}">'
             + "".join(strips) + "</svg>")
 
@@ -108,10 +127,11 @@ def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int
 def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
-                    interactive: bool = False, saved_appearance: bytes | None = None) -> str:
+                    interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False,
+                    crib: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), entry_index, load_type,
-                            pose_variant=variant, include_held=interactive)
+                            pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib)
     candidate = entry["candidates"][variant]
     master = lnz_sections(module.get("LNZ", "BABYMASTER"))
     appearance = lnz_sections(module.get("LNZ", "CU"))
@@ -149,8 +169,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             rows = saved_sections.get("ballz info", [])
             saved_materials = [numbers(row) for row in rows]
             if len(saved_materials) == len(materials) and all(
-                len(row) == 8 and row[0].is_integer() and 0 <= row[0] < len(colors)
-                and row[5].is_integer() and -32768 <= row[5] <= 32767 for row in saved_materials
+                len(row) == 8 and all(value.is_integer() for value in row) and 0 <= row[0] < len(colors)
+                and -1 <= row[1] < len(colors) and -32768 <= row[5] <= 32767 for row in saved_materials
             ):
                 materials = saved_materials
             if "omissions" in saved_sections:
@@ -165,8 +185,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     if len(materials) != len(candidate["firstPose"]["balls"]):
         raise AssetError("CU base-ball count differs from the baby entry pose")
     for row in materials:
-        if len(row) != 8 or not row[0].is_integer() or not 0 <= row[0] < len(colors) or not row[5].is_integer():
+        if (len(row) != 8 or not all(value.is_integer() for value in row) or not 0 <= row[0] < len(colors)
+                or not -1 <= row[1] < len(colors)):
             raise AssetError("Invalid CU base-ball material")
+    # [Ballz Info] gives each base ball its outline color, fuzz and outline mode (Linez, VA 0x4be044-0x4be19b).
+    drawn = {ball: Material(int(row[4]), colors[int(row[1])] if row[1] >= 0 else None, int(row[3]))
+             for ball, row in enumerate(materials)}
     if room_pose:
         eyes = {}
         if gaze_target is not None:
@@ -193,12 +217,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 tears = tear_balls(saved_sections, len(materials), colors, tear_level)
         addition_source = saved_sections if "add ball" in saved_sections else appearance
         attachments = default_attachments(addition_source, len(materials), colors) + tears
+        suckle_ball = added_ball(addition_source, len(materials), SUCKLE_BALL) if chair else None
         line_ball_count = max([len(materials), *(ball.index + 1 for ball in attachments)])
         lines = base_lines(appearance, line_ball_count)
         if "linez" in saved_sections:
             with suppress(AssetError):
                 saved_lines = base_lines(saved_sections, line_ball_count)
-                if all(-2 <= line.fill < len(colors) for line in saved_lines):
+                if all(-2 <= line.fill < len(colors) and -1 <= line.left < len(colors)
+                       and -1 <= line.right < len(colors) for line in saved_lines):
                     lines = saved_lines
         polygons = base_polygons(appearance, len(materials), colors)
         if "polygons" in saved_sections:
@@ -240,7 +266,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             if room_pose:
                 sx, sy, sz = entry_point(ball["position"], scales["points"], trig)
                 if half > 0:
-                    reference[ball_id] = (sz, sx, sy, min(64, half), colors[int(row[0])])
+                    # XBallz::ZOrder draws deeper balls first, keeping ball order for equal depths
+                    # (VA 0x48a8d7-0x48a915); room_shapes draws ascending keys.
+                    reference[ball_id] = (-sz, sx, sy, min(64, half), colors[int(row[0])])
         if room_pose:
             for attachment in attachments:
                 if attachment.index in omitted:
@@ -255,7 +283,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     if small and half <= 0 and attachment.diameter > 0:
                         half = 1
                 if half > 0:
-                    reference[attachment.index] = (sz, sx, sy, min(64, half), attachment.fill)
+                    reference[attachment.index] = (-sz, sx, sy, min(64, half), attachment.fill)
             if not reference:
                 raise AssetError("Baby reference pose has no visible base balls")
             if not index or interactive:
@@ -271,7 +299,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 neck_point = entry_point(moved[neck]["position"], scales["points"], trig)
                 gaze_offset = gaze_target_offset(gaze_target, neck_point, (cx, cy))
             balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes,
-                                frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset)
+                                frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset,
+                                materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
+                                                   for ball in attachments})
             hit_attribute = ""
             if interactive:
                 hits = [[ball, x-cx, y-cy, radius] for ball, (_, x, y, radius, _) in
@@ -286,8 +316,24 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     gx, gy, _ = entry_point(moved[81]["position"], scales["points"], trig)
                     hit_attribute += f' data-grab-center="{gx-cx},{gy-cy}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
-            if pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
+            # The high chair's and the crib's groups, by their prefix followed by the frame's number.
+            seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {})}
+            chair_group = next((prefix for prefix in seat_groups
+                                if pose_id.startswith(prefix) and pose_id[len(prefix):].isdigit()), None)
+            if chair_group:
+                group = seat_groups[chair_group]
+                hit_attribute += f' data-pickup-sequence="{group["pickup"]}"'
+                if pose_id == chair_group + "0":
+                    hit_attribute += f' data-states="{group["states"][0]},{group["states"][1]}"'
+                if suckle_ball and chair_group in candidate.get("chairGroups", {}):
+                    parent, offset = suckle_ball
+                    sx, sy, _ = entry_point(attached_position(moved[parent], offset), scales["points"], trig)
+                    hit_attribute += f' data-suckle-ball="{sx-cx},{sy-cy}"'
+            elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
                 hit_attribute += f' data-pickup-sequence="{candidate["stateSixPickup"]}"'
+                # The crib's drop pushes the landing behind the queue's transitions, which need its states.
+                if pose_id == "landing-0" and candidate.get("cribGroups"):
+                    hit_attribute += f' data-states="{LANDING_STATES[0]},{LANDING_STATES[1]}"'
             elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
                 hit_attribute += ' data-pickup-sequence="held-reference-"'
             elif pose_id.startswith("held-repickup-"):
@@ -296,6 +342,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 hit_attribute += f' data-cue-mask="{cue_mask}"'
             if index >= entry_count and candidate["heldScuffles"][index-entry_count]:
                 hit_attribute += ' data-scuffle="true"'
+            if index >= entry_count and (sound := candidate["heldSounds"][index-entry_count]):
+                hit_attribute += f' data-sound="{",".join(map(str, sound))}"'
             reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
         if index >= entry_count:
             continue
@@ -308,6 +356,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     left, top, right, bottom = min(lefts), min(tops), max(rights), max(bottoms)
     view_box = f"{left:g} {top:g} {right-left:g} {bottom-top:g}"
     first = candidate["frames"][0]
+    # The page counts the frames of the spoon's layered actions and plays their sounds, but draws no layer.
+    for name, (count, sounds) in candidate.get("layeredActions", {}).items():
+        reference_frames.append(f'<g id="layered-{name}" data-frames="{count}">' + "".join(
+            f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}"></g>' for at, slots in sounds) + "</g>")
     reference_defs = ('<svg width="0" height="0" aria-hidden="true"><defs>' +
                       "".join(reference_frames) + '</defs></svg>') if room_pose else ""
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")

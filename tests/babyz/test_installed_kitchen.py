@@ -1,0 +1,350 @@
+"""Compare the prepared Kitchen with a supplied Babyz installation (babyz/kitchen.md)."""
+
+from hashlib import sha256
+import os
+from pathlib import Path
+import re
+import struct
+from tempfile import TemporaryDirectory
+import unittest
+
+import pefile
+
+from server.petz.assets import PeFile
+from server.petz.textures import indexed_bitmap
+from tools.babyz.kitchen_browser import write_kitchen_page
+from tools.babyz.kitchen_preview import KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, kitchen_layers, write_preview
+from tools.babyz.room_inventory import saved_keys
+from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
+
+GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
+EXE = "Babyz.exe"
+FINGERPRINTS = {
+    EXE: "0635926f62be3d7acb9294ff681b71c6f7e9a1d3a5a0b3c288845b564a8e8690",
+    KITCHEN_MODULE: "6a36bfa5ea50655e94af899f1d61ff4c19157823b66e04264f5f52396463ee5c",
+    "Resource/Toyz/Cracker Box.toy": "f22d9414b3b4a80569ba10c1bf02c8b6f022456960400ad2b467c91b42adedc4",
+    "Resource/Toyz/Yellow Flowers Plant.toy": "8722218643869631641fcefd5323f5051dc414706c1365e36a3ea279bd82c013",
+    "Resource/Toyz/Kitchen Magnet.toy": "b049211d2ee77b4ea9599a0e1856954a30768e17c624d2fa374a6dd376c2d47f",
+    "Resource/Toyz/High Chair.toy": "223b0504064d7243c09c569a32bd69d8a9024d0118f3cbe4561e5206d7fa1533",
+}
+CODE = (
+    # The right cabinet, freezer, refrigerator, middle and left cabinet doors' Draw routines return at once.
+    *((KITCHEN_MODULE, address, "c21000") for address in (0x10001500, 0x10001c00, 0x10002180, 0x100026e0, 0x10002b10)),
+    # Kitchen_Microwave's constructor shuts the door: ebx is 0.
+    (KITCHEN_MODULE, 0x10002ede, "33db"), (KITCHEN_MODULE, 0x10002fc6, "889e38470000"),
+    # Init gives the depth offset -50,000, then jumps to MWave_Entire and takes its bounds as the draw rectangle.
+    (KITCHEN_MODULE, 0x100033d0, "c786f8430000b03cffff"),
+    (KITCHEN_MODULE, 0x10003482, "8d842434010000687836011050ffd58bbeb44400008b1dc494001083c4088d8c2434010000518bcfffd3"
+                                 "6685c07c158d9424340100008bcf52ffd3508bcfff15c09400108bbeb44400008d842434010000508bcf"
+                                 "ffd38d4c242450518bcfff15bc9400108b10895424108b4804894c24148bce8b5008895424188b168b40"
+                                 "0c8944241c8d44241050ff523c"),
+    (KITCHEN_MODULE, 0x10013678, "4d576176655f456e7469726500"),
+    # Draw tests the open door first, then state 0: MWave_Closed goes 0x25 right and 8 down from the rectangle.
+    (KITCHEN_MODULE, 0x10003b17, "8a863847000084c0"),
+    (KITCHEN_MODULE, 0x10003b90, "8b861045000083e800742a"),
+    (KITCHEN_MODULE, 0x10003bcf, "8b44242483c4048b088b50088b78048b400c83c00883c70883c125894424148b442428897c240c8b7c"
+                                 "242483c225894c2408895424108b54241c508d4c240c5751528bcee838faffff6a008d44240c68fd00"
+                                 "00008d4c241050515768dc3601108b8eb4440000ff15c49400108b8eb444000050ff15e0940010"),
+    (KITCHEN_MODULE, 0x100136dc, "4d576176655f436c6f73656400"),
+    # InitTempAlpo zeroes ebx, then passes -1, 0, 1 and 2 to the freezer, refrigerator, left and middle cabinets'
+    # initialize_container through slot +0x3f4.
+    (KITCHEN_MODULE, 0x100055dd, "33db"),
+    (KITCHEN_MODULE, 0x1000654d, "6aff50"), (KITCHEN_MODULE, 0x100067da, "5350"),
+    (KITCHEN_MODULE, 0x100068e1, "6a0150"), (KITCHEN_MODULE, 0x100069e9, "6a0250"),
+    *((KITCHEN_MODULE, address, "ff96f4030000") for address in (0x10006569, 0x100067f5, 0x100068fd, 0x10006a05)),
+    # Sprite_Bi_State_Alpo::Draw draws only in state 1 or during a transition.
+    (EXE, 0x659b41, "83b8104500000174278b4dfc33d28a910c45000085d274308b45fc83b89c45000000750c8b4dfc83b9a04500"
+                    "000074188b5514528b4510508b4d0c518b5508528b4dfce8b9fdfeff8be55dc21000"),
+    # Sprite_Window::Draw shows "%s_State%d" with 0 in state 0, at the rectangle Draw is given.
+    (EXE, 0x67820a, "83b81045000001751d8b4d14518b5510528b450c508b4d08518b8df8feffffe81417fdffeb726a008b95f8feffff"
+                    "81c2144500005268989d7a008d85fcfeffff50ff15e0836c0083c4108d8dfcfeffff518b95f8feffff8b8ab44400"
+                    "00e8072ee3ff668945fc0fbf45fc83f8ff74296a0068fd0000008b4d08518b550c528b451050668b4dfc518b95f8"
+                    "feffff8b8ab4440000e8e739e3ff"),
+    # SpriteCabinet::Draw and SpriteCloset::Draw show CabClosed while the door's GetState is 0.
+    (EXE, 0x65cd76, "83b880450000000f848f0000008b8d54ffffff8b89804500008b9554ffffff8b82804500008b10ff92d4030000"
+                    "85c0756b8b450c8b08894df08b50048955f48b4808894df88b500c8955fca158487c0005d805000089458c8b4d8c"
+                    "518d4df0e8f609e2ff8b9554ffffff8b82b44400008945886a0068fd0000008d4df0518d55f0528b451050684464"
+                    "7a008b4d88e86ae2e4ff508b4d88e877eee4ff"),
+    (EXE, 0x662645, "83b880450000000f849e0000008b8df0feffff8b89804500008b95f0feffff8b82804500008b10ff92d4030000"
+                    "85c0757a8b450c8b08894df08b50048955f48b4808894df88b500c8955fca158487c0005d8050000898558ffffff"
+                    "8b8d58ffffff518d4df0e821b1e1ff8b95f0feffff8b82b4440000898554ffffff6a0068fd0000008d4df0518d55"
+                    "f0528b45105068ac6b7a008b8d54ffffffe88f89e4ff508b8d54ffffffe89995e4ff"),
+    # SpriteContainer::initialize_container gives -50,000, jumps to EntireArea and takes its bounds.
+    (EXE, 0x664ad5, "c780f8430000b03cffff"),
+    (EXE, 0x664c51, "687c6f7a008b8d90faffffe81264e4ff0fbfc085c07c1c687c6f7a008b8d90faffffe8fb63e4ff508b8d90faffffe8"
+                    "d667e4ff8d8d94faffff518b958cfaffff8b8ab444000083c1088b858cfaffff8b90b44400008b4208ff500c8b08"
+                    "894de48b50048955e88b4808894dec8b500c8955f08d45e4508b8d8cfaffff8b118b8d8cfaffffff523c"),
+    # Sprite_Bi_State_Alpo::Init gives -50,000 and ToySprite::InitToy gives 0.
+    (EXE, 0x658c06, "c781f8430000b03cffff"), (EXE, 0x679118, "c780f843000000000000"),
+    # DrawFilmstripImage copies the destination rectangle and narrows it to the frame's width.
+    (EXE, 0x4abd77, "8b45108b08894dd48b50048955d88b4808894ddc8b500c8955e0c745f000000000c745f4000000008b45bc8b4ddc"
+                    "2b4dd43bc17d118b55dc2b55d42b55bc8b45dc2bc28945dc"),
+    # ToySprite::RemInHostExtraCode picks RestingA for an unheld toy.
+    (EXE, 0x67a2fc, "c745ec64a57a00"),
+    # Sprite_Kitchen_Magnet::InitToyResources switches on the letter type through the table at 0x632d28.
+    (EXE, 0x632a4a, "8b85d4fdffff8b883c450000898dccfdffff83bdccfdffff040f87d60000008b95ccfdffffff2495282d6300"),
+    # on_drop_onto_fridge marks the magnet stuck, calls SetPhysical(false) through slot +0x200 and pushes Stuck.
+    (EXE, 0x632feb, "c68038450000016a008b4dec8b118b4decff92000200008b45ec8b88b4440000894dfc68d8187a008b4dfce85880"
+                    "e7ff0fbfd085d27c186a0068d8187a008b4dfce84280e7ff508b4dfce85d82e7ff"),
+    # Draw: a stuck magnet asks the door under its draw point, the refrigerator door (Area field 0xa54) when the
+    # point lies in its rectangle and the freezer door (0xa50) otherwise, and draws unless GetState is 1.
+    (EXE, 0x633422, "8b55dc33c08a823845000085c00f84e60000008b4ddc8b91404500008b8a540a00008b45dc8b90404500008b82"
+                    "540a00008b10ff52388b08894dec8b50048955f08b4808894df48b500c8955f88d45e4508b4ddc8b118b4ddcff52"
+                    "408945e08b45e08b083b4dec7c298b55e08b023b45f47d1f8b4de08b51043b55f07c148b45e08b48043b4df87d09"
+                    "c745d801000000eb07c745d8000000008b55d881e2ff00000085d274148b45dc8b88404500008b91540a00008955"
+                    "fceb128b45dc8b88404500008b91500a00008955fc8b45fc8b108b4dfcff92d403000083f80174188b4514508b4d"
+                    "10518b550c528b4508508b4ddce829640100eb188b4d14518b5510528b450c508b4d08518b4ddce80f6401008be5"
+                    "5dc21000"),
+    # init stores the reversed byte 0x45b0 that IsReversed returns. InitToyResources picks the _Rev filmstrip when it is
+    # set, makes RestingA the current frame, then loads the tray filmstrip.
+    (EXE, 0x62baba, "558bec51894dfc8b45fc8b4d088a118890b04500008be55dc20400"),
+    (EXE, 0x560480, "558bec51894dfc8b45fc8a80b04500008be55dc3"),
+    (EXE, 0x62bef2, "8b85ccfdffff33c98a88b045000085c9740cc785c4fdffffb4047a00eb0ac785c4fdffffc4047a00"),
+    (EXE, 0x62bfcb, "68d0047a008b8dccfdffff8b89b4440000e892f0e7ff668985d8fdffff8b95ccfdffff8b82b44400008985dcfdff"
+                    "ff8b8ddcfdffff668b95d8fdffff6689511e"),
+    (EXE, 0x62c017, "68f0047a00"),
+    # The chair's Draw calls DrawExtraHackedStacked through slot +0x88 when no sprite it holds was drawn.
+    (EXE, 0x62e53e, "8b45e025ff00000085c075128b4d10518b55a88b028b4da8ff9088000000"),
+    # DrawExtraHackedStacked: the chair must show RestingA. The tray goes 0x2f below the chair's rectangle, 7 further
+    # right for a reversed chair, in its RestingA frame.
+    (EXE, 0x62e65e, "8d8d00ffffff518b9594feffff8b8ab4440000e8fdc9e7ff0fbff068e0057a008b8594feffff8b88b4440000e8e4c9"
+                    "e7ff0fbfc83bf10f85da0300008b9594feffff8b825c4500008b4818898da0feffff8b95a0feffff8b85a0feffff"
+                    "8b8a9000000033d23b88980000000f9ec281e2ff00000085d20f849a0300008b8594feffff8b108b8d94feffffff"
+                    "52388b08898df0feffff8b50048995f4feffff8b4808898df8feffff8b500c8995fcfeffff8b8594feffff33c98a"
+                    "88b045000085c9743e8b95f0feffff83c2078995f0feffff8b85f4feffff83c02f8985f4feffff8b8df8feffff83"
+                    "c107898df8feffff8b95fcfeffff83c22f8995fcfeffffeb368b85f0feffff8985f0feffff8b8df4feffff83c12f"
+                    "898df4feffff8b95f8feffff8995f8feffff8b85fcfeffff83c02f8985fcfeffff"),
+    (EXE, 0x62e8a2, "680c067a008b8594feffff8b885c450000e8bbc7e7ff"),
+    # SpriteCabinet::initialize_container hands its number to load_contained_sprites (slot +0x3f8). Without a saved
+    # record, that calls initfill_contained_sprites (slot +0x3fc), which dispatches on 0, 1 and 2.
+    (EXE, 0x65be2b, "8b5510528b45fc8b108b4dfcff92f8030000"),
+    (EXE, 0x65c40a, "ff92fc030000"),
+    (EXE, 0x65c45c, "8b45088945e0837de0007419837de0010f84b1010000837de0020f847a020000"),
+    # Number 0 sets the slot to 0, 2, 4 and 5 before each item and stores the item in that slot. Numbers 1 and 2 set
+    # slot 0.
+    (EXE, 0x65c4a3, "c745f800000000"), (EXE, 0x65c4ba, "683c637a00"), (EXE, 0x65c4db, "c745f802000000"),
+    (EXE, 0x65c4f2, "685c637a00"), (EXE, 0x65c513, "c745f804000000"), (EXE, 0x65c52a, "6884637a00"),
+    (EXE, 0x65c54b, "c745f805000000"), (EXE, 0x65c562, "68a8637a00"),
+    (EXE, 0x65c5c4, "8b889c4700008b55f88b45f4890491"),
+    (EXE, 0x65c623, "c745f8000000006a006898b877006820b877006a006a0068d4637a00"),
+    (EXE, 0x65c6f6, "c745f8000000006a006898b877006820b877006a006a006800647a00"),
+)
+# Babyz.exe string literals the code above pushes.
+LITERALS = {0x7aa564: "RestingA", 0x7a18d8: "Stuck", 0x7a04b4: r"%s%s\%s_Rev.flm", 0x7a04c4: r"%s%s\%s.flm",
+            0x7a04d0: "RestingA", 0x7a04f0: r"%s%s\highchair_tray_x1.flm",
+            0x7a05e0: "RestingA", 0x7a060c: "RestingA", 0x7a9d98: "%s_State%d", 0x7a6444: "CabClosed",
+            0x7a6bac: "CabClosed", 0x7a6f7c: "EntireArea", 0x7a633c: r"\Resource\Toyz\Milk Bottle.toy",
+            0x7a635c: r"\Resource\Toyz\Veggies Food Bowl.toy", 0x7a6384: r"\Resource\Toyz\Banana Food Jar.toy",
+            0x7a63a8: r"\Resource\Toyz\Carrot Food Jar.toy", 0x7a63d4: r"\Resource\Toyz\Medicine Bottle.toy",
+            0x7a6400: r"\Resource\Toyz\Sponge.toy"}
+EXPORTS = {
+    "?Draw@Sprite_Bi_State_Alpo@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x659b37,
+    "?Draw@Sprite_Window@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x6781f5,
+    "?Draw@SpriteCabinet@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x65cd60,
+    "?Draw@SpriteCloset@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x66262f,
+    "?initialize_container@SpriteContainer@@UAEXFPBVXLibraryList@@@Z": 0x664a4d,
+    "?Init@Sprite_Bi_State_Alpo@@UAEXFPBVXLibraryList@@PBD1@Z": 0x658ba9,
+    "?GetState@Sprite_Bi_State_Alpo@@UBEHXZ": 0x52b080,
+    "?InitToy@ToySprite@@UAEX_NPAVHost@@@Z": 0x6790e7,
+    "?RemInHostExtraCode@ToySprite@@UAEXAAVHost@@PBD1@Z": 0x67a1a9,
+    "?DrawFilmstripImage@Filmstrip@@QAEXFPAVXAbstractDraw@@PBU?$XTRect@HJ@@1H_N@Z": 0x4abc89,
+    "?MoveFrameRect@Filmstrip@@QBEAAU?$XTRect@HJ@@AAU2@FF@Z": 0x4ab9be,
+    "?FixZOrder@Host@@QAEX_N@Z": 0x5e6015,
+    "?initialize@Sprite_Kitchen_Magnet@@UAEXABW4EKitchenMagnetLetterType@@PAVArea_Kitchen@@@Z": 0x63284f,
+    "?InitToyResources@Sprite_Kitchen_Magnet@@UAEXXZ": 0x6329cb,
+    "?on_drop_onto_fridge@Sprite_Kitchen_Magnet@@QAEXXZ": 0x632fdf,
+    "?Draw@Sprite_Kitchen_Magnet@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x6333f8,
+    "?SetPhysical@AlpoSprite@@UAE_N_N@Z": 0x40e780,
+    "?init@Sprite_HighChair_X1@@UAEXAB_N@Z": 0x62baba,
+    "?IsReversed@Sprite_HighChair_X1@@QAE_NXZ": 0x560480,
+    "?InitToyResources@Sprite_HighChair_X1@@UAEXXZ": 0x62be73,
+    "?Draw@Sprite_HighChair_X1@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x62e41d,
+    "?DrawExtraHackedStacked@Sprite_HighChair_X1@@UAEXPAVXDrawPort@@@Z": 0x62e623,
+    "?initialize_container@SpriteCabinet@@UAEXFPBVXLibraryList@@H@Z": 0x65be13,
+    "?load_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c0a8,
+    "?initfill_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c44c,
+}
+DRAW = "?Draw@{}@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z"
+# Babyz.exe vtables, slot by slot: the exported routine each slot holds.
+EXE_VTABLES = {
+    "??_7Sprite_Bi_State_Alpo@@6BXSound@@@": {0x84: DRAW.format("Sprite_Bi_State_Alpo"),
+                                               0x3c8: "?Init@Sprite_Bi_State_Alpo@@UAEXFPBVXLibraryList@@PBD1@Z",
+                                               0x3d4: "?GetState@Sprite_Bi_State_Alpo@@UBEHXZ"},
+    "??_7Sprite_Window@@6BXSound@@@": {0x84: DRAW.format("Sprite_Window")},
+    "??_7SpriteCabinet@@6BXSound@@@": {0x84: DRAW.format("SpriteCabinet"),
+                                       0x3f4: "?initialize_container@SpriteCabinet@@UAEXFPBVXLibraryList@@H@Z",
+                                       0x3f8: "?load_contained_sprites@SpriteCabinet@@UAEXH@Z",
+                                       0x3fc: "?initfill_contained_sprites@SpriteCabinet@@UAEXH@Z"},
+    "??_7SpriteKitchenFoodCloset@@6BXSound@@@": {0x84: DRAW.format("SpriteCloset")},
+    "??_7Sprite_Kitchen_Magnet@@6BXSound@@@": {
+        0x84: DRAW.format("Sprite_Kitchen_Magnet"), 0x200: "?SetPhysical@AlpoSprite@@UAE_N_N@Z",
+        0x3c8: "?InitToy@ToySprite@@UAEX_NPAVHost@@@Z",
+        0x3f0: "?initialize@Sprite_Kitchen_Magnet@@UAEXABW4EKitchenMagnetLetterType@@PAVArea_Kitchen@@@Z"},
+    "??_7Sprite_HighChair_X1@@6BXSound@@@": {0x84: DRAW.format("Sprite_HighChair_X1"),
+                                              0x88: "?DrawExtraHackedStacked@Sprite_HighChair_X1@@UAEXPAVXDrawPort@@@Z",
+                                              0x3f0: "?init@Sprite_HighChair_X1@@UAEXAB_N@Z"},
+}
+# Kitchen vtables: a Babyz.exe import, or the module's own code.
+KITCHEN_VTABLES = {
+    0x1000b5f0: {0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z"},
+    0x10009814: {0x84: DRAW.format("Sprite_Window"), 0x3c8: "?Init@Sprite_Bi_State_Alpo@@UAEXFPBVXLibraryList@@PBD1@Z"},
+    0x10009c58: {0x84: 0x10001500}, 0x1000a09c: {0x84: 0x10001c00}, 0x1000a4e0: {0x84: 0x10002180},
+    0x1000a924: {0x84: 0x100026e0}, 0x1000ad68: {0x84: 0x10002b10},
+    0x1000b1ac: {0x84: 0x10003b10, 0x3c8: 0x10003380},
+}
+# The drawn rectangles of a first visit, in draw order, after the props both layouts share.
+PROPS = [("KITCHEN_FREEZER_CABINET", (1, 0, 293, 86)), ("KITCHEN_R_WIND", (518, 0, 741, 143)),
+         ("KITCHEN_L_WIND", (295, 0, 522, 143)), ("KITCHEN_MWAVE", (727, 79, 821, 174)),
+         ("KITCHEN_FR_WIND", (906, 0, 1024, 213)), ("KITCHEN_CLOSET", (681, 210, 922, 358)),
+         ("KITCHEN_M_CABINET", (431, 214, 679, 375)), ("KITCHEN_L_CABINET", (305, 217, 431, 380)),
+         ("KITCHEN_FRIDGE_CABINET", (0, 85, 305, 451))]
+LARGER = [("KITCHEN_MAGNET_Y", (208, 94, 232, 125)), ("KITCHEN_MAGNET_B1", (122, 110, 146, 141)),
+          ("KITCHEN_MAGNET_B2", (176, 122, 197, 152)), ("KITCHEN_MAGNET_A", (142, 133, 171, 164)),
+          ("KITCHEN_MAGNET_Z", (225, 149, 249, 181)), ("Yellow Flowers Plant", (311, 45, 376, 190)),
+          ("Cracker Box", (805, 376, 892, 438)), ("Milk Bottle", (368, 479, 406, 558)),
+          ("High Chair", (501, 284, 666, 559)), ("Pink Rag Doll", (755, 483, 844, 589))]
+SMALLER = [("Cracker Box", (244, 333, 331, 395)), ("Milk Bottle", (345, 344, 383, 423)),
+           ("High Chair", (501, 284, 666, 559))]
+
+
+def text_at(pe: pefile.PE, address: int) -> str:
+    data = pe.get_data(address - pe.OPTIONAL_HEADER.ImageBase, 260)
+    return data[:data.index(b"\0")].decode("cp1252")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+class InstalledKitchenTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.exe = pefile.PE(str(GAME / EXE))
+        cls.exports = {symbol.name.decode(): cls.exe.OPTIONAL_HEADER.ImageBase + symbol.address
+                       for symbol in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
+        cls.room = PeFile(GAME / KITCHEN_MODULE)
+
+    def layers(self, larger):
+        width, height, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
+        return kitchen_layers(GAME, self.room, colors, width, height, larger)
+
+    def test_original_code_behind_the_prepared_kitchen(self):
+        for name, digest in FINGERPRINTS.items():
+            self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), digest, name)
+        for name, address, expected in CODE:
+            pe = pefile.PE(str(GAME / name), fast_load=True)
+            data = pe.get_data(address - pe.OPTIONAL_HEADER.ImageBase, len(expected) // 2)
+            self.assertEqual(data.hex(), expected, f"{name} {address:#x}")
+        self.assertEqual({address: text_at(self.exe, address) for address in LITERALS}, LITERALS)
+        self.assertEqual({name: self.exports[name] for name in EXPORTS}, EXPORTS)
+
+    def test_vtables_route_the_drawing_and_cabinet_routines(self):
+        base = self.exe.OPTIONAL_HEADER.ImageBase
+        names = {address: name for name, address in self.exports.items()}
+        for table, slots in EXE_VTABLES.items():
+            for offset, expected in slots.items():
+                target, = struct.unpack("<I", self.exe.get_data(self.exports[table] - base + offset, 4))
+                self.assertEqual(self.exports[expected], target, f"{table}+{offset:#x} {names.get(target)}")
+        pe = pefile.PE(str(GAME / KITCHEN_MODULE))
+        base = pe.OPTIONAL_HEADER.ImageBase
+        imports = {item.address: item.name.decode() for entry in pe.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        for vtable, slots in KITCHEN_VTABLES.items():
+            for offset, expected in slots.items():
+                target, = struct.unpack("<I", pe.get_data(vtable - base + offset, 4))
+                thunk = pe.get_data(target - base, 6)
+                # An import thunk is JMP [IAT entry].
+                found = imports[struct.unpack_from("<I", thunk, 2)[0]] if thunk[:2] == b"\xff\x25" else target
+                self.assertEqual(found, expected, f"{vtable:#x}+{offset:#x}")
+
+    def test_magnet_letter_types_load_their_filmstrips(self):
+        base = self.exe.OPTIONAL_HEADER.ImageBase
+        cases = struct.unpack("<5I", self.exe.get_data(0x632d28 - base, 20))
+        names = []
+        for case in cases:
+            # Each case starts by pushing its filmstrip name for "%s%s\%s.flm".
+            push = self.exe.get_data(case - base, 5)
+            self.assertEqual(push[0], 0x68)
+            names.append(text_at(self.exe, struct.unpack_from("<I", push, 1)[0]).upper())
+        self.assertEqual(names, list(MAGNET_FILMSTRIPS))
+        # Left to right the five magnets spell BABYZ.
+        letters = [name.removeprefix("KITCHEN_MAGNET_")[0] for _, name in sorted(
+            (point, MAGNET_FILMSTRIPS[letter]) for letter, point in MAGNETS)]
+        self.assertEqual("".join(letters), "BABYZ")
+
+    def test_first_visit_layers_in_both_layouts(self):
+        for larger, toys in ((True, LARGER), (False, SMALLER)):
+            with self.subTest(larger=larger):
+                self.assertEqual([(layer["name"], layer["rect"]) for layer in self.layers(larger)], PROPS + toys)
+
+    def test_first_fill_matches_the_reference_saved_kitchen(self):
+        saved = {row["sessionId"]: (row["name"], tuple(row["rect"])) for row in saved_keys(GAME)["hosts"]["Kitchen"]
+                 if row}
+        drawn = {}
+        for layer in self.layers(True):
+            drawn.setdefault(layer["name"], layer["rect"])
+        # The 2D toys and the first four magnets lie exactly where the rules put them.
+        for session, name in ((132, "Cracker Box"), (136, "Yellow Flowers Plant"), (137, "KITCHEN_MAGNET_B1"),
+                              (138, "KITCHEN_MAGNET_A"), (139, "KITCHEN_MAGNET_B2"), (140, "KITCHEN_MAGNET_Y")):
+            with self.subTest(name=name):
+                self.assertEqual(saved[session][1], drawn[name])
+        # The fifth magnet lies 4 pixels left and 40 lower, which the rules do not explain.
+        fifth = [a - b for a, b in zip(saved[141][1], drawn["KITCHEN_MAGNET_Z"])]
+        self.assertEqual((saved[141][0], fifth), ("Kitchen Magnet", [-4, 40, -4, 40]))
+        # The 3D toys keep their saved centres within a pixel.
+        for session, name in ((135, "Milk Bottle"), (134, "Pink Rag Doll")):
+            with self.subTest(name=name):
+                left, top, right, bottom = saved[session][1]
+                x0, y0, x1, y1 = drawn[name]
+                self.assertLessEqual(max(abs((left + right - x0 - x1) / 2), abs((top + bottom - y0 - y1) / 2)), 1)
+
+    def test_preview_and_hosted_page_from_the_installation(self):
+        with TemporaryDirectory() as temp:
+            picture = Path(temp) / "kitchen.png"
+            write_preview(GAME, picture)
+            data = picture.read_bytes()
+            self.assertEqual((data[:8], struct.unpack(">II", data[16:24])), (b"\x89PNG\r\n\x1a\n", (1024, 768)))
+            site = Path(temp) / "kitchen"
+            write_kitchen_page(GAME, site, hosted=True)
+            html = (site / "index.html").read_text(encoding="utf-8")
+        self.assertIn('aria-label="Baby in the Kitchen"', html)
+        # The baby enters around x 512 over the Kitchen's own floor, which lies at 376 and 384 there.
+        self.assertEqual(re.search(r'data-first-x="([^"]+)"', html)[1], "487")
+        floors = {int(value) for value in re.search(r'data-entry-floors="([^"]+)"', html)[1].split(",")}
+        self.assertEqual(floors, {376, 384})
+        horizon = decode_surface_map(self.room.get("SRF", "KITCHEN"))["horizon"]
+        self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], ",".join(map(str, horizon)))
+        # The high chair's seat lies 50 above its draw point (583, 421), and the page holds the chair's actions,
+        # the Milk Bottle the hand carries and the fullness the meals start from (babyz/feeding.md).
+        self.assertIn('<div class="scene" data-chair-sit="583,371">', html)
+        groups = {"chair-drop-": "6,42", "chair-sit-": "42,42", "suckle-start-": "42,16", "suckle-a-": "16,16",
+                  "suckle-b-": "16,16", "suckle-end-": "16,42", "chair-lift-": "42,6"}
+        for prefix, states in groups.items():
+            with self.subTest(prefix=prefix):
+                self.assertIsNotNone(re.search(rf'<g id="{prefix}0"[^>]* data-states="{states}" '
+                                               r'data-suckle-ball="-?\d+,-?\d+"', html))
+        # Action 435 has 26 frames, 433 16, 466 and 467 9 each, 62 13, 651 16 and 442 26.
+        counts = {prefix: len(re.findall(rf'<g id="{prefix}\d+"', html)) for prefix in groups}
+        self.assertEqual(counts, {"chair-drop-": 26, "chair-sit-": 16, "suckle-start-": 9, "suckle-a-": 13,
+                                  "suckle-b-": 16, "suckle-end-": 9, "chair-lift-": 26})
+        # Action 62 plays one of the five suckle sounds after its third frame.
+        self.assertIsNotNone(re.search(r'<g id="suckle-a-3"[^>]* data-sound="2395,2396,2397,2398,2399"', html))
+        self.assertIn('<g id="milk-bottle" role="img" aria-label="Milk Bottle" data-hold-ball=', html)
+        self.assertIn('data-fullness="50" data-fatness="50" data-last-meal-time="0"', html)
+        # The spoon feeding: action 443's 19 frames, the layered chew, the Spoon with a full pose for each food of the
+        # refrigerator and the food closet that gives it (babyz/feeding.md#the-spoon-in-the-browser).
+        self.assertIsNotNone(re.search(r'<g id="spoon-bite-0"[^>]* data-states="42,42" data-suckle-ball="-?\d+,-?\d+"',
+                                       html))
+        self.assertEqual(len(re.findall(r'<g id="spoon-bite-\d+"', html)), 19)
+        self.assertIn('<g id="layered-chew" data-frames="12"><g data-layer-frame="2" '
+                      'data-sound="2400,2401,2402,2403,2404"></g></g>', html)
+        self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
+        self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
+                         ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar"])
+        self.assertIn('id="kitchen-closet" viewBox="0 0 1024 768" data-open="false" data-opening="681,210,923,358" '
+                      'data-closing="681,210,707,358;850,210,862,358;906,210,923,358" '
+                      'data-slots="698,220,751,264;751,217,804,261;804,214,857,258;', html)
+        self.assertEqual(re.findall(r'<g data-closet-item="([\w-]+)" data-slot="(\d)"', html),
+                         [("spoon", "0"), ("sponge", "1"), ("rag", "2"), ("milk-bottle", "3"), ("peas-food-jar", "4"),
+                          ("carrot-food-jar", "5")])
+
+
+if __name__ == "__main__":
+    unittest.main()

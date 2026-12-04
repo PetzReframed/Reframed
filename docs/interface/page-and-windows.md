@@ -51,7 +51,7 @@ development-status sentence.
   **Download report (.log)** saves the same bounded text locally. Deployments
   with [crash-report collection](../setup/deployment-settings.md#crash-report-collection)
   enabled also offer **Send report**; sending requires a click and shows a
-  receipt on success. In Petz 5 the report server and whether to send at all
+  receipt on success. In both games the report server and whether to send at all
   are the player's choice in
   [Online Options](../petz/interface/options-windows.md#online-options): another
   server is asked for its settings as the popup opens, and Send report and the
@@ -64,9 +64,21 @@ development-status sentence.
   without trying to save or close the failed runtime; committed browser data
   remains. Copy and Download remain available if
   collection is disabled, busy, rate-limited or full. A report's first line
-  is "Petz 5 Reframed error report". Help > Report a Bug... makes the same
-  report while the game runs, with the player's own words and a `BUG-` code
-  (see [Help menu](../petz/interface/help-and-profile.md#help-menu)).
+  names its game: "Petz Reframed error report", or in Oddballz "Oddballz
+  Reframed error report", whose report says "Game: Oddballz" on the line after
+  its code, where the report bot's post of it begins (a report without that line
+  is Petz 5's, as every report was before Oddballz sent any). Help > Report a
+  Bug... makes the same report while the game runs, with the player's own words
+  and a `BUG-` code (see [Help menu](../petz/interface/help-and-profile.md#help-menu)).
+  The popup, its report, its attachments, the report server and the bug report
+  dialog are both games' (`web/shared/`: `browser-crash-dialog.js`,
+  `browser-error-report.js` with `BROWSER_REPORT_GAMES`,
+  `browser-report-attachments.js`, `browser-report-server.js` with
+  `browser-rehome-transport.js`, `browser-recovered-error-report.js`,
+  `browser-bug-report-dialog.js`); each game gives its saved data (Petz 5's
+  player backup through `web/petz/browser-crash-attachments.js`, Oddballz's
+  own backup) and what its report says of the game
+  ([Oddballz's reports](../oddballz/page-and-storage.md#reports-and-online-options)).
 - **Errors the game recovers from.** Port addition, both games. An error that
   the port catches while the game goes on opens the same popup in a calm form
   (`web/shared/browser-crash-dialog.js` with `calm`): the caption "The game ran
@@ -82,12 +94,12 @@ development-status sentence.
   (an error that comes while one is open is not shown and can open it later),
   and never over the crash popup (nothing opens once the game has failed or a
   crash popup is open, and a failure closes the calm one first). `AbortError`
-  and `QuotaExceededError` never open it. In Petz 5 its report is a recovered
-  error report: first line "Petz 5 Reframed recovered error report", an `ERR-`
+  and `QuotaExceededError` never open it. Its report is a recovered error
+  report: first line "Petz Reframed recovered error report" (in Oddballz
+  "Oddballz Reframed recovered error report", with its `Game:` line), an `ERR-`
   code made as a crash's is, a `Kind:` line that says the game did not stop and
-  a `Caught:` line that says where (`web/petz/browser-recovered-error-report.js`);
-  the server stores it like the other two kinds. Oddballz sends no report, so its
-  calm popup, like its failure popup, has the text to copy by hand.
+  a `Caught:` line that says where (`web/shared/browser-recovered-error-report.js`);
+  the server stores it like the other two kinds.
 
   What opens it: in Petz 5, an uncaught error or unhandled rejection while the
   game is not playing (before Start, while it loads or shows its Intro pages,
@@ -95,8 +107,8 @@ development-status sentence.
   Mods, Picture Gallery or Local Files window reports as unexpected, a failed
   touch-bar arrow, a failed save when the page is left, a failed read of
   Local Files at the start of play, and three errors caught in the game itself:
-  a pause or resume that Options > Game Speed asked for and the game refused (it
-  stays as it was; `Caught: Options > Game Speed`), the pose drawing worker's
+  a pause or resume requested by the Game Speed slider in General Options and the game refused (it
+  stays as it was; `Caught: General Options > Game Speed`), the pose drawing worker's
   own report of an exception while drawing (the game then draws the in-between
   poses itself; `Caught: pose drawing worker`), and an asset deferral plan that
   failed, so that the start loaded every file instead
@@ -108,7 +120,7 @@ development-status sentence.
   same reporter directly. In Oddballz, an uncaught error or unhandled
   rejection outside the playpen's own updates (those stop the playpen). In both
   games, a picture of the Help whose JPEG XL package does not rebuild it (the
-  shared viewer's `onError`; the Help says it cannot be loaded, and Petz 5's
+  shared viewer's `onError`; the Help says it cannot be loaded, and the
   report names `Caught: Help viewer`). What does not: an error event without an error object (a script of another
   origin's "Script error.", the browser's ResizeObserver loop notice), the
   original game's own diagnostics, which it sends to its debug
@@ -127,7 +139,7 @@ development-status sentence.
   [site icon](../setup/assets-and-running.md#site-icon)). It disappears as soon as loading begins. `toolbar.start` hides or
   disables it, and `PETZ_SKIP_PREGAME=true` starts the game without it (see
   [deployment settings](../setup/deployment-settings.md#skipping-the-pre-game-pages)).
-- **Before the game interface loads.** The HTML shows "Loading Petz 5 Reframed…"
+- **Before the game interface loads.** The HTML shows "Loading Petz Reframed…"
   before JavaScript is ready. The entry module then shows localized "Loading
   game settings…" and "Loading game interface…" while configuration and the
   interface import finish. Controls appear only after deployment policy loads.
@@ -312,12 +324,12 @@ development-status sentence.
 
 The game chooser is available at `/games/` when
 [`PETZ_GAME_CHOOSER`](../setup/deployment-settings.md#game-chooser) is on, as it is by default.
-Petz 5 is at `/petz/` even with the chooser turned off.
+Petz Reframed is at `/petz/` even with the chooser turned off.
 
 The chooser (`web/games/index.html`, `chooser.css`, `chooser.js`) shows the heading
 "Choose a game" and one tile per game on a dark teal page: a cream square with
 rounded corners and a soft shadow, the game's icon in its middle and the game's
-name under it. There are two: **Petz 5** (the site icon, the paw in a yellow
+name under it. There are two: **Petz Reframed** (the site icon, the paw in a yellow
 frame) and **Oddballz** (the icon of the original program, a blue egg with a
 yellow exclamation mark, drawn pixel for pixel).
 
@@ -331,17 +343,57 @@ yellow exclamation mark, drawn pixel for pixel).
 - The page loads nothing from outside the site and has no inline script or
   style (the server's Content-Security-Policy allows none). It is
   cross-origin isolated like the game page.
-- Its three texts are keys of the [catalog](../formats/localization.md)
-  (`chooser.title`, `chooser.download`, `chooser.game.petz5`, `chooser.game.oddballz`), put in by
-  the script; the HTML carries the same English for a browser without script.
-- The Petz 5 tile leads to `/petz/` and carries the chooser's query.
+- The game names are part of the page. The [catalog](../formats/localization.md) supplies the heading, play and download labels.
+- The Petz Reframed tile leads to `/petz/` and carries the chooser's query.
   `/games/?runtime=main` leads to `/petz/?runtime=main`.
 
-Petz 5 links to the chooser in one place: the **Games** button of its
+Petz Reframed links to the chooser in one place: the **Games** button of its
 [Welcome page](../petz/interface/intro-pages.md), which exists only with the setting on. The
 Oddballz tile opens the
 [Oddballz page](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page), whose own
 "Games" link leads back here.
+
+## The stage
+
+Port design. The logical desktop the game runs on has one owner in the browser application,
+[browser-native-stage.js](../../web/petz/browser-native-stage.js), for every mode, and the page arranges itself by the
+size it reports:
+
+- **Rooms** keep the fixed 1024 by 768 desktop.
+- **Desktop mode and the screen saver's showcase** take the whole monitor, or the window, once as their Area is
+  entered (`resizeFullscreenStage`). The game window loses its border and menu bar there.
+- **The Playpen** takes the space the page has for the game and follows it
+  ([a Playpen the size of the page](../petz/world/playpen.md#a-playpen-the-size-of-the-page)). The game window keeps
+  its border, caption and menu bar. Entering applies it at once. The page asks again when its space changes (the
+  game's `stageChanged`, a command to the worker in the worker runtime), and what was asked is applied once at the
+  start of the next update, so the 20 updates a second and the input stay as they are.
+
+In each mode the screen (Shell `+288`, the desktop canvas) is never smaller than 1024 by 768, the work area (Shell
+`+29c`, what SPI_GETWORKAREA answers) is the mode's desktop, and leaving a mode puts the room's back at once.
+
+### The Playpen page
+
+In the Playpen the Petz page takes the fill page Oddballz has (`fillBrowserGamePage` in
+[browser-game-page.js](../../web/shared/browser-game-page.js)): the page is the whole browser window, the game view
+all of it, and the game area is the stage, at one game pixel per CSS pixel from the window's top edge to its bottom
+([browser-mobile-layout.js](../../web/shared/browser-mobile-layout.js), `setPlaypen` and `playpenStage`). The stage
+rule is Oddballz's too (`browserStageLayout` in [browser-stage-layout.js](../../web/shared/browser-stage-layout.js)),
+with no `zoomStage`, so the Playpen is never zoomed, and with a width of whole 4-pixel steps, centred in the 0 to 3
+pixels a step leaves. A page smaller than Petz 4's smallest Playpen window shows that window's stage scaled down from
+the top. The menu bar stays at the top, as wide as the window, so the download, save and full screen icons stay at its
+right end, which is the page's right edge. Leaving the Playpen gives the page back its column and the room its place.
+
+The stage's height is the page's height and the rows above the shown part: the game window's 2-pixel border and
+24-pixel caption, and the menu bar's 22 rows when the bar is hidden. The game window's insets are fixed (48 rows above
+its client), so the stage takes nothing else from the bar. Its rows count as hidden only while the bar's switch says so
+(`data-room-menu-hidden`) and the bar has no box, and the page's crop of the Playpen follows the same answer, so a
+stage never takes in the bar's rows while the bar is shown. The page compares the stage its space asks for with the one
+the game applied after each arrangement, again in the next animation frame, and whenever the bar's box changes (a
+ResizeObserver on the bar). It asks the game once for each stage that differs.
+
+On a phone the same rule fits the stage into the space the touch bar leaves, below the game or beside it, as for a room
+([touch and phone](../petz/interface/touch-and-phone.md)). The installed game's window follows its own rule
+([the desktop app](../petz/world/playpen.md#the-desktop-app)).
 
 ## Port windows: one look and one behaviour
 
@@ -403,15 +455,21 @@ A port window that has a title-bar close box has no Close push button: in both g
 (named "Close window") and Escape close Sound Options, Keybind Options, Voice Commands, Cheat Options, Debug Options,
 About Host, Tools > Breed..., the Editor's chooser, Mods, Local Files, the Picture Gallery, the Music Box and Pop Box
 panels and the Help (both games). In Sound Options and Keybind Options the close box and Escape keep the changes, as
-their Close did, and Cancel puts them back. Report a Bug keeps Cancel until the report is sent; then Cancel goes and
+their Close did, and Cancel puts them back. Hosts Options, Behavior Options and Online Options (both games' Online
+Options) apply every change at once, so they have no OK and no Cancel: their one push button is **Close**, which, like
+their close box and Escape, only closes the window and puts nothing back (the label is the one Restore's and
+Oddballz's gallery holder's closing buttons have). Report a Bug keeps Cancel until the report is sent; then Cancel goes and
 the close box closes. Kept, with the reason: Restore keeps Close (it has no close box);
 Backup and the backup reminder already had the close box alone; Oddballz's gallery holder keeps Close while its
 pictures are read or could not be (it has no close box then); and every dialog of the original games keeps its own
-buttons. Escape closes each window as before. A definition the Help opens (a popup link, WinHelp's popup window) has
+buttons, but General Options in both games: its options apply as they are changed, so it has no OK, keeps Cancel and
+Help, and its close box, Escape and Enter keep the changes
+([Petz 5](../petz/interface/options-windows.md#options-general-options),
+[Oddballz](../oddballz/page-and-storage.md#general-options)). Escape closes each window as before. A definition the Help opens (a popup link, WinHelp's popup window) has
 neither caption nor button: Escape, a press outside it or its link again closes it.
 
 Port windows whose explanation ran past a couple of lines keep one short line and have a **Help** button that opens
-the window's own page of the game's Help; in Petz 5 these are pages of the Petz 5 Reframed book
+the window's own page of the game's Help; in Petz 5 these are pages of the Petz Reframed book
 ([Help buttons of the port's windows](../petz/interface/help-and-profile.md#help-buttons-of-the-ports-windows)). The
 button is part of the shared panel core (`footer(p, {help})` in `web/shared/browser-options-panels.js`) and opens the
 Help of the game whose page gives it; Oddballz gives none, as none of its windows has such an explanation. It never
@@ -499,7 +557,7 @@ and About Area) is drawn as a classic Windows dialog, in the Windows 2000
   3-pixel frame, an 18-pixel caption with its 1-pixel line, and the 2-pixel
   sunken edge some dialogs have. A dialog with `DS_CENTER` opens in the middle
   of the game area. Nothing is clipped.
-  The About dialog is the one exception in size: the port's "Petz 5 Reframed"
+  The About dialog is the one exception in size: the port's "Petz Reframed"
   box sits between the caption and the original client area, so the window is
   taller by the box's height; the client area and its controls are unchanged,
   and the "Petz 5 Original" frame is drawn in the client's margins only.
@@ -550,8 +608,8 @@ and About Area) is drawn as a classic Windows dialog, in the Windows 2000
   original MS Sans Serif, set 0.25 pixel tighter per letter so the original
   texts fit their places as they did with the bitmap font. Glyph shapes are
   not identical to MS Sans Serif's.
-- The game's message boxes (save errors, Screen Saver Options, the close
-  confirmation, Arabia's notices) are classic message boxes too: caption and
+- The game's message boxes (save errors, the close confirmation, Arabia's
+  notices) are classic message boxes too: caption and
   close button (disabled when the box has Yes and No), its icon, the text and
   75 by 23 buttons. The icons are simple drawings in the style of the Windows
   ones, which are not part of the game files.

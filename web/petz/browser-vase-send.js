@@ -60,7 +60,7 @@ export function createBrowserVaseSend({container,runtime,i18n,notify=()=>{}}){
   }
   overlay.appendChild(dialog);container.appendChild(overlay);active=p;(options[0]?.element??dialog).focus({preventScroll:true});
  }
- return Object.freeze({open,close});
+ return Object.freeze({open,close,get busy(){return Boolean(active?.busy);}});
 }
 // Phone layout: the rooms become touch targets (browser-mobile-layout.js reflows the panel itself).
 const styled=new WeakSet();

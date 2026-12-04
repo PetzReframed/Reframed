@@ -145,8 +145,8 @@ Reframed therefore implements the visible idea, with every detail its own:
 - The look is the port's choice: the name in white bold letters with a dark
   outline, no box, a few pixels above the top of the head. Whether PetzA's
   tags look like this is not known.
-- Petz 5: Options > General Options > **Draw name tags on petz**; Oddballz:
-  Options > **Draw name tags on Oddballz**. Both off by default and kept per
+- Petz 5: Options > General Options > Gameplay > **Draw name tags on petz**; Oddballz:
+  Options > General Options > **Draw name tags on Oddballz**. Both off by default and kept per
   browser. One module draws both
   (`web/shared/browser-name-tags.js`); what each game gives it is in
   [game interface](../../interface/README.md) (General Options) and

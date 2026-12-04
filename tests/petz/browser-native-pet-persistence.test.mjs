@@ -559,12 +559,12 @@ function configureAuthoredProfile({heap,world,registry}){
 
 test('authored Petz Profile Return commits a unique Returned Petz path before erasing and reindexing',async()=>{
  const adopt='C:\\Petz\\Adopted Petz\\',returned='C:\\Petz\\Returned Petz\\';
- const from=adopt+FILE,peer=TEST_PETS.femaleCat,peerPath=adopt+peer.name+'.pet',to=returned+NAME+'3.pet';
+ const subject=TEST_PETS.femaleCat,peer=TEST_PETS.maleCat,from=adopt+subject.name+'.pet',peerPath=adopt+peer.name+'.pet',to=returned+subject.name+'3.pet';
  const guid=seed=>Uint8Array.from({length:16},(_,index)=>seed+index);
  const file=(path,pet,id,seed,age)=>({path,id:`content-${seed}`,stat:{ctime:11,mtime:22},
   bytes:authoredCurrentSave(pet,{id,flags:1,guid:guid(seed),age})});
- const original=file(from,TEST_PETS.maleCat,3000,1,25),companion=file(peerPath,peer,3001,17,30);
- const occupied=[file(returned+FILE,TEST_PETS.maleCat,3100,33,31),file(returned+NAME+'2.pet',TEST_PETS.maleCat,3101,49,32)];
+ const original=file(from,subject,3000,1,25),companion=file(peerPath,peer,3001,17,30);
+ const occupied=[file(returned+subject.name+'.pet',subject,3100,33,31),file(returned+subject.name+'2.pet',subject,3101,49,32)];
  const stored=new Map([original,companion,...occupied].map(record=>[record.path,record]));
  let moveStarted,commitMove;
  const started=new Promise(resolve=>{moveStarted=resolve;});
@@ -578,7 +578,7 @@ test('authored Petz Profile Return commits a unique Returned Petz path before er
   },
  };
  const live=await openAuthoredRoster(store),{heap,world,shell,filesystem,persistence,registry}=live;
- assert.deepEqual(live.roster(),[[3000,NAME],[3001,peer.name]]);
+ assert.deepEqual(live.roster(),[[3000,subject.name],[3001,peer.name]]);
  const allocate=world.allocateNativePetConstruction,profile=configureAuthoredProfile(live);
  const monitor={field0:{},flag14:0,flag15:0},events=[];
  Object.assign(world,{
@@ -614,7 +614,7 @@ test('authored Petz Profile Return commits a unique Returned Petz path before er
  try{
   assert.deepEqual(move,{source:from,target:to,expectedId:original.id});
   assert.deepEqual(events,[['hold',1]]);assert.equal(monitor.flag14,1);
-  assert.deepEqual(live.roster(),[[3000,NAME],[3001,peer.name]]);
+  assert.deepEqual(live.roster(),[[3000,subject.name],[3001,peer.name]]);
   assert.equal(suitcase.execution.field3dbc,1);assert.equal(filesystem.fileExists(from),true);assert.equal(filesystem.fileExists(to),false);
  }finally{commitMove();}
  assert.equal(await pending,1);
@@ -637,13 +637,13 @@ test('authored Petz Profile Return commits a unique Returned Petz path before er
 });
 
 test('authored Petz Profile comments stay with each pet across roster switches and Save Petz',async()=>{
- const pets=[TEST_PETS.maleCat,TEST_PETS.femaleCat];
+ const pets=[TEST_PETS.femaleCat,TEST_PETS.maleCat];
  const ids=[3000,3001],names=pets.map(pet=>pet.name+'.pet');
  const original=pets.map((pet,index)=>({
   path:'C:\\Petz\\Adopted Petz\\'+names[index],id:'original-'+index,stat:{ctime:11+index,mtime:22},
   bytes:authoredCurrentSave(pet,{id:ids[index],flags:1,age:25,guid:Uint8Array.from({length:16},(_,byte)=>index*16+byte+1)}),
  }));
- const stored=new Map(names.map((name,index)=>[name,original[index]])),writes=[];
+ const stored=new Map(names.map((name,index)=>[name,original[index]]).reverse()),writes=[];
  const store={
   loadFiles:async()=>[...stored.values()],
   async commit({name,bytes,stat,expectedId}){
@@ -734,7 +734,7 @@ test('authored Petz Profile comments stay with each pet across roster switches a
 });
 
 test('authored Petz Profile Rename reopens an older long name and keeps the pet through save failure',async()=>{
- const pet={...TEST_PETS.femaleCat,name:'Legacy '.repeat(33)+'Kitty'},renamed=ADOPTION_NAMES.secondAdopted;
+ const pet={...TEST_PETS.femaleCat,name:'Stored '.repeat(33)+'Kitty'},renamed=ADOPTION_NAMES.secondAdopted;
  const owner='First Owner',updatedOwner='Second Owner',comment='Likes yarn.\r\nSleeps by the window.';
  const adopt='C:\\Petz\\Adopted Petz\\',oldPath=adopt+pet.name+'.pet',newPath=adopt+renamed+'.pet';
  assert.equal(oldPath.length,261);
@@ -984,7 +984,7 @@ test('authored custom-breed save stays adopted and enters the Case when its bree
  }finally{restored.retire();}
 });
 
-test('authored long pet labels keep the full name and breed in Case and Profile menus',async t=>{
+test('mounted pet files reach both Pick a Pet menus in NTFS filename order with full labels and original command IDs',async t=>{
  const prefix='x'.repeat(224),name=prefix+' the token',breed='B'.repeat(85)+'X',peerBreed='token the '+'B'.repeat(85)+'Y';
  const pet={...TEST_PETS.maleCat,name},peer={...TEST_PETS.femaleCat,name:prefix};
  const longLabel=name+' the '+breed,peerLabel=peer.name+' the '+peerBreed;
@@ -998,7 +998,9 @@ test('authored long pet labels keep the full name and breed in Case and Profile 
    bytes:authoredCurrentSave(peer,{breed:peerBreed,flags:1,id:3001,comment:secondComment,guid:Uint8Array.from({length:16},(_,i)=>i+33)})},
  ];
  const live=await openAuthoredRoster({
-  loadFiles:async()=>files,commit:()=>assert.fail('a menu must never save or edit the roster'),
+  // The shorter stem mounts first. NTFS compares the full filename: the
+  // longer stem's space precedes the shorter stem's extension separator.
+  loadFiles:async()=>[files[1],files[0]],commit:()=>assert.fail('a menu must never save or edit the roster'),
  });
  let retireMenus=()=>{};
  t.after(()=>{
@@ -1007,6 +1009,7 @@ test('authored long pet labels keep the full name and breed in Case and Profile 
  });
  {
   const {world,heap,shell,owners}=live,api=configureAuthoredProfile(live);
+  assert.deepEqual(live.roster(),[[3000,name],[3001,peer.name]]);
   const browserMenus=createBrowserMenuPlatform(),labels=[],captured=[],profileWindow={},profileText=new Map();
   const {insertMenuItemA}=browserMenus.hostServices;
   const before=heap.bytes(world.global66aa00).slice();

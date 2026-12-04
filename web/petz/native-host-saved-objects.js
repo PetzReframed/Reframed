@@ -1,7 +1,8 @@
 import {readWideRoomMarkers,restoreWideRoomSavedToy,wideRoomSaveHost} from './native-wide-room-recovery.js';
 import {treePayloadForRow,withTreeRestore} from './native-tree-host-payload.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {readBlob,treeHostKey} from './native-tree-host-options.js';
-import {withNativeSavedToyReadIdentity,nativeSavedHostReadName} from './native-saved-toy-read-identity.js';
+import {withNativeSavedToyReadIdentity,nativeSavedHostReadName,withPrivateGardenPlant} from './native-saved-toy-read-identity.js';
 import {createNativePaintCan} from './native-paint-can.js';
 import {createNativeLegacyEasterBasket} from './native-legacy-easter-basket.js';
 import {createNativeMarbleVase} from './native-marble-vase.js';
@@ -33,6 +34,7 @@ import {createNativeSpriteShel,nativeSpriteShelRolls} from './native-sprite-shel
 
 // Complete Host::Load4c15d0..4c18ce. A saved row is AlpoInfo0x2b4;
 // the automatic vector owns bytes only, never the restored child actors.
+import {restoredHostRows,isFrozenRoomRow} from './native-restored-host-rows.js';
 export function createNativeHostSavedObjects(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Host saved objects requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -57,16 +59,23 @@ export function createNativeHostSavedObjects(world){
   if(inheritedHost(table)||castNativeStartupArea(host,world)!==null){createNativeSceneMembership(world).moveToArea(world.global66a810,actor,host,-1);return 1;}fail('restored parent Host +14');
  }
  function load(host){
+  return loadRows(host,null);
+ }
+ function loadRows(host,privateName){
   const heap=nativeRuntimeMemoryFor(host);if(!heap)fail('shared Host storage');const input=call('getNativeHostLoadStackBytes',0x120);if(!(input instanceof Uint8Array)||input.length!==0x120)fail('exact288 automatic bytes');
   const raw=heap.registerStackStorage(input),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0);views.pointers.add(12);const vector=views.record(0,12),cell=views.record(16,4),point=views.record(24,8);views.record(12,4).field0=host;let stage=-1;
-  const key=heap.bytes(raw,32,256),format=suffix=>{const value=`Host ${nativeSavedHostReadName(host)??text(host.field9)}'s ${suffix}`;if(value.length>=key.length)fail('native256-byte option key');for(let i=0;i<value.length;i++)key[i]=value.charCodeAt(i);key[value.length]=0;return key;};
+  const hostName=()=>privateName??nativeSavedHostReadName(host)??text(host.field9);
+  const key=heap.bytes(raw,32,256),format=suffix=>{const value=`Host ${hostName()}'s ${suffix}`;if(value.length>=key.length)fail('native256-byte option key');for(let i=0;i<value.length;i++)key[i]=value.charCodeAt(i);key[value.length]=0;return key;};
   const read=(name,dest,size)=>use('readNativeHostSavedOption',(owner,k,b,n,t,z)=>createNativeOptionStorage(world).read(owner,k,b,n,t,z),world.global6658d0,name,dest,size,3,0);
+  const partition=host.flag8&&privateName===null&&(world.restoredRoomSet||world.restoredFamilyRoom)?restoredHostRows(world,hostName()):null;
   try{vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=allocate(0);stage=0;
    if(host.flag8){cell.field0=0;const name=format('ListSize');if(world.readNativeHostOption!==undefined)call('readNativeHostOption',host,text(name),cell,4,3,0);else read(name,heap.bytes(raw,16,4),4);
     const count=cell.field0;if(count>0){reserve(vector,count,heap);if(count>vector.field4)heap.bytes(vector.field0,Math.imul(vector.field4,0x2b4),Math.imul(count-vector.field4,0x2b4)).fill(0);vector.field4=count;
      if(read(format('AlpoInfo'),vector.field0,Math.imul(cell.field0,0x2b4))){
       let treePayload,treePayloadRead=false,wideMarkers;
       for(let i=0,offset=0;i<vector.field4;i++,offset+=0x2b4){const row=heap.bytes(vector.field0,offset,0x2b4),d=new DataView(row.buffer,row.byteOffset,row.length);
+       if(world.nativeSwitchLoadRoomRow && !world.nativeSwitchLoadRoomRow(host,privateName,row))continue;
+       if(partition&&isFrozenRoomRow(world,hostName(),partition,row))continue;
        if(text(row.subarray(0x104))!=='Hole'){const savedRow=row.slice();
         const downloaded=use('loadNativeHostToyDownload',(type,path,selector)=>createNativeDownloadLoading(world,heap).load(type,path,selector),2,row,d.getInt32(0x208,true)),table=downloaded?.execution?.field0??downloaded?.field0;
         const actor=world.castNativeHostToyDownload===undefined&&(nil(downloaded)||known(table))?downloaded:call('castNativeHostToyDownload',downloaded,'XDownload','ToySprite');if(nil(actor))continue;
@@ -76,6 +85,7 @@ export function createNativeHostSavedObjects(world){
         for(let j=0;j<37;j++)toy(actor,0x190,j,ld.getInt32(0x220+j*4,true));
         const receiver=views.record(12,4).field0;
         const restore=body=>{
+         if(privateName!==null)return withPrivateGardenPlant(actor,body);
          if(nativeFamilyRoomToyKind(actor.execution.field0)!=='xmastree')return body();
          if(!treePayloadRead){treePayload=readBlob(world,treeHostKey(nativeSavedHostReadName(host)??text(host.field9)));treePayloadRead=true;}
          return withTreeRestore(actor,treePayloadForRow(treePayload,i,savedRow,vector.field4),body);
@@ -91,7 +101,7 @@ export function createNativeHostSavedObjects(world){
        }else{
         const first=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);if(nil(first))continue;
         const live=heap.bytes(vector.field0,offset,0x2b4),ld=new DataView(live.buffer,live.byteOffset,live.length),y=Math.trunc(((ld.getInt32(0x21c,true)+ld.getInt32(0x214,true))|0)/2),x=Math.trunc(((ld.getInt32(0x218,true)+ld.getInt32(0x210,true))|0)/2);point.field0=x;point.field4=y;
-        const area=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);use('makeNativeHostSavedHole',(a,p)=>{if(a.field0===NATIVE_AREA_TABLES.root||a.field0===NATIVE_AREA_TABLES.crib)return null;return createNativeSpriteHole(world).makeHoleHere(a,p);},area,point);
+        const area=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);use('makeNativeHostSavedHole',(a,p)=>{if(a.field0===NATIVE_AREA_TABLES.root||a.field0===NATIVE_AREA_TABLES.crib||isNativePlaypenAreaTable(a.field0))return null;return createNativeSpriteHole(world).makeHoleHere(a,p);},area,point);
        }
       }
      } // Failed option read calls4098f0(level2,message), an original RET.
@@ -99,6 +109,7 @@ export function createNativeHostSavedObjects(world){
    }
    const p=vector.field0;stage=-1;free(p);heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===0){const p=vector.field0;if(!nil(p)){free(p);vector.field0=null;}}heap.releaseStackStorage(raw);}throw error;}
+  if(partition?.privateName)loadRows(host,partition.privateName);
  }
  return{load};
 }

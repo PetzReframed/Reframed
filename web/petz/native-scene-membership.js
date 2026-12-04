@@ -58,7 +58,7 @@ import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
-import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots } from "../shared/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots, tryClearNativePointerTail } from "../shared/native-runtime-memory.js";
 import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
 import { createNativeSpriteSeed } from "./native-sprite-seed.js";
 import { createNativeSpriteWateringCan } from "./native-sprite-watering-can.js";
@@ -67,6 +67,7 @@ import { createNativeSpriteTreatBox, isNativeTreatBoxModuleSlot } from "./native
 import { createNativeMusicBox } from "./native-music-box.js";
 import { createNativeToyUpdateVirtuals } from "./native-toy-update-virtuals.js";
 import {isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
 // ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
@@ -194,7 +195,11 @@ export function createNativeSceneMembership(world) {
     const allocation = allocate((capacity * 4) >>> 0);
     const count = signed(vector.field4);
     vector.field0 = allocation;
-    for (let i = 0; i < count; i++) put(allocation, i, 0);
+    if (count > 0) {
+      put(allocation, 0, 0);
+      if (count < 16 || !tryClearNativePointerTail(allocation, count))
+        for (let i = 1; i < count; i++) put(allocation, i, 0);
+    }
     const copied = signed(vector.field4), destination = vector.field0;
     for (let i = 0; i < copied; i++) {
       const value = at(old, i);
@@ -219,8 +224,8 @@ export function createNativeSceneMembership(world) {
   function sceneNotification(scene, offset, actor, paintBase=false) {
     if (world?.notifyNativeSceneMembership !== undefined) return call("notifyNativeSceneMembership", scene, offset, actor);
     if (scene.field0?.address === 0x5b6930) return; // 4ad580 RET4
-    // Screen Saver, Fullscreen and Desktop inherit the Area add/remove callbacks.
-    if ([0x5b590c, 0x5b5d84, 0x5b5ec0, 0x5b7b10, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||(isNativeNurseryAreaTable(scene.field0)||isNativeSceneAreaTable(scene.field0))) || isNativeEditorAreaTable(scene.field0)) {
+    // Screen Saver, Fullscreen and Desktop inherit the Area add/remove callbacks, as does the port's Playpen.
+    if ([0x5b590c, 0x5b5d84, 0x5b5ec0, 0x5b7b10, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||(isNativeNurseryAreaTable(scene.field0)||isNativeSceneAreaTable(scene.field0))) || isNativeEditorAreaTable(scene.field0) || isNativePlaypenAreaTable(scene.field0)) {
       if (offset === 0x28) return; // Area/Crib4ad580 RET4
       if (offset === 0x2c) {
         const current = object(world?.global66a810, "canonical global66a810").field4.fieldc;
@@ -550,5 +555,28 @@ export function createNativeSceneMembership(world) {
     collectOrdinals(manager);
     return actor;
   }
-  return { add, remove, collectOrdinals, addToCurrent, moveToArea, enumerateFlat, isActorUnavailable: unavailable };
+  function trimEmptyTail(scene) {
+    let count=scene.field114;
+    while(count>0&&nil(at(scene.field110,count-1)))count--;
+    scene.field114=count;
+  }
+  // A room-set change replaces the room beneath a toy. A native removal
+  // or pickup dispatch would also unhang ornaments, empty bowls and reset
+  // seed state. Rebind the original child pointer and its embedded smart
+  // reference while retaining its full rectangle and gameplay state.
+  function rebindEquivalentArea(actor, scene) {
+    const previous=attachment(actor).fieldc;
+    if(nil(previous)||previous.flag109||scene.flag109)fail("dynamic room child list");
+    let index=0;
+    while(index<previous.field114&&!samePointer(at(previous.field110,index),actor))index++;
+    if(index===previous.field114)fail("room child slot");
+    trimEmptyTail(scene);
+    const slot=appendSlot(sceneVector(scene),false);
+    put(slot.output,slot.index,at(previous.field110,index));
+    put(previous.field110,index,0);
+    trimEmptyTail(previous);
+    state(actor).field3b74=slot.index;
+    assignScene(actor,scene);
+  }
+  return { add, remove, collectOrdinals, addToCurrent, moveToArea, rebindEquivalentArea, enumerateFlat, isActorUnavailable: unavailable };
 }

@@ -8,11 +8,14 @@ A start opens them as the original does, on its First Time Run or when the speci
 the deployment's `PETZ_INTRO_ALWAYS` ([deployment settings](../../setup/deployment-settings.md)). A player who ticked
 General Options > Skip the intro (port addition) gets none of them at a start
 ([Options windows](options-windows.md)); Help > Startup Screens still shows them.
+Neither shows the gift page: the port leaves it out of the original's page lists (port change,
+`native-application-intro-sequence.js`), and How To Order is left out of Startup Screens while the pages' How to
+Order button is hidden ([Help > Startup Screens](help-and-profile.md#how-to-order-and-startup-screens)).
 
 Port addition. The caption, text lines and pictures of the Intro pages come
 from one file per page in the code repository, numbered in the Startup Screens
 order: `web/content/intro-page-1.md` for the Welcome page ("Welcome to Petz 5";
-the Petz 5 Reframed logo in the file as shipped), `intro-page-2.md` for "Dogz
+the Petz Reframed logo in the file as shipped), `intro-page-2.md` for "Dogz
 5 and Catz 5 are Great Gifts!" (the two boxes, one picture) and
 `intro-page-3.md` for "How To Order". Edit a file and reload the page. Its
 front matter `title:` sets the caption, its paragraphs fill the page's text

@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "The Adoption Center now has room for up to 300 shared petz, including those out for a visit. Petz can wait as long as they need for a new home. If the center is full, your pet stays with you."
+    },
+    {
+      "type": "add",
+      "message": "Choose the Petz 4 or Petz 5 rooms in General Options. Your adopted pets stay with you when you switch."
+    }
+  ]
+}

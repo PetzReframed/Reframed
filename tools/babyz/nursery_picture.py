@@ -4,10 +4,8 @@ from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap
 
 
-def frame_photo(data: bytes, width: int, height: int, palette: list[str]) -> bytes:
-    if not data.startswith(b"BM") or len(palette) != 256:
-        raise AssetError("Frame photos require an indexed Windows BMP and a 256-color Nursery palette")
-    sw, sh, pixels, source = indexed_bitmap(data)
+def room_mapping(source: list[str], palette: list[str]) -> bytes:
+    """Map a bitmap's own palette indices to the room palette as the filmstrip loader does."""
     room = [int(color[1:], 16) for color in palette]
     mask = 0xf0f0f0
     system = {room[i] & mask: i for i in (*range(10), *range(238, 248))}
@@ -24,7 +22,14 @@ def frame_photo(data: bytes, width: int, height: int, palette: list[str]) -> byt
         center = bucket | (bucket >> 4)
         mapping[i] = min(range(1, 255), key=lambda j: sum(
             (((room[j] >> shift) & 255) - ((center >> shift) & 255)) ** 2 for shift in (0, 8, 16)))
-    pixels = pixels.translate(mapping)
+    return bytes(mapping)
+
+
+def frame_photo(data: bytes, width: int, height: int, palette: list[str]) -> bytes:
+    if not data.startswith(b"BM") or len(palette) != 256:
+        raise AssetError("Frame photos require an indexed Windows BMP and a 256-color Nursery palette")
+    sw, sh, pixels, source = indexed_bitmap(data)
+    pixels = pixels.translate(room_mapping(source, palette))
     w, h = sw, sh
     if sw > width or sh > height:
         inner_w, inner_h = max(0, width - 12), max(0, height - 12)

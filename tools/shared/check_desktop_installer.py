@@ -130,7 +130,7 @@ def verify_windows_uninstall(game, exe, directory, release):
     uninstaller = directory / 'remove.exe'
     shutil.copyfile(exe.parent / 'uninstall.exe', uninstaller)
     run(uninstaller, '/S', f'_?={exe.parent}', timeout=420)
-    if exe.exists() or (game == 'petz' and (exe.parent / 'Petz 5 Reframed.scr').exists()):
+    if exe.exists() or (game == 'petz' and (exe.parent / 'Petz Reframed.scr').exists()):
         raise ValueError('Uninstall left a game executable installed')
     for path, content in retained.items():
         if not path.is_file() or path.read_bytes() != content:
@@ -143,10 +143,12 @@ def verify(game, platform, target, output, updater_config=None, *, check_windows
     release = target / 'universal-apple-darwin' if platform == 'macos-universal' else target
     package = only((release / 'release' / 'bundle' / kind).glob(f'*{extension}'), 'installer').resolve()
     smoke = ['--smoke-test']
-    if updater_config and json.loads(updater_config.read_text(encoding='utf-8'))['bundle'].get('createUpdaterArtifacts'):
+    config = json.loads(updater_config.read_text(encoding='utf-8')) if updater_config else {}
+    if config.get('bundle', {}).get('createUpdaterArtifacts'):
         update_folder, update_extension, _ = TARGETS[platform]
         artifact = only((release / 'release/bundle' / update_folder).glob('*' + update_extension), 'updater package')
-        smoke.extend(['--verify-update-package', str(artifact.resolve())])
+        smoke.extend(['--verify-update-package', str(artifact.resolve()),
+                      '--verify-update-public-key', config['plugins']['updater']['pubkey']])
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
         if platform == 'windows-x64':
@@ -155,7 +157,7 @@ def verify(game, platform, target, output, updater_config=None, *, check_windows
             exe = only(installed.rglob(binary + '.exe'), 'installed game executable')
             if game == 'petz':
                 import filecmp
-                saver = only(installed.rglob('Petz 5 Reframed.scr'), 'installed Petz screen saver')
+                saver = only(installed.rglob('Petz Reframed.scr'), 'installed Petz screen saver')
                 if saver.parent != exe.parent or not filecmp.cmp(exe, saver, shallow=False):
                     raise ValueError('The Petz screen saver must use the installed desktop executable beside its payload')
             elif list(installed.rglob('*.scr')):

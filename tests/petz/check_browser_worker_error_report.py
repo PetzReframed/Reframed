@@ -125,7 +125,7 @@ def main():
    page=browser.new_page();page.goto(origin)
    results=page.evaluate("""async()=>{
     const {createBrowserNativeApplicationWorker}=await import('/petz/browser-native-application-host.js');
-    const {createBrowserErrorReport}=await import('/petz/browser-error-report.js');
+    const {createBrowserErrorReport}=await import('/shared/browser-error-report.js');
     const audio=new AudioContext(),results=[];
     try{for(const testCommand of [true,false])for(const testCode of [-1073741819,'not a native code']){
      let receive;const failed=new Promise(resolve=>receive=resolve);

@@ -21,6 +21,7 @@
 // Port additions without a resource (the Cleanup Playpen question, the camera
 // notice) are classic windows with their content in page order (classicFlowDialog).
 import {layoutClassicDialog,classicFlowDialog} from '../shared/browser-classic-dialog-layout.js';
+import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {oddballzDialogTemplate} from './dialog-templates.js';
 import {BROWSER_PHOTO_DIALOG} from '../shared/browser-photo-options.js';
 import {BROWSER_POSTCARD_DIALOG} from '../shared/browser-postcards.js';
@@ -74,6 +75,20 @@ const ODDBALLZ_POSTCARD_PARTS=[[1311,130,0x50000007,'picture','#odd-postcard-pic
  [1304,128,0x50010000,'browse','#odd-postcard-browse'],[4,128,0x50010001,'save','#odd-postcard-save'],[3,128,0x50010000,'cancel','#odd-postcard-cancel'],
  [1314,128,0x50010000,'up','#odd-postcard-up'],[1315,128,0x50010000,'right','#odd-postcard-right'],[1316,128,0x50010000,'left','#odd-postcard-left'],[1317,128,0x50010000,'down','#odd-postcard-down']];
 export function oddballzPostcardTemplate(){return sharedTemplate(ODDBALLZ_POSTCARD_PARTS,BROWSER_POSTCARD_DIALOG,{title:'Postcards',x:0,y:0});}
+// The browser settings follow dialog 613's left column. Each group occupies 26 units with a 4-unit gap.
+// withoutEmptyGroups moves them up into the space left by omitted original controls.
+export const ODDBALLZ_GENERAL_PORT_CONTROLS=Object.freeze({nameTags:61609,backupReminders:61610,nameTagsGroup:61613,backupsGroup:61614,rateOverlay:61615,displayGroup:61616,speedGroup:61617,speed:61618,speedValue:61619});
+export function oddballzGeneralOptionsTemplate(t=createBrowserI18n().t){
+ const template=oddballzDialogTemplate(613),top=Math.max(...template.controls.map(item=>item.y+item.height))+4,ids=ODDBALLZ_GENERAL_PORT_CONTROLS;
+ const button=(id,title,x,y,width,height,style)=>({id,className:{ordinal:128},title,x,y,width,height,style,exStyle:0});
+ return{...template,height:template.height+120,controls:[...template.controls,
+  button(ids.nameTagsGroup,t('general.nameTags.title'),4,top,160,26,0x50000007),button(ids.nameTags,'',8,top+10,146,12,0x50010003),
+  button(ids.backupsGroup,t('general.backups.title'),4,top+30,160,26,0x50000007),button(ids.backupReminders,'',8,top+40,146,12,0x50010003),
+  button(ids.displayGroup,t('general.display.title'),4,top+60,160,26,0x50000007),button(ids.rateOverlay,'',8,top+70,146,12,0x50010003),
+  button(ids.speedGroup,t('menu.speed.title'),4,top+90,160,26,0x50000007),
+  {id:ids.speed,className:{ordinal:132},title:'',x:8,y:top+100,width:80,height:12,style:0x50010000,exStyle:0},
+  {id:ids.speedValue,className:{ordinal:130},title:'',x:92,y:top+100,width:68,height:12,style:0x50000000,exStyle:0}]};
+}
 
 const toyRow=n=>({[2000+n]:`input[type=range][data-option="${100+n}"]`,[3000+n]:`#toy-label-${100+n}`,[1000+n]:`#toy-number-${100+n}`});
 export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
@@ -84,9 +99,14 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
  // belongs to the original's Fullscreen mode, where the playpen's window is gone and the Oddballz roam the desktop
  // with the logo in a corner. The page's full screen (the Shelf's window-size button, the menu bar's icon) is the
  // same playpen filling the screen, so the box has nothing to switch.
- {id:613,dialog:'odd-general-dialog',heading:'#odd-general-title',client:'form',
-  controls:{1:'button[type=submit]',2:'#odd-general-cancel',10:'#odd-general-help',10056:'#odd-general-grub-row',10059:'#odd-general-popup-row',14:'#odd-general-feed-row',10058:'#odd-general-tips-row',10064:false,10063:false,10053:false,10060:'#odd-background-range',10062:'#odd-background-name',10061:'#odd-background-preview'},
-  parents:{10054:'#odd-general-background'},flat:['#odd-general-background','form>div']},
+ // OK (1) is not shown either: every option applies as it is changed (app.js bindOddballzGeneralOptions), Cancel puts
+ // back what the window opened with, and the close box, Escape and Enter keep it. The port's Name Tags, Backups, Display and
+ // Game Speed groups stand where the groups left out were (oddballzGeneralOptionsTemplate).
+ {id:613,dialog:'odd-general-dialog',heading:'#odd-general-title',client:'form',template:oddballzGeneralOptionsTemplate(),
+  controls:{1:false,2:'#odd-general-cancel',10:'#odd-general-help',10056:'#odd-general-grub-row',10059:'#odd-general-popup-row',14:'#odd-general-feed-row',10058:'#odd-general-tips-row',10064:false,10063:false,10053:false,10060:'#odd-background-range',10062:'#odd-background-name',10061:'#odd-background-preview',
+   [ODDBALLZ_GENERAL_PORT_CONTROLS.nameTags]:'#odd-general-name-tags-row',[ODDBALLZ_GENERAL_PORT_CONTROLS.backupReminders]:'#odd-general-backup-reminders-row',[ODDBALLZ_GENERAL_PORT_CONTROLS.rateOverlay]:'#odd-general-fps-overlay-row',[ODDBALLZ_GENERAL_PORT_CONTROLS.speed]:'#odd-general-speed',[ODDBALLZ_GENERAL_PORT_CONTROLS.speedValue]:'#odd-general-speed-value'},
+  parents:{10054:'#odd-general-background',[ODDBALLZ_GENERAL_PORT_CONTROLS.nameTagsGroup]:'#odd-general-name-tags-group',[ODDBALLZ_GENERAL_PORT_CONTROLS.backupsGroup]:'#odd-general-backups-group',[ODDBALLZ_GENERAL_PORT_CONTROLS.displayGroup]:'#odd-general-display-group',[ODDBALLZ_GENERAL_PORT_CONTROLS.speedGroup]:'#odd-general-speed-group'},
+  flat:['#odd-general-background','#odd-general-name-tags-group','#odd-general-backups-group','#odd-general-display-group','#odd-general-speed-group','form>div']},
  {id:606,dialog:'oddballz-toy-dialog',heading:'#oddballz-toy-title',client:'form',
   controls:{1:'button[type=submit]',2:'#toy-cancel',10:'#toy-help',10024:'#toy-defaults',10071:false,...toyRow(1),...toyRow(2),...toyRow(3),...toyRow(4),...toyRow(6),
    2007:false,3007:false,2008:'#toy-follow',3008:'label[for=toy-follow]',2000:'label:has([data-option="100"])',2005:'label:has([data-option="105"])'},

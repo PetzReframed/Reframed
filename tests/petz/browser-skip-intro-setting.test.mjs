@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserGeneralOptionsExtension,createBrowserSkipIntroSetting,createBrowserNameTagsSetting,BROWSER_SKIP_INTRO_KEY,BROWSER_SKIP_INTRO_CONTROL} from '../../web/petz/browser-general-options-extension.js';
+import {createBrowserGeneralOptionsExtension,createBrowserSkipIntroSetting,BROWSER_SKIP_INTRO_KEY,BROWSER_SKIP_INTRO_CONTROL} from '../../web/petz/browser-general-options-extension.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
@@ -35,18 +35,14 @@ test('desktop skips by default and remembers both restoring and skipping Welcome
  launch().set(true);assert.equal(launch().enabled,true);
 });
 
-test('General Options has the box in an Intro group under Pet autosave; Cancel puts it back and OK keeps it',()=>{
+test('General Options has the box in an Intro group under Day-Night Effects; Cancel puts it back and a close that keeps leaves it',()=>{
  const t=createBrowserI18n().t;assert.equal(t('general.skipIntro'),LABEL);assert.equal(t('general.intro.title'),'Intro');
  const setting=createBrowserSkipIntroSetting(),node=createBrowserGeneralOptionsExtension({skipIntro:setting})(doc),box=find(node,LABEL);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  const group=node.children.find(c=>c.dataset.optionsGroup==='intro'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Intro','182px','237px','170px','25px']);
- assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['intro','190px','247px','154px',LABEL]);
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Intro','182px','159px','170px','26px']);
+ assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['intro','190px','169px','154px',LABEL]);
  assert.deepEqual(node.focusable(),[box]);
- // Between Pet autosave (189 to 235) and Name Tags (264) in the right column.
- const both=createBrowserGeneralOptionsExtension({skipIntro:createBrowserSkipIntroSetting(),nameTags:createBrowserNameTagsSetting()})(doc);
- const groups=Object.fromEntries(both.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[parseInt(c.style.top),parseInt(c.style.height)]]));
- assert.ok(groups.intro[0]>=235&&groups.intro[0]+groups.intro[1]<groups.nameTags[0],JSON.stringify(groups));
  box.checked=true;box.fire('change');assert.equal(setting.enabled,true);
  node.finish(2,null,{commandId:2});assert.equal(setting.enabled,false,'Cancel puts back what the dialog opened with');
  const kept=createBrowserSkipIntroSetting(),again=createBrowserGeneralOptionsExtension({skipIntro:kept})(doc),tick=find(again,LABEL);
@@ -83,7 +79,7 @@ test('the page owns the setting and hands it to either runtime; the worker sends
  assert.match(runtimeOptions,/,skipIntro,/,'the game in the worker gets the setting');
  // The game reads it when it starts, and its General Options gets the box.
  assert.ok(game.includes('world.nativeIntroSkipped=skipIntro?.enabled===true;'));
- assert.ok(game.includes('createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate,rateOverlay,gpuDrawing,nameTags,skipIntro,'));
+ assert.match(game,/generalOptionsExtension=createBrowserGeneralOptionsExtension\(\{[^}]*\bskipIntro\b/);
 });
 
 test('a start shows the Intro pages on First Time Run, with PETZ_INTRO_ALWAYS or a changed species, and never while Skip the intro is on',()=>{

@@ -41,13 +41,11 @@ test('General Options no longer has the box: given the service it shows nothing 
  node.finish(2);assert.equal(mice.enabled,false,'closing the dialog does not touch the setting');
 });
 
-test('without the Pets group Pet autosave sits in its place, under Day-Night Effects',async()=>{
+test('General Options keeps autosave in Backups and the pet behavior rules in Behavior Options',async()=>{
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
- const node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:service(),growWhileAway:service(),petAutosave:createBrowserPetAutosaveSettings()})(doc),groups=Object.fromEntries(node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.top,c.style.height]]));
- assert.deepEqual(groups,{'pet autosave':['189px','46px']});
- assert.deepEqual(['Automatically save active pets','Save every'].map(label=>rowOf(node,find(node,label)).style.top),['200px','218px']);
+ const node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:service(),growWhileAway:service(),petAutosave:createBrowserPetAutosaveSettings()})(doc);
+ for(const label of ['Automatically save active pets','Save every'])assert.equal(rowOf(node,find(node,label)).dataset.optionsGroup,'backups');
  for(const label of ['Prevent neglect while put away','Prevent neglect while game is closed',LABEL,'Petz grow up while game is closed'])assert.equal(find(node,label),undefined,label);
- assert.ok(189+46<294,'Pet autosave ends above the OK, Cancel and Help buttons (y 294)');
 });
 
 test('the deployment default is an optional boolean',async()=>{

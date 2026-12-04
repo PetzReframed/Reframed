@@ -93,4 +93,11 @@ test('Ledge allocation failure unwinds the completed native intrusive base',()=>
  assert.equal(ledge.field0.address,0x5a76ac);assert.equal(f.heap.token(ledge.field4),f.heap.token(ledge));assert.equal(f.heap.token(ledge.field8),f.heap.token(ledge));
 });
 
+test('restored Adoption Center appends the earlier floor regions around the board',()=>{
+ const f=fixture();f.world.restoredRoomSet={'Adoption Center':{}};f.api.configureRegions(f.area);
+ const v=createNativeHeapRecordViews(f.heap,f.area.field668);
+ for(const [region,present] of [[0,true],[2,true],[4,false],[8,true],[9,true]]){
+  const offset=region*52;v.pointers.add(offset);assert.equal(v.record(offset,52).field4>0,present);
+ }
+});
 test('Adoption automatic regions and once-only frames have native lifetimes',()=>{const f=fixture();f.world.getNativeAdoptionAreaScratch=(_a,n)=>new Uint8Array(n);f.api.configureRegions(f.area);assert.equal(f.heap.stackDiagnostics().frames,0);f.world.initializeNativeHostToy=()=>{throw Object.assign(Error('native toy'),{nativeCode:4});};assert.throws(()=>f.api.onceOnly(f.area,2,0),e=>e.nativeCode===4);assert.equal(f.heap.stackDiagnostics().frames,0);});

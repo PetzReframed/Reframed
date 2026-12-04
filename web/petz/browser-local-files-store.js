@@ -40,6 +40,7 @@ const pictured=folder=>['skin','palette'].includes(localFileFolder(folder)?.acce
 const sounded=folder=>localFileFolder(folder)?.accepts==='music';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_HEAD_BYTES,localFileLimits,LocalFileError,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,identifyLocalFile,localFileFolder,localFilesOff,localFileOffKey,loadLocalBreedTools,localFolderNeedsBreedTools} from './browser-local-files-types.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {BrowserRefusal} from '../shared/browser-refusal.js';
 export const BROWSER_LOCAL_FILES_DATABASE='petz-local-files.v1',BROWSER_LOCAL_FILES_ACTIVE_KEY='petz-local-files.active';
 const hash=localFileIdValid,digest=localFileDigest,timestamps=localFileTimes;
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
@@ -73,33 +74,35 @@ export const browserLocalFileBackupPath=(folder,name)=>localFileFolder(folder).b
 // (a slice of the backup where it can be), or null. limits: the store's (the deployment's); a backup with more files,
 // or whose files take more, is refused whole, saying both, before any file is read (in the page's words, i18n:
 // restore.reason.localFileCount and localFileSize; without it, the English catalog's). Each entry keeps its Blob, not its
-// bytes, and its member and checked content ID; a breed or palette file the game cannot use is in skipped, by name.
+// bytes, and its member and checked content ID; a breed or palette file the game cannot use is in skipped, by name. A
+// list that does not describe the backup is refused with a refusal of the catalog (../shared/browser-refusal.js:
+// restore.check.*).
 export const browserLocalFileBackupMember=(folder,name)=>{const path=browserLocalFileBackupPath(folder,name).split('\\');return'Local Files/'+path.at(-2)+'/'+path.at(-1);};
 export async function browserLocalFileBackupEntries(list,read,limits=localFileLimits(),i18n=createBrowserI18n()){
- if(!Array.isArray(list))throw Error('Local files backup has missing or malformed entries.');
+ if(!Array.isArray(list))throw new BrowserRefusal('restore.check.localFiles.entries');
  if(list.length>limits.files)throw Error(i18n.t('restore.reason.localFileCount',{count:list.length,limit:limits.files}));
  const listed=list.reduce((n,e)=>n+(Number.isSafeInteger(e?.size)&&e.size>0?e.size:0),0),over=()=>Error(i18n.t('restore.reason.localFileSize',{size:(listed/1048576).toFixed(1),limit:limits.totalBytes/1048576}));
  if(listed>limits.totalBytes)throw over();
  const entries=[],keys=new Set(),skipped=[];let total=0;
  if(list.some(entry=>typeof entry?.path==='string'&&LOCAL_FILE_FOLDERS.some(f=>f.prepared&&entry.path.startsWith(f.backup+'\\'))))await loadLocalBreedTools();
  for(const entry of list){
-  if(entry===null||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).sort().join()!=='ctime,id,mtime,path,size'||!hash(entry.id)||typeof entry.path!=='string')throw Error('Local files backup has missing or malformed entries.');
-  const folder=LOCAL_FILE_FOLDERS.find(f=>kept(f.id)&&entry.path.startsWith(f.backup+'\\')&&!entry.path.slice(f.backup.length+1).includes('\\'));if(!folder)throw Error('Local files backup paths must be Skinz\\<name> or Resource\\Songz\\<name>.');
-  const name=entry.path.slice(folder.backup.length+1),key=localFileKey(folder.id,name),member=browserLocalFileBackupMember(folder.id,name);if(keys.has(key))throw Error('Local files backup has duplicate filenames.');keys.add(key);
-  const found=await read(member);if(!found)throw Error('Player backup files do not match its backup.json list.');
+  if(entry===null||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).sort().join()!=='ctime,id,mtime,path,size'||!hash(entry.id)||typeof entry.path!=='string')throw new BrowserRefusal('restore.check.localFiles.entries');
+  const folder=LOCAL_FILE_FOLDERS.find(f=>kept(f.id)&&entry.path.startsWith(f.backup+'\\')&&!entry.path.slice(f.backup.length+1).includes('\\'));if(!folder)throw new BrowserRefusal('restore.check.localFiles.paths');
+  const name=entry.path.slice(folder.backup.length+1),key=localFileKey(folder.id,name),member=browserLocalFileBackupMember(folder.id,name);if(keys.has(key))throw new BrowserRefusal('restore.check.localFiles.names');keys.add(key);
+  const found=await read(member);if(!found)throw new BrowserRefusal('restore.check.members');
   // Check the size, CRC-32 and content ID of a stored member. Breeds and palettes need whole bytes for the parser;
   // other stored files can be checked a piece at a time. Members supplied as bytes already passed the ZIP CRC check.
   let bytes=found.bytes??null;if(!bytes&&folder.prepared)bytes=new Uint8Array(await found.blob.arrayBuffer());
-  const size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw Error('Local files backup size mismatch.');
+  const size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw new BrowserRefusal('restore.check.localFiles.size');
   if(bytes){
-   if(!found.bytes){const {crc32}=await import('../shared/browser-file-backup.js');if(crc32(bytes)!==found.crc)throw Error('Invalid file library backup: ZIP CRC mismatch.');}
-   if(await digest(bytes)!==entry.id)throw Error('Local files backup checksum mismatch.');
+   if(!found.bytes){const {crc32}=await import('../shared/browser-file-backup.js');if(crc32(bytes)!==found.crc)throw new BrowserRefusal('restore.check.zipCrc');}
+   if(await digest(bytes)!==entry.id)throw new BrowserRefusal('restore.check.localFiles.checksum');
   }
-  else{const {crc32Update,createSha256,readBlobInPieces}=await import('../shared/browser-file-backup.js'),sha=createSha256();let crc=0;await readBlobInPieces(found.blob,piece=>{sha.update(piece);crc=crc32Update(crc,piece);});if(crc!==found.crc)throw Error('Invalid file library backup: ZIP CRC mismatch.');if(sha.hex()!==entry.id)throw Error('Local files backup checksum mismatch.');}
-  let stat;try{stat=timestamps(entry);}catch{throw Error('Local files backup has malformed file times.');}
+  else{const {crc32Update,createSha256,readBlobInPieces}=await import('../shared/browser-file-backup.js'),sha=createSha256();let crc=0;await readBlobInPieces(found.blob,piece=>{sha.update(piece);crc=crc32Update(crc,piece);});if(crc!==found.crc)throw new BrowserRefusal('restore.check.zipCrc');if(sha.hex()!==entry.id)throw new BrowserRefusal('restore.check.localFiles.checksum');}
+  let stat;try{stat=timestamps(entry);}catch{throw new BrowserRefusal('restore.check.localFiles.times');}
   let checked;
   try{if(bytes)checked=checkStoredLocalFile(folder.id,name,bytes);else try{checkLocalFileHead(folder.id,name,new Uint8Array(await found.blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),size);}catch{checkLocalFile(folder.id,name,new Uint8Array(await found.blob.arrayBuffer()));}}
-  catch(error){if(folder.prepared){skipped.push({folder:folder.id,name,id:entry.id,member});continue;} /*a breed or palette file the game cannot use is left out by name; the rest is restored*/throw Error('Local files backup holds a file the game cannot use: '+name+' ('+(error?.code??'unreadable')+').');}
+  catch(error){if(folder.prepared){skipped.push({folder:folder.id,name,id:entry.id,member});continue;} /*a breed or palette file the game cannot use is left out by name; the rest is restored*/throw new BrowserRefusal('restore.check.localFiles.unusable',{name,code:error?.code??'unreadable'});}
   if((total+=size)>limits.totalBytes)throw over();
   const blob=found.blob??new Blob([bytes]);
   if((folder.id==='catz'||folder.id==='dogz')&&(!found.blob||!found.bytes)){
@@ -118,8 +121,10 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
   (await import('../shared/desktop-local-files.js')).createDesktopLocalFiles(options):
   await openLocalFilesStoreCore(options);
  const {list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close}=core;
- // What the breed loader's inspection says of every stored breed file (the core reads, verifies and checks each).
- const breedInventory=()=>core.inspect(['catz','dogz'],found=>{const {fileName,id,listedName}=found.info;return{fileName,id,listedName};});
+ // What the breed loader's inspection says of every stored breed file (the core reads, verifies and checks each): its
+ // file name, breed ID and listed name, which Mods checks a pack's breeds against, and petz4, whether its program is a
+ // Petz 4 breed's (the files for the original Petz 5 leave such a file out: browser-export-target.js).
+ const breedInventory=()=>core.inspect(['catz','dogz'],found=>{const {fileName,id,listedName,petz4}=found.info;return{fileName,id,listedName,petz4};});
  // A previously selected pack still supplies saved pets when new imports are disabled.
  const protectBreedOwners=allowBreedPacks||configuration?.mods?.enabled===true;
  async function incomingBreedInventory(entries){

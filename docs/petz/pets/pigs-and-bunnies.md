@@ -42,6 +42,19 @@ switch-guarded pig/bunny path, so with the switch off nothing differs.
 | Offspring LnZ path | `4c8260` builds `\PtzFiles\Dog\` or `\PtzFiles\Cat\` + string 1002 from IsDog | Pig uses `\PtzFiles\Dog\Pg\Pg.lnz` (its own LnZ's folder). |
 | Conception banner | State72 `529c90` labels the litter `IsDog ? "puppy" : "kitten"` | "piglet" for pigs and "baby bunny" for bunnies (the port's wording). |
 
+**With Behavior Options > Affinity Goals** (port addition, off to begin with), Plan 52 phase 0 also lets a pig or a
+bunny start the Mate scene with a pet of another kind under that pair's mating rule (Dogz with Pigz mating, Catz with
+Bunnyz mating, and the mating rules of the pairs that court only through a rule). Its courtship rules let a pig court
+a cat or a bunny and a dog court a bunny. Every pair of two kinds has a litter rule. Under it, and only while each pig
+or bunny of the pair has its switch on, conception `57f1b0` gives the pair a litter of the carrier's kind: a pig that
+carries gets the LnZ genes, the offspring LnZ path, the scale clamp, the coat pass and the "piglet" banner of a pig
+litter, and a dog or a cat that carries gets none of them (a bunny that carries likewise gets the bunny's). For a pig
+and a cat, a pig and a bunny, or a bunny and a dog, whose species values differ, the rule also lifts conception's
+species test for that pair ([A litter of two kinds](affinity.md#a-litter-of-two-kinds)). With Mixed looks too, a dog
+and a pig mix real parts, as they share the dog's skeleton: the coat pass then follows the parts that are the Pig's,
+whichever parent carries, and the young's own breed stays its carrier's kind's
+([Dogz with Pigz: parts of both](affinity.md#dogz-with-pigz-parts-of-both)).
+
 **What a litter uses.** Nothing else is species-keyed. The newborn, infant,
 nursing, suckle, crawl and carried behaviours (Goal/Plan NewbornWriggle,
 NewbornCrawl, Nurse, SuckleSprite, FierceInfant, StateNewbornCrawl, the
@@ -212,7 +225,8 @@ EmotionToken 4/6 `0x37` when `+3d04 == 9`), `+614` GetSwatMissDistance (no
   ([resource inventory](#pig-and-bunny-appearance-variants)), and
   a new bunny can have a coat of the port's own
   ([Bunny coats](#bunny-coats-port-addition)).
-- *The Back Yard host* now appears with the switch on
+- *The Back Yard host* now appears with the switch on, and the visiting pig or
+  bunny looks like one on offer in the Adoption Center
   ([Scene host characters](../world/hosts.md#scene-host-characters-1)).
 - *Community claims:* the Petz Wiki's Bunny and Pig pages, checked against
   the code ([references](../../research/references.md#petz-wiki-bunny-and-pig-pages)).
@@ -273,8 +287,11 @@ run from 144 to 190 and their spots number
 19), each of them a spot of one parent and none twice; the
 nostrils and mouth come once; the young LnZ has the adult's coat parent, tail
 and spots; and the four saved piglets, read back from the mother's file, load
-with the looks they were given. `tests/petz/native-pig-offspring.test.mjs` pins
-that only a pig pair with the switch on gets the finish. A cat litter and a
+with the looks they were given. A second test of the file delivers that litter in the
+Nursery and raises it in the sow's family through the natural-birth fixture
+([birth fixtures](../testing/breeding-and-family.md)). `tests/petz/native-pig-offspring.test.mjs` pins
+that only a pig pair with the switch on gets the finish (and, with Affinity
+Goals, a litter of two kinds that a pig carries). A cat litter and a
 dog litter (the same mating and eight more draws each, built pets) are the
 same with the modules as they were and as they are: every recorded row of
 both parents' and all twelve looks is identical. The mother's saved file
@@ -294,14 +311,17 @@ worker runtime with the installed modules (a pink sow and three pink spotted
 piglets). The emptied
 Nursery is the original's behaviour: when the whole litter is of age the
 restoration puts the mother away and the Nursery's entry puts away the grown
-kittens ([quirks](../original-game/quirks.md#when-a-litter-comes-of-age-the-family-leaves-the-nursery));
-Grow up of the last kit of a litter runs that round trip at once. The check
-asks the cheat service's Make pregnant for a litter of three (`--litter`, default 3) and, with
-a litter of one, expects the empty Nursery and the Growing Up message. It
-passed with three piglets on the worker (173 s) and main (149 s)
-runtimes, and with `--litter 1` on the worker (199 s: neither the piglet nor
-the sow left out, "Sow's offspring have grown up enough to come out all
-alone!").
+kittens ([quirks](../original-game/quirks.md#when-a-litter-comes-of-age-the-family-leaves-the-nursery)).
+Grow up of a kit grows the rest of its litter with it and runs that round
+trip at once. The check asks the cheat service's Make pregnant for a litter of
+three (`--litter`, default 3). Its earlier version, from before Grow up grew a
+litter together, expected the grown kit to stay beside younger ones and, with
+a litter of one, the empty Nursery and the Growing Up message. That version
+passed with three piglets on the worker (173 s) and main (149 s) runtimes,
+and with `--litter 1` on the worker (199 s: neither the piglet nor the sow
+left out, "Sow's offspring have grown up enough to come out all alone!").
+The check now expects the empty Nursery and the Growing Up message for every
+litter size, and has not been run in that form.
 
 *Limits.* A paint ball's direction is compared at the precision the LnZ text
 carries (six significant digits; the load makes it a unit vector again). No
@@ -447,10 +467,12 @@ mother deliver in the Nursery, names the litter, checks every kit is the same
 breed with the stage words Newborn, Infant and Piglet/Baby-Bunny, saves,
 restarts and waits for the mother to restore her litter in the Nursery, and
 grows one kit to its young stage. Make pregnant asks for a litter of `--litter`
-kits (3 by default), so the grown kit stays in the Nursery with the younger
-ones; a litter of one, as natural mating gives one time in four, empties the
-Nursery instead ([quirks](../original-game/quirks.md#when-a-litter-comes-of-age-the-family-leaves-the-nursery)),
-which the check then expects. In one run (worker runtime) a bunny pair
+kits (3 by default). The rest of the litter grows with the kit, so the
+family comes out of age and empties the Nursery
+([quirks](../original-game/quirks.md#when-a-litter-comes-of-age-the-family-leaves-the-nursery)),
+which the check then expects. The runs below are of the check's earlier
+version, in which the grown kit stayed in the Nursery with the younger ones
+and only a litter of one emptied it. In one run (worker runtime) a bunny pair
 courted and conceived naturally after 7,017 updates with the banner "baby
 bunny", the doe delivered four kits in the Nursery (all `Bunnyz\Bunny.bunny`,
 Newborn → Infant → Baby-Bunny), the save kept her four children, and a kit
@@ -581,6 +603,9 @@ in black with orange, blue with fawn, chocolate with orange, sable with cream.
 while a pet is being adopted (`withAdoption` of `4ddfe0` and the rehoming
 path), only for `bn.lnz` and only without saved text. A seed that is given is
 never replaced; before this change every seed read during an adoption was.
+The Back Yard's visiting bunny is made in the same scope (`4b0e20`), so it
+gets the same choice
+([Scene host characters](../world/hosts.md#scene-host-characters-1)).
 `nativeBunnyAdoptionChoice` decides from the drawn seed with a `NativeRandom` of
 its own:
 
@@ -649,8 +674,9 @@ areas), `native-bunny-looks.js` (`nativeBunnyAdoptionSeed`, `text(name, seed)`),
 `native-lnz-offspring-appearance.js` (`bunnyCoat`).
 
 **Verification and limits.** See [Bunny coats](../testing/pigs-and-bunnies.md#bunny-coats). The
-patch positions were written without seeing a picture; the Adoption Center, a
-Nursery litter and frame rate with patched bunnies are browser matters.
+patch positions were written without seeing a picture; the Adoption Center,
+the Back Yard's visiting bunny, a Nursery litter and frame rate with patched
+bunnies are browser matters.
 
 ### Petz 4's Pig and Bunny resources restored (deliberate deviation, always on)
 

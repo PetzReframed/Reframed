@@ -1,13 +1,18 @@
 """Write a local PNG preview of the Nursery backdrop from a Babyz installation."""
 
 import argparse
+import math
 import os
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
+from tools.babyz.ball_raster import Material, load_texture, run_pixels
+from tools.babyz.milk_materials import doll_materials, toy_materials
 from tools.babyz.nursery_inventory import NURSERY_MODULE
+from tools.babyz.pose_lines import PoseLine, room_shapes
 
 
 CRIB_FRONT = ("NURSERY_CRIB", "Front")
@@ -17,6 +22,28 @@ STARTUP_PROPS = (
     CRIB_FRONT,
     ("NURSERY_SPACE_MOBILE", "Normal"),
 )
+RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("INTERCOM_X1", "OnResting")}
+# Model resource, element ID and resting roll (engine units, 256 per turn). Each toy's InitToyExtraCode names
+# its model at toy module RVA 0x1120. babyz/nursery.md traces the rolls and the dolls' resting action.
+RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTLE", "rattle", -64),
+                   "Panda Bear": ("PANDA", "panda-bear", 0), "Pink Rag Doll": ("DOLLY", "pink-rag-doll", 0),
+                   "Brown Rag Doll": ("DOLLY2", "brown-rag-doll", 0), "Teddy Bear": ("BROWNTEDDY", "teddy-bear", 0),
+                   "Big Teddy Bear": ("BIGWHITETEDDY", "big-teddy-bear", 0),
+                   # The Spoon draws each resting turn at random (the shared GetRestingX, Y and Z of Sprite_Spoon,
+                   # VA 0x58b810 and 0x58b890), and the page draws it unturned.
+                   "Spoon": ("SPOON", "spoon", 0)}
+# These share the Sprite_Doll class with its DOLL skeleton and script.
+DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Teddy Bear", "Big Teddy Bear"}
+
+
+def first_fill_points(width: int, height: int) -> list[tuple[str, tuple[int, int]]]:
+    # Area_Nursery::RealFillOnce creates the toys in this order (Nursery module RVA 0x1c90). It takes the
+    # larger layout only for a shell rectangle wider than 1000 and taller than 680 pixels (RVA 0x1d22-0x1d54).
+    points = [("Red Picture Frame", (639, 68)), ("Rubber Star Ball", (198, 271)),
+              ("Milk Bottle", (249, 233)), ("Intercom", (465, 271))]
+    if width > 1000 and height > 680:
+        return points + [("Panda Bear", (425, 545)), ("Pink Rag Doll", (870, 492)), ("Rattle", (761, 570))]
+    return points + [("Pink Rag Doll", (491, 419)), ("Rattle", (370, 429))]
 
 
 def draw_frame(indices: bytearray | list[int | None], width: int, height: int, frame: dict, dx: int = 0, dy: int = 0) -> None:
@@ -42,15 +69,134 @@ def centering_offset(frame: dict, center: tuple[int, int]) -> tuple[int, int]:
             center[1] - int((frame["top"] + frame["bottom"]) / 2))
 
 
-def draw_resting_toys(game_dir: Path, indices: bytearray | list[int | None], width: int, height: int) -> None:
-    for toy, name, comment, center in (
-        ("Rubber Star Ball", "BALL_S1", "RestingA", (198, 271)),
-        ("Intercom", "INTERCOM_X1", "OnResting", (465, 271)),
-    ):
-        module = PeFile(game_dir / "Resource/Toyz" / f"{toy}.toy")
-        frames = decode_legacy_filmstrip(module.get("FLH", name), module.get("FLM", name))["frames"]
-        frame = frames[named_frame(frames, name, comment)]
-        draw_frame(indices, width, height, frame, *centering_offset(frame, center))
+def toy_filmstrip(game_dir: Path, toy: str, name: str) -> list[dict]:
+    """The frames of one filmstrip of a toy module in Resource/Toyz."""
+    module = PeFile(game_dir / "Resource/Toyz" / f"{toy}.toy")
+    return decode_legacy_filmstrip(module.get("FLH", name), module.get("FLM", name))["frames"]
+
+
+def resting_2d_toy(game_dir: Path, toy: str, center: tuple[int, int]) -> tuple[dict, int, int]:
+    name, comment = RESTING_2D_TOYS[toy]
+    frames = toy_filmstrip(game_dir, toy, name)
+    frame = frames[named_frame(frames, name, comment)]
+    return frame, *centering_offset(frame, center)
+
+
+def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[int, int],
+                   width: int, height: int, hidden: tuple[int, ...] = (), groups: tuple[int, ...] = (0,),
+                   fills: dict[int, int] | None = None) -> dict | None:
+    """Place a single-pose 3D toy at its first-fill point in its resting orientation, without the `hidden` balls,
+    with the added balls of `groups` and the palette index `fills` gives a ball instead of its own.
+    `points` holds every ball's resting position relative to `origin`."""
+    # Host::InitFillToyz creates no toy when the module cannot be loaded (VA 0x5e3709).
+    if not (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file():
+        return None
+    model, element, roll = RESTING_3D_TOYS[toy]
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    if toy in DOLLS:
+        report = doll_materials(module, (game_dir / "Babyz.exe").read_bytes(), colors, model, toy, roll)
+    else:
+        report = toy_materials(module, colors, model, toy, roll, groups=groups)
+    frame = report["restingFrame"]
+    left, top, right, bottom = frame["boundsLTRB"]
+    w, h = right - left, bottom - top
+    # The first PopScript keeps the zeroed sprite rectangle's top-left and takes the frame size. SetDrawPoint
+    # centers it on the point, and each later update holds its midpoint.
+    x, y = centering_offset({"left": 0, "top": 0, "right": w, "bottom": h}, center)
+    if w <= width and h <= height:
+        # ClipToPlaypen moves the rectangle inside the room on the toy's first update.
+        x, y = max(0, min(x, width - w)), max(0, min(y, height - h))
+    textures = [load_texture(module, texture["name"], texture["mode"], tuple(texture["tile"]), colors)
+                for texture in report["textures"]]
+    turns = report["textureTurns"]
+
+    def material(ball, turn):
+        # A texture index outside the toy's list draws the ball untextured.
+        texture = textures[ball["texture"]] if 0 <= ball["texture"] < len(textures) else None
+        edge = ball["outlineColor"]["rgb"] if ball["outlineColor"] else None
+        return Material(ball["outline"], edge, ball["fuzz"], ball["fill"]["index"], texture, tuple(turn))
+
+    balls, materials = {}, {}
+    every_ball = report["balls"] + report["addedBalls"]
+    for index, (point, ball) in enumerate(zip(report["restingModelPose"]["points"], every_ball, strict=True)):
+        half = frame["ballHalfWidths"][index]
+        # DisplayBallzFrame draws an active, unomitted ball with a positive half-width (VA 0x48d346-0x48d527).
+        if not ball["omitted"] and ball.get("active", True) and half > 0 and index not in hidden:
+            bx, by, bz = point["restingXYZ"]
+            if fills and index in fills:
+                # XBallz::SetBallColor gives the ball another palette color.
+                ball = {**ball, "fill": {"index": fills[index], "rgb": colors[fills[index]]}}
+            # XBallz::ZOrder draws larger depths first and keeps ball order for ties. room_shapes sorts ascending.
+            balls[index] = (-bz, bx, by, half, ball["fill"]["rgb"])
+            materials[index] = material(ball, turns[index])
+    paints = {}
+    for paint in report["restingPaint"]:
+        spec = report["paintBalls"][paint["paint"]]
+        parent = materials.get(paint["parent"])
+        # DrawPaintBallz moves a paint texture with its textured parent's angles (VA 0x48bb79-0x48bbd4).
+        turn = parent.turn if parent and parent.textured() else (0, 0)
+        paints.setdefault(paint["parent"], []).append(
+            (paint["rect"], paint["fill"]["rgb"], material({**spec, "outlineColor": None}, turn)))
+    lines = [PoseLine(line["start"], line["end"], line["fillIndex"], line["startWidthPercent"],
+                      line["endWidthPercent"], fuzz=line["fuzz"], outline=line["fullOutline"],
+                      left=line["leftColor"]["index"] if line["leftColor"] else -1,
+                      right=line["rightColor"]["index"] if line["rightColor"] else -1) for line in report["lines"]]
+    return {"name": toy, "id": element, "rect": (x, y, x + w, y + h), "origin": (x - left, y - top),
+            "points": [tuple(point["restingXYZ"][:2]) for point in report["restingModelPose"]["points"]],
+            "shapes": room_shapes(balls, lines, report["drawLinesBeforeBalls"], colors, 0, 0,
+                                  paints=paints, materials=materials)}
+
+
+def draw_shapes(indices: bytearray | list[int | None], width: int, height: int, shapes: str,
+                colors: list[str], origin: tuple[int, int]) -> None:
+    """Draw room shapes in document order with their palette indices.
+
+    A run path fills its own pixels. An iris circle fills each pixel whose center lies inside it and inside the
+    pixels of its clip path."""
+    palette_index = {}
+    for index, color in enumerate(colors):
+        palette_index.setdefault(color, index)
+    ox, oy = origin
+    clips = {}
+
+    def draw(shape):
+        if shape.tag == "g":
+            for child in shape:
+                draw(child)
+            return
+        if shape.tag == "clipPath":
+            clips[f"url(#{shape.get('id')})"] = set(run_pixels(shape[0].get("d")))
+            return
+        fill = palette_index[shape.get("fill")]
+        if shape.tag == "path":
+            for x, y in run_pixels(shape.get("d")):
+                if 0 <= x + ox < width and 0 <= y + oy < height:
+                    indices[(y + oy) * width + x + ox] = fill
+            return
+        cx, cy, r = (float(shape.get(key)) for key in ("cx", "cy", "r"))
+        clip = clips.get(shape.get("clip-path"))
+        for y in range(max(0, math.floor(cy - r) + oy), min(height, math.ceil(cy + r) + oy)):
+            for x in range(max(0, math.floor(cx - r) + ox), min(width, math.ceil(cx + r) + ox)):
+                inside = (x + 0.5 - ox - cx) ** 2 + (y + 0.5 - oy - cy) ** 2 <= r * r
+                if inside and (clip is None or (x - ox, y - oy) in clip):
+                    indices[y * width + x] = fill
+
+    for shape in ET.fromstring(f"<g>{shapes}</g>"):
+        draw(shape)
+
+
+def draw_resting_toys(game_dir: Path, indices: bytearray | list[int | None], width: int, height: int,
+                      colors: list[str]) -> None:
+    toys = []
+    for creation, (toy, center) in enumerate(first_fill_points(width, height)):
+        if toy in RESTING_2D_TOYS:
+            frame, dx, dy = resting_2d_toy(game_dir, toy, center)
+            toys.append((frame["bottom"] + dy, creation, draw_frame, (frame, dx, dy)))
+        elif toy in RESTING_3D_TOYS and (placed := resting_3d_toy(game_dir, colors, toy, center, width, height)):
+            toys.append((placed["rect"][3], creation, draw_shapes, (placed["shapes"], colors, placed["origin"])))
+    # Host::FixZOrder sorts new toys by rectangle bottom. Equal bottoms keep creation order (VA 0x5e61fc).
+    for _, _, draw, arguments in sorted(toys, key=lambda toy: toy[:2]):
+        draw(indices, width, height, *arguments)
 
 
 def saved_frame_offset(frame, rect, width: int, height: int, name: str, *, clip_to_playpen: bool = False) -> tuple[int, int]:
@@ -116,7 +262,7 @@ def write_preview(game_dir: Path, output: Path, *, crib_front: bool = False, sta
     if red_picture_frame or first_fill_toys:
         draw_red_picture_frame(game_dir, composite, width, height, colors, (639, 68))
     if first_fill_toys:
-        draw_resting_toys(game_dir, composite, width, height)
+        draw_resting_toys(game_dir, composite, width, height, colors)
     png = png_image(width, height, bytes(composite), colors)
     with output.open("xb") as file:
         file.write(png)
@@ -129,7 +275,8 @@ def main() -> None:
     mode.add_argument("--crib-front", action="store_true", help="Draw the crib's Front frame on the backdrop")
     mode.add_argument("--startup-props", action="store_true", help="Draw the fresh windows, crib front and space mobile")
     parser.add_argument("--red-picture-frame", action="store_true", help="Include the first-entry frame and stock picture")
-    parser.add_argument("--first-fill-toys", action="store_true", help="Include the red picture frame, star ball and intercom")
+    parser.add_argument("--first-fill-toys", action="store_true",
+                        help="Include the red picture frame, star ball, milk bottle, intercom, both dolls and rattle")
     parser.add_argument("output", type=Path, help="Path for a new PNG file")
     args = parser.parse_args()
     if not args.game_dir:

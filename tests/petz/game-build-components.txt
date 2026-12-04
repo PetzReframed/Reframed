@@ -96,6 +96,13 @@ tests/petz/browser-grow-while-away.test.mjs
 tests/petz/native-behavior-options.test.mjs
 tests/petz/native-behavior-options-started.test.mjs
 tests/petz/browser-behavior-panel.test.mjs
+tests/petz/native-affinity-options.test.mjs
+tests/petz/browser-behavior-affinity-panel.test.mjs
+tests/petz/native-affinity-goals.test.mjs
+tests/petz/native-affinity-courtship.test.mjs
+tests/petz/native-affinity-mate.test.mjs
+tests/petz/native-affinity-relationships.test.mjs
+tests/petz/native-affinity-looks.test.mjs
 tests/petz/browser-breed-options.test.mjs
 tests/petz/browser-breed-panel.test.mjs
 tests/petz/browser-pet-editor-session.test.mjs
@@ -157,6 +164,7 @@ tests/petz/browser-directory-watch-platform.test.mjs
 tests/petz/browser-error-report.test.mjs
 tests/petz/browser-report-server.test.mjs
 tests/petz/browser-rehome-transport.test.mjs
+tests/shared/browser-report-games.test.mjs
 tests/petz/browser-general-options-extension.test.mjs
 tests/petz/browser-goto-scene-list-graphics.test.mjs
 tests/petz/browser-goto-scene-list-policy.test.mjs
@@ -196,6 +204,7 @@ tests/petz/browser-pet-names.test.mjs
 tests/petz/browser-picker-help-i18n.test.mjs
 tests/petz/browser-picture-picker-i18n.test.mjs
 tests/petz/browser-player-transfer-panel.test.mjs
+tests/petz/browser-files-for-petz5.test.mjs
 tests/petz/browser-process-platform.test.mjs
 tests/petz/browser-rate-overlay.test.mjs
 tests/petz/browser-readonly-file-platform.test.mjs
@@ -430,6 +439,7 @@ tests/petz/browser-application-window-platform.test.mjs
 tests/petz/browser-audio-graph-fast.test.mjs
 tests/petz/browser-audio-posted-eighteenth-fast.test.mjs
 tests/petz/browser-carpet-checkpoint.test.mjs
+tests/petz/browser-case-controls.test.mjs
 tests/petz/browser-case-persistence.test.mjs
 tests/petz/browser-cheat-grow-up-instant.test.mjs
 tests/petz/browser-cheat-inventory.test.mjs
@@ -648,6 +658,7 @@ tests/oddballz/oddballz-toy-sound-stop.test.mjs
 tests/oddballz/oddballz-sound-options.test.mjs
 tests/oddballz/oddballz-photo-background-transparent.test.mjs
 tests/oddballz/oddballz-shelf-full-screen.test.mjs
+tests/oddballz/oddballz-shelf-gear.test.mjs
 tests/oddballz/oddballz-welcome-page.test.mjs
 tests/shared/browser-picture-keep-fallback.test.mjs
 tests/oddballz/oddballz-load-hardening.test.mjs
@@ -661,8 +672,11 @@ tests/oddballz/oddballz-local-files-window.test.mjs
 tests/oddballz/oddballz-palettes.test.mjs
 tests/oddballz/oddballz-shelf-toy-pictures.test.mjs
 tests/shared/browser-backup-core.test.mjs
+tests/shared/browser-game-files.test.mjs
 tests/oddballz/oddballz-backup.test.mjs
 tests/oddballz/oddballz-backup-page.test.mjs
+tests/oddballz/oddballz-original-files.test.mjs
+tests/oddballz/oddballz-reports.test.mjs
 tests/shared/browser-backup-reminder.test.mjs
 tests/oddballz/oddballz-game-speed.test.mjs
 tests/oddballz/oddballz-touch-hold-lift.test.mjs
@@ -745,7 +759,18 @@ tests/oddballz/oddballz-photo-shared-options.test.mjs
 tests/oddballz/oddballz-postcards.test.mjs
 tests/oddballz/oddballz-menubar.test.mjs
 tests/oddballz/oddballz-classic-dialogs.test.mjs
+tests/oddballz/oddballz-general-options.test.mjs
 tests/oddballz/oddballz-tricks.test.mjs
 tests/oddballz/oddballz-slime-food.test.mjs
 tests/shared/desktop-local-files.test.mjs
 tests/petz/desktop-native-save-store.test.mjs
+tests/petz/native-pet-bump-set-used-routing.test.mjs
+tests/petz/browser-native-application-line-length.test.mjs
+tests/shared/browser-classic-scroll-bar.test.mjs
+tests/petz/browser-gameplay-options.test.mjs
+tests/petz/native-playpen-area.test.mjs
+tests/shared/browser-stage-layout.test.mjs
+tests/petz/browser-native-stage.test.mjs
+tests/petz/browser-playpen-page.test.mjs
+tests/petz/native-goto-menu-order.test.mjs
+tests/petz/native-application-menu-command.test.mjs

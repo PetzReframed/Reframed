@@ -1,4 +1,5 @@
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {browserRefusalText} from '../shared/browser-refusal.js';
 import {BROWSER_PICTURE_MAX_BYTES,validateBrowserPicture} from './browser-picture-storage.js';
 import {installFilePickerStyle,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
 import {browserPictureKind,browserPngToBmp,browserPictureRgbaBmp} from '../shared/browser-picture-png.js';
@@ -58,7 +59,9 @@ export async function readBrowserPictureSelection(file,view,i18n=createBrowserI1
 // the normalized BMP the game reads and, for a BMP file, the file as the player chose it ({name, bytes}; null for a
 // PNG or a JPEG XL file), which the picture store keeps to give back when it is not the same bytes (browser-picture-storage.js).
 // gallery(): the Picture Gallery as a picker (browser-picture-gallery-panel.js choose), answering a stored picture's BMP as
-// the frame reads it, or null; its button (Picture Gallery...) is there when it is given.
+// the frame reads it, or null; its button (Picture Gallery...) is there when it is given. Why it does not take a file
+// is said in its status line: the picture store's refusal in the page's words (../shared/browser-refusal.js), the
+// picker's own refusal and a decoder's error as their message.
 export function createBrowserPicturePicker({container,area=container,i18n=createBrowserI18n(),gallery=null}){
  const doc=container.ownerDocument,view=doc.defaultView,{t}=i18n;let active=null;
  function open(intent){
@@ -66,7 +69,7 @@ export function createBrowserPicturePicker({container,area=container,i18n=create
   const previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
   installFilePickerStyle(doc);dialog.dataset.nativeFilePicker='picture';dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent=t('picturePicker.title');dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent=t('picturePicker.file');input.type='file';input.accept='.bmp,.png,.jxl,image/bmp,image/png,image/jxl';label.append(input);status.setAttribute('role','status');status.textContent=t('picturePicker.choose');buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent=t('picturePicker.use');use.disabled=true;cancel.textContent=t('picturePicker.cancel');buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
-   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const result=await readBrowserPictureSelection(file,view,i18n);if(active!==dialog||current!==version)return;selected=result;status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
+   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const result=await readBrowserPictureSelection(file,view,i18n);if(active!==dialog||current!==version)return;selected=result;status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=browserRefusalText(error,t);}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});
    if(gallery){const stored=doc.createElement('button');stored.type='button';stored.className='nd-push';stored.textContent=t('picturePicker.gallery');stored.dataset.pictureGallery='';buttons.prepend(stored);
     stored.addEventListener('click',async()=>{if(active!==dialog)return;dialog.close();let picture=null;try{picture=await gallery();}catch{}if(active!==dialog)return;if(picture)finish({picture,upload:null});else{dialog.showModal();browserDialogInGameArea(dialog,()=>area);stored.focus();}});}cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();browserDialogInGameArea(dialog,()=>area);input.focus();}catch(error){active=null;dialog.remove();reject(error);}

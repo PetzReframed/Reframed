@@ -304,7 +304,8 @@ def game(context, origin, runtime, out, cycles, detected=True):
         (expect(box).to_be_disabled if disabled else expect(box).to_be_enabled)(timeout=15000)
         return extension, box
     def finish(ok=True):
-        control(page, 1 if ok else 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        # Kept: the caption's X (IDOK; the window has no OK button). Put back: Cancel.
+        (page.locator(DIALOG).get_by_label('Close window', exact=True) if ok else control(page, 2)).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
     def set_option(on, overlay=None, shot=None, stored=''):
         """stored: what the key must hold afterwards, when that is not the choice just made (None: no key)."""
         open_general(page); extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
@@ -423,6 +424,7 @@ def game(context, origin, runtime, out, cycles, detected=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--channel', choices=['msedge', 'chromium'], default='msedge')
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--frames', type=int, default=120, help='generated frames compared by both backends')
@@ -436,7 +438,7 @@ def main():
     origin = f'http://127.0.0.1:{server.server_port}'; summary = {'runtime': a.runtime}
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel='msedge', headless=True, args=ARGS)
+            browser = pw.chromium.launch(channel=None if a.channel == 'chromium' else a.channel, headless=True, args=ARGS)
             try:
                 summary['software'] = software_renderer(browser); a.out.joinpath('software-renderer.json').write_text(json.dumps(summary['software'], indent=1), encoding='utf-8')
                 def within(script, run):

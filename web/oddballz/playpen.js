@@ -9,20 +9,16 @@ import {createOddballzRandom,ODDBALLZ_FUZZ_SEED} from './raster.js';
 import {createOddballzPointer} from './input.js';
 import {createOddballzWorld,updateOddballzWorld,resizeOddballzWorld,drawOddballzWorld,oddballzWorldCursor} from './world.js';
 import {ODDBALLZ_SHELF_BUTTONS} from './shelf-contents.js';
+import {browserStageLayout} from '../shared/browser-stage-layout.js';
 export const ODDBALLZ_MIN_STAGE=Object.freeze({width:375,height:300});
 // The port's scale (port's rule): one stage pixel per CSS pixel, the 96-per-inch reference pixel of the screens the
 // original drew on. Only a page that could hold a stage of ODDBALLZ_ZOOM_STAGE (the client area of a maximized window on
 // the largest common screen of the original's day, 1280 by 1024) twice over each way gets a whole-number zoom: the
 // largest that still leaves at least that much stage. A page smaller than the smallest stage shows it scaled down to
-// fit. Answers the stage, the zoom, the scale the canvas is shown at and that CSS size.
+// fit. Answers the stage, the zoom, the scale the canvas is shown at and that CSS size: the rule both games' playpens
+// share (shared/browser-stage-layout.js), with Oddballz's zoom.
 export const ODDBALLZ_ZOOM_STAGE=Object.freeze({width:1280,height:960});
-export function oddballzStageLayout(width,height){
- const w=Math.max(0,Math.floor(width)),h=Math.max(0,Math.floor(height));
- const zoom=Math.max(1,Math.min(Math.floor(w/ODDBALLZ_ZOOM_STAGE.width),Math.floor(h/ODDBALLZ_ZOOM_STAGE.height)));
- const stage={width:Math.max(ODDBALLZ_MIN_STAGE.width,Math.floor(w/zoom)),height:Math.max(ODDBALLZ_MIN_STAGE.height,Math.floor(h/zoom))};
- const scale=Math.min(zoom,w/stage.width,h/stage.height);
- return{stage,zoom,scale,css:{width:Math.min(w,stage.width*scale),height:Math.min(h,stage.height*scale)}};
-}
+export function oddballzStageLayout(width,height){return browserStageLayout(width,height,{minimum:ODDBALLZ_MIN_STAGE,zoomStage:ODDBALLZ_ZOOM_STAGE});}
 export const createOddballzSurface=(width,height)=>({width,height,pixels:new Uint8Array(width*height)});
 // A frame's pixels with their top left at (x, y), clipped to the surface; an index equal to clear is skipped
 // (Filmstrip draw, XPLAT\XFLMSTRP.CPP 1048:1609). A frame's rows are bottom-up.
@@ -30,6 +26,30 @@ export function drawOddballzFrame(surface,frame,x,y,clear=-1){
  const left=Math.max(0,-x),right=Math.min(frame.width,surface.width-x);
  const top=Math.max(0,-y),bottom=Math.min(frame.height,surface.height-y);
  if(left>=right||top>=bottom)return;
+ if(right-left>=64&&Number.isInteger(clear)&&clear>=0&&clear<=255&&Number.isInteger(x)&&Number.isInteger(y)){
+  const src=frame.pixels,dst=surface.pixels;
+  if(src instanceof Uint8Array&&dst instanceof Uint8Array&&src.buffer instanceof ArrayBuffer&&dst.buffer instanceof ArrayBuffer&&src.buffer!==dst.buffer&&
+     Number.isInteger(frame.width)&&Number.isInteger(frame.height)&&Number.isInteger(frame.stride)&&
+     frame.stride>=frame.width&&frame.stride*frame.height<=src.length&&
+     Number.isInteger(surface.width)&&Number.isInteger(surface.height)&&surface.width*surface.height<=dst.length){
+   const read=new DataView(src.buffer,src.byteOffset,src.byteLength),write=new DataView(dst.buffer,dst.byteOffset,dst.byteLength);
+   const key=clear*0x01010101;
+   for(let row=top;row<bottom;row++){
+    const from=(frame.height-1-row)*frame.stride,to=(y+row)*surface.width+x;
+    let p=left;
+    for(;p+4<=right;p+=4){
+     const word=read.getUint32(from+p),different=word^key;
+     if(different===0)continue;
+     // Subtracting one per byte tests for any zero byte in the XOR.
+     // With none, all four source pixels are opaque, even at unaligned offsets.
+     if(((different-0x01010101)&~different&0x80808080)===0){write.setUint32(to+p,word);continue;}
+     for(let k=0;k<4;k++){const ink=src[from+p+k];if(ink!==clear)dst[to+p+k]=ink;}
+    }
+    for(;p<right;p++){const ink=src[from+p];if(ink!==clear)dst[to+p]=ink;}
+   }
+   return;
+  }
+ }
  for(let row=top;row<bottom;row++){
   const from=(frame.height-1-row)*frame.stride,to=(y+row)*surface.width+x;
   for(let column=left;column<right;column++){
@@ -268,12 +288,18 @@ export function updateOddballzShownPicture(pixels,shown,words,palette,width,heig
   }
   // Each word whose pixels changed index: the rows that hold its four pixels, then on from the word that holds the next
   // row's start.
-  for(let w=firstWord;w<wordEnd&&next<height;w=nextDifferentWord(now,before,w+1,wordEnd)){
-   const last=Math.min(height-1,Math.floor(((w<<2)+3)/width));
-   for(let y=Math.max(next,Math.floor((w<<2)/width));y<=last;y++)row(y);
+  // Include a changed partial final word. Copy index history in bands when
+  // actors leave more than sixteen untouched rows between them.
+  const endWord=wordEnd+Number(historyEnd>tailStart);
+  for(let w=firstWord;w<endWord&&next<height;w=nextDifferentWord(now,before,w+1,wordEnd)){
+   const first=Math.floor((w<<2)/width),last=Math.min(height-1,Math.floor(((w<<2)+3)/width));
+   if(first>next+16&&w!==firstWord){
+    shown.set(pixels.subarray(historyStart,next*width),historyStart);
+    historyStart=w*4;
+   }
+   for(let y=Math.max(next,first);y<=last;y++)row(y);
    next=last+1;w=Math.max(w,((next*width)>>2)-1);
   }
-  for(let y=Math.max(next,Math.floor((now.length<<2)/width));y<height;y++)row(y); // the pixels after the last whole word
  }
  if(historyStart===0&&historyEnd===pixels.length)shown.set(pixels);
  else shown.set(pixels.subarray(historyStart,historyEnd),historyStart);

@@ -138,10 +138,10 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnab
  // original blit takes no clip), so both buttons are composed from drawn Go To art: the
  // new button from the art in its own state (left part and right bevel), then the art in
  // Go To's state with its left bevel copied to the narrowed left edge.
- function drawGoTo(drawing,strip,index,destination,s){
+ function drawGoTo(drawing,strip,index,destination,s,baseFrame){
   const st=state(s),f=st.full,whole=f??rect(s.field3c90,s.field3c94,s.field3c98,s.field3c9c);
   if(!f)return drawing.draw(strip,index,destination,whole,whole,253);
-  const own=((frames.find(strip,'ButtD')+(st.pressed?1:0))<<16)>>16,left=f.field0,top=f.field4,bottom=f.fieldc;let button=null,bevel=null;
+  const own=(((baseFrame??frames.find(strip,'ButtD'))+(st.pressed?1:0))<<16)>>16,left=f.field0,top=f.field4,bottom=f.fieldc;let button=null,bevel=null;
   drawing.draw(strip,own,destination,f,f,253);
   pixels(destination,px=>{button=copy(px,left,(left+WIDTH-RIGHT_BEVEL)|0,top,bottom).concat(copy(px,(f.field8-RIGHT_BEVEL)|0,f.field8,top,bottom));});
   drawing.draw(strip,index,destination,f,f,253);

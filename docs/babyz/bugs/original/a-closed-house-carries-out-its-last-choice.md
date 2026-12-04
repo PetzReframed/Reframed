@@ -1,0 +1,11 @@
+# A closed house carries out its last choice
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+A press on a room of the house, followed within two updates by a press outside the house, leaves the player where they are until the house is opened again, and the house then takes them to the room chosen before. This page gives the defect, its evidence and why the port keeps it.
+
+**Defect.** A press on a room's button names the room and sets the house's count to 2 (`Sprite_House_Nav::on_attic_button_pressed` and the six handlers after it, VA `0x66b646–0x66b860`). `Sprite_House_Nav::RunClicks` counts down at the start of each update and moves the player when the count reaches 0, then names Limbo again (VA `0x66f8ff–0x66f964`). The same routine moves the house to Limbo when a new press lands outside it (`hide_myself`, VA `0x66c088`), and that path leaves the count and the name as they are. `Oberon::Run` gives an update only to the room the player is in (VA `0x5f32a3–0x5f32e9`), so in Limbo the count stops. When the player opens the house again with the House Navigation button (`Sprite_BBar_X1::show_house_navigation_dialog`, VA `0x6514f7`), the count runs out in the next update and the player moves to the room chosen before, whatever the pointer is over. [Travel between the Babyz rooms](../../travel.md#the-house) describes the house.
+
+**Why the port keeps it.** The house page reproduces the original's travel, and the behaviour only follows an earlier choice of the player. The [travel module](../../../../web/babyz/house-travel.mjs) keeps the chosen room and its count when a press outside closes the house, and runs the count on when the house opens again.
+
+**Check.** The [travel test](../../../../tests/babyz/house-travel.test.mjs) presses the Attic, closes the house with a press on the room one update later, opens it again and checks that the player is in the Attic one update after that. Run it with `node --test tests/babyz/house-travel.test.mjs`. With `BABYZ_GAME_DIR` set, the [installation comparison](../../../../tests/babyz/test_installed_travel.py) pins the count, the handlers, `hide_myself` and `Oberon::Run`. Run it with `python -m unittest tests.babyz.test_installed_travel`. The behaviour was not reproduced in the running original game.

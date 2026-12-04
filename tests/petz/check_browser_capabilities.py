@@ -86,11 +86,11 @@ def diagnostics(browser,origin,out):
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/petz/diagnostics.html')
   wait(page,"()=>{const report=document.getElementById('diagnostics-report')?.value;return report?.split('\\n').includes('Script syntax of the game: read')&&/Site storage: \\d+ MB used/.test(report);}",timeout=30)
   row=page.evaluate("()=>({runtime:document.getElementById('diagnostics-verdict').dataset.runtime,verdict:document.getElementById('diagnostics-verdict').textContent,rows:[...document.querySelectorAll('#diagnostics-capabilities tr')].map(r=>[r.dataset.capability,r.dataset.present]),listed:petzBrowserCapabilities.list.map(i=>[i.key,i.need]),report:document.getElementById('diagnostics-report').value,title:document.querySelector('h1').textContent,scroll:document.documentElement.scrollWidth<=innerWidth&&innerWidth<=390})")
-  assert row['runtime']=='worker' and row['verdict']=='This browser has everything the game needs.' and row['title']=='Petz 5 Reframed browser diagnostics' and row['scroll'],row
+  assert row['runtime']=='worker' and row['verdict']=='This browser has everything the game needs.' and row['title']=='Petz Reframed browser diagnostics' and row['scroll'],row
   assert [k for k,_ in row['rows']]==[k for k,_ in row['listed']] and len(row['rows'])>=25,row
   assert set(REQUIRED)=={key for key,need in row['listed'] if need=='required'},row['listed']
   absent=[k for k,p in row['rows'] if p!='true'];needs=dict(row['listed']);assert all(needs[k]=='optional' for k in absent),absent
-  for text in ['Petz 5 Reframed browser diagnostics\n','Runtime this browser can start: worker','User agent: Mozilla/5.0','Secure context: true; cross-origin isolated: true','required: webAudio=yes','worker: isolation=yes sharedMemory=yes workers=yes offscreenCanvas=yes','optional: ']:assert text in row['report'],(text,row['report'])
+  for text in ['Petz Reframed browser diagnostics\n','Runtime this browser can start: worker','User agent: Mozilla/5.0','Secure context: true; cross-origin isolated: true','required: webAudio=yes','worker: isolation=yes sharedMemory=yes workers=yes offscreenCanvas=yes','optional: ']:assert text in row['report'],(text,row['report'])
   assert 'Last start in this tab' not in row['report'] and 'Memory test' not in row['report'],row['report']
   # Asynchronous facts can redraw the diagnostic form. Read the value and the
   # status node that belong to the actual click, even if they are detached later.
@@ -269,7 +269,7 @@ def bootstrap_scripts(browser,origin,out):
    await new Promise(resolve=>{const s=document.createElement('script');s.src='/cdn-cgi/scripts/analytics-probe.js';s.onerror=()=>setTimeout(resolve,0);document.head.append(s);});
    for(const filename of ['https://analytics.invalid/module.js','moz-extension://addon/page.js','chrome-extension://addon/page.js'])window.dispatchEvent(new ErrorEvent('error',{message:'SyntaxError: Unexpected token in module',filename}));
   }""")
-  line=page.locator('#bootstrap-status');assert line.get_attribute('role')=='status' and line.inner_text()=='Loading Petz 5 Reframed…'
+  line=page.locator('#bootstrap-status');assert line.get_attribute('role')=='status' and line.inner_text()=='Loading Petz Reframed…'
   assert page.evaluate('bootstrapAlerts')==[]
   page.evaluate('finishBootstrap()');wait(page,"()=>document.getElementById('bootstrap-status').textContent==='Ready'",timeout=30)
   assert line.get_attribute('role')=='status' and page.evaluate('bootstrapAlerts')==[]

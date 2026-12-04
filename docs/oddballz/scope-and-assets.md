@@ -236,7 +236,7 @@ and `espinfo.inf` fields, which is not the removed manifest key).
 - Same repository, new Oddballz folders; no Petz 5 path, URL, database name or test command moves.
 - A game chooser page behind a deployment setting (on by default).
 - In scope beyond the core game: installing extra eggs.
-- Out of scope: roaming the whole desktop ("Fullscreen"), the screen saver, the Starter Kit maker. (The Shelf's Fullscreen button is the browser's full screen instead: see The Shelf's Fullscreen button under [The chooser and the Oddballz page](page-and-storage.md#the-chooser-and-the-oddballz-page).)
+- Out of scope: roaming the whole desktop ("Fullscreen"), the screen saver, the Starter Kit maker. (The Shelf's Fullscreen button is the browser's full screen instead: see The Shelf's Fullscreen button under [The chooser and the Oddballz page](page-and-storage.md#the-chooser-and-the-oddballz-page). Its Create Starter Kit button is the menu bar's gear instead: see [The Shelf's gear](page-and-storage.md#the-shelfs-gear).)
 - Code only: the original program is read, never run.
 
 ## Where things are
@@ -339,7 +339,7 @@ Not imported; the index lists each with its size, SHA-256 and reason (`notImport
 
 ### Original Starter Kit creation
 
-The player releases Shelf button 3 or chooses **Create Starter Kit**. Shelf handler `1150:0e3c` issues command 5. The shell command dispatcher in `11b0:286e` calls `11b0:4717` to confirm and invokes `11b0:3e13` only on result 1. The program includes confirmation dialog 609 and strings 7025–7026. Resource 7850 formats `%s\startkit\setup.exe -f%s\StartKit\StartKit.ins`. The launcher calls WinExec with show mode 5 and handles return values below 32 as launch failures. The external InstallShield script owns media creation.
+The player releases Shelf button 3 or chooses **Create Starter Kit**. Shelf handler `1150:0e3c` issues command 5. The shell command dispatcher in `11b0:286e` calls `11b0:4717` to confirm and invokes `11b0:3e13` only on result 1. The program includes confirmation dialog 609 and strings 7025–7026. Resource 7850 formats `%s\startkit\setup.exe -f%s\StartKit\StartKit.ins`. The launcher calls WinExec with show mode 5 and handles return values below 32 as launch failures. The external InstallShield script owns media creation. The button's release itself (`1150:166f..16dd`) tells the creature event 12, leaves command 5 and plays a button click. The port makes no Starter Kits: on the page the button is the menu bar's gear, and command 5 shows or hides the bar ([The Shelf's gear](page-and-storage.md#the-shelfs-gear)).
 
 The shipped 39,196-byte `StartKit/STARTKIT.INS` asks for two blank 1.44 MB floppy disks at offset `0x0943`. Its disk-one copy sequence names `Readme.txt`, `Setup.pkg`, `ODDZITRO.DLL`, `Setup.ins`, `~ins0762.lib`, `Setup.exe`, `MANIFEST.Z`, `SYSTEM.Z` and `ODDLINGZ.1` (offsets `0x0b02–0x0d99`). The second prompt is at `0x0dcd` and its copy sequence names `Oddlingz.2` at `0x0e99`. The original nested `STARTKIT.Z` contains two archive listings. `ODDLINGZ.LST` records nine members including the Walret egg, game libraries and both maker scripts. `SYSTEM.LST` records the Windows redistributables. The extraction inventory is retained under `local/oddballz/extract-STARTKIT.Z.json`.
 

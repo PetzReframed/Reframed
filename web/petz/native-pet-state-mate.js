@@ -1,4 +1,5 @@
 import {nativePigBunnyBreed} from './native-pigs-bunnies.js';
+import {nativeBehaviorSpecies} from './native-behavior-options.js';
 import {resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -34,11 +35,15 @@ export function createNativePetStateMate(world){
      const info=s.field4b64,peer=s.field4b2c;subtract(info);subtract(peer.execution.field4b64);
      const cursor=world.getNativeCursorSprite4ba5a0===undefined?world.global66a338:call('getNativeCursorSprite4ba5a0');invoke(cursor,cursor.execution.field0,0x2a4,sound,3,0,100,0,0);
      copy(284,s.field4b64.field5bbb4.field8);const speciesTable=copy(540,s.field4b2c.execution.field4b64.field5bbb4.field8,()=>s.field0);
-     const species=invoke(actor,speciesTable,0x18),special=nativePigBunnyBreed(world,actor),table=copy(28,special==='Pig.dog'?'piglet':special==='Bunny.cat'?'baby bunny':low(species)?'puppy':'kitten',()=>s.field0) /*port switch: the port's own words (native-pigs-bunnies.js)*/,first=invoke(actor,table,0x318,p0,actor),x=pointScalar(first,0),peerTable=peer.execution.field0,y=pointScalar(first,4);p0.field4=y;
+     // Port addition (Affinity Goals' litters of two kinds, native-affinity-rules.js): the label names the young of the
+     // pet that carries them, which is the partner when the partner is the pregnant one. Pets of one kind keep the
+     // original's call on this pet.
+     const carrier=!nil(peer.execution.field4b64.field5bb90)&&nativeBehaviorSpecies(actor)!==nativeBehaviorSpecies(peer)?peer:actor; //the pregnancy is asked first, so a pair whose partner does not carry reads nothing more than the original
+     const species=carrier===actor?invoke(actor,speciesTable,0x18):invoke(carrier,carrier.execution.field0,0x18),special=nativePigBunnyBreed(world,carrier),table=copy(28,special==='Pig.dog'?'piglet':special==='Bunny.cat'?'baby bunny':low(species)?'puppy':'kitten',()=>s.field0) /*port switch: the port's own words (native-pigs-bunnies.js)*/,first=invoke(actor,table,0x318,p0,actor),x=pointScalar(first,0),peerTable=peer.execution.field0,y=pointScalar(first,4);p0.field4=y;
      const second=invoke(peer,peerTable,0x318,p8,peer),sumX=(pointScalar(second,0)+x)|0,secondY=pointScalar(second,4),firstY=p0.field4;s.field4b70=half(sumX);s.field4b74=half((secondY+firstY)|0);
      const dx=random(),ownX=s.field4b70;peer.execution.field4b70=(dx+ownX)|0;const dy=random(),ownY=s.field4b74;peer.execution.field4b74=(dy+ownY)|0;
      const shell=call(world.getShlGlobals===undefined?'getShell':'getShlGlobals'),left=scalar(shell,0x2ac);p8.field0=left;const top=scalar(shell,0x2b0),right=scalar(shell,0x2b4);v.record(16,4).field0=right;const currentY=s.field4b74,bottom=scalar(shell,0x2b8);if(((currentY+150)|0)>bottom)s.field4b74=half((bottom+top)|0);
-     const sex=s.field4b64.flag5bbb0,a=h.bytes(raw,sex?284:540,256),b=h.bytes(raw,sex?540:284,256),label=h.bytes(raw,28,256),point=createNativeHeapRecordViews(h,h.owner(actor)).record(h.bytes(actor).byteOffset-h.bytes(h.owner(actor)).byteOffset+0x4b70,8),targetHart=getHart();
+     const sex=s.field4b64.flag5bbb0,carrierFirst=sex||low(peer.execution.field4b64.flag5bbb0)===low(sex) /*Port addition (Affinity Goals): for a pair of one sex the pet that carries the litter, the caller, is named first*/,a=h.bytes(raw,carrierFirst?284:540,256),b=h.bytes(raw,carrierFirst?540:284,256),label=h.bytes(raw,28,256),point=createNativeHeapRecordViews(h,h.owner(actor)).record(h.bytes(actor).byteOffset-h.bytes(h.owner(actor)).byteOffset+0x4b70,8),targetHart=getHart();
      if(world.showNativeMateStateHart===undefined)hart.show(targetHart,point,a,b,label);else call('showNativeMateStateHart',targetHart,point,a,b,label);
     }}
    }

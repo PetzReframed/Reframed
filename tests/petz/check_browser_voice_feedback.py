@@ -26,7 +26,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from server.petz.voice_engine import ENGINE_FILES, MODEL_FILES, MODEL_NAME, MOONSHINE_LICENSE_FILES
-from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
+from tests.petz.check_browser_native_options import start, menu, open_general, close_general, control, DIALOG
 from tests.petz.native_application_context import native
 
 ROOT = Path(__file__).parents[2]
@@ -133,8 +133,8 @@ def run(browser, origin, runtime, out):
         shown = [t for kind, t in log if kind == 'shown'][-1]; removed = [t for kind, t in log if kind == 'removed'][-1]
         result['hiddenAfterMs'] = round(removed - shown)
         assert removed - shown < 1500, log   # its own fade would remove it 2000 ms after it was shown
-        # OK keeps the change; Cancel would put back the switch as the dialog opened with it.
-        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        # The window's X keeps the change (it has no OK button); Cancel would put back the switch as the dialog opened with it.
+        close_general(page); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         result['offWords'] = off_window(page)
 
         # The choice survives a reload; voice commands stay enabled and the microphone starts off.
@@ -155,7 +155,7 @@ def run(browser, origin, runtime, out):
         extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
         extension.get_by_label(SWITCH, exact=True).check()
         poll("()=>localStorage.getItem('petz-port.voice-feedback')==='true'", timeout=10)
-        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        close_general(page); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         poll("()=>/^Heard: /.test(document.querySelector('[data-voice-feedback]')?.textContent??'')", timeout=120)
         result['shownAgain'] = page.evaluate("()=>document.querySelector('[data-voice-feedback]').textContent")
 

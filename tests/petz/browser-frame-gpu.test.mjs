@@ -13,7 +13,7 @@ import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz
 import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
 import {createBrowserGeneralOptionsExtension,createBrowserGpuDrawingSetting,BROWSER_GPU_DRAWING_CONTROL,BROWSER_GPU_DRAWING_KEY} from '../../web/petz/browser-general-options-extension.js';
 import {detectBrowserGpu,browserGpuSoftwareRenderer} from '../../web/petz/browser-gpu-detection.js';
-import {createBrowserRateOverlay} from '../../web/petz/browser-rate-overlay.js';
+import {createBrowserRateOverlay} from '../../web/shared/browser-rate-overlay.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {gpuFixtureFrames,gpuFixtureBytes} from './browser-frame-gpu-fixture.js';
@@ -367,7 +367,7 @@ test('overlapping GPU pet pairs reuse the rear stack without a map insertion',t=
 });
 
 test('nested GPU pet erasures replay higher native rectangles from front to rear',()=>{
- const uniformNames=['uRect','uDraw','uPeelCount','uPeelRect[0]','uPeelAt[0]'];
+ const uniformNames=['uRect','uDraw','uEraseAt','uPeelCount','uPeelRect[0]','uPeelAt[0]'];
  const state=startup({arguments:[],uniformNames}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
  const x=5,y=3;
  const pets=[[1,3],[1,2],[2,1]].map(([left,width],i)=>({
@@ -397,8 +397,10 @@ test('nested GPU pet erasures replay higher native rectangles from front to rear
    assert.ok(upload);return upload.slice(3,5);
   });
  }
- const frontAt=eraseSlots(pets[2]),middleAt=eraseSlots(pets[1]);
- assert.deepEqual([eraseSlots(pets[0]),middleAt,frontAt],[[0,0,3,0],[6,0,8,0],[10,0,11,0]]);
+ const frontAt=eraseSlots(pets[2]),middleAt=eraseSlots(pets[1]),rearAt=eraseSlots(pets[0]);
+ assert.deepEqual([rearAt,middleAt,frontAt],[[0,0,3,0],[6,0,8,0],[10,0,11,0]]);
+ assert.deepEqual(state.arguments.filter(([op,id])=>op==='uniform4i'&&id==='uEraseAt').map(call=>call.slice(2)),
+  [frontAt,middleAt,rearAt,rearAt,middleAt,frontAt],'each draw receives both atlas coordinates in one uniform');
  assert.deepEqual(state.arguments.filter(([name,location])=>name==='uniform1i'&&location==='uPeelCount').map(call=>call[2]),[0,1,2,1,0]);
  for(const [location,one,two] of [['uPeelRect[0]',front,[...front,...middle]],['uPeelAt[0]',frontAt,[...frontAt,...middleAt]]]){
   assert.deepEqual(state.arguments.filter(([name,id])=>name==='uniform4iv'&&id===location).map(call=>call[2]),[one,two,one],
@@ -976,11 +978,11 @@ test('the check box is ticked by default with a GPU and unticked and disabled wi
  const build=(uiConfiguration,gpuDrawing)=>createBrowserGeneralOptionsExtension({uiConfiguration,rateOverlay,gpuDrawing,i18n})(doc,{units});
  const option=setting(false),node=build({},option),box=find(node,'Use GPU drawing');
  assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.disabled,false);
- assert.deepEqual([row(node,'Show FPS / TPS overlay').style.top,row(node,'Use GPU drawing').style.top,row(node,'Use GPU drawing').dataset.optionsGroup],['31px','45px','display']);
- const group=node.children.find(c=>c.dataset.optionsGroup==='display'&&c.getAttribute('role')==='group');assert.deepEqual([group.style.top,group.style.height],['4px','56px'],'the rows fit the unchanged Display group');
+ assert.deepEqual([row(node,'Show FPS / TPS overlay').style.top,row(node,'Use GPU drawing').style.top,row(node,'Use GPU drawing').dataset.optionsGroup],['27px','40px','display']);
+ const group=node.children.find(c=>c.dataset.optionsGroup==='display'&&c.getAttribute('role')==='group');assert.deepEqual([group.style.top,group.style.height],['4px','52px'],'three rows in the Display group');
  box.checked=true;box.fire('change');assert.equal(option.enabled,true);node.finish(2);assert.equal(option.enabled,false,'Cancel restores the choice');
  const kept=build({},option),keptBox=find(kept,'Use GPU drawing');keptBox.checked=true;keptBox.fire('change');kept.finish(0,null,{commandId:1});assert.equal(option.enabled,true,'OK keeps it');
- assert.equal(row(build({},null),'Show FPS / TPS overlay').style.top,'37px','without the option the overlay row stays where it was');
+ assert.equal(row(build({},null),'Show FPS / TPS overlay').style.top,'27px','without the service the overlay row keeps its place');
  assert.equal(find(build({hidden:[BROWSER_GPU_DRAWING_CONTROL]},option),'Use GPU drawing'),undefined);
  assert.equal(build({hidden:[BROWSER_GPU_DRAWING_CONTROL,'menu.options.general_options.fps_overlay']},option),null);assert.ok(createBrowserGeneralOptionsExtension({gpuDrawing:option,i18n})(doc,{units}),'the option alone shows the Display group');
  const disabled=setting(false),lockedDialog=build({disabled:[BROWSER_GPU_DRAWING_CONTROL]},disabled),locked=find(lockedDialog,'Use GPU drawing');assert.equal(locked.disabled,true);assert.equal(row(lockedDialog,'Use GPU drawing').children[1].children.length,0,'a deployment that disables the option gives no graphics-card reason');locked.checked=true;locked.fire('change');assert.equal(disabled.enabled,false);assert.equal(locked.checked,false);
@@ -998,7 +1000,7 @@ test('the check box is ticked by default with a GPU and unticked and disabled wi
   assert.deepEqual([grey.checked,grey.disabled,shown.focusable().includes(grey),row(shown,'Use GPU drawing').children[1].className],[false,true,false,'nd-disabled'],'greyed like a native disabled control');
   const text=row(shown,'Use GPU drawing').children[1],why=text.children[0];assert.equal(text.textContent,'Use GPU drawing');assert.equal(why.textContent,'(no GPU detected)','the reason is shown beside the name');assert.equal(why.style.whiteSpace,'nowrap');
   assert.ok(why.id);assert.deepEqual([grey.getAttribute('aria-describedby'),grey.getAttribute('aria-label'),text.title,grey.title],[why.id,'Use GPU drawing','No graphics card (GPU) was detected, so GPU drawing cannot be used.','No graphics card (GPU) was detected, so GPU drawing cannot be used.'],'the name stays the name; the reason is its description, the longer text its tooltip');
-  assert.deepEqual([row(shown,'Use GPU drawing').style.top,row(shown,'Use GPU drawing').style.height],['45px','14px'],'on its one row in the unchanged Display group');grey.checked=true;grey.fire('change');assert.deepEqual([grey.checked,absent.enabled,[...held.values]],[false,false,entries]);
+  assert.deepEqual([row(shown,'Use GPU drawing').style.top,row(shown,'Use GPU drawing').style.height],['40px','12px'],'on its row of the Display group, under the overlay switch');grey.checked=true;grey.fire('change');assert.deepEqual([grey.checked,absent.enabled,[...held.values]],[false,false,entries]);
   shown.finish(2);assert.deepEqual([...held.values],entries);
  }
  // The deployment's keys with the real setting: disabled shows the default or the stored choice and cannot change it.

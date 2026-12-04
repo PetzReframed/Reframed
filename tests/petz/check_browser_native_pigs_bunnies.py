@@ -14,12 +14,12 @@ Options name its stage with the Petz 4 word, and Save pets keeps the litter in
 the mother's file. --breed Pig (default) or Bunny; --natural also tries the
 natural Mate first (a pig with a dog never qualifies: the unit tests pin that).
 Make pregnant asks for a litter of --litter kits (the action's litter
-size, default 3). The last step grows the first kit up. While others of the
-litter are younger it stays in the Nursery at its young stage; when it is the
-whole litter (a litter of one, as natural mating gives one time in four), the
-family's restoration empties the Nursery as the original does (petz/original-game/quirks.md, "When
-a litter comes of age the family leaves the Nursery"): the check then expects
-the Growing Up notice and neither the kit nor its mother left out.
+size, default 3). The last step grows the first kit up, and the rest of its
+litter grows with it (a litter grows up together), so the family's restoration
+empties the Nursery as the original does when a litter comes of age
+(petz/original-game/quirks.md, "When a litter comes of age the family leaves the
+Nursery"): the check then expects the Growing Up notice and neither the kits
+nor their mother left out.
 """
 from tests.petz.native_manual_save import save_petz
 import argparse
@@ -302,7 +302,8 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
             page.wait_for_timeout(500)
         else: raise AssertionError({'litter not restored': native(page, LIVE)})
         debug('Pause')
-        # Grow-up: a dependent kit grows through 57da00 to its young stage ([Little one]).
+        # Grow-up: a dependent kit, and the rest of its litter with it, grows to its young stage ([Little one]); the
+        # whole litter of age, the family's Case round trip follows at once.
         kit = kits[0]['name']; cheat = panel()
         choose(cheat, 'Pet', next(p['id'] for p in cheats()['pets'] if p['name'] == kit)); choose(cheat, 'Grow up to', 12); act(cheat, 'Grow up'); dismiss(cheat)
         def notice():
@@ -316,8 +317,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         while time.monotonic() < settle: notice(); page.wait_for_timeout(200)
         debug('Pause')
         live = cheats()['pets']; out['grown'] = next((p['stage'] for p in live if p['name'] == kit), None)
-        if count == 1: assert out['grown'] is None and not any(p['name'] == mother for p in live) and out.get('grownNotice'), {'whole litter grown': out.get('grownNotice'), 'live': [p['name'] for p in live]}
-        else: assert out['grown'] == STAGE[breed], out['grown']
+        assert out['grown'] is None and not any(p['name'] in [mother] + [k['name'] for k in kits] for p in live) and out.get('grownNotice'), {'whole litter grown': out.get('grownNotice'), 'live': [p['name'] for p in live]}
         page.screenshot(path=str(OUT / f'{breed.lower()}-grown.png'))
         assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
         print(json.dumps({'stage': 'accepted', **{k: out[k] for k in ('breed', 'adoptions', 'litter', 'durable', 'grown') if k in out}, 'grownNotice': out.get('grownNotice'), 'natural': out.get('natural')}), flush=True)

@@ -1,6 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
-function fixture(){const document=new EventTarget();document.defaultView=new EventTarget();const container={ownerDocument:document,getBoundingClientRect:()=>({left:100,top:50})};const api=createBrowserApplicationInputPlatform({container});const event=(type,values)=>{const e=new Event(type);Object.assign(e,values);document.dispatchEvent(e);};return{document,api,event};}
+function fixture(options,hidden=false){const document=new EventTarget();document.hidden=hidden;document.defaultView=new EventTarget();const container={ownerDocument:document,getBoundingClientRect:()=>({left:100,top:50})};const api=createBrowserApplicationInputPlatform({container,...options});const event=(type,values)=>{const e=new Event(type);Object.assign(e,values);document.dispatchEvent(e);};return{document,api,event};}
+test('visibility reports the initial document state and stops with the input owner',()=>{
+ const states=[],f=fixture({onVisibilityChange:hidden=>states.push(hidden)},true);
+ f.document.hidden=false;f.event('visibilitychange',{});
+ f.api.dispose();f.document.hidden=true;f.event('visibilitychange',{});
+ assert.deepEqual(states,[true,false]);
+});
 test('virtual key high bit tracks down state while its low bit is consumed once per observed press',()=>{const f=fixture(),get=f.api.hostServices.getAsyncKeyState;assert.equal(get(17),0);f.event('keydown',{key:'Control',keyCode:17});assert.equal(get(17),-32767);assert.equal(get(17),-32768);f.event('keydown',{key:'Control',keyCode:17});assert.equal(get(17),-32768);f.event('keyup',{key:'Control',keyCode:17});assert.equal(get(17),0);f.event('keydown',{key:'Shift',keyCode:16});f.document.defaultView.dispatchEvent(new Event('blur'));assert.equal(get(16),1);assert.equal(get(16),0);f.api.dispose();assert.throws(()=>get(17),/disposed/);});
 test('unavailable browser cursor preserves POINT bytes; actual pointer coordinates stay relative to game container',()=>{const f=fixture(),p=new Uint8Array(8).fill(165);assert.equal(f.api.hostServices.getCursorPos(p),false);assert.ok(p.every(n=>n===165));f.event('pointermove',{clientX:85.5,clientY:72.9});assert.equal(f.api.hostServices.getCursorPos(p),true);assert.deepEqual([...new Int32Array(p.buffer)],[-14,22]);f.api.dispose();});
 

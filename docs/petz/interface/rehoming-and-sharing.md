@@ -10,6 +10,8 @@ Discord listings show breed, gender, age group, spay or neuter status, and when 
 
 The original `.pet` stores a 24-bit portrait with a navy background. Rehoming previews and newly posted Discord pictures use the captured foreground mask when available, preserving navy markings on the pet. Without a mask, every pixel matching the original navy backdrop (RGB 0, 0, 128) becomes transparent, including enclosed gaps. Existing Discord attachments retain the image uploaded with the announcement.
 
+Larger pictures of a waiting pet, a still of it standing as in its portrait and up to nine animations, are drawn from its file outside the game by [the pet picture renderer](pet-picture-renderer.md), which reads this store's folder and writes them into a folder of its own for the bot. A pet the renderer gives up on is marked with a reason code, so that the bot can post the pet's own picture instead.
+
 The Adoption Center has a small rehoming button at the left end of the Go
 To row of its right-hand button panel (a port addition; Petz 5 has none). It shows
 a white house with a pink heart. Go To is narrower by the button's 30 pixels and
@@ -66,6 +68,11 @@ pet file the game wrote, a name that cannot be shared, storage full, the same pe
 already waiting, the day's offers used up, server unreachable), the dialog says why
 and the pet stays. If the game
 cannot return the pet after the server stored it, the offer is withdrawn.
+
+Shared pets can wait indefinitely for a new home. The Adoption Center has room for
+up to 300 shared pets, including pets out for a visit. A server can set a lower
+limit. When the center is full, you keep your pet and can try again after another
+pet is adopted or an offer is withdrawn.
 
 **What travels with a shared pet.** The pet itself: its looks, genes, age,
 personality, history, family tree and saved picture. The pet visits under its current
@@ -296,6 +303,12 @@ and the saved settings do not change. A deployment can hide the button with the
 `case.search` key, hidden or disabled alike (see
 [Deployment settings](../../setup/deployment-settings.md)).
 
+The button is part of the suitcase's own picture, as its Go To and Pick a Pet
+buttons are: a toy or pet in front of the suitcase covers it wherever it is
+drawn over it, in every frame shown, and a click on the covered part goes to
+that toy or pet, not to the button. The gear below it works the same way (see
+[Menus](menus.md#menus)).
+
 The button and its field are part of the game picture. Every window, menu and
 panel shown over the game (General Options and the other game dialogs, message
 boxes, the Petz Profile and Family Tree, the menu bar's menus, the game's
@@ -450,7 +463,12 @@ back, through the original Case code.
   style changes. The full-panel browser checks are described in
   [Testing](../../testing/README.md). The Case search controls use
   the drawn Case buttons' colours (fill `0b609e`, a 1-pixel
-  `58c2f3` top and left edge, white glyphs with a `0d2f3f` shadow). The field's
+  `58c2f3` top and left edge, white glyphs with a `0d2f3f` shadow). The
+  button's picture is part of the Case's: each Case drawing paints it after
+  everything the Case draws, and its page button, which draws nothing, takes
+  the pointer only where the frame shows that picture, so a sprite drawn after
+  the Case covers it and takes the press there
+  (`web/petz/browser-case-controls.js`). The field's
   input event only records the text; Case input
   (`4e17a0`, before the wheel) applies it at its next update and redraws the
   Case through `+4c`, so the text reaches the game in order with other input.
@@ -590,4 +608,5 @@ The coordinator verified four focused fixtures for browser rendering, player-bac
 - [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md)
 - [The Case search button and field stayed over the Adoption Center](bugs/port/case-search-controls-stayed-over-the-adoption-center.md) (port): The search controls were not closed with the Case.
 - [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) (port): The search button was not placed with the Case's frame.
+- [The port's Case buttons were drawn over toys and pets in front of the Case](bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The magnifier and the gear were page elements over the whole game picture.
 - [Part of the Case panel was drawn outside its sliding layer](../performance/bugs/port/case-panel-drawn-outside-its-sliding-layer.md) (port): Motion capture clipped without the native surface origin.

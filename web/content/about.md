@@ -1,12 +1,12 @@
 ---
-title: About Petz 5 Reframed
+title: About Petz Reframed
 ---
 
-Petz 5 Reframed is a browser port of Petz 5. The whole game runs in your browser, and this site sends it the game's files, so no installation is needed. Development is ongoing, and some original features are not yet complete.
+Petz Reframed brings Petz 4 and Petz 5 together. Adopt and raise Dogz and Catz in your browser or on your desktop. Start in Petz 4 rooms, or choose Petz 5 under General Options > Gameplay to play in its rooms with the same pets.
 
 ## Original game
 
-Petz 5 and its original artwork, sounds and game content belong to their respective rights holders. The original credits, version and copyright follow below. **About Area** retains each room's original description.
+Petz 4, Petz 5 and their original artwork, sounds and game content belong to their respective rights holders. The original credits, version and copyright follow below. **About Area** retains each room's original description.
 
 ## Project information
 

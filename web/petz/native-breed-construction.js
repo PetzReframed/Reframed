@@ -1,4 +1,5 @@
 import {nativeKitchenPropKind,nativeKitchenPropHostTable} from './native-kitchen-prop-tables.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {isNativeKitchenCabinetTable,NATIVE_KITCHEN_CABINET_TABLES} from './native-kitchen-cabinet.js';
 import {nativeSurpriseKind,nativeSurpriseHostTable} from './native-surprise.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
@@ -106,7 +107,7 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
     if (host.field0 !== expected) fail('canonical Adoption/Door Host table');
     return true;
   }
-  const areaHost = host => (isNativeNurseryAreaTable(host?.field0)||isNativeSceneAreaTable(host?.field0)) || host?.field0 === NATIVE_AREA_TABLES.root || host?.field0 === NATIVE_AREA_TABLES.crib || isNativeAdoptionAreaTable(host?.field0) || isNativeFamilyRoomAreaTable(host?.field0);
+  const areaHost = host => (isNativeNurseryAreaTable(host?.field0)||isNativeSceneAreaTable(host?.field0)) || host?.field0 === NATIVE_AREA_TABLES.root || host?.field0 === NATIVE_AREA_TABLES.crib || isNativePlaypenAreaTable(host?.field0) || isNativeAdoptionAreaTable(host?.field0) || isNativeFamilyRoomAreaTable(host?.field0);
   const hostServices = Object.freeze({ ...dispatch.hostServices,
     dispatchWorldSpriteUpdate(...args) { return runNativeSynchronousTask(hostServices.dispatchWorldSpriteUpdateTask(...args)); },
     *dispatchWorldSpriteUpdateTask(actor, host, slot, capturedTable = host?.field0) {
@@ -196,7 +197,7 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
       if (isNativeSceneAreaTable(vtable)) return createNativeSceneAreaVirtuals(world).invoke(host, vtable, 0x1c, _value, _explicit);
       if (isNativeFamilyRoomAreaTable(vtable)) return createNativeFamilyRoomInitialization(world).onceOnly(host, _value, _explicit);
       if (isNativeAdoptionAreaTable(vtable)) return createNativeAdoptionAreaInitialization(world).onceOnly(host, _value, _explicit);
-      if (vtable === NATIVE_AREA_TABLES.root || vtable === NATIVE_AREA_TABLES.crib) return;
+      if (vtable === NATIVE_AREA_TABLES.root || vtable === NATIVE_AREA_TABLES.crib || isNativePlaypenAreaTable(vtable)) return;
       if ((genericHostTables.includes(vtable)||isNativeEnchantedBoxHostTable(vtable)||nativeFamilyRoomToyHostKind(vtable)||isNativePictureFrameHostTable(vtable)||isNativeFamilyRoomBackgroundHostTable(vtable)||isNativeAdoptionBackgroundHostTable(vtable))) { embeddedOwner(actor, host); return; }
       if (vtable !== tables.update) fail('captured module Host vtable');
       // Verified Host+1c imports519180: RET8, with no writes or calls.

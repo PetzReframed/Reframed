@@ -10,7 +10,7 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {classicDialogUnits,classicControlLook,classicControlRect,layoutClassicDialog,classicFlowDialog,classicTemplateReflow} from '../../web/shared/browser-classic-dialog-layout.js';
 import {classicLabel} from '../../web/shared/browser-classic-dialog-style.js';
 import {ODDBALLZ_DIALOG_IDS,oddballzDialogTemplate} from '../../web/oddballz/dialog-templates.js';
-import {ODDBALLZ_DIALOG_PLANS,ODDBALLZ_FLOW_DIALOGS,layoutOddballzDialog,dressOddballzDialogs,redressOddballzDialog} from '../../web/oddballz/classic-dialogs.js';
+import {ODDBALLZ_DIALOG_PLANS,ODDBALLZ_FLOW_DIALOGS,ODDBALLZ_GENERAL_PORT_CONTROLS,layoutOddballzDialog,dressOddballzDialogs,redressOddballzDialog} from '../../web/oddballz/classic-dialogs.js';
 import {BROWSER_PHOTO_DIALOG} from '../../web/shared/browser-photo-options.js';
 import {BROWSER_POSTCARD_DIALOG} from '../../web/shared/browser-postcards.js';
 
@@ -77,8 +77,19 @@ test('each planned dialog is laid out by the shared code from its template',()=>
   const {doc,dialog}=page(),node=dialog(plan.dialog),template=plan.template??oddballzDialogTemplate(plan.id),layout=layoutOddballzDialog(doc,plan),u=layout.units,name='dialog '+plan.id; // plan.template: the Photo dialog's, made from the layout Petz 5 shares
   assert.equal(layout.dialog,node);assert.ok(node.classList.contains('nd-window')&&node.classList.contains('nd-frame3'),name);
   assert.equal(node.dataset.nativeDialogId,String(plan.id));
-  // The 3-pixel frame, the 18-pixel caption and its line, then the client area of the template's size.
-  assert.deepEqual([node.style.width,node.style.height],[u.x(template.width)+6+'px',u.y(template.height)+25+'px'],name);
+  // A group box all of whose controls are left out (below) is left out too, and what stands below it in its column is
+  // that much higher (classic-dialogs.js withoutEmptyGroups). General Options: Sound Effects (102, y 91) and Camera
+  // Options (104) are empty, and so is System Options (103: its box 10053 is not shown). The port's Name Tags, Backups
+  // Display and Game Speed groups and their controls, under the template's last control (183 to 299), rise 92 units into
+  // their room (30 for Camera Options, 31 each for System Options and Sound Effects), to 91, 121, 151 and 181. OK is not
+  // shown either, so the Game Speed group (181 to 207) is the lowest shown control and the window is 214 units high, the
+  // template's margin of 7 under it kept. Toy Options: the Pop Box group (104) is empty; Robo Pogo's group and its two
+  // shown controls stand 63 units higher, and its buttons keep the window's height.
+  const port=Object.values(ODDBALLZ_GENERAL_PORT_CONTROLS);
+  const emptied={613:{groups:[102,103,104],risen:Object.fromEntries(port.map(id=>[id,92])),height:214},606:{groups:[104],risen:{105:63,2008:63,3008:63}}}[plan.id];
+  // The 3-pixel frame, the 18-pixel caption and its line, then the client area of the template's size, or of the
+  // height the dialog has once its empty groups are left out.
+  assert.deepEqual([node.style.width,node.style.height],[u.x(template.width)+6+'px',u.y(emptied?.height??template.height)+25+'px'],name);
   assert.deepEqual([layout.client.style.left,layout.client.style.top],['3px','22px'],name);
   assert.equal(node.children[0],layout.title);assert.ok(layout.title.classList.contains('nd-caption'),name);
   // WS_SYSMENU gives the caption its close button; the startup pages have none.
@@ -87,11 +98,6 @@ test('each planned dialog is laid out by the shared code from its template',()=>
   assert.equal(layout.caption,node.querySelector(plan.heading),name+' keeps the page title element as its caption');assert.equal(layout.caption.parent,layout.title);
   // Left out: a control the plan says the page does not show, and (no page content has arrived here) the texts and pictures of a page filled later.
   const later=Boolean(plan.paragraphs||plan.pages),chosen=(item,index)=>plan.at?.[index]??(item.id===65535?undefined:plan.controls?.[item.id]);
-  // Left out with them: a group box all of whose controls are left out; what stands below it in its column is that
-  // much higher (classic-dialogs.js withoutEmptyGroups). General Options: Sound Effects (102, y 91) and Camera
-  // Options (104) are empty, and so is System Options (103: its box 10053 is not shown); nothing shown stands below them.
-  // Toy Options: the Pop Box group (104) is empty; Robo Pogo's group and its two shown controls stand 63 units higher.
-  const emptied={613:{groups:[102,103,104],risen:{}},606:{groups:[104],risen:{105:63,2008:63,3008:63}}}[plan.id];
   const expected=template.controls.filter((item,index)=>!(later&&item.className.ordinal===130&&item.title)&&chosen(item,index)!==false&&!emptied?.groups.includes(item.id));
   assert.equal(layout.controls.length,expected.length,name+' control count');
   for(const c of layout.controls){
@@ -108,16 +114,21 @@ test('each planned dialog is laid out by the shared code from its template',()=>
     assert.equal(c.node.disabled,c.kind!==130&&!look.group);assert.equal(c.node.style.display==='none',!(item.style&0x10000000));
    }
   }
-  const first=template.controls.find(item=>item.className.ordinal===128&&(item.style&15)===1);
-  assert.equal(layout.defaultId,first.id,name+' default button');assert.ok(layout.controls.find(c=>c.id===first.id).node.classList.contains('nd-default'));
+  // The template's default button, unless the page leaves it out: General Options has no OK (every option applies as it
+  // is changed), so it has no default button.
+  const first=template.controls.find((item,index)=>item.className.ordinal===128&&(item.style&15)===1&&chosen(item,index)!==false);
+  assert.equal(layout.defaultId,first?.id??0,name+' default button');if(first)assert.ok(layout.controls.find(c=>c.id===first.id).node.classList.contains('nd-default'));
  }
 });
 
-test('General Options 613 has its original places, its page check boxes and the background picker in its frames',()=>{
+test('General Options 613 has its original places, its page check boxes, the background picker in its frames and no OK',()=>{
  const {doc,dialog}=page(),node=dialog('odd-general-dialog',{get '#odd-general-background'(){return [node.querySelector('#odd-general-background')];}}),layout=layoutOddballzDialog(doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)),at=id=>layout.controls.find(c=>c.id===id);
- assert.deepEqual([node.style.width,node.style.height],['408px','327px']);assert.equal(layout.client,node.querySelector('form'));
- assert.deepEqual([at(1).node.style.left,at(1).node.style.top,at(1).node.style.width,at(1).node.style.height],['258px','267px','138px','24px']);
- assert.equal(at(1).node,node.querySelector('button[type=submit]'));assert.equal(at(2).node,node.querySelector('#odd-general-cancel'));
+ // 268 by 214 units: the template's 186 and the port's four groups (120) less the groups left out (below), the margin
+ // under the Game Speed group kept.
+ assert.deepEqual([node.style.width,node.style.height],['408px','373px']);assert.equal(layout.client,node.querySelector('form'));
+ // No OK (1): every option applies as it is changed; Cancel and Help keep their places in the buttons' column.
+ assert.equal(at(1),undefined);assert.equal(at(2).node,node.querySelector('#odd-general-cancel'));assert.equal(layout.defaultId,0);
+ assert.deepEqual([2,10].map(id=>[at(id).node.style.left,at(id).node.style.top]),[['258px','237px'],['258px','206px']]);
  // Each check box is the page's own row; the keyboard goes to its input.
  const grub=at(10056);assert.equal(grub.node,node.querySelector('#odd-general-grub-row'));assert.ok(grub.node.classList.contains('nd-check'));assert.equal(grub.focus,grub.node.querySelector('input,select,textarea'));
  assert.deepEqual([grub.node.style.left,grub.node.style.top,grub.node.style.width,grub.node.style.height],['12px','23px','108px','20px']);
@@ -133,7 +144,18 @@ test('General Options 613 has its original places, its page check boxes and the 
  for(const id of [10064,10063,10053,102,103,104])assert.equal(at(id),undefined,String(id));
  const u=layout.units,top=id=>at(id).node.style.top,place=id=>{const item=oddballzDialogTemplate(613).controls.find(c=>c.id===id);return classicControlRect(u,128,item,classicControlLook(128,item.style,0).sunken).y+'px';};
  assert.equal(top(101),place(101),'the groups above stay');
- for(const id of [102,103,104,10053,10064])assert.ok(oddballzDialogTemplate(613).controls.some(c=>c.id===id),'the transcribed template keeps '+id);
+ for(const id of [1,102,103,104,10053,10064])assert.ok(oddballzDialogTemplate(613).controls.some(c=>c.id===id),'the transcribed template keeps '+id);
+ // The port's Name Tags, Backups and Display groups (Draw name tags on Oddballz, Backup reminders, Show FPS / TPS
+ // overlay) stand where the left-out groups were: one-row groups of 26 units, 4 apart, under Help (49 to 87); each group
+ // box is made inside its page field set, so it hides with it, and each box is the page's own row.
+ const {nameTags,backupReminders,nameTagsGroup,backupsGroup,rateOverlay,displayGroup}=ODDBALLZ_GENERAL_PORT_CONTROLS,rect=id=>['left','top','width','height'].map(key=>at(id).node.style[key]);
+ assert.deepEqual([nameTagsGroup,nameTags,backupsGroup,backupReminders,displayGroup,rateOverlay].map(rect),[[u.x(4),u.y(91),u.x(160),u.y(26)],[u.x(8),u.y(101),u.x(146),u.y(12)],[u.x(4),u.y(121),u.x(160),u.y(26)],[u.x(8),u.y(131),u.x(146),u.y(12)],[u.x(4),u.y(151),u.x(160),u.y(26)],[u.x(8),u.y(161),u.x(146),u.y(12)]].map(list=>list.map(n=>n+'px')));
+ assert.deepEqual([at(nameTagsGroup).node.parent,at(backupsGroup).node.parent,at(displayGroup).node.parent],[node.querySelector('#odd-general-name-tags-group'),node.querySelector('#odd-general-backups-group'),node.querySelector('#odd-general-display-group')]);
+ assert.deepEqual([at(nameTagsGroup).node.children[1].textContent,at(backupsGroup).node.children[1].textContent,at(displayGroup).node.children[1].textContent],['Name Tags','Backups','Display']);
+ assert.deepEqual([at(nameTags).node,at(backupReminders).node,at(rateOverlay).node],[node.querySelector('#odd-general-name-tags-row'),node.querySelector('#odd-general-backup-reminders-row'),node.querySelector('#odd-general-fps-overlay-row')]);
+ assert.ok(at(nameTags).node.classList.contains('nd-check'));
+ assert.ok(at(ODDBALLZ_GENERAL_PORT_CONTROLS.speed).node.classList.contains('nd-scrollbar'));
+ assert.equal(at(ODDBALLZ_GENERAL_PORT_CONTROLS.speedValue).node,node.querySelector('#odd-general-speed-value'));
 });
 
 test('Photo 614 is laid out as Petz 5\'s Petz Photo dialog, from the layout both games share: no Save, Cancel, Help or Auto Save Photos, and the port\'s boxes and Gallery once the page has made them',()=>{
@@ -246,6 +268,21 @@ test('a window keeps its template place from the playpen, and is shown whole on 
  doc.defaultView.innerWidth=157;doc.defaultView.innerHeight=700;layout.fit();
  // 282 pixels wide in a 157-pixel window: half size, 8 pixels from the edge.
  assert.deepEqual([node.style.scale,node.style.left,node.style.transformOrigin],['0.5','8px','0 0']);
+});
+
+test('General Options fits the visible phone viewport on opening before its window resize event',()=>{
+ const {doc,dialog}=page(),node=dialog('odd-general-dialog'),view=doc.defaultView;
+ const visual={width:390,height:844,scale:1,addEventListener(){}};
+ Object.assign(view,{innerWidth:390,innerHeight:844,visualViewport:visual});
+ const layout=layoutOddballzDialog(doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613));
+ assert.equal(Number(node.style.scale),374/layout.outer.width);
+ Object.assign(visual,{width:320,height:240});
+ node.dispatchEvent({type:'beforetoggle',newState:'open'});
+ const scale=Number(node.style.scale);
+ assert.equal(scale,224/layout.outer.height);
+ assert.ok(parseFloat(node.style.top)+layout.outer.height*scale<=240);
+ node.style.left='20px';node.dispatchEvent({type:'beforetoggle',newState:'open'});
+ assert.equal(node.style.left,'20px','reopening at the same size keeps the player’s window position');
 });
 
 test('the startup pages and How To Order take their arriving texts and pictures in the same window',()=>{
@@ -368,11 +405,11 @@ test('every planned window but the message has the size grip, made anew with eac
 
 test('General Options 613 and Toy Options 606 grow with their buttons at the bottom edge and everything else in place',()=>{
  const general=page(),node=general.dialog('odd-general-dialog',{get '#odd-general-background'(){return [node.querySelector('#odd-general-background')];}});
- const options=layoutOddballzDialog(general.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)),buttons=[1,2,10],kept=[10056,14,10059,10058,10060,10061,10062,100,101,10054];
+ const options=layoutOddballzDialog(general.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)),buttons=[2,10],kept=[10056,14,10059,10058,10060,10061,10062,100,101,10054,...Object.values(ODDBALLZ_GENERAL_PORT_CONTROLS)];
  const before={buttons:tops(options,buttons),left:buttons.map(id=>options.controls.find(c=>c.id===id).node.style.left),kept:tops(options,kept),size:[node.style.width,node.style.height]};
  drag(options,40,30);
  const [width,height]=before.size.map(value=>Number.parseFloat(value));assert.deepEqual([node.style.width,node.style.height],[width+40+'px',height+30+'px']);
- // The column of OK, Cancel and Help moves down with the bottom edge and keeps its place across; nothing else moves.
+ // The column of Cancel and Help moves down with the bottom edge and keeps its place across; nothing else moves.
  assert.deepEqual(tops(options,buttons),lower(before.buttons,30));assert.deepEqual(buttons.map(id=>options.controls.find(c=>c.id===id).node.style.left),before.left);
  assert.deepEqual(tops(options,kept),before.kept);
  drag(options,-40,-30);assert.deepEqual(tops(options,buttons),before.buttons);assert.deepEqual([node.style.width,node.style.height],before.size);

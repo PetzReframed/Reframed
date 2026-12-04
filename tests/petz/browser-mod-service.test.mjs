@@ -707,7 +707,7 @@ test('an installed pack gives its preview and notices; a failure report names co
  const{service,packs}=await fixture();await service.install('solo.pack','1.0.0');
  assert.deepEqual(await service.preview('solo.pack@1.0.0'),packs.solo.files.get('preview.png'));assert.deepEqual(await service.notices('solo.pack@1.0.0'),[{path:'notices/LICENSE.txt',text:'Authored; MIT.'}]);assert.equal(await service.preview('no.pack@1.0.0'),null);
  const text=modFailureReport(new ModPackError('file-hash','assets/skins/a.bmp'),{action:'install',key:'solo.pack@1.0.0',engineVersion:ENGINE});
- assert.equal(text,'Petz 5 Reframed Mods report\ncode: file-hash\naction: install\npack: solo.pack@1.0.0\ndetail: assets/skins/a.bmp\nengine: '+ENGINE);
+ assert.equal(text,'Petz Reframed Mods report\ncode: file-hash\naction: install\npack: solo.pack@1.0.0\ndetail: assets/skins/a.bmp\nengine: '+ENGINE);
  assert(!modFailureReport(Error('cannot read C:\\Users\\someone\\Downloads\\pack.petzmod now')).includes('someone'));
 });
 test('calls made at the same time are served in turn, not refused',async()=>{

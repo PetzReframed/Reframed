@@ -65,3 +65,26 @@ test("record projections and byte accesses resolve through registered subviews",
   assert.match(outcome(() => access()).error, /not been freed/);
   assert.match(outcome(() => record.field4).error, /not been freed/);
 });
+
+test("aligned pointer slices use their own bounds and remain tied to the allocation lifetime", () => {
+  const slab = new Uint8Array(128);
+  const memory = heap(), raw = memory.registerStackStorage(slab.subarray(3, 83));
+  const slice = memory.bytes(raw, 5, 12);
+  const target = memory.hostServices.allocateNativePetConstruction(16);
+  memory.writePointer(slice, 8, target);
+  assert.equal(memory.readPointer(slice, 8), target);
+  assert.equal(new DataView(slab.buffer).getUint32(16, true), memory.token(target));
+  assert.throws(() => memory.readPointer(raw, 0), /DWORD-aligned/);
+  assert.throws(() => memory.readPointer(slice, 10), /DWORD-aligned/);
+  assert.throws(() => memory.readPointer(slice, 12), /in-bounds pointer/);
+  assert.throws(() => heap().readPointer(slice, 0), /owned allocation/);
+  memory.releaseStackStorage(raw);
+  assert.throws(() => memory.writePointer(slice, 0, target), /not been freed/);
+
+  const transferred = memory.registerStackStorage(new Uint8Array(32));
+  const interior = memory.bytes(transferred, 8, 8);
+  memory.writePointer(interior, 0, target);
+  structuredClone(transferred.buffer, { transfer: [transferred.buffer] });
+  assert.throws(() => memory.readPointer(interior, 0), /in-bounds pointer/);
+  assert.throws(() => memory.readPointer(transferred, 0), /in-bounds pointer/);
+});

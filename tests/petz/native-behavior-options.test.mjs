@@ -60,15 +60,11 @@ test('the catalog lists the 76 goals a search can choose and the Pig module\'s f
  for(const id of [20015,20058,20045,20081])assert.deepEqual(tabs(id),NATIVE_BEHAVIOR_SPECIES,String(id));
 });
 test('names are the program\'s own, made readable: the class prefix off and a space before each inner capital',()=>{
- const label=id=>NATIVE_BEHAVIOR_GOALS.find(goal=>goal.id===id).label,plans=id=>NATIVE_BEHAVIOR_GOALS.find(goal=>goal.id===id).plans;
+ const label=id=>NATIVE_BEHAVIOR_GOALS.find(goal=>goal.id===id).label;
  assert.deepEqual([20015,20003,20045,20083,20086,20110,20121].map(label),['Chase Sprite','Adult And Child Together','Idle','Run Away From Sprite','Show Off','Rooting','Pig Push With Nose']);
- for(const goal of NATIVE_BEHAVIOR_GOALS){if(goal.group!=='toyz'){assert.equal(goal.label.replaceAll(' ',''),goal.name.replace(/^Goal/,''),goal.name);assert.match(goal.label,/^[A-Z][A-Za-z ]+$/);}for(const plan of goal.plans)assert.match(plan,/^[A-Z][A-Za-z ]+$/);}
- assert.deepEqual(plans(20013),['Cat Nap','In Basket','Metascript','Pick Up Sprite','Swat Sprite']);assert.deepEqual(plans(20015),['Chase Sprite']);assert.deepEqual(plans(20110),['Rooting']);
- // Plans read in the port's Execute bodies (2026-11-23): every goal of the game's own has its list; the pair goals
- // share the Pet +804 helper's two; a toy's or room's goal shows none.
- for(const goal of NATIVE_BEHAVIOR_GOALS)assert.equal(goal.plans.length>0,goal.group!=='toyz',goal.name);
- for(const id of [20003,20007,20021,20035,20041,20046,20051,20055,20086,20091])assert.deepEqual(plans(id),['Get Face To Face','Maltoscript'],String(id));
- assert.deepEqual([20006,20047,20016,20045,20066,20087,20001,20009,20069].map(plans),[['Be On Ledge'],['In Basket','Swat Sprite'],['Chew On Sprite','Pick Up Sprite','Snag Hang From Sprite','Swat Sprite'],['Cat Moment','Metascript'],['Get Face To Face','Nip At Pet'],['Be On Ledge'],['Act Neglected'],['Bring Toy In Shame','Pick Up Sprite'],['Painted']]);
+ for(const goal of NATIVE_BEHAVIOR_GOALS)if(goal.group!=='toyz'){assert.equal(goal.label.replaceAll(' ',''),goal.name.replace(/^Goal/,''),goal.name);assert.match(goal.label,/^[A-Z][A-Za-z ]+$/);}
+ // The plans a goal starts are not in the catalog: the window does not show them (docs/petz/pets/goals.md lists them).
+ assert.ok(NATIVE_BEHAVIOR_GOALS.every(goal=>!('plans' in goal)));
  // A toy's or room's goal reads as where it comes from and its own word; its name is the module's string.
  assert.deepEqual(NATIVE_BEHAVIOR_GOALS.filter(goal=>goal.group==='toyz').map(goal=>[goal.id,goal.name,goal.label,goal.species.length]),[
   [20111,'catPlushToy_behavior','Catz Plush',4],[20112,'dogPlushToy_behavior','Dogz Plush',4],[20117,'parrotPlushToy_behavior','Parrot Plush',4],[20115,'MusicBox_behavior','Music Box, Enchanted Box and Haunted Box',4],
@@ -76,9 +72,6 @@ test('names are the program\'s own, made readable: the class prefix off and a sp
   [20113,'backyard_distantDogBarking','Back Yard: Distant Dog Barking',2],[20114,'familyRoom_watchFire','Family Room: Watch Fire',4],
   [20122,'snowscene_actCold','Snow Scene: Act Cold',4],[20123,'snowscene_watchSnowman','Snow Scene: Watch Snowman',4],[20124,'snowscene_runAndSlide','Snow Scene: Run And Slide',4]]);
  assert.deepEqual(NATIVE_BEHAVIOR_GOALS.find(goal=>goal.id===20113).species,['dogz','pigz'],'the Back Yard goal\'s Filter takes the dog kind only');
- // Every plan shown is a registered plan's name (the Pig module's two are its own).
- const known=new Set(NATIVE_BEHAVIOR_REGISTRY_DATA.plan.map(row=>row.name.toLowerCase()).concat(['rooting','pigrollonground']));
- for(const goal of NATIVE_BEHAVIOR_GOALS)for(const plan of goal.plans)assert.ok(known.has(plan.replaceAll(' ','').toLowerCase()),goal.name+': '+plan);
 });
 test('a choice is made valid: unknown, locked and other-species ids are dropped, and nothing cleared is null',()=>{
  assert.deepEqual(normalizeNativeBehaviorOff(null),{dogz:[],catz:[],pigz:[],bunnyz:[]});

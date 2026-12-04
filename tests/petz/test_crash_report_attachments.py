@@ -29,7 +29,7 @@ def archive(name='manifest.json', data=b'{}'):
 
 
 def payload(**attachments):
-    return {'code':'RF-1234ABCD','report':'Petz 5 Reframed error report\nCode: RF-1234ABCD\nError: test',
+    return {'code':'RF-1234ABCD','report':'Petz Reframed error report\nCode: RF-1234ABCD\nError: test',
             'attachments':{key:base64.b64encode(value).decode() for key,value in attachments.items()}}
 
 

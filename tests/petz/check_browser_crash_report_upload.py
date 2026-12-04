@@ -25,7 +25,7 @@ from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = ['web/petz/browser-error-report.js', 'web/petz/native-application-page.js',
+SOURCES = ['web/shared/browser-error-report.js', 'web/petz/native-application-page.js',
            'web/content/ui-en.json', 'server/shared/crash_reports.py', 'server/shared/server.py',
            'server/shared/runtime_config.py', 'tests/petz/check_browser_crash_report_upload.py']
 
@@ -40,6 +40,9 @@ def assert_crash_modal(page,out):
  rows=[]
  for width,height in [(390,844),(844,390),(1200,900)]:
   page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(100)
+  # The popup places itself again at the window's resize event, which a browser can deliver some time after the resize.
+  try:page.wait_for_function("([w,h])=>{const r=document.querySelector('dialog.petz-crash-dialog').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=w+1&&r.bottom<=h+1;}",arg=[width,height],timeout=5000)
+  except Exception:pass  # the assertion below reports where it is
   row=panel.evaluate("e=>{const r=e.getBoundingClientRect();return{rect:[r.left,r.top,r.right,r.bottom],font:getComputedStyle(e).fontSize,overflow:[e.scrollWidth,e.clientWidth],buttons:[...e.querySelectorAll('button')].filter(b=>!b.hidden).map(b=>({text:b.textContent,height:b.getBoundingClientRect().height}))};}")
   left,top,right,bottom=row['rect'];assert left>=0 and top>=0 and right<=width+1 and bottom<=height+1,row
   if width<=1055:
@@ -111,7 +114,7 @@ def scenario(browser, output, enabled):
             layout=assert_crash_modal(page,output)
             page.get_by_text('Error details', exact=True).click()
             report = page.get_by_role('textbox', name='Error report', exact=True).input_value()
-            assert report.startswith('Petz 5 Reframed error report\nCode: RF-')
+            assert report.startswith('Petz Reframed error report\nCode: RF-')
             for text in ('Controlled crash acceptance', 'Native code: 0x00000005', 'Cause: Controlled cause',
                          'Presentation FPS: 60', 'Configured interpolation: off', 'Action: run', 'userAgent:', 'crossOriginIsolated: true',
                          'Build: ' + result['configuration']['buildId']):
@@ -166,9 +169,10 @@ def scenario(browser, output, enabled):
                 assert len(posts) == 0 and not directory.exists()
             assert not errors, errors
             for source in ('browser-error-report.js', 'native-application-page.js'):
-                served = context.request.get(origin + '/' + source)
+                folder = 'shared' if (ROOT / 'web' / 'shared' / source).is_file() else 'petz'
+                served = context.request.get(f'{origin}/{folder}/{source}')
                 assert served.status == 200
-                assert hashlib.sha256(served.body()).hexdigest() == hashlib.sha256((ROOT / 'web'/('shared' if (ROOT/'web'/'shared'/source).is_file() else 'petz')/source).read_bytes()).hexdigest()
+                assert hashlib.sha256(served.body()).hexdigest() == hashlib.sha256((ROOT / 'web' / folder / source).read_bytes()).hexdigest()
             page.screenshot(path=str(output / 'failure-panel.png'), full_page=True)
             evidence = {'status': 'passed', 'layout':layout, 'bodyRoot':True, 'enabled': enabled, 'controlledFailure': 'AudioContext constructor before game loading',
                         'runtimeConfig': result['configuration'], 'reportBytes': len(report.encode('utf-8')),

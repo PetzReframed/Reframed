@@ -24,7 +24,8 @@ def sources():
         assert body.count(old)==1,(name,old);body=body.replace(old,new)
     result[name]="import {observeLoad as arabiaLoad,beginRow as arabiaRow,stage as arabiaStage,observeParent as arabiaParent} from '/__arabiaGift/persistence.mjs';\n"+body
     name='native-alpo-initialization.js';body=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf8')
-    old='    if (collision || word(state().field3694) < 100) {';assert body.count(old)==1
+    # Observe the completed collision scan before any ID reassignment decision.
+    old='    if (collision ||';assert body.count(old)==1
     body=body.replace(old,"    arabiaIdentity(actor,collision,actor.execution.field3694,registry.minimumId);\n"+old)
     old='      state().field3694 = word(use("getUniqueAlpoInitializationId", ids.getUniqueId, start));';assert body.count(old)==1
     body=body.replace(old,old+'arabiaAssigned(actor,start,actor.execution.field3694);')

@@ -2,7 +2,7 @@
 // Ghidra selector:offset): the order its balls are drawn in and the shade each takes from its depth (1030:7a46), the
 // colour a shade gives (1030:817b), and the frame itself (1030:81fe) with its lines (1030:96ee) and its pupils (the
 // 1030:8d82). State the ballz keeps from one frame to the next is in the draw state.
-import {ODDBALLZ_RAMPS,createOddballzRandom,drawOddballzBall,drawOddballzLine,x87Round,x87Double,x87Int,x87Mul,x87Div,x87Sqrt,x87Chop,x87Store} from './raster.js';
+import {ODDBALLZ_RAMPS,createOddballzRandom,drawOddballzBall,drawOddballzBallPen,drawOddballzLine,x87Round,x87Double,x87Int,x87Mul,x87Div,x87Sqrt,x87Chop,x87Store} from './raster.js';
 import {oddballzTextureFor} from './texture.js';
 import {oddballzAngleOf,oddballzWrapAngle} from './ballz.js';
 export {ODDBALLZ_RAMPS};
@@ -18,7 +18,16 @@ export function oddballzShadeSlope(z){
  return slopes.get(z);
 }
 // fild (d * 6); fmul slope; fild range; fdivp; __ftol.
-const shadeQuotient=(d6,slope,range)=>x87Chop(x87Div(x87Mul(x87Int(d6),x87Double(slope)),x87Int(range)));
+function shadeQuotient(d6,slope,range){
+ // Both operands of the product are exact doubles. With two rounded
+ // operations, four double epsilons cover the error of both the double
+ // and extended-precision paths. Outside that band they truncate alike.
+ if(Number.isSafeInteger(range)){
+  const q=d6*slope/range;
+  if(Math.abs(q-Math.round(q))>4*Number.EPSILON*Math.abs(q))return Math.trunc(q);
+ }
+ return x87Chop(x87Div(x87Mul(x87Int(d6),x87Double(slope)),x87Int(range)));
+}
 // What the ballz keeps between frames (constructor 1030:01d6, 1030:2154): the drawing order (this+0x16fd, every ball
 // in its own place), each ball's shade (this+0x1c75, 0) and the depth it was shaded at (this+0x1f31, 9999). After the
 // creature's groups are set up (1030:2ac7 sets this+0xdf6) the next frame's order is a full sort (1030:7a23).
@@ -198,7 +207,9 @@ export function drawOddballzBallzFrame(surface,{tables,index,textures},{pose,bal
   if(ballz.textureOverride&&!eye&&!nose&&coatBall(ball)){
    block.outlineType=-1;block.colour=1;block.texture=ballz.textureOverride;
   }
-  drawOddballzBall(surface,tables,block,index);
+  // drawPupil reads the eye's original rectangle and diameter below. All other blocks are private to this call.
+  if(eye)drawOddballzBall(surface,tables,block,index);
+  else drawOddballzBallPen(surface,tables,block,index);
   // 1030:8b00..8baa draws each attached whisker immediately after its anchor.
   if(stageWhiskers){
    const rows=stageWhiskers.get(ball);

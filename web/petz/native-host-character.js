@@ -38,6 +38,10 @@ import {createNativeRoomHostList,markNativeRoomHostKind,nativeRoomHostKind,nativ
 // skips MoveAlpoToHere for those ids, so its host is never put in a scene. A room policy
 // allowing the existing visitors admits them independently of adoptable special breeds.
 // Legacy callers without a room policy retain the pigs-and-bunnies switch behavior.
+// Port addition (docs petz/world/hosts.md): the Back Yard's pig or bunny gets its look the way a pig or bunny on offer
+// in the Adoption Center does. Its +464 runs in the looks service's adoption scope, as the center's +468 does
+// (native-adoption-pet-insertion.js), so a bunny's drawn LnZ seed becomes one of the center's coats or classic looks
+// (native-bunny-looks.js). The scope takes no value from the game's random stream.
 export function createNativeHostCharacter(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native host character requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native host character requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,shell=()=>call('getShlGlobals'),draw=()=>(call('nextRandom')>>2)%100;
@@ -76,7 +80,9 @@ export function createNativeHostCharacter(world){
    const pet=nil(loaded)?null:known(loaded.execution?.field0)?loaded:call('castNativeHostCharacterPet',loaded); //__RTDynamicCast XDownload -> PetSprite
    if(!nil(pet)){const s=pet.execution,trait=()=>nativePetzInfoTraits(s.field4b64.field9b0.field0)[8],biorhythm=createNativePetBiorhythmUpdate(world);
     biorhythm.traitVirtual(trait(),trait().field0,0x10,100);
-    s.field3e10=0;s.flag3e14=1;markNativeRoomHostKind(pet,dog?'dog':'cat');call('initializeNativeBreedVariant',pet,info,text(lnz),1,Number(mix)&255); //+464
+    s.field3e10=0;s.flag3e14=1;markNativeRoomHostKind(pet,dog?'dog':'cat');
+    const init=()=>call('initializeNativeBreedVariant',pet,info,text(lnz),1,Number(mix)&255); //+464
+    if((((id<<16)>>16)===0x3fc||((id<<16)>>16)===0x3fd)&&world.nativeBunnyLooks?.withAdoption)world.nativeBunnyLooks.withAdoption(init);else init(); //the Back Yard's pig or bunny: the Adoption Center's look
     createNativeBannerLoading(world).loadNativeDownloadAreaBanner(area,area.fieldc18,area.fieldc18.field0,text(banner),h.bytes(pet,0x3650,12)); //Area +c18 +8 into pet +3650
     if(!nil(s.field3d50))createNativePetEndFloorPlay(world).enable(s.field3d50,0,pet); //GoalManager +2c(0)
     s.flag3e0c=0;s.flag32a0=0;s.field39a8|=0x200;s.flag490f=1;

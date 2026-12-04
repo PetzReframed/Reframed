@@ -4,7 +4,8 @@
 
 What is verified about crash-report storage and upload on the server, the crash window in the page (with its
 optional screenshot and saved-data attachments), leaving the game while Debug-paused, Help > Report a Bug, the
-calm window for errors the game recovers from, and sending reports to the server chosen in Online Options.
+calm window for errors the game recovers from, sending reports to the server chosen in Online Options, and the same
+windows in Oddballz ([Oddballz reports](#oddballz-reports)).
 The settings are in [deployment settings](../setup/deployment-settings.md#crash-report-collection).
 
 Browser checks start their own server and a fresh Edge profile and need a new folder for `--out`. A crash does
@@ -197,7 +198,7 @@ native pet, and its canvas capture is not a further check of the game's screensh
 
 What was built is described in [the Help menu](../petz/interface/help-and-profile.md#help-menu) and
 [deployment settings](../setup/deployment-settings.md#bug-reports). The
-first line of a crash report is "Petz 5 Reframed error report"; the server still
+first line of a crash report is "Petz Reframed error report"; the server still
 accepts the former "Petz5Reframed error report". The crash tests and checks now
 use the new line, and one store test sends the former one.
 
@@ -344,9 +345,8 @@ python -m tests.petz.check_browser_recovered_error --runtime main|worker --out <
   failure, and the page's wiring of its error handlers and catch sites.
 - `tests/petz/browser-error-report.test.mjs`: the three kinds with their prefixes and first lines; the recovered
   report's `Kind:` and `Caught:` lines, its code made as a crash's, and Send taking it.
-- `tests/petz/browser-recovered-error-sources.test.mjs`: the errors caught in the game itself. Options > Game Speed's
-  refused pause and refused resume (the speed still set) kept in diagnostics and reported as caught in Options > Game
-  Speed, an accepted pause reporting nothing; the pose drawing worker's own report of an exception while drawing, with
+- `tests/petz/browser-recovered-error-sources.test.mjs`: the errors caught in the game itself. the Game Speed slider's
+  refused pause and refused resume (the speed still set) kept in diagnostics and reported as caught in General Options > Game Speed, an accepted pause reporting nothing; the pose drawing worker's own report of an exception while drawing, with
   the error's message, name and stack; the pose link ending at that report and passing it on once as an Error, caught
   in the pose drawing worker, but not its other ends (an error event, a message error, a post that fails, `fail()`);
   the game worker's `recovered` message (the error's message, name and stack and where, plain data) and the three
@@ -364,15 +364,15 @@ python -m tests.petz.check_browser_recovered_error --runtime main|worker --out <
   the calm window (not modal, no focus taken, caption "The game ran into a problem", no Reload game) with an `ERR-`
   report naming the Local Files window; the game's updates go on with no crash window; Send stores the report under
   its code; the X closes it and the game goes on; the same failure again opens no second window. The served copy of
-  the game then refuses Options > Game Speed's Pause once, armed where the game runs (the game worker in the worker
-  runtime): Pause from the menu opens the calm window with a report caught in Options > Game Speed, and the game keeps
+  the game then refuses a Pause from the Game Speed slider once, armed where the game runs (the game worker in the worker
+  runtime): applying Pause opens the calm window with a report caught in General Options > Game Speed, and the game keeps
   playing before and after its X closes it.
 - The bug tracker bot's own test (`tests/test_bot.py` in its repository) reads and posts an `ERR-` report as a
   "Recovered error report".
 
-These checks are written to the rules above; their results are recorded here once they have run. Not covered:
-Oddballz's calm window has no browser check of its own, and the pose drawing worker's report and the failed asset
-deferral plan are covered by the unit tests only (no browser check makes them happen).
+These checks are written to the rules above; their results are recorded here once they have run. Not covered: the
+pose drawing worker's report and the failed asset deferral plan are covered by the unit tests only (no browser check
+makes them happen). Oddballz's calm window has a browser check of its own ([Oddballz reports](#oddballz-reports)).
 
 ## Sending to another report server
 
@@ -399,9 +399,9 @@ cd desktop && cargo test --locked --features custom-protocol desktop_rehoming_
   (`/__desktop/reports/origin`) and header, Rehome's header absent; the network worker carries only
   `/api/crash-reports` of a report server (GET for the settings, POST for Send, no credentials, no redirects).
 - `tests/petz/browser-options-panels.test.mjs`: the Crash and bug reports section (on by default at the default
-  server, OK keeps, Cancel discards, Reset restores the default and forgets the stored server, the refusals of a
-  server with credentials, with a path and in plain HTTP keep every choice, Rehome's included), its own keys, the
-  desktop game's plain HTTP, and no section without a report setting (Oddballz).
+  server, each change applied at once with no OK and no Cancel, Reset restoring the default at once and forgetting the
+  stored server, the refusals of a server with credentials, with a path and in plain HTTP changing nothing, Rehome's
+  included), its own keys, the desktop game's plain HTTP, and no section without a report setting (Oddballz).
 - The windows: the crash window's `offer()` makes the choices again, unticked, for settings learned later
   (`tests/petz/browser-crash-dialog.test.mjs`); Send bound to settings learned later stays hidden until `refresh()`
   finds settings that take reports and then keeps to their limits (`tests/petz/browser-error-report.test.mjs`); the
@@ -430,9 +430,61 @@ cd desktop && cargo test --locked --features custom-protocol desktop_rehoming_
   with that origin as `Origin` and without cookies, authorization or forwarded addresses, refuses a stale selection
   (409), another page (403), a non-JSON report (415), a query or another method (404), keeps the upstream status and
   answer, uncached, and refuses an answer over 64 KiB or a redirect (502); selecting the report server does not move
-  Rehome's.
+  Rehome's. The forwarder is mounted for both games (`desktop/src/main.rs`, Rehome's for Petz 5 alone); no Rust test
+  checks that mounting.
 
 These checks are written to the rules above; their results are recorded here once they have run. Not covered: no
 browser check sends a report from the installed desktop game, or from a page of one origin to a server of another
 through the network worker, so a real browser's CORS handling, the desktop WebView's `Origin` on the forwarded
 request and a reverse proxy or CDN in front of the report server are not verified.
+
+## Oddballz reports
+
+What was built is described in [Oddballz: reports and Online Options](../oddballz/page-and-storage.md#reports-and-online-options).
+The shared modules moved from `web/petz/` to `web/shared/`; Petz 5's tests above import them from there and keep
+their assertions.
+
+```text
+node --test tests/shared/browser-report-games.test.mjs tests/oddballz/oddballz-reports.test.mjs
+node --test tests/oddballz/oddballz-menubar.test.mjs tests/oddballz/oddballz-kept-settings.test.mjs tests/oddballz/oddballz-shell.test.mjs
+python -m unittest tests.oddballz.test_oddballz_reports -v
+python -m tests.oddballz.check_browser_oddballz_reports --out <new folder>
+```
+
+- `tests/shared/browser-report-games.test.mjs`: each game names itself in its reports (Petz 5's as before, without a
+  `Game:` line; Oddballz's first lines and its `Game: Oddballz` line after the code, for the three kinds), the same
+  code for the same failure in both, an unknown game refused; Send takes a report of either game and refuses a code and
+  first line that are not one kind of one game; the page's own server given as a promise of its settings (taken once
+  read, none where it cannot be read, nothing awaited while sending is off); the shared attachments taking the game's
+  own saved data only when asked, within its limit, and refusing saved data where the game gives none; Oddballz's crash
+  popup (modal, Reload game, both boxes unticked, Download named `oddballz-error-<code>.log`, Send for its report),
+  calm window (an `ERR-` report naming the game, the game's attachments owner, its file) and bug report dialog (its
+  introduction, the report and `oddballz-bug-<code>.log`), with Petz 5's defaults unchanged.
+- `tests/oddballz/oddballz-reports.test.mjs`: the page's reports with stand-ins for the document and the server. The
+  crash popup's Oddballz report (phase, `Runtime: main`, the build, the update count, the browser, the last press and
+  menu command), Send and the boxes once the runtime configuration is read, the saved game data sent only when ticked;
+  the calm window once for each kind and closed by a failure; Report a Bug... only while the playpen runs, with its
+  introduction, report and file, closed by a failure; Online Options with the reports section and Disable online and
+  no Rehome, each choice applied at once and no OK (Close only closes), the choices kept as
+  `oddballz.petz-port.reports-*`, carried by the settings backup and removed by
+  `resetOddballzStorage`, and a window then offering no Send; the installed game's update settings, its default server
+  (the public site) and Send through the forwarder routes; each deployment key hiding or greying its row; the saved
+  game data being the backup ZIP (`backup.json` says `oddballz-player-backup`); a start that fails before the page is
+  up opening the crash popup with Send.
+- `tests/oddballz/oddballz-menubar.test.mjs`: Online Options... after Toy Options... and Report a Bug... after Help...,
+  rows of their buttons with Petz 5's control keys, their letters (O, R), greyed when disabled; no Online heading in a
+  browser or the installed game. `tests/oddballz/oddballz-kept-settings.test.mjs`: the two keys are Oddballz
+  preferences that Back Up carries. `tests/oddballz/oddballz-shell.test.mjs`: the modules `reports-page.js` imports.
+- `tests/oddballz/test_oddballz_reports.py`: each kind stored under the receipt the report bot reads, the game on the
+  third line and the server's closing lines last; the first line, the code and the game line must agree; the size,
+  quota and disabled answers; over HTTP a bug report with its picture and ZIP, a Petz 5 crash and an Oddballz error
+  stored, the fourth from the peer refused (429).
+- `tests/oddballz/check_browser_oddballz_reports.py` (Chromium or Edge, its own server with reports on and the
+  authored playpen bundle): Help > Report a Bug... with both attachments sent and stored, the ZIP being Oddballz's
+  backup; a page error opening the calm window while the playpen updates on, sent and closed; Online Options' Disable
+  online kept as it is ticked, Close closing the window, and Report a Bug... then without Send; a refused bundle
+  opening the crash popup, sent.
+
+These checks are written to the rules above; their results are recorded here once they have run. Not covered: the
+installed Oddballz sending through the real forwarder (the routes are stand-ins in the Node test), Firefox and Safari,
+and a phone size for Oddballz's windows.

@@ -1,6 +1,8 @@
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
+import {isBrowserBitmapDescription} from './browser-bitmap-description.js';
+import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {BROWSER_FRAME_RATES} from './browser-frame-rate-setting.js';
-import {nativeWasmKernels,nativeMotionScratch} from './native-wasm-kernels.js';
+import {nativeWasmKernels,nativeMotionInput,nativeMotionScratch} from './native-wasm-kernels.js';
 
 // In-between frames. Presentation only: the capture reads back-surface pixels
 // and actor bounds after the native code wrote them; it never writes native
@@ -20,7 +22,14 @@ import {nativeWasmKernels,nativeMotionScratch} from './native-wasm-kernels.js';
 // New actors, scene changes and jumps larger than MAX_STEP pixels snap.
 const MAX_STEP=48;
 const OwnerWords=Uint16Array,ownerSlice=Uint16Array.prototype.slice;
-const nativeBgrSubarray=Uint8Array.prototype.subarray;
+const nativeBgrSubarray=Uint8Array.prototype.subarray,nativeBgrSet=Uint8Array.prototype.set;
+const typedArrayClass=Object.getPrototypeOf(Uint8Array);
+const typedArrayPrototype=Object.getPrototypeOf(Uint8Array.prototype);
+const nativeSpecies=Object.getOwnPropertyDescriptor(typedArrayClass,Symbol.species)?.get;
+const intrinsicSource=Function.prototype.toString;
+const nativeRowMethods=nativeSpecies&&/^function get \[Symbol\.species\]\(\)\s*\{\s*\[native code\]\s*\}$/.test(intrinsicSource.call(nativeSpecies))&&
+ /^function subarray\(\)\s*\{\s*\[native code\]\s*\}$/.test(intrinsicSource.call(nativeBgrSubarray))&&
+ /^function set\(\)\s*\{\s*\[native code\]\s*\}$/.test(intrinsicSource.call(nativeBgrSet));
 const maskIndexOf=Uint8Array.prototype.indexOf,maskLastIndexOf=Uint8Array.prototype.lastIndexOf;
 const invoke=Function.prototype.call.bind(Function.prototype.call);
 
@@ -28,9 +37,9 @@ const invoke=Function.prototype.call.bind(Function.prototype.call);
 // 20 shows each published frame as is; 40 adds one in-between frame (1/2) and 60
 // two (1/3, 2/3). Phases are chosen by elapsed time, not by display refresh.
 export {BROWSER_FRAME_RATES};
-export function browserFramePhases(fps=60){
+export function browserFramePhases(fps=60,speed=1){
  if(!BROWSER_FRAME_RATES.includes(fps))throw RangeError('Frame rate must be 20, 40 or 60.');
- const steps=fps/20;return Array.from({length:steps-1},(_,i)=>(i+1)/steps);
+ const steps=browserFramePhaseRate(fps,speed)/20;return Array.from({length:steps-1},(_,i)=>(i+1)/steps);
 }
 // The phase shown at a fraction t of the update interval: the next phase not
 // yet reached, and 1 (the published frame) in the last slice and afterwards.
@@ -41,30 +50,51 @@ export function browserFramePhase(t,fps=60){
 
 // wasm: the pixel kernels, used once ready (null or not ready runs the JS
 // loops; both give the same bytes).
-export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}){
+export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,viewportFor=null,packMotionLayers=null}){
  // Inactive (20 presented frames per second) the capture does nothing.
  const frames=createNativeFilmstripFrames({}),anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
  const spriteFrame={field0:0,field4:0,field8:0,fieldc:0};
+ function releasePending(){
+  const rows=pending?.rows;
+  if(rows)pending.rows=null; // A caller may still hold the deferred snapshot callback.
+  pending=null;return rows;
+ }
+ function rowClass(Type){
+  const proto=Type.prototype;
+  return Object.getPrototypeOf(proto)===typedArrayPrototype&&!Object.hasOwn(proto,'subarray')&&!Object.hasOwn(proto,'set')&&
+   Object.getOwnPropertyDescriptor(proto,'constructor')?.value===Type&&
+   Object.getPrototypeOf(Type)===typedArrayClass&&!Object.hasOwn(Type,Symbol.species);
+ }
+ function canReuseRows(pixels){
+  return nativeRowMethods&&rowClass(Uint8Array)&&
+   Object.getOwnPropertyDescriptor(typedArrayPrototype,'set')?.value===nativeBgrSet&&
+   Object.getOwnPropertyDescriptor(typedArrayPrototype,'subarray')?.value===nativeBgrSubarray&&
+   isPlainBgr(pixels)&&!Object.hasOwn(pixels,'byteOffset')&&
+   Object.getOwnPropertyDescriptor(typedArrayClass,Symbol.species)?.get===nativeSpecies;
+ }
  // A second small clip size covers alternating actors. Never keep a second room-sized plane.
  const alternateLimit=256*1024;
  let spare=null,alternate=null,storageEpoch=0;
  const row=(info,y)=>(info.topDown?y:info.height-1-y)*info.stride;
+ function isPlainBgr(pixels){
+  return ArrayBuffer.isView(pixels)&&Object.getPrototypeOf(pixels)===Uint8Array.prototype&&
+   !Object.hasOwn(pixels,'subarray')&&pixels.subarray===nativeBgrSubarray&&!Object.hasOwn(pixels,'constructor')&&
+   !Object.hasOwn(pixels,'buffer')&&!Object.hasOwn(pixels,'length')&&!Object.hasOwn(Uint8Array,Symbol.species)&&
+   pixels.buffer instanceof ArrayBuffer&&!pixels.buffer.resizable;
+ }
  // A full-width top-down clip without row padding is already in capture order.
  // Delegated row readers and short bitmaps keep their original per-row semantics.
  function packedBgr(info,pixels,left,top,width,height,destination){
   if(left!==0||width!==info.width||height<=1||!info.topDown||info.stride!==width*3)return null;
-  if(!ArrayBuffer.isView(pixels)||Object.getPrototypeOf(pixels)!==Uint8Array.prototype||
-     Object.hasOwn(pixels,'subarray')||pixels.subarray!==nativeBgrSubarray||Object.hasOwn(pixels,'constructor')||
-     Object.hasOwn(pixels,'buffer')||Object.hasOwn(pixels,'length')||Object.hasOwn(Uint8Array,Symbol.species))return null;
+  if(!isPlainBgr(pixels))return null;
   const buffer=pixels.buffer;
-  if(!(buffer instanceof ArrayBuffer)||buffer.resizable)return null;
   if(destination&&(!ArrayBuffer.isView(destination)||Object.getPrototypeOf(destination)!==Uint8Array.prototype||
      Object.hasOwn(destination,'set')||Object.hasOwn(destination,'buffer')||destination.buffer===buffer))return null;
   const start=top*info.stride,end=start+height*info.stride;
   if(end>pixels.length)return null;
   return start===0&&end===pixels.length?pixels:pixels.subarray(start,end);
  }
- function snapshot(info,pixels,left,top,right,bottom){
+ function snapshot(info,pixels,left,top,right,bottom,keep){
   const width=right-left,rowBytes=width*3,size=rowBytes*(bottom-top);
   // Take a finished stationary/unchanged clip out of its slot before copying, including for nested draws.
   let loan=null;
@@ -79,29 +109,57 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   const copy=loan??new Uint8Array(size);
   const packed=packedBgr(info,pixels,left,top,width,bottom-top);
   if(packed){copy.set(packed);return copy;}
+  // Rain streaks and other narrow clips otherwise allocate a typed-array view for every row.
+  if(rowBytes<=24&&bottom-top>=3&&Number.isSafeInteger(info.stride)&&info.stride>=right*3&&
+     Number.isSafeInteger(info.height)&&isPlainBgr(pixels)&&isPlainBgr(copy)&&
+     !Object.hasOwn(copy,'set')&&copy.set===nativeBgrSet&&copy.length===size&&copy.buffer!==pixels.buffer){
+   const lastRow=info.topDown?bottom-1:info.height-top-1;
+   if(lastRow*info.stride+right*3<=pixels.length){
+    const step=info.topDown?info.stride:-info.stride;
+    let source=row(info,top)+left*3,out=0;
+    for(let y=top;y<bottom;y++,source+=step){
+     for(let x=0;x<rowBytes;x++)copy[out++]=pixels[source+x];
+    }
+    return copy;
+   }
+  }
+  // These live row views are needed twice during one draw: once to save the
+  // old pixels here, then to upload the newly painted pixels. The preimage
+  // itself remains a separate allocation, owned by this capture.
+  const h=bottom-top;
+  let views;
+  if(keep&&rowBytes>24&&h>=8&&h<=512&&Number.isSafeInteger(info.stride)&&Number.isSafeInteger(info.height)&&typeof info.topDown==='boolean'&&
+     info.stride>=right*3&&bottom<=info.height&&canReuseRows(pixels)&&isPlainBgr(copy)&&!Object.hasOwn(copy,'set')&&
+     copy.set===nativeBgrSet&&copy.buffer!==pixels.buffer&&nativeMotionInput(wasm,pixels)&&
+     (info.topDown?bottom-1:info.height-top-1)*info.stride+right*3<=pixels.length){
+   views=new Array(h);
+   keep.rows={info,buffer:pixels.buffer,offset:pixels.byteOffset,length:pixels.length,views};
+  }
   for(let y=top;y<bottom;y++){
    const at=row(info,y)+left*3,out=(y-top)*rowBytes,source=pixels.subarray(at,at+rowBytes);
+   if(views)views[y-top]=source;
    copy.set(source,out);
    if(loan&&source.length<rowBytes)copy.fill(0,out+source.length,out+rowBytes);
   }
   return copy;
  }
  function before(actor,destination,rect,scratch){
-  pending=null;if(!active)return;
+  releasePending();if(!active)return;
   const epoch=storageEpoch,handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
   if(info.bitsPerPixel!==24)return;
   const pixels=surface.bitmapPixels(handle),origin=surface.bitmapOriginForSurface(destination),left=Math.max(0,(rect.field0+origin.x)|0),top=Math.max(0,(rect.field4+origin.y)|0),right=Math.min(info.width,(rect.field8+origin.x)|0),bottom=Math.min(info.height,(rect.fieldc+origin.y)|0);
   if(left>=right||top>=bottom)return;
   const p={actor,destination,handle,left,top,right,bottom,copy:null,epoch};
+  const keep=wasm===nativeWasmKernels&&isBrowserBitmapDescription(info)?p:null;
   // The native clip loop only writes its RECT scratch before the first paint
   // or delegated region call. A private, separate bitmap needs no pixel
   // snapshot if the entire loop rejects this actor.
   if(scratch && (!wasm||wasm===nativeWasmKernels) && Object.getPrototypeOf(pixels)===Uint8Array.prototype &&
      !Object.hasOwn(pixels,'subarray') && pixels.buffer instanceof ArrayBuffer && pixels.buffer!==scratch.buffer){
    pending=p;
-   return ()=>{if(pending===p&&!p.copy)p.copy=snapshot(info,pixels,left,top,right,bottom);};
+   return ()=>{if(pending===p&&!p.copy)p.copy=snapshot(info,pixels,left,top,right,bottom,keep);};
   }
-  p.copy=snapshot(info,pixels,left,top,right,bottom);pending=p;
+  p.copy=snapshot(info,pixels,left,top,right,bottom,keep);pending=p;
  }
  function sprite(actor,destination,film,bounds,originalPaint=true){
   const p=pending;if(!active||!p||p.actor!==actor||p.destination!==destination||p.spriteInvalid)return;
@@ -115,7 +173,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   p.spriteX=x;p.spriteY=y;
  }
  function after(actor,destination,_rect,bounds){
-  const p=pending;pending=null;if(!p||p.actor!==actor)return;
+  const p=pending,saved=releasePending();if(!p||p.actor!==actor)return;
   const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
   if(info.bitsPerPixel!==24)return;
   const pixels=surface.bitmapPixels(handle);
@@ -140,7 +198,13 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   const z=++state.depth;let mask,any=false,color=null,dirtyTop=p.top,dirtyBottom=p.bottom,dirtyLeft=p.left,dirtyRight=p.right;
   // WASM: the rectangle's current rows, its previous copy and owner rows go to
   // scratch (16 slack bytes after each pixel block for the SIMD reads).
-  if(p.copy&&wasm?.ready){
+  // A rain streak often has five pixels spread over five separate scanlines.
+  // Comparing it in place avoids a separate scratch upload for each scanline.
+  const ready=p.copy&&wasm?.ready;
+  const tiny=ready&&width===1&&height>=3&&height<=8&&wasm===nativeWasmKernels&&p.right<=info.width&&p.bottom<=info.height&&
+   Number.isSafeInteger(info.stride)&&info.stride>=p.right*3&&isPlainBgr(pixels)&&
+   (info.topDown?p.bottom-1:info.height-1-p.top)*info.stride+p.right*3<=pixels.length&&nativeMotionInput(wasm,pixels);
+  if(ready&&!tiny){
    const n=width*height,previous=n*3+16,maskAt=previous+n*3+16,ownerAt=(maskAt+n+1)>>1,reserve=wasm.reserve;
    const {u8,u16}=invoke(reserve,wasm,ownerAt*2+n*2);
    const first=p.top*info.width+p.left,end=first+(height-1)*info.width+width;
@@ -173,10 +237,19 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
     if(ownerBottom<height)u16.fill(0,ownerAt+ownerBottom*width,ownerAt+n);
    }
    const packedPixels=packed&&packedBgr(info,pixels,p.left,p.top,width,height,u8);
+   const views=saved&&saved.info===info&&canReuseRows(pixels)&&
+    saved.buffer===pixels.buffer&&saved.offset===pixels.byteOffset&&saved.length===pixels.length&&
+    nativeMotionScratch(wasm,reserve,u8,u16)&&Object.getPrototypeOf(u8)===Uint8Array.prototype&&!Object.hasOwn(u8,'set')&&
+    (clean||packed||(rowClass(Uint16Array)&&Object.getPrototypeOf(owner)===Uint16Array.prototype&&
+     !Object.hasOwn(owner,'subarray')&&!Object.hasOwn(owner,'constructor')&&!Object.hasOwn(u16,'set')&&
+     Object.getPrototypeOf(u16)===Uint16Array.prototype))?saved.views:null;
    if(packedPixels)u8.set(packedPixels,0);
    else for(let y=0;y<height;y++){
-    const at=row(info,p.top+y)+p.left*3;
-    u8.set(pixels.subarray(at,at+width*3),y*width*3);
+    if(views)u8.set(views[y],y*width*3);
+    else{
+     const at=row(info,p.top+y)+p.left*3;
+     u8.set(pixels.subarray(at,at+width*3),y*width*3);
+    }
     if(!clean&&!packed&&y>=ownerTop&&y<ownerBottom){const o=first+y*info.width;u16.set(owner.subarray(o,o+width),ownerAt+y*width);}
    }
    u8.set(p.copy,previous);
@@ -257,7 +330,13 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
    color=new Uint8Array(width*height*3);
    const packed=packedBgr(info,pixels,p.left,p.top,width,height);
    if(packed)color.set(packed);
-   else for(let y=0;y<height;y++){
+   else if(tiny){
+    const step=info.topDown?info.stride:-info.stride;
+    let s=row(info,p.top)+p.left*3;
+    for(let d=0;d<color.length;d+=3,s+=step){
+     color[d]=pixels[s];color[d+1]=pixels[s+1];color[d+2]=pixels[s+2];
+    }
+   }else for(let y=0;y<height;y++){
     const at=row(info,p.top+y)+p.left*3;
     color.set(pixels.subarray(at,at+width*3),y*width*3);
    }
@@ -297,7 +376,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   spare=alternate=null;privateBlit=null;storageEpoch++;
   const state=surfaces.get(handle);if(state)releasePixels(state.layers);
   surfaces.delete(handle);for(const [canvas,blit] of blits)if(blit.source===handle)blits.delete(canvas);
-  if(pending?.handle===handle)pending=null;
+  if(pending?.handle===handle)releasePending();
  }
  // Motion for one display since the previous take, in display coordinates, and
  // the patch of the display it can affect. Returns null when nothing moves.
@@ -332,6 +411,14 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   const info=surface.describeBitmap(handle);
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(info.width,x1);y1=Math.min(info.height,y1);
   if(x0>=x1||y0>=y1){clearDepth(state);releasePixels(frame);return null;}
+  const sourceLeft=x0,sourceTop=y0,sourceRight=x1,sourceBottom=y1;
+  if(viewportFor&&Number.isInteger(dx)&&Number.isInteger(dy)){
+   const viewport=viewportFor(canvas),w=viewport.width,h=viewport.height;
+   if(Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&
+      x0+dx<w&&x1+dx>0&&y0+dy<h&&y1+dy>0){
+    x0=Math.max(x0,-dx);y0=Math.max(y0,-dy);x1=Math.min(x1,w-dx);y1=Math.min(y1,h-dy);
+   }
+  }
   const width=x1-x0,height=y1-y0,start=y0*info.width+x0;
   let patchOwner;
   const packed=height===1||width===info.width;
@@ -385,12 +472,14 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
    const l=frame[i];
    if(l.moving){
     l.taken=taken;
-    if(l.left<x1&&l.left+l.width>x0&&l.top<y1&&l.top+l.height>y0)
+    // A layer outside the viewport can slide in from its original bitmap slot.
+    if(l.left<sourceRight&&l.left+l.width>sourceLeft&&l.top<sourceBottom&&l.top+l.height>sourceTop)
      frame[count++]={...l,left:l.left-x0,top:l.top-y0};
    }
    l.mask=l.color=l.under=null;
   }
   frame.length=count;
+  if(packMotionLayers&&(wasm===null||wasm===nativeWasmKernels))packMotionLayers(frame,patchOwner);
   return{x:x0+dx,y:y0+dy,width,height,owner:patchOwner,layers:frame};
  }
  // Display offset (display - bitmap) and source bitmap of a display's blits.
@@ -401,7 +490,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
  function setActive(on){
   active=Boolean(on);
   if(active)return;
-  spare=alternate=null;storageEpoch++;pending=null;
+  spare=alternate=null;storageEpoch++;releasePending();
   for(const state of surfaces.values()){
    // No display needs the depth map while interpolation is off. The next
    // changed paint starts with zero depth and keeps the actor's logical anchor.
@@ -413,6 +502,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
 }
 
 const nativeLayerFilter=Array.prototype.filter;
+const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
 function privateMotionPlane(plane,type){
  return ArrayBuffer.isView(plane)&&Object.getPrototypeOf(plane)===type.prototype&&
   !Object.hasOwn(plane,'buffer')&&plane.buffer instanceof ArrayBuffer&&!plane.buffer.resizable;
@@ -431,6 +521,56 @@ function putBgr(out,i,bgr,j,desktop){
 function matchesBgr(rgba,i,bgr,j,desktop){
  if(desktop&&rgba[i+3]===0)return bgr[j]===3&&bgr[j+1]===254&&bgr[j+2]===1;
  return rgba[i]===bgr[j+2]&&rgba[i+1]===bgr[j+1]&&rgba[i+2]===bgr[j];
+}
+
+// Native captures and their worker clones have fixed integer geometry and BGR byte
+// planes. Write each opaque RGBA pixel as one word, stepping both rows linearly.
+// Caller-provided accessors, aliased scratch and non-native layouts use the byte path.
+const geometryFields=['left','top','width','height','dx','dy','z'];
+const motionPlanes=['mask','under','color'];
+function packedMotion(out,width,height,owner,layers,progress,desktop){
+ if(!littleEndian||!Number.isInteger(width)||!Number.isInteger(height)||width*height<1024||
+    !privateMotionPlane(out,Uint8ClampedArray)||Object.hasOwn(out,'byteOffset')||Object.hasOwn(out,'length')||
+    out.byteOffset%4||out.length!==width*height*4||
+    !privateMotionPlane(owner,Uint16Array)||Object.hasOwn(owner,'length')||owner.length!==width*height||owner.buffer===out.buffer||
+    Object.getPrototypeOf(layers)!==Array.prototype)return false;
+ let depths;
+ for(let i=0;i<layers.length;i++){
+  const layer=Object.getOwnPropertyDescriptor(layers,i)?.value;
+  if(!layer||typeof Object.getOwnPropertyDescriptor(layer,'moving')?.value!=='boolean')return false;
+  if(!layer.moving)continue;
+  for(const key of geometryFields)if(!Number.isSafeInteger(Object.getOwnPropertyDescriptor(layer,key)?.value))return false;
+  const size=layer.width*layer.height;
+  for(const key of motionPlanes){
+   const plane=Object.getOwnPropertyDescriptor(layer,key)?.value;
+   if(!privateMotionPlane(plane,Uint8Array)||plane.buffer===out.buffer||Object.hasOwn(plane,'length')||
+      plane.length!==(key==='mask'?size:3*size))return false;
+  }
+  if(layers.length>1)(depths??=new Set()).add(layer.z);
+ }
+ const words=new Uint32Array(out.buffer,out.byteOffset,width*height);
+ for(let pass=0;pass<2;pass++)for(let n=0;n<layers.length;n++){
+  const erase=pass===0,l=layers[erase?layers.length-1-n:n];
+  if(!l.moving)continue;
+  const dx=Math.round(l.dx*(1-progress)),dy=Math.round(l.dy*(1-progress));
+  if(erase&&dx===0&&dy===0)continue;
+  const left=l.left+(erase?0:dx),top=l.top+(erase?0:dy);
+  const x0=Math.max(0,-left),x1=Math.min(l.width,width-left);
+  const y0=Math.max(0,-top),y1=Math.min(l.height,height-top);
+  const plane=erase?l.under:l.color,mask=l.mask,z=l.z;
+  for(let y=y0;y<y1;y++){
+   let src=y*l.width+x0,dest=(top+y)*width+left+x0;
+   const end=src+x1-x0;
+   for(;src<end;src++,dest++){
+    if(!mask[src])continue;
+    const front=owner[dest];
+    if(erase?front!==z:front>z&&!depths?.has(front))continue;
+    const j=src*3,rgb=plane[j]<<16|plane[j+1]<<8|plane[j+2];
+    words[dest]=desktop&&rgb===0x03fe01?0:0xff000000|rgb;
+   }
+  }
+ }
+ return true;
 }
 
 // Compositor state for one visible canvas. base: RGBA of the patch in frame N.
@@ -452,6 +592,7 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=fals
  for(let i=1;i<layers.length;i++){
   if(!(layers[i-1].z<layers[i].z)){inPaintOrder=false;break;}
  }
+ if(inPaintOrder&&filter===nativeLayerFilter&&packedMotion(out,width,height,owner,layers,progress,desktop))return out;
  // Remove moving actors where they are still topmost, back to front.
  const eraseOrder=inPaintOrder?layers:[...layers].sort((a,b)=>b.z-a.z);
  for(let i=0;i<eraseOrder.length;i++){

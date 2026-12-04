@@ -13,6 +13,8 @@
 !wasm/**
 !tools/
 !tools/petz/verify-native-wasm.cjs
+!tools/petz/pet_picture/
+!tools/petz/pet_picture/**
 !tools/shared/build_web_release.mjs
 !tools/shared/http_brotli.mjs
 !tools/shared/prepare_http_compression.py

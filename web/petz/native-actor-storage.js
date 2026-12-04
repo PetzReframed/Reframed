@@ -98,11 +98,23 @@ function kindOf(layout, relative, flag) {
 // accessors test membership there instead of hashing.
 const POINTER_BITS = 0x100000;
 class NativePointerSlots extends Set {
-  #bits = [];
+  // A draw projects a fresh BallState with one typed pointer high in the
+  // pet allocation. Keep its offset directly until a second slot needs a bitmap.
+  #bits = -1;
   add(value) {
     super.add(value);
     if (typeof value === "number" && (value >>> 0) === value && value < POINTER_BITS) {
-      const bits = this.#bits, w = value >>> 4;
+      let bits = this.#bits;
+      if (typeof bits === "number") {
+        if (bits < 0 || bits === value) {
+          this.#bits = value;
+          return this;
+        }
+        const first = bits;
+        bits = this.#bits = new Array((first >>> 4) + 1).fill(0);
+        bits[first >>> 4] = 1 << (first & 15);
+      }
+      const w = value >>> 4;
       while (bits.length <= w) bits.push(0);
       bits[w] |= 1 << (value & 15);
     }
@@ -110,24 +122,30 @@ class NativePointerSlots extends Set {
   }
   delete(value) {
     const result = super.delete(value), bits = this.#bits;
-    if (typeof value === "number" && (value >>> 0) === value && (value >>> 4) < bits.length) bits[value >>> 4] &= ~(1 << (value & 15));
+    if (typeof bits === "number") {
+      if (value === bits) this.#bits = -1;
+    } else if (typeof value === "number" && (value >>> 0) === value && (value >>> 4) < bits.length) bits[value >>> 4] &= ~(1 << (value & 15));
     return result;
   }
-  clear() { super.clear(); this.#bits.fill(0); }
+  clear() { super.clear(); this.#bits = -1; }
   // pointers.has(absolute): one read of has and its call, or, while has is
   // the intrinsic one, the bitmap for an integer below POINTER_BITS.
   static has(p, absolute) {
     const has = p.has;
     if (has !== originalSetHas) return Reflect.apply(has, p, [absolute]);
     if ((absolute >>> 0) !== absolute || absolute >= POINTER_BITS) return originalSetHas.call(p, absolute);
-    const bits = p.#bits, w = absolute >>> 4;
+    const bits = p.#bits;
+    if (typeof bits === "number") return bits === absolute;
+    const w = absolute >>> 4;
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
   }
   // has(p, absolute) for a set whose has the caller has established is the
   // intrinsic one: the bitmap below POINTER_BITS, else the intrinsic lookup.
   static intrinsicHas(p, absolute) {
     if ((absolute >>> 0) !== absolute || absolute >= POINTER_BITS) return originalSetHas.call(p, absolute);
-    const bits = p.#bits, w = absolute >>> 4;
+    const bits = p.#bits;
+    if (typeof bits === "number") return bits === absolute;
+    const w = absolute >>> 4;
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
   }
 }
@@ -268,6 +286,10 @@ function layoutFor(length, bytes, words, unsigned) {
 // ScriptSprite construction) dominated actor construction. Each access still
 // reads the actor's own Fudger record, exactly as the former closures did.
 const FUDGER_ALIASES = Symbol("native fudger aliases"), FUDGER_BYTES = [4, 0x34, 0x70, 0x7c];
+const FUDGER_UNSIGNED = [0x28, 0x2c, 0x38, 0x3c, 0x40, 0x44, 0x48, 0x4c, 0x50, 0x54,
+  0x58, 0x5c, 0x60, 0x64, 0x88, 0x8c, 0x90, 0x94, 0xa0, 0xa4, 0xb0, 0xb4];
+const FUDGER_TYPES = { bytes: FUDGER_BYTES, unsigned: FUDGER_UNSIGNED };
+const fudgerLayout = layoutFor(0xb8, FUDGER_BYTES, noFieldOffsets, FUDGER_UNSIGNED);
 const fudgerRecords = new WeakMap(), fudgerAliasNames = new Map(), fudgerAliasNamesByIndex = [];
 let FudgerAliasRecord = NativeHeapRecord;
 const fudgerAliasLinks = [];
@@ -325,12 +347,13 @@ export function createNativeHeapRecordViews(memory, allocation, checkedBase = Na
   // A fixed-length, DWORD-aligned heap base allocation keeps the bound its
   // pointer reads test; otherwise -1, and each read tests the live backing.
   const slotLimit = heapBase && heapBase.fixed && !(typedOffset.call(backing) & 3) ? typedLength.call(backing) : -1;
-  function record(offset, length, { bytes = noFieldOffsets, words = noFieldOffsets, unsigned = noFieldOffsets, [FUDGER_ALIASES]: fudgerAliases = false } = defaultRecordOptions, initialBase = null) {
+  function record(offset, length, options = defaultRecordOptions, initialBase = null) {
+    const { bytes = noFieldOffsets, words = noFieldOffsets, unsigned = noFieldOffsets, [FUDGER_ALIASES]: fudgerAliases = false } = options;
     if (offset < 0 || length < 0 || offset + length > (typed ? typedLength.call(backing) : backing.length)) fail("allocated receiver backing");
     if (firstRecord !== undefined && (offset === firstOffset || (Number.isNaN(offset) && Number.isNaN(firstOffset)))) return firstRecord;
     const existing = additional?.get(offset);
     if (existing !== undefined) return existing;
-    const layout = layoutFor(length, bytes, words, unsigned);
+    const layout = options === FUDGER_TYPES ? fudgerLayout : layoutFor(length, bytes, words, unsigned);
     const value = createRecord({ layout, kinds: layout.kinds, length: layout.length, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase, slotLimit }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
     if (firstRecord === undefined) { firstOffset = offset; firstRecord = value; }
     else (additional ??= new Map()).set(offset, value);
@@ -685,12 +708,10 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
   };
   if (kind === "sprite") member(0x1cc, 12);
   else {
-    const unsigned = [0x28, 0x2c, 0x38, 0x3c, 0x40, 0x44, 0x48, 0x4c, 0x50, 0x54,
-      0x58, 0x5c, 0x60, 0x64, 0x88, 0x8c, 0x90, 0x94, 0xa0, 0xa4, 0xb0, 0xb4];
     const fudgers = [];
     for (let i = 0; i < 59; i++) {
       const offset = 0x1e0 + i * 0xb8;
-      const fudger = record(offset, 0xb8, { bytes: FUDGER_BYTES, unsigned });
+      const fudger = record(offset, 0xb8, FUDGER_TYPES);
       actor.fudgers[`0x${offset.toString(16)}`] = fudger; fudgers.push(fudger);
     }
     fudgerRecords.set(recordState(execution), fudgers);

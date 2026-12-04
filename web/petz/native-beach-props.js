@@ -36,12 +36,12 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 // Beach.env's three AlpoSprite classes, in the shared scene prop registry.
 //
-// 'bhcloud': the drifting clouds (the module's RTTI calls the class Sprite_Plns; 0x3c74 bytes,
+// 'bhcloud': the drifting clouds (the module's RTTI calls the class Sprite_Clds; 0x3c74 bytes,
 // head +3c68, constructor 10001b50): root 668c (+0 deleting destructor 10001c50, +188
 // 10001c30 = 0xd1, +2d8 Init 10001c90 (LoadInfo "Clouds", BeachClouds.spr, AddAlpo), +2dc
 // Start 10001e80(rightward), +2e0 10001c40 (true)), Host 6658 (+8 10001d90). +3c60 is the
 // cloud type (Cloud1A or Cloud2A).
-// 'bhplane': the plane (RTTI Sprite_Clds; 0x3c6c bytes, head +3c60, built inline by
+// 'bhplane': the plane (RTTI Sprite_Plns; 0x3c6c bytes, head +3c60, built inline by
 // InitTempAlpo): root 6a18 (+0 10002220, +188 10002200, +2d8 Init 10002260 (LoadInfo
 // "Planes", BeachPlanes.spr, AddAlpo), +2dc Start 100023e0(fast, rightward), +2e0 10002210),
 // Host 69e4 (+8 10002340).
@@ -51,7 +51,7 @@ import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.j
 // XTSmartPtr<AlpoSprite> of the toy it carries off (table 6624, pointer +3cb8), +3cbc/+3cc0
 // that toy's point, +3cc4 its sinking speed and +3cc8 the point's offset from its top.
 const SIZE={bhcloud:0x3c74,bhplane:0x3c6c,bhwave:0x3cdc},HEAD={bhcloud:0x3c68,bhplane:0x3c60,bhwave:0x3cd0},ROW={bhcloud:'cloud',bhplane:'plane',bhwave:'wave'};
-const CLOUDS=['Cloud1A','Cloud2A'],CLOUD_LAYER=[1000,2000],CLOUD_SPEED=[1.2,0.8]; //10009144, 100065d8, 100065e0
+const CLOUDS=['Cloud1A','Cloud2A'],CLOUD_LAYER=[1000,2000,3000],CLOUD_SPEED=[1.2,0.8,0.4]; //10009144, 100065d8, 100065e0
 // 1000914c: "planeright", "planeleft", then (the next table, 10009154) "Green Shell", "Purple Shell".
 const PLANE_BOUNDS=['planeright','planeleft','Green Shell','Purple Shell'],PLANE_SPEED=[2.0,1.6]; //100065f0
 const PI=Math.PI; //10009938, copied from 100065c0 by the module's static initializer 10001000
@@ -147,7 +147,7 @@ export function createNativeBeachProps(world){
  const make=(module,kind)=>{const raw=allocate(SIZE[kind]);try{return construct(raw,module,kind);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',raw);throw e;}};
  // Cloud 10001c90 / plane 10002260 +2d8(id, library): LoadInfo(id, name, 4) through +1f4, the
  // library's clone in +4, the module's Petz5Filmstrip (69a8/6984) loaded into +3c24, AddAlpo.
- const ART={bhcloud:['Clouds','\\Art\\Sprites\\Area\\Beach\\BeachClouds.spr'],bhplane:['Planes','\\Art\\Sprites\\Area\\Beach\\BeachPlanes.spr']};
+ const ART={bhcloud:['Clouds','\\Art\\Sprites\\Area\\Beach\\'+(world.restoredRoomSet?.Beach?'Beach_Clouds.spr':'BeachClouds.spr')],bhplane:['Planes','\\Art\\Sprites\\Area\\Beach\\'+(world.restoredRoomSet?.Beach?'Beach_Planes.spr':'BeachPlanes.spr')]};
  function initArt(actor,id,library){const kind=kindOf(actor);actor=view(actor,kind);const [name,path]=ART[kind];return scratch(actor,0x434,(h,raw)=>{const s=actor.execution,t=tables(s.field0.module);
   invoke(actor,s.field0,0x1f4,createNativeBreedLoadInfo(world).construct(h.bytes(raw,0,0x430),id,name),4);s.field4=clone(library);
   const allocation=allocate(0x150);let film;try{film=use('constructNativePetz5Filmstrip',(r,l)=>films.construct(r,l),allocation,s.field4);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',allocation);throw e;}
@@ -161,10 +161,11 @@ export function createNativeBeachProps(world){
  // Cloud Start 10001e80(rightward): unless already in the current Area, a random type (odd draw),
  // layer -50000 less 1000/2000, its group, placed just off region 6's left (rightward) or right
  // edge at a random height, speed (rand%40)*0.01 + 1.2/0.8, angle 0 or pi, MoveAlpoToHere.
+ const cloudGroup=type=>world.restoredRoomSet?.Beach?['PropA','PropB','PropC'][type]:CLOUDS[type];
  function startCloud(actor,rightward){actor=view(actor,'bhcloud');const s=actor.execution,[left,top,right,bottom]=regionRect();if(inCurrent(actor))return;
-  return scratch(actor,0x10,(h,raw,v)=>{const type=rand()%2;s.field3c60=type;s.field3b6c=(-50000-CLOUD_LAYER[type])|0;s.flag3b78=1;playback.reset(s.field3c24,0);jumpPush(s.field3c24,CLOUDS[type]);
-   const b=frames.namedRectangle(s.field3c24,v.record(0,16),CLOUDS[type]),bl=b.field0,bt=b.field4,br=b.field8,bb=b.fieldc,half=x=>((x-(x>>31))|0)>>1;
-   const y=rand2(top,bottom),dx=Number(rightward)&255?(left-br)|0:(right-bl)|0,dy=(y-half(bb))|0;
+  return scratch(actor,0x10,(h,raw,v)=>{const type=world.restoredRoomSet?.Beach?(rand()%100<50?rand()%2:rand()%3):rand()%2;s.field3c60=type;s.field3b6c=(-50000-CLOUD_LAYER[type])|0;s.flag3b78=1;playback.reset(s.field3c24,0);jumpPush(s.field3c24,cloudGroup(type));
+   const b=frames.namedRectangle(s.field3c24,v.record(0,16),cloudGroup(type)),bl=b.field0,bt=b.field4,br=b.field8,bb=b.fieldc,half=x=>((x-(x>>31))|0)>>1;
+   const y=world.restoredRoomSet?.Beach?top+rand()%(bottom-half(bb)):rand2(top,bottom),dx=Number(rightward)&255?(left-br)|0:(right-bl)|0,dy=(y-half(bb))|0;
    invoke(actor,s.field0,0x2c,{field0:(bl+dx)|0,field4:(bt+dy)|0,field8:(br+dx)|0,fieldc:(bb+dy)|0});
    const d=data(actor);d.setFloat64(0x3bd0,(rand()%40)*0.01+CLOUD_SPEED[type],true);d.setFloat64(0x3bd8,Number(rightward)&255?0:PI,true);here(actor);});}
  // Plane Start 100023e0(fast, rightward): unless already shown, layer -50000, the bounds of
@@ -174,14 +175,15 @@ export function createNativeBeachProps(world){
  // (rand%40)*0.01 + 2.0 (fast) or 1.6, angle 0 or pi, MoveAlpoToHere.
  function startPlane(actor,fast,rightward){actor=view(actor,'bhplane');const s=actor.execution,[left,,right,bottom]=regionRect(),slow=Number(!(Number(fast)&255)),right2=Number(rightward)&255;if(inCurrent(actor))return;
   return scratch(actor,0x10,(h,raw,v)=>{s.field3b6c=-50000;s.flag3b78=1;playback.reset(s.field3c24,0);
-   const b=frames.namedRectangle(s.field3c24,v.record(0,16),PLANE_BOUNDS[(right2?0:2)+slow]),bl=b.field0,bt=b.field4,br=b.field8,bb=b.fieldc,span=(bottom-bb)|0;if(span===0)fail('integer divide by zero');
-   const dy=rand()%span,dx=right2?(left-br)|0:(right-bl)|0;jumpPush(s.field3c24,right2?'planeright':'planeleft');
+   const index=(right2?0:2)+slow,group=world.restoredRoomSet?.Beach?['PropA','PropB','PropC','PropD'][index]:PLANE_BOUNDS[index];
+   const b=frames.namedRectangle(s.field3c24,v.record(0,16),group),bl=b.field0,bt=b.field4,br=b.field8,bb=b.fieldc,span=(bottom-bb)|0;if(span===0)fail('integer divide by zero');
+   const dy=rand()%span,dx=right2?(left-br)|0:(right-bl)|0;jumpPush(s.field3c24,world.restoredRoomSet?.Beach?group:(right2?'planeright':'planeleft'));
    invoke(actor,s.field0,0x2c,{field0:(bl+dx)|0,field4:(bt+dy)|0,field8:(br+dx)|0,fieldc:(bb+dy)|0});
    const d=data(actor);d.setFloat64(0x3bd0,(rand()%40)*0.01+PLANE_SPEED[slow],true);d.setFloat64(0x3bd8,right2?0:PI,true);here(actor);});}
  // Cloud Host +8 10001d90 (after AlpoSprite::RunUpdate): its group again once played out, the
  // polar move, the Crib once off screen, +1f8 on every fifth tick. Plane 10002340: the move and
  // the Crib only (it never calls +1f8).
- function cloudAfterUpdate(actor){const s=actor.execution,stack=s.field3c24.field114,d=data(actor);if((stack.field90|0)<=(stack.field98|0))playback.selectNamed(s.field3c24,CLOUDS[s.field3c60]);
+ function cloudAfterUpdate(actor){const s=actor.execution,stack=s.field3c24.field114,d=data(actor);if((stack.field90|0)<=(stack.field98|0))playback.selectNamed(s.field3c24,cloudGroup(s.field3c60));
   polar(actor,d.getFloat64(0x3bd0,true),d.getFloat64(0x3bd8,true));if(outside(actor))toCrib(actor);if(call('getShlGlobals').field368%5===0)invoke(actor,s.field0,0x1f8);}
  function planeAfterUpdate(actor){const d=data(actor);polar(actor,d.getFloat64(0x3bd0,true),d.getFloat64(0x3bd8,true));if(outside(actor))toCrib(actor);}
  // Wave Start 10001ab0(count): Sprite_Prop::Start, the crest frame (+3ca8 = frame + count/2 of
@@ -189,7 +191,7 @@ export function createNativeBeachProps(world){
  function startWave(actor,count){actor=view(actor,'bhwave');const s=actor.execution;prop().start(actor,count);
   const frame=(s.field3c24.field112<<16)>>16,n=frames.count(s.field3c24,frame);s.field3ca8=(frame+(((n-(n>>31))|0)>>1))|0;
   const link=s.field3cac;if(!nil(link.fieldc)){if(link.field4!==link)links.detach(link);link.fieldc=null;}
-  scratch(actor,8,(h,raw,v)=>createNativeAlpoDrawPoint(actor,world).setDrawPoint(v.record(0,8),0,0));s.flag13d=1;invoke(actor,s.field0,0x1f8);}
+  scratch(actor,8,(h,raw,v)=>{let x=0,y=0;if(world.restoredRoomSet?.Beach){const [left,,right,bottom]=shellRect();x=rand()%(right-left);const span=rand()%100<25?50:25;y=Math.max(bottom,500)+rand()%span;}return createNativeAlpoDrawPoint(actor,world).setDrawPoint(v.record(0,8),x,y);});s.flag13d=1;invoke(actor,s.field0,0x1f8);}
  // The toys the wave touches: InitToy +2d8, SetDrawPoint +38, delete +6c, and the toy classes' virtuals.
  function toyVirtual(toy,slot,...args){const t=toy.execution.field0;if(world.invokeNativeBeachToyVirtual!==undefined)return call('invokeNativeBeachToyVirtual',toy,t,slot,...args);
   if(slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).invoke(toy,t,slot,...args);if(slot===0x6c)return createNativeActorRemoval(world).invoke(toy,t,slot,...args);

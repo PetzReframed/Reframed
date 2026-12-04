@@ -16,6 +16,7 @@ import {ODDBALLZ_MIN_STAGE,ODDBALLZ_ZOOM_STAGE,ODDBALLZ_SHELF_STRIP,ODDBALLZ_SHE
 import {ODDBALLZ_BUNDLE_FORMAT,ODDBALLZ_BUNDLE_ROUTE,checkOddballzManifest,openOddballzBundle,namedResource,loadOddballzPlaypen,loadOddballzCursors} from '../../web/oddballz/bundle.js';
 import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
+import {loadOddballzShelfWaves,bindOddballzShelfWaves} from '../../web/oddballz/shelf-sound.js';
 
 const root=fileURLToPath(new URL('../..',import.meta.url)),sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ascii=text=>Uint8Array.from(text,c=>c.charCodeAt(0));
@@ -144,6 +145,19 @@ test('a bitmap background: an index is kept only where the bitmap\'s colour is t
 });
 function canonOf(colours,index){return colours.index(index);}
 
+test('bitmap crops sharing the source stride keep private bottom-up rows and clear padding',()=>{
+ const rgb=readOddballzPalette(paletteText(varied)),colours=oddballzColourLookup(rgb),c=colours.index(250);
+ const table=i=>rgb.subarray(3*i,3*i+3);
+ const rows=[[30,31,32,33,34,c,c],[35,36,37,38,39,c,c]];
+ const bmp=bitmapBytes(rows,table),frame=readOddballzBitmapFrame(bmp,rgb,colours);
+ assert.deepEqual([frame.left,frame.top,frame.right,frame.bottom,frame.stride],[0,0,5,2,8]);
+ bmp.fill(0,1078);
+ assert.deepEqual([...frame.pixels],[35,36,37,38,39,c,c,c,30,31,32,33,34,c,c,c]);
+ const shifted=readOddballzBitmapFrame(bitmapBytes(rows.map(row=>[c,...row]),table),rgb,colours);
+ assert.deepEqual([shifted.left,shifted.right,shifted.stride],[1,6,8]);
+ assert.deepEqual(shifted.pixels,frame.pixels);
+});
+
 test('a background resolves each changed palette entry once across rows',()=>{
  const rgb=readOddballzPalette(paletteText(varied)),colours=oddballzColourLookup(rgb);
  const colourAt=i=>Array.from(rgb.subarray(i*3,i*3+3));
@@ -202,6 +216,33 @@ test('drawing a frame: top left at the place, rows the right way up, clipped, th
  drawOddballzFrame(surface,frameOf([[1,1],[1,2]]),-1,-1);assert.equal(surface.pixels[0],2);
  drawOddballzFrame(surface,frameOf([[3]]),9,9);drawOddballzFrame(surface,frameOf([[3]]),-5,0);
  assert.deepEqual(grid(surface)[0],[2,9,9,9,9]);
+});
+
+test('wide filmstrip rows preserve transparent bytes, clipped tails and subsequent edits to the same frame',()=>{
+ for(const clear of [0,1,127,253,255])for(const x of [-3,0,5]){
+  const width=79,height=5,stride=83,pixels=new Uint8Array(2+height*stride).subarray(2);
+  const frame={width,height,stride,pixels},surface={width:83,height:4,pixels:new Uint8Array(1+83*4).subarray(1)};
+  const expected=surface.pixels.slice();surface.pixels.fill(177);expected.fill(177);
+  for(let i=0;i<pixels.length;i++)pixels[i]=i%16<4?clear:i%16<8?(clear^1):(i%4===i%3?clear:i&255);
+  for(let pass=0;pass<2;pass++){
+   if(pass)pixels.set([clear,clear^1,clear,clear^255],stride+11);
+   for(let y=0;y<4;y++)for(let sx=0;sx<surface.width;sx++){
+    const fx=sx-x;if(fx<0||fx>=width)continue;
+    const ink=pixels[(height-2-y)*stride+fx];if(ink!==clear)expected[y*surface.width+sx]=ink;
+   }
+   drawOddballzFrame(surface,frame,x,-1,clear);assert.deepEqual(surface.pixels,expected);
+  }
+ }
+});
+
+test('aliased filmstrip pixels retain forward byte writes and short frames keep typed array semantics',()=>{
+ const bytes=Uint8Array.from({length:81},(_,i)=>i+1);
+ drawOddballzFrame({width:80,height:1,pixels:bytes.subarray(1)},
+  {width:80,height:1,stride:80,pixels:bytes.subarray(0,80)},0,0,253);
+ assert.ok(bytes.every(ink=>ink===1),'every overlapping byte sees the previous write');
+ const surface=createOddballzSurface(80,1);surface.pixels.fill(123);
+ drawOddballzFrame(surface,{width:80,height:1,stride:80,pixels:Uint8Array.of(7,253,8)},0,0,253);
+ assert.deepEqual([...surface.pixels.slice(0,4)],[7,123,8,0]);assert.ok(surface.pixels.slice(4).every(v=>v===0));
 });
 
 test('the background: a pattern of whole tiles a little over 256 pixels each way, repeated from the stage\'s corner',()=>{
@@ -570,7 +611,9 @@ test('a manifest is checked before anything is fetched from it',()=>{
 });
 
 // ---- With the asset tree: the bundle written by the project's tool, read by the page's code. ----
-const tree=path.join(root,'resources/oddballz'),python=path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
+// ODDBALLZ_TEST_PYTHON names a Python with the project's packages where there is no .venv (the Oddballz playpen
+// workflow's playpen job, tests/oddballz/oddballz-playpen-ci.sh), as tests/oddballz/oddballz-creature.test.mjs takes it.
+const tree=path.join(root,'resources/oddballz'),python=process.env.ODDBALLZ_TEST_PYTHON||path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
 const reason=!fs.existsSync(path.join(tree,'index.json'))?'no resources/oddballz/ tree':!fs.existsSync(python)?'no project Python (.venv) to write the bundle':false;
 let cached=null;
 function treeBundle(){
@@ -611,7 +654,9 @@ test('the tree\'s bundle: the palette the game reads, and its transparent indice
 
 test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, from JPEG XL alone',{skip:reason},async()=>{
  const made=treeBundle(),bundle=await made.open(),{manifest}=bundle;
- assert.equal(manifest.format,'oddballz-bundle-v1');assert.equal(Object.keys(manifest.files).length,139);
+ // How many files the bundle has follows the tree and the writer (the sounds, songs, tips, little ones and strings
+ // added after milestone 6 among them): each is checked below, and the folder written holds exactly the manifest's.
+ assert.equal(manifest.format,'oddballz-bundle-v1');
  // Milestone 6: the open funnel's filmstrip, the creatures that can hatch (their LNZ, scripts and textures), the cursors.
  assert.deepEqual(manifest.hatchable.map(h=>[h.code,h.name,h.textures.join(' ')]),[['HK','Honker','PLUSH HAIR10'],['QP','Quadrapus','BLUPURP'],['AN','Zott','TERRY_CL ANT6 ANT7 ANT4'],['WA','Walret','HAIR10'],['DI','Dynaroo','SUEDE10 POLKA12 POLKA15 PURP'],['AE','Modvark','TERRY_CL ELFANT10 LEOPARD'],['LP','Lips','HAIR10 TERRY_CL BLUPURP']]);
  for(const h of manifest.hatchable)assert.deepEqual([manifest.files[`creatures/${h.code}/lnz`].size%512,manifest.files[`creatures/${h.code}/scripts`].resource.size],[0,manifest.files[`creatures/${h.code}/scripts`].size],h.code);
@@ -628,7 +673,8 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
  // This bundle (no --include-food, the earlier milestones') keeps the retail crate; the six added eggs' filmstrips are
  // in it unlisted. The playpen that is served (--include-food) lists all thirteen. No catalog of eggs to install is left.
  assert.equal(Object.hasOwn(manifest,'downloads'),false);
- assert.equal(manifest.playpens.length,24);
+ // Every playpen picture the tree's index records.
+ assert.equal(manifest.playpens.length,JSON.parse(fs.readFileSync(path.join(tree,'index.json'),'utf8')).files.filter(row=>row.tree?.startsWith('playpens/')&&'picture' in row).length);
  // No file of the bundle is a bitmap or FLM: pictures are packages (PZJX), the rest frame tables and the palette's text.
  // The command line writes the start's items in packets (bundle.py _pack): a packet is a file of the bundle too, a
  // form ('PZJF') when it holds a package; a packed item is read out of it by the page's reader, is the bytes its row
@@ -703,10 +749,12 @@ test('the tree\'s bundle: the optional Logo background reproduces its original t
 
 // A stage built here the other way round: for each pixel, the last thing the shelf's draw puts there that is not the
 // transparent 225, else background(x, y). The shelf's "ShlfA" frame (left 29, top 24) at place; 640 by 480 with the
-// shelf at (282, 163) unless said. Also the eggs of the crate as "<name> <slot letter>".
-function composed(scene,background,{width=640,height=480,place={x:282,y:163}}={}){
+// shelf at (282, 163) unless said. Also the eggs of the crate as "<name> <slot letter>". toys: the strip the shelf's
+// toys are drawn from (drawOddballzShelf: its buttons' strip, where a world's start has given the Dropper's and the
+// Flavorizer's pictures the current paint, refreshOddballzShelfPaint), else the shelf's own.
+function composed(scene,background,{width=640,height=480,place={x:282,y:163},toys=scene.shelf}={}){
  const strip=scene.shelf,dx=place.x-29,dy=place.y-24,eggs=scene.eggs.filter(egg=>egg.tray===1).sort((a,b)=>a.slot-b.slot),letter=egg=>'ABCDEFGHIJKL'[egg.slot-1];
- const layers=[[strip.named('Shlf_FnlA')],[strip.named('ShlfA')],...eggs.map(egg=>[strip.named(`Egg${letter(egg)}_Shadow`)]),...ODDBALLZ_SHELF_TOYS.map(name=>[strip.named(name)]),...eggs.map(egg=>[egg.filmstrip.named('PutAwayA'),strip.named(`Egg${letter(egg)}`)])];
+ const layers=[[strip.named('Shlf_FnlA')],[strip.named('ShlfA')],...eggs.map(egg=>[strip.named(`Egg${letter(egg)}_Shadow`)]),...ODDBALLZ_SHELF_TOYS.map(name=>[toys.named(name)]),...eggs.map(egg=>[egg.filmstrip.named('PutAwayA'),strip.named(`Egg${letter(egg)}`)])];
  const placed=layers.map(([frame,at=frame])=>({frame,x:at.left+dx,y:at.top+dy})).reverse(),pixels=new Uint8Array(width*height);
  let fromShelf=0;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -780,9 +828,15 @@ test('the tree\'s bundle: a first start shows the eggs in their crate and no cre
  const fixture=firstStartBundle?readTreeBundle(firstStartBundle):treeBundle();
  if(firstStartBundle)t.after(()=>fixture.keeper.close?.());
  const bundle=await fixture.open(),scene=await loadOddballzPlaypen(bundle,{background:'Logo'});Object.assign(scene,await loadOddballzHatching(bundle,scene));
+ // As the page binds them (app.js): the shelf's waves, which the creature's sounds are made with, on an output that
+ // plays nothing.
+ bindOddballzShelfWaves(scene,await loadOddballzShelfWaves(bundle),()=>({running:false,playWave(){}}));
  const tile=scene.tile,logo=(x,y)=>tile.pixels[(127-y%128)*tile.stride+x%128];
  assert.deepEqual([...scene.creatures.keys()],firstStartBundle?bundle.manifest.hatchable.map(h=>h.code):['HK','QP','AN','WA','DI','AE','LP']);assert.equal(scene.standFrame,scene.header.animations[1].first);
- // The creature is in its egg (hidden), the egg in the shelf: the stage is the milestone 3 composition, pixel for pixel.
+ // The creature is in its egg (hidden), the egg in the shelf: the stage is the milestone 3 composition, pixel for pixel,
+ // with the shelf's toys from the strip the world's shelf draws them with: its start gives the Dropper's and the
+ // Flavorizer's pictures the current paint (refreshOddballzShelfPaint, 1150:353d).
+ const toyStrip=world=>(world.shelf.player??world.shelf.staticButtons)?.strip??scene.shelf;
  const desktop=createOddballzPlaypen(scene,{width:1280,height:757});
  assert.equal(desktop.creature,null,'the creature is hidden before hatching');
  assert.ok(desktop.being,'common animation resources initialize the hidden body');
@@ -790,11 +844,11 @@ test('the tree\'s bundle: a first start shows the eggs in their crate and no cre
  assert.deepEqual([desktop.world.cat.gs.state,desktop.world.cat.sm.state,desktop.cursor],[0x1c,0x54,1000]);
  for(const [width,height] of [[1280,757],[900,557],[1500,907],[420,300]]){
   if(width!==1280)desktop.resize({width,height});
-  const {surface,shelf}=desktop.draw();samePixels(surface,composed(scene,logo,{width,height,place:shelf}).pixels,`${width}x${height}`);
+  const {surface,shelf}=desktop.draw();samePixels(surface,composed(scene,logo,{width,height,place:shelf,toys:toyStrip(desktop.world)}).pixels,`${width}x${height}`);
  }
  const phone=createOddballzPlaypen(scene,{width:390,height:781}),{surface,shelf}=phone.draw();
- samePixels(surface,composed(scene,logo,{width:390,height:781,place:shelf}).pixels,'phone');
+ samePixels(surface,composed(scene,logo,{width:390,height:781,place:shelf,toys:toyStrip(phone.world)}).pixels,'phone');
  // Updates with no pointer on the playpen change nothing visible.
  for(let i=0;i<40;i++)phone.update();
- samePixels(phone.draw().surface,composed(scene,logo,{width:390,height:781,place:shelf}).pixels,'phone after 40 updates');
+ samePixels(phone.draw().surface,composed(scene,logo,{width:390,height:781,place:shelf,toys:toyStrip(phone.world)}).pixels,'phone after 40 updates');
 });

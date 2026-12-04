@@ -1,0 +1,210 @@
+// What a prepared Babyz page keeps in this browser (web/babyz/storage.mjs, storage-page.mjs) and the care fields it
+// changes (care-fields.mjs), on authored saves (kept-baby-fixture.mjs) and a document model of the page's controls.
+// The page in Chromium is tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
+import assert from "node:assert/strict";
+import test from "node:test";
+import {editCareFields, readCareFields} from "../../web/babyz/care-fields.mjs";
+import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
+import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
+import {babyRecord, babyzBabyKey, babyzEntries, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby,
+  resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {CARE_OFFSETS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+
+const changedOffsets = (a, b) => [...a.keys()].filter(index => a[index] !== b[index]);
+const range = (start, length) => Array.from({length}, (_, index) => start + index);
+
+test("the care fields are read where the game writes them, in one or two portrait saves", () => {
+  for (const portraits of [1, 2]) {
+    const save = authoredBaby({lastMeal: 1_200_000_000, saved: 1_300_000_000, portraits});
+    assert.deepEqual(readCareFields(save), {energy: 99, fullness: 47, fatness: 50, age: 12,
+      brains: [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMealTime: 1_200_000_000, savedTime: 1_300_000_000});
+  }
+});
+
+test("a care-field copy changes only those fields and both checksums", () => {
+  const save = authoredBaby();
+  const copy = editCareFields(save, {energy: 98, fullness: 51, fatness: 53, lastMealTime: 1_234_567_890});
+  assert.deepEqual(readCareFields(copy).brains, [98, 51, 53, 3, 4, 5, 6, 7, 12]);
+  assert.equal(readCareFields(copy).lastMealTime, 1_234_567_890);
+  assert.deepEqual(readBabySaveParts(copy), readBabySaveParts(save));
+  const allowed = new Set([...range(0x31c, 4), ...range(CARE_OFFSETS.lastMeal, 4), ...range(CARE_OFFSETS.brains, 12)]);
+  assert.deepEqual(changedOffsets(copy, save).filter(index => !allowed.has(index)), []);
+  assert.equal(copy.length, save.length);
+  // Fields left out keep their bytes, and a copy without changes is the save itself.
+  const again = editCareFields(copy, {fullness: 0, fatness: undefined});
+  assert.deepEqual(readCareFields(again).brains.slice(0, 3), [98, 0, 53]);
+  assert.deepEqual(editCareFields(save, {}), save);
+  assert.equal(readCareFields(save).fullness, 47);
+});
+
+test("a care-field copy refuses values the game does not keep and saves it cannot read", () => {
+  const save = authoredBaby();
+  for (const changes of [{fullness: -1}, {fatness: 101}, {energy: 1.5}, {fullness: true}, {fatness: "60"},
+    {lastMealTime: -1}, {lastMealTime: 2 ** 31}, {age: 13}, {savedTime: 1}]) {
+    assert.throws(() => editCareFields(save, changes), Error, JSON.stringify(changes));
+  }
+  // The version, the body checksum word, a brain value and the portrait's size field.
+  for (const offset of [0x318, 0x31e, CARE_OFFSETS.brains + 4, save.length - 7]) {
+    const damaged = Uint8Array.from(save);
+    damaged[offset] ^= 1;
+    assert.throws(() => readCareFields(damaged), Error, offset.toString(16));
+    assert.throws(() => editCareFields(damaged, {fullness: 60}), Error, offset.toString(16));
+  }
+  // A body the reader frames that ends one byte before the last brain value does.
+  const short = authoredBaby({bodyEnd: CARE_OFFSETS.brains + 35});
+  assert.equal(readBabySaveParts(short).bodyEnd, CARE_OFFSETS.brains + 35);
+  assert.throws(() => readCareFields(short), /brain values/);
+  assert.throws(() => editCareFields(short, {fullness: 60}), /brain values/);
+});
+
+test("a kept baby is its whole save and its room, under its page's name and among Babyz names only", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage([["petz-port.language", "en"], ["oddballz.sound-output", "{}"], ["babyz.other", "x"],
+    ["babyz:Nursery:window:NURSERY_L_WIND", "1"]]);
+  assert.equal(readKeptBaby(storage, id), null);
+  keepBaby(storage, id, {room: "Nursery", save});
+  const kept = readKeptBaby(storage, id);
+  assert.equal(kept.room, "Nursery");
+  assert.deepEqual(kept.save, save);
+  assert.deepEqual(decodeBabySave(encodeBabySave(save)), save);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzBabyKey(id))), {version: 1, room: "Nursery", save: encodeBabySave(save)});
+  assert.throws(() => keepBaby(storage, id, {room: "Garage", save}), /rooms of the house/);
+  keepBaby(storage, id, {room: "Family Room", save});
+  assert.equal(readKeptBaby(storage, id).room, "Family Room");
+  assert.throws(() => keepBaby(storage, id, {room: "Kitchen", save: save.subarray(1)}), /Invalid Babyz/);
+  assert.throws(() => babyzBabyKey("ABC"), /SHA-256/);
+  for (const value of ["not json", JSON.stringify({version: 2, room: "Nursery", save: encodeBabySave(save)}),
+    JSON.stringify({version: 1, room: "Nursery", save: "%%%"}), JSON.stringify({version: 1, room: "Nursery", save: encodeBabySave(save), extra: 1}),
+    JSON.stringify({version: 1, room: "Nursery", save: encodeBabySave(save.subarray(0, 100))})]) {
+    storage.setItem(babyzBabyKey(id), value);
+    assert.throws(() => readKeptBaby(storage, id), Error, value.slice(0, 40));
+  }
+  keepBaby(storage, id, {room: "Kitchen", save});
+  storage.setItem("babyz:baby:not-an-id", "x");
+  const {babies, unreadable} = keptBabies(storage);
+  assert.deepEqual(babies.map(baby => [baby.id, baby.room, baby.save]), [[id, "Kitchen", save]]);
+  assert.equal(unreadable, 1);
+  assert.deepEqual(babyzEntries(storage).map(([key]) => key),
+    ["babyz:Nursery:window:NURSERY_L_WIND", babyzBabyKey(id), "babyz:baby:not-an-id"].sort());
+  // Babyz's reset removes its own names; another game's and a look-alike stay.
+  assert.equal(resetBabyzStorage(storage), 3);
+  assert.deepEqual([...storage.values.keys()], ["petz-port.language", "oddballz.sound-output", "babyz.other"]);
+});
+
+// The page's storage controls as the preparer writes them (tools/babyz/nursery_browser.py storage_panel).
+function roomPage(room, save, id) {
+  const listeners = {}, on = node => Object.assign(node, {addEventListener: (type, handler) => { node[type] = handler; }});
+  const nodes = {
+    "babyz-storage": {dataset: {room}},
+    "babyz-storage-status": {textContent: ""},
+    "babyz-back-up": on({disabled: true}),
+    "babyz-restore": on({disabled: true}),
+    "babyz-restore-file": on({files: [], value: "", clicks: 0, click() { this.clicks++; }}),
+  };
+  if (save) nodes["babyz-saved-baby"] = {textContent: JSON.stringify({id, save: encodeBabySave(save)})};
+  const doc = {getElementById: name => nodes[name] ?? null,
+    addEventListener: (type, handler) => { listeners[type] = handler; }};
+  return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
+    feed: detail => listeners["babyz-care-fields"]({detail})};
+}
+
+function bound(page, storage, options = {}) {
+  bindBabyzStorage(page.doc, {getStorage: () => storage, getSession: () => options.session ?? memoryStorage(), ...options});
+  return page;
+}
+
+// The Kitchen's care line (meals.mjs) starts from the kept baby, so that a meal after a reload adds to the last one.
+test("a reload puts the kept baby's care fields on the Kitchen's care line", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage();
+  bound(roomPage("Kitchen", save, id), storage).feed({fullness: 72, fatness: 55, lastMealTime: 1_200_000_100});
+  const page = roomPage("Kitchen", save, id);
+  page.nodes["baby-care"] = {dataset: {fullness: "50", fatness: "50", lastMealTime: "0"}, textContent: ""};
+  bound(page, storage);
+  assert.deepEqual({...page.nodes["baby-care"].dataset}, {fullness: "72", fatness: "55", lastMealTime: "1200000100"});
+  assert.equal(page.nodes["baby-care"].textContent, "Fullness: 72");
+});
+
+test("the first visit keeps the prepared baby, a reload and the other room use the kept one", async () => {
+  const save = authoredBaby(), id = await sha256(save), name = readBabySave(save);
+  const storage = memoryStorage();
+  const first = bound(roomPage("Nursery", save, id), storage);
+  assert.equal(first.status(), `${name} is kept in this browser, in the Nursery.`);
+  assert.deepEqual(readKeptBaby(storage, id), {room: "Nursery", save});
+  assert.equal(first.nodes["babyz-back-up"].disabled, false);
+  first.feed({fullness: 60, lastMealTime: 1_200_000_000});
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 60);
+  first.feed({fullness: 101});
+  assert.match(first.status(), /fullness must be a whole number/);
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 60);
+  // A reload starts from the kept baby: a later meal keeps the earlier one's fullness and meal time.
+  const reload = bound(roomPage("Nursery", save, id), storage);
+  assert.equal(reload.status(), `${name} is kept in this browser, in the Nursery.`);
+  reload.feed({fatness: 53});
+  const fields = readCareFields(readKeptBaby(storage, id).save);
+  assert.deepEqual([fields.fullness, fields.fatness, fields.lastMealTime], [60, 53, 1_200_000_000]);
+  // The Kitchen page prepared with the same save has the same baby, now in the Kitchen.
+  const kitchen = bound(roomPage("Kitchen", save, id), storage);
+  assert.equal(kitchen.status(), `${name} is kept in this browser, in the Kitchen.`);
+  assert.equal(readKeptBaby(storage, id).room, "Kitchen");
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fatness, 53);
+  // A page without a baby of its own keeps none and still backs up the rooms.
+  const empty = bound(roomPage("Kitchen", null), storage);
+  assert.equal(empty.status(), "");
+  assert.equal(empty.nodes["babyz-back-up"].disabled, false);
+});
+
+test("a kept baby that cannot be read, or another baby, is left as it is", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  for (const value of ["not json", babyRecord({room: "Nursery", save: authoredBaby({role: "other"})}),
+    babyRecord({room: "Nursery", save: authoredBaby({loadType: 3})})]) {
+    const storage = memoryStorage([[babyzBabyKey(id), value]]);
+    const page = bound(roomPage("Nursery", save, id), storage);
+    assert.match(page.status(), /cannot be read, so the page shows the baby it was prepared with/);
+    page.feed({fullness: 60});
+    assert.deepEqual([...storage.values], [[babyzBabyKey(id), value]]);
+  }
+});
+
+test("without storage the page keeps nothing and offers no Back Up or Restore", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const page = bound(roomPage("Nursery", save, id), null, {getStorage: () => { throw new Error("denied"); }});
+  assert.equal(page.status(), "This browser keeps nothing for this page: its storage is not available.");
+  assert.equal(page.nodes["babyz-back-up"].disabled, true);
+  assert.equal(page.nodes["babyz-restore"].disabled, true);
+});
+
+test("Back Up downloads the backup, and Restore loads the page again with what it held", async () => {
+  const save = authoredBaby(), id = await sha256(save), name = readBabySave(save);
+  const storage = memoryStorage([["babyz:Nursery:window:NURSERY_R_WIND", "1"], ["petz-port.language", "en"]]);
+  const session = memoryStorage(), downloads = [];
+  let reloads = 0;
+  const options = {session, download: file => downloads.push(file), reload: () => { reloads++; }};
+  const page = bound(roomPage("Nursery", save, id), storage, options);
+  page.feed({fullness: 60});
+  const before = [...storage.values];
+  await page.nodes["babyz-back-up"].click();
+  assert.equal(page.status(), "The download has started. Keep the file outside this browser.");
+  assert.equal(downloads.length, 1);
+  assert.match(downloads[0].name, /^babyz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip$/);
+  assert.equal(page.nodes["babyz-back-up"].disabled, false);
+  // A later meal and a closed window are replaced by the backup's.
+  page.feed({fullness: 70});
+  storage.setItem("babyz:Nursery:window:NURSERY_R_WIND", "0");
+  page.nodes["babyz-restore"].click();
+  assert.equal(page.nodes["babyz-restore-file"].clicks, 1);
+  page.nodes["babyz-restore-file"].files = [downloads[0]];
+  await page.nodes["babyz-restore-file"].change();
+  assert.equal(reloads, 1);
+  assert.deepEqual([...storage.values].sort(), before.sort());
+  const restored = bound(roomPage("Nursery", save, id), storage, options);
+  assert.equal(restored.status(), `Restored 1 baby and the rooms. ${name} is kept in this browser, in the Nursery.`);
+  assert.equal(session.getItem("babyz:restore-notice"), null);
+  // A file that is not a backup is refused in the status line; nothing is written and the page stays.
+  restored.nodes["babyz-restore-file"].files = [new File([Uint8Array.of(1, 2, 3)], "notes.zip")];
+  await restored.nodes["babyz-restore-file"].change();
+  assert.match(restored.status(), /^Invalid file library backup: /);
+  assert.equal(reloads, 1);
+  assert.equal(restored.nodes["babyz-restore"].disabled, false);
+  assert.deepEqual([...storage.values].sort(), before.sort());
+});

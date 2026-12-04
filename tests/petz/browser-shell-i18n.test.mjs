@@ -83,7 +83,7 @@ test('failed page offers identical Copy/Download report and uploads only after m
 });
 
 
-// Online Options' Crash and bug reports switched off (web/petz/browser-report-server.js): the crash window is the one of
+// Online Options' Crash and bug reports switched off (web/shared/browser-report-server.js): the crash window is the one of
 // a server that takes no reports. Copy and Download work; Send is not offered and nothing reaches any server.
 test('a failed page with sending reports turned off offers Copy and Download but no Send, and asks no server',async()=>{
  const f=page(),view=f.root.ownerDocument.defaultView;let copied,requests=0;view.location={reload(){}};
@@ -127,11 +127,12 @@ test('the desktop page\'s crash window asks the public site through the forwarde
  const sent=JSON.parse(reported[2][1].body);assert.deepEqual(Object.keys(sent),['code','report']);assert.ok(sent.report.includes('\nBuild: desktop-build\n'));
 });
 
-test('preload File menu omits Save Petz and Local Files while keeping localized backup and restore',()=>{
+test('preload File menu omits Save Petz, offers Local Files and keeps localized backup and restore',()=>{
  const f=page(),i18n=createBrowserI18n({messages:{'action.save':'Keep Petz','action.backup':'Archive','action.restore':'Recover','menu.file.title':'My files','picturePicker.gallery':'My photos'}}),session=mountNativeApplicationPage(f.root,{i18n});
  assert.ok(!f.elements.some(e=>e.dataset.uiControl==='toolbar.save_pets'));
  const header=f.elements.find(e=>e.dataset.uiControl==='menu.file');assert.equal(header.textContent,'My files');header.events.click();f.flush();
- for(const key of ['menu.file.save_petz','menu.file.local_files'])assert.equal(f.elements.some(e=>e.dataset.uiControl===key),false,key);
+ assert.equal(f.elements.some(e=>e.dataset.uiControl==='menu.file.save_petz'),false,'no Save Petz before Run');
+ assert.equal(f.elements.some(e=>e.dataset.uiControl==='menu.file.local_files'),true,'Local Files before Run: files that keep the game from starting can be removed');
  assert.equal(f.elements.some(e=>e.dataset.portCommand==='save'),false);
  const backup=f.elements.find(e=>e.dataset.portCommand==='backup'),restore=f.elements.find(e=>e.dataset.portCommand==='restore');
  assert.equal(backup.textContent,'Archive...');assert.equal(backup.dataset.uiCommand,'61400');assert.equal(backup.disabled,false);

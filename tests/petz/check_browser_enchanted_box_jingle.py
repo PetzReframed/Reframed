@@ -46,7 +46,7 @@ def run(browser, origin, runtime, out):
         session = Session.__new__(Session); session.page = page; session.context = context; session.errors = errors; session.notices = []; session.dialogs = []; session.log = print; session.limited = True; session.runtime = runtime
         if not native(page, HOLES):
             open_general(page); box = page.locator(DIALOG + ' [data-native-control-id="1019"]'); box.wait_for(state='visible'); box.click()
-            page.locator(DIALOG + ' [data-native-control-id="1"]').click(); page.locator(DIALOG).wait_for(state='detached'); wait_native(page, HOLES)
+            page.locator(DIALOG).get_by_label('Close window', exact=True).click(); page.locator(DIALOG).wait_for(state='detached'); wait_native(page, HOLES)
         menu(page, '^Cheat Options'); cheats = page.locator('[data-browser-options="cheat"]'); cheats.wait_for(state='visible'); poll(BUSY); cheats.get_by_role('tab', name='Toys', exact=True).click()
         cheats.get_by_role('button', name='Unlock supported toys', exact=True).click(); poll(BUSY); assert cheats.locator('[role=alert]').inner_text() == ''; cheats.get_by_role('button', name='Close window', exact=True).click(); cheats.wait_for(state='detached')
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')

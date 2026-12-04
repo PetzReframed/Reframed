@@ -80,7 +80,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    const info=s.field4b64;if(nil(info))continue;
    if(nativeRuntimeMemoryFor(info)!==heap)continue;
    const values=nativePetzInfoTraits(info.field9b0.field0),dependent=!!info.flag5bbb2,pregnant=!nil(info.field5bb90);
-   const complete=pregnant&&!!info.flag5bbb0&&Number.isInteger(info.field5bb8c)&&info.field5bb8c>=1&&info.field5bb8c<=4&&!nil(info.field5bb94)&&Array.from({length:info.field5bb8c},(_,i)=>info['field'+(0x5bba0+i*4).toString(16)]).every(x=>!nil(x));
+   const complete=pregnant /*a female's, or a carrying male's (Affinity Goals' maleLitter, port addition: the game delivers his litter too)*/&&Number.isInteger(info.field5bb8c)&&info.field5bb8c>=1&&info.field5bb8c<=4&&!nil(info.field5bb94)&&Array.from({length:info.field5bb8c},(_,i)=>info['field'+(0x5bba0+i*4).toString(16)]).every(x=>!nil(x));
    const table=s.field0,dog=(Number(mating.child(actor,table,0x18))&255)!==0,cat=(Number(mating.child(actor,table,0x14))&255)!==0,special=getNativeBreedVtableEvidence(table)?.name,pigBunny=special==='Pig.dog'?'pig':special==='Bunny.cat'?'bunny':null,raw=attitudes(info),scores=games(info);
    const row={id:`${heap.token(actor)}:${heap.token(info)}:${id}`,name:text(descriptor.field2),age:values[8].field4,ageMin:0,ageMax:100,dependent,pregnant,canSetAge:!dependent&&!pregnant,canFinishPregnancy:!dependent&&complete&&s.field4bd0===0,
     species:dog?'dog':cat?'cat':pigBunny&&nativePigsBunniesOn(world)[pigBunny]?pigBunny:null, /*port switches: a pig or a bunny breeds with its own breed while its animal is on*/female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
@@ -129,7 +129,15 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   }
  }
 
- const set=(actor,index,amount)=>{const trait=nativePetzInfoTraits(actor.execution.field4b64.field9b0.field0)[index];traits.traitVirtual(trait,trait.field0,0x10,amount);};
+ const setInfo=(info,index,amount)=>{const trait=nativePetzInfoTraits(info.field9b0.field0)[index];traits.traitVirtual(trait,trait.field0,0x10,amount);},set=(actor,index,amount)=>setInfo(actor.execution.field4b64,index,amount);
+ const growth=info=>nativePetzInfoTraits(info.field9b0.field0)[8].field4;
+ // A dependent's litter: the children in its mother's slots (+5bc10+i*16), as her file saves them and 4d1590
+ // restores them. Her PetzInfo is her registry row's (66aa10), whether she is out or in the Case.
+ function litterOf(child,all){
+  const id=child.actor.execution.field4902&65535,index=pets.descriptorRows().findIndex(r=>(r.field0&65535)===id);
+  const mother=all.find(x=>(x.actor.execution.field3694&65535)===id)?.info??(index>=0&&world.global66aa10&&index<world.global66aa04?heapOf(world.global66aa10).readPointer(world.global66aa10,index*16+12):null);
+  return nil(mother)?[]:[0,1,2,3].map(i=>mother['field'+(0x5bc10+i*16).toString(16)]).filter(c=>!nil(c));
+ }
  const whole=(value,min,max,label)=>{if(!Number.isInteger(value)||value<min||value>max)throw Error(`${label} must be a whole number from ${min} to ${max}.`);return value;};
  // What a cheat did, in the catalog's words (browser-cheat-options.js browserCheatSaid): kept, a change in memory until
  // File > Save Petz, says so in a second sentence (cheats.result.keep). Why it did not is a BrowserCheatRefusal.
@@ -288,18 +296,24 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   // (+8f0, 57da00). A dependent child at the Juvenile age is made independent
   // by the game itself (4d1590, notice 0x864, command 411770, dialog 186 and
   // its own save) when its mother is next restored with her family.
+  // A litter grows up together: the launch-day step ages every pet of the registry alike, the newborns in a
+  // mother's file included, so 4d1590 finds a litter of age as a whole. Restoring part of one keeps the younger
+  // children in their slots (her file then holds fewer records than its count) and posts 0x864 even when the
+  // first child stayed, whose portrait dialog 186 draws unconditionally
+  // (petz/interface/bugs/port/growing-up-part-of-a-litter-stopped-the-game.md). So the rest of a dependent's
+  // litter grows with it, through the same setter.
   if(action==='retake-picture')return retake([selected],all);
   if(action==='grow-up'){
    if(!row.growUp.length)throw new BrowserCheatRefusal('cheats.refusal.alreadyAdult',{name:row.name});
    const target=row.growUp.find(t=>t.value===value);if(!target)throw new BrowserCheatRefusal('cheats.refusal.laterStage',{name:row.name});
    if(row.age<value)set(actor,8,value);
-   if(row.dependent&&value>=12){const plan=roundTrip(selected,all);if(!plan)return said(row.mother==null?'cheats.result.independentLaterNoMother':'cheats.result.independentLater',{name:row.name,value,...(row.mother==null?{}:{mother:row.mother})});
-    // Natural growth ages a litter together; the cheat restores the family once all of it is of age.
-    const young=[0,1,2,3].map(i=>plan.mother.info['field'+(0x5bc10+i*16).toString(16)]).filter(c=>!nil(c)&&nativePetzInfoTraits(c.field9b0.field0)[8].field4<12).map(c=>text(c.field5bbb4.field8));
-    if(young.length)return said('cheats.result.independentLitter',{name:row.name,value,names:young,mother:plan.mother.row.name});
+   const along=row.dependent?litterOf(selected,all).filter(c=>growth(c)<value):[];for(const c of along)setInfo(c,8,value);
+   // The sentence of what grew, followed by the littermates that grew with it.
+   const record=(key,values)=>along.length?{key:'cheats.result.littermates',values:{result:{key,values},names:along.map(c=>text(c.field5bbb4.field8))}}:{key,values};
+   if(row.dependent&&value>=12){const plan=roundTrip(selected,all);if(!plan){const later=record(row.mother==null?'cheats.result.independentLaterNoMother':'cheats.result.independentLater',{name:row.name,value,...(row.mother==null?{}:{mother:row.mother})});return said(later.key,later.values);}
     return independence(plan,all).then(done=>done.repaired?said('cheats.result.independentNowGuids',{name:row.name,value,mother:done.mother,names:done.independent,count:done.repaired}):said('cheats.result.independentNow',{name:row.name,value,mother:done.mother,names:done.independent}));}
    // The stage's own sentence: Infant, Juvenile, Puppy, Kitten, Piglet, Baby-Bunny or Adult (stageName).
-   return kept('cheats.result.grown.'+target.stage.toLowerCase(),{name:row.name,value});
+   const grown=record('cheats.result.grown.'+target.stage.toLowerCase(),{name:row.name,value});return kept(grown.key,grown.values);
   }
   if(action==='set-age'){
    if(!row.canSetAge)throw new BrowserCheatRefusal(row.dependent?'cheats.refusal.setAgeDependent':'cheats.refusal.setAgePregnant',{name:row.name});

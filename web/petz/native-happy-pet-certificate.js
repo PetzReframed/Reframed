@@ -31,6 +31,11 @@ export function createNativeHappyPetCertificateCommand(world){
  const releaseFonts=()=>{const fonts=world.global659534;if(!nil(fonts)){dialogs.destroyFonts(fonts);world.global659534=null;}};
  function* runTask(index){
   if(!nil(shell().field550))return;
+  // Port addition (General Options > Gameplay, "Don't show the Happy Pet Certificate"): 40a750 returns here as well, so
+  // nothing of the certificate's window comes: no AdoptFonts, no Shell +550, no cursor event 0x12 (the certificate's
+  // music: it stops the sounds playing, 431690, and plays birthmusic.wav, sound 64 of Sounds_Global.txt), no DlgGlobals
+  // +34 countdown and no dialog 235. The pet's update has earned it as before (PetzInfo +5bc80, native-pet-update.js).
+  if(world.nativeGameplay?.hideCertificate===true)return;
   let guarded=false;
   try{
    guarded=true;world.global659534=dialogs.createFonts();

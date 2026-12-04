@@ -1,4 +1,5 @@
 import {createNativeIntroDialog,formatNativeIntroText} from './native-intro-dialog.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {formatNativeShellVersion} from './native-shell-version.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {createNativeOberonMenuBitmap} from './native-oberon-menu-bitmap.js';
@@ -10,6 +11,7 @@ import {createNativeResourceLibrary} from './native-resource-library.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
+import {restoredCounterpartText} from './native-restored-counterpart-text.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -24,6 +26,12 @@ import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 export const NATIVE_ABOUT_DIALOG=Object.freeze({address:0x40bf70});
 export const NATIVE_ABOUT_AREA_DIALOG=Object.freeze({address:0x40c140});
 const TRN=3; //strlen("Trn") at 63b2b8
+// The restored Family Room's ABOUT_FAMILYROOM is literal text, including the final line about flowers.
+const restoredFamilyRoomAbout = [
+ 'Relax by the fireside and watch your Petz play!  Use the mantle to store ',
+ 'your souvenirs from other Play Scenes.  Hang clocks or pictures on the wall',
+ 'or put Flowers from the Backyard in the Vase.',
+].join('\r\n');
 export function createNativeAboutDialogs(world){
  const fail=n=>{throw Error(`Native About dialogs require ${n}.`);},nil=x=>x===null||x===0||x===undefined;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -73,7 +81,11 @@ export function createNativeAboutDialogs(world){
  // Area +a0: which body the current Area's table reaches.
  function aboutText(area,name,out,size){
   const t=area.field0;
+  if(world.restoredFamilyRoom===true&&!world.restoredRoomSet&&isNativeFamilyRoomAreaTable(t)){
+   put(out.subarray(0,size),restoredFamilyRoomAbout);return out;
+  }
   if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib)return 0; //Area 4aee40: xor eax,eax; ret 0xc
+  if(isNativePlaypenAreaTable(t))return 0; //the port's Playpen keeps 4aee40 (Petz 4's own text, string 7860, is left out)
   if(isNativeEditorAreaTable(t))return loadEditorAreaAboutText(area,name,out,size);
   if(t===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t))return loadAreaAboutText(area,out,size);
   return call('invokeNativeGotoAreaVirtual',area,t,0xa0,name,out,size);
@@ -105,6 +117,8 @@ export function createNativeAboutDialogs(world){
  // path +154 (0x104); the XMemory is the frame's first 32 bytes. XLoadFromFile's
  // result is not checked.
  function loadAreaAboutText(area,out,size){
+  const restored=restoredCounterpartText(world,area);
+  if(restored){put(out.subarray(0,size),restored.about);return out;}
   return frame('getNativeAreaAboutTextStackBytes',0x258,(raw,m)=>{
    const local=raw,stem=m.bytes(raw,0x20,0x34),line=m.bytes(raw,0x54,0x100),path=m.bytes(raw,0x154,0x104),library=area.fieldaec;
    const memory=createNativeRawMemory(world),lines=createNativeMemoryLines(),destroy=()=>createNativeMemoryDestruction(world).destroy(local);

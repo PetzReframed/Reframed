@@ -229,7 +229,12 @@ pixels for the touch bar's row (on a touch device the row is held at the
 bottom of the screen). On a device that can show the touch
 bar, the page instead puts the bar in a column beside the game when that
 leaves the game larger: on a phone held sideways the game then uses the full
-height (516 by 374 pixels at 844 by 390, where it would be 439 by 318). The
+height (516 by 374 pixels at 844 by 390, where it would be 439 by 318).
+In the Playpen the stage follows the same space
+([the Playpen page](../../interface/page-and-windows.md#the-playpen-page)): it is that space at one game pixel per
+CSS pixel, never smaller than Petz 4's smallest Playpen window (560 by 440), and fitted the same way, with the touch
+bar where it is for a room. At 390 by 844 the stage is 560 by 798, shown at 374/560. At 844 by 390 the column beside
+it shows the stage larger, 672 by 440 shown at 374/414. The
 fitted game is scaled as a whole and raised by its unshown rows, which the
 game view clips at its top edge only, so menus, popups and dialogs can still
 reach past the fitted game; dialogs, panels and popups the layout places are
@@ -238,7 +243,8 @@ own overlays (Run, loading and status lines, the idle File menu) cover the
 shown game, not the empty space next to it. Menus and browser settings remain separately
 bounded, and a browser panel's scrolled lists keep their place each time the page is fitted
 again (a game notice appearing, for example). The rows of the File, Options, Web and Help menus are
-44-pixel touch targets on a small screen; the menu bar keeps its height. General Options reflows its existing native controls into a scrollable
+44-pixel touch targets on a small screen; the menu bar keeps its height. A menu that would reach past the bar's right
+end (Help, the last heading, on a narrow phone) opens moved left so that it ends there. General Options reflows its existing native controls into a scrollable
 column with 16-pixel text and 44-pixel rows; Cancel and OK keep their normal
 behavior, and the scrolled column keeps its place each time the page is fitted
 again. It opens below the menu bar's row, which stays in view, and later native modal dialogs

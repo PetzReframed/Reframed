@@ -7,6 +7,7 @@ These pages describe how pets choose what to do, respond to the player and each 
 | Page | Contents |
 | --- | --- |
 | [Adoption](adoption.md) | The Adoption Center and the adoption workflow: preview pets, slot messages, clothed breeds, the breed list, name suggestions, the starter toy and the Happy Pet Certificate. |
+| [Affinity Goals](affinity.md) | A port addition in Behavior Options: a goal for two buddies of each kind (dogs play chase, cats groom, pigs root, bunnies nap), and the rules for same-sex pairs, pairs of two kinds, courtship in a family, relationships that change and courtship that lasts. The page also describes the original relationship system they change. |
 | [Native behavior-trait values](behavior-traits.md) | Trait tables, needs-related reads, modifiers, associations, relationships and saved behaviour data. |
 | [Breeding, birth and litters](breeding-and-litters.md) | Mating, pregnancy, birth and the family: sleep and nesting, the child copy, how offspring appearance and traits are mixed, the Hart, the birth announcement and the Nursery. |
 | [Carrying, calling and hand-feeding](carrying-calling-feeding.md) | What the original program does when the player picks a pet up, calls it or feeds it from the hand, and how the port routes those inputs. |
@@ -96,6 +97,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A cold pet stopped the game](bugs/port/a-cold-pet-stopped-the-game.md) | ActCold's MapTraitToRange went down unrouted chains. |
 | [A stronger goal over an Enchanted Box goal stopped the game](bugs/port/stronger-goal-over-an-enchanted-box-goal-stopped-the-game.md) | The box's goal descriptors hid the bytes AddGoal reads. |
 | [A pet picking up at the Enchanted Box or Haunted Box stopped the game](bugs/port/picking-up-at-the-enchanted-or-haunted-box-stopped-the-game.md) | The pickup states had no route for the two box classes. |
+| [Catching a fetched toy stopped the game](bugs/port/catching-a-fetched-toy-stopped-the-game.md) | State 20 had no route for a ball's or Flying Disk's +274. |
 | [A cat catching the Mouse while pouncing stopped the game](bugs/port/cat-catching-the-mouse-while-pouncing-stopped-the-game.md) | The bounce-dock router lacked the Mouse table. |
 | [Drawing a caught Mouse stopped the game](bugs/port/drawing-a-caught-mouse-stopped-the-game.md) | The +70 drawing router lacked the Mouse table. |
 | [A biorhythm event in the Adoption Center stopped the game](bugs/port/biorhythm-event-in-the-adoption-center-stopped-the-game.md) | The biorhythm router lacked +790. |
@@ -103,3 +105,4 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A pig nosing the Enchanted Box stopped the game](bugs/port/a-pig-nosing-the-enchanted-box-stopped-the-game.md) | The action-state dispatcher lacked the boxes' speed and angle. |
 | [A failed dance frame load raised an error instead of failing quietly](bugs/port/failed-dance-frame-load-raised-an-error.md) | The half-built frame node's library went to the XMemory destructor. |
 | [Deleting a newborn its mother carried stopped the game](bugs/port/deleting-a-carried-newborn-stopped-the-game.md) | A pet in its destructor was sent to its breed module. The port now calls the shared routines from the original executable. |
+| [A family file with an empty child slot stopped the start](bugs/port/a-family-file-with-an-empty-child-slot-stopped-the-start.md) | A litter restored in part left fewer saved children than its count, and the reader took the tail for a child. |

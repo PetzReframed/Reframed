@@ -1,7 +1,7 @@
 # Documentation guidance
 
 This folder documents Reframed, which rebuilds classic virtual pet games for the browser: Petz 5 and Oddballz so far.
-The implementation is in the rest of this repository; mod catalog tooling is in the sibling `Petz5Reframed-Mods`.
+The implementation is in the rest of this repository; mod catalog tooling is in the sibling `Reframed-Mods`.
 Track planned work in [GitHub Projects](https://github.com/orgs/PetzReframed/projects/1) and bug investigations in [GitHub Issues](https://github.com/PetzReframed/Reframed/issues).
 The rules of the repository's root `AGENTS.md` for a public repository and against machine paths apply to every line
 here.

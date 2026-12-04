@@ -168,23 +168,29 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
   assert.match(path,/^\.\/[a-z0-9-]+\.js$/,name);assert.ok(modules.includes(path.slice(2)),`${name} imports missing ${path}`);
  }
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
-  ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-back-up-now.js',
-   'app.js ../shared/browser-game-page.js','app.js ../shared/browser-crash-dialog.js','app.js ../shared/browser-recovered-errors.js',
-   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-name-tags.js',
-   'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js',
+  ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-menu-bar-gear.js','app.js ../shared/browser-back-up-now.js',
+   'app.js ../shared/browser-rate-overlay.js','app.js ../shared/browser-game-page.js',
+   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-desktop-update.js','app.js ../shared/browser-game-speed-slider.js','app.js ../shared/browser-name-tags.js',
+   'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js','backup-page.js ../shared/browser-back-up-now.js','backup-page.js ../shared/browser-game-files.js','backup-page.js ../shared/browser-refusal.js',
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
    'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-packet-form.js','bundle.js ../shared/browser-sound-flac.js',
-   'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',
-   'help.js ../shared/browser-help-viewer.js','help.js ../shared/browser-help-pages.js','help.js ../shared/browser-help-find.js',
+   'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-i18n.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',
+   'game-speed.js ../shared/browser-game-speed-slider.js','help.js ../shared/browser-help-viewer.js','help.js ../shared/browser-help-pages.js','help.js ../shared/browser-help-find.js',
    'local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-local-files-store-core.js','local-files-page.js ../shared/browser-classic-dialog-style.js',
    'local-files-runtime.js ../shared/browser-local-files-store-core.js','local-files-runtime.js ../shared/browser-local-files-core.js','local-files-runtime.js ../shared/browser-picture-keep.js',
    'local-files-types.js ../shared/browser-local-files-core.js','local-files-types.js ../shared/browser-palette-file.js',
-   'name-tags.js ../shared/browser-name-tags.js',
+   'name-tags.js ../shared/browser-name-tags.js','original-files.js ../shared/browser-game-files.js','original-files.js ../shared/browser-i18n.js',
    'photo-gallery-data.js ../shared/browser-native-photo-storage.js',
    'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
    'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
    'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','photo-page.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-postcards.js',
-   'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js','shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
+   // The stage rule both games' playpens share.
+   'playpen.js ../shared/browser-stage-layout.js',
+   'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js',
+   // The reports both games make: the crash popup, the calm window, Report a Bug... and Online Options' Crash and bug reports.
+   'reports-page.js ../shared/browser-error-report.js','reports-page.js ../shared/browser-recovered-error-report.js','reports-page.js ../shared/browser-report-server.js',
+   'reports-page.js ../shared/browser-report-attachments.js','reports-page.js ../shared/browser-online-options.js','reports-page.js ../shared/ui-availability.js','reports-page.js ../shared/browser-back-up-now.js',
+   'shelf-gear.js ../shared/browser-menu-bar-gear.js','shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
    'welcome-page.js ../shared/browser-intro-welcome.js','welcome-page.js ../shared/browser-classic-dialog-layout.js','welcome-page.js ../shared/ui-availability.js']);
  assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js','../shared/browser-game-page.js']);
  // Desktop opens and resets its profile store lazily. Every other dependency is listed above.
@@ -272,7 +278,7 @@ test('a page that cannot read its status or keep its record claims nothing, and 
 });
 
 // The File, Options and Help menus, their keys and their commands are tested on the bar itself in oddballz-menubar.test.mjs:
-// the page's own <details> menus that three tests here pinned are gone (the bar is Petz 5 Reframed's shared one).
+// the page's own <details> menus that three tests here pinned are gone (the bar is Petz Reframed's shared one).
 test('the retail Restore Original Colors commands keep the authored order and are shown without painting',()=>{
  const {html,elements}=page(),group=html.match(/<div id="odd-restore-colors" hidden>([\s\S]*?)<\/div>/)[1];
  const ids=[...group.matchAll(/<button id="([^"]+)"/g)].map(match=>match[1]);

@@ -28,7 +28,7 @@ export function createNativeKitchenConstruction(world){
   // Inline DxSHandle at +ca0 (the refrigerator hum), then the derived tables.
   area.fieldca0=0;area.fieldca4=0;area.flagca8=0;area.fieldcac=0;area.fieldcb0=0;
   const vb=area.field4;area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(vb.field4+4).toString(16)].field0=t.head;
-  area.flag694=1;for(let o=0xc6c;o<=0xc90;o+=4)area['field'+o.toString(16)]=null;area.flagc94=0;area.fieldc98=0;area.fieldc9c=0;
+  area.flag694=world.restoredRoomSet?.Kitchen?0:1;for(let o=0xc6c;o<=0xc90;o+=4)area['field'+o.toString(16)]=null;area.flagc94=0;area.fieldc98=0;area.fieldc9c=0;
   return area;
  }
  return{construct};

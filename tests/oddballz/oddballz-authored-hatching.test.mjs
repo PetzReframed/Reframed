@@ -15,7 +15,7 @@ import {bindOddballzShelfWaves,createOddballzShelfSound,loadOddballzShelfWaves} 
 import {ODDBALLZ_STATE} from '../../web/oddballz/states.js';
 import {readOddballzEggProfile} from '../../web/oddballz/egg-profile-import.js';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
-import {authoredPlaypenBundle,openAuthoredBundle} from './oddballz-authored-playpen-bundle.mjs';
+import {authoredPlaypenBundle,enableAuthoredBrain,enableAuthoredFloorHatch,openAuthoredBundle} from './oddballz-authored-playpen-bundle.mjs';
 import {pcmWave} from './oddballz-local-files-fixture.mjs';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 import {panelPage} from './oddballz-pop-box-page-fixture.mjs';
@@ -23,31 +23,6 @@ import {bindOddballzPopBoxJukebox} from '../../web/oddballz/pop-box-jukebox.js';
 
 // The HTTP route probe selects just the replays that read its served bundle.
 const servedBundle={only:Boolean(process.env.ODDBALLZ_FIXTURE_ORIGIN)};
-
-// A small authored table enables the ordinary Brain receiver without a retail WAD.
-// Response 181 admits the event to the history without causing an activity.
-function enableAuthoredBrain(scene,eventIds){
- const events=new Uint8Array(3960).fill(255),words=new DataView(events.buffer);
- for(const event of eventIds){
-  const offset=event*20;
-  words.setInt16(offset,25,true);words.setInt16(offset+2,181,true);words.setInt16(offset+4,100,true);
- }
- scene.brainDefaults={events,responses:new Uint8Array(716),groups:new Uint8Array(600)};
- scene.resolveTransformation??=()=>null;
-}
-
-function enableAuthoredFloorHatch(scene){
- enableAuthoredBrain(scene,[]);
- // Original WAD segment 60 at 2d56 and 3cce. Event 41 (throw) has no
- // response. Event 40 (gentle drop) admits response 101 at priority 100.
- const {events,responses}=scene.brainDefaults;
- const eventWords=new DataView(events.buffer),responseWords=new DataView(responses.buffer);
- for(const [event,row] of [[40,[100,101,10,100,-1,10,100,-1,0,100]],[41,[0,-1,10,100,-1,10,100,-1,0,100]]]){
-  row.forEach((word,i)=>eventWords.setInt16(event*20+i*2,word,true));
- }
- responseWords.setInt16(101*4,20,true);
- responseWords.setInt16(101*4+2,-1,true);
-}
 
 function authoredShelfFrameRect(world,name){
  const {place,scene:{shelf:strip}}=world;
@@ -1081,9 +1056,10 @@ test('a compact hatchling keeps playing when the player changes the background a
   let ready=new Promise(resolve=>{finishPreview=resolve;});
   open.dispatchEvent(new Event('click'));assert.equal(dialog.open,true);await ready;
   ready=new Promise(resolve=>{finishPreview=resolve;});
+  // The window has no OK: the background the slider moves to shows in the playpen as soon as its picture has loaded.
   range.value='0';range.dispatchEvent(new Event('input'));await ready;
-  assert.deepEqual(floor(),[5,5]);
-  form.dispatchEvent(new Event('submit',{cancelable:true}));tick();
+  assert.deepEqual(floor(),[40,41]);
+  dialog.close();tick(); // the caption's X keeps it
   assert.deepEqual(floor(),[40,41]);assert.equal(cat.active,1);assert.equal(world.crate.out.length,1);
   await Promise.all(writes);
   const fresh=await loadOddballzPlaypen(assets);
@@ -1342,7 +1318,7 @@ test('Auto-feed opens the compact Liqui-Food dispenser for the hatchling while t
   await captureBundleSamples(played)(scene,bundle);
   scene.writeToyOptions=rows=>writes.push([...rows]);
  }});
- const open=new EventTarget(),form=new EventTarget(),feed={focus(){}},cancel=new EventTarget();
+ const open=new EventTarget(),form=new EventTarget(),feed=Object.assign(new EventTarget(),{focus(){}}),cancel=new EventTarget();
  const dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
  const nodes={'oddballz-general':open,'odd-general-dialog':dialog,'odd-general-feed':feed,'odd-general-feed-row':{hidden:true},
   'odd-general-tips-row':{},'odd-general-cancel':cancel};
@@ -1352,9 +1328,10 @@ test('Auto-feed opens the compact Liqui-Food dispenser for the hatchling while t
  const closed=edge();
  played.length=0;writes.length=0;
  assert.equal(nodes['odd-general-feed-row'].hidden,false);
+ // The box applies as it is changed; Enter (the form's submit) closes the window and keeps it.
  const toggle=value=>{
   open.dispatchEvent(new Event('click'));assert.equal(dialog.open,true);
-  feed.checked=value;form.dispatchEvent(new Event('submit',{cancelable:true}));
+  feed.checked=value;feed.dispatchEvent(new Event('change'));form.dispatchEvent(new Event('submit',{cancelable:true}));
  };
  toggle(true);
  for(let n=1;n<=6;n++){tick();assert.equal(world.shelf.field8265,n);assert.equal(world.shell.field43c,1);}

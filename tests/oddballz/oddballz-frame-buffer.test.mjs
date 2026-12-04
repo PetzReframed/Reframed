@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createOddballzPlaypen,createOddballzSurface,oddballzSurfaceRgba,oddballzPackedPalette,updateOddballzShownPicture} from '../../web/oddballz/playpen.js';
+import {drawOddballzWorld} from '../../web/oddballz/world.js';
 import {loadOddballzPlaypen,openOddballzBundle,ODDBALLZ_BUNDLE_ROUTE} from '../../web/oddballz/bundle.js';
 import {authoredPlaypenBundle} from './oddballz-authored-playpen-bundle.mjs';
 import {bindOddballzCreatureProfiles,bindOddballzGeneralOptions,mountOddballzPage,mountOddballzPlaypen,oddballzBundleNotice} from '../../web/oddballz/app.js';
@@ -16,6 +17,36 @@ import {createOddballzGameSpeed} from '../../web/oddballz/game-speed.js';
 
 const rgb=Uint8Array.from({length:768},(_,i)=>(i*37+11)&255);
 const expected=pixels=>Uint8ClampedArray.from([...pixels].flatMap(p=>[rgb[p*3],rgb[p*3+1],rgb[p*3+2],255]));
+
+test('stage composition preserves paint order with up to one hundred egg owners',()=>{
+ for(const count of [1,2,10,100]){
+  const stage={width:2,height:1},surface=createOddballzSurface(2,1),background=createOddballzSurface(2,1);
+  background.pixels.fill(201);
+  const list=[],allUnits=[];
+  for(let i=0;i<count;i++){
+   const cat={type:8,shown:0},frame={width:1,height:1,stride:1,pixels:Uint8Array.of(i+1)};
+   const egg={type:14,shown:1,player:{strip:{frames:[frame]},current:0},rect:{left:0,top:0}};
+   allUnits.push({cat,egg});
+   list.unshift(egg,cat);
+  }
+  const world={stage,scene:{colours:{index:i=>i}},shelf:{rect:{left:0,top:0,right:0,bottom:0}},list,allUnits};
+  const draw=()=>drawOddballzWorld(world,background,surface);
+  draw();assert.deepEqual([...surface.pixels],[1,201]);
+  list.reverse();draw();assert.deepEqual([...surface.pixels],[count,201]);
+ }
+});
+
+test('stage paint resolves egg ownership again after a sprite callback changes the roster',()=>{
+ const stage={width:2,height:1},background=createOddballzSurface(2,1);
+ const egg=(left,colour)=>({type:14,shown:1,rect:{left,top:0},player:{current:0,strip:{frames:[{width:1,height:1,stride:1,pixels:Uint8Array.of(colour)}]}}});
+ const first=egg(0,31),second=egg(1,63);
+ // The second unit also names the first egg as its cat. Egg dispatch takes
+ // precedence when either unit owns the sprite as an egg.
+ const units=[{egg:first,cat:{}},{egg:{},cat:first}];
+ Object.defineProperty(first.player,'current',{get(){units[1].egg=second;return 0;}});
+ const world={stage,scene:{colours:{index:i=>i}},shelf:{rect:{left:0,top:0,right:0,bottom:0}},allUnits:units,list:[first,second]};
+ assert.deepEqual([...drawOddballzWorld(world,background).surface.pixels],[31,63]);
+});
 
 test('RGBA conversion can fill an existing offset view without allocating a replacement',()=>{
  const surface={pixels:Uint8Array.of(0,1,128,255),width:2,height:2},storage=new Uint8ClampedArray(24).fill(71),out=storage.subarray(4,20);
@@ -85,6 +116,22 @@ test('a localized index change copies only its changed word into frame history',
  assert.deepEqual(Uint8Array.from(shown),pixels);
 });
 
+test('separated changed rows skip the intervening index history, including a palette alias',()=>{
+ const width=1280,height=240,pixels=new Uint8Array(width*height),shown=pixels.slice();
+ const words=new Uint32Array(pixels.length),palette=new Uint32Array(256);
+ palette[1]=211;
+ // Two visible changes on the first row and an index with the same colour on the last.
+ pixels[1]=1;pixels[width-2]=1;pixels[pixels.length-1]=2;
+ const copies=[];
+ shown.set=function(source,offset){copies.push([offset,source.length]);Uint8Array.prototype.set.call(this,source,offset);};
+ assert.deepEqual(updateOddballzShownPicture(pixels,shown,words,palette,width,height),[1,0,width-1,1]);
+ assert.deepEqual(copies,[[0,width],[pixels.length-4,4]]);
+ assert.deepEqual(Uint8Array.from(shown),pixels);
+ assert.equal(words[1],211);assert.equal(words[width-2],211);
+ assert.equal(updateOddballzShownPicture(pixels,shown,words,palette,width,height),null);
+ assert.equal(copies.length,2);
+});
+
 test('RGBA conversion retains independent default outputs and all palette entries',()=>{
  const surface={pixels:Uint8Array.from({length:256},(_,i)=>i)},a=oddballzSurfaceRgba(surface,rgb),b=oddballzSurfaceRgba(surface,rgb);
  assert.notEqual(a,b);assert.deepEqual(a,expected(surface.pixels));assert.deepEqual(b,a);b.fill(0);assert.deepEqual(a,expected(surface.pixels));
@@ -129,28 +176,39 @@ test('overlapping background selections read and decode once, then retry after a
  requests[2].resolve(bitmap);assert.notEqual((await later).tile,a.tile);
 });
 
-test('Playpen Background can keep a missing preference, retry its preview, or replace it with Logo',async()=>{
- const dialog=Object.assign(new EventTarget(),{open:true}),submit={},range=new EventTarget(),name={},notice={hidden:false};
- dialog.querySelector=()=>submit;range.setAttribute=()=>{};
+// General Options has no OK (app.js bindOddballzGeneralOptions): the background the slider moves to shows in the
+// playpen as soon as its picture has loaded and its row (46) is saved; Cancel puts back the one the window opened with.
+const settled=()=>new Promise(resolve=>setImmediate(resolve));
+test('Playpen Background can keep a missing preference until the slider moves, then shows and saves the choice, and Cancel puts the opening one back',async()=>{
+ const dialog=Object.assign(new EventTarget(),{open:true}),range=new EventTarget(),name={},notice={hidden:false};
+ dialog.querySelector=()=>null;range.setAttribute=()=>{};
  const ctx={createImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){},clearRect(){}};
  const nodes={'odd-background-range':range,'odd-general-background':{},'odd-background-name':name,'oddballz-background-status':notice,
   'odd-background-preview':{width:5,height:5,getContext:()=>ctx}};
- const tile={width:1,height:1,stride:1,pixels:Uint8Array.of(7)},saved={...tile},requests=[];
+ const tile={width:1,height:1,stride:1,pixels:Uint8Array.of(7)},saved={...tile},requests=[],chosen=[];
  let available=false,draws=0;
  const scene={background:'Logo',unavailableBackground:'EMERALD',backgroundNames:['EMERALD','Logo'],tile,rgb,
   async loadBackground(n){requests.push(n);if(n==='EMERALD'&&!available)throw Error('picture unavailable');return {tile:n==='EMERALD'?saved:tile};}};
- const control=bindOddballzBackgroundOptions({getElementById:id=>nodes[id]},dialog,scene,()=>draws++),changes=new Map();
- control.open();await Promise.resolve();assert.deepEqual(requests,['EMERALD']);assert.equal(submit.disabled,false);
- assert.equal(control.accept(changes),true);assert.equal(changes.size,0);assert.equal(scene.tile,tile);assert.equal(notice.hidden,false);
- available=true;control.open();await Promise.resolve();
- assert.equal(control.accept(changes),true);assert.equal(scene.tile,saved);assert.equal(scene.background,'EMERALD');assert.equal(notice.hidden,true);
- Object.assign(scene,{background:'Logo',tile,unavailableBackground:'EMERALD'});notice.hidden=false;available=false;changes.clear();
- control.open();await Promise.resolve();range.value='1';range.dispatchEvent(new Event('input'));await Promise.resolve();
- assert.equal(control.accept(changes),true);assert.deepEqual([...changes],[[46,'']]);assert.equal(scene.unavailableBackground,null);
- assert.equal(notice.hidden,true);assert.equal(draws,2);
+ const control=bindOddballzBackgroundOptions({getElementById:id=>nodes[id]},dialog,scene,()=>draws++,()=>{const changes=new Map();chosen.push(control.accept(changes)?[...changes]:null);});
+ // Opened on the saved choice, which cannot be shown: the playpen keeps its picture and nothing is saved.
+ control.open();await settled();assert.deepEqual(requests,['EMERALD']);assert.equal(name.textContent,'picture unavailable');
+ assert.deepEqual([chosen,scene.tile,scene.unavailableBackground,notice.hidden],[[],tile,'EMERALD',false]);
+ // Shown again it is only previewed: opening the window changes nothing.
+ available=true;control.open();await settled();assert.deepEqual([chosen,scene.tile,draws],[[],tile,0]);
+ // The slider moved to Logo: shown and saved ('' is Logo) at once; the missing preference and its notice go.
+ range.value='1';range.dispatchEvent(new Event('input'));await settled();
+ assert.deepEqual(chosen,[[[46,'']]]);assert.deepEqual([scene.background,scene.unavailableBackground,notice.hidden,draws],['Logo',null,true,1]);
+ // And back to EMERALD, which loads now.
+ range.value='0';range.dispatchEvent(new Event('input'));await settled();
+ assert.deepEqual(chosen.at(-1),[[46,'EMERALD.BMP']]);assert.deepEqual([scene.tile,scene.background],[saved,'EMERALD']);
+ // Cancel: the background the window opened with, its missing preference, its notice and its row.
+ const back=new Map();control.revert(back);
+ assert.deepEqual([...back],[[46,'EMERALD.BMP']]);assert.deepEqual([scene.background,scene.tile,scene.unavailableBackground,notice.hidden,draws],['Logo',tile,'EMERALD',false,3]);
+ // Nothing changed since the window opened: Cancel saves nothing.
+ control.open();await settled();const none=new Map();control.revert(none);assert.equal(none.size,0);
 });
 
-test('Playpen Background retries a failed save on the next OK and restores the choice on reopening',async()=>{
+test('Playpen Background retries a failed save when the window closes, after saving its choice at once',async()=>{
  const {indexedDB}=memoryOrigin(),storage=await openOddballzStorage({indexedDB});
  const tile={width:1,height:1,stride:1,pixels:Uint8Array.of(7)};
  const writes=[],applied=[];
@@ -160,27 +218,27 @@ test('Playpen Background retries a failed save on the next OK and restores the c
    if(writes.length===1)return false;
    await storage.writeToyOptions(changes);return true;
   }};
- const form=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),control=new EventTarget(),submit={};
+ const form=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),control=new EventTarget();
  control.focus=control.setAttribute=()=>{};
  const dialog=Object.assign(new EventTarget(),{open:false,show(){this.open=true;},
-  close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:submit});
+  close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:null});
  const ctx={createImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){}};
  const nodes={'odd-general-dialog':dialog,'oddballz-general':open,'odd-general-cancel':cancel,'odd-general-tips-row':{},
   'odd-general-background':{},'odd-background-name':{},'odd-background-range':control,'odd-background-preview':{width:5,height:5,getContext:()=>ctx}};
  bindOddballzGeneralOptions({getElementById:id=>nodes[id]},{retail:true,scene,shell:{}},()=>applied.push(scene.background));
- const click=node=>node.dispatchEvent(new Event('click')),ok=()=>form.dispatchEvent(new Event('submit',{cancelable:true}));
+ const click=node=>node.dispatchEvent(new Event('click'));
  try{
-  click(open);control.value='0';control.dispatchEvent(new Event('input'));await Promise.resolve();ok();await Promise.resolve();
-  assert.deepEqual(applied,['EMERALD']);
-  assert.equal((await storage.readCreatureProfiles()).toyOptions.has(46),false);
-  click(open);click(cancel);assert.equal(writes.length,1);
-  click(open);await Promise.resolve();ok();
+  click(open);await settled();control.value='0';control.dispatchEvent(new Event('input'));await settled();
+  assert.deepEqual(applied,['EMERALD']);assert.deepEqual(writes,[[[46,'EMERALD.BMP']]]);
+  assert.equal((await storage.readCreatureProfiles()).toyOptions.has(46),false,'that save failed');
+  // The caption's X, a close that keeps, makes it again.
+  dialog.close();await settled();assert.deepEqual(writes,[[[46,'EMERALD.BMP']],[[46,'EMERALD.BMP']]]);
   const fresh={...scene,background:'Logo',creatureProfiles:await storage.readCreatureProfiles()};
   await restoreOddballzBackground(fresh,null);
   assert.equal(fresh.background,'EMERALD');
-  click(open);await Promise.resolve();ok();
-  assert.deepEqual(writes,[[[46,'EMERALD.BMP']],[[46,'EMERALD.BMP']]]);
-  assert.deepEqual(applied,['EMERALD']);
+  // Opened and closed again, by Cancel and by the X, with nothing changed: nothing more is written or drawn.
+  click(open);await settled();click(cancel);await settled();click(open);await settled();dialog.close();await settled();
+  assert.equal(writes.length,2);assert.deepEqual(applied,['EMERALD']);
  }finally{storage.close();}
 });
 
@@ -189,10 +247,10 @@ async function backgroundTab(storage,onFailure){
  const scene={stageContents:{},background:'Logo',tile,rgb,backgroundNames:['EMERALD','OCEAN','Logo'],async loadBackground(){return {tile};}};
  const retire=await bindOddballzCreatureProfiles(scene,{openStorage:async()=>storage,onFailure});
  await restoreOddballzBackground(scene,null);
- const node=()=>new EventTarget(),open=node(),form=node(),control=node(),tips=node(),submit={};
+ const node=()=>new EventTarget(),open=node(),form=node(),control=node(),tips=node();
  control.setAttribute=tips.focus=()=>{};
  const dialog=Object.assign(node(),{open:false,show(){this.open=true;},
-  close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:submit});
+  close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:null});
  const ctx={createImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){}};
  const nodes={'odd-general-dialog':dialog,'oddballz-general':open,'odd-general-cancel':node(),
   'odd-general-tips':tips,'odd-general-background':{},'odd-background-name':{},'odd-background-range':control,
@@ -200,9 +258,10 @@ async function backgroundTab(storage,onFailure){
  bindOddballzGeneralOptions({getElementById:id=>nodes[id]},{retail:true,scene,shell:{field442:0},textTips:{}},()=>{});
  const write=scene.writeToyOptions,submissions=[];
  scene.writeToyOptions=(...args)=>{const promise=write(...args);submissions.push(promise);return promise;};
- return {tips,submissions,retire,async open(){open.dispatchEvent(new Event('click'));await Promise.resolve();},
-  async select(name){control.value=String(scene.backgroundNames.indexOf(name));control.dispatchEvent(new Event('input'));await Promise.resolve();},
-  ok(){form.dispatchEvent(new Event('submit',{cancelable:true}));}};
+ return {tips,submissions,retire,async open(){open.dispatchEvent(new Event('click'));await settled();},
+  async select(name){control.value=String(scene.backgroundNames.indexOf(name));control.dispatchEvent(new Event('input'));await settled();},
+  async tick(checked){tips.checked=checked;tips.dispatchEvent(new Event('change'));await settled();},
+  close(){dialog.close();}}; // the caption's X: closes and keeps
 }
 
 test('an implicit Playpen Background retry preserves a peer selection and saves a changed checkbox',async()=>{
@@ -213,18 +272,21 @@ test('an implicit Playpen Background retry preserves a peer selection and saves 
   return first.writeToyOptions(...args);
  }},key=>errors.push(key)),b=await backgroundTab(peer,assert.fail);
  try{
-  await a.open();await a.select('EMERALD');a.ok();assert.equal(await a.submissions[0],false);
+  // a's choice shows, and its save fails; a's window stays open.
+  await a.open();await a.select('EMERALD');assert.equal(await a.submissions[0],false);
   assert.deepEqual(errors,['oddballz.profileSaveFailed']);
-  await b.open();await b.select('OCEAN');b.ok();await b.submissions[0];
-  await a.open();a.tips.checked=true;a.ok();await a.submissions[1];
+  // Another playpen saves OCEAN meanwhile.
+  await b.open();await b.select('OCEAN');await b.submissions[0];
+  // a's next change saves its own row with the failed background again, under that row's guard: OCEAN stays.
+  await a.tick(true);await a.submissions[1];
   let rows=(await peer.readCreatureProfiles()).toyOptions;
   assert.equal(rows.get(0x60),1);assert.equal(rows.get(46),'OCEAN.BMP');
-  await a.open();a.ok();assert.equal(a.submissions.length,2);
-  await a.open();await a.select('Logo');a.ok();await a.submissions[2];
+  a.close();assert.equal(a.submissions.length,2,'nothing failed is left to save');
+  await a.open();await a.select('Logo');await a.submissions[2];
   rows=(await peer.readCreatureProfiles()).toyOptions;assert.equal(rows.get(46),'');
   fail=true;
-  await a.open();await a.select('EMERALD');a.ok();assert.equal(await a.submissions[3],false);
-  await a.open();a.ok();await a.submissions[4];
+  await a.select('EMERALD');assert.equal(await a.submissions[3],false);
+  a.close();await a.submissions[4];
   assert.equal((await peer.readCreatureProfiles()).toyOptions.get(46),'EMERALD.BMP');
  }finally{a.retire();b.retire();}
 });
@@ -237,25 +299,25 @@ test('a late failed Playpen Background submission cannot replay an older choice 
   return store.writeToyOptions(...args);
  }},()=>{});
  try{
-  await tab.open();await tab.select('EMERALD');tab.ok();
-  await tab.open();await tab.select('OCEAN');tab.ok();await tab.submissions[1];
+  await tab.open();await tab.select('EMERALD');
+  await tab.select('OCEAN');await tab.submissions[1];
   rejectFirst(Error('delayed write failed'));assert.equal(await tab.submissions[0],false);
-  await tab.open();tab.ok();assert.equal(tab.submissions.length,2);
+  tab.close();assert.equal(tab.submissions.length,2,'the older choice is not sent again');
   assert.equal((await store.readCreatureProfiles()).toyOptions.get(46),'OCEAN.BMP');
  }finally{tab.retire();}
 });
 
-test('slow Playpen Background requests cannot replace a newer preview or a reopened dialog',async()=>{
+test('slow Playpen Background requests cannot replace a newer choice or a reopened dialog',async()=>{
  const pending=[],writes=[],redraws=[],pixels=[],clears=[];
  const tile=value=>({width:1,height:1,stride:1,pixels:Uint8Array.of(value)});
  const initial=tile(7),scene={stageContents:{},background:'Logo',tile:initial,rgb,
   backgroundNames:['A','B','Logo'],loadBackground(name){
    return new Promise((resolve,reject)=>pending.push({name,resolve,reject}));
   },writeToyOptions:changes=>writes.push([...changes])};
- const control=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),form=new EventTarget(),submit={};
+ const control=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),form=new EventTarget();
  control.focus=()=>{};control.setAttribute=()=>{};
  const dialog=Object.assign(new EventTarget(),{open:false,show(){this.open=true;},
-  close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:submit});
+  close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:null});
  const ctx={createImageData:()=>({data:new Uint8ClampedArray(4)}),
   putImageData:image=>pixels.push([...image.data]),clearRect:()=>clears.push(true)};
  const label={},nodes={'odd-general-dialog':dialog,'oddballz-general':open,'odd-general-cancel':cancel,
@@ -265,28 +327,33 @@ test('slow Playpen Background requests cannot replace a newer preview or a reope
  const click=node=>node.dispatchEvent(new Event('click'));
  const select=value=>{control.value=String(value);control.dispatchEvent(new Event('input'));};
  click(open);select(0);select(1);
+ // B, the last choice, loads first: it shows in the preview and the playpen, and is saved.
  const b=tile(19);pending[2].resolve({tile:b});await Promise.resolve();
  const bPixel=[...rgb.subarray(19*3,19*3+3),255];
- assert.deepEqual(pixels,[bPixel]);assert.equal(submit.disabled,false);
+ assert.deepEqual(pixels,[bPixel]);assert.deepEqual([scene.tile,writes,redraws],[b,[[[46,'B.BMP']]],['B']]);
+ // A, an older choice, fails later: nothing changes.
  pending[1].reject(Error('stale A'));await Promise.resolve();
  assert.equal(label.textContent,'B');assert.deepEqual(clears,[]);
+ // A chosen again and unavailable: the window says so and the playpen keeps B.
  select(0);pending[3].reject(Error('A unavailable'));await Promise.resolve();
- assert.equal(label.textContent,'A unavailable');assert.equal(submit.disabled,true);
- form.dispatchEvent(new Event('submit',{cancelable:true}));assert.ok(dialog.open);
+ assert.equal(label.textContent,'A unavailable');assert.equal(scene.tile,b);
+ // Cancel: the background the window opened with, and its row.
  click(cancel);assert.equal(dialog.open,false);assert.equal(scene.tile,initial);
- assert.deepEqual([writes,redraws],[[],[]]);
+ assert.deepEqual([writes,redraws],[[[[46,'B.BMP']],[[46,'']]],['B','Logo']]);
  click(open);select(1);
+ // The first window's very late Logo changes nothing.
  pending[0].resolve({tile:tile(55)});await Promise.resolve();
- assert.deepEqual(pixels,[bPixel]);assert.equal(label.textContent,'B');assert.equal(submit.disabled,true);
+ assert.deepEqual(pixels,[bPixel]);assert.equal(label.textContent,'B');
  pending[5].resolve({tile:b});await Promise.resolve();
  pending[4].reject(Error('stale Logo'));await Promise.resolve();
  assert.deepEqual(pixels,[bPixel,bPixel]);assert.equal(clears.length,1);
+ // Enter closes the window and keeps B.
  form.dispatchEvent(new Event('submit',{cancelable:true}));
  assert.equal(scene.tile,b);assert.equal(dialog.open,false);
- assert.deepEqual(writes,[[[46,'B.BMP']]]);assert.deepEqual(redraws,['B']);
+ assert.deepEqual(writes,[[[46,'B.BMP']],[[46,'']],[[46,'B.BMP']]]);assert.deepEqual(redraws,['B','Logo','B']);
 });
 
-test('retail Playpen Background previews stock bitmaps, preserves Cancel and redraws the same stage on OK',{
+test('retail Playpen Background previews stock bitmaps, shows each in the playpen as the slider moves, puts the opening one back on Cancel and redraws the same stage',{
  skip:!existsSync(new URL('../../resources/oddballz/playpens/EMERALD.jxl',import.meta.url))
 },async()=>{
  const pictures=await openStockOddballzPictures(),stems=['AGAR','EMERALD','PLAIN'];
@@ -317,18 +384,22 @@ test('retail Playpen Background previews stock bitmaps, preserves Cancel and red
  // Preview is a centre crop of the 44×44 DIB, drawn through its own BGR table.
  const colour=54+4*bytes[dv.getUint32(10,true)+(43-18)*44+17];
  assert.deepEqual([...preview.at(-1).subarray(0,4)],[bytes[colour+2],bytes[colour+1],bytes[colour],255]);
- cancel.dispatchEvent(new Event('click'));assert.deepEqual(writes,[]);assert.deepEqual(game.draw().surface.pixels,before);
- open.dispatchEvent(new Event('click'));await settle();key('PageUp');await settle();
- assert.equal(range.value,'0');key('ArrowRight');await settle();form.dispatchEvent(new Event('submit',{cancelable:true}));
+ // The window has no OK: EMERALD is in the playpen and saved as soon as it has loaded.
  assert.deepEqual(writes,[[[46,'EMERALD.BMP']]]);assert.equal(w.scene.background,'EMERALD');
  const expected=(await scene.loadBackground('EMERALD')).tile;
  assert.notDeepEqual(frames[0].subarray(0,128),before.subarray(0,128));
  for(let x=0;x<128;x++)assert.equal(frames[0][x],expected.pixels[(expected.height-1)*expected.stride+x%expected.width]);
+ // Cancel puts PLAIN back, the same stage as before, and saves it.
+ cancel.dispatchEvent(new Event('click'));assert.deepEqual(writes[1],[[46,'PLAIN.BMP']]);assert.equal(w.scene.background,'PLAIN');
+ assert.deepEqual(frames[1],before);assert.deepEqual(game.draw().surface.pixels,before);
+ open.dispatchEvent(new Event('click'));await settle();key('PageUp');await settle();
+ assert.equal(range.value,'0');key('ArrowRight');await settle();form.dispatchEvent(new Event('submit',{cancelable:true}));
+ assert.deepEqual(writes.slice(2),[[[46,'AGAR.BMP']],[[46,'EMERALD.BMP']]]);assert.equal(w.scene.background,'EMERALD');
  open.dispatchEvent(new Event('click'));await settle();key('PageDown');await settle();
- form.dispatchEvent(new Event('submit',{cancelable:true}));assert.deepEqual(writes[1],[[46,'']]);assert.equal(w.scene.background,'Logo');
- assert.notDeepEqual(frames[1].subarray(0,128*128),before.subarray(0,128*128));
+ form.dispatchEvent(new Event('submit',{cancelable:true}));assert.deepEqual(writes[4],[[46,'']]);assert.equal(w.scene.background,'Logo');
+ assert.notDeepEqual(frames[4].subarray(0,128*128),before.subarray(0,128*128));
  open.dispatchEvent(new Event('click'));await settle();key('ArrowLeft');await settle();
- form.dispatchEvent(new Event('submit',{cancelable:true}));assert.deepEqual(writes[2],[[46,'PLAIN.BMP']]);assert.deepEqual(frames[2],before);
+ form.dispatchEvent(new Event('submit',{cancelable:true}));assert.deepEqual(writes[5],[[46,'PLAIN.BMP']]);assert.deepEqual(frames[5],before);
 });
 
 function fixture(){
@@ -476,7 +547,8 @@ test('the Oddballz page waits for its start button, shows the loading line until
 test('packaged Oddballz opens its bundle without pressing the picture',async()=>{
  const f=fixture(),p=pageFrame(),release=Promise.withResolvers();let opens=0;
  f.doc.querySelectorAll=()=>[];
- const page=await mountOddballzPage(f.doc,{...f.options,win:{__REFRAMED_DESKTOP__:true},frame:p.frame,t:key=>key,
+ const win=Object.assign(new EventTarget(),{__REFRAMED_DESKTOP__:true});
+ const page=await mountOddballzPage(f.doc,{...f.options,win,frame:p.frame,t:key=>key,
   indexedDB:memoryOrigin().indexedDB,fetch:async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})}),open:()=>{opens++;return release.promise;}});
  assert.equal(opens,1);assert.equal(page.snapshot().phase,'loading');assert.equal(p.frame.start.hidden,true);
  await page.start();assert.equal(opens,1);
@@ -1377,10 +1449,15 @@ test('a hidden page keeps its updates at the game\'s rate on the background tick
  // The animation frames take over on the same clock: a frame stamped before the last hidden turn is no time at all.
  f.callbacks.shift()(10680);assert.equal(f.canvas.dataset.updates,'25');
  f.callbacks.shift()(10720);assert.equal(f.canvas.dataset.updates,'26');
+ time=10720;visibility('hidden');f.options.gameSpeed.chooseRate(0);
+ time=90720;ticker.turn();visibility('visible');
+ assert.equal(f.canvas.dataset.updates,'26','a hidden ticker turn while paused produces no updates');
+ visibility('hidden');f.options.gameSpeed.chooseRate(0.5);
+ time+=110;ticker.turn();visibility('visible');assert.equal(f.canvas.dataset.updates,'27');
  assert.equal(f.callbacks.length,1);
 });
 
-// The game's running speed against the original's. Options > Game Speed
+// The game's running speed against the original's. General Options > Game Speed
 // (web/oddballz/game-speed.js) is the time between two updates; an update is the same update at every speed.
 test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by default, and a seeded run is the same run at every speed',async t=>{
  t.mock.method(performance,'now',()=>0x1234*17);
@@ -1397,7 +1474,7 @@ test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by
  const original=await play(null);
  // Twenty updates: the first frame at or after 20 periods (1098.5 ms, 600 ms, 549.3 ms, 366.2 ms).
  assert.equal(original.time,1100,'nothing chosen is the original speed');
- for(const [speed,time] of [['original',1100],['timer',600],['double',550],['triple',370]]){
+ for(const [speed,time] of [['0.5',2200],['original',1100],['1.5',735],['timer',600],['double',550],['2.5',440],['triple',370]]){
   const run=await play(speed);
   assert.equal(run.time,time,speed);
   assert.deepEqual(run.random,original.random,speed+': the random stream');
@@ -1406,10 +1483,13 @@ test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by
  }
  // A change of speed is taken at the next frame: one more update after the new period, not the old one.
  const f=fixture(),gameSpeed=createOddballzGameSpeed(null);
- await mountOddballzPlaypen(f.doc,{...f.options,gameSpeed});
+ let now=0;await mountOddballzPlaypen(f.doc,{...f.options,gameSpeed,now:()=>now});
  f.callbacks.shift()(0);f.callbacks.shift()(30);assert.equal(Number(f.canvas.dataset.updates??0),0,'30 ms is no update at the original speed');
  f.callbacks.shift()(55);assert.equal(f.canvas.dataset.updates,'1');
  gameSpeed.choose('timer');f.callbacks.shift()(85);assert.equal(f.canvas.dataset.updates,'2');
+ now=85;gameSpeed.chooseRate(0);f.callbacks.shift()(1000);assert.equal(f.canvas.dataset.updates,'2');
+ now=5000;gameSpeed.chooseRate(2.5);f.callbacks.shift()(5001);assert.equal(f.canvas.dataset.updates,'2','paused time creates no updates');
+ f.callbacks.shift()(5022);assert.equal(f.canvas.dataset.updates,'3');
 });
 
 // The load hardening: a start that throws before the playpen's own failure path (nothing known does) is said

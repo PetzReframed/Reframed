@@ -186,7 +186,7 @@ export function createNativeAlpoInitialization(actor, world) {
         break;
       }
     }
-    if (collision || word(state().field3694) < 100) {
+    if (collision || word(state().field3694) < 100 || world.nativeInactiveRoomIds?.has(state().field3694&65535)) {
       const start = Math.max(word(state().field3694), word(registry.minimumId));
       state().field3694 = word(use("getUniqueAlpoInitializationId", ids.getUniqueId, start));
     }

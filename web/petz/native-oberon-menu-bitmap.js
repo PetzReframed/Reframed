@@ -13,14 +13,16 @@ import {createNativeAdoptionThumbnailBitmap} from './native-adoption-thumbnail-b
 import {createNativeResourceLibrary} from './native-resource-library.js';
 import {createNativeLoadStringA} from './native-load-string.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
-// Complete Oberon4ce6c0, Area4aed60 and DownloadArea4b0900 icon paths.
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
+// Complete Oberon4ce6c0, Area4aed60 and DownloadArea4b0900 icon paths. The port's Playpen keeps Area's 4aed60, as Petz 4's
+// LoadAreaIcon does for it: \Art\Sprites\Area\Icon_Playpen.bmp, the ICON_PLAYPEN bitmap of Petz 5 Rez.dll.
 export function createNativeOberonMenuBitmap(world){
  const fail=n=>{throw Error(`Native Oberon menu bitmap requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a),nil=x=>x===null||x===0;
  const bytes=x=>nativeRuntimeMemoryFor(x)?.bytes(x)??x,text=x=>{const b=bytes(x);if(!(b instanceof Uint8Array)||b.indexOf(0)<0)fail('terminated ANSI bytes');return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
  const write=(out,s)=>{if(s.length>=out.length)fail('bounded ANSI buffer');for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);out[s.length]=0;};
  function scratch(heap,size){const b=call('getNativeOberonMenuBitmapStackBytes',size);if(!(b instanceof Uint8Array)||b.length!==size)fail('actual automatic storage');return heap.registerStackStorage(b);}
  const download=t=>t===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(t)||(isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t)));
- const baseIcon=t=>t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||t===NATIVE_SPECIAL_AREA_TABLES.transitory;
+ const baseIcon=t=>t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||t===NATIVE_SPECIAL_AREA_TABLES.transitory||isNativePlaypenAreaTable(t);
  function predicate(area){if(nil(area))fail('Area receiver for +c8');const t=area.field0;if(baseIcon(t))return 1;if(download(t)||isNativeEditorAreaTable(t))return(area.field53c>>>2)&1;return call('invokeNativeGotoAreaVirtual',area,t,0xc8);}
  function icon(area,input,forceDownload=false){const t=area.field0;if(!forceDownload&&isNativeEditorAreaTable(t))return createNativeEditorMenuIcon(world).icon(area,input);const isDownload=forceDownload||download(t);if(!isDownload&&!baseIcon(t))return call('invokeNativeGotoAreaVirtual',area,t,0x38,input);const heap=nativeRuntimeMemoryFor(area),raw=scratch(heap,0x138),b=heap.bytes(raw),stem=b.subarray(0,52),path=b.subarray(0x34),bitmap=createNativeAdoptionThumbnailBitmap(world);let library=null;
   if(isDownload){library=area.fieldaec;const modules=nil(library)?world.global663324:createNativeResourceLibrary(world).handles(library),module=nativeRuntimeMemoryFor(modules)?.pointerWords(modules)[0]??modules?.[0];if(module===undefined)fail('default module vector');const loaded=use('loadStringA',(m,id,out,n)=>createNativeLoadStringA(world).loadStringA(m,id,out,n),module,1002,stem,50);if(loaded<=0)stem[0]=0;write(path,`\\Art\\Sprites\\Area\\${text(stem)}\\Icon_${text(stem)}.bmp`);}

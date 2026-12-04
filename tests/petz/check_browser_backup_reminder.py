@@ -13,11 +13,12 @@ Its own server on a free port (skipPregame: a fresh profile in the Adoption Cent
 - Asked for again while it is open (Debug Options once more), there is still one window, where it was moved to.
 - A changed choice (30 minutes) is kept at once (petz-port.backup-reminder-interval) and is the one chosen after the
   page is reloaded.
-- Download downloads a Petz 5 backup ZIP (backup.json in it) in the press and closes the window; a second press is
+- Download downloads a Reframed backup ZIP (backup.json in it) in the press and closes the window; a second press is
   made only if the window asks for it (the press's activation ran out while the backup was made).
 - General Options' "Backup reminders" is ticked; "Don't show this again" and X untick it (petz-port.backup-reminders is
   "false"), also in the worker runtime, where General Options lives in the worker. Debug Options still opens the
-  reminder then. Ticking the box in General Options and OK turns the reminders on again.
+  reminder then. Ticking the box in General Options turns the reminders on again at once, and the window's X keeps it
+  (the window has no OK button).
 - The countdown is kept and carries on while the game is closed: the first start writes its stamp
   (petz-backup-reminder.started, the time of day); closing the window writes it anew; a reload does not move it. With
   the stamp made two hours old (the chosen time being 30 minutes) and the page reloaded, no reminder is open when the
@@ -35,7 +36,7 @@ import argparse, io, json, re, threading, time, traceback, zipfile
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
+from tests.petz.check_browser_native_options import start, menu, open_general, close_general, control, DIALOG
 from tests.petz.native_application_context import application_worker
 
 UI = json.loads((ROOT / 'web' / 'content' / 'ui-en.json').read_text(encoding='utf-8'))
@@ -183,7 +184,7 @@ def run(browser, origin, runtime, out, result):
         open_reminder(page); assert look(page)['ticked'] is False; close_reminder(page)
         assert page.evaluate(STORED, [SWITCH_KEY]) == ['false']
         # General Options turns the reminders on again.
-        box = reminders_box(page); assert settled(page, box, False); box.check(); control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        box = reminders_box(page); assert settled(page, box, False); box.check(); close_general(page); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         page.wait_for_function("key=>localStorage.getItem(key)==='true'", arg=SWITCH_KEY, timeout=15000)
         box = reminders_box(page); assert settled(page, box, True); control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         result['stored'] = page.evaluate(STORED, [INTERVAL_KEY, SWITCH_KEY]); assert result['stored'] == ['30', 'true'], result['stored']

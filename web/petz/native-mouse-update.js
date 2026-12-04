@@ -2,7 +2,7 @@ import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js'
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
-import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
+import {nativePetStartupWorldReferencesFor} from './native-pet-startup-world-references.js';
 import {createNativePetUpdate} from './native-pet-update.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
@@ -15,7 +15,7 @@ export function createNativeMouseUpdate(world,updateScenePhase){
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeMouseUpdateVirtual!==undefined)return call('invokeNativeMouseUpdateVirtual',actor,table,slot,...args);
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root){
-   if(slot===0x350)return createNativePetStartupWorldReferences(world).shelfHere();
+   if(slot===0x350)return nativePetStartupWorldReferencesFor(world).shelfHere();
    if(slot===0x108)return createNativeShiftSpriteUpdate(world).updateShiftSprite(actor);
   }
   if(slot===0x34){const p=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
@@ -25,7 +25,7 @@ export function createNativeMouseUpdate(world,updateScenePhase){
  function run(actor){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeMouseUpdateStackBytes',actor,40);
   if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==40)throw Error('Native Mouse update requires shared actor and 40 automatic bytes.');
-  const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world),refs=createNativePetStartupWorldReferences(world);let active=null;
+  const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world),refs=nativePetStartupWorldReferencesFor(world);let active=null;
   for(const offset of [8,24])for(const field of [0,4,8,12])views.pointers.add(offset+field);
   const retireFirst=r=>{const next=r.field4;active=null;if(next!==r){next.field8=r.field8;r.field8.field4=r.field4;}};
   try{

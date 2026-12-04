@@ -75,3 +75,30 @@ test("real script internals construct byte-owned stacks and selectors consumed b
   assert.equal(heap.readPointer(raw, 0x3418), actor.stackReset.stackSlots[1]);
   assert.equal(stack.field88, 7); assert.equal(stack.field8c, 9);
 });
+
+test('stack cursor and count alias the same live scalar accessors after heap byte routing changes', () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
+  const raw = heap.hostServices.allocateNativePetConstruction(0xa4);
+  const stack = nativeStackStorage(raw), words = nativeStackWords(raw);
+  stack.field90 = -7;
+  assert.equal(words[0x90 / 4], -7);
+  words[0x98 / 4] = 0xffffffff;
+  assert.equal(stack.field98, -1);
+  const originalBytes = heap.bytes, other = new Uint8Array(0xa4);
+  const visits = [];
+  heap.bytes = (value, offset, length) => {
+    if (value === raw && length === 4) {
+      visits.push(offset);
+      return other.subarray(offset, offset + length);
+    }
+    return originalBytes(value, offset, length);
+  };
+  stack.field90 = 0x12345678;
+  assert.equal(words[0x90 / 4], 0x12345678);
+  assert.equal(stack.field98, 0);
+  assert.deepEqual(visits, [0x90, 0x90, 0x98]);
+  heap.bytes = originalBytes;
+  assert.equal(stack.field90, -7);
+  heap.hostServices.freeNativePetConstruction(raw);
+  assert.throws(() => stack.field98, /freed/);
+});

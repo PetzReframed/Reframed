@@ -105,15 +105,18 @@ def compare(name, look, reference):
 
 
 def general_layout(page, runtime):
-    """One framed dialog, semantic groups and an unobstructed common footer."""
+    """One framed dialog, semantic groups and an unobstructed common footer of Cancel and Help (no OK: the options
+    apply as they are changed)."""
     out = {'geometry': check_dialog_geometry(page, 128, placed_by_procedure=True)}
     dialog = page.locator(DIALOG)
-    assert not any(control(page, i).is_visible() for i in (0x405, 0x3F8, 0x401, 0x403))
+    assert not any(control(page, i).is_visible() for i in (0x3F8, 0x401, 0x403))
+    # The Playpen Wallpaper group (port addition) in its own column: the group, preview, scroll bar and name.
+    assert all(control(page, i).is_visible() for i in (0x52F, 0x405, 0x3FC, 0x3FE))
     out['layout'] = dialog.evaluate("""d=>{
       const rect=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];};
       const shown=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
       return {window:rect(d),groups:[...d.querySelectorAll('[role=group],fieldset')].filter(shown).map(e=>({name:e.getAttribute('aria-label')??e.querySelector('legend')?.textContent,rect:rect(e)})),
-      footer:[1,2,9].map(id=>rect(d.querySelector(`[data-native-control-id="${id}"]`))),
+      footer:[2,9].map(id=>rect(d.querySelector(`[data-native-control-id="${id}"]`))),ok:shown(d.querySelector('[data-native-control-id="1"]')),
       extras:[...d.querySelectorAll('[data-port-general-options] input,[data-port-general-options] select')].filter(shown).map(rect)};
     }""")
     layout = out['layout']
@@ -121,7 +124,7 @@ def general_layout(page, runtime):
     overlap = lambda a,b: a[0]<b[2]-.5 and b[0]<a[2]-.5 and a[1]<b[3]-.5 and b[1]<a[3]-.5
     groups=[g['rect'] for g in layout['groups']]
     footer=layout['footer']
-    assert groups and layout['extras'], out
+    assert groups and layout['extras'] and not layout['ok'], out
     assert all(inside(r,layout['window']) for r in groups+footer+layout['extras']), out
     assert not any(overlap(a,b) for i,a in enumerate(groups) for b in groups[i+1:]), out
     assert not any(overlap(a,b) for i,a in enumerate(footer) for b in footer[i+1:]), out
@@ -134,10 +137,10 @@ def general_layout(page, runtime):
 def general_reflow(page):
     """Phone mode (a page narrower than 1056 pixels; browser-mobile-layout.js): General Options is one scrollable
     column inside the page. Its group boxes are tidy: as wide as the column, stacked with even gaps and never
-    overlapping, with every shown control (the browser ones too) inside one of them. OK, Cancel and Help are below
-    the groups, one 44-pixel row each, and scrolling the column brings them into the window."""
+    overlapping, with every shown control (the browser ones too) inside one of them. Cancel and Help (there is no OK)
+    are below the groups, one 44-pixel row each, and scrolling the column brings them into the window."""
     dialog = page.locator(DIALOG)
-    dialog.locator('[data-native-control-id="1"]').evaluate("e=>new Promise(done=>{const wait=()=>e.style.height==='44px'?done():requestAnimationFrame(wait);wait();})")
+    dialog.locator('[data-native-control-id="2"]').evaluate("e=>new Promise(done=>{const wait=()=>e.style.height==='44px'?done():requestAnimationFrame(wait);wait();})")
     out = {'layout': dialog.evaluate("""d=>{
       const rect=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];};
       const shown=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
@@ -146,7 +149,7 @@ def general_reflow(page):
       const groups=[...d.querySelectorAll('[role=group],fieldset')].filter(shown);
       return {window:rect(d),page:[innerWidth,innerHeight],client:rect(client),scroll:[client.scrollHeight,client.clientHeight],
        groups:groups.map(e=>({name:e.getAttribute('aria-label')??e.querySelector('legend')?.textContent,rect:content(e)})),
-       footer:[1,2,9].map(id=>content(d.querySelector(`[data-native-control-id="${id}"]`))),
+       footer:[2,9].map(id=>content(d.querySelector(`[data-native-control-id="${id}"]`))),
        controls:[...d.querySelectorAll('[data-native-control-id],[data-port-general-options] label')].filter(e=>shown(e)&&!groups.includes(e)&&!['1','2','9'].includes(e.dataset.nativeControlId)).map(e=>({name:e.dataset.nativeControlId??e.textContent.trim().slice(0,40),rect:content(e)}))};
     }""")}
     layout = out['layout']
@@ -164,9 +167,9 @@ def general_reflow(page):
     assert groups[-1][3] <= min(r[1] for r in footer), ('footer below the groups', out)
     assert all(a[3] <= b[1] + .5 for a, b in zip(footer, footer[1:])) and all(r[3] - r[1] >= 43.5 for r in footer), ('footer rows', out)
     assert groups[0][1] >= -.5 and footer[-1][3] <= layout['scroll'][0] + .5, ('inside the scrolled column', out)
-    # Scrolled to its end, the column shows OK, Cancel and Help inside the window.
+    # Scrolled to its end, the column shows Cancel and Help inside the window.
     out['scrolled'] = dialog.evaluate("""d=>{const client=d.querySelector('[data-port-general-options]').parentElement;client.scrollTop=client.scrollHeight;
-      const c=client.getBoundingClientRect(),rows=[1,2,9].map(id=>d.querySelector(`[data-native-control-id="${id}"]`).getBoundingClientRect());
+      const c=client.getBoundingClientRect(),rows=[2,9].map(id=>d.querySelector(`[data-native-control-id="${id}"]`).getBoundingClientRect());
       const seen=rows.every(r=>r.top>=c.top-.5&&r.bottom<=c.bottom+.5);client.scrollTop=0;return{seen,top:client.scrollHeight-client.clientHeight};}""")
     assert out['scrolled']['seen'], out
     out['groups'] = len(groups); out['gap'] = gaps[0]

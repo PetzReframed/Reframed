@@ -9,7 +9,11 @@ const NO_TARGET=0x55555555;
 // 1090:1d20 takes a signed word and retains both -128 and +128. 1cf8's
 // shortest difference chooses +128 on a tie (1cdb first makes it nonnegative).
 const wrap=value=>{value=s16(value);while(value<-128)value+=256;while(value>128)value-=256;return value;};
-const difference=(from,to)=>{const d=(s16(to)-s16(from))&255;return d>128?d-256:d;};
+const difference=(from,to)=>{
+ // Equal numeric angles narrow to the same signed WORD, including either representation of zero.
+ if(from===to&&typeof from==='number')return 0;
+ const d=(s16(to)-s16(from))&255;return d>128?d-256:d;
+};
 
 function createRawFudger({name='*',type=0,
  defaultTarget=NO_TARGET,min=-99999,max=99999,aimDisabled=false}={}){
@@ -78,6 +82,13 @@ function createRawFudger({name='*',type=0,
   resume(){if(this.mode===6)this.mode=this.resumeMode;},
   disableAim(){this.aimDisabled=true;}, // +4c=0633
   enableAim(){this.aimDisabled=false;}, // +50=0644
+  update:controllerUpdate.update,
+ };
+ return f;
+}
+
+// Every bank uses the same receiver-based implementation. Each bank still owns its replaceable update property.
+const controllerUpdate={
   update(input){
    // +1c=144f writes input first. Idle bypasses all of073f, including limits.
    input=s32(input);this.value=input;if(this.mode===0&&!this.once)return input;
@@ -97,9 +108,7 @@ function createRawFudger({name='*',type=0,
    if(s32(Math.abs(s32(this.value-this.reference)))<2&&this.direction!==this.oldDirection)this.value=this.reference;
    return this.value;
   },
- };
- return f;
-}
+};
 
 // Keep the existing explicitly configured factory's defaults and unsupported-input guards.
 export function createOddballzFudger({name='',type=0,rate=1000,steps=3,damping=90,lookahead=0,
@@ -175,16 +184,22 @@ function targetStep(f,input){
   if((trial>0)!==positive||++count>9999)break;
  }while(true);
  const divisor=s16(f.lookahead+1);if(divisor===0)fail('Fudger zero braking divisor is not ported.');
- braking=store(x87Div(D(braking),I(divisor)));
- const at=add(I(input),D(f.velocity)),low=add(at,D(-f.acceleration)),high=add(at,D(f.acceleration)),goal=I(f.target);
- if(f.velocity>f.acceleration||f.velocity<-f.acceleration||goal<low||high<goal){
-  const stop=add(I(input),D(braking)),crossed=(input<=f.target&&goal<=stop)||(f.target<=input&&stop<=goal);
-  const change=crossed?(f.velocity>0?-f.acceleration:f.acceleration):(delta<1?-f.acceleration:f.acceleration);
-  f.velocity=store(add(D(f.velocity),D(change)));
-  if(f.velocity>f.maxSpeed)f.velocity=f.maxSpeed;if(f.velocity<-f.maxSpeed)f.velocity=-f.maxSpeed;
-  f.value=s32(x87Chop(add(I(input),D(f.velocity))));
- }else{f.velocity=0;f.value=f.target;}
- f.velocity=store(x87Mul(D(f.damping),D(f.velocity)));
+ // With zero velocity, the exact integer goal is inside input ± nonnegative acceleration.
+ // Braking and the damped velocity both store positive zero. Keep the divisor check and the common limits.
+ if(f.velocity===0&&input===f.target&&Number.isFinite(f.acceleration)&&f.acceleration>=0&&Number.isFinite(f.damping)){
+  f.value=f.target;f.velocity=0;
+ }else{
+  braking=store(x87Div(D(braking),I(divisor)));
+  const at=add(I(input),D(f.velocity)),low=add(at,D(-f.acceleration)),high=add(at,D(f.acceleration)),goal=I(f.target);
+  if(f.velocity>f.acceleration||f.velocity<-f.acceleration||goal<low||high<goal){
+   const stop=add(I(input),D(braking)),crossed=(input<=f.target&&goal<=stop)||(f.target<=input&&stop<=goal);
+   const change=crossed?(f.velocity>0?-f.acceleration:f.acceleration):(delta<1?-f.acceleration:f.acceleration);
+   f.velocity=store(add(D(f.velocity),D(change)));
+   if(f.velocity>f.maxSpeed)f.velocity=f.maxSpeed;if(f.velocity<-f.maxSpeed)f.velocity=-f.maxSpeed;
+   f.value=s32(x87Chop(add(I(input),D(f.velocity))));
+  }else{f.velocity=0;f.value=f.target;}
+  f.velocity=store(x87Mul(D(f.damping),D(f.velocity)));
+ }
  if(f.type)f.value=wrap(f.value);
  if(f.value<=f.min){f.value=f.min;f.velocity=0;}
  if(f.value>=f.max){f.value=f.max;f.velocity=0;}
@@ -209,7 +224,7 @@ export function createOddballzPrimaryFudgers(){
 // for12/13, saved rates/steps/target/directions, drift and swing histories. These are NOT recovered native heap
 // values. Preserve every native-written value, notably lookahead-1 and defaultTarget NO_TARGET. Raw12/13/75
 // receive no invented configure(1000,...) call: translation drift/deceleration uses the caller's actual setup.
-export function createOddballzScriptFudgers(){
+function configureScriptFudgers(){
  const banks=Array.from({length:76},()=>Object.assign(createRawFudger(),{
   drift:0,deceleration:0,swingDirection:0,swingOlder:0,swingPrevious:0,swingUnused:0,
  }));
@@ -229,4 +244,13 @@ export function createOddballzScriptFudgers(){
  for(let i=39;i<75;i++){configure(i,`addBallz${i}`);banks[i].update(0);}
  for(const f of banks)f.reset();
  return banks;
+}
+
+// The constructor takes no actor data or RNG. All configured fields are scalars
+// and receiver-based methods. Each sprite owns the records and their writable
+// methods, while exact rate calculations and method allocations happen once.
+let scriptDefaults;
+export function createOddballzScriptFudgers(){
+ scriptDefaults??=configureScriptFudgers();
+ return scriptDefaults.map(controller=>({...controller}));
 }

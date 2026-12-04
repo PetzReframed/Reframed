@@ -1,11 +1,12 @@
 """Actual page native confirmation and shutdown using the prepared bundle, offline.
 --worker opens the default worker runtime (native inspection runs inside the
-worker); otherwise ?runtime=main."""
+worker); otherwise ?runtime=main. --restart checks two in-page restarts with an adopted cat.
+--restored-family-room checks live General Options room-set changes with a cat and a moved toy."""
 import json,os,re,sys,threading,time,base64,hashlib,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.native_application_context import native as native_eval,RUNTIME_STOPPED,load_native_fixtures
+from tests.petz.native_case_admission_browser import admit_native_case_pet,admit_native_case_pet_out,CAT_ID,WAITING
+from tests.petz.native_application_context import native as native_eval,RUNTIME_STOPPED,load_native_fixtures,wait_native
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_goto import built_cat, IS_CAT
@@ -15,36 +16,154 @@ from tests.petz.native_manual_close import request_close as request_public_close
 # The file of the test male cat built for the run (tests/petz/built_pets.py), under PETZ_NATIVE_CLOSE_OUT (default
 # local/application-close), where the check's other artifacts lie.
 CAT_FILE=None
+
+
+def instrument_close_heap(source, switch_room):
+    """Add per-heap allocation and retired-actor diagnostics to the served test module."""
+    definitions = 'const auditOwners = new Set();'
+    on_release = 'auditOwners.delete(record);'
+    methods = '''memory.allocationInventory = () => Array.from(auditOwners, r => ({
+      size:r.raw.length, kind:r.kind, stack:r.stack, firstBytes:Array.from(r.raw.subarray(0,32))
+    }));'''
+    if switch_room:
+        definitions += '\n  let closedActorTokens = null;'
+        on_release += '''
+    if (closedActorTokens && record.kind === 'heap' && record.raw.length >= 0x3b68 &&
+        (record.token0 !== undefined || record.pointerTokens?.size)) {
+      const raw = record.raw;
+      const text = at => {
+        const bytes = raw.subarray(at, at+256), end = bytes.indexOf(0);
+        return end < 0 ? '' : String.fromCharCode(...bytes.subarray(0,end));
+      };
+      const entry = {bytes:raw.length, id:new DataView(raw.buffer,raw.byteOffset).getInt16(0x3694,true),
+        name:text(0x3696), resource:text(0x3896), allocationStack:record.stack};
+      Error.captureStackTrace(entry,release);
+      if (record.token0 !== undefined) closedActorTokens.set(record.token0,entry);
+      if (record.pointerTokens) for (const token of record.pointerTokens.values()) closedActorTokens.set(token,entry);
+    }'''
+        methods += '''
+  memory.beginCloseActorAudit = () => { closedActorTokens = new Map(); };
+  memory.retiredActorDetails = token => {
+    const entry = closedActorTokens?.get(token);
+    return entry ? {...entry,freedStack:entry.stack} : null;
+  };'''
+    hooks = {
+        'function allocate(size, kind) {': definitions + '\n  function allocate(size, kind) {',
+        'return register(raw, kind);': '''const record = register(raw, kind);
+    Error.captureStackTrace(record, allocate);
+    auditOwners.add(record);
+    return record;''',
+        'function release(record) {': 'function release(record) {\n    ' + on_release,
+        'return memory;': methods + '\n  return memory;',
+    }
+    for needle, replacement in hooks.items():
+        assert source.count(needle) == 1, f'Expected one native close heap instrumentation point: {needle}'
+        source = source.replace(needle, replacement)
+    return source
+
+
+def check_restart(page, cat_name, errors, poll):
+    """Use the native quit confirmation and durable pet store across two replacement runtimes."""
+    page.evaluate("""() => {
+        window.initialDocument = document;
+        window.initialPage = document.body.firstElementChild;
+        entryModule.applicationSession.runtime.start();
+    }""")
+    head_script = """async name => {
+        const store = await petStoreModule.openBrowserNativePetStorage();
+        try {
+            const row = (await store.loadFiles()).find(row => row.name === name);
+            if (!row?.bytes?.length || !row.id) throw Error('Missing saved cat data after restart');
+            return row.id;
+        } finally { store.close(); }
+    }"""
+    pet_id = native_eval(page,CAT_ID,Path(cat_name).stem)
+    assert pet_id is not None
+    for attempt, answer in enumerate(('No', 'Yes', 'Yes')):
+        if attempt == 1 and not native_eval(page,WAITING,pet_id)['out']:
+            admit_native_case_pet_out(page,poll,pet_id)
+        page.evaluate("""() => {
+            window.previousRuntime = entryModule.applicationSession.runtime;
+            window.restartOutcome = null;
+        }""")
+        if answer == 'No':
+            native_eval(page, 'R=>R.stop()')
+            # KillTimer leaves an already-queued WM_TIMER for the message pump.
+            wait_native(page, 'R=>{const m=R.owners.messages.diagnostics();return !m.timers&&!m.scheduled;}')
+            cancelled_at = native_eval(page, 'R=>R.currentTick()')
+            before_cancel = page.evaluate(head_script, cat_name)
+        page.evaluate("""() => {
+            window.restartResult = entryModule.applicationSession.restart();
+            restartResult.then(result=>{window.restartOutcome={result};},
+                error=>{window.restartOutcome={error:error.stack || String(error)};});
+        }""")
+        poll("""() => {
+            if (restartOutcome) {
+                const notice=document.querySelector('[data-game-status]')?.textContent;
+                throw Error('Restart ended before confirmation: '+(restartOutcome.error || notice || JSON.stringify(restartOutcome)));
+            }
+            return [...document.querySelectorAll('[role=alertdialog] button')].some(b=>b.textContent.trim()==='Yes');
+        }""")
+        prompt_head = page.evaluate(head_script, cat_name)
+        if answer == 'No':
+            assert prompt_head == before_cancel, ('Requesting the restart changed the saved cat', before_cancel, prompt_head)
+        page.get_by_role('alertdialog').get_by_role('button', name=answer, exact=True).click()
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline:
+            assert not errors, errors
+            state = page.evaluate("""() => {
+                const session = entryModule.applicationSession, state = session.snapshot();
+                if (state.error) throw state.error;
+                return {phase: state.phase, tick: session.runtime?.currentTick(),
+                        fresh: session.runtime !== previousRuntime};
+            }""")
+            if state['phase'] == 'playing' and (answer == 'No' or state['fresh'] and (state['tick'] or 0) > 1):
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise AssertionError(f'Restart {answer} did not return to gameplay: {state}')
+        assert page.evaluate('() => restartResult') == (answer == 'Yes')
+        assert state['fresh'] == (answer == 'Yes'), state
+        assert page.evaluate('() => initialDocument === document && initialPage === document.body.firstElementChild')
+        head = page.evaluate(head_script, cat_name)
+        if answer == 'No':
+            assert native_eval(page, 'R=>R.currentTick()') == cancelled_at
+            assert head == before_cancel, ('Cancelling the restart changed the saved cat', before_cancel, head)
+            native_eval(page, 'R=>R.start()')
+        if answer == 'Yes':
+            assert page.evaluate("() => previousRuntime.snapshot().state") == 'closed'
+            if attempt == 1:
+                assert head != prompt_head, 'Confirmed restart did not save the active cat'
+    print('Two same-document restarts preserved the adopted cat and both retired runtimes closed.', flush=True)
+
+
 def main(worker=False):
+ switch_room='--restored-family-room' in sys.argv[1:]
+ tour='--restored-room-tour' in sys.argv[1:]
+ if tour and not switch_room:raise ValueError('--restored-room-tour requires --restored-family-room')
  global CAT_FILE;CAT_FILE=built_cat(Path(os.environ.get('PETZ_NATIVE_CLOSE_OUT','local/application-close')))
- populated=os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
+ restart='--restart' in sys.argv[1:]
+ populated=restart or switch_room or os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
  live_ticks=int(os.environ.get('PETZ_NATIVE_CLOSE_WORLD_TICKS','10'));assert live_ticks>=10
  menu_exit=populated or os.environ.get('PETZ_NATIVE_MENU_EXIT')=='1'
  heap_audit=os.environ.get('PETZ_NATIVE_HEAP_AUDIT')=='1'
  # A closed worker Application has ended, so its heap cannot be inventoried.
  assert not (heap_audit and worker),'PETZ_NATIVE_HEAP_AUDIT requires the main-thread runtime'
  # Both session-stopped and runtime-paused cases use public File > Exit.
- base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[]})
+ base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'roomSet':'classic'})
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'
  try:
   with sync_playwright() as p:
-   browser=p.chromium.launch(channel='msedge',headless=True)
+   browser=p.chromium.launch(channel='msedge' if sys.platform=='win32' else None,headless=True)
    try:
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(e.stack or str(e)));page.on('requestfailed',lambda r:None if r.url.endswith('/icons/favicon-32.png') else (failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
-    if heap_audit:
-     page.add_init_script('Error.stackTraceLimit=40')
+    if heap_audit or switch_room:
      def instrument_memory(route):
-      response=route.fetch();source=response.text()
-      needle='const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: new Map() };'
-      assert source.count(needle)==1
-      source=source.replace(needle,needle+' if(kind === "heap" || kind === "global") record.allocationStack = new Error("allocation").stack;')
-      needle='memory = { hostServices, owner, bytes,'
-      assert source.count(needle)==1
-      source=source.replace(needle,'memory = { allocationInventory:()=>[...live].map(r=>({size:r.raw.length,kind:r.kind,stack:r.allocationStack,firstBytes:Array.from(r.raw.subarray(0,32))})), hostServices, owner, bytes,')
-      route.fulfill(response=response,body=source)
-     page.route('**/native-runtime-memory.js',instrument_memory)
+      response=route.fetch()
+      route.fulfill(response=response,body=instrument_close_heap(response.text(),switch_room))
+     page.context.route('**/native-runtime-memory.js',instrument_memory)
     response=page.goto(origin+('/petz/' if worker else '/petz/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     page.evaluate('(value)=>window.nativeMenuExit=value',menu_exit)
@@ -63,7 +182,8 @@ def main(worker=False):
       if failure:raise RuntimeError(failure)
       if page.evaluate(expression,arg):return
       page.wait_for_timeout(50)
-     raise AssertionError('Populated close condition timed out: '+json.dumps(page.evaluate('entryModule.applicationSession.snapshot()')))
+     snapshot=page.evaluate("()=>({session:entryModule.applicationSession.snapshot(),notice:document.querySelector('[data-game-status]:not([hidden])')?.textContent})")
+     raise AssertionError('Game condition timed out: '+json.dumps(snapshot))
 
     page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
     # The browser's own request for the page icon (index.html) is not the game's; a longer run (the populated close)
@@ -121,6 +241,20 @@ def main(worker=False):
     assert not any(url.endswith('/petz/simulation-clock.js') for url in requests),requests
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
+    if restart or switch_room:
+     # Live room switching fetches room art. An ordinary restart fetches the bundle again.
+     page.context.set_offline(False);page.context.unroute('**/*',block)
+     if switch_room:
+      from tests.petz.check_browser_live_room_set import check_live_room_set,room_switch_diagnostic
+      try:
+       check_live_room_set(page,Path(CAT_FILE).name,errors,poll,worker,tour)
+      except Exception:
+       try:print('Live room-set failure:',json.dumps({'game':room_switch_diagnostic(page),'pageErrors':errors},indent=2),flush=True)
+       except Exception as diagnostic_error:print('Page diagnostic unavailable:',diagnostic_error,flush=True)
+       raise
+     else:
+      check_restart(page,Path(CAT_FILE).name,errors,poll)
+     return
     durable_before_close=None
     if populated:durable_before_close=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='"+Path(CAT_FILE).name+"').id;}finally{store.close();}}")
     def request_close():

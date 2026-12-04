@@ -35,6 +35,7 @@
         <button type="button" id="oddballz-general" aria-haspopup="dialog" aria-controls="odd-general-dialog" data-i18n="oddballz.general.title" hidden>General Options</button>
         <button type="button" id="oddballz-sound" aria-haspopup="dialog" data-i18n="menu.options.sound" hidden>Sound Options...</button>
         <button type="button" id="oddballz-toys" aria-haspopup="dialog" aria-controls="oddballz-toy-dialog" aria-expanded="false" data-i18n="oddballz.toys.title" hidden>Toy Options</button>
+        <button type="button" id="oddballz-online" aria-haspopup="dialog" data-i18n="online.command" hidden>Online Options...</button>
         <button id="oddballz-cleanup" type="button" aria-haspopup="dialog" aria-controls="oddballz-cleanup-dialog" data-i18n="oddballz.cleanup" hidden>Cleanup Playpen</button>
         <div id="odd-restore-colors" hidden>
             <button id="odd-restore-everything" type="button" data-i18n="oddballz.restoreEverything">Everything</button>
@@ -43,9 +44,8 @@
             <button id="odd-restore-tube" type="button" data-i18n="oddballz.restoreTube">Liqui-Food</button>
             <button id="odd-restore-lollipop" type="button" data-i18n="oddballz.restoreLollipop">Locopop</button>
         </div>
-        <button id="oddballz-name-tags" type="button" aria-pressed="false" data-i18n="oddballz.nameTags" hidden>Draw name tags on Oddballz</button>
-        <button id="oddballz-backup-reminders" type="button" aria-pressed="true" data-i18n="general.backupReminders" hidden>Backup reminders</button>
         <button id="oddballz-help-topics" type="button" aria-haspopup="dialog" data-i18n="oddballz.help.topics" hidden>Help...</button>
+        <button id="oddballz-report-bug" type="button" aria-haspopup="dialog" data-i18n="oddballz.help.reportBug" hidden>Report a Bug...</button>
         <button id="oddballz-order" type="button" aria-haspopup="dialog" aria-controls="oddballz-order-dialog" data-i18n="oddballz.order.menu" hidden>How To Order...</button>
         <button id="oddballz-startup" type="button" aria-haspopup="dialog" aria-controls="oddballz-startup-dialog" data-i18n="oddballz.startup.menu" hidden>Startup Screens...</button>
         <button id="oddballz-get-info" type="button" aria-haspopup="dialog" aria-controls="egg-info-dialog" data-i18n="oddballz.help.getInfo" hidden>Get Oddballz Info...</button>
@@ -103,6 +103,23 @@
       <label id="odd-general-feed-row" hidden><input type="checkbox" id="odd-general-feed" accesskey="a"> <span data-i18n="oddballz.general.feed">Auto-feed Oddballz - Open Food Dispenser</span></label>
       <label id="odd-general-popup-row" hidden><input type="checkbox" id="odd-general-popup" accesskey="p"> <span data-i18n="oddballz.general.popup">Show Popup Help</span></label>
       <label id="odd-general-tips-row"><input type="checkbox" id="odd-general-tips" accesskey="o"> <span data-i18n="oddballz.general.tips">Show On-screen Tips</span></label>
+      <fieldset id="odd-general-name-tags-group" hidden>
+        <legend data-i18n="general.nameTags.title">Name Tags</legend>
+        <label id="odd-general-name-tags-row"><input type="checkbox" id="odd-general-name-tags"> <span data-i18n="oddballz.nameTags">Draw name tags on Oddballz</span></label>
+      </fieldset>
+      <fieldset id="odd-general-backups-group" hidden>
+        <legend data-i18n="general.backups.title">Backups</legend>
+        <label id="odd-general-backup-reminders-row"><input type="checkbox" id="odd-general-backup-reminders"> <span data-i18n="general.backupReminders">Backup reminders</span></label>
+      </fieldset>
+      <fieldset id="odd-general-display-group" hidden>
+        <legend data-i18n="general.display.title">Display</legend>
+        <label id="odd-general-fps-overlay-row"><input type="checkbox" id="odd-general-fps-overlay"> <span data-i18n="general.fpsOverlay">Show FPS / TPS overlay</span></label>
+      </fieldset>
+      <fieldset id="odd-general-speed-group" hidden>
+        <legend data-i18n="menu.speed.title">Game Speed</legend>
+        <input type="range" id="odd-general-speed" min="0" max="3" step="0.5" value="1" aria-label="Game Speed" data-i18n-aria-label="menu.speed.title">
+        <output id="odd-general-speed-value" for="odd-general-speed">1× (Normal)</output>
+      </fieldset>
       <fieldset id="odd-general-background" hidden>
         <legend id="odd-background-title" data-i18n="oddballz.general.background">Playpen Background</legend>
         <canvas id="odd-background-preview" width="152" height="96" aria-hidden="true"></canvas>
@@ -110,7 +127,6 @@
         <output id="odd-background-name" for="odd-background-range"></output>
       </fieldset>
       <div>
-        <button type="submit" data-i18n="oddballz.toys.ok">OK</button>
         <button type="button" id="odd-general-cancel" data-i18n="oddballz.toys.cancel">Cancel</button>
         <button type="button" id="odd-general-help" data-i18n="oddballz.help.title" aria-haspopup="dialog" hidden>Help</button>
       </div>

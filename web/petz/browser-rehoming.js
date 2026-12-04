@@ -1,4 +1,4 @@
-import {createRehomeTransport} from './browser-rehome-transport.js';
+import {createRehomeTransport} from '../shared/browser-rehome-transport.js';
 import {readPetPortraitCoverage,writePetPortraitCoverage} from './browser-pet-portrait-store.js';
 import {clearPetPortraitBackdrop,applyPetPortraitCoverage} from './browser-pet-portrait.js';
 // Port addition: the page's rehoming dialogs. The Adoption
@@ -266,7 +266,7 @@ export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n
  playerSetting?.subscribe(on=>{if(!on)stopUsingServer();});
  playerSetting?.subscribeServer?.(stopUsingServer);
  async function open(kind){if(!playerEnabled())return;try{if(kind==='choose')await openChooser();else if(kind==='rehome')await openReturn();else if(kind==='adopt')await openLooking();}catch(error){if(active){active.status.style.color='#a00000';active.status.textContent=message(error);}}}
- return Object.freeze({open,close,confirmVisit,endVisit,visiting:()=>visit!==null});
+ return Object.freeze({open,close,confirmVisit,endVisit,visiting:()=>visit!==null,get busy(){return Boolean(active?.busy);}});
 }
 // The list dialogs' width (list and side panel side by side). Phone layout: the list rows become touch targets
 // (browser-mobile-layout.js reflows the panel itself, whose body scrolls over its buttons); on a narrow screen the

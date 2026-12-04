@@ -1,0 +1,283 @@
+"""Write the seven rooms of a local Babyz installation as one page, whose button bar opens the house to go from room to
+room with the baby (babyz/travel.md)."""
+
+import argparse
+from html import escape
+import json
+import os
+from pathlib import Path
+
+from server.petz.assets import AssetError, PeFile
+from server.petz.textures import indexed_bitmap
+from server.petz.ui_assets import sprite_png
+from tools.babyz.hosted_nursery import write_hosted_nursery
+from tools.babyz.kitchen_browser import write_kitchen_page
+from tools.babyz.kitchen_fridge import bounds, frames_of
+from tools.babyz.kitchen_preview import larger_layout
+from tools.babyz.nursery_browser import (image_source, play_foley, room_page, save_copy_panel, saved_baby_identity,
+                                         saved_baby_portrait, saved_body_and_portraits, sound_bank, storage_panel,
+                                         write_browser_preview)
+from tools.babyz.nursery_inventory import NURSERY_MODULE
+from tools.babyz.nursery_preview import draw_frame, named_frame
+from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, module_script
+from tools.babyz.room_browser import write_room_page
+from tools.babyz.room_preview import ROOMS
+
+BAR_FILMSTRIP, HOUSE_FILMSTRIP = "BBAR_X1", "HOUSENAV"
+# Oberon::InitOberon starts in the room the game was left in, kept under "Oberon's Area", and otherwise in the
+# Playroom, the first room it creates (VA 0x5f1783, 0x5f1ee6, 0x5f2136).
+FIRST_ROOM = "Playroom"
+# Sprite_House_Nav's rooms in the order of its tables: the area a button goes to and its place in the house picture
+# (constructor, VA 0x66b257-0x66b3a7), the button's size (FixRects, VA 0x66d22f), the frames Draw shows while it is lit
+# and while it is pressed (VA 0x6702b8-0x6706b4), and the label do_highlighting_detection gives the banner
+# (VA 0x66eb54-0x66f830). A press is tested against the buttons in this order (do_depression_detection,
+# VA 0x66d68d). Draw shows the Back Yard's two frames the other way round from the rest.
+HOUSE_BUTTONS = (
+    ("Attic", (19, 3), (103, 32), "HouseNavAttic_L", "HouseNavAttic_D", "Attic"),
+    ("Clothes Closet", (55, 37), (32, 34), "HouseNavClos_L", "HouseNavClos_D", "Changing Room"),
+    ("Family Room", (21, 73), (49, 34), "HouseNavFam_L", "HouseNavFam_D", "Family Room"),
+    ("Kitchen", (73, 74), (49, 34), "HouseNavKit_L", "HouseNavKit_D", "Kitchen"),
+    ("Nursery", (21, 37), (32, 34), "HouseNavNurs_L", "HouseNavNurs_D", "Nursery"),
+    ("Playroom", (89, 37), (32, 34), "HouseNavPlay_L", "HouseNavPlay_D", "Play Room"),
+    ("Back Yard", (3, 103), (134, 25), "HouseNavYard_D", "HouseNavYard_L", "Back Yard"),
+)
+HOUSE_TILE = 32
+# Sprite_BBar_X1::FixRects gives each button of the bar a 35-pixel square (VA 0x651e6b and the three other
+# orientations' blocks).
+NAV_BUTTON = 35
+INSTRUCTIONS = ("Press the House Navigation button on the bar in the corner to open the house, then press a room to go "
+                "there. The baby comes along.")
+
+
+def centred(rect: tuple[int, int, int, int], point: tuple[int, int]) -> tuple[int, int, int, int]:
+    """SetDrawPoint moves a rectangle so that its middle, each sum halved toward zero, is the point
+    (AlpoSprite::SetDrawPoint, VA 0x641f9e)."""
+    left, top, right, bottom = rect
+    dx, dy = point[0] - int((left + right) / 2), point[1] - int((top + bottom) / 2)
+    return left + dx, top + dy, right + dx, bottom + dy
+
+
+def house_layout(bar_frames: list[dict], house_frames: list[dict], width: int, height: int) -> dict:
+    """Where the button bar, its Nav button, the house and the house's buttons lie in a room of the given size."""
+    # Without a saved position InitBBar_X1 puts the bar at the top left for a shell 1000 pixels wide or less or 680
+    # high or less, and at the lower left otherwise (VA 0x651994-0x6519e0), and takes the frame of that name.
+    top_left = not larger_layout(width, height)
+    orientation = "TL" if top_left else "LL"
+    bar = bar_frames[named_frame(bar_frames, BAR_FILMSTRIP, orientation)]
+    # set_draw_position puts the bar's middle 16 left of and 3 above half its size from the top-left corner, or 3 left
+    # of half its width and 16 below half its height above the bottom-left corner (VA 0x655bd9-0x655c17,
+    # 0x655dee-0x655e2d). The constructor puts the Nav button 49 right of and 36 below the top-left of the upright bar
+    # and 37 and 11 in the other, where draw_button_bar moves the upright bar's pressed frame one pixel right
+    # (VA 0x650eab-0x651212, 0x656414).
+    w, h = bar["width"], bar["height"]
+    if top_left:
+        middle, (nx, ny), pressed = (w // 2 - 16, h // 2 - 3), (49, 36), (1, 0)
+    else:
+        middle, (nx, ny), pressed = (w // 2 - 3, height - h // 2 + 16), (37, 11), (0, 0)
+    bar_rect = centred(bounds(bar), middle)
+    nav = (bar_rect[0] + nx, bar_rect[1] + ny, bar_rect[0] + nx + NAV_BUTTON, bar_rect[1] + ny + NAV_BUTTON)
+    # InitHouse_Nav measures the picture one pixel wider and taller than its frame and adds 10 for its margin
+    # (calculate_house_background_area_data, VA 0x66cc22). Whole 32-pixel tiles cover that
+    # (calculate_total_number_of_rows_and_columns, VA 0x66cd7a), and the picture lies in their middle, each half
+    # truncated (VA 0x66c0b3).
+    picture = house_frames[named_frame(house_frames, HOUSE_FILMSTRIP, "HouseNav")]
+    pw, ph = picture["width"] + 1, picture["height"] + 1
+    columns, rows = -(-(pw + 10) // HOUSE_TILE), -(-(ph + 10) // HOUSE_TILE)
+    size = (columns * HOUSE_TILE, rows * HOUSE_TILE)
+    offset = ((size[0] - pw) // 2, (size[1] - ph) // 2)
+    # show_house_navigation_dialog puts the house's middle half the house right of and below a point 25 right of the
+    # upright bar and 25 below its top, or half the house right of a point 50 right of the other bar's left edge and
+    # half the house above a point 5 above its top (VA 0x651585-0x651622).
+    if top_left:
+        house_middle = (bar_rect[2] + size[0] // 2 + 25, bar_rect[1] + size[1] // 2 + 25)
+    else:
+        house_middle = (bar_rect[0] + size[0] // 2 + 50, bar_rect[1] - size[1] // 2 - 5)
+    house = centred((0, 0, *size), house_middle)
+    left, top = house[0] + offset[0], house[1] + offset[1]
+    buttons = [(room, (left + x, top + y, left + x + bw, top + y + bh))
+               for room, (x, y), (bw, bh), *_ in HOUSE_BUTTONS]
+    return {"orientation": orientation, "bar": bar_rect, "nav": nav, "pressed": pressed, "house": house,
+            "size": size, "columns": columns, "rows": rows, "picture": offset, "buttons": buttons}
+
+
+def frame_source(frame: dict, colors: list[str], size: tuple[int, int] | None = None) -> str:
+    """The frame as a PNG, or its top-left part of the given size."""
+    w, h = size or (frame["width"], frame["height"])
+    pixels = [None] * (w * h)
+    draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+    return image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+
+
+def house_picture(frames: list[dict], layout: dict, colors: list[str]) -> str:
+    """The house without its buttons: draw_tiles lays the corners, the edges and the middle (VA 0x66bfeb), then Draw
+    puts the picture over them (VA 0x6701af). Each frame keeps its own size at the place it is drawn."""
+    (w, h), columns, rows = layout["size"], layout["columns"], layout["rows"]
+    right, bottom = (columns - 1) * HOUSE_TILE, (rows - 1) * HOUSE_TILE
+    tiles = [("HouseNav_TL", 0, 0), ("HouseNav_TR", right, 0), ("HouseNav_BL", 0, bottom), ("HouseNav_BR", right, bottom)]
+    tiles += [("HouseNav_T", HOUSE_TILE * (i + 1), 0) for i in range(columns - 2)]
+    tiles += [("HouseNav_B", HOUSE_TILE * (i + 1), bottom) for i in range(columns - 2)]
+    tiles += [("HouseNav_L", 0, HOUSE_TILE * (j + 1)) for j in range(rows - 2)]
+    tiles += [("HouseNav_R", right, HOUSE_TILE * (j + 1)) for j in range(rows - 2)]
+    tiles += [("HouseNav_Tile", HOUSE_TILE * (i + 1), HOUSE_TILE * (j + 1))
+              for i in range(columns - 2) for j in range(rows - 2)]
+    pixels = [None] * (w * h)
+    for name, x, y in [*tiles, ("HouseNav", *layout["picture"])]:
+        frame = frames[named_frame(frames, HOUSE_FILMSTRIP, name)]
+        draw_frame(pixels, w, h, frame, x - frame["left"], y - frame["top"])
+    return image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+
+
+def placed(rect: tuple[int, int, int, int], box: tuple[int, int, int, int]) -> str:
+    """The style that puts a rectangle of the room at its place in a box of the room."""
+    left, top, right, bottom = rect
+    w, h = box[2] - box[0], box[3] - box[1]
+    return (f"left:{100 * (left - box[0]) / w}%;top:{100 * (top - box[1]) / h}%;"
+            f"width:{100 * (right - left) / w}%;height:{100 * (bottom - top) / h}%")
+
+
+def rect_text(rect: tuple[int, int, int, int]) -> str:
+    return ",".join(map(str, rect))
+
+
+def house_controls(game_dir: Path, colors: list[str], width: int, height: int, language: str) -> tuple[str, dict]:
+    """The button bar with its House Navigation button and the house it opens, and their sounds."""
+    library = PeFile(game_dir / "Resource/BabyzRez.dll")
+    bar_frames, house_frames = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
+    layout = house_layout(bar_frames, house_frames, width, height)
+    bar, nav, house = layout["bar"], layout["nav"], layout["house"]
+
+    def image(frame, x, y, box, attributes, limit=None):
+        # DrawFilmstripImage draws the frame's top-left part at the corner of the rectangle it is given, no wider and
+        # no higher than that rectangle (VA 0x4abd77-0x4abdf3).
+        w, h = frame["width"], frame["height"]
+        if limit:
+            w, h = min(w, limit[0]), min(h, limit[1])
+        rect = (x, y, x + w, y + h)
+        return f'<img{attributes} style="{placed(rect, box)}" src="{frame_source(frame, colors, (w, h))}" alt="">'
+
+    def bar_frame(name):
+        return bar_frames[named_frame(bar_frames, BAR_FILMSTRIP, name)]
+
+    # draw_button_bar draws the bar's frame, then the Nav button's Nav_<orientation>_L frame in state 1 and its _D
+    # frame in state 2 at the button's top-left, in a rectangle of the bar's size (VA 0x656414).
+    orientation, (px, py) = layout["orientation"], layout["pressed"]
+    lit = image(bar_frame("Nav_" + orientation + "_L"), nav[0], nav[1], bar, ' data-bar-state="1" hidden')
+    held = image(bar_frame("Nav_" + orientation + "_D"), nav[0] + px, nav[1] + py, bar, ' data-bar-state="2" hidden')
+    bar_html = (f'<div class="house-bar" style="{placed(bar, (0, 0, width, height))}">'
+                f'<img style="inset:0;width:100%;height:100%" src="{frame_source(bar_frame(orientation), colors)}" '
+                f'alt="">{lit}{held}<button type="button" id="house-nav-button" aria-label="House Navigation" '
+                f'aria-expanded="false" aria-controls="house-nav" data-rect="{rect_text(nav)}" '
+                f'style="{placed(nav, bar)}"></button></div>')
+    images, buttons = [], []
+    for (room, rect), (_, _, size, lit_frame, pressed_frame, label) in zip(layout["buttons"], HOUSE_BUTTONS, strict=True):
+        # The house's Draw gives each frame its button's rectangle (VA 0x6702b8), so of a larger frame, the Back Yard's
+        # pressed one, only its top-left part shows.
+        for state, name in ((1, lit_frame), (2, pressed_frame)):
+            frame = house_frames[named_frame(house_frames, HOUSE_FILMSTRIP, name)]
+            images.append(image(frame, rect[0], rect[1], house, f' data-house-state="{state}" data-room="{room}" hidden',
+                                size))
+        buttons.append(f'<button type="button" data-room="{room}" aria-label="{label}" data-rect="{rect_text(rect)}" '
+                       f'style="{placed(rect, house)}"></button>')
+    house_html = (f'<div class="house-nav" id="house-nav" role="group" aria-label="House" hidden '
+                  f'style="{placed(house, (0, 0, width, height))}"><img style="inset:0;width:100%;height:100%" '
+                  f'src="{house_picture(house_frames, layout, colors)}" alt="">' + "".join(images) + "".join(buttons) +
+                  '</div>')
+    controls = (f'<div class="house-controls" id="house-controls" hidden data-size="{width},{height}" '
+                f'data-first-room="{FIRST_ROOM}">{bar_html}{house_html}</div>')
+    # The bar's and the house's handlers play slot 0 of their sound lists (AlpoSprite::PlaySoundIndex through slot
+    # +0x380 at VA 0x652d8d and 0x66b665).
+    waves = game_dir / "Resource/BabyzSnd.dll"
+    sounds = {key: sound_bank(library, PeFile(waves), language, name, {"press": [0]}) if waves.is_file() else {}
+              for key, name in (("bar", "SOUNDS_BBAR_X1"), ("house", "SOUNDS_HOUSENAV"))}
+    return controls, sounds
+
+
+def house_baby(scene: str) -> str:
+    """The room's scene with the baby's place in it, which the house page shows only where the player is."""
+    marker = '<use id="room-entry-pose" '
+    if scene.count(marker) != 1:
+        raise AssetError("A room of the house page needs one place for the baby")
+    return scene.replace(marker, '<use data-house-baby="" display="none" ')
+
+
+def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, saved_baby: Path | None = None) -> None:
+    """The seven rooms in the layout the backdrop's shell takes, each as its own page prepares it, with one baby,
+    one pose view and one set of storage controls."""
+    rooms = []
+    # The Kitchen comes first: its pose view also holds the high chair's frames and the Nursery's crib's, and every
+    # room shows that one.
+    write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True)
+    pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
+    write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view)
+    for room in ROOMS:
+        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view)
+    parts = {entry.parts.room: entry.parts for entry in rooms}
+    sizes = {part.size for part in parts.values()}
+    if len(sizes) != 1:
+        raise AssetError("The rooms of the house page need one size")
+    (width, height), = sizes
+    nursery = PeFile(game_dir / NURSERY_MODULE)
+    colors = indexed_bitmap(nursery.get("BMP", "NURSERY"))[3]
+    language = next(r.language for r in nursery.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
+    controls, sounds = house_controls(game_dir, colors, width, height, language)
+    save = baby_name = None
+    portraits = ()
+    if saved_baby is not None:
+        save = saved_baby.read_bytes()
+        baby_name = saved_baby_identity(save)[0]
+        portraits = saved_body_and_portraits(save)[1]
+    portrait_image = "".join(f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
+                             for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
+    order = [parts[room] for room, *_ in HOUSE_BUTTONS]
+    sections = []
+    for part in order:
+        hidden = "" if part.room == FIRST_ROOM else " hidden"
+        sections.append(f'<section class="house-room" data-room="{part.room}"{hidden}><p>{part.instructions}</p>\n'
+                        f'{house_baby(part.scene)}{part.below}</section>')
+    named = f"<p>Baby: {escape(baby_name)}</p>" if baby_name else ""
+    # The travel's module comes before the storage's, so that the storage keeps the baby in the room the player starts
+    # in, and the pose view's module binds the baby in every room before the rooms' own modules.
+    rooms_html = "\n".join(sections)
+    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{module_script(HOUSE_MODULE)}{storage_panel(FIRST_ROOM, save)}
+{rooms_html}
+{controls}<output id="baby-touch" aria-live="polite"></output>{pose_view}{save_copy_panel()}</main>"""
+    data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
+    lines = "\n".join(part.lines for part in order if part.lines)
+    tail = f"""{data}<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps(held_sounds)}</script>
+<script type="application/json" id="house-audio">{json.dumps(sounds)}</script>
+<script>
+{play_foley("Babyz")}
+const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
+document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
+document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
+const houseSounds = JSON.parse(document.getElementById("house-audio").textContent);
+document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.bar, "press", 0));
+document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));
+{lines}
+</script>{scripts}"""
+    page = room_page("Babyz House", width, main, tail, HOUSE_MODULES)
+    if hosted:
+        write_hosted_nursery(page, output)
+    else:
+        with output.open("x", encoding="utf-8") as file:
+            file.write(page)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--hosted", action="store_true",
+                        help="Prepare a static HTTP directory with separately cacheable resources")
+    parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
+    parser.add_argument("--saved-baby", type=Path, help="Open the house with the name, appearance and child script of a local .baby")
+    args = parser.parse_args()
+    if not args.game_dir:
+        parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
+    try:
+        write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby)
+    except (OSError, AssetError) as exc:
+        parser.exit(1, f"{exc}\n")
+
+
+if __name__ == "__main__":
+    main()

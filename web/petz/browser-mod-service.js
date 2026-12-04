@@ -376,5 +376,5 @@ export async function createBrowserModService({config,indexedDB=globalThis.index
 // here is sent anywhere; local paths are not included.
 export function modFailureReport(error,{action='',key='',engineVersion=''}={}){
  const code=error instanceof ModPackError||typeof error?.code==='string'?error.code:'unexpected',detail=String(error?.detail??(code==='unexpected'?error?.message??error:'')).replace(/[A-Za-z]:\\[^\s"']*/g,'<path>').slice(0,300);
- return['Petz 5 Reframed Mods report','code: '+code,...(action?['action: '+action]:[]),...(key?['pack: '+key]:[]),...(detail?['detail: '+detail]:[]),...(engineVersion?['engine: '+engineVersion]:[])].join('\n');
+ return['Petz Reframed Mods report','code: '+code,...(action?['action: '+action]:[]),...(key?['pack: '+key]:[]),...(detail?['detail: '+detail]:[]),...(engineVersion?['engine: '+engineVersion]:[])].join('\n');
 }

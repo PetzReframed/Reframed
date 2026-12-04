@@ -1,5 +1,6 @@
 import {surfaceMapMaterial} from './native-area-surface-map.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeSoundCacheStorage} from './native-sound-cache-storage.js';
@@ -59,7 +60,7 @@ export function createNativeAlpoEventSound(world,invokeVirtual){
   if(world.invokeNativeAlpoEventSoundAreaVirtual!==undefined)return call('invokeNativeAlpoEventSoundAreaVirtual',area,table,slot,point);
   if(slot===0xb8&&(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||
      table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.fullscreen||
-     table===NATIVE_SPECIAL_AREA_TABLES.transitory))return 3;
+     table===NATIVE_SPECIAL_AREA_TABLES.transitory||isNativePlaypenAreaTable(table)))return 3;
   // The Editor Area's table (Editor.env 100202dc) holds import thunks for both slots: +b4 1001a82e to DownloadArea::GetSurfaceAt
   // 4afc60 and +b8 1001a828 to GetSurfaceAdjAt 4b04e0. An Editor room's SurfaceMap cells stay zero (only its horizon is set,
   // 10003aa3), so a custom playscene answers surface 0, whose DownloadArea default +c2c is 0: adjective 3, no contact sound.

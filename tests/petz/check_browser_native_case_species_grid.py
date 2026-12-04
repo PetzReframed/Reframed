@@ -38,10 +38,10 @@ def main():
       if native(session.page,AREA)!='Family Room':session.go('Family Room')
       page=session.page;open_general(page);door=page.locator(DIALOG+' [data-native-control-id="1028"]')
       if door.get_attribute('aria-checked')!='true':door.click()
-      page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached')
+      page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached')
       session.admit_all(2);row['doorLockedForVisualSampling']=True
       for fps in [20,40,60]:
-       open_general(page);page.locator('[data-port-general-options]').get_by_label('Presentation FPS',exact=True).select_option(str(fps));page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached');session.wait(3)
+       open_general(page);page.locator('[data-port-general-options]').get_by_label('Presentation FPS',exact=True).select_option(str(fps));page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached');session.wait(3)
        menu(page,r'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Pause',exact=True).click();debug.get_by_role('button',name='Close window',exact=True).click();debug.wait_for(state='detached');page.wait_for_timeout(200)
        g=native(page,GEOMETRY);assert all(r['id'] for r in g['rows']),g
        name=f'{group}-{fps}';path=args.out/(name+'.png');png=page.screenshot(path=str(path));l,t,sx,sy=g['transform'];assert sx==sy==1,g

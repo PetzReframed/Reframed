@@ -225,6 +225,13 @@ run_playpen_tests --test-concurrency=1 --test-name-pattern='Lollipop eating|Loll
 run_playpen_tests --test-concurrency=1 --test-name-pattern='stock Quadrapus hunger response 202|Cat startup hunger consumes|stock Pop Box song response 251|shipped egg event rows reference each recovered action-only response|action-only response dispatch preserves gaze and sliders|response 231 tracks its source|retail Lips Shelf Info response 243|missing OddLove response 244 accepts resistance equality|both Lips Pop Box spring responses|returning hatch response 230 selects the edition-specific action|stock Zott Pop Box response 182|Lollipop pickup response 192 adjusts|Lollipop response 196 interrupts|Pop Box pickup response 197|Dropper favorite and poison|negative reinforcement|Seismo-Ball hit response 92|ejected eye walking holds its original ball point|walking eyes publish the left and right Ballz points|a loose eye disappears through its return animation|releasing either dangling eye inside the upper Cat margin|stock eye return requests the absent EY_SND cue|window events clear the current script' tests/oddballz/oddballz-event-toy-targets.test.mjs tests/oddballz/oddballz-cat-sliders.test.mjs tests/oddballz/oddballz-emotion-expiry.test.mjs tests/oddballz/oddballz-food-owner.test.mjs
 run_playpen_tests --test-concurrency=1 --test-name-pattern='retail Slime paints|stock Particle displays each directional Quark|a ray scatters a free Egg, Atomic Ball|released Snow overlapping the Atomic Ball|Transformer contact opens a closed Pop Box|released Snow resets the Pop Box' tests/oddballz/oddballz-playpen-grub-jar.test.mjs
 flush_stage_tests
+# The bundle the tree writes (python -m tools.oddballz.assets bundle), read by the page's code. Without the tree or a
+# Python these tests skip, as in the source job, so here none of them may skip.
+ODDBALLZ_TEST_PYTHON="${ODDBALLZ_TEST_PYTHON:-$(command -v python)}" REQUIRED_NODE_TEST="the tree's bundle" REQUIRED_NODE_TEST_NO_SKIPS=1 \
+  run_playpen_tests --test-concurrency=1 \
+  --test-reporter=tap --test-reporter-destination=stdout \
+  --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
+  --test-name-pattern="the tree's bundle" tests/oddballz/oddballz-playpen.test.mjs
 if (( playpen_failures )); then
   printf '%d Oddballz test selections failed.\n' "$playpen_failures"
   return 1

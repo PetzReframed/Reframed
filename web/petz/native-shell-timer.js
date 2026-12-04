@@ -42,6 +42,9 @@ export function createNativeShellTimer(world){
    if(!byte(options(),'28')){if(world.applyNativeTimerOption418900!==undefined)call('applyNativeTimerOption418900',read(options(),'field38'));else yield* createNativePhotoDialog(world).photoTask(read(options(),'field38'));}
    if(!byte(shell(),'3e6'))options().flag29=0;
   }
+  // Port addition: a new size the page asked for since the last update (the Playpen following the page) is applied
+  // first, once, so the update runs on it (browser-native-stage.js).
+  if(world.applyNativeStage!==undefined)call('applyNativeStage');
   if(world.updateNativeApplication402f30Task!==undefined)yield* call('updateNativeApplication402f30Task',application);
   else if(world.updateNativeApplication402f30!==undefined)call('updateNativeApplication402f30',application);
   else yield* createNativeApplicationUpdate(world).updateNativeApplication402f30Task(application);

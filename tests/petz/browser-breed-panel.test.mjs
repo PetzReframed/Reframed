@@ -5,6 +5,7 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {createBrowserApplicationMenuPlatform,BROWSER_BREED_COMMAND,browserBreedKeys,browserBreedState} from '../../web/shared/browser-application-menu-platform.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {BROWSER_KID_NAMES_FILE} from '../../web/petz/browser-pet-names.js';
 import {TEST_PETS} from './test-pets.js';
 // Tools > Breed: the window's controls, enabling, requests and sentences (browser-breed-panel.js), the Tools menu
 // and its deployment keys (browser-application-menu-platform.js), and the wiring between them. The DOM double is
@@ -22,12 +23,13 @@ function dom(){
 }
 const pet=(id,name,female,extra={})=>({id,name,species:'cat',female,age:40,pregnant:false,raisingLitter:false,...extra});
 // The rows' pets are named by role (tests/petz/test-pets.js): the breeding pair, a male dog, a second female cat (a
-// young one here), a pet of no breeding kind (the boar's name) and a young male cat.
-const {maleCat:{name:MALE},femaleCat:{name:FEMALE},maleDog:{name:DOG},secondFemaleCat:{name:YOUNG_FEMALE},boar:{name:OTHER_KIND},youngMaleCat:{name:YOUNG_MALE}}=TEST_PETS;
+// young one here), a pet of no breeding kind (the boar's name), a young male cat, the buck and the sow.
+const {maleCat:{name:MALE},femaleCat:{name:FEMALE},maleDog:{name:DOG},secondFemaleCat:{name:YOUNG_FEMALE},boar:{name:OTHER_KIND},youngMaleCat:{name:YOUNG_MALE},buck:{name:BUNNY_NAME},sow:{name:SOW_NAME}}=TEST_PETS;
 const kid=(name,extra={})=>({name,female:true,age:12,saved:true,out:false,...extra});
 // answer(request, state): what the service returns for a Breed request; the state alone otherwise.
-function fixture(pets,{room={most:2,free:0},ready=true,answer=null,i18n,help}={}){
- const f=dom(),calls=[];let state={ready,pets,room};
+// blocked: the tool's pairs that may not be parents and why (browser-breed-tool.js snapshot).
+function fixture(pets,{room={most:2,free:0},ready=true,answer=null,i18n,help,blocked={}}={}){
+ const f=dom(),calls=[];let state={ready,pets,room,blocked};
  const breed={snapshot:async()=>state,apply:async request=>{calls.push(request);return answer?answer(request,state):{...state,result:{made:[kid('Calico2')],mother:FEMALE,father:MALE,stopped:null}};}};
  const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},breed,i18n,help,reset:async()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[];
@@ -38,21 +40,60 @@ function fixture(pets,{room={most:2,free:0},ready=true,answer=null,i18n,help}={}
  return{...f,api,calls,overlay,button,input,choose,type,tick,part,press,set:next=>{state={...state,...next};}};
 }
 const cats=[pet('a',MALE,false),pet('b',FEMALE,true),pet('c',DOG,false,{species:'dog'}),pet('d',YOUNG_FEMALE,true,{age:3}),pet('e',OTHER_KIND,false,{species:null})];
+// The tool's blocked (browser-breed-tool.js snapshot) for these pets with every Behavior Options rule off: a cat and
+// the dog need their pair's chain, two males of the two kinds the males' chain on both tabs too, and two female cats
+// that sex's chain on the Catz tab.
+const needs=(pair,sex=[],tabs=[])=>({code:'needs',args:{pair,sex,tabs}}),chain=name=>[name+'Courtship',name+'MateScene',name+'Litter'];
+const dogCat=needs(chain('dogzCatz')),males=needs(chain('dogzCatz'),chain('male'),['dogz','catz']),females=needs([],chain('female'),['catz']);
+const catsBlocked={a:{c:males},b:{c:dogCat,d:females},c:{a:males,b:dogCat,d:dogCat},d:{b:females,c:dogCat}};
+const greyed=select=>select.children.map(o=>o.dataset.breedBlocked==='true');
 
-test('the window is a port panel that lists the pets out; the second list holds the first parent\'s kind; the mother is named',async()=>{
- const f=fixture(cats);await f.api.open('breed');
+test('the window is a port panel that lists the pets out; the second list holds every other pet, the first parent\'s kind first, the ones it can\'t have kids with greyed; the mother is named',async()=>{
+ const f=fixture(cats,{blocked:catsBlocked});await f.api.open('breed');
  assert.equal(f.overlay().dataset.browserOptions,'breed');assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Breed');
  assert.deepEqual(f.input('First parent').children.map(o=>[o.value,o.textContent]),[['','Choose a pet'],['a',`${MALE} (cat, male, age 40)`],['b',`${FEMALE} (cat, female, age 40)`],['c',`${DOG} (dog, male, age 40)`],['d',`${YOUNG_FEMALE} (cat, female, age 3)`]],'a pet that is no breeding kind is not offered');
+ assert.deepEqual(greyed(f.input('First parent')),[false,false,false,false,false]);
  assert.deepEqual(f.input('Second parent').children.map(o=>o.textContent),['Choose the first parent']);assert.equal(f.input('Second parent').disabled,true);assert.equal(f.button('Breed').disabled,true);
  assert.equal(f.part('mother').textContent,'Choose two parents.');assert.equal(f.part('status').textContent,'Choose two parents and press Breed.');
- f.choose('First parent','a');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','b','d']);assert.equal(f.input('Second parent').disabled,false);assert.equal(f.button('Breed').disabled,true);
+ // The cats first, then the dog, greyed: a greyed pet can be chosen, and the line under the lists says why it may not.
+ f.choose('First parent','a');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','b','d','c']);assert.deepEqual(greyed(f.input('Second parent')),[false,false,false,true]);assert.equal(f.input('Second parent').children[3].className,'nd-disabled');
+ assert.equal(f.input('Second parent').disabled,false);assert.equal(f.button('Breed').disabled,true);
  f.choose('Second parent','b');assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}.`);assert.equal(f.button('Breed').disabled,false);
- // Two females: the first chosen; chosen the other way round, the other one.
- f.choose('First parent','b');f.choose('Second parent','d');assert.match(f.part('mother').textContent,new RegExp(`^Mother: ${FEMALE}\\.`));f.choose('First parent','d');f.choose('Second parent','b');assert.match(f.part('mother').textContent,new RegExp(`^Mother: ${YOUNG_FEMALE}\\.`));
- // Another kind: the second parent is asked again, and a lone dog has no partner.
- f.choose('First parent','c');assert.deepEqual(f.input('Second parent').children.map(o=>o.textContent),['You have no other pet of this kind']);assert.equal(f.input('Second parent').value,'');assert.equal(f.button('Breed').disabled,true);assert.equal(f.part('mother').textContent,'Choose two parents.');
+ f.choose('Second parent','c');assert.equal(f.part('mother').textContent,'Tick Dogz with Catz courtship, Dogz with Catz mating and Dogz with Catz litter in Options > Behavior Options, and Male + male courtship, Male + male mating and Male + male litter on the Dogz and Catz tabs, to breed these two.');assert.equal(f.button('Breed').disabled,true);
+ // Two females: the boxes to tick, Breed off.
+ f.choose('First parent','b');f.choose('Second parent','d');assert.equal(f.part('mother').textContent,'Tick Female + female courtship, Female + female mating and Female + female litter on the Catz tab of Options > Behavior Options to breed these two.');assert.equal(f.button('Breed').disabled,true);
+ // With those boxes ticked the next snapshot greys nothing among the cats: of two females the first chosen is the mother.
+ f.set({blocked:{...catsBlocked,b:{c:dogCat},d:{c:dogCat}}});f.button('Refresh').fire('click');await settle();
+ assert.deepEqual(greyed(f.input('Second parent')),[false,false,false,true]);assert.match(f.part('mother').textContent,new RegExp(`^Mother: ${FEMALE}\\.`));assert.equal(f.button('Breed').disabled,false);
+ f.choose('First parent','d');f.choose('Second parent','b');assert.match(f.part('mother').textContent,new RegExp(`^Mother: ${YOUNG_FEMALE}\\.`));
+ // The dog first: the cats follow, all greyed, the chosen one with them; a lone pet has no partner at all.
+ f.choose('First parent','c');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','a','b','d']);assert.deepEqual(greyed(f.input('Second parent')),[false,true,true,true]);
+ assert.equal(f.input('Second parent').value,'b');assert.equal(f.part('mother').textContent,'Tick Dogz with Catz courtship, Dogz with Catz mating and Dogz with Catz litter in Options > Behavior Options to breed these two.');assert.equal(f.button('Breed').disabled,true);
+ f.set({pets:[cats[2]],blocked:{}});f.button('Refresh').fire('click');await settle();f.choose('First parent','c');assert.deepEqual(f.input('Second parent').children.map(o=>o.textContent),['You have no other petz']);
  // No Close button: the caption's X closes the window.
  assert.deepEqual(f.calls,[]);assert.equal(f.button('Close'),undefined);f.input('Close window').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+});
+test('two kinds: the mother line says the kids are of her kind; the second list puts the first parent\'s kind first and then the kinds in the window\'s order',async()=>{
+ const pets=[pet('cat',FEMALE,true),pet('dog',DOG,false,{species:'dog'}),pet('bunny',BUNNY_NAME,false,{species:'bunny'}),pet('sow',SOW_NAME,true,{species:'pig'}),pet('tom',MALE,false)];
+ // Dogz with Pigz and Catz with Bunnyz ticked with what they need, the other pairs' rules off.
+ const f=fixture(pets,{blocked:{dog:{cat:dogCat,bunny:needs(chain('dogzBunnyz'),chain('male'),['dogz','bunnyz']),tom:males},cat:{dog:dogCat,sow:needs(chain('catzPigz'),chain('female'),['catz','pigz'])}}});await f.api.open('breed');
+ f.choose('First parent','dog');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','cat','tom','sow','bunny'],'no other dog, then cats, pigs and bunnies');assert.deepEqual(greyed(f.input('Second parent')),[false,true,true,false,true]);
+ f.choose('Second parent','sow');assert.equal(f.part('mother').textContent,`Mother: ${SOW_NAME}. The kids will be piglets, the mother’s kind, with the looks of the mother’s family and some of the father’s personality.`);assert.equal(f.button('Breed').disabled,false);
+ f.choose('First parent','cat');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','tom','dog','sow','bunny']);f.choose('Second parent','bunny');
+ assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. The kids will be kittens, the mother’s kind, with the looks of the mother’s family and some of the father’s personality.`);
+ await f.press();assert.deepEqual(f.calls,[{firstId:'cat',secondId:'bunny',count:1,age:null,sex:null,tree:null,destination:'case'}]);
+ // Mixed looks in effect (the snapshot's mixedLooks): kids of two kinds have looks from both parents; a pair of one
+ // kind is named as before.
+ f.set({mixedLooks:true});f.button('Refresh').fire('click');await settle();
+ assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. The kids will be kittens, the mother’s kind, with looks from both parents (Mixed looks) and some of the father’s personality.`);
+ f.choose('Second parent','tom');assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}.`);
+ // With the Dogz with Pigz litter rule too (the snapshot's partMixing), a dog's and a pig's kids have parts and looks
+ // from both parents; a cat's and a bunny's still looks only.
+ f.set({partMixing:true});f.button('Refresh').fire('click');await settle();
+ f.choose('First parent','dog');f.choose('Second parent','sow');
+ assert.equal(f.part('mother').textContent,`Mother: ${SOW_NAME}. The kids will be piglets, the mother’s kind, with parts and looks from both parents (Mixed looks) and some of the father’s personality.`);
+ f.choose('First parent','cat');f.choose('Second parent','bunny');
+ assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. The kids will be kittens, the mother’s kind, with looks from both parents (Mixed looks) and some of the father’s personality.`);f.api.dispose();
 });
 test('a pet that is put away is offered like one that is out, marked in the list, and can be either parent',async()=>{
  const f=fixture([pet('a',MALE,false),pet('case:3001',FEMALE,true,{away:true}),pet('case:3002',YOUNG_MALE,false,{away:true,age:12})]);await f.api.open('breed');
@@ -93,7 +134,13 @@ test('the line under Breed says what was made and where it went, or why not; the
  assert.equal(await say(made([kid('Calico2'),kid('Calico3',{saved:false})],'save')),`2 kids of ${FEMALE} and ${MALE} were made: Calico2 and Calico3. They are put away and wait in Pick A Pet. A kid could not be saved, so the tool stopped there. Free some storage in the browser and use File > Save Petz to try again.`);
  for(const [stopped,start]of [['conceive','The game could not start another litter'],['child','The game could not make another kid'],['away','A kid could not be put away']])assert.ok((await say(made([kid('Calico2')],stopped))).includes(start),stopped);
  const refused=(code,args={})=>(_request,state)=>({...state,refused:{code,args}});
- for(const [code,args,text]of [['pregnant',{name:FEMALE},`${FEMALE} would be the mother, but is pregnant. Wait for the litter, or finish or stop the pregnancy in Cheat Options first.`],['litter',{name:FEMALE},`${FEMALE} would be the mother, but is caring for a newborn litter. Wait until the litter has grown up.`],['gone',{},'A chosen parent is no longer where it was. Choose the parents again.'],['parent',{name:FEMALE},`${FEMALE} could not be read from the Case, so no kid was made.`],['awayFamily',{name:FEMALE},`${FEMALE} is put away and is pregnant or keeps a newborn litter. Take the pet out to choose it here.`],['same',{},'Choose two different petz.'],['kind',{},'Both parents must be cats or both dogs.'],['kindAll',{},'Both parents must be of the same kind: two cats, two dogs, two pigs or two bunnies.'],['storage',{},'The game’s pet storage is not available, so kids cannot be saved.'],['conceive',{},'The game refused this pair, so no kid was made.'],['start',{},'Start the game first.']])assert.equal(await say(refused(code,args)),text,code);
+ for(const [code,args,text]of [['pregnant',{name:FEMALE},`${FEMALE} would be the mother, but is pregnant. Wait for the litter, or finish or stop the pregnancy in Cheat Options first.`],['litter',{name:FEMALE},`${FEMALE} would be the mother, but is caring for a newborn litter. Wait until the litter has grown up.`],['gone',{},'A chosen parent is no longer where it was. Choose the parents again.'],['parent',{name:FEMALE},`${FEMALE} could not be read from the Case, so no kid was made.`],['awayFamily',{name:FEMALE},`${FEMALE} is put away and is pregnant or keeps a newborn litter. Take the pet out to choose it here.`],['same',{},'Choose two different petz.'],['never',{first:MALE,second:DOG},`${MALE} and ${DOG} can’t have kids together.`],
+  ['needs',{pair:['dogzPigzMateScene','dogzPigzLitter'],sex:[],tabs:[]},'Tick Dogz with Pigz mating and Dogz with Pigz litter in Options > Behavior Options to breed these two.'],
+  ['needs',{pair:[],sex:['maleLitter'],tabs:['catz']},'Tick Male + male litter on the Catz tab of Options > Behavior Options to breed these two.'],
+  ['needs',{pair:[],sex:['femaleCourtship','femaleMateScene','femaleLitter'],tabs:['dogz','pigz']},'Tick Female + female courtship, Female + female mating and Female + female litter on the Dogz and Pigz tabs of Options > Behavior Options to breed these two.'],
+  ['needs',{pair:['catzBunnyzLitter'],sex:['maleMateScene','maleLitter'],tabs:['catz']},'Tick Catz with Bunnyz litter in Options > Behavior Options, and Male + male mating and Male + male litter on the Catz tab, to breed these two.'],
+  ['needs',{pair:['catzBunnyzMateScene','catzBunnyzLitter'],sex:['femaleCourtship','femaleMateScene','femaleLitter'],tabs:['catz','bunnyz']},'Tick Catz with Bunnyz mating and Catz with Bunnyz litter in Options > Behavior Options, and Female + female courtship, Female + female mating and Female + female litter on the Catz and Bunnyz tabs, to breed these two.'],
+  ['storage',{},'The game’s pet storage is not available, so kids cannot be saved.'],['conceive',{},'The game refused this pair, so no kid was made.'],['start',{},'Start the game first.']])assert.equal(await say(refused(code,args)),text,code);
  assert.equal(await say(()=>({ready:false,busy:true,pets:[],room:{most:0,free:0}})),'The game is busy. Press Refresh in a moment.');
  // A game that is not running: nothing to choose, and the line says so.
  const idle=fixture([],{ready:false});await idle.api.open('breed');assert.equal(idle.part('status').textContent,'Start the game first.');assert.equal(idle.input('First parent').disabled,true);assert.equal(idle.input('Set age to').disabled,true);idle.api.dispose();
@@ -107,10 +154,13 @@ test('the line under Breed says what was made and where it went, or why not; the
 // the catalog that the window says in its words, a pet's name as given.
 test('every refusal and stop of the Breed tool names its sentence in the catalog, said in the window\'s words',async()=>{
  const tool=source('petz/browser-breed-tool.js'),catalog=JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'));
- assert.match(tool,/'kindAll':'kind'/,'two kinds, by the pigs and bunnies switch');assert.match(source('petz/browser-breed-options.js'),/refused:\{code:'start'/);
- const refusals=[...new Set([...tool.matchAll(/refuse\('([A-Za-z]+)'/g)].map(m=>m[1])),'kind','kindAll','start'],stops=[...new Set([...tool.matchAll(/stopped='([a-z]+)'|return'([a-z]+)'/g)].map(m=>m[1]??m[2]))];
+ // A pair's refusal is the code of its pairing (never, needs), thrown as it is; the window's own is start.
+ assert.match(tool,/\{code:'never',args:\{first:a\.name,second:b\.name\}\}:\{code:'needs',args:needs\}/);assert.match(tool,/const blocked=pairing\(a\.row,b\.row\);if\(blocked\)refuse\(blocked\.code,blocked\.args\);/);assert.match(source('petz/browser-breed-options.js'),/refused:\{code:'start'/);
+ const refusals=[...new Set([...tool.matchAll(/refuse\('([A-Za-z]+)'/g)].map(m=>m[1])),'needs','start'],stops=[...new Set([...tool.matchAll(/stopped='([a-z]+)'|return'([a-z]+)'/g)].map(m=>m[1]??m[2]))];
  assert.deepEqual([refusals.length,stops.sort()],[11,['away','child','conceive','save']]);
  for(const code of refusals)assert.equal(typeof catalog['breed.error.'+code],'string',code);for(const code of stops)assert.equal(typeof catalog['breed.stopped.'+code],'string',code);
+ // needs says its boxes in one of three sentences, by whether a pair's rules or a sex's (with its tabs) or both are missing.
+ for(const key of ['breed.error.needsTab','breed.error.needsBoth'])assert.deepEqual(Object.keys(catalog[key]),['one','other'],key);
  const marked=FEMALE+' <b>{name}</b>',injected=()=>createBrowserI18n({messages:{'breed.error.pregnant':'{name} expects a litter.'}});
  const say=async(code,i18n)=>{const f=fixture(cats,{answer:(_request,state)=>({...state,refused:{code,args:{name:marked}}}),i18n});await f.api.open('breed');f.choose('First parent','a');f.choose('Second parent','b');const text=await f.press();f.api.dispose();return text;};
  assert.equal(await say('pregnant',injected()),`${marked} expects a litter.`);
@@ -182,9 +232,11 @@ test('PETZ_UI_HIDDEN and PETZ_UI_DISABLED restrict Tools > Breed by its own keys
 test('the window is wired: the page\'s gate and panel service, the worker commands, the route entries; the pair cheats are out of the Cheat Options window and Oddballz has no Tools menu',()=>{
  const page=source('petz/native-application-page.js'),app=source('petz/browser-native-application.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8'),cheat=source('petz/browser-cheat-panel.js');
  assert.match(page,/kind==='breed'\?!browserBreedState\(availability,uiConfiguration\)\.allowed:/);assert.match(page,/breed:\{snapshot:\(\)=>application\.breedOptions\.snapshot\(\),apply:value=>application\.breedOptions\.apply\(value\)\}/);
- assert.match(app,/breed:\(\)=>onOptionsRequest\('breed'\)/);assert.match(app,/allowed:\(\)=>browserBreedState\(cheatPolicy,uiConfiguration\)\.allowed/);assert.match(app,/tool:createBrowserBreedTool\(world,\{live:cheatPets\.live,drive:cheatDrive\}\)/);assert.match(app,/cheatOptions,breedOptions,/);
+ assert.match(app,/breed:\(\)=>onOptionsRequest\('breed'\)/);assert.match(app,/allowed:\(\)=>browserBreedState\(cheatPolicy,uiConfiguration\)\.allowed/);assert.match(app,/tool:createBrowserBreedTool\(world,\{live:cheatPets\.live,drive:cheatDrive,kidNames:createBrowserKidNames\(\)\}\)/);assert.match(app,/cheatOptions,breedOptions,/);
  assert.match(worker,/breedSnapshot:\(\)=>application\.breedOptions\.snapshot\(\)/);assert.match(worker,/breedApply:value=>application\.breedOptions\.apply\(value\)/);assert.match(host,/breedOptions:\{snapshot:\(\)=>command\('breedSnapshot'\),apply:value=>command\('breedApply',value\)\}/);
  for(const name of ['browser-breed-options.js','browser-breed-tool.js','browser-breed-panel.js'])assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
+ // The kids' names, which the tool's service in the worker fetches (browser-pet-names.js), are served beside the dice's lists.
+ assert.ok(server.includes(`"${BROWSER_KID_NAMES_FILE}": ("${BROWSER_KID_NAMES_FILE.slice(1)}", "application/json; charset=utf-8")`),BROWSER_KID_NAMES_FILE);
  assert.doesNotMatch(cheat,/'love'|'make-pregnant'|cheats\.pair|litterSize/);assert.match(cheat,/'finish-pregnancy'/);assert.match(cheat,/'stop-pregnancy'/);assert.match(cheat,/'speed-up-pregnancy'/);
  // The page side loads the light modules only: the tool and its native modules stay in the game's worker.
  assert.doesNotMatch(source('petz/browser-breed-panel.js'),/browser-breed-tool\.js'|native-/);assert.doesNotMatch(source('petz/browser-breed-options.js'),/^import /m);

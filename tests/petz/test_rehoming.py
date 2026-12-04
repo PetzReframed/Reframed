@@ -18,7 +18,7 @@ import unittest
 
 from server.shared.crash_reports import CrashReportConfig
 from server.petz.pet_file import PetFileError, read_pet, sanitize, STATE, FAMILY, PICTURE, LNZ_END
-from server.petz.rehoming import (CLAIM_MARGIN, CLAIM_SECONDS, RehomingConfig, RehomingRejected, RehomingStore, load_breeds,
+from server.petz.rehoming import (CLAIM_MARGIN, CLAIM_SECONDS, PORTRAIT_MASK_BYTES, RehomingConfig, RehomingRejected, RehomingStore, load_breeds,
                           load_rehoming_config)
 from server.shared.server import PetzHTTPServer, handler_for
 from tests.petz.built_pets import names
@@ -240,7 +240,12 @@ class StoreTests(unittest.TestCase):
     def test_config(self):
         default = load_rehoming_config(path='missing', environ={})
         self.assertEqual((default.enabled, default.max_pets, default.max_total_bytes, default.max_pet_bytes, default.uploads_per_ip,
-                          default.adoptions_per_ip, default.visit_seconds, default.visits_per_ip), (False, 100, 33554432, 262144, 3, 5, 60, 20))
+                          default.adoptions_per_ip, default.visit_seconds, default.visits_per_ip), (False, 300, 83886080, 262144, 3, 5, 60, 20))
+        self.assertGreaterEqual(default.max_total_bytes, default.max_pets * (default.max_pet_bytes + PORTRAIT_MASK_BYTES))
+        for requested, effective in ((12, 12), (300, 300), (10000, 300)):
+            config = load_rehoming_config(path='missing', environ={'PETZ_REHOMING_MAX_PETS': str(requested),
+                                                                   'PETZ_REHOMING_MAX_TOTAL_BYTES': '1048576'})
+            self.assertEqual((config.max_pets, config.max_total_bytes), (effective, 1048576))
         self.assertEqual(default.directory.parts[-2:], ('local', 'rehoming'))
         config = load_rehoming_config(path='missing', environ={'PETZ_REHOMING_ENABLED': 'true', 'PETZ_REHOMING_UPLOADS_PER_IP_DAY': '7'})
         self.assertTrue(config.enabled)
@@ -350,6 +355,49 @@ class StoreTests(unittest.TestCase):
             with self.assertRaises(RehomingRejected) as caught:
                 upload(target, build_pet(), '10.0.1.1')
             self.assertEqual(str(caught.exception), 'full')
+
+    def test_waiting_pet_survives_years_and_a_full_center(self):
+        with store(max_pets=2) as (target, clock, root):
+            waiting = upload(target, build_pet())['id']
+            stored = next((root / 'available').glob('*.pet'))
+            os.utime(stored, (clock.now, clock.now))
+            offered_at = int(clock.now)
+            clock.now += 10 * 365 * 86400
+            visiting = upload(target, build_pet())['id']
+            visit = claim(target, visiting)
+            restarted = RehomingStore(target.config, breeds=BREEDS, clock=clock)
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(restarted, build_pet())
+            self.assertEqual((caught.exception.status, str(caught.exception)), (507, 'full'))
+            self.assertEqual([row['id'] for row in restarted.list()], [waiting])
+            self.assertEqual(restarted.preview(waiting)['since'], offered_at)
+            restarted.adopted(visiting, {'claim': visit['claim']}, '203.0.113.9')
+            new = upload(restarted, build_pet())['id']
+            self.assertEqual({row['id'] for row in restarted.list()}, {waiting, new})
+
+    def test_servers_competing_for_last_place_keep_one_upload(self):
+        with store(max_pets=2) as (first, clock, root):
+            waiting = upload(first, build_pet())['id']
+            second = RehomingStore(first.config, breeds=BREEDS, clock=clock)
+            barrier = threading.Barrier(2)
+            results = []
+            def offer(target):
+                pet = build_pet()
+                barrier.wait()
+                try:
+                    results.append(upload(target, pet)['id'])
+                except RehomingRejected as error:
+                    results.append(error.status)
+            threads = [threading.Thread(target=offer, args=(target,)) for target in (first, second)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            accepted = [result for result in results if isinstance(result, str)]
+            self.assertEqual(len(accepted), 1, results)
+            self.assertEqual(len(results), 2)
+            self.assertTrue(503 in results or 507 in results, results)
+            self.assertEqual({row['id'] for row in first.list()}, {waiting, accepted[0]})
 
     def test_duplicate_pet_refused(self):
         with store() as (target, clock, root):

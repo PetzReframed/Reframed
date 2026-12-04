@@ -11,6 +11,7 @@ import {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNow
 // - Save Petz (a floppy disk) runs File > Save Petz itself (command 61402, whose File menu row it replaces: the menu
 //   platform), that is the page's savePets with the same save and messages.
 // The page keeps every icon's state (browserSaveNowState, browserBackUpNowState, applyBrowserFileIcon) and installs their look.
+// Oddballz's bar has the download icon alone, making its own File > Back Up...'s backup (oddballz/backup-page.js).
 export {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNowKeys,BROWSER_FULL_SCREEN,browserFullScreenAvailable,toggleBrowserFullScreen};
 // An icon's state. Shown only while the game runs, unless a deployment hides the icon or its File action, and only in its
 // own bar: the touch bar's in phone mode (phone), the menu bar's otherwise. allowed: a press may act now, wherever the icon is.
@@ -27,10 +28,11 @@ export function browserSaveNowState({policy,phase,saving=false,importing=false,p
  return{hidden:!running||phone!==(place==='touchbar'),disabled:!allowed,busy:running&&saving,allowed};
 }
 // Puts a state on one icon of a kind (its data-port-command); answers whether that showed or hid it. Only changed values
-// are written. Its name is its tooltip and accessible name.
+// are written. Its name is its tooltip and accessible name. labels: the catalogue keys of its name and of its busy name
+// (a game's own: Oddballz's download icon names its Oddballz).
 const LABELS={[BROWSER_SAVE_NOW.kind]:['action.save','save.now.busy'],[BROWSER_BACK_UP_NOW.kind]:['backup.now','backup.now.busy']};
-export function applyBrowserFileIcon(node,kind,{hidden,disabled,busy},t){
- const label=t(LABELS[kind][busy?1:0]),moved=node.hidden!==hidden;
+export function applyBrowserFileIcon(node,kind,{hidden,disabled,busy},t,labels=LABELS[kind]){
+ const label=t(labels[busy?1:0]),moved=node.hidden!==hidden;
  if(moved)node.hidden=hidden;if(node.disabled!==disabled)node.disabled=disabled;
  if(node.getAttribute('aria-busy')!==String(busy))node.setAttribute('aria-busy',String(busy));
  if(node.title!==label){node.title=label;node.setAttribute('aria-label',label);}

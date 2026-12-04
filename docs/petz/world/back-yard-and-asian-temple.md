@@ -111,7 +111,9 @@ Evidence: `tests/petz/test_native_back_yard_area.py` pins the module, its bodies
 slots, tables, rectangles, props, the Sprite_Prop bodies, the stimulus and goal
 registration, the patch gate and the castle-host branch.
 `tests/petz/native-back-yard-area.test.mjs` covers construction, GetSprite, the slot
-routing, the RunUpdate host gate, MakeHostCharacter's 80% skip, the patch
+routing, the RunUpdate host gate, MakeHostCharacter's 80% skip, its pig and
+bunny made with the Adoption Center's looks (see
+[Scene host characters](hosts.md#scene-host-characters-1)), the patch
 refusal, the goal filter routing and the deleting head.
 `tests/petz/check_browser_native_scene_travel.py --scene "Back Yard" --host` drives
 the production page (see [testing](../testing/rooms-general.md#scene-module-travel)).
@@ -201,7 +203,9 @@ Remaining for the Back Yard:
   explicitly.
 - The castle host, a pig or bunny, is moved into the scene with the pigs
   and bunnies switch on and stays invisible with it off (see
-  [Scene host characters](hosts.md#scene-host-characters-1)).
+  [Scene host characters](hosts.md#scene-host-characters-1)). It has the
+  looks of the Adoption Center's pigs and bunnies; a visiting bunny with a coat
+  has not been seen on the page.
 - The blinds, the leaf animations and the distant-dog event have not been
   observed on the page.
 

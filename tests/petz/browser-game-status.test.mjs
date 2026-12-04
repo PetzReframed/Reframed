@@ -19,4 +19,31 @@ test('partial save details remain persistent while successful saves alone expire
 test('actual import callback preserves persistent idle and reload instructions',async()=>{const body=source.slice(source.indexOf(' const queuedImports=[];'),source.indexOf(' // Each transfer opens'));for(const phase of['idle','playing']){const f=fixture(),commits=[],run=Function('gameStatus','phase','t','storage','nativeUnixTime','browserImportPetKeys','availability','controls','fileInput',"let importing=false,saving=false;"+body+';return importPet;')(f.api,phase,createBrowserI18n().t,async()=>({commit:async row=>commits.push(row)}),()=>123,()=>['import'],{allowed:()=>true},()=>{},{value:'chosen'});assert.equal(await run({name:'literal.pet',arrayBuffer:async()=>Uint8Array.of(1,2).buffer}),true);assert.equal(commits.length,1);assert.equal(f.status.textContent,createBrowserI18n().t(phase==='idle'?'import.idle':'import.reload'));assert.equal(f.callbacks.size,0);assert.equal(f.status.hidden,false);}});
 test('Close and other instructions default to persistent notices',()=>{const f=fixture();f.api.show(createBrowserI18n().t('status.closed'));assert.equal(f.callbacks.size,0);assert.equal(f.status.hidden,false);});
 
-test('legitimate new launch clears old idle instructions but gated or already-playing calls preserve notices',async()=>{const begin=source.indexOf(' async function launch('),end=source.indexOf('\n  try{',begin),prefix=source.slice(begin,end)+'\n }';for(const[phase,allowed,expectedHidden]of[['idle',true,true],['idle',false,false],['playing',true,false]]){const f=fixture();f.api.show('Import instruction');const launch=Function('gameStatus','availability','phase','t','showProgress','breadcrumb','start','activateAudio','let importing=false;'+prefix+';return launch;')(f.api,{allowed:()=>allowed},phase,createBrowserI18n().t,()=>{},()=>{},{},()=>assert.fail('unexpected activation'));await launch();assert.equal(f.status.hidden,expectedHidden);}});
+test('legitimate new launch clears old idle instructions but gated or already-playing calls preserve notices',async()=>{
+ const handler=source.match(/^ async function launch\([^]*?^ \}/m)?.[0];
+ assert.ok(handler,'page launch handler');
+ const t=createBrowserI18n().t;
+ for(const {phase,allowed,pending=false,starts=false} of [
+  {phase:'idle',allowed:true,starts:true},
+  {phase:'idle',allowed:false},
+  {phase:'playing',allowed:true},
+  {phase:'idle',allowed:true,pending:true},
+ ]){
+  const f=fixture(),events=[],start={disabled:false},failures=[];
+  f.api.show('Import instruction');
+  // Stop at the real capability check, before audio, asset loading or game construction.
+  const dependencies={
+   gameStatus:f.api,desktopUpdate:{pending},availability:{allowed:key=>key==='toolbar.start'&&allowed},phase,t,start,
+   importing:false,launchConfiguration:()=>{events.push('configuration');return {};},
+   breadcrumb:value=>events.push(value),showProgress:value=>events.push(value),view:f.view,
+   capabilityApi:{probe:()=>({missing:{required:['fixture capability']}})},failed:reason=>failures.push(reason),
+  };
+  const launch=Function(...Object.keys(dependencies),handler+';return launch;')(...Object.values(dependencies));
+  await launch();
+  assert.equal(f.status.hidden,starts);
+  assert.equal(start.disabled,starts);
+  assert.deepEqual(events,starts?['configuration','run',t('progress.files')]:[]);
+  assert.deepEqual(failures.map(error=>error.name),starts?['UnsupportedBrowser']:[]);
+  if(!starts)assert.equal(f.status.textContent,'Import instruction');
+ }
+});

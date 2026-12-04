@@ -13,7 +13,7 @@ import {bindOddballzHelp} from '../../web/oddballz/help.js';
 import {helpViewerDom,helpViewerText} from '../shared/help-viewer-dom.mjs';
 
 const html=readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
-// The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar), no longer <details> menus of the
+// The page's menu bar is Petz Reframed's shared one (app.js bindOddballzMenubar), no longer <details> menus of the
 // page's own: run the real bar on the test's document. menu.open: a menu is open; summary: the Help heading, which
 // takes the focus back when a dialog opened from the menu closes.
 function wireHelpMenu(doc,nodes){
@@ -26,7 +26,7 @@ function wireHelpMenu(doc,nodes){
  }
  doc.querySelector=()=>[nodes.get('egg-info-dialog'),nodes.get('oddballz-about-dialog'),nodes.get('oddballz-order-dialog'),nodes.get('oddballz-startup-dialog')].find(d=>d.open)??null;
  bindOddballzMenubar(doc,key=>key);
- const summary=bar.children[2];assert.equal(summary.dataset.uiControl,'menu.help');
+ const summary=bar.children[3];assert.equal(summary.dataset.uiControl,'menu.help'); // after File, Options and Web
  return {menu:{get open(){return oddballzMenuOpen(bar);}},summary,key(key,props={}){
   const make=()=>Object.assign(new Event('keydown',{cancelable:true}),{key,...props}),event=make();doc.dispatchEvent(event);
   if(event.defaultPrevented||!bar.contains(doc.activeElement))return event.defaultPrevented;
@@ -490,8 +490,9 @@ test('Alt H then G opens Get Oddballz Info from its menu without stealing ordina
  assert.equal(key('g'),false);assert.equal(key('h',{altKey:true,ctrlKey:true}),false);
  const editor={closest:()=>true};doc.activeElement=editor;assert.equal(key('h',{altKey:true}),false);
  doc.activeElement=doc.body;assert.equal(key('H',{altKey:true}),true);
- // The shared bar opens its menu with the focus on the first row (the page's old menu left it on the heading).
- assert.equal(help.open,true);assert.equal(doc.activeElement.textContent,'Get Oddballz Info...');
+ // The shared bar opens its menu with the focus on the first row (the page's old menu left it on the heading):
+ // Report a Bug..., as this test's page has no Help... row.
+ assert.equal(help.open,true);assert.equal(doc.activeElement.textContent,'Report a Bug...');
  assert.equal(key('g',{metaKey:true}),false);assert.equal(pending.length,0);
  assert.equal(key('Escape'),true);assert.equal(help.open,false);assert.equal(key('G'),false);
  assert.ok(key('h',{altKey:true}));assert.ok(key('G'));assert.equal(help.open,false);

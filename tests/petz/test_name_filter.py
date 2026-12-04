@@ -82,6 +82,13 @@ class VerdictTests(unittest.TestCase):
         self.assertGreater(len(offered), 300)
         self.assertEqual([name for name in offered if self.names.blocked(name)], [])
 
+    def test_the_breed_tools_names_pass(self):
+        # Tools > Breed names each kid from this list (web/petz/browser-pet-names.js), and a kid may be given to
+        # another player.
+        names = json.loads((ROOT / 'web' / 'content' / 'pet-names' / 'kids-en.json').read_text(encoding='ascii'))
+        self.assertEqual(len(names), 5000)
+        self.assertEqual([name for name in names if self.names.blocked(name)], [])
+
     def test_blocked_words_are_seen_through_their_disguises(self):
         blocked = SAMPLES['blocked']
         self.assertGreaterEqual(len(blocked), 200)

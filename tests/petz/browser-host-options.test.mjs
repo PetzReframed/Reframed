@@ -72,7 +72,7 @@ test('the two visit settings follow the deployment defaults until chosen; a choi
  for(const defaultVisits of [{mostAtOnce:7,withManyPets:'yes'},{mostAtOnce:'2'},null,undefined]){const d=visits(createBrowserHostSettings({defaultVisits}));assert.deepEqual([d.mostAtOnce,d.withManyPets],[1,false],'invalid or no defaults give the original');}
  assert.equal(BROWSER_HOST_MOST,2);
 });
-test('a value equal to what applies keeps "not chosen", so the opening snapshot (Cancel) puts back exactly what was stored',()=>{
+test('a value equal to what applies keeps "not chosen", so the opening snapshot puts back exactly what was stored',()=>{
  const storage=store(),s=createBrowserHostSettings({storage,defaultVisits:{mostAtOnce:1,withManyPets:false}});s.set('arabia','all');const opening=s.snapshot(),text=storage.getItem(BROWSER_HOST_OPTIONS_KEY);
  s.apply({...opening,mostAtOnce:2,withManyPets:true});assert.deepEqual(visits(s).chosen,{mostAtOnce:2,withManyPets:true});
  s.apply({...opening,mostAtOnce:1});assert.deepEqual(visits(s),{mostAtOnce:1,withManyPets:false,chosen:none},'set back with the opening state: not chosen');
@@ -93,4 +93,13 @@ test('a choice made in Cheat Options before carries over until Hosts Options kee
 });
 test('the most at once is the game\'s (native-room-host-list.js, which the page module does not import)',async()=>{
  const {NATIVE_ROOM_HOST_MOST}=await import('../../web/petz/native-room-host-list.js');assert.equal(BROWSER_HOST_MOST,NATIVE_ROOM_HOST_MOST);
+});
+
+test('Hosts Options follows the active room set', async()=>{
+ const {browserHostRooms}=await import('../../web/petz/browser-host-options.js');
+ for(const name of ['Asian Temple','Haunted Mansion','Fantasy Castle']){
+  assert.ok(browserHostRooms(false).some(room=>room.label===name),name);
+  assert.ok(browserHostRooms(true).every(room=>room.label!==name),name);
+ }
+ assert.ok(browserHostRooms(true).some(room=>room.label==='Back Yard'));
 });

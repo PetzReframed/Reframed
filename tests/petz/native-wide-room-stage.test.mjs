@@ -56,3 +56,24 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.deepEqual([shell.field2bc,canvas.width,renderer.field8.field14,world.global663500.fieldc],[0,1024,1024,0]);
  assert.deepEqual(changes,[true,false]);
 });
+
+test('restored backdrops retain their edition across live switches, including renamed rooms',()=>{
+ const world={},frames=[],wide=createNativeWideRoom({world,notify:key=>frames.push(key)});
+ const {rememberRoomBitmap,selectRoomBitmap}=wide.hostServices;
+ const source={field14:1024,field18:768},path=new TextEncoder().encode('\\Art\\Sprites\\Area\\Circus\\Circus.bmp\0');
+ const original={},restored={};
+ rememberRoomBitmap(original,path,'Area/Circus.env');
+ world.restoredRoomSet={'Gypsy Circus':{}};
+ rememberRoomBitmap(restored,path,'Area/Circus.env');
+ world.restoredRoomSet=null;
+ selectRoomBitmap(original,source);
+ selectRoomBitmap(restored,source);
+ assert.deepEqual(frames,['circus',null]);
+ selectRoomBitmap(original,source);
+ assert.equal(frames.at(-1),'circus');
+ const family={};
+ world.restoredFamilyRoom=true;
+ rememberRoomBitmap(family,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom.bmp\0'),'Area/Family Room.env');
+ selectRoomBitmap(family,source);
+ assert.equal(frames.at(-1),null);
+});

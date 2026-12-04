@@ -476,7 +476,7 @@ def verify_about_credits(rendered, strings):
     return {'rows': len(rows), 'first': rows[0], 'last': rows[-1]}
 
 
-# The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
+# The page's menu bar is Petz Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
 # open menu is a child of the bar, and a row carries its original MENU 1000 command number (the port's File additions
 # 61601 Local Files, 61600 Picture Gallery). The commands' own buttons are never shown.
 def menu_heading(page, name):
@@ -495,6 +495,20 @@ def choose_menu_command(page, name, command):
     """Open a heading's menu and choose a row with the keyboard, as a focused Enter does."""
     menu_heading(page, name).press('Enter')
     menu_row(page, command).press('Enter')
+
+
+def general_option(page, box, checked=None):
+    """A box of General Options (app.js bindOddballzGeneralOptions): the window opened by its command (the button
+    Options > General Options... presses, so that a paused clock does not matter), a click on the box when it is to
+    change (it applies at once: the window has no OK), and the window's X, which closes it and keeps the change.
+    Answers whether the box is ticked."""
+    page.evaluate("()=>document.getElementById('oddballz-general').click()")
+    dialog = page.locator('#odd-general-dialog'); dialog.wait_for(state='visible', timeout=10000)
+    control = page.locator('#' + box)
+    if checked is not None and control.is_checked() != checked: control.click()
+    state = control.is_checked()
+    dialog.locator('.nd-close').click(); dialog.wait_for(state='hidden', timeout=10000)
+    return state
 
 
 def open_playpen_about(page, manifest, origin):
@@ -1244,8 +1258,9 @@ def phone_menu_geometry(page):
           el.scrollIntoView({block:'nearest',behavior:'instant'});
           const rect = el.getBoundingClientRect();
           const x = Math.floor((rect.left + rect.right)/2), y = Math.floor((rect.top + rect.bottom)/2);
-          return {x,y, exposed:rect.width > 0 && rect.height > 0 && x >= 0 && y >= 0 &&
-            x < innerWidth && y < innerHeight && el.contains(document.elementFromPoint(x,y)),
+          const hit=document.elementFromPoint(x,y);
+          return {x,y, viewport:[innerWidth,innerHeight], hit:hit?.id || hit?.tagName, exposed:rect.width > 0 && rect.height > 0 && x >= 0 && y >= 0 &&
+            x < innerWidth && y < innerHeight && el.contains(hit),
             overlapsHelp:aboveHelp && document.elementsFromPoint(x,y).some(e=>e.matches('[data-help-viewer] .nd-window'))};
         }""", above_help)
         assert point['exposed'] and (not above_help or point['overlapsHelp']), (control, point)
@@ -1278,8 +1293,9 @@ def phone_menu_geometry(page):
     for width, height in [(390, 844), (320, 240)]:
         page.set_viewport_size({'width': width, 'height': height})
         result = {}
-        # Each menu's last row: Exit, Restore Original Colors > Locopop, About (MENU 1000 commands).
-        for name, last in [('file', 109), ('options', 116), ('help', 107)]:
+        # Each menu's last row: Restore... (Exit, after it, is the installed game's only), Restore Original Colors >
+        # Locopop, About (MENU 1000 commands, and the port's Restore... 61605).
+        for name, last in [('file', 61605), ('options', 116), ('help', 107)]:
             tap_heading(name)
             menu = page.locator('#oddballz-menubar > [role=menu]')
             if name == 'options':
@@ -1289,8 +1305,6 @@ def phone_menu_geometry(page):
             reach = """(list, last) => {
             const bar = document.getElementById('oddballz-menubar').getBoundingClientRect();
             const button = list.querySelector(`[data-ui-command="${last}"]`);
-            // Brought into view by the dropdown's own scroll area. (The menu's end is not this row's place any more:
-            // the port's own rows, such as Backup reminders, come after the original's last row.)
             list.scrollTop = list.scrollHeight; button.scrollIntoView({block:'nearest'});
             const rect = button.getBoundingClientRect(), panel = list.getBoundingClientRect();
             return {open:list.isConnected, below:panel.top >= bar.bottom - 1, room:innerHeight - bar.bottom,
@@ -1302,13 +1316,18 @@ def phone_menu_geometry(page):
             state = menu.evaluate(reach, last)
             assert all(state[key] for key in ('open','below','inside','reachable')), (width,height,name,state)
             result[name] = state
-            if name == 'options':
-                # Game Speed, the shared bar's own submenu, ends the menu after it: its last row (3x, command 61608)
-                # is reachable too. Opened in place and not chosen: the speed stays as it is.
-                tap_control(menu.locator(':scope > [data-port-command="game-speed"]'))
-                speed = menu.evaluate(reach, 61608)
-                assert all(speed[key] for key in ('open','below','inside','reachable')), (width,height,'game speed',speed)
             close_menu()
+        tap_heading('options')
+        assert page.locator('#oddballz-menubar [data-port-command="game-speed"]').count() == 0
+        tap_control(menu_row(page, 111))
+        slider = page.locator('#odd-general-speed')
+        tap_control(slider)
+        slider.press('Home')
+        assert slider.get_attribute('aria-valuetext') == 'Pause'
+        slider.press('ArrowRight')
+        assert slider.get_attribute('aria-valuetext') == '0.5×'
+        tap_control(page.locator('#odd-general-cancel'))
+        assert page.evaluate("localStorage.getItem('oddballz.game-speed')") == 'timer'
         tap_heading('help')
         tap_control(menu_row(page, 108))
         # The Help lies under the menus and under a window opened after it: the page's order of its windows.
@@ -2787,18 +2806,16 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
         book.locator('#egg-info-description').press('Enter')
         book.wait_for(state='hidden', timeout=10000)
         # This restart carries a kept option of each kind: the notes above are a row of the game's database, and
-        # Options > Draw name tags on Oddballz is a preference (set by the menu row's own button, put back after).
-        tags = "()=>[document.getElementById('oddballz-name-tags').getAttribute('aria-pressed'),localStorage.getItem('oddballz.name-tags')]"
-        assert page.evaluate(tags)[0] == 'false', page.evaluate(tags)
-        page.evaluate("()=>document.getElementById('oddballz-name-tags').click()")
-        assert page.evaluate(tags) == ['true', 'true'], page.evaluate(tags)
+        # General Options' Draw name tags on Oddballz is a preference (ticked there, put back after).
+        tags = "()=>localStorage.getItem('oddballz.name-tags')"
+        assert general_option(page, 'odd-general-name-tags') is False, page.evaluate(tags)
+        assert general_option(page, 'odd-general-name-tags', True) is True and page.evaluate(tags) == 'true', page.evaluate(tags)
         page.clock.resume()
         page.reload(); enter(page)
         page.wait_for_function(DRAWN, timeout=120000)
         paused(page)
-        assert page.evaluate(tags) == ['true', 'true'], ('Draw name tags on Oddballz was not kept over a reload', page.evaluate(tags))
-        page.evaluate("()=>document.getElementById('oddballz-name-tags').click()")
-        assert page.evaluate(tags) == ['false', 'false'], page.evaluate(tags)
+        assert general_option(page, 'odd-general-name-tags') is True and page.evaluate(tags) == 'true', ('Draw name tags on Oddballz was not kept over a reload', page.evaluate(tags))
+        assert general_option(page, 'odd-general-name-tags', False) is False and page.evaluate(tags) == 'false', page.evaluate(tags)
         book = open_walret_info(expected_name, 'Baby')
         assert book.locator('#egg-info-notes').input_value() == note, 'Walret lost its Egg Info notes on reload'
         # Turning the page commits the edited slot. Cancel on the next page
@@ -2946,15 +2963,16 @@ GRIP_WINDOW = """([s,names])=>{const d=document.querySelector(s),box=e=>{const r
  return{rect:box(d),grip:g?[g.left+g.width/2,g.top+g.height/2,getComputedStyle(grip).display]:null,parts:names.map(n=>box(d.querySelector(n)))};}"""
 
 
-def window_grips(browser, origin, out):
+def window_grips(browser, origin, out, about=True):
     """The size grip of the windows laid out from Oddballz's dialog templates (browser-classic-dialog-layout.js
     classicTemplateReflow), on a desktop page with the real clock. Options > General Options... (dialog 613) and
     Help > About... (611) are each dragged by their grip 120 pixels right and 90 down: the window grows by that, its
-    top-left corner in place. General Options keeps its column of OK, Cancel and Help at the same distance from its
-    bottom edge and in its place across, and its check boxes and background picker where they were; About gives the
+    top-left corner in place. General Options (no OK: its options apply as they are changed) keeps its column of Cancel
+    and Help at the same distance from its bottom edge and in its place across, and its check boxes (the port's Name
+    Tags and Backups ones too) and background picker where they were; About gives the
     added height to its credits list, and the Version line and OK below it keep their distance from the bottom edge.
     The caption still moves the larger window without changing its size, and the grip takes it back to its opening
-    size."""
+    size. About... is only in a bundle with the About credits (about: --include-food); without them it is left out."""
     context = browser.new_context(**SIZES['desktop']); page = context.new_page(); errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     evidence = {}
@@ -2990,14 +3008,21 @@ def window_grips(browser, origin, out):
 
         choose_menu_command(page, 'options', 111)
         general = '#odd-general-dialog'; page.locator(general).wait_for(state='visible', timeout=10000)
-        check('general-options', general, bottom=['button[type=submit]', '#odd-general-cancel', '#odd-general-help'],
-              kept=['#odd-general-tips-row', '#odd-general-grub-row', '#odd-general-feed-row', '#odd-background-preview', '#odd-background-range'])
+        # No OK (every option applies as it is changed): Cancel and Help are the window's bottom buttons.
+        assert page.locator(general + ' button[type=submit]').count() == 0
+        check('general-options', general, bottom=['#odd-general-cancel', '#odd-general-help'],
+              kept=['#odd-general-tips-row', '#odd-general-grub-row', '#odd-general-feed-row', '#odd-general-name-tags-row', '#odd-general-backup-reminders-row', '#odd-general-fps-overlay-row', '#odd-background-preview', '#odd-background-range'])
         page.locator('#odd-general-cancel').click(); page.locator(general).wait_for(state='hidden', timeout=5000)
-        choose_menu_command(page, 'help', 107)
-        about = '#oddballz-about-dialog'
-        page.locator(about + ' #oddballz-about-credits').filter(has_text='Oddballz was Created by').wait_for(state='visible', timeout=10000)
-        check('about', about, bottom=['#oddballz-about-ok', 'p[data-i18n="oddballz.about.version"]'], grows=['#oddballz-about-credits'])
-        page.locator('#oddballz-about-ok').click(); page.locator(about).wait_for(state='hidden', timeout=5000)
+        if about:
+            choose_menu_command(page, 'help', 107)
+            about_dialog = '#oddballz-about-dialog'
+            page.locator(about_dialog + ' #oddballz-about-credits').filter(has_text='Oddballz was Created by').wait_for(state='visible', timeout=10000)
+            check('about', about_dialog, bottom=['#oddballz-about-ok', 'p[data-i18n="oddballz.about.version"]'], grows=['#oddballz-about-credits'])
+            page.locator('#oddballz-about-ok').click(); page.locator(about_dialog).wait_for(state='hidden', timeout=5000)
+        else:
+            # The bundle has no About credits (hasOddballzAbout: a stageContents bundle, --include-food), so Help lists
+            # no About... row (createOddballzMenuResources lists a row only while its button is shown).
+            assert menu_heading(page, 'help').count() == 1 and page.locator('#oddballz-about').is_hidden()
         assert not errors, errors
         return evidence
     finally:
@@ -3042,23 +3067,22 @@ def local_files_backup(browser, origin, out):
         page.keyboard.press('Escape'); assert not menu_open(page)
         enter(page); page.wait_for_function(DRAWN, timeout=120000)
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1'], 'a start makes the game database alone'
-        # Options > Backup reminders (command 61610, backup-page.js): in the menu once the playpen is up, ticked (the
-        # reminders are on by default); choosing it turns them off, kept under oddballz.backup-reminders, and choosing it
-        # again turns them on. No reminder window is open at a start: the first is an hour of play away, and Oddballz has
-        # no debug window to ask for one (the window itself: tests/shared/browser-backup-reminder.test.mjs and
-        # tests/oddballz/oddballz-backup-page.test.mjs; in a browser: tests/petz/check_browser_backup_reminder.py).
-        reminders = "()=>{const b=document.getElementById('oddballz-backup-reminders');return[b.hidden,b.getAttribute('aria-pressed'),localStorage.getItem('oddballz.backup-reminders'),document.querySelectorAll('[data-browser-options=\"backup-reminder\"]').length];}"
-        assert page.evaluate(reminders) == [False, 'true', None, 0], page.evaluate(reminders)
+        # General Options' Backup reminders (backup-page.js oddballzBackupRemindersOf), a box of that window once the
+        # playpen is up and no row of the Options menu: ticked (the reminders are on by default); unticking it turns
+        # them off at once, kept under oddballz.backup-reminders, and ticking it again turns them on. No reminder window
+        # is open at a start: the first is an hour of play away, and Oddballz has no debug window to ask for one (the
+        # window itself: tests/shared/browser-backup-reminder.test.mjs and tests/oddballz/oddballz-backup-page.test.mjs;
+        # in a browser: tests/petz/check_browser_backup_reminder.py).
+        reminders = "()=>[localStorage.getItem('oddballz.backup-reminders'),document.querySelectorAll('[data-browser-options=\"backup-reminder\"]').length]"
+        assert page.evaluate(reminders) == [None, 0], page.evaluate(reminders)
         # The first start wrote the stamp the reminder's countdown runs from (the time of day); no backup carries it.
         assert page.evaluate(r"()=>/^\d+$/.test(localStorage.getItem('oddballz.backup-reminder-started')??'')"), 'the first start writes the countdown stamp'
         menu_heading(page, 'options').click(timeout=5000)
-        assert menu_row(page, 61610).inner_text() == '✓ ' + english['general.backupReminders'], menu_row(page, 61610).inner_text()
-        menu_row(page, 61610).click(timeout=5000)
-        assert not menu_open(page) and page.evaluate(reminders) == [False, 'false', 'false', 0], page.evaluate(reminders)
-        menu_heading(page, 'options').click(timeout=5000)
-        assert menu_row(page, 61610).inner_text() == english['general.backupReminders'], menu_row(page, 61610).inner_text()
-        menu_row(page, 61610).click(timeout=5000)
-        assert page.evaluate(reminders) == [False, 'true', 'true', 0], page.evaluate(reminders)
+        assert menu_row(page, 61610).count() == 0 and menu_row(page, 61609).count() == 0, 'no option rows of the port in the Options menu'
+        page.keyboard.press('Escape'); assert not menu_open(page)
+        assert general_option(page, 'odd-general-backup-reminders') is True, page.evaluate(reminders)
+        assert general_option(page, 'odd-general-backup-reminders', False) is False and page.evaluate(reminders) == ['false', 0], page.evaluate(reminders)
+        assert general_option(page, 'odd-general-backup-reminders', True) is True and page.evaluate(reminders) == ['true', 0], page.evaluate(reminders)
         # Local Files: a song is added, listed, ticked, downloaded as it was given, and renamed.
         choose_menu_command(page, 'file', 61601)
         window = page.locator('[data-browser-options="local-files"]'); window.wait_for(state='visible', timeout=10000)
@@ -3127,7 +3151,29 @@ def local_files_backup(browser, origin, out):
         assert len(saved['rows']) == listed['game']['rows'] and ['oddballz.check-backup', 'kept'] in kept['entries'], (listed, kept)
         assert 'oddballz.backup-reminder-started' not in [entry[0] for entry in kept['entries']], 'the reminder\'s countdown stamp is this browser\'s own'
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1'], 'a backup makes no database'
-        assert link.inner_text() == 'Download' and transfer.locator('.nd-msg-buttons > *').count() == 1 and not transfer.locator('select').count(), 'Download is the one bottom button; Oddballz has no choice of game'
+        assert link.inner_text() == 'Download' and transfer.locator('.nd-msg-buttons > *').count() == 1, 'Download is the one bottom button'
+        # Petz 5's choice of the game the download is made for: Reframed (the backup above) or Original, the files for
+        # the original Oddballz (no backup.json; the song in songs/, each egg with saved values as its .INI beside its
+        # egg), which says it is no backup and lists what it left out. Then Reframed again.
+        choice = transfer.locator('label[data-export-target] select')
+        assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent)]') == ['reframed', ['Reframed', 'Original']]
+        choice.select_option('original')
+        assert 'not a backup' in transfer.inner_text() and page.evaluate("()=>localStorage.getItem('oddballz.export-target')") == 'original'
+        with page.expect_download(timeout=30000) as pending:
+            link.click()
+            page.wait_for_function("()=>{const d=document.querySelector('dialog[data-player-transfer=backup]');return d.querySelector('[role=status]').textContent!==''&&!d.querySelector('.nd-msg-buttons button').disabled;}", timeout=30000)
+            if said_line.inner_text().endswith(english['transfer.press']): link.click()
+        files_name = pending.value.suggested_filename; files = Path(pending.value.path()).read_bytes()
+        assert re.fullmatch(r'oddballz-original-files-\d{8}T\d{6}\.\d{3}Z\.zip', files_name), files_name
+        with zipfile.ZipFile(bytes_io.BytesIO(files)) as packed:
+            given = packed.namelist()
+            assert packed.read('songs/Check Song.wav') == wave, 'the song as its file, in the songs folder of the original'
+            for member in given:
+                if member.startswith('EGGZ/'): assert member.endswith('.INI') and packed.read(member).startswith(b'[ODDBALLZ]\r\n'), member
+        assert 'backup.json' not in given and all(member.startswith(('EGGZ/', 'songs/')) for member in given), given
+        assert 'Left out' in transfer.inner_text(), transfer.inner_text()
+        assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1'], 'the files for the original make no database'
+        choice.select_option('reframed'); assert page.evaluate("()=>localStorage.getItem('oddballz.export-target')") is None
         transfer.get_by_role('button', name='Close', exact=True).click(); transfer.wait_for(state='hidden', timeout=10000)
         assert not errors, errors
         # The browser's data is lost: everything of Oddballz is deleted from another page of the site.
@@ -3384,18 +3430,18 @@ def several_creatures(browser, origin, folder, manifest, out):
         name.fill('Twin')
         book.locator('#egg-info-ok').click(); book.wait_for(state='hidden', timeout=10000)
         assert page.title() == 'Oddballz Playpen: First, Twin', page.title()
-        # Options > Draw name tags on Oddballz: each of the two has its tag.
-        tags = "()=>{const layer=document.querySelector('canvas[data-name-tags]');return [document.getElementById('oddballz-name-tags').getAttribute('aria-pressed'),layer?!layer.hidden:false];}"
-        assert page.evaluate(tags) == ['false', False] and 'tags' not in page.evaluate(DATA), (page.evaluate(tags), page.evaluate(DATA))
-        page.evaluate("()=>document.getElementById('oddballz-name-tags').click()")
+        # General Options' Draw name tags on Oddballz: each of the two has its tag.
+        tags = "()=>{const layer=document.querySelector('canvas[data-name-tags]');return [document.getElementById('odd-general-name-tags').checked,layer?!layer.hidden:false];}"
+        assert page.evaluate(tags) == [False, False] and 'tags' not in page.evaluate(DATA), (page.evaluate(tags), page.evaluate(DATA))
+        assert general_option(page, 'odd-general-name-tags', True) is True
         advance()
-        assert page.evaluate(tags) == ['true', True], page.evaluate(tags)
+        assert page.evaluate(tags) == [True, True], page.evaluate(tags)
         assert sorted(page.evaluate(DATA).get('tags', '').split('\n')) == ['First', 'Twin'], page.evaluate(DATA)
         if out:
             page.screenshot(path=str(out / 'several-copy-name-tags.png'))
-        page.evaluate("()=>document.getElementById('oddballz-name-tags').click()")
+        assert general_option(page, 'odd-general-name-tags', False) is False
         advance()
-        assert page.evaluate(tags) == ['false', False] and 'tags' not in page.evaluate(DATA), (page.evaluate(tags), page.evaluate(DATA))
+        assert page.evaluate(tags) == [False, False] and 'tags' not in page.evaluate(DATA), (page.evaluate(tags), page.evaluate(DATA))
         assert not problems, problems
         # A reload: the copy's values and name are rows of its own slot. Deleted in Egg Profiles, the copy is gone
         # with them; the installed Honker keeps its name.
@@ -3687,7 +3733,7 @@ def main():
             try:
                 result['welcome'] = welcome_page(browser, origin, args.out)
                 result['localFilesBackup'] = local_files_backup(browser, origin, args.out)
-                result['windowGrips'] = window_grips(browser, origin, args.out)
+                result['windowGrips'] = window_grips(browser, origin, args.out, about=manifest.get('stageContents') == 1)
                 seen, inputs, tray_ink = {}, {}, {}
                 for name, options in SIZES.items():
                     context = browser.new_context(**options, timezone_id='UTC'); context.add_init_script(TIMER_SPEED); page = context.new_page(); problems = []
@@ -3739,7 +3785,8 @@ def main():
                     context.close()
             finally:
                 browser.close()
-        # Node draws the same stages from the same bundle with the same inputs at the same updates.
+        # Node draws the same stages from the same bundle with the same inputs at the same updates, with the bundle's
+        # brain defaults as the page loads them (brain: tests/oddballz/oddballz_stage_pins.mjs).
         names = list(SIZES)
         runs = []
         for name in names:
@@ -3747,7 +3794,8 @@ def main():
             for look in seen[name]:
                 if look['size'] not in sizes: sizes.append(look['size'])
                 look_at.append([sizes.index(look['size']), look['updates']])
-            runs.append({'startupSeed': seen[name][0]['startupSeed'], 'sizes': sizes, 'inputs': inputs[name], 'looks': look_at, 'trayOneGlyph': tray_ink[name]})
+            runs.append({'startupSeed': seen[name][0]['startupSeed'], 'sizes': sizes, 'inputs': inputs[name], 'looks': look_at, 'trayOneGlyph': tray_ink[name],
+                         'brain': True})
         expected = pins(folder, runs)
         for name, run in zip(names, expected):
             looks = seen[name]

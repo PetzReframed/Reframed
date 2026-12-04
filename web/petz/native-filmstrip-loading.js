@@ -7,6 +7,7 @@ import { createNativeStackDestruction } from './native-stack-destruction.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
 import { createNativeSpriteLoading } from './native-sprite-loading.js';
+import { restoredRoomInventory } from './native-restored-room-inventory.js';
 
 // Filmstrip434c40, shared SPR parse4346d0 and process registry4345d0/4d6840.
 // Cache keys are exact case-sensitive ANSI paths, independent of libraries.
@@ -15,6 +16,12 @@ import { createNativeSpriteLoading } from './native-sprite-loading.js';
 // property, so wrappers of the initialized world (each breed module's
 // registerStartupProvider Proxy, Object.create adapters) reach the same cache.
 const processCache = Symbol('Filmstrip process cache662120');
+// The two editions intentionally supply different bytes at the same native
+// room and Adoption Center paths. Both live owners retain their own sprites.
+const restoredRoomFilms = new WeakSet();
+const roomSpriteFiles = new Set(Object.values(restoredRoomInventory).flatMap(room =>
+  Object.keys(room.props).filter(key => key.startsWith('SPR:')).map(key => key.slice(4) + '.SPR')));
+const pathDecoder = new TextDecoder('windows-1252');
 const nil = value => value === null || value === 0;
 const fail = name => { throw new Error(`Native filmstrip loading requires ${name}.`); };
 function call(world, name, ...args) {
@@ -89,6 +96,18 @@ export function createNativeFilmstripLoading(world) {
   const destruction = createNativeMemoryDestruction(world), sprites = createNativeSpriteLoading(world);
   const stacks = createNativeAlpoInitialization(null, { allocateNativePetConstruction: size => allocate(world, size) });
   function construct(raw, library) { return createNativeTextureBitmap(world).construct(raw, library); }
+  function usesRestoredRoomSprite(name, library) {
+    if (!world.restoredRoomSet && !world.restoredFamilyRoom) return false;
+    const path = pathDecoder.decode(name.subarray(0, -1));
+    if (!roomSpriteFiles.has(path.slice(path.lastIndexOf('\\') + 1).toUpperCase())) return false;
+    // Room code also passes bare names (e.g. Band_X1.spr). Resolve the
+    // resource through the same library order as XMemory so a breed or toy
+    // with the same filename continues to share its original frames.
+    const modules = nil(library) ? null : call(world, 'getRawMemoryLibraryHandles', library);
+    const resource = {value: null};
+    loading.findResource(name, {}, resource, modules);
+    return typeof resource.value?.restored === 'string' && resource.value.restored.startsWith('Petz 4 ');
+  }
   function shared(raw) {
     const memory = heap(raw), views = createNativeHeapRecordViews(memory, raw);
     views.pointers.add(0x84);
@@ -142,9 +161,12 @@ export function createNativeFilmstripLoading(world) {
       };
       if (nil(path)) return finish(false);
       const name = ansi(path), cache = getNativeFilmstripCache(world);
+      const restoredFilm = usesRestoredRoomSprite(name, strip.field4);
       let index = 0;
       for (; index < cache.field4; index++) {
-        const previous = cache.field0[index].name;
+        const entry = cache.field0[index];
+        if (restoredRoomFilms.has(entry) !== restoredFilm) continue;
+        const previous = entry.name;
         let at = 0;
         while (at < name.length && at < previous.length && name[at] === previous[at]) {
           if (name[at] === 0) break; at++;
@@ -170,6 +192,7 @@ export function createNativeFilmstripLoading(world) {
         rawMemory.unlock(temporary);
         append(world, cache, strip.field148);
         const published = strip.field148; published.field0 = (published.field0 + 1) | 0;
+        if (restoredFilm) restoredRoomFilms.add(published);
       } else {
         if (cache.field0[index].field0 === 0) {
           if (loading.load(temporary, path, 'rb', 0, true) !== 0) return finish(false);

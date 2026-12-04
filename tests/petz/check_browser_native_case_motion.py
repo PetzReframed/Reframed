@@ -61,7 +61,7 @@ def child(a):
         open_general(s.page);s.page.get_by_label('Presentation FPS',exact=True).select_option(str(fps))
         assert s.page.get_by_label('Presentation FPS',exact=True).input_value()==str(fps)
         # OK keeps the choice; Cancel would restore the rate the dialog opened with (PETZ_FPS, 20 by default).
-        s.page.locator('[data-native-dialog-id="128"] [data-native-control-id="1"]').click();s.page.locator('[data-native-dialog-id="128"]').wait_for(state='detached');s.wait(5)
+        s.page.locator('[data-native-dialog-id="128"]').get_by_label('Close window',exact=True).click();s.page.locator('[data-native-dialog-id="128"]').wait_for(state='detached');s.wait(5)
         stored=s.page.evaluate('()=>localStorage.getItem("petz-port.frame-rate")');assert stored==str(fps) or (fps==20 and stored is None),('Presentation FPS not kept',fps,stored)
         v=state();controls=v['buttons'][3]['rect'];end=v['buttons'][5]['rect']
         pos=s.page.evaluate("()=>{const r=document.querySelector('[data-case-search=true]');return{hidden:r.hidden};}")

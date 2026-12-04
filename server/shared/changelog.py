@@ -8,7 +8,7 @@ import re
 
 WEB_ROOT = Path(__file__).resolve().parents[2] / 'web'
 # Each game has its own dated files and its own combined address, read by its own Welcome page:
-# Petz 5 Reframed's are where they always were; Oddballz's are in its own content folder. Paths are below web/.
+# Petz Reframed's are where they always were; Oddballz's are in its own content folder. Paths are below web/.
 GAME_FOLDERS = {'petz': 'content/changelog', 'oddballz': 'oddballz/content/changelog'}
 GAME_ROUTES = {'petz': '/content/changelog.json', 'oddballz': '/oddballz/content/changelog.json'}
 ROOT = WEB_ROOT / GAME_FOLDERS['petz']

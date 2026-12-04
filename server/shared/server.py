@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from base64 import b64encode
 from functools import lru_cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -92,7 +93,9 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-player-transfer-panel.js": ("shared/browser-player-transfer-panel.js", "text/javascript; charset=utf-8"),
           "/shared/browser-backup-reminder.js": ("shared/browser-backup-reminder.js", "text/javascript; charset=utf-8"),
           "/shared/browser-backup-core.js": ("shared/browser-backup-core.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-refusal.js": ("shared/browser-refusal.js", "text/javascript; charset=utf-8"),
           "/petz/browser-export-target.js": ("petz/browser-export-target.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-game-files.js": ("shared/browser-game-files.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-rooms.js": ("petz/browser-cheat-rooms.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-room-context.js": ("petz/browser-cheat-room-context.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-room-time.js": ("petz/browser-cheat-room-time.js", "text/javascript; charset=utf-8"),
@@ -106,6 +109,9 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-behavior-options.js": ("petz/native-behavior-options.js", "text/javascript; charset=utf-8"),
           "/petz/browser-behavior-options.js": ("petz/browser-behavior-options.js", "text/javascript; charset=utf-8"),
           "/petz/browser-behavior-panel.js": ("petz/browser-behavior-panel.js", "text/javascript; charset=utf-8"),
+          "/petz/native-affinity-rules.js": ("petz/native-affinity-rules.js", "text/javascript; charset=utf-8"),
+          "/petz/native-affinity-goals.js": ("petz/native-affinity-goals.js", "text/javascript; charset=utf-8"),
+          "/petz/native-affinity-looks.js": ("petz/native-affinity-looks.js", "text/javascript; charset=utf-8"),
           "/petz/native-room-hosts.js": ("petz/native-room-hosts.js", "text/javascript; charset=utf-8"),
           "/petz/native-room-host-reconciliation.js": ("petz/native-room-host-reconciliation.js", "text/javascript; charset=utf-8"),
           "/petz/native-room-host-list.js": ("petz/native-room-host-list.js", "text/javascript; charset=utf-8"),
@@ -143,6 +149,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/content/pet-names/en/pug.json": ("content/pet-names/en/pug.json", "application/json; charset=utf-8"),
           "/content/pet-names/en/scottie.json": ("content/pet-names/en/scottie.json", "application/json; charset=utf-8"),
           "/content/pet-names/en/sheepdog.json": ("content/pet-names/en/sheepdog.json", "application/json; charset=utf-8"),
+          "/content/pet-names/kids-en.json": ("content/pet-names/kids-en.json", "application/json; charset=utf-8"),
           "/shared/browser-help-viewer.js": ("shared/browser-help-viewer.js", "text/javascript; charset=utf-8"),
           "/shared/browser-help-pages.js": ("shared/browser-help-pages.js", "text/javascript; charset=utf-8"),
           "/petz/browser-help-content.js": ("petz/browser-help-content.js", "text/javascript; charset=utf-8"),
@@ -156,6 +163,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-music-box-song-transport.js": ("petz/browser-music-box-song-transport.js", "text/javascript; charset=utf-8"),
           "/petz/browser-music-box-controller.js": ("petz/browser-music-box-controller.js", "text/javascript; charset=utf-8"),
           "/petz/browser-music-box-jukebox.js": ("petz/browser-music-box-jukebox.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-game-speed-control.js": ("petz/browser-game-speed-control.js", "text/javascript; charset=utf-8"),
           "/petz/browser-debug-options.js": ("petz/browser-debug-options.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-options.js": ("petz/browser-cheat-options.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-inventory.js": ("petz/browser-cheat-inventory.js", "text/javascript; charset=utf-8"),
@@ -706,6 +714,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-sprite-bask.js": ("petz/native-sprite-bask.js", "text/javascript; charset=utf-8"),
           "/petz/native-sprite-shel.js": ("petz/native-sprite-shel.js", "text/javascript; charset=utf-8"),
           "/petz/native-general-options.js": ("petz/native-general-options.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-counterpart-text.js": ("petz/native-restored-counterpart-text.js", "text/javascript; charset=utf-8"),
           "/petz/native-about-dialogs.js": ("petz/native-about-dialogs.js", "text/javascript; charset=utf-8"),
           "/petz/native-birth-dialog.js": ("petz/native-birth-dialog.js", "text/javascript; charset=utf-8"),
           "/petz/native-birth-command.js": ("petz/native-birth-command.js", "text/javascript; charset=utf-8"),
@@ -810,6 +819,11 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/desktop-showcase-storage.js": ("petz/desktop-showcase-storage.js", "text/javascript; charset=utf-8"),
           "/petz/native-desktop-area.js": ("petz/native-desktop-area.js", "text/javascript; charset=utf-8"),
           "/petz/native-screen-saver-area.js": ("petz/native-screen-saver-area.js", "text/javascript; charset=utf-8"),
+          "/petz/native-playpen-area.js": ("petz/native-playpen-area.js", "text/javascript; charset=utf-8"),
+          "/petz/native-playpen-area-tables.js": ("petz/native-playpen-area-tables.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-classic-scroll-bar.js": ("shared/browser-classic-scroll-bar.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-stage-layout.js": ("shared/browser-stage-layout.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-native-stage.js": ("petz/browser-native-stage.js", "text/javascript; charset=utf-8"),
           "/petz/browser-native-pet-persistence.js": ("petz/browser-native-pet-persistence.js", "text/javascript; charset=utf-8"),
           "/petz/browser-native-save-pets.js": ("petz/browser-native-save-pets.js", "text/javascript; charset=utf-8"),
           "/petz/browser-active-pet-save.js": ("petz/browser-active-pet-save.js", "text/javascript; charset=utf-8"),
@@ -961,10 +975,11 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-native-popup-platform.js": ("petz/browser-native-popup-platform.js", "text/javascript; charset=utf-8"),
           "/petz/browser-native-popup-look.js": ("petz/browser-native-popup-look.js", "text/javascript; charset=utf-8"),
           "/petz/browser-case-search.js": ("petz/browser-case-search.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-case-controls.js": ("petz/browser-case-controls.js", "text/javascript; charset=utf-8"),
           "/petz/browser-clothes-closet-filter.js": ("petz/browser-clothes-closet-filter.js", "text/javascript; charset=utf-8"),
           "/petz/browser-rehoming.js": ("petz/browser-rehoming.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-rehome-network-worker.js": ("petz/browser-rehome-network-worker.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-rehome-transport.js": ("petz/browser-rehome-transport.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-rehome-network-worker.js": ("shared/browser-rehome-network-worker.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-rehome-transport.js": ("shared/browser-rehome-transport.js", "text/javascript; charset=utf-8"),
           "/petz/browser-rehoming-pet-file.js": ("petz/browser-rehoming-pet-file.js", "text/javascript; charset=utf-8"),
           "/petz/browser-rehoming-name-filter.js": ("petz/browser-rehoming-name-filter.js", "text/javascript; charset=utf-8"),
           "/petz/native-adoption-rehome.js": ("petz/native-adoption-rehome.js", "text/javascript; charset=utf-8"),
@@ -1225,6 +1240,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-pet-save-synchronization.js": ("petz/native-pet-save-synchronization.js", "text/javascript; charset=utf-8"),
           "/petz/native-door-opening.js": ("petz/native-door-opening.js", "text/javascript; charset=utf-8"),
           "/shared/browser-menubar.js": ("shared/browser-menubar.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-menu-bar-gear.js": ("shared/browser-menu-bar-gear.js", "text/javascript; charset=utf-8"),
           "/petz/browser-menu-platform.js": ("petz/browser-menu-platform.js", "text/javascript; charset=utf-8"),
           "/petz/native-pet-save-framing.js": ("petz/native-pet-save-framing.js", "text/javascript; charset=utf-8"),
           "/petz/native-pet-save-coordinator.js": ("petz/native-pet-save-coordinator.js", "text/javascript; charset=utf-8"),
@@ -1280,6 +1296,18 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-world-checkpoint.js": ("petz/browser-world-checkpoint.js", "text/javascript; charset=utf-8"),
           "/petz/browser-option-file-platform.js": ("petz/browser-option-file-platform.js", "text/javascript; charset=utf-8"),
           "/petz/native-family-room-lifecycle.js": ("petz/native-family-room-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-restored-room-set.js": ("petz/browser-restored-room-set.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-room-inventory.js": ("petz/native-restored-room-inventory.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-room-outlets.js": ("petz/native-restored-room-outlets.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-area-tables.js": ("petz/native-restored-area-tables.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-live-room-set.js": ("petz/browser-live-room-set.js", "text/javascript; charset=utf-8"),
+          "/petz/native-room-set-switch.js": ("petz/native-room-set-switch.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-areas.js": ("petz/native-restored-areas.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-closets.js": ("petz/native-restored-closets.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-area-lifecycle.js": ("petz/native-restored-area-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-room-set.js": ("petz/native-restored-room-set.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-family-room-art.js": ("petz/native-restored-family-room-art.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-restored-family-room-art.js": ("petz/browser-restored-family-room-art.js", "text/javascript; charset=utf-8"),
           "/petz/native-family-room-resources.js": ("petz/native-family-room-resources.js", "text/javascript; charset=utf-8"),
           "/petz/native-nursery-resources.js": ("petz/native-nursery-resources.js", "text/javascript; charset=utf-8"),
           "/petz/native-enchanted-box-drawing.js": ("petz/native-enchanted-box-drawing.js", "text/javascript; charset=utf-8"),
@@ -1428,7 +1456,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-frame-producer.js": ("petz/browser-frame-producer.js", "text/javascript; charset=utf-8"),
           "/petz/browser-frame-rate-setting.js": ("petz/browser-frame-rate-setting.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-speed.js": ("shared/browser-game-speed.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-rate-overlay.js": ("petz/browser-rate-overlay.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-game-speed-slider.js": ("shared/browser-game-speed-slider.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-rate-overlay.js": ("shared/browser-rate-overlay.js", "text/javascript; charset=utf-8"),
           "/petz/browser-general-options-extension.js": ("petz/browser-general-options-extension.js", "text/javascript; charset=utf-8"),
           "/petz/native-palette-spans.js": ("petz/native-palette-spans.js", "text/javascript; charset=utf-8"),
           "/petz/native-wasm-kernels.js": ("petz/native-wasm-kernels.js", "text/javascript; charset=utf-8"),
@@ -1436,6 +1465,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-wasm-kernels-scalar.wasm": ("petz/native-wasm-kernels-scalar.wasm", "application/wasm"),
           "/petz/native-draw-spans.js": ("petz/native-draw-spans.js", "text/javascript; charset=utf-8"),
           "/petz/browser-remote-channel.js": ("petz/browser-remote-channel.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-bitmap-description.js": ("petz/browser-bitmap-description.js", "text/javascript; charset=utf-8"),
           "/petz/browser-frame-motion.js": ("petz/browser-frame-motion.js", "text/javascript; charset=utf-8"),
           "/petz/browser-ballz-pose-frames.js": ("petz/browser-ballz-pose-frames.js", "text/javascript; charset=utf-8"),
           "/petz/browser-ballz-pose-source.js": ("petz/browser-ballz-pose-source.js", "text/javascript; charset=utf-8"),
@@ -1563,13 +1593,14 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-smart-message-box.js": ("petz/native-smart-message-box.js", "text/javascript; charset=utf-8"),
           "/petz/native-editor-backdrop.js": ("petz/native-editor-backdrop.js", "text/javascript; charset=utf-8"),
           "/petz/native-editor-update.js": ("petz/native-editor-update.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-error-report.js": ("petz/browser-error-report.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-error-report.js": ("shared/browser-error-report.js", "text/javascript; charset=utf-8"),
           "/shared/browser-crash-dialog.js": ("shared/browser-crash-dialog.js", "text/javascript; charset=utf-8"),
           "/shared/browser-recovered-errors.js": ("shared/browser-recovered-errors.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-recovered-error-report.js": ("petz/browser-recovered-error-report.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-recovered-error-report.js": ("shared/browser-recovered-error-report.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-report-attachments.js": ("shared/browser-report-attachments.js", "text/javascript; charset=utf-8"),
           "/petz/browser-crash-attachments.js": ("petz/browser-crash-attachments.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-bug-report-dialog.js": ("petz/browser-bug-report-dialog.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-report-server.js": ("petz/browser-report-server.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-bug-report-dialog.js": ("shared/browser-bug-report-dialog.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-report-server.js": ("shared/browser-report-server.js", "text/javascript; charset=utf-8"),
           "/petz/native-case-null-watch.js":("petz/native-case-null-watch.js", "text/javascript; charset=utf-8"),
           "/petz/native-editor-timer.js": ("petz/native-editor-timer.js", "text/javascript; charset=utf-8"),
           "/petz/native-pirate-flag.js": ("petz/native-pirate-flag.js", "text/javascript; charset=utf-8"),
@@ -1595,6 +1626,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-window-resize.js": ("shared/browser-window-resize.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-area.js": ("shared/browser-game-area.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-page.js": ("shared/browser-game-page.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-desktop-update.js": ("shared/browser-desktop-update.js", "text/javascript; charset=utf-8"),
           "/shared/browser-intro-welcome.js": ("shared/browser-intro-welcome.js", "text/javascript; charset=utf-8"),
           "/shared/browser-online-options.js": ("shared/browser-online-options.js", "text/javascript; charset=utf-8"),
           "/shared/browser-options-panels.js": ("shared/browser-options-panels.js", "text/javascript; charset=utf-8"),
@@ -1739,6 +1771,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-pet-internals-destruction.js": ("petz/native-pet-internals-destruction.js", "text/javascript; charset=utf-8"),
           "/petz/native-pet-destruction.js": ("petz/native-pet-destruction.js", "text/javascript; charset=utf-8"),
           "/petz/native-host-object-saving.js": ("petz/native-host-object-saving.js", "text/javascript; charset=utf-8"),
+          "/petz/native-restored-host-rows.js": ("petz/native-restored-host-rows.js", "text/javascript; charset=utf-8"),
           "/petz/native-ballz-destruction.js": ("petz/native-ballz-destruction.js", "text/javascript; charset=utf-8"),
           "/petz/native-device-control.js": ("petz/native-device-control.js", "text/javascript; charset=utf-8"),
           "/petz/native-reference-head-destruction.js": ("petz/native-reference-head-destruction.js", "text/javascript; charset=utf-8"),
@@ -2056,6 +2089,8 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/local-files-page.js": ("oddballz/local-files-page.js", "text/javascript; charset=utf-8"),
                   "/oddballz/backup-page.js": ("oddballz/backup-page.js", "text/javascript; charset=utf-8"),
                   "/oddballz/backup.js": ("oddballz/backup.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/original-files.js": ("oddballz/original-files.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/reports-page.js": ("oddballz/reports-page.js", "text/javascript; charset=utf-8"),
                   "/oddballz/toy-settings.js": ("oddballz/toy-settings.js", "text/javascript; charset=utf-8"),
                   "/oddballz/atomic-ball.js": ("oddballz/atomic-ball.js", "text/javascript; charset=utf-8"),
                   "/oddballz/swallowed-magnet.js": ("oddballz/swallowed-magnet.js", "text/javascript; charset=utf-8"),
@@ -2092,6 +2127,7 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/photo-gallery-data.js": ("oddballz/photo-gallery-data.js", "text/javascript; charset=utf-8"),
                   "/oddballz/photo-library.js": ("oddballz/photo-library.js", "text/javascript; charset=utf-8"),
                   "/oddballz/shelf-contents.js": ("oddballz/shelf-contents.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/shelf-gear.js": ("oddballz/shelf-gear.js", "text/javascript; charset=utf-8"),
                   "/oddballz/shelf-popup.js": ("oddballz/shelf-popup.js", "text/javascript; charset=utf-8"),
                   "/oddballz/stage-contents.js": ("oddballz/stage-contents.js", "text/javascript; charset=utf-8"),
                   "/oddballz/text-tips.js": ("oddballz/text-tips.js", "text/javascript; charset=utf-8"),
@@ -2202,6 +2238,52 @@ def listed_file(directory: Path | None, name: str, *, outside_error: str | None 
     return None
 
 
+RESTORED_ROOM_PREFIX = "/petz/restored-rooms/"
+RESTORED_ROOM_ROOT = WEB_ROOT.parent / "resources" / "restored-rooms"
+
+
+@lru_cache(maxsize=1)
+def restored_room_files(directory: Path) -> dict:
+    """Public paths are restricted to the shipped inventory, including its named films."""
+    manifest = directory / "rooms.json"
+    if not manifest.is_file():
+        return {}
+    from server.petz.restored_room_files import restored_room_inventory
+    routes = {}
+    types = {".jxl": "image/jxl", ".json": "application/json", ".wav": "audio/wav", ".txt": "text/plain"}
+    for path in restored_room_inventory(directory) - {"rooms.json"}:
+        name, filename = path.split("/")
+        routes[RESTORED_ROOM_PREFIX + quote(path)] = (name, filename, types.get(Path(filename).suffix, "application/octet-stream"))
+    return routes
+
+
+def restored_family_room_art(directory: Path) -> dict:
+    root = directory.resolve()
+    room = (root / "Family Room").resolve()
+    if not room.is_relative_to(root):
+        raise AssetError("Restored Family Room directory is outside its export")
+
+    def resource(filename: str) -> Path:
+        path = listed_file(room, filename)
+        if path is None:
+            raise AssetError(f"Restored Family Room export is missing {filename}")
+        return path
+
+    def encoded(filename: str) -> str:
+        return b64encode(resource(filename).read_bytes()).decode("ascii")
+
+    try:
+        recipe = json.loads(resource("FAMILYROOM.json").read_text(encoding="utf-8"))
+    except (UnicodeError, ValueError) as exc:
+        raise AssetError("Invalid restored Family Room bitmap recipe") from exc
+    films = []
+    for prop in ("FIRE", "LAIR_A", "LAIR_B", "SEAT", "WINDOWA"):
+        name = "FAMILYROOM_" + prop
+        for kind in ("SPR", "FLH"):
+            films.append({"name": name, "type": kind, "encoded": encoded(f"{name}.{kind.lower()}")})
+    return {"backdrop": {"image": encoded("FAMILYROOM.jxl"), "recipe": recipe}, "films": films}
+
+
 def query_value(query: dict[str, list[str]], key: str) -> str | None:
     values = query.get(key)
     if values is None:
@@ -2259,7 +2341,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         kept_voice_root = kept_voice_root or load_voice_engine_dir() or voice_root
         application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
         help_packet = font_packet_path.parent / HELP_PACKET
+    restored_root = prepared_runtime.restored_rooms_root if prepared_runtime is not None else RESTORED_ROOM_ROOT
     runtime_config = dict(load_runtime_config() if runtime_config is None else runtime_config)
+    runtime_config.setdefault('roomSet', 'restored' if restored_root and (restored_root / 'rooms.json').is_file() else 'classic')
     build_id = report_build_id(web_root)
     reports = CrashReportStore(crash_report_config or load_crash_report_config(),
         served_roots=(web_root, prepared_runtime.root if prepared_runtime is not None else ASSET_ROOT, content_images), build_id=build_id)
@@ -2604,7 +2688,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 self.send_json(503, {'error': 'Crash report storage is unavailable'})
 
         def is_rehome_network_worker_response(self):
-            return self.path == '/petz/browser-rehome-network-worker.js'
+            return self.path == '/shared/browser-rehome-network-worker.js'
 
         def rehome_cors_route(self):
             method = self.headers.get('Access-Control-Request-Method') if self.command == 'OPTIONS' else self.command
@@ -2622,8 +2706,11 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def report_cors_route(self):
             # Reports from a page of another origin: their server's settings (GET) and Send (POST), on one address.
+            # The method is answered as a literal, as Rehome's route does, never as the request's own text.
             method = self.headers.get('Access-Control-Request-Method') if self.command == 'OPTIONS' else self.command
-            return method if method in ('GET', 'POST') and self.path == '/api/crash-reports' else None
+            if self.path != '/api/crash-reports':
+                return None
+            return 'GET' if method == 'GET' else 'POST' if method == 'POST' else None
 
         def report_cors_origin(self):
             origins = self.headers.get_all('Origin', [])
@@ -2724,7 +2811,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 # used without the deployment wrapper, never enter research
                 # handlers that require an imported source AssetStore.
                 public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                    '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports'} or re.fullmatch(
+                    '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports', '/api/restored-family-room-art'} or re.fullmatch(
                     r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin'
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
@@ -2734,7 +2821,17 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     self.send_json(404, {'error': 'Not found'})
                     return
             try:
-                if parsed.path == "/api/runtime-config":
+                if parsed.path.startswith(RESTORED_ROOM_PREFIX):
+                    route = restored_room_files(restored_root).get(parsed.path) if restored_root else None
+                    if route and not parsed.query:
+                        name, filename, kind = route
+                        directory = (restored_root / name).resolve()
+                        target = listed_file(directory, filename) if directory.is_relative_to(restored_root.resolve()) else None
+                        if target is not None:
+                            self.send_file(target, kind)
+                            return
+                    self.send_json(404, {"error": "Not found"})
+                elif parsed.path == "/api/runtime-config":
                     self.send_json(200, runtime_config)
                 elif parsed.path == PETZ_PAGE and retired_petz_mode(parsed.query):
                     # The game page has no prototype or workbench mode.
@@ -2818,8 +2915,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         self.send_json(503, {'error': 'Rehomed pet storage is unavailable'})
                 elif parsed.path == "/api/crash-reports":
                     # What this server takes in a report, as its runtime configuration's crashReports says it, for a game
-                    # that sends its reports here from elsewhere: the desktop game, a page of another origin
-                    # (web/petz/browser-report-server.js). 404 while reporting is off.
+                    # that sends its reports here from elsewhere: either desktop game, a page of another origin
+                    # (web/shared/browser-report-server.js). 404 while reporting is off.
                     if parsed.query:
                         self.send_json(400, {'error': 'Crash reports do not accept query parameters'})
                     elif 'crashReports' in runtime_config:
@@ -2959,6 +3056,14 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     if parsed.query:
                         raise RequestError("Native adoption resources do not accept query parameters")
                     self.send_json(200, native_adoption_resource_packet(store))
+                elif parsed.path == "/api/restored-family-room-art":
+                    directory = os.environ.get("PETZ_RESTORED_ROOM_ART")
+                    if not directory:
+                        self.send_json(404, {"error": "Not found"})
+                    elif parsed.query:
+                        raise RequestError("Restored Family Room art does not accept query parameters")
+                    else:
+                        self.send_json(200, restored_family_room_art(Path(directory)))
                 elif parsed.path == "/api/native-family-room-resources":
                     if parsed.query:
                         raise RequestError("Native Family Room resources do not accept query parameters")

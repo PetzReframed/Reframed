@@ -105,10 +105,11 @@ def run(browser,origin,runtime):
         assert changed['volume']==37 and changed['muted'] and page.evaluate('()=>localStorage.getItem("petz-port.background-mute")')=='true'
         assert sound.get_by_role('button',name='Close',exact=True).count()==0
         sound.get_by_role('button',name='Close window',exact=True).click();sound.wait_for(state='detached');assert native(page,SOUND)==changed,'the title-bar X keeps the changes'
-        # General Options previews a Presentation FPS choice at once; OK keeps it, Cancel would restore the opening value.
+        # General Options applies a Presentation FPS choice at once; the title-bar X keeps it (the window has no OK), Cancel
+        # would restore the opening value.
         open_general(page);fps=page.locator(PORT).get_by_label('Presentation FPS',exact=True);default_fps=fps.input_value();chosen_fps='20' if default_fps!='20' else '40';fps.select_option(chosen_fps)
-        poll('f=>localStorage.getItem("petz-port.frame-rate")===f',chosen_fps);control(page,1).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
-        assert page.evaluate('()=>localStorage.getItem("petz-port.frame-rate")')==chosen_fps,'OK keeps the Presentation FPS choice'
+        poll('f=>localStorage.getItem("petz-port.frame-rate")===f',chosen_fps);page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
+        assert page.evaluate('()=>localStorage.getItem("petz-port.frame-rate")')==chosen_fps,'the title-bar X keeps the Presentation FPS choice'
         debug=panel('debug')
         debug.get_by_role('button',name='Pause',exact=True).click();settled('debug');paused=native(page,DEBUG)
         assert paused['paused'] and paused['canResume'];page.wait_for_timeout(500);assert native(page,DEBUG)['runtime']['tick']==paused['runtime']['tick']

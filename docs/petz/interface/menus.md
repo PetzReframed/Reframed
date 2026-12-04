@@ -21,7 +21,8 @@ behind it. See [the Tools menu and the Breed window](tools-menu.md).
 **Oddballz uses this bar.** The Oddballz page's menu bar is this
 same code (`createBrowserApplicationMenuPlatform().attachMenu` with `main: true`
 in `web/shared/browser-application-menu-platform.js`), given Oddballz's own
-menu content, with the Full screen icon and without the download and save icons:
+menu content, with this Web menu before Help and, at its right end, the FPS / TPS readout, the download icon and the
+Full screen icon, without the save icon:
 see [the menu bar](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). Oddballz's
 Shelf has the original's Fullscreen button, which calls the icon's own
 function (`toggleBrowserFullScreen`), so the icon's pressed state and the
@@ -29,6 +30,20 @@ button's picture always agree. One option
 was added for it, `originalOrder`, which leaves the Options menu's rows and
 separators as the resource has them; it is off for Petz 5, whose bar, menus and
 grouping are unchanged.
+
+Three more pieces of this code serve both games. The Web menu's rows are `BROWSER_WEB_LINKS` (commands 20044, 20047
+and 20048 with the names and addresses of the links Reframed, GitHub and Discord), which Oddballz's menu content is made
+of. A link opens in a new tab, or, in a window of the installed game (`__REFRAMED_DESKTOP__`, which the host gives every
+window of both games), the page goes to its address and `desktop/src/main.rs` hands it to the system browser, for
+both games. The option `backUpNow` (`{label, press}`), given instead of `playerFiles`, puts the download icon alone on
+the main bar, its name the catalogue's `label` and its press the game's, with no save icon and none of the File rows
+`playerFiles` brings: Oddballz's File menu has Back Up... of its own, and Oddballz saves by itself.
+`applyBrowserFileIcon` takes a game's own pair of names for an icon (Oddballz's download icon is "Download a backup of
+your Oddballz"). The FPS / TPS readout's module, `browser-rate-overlay.js`, moved from `web/petz/` to `web/shared/`
+unchanged, and Oddballz's General Options has Petz 5's box for it. Petz 5's bar, its icons, its readout and its links
+behave as before. Checked by node component tests only, not run when written:
+`tests/petz/browser-application-menu-platform.test.mjs` (`backUpNow`, the Web links in the browser and the installed
+game) and the Oddballz tests named on [its page](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page).
 
 **The game page is shared too.** The page's frame is
 `createBrowserGameFrame` in `web/shared/browser-game-page.js`: the column, the
@@ -77,7 +92,7 @@ still throws on a failed write as before; that was not changed. No node test
 reaches the game's first scene, so the Petz 5 line itself was not run by its
 writer; the probe is tested in `tests/shared/browser-game-page-fill.test.mjs`.
 
-Press **M** to show or hide the menu bar. The medium and large Toy Case also have a gear below Search for the same action. You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The FPS, TPS and GPU display sits in the menu bar beside the game controls.
+Press **M** to show or hide the menu bar. The medium and large Toy Case also have a gear below Search for the same action. The gear is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The gear's glyph and the switch that shows or hides the bar are both games' (`web/shared/browser-menu-bar-gear.js`): Oddballz's Shelf has the same gear on its button 3 ([The Shelf's gear](../../oddballz/page-and-storage.md#the-shelfs-gear)). The FPS, TPS and GPU display sits in the menu bar beside the game controls.
 
 ### Download and save icons
 
@@ -112,8 +127,9 @@ or disables the icon by its own key (`menu.save_now`) gets File > Save Petz back
 The page's own File menu before Run and after File > Exit omits Save Petz
 and Local Files. Picture Gallery, Backup and Restore remain available.
 
-**Backup now.** One press of the download icon makes the backup of **File >
-Backup...** with the same code, and so the same ZIP, file name
+**Backup now.** One press of the download icon makes the Reframed backup of **File >
+Backup...**, whatever that window's **Make files for:** is set to
+([the choice](file-storage.md#make-files-for-the-game-a-download-is-made-for)), with the same code, and so the same ZIP, file name
 (`petz-player-backup-<timestamp>.zip`), contents and messages (see [Backing up
 and restoring](../../interface/backup-and-restore.md#backing-up-and-restoring)), and downloads it at
 once. Backup... asks nothing either: it offers no choice of contents and no
@@ -183,7 +199,7 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 ## Options menu organization
 
 The menu groups General Options, Sound Options, Keybind Options and Voice
-Commands together. Hosts Options, Behavior Options, Game Speed and Cleanup
+Commands together. Hosts Options, Behavior Options and Cleanup
 follow in a second group. Mods has its own group when available; Cheat Options and Debug Options
 are last. Separators appear only between groups that contain visible rows.
 This ordering affects presentation only: native menu positions, command IDs,
@@ -204,16 +220,17 @@ The production page (the native Application) shows the original menu bar
 the original Go To menu as a popup inside the game container, with the
 original rows and enabled states; the current scene's row is disabled. One
 deliberate change of order: the Fantasy Castle and the
-Haunted Mansion are shown in the second group with the travel scenes
-(Arabia, AsianTemple, Circus, Fantasy Castle, Haunted Mansion, Snow Scene,
-South Seas, Wild West) instead of the first group with the home scenes
-(Adoption Center, Back Yard, Beach, Family Room, Kitchen, Salon). The
-original menu has two separator lines in a row between the travel group and
-Editor; the page draws them as one line, while the native menu still builds
-both and every row keeps its command ID (port presentation change). See [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1).
+Haunted Mansion are shown in the group with the travel scenes
+(Arabia, Asian Temple, Circus, Fantasy Castle, Haunted Mansion, Snow Scene,
+South Seas, Wild West) instead of the group with the home scenes
+(Back Yard, Beach, Family Room, Kitchen, Salon), which follows the Adoption
+Center after a separator line. Where a group has no rows, as the travel
+group of a deployment without travel scenes, the original menu has two
+separator lines in a row. The page draws them as one line, while the native
+menu still builds both and every row keeps its command ID (port presentation change). See [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1).
 Escape or a click outside closes it. The game world holds still while it is
 open, as in the original. Choosing Family Room, Back Yard, Fantasy Castle,
-Kitchen, Arabia, AsianTemple or Adoption Center travels there; the Family
+Kitchen, Arabia, Asian Temple or Adoption Center travels there; the Family
 Room's pets come along to the Back Yard, the Fantasy Castle, the Kitchen,
 Arabia and AsianTemple. The Back Yard has its blinds, wind-blown leaves
 and ambient sounds; its Watering Can and flowers are not built yet. The first visit to Arabia shows its help message ("Click on the vase
@@ -317,8 +334,9 @@ The "More ... Scenes" commands open the original scene-list dialog with area
 icons, keyboard selection, Cancel, OK and double-click navigation. Home and
 Travel pass both browser runtimes under an OS work-area fixture that makes the
 original menu overflow; the installed catalog fits the default page's menu.
-Custom Scenes has source and component coverage. Ordinary popup rows show
-labels without the original area icons. www.petz.com and Petz Publisher run
+Custom Scenes has source and component coverage. The popup's rows show their
+area icons and labels as `407540` draws them
+([How the popup menus look](#how-the-popup-menus-look)). www.petz.com and Petz Publisher run
 the original commands, which end in the original error box in a browser. See
 [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1) and
 [picker validation](../testing/rooms-general.md#more-scenes-picker).
@@ -384,18 +402,19 @@ under the pointer changes, and the wheel does not scroll the page. These
 controls belong to `web/petz/browser-options-panels.js`. The panel window (overlay, focus, Escape, Tab, busy state, error line, buttons) and the Sound Options panel are `web/shared/browser-options-panels.js`, which Oddballz's Sound Options uses too with its own three categories (a game's own check boxes come after the background mute through the panel's `checks`, each `{labelKey, enabled(), set(value)}`, set at once and put back by Cancel as the background mute is: Oddballz gives one, Mute Oddballz in their eggs, whose gain is Oddballz's own (`web/oddballz/shelf-sound.js`); Petz 5 gives none, and its panel is unchanged); Petz 5's module calls it with `BROWSER_SOUND_CHANNELS` and gives it the Keybind, Hosts, Cheat and Debug panels as builders. The output levels and the background mute are `web/shared/browser-sound-output.js` (exported from `web/petz/browser-sound-options.js` as before, with Petz 5's categories and key), and the trackbar wheel is `web/shared/browser-trackbar-wheel.js`. Petz 5's behaviour and tests are unchanged; see [Oddballz](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). The shared photo builder (`createBrowserPhotoDialogControls`) can also make a Background box of its own where a caller names a place for one (Oddballz); Petz 5 names none and keeps the original dialog's box.
 
 **Leaving an options panel: X and Escape keep**. In every panel
-built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Cheat and Debug Options; Oddballz:
-Sound Options) the title-bar X and Escape run the panel's `keep` (what its OK does, where it has one). No panel has a
-Close button: the title-bar X is the Close. Only the Cancel button puts back what was changed (the panel's
-`dismiss`). Before, X and Escape were a Cancel. What that means in each panel:
+built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Cheat and Debug Options;
+both games: Online Options; Oddballz: Sound Options) the title-bar X and Escape keep what was changed. Only a Cancel
+button puts it back (the panel's `dismiss`), and Sound, Keybind and Behavior Options have one. What that means in each panel:
 
 - Sound Options: the levels, Mute, the background mute and a game's own check boxes stay as set. A
   preview write that failed is tried again and the panel stays open with the error if it fails again.
 - Keybind Options: the chosen keys stay. Nothing happens while a change is still being written; the
   next press closes.
-- Hosts Options: the choices are kept as OK keeps them. If the write fails the panel stays open with the error, and
-  Cancel still restores the opening choices. Opening another options panel over Hosts is still not an OK: it restores.
-- Cheat and Debug Options have nothing to put back and close as before.
+- [Behavior Options](options-windows.md#behavior-options) applies each change immediately. Cancel restores the settings the window opened with. X, Escape and opening another panel keep the changes.
+- Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
+  the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write
+  still under way (Hosts Options below and [Online Options](options-windows.md#online-options)).
+- Cheat and Debug Options have nothing to put back and close as before; their X is their only Close.
 
 Inner meanings of Escape that are kept: the Neglect confirmation of Cheat Options takes Escape itself and answers
 No (the panel never sees the key); an open drop-down list takes Escape as the browser does. No panel has a key
@@ -507,31 +526,9 @@ as in Petz 4.
 Audio is processed in the browser and never stored or sent. The item is command
 61203 under the control key `menu.options.voice_commands`.
 
-**Game Speed** (port addition, not in the original) is the last entry of the
-Options menu, after a separator. Its radio items **Pause**, **Normal**, **2x**
-and **3x** set how fast the game runs, and a checkmark marks the current one.
-Normal is the original rate: 20 updates a second. 2x and 3x run the same
-updates 40 or 60 times a second; each update is exactly the update Normal
-would run, so the same updates and input give the same game (see
-[Game speed](../performance/presentation.md#game-speed)). If the computer cannot keep
-up, the game runs as fast as it can and never catches up in a burst; the
-FPS / TPS overlay shows the rate reached. **Pause** is the Debug Options pause:
-pausing or resuming in either place shows in the other, choosing a speed while
-paused resumes at that speed, and Resume in Debug Options keeps the chosen
-speed. A pause or resume that the game refuses leaves it as it was and opens
-the calm report window ([errors the game recovers
-from](../../interface/page-and-windows.md)). Saving and closing work at any speed. Every page load starts at Normal;
-the speed is not stored. Things the original times by the calendar clock do not
-speed up: Mr. Bonez still lights one tile per second of the real clock, the
-other mini-game second counters, Real Time day-night and weather follow the
-real clock, and pets' needs and emotions that the original counts in real
-seconds change at the real-time pace. Sounds keep their pitch and length, so at
-2x and 3x more of them overlap. The items are commands 61300 (Pause), 61301
-(Normal), 61302 (2x) and 61303 (3x), outside the original's range, under the
-control key `menu.options.game_speed`; they never reach the native window
-procedure and can be hidden or disabled like other commands (see
-[deployment settings](../../setup/deployment-settings.md)). There are no keyboard
-shortcuts.
+**Game Speed** is a slider under Gameplay in General Options. Choose Pause or a rate from 0.5× to 3× in half steps. Closing the window applies the choice. Cancel discards it. Each session starts at 1× (Normal), which targets 20 updates per second. The FPS / TPS overlay shows the rate the computer achieves.
+
+Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
 **Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
 Rooms shows the current scene and applies dropdown changes immediately. Weather
@@ -736,16 +733,20 @@ one writes the field the original game uses for that state:
   launch of a new day). The pet's next update sees the new value and rebuilds
   its size (`HandleBiorhythms`, `51e410`, calls `+8f0`, `57da00`).
   A dependent youngster in the Nursery can grow to Infant or to Kitten / Puppy
-  (12), not further. The game makes a dependent of the Juvenile age
+  (12), not further, and the rest of its litter (the children in its mother's
+  slots, `+5bc10`) grows with it to the same value, through the same setter.
+  Natural growth ages a litter together: the launch-day step gives every pet of
+  the registry the same growth, the newborns in a mother's file included, and
+  the restoration below makes a litter independent as a whole. The result names
+  the littermates that grew with it. The game makes a dependent of the Juvenile age
   independent only when its mother's family is restored: when her sprite is
   next made (`4d0e20` sets `+4bd0` to 0) her first update restores her
   children (`4d1270`, the only caller of `4d1590`), and a child of 12 or more
   is detached from her and notice `0x864` brings the Growing Up dialog 186
   (or 187 for a duplicate name) from command `411770`; the game then goes to
   the Nursery, whose entry puts the kitten away and saves it to its own file
-  (`4d0220`). Grow up runs that family round trip at once when the last of the
-  litter reaches 12 (natural growth ages a litter together, so the family
-  comes out once, as on the fourth new-day launch):
+  (`4d0220`). Grow up runs that family round trip at once when it takes the
+  litter to 12 (the family comes out once, as on the fourth new-day launch):
   1. Siblings born in this session still share the GUID that child creation
      (`57eb70`) gave the litter; the next launch would repair that
      (`4d9190`, called by the offspring registration `4d96ac`: the file times
@@ -778,7 +779,7 @@ one writes the field the original game uses for that state:
   as after the fourth new-day launch. The independent kittens have the same
   name, sex, growth, genome, ancestry and character ID as after natural
   growth, and each has its own GUID. When the cheat cannot run the round trip
-  (no pet storage, or no empty Case slot), it only writes the growth and the
+  (no pet storage, or no empty Case slot), it only writes the litter's growth and the
   family is restored when it next comes out: **Save Petz** (the save icon), reload the page
   and take the mother out of the Case, or leave the Nursery with Go To and
   take her out in another room. Once
@@ -971,7 +972,7 @@ pause or dialog can prevent that operation from advancing the game tick.
 Saving and closing still use the normal persistence boundary. File > Exit also
 works while Debug-paused: No keeps the same game paused, and Yes closes normally
 without resuming simulation. Closing Debug does not
-resume a paused game. Options > Game Speed > Pause is the same pause.
+resume a paused game. Choosing Pause under Gameplay in General Options uses the same pause.
 Presentation FPS is in General Options. The **Show phone controls** check box
 shows whether the touch bar is on the page and turns it on or off whatever the
 device reports, so the bar can be tried on a mouse-only desktop. The choice
@@ -1025,8 +1026,8 @@ lets hosts come while more than two pets are in the room, which the original
 never does; at 2 that count is of the player's pets only, not of hosts already
 here. Until the player changes them they follow the deployment's
 `PETZ_MAX_HOSTS` and `PETZ_HOSTS_WITH_MANY_PETS`; a changed value is kept with
-the room choices, and Cancel puts back exactly what was kept, including "not
-chosen". A choice made in Cheat Options > Rooms > Hosts, where the two settings
+the room choices, and a value set back to the one the window opened with
+gives back what was stored then. A choice made in Cheat Options > Rooms > Hosts, where the two settings
 were before, carries over. Their keys are
 `menu.options.hosts_options.most_hosts` and
 `menu.options.hosts_options.many_pets` (see
@@ -1037,9 +1038,12 @@ screen. Cheat Options' Hosts group calls and sends back hosts under these
 settings. See [Scene host characters](../world/hosts.md#scene-host-characters-1)
 and [the more-hosts check](../testing/cheats.md#most-hosts-at-once).
 
-Choices preview live. OK, Escape and the title-bar Close button keep them;
-Cancel and opening another options panel restore the
-opening choices. Changes affect
+Each choice applies at once, and the window has no OK and no Cancel: **Close**, Escape, the title-bar close button
+and opening another options panel only close it. A change sends the window's whole state through the application's
+`hostOptions` (the worker's command in the worker runtime), one write at a time: a change made while one is under way
+waits, the newest taking the place of any that waits, so the game ends with the last choice; closing waits for the
+write under way. A room set to No hosts sends its host away at the room's next update
+(`web/petz/native-room-host-reconciliation.js`). Changes affect
 host eligibility and use normal departure and visit timing rather than summoning
 visitors. Preferences persist per browser profile and reset with room/settings
 reset. On first startup, the old disabled-host option migrates to No hosts for
@@ -1301,8 +1305,11 @@ unchanged, and a press in the game still goes to the game. See
 ## Bugs
 
 - [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) (original game): The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths.
+- [Go To put the home scenes above their separator](bugs/port/go-to-put-the-home-scenes-above-their-separator.md) (port): The scene rows were inserted at fixed places instead of after the first separator.
 - [Every toy word made a pet fetch a shell (Petz 4 voice commands)](bugs/original/every-toy-word-fetches-a-shell.md) (original game): Petz 4 answers every toy word with a search for a shell.
 - [One loud sound made Petz 4 pets react to "a sound" forever](bugs/original/one-loud-sound-is-heard-forever.md) (original game): After one unrecognized sound, Petz 4 pets react to "a sound" on every update.
 - [A right-click menu leaves the right button "down"](bugs/original/right-click-menu-leaves-the-button-down.md) (original game): The right button stays recorded as held after a right-click menu.
 - [A Bunny cat or Pig dog stopped the game where its icon is shown](bugs/port/bunny-cat-or-pig-dog-icon-stopped-the-game.md) (port): LoadBitmapA served only the executable's bitmaps.
 - [Page menu clicks were lost while the game held the mouse capture](bugs/port/page-menu-clicks-lost-while-the-game-held-the-capture.md) (port): Clicks on the page's menus went to the window holding the capture.
+- [Growing up part of a litter stopped the game at the Growing Up message](bugs/port/growing-up-part-of-a-litter-stopped-the-game.md) (port): Grow up grew one dependent at a time, and a litter restored with its first kitten still young left the dialog's first portrait at index -1.
+- [The port's Case buttons were drawn over toys and pets in front of the Case](bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The magnifier and the gear were page elements over the whole game picture.

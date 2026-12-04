@@ -221,11 +221,12 @@ def idle(browser,origin,result):
   page.goto(origin+'/petz/');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=60000)
   row=page.evaluate("""()=>({inBars:document.querySelectorAll('[role=menubar] :is([data-port-command="save-now"],[data-port-command="back-up-now"])').length,shown:[...document.querySelectorAll(':is([data-port-command="save-now"],[data-port-command="back-up-now"])')].filter(e=>e.getClientRects().length).length,
    bars:[...document.querySelectorAll('[role=menubar]')].filter(e=>e.getClientRects().length).map(e=>[...e.children].map(c=>c.textContent))})""")
-  assert row['inBars']==0 and row['shown']==0 and row['bars']==[['File']],row
+  # The page's own bar before Run: File, and Options for Online Options (attachBrowserIdleFileMenu); no quick icons.
+  assert row['inBars']==0 and row['shown']==0 and row['bars']==[['File','Options']],row
   page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[role=menubar] [role=menu]').first.wait_for()
   row['fileRows']=page.evaluate(FILE_ROWS);result['beforePlay']=row
-  # The page's own File menu omits Local Files... and Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).
-  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Picture Gallery...',False),(BACKUP_ROW,False),('Restore...',False)],row
+  # The page's own File menu offers Local Files... and omits Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).
+  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Local Files...',False),('Picture Gallery...',False),(BACKUP_ROW,False),('Restore...',False)],row
   assert not errors,errors
  finally:context.close()
 
@@ -252,7 +253,7 @@ def desktop(browser,origin,runtime,out,result):
   page.locator(GAME_FILE_MENU).click();page.locator(BAR+' [role=menu]').first.wait_for();rows=wait_for(page,lambda:page.evaluate(FILE_ROWS),'the File menu')
   page.screenshot(path=str(out/'desktop-file-menu.png'),clip={'x':bar[0],'y':bar[1],'width':420,'height':260});page.keyboard.press('Escape')
   result['fileRows']=[r['text'] for r in rows]
-  assert 'Save Petz' not in result['fileRows'] and not any(r['port']=='save' for r in rows) and result['fileRows'][-2:]==[BACKUP_ROW,'Restore...'],rows
+  assert 'Save Petz' not in result['fileRows'] and not any(r['port']=='save' for r in rows) and result['fileRows'][-3:]==[BACKUP_ROW,'Restore...','Exit'],rows  # Exit ends the File menu (the menu platform's file footer)
   # Pointer looks: under the pointer, pressed, and a press moved off the icon.
   looks={}
   for name,selector in (('download',ICON),('save',SAVE)):
@@ -447,7 +448,7 @@ def policies(browser,server,runtime,out,result):
  page,context,row=policy(browser,server(hidden=['menu.save_now'],disabled=['menu.back_up_now']),runtime,out,'save-hidden-download-disabled',rows)
  try:
   d=row['download'];assert row['save'] is None and d['shown'] and d['disabled'] and d['last'] and abs(d['box'][2]-d['end'])<=0.5 and d['picture']=='downloadDisabled' and d['afterPress']['downloads']==0,row
-  assert row['fileRows'][-3:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False)],row
+  assert row['fileRows'][-4:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False),('Exit',False)],row  # Exit ends the File menu (its footer)
   page.evaluate(CLEAR_STATUS);page.locator(GAME_FILE_MENU).click();page.locator('[role=menubar] [role=menu] [data-port-command="save"]').click()
   said=wait_for(page,lambda:(s:=status(page)) and s,'File > Save Petz\'s notice');row['fileSave']=said;assert said=={'text':'No pets are ready to save.','role':'status'},said
  finally:context.close()
@@ -455,18 +456,18 @@ def policies(browser,server,runtime,out,result):
  page,context,row=policy(browser,server(disabled=['menu.save_now'],hidden=['menu.back_up_now']),runtime,out,'save-disabled-download-hidden',rows)
  try:
   v=row['save'];assert row['download'] is None and v['shown'] and v['disabled'] and v['last'] and abs(v['box'][2]-v['end'])<=0.5 and v['picture']=='diskDisabled' and v['afterPress']['downloads']==0 and v['afterPress']['status'] is None,row
-  assert row['fileRows'][-3:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False)],row
+  assert row['fileRows'][-4:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False),('Exit',False)],row  # Exit ends the File menu (its footer)
  finally:context.close()
  # Save Petz's command and Back Up's alias disabled: both icons greyed, both rows disabled.
  page,context,row=policy(browser,server(disabled=['command.61402','toolbar.back_up']),runtime,out,'save-and-back-up-disabled',rows)
  try:
   assert all(row[k]['shown'] and row[k]['disabled'] and row[k]['afterPress']['downloads']==0 and row[k]['afterPress']['status'] is None for k in ('save','download')),row
-  assert row['save']['picture']=='diskDisabled' and row['download']['picture']=='downloadDisabled' and row['fileRows'][-3:]==[('Save Petz',True),(BACKUP_ROW,True),('Restore...',False)],row
+  assert row['save']['picture']=='diskDisabled' and row['download']['picture']=='downloadDisabled' and row['fileRows'][-4:]==[('Save Petz',True),(BACKUP_ROW,True),('Restore...',False),('Exit',False)],row
  finally:context.close()
  # Save Petz's alias and Back Up's key hidden: no icons, no rows.
  page,context,row=policy(browser,server(hidden=['toolbar.save_pets','menu.file.back_up']),runtime,out,'save-and-back-up-hidden',rows)
  try:
-  assert row['save'] is None and row['download'] is None and not any(t in ('Save Petz',BACKUP_ROW) for t,_ in row['fileRows']) and row['fileRows'][-1]==('Restore...',False),row
+  assert row['save'] is None and row['download'] is None and not any(t in ('Save Petz',BACKUP_ROW) for t,_ in row['fileRows']) and row['fileRows'][-2:]==[('Restore...',False),('Exit',False)],row
  finally:context.close()
 
 

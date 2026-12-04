@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_ERROR_REPORT_MAX_BYTES,BROWSER_REPORT_KINDS,BROWSER_BUG_REPORT_LIMITS} from '../../web/petz/browser-error-report.js';
+import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_ERROR_REPORT_MAX_BYTES,BROWSER_REPORT_KINDS,BROWSER_BUG_REPORT_LIMITS} from '../../web/shared/browser-error-report.js';
 const reason=(host='127.0.0.1:8000',line=42)=>({name:'Error',message:'Case pickup failed',stack:`Error: Case pickup failed\n    at pickup (http://${host}/native-case-phases.js:${line}:5)`});
 test('reference codes identify message and failure site independently of local server port',()=>{const a=createBrowserErrorReport(reason()),b=createBrowserErrorReport(reason('127.0.0.1:49213'));assert.match(a.code,/^RF-[0-9A-F]{8}$/);assert.equal(a.code,b.code);assert.notEqual(a.code,createBrowserErrorReport(reason('127.0.0.1:8000',50)).code);assert.notEqual(a.code,createBrowserErrorReport({...reason(),message:'Different failure'}).code);});
 test('copy report retains real error, native code and selected context without serializing storage',()=>{const e={...reason(),nativeCode:-1073741819},r=createBrowserErrorReport(e,{phase:'playing',runtime:'worker',snapshot:{scene:'Kitchen',tick:123,state:'failed',pets:['PRIVATE PET DATA'],options:{private:'hidden'}},viewport:{width:2540,height:1253},now:new Date('2026-10-29T12:00:00Z')});for(const text of['Native code: 0xC0000005','Scene: Kitchen','Tick: 123','Runtime: worker','Phase: playing','Browser viewport: 2540 x 1253','at pickup (/native-case-phases.js:42:5)',r.code])assert.ok(r.text.includes(text),text);assert.ok(!r.text.includes('PRIVATE'));assert.ok(!r.text.includes('hidden'));});
@@ -87,11 +87,11 @@ test('timeout aborts without automatic retry; explicit retry can succeed',async(
  const pending=f.button.click();await Promise.resolve();[...f.timers.values()][0]();await pending;assert.equal(signal.aborted,true);assert.equal(f.status.textContent,'error.sendTimeout');assert.equal(f.button.disabled,false);assert.equal(calls,1);await f.button.click();assert.equal(calls,2);assert.equal(f.button.disabled,true);
 });
 test('invalid success, network failure and oversized payload remain copyable and unsent',async()=>{
- for(const send of [async()=>({status:201,json:async()=>({id:'<script>'})}),async()=>{throw Error('network');}]){const f=uploadFixture(send);await f.button.click();assert.equal(f.button.disabled,false);assert.ok(f.report.text.startsWith('Petz 5 Reframed error report'));}
+ for(const send of [async()=>({status:201,json:async()=>({id:'<script>'})}),async()=>{throw Error('network');}]){const f=uploadFixture(send);await f.button.click();assert.equal(f.button.disabled,false);assert.ok(f.report.text.startsWith('Petz Reframed error report'));}
  let calls=0;const small=uploadFixture(()=>calls++,{enabled:true,maxBytes:10});await small.button.click();assert.equal(calls,0);assert.equal(small.status.textContent,'error.sendRejected');
 });
 
-// A window that learns another report server's settings after it opened (web/petz/browser-report-server.js) gives
+// A window that learns another report server's settings after it opened (web/shared/browser-report-server.js) gives
 // a function: Send stays hidden until refresh() finds settings that take reports, and then keeps to their limits.
 test('Send follows settings learned after it was bound: hidden until refresh() finds them, then within their limits',async()=>{
  let settings=null,calls=0;const f=uploadFixture(async()=>{calls++;return{status:201,json:async()=>({id:'later'})};},()=>settings);
@@ -143,7 +143,7 @@ test('disabled, oversized and malformed selected attachments never reach the ser
 
 test('attachment preparation failure leaves the report copyable and permits explicit report-only retry',async()=>{
  let chosen=true,calls=0,body;const f=uploadFixture(async(_url,options)=>{calls++;body=JSON.parse(options.body);return{status:201,json:async()=>({id:'retry-plain'})};},{enabled:true,maxBytes:65536},{getAttachments:async()=>{if(chosen)throw Error('Saved data exceeds the attachment limit.');return{};}});
- await f.button.click();assert.equal(calls,0);assert.equal(f.status.textContent,'error.attachmentFailed');assert.ok(f.report.text.startsWith('Petz 5 Reframed error report'));assert.equal(f.button.disabled,false);
+ await f.button.click();assert.equal(calls,0);assert.equal(f.status.textContent,'error.attachmentFailed');assert.ok(f.report.text.startsWith('Petz Reframed error report'));assert.equal(f.button.disabled,false);
  chosen=false;await f.button.click();assert.equal(calls,1);assert.ok(!Object.hasOwn(body,'attachments'));
 });
 
@@ -155,16 +155,16 @@ test('preparation timeout aborts and a late attachment result cannot upload afte
 });
 
 test('crash and bug reports begin with their own first line and code prefix',()=>{
- const crash=createBrowserErrorReport(reason());assert.equal(crash.kind,'crash');assert.ok(crash.text.startsWith('Petz 5 Reframed error report\nCode: '+crash.code+'\n'));assert.match(crash.code,/^RF-[0-9A-F]{8}$/);
+ const crash=createBrowserErrorReport(reason());assert.equal(crash.kind,'crash');assert.ok(crash.text.startsWith('Petz Reframed error report\nCode: '+crash.code+'\n'));assert.match(crash.code,/^RF-[0-9A-F]{8}$/);
  const bug=createBrowserErrorReport(null,{kind:'bug',bug:{happened:'x'},now:new Date('2026-11-12T10:00:00Z')});assert.equal(bug.kind,'bug');assert.match(bug.code,/^BUG-[0-9A-F]{8}$/);
- assert.ok(bug.text.startsWith('Petz 5 Reframed bug report\nCode: '+bug.code+'\nTime: 2026-11-12T10:00:00.000Z\nKind: bug report written by the player; the game did not stop\n'),bug.text);
- assert.deepEqual(JSON.parse(JSON.stringify(BROWSER_REPORT_KINDS)),{crash:{prefix:'RF',title:'Petz 5 Reframed error report'},bug:{prefix:'BUG',title:'Petz 5 Reframed bug report'},recovered:{prefix:'ERR',title:'Petz 5 Reframed recovered error report'}});
+ assert.ok(bug.text.startsWith('Petz Reframed bug report\nCode: '+bug.code+'\nTime: 2026-11-12T10:00:00.000Z\nKind: bug report written by the player; the game did not stop\n'),bug.text);
+ assert.deepEqual(JSON.parse(JSON.stringify(BROWSER_REPORT_KINDS)),{crash:{prefix:'RF',title:'Petz Reframed error report'},bug:{prefix:'BUG',title:'Petz Reframed bug report'},recovered:{prefix:'ERR',title:'Petz Reframed recovered error report'}});
  for(const kind of ['toString','unknown',''])assert.throws(()=>createBrowserErrorReport(null,{kind}),/Unknown report kind/);
 });
 test('a recovered error report has its own first line, says the game went on and where the error was caught',async()=>{
  const failure=reason(),r=createBrowserErrorReport(failure,{kind:'recovered',caught:'Local Files window',phase:'playing',runtime:'worker',now:new Date('2000-01-01T00:00:00Z')});
  assert.equal(r.kind,'recovered');assert.match(r.code,/^ERR-[0-9A-F]{8}$/);
- assert.ok(r.text.startsWith(`Petz 5 Reframed recovered error report\nCode: ${r.code}\nTime: 2000-01-01T00:00:00.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: `),r.text);
+ assert.ok(r.text.startsWith(`Petz Reframed recovered error report\nCode: ${r.code}\nTime: 2000-01-01T00:00:00.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: `),r.text);
  assert.ok(r.text.includes('\nPhase: playing\nRuntime: worker\n'));assert.ok(r.text.includes('\nStack:\n'));
  // The code names the failure as a crash's does: the same error has the same digits whatever the kind.
  assert.equal(r.code.slice(4),createBrowserErrorReport(failure).code.slice(3));
@@ -200,7 +200,7 @@ test('Send takes a bug report with its own first line and receipt message, and r
  const report=createBrowserErrorReport(null,{kind:'bug',bug:{happened:'It broke.'}});let ok=false;const f=setup(report,()=>ok);
  await f.button.click();assert.equal(f.calls(),0);assert.equal(f.status.textContent,undefined);assert.equal(f.button.disabled,false);
  ok=true;await f.button.click();assert.equal(f.calls(),1);assert.deepEqual(f.body(),{code:report.code,report:report.text});assert.equal(f.status.textContent,'bugReport.sent:20261112T100000.000000Z-'+report.code+'-'+'a'.repeat(24));assert.equal(f.button.disabled,true);
- for(const forged of [{code:'BUG-1234ABCD',text:'Petz 5 Reframed error report\nCode: BUG-1234ABCD\n'},{code:'RF-1234ABCD',text:'Petz 5 Reframed bug report\nCode: RF-1234ABCD\n'},{code:'XX-1234ABCD',text:'Petz 5 Reframed bug report\n'},{code:'BUG-1234abcd',text:'Petz 5 Reframed bug report\n'},{code:'RF-1234ABCD',text:'Petz5Reframed error report\nCode: RF-1234ABCD\n'}]){const g=setup(forged);await g.button.click();assert.equal(g.calls(),0,forged.text);assert.equal(g.status.textContent,'error.sendRejected');}
+ for(const forged of [{code:'BUG-1234ABCD',text:'Petz Reframed error report\nCode: BUG-1234ABCD\n'},{code:'RF-1234ABCD',text:'Petz Reframed bug report\nCode: RF-1234ABCD\n'},{code:'XX-1234ABCD',text:'Petz Reframed bug report\n'},{code:'BUG-1234abcd',text:'Petz Reframed bug report\n'},{code:'RF-1234ABCD',text:'Petz5Reframed error report\nCode: RF-1234ABCD\n'}]){const g=setup(forged);await g.button.click();assert.equal(g.calls(),0,forged.text);assert.equal(g.status.textContent,'error.sendRejected');}
 });
 // The scene a report names is one of the game's own, by the game's name for it: its Area file without ".env". The port's
 // list of those is the resource inventories its Area module platform runs (native-area-module-platform.js).

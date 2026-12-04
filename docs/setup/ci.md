@@ -34,7 +34,7 @@ the Tauri payload directory and check for its entry page and runtime configurati
 before compiling. The release job collects the installers after their launch checks. It submits missing files in one upload command, checks each remote digest, and publishes the draft only after all files match.
 Both games share a Cargo registry download cache keyed by operating system, architecture and `desktop/Cargo.lock`. Each package job compiles against its own payload and verifies its installer.
 
-Game Build runs the Babyz inventory, pose, sound and save-reader tests with generated fixtures, alongside the JavaScript component suites. The Babyz browser workflow prepares an authored Nursery and mounts it through the production HTTP handler. Before browser installation, it fetches the page and its hashed resources and reopens a JavaScript-renamed save with the Python format reader. Chromium then exercises pickup and release, downloads a renamed copy through the Nursery form and opens that copy again under the production content security policy.
+Game Build runs the Babyz inventory, pose, resting prop, sound, save-reader, care-field and page-module tests with generated fixtures, alongside the JavaScript component suites, which include the Babyz storage and backup suites. Its installation comparisons of the resting props and of the feeding rules record a skip because the workflow has no `BABYZ_GAME_DIR`. The Babyz browser workflow prepares an authored Nursery and mounts it through the production HTTP handler. Its sparse checkout includes `web/shared/`, `web/vendor/fflate.js` and the English language catalog, which the page's Back Up and Restore import, and changes to them trigger it. Before browser installation, it fetches the page, its hashed resources and the module files it lists and reopens a JavaScript-renamed save with the Python format reader. Chromium then exercises pickup and release, downloads a renamed copy through the Nursery form and opens that copy again under the production content security policy. It keeps the baby and a window across a reload, backs them up, restores the backup and refuses another game's backup ([Babyz browser storage](../babyz/storage.md#checks)).
 
 The source job checks additional Petz toy and clothing-texture imports with temporary asset trees. A generated toy exercises the PE resource reader, load identity records, whole-file checksum and malformed record counts. Import-plan tests cover duplicate data and reviewed identity collisions. Retail compatibility still needs the original asset.
 
@@ -51,13 +51,13 @@ Node reads browser source as ES modules using `web/package.json`. The Petz, Oddb
 After a production Docker image passes its checks and publishes, the desktop workflow reads that exact image by
 digest. It packages Petz 5 and Oddballz separately with Tauri 2. Each installer includes its game's browser code
 and data. The desktop application serves those files on loopback and keeps saves in its own WebView profile.
-The packaging tools run inside the published image with its filesystem read-only. The browser code, help pages, changelogs, in-game icons and game assets come from that image, including when verifying an older digest. The preparation job validates the shared web release once and writes both game folders directly to a temporary output directory on the runner before uploading either archive.
+The packaging tools run inside the published image with its filesystem read-only. A production release packages the browser code and game assets from that image. A verification run uses its game assets and builds the browser code, help pages and menus from the selected branch. The preparation job validates the shared web release once and writes both game folders directly to a temporary output directory on the runner before uploading either archive.
 Use the game's backup and restore controls to transfer saves from a browser.
 
 The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz packages omit the Petz Rehome settings.
-Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default). The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
+Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default), in both games. The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
 
-To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all six installers using that image's game data. The manual run leaves unsigned installers in the run artifacts. Production signing and release publication run through **Game build and Docker publish**.
+To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all six installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Game build and Docker publish** publishes the production release.
 
 | Platform | Installer for each game |
 | --- | --- |
@@ -73,9 +73,11 @@ publisher signature or Apple Developer ID notarization. [Download desktop releas
 ### Desktop updates
 
 Automatic update checks default to on. Each packaged game reads its own settings before contacting an update server. With automatic checks off it sends no update request. With the default settings it checks its game-specific feed on GitHub Releases once at startup, in the background. An offline game
-starts normally. A newer native package version offers **Install and restart** or **Later**. Save the current game
-before accepting. Windows uses the NSIS installer, macOS installs its signed update archive containing the universal
-application, and Debian uses its native package installer, which may request administrator approval.
+starts normally. A newer native package version offers **Update** or **Later**. Choosing **Update** downloads the
+package, waits for the game to save the session, then installs the update and restarts. A failed save cancels installation.
+Windows runs the NSIS installer in quiet mode. macOS installs the universal application from the
+update archive. Debian and Ubuntu use the Debian package installer. Approve an operating-system permission prompt
+if one appears. Players on an older build that offers **Open release** must install the newer build manually once.
 The application's identifier and save origin stay the same after installation. Versions are compared as SemVer.
 A tagged 1.x installation, for example, waits for a newer release than 1.x when main is publishing 0.x builds.
 Desktop preparation validates the version before downloading game data and passes it to all six packaging jobs.
@@ -84,25 +86,32 @@ Tag `v1.2.3-rc.1` produces package version `1.2.3-rc.1`. On main, run `65534` pr
 
 The desktop app reads the public release feed anonymously. When the feed is unavailable, the game starts normally and checks again on its next launch.
 
-A custom update server is an HTTPS directory containing `petz-update.json` or `oddballz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. A mirror can link to the original GitHub release artifact or host the correctly named package on its own origin. A signed installation still verifies the package against the public key embedded in the installed game. For manual updates, the configured directory should also provide the installer download page.
+Installations with an embedded updater key verify the package signature. For an installation built without that key,
+one-click updates require the default public GitHub Releases endpoint. The client checks the game-specific feed's
+SHA-256 digest against the digest GitHub reports for that feed on its tagged release. Only then does it trust the
+platform public key from the feed. Tauri uses that key to verify the downloaded package's signature before installation.
 
-To enable signed installation, generate and back up a Tauri updater signing key with `tauri signer generate`.
+A custom update server is an HTTPS directory containing `petz-update.json` or `oddballz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. One-click installation from a mirror requires a client with the matching embedded public key and a signed update. The mirror can link to the original GitHub release artifact or host the correctly named package on its own origin.
+
+To use a permanent signing key, generate and back up a Tauri updater key with `tauri signer generate`.
 Set the repository Actions variable `DESKTOP_UPDATER_PUBLIC_KEY` to the generated public file's content, the
 secret `DESKTOP_UPDATER_PRIVATE_KEY` to the contents of the private key file, and the optional secret
 `DESKTOP_UPDATER_KEY_PASSWORD` to its password. Keep the private key outside source control. The public key is
-embedded at build time. Built-in signed installation requires a client that already trusts that key.
-With both keys unset, newer releases offer **Open release** to download the installer. If only one key is
-configured, release preparation stops before building the six installers.
+embedded at build time. Keep using the same key for releases that must update these installations.
+With both keys unset, the platform jobs generate temporary signing keys for the release, sign the Windows executable,
+macOS universal application archive and Debian package, and pass the corresponding public keys to the per-game feeds.
+The DMG remains available for first-time macOS installs.
+If only one key is configured, release preparation stops before building the six installers.
 [Tauri updater signing and bundles](https://v2.tauri.app/plugin/updater/)
 
-In a signed package job the installed application verifies the exact update payload with its embedded key and
-version before it opens the game for the smoke test. The Debian executable also checks its native package type.
+In each package job the installed application verifies the exact update payload against the package signing key
+and its own version before it opens the game for the smoke test. The Debian executable also checks its native package type.
 Tagged releases require the version in each game's update feed to match the tag, including any prerelease suffix.
 The jobs then collect each signed installer or update archive and check the signature's key ID and version.
 Publication stages both feeds and all referenced artifacts on the release draft before publishing. The updater
-verifies the package signature and signed version before installing. End-to-end verification requires two
-successive signed hosted releases, an older installed version of each game, and testing the prompt, installation,
-restart and presence of saved games on each native platform.
+verifies the package signature and signed version before installation. To verify the full upgrade,
+start with an older installation of each game, publish a newer release, and check the prompt, installation,
+restart and saved games on each native platform. Exercise both the signed path and the official GitHub digest path.
 
 ## Source build artifact
 
@@ -280,8 +289,9 @@ Manual builds and the container workflow validate the source files without a dif
 
 ## Changelog on Discord
 
-`announce-changelog` is the final job of `game-build.yml`, after the source gates
-and production image publication succeed. It also runs for successful manual and
+`announce-changelog` is the final job of `game-build.yml`, after the source gates,
+production image publication and the desktop installer release succeed. A failed
+desktop build therefore holds the announcement back. It also runs for successful manual and
 tagged production builds. PR builds never publish an image and cannot announce.
 There is no separate Discord dry-run workflow. Announcement jobs share a concurrency
 group so receipt checks and posting do not race across branches or tags.
@@ -297,7 +307,7 @@ Production announces Petz 5 releases on Discord. Oddballz publication is deferre
 
 `tools/shared/publish_changelog_discord.py` reads the dated notes from the image's source
 commit. With no delivery receipts, it posts the full existing history, oldest date
-first. Each card is titled `Petz 5 Reframed YYYY-MM-DD`, with its summary and typed
+first. Each card is titled `Petz Reframed YYYY-MM-DD`, with its summary and typed
 marks (🆕 add, 🐛 fix, ⚒️ tweak, ❌ remove). Mentions are disabled. Later builds post
 only unrecorded `(date, type, message)` entries, including additions to an existing
 date. A changed message is a distinct entry.
@@ -353,7 +363,7 @@ The updated scope rules still need verification on GitHub.
 | `image` | after `source`, when a pull request needs image checks or a manual run uses a branch that cannot publish | `contents: read`, no secrets |
 | `publish` | after `source`, for an image-changing push to the default branch, a version tag, or a manual run on a trusted ref | `contents: read`, `packages: write` |
 | `pr-gate` | on every pull request ready for review, including when an earlier job fails, is cancelled or is skipped | none |
-| `announce-changelog` | after a successful `publish` | `contents: read`, `actions: read` |
+| `announce-changelog` | after a successful `publish` and `desktop-release` | `contents: read`, `actions: read` |
 
 `image` and `publish` both call the reusable `game-container.yml`, with `publish: false` and `publish: true`; in any one
 run at most one of them executes. The called workflow has one job, `prepared`: it builds the image and runs every check
@@ -365,9 +375,10 @@ job checked, as before; nothing is rebuilt and nothing travels between jobs (the
 1. The caller: `image` passes `publish: false` and grants `contents: read` only. The called workflow asks for no token
    rights itself, so it has the calling job's and never more; it reads no secret (`github.token` in the publishing step).
 2. The called workflow decides again: its `PUBLISH` value is true only for `inputs.publish` on an event that is not
-   `pull_request` and on the default branch or a `v` tag. The two publishing steps (select the package and channel;
-   check the package is private, log in, tag, push) have `if: env.PUBLISH == 'true'`, and the first still refuses any
-   other ref in its own shell test. No other step logs in to a registry, pushes, calls the packages API or reads a token.
+   `pull_request` and on the default branch or a `v` tag. The two publishing steps (select the packages and channel;
+   log in, tag and push the checked images) have `if: env.PUBLISH == 'true'`, and the first still refuses
+   any other ref in its own shell test. No other step logs in to a registry, pushes, calls the packages API or reads a
+   token.
 3. The token: for pull requests from forks and from Dependabot GitHub gives a read-only token and no secrets, whatever
    a workflow file asks for.
 
@@ -397,7 +408,7 @@ at least one changed path falls outside these exceptions.
 - Unit tests under `deploy/test_*.py` run in the source job. Changes to those suites or files under `tests/` trigger Docker only when an image check uses them. The scope check follows imports under both `deploy/` and `tests/`, starting from the scripts and modules named in `game-container.yml`. For JavaScript probes it follows literal local imports, CommonJS file and index helpers, and fixture URLs relative to the module. A changed or deleted fixture reached through these references triggers Docker.
 - `.github/dependabot.yml`, `.gitignore`, `.env.example`, `AGENTS.md`, `README.md`, `start.ps1`.
 - A file under `docs/` or `.github/wiki/`. Both are outside the image's build context.
-- The offline Babyz Nursery preview and its pose, materials, inventory and picture frame helpers under `tools/babyz/`. Their Python and Node tests run on PRs. The image scope names the individual files, so adding a Babyz runtime or packaging tool triggers image checks.
+- The offline Babyz Nursery preview and its pose, materials, inventory, picture frame and page-module helpers under `tools/babyz/`. Their Python and Node tests run on PRs. The image scope names the individual files, so adding a Babyz runtime or packaging tool triggers image checks.
 - `.github/workflows/game-runtime-private.yml`, `mods-upgrade.yml`, `oddballz-playpen.yml`, `petz-file-backup.yml`,
   `babyz-nursery.yml`, `petz-windows-fonts.yml`, `reviewed-mod-room.yml`, `wiki.yml`.
 
@@ -427,7 +438,7 @@ job's `concurrency`. An image-changing pull request should pass `source`, `image
 publishing steps and the registry login skipped. A pull request changing only unrelated tests should skip Docker
 with a green `pr-gate`. A second push should cancel the first run and a Dependabot pull request should pass with its
 read-only token. A push to `main` that changes only the root README or Markdown under `docs/` runs the changelog and wiki checks and packages the engine artifact for Mods. It skips the game tests, Docker build and desktop release. An image-changing push to
-`main` should build, check and push the image to a private package, record the digest, and announce the change.
+`main` should build, check and push the image to GHCR, record the digest, and announce the change.
 
 ## Publishing the app image
 
@@ -492,12 +503,9 @@ output and the last 80 container log lines before cleanup; environment variables
 are excluded from inspection. No prepared assets, player data, container
 exports or runtime logs are uploaded as Actions artifacts.
 
-Publication uses the scoped `GITHUB_TOKEN` (`contents: read`, `packages: write`)
-and the existing `ghcr.io/<repository>` package, here
-`ghcr.io/petzreframed/reframed`. The package must already exist, be private
-and allow this repository's Actions to write it. The workflow verifies privacy
-before publication and does not change visibility. There is no separate package,
-`PETZ_PREPARED_IMAGE` setting or `ready` channel.
+The workflow publishes the game to `ghcr.io/petzreframed/reframed` with the repository's
+`GITHUB_TOKEN` and `packages: write` permission. It also publishes the
+[pet picture renderer](#the-pet-picture-renderer-image).
 
 Every published image receives `sha-<full-source-commit>-assets-<descriptor-hash>`;
 default-branch builds also receive `main`, while release builds receive their
@@ -505,20 +513,43 @@ version tag. There is no `latest` tag. Use the registry digest in the workflow
 summary to pin exact image bytes. Publishing is serialized and does not change
 DNS, Nginx or a running site.
 
-The package must be private and grant this repository's `GITHUB_TOKEN` write
-access; no new publishing token or external asset-directory setup is needed. A
-package name that does not exist yet (the first publication, or a new name:
-GitHub does not rename a package with its repository) is created by the
-publishing step itself: it pushes a placeholder that holds no game file (tag
-`package-created`) with the job's token and this repository's source label, so
-the package belongs to this repository, and pushes the game image only once the
-new package reads as a private container package. A package that does not, or a
-token that cannot read it, stops the step before the game image.
+The first push creates a missing package. For an existing package, grant this repository write access
+under **Manage Actions access**. The workflow preserves each package's visibility.
+
 Byte-preservation checks must cover the committed asset inventory and fresh
 checkout, not just the local source files. A successful Docker build, publication
 and deployment of this image remain unverified. The previously deployed image still requires its asset mount until
 the new image is published and deployed; remove that mount during rollout so it
 does not hide the included files. See [deployment commands](docker.md#published-image).
+
+## The pet picture renderer image
+
+`game-container.yml` also builds the Dockerfile's `pet-picture` target, the rehoming bot's
+[pet picture renderer](../petz/interface/pet-picture-renderer.md) ([its image](docker.md#the-pet-picture-renderer)),
+and checks it in the same job:
+
+- After the standalone runtime, before the assets are built: the image builds, its user is `10001:10001`, it holds no
+  `resources/`, `assets/`, `server/` or `build/` folder, and without `BUNDLE_URL` the service stops with the sentence
+  that names it.
+- After the browser checks of the production image, against that running container: the job builds a male cat and a
+  male dog by role (`tests/petz/build-test-pets.mjs`, with the asset build's Python), lays their files out as the
+  rehoming store keeps its pets and starts the renderer as it is deployed (a read-only root, no capabilities, the store
+  read only, the pictures on a volume of their own), its `BUNDLE_URL` the production container's bundle. It waits for
+  both pets' `set.json`; a `.failed` file or an ended service stops the wait and fails the step. It requires a
+  heartbeat at most 30 seconds old (the bot gives up on one of two minutes), stops the service with SIGTERM and
+  requires exit code 0, prints the service's log, then checks each `set.json` against the form the bot reads
+  (`service.mjs` `contractValid`), every file it names by its size and bytes, the PNG signature with its first chunk
+  and the GIF signature, and the skeleton's default clip first.
+
+The workflow publishes `ghcr.io/petzreframed/reframed-pet-picture` with the same tags as the game.
+Before tagging it, the workflow checks that its local image ID matches the renderer that drew the test pets.
+The job summary gives the digest for each image. Use the same release tag for both when deploying the bot.
+
+The asset-free tests of the renderer, `tests/petz/pet-picture-render.test.mjs` and
+`tests/petz/pet-picture-service.test.mjs`, are in `tests/shared/required-component-suites.txt`: the source job runs
+them and requires every test in them to pass, none skipped. `tests/petz/pet-picture-original.test.mjs` needs the asset
+tree and the project Python and runs in no workflow. None of the workflow's steps for the renderer, its image or its
+publication has run on GitHub yet.
 
 ## Versioned engine and prepared assets
 
@@ -567,6 +598,31 @@ The `browser_acceptance` input defaults to true. A fresh environment installs Pl
 Prepare the trusted Linux runner with Python's `venv` support, Docker Compose 2.24 or newer, Buildx with named-context and Linux AMD64 support, and Chromium's operating-system dependencies. Install those dependencies during runner provisioning with the pinned Playwright environment's `python -m playwright install-deps chromium`; the workflow does not invoke sudo or install system packages. The test override makes startup and Exit controls available without modifying a deployment's `.env`.
 
 Cleanup removes this run's containers and named volumes; the approved source bundle is untouched. No asset bundle, player data, container export, screenshot or runtime log is uploaded.
+
+## Code scanning
+
+GitHub's CodeQL default setup analyses the repository's JavaScript with the default queries of
+`codeql/javascript-queries`. Its extractor leaves out a script whose average line, its characters divided by its line
+terminators and rounded down, is longer than 200 characters: it logs "File appears to be minified." for that file, and
+no query sees it. Several hundred of the tree's script files are left out this way, most of them under `tests/petz/`.
+One of them is kept out on purpose:
+[browser-native-application.js](../../web/petz/browser-native-application.js), the module that connects the page and
+the game worker to the native runtime.
+
+With that module extracted, the analysis does not finish. On GitHub, `js/prototype-polluting-assignment` and
+`js/unvalidated-dynamic-method-call` did not finish while it was extracted. Local runs of the CodeQL CLI 2.27.6 with
+`codeql/javascript-queries` 2.5.2, on databases built from this tree with different versions of the module, finished
+`js/prototype-polluting-assignment` in 10 to 12 minutes with no result in each of the three runs where the extractor
+had left the module out, and in none of the six where it had extracted it. In those six the query's data flow reached
+about 6.7 million forward and 5.5 million reverse tuples at its second stage, against 3,526 and none without the module,
+and its fourth stage did not complete. Three different rewrites of the module's viewport lines gave the same counts. The
+outcome followed the module's average line: 201 characters in the runs that finished, 200 in the others.
+
+[browser-native-application-line-length.test.mjs](../../tests/petz/browser-native-application-line-length.test.mjs), in
+the source gate's Node list, fails when the module's average line is 200 characters or less. Joining a short line, a
+comment or a blank line into its neighbour restores it: each line removed this way makes room for about 200 more
+characters. While the module is left out, CodeQL reports nothing about its own code. No hosted CodeQL run with the
+module left out again is recorded yet.
 
 ## Verification limits
 

@@ -1,4 +1,4 @@
-Moonshine third-party notices retained for Petz5Reframed
+Moonshine third-party notices retained for Petz Reframed
 
 Moonshine package0.1.5, upstream revision234f60faa0eb388b01cdf7e60aca232af37aefda.
 The pinned build source includes these dependencies. Exact inclusion in the packaged WASM has not been independently established. These notices do not relicense original game content or other project files.

@@ -394,7 +394,7 @@ the case that still gets none ([why](ballz-drawing.md#why-a-pig-family-gets-no-i
 
 ## Game speed
 
-Options > Game Speed (`web/shared/browser-game-speed.js`) is a port addition. The original sets one USER timer,
+The Game Speed slider in General Options > Gameplay (`web/shared/browser-game-speed.js`) is a port addition. The original sets one USER timer,
 `SetTimer(hwnd, 1003, 50, NULL)` (`40229d` and `402e70`), and each WM_TIMER 1003 runs `404310`, which calls the
 update `402f30`. 2x and 3x deliver that message two or three times as often; no update code changes.
 
@@ -447,8 +447,8 @@ none at 3x, where every display frame already shows a new update. The worker sen
 presenter, and the worker's pose budget uses the shorter update interval (50 ms / speed). No frame is buffered
 ahead and input is not delayed.
 
-**Pause** is the Debug Options pause (`browser-debug-options.js`): the menu calls the same
-`debugOptions.pause()`/`resume()`, and its checkmark reads the same status. The speed is not stored and resets to
+**Pause** is the Debug Options pause (`browser-debug-options.js`): the slider uses the same
+pause and resume operations and reads the same status. The speed is not stored and resets to
 Normal on every load.
 
 ## Smaller savings in presentation and pose production

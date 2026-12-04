@@ -66,20 +66,28 @@ export function createNativeWildWestPump(world){
  function attach(actor,parent){const ref=actor.execution.field3b7c;if(ref.fieldc!==parent){if(ref.field4!==ref)links.detach(ref);ref.fieldc=parent;if(!nil(parent)){const s=parent.execution;links.link(ref,s['field'+(s.field130.field4+0x130).toString(16)]);}}actor.execution.field3b8c=nil(parent)?-1:2;}
  function initInfo(actor,f,offset,id,name){const info=createNativeBreedLoadInfo(world).construct(f.h.bytes(f.raw,offset,0x430),id,name);invoke(actor,actor.execution.field0,0x1f4,info,5);}
  function initialize(kind,actor,id,library,parent){actor=nativeWildWestPumpView(actor,kind);const s=actor.execution,module=s.field0.module;
+  const restored=Boolean(world.restoredRoomSet?.['Wild West']);
+  const baseDepth=restored?0:-50000;
   if(kind==='pump')return frame(actor,0x4c0,f=>{
-   initInfo(actor,f,128,id,'Pump');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X1.spr','Pump',-50000);
-   const named=use('getNativeWildWestPumpNamedBounds',(a,out,name)=>frames.namedRectangle(a.execution.field3c24,out,name),actor,f.v.record(112,16),'Pump'),rect=f.v.record(1200,16);rect.field0=named.field0;rect.field8=named.field8;rect.field4=named.field4;rect.fieldc=named.fieldc;invoke(actor,s.field0,0x2c,rect);
-   function child(childKind,key,pending){const raw=allocate(INFO[childKind][0]);f.h.writePointer(f.raw,pending,raw);let made;try{made=construct(childKind,raw,module,1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',f.h.readPointer(f.raw,pending));throw e;}s[key]=made;const next=call('mapNativeLoadInfoId',1000);initialize(childKind,s[key],next,library,actor);}
+   initInfo(actor,f,128,id,'Pump');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X1.spr','Pump',baseDepth);
+   const named=use('getNativeWildWestPumpNamedBounds',(a,out,name)=>frames.namedRectangle(a.execution.field3c24,out,name),actor,f.v.record(112,16),'Pump'),rect=f.v.record(1200,16);rect.field0=named.field0;rect.field8=named.field8;rect.field4=named.field4;rect.fieldc=named.fieldc;if(world.restoredRoomSet?.['Wild West']){rect.field0+=30;rect.field8+=30;rect.field4+=385;rect.fieldc+=385;}invoke(actor,s.field0,0x2c,rect);
+   function child(childKind,key,pending){const raw=allocate(INFO[childKind][0]);f.h.writePointer(f.raw,pending,raw);let made;try{made=construct(childKind,raw,module,1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',f.h.readPointer(f.raw,pending));throw e;}s[key]=made;const next=call('mapNativeLoadInfoId',1000);initialize(childKind,s[key],next,library,actor);
+    if(world.restoredRoomSet?.['Wild West']){
+     // 10001e60 reads the pump's center again before positioning each child.
+     const [dx,dy]={handle:[-62,-58],trough:[17,89],water:[2,1]}[childKind];
+     const x=Math.trunc((rect.field0+rect.field8)/2)+dx,y=Math.trunc((rect.field4+rect.fieldc)/2)+dy;
+     invoke(s[key],s[key].execution.field0,0x38,f.v.record(112,8),x,y);
+    }}
    child('handle','field3c60',104);attach(s.field3c60,actor);
    child('trough','field3c64',96);const handle=s.field3c60,trough=s.field3c64;attach(trough,handle);
    child('water','field3c68',88);if(!nil(s.field3c64)){const parent=s.field3c64,water=s.field3c68;attach(water,parent);}
-   use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Trough.txt');// The original -50000 always drew the pump behind pets. Use its ground
-   // depth so pets can pass behind the walkable pump; relative parts stay linked.
+   use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Trough.txt');
+   // Sort the whole pump at its base so a passing pet clears every part together.
    s.field3b6c=0;for(const key of['field3c60','field3c64','field3c68'])alignPumpDepth(s[key],actor);
   });
-  if(kind==='handle')return frame(actor,0x464,f=>{s.field3c60=parent;initInfo(actor,f,36,id,'PmpH');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\PmpH_X1.spr','waterpumpanim',9498);const r=f.v.record(1108,16);filmBounds(actor,r);const y=Math.trunc(((r.fieldc+r.field4)|0)/2),x=Math.trunc(((r.field8+r.field0)|0)/2);invoke(actor,s.field0,0x38,f.v.record(20,8),x,y);use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Pump.txt');invoke(actor,s.field0,0x1f8);s.field3b6c=-50000;});
-  if(kind==='trough')return frame(actor,0x44c,f=>{s.field3c64=parent;initInfo(actor,f,8,id,'Trough');saveLevel(actor,0);const group=['Refill0to1','Refill1to2','Refill2to3','Refill3to3'][s.field3c68>>>0]??'Refill0to1';common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Trgh_X1.spr',group,-50000);invoke(actor,s.field0,0x2d8,0,0);const rect=f.v.record(1084,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);invoke(actor,s.field0,0x1f8);s.field3b6c=-50000;});
-  if(kind==='water')return frame(actor,0x444,f=>{s.field3c60=parent;initInfo(actor,f,4,id,'Pmp2');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X2.spr','Drops',-50000);const rect=f.v.record(1076,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);s.field3b6c=-50000;invoke(actor,s.field0,0x1f8);});
+  if(kind==='handle')return frame(actor,0x464,f=>{s.field3c60=parent;initInfo(actor,f,36,id,'PmpH');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\PmpH_X1.spr',world.restoredRoomSet?.['Wild West']?'Handle':'waterpumpanim',9498);const r=f.v.record(1108,16);filmBounds(actor,r);const y=Math.trunc(((r.fieldc+r.field4)|0)/2),x=Math.trunc(((r.field8+r.field0)|0)/2);invoke(actor,s.field0,0x38,f.v.record(20,8),x,y);use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Pump.txt');invoke(actor,s.field0,0x1f8);if(!restored)s.field3b6c=-50000;});
+  if(kind==='trough')return frame(actor,0x44c,f=>{s.field3c64=parent;initInfo(actor,f,8,id,'Trough');saveLevel(actor,0);const group=['Refill0to1','Refill1to2','Refill2to3','Refill3to3'][s.field3c68>>>0]??'Refill0to1';common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Trgh_X1.spr',group,baseDepth);invoke(actor,s.field0,0x2d8,0,0);const rect=f.v.record(1084,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);invoke(actor,s.field0,0x1f8);s.field3b6c=baseDepth;});
+  if(kind==='water')return frame(actor,0x444,f=>{s.field3c60=parent;initInfo(actor,f,4,id,'Pmp2');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X2.spr','Drops',baseDepth);const rect=f.v.record(1076,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);s.field3b6c=baseDepth;invoke(actor,s.field0,0x1f8);});
  }
  const idle=s=>{const q=s.field3c24.field114;return q.field90<=q.field98;};
  function select(actor,name){return play.selectNamed(actor.execution.field3c24,name);}
@@ -98,7 +106,7 @@ export function createNativeWildWestPump(world){
  });}
  function handleClicks(actor,runAlpo){actor=nativeWildWestPumpView(actor,'handle');return frame(actor,52,f=>{const s=actor.execution;runAlpo(actor);let clicked=false;
   if(nil(invoke(actor,s.field0,0x21c))&&nil(world.global66a088.fieldc)&&nil(world.global66a098.fieldc)&&call('getShlGlobals').flag2da&&!call('getShlGlobals').flag2db){const mouse=call('getShlGlobals'),r=invoke(actor,s.field0,0x28);clicked=mouse.field2f8>=r.field0&&mouse.field2f8<r.field8&&mouse.field2fc>=r.field4&&mouse.field2fc<r.fieldc;}
-  if(idle(s)&&clicked){pump(s.field3c60);const index=rand()%9;sound(actor,f.v.record(28,20),index);select(actor,'waterpumpanim');}
+  if(idle(s)&&clicked){pump(s.field3c60);const index=rand()%9;sound(actor,f.v.record(28,20),index);select(actor,world.restoredRoomSet?.['Wild West']?'Handle':'waterpumpanim');}
  });}
  function drinkable(receiver,table,slot,pet){const h=nativeRuntimeMemoryFor(receiver),owner=h?.owner(receiver);if(!owner||h.bytes(receiver).byteOffset-h.bytes(owner).byteOffset!==0x3c60)throw Error('Native Trough requires Drinkable interface at3c60.');const actor=nativeWildWestPumpView(owner,'trough'),s=actor.execution;if(!table?.module||cache.get(table.module)?.drinkable!==table)throw Error('Native Trough requires canonical Drinkable interface.');
   if(slot===4)return frame(actor,4,()=>Number((s.field3c68|0)>0));
@@ -107,7 +115,14 @@ export function createNativeWildWestPump(world){
  }
  function properties(actor,explicit,_a){return frame(actor,4,()=>{if(!(Number(explicit)&255))return;const s=actor.execution;invoke(actor,s.field0,0x190,6,9);invoke(actor,s.field0,0x190,7,14);for(const[i,base]of[[11,45],[12,75],[14,90]]){const value=rand()%11+base;invoke(actor,s.field0,0x190,i,value);}});}
  function* hostUpdateTask(actor,runAlpo,kind=nativeKitchenPropKind(actor.execution.field0)){actor=nativeWildWestPumpView(actor,kind.slice(4));const s=actor.execution,f=automatic(actor,kind==='westpump'?24:kind==='westtrough'?44:4);try{
-  if(kind==='westtrough'){if(idle(s))s.flag3c70=0;const r=f.v.record(28,16);filmBounds(actor,r);if(s.field3c68===3){const index=(frames.find(s.field3c24,'Refill3to3')+10)|0,result=filmBounds(actor,f.v.record(12,16),index);r.field0=result.field0;r.field8=result.field8;r.field4=result.field4;r.fieldc=result.fieldc;}invoke(actor,s.field0,0x2c,r);yield*common.hostUpdateTask(actor,runAlpo,'westprop');}
+  const restored=Boolean(world.restoredRoomSet?.['Wild West']);
+  if(kind==='westtrough' && restored){
+   // 100019a0 refreshes the already-positioned trough after Alpo::RunUpdate.
+   if(idle(s))s.flag3c70=0;
+   yield*runAlpo(actor);
+   invoke(actor,s.field0,0x1f8);
+  }
+  else if(kind==='westtrough'){if(idle(s))s.flag3c70=0;const r=f.v.record(28,16);filmBounds(actor,r);if(s.field3c68===3){const index=(frames.find(s.field3c24,'Refill3to3')+10)|0,result=filmBounds(actor,f.v.record(12,16),index);r.field0=result.field0;r.field8=result.field8;r.field4=result.field4;r.fieldc=result.fieldc;}invoke(actor,s.field0,0x2c,r);yield*common.hostUpdateTask(actor,runAlpo,'westprop');}
   else{yield*runAlpo(actor);if(kind==='westpump'){if((call('getShlGlobals').field368|0)%20===0&&!waterBusy(s.field3c68)&&rand()%50===0){const index=rand()%5;sound(actor,f.v.record(4,20),index);waterAnimation(s.field3c68);}}else invoke(actor,s.field0,0x1f8);}
   if(kind!=='westpump'){const parent=kind==='westtrough'?s.field3c64:s.field3c60;if(!nil(parent))alignPumpDepth(actor,parent);}
   // The native sorter otherwise preserves overlapping pairs indefinitely.
@@ -126,7 +141,7 @@ export function createNativeWildWestPump(world){
   if(slot===0x1ac)return;if(slot===0x1f8)return createNativeToySceneMembership(world).refresh(actor);if(slot===0x21c)return s.field3c38;if(slot===0x238)return s.flag3bcc;if(slot===0x23c){s.flag3bcc=Number(args[0])&255;return s.flag3bcc;}if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
   if(slot===0x2d8&&kind==='trough')return properties(actor,...args);
   if(slot===0x258&&kind==='trough')return frame(actor,36,()=>{const value=Math.max(-50,Math.min(50,args[1]|0));args[0].field0=-Math.trunc(value/4);args[0].field4=-5;return args[0];});
-  if(slot===0x74){if(kind!=='trough')return createNativeToyDrawing(world).drawAlpo(actor,...args);return frame(actor,44,f=>{const index=(s.field3c24.field112<<16)>>16,result=filmBounds(actor,f.v.record(12,16),index),rect=f.v.record(28,16);rect.field0=result.field0;rect.field8=result.field8;rect.field4=result.field4;rect.fieldc=result.fieldc;return createNativeToyDrawing(world).drawAlpo(actor,rect,rect,args[2],args[3]);});}
+  if(slot===0x74){if(kind!=='trough'||world.restoredRoomSet?.['Wild West'])return createNativeToyDrawing(world).drawAlpo(actor,...args);return frame(actor,44,f=>{const index=(s.field3c24.field112<<16)>>16,result=filmBounds(actor,f.v.record(12,16),index),rect=f.v.record(28,16);rect.field0=result.field0;rect.field8=result.field8;rect.field4=result.field4;rect.fieldc=result.fieldc;return createNativeToyDrawing(world).drawAlpo(actor,rect,rect,args[2],args[3]);});}
   throw Error(`Native Wild West ${kind} requires original virtual ${slot.toString(16)}.`);
  }
  return{construct,initialize,invoke,deleteActor,saveLevel,pump,handleClicks,drinkable,properties,refill,waterAnimation,waterBusy,hostUpdateTask,hostUpdate:(...a)=>runNativeSynchronousTask(hostUpdateTask(...a))};

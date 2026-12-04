@@ -1,8 +1,86 @@
-import {browserFrameTransfers} from '../../web/petz/browser-worker-bridge.js';
+import {browserFrameTransfers,packBrowserWorkerMotionLayers} from '../../web/petz/browser-worker-bridge.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/petz/browser-frame-motion.js';
 import {createNativeWasmKernels} from '../../web/petz/native-wasm-kernels.js';
+
+function rainyMotion(){
+ const width=66,height=7,owner=new Uint16Array(width*height);
+ const layers=Array.from({length:32},(_,i)=>{
+  const z=i+1,left=2*i;
+  for(let y=1;y<=5;y++)owner[y*width+left]=z;
+  return{z,left,top:1,width:1,height:5,dx:1,dy:-1,moving:true,
+   mask:Uint8Array.of(1,0,1,1,1),color:new Uint8Array(15).fill(i+5),under:new Uint8Array(15).fill(i+60)};
+ });
+ return{base:new Uint8ClampedArray(width*height*4).fill(255),patch:{x:0,y:0,width,height,owner,layers}};
+}
+
+test('worker rain planes transfer once with identical interpolated pixels and disjoint writable views',()=>{
+ const original=rainyMotion(),motion=rainyMotion(),bitmap=new ArrayBuffer(1);
+ packBrowserWorkerMotionLayers(motion.patch.layers,motion.patch.owner);
+ const transfers=browserFrameTransfers(bitmap,motion);
+ assert.equal(transfers.length,4);
+ const received=structuredClone({bitmap,motion},{transfer:transfers}).motion;
+ assert.deepEqual(received,original);
+ for(const phase of [0,1/3,2/3,1]){
+  assert.deepEqual(composeBrowserFrameMotion(received.patch,received.base,phase),
+   composeBrowserFrameMotion(original.patch,original.base,phase));
+ }
+ let offset=0;
+ for(const [i,l] of received.patch.layers.entries()){
+  for(const key of ['mask','color','under']){
+   assert.equal(motion.patch.layers[i][key].byteLength,0);
+   assert.equal(l[key].buffer,received.patch.layers[0].mask.buffer);
+   assert.equal(l[key].byteOffset,offset);offset+=l[key].length;
+  }
+ }
+ assert.equal(offset,received.patch.layers[0].mask.buffer.byteLength);
+});
+
+test('worker packing leaves small frames, partial views and existing aliases intact',()=>{
+ for(const example of ['small','subview','alias','owner','large alias']){
+  const {layers,owner}=rainyMotion().patch;
+  if(example==='small')layers.pop();
+  if(example==='subview')layers[0].color=new Uint8Array(17).subarray(1,16);
+  if(example==='alias')layers.at(-1).under=layers[0].color;
+  if(example==='owner')layers[0].mask=new Uint8Array(owner.buffer,0,5);
+  if(example==='large alias')layers.push({...layers[0],width:16});
+  const before=layers.map(l=>[l.mask,l.color,l.under]);
+  packBrowserWorkerMotionLayers(layers,owner);
+  for(const [i,l] of layers.entries()){
+   assert.equal(l.mask,before[i][0]);assert.equal(l.color,before[i][1]);assert.equal(l.under,before[i][2]);
+  }
+ }
+});
+
+test('capture packs only its own published planes, preserving drawing storage and subsequent frames',()=>{
+ const width=66,height=10,stride=width*3,pixels=new Uint8Array(stride*height),bitmap={},canvas={};
+ const surface={bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),
+  describeBitmap:()=>({width,height,stride,bitsPerPixel:24,topDown:true}),bitmapPixels:()=>pixels};
+ const actors=Array.from({length:32},()=>({}));
+ for(const [wasm,packMotionLayers,expected] of [[null,null,97],[null,packBrowserWorkerMotionLayers,2],[{ready:false},packBrowserWorkerMotionLayers,97]]){
+  const capture=createBrowserFrameMotionCapture({surface,wasm,packMotionLayers});
+  for(let frame=0;frame<3;frame++){
+   pixels.fill(0);
+   for(let i=0;i<actors.length;i++){
+    const x=2*i,y=1+frame,r={field0:x,field4:y,field8:x+1,fieldc:y+5};
+    capture.before(actors[i],bitmap,r);
+    for(let row=y;row<y+5;row++)pixels[row*stride+3*x]=i+1;
+    capture.after(actors[i],bitmap,r,r);
+   }
+   capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+   const patch=capture.take(canvas);
+   if(!frame){assert.equal(patch,null);continue;}
+   assert.equal(patch.layers.length,32);
+   const b=new ArrayBuffer(1),transfers=browserFrameTransfers(b,{patch});
+   assert.equal(transfers.length,1+expected);
+   const received=structuredClone({b,patch},{transfer:transfers});
+   assert.equal(received.patch.layers.at(-1).color[0],32);
+   assert.deepEqual(capture.slide(actors[0]),{dx:0,dy:-1});
+   assert.equal(pixels.byteLength,stride*height);
+  }
+ }
+});
 
 test('native-rate bitmap-only worker frames transfer independently without allocating motion deduplication sets',()=>{
  const bitmaps=Array.from({length:4},(_,i)=>Uint8Array.of(i+1).buffer);

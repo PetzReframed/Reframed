@@ -1,0 +1,2 @@
+Drag and drop Clothes and Accessories onto your Petz ... make an outfit!		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	100	0
+To remove Clothes, left-click on them.  You must remove clothes in this Closet.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	100	0

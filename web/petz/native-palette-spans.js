@@ -12,6 +12,25 @@ const bufferCheck=()=>{let last=null,other=null,apart=false;return (pixels,sourc
 const paletteApart=bufferCheck(),textureApart=bufferCheck();
 const copySolidBytes=Uint8Array.prototype.copyWithin;
 
+// XDrawPort's colour table (663388, 256 bytes) as the circle bodies 4651e0,
+// 4657c0, 465a70, 466000 and 466920 and the line routine 4684a0 read it: after
+// the aliases of 255, 0, 8 and 9, the whole colour DWORD indexes the table with
+// no range check. map is the table's checked view, index the aliased colour.
+// An index outside 0..255 reads the original's storage beside the table instead
+// of failing. Below it lie the eight 12-byte vectors of
+// sCircleDeltaOffsetMemory (663328): a data pointer, then a count and a
+// capacity that 464870 sets to 0x20c1 (469730), bytes c1 20 00 00 in every run.
+// The pointers and what lies above the table (Vertex4List::s_vinfo at 663488: a
+// pointer, then a count and a capacity that follow the polygons drawn so far)
+// differ from run to run: the port reads 0 there and further out
+// (petz/engine/bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md).
+const DELTA_VECTOR_COUNT=[0xc1,0x20,0,0];
+export function nativeColorTableByte(map,index){
+ if(index>=0&&index<256)return map.getUint8(index);
+ if(index>=-96&&index<0){const at=(index+96)%12;if(at>=4)return DELTA_VECTOR_COUNT[at&3];}
+ return 0;
+}
+
 // One private BGR edge after the caller has checked both surfaces, the
 // inclusive address range and its native Bresenham arithmetic.
 export function drawNativeBgrEdge(pixels,first,rowStep,xStep,dx,dy,blue,green,red){
@@ -148,12 +167,64 @@ export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,
  }
  return true;
 }
+// Short circle and line spans already have a bounds-checked scalar loop. Setting
+// up packed views costs more there than writing three bytes for each texel.
+const packedPaletteSpanMin=256;
+
+// Medium-length fur spans share their byte views across scanlines. A four-byte
+// write paints one BGR pixel and overlaps the next. Paint the last pixel by
+// hand so neither end of the span changes. The destination must be private.
+const shortTextureSpanMin=24;
+const typedPrototype=Object.getPrototypeOf(Uint8Array.prototype);
+const typedGetter=name=>Object.getOwnPropertyDescriptor(typedPrototype,name).get;
+const bufferOf=typedGetter('buffer'),offsetOf=typedGetter('byteOffset'),lengthOf=typedGetter('byteLength'),kindOf=typedGetter(Symbol.toStringTag);
+const isResizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
+class TextureWordView extends DataView {}
+// These views never escape the rasterizer. Short rows previously made plain
+// byte writes, with no calls out to a replacement DataView method.
+Object.defineProperties(TextureWordView.prototype,{
+ getUint32:{value:DataView.prototype.getUint32},setUint32:{value:DataView.prototype.setUint32},
+});
+let wordPixels,wordPalette,wordTexture,pixelView,paletteView;
+function prepareTextureWords(pixels,palette,texture){
+ for(const value of [pixels,palette,texture])if(!ArrayBuffer.isView(value)||kindOf.call(value)!=='Uint8Array')return false;
+ const output=bufferOf.call(pixels),colors=bufferOf.call(palette),source=bufferOf.call(texture);
+ if(output===colors||output===source)return false;
+ for(const buffer of [output,colors,source])if(!(buffer instanceof ArrayBuffer)||isResizable?.call(buffer))return false;
+ // Detached views are empty. Constructing a DataView over one would throw
+ // before the caller can use its existing partial-write path.
+ if(!lengthOf.call(pixels)||!lengthOf.call(palette)||!lengthOf.call(texture))return false;
+ if(pixels!==wordPixels)pixelView=new TextureWordView(output,offsetOf.call(pixels),lengthOf.call(pixels));
+ if(palette!==wordPalette)paletteView=new TextureWordView(colors,offsetOf.call(palette),lengthOf.call(palette));
+ wordPixels=pixels;wordPalette=palette;wordTexture=texture;
+ return true;
+}
+function copyMediumTextureSpan(pixels,palette,at,texture,source,count,selective,shift){
+ if(!Number.isInteger(count)||!Number.isInteger(at)||!Number.isInteger(source)||!Number.isInteger(shift)||source<0)return false;
+ if((pixels!==wordPixels||palette!==wordPalette||texture!==wordTexture)&&!prepareTextureWords(pixels,palette,texture))return false;
+ const last=source+count-1;
+ // Indexed reads check the actual extent even if .length was shadowed, and
+ // an already cached source or destination may have been detached since.
+ if(pixels[at+3*count-1]===undefined||texture[last]===undefined||palette[1023]===undefined)return false;
+ const limit=selective?10:256;
+ if(shift===0)for(;source<last;source++,at+=3)pixelView.setUint32(at,paletteView.getUint32(texture[source]*4,true),true);
+ else for(;source<last;source++,at+=3){
+  let index=texture[source];
+  if(index<limit)index=(index+shift)&255;
+  pixelView.setUint32(at,paletteView.getUint32(index*4,true),true);
+ }
+ let lastIndex=texture[last];
+ if(shift&&lastIndex<limit)lastIndex=(lastIndex+shift)&255;
+ const color=lastIndex*4;pixels[at]=palette[color];pixels[at+1]=palette[color+1];pixels[at+2]=palette[color+2];
+ return true;
+}
 export function copyNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift){
  if(count<=0)return;
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=texture.length&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
   // One loop per shift mode: selective, every index shifted, or none.
-  if(count>=16&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift))return;
+  if(count>=shortTextureSpanMin&&count<packedPaletteSpanMin&&copyMediumTextureSpan(pixels,palette,at,texture,source,count,selective,shift))return;
+  if(count>=packedPaletteSpanMin&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift))return;
   if(selective)for(let p=at,s=source;p<end;p+=3,s++){
    let index=texture[s];if(index<10)index=(index+shift)&255;
    const color=index*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
@@ -181,7 +252,8 @@ export function copyNativeTextureSpanAt(pixels,palette,at,texture,base,size,sour
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=size&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
   const first=base+source;
-  if(count>=16&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,first,count,selective,shift))return;
+  if(count>=shortTextureSpanMin&&count<packedPaletteSpanMin&&copyMediumTextureSpan(pixels,palette,at,texture,first,count,selective,shift))return;
+  if(count>=packedPaletteSpanMin&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,first,count,selective,shift))return;
   if(selective)for(let p=at,s=first;p<end;p+=3,s++){
    let index=texture[s];if(index<10)index=(index+shift)&255;
    const color=index*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];

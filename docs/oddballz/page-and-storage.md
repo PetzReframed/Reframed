@@ -10,7 +10,7 @@ The desktop playpen reads and writes `Profiles/Oddballz.json` in its resource fo
 
 A missing profile file starts a fresh playpen. Back Up, Restore and Reset use this same live file. The Egg Profiles panel also imports and exports an individual egg’s original INI fields. Learned behaviors, paint and shared toy settings are carried by the JSON file.
 
-File > Exit, Shelf Quit and the desktop window's close button wait for the final egg and toy writes. If a write fails, the playpen stays open and displays the error. Closing again retries the checkpoint.
+In the installed game, File > Exit, Shelf Quit and the window's close button wait for the final egg and toy writes. If a write fails, the playpen stays open and displays the error. Closing again retries the checkpoint.
 
 ## The chooser and the Oddballz page
 
@@ -46,8 +46,8 @@ same Content-Security-Policy and cross-origin isolation as Petz 5's page) are it
 | The loading line with its turning ring, in the button's place | the same function | the text: "Loading game engine and files…", then "Loading game files… N of M · X MB" from the bundle loader's `onProgress` |
 | Notices over the game | `createBrowserGameStatus`, same module | saved-data failures and an unavailable saved background, 12 seconds each |
 | The fit to a window narrower than 1056 pixels | `web/shared/browser-mobile-layout.js` (moved from `web/petz/`) | not used: in fill mode the playpen follows the window's size itself, on a phone too (the stage is the screen below the bar) |
-| The failure window | `web/shared/browser-crash-dialog.js` (moved from `web/petz/`) | the reason and a plain-text report to copy by hand; Copy, Download and Send are not shown (Oddballz sends no report) |
-| The calm window for an error the page recovers from (port addition) | the same module's calm form and `web/shared/browser-recovered-errors.js` ([the page and its windows](../interface/page-and-windows.md)) | opened by an uncaught error or unhandled rejection outside the playpen's own updates, which go on; "Something went wrong, but the playpen went on" with the reason and the same text to copy by hand; its X closes it |
+| The failure window (the crash popup) | `web/shared/browser-crash-dialog.js` (moved from `web/petz/`), made with its report by `web/shared/browser-recovered-error-report.js` | the page's sentence with the reason, and Oddballz's report with Copy, Download and Send ([Reports and Online Options](#reports-and-online-options)) |
+| The calm window for an error the page recovers from (port addition) | the same module's calm form and `web/shared/browser-recovered-errors.js` ([the page and its windows](../interface/page-and-windows.md)) | opened by an uncaught error or unhandled rejection outside the playpen's own updates, which go on; Petz 5's sentence that the game went on, with Oddballz's report and the same Copy, Download and Send; its X closes it |
 | The menu bar on the game's top edge | `web/shared/browser-application-menu-platform.js` | its content (below) |
 
 **States** (`mountOddballzPage` in `web/oddballz/app.js`). Mounted: the game window with its bar (File alone, with
@@ -60,8 +60,9 @@ bundle at once with nothing on screen to show it: on a first visit the game wind
 appeared.
 
 **No title area.** The header strip (the Games link, the icon, the name, "Saved data: ready.") is gone, with its
-fixed-height rule. What it carried: the way back is File > Exit (the original's command 109, which presses the
-never-shown `#oddballz-back` link, as the Shelf's Quit button does); the readiness of the saved data is a mark that
+fixed-height rule. What it carried: the way back is the Shelf's Quit button, which presses the never-shown
+`#oddballz-back` link, and the browser's own Back. File > Exit (the original's command 109) is the installed game's
+alone, last in the File menu after a separator: a browser page is closed by its tab; the readiness of the saved data is a mark that
 nothing shows, `#oddballz-window[data-storage="ready"]` (a failure leaves its catalogue key in
 `data-storage-notice` and is said over the game), which the browser checks wait for; `#oddballz-bundle-status` and
 `#oddballz-background-status` are kept among the never-shown commands for the checks that read them. The catalogue
@@ -82,17 +83,18 @@ Not yet looked at in a browser when written: no test, build, server or browser w
 
 **Not shared, and why.** Petz 5's start does more than the page frame: the browser capability probe and the
 interrupted-start record (`browser-capabilities.js`), the "Start game" second press when the browser refuses sound
-(`browser-audio-unlock.js`), the idle File menu with Backup and Restore, the touch bar and the magnified view, the
-crash report upload. These belong to the Petz runtime and its stores and stayed in `web/petz/`. Oddballz's sound
+(`browser-audio-unlock.js`), the idle File menu with Backup and Restore, the touch bar and the magnified view. These
+belong to the Petz runtime and its stores and stayed in `web/petz/`. The crash report upload once did too; it is now
+both games' ([Reports and Online Options](#reports-and-online-options)). Oddballz's sound
 output asks again at the next press if the start press was refused.
 
-**The menu bar** (the same top menu as Petz 5 Reframed). The page's menu bar is
-Petz 5 Reframed's own, not a likeness of it: `bindOddballzMenubar` in `web/oddballz/app.js` hands
+**The menu bar** (the same top menu as Petz Reframed). The page's menu bar is
+Petz Reframed's own, not a likeness of it: `bindOddballzMenubar` in `web/oddballz/app.js` hands
 `createBrowserApplicationMenuPlatform().attachMenu(..., {main: true})` of
 `web/shared/browser-application-menu-platform.js` a menu resource, as that game's main window does, and that code
-makes the grey 22-pixel bar, the headings File, Options and Help, the drop-down menus, their dismissal (a press
-or the focus outside, the browser window losing the focus, Escape) and the Full screen icon at the bar's right
-end ([Menus](../petz/interface/menus.md#menus)). The bar is the top edge of the playpen (`#oddballz-window` holds the bar and
+makes the grey 22-pixel bar, the headings File, Options, Web and Help, the drop-down menus, their dismissal (a press
+or the focus outside, the browser window losing the focus, Escape) and, at the bar's right end in Petz 5's order and
+look, the FPS / TPS readout, the download icon and the Full screen icon ([Menus](../petz/interface/menus.md#menus)). The bar is the top edge of the playpen (`#oddballz-window` holds the bar and
 the stage), as wide as it. Earlier the menus were `<details>` elements of the page's own inside a header strip, styled
 with three helpers of `browser-menubar.js`, with popups, placement and keys of their own, and in the dark system
 colours of the page.
@@ -103,23 +105,50 @@ colours of the page.
   Restore Original Colors with Everything (117), a separator, Oddballz (113), Grubz (114), Liqui-Food (115) and
   Locopop (116). Help: Help... (108), a separator, How To Order... (100), Startup Screens... (101), a separator,
   Get Oddballz Info... (102), About... (107). The port's File additions stand before Exit under numbers of the
-  port's own: Local Files (61601), Picture Gallery (61600), in Petz 5's order. The original's screen saver
+  port's own: Local Files (61601), Picture Gallery (61600), in Petz 5's order. Options has Online Options... (61611)
+  after Toy Options..., and Help has Report a Bug... (61612) after Help..., where Petz 5 has them
+  ([Reports and Online Options](#reports-and-online-options)). The original's screen saver
   and Starter Kit rows (110, 104, 103) are out of scope and absent. Headings and original rows show the original
-  English captions; the additions show their catalogue text.
+  English captions; the additions show their catalogue text. Web, before Help, is a port addition (MENU 1000 has
+  none): Petz 5's Web menu, whose rows are that code's own list (`BROWSER_WEB_LINKS`: Petz 5's commands 20044, 20047
+  and 20048, shown as the port's links Reframed, GitHub and Discord), with the letters R, G and D.
 - **Commands.** Each row's command is a button in `#oddballz-commands`, a part of the page that is never shown
   (the buttons the old menus held, with the same ids). A row is in its menu while its button is shown (its
   binder decides, as before), greyed while the button is disabled (a deployment's `menu.help.how_to_order` or
-  `menu.help.startup_screens`), and choosing it clicks the button. A heading is on the bar while its menu has a
-  row. A dialog opened from a menu gives the focus back to that menu's heading. The bar itself is given no
-  deployment restrictions: Petz 5's menu keys (`menu.file`, `menu.options`, ...) do not hide Oddballz's menus.
+  `menu.help.startup_screens`, or the keys of Online Options... and Report a Bug...), and choosing it clicks the button. A heading is on the bar while its menu has a
+  row. A dialog opened from a menu gives the focus back to that menu's heading. The Web menu's rows have no button:
+  they are always there, and the shared code opens a link itself, as on Petz 5's bar: in a new tab, or in the installed
+  game by going to its address, which the host hands to the system browser (`desktop/src/main.rs` does so for both
+  games' windows, and the page asks `__REFRAMED_DESKTOP__`, which every installed game's window has). The bar itself is
+  given no deployment restrictions: Petz 5's menu keys (`menu.file`, `menu.options`, `menu.web`, ...) do not hide
+  Oddballz's menus.
 - **Same as Petz 5, and not.** A submenu (Restore Original Colors) opens in place of its row, as Import From
   does there. The Options menu keeps the original's order and separator (`attachMenu`'s `originalOrder`, added
-  for this; Petz 5 regroups its own Options rows). Oddballz saves by itself, so the bar has no save icon, and it
-  has no Backup now icon; its File menu ends with Backup... and Restore... after a separator, as Petz 5's does
+  for this; Petz 5 regroups its own Options rows). The bar ends as Petz 5's does, but without the save icon:
+  Oddballz writes its eggs and toys itself (an egg put in or taken out, Quit, Exit, the page hidden or closed). Its
+  File menu ends with Backup... and Restore... after a separator, as Petz 5's does
   ([File → Backup and Restore](#file--backup-and-restore)). Oddballz keeps its Windows menu keys on top of the shared bar (Petz 5's bar has none):
-  Alt with F, O or H opens a menu, the up and down arrows move along its rows, left and right open the
+  Alt with F, O, W or H opens a menu, the up and down arrows move along its rows, left and right open the
   neighbouring menu, and a row's underlined letter chooses it. A press on the playpen that dismisses an open
   menu does nothing in the playpen.
+- **The download icon.** Petz 5's ([Download and save icons](../petz/interface/menus.md#download-and-save-icons)),
+  made by the shared code from its `backUpNow` option (`{label, press}`, given instead of Petz 5's `playerFiles`: the
+  bar has the download icon alone and the File menu gets none of Petz 5's File rows). Its tooltip and accessible name
+  are "Download a backup of your Oddballz" (`oddballz.backup.now`). One press makes File > Back Up...'s backup
+  (`backUpNow` in `web/oddballz/backup-page.js`: the same code, ZIP, file name and notices) and starts its download
+  while the press's user activation lasts; once that has run out, Back Up...'s window opens with the made file behind
+  its Download button, as Petz 5's icon does. While the backup is made the icon is busy and greyed (the hourglass,
+  "Backing up…"), further presses make nothing, and a keyboard user's focus comes back to it. With nothing saved it
+  says Back Up...'s sentence and downloads nothing. It is on the bar wherever the page has File > Back Up...
+  (`oddballzBackupOf`: the page binds the backup before the bar), from the page's first picture, as Back Up... is.
+  Petz 5's icons are there only while its game runs because its bar is the running game's.
+- **The FPS / TPS readout.** While General Options' Show FPS / TPS overlay is ticked ([General
+  Options](#general-options)) and the playpen runs, Petz 5's readout (`web/shared/browser-rate-overlay.js`, moved
+  from `web/petz/` unchanged) stands on the bar after Help and before the download icon: "FPS 18  TPS 18", FPS the
+  pictures the playpen put on its canvas in the last second, TPS its updates in the last second (about 18 at the
+  original speed, twice and three times that at 2x and 3x). Oddballz draws with a 2D canvas alone, so the readout has
+  no GPU note. It shows and goes at once as the box changes, and goes when the playpen stops
+  (`bindOddballzRateOverlay` in `app.js`).
 - **Look.** The bar's look is the shared code's inline style and the icon sheet of
   `web/shared/browser-back-up-now.js`. `web/oddballz/style.css` has nothing of it: the pointer, disabled look and
   focus outline of the bar's buttons, and the 44-pixel rows a menu has in a window narrower than 1056 pixels, are
@@ -133,7 +162,10 @@ colours of the page.
   the original's captions.
 - **Narrow windows.** The bar keeps its text size and is as wide as the window; the playpen below it follows the
   window (the page's fit of Petz 5's fixed window is not used). The 44-pixel menu rows of a window narrower than
-  1056 pixels are the shared frame's. The Full screen icon stays on the bar.
+  1056 pixels are the shared frame's. The readout, the download icon and the Full screen icon stay on the bar (Oddballz
+  has no touch bar to take them, as Petz 5's phone mode does).
+- **Shown or hidden.** The Shelf's gear shows or hides the bar with Petz 5's switch, and the browser keeps the choice
+  for the next start ([The Shelf's gear](#the-shelfs-gear)).
 
 **Sound Options** (the same as Petz 5's, with the sliders that apply here). Options > Sound Options... (command 61603, the port's own number; its letter is S) follows General Options, where Petz 5 has it, and opens Petz 5's panel, by the same code:
 
@@ -156,7 +188,7 @@ What that silences. With every egg in the crate the original lets the eggs call 
 
 Sound Options' X and Escape keep what was changed (it has no Close button); only Cancel puts it back ([Leaving an options panel](../interface/README.md)). A change writes only the level that was moved (or Mute), and Cancel puts back only what was changed in Sound Options: a Music volume set in the Pop Box panel meanwhile is kept unless Sound Options changed it too (see Sound Options in [Interface](../interface/README.md)). The egg box is output only (`createOddballzPlaypenWaveOutput` in `shelf-sound.js`, option `eggVoices`; the choice is `createOddballzNoCreatureMute` in `app.js`). The mixer already connects each sample to the gain of its kind; an Oddball sample that starts while the creature is in its egg is connected to one more gain in front of that kind's, which is 0 while the box is ticked and 1 otherwise, so the box works at once on a voice already sounding from the tray, and a voice that started before a hatch does not come back in the middle. No other sample ever passes that gain. The single Wave slot, the fallback of a machine without mixing, has no gains of its own: there the output is told the kind of the file the program read into the slot (`resourcePlatform`), and an Oddball sound that would start in the egg while the box is ticked is not sounded; the slot falls silent, as it does when any new sound takes it, and the program gets the same answer. The game starts, queues and stops every sound as it does without the box, nothing of the game reads it, and the random stream does not move. The panel takes the box through `checks`, a list of a game's own check boxes (`{labelKey, enabled(), set(value)}`) that the shared Sound panel puts after the background mute: set at once, put back by Cancel, kept by the X and Escape, as the background mute is. Petz 5 passes none. `web/shared/browser-sound-output.js` is unchanged.
 
-**General Options without empty boxes.** The dressing (`withoutEmptyGroups` in `web/oddballz/classic-dialogs.js`) leaves out every group box whose controls were all left out, in any dialog: in 613 that is Camera Options (104, after Auto Save Photos) and Sound Effects (102, after Play Sound Effects). What stands below such a group in its columns moves up into its place. System Options (103) rose 31 units that way until its own box, Display Logo in Fullscreen Mode, was left out later (below); it is now left out as well, so nothing shown stands below Toy Module and the tips' group on the left. The dialog becomes lower only by what its lowest shown control came up; in 613 the Help, Cancel and OK column still reaches the bottom, so the height is unchanged and the lower left of the dialog is plain face. The transcribed templates are unchanged. A group whose rows are only hidden by the page (a Starter without Grubz, say) keeps its box: the rows are still the dialog's controls. No other dressed dialog had such a leftover: Photo (614) and Select Tunes (10065) have no group box, and Toy Options' groups (606) hide with their wrappers.
+**General Options without empty boxes.** The dressing (`withoutEmptyGroups` in `web/oddballz/classic-dialogs.js`) leaves out every group box whose controls were all left out, in any dialog: in 613 that is Camera Options (104, after Auto Save Photos) and Sound Effects (102, after Play Sound Effects). What stands below such a group in its columns moves up into its place. System Options (103) is left out as well, since its own box, Display Logo in Fullscreen Mode, is not shown (below). The port's four groups, Name Tags, Backups, Display and Game Speed, stand under the template's last control in the port's template (`oddballzGeneralOptionsTemplate`), so they move up into the room those three leave, under the tips' group: Name Tags at 91, Backups at 121, Display at 151 and Game Speed at 181 ([General Options](#general-options)). The dialog becomes lower by what its lowest shown control came up. In 613 that is the Game Speed group, so the window is 214 units high, with the template's margin under that group kept. The transcribed templates are unchanged. A group whose rows are only hidden by the page (a Starter without Grubz, say) keeps its box: the rows are still the dialog's controls. No other dressed dialog had such a leftover: Photo (614) and Select Tunes (10065) have no group box, and Toy Options' groups (606) hide with their wrappers.
 
 **The Shelf's Fullscreen button works.** The Shelf's third button (`Shlf_Button2A`, four arrows pointing outwards; Popup Help calls it Fullscreen, and Playpen while in that mode: strings 9403 and 9404) is the original's switch between the playpen window and Fullscreen mode. What the original does, read from `ODDBALLZ.WAD` (not observed on a running Windows):
 
@@ -191,8 +223,16 @@ Petz 5 behaves the same from the player's side, by other means: its game runs in
 Checks (not run when written): `tests/oddballz/oddballz-sound-options.test.mjs` (the shared modules, the routing of each kind, kept levels, the panel on a small document model, the background mute with the real shared stage, the retired Play Sound Effects choice becoming Mute once); `oddballz-frame-buffer.test.mjs` (a hidden page's updates on the ticker at the game's rate, nothing on the canvas, no burst on return); `oddballz-page-input.test.mjs` (the ticker's worker, its fallback and its end; immediate writes and the repeated checkpoint while hidden); `oddballz-sound-owner-stop.test.mjs` (the sound's word set while the pointer is not active). No browser step was added for the background: a headless check cannot really hide a tab or unfocus a window, so that is left to a person's ear; Petz 5's own tests are unchanged (`tests/petz/browser-sound-options.test.mjs`, `browser-options-panels.test.mjs`, the cheat panel tests).
 
 Checks: `tests/oddballz/oddballz-menubar.test.mjs` runs the shared platform on a small document model
-(`oddballz-menubar-fixture.mjs`). Not run when written, and nothing was looked at in a browser: the bar's look
-on the Oddballz page, its place and the phone behaviour await a browser check and a person's eye.
+(`oddballz-menubar-fixture.mjs`): the headings, the Web menu (its three links on the web and in the installed game,
+Alt+W and the links' letters, the host's handler for both games), the download icon with File > Back Up... bound
+(its place before Full screen, its name, busy while its backup is made, no save icon) and the readout (its place
+after Help and before the icons, the box on and off, the rates, gone with the playpen).
+`tests/oddballz/oddballz-backup-page.test.mjs` checks the press itself (the download, Back Up...'s window when the
+activation has run out, a failure), and `tests/petz/browser-application-menu-platform.test.mjs` the shared
+platform's `backUpNow`. Not run when written, and nothing was looked at in a browser: the bar's look
+on the Oddballz page, its place and the phone behaviour await a browser check and a person's eye. Nothing checks in
+a node test that the playpen counts its pictures and updates for the readout (`mountOddballzPlaypen`), and no
+installed game was run to see a Web link open in the system browser.
 
 `content/status.json` is `{"format": "oddballz-status-v1", "milestone": 5, "milestones": 12, "name": "It
 animates"}` (now milestone 6, "Hatching and hands"); whoever finishes a milestone changes the number and the name
@@ -222,6 +262,90 @@ versioned release bundle, like the diagnostics page. The playpen verifies the si
 
 The private image workflow prepares the retail bundle with `--include-food`. The runtime export copies the manifest and its named blobs into `resources/petz/oddballz/bundle/`, which the image already carries. CI runs the browser’s manifest validator on the complete generated manifest before building the image. Logical names such as `egg-info/strings/441` and `cat-sounds/WA` are permitted. Only SHA-256 filenames form blob URLs. The pre-publication check follows the chooser link in Chromium and checks two playpen updates, visible shelf pixels and an initial state with no egg out. The Chromium probe then picks up retail Walret from the tray with the mouse, carries and releases the egg, and waits for a post-hatch frame whose bounds intersect the stage. It samples foreground pixels against the empty canvas, attempts a right-button pickup, checks that Walret’s visible pixels follow the hand across the floor, and releases the mouse. The stage-input simulation covers this grip from Walret’s first post-birth state through release. The packaged Chromium run is verified separately on the hosted builder. A local stock test repeated the carry with one, two and three simulation updates between mouse moves. After release, the cursor can briefly animate before the hand returns to its normal shape. Walret then appears within the stage. The private image probe also checks the seven retail tray positions against the original crate layout. It rejects a retail egg sharing another slot or appearing on the wrong tray. The disabled-chooser check covers the pages, manifest and a known blob. [Verification limits](milestones-and-limits.md#verification-limits)
 
+### The Shelf's gear
+
+On the page the Shelf's fourth button (button 3) shows Petz 5's gear and shows or hides the menu bar, as the gear on
+Petz 5's Toy Case does ([Menus](../petz/interface/menus.md#menus)). In the original it is Create Starter Kit, a gift box.
+The port makes no Starter Kits ([scope](scope-and-assets.md#scope)), so the button had no use: it never went down.
+What the original does with it, read from `ODDBALLZ.WAD` (not observed on a running Windows):
+
+| Step | Routine | What it does |
+| --- | --- | --- |
+| Press and release | `1150:0e3c` | As every Shelf button. Its sequence has two frames, up and pressed (`Shlf_Button3A` and the frame after it, 274, 56 to 311, 89 in SHLF). The frame goes up one at the press, back when the hand leaves, and back to up at a release inside |
+| Release inside | `1150:166f..16dd`, both editions | Event 12 to the creature (pushed at `1150:1690`), Shell command 5 (`1150:16ac`), then a button click: 0x7c or 0x25 by one random number. The program's own trace names it "Pressed Create Adoption Kit Button" |
+| Command 5 | `11b0:286e`, `11b0:4717`, `11b0:3e13` | The confirmation (dialog 609, strings 7025 and 7026), then on a yes the Starter Kit maker, which writes two floppy disks ([Original Starter Kit creation](scope-and-assets.md#original-starter-kit-creation)) |
+| Popup Help | `1150:46f7` | String 9405, "Create Starter Kit" |
+
+**The picture** (`web/oddballz/shelf-gear.js`). The gear is Petz 5's glyph (`BROWSER_GEAR_GLYPH` in
+`web/shared/browser-menu-bar-gear.js`, which Petz 5's Case draws too), made twice as large by Scale2x: 26 by 24 pixels,
+the size of the gift and of the Shelf's other pictures, its diagonals smoothed. It is drawn as the Shelf draws its own
+pictures. Up, it is in the checker of palette indices 202 and 192 that the gift's ribbon is drawn in, on the orange
+key. Pressed, it is solid 185 on the lit yellow key, as the pressed gift is. The gift is taken off the key's face first:
+a pixel of the face that is not one of its colours (140 to 143 up, 224 pressed) takes the colour of the nearest face
+pixel in its column, so the face keeps its own shading. The gear stands in the middle of the face.
+It is painted into the Shelf's own frames, every frame that holds the button's whole rectangle: up in ShlfA, ShlfB and
+ShlfC (the Shelf open, with its egg crate folded, and folded: all three have the same up picture of the button) and in
+the button's own first frame, pressed in the frame after it. The choice and its reason: the Shelf draws these frames
+where and when it draws itself and its buttons, so the gear is part of the Shelf's picture. A toy, an egg or an Oddball
+drawn in front of the Shelf covers it, the dark playpen (lights off) shows no Shelf and no gear, and the drawing order
+and the redrawn rectangles stay the original's. Drawing a picture over the Shelf after it is drawn would have needed
+the Shelf's states in a second place. Petz 5's gear is part of the Case's picture for the same reason.
+The decoded pictures are not changed: the Shelf is made of new copies of those five frames, and the game's own sheet
+that Local Files offers for download keeps the gift. A Shelf picture of the player's own (Local Files > Skinz and Toyz)
+gets the gear on the same place, as its frame table is the game's. `mountOddballzPlaypen` paints the gear before the
+playpen is made, and only on a page with the menu bar: a world made without the page keeps the gift and an unpressable
+button.
+
+**The press** keeps the original's handling. `pointOddballzShelfButtons` (`shelf-contents.js`) arms the button where
+the scene says the gear is there (`menuBarAvailable`), and the press, the frames, the drag off and back, event 12,
+command 5 and the click are the original's. On the retail Shelf, the one the game is served with, the gear takes
+presses from the playpen's second update on, like the Shelf's other buttons. The Shelf is made with an empty handle
+(`+7e4b`, cleared by `1130:0000`), and each update gives it its handle, its top 30 rows, after the pointer handling
+(`1150:1cf4`, in the port `world.js`). A press that the first update samples is therefore tested against the whole Shelf
+(`1130:0ed6`: `pointOddballzPhysicalToy` in `grub-jar.js`, which `pointOddballzShelf` runs before the buttons), and
+the Shelf takes it. That update runs once the page's animation frames have counted a Game Speed period from the first
+one, so only a press sent as the playpen appears, as a browser check can send one, reaches it. The page answers
+command 5 after the update, as it answers the Shelf's other commands (`bindOddballzMenuBarCommand` in `app.js`): it
+shows or hides the bar and clears the command. Nothing else of the port reads command 5, so no confirmation or Starter
+Kit maker is ever reached.
+
+**The bar.** The switch is Petz 5's (`createBrowserMenuBarSwitch` in `web/shared/browser-menu-bar-gear.js`, which Petz
+5's main window uses for its gear and its M key), on `#oddballz-menubar`. Hidden, the bar is not shown, an open menu of
+it is closed, and it takes no menu keys: Alt with a heading's letter does nothing, as in a window without a menu. The
+playpen's box takes the bar's row and the playpen follows its box as on any resize: the creatures are told of the new
+size as the original's window tells them, and the Shelf stays where it is. Shown again, the box gives the row back.
+
+**Kept per browser.** The choice is the preference `oddballz.petz-port.menu-bar-visible` (`false` while the bar is
+hidden), through `oddballzPreferenceStorage`. Petz 5 keeps its own choice under `petz-port.menu-bar-visible`, so each
+game keeps its own. Back Up carries it with Oddballz's other settings, Restore brings it back, and Reset clears it
+([what Oddballz keeps](#what-oddballz-keeps-between-visits)). The bar is shown as kept from the moment it is bound
+(`bindOddballzMenubar`, when the page is mounted), before the playpen's box takes its size. A start with the bar hidden
+therefore makes its Shelf for the taller stage (`1150:07a1`) and begins with no resize. A browser that keeps nothing
+shows the bar at each start, and a press still hides it for the visit.
+
+**Popup Help** names what a press does now, by the state of the page as the Fullscreen button's does: "Hide Menu Bar"
+while the bar is shown, "Show Menu Bar" while it is hidden (`oddballz.shelf.hideMenuBar`, `oddballz.shelf.showMenuBar`).
+They are the words of Petz 5's gear ("Hide menu bar", "Show menu bar") in the capitals of the Shelf's other Popup Help
+names. Where the button is not the gear, it is the original's string 9405.
+
+**Never without a way back.** The gear stays on the Shelf with the bar hidden, on the open and on the folded Shelf
+(buttons 0 to 6 are on both). The Shelf's top strip is kept inside the stage. A Shelf dragged low enough to put its
+button row below the stage's bottom edge is dragged back up by its handle. In the dark the Shelf is not drawn, as in
+the original, and its Switch lights the playpen again. Petz 5's other ways do not exist in Oddballz: it has no Keybind
+Options, so no M key, and no Desktop, where Petz 5 hides the bar for the visit.
+
+**The installed game and a phone** follow the same rules. The installed game's window keeps its size and the playpen
+takes the bar's row. Petz 5's installed game asks its host to resize the window instead (`/__desktop/menu/hidden`),
+because that window is sized to Petz 5's fixed game area (1024 by 742 with the bar). Oddballz's playpen fills whatever
+window it has, so it asks the host nothing. With the bar hidden, File > Exit is out of sight, and the window's close button and Shelf Quit still
+leave. On a phone a finger is the left button, as on the Shelf's other buttons: the gear stays down while the finger
+rests on it, the lift shows or hides the bar, a tap is the press and the release, and the bar's row goes to the stage.
+The bar's readout and icons are hidden with the bar, and the Shelf's Fullscreen button still enters and leaves full
+screen.
+
+The tests and the browser check are in
+[Oddballz: chooser and page checks](testing/page-and-chooser.md#the-shelfs-gear).
+
 ### The dialogs
 
 Every dialog of the Oddballz page is a classic Windows dialog drawn by the code Petz 5 uses
@@ -233,7 +357,7 @@ unchanged, so each control does and saves what it did.
 
 | Dialog | Original resource | How it is laid out |
 | --- | --- | --- |
-| General Options | program 613 | from the template; the page's check box rows, the Playpen Background picker in its frames. Play Sound Effects, Auto Save Photos and Display Logo in Fullscreen Mode are not shown, and their emptied group boxes (Sound Effects, Camera Options, System Options) are left out (every photo is kept; the page's full screen has no logo mode) |
+| General Options | program 613 | from the template, with the port's Name Tags, Backups, Display and Game Speed groups; the page's check box rows, the Playpen Background picker in its frames. No OK: every option applies as it is changed ([General Options](#general-options)). Play Sound Effects, Auto Save Photos and Display Logo in Fullscreen Mode are not shown, and their emptied group boxes (Sound Effects, Camera Options, System Options) are left out (every photo is kept; the page's full screen has no logo mode) |
 | Toy Options (modeless) | program 606 | from the template; number fields are the Edits, range inputs the ScrollBars, selects the ComboBoxes |
 | Info (Get Oddballz Info) | program 602 | from the template; picture frame 10000, description frame 10012 with its bar 10013 (the page's scrolling text: a pane, which takes the added height with the notes), notes Edit 10019 |
 | About Oddballz | program 611 | from the template; the credits are ListBox 10023 |
@@ -246,7 +370,7 @@ unchanged, so each control does and saves what it did.
 
 **Size grip.** Every dialog laid out from its template, the Welcome page included, has the port windows' size grip but
 Demo Egg Only ([resizing a window](../interface/page-and-windows.md#resizing-a-window-by-its-grip)): the bottom buttons
-keep their distance from the bottom edge (General Options' column of OK, Cancel and Help, Toy Options' four buttons,
+keep their distance from the bottom edge (General Options' column of Cancel and Help, Toy Options' four buttons,
 Info's two rows), and About's credits and Info's description and notes take the added height. A dialog of the page
 keeps the size it was given when it is closed and opened again, as it keeps the place its caption moved it to; a page
 laid out again (the next startup page, the Photo dialog with its boxes) opens at its template's size.
@@ -259,7 +383,8 @@ export the other seven.
 
 **Plans.** A plan (`ODDBALLZ_DIALOG_PLANS`) names the page element of each template control. Differences from the
 templates, all deliberate: 613's "Display Logo in Fullscreen Mode" and its System Options group are not shown (the
-page's full screen is the same playpen, with no logo mode); 602's description uses the frame and the
+page's full screen is the same playpen, with no logo mode), nor is its OK, and the port's four groups are added
+([General Options](#general-options)); 602's description uses the frame and the
 scroll bar beside it as one scrolling text; status lines the port added (loading, saving, failure) have places in free
 areas of 602, 611, 616 and the startup window; the texts of labels remain the page's translated strings.
 
@@ -270,9 +395,10 @@ already drew this (`background-options.js`); the canvas now has the control's re
 pixels) at its place inside the Playpen Background group box, with the gray frame over its edge, the scroll bar below
 it and the centred name under that.
 
-Compact playpens with installed background bitmaps also offer this picker. A preview leaves the current floor in
-place until OK. Accepting redraws the same room with its hatchling still out and saves the selected filename in
-profile row 46 for the next visit. [General Options](../../web/oddballz/background-options.js) · [Authored replay](../../tests/oddballz/oddballz-authored-hatching.test.mjs)
+Compact playpens with installed background bitmaps also offer this picker. The background the slider moves to is
+shown in the playpen as soon as its picture has loaded: the same room is redrawn with its hatchling still out, and
+the selected filename is saved in profile row 46 for the next visit. Cancel puts back the background the window
+opened with. [General Options](../../web/oddballz/background-options.js) · [Authored replay](../../tests/oddballz/oddballz-authored-hatching.test.mjs)
 
 **Placement and small screens.** A dialog opens at its template position measured from the playpen's corner, kept
 inside the browser window. One that is larger than the browser window is shown smaller, whole. The original has no
@@ -281,9 +407,53 @@ phone layout; a touch arrangement for each dialog, as Petz 5 has for a few of it
 Not verified: none of this has been seen in a browser yet (the first check is a person's look or a browser run), and the
 Firefox drawing of the scroll bars (range inputs are styled for Chromium and Safari, as in Petz 5's panels).
 
+### General Options
+
+Options > General Options... (dialog 613, `bindOddballzGeneralOptions` in `web/oddballz/app.js`) works as Petz 5's
+General Options does: every option takes effect as it is changed, so the window has no OK button, and shows Cancel and
+Help (a port design; the original publishes its check boxes on OK, `11b8:685b` reading the Shell word and `6b65` saving
+its profile row).
+
+- **A check box** (Close Grubz Hole, Auto-feed Oddballz - Open Food Dispenser, Show Popup Help, Show On-screen Tips)
+  sets its Shell word and saves its profile row at once (rows `toy/47`, `toy/48`, `toy/58`, `toy/96`), with the window
+  still open: the dispenser opens or the Grubz hole closes over the next updates as it did after OK.
+- **The Playpen Background slider** shows a background in the playpen as soon as its picture has loaded and saves row
+  `toy/46` (`background-options.js`). Opening the window only shows the current one; a picture still loading when the
+  window closes is not shown.
+- **Game Speed** pauses play or adjusts the time between updates from half speed to triple speed. [Game Speed](playpen-and-creature-drawing.md#game-speed)
+- **Draw name tags on Oddballz**, **Backup reminders** and **Show FPS / TPS overlay**, the port's three options on or
+  off, are boxes of this window, each in a group of its own with the words of Petz 5's General Options groups for
+  them, **Name Tags**, **Backups** and **Display** (`general.nameTags.title`, `general.backups.title`,
+  `general.display.title`), and Petz 5's box captions. The boxes' control ids, 61609, 61610 and 61615, are the
+  port's numbers for the three options, and their group boxes are 61613, 61614 and 61616, apart from the menu
+  commands 61611 and 61612. The Options menu has no rows for them. Each box sets
+  its setting, kept under its key (`oddballz.name-tags`, `oddballz.backup-reminders`, `oddballz.petz-port.fps-overlay`):
+  `oddballzNameTagsOf`, `oddballzBackupRemindersOf` (`backup-page.js`, the setting the backup reminder uses) and
+  `oddballzRateOverlayOf` (Petz 5's setting, `web/shared/browser-rate-overlay.js`, off by default, which shows the
+  menu bar's FPS / TPS readout at once while the playpen runs: [the menu bar](#the-chooser-and-the-oddballz-page)).
+  Display has the readout's box alone: Petz 5's Presentation FPS and Use GPU drawing have nothing to set in
+  Oddballz, which draws each update once on a 2D canvas. Oddballz has no deployment keys for any of them. A change made elsewhere while the window is open, such as the backup reminder's "Don't
+  show this again", shows in its box.
+- **Cancel** puts back everything the window opened with: each Shell word it changed (saving those rows in one write),
+  the background (its tile, its name and a saved background that could not be shown, with that notice), and the three
+  settings.
+- **The caption's X, Escape and Enter** close the window and keep everything: the X and Escape are the dialog's cancel
+  request, which General Options does not answer, so the `<dialog>` closes; Enter on a box submits the form, which
+  closes it.
+- **A save that failed** is made again with the window's next save: the next change, Cancel, or a close that keeps. A
+  failed background is sent again under its row's guard, so a background another playpen saved meanwhile stays
+  (`scene.writeToyOptions`).
+
+Checks (not run when written): `tests/oddballz/oddballz-general-options.test.mjs`, and the binder tests that change a
+box and close the window (`oddballz-creature-storage`, `oddballz-frame-buffer`, `oddballz-authored-hatching`,
+`oddballz-shelf-frame-drawing`, `oddballz-stage-contents`, `oddballz-toy-options-page`, `oddballz-photo-page`); the
+layout in `oddballz-classic-dialogs.test.mjs`; the Show FPS / TPS overlay row of `oddballz-kept-settings.test.mjs`; in
+a browser, the name tags and backup reminders boxes through this window and its grip in
+`tests/oddballz/check_browser_oddballz_playpen.py`.
+
 ### Help
 
-Help... (command 108) opens Petz 5 Reframed's Help viewer, the one both games share
+Help... (command 108) opens Petz Reframed's Help viewer, the one both games share
 ([Help...](../petz/interface/help-and-profile.md#help)), on Oddballz's own original help. `web/oddballz/help.js` gives
 the viewer Oddballz's part (`ODDBALLZ_HELP`: the help file `oddzhelp.hlp`, the strings `oddballz.help.*`, a white title
 band) and asks it what the original program asks WinHelp. It replaced the page's own reader (a list of topics and an
@@ -338,7 +508,7 @@ bold NOTE line.
 | `photos-and-postcards` | Photos and Postcards | The Photo window is not the original help's (no Save, every photo kept, Gallery, Name tags, Take Next and Take All, Postcards); the Picture Gallery is new |
 | `pop-box` | The Pop Box Window | The Pop Box's window takes the place of the original's Select Tunes |
 | `local-files` | Local Files | A window of the port with five folders and their rules |
-| `sound-and-general-options` | Sound and General Options | Sound Options is the port's; what General Options no longer shows; Game Speed, name tags and reminders |
+| `sound-and-general-options` | Sound and General Options | Sound Options is the port's; what General Options no longer shows, its two boxes of the port (name tags and reminders) and its having no OK; Game Speed |
 | `problems` | If Something Goes Wrong | The failure window and the calm window |
 
 No page is made for the windows the original help describes as they still are (General Options' and Toy Options' own
@@ -375,7 +545,7 @@ The template is page 2001 changed as Petz 5 changes its dialog 2006 (`oddballzWe
 out (the changelog box has their place), Exit (10021) reads Play and is the default button, Help (10) is hidden and
 its place and size are the port's buttons', How to Order (2005) is kept hidden because the row's spacing is measured
 from it, and the window is centred in the browser window. Its heading is "Welcome to Oddballz Reframed"
-(`oddballz.welcome.title`): the original caption with the project's name, as Petz 5's page names Petz 5 Reframed; the
+(`oddballz.welcome.title`): the original caption with the project's name, as Petz 5's page names Petz Reframed; the
 template keeps the original caption. Differences from Petz 5's page, each for a reason:
 
 - **The picture** is the game's icon (the start button's picture), 96 by 96 pixels at the top, centred. Petz 5 shows
@@ -501,8 +671,9 @@ a portrait; the port generates it on its own timer.
 The first return after hatching clears profile row 99 even when the naming dialog is unavailable. The Walret funnel test checks that the cleared flag survives reopening that day and on the following day.
 
 Nothing is still held. Limits: a native file picker (Import, adding a song) and the browser's own
-dialogs take the window's focus as any other program would; the hand lets go, the game goes on. The failure window is
-the one modal window left, and the game has stopped when it shows. A dialog dragged over the menu bar lies under an
+dialogs take the window's focus as any other program would; the hand lets go, the game goes on. Two windows are
+modal: the failure window, over a game that has stopped, and Help > Report a Bug..., Petz 5's own dialog, under which
+the playpen runs on and takes no input ([Reports and Online Options](#reports-and-online-options)). A dialog dragged over the menu bar lies under an
 opened drop-down. Leaving the page with dialogs open saves as without them (the leave-time writes do not look at
 dialogs). Checks (not run when written): `oddballz-frame-buffer.test.mjs` (the stage ticks on under every dialog that
 once paused it), `oddballz-page-input.test.mjs` (a dialog owns the input over it and the playpen beside it plays on;
@@ -510,6 +681,42 @@ the manager's order, Escape and outside press), `oddballz-egg-info-page.test.mjs
 prompt waits), `oddballz-toy-options-page.test.mjs` (the question without the browser's box), and every page double in
 `tests/oddballz` now has `show()` where it had `showModal()`. Browser checks: the startup walkthrough, the camera
 notice and Cleanup are asserted open and not modal, and one update runs behind the walkthrough.
+
+## Reports and Online Options
+
+The crash popup, the calm window of an error the page went on after, Help > Report a Bug... and Options > Online
+Options... are Petz 5's (port additions), made by the same code ([the page and its windows](../interface/page-and-windows.md)).
+`web/oddballz/reports-page.js` hands the shared modules what is Oddballz's:
+
+| Part | Code (both games) | Oddballz's own |
+| --- | --- | --- |
+| The crash popup (Reload game, Copy, Download, Send) | `openBrowserReportWindow` in `web/shared/browser-recovered-error-report.js` | opened by the page frame's `fail` when the start or the playpen fails, and by a start that fails before the page is up (`showOddballzStartFailure`), with the page's sentence ("The playpen stopped. ...", "The playpen could not be drawn. ...") |
+| The calm window | `createBrowserRecoveredErrorReporter`, same module | an uncaught error or unhandled rejection outside the playpen's updates, and a Help picture that does not rebuild |
+| Help > Report a Bug... (61612, after Help...) | `web/shared/browser-bug-report-dialog.js` | its introduction (`oddballz.bugReport.intro`: the playpen's update count, no room); offered while the playpen runs, as Petz 5 offers it in the running game only |
+| The report | `web/shared/browser-error-report.js` (`BROWSER_REPORT_GAMES`) | the first line "Oddballz Reframed error report", "... bug report" or "... recovered error report", then the code and "Game: Oddballz"; downloaded as `oddballz-error-<code>.log` or `oddballz-bug-<code>.log` |
+| What a report says of the game | the builder's lines | the page's phase (for a failure, the phase it failed in), `Runtime: main`, the playpen's update count as `Tick`, the browser and its window, the time since the page was mounted, the server's build, and the last 24 presses on the game area and menu commands (a place, a command number); no egg's name, notes or values |
+| The attachments | `web/shared/browser-report-attachments.js` (the picture of the game area's canvases) | the saved game data is the ZIP File > Back Up... makes (`exportOddballzBackup`), of what is stored when Send asks for it or Report a Bug... measures it; no checkpoint of the playpen is made and no older photo album is moved for it |
+| Where Send report goes | `web/shared/browser-report-server.js`, with `web/shared/browser-rehome-transport.js` and its network worker (moved from `web/petz/`) | the page's own server's settings come from its runtime configuration, read once at mount; the report server waits for them |
+| Options > Online Options... (61611, after Toy Options...) | `createBrowserOnlineOptions` in `web/shared/browser-online-options.js` | the Crash and bug reports section and Disable online in a browser and in the installed game, Desktop updates in the installed game; no Rehome section, as Oddballz has no rehoming. Each change applies at once and Close only closes the window, as in [Petz 5](../petz/interface/options-windows.md#online-options) |
+
+**The choices are Oddballz's own.** Allow sending reports and Report server are kept in Oddballz's preferences under
+the shared setting's names: `oddballz.petz-port.reports-enabled` (on unless `false`) and
+`oddballz.petz-port.reports-server` (absent for the default server). So Back Up
+carries them with the other settings, Restore puts them back, `resetOddballzStorage` removes them, and Petz 5's own
+choices (`petz-port.reports-enabled`, `petz-port.reports-server`) stay apart. The default server follows Petz 5's rule:
+the page's own origin in a browser, `https://reframed.petzonline.party` in the installed game, whose own server takes no
+reports. There, a report window asks the chosen server through the desktop app's forwarder (`desktop/src/reports.rs`,
+mounted for both games), as Petz 5's does. Nothing is sent before Send report is pressed, the boxes start unticked,
+and a server that cannot be reached is said in the window.
+
+**The rows' deployment keys are Petz 5's** (`ODDBALLZ_ONLINE_KEYS`, `ODDBALLZ_REPORT_BUG_KEYS`): `menu.options`,
+`menu.options.online_options`, `menu.online`, `menu.online.online_options` and `command.61210` for Online Options...,
+`menu.help.report_a_bug` and `command.61312` for Report a Bug.... A key a deployment hides takes the row away, one it
+disables greys it (a key also covers the keys under it: `menu.help` hidden takes Report a Bug... away). Neither row
+is shown before the runtime configuration is read, or where it cannot be. The bar has no Online heading of its own, in
+a browser or the installed game: Online Options... is a row of Options in both.
+
+Checks: [Oddballz reports](../testing/crash-and-bug-reports.md#oddballz-reports).
 
 ## File → Local Files
 
@@ -779,9 +986,10 @@ ends with **Backup...** and **Restore...** (commands 61604 and 61605, buttons `o
 before the start button is pressed, as Petz 5 has them before Run, and while the playpen runs. The separator is a
 row of its own kind, `[0, '', 'oddballz-backup']`: it is in the menu only while that button is shown.
 
-- **The window** is Petz 5's transfer window (`web/shared/browser-player-transfer-panel.js`): the description, the
-  status line and the Download button at the bottom (the window has no Close button and closes by
-  its caption's close box or Escape; Oddballz has no Petz 4 / Petz 5 choice); for Restore the file box, Restore and
+- **The window** is Petz 5's transfer window (`web/shared/browser-player-transfer-panel.js`): the description, Petz 5's
+  drop-down **Make files for:** with *Reframed* and *Original* ([files for the original Oddballz](#files-for-the-original-oddballz)),
+  the status line and the Download button at the bottom (the window has no Close button and closes by
+  its caption's close box or Escape); for Restore the file box, Restore and
   reload and Close. Through the same shared code as Petz 5: the menu row and the window are
   named **Backup**; nothing is made when the window opens, a press of Download makes the backup ("Preparing
   backup…", Download disabled meanwhile) and the page then starts its download; when making it outlasted the press's
@@ -795,15 +1003,72 @@ row of its own kind, `[0, '', 'oddballz-backup']`: it is in the menu only while 
 - **Backup** makes `oddballz-player-backup-<timestamp>.zip`: the saved eggs and options, the Pop Box songs, the
   photos and the preferences. While the playpen runs it first saves what is in play, so the eggs are in the backup
   as they are now; nothing is paused. With nothing saved the window says so and offers no file.
-- **Restore** checks the archive first. A refusal (a Petz 5 backup, a damaged file) is said in the window and as a
+- **Restore** checks the archive first. A refusal (a backup of Petz 5, a damaged file) is said in the window and as a
   notice, nothing is changed and the game plays on. Once the archive is good the playpen makes its last save and
   writes nothing more, the songs and photos are added, the eggs, options and preferences are replaced, and the page
   loads again; the page that starts next says what was restored. If a write fails after the playpen stopped saving,
   the page loads again too and says that.
 - What the archive holds, the member layout, the checks and what is guaranteed for each store:
   [Oddballz's Backup and Restore](#oddballzs-backup-and-restore).
-- **Not done:** no Backup now icon on the bar (Petz 5 has one); no deployment key hides the
-  two rows (the Oddballz bar takes no deployment restrictions).
+- **The menu bar's download icon** makes Backup's ZIP in one press, as Petz 5's does
+  ([the download icon](#the-chooser-and-the-oddballz-page)).
+- **Not done:** no deployment key hides the two rows or the icon (the Oddballz bar takes no deployment restrictions).
+
+### Files for the original Oddballz
+
+Port addition, not run when written (its tests are listed at the end of this section). The Backup window has Petz 5's
+drop-down, **Make files for:** ([`browser-game-files.js`](../../web/shared/browser-game-files.js), and in Petz 5
+[the choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for)), with two choices:
+**Reframed**, the default, which is the backup above and the one download Restore reads, and **Original**. The choice is
+the preference `export-target` (`oddballz.export-target`, no key for Reframed: `ODDBALLZ_EXPORT_CHOICE` of
+[`backup-page.js`](../../web/oddballz/backup-page.js)). With Original chosen a note under the drop-down says that the
+download is a set of files for the original Oddballz, not a backup, and that the files have not been tried in the
+original itself. A press of Download then makes `oddballz-original-files-<timestamp>.zip`
+([`original-files.js`](../../web/oddballz/original-files.js)): the files the original keeps for a player, in its
+formats, laid out as the folders of an Oddballz installation for the player to copy there. It has no `backup.json`.
+While the playpen runs it first saves what is in play, as Back Up does. It does not start the backup reminder's
+countdown anew, and the reminder's Download is always the Reframed backup.
+
+What the original keeps was read from the program's strings (`ODDBALLZ.WAD`, through the decompilation used as a
+reading aid, with the segment and offset of each string):
+
+| In the ZIP | From | The original's own |
+| --- | --- | --- |
+| `EGGZ/<folder>/<name>.INI` | each egg of the crate that has saved values: its slot's row and its name | an egg's preference file, `%s%s%s.INI` (`1118:2701`, `1118:2804`): the installation's folder, the egg's folder and the egg's file name, beside the egg's `.ODD` (the bundle's `sourceModule`, `EGGZ/<folder>/<name>.ODD`). The text is the one Egg Profiles' Download writes ([Egg Profiles](#egg-profiles)), with every field the file has: the fifteen sliders, the name, the last visit and the two first-time flags |
+| `songs/<name>.wav` | each of the player's Pop Box songs, the file the Local Files store gives | the Pop Box's songs, `%s\songs\*.wav` (`11b0:0593`) |
+
+Left out, each counted in the window's list with its reason:
+
+| Left out | Why |
+| --- | --- |
+| an egg whose values no such file can hold (a value outside its field's range, a name with a character windows-1252 lacks), or whose bundle names no module | no such file can be written for it |
+| copies of eggs (row `toy/203`) | only this game makes them ([egg copies](several-creatures-out.md#egg-copies)) |
+| what the Oddballz learned (`brain/<code>`), their colours (`paint/<code>`), the Egg Info notes (`egg-notes/<page>`) | kept in this game's own form. The original keeps them in files of its own, whose forms this game does not write |
+| the options, the playpen as it was left and the ticked tunes (`toy/<id>`, `pop-box/excluded`) | they belong with the original's own settings, which this game does not write: where the program keeps these rows was not traced (its strings name a profile of its own, `%s\ODDBALLZ.INI` at `11b0:0abb`), and a file that replaced the installation's own could undo what that installation keeps there |
+| palettes and the Shelf and toy pictures of Local Files | only this game reads them ([Palettes](#palettes), [Skinz and Toyz](#skinz-and-toyz)) |
+| photos | the original's camera writes 8-bit BMP files, `.\photos\oddz%d.bmp` (`11b8:5c23`). This game keeps JPEG XL photos and makes no 8-bit picture of them. File > Picture Gallery... downloads them |
+| this game's preferences | the original keeps its own |
+
+A song that cannot be read stops the download with its name (`exportTarget.localFileUnreadable`). The ZIP, its names
+compared as Windows compares them, and the list are the parts Petz 5's files for the original Petz 5 and for Petz 4
+use (`createBrowserGameFiles`, `browserGameFilesLines`). The crate's eggs come from the server's bundle manifest
+(`openOddballzBundle`, `oddballzBackupStores` `eggs`), read when the files are made, so the download is the same before
+the start and while the playpen runs.
+
+**Not established.** Nothing of it has been tried in the original Oddballz. The order of an INI's lines has no original
+save fixture ([Egg Profiles](#egg-profiles)). A downloadable egg's folder is the one this game installs it in,
+`EGGZ/<NAME>/`. Which folder the original's egg installer chose is not known
+([verification limits](milestones-and-limits.md#verification-limits)). The forms of the original's learned and colour
+files, and where it keeps the notes, were not read. A song an older build's row still holds, not yet moved into the
+Local Files store (about 20 seconds after a start), is not in the download.
+
+Tests (not run by their writer): `tests/oddballz/oddballz-original-files.test.mjs` (each egg's INI read back by the
+game's own reader, the songs, every kind left out and its line, a store that is not there, rows of another shape, a song
+that cannot be read), the Original test of `tests/oddballz/oddballz-backup-page.test.mjs` (the choice in the window, the
+note, the save first, the list, no new countdown, Reframed again), its row in
+`tests/oddballz/oddballz-kept-settings.test.mjs`, and in a browser the Original download of the step
+`local_files_backup` of `tests/oddballz/check_browser_oddballz_playpen.py`
+([files for another game](../testing/backup-and-restore.md#files-for-another-game)).
 
 ### The backup reminder
 
@@ -824,10 +1089,9 @@ reminder window, the one module `web/shared/browser-backup-reminder.js`
   windows). Its sentence is Oddballz's own (`oddballz.backup.reminder`); the other words are Petz 5's.
 - **Download** is this page's Backup (the playpen saves what is in play first), downloaded in the press; the window
   then closes.
-- **Don't show this again** turns **Options > Backup reminders** off. That row (command 61610, the port's own number;
-  letter B; button `oddballz-backup-reminders`) follows Draw name tags on Oddballz, is in the menu from the playpen's
-  start and is ticked while the reminders are on (on by default); choosing it turns them over, opens nothing and
-  stops nothing. Turning them on starts the time anew. Its words are those of Petz 5's General Options box
+- **Don't show this again** turns **Backup reminders** off: the box of General Options, in its Backups group
+  ([General Options](#general-options)), which is ticked while the reminders are on (on by default) and turns them on
+  or off at once. Turning them on starts the time anew. Its words are those of Petz 5's General Options box
   (`general.backupReminders`).
 - **Kept** in Oddballz's preferences: `oddballz.backup-reminders`, `oddballz.backup-reminder-interval` and the
   countdown's stamp `oddballz.backup-reminder-started` ([what Oddballz keeps](#what-oddballz-keeps-between-visits)).
@@ -835,12 +1099,12 @@ reminder window, the one module `web/shared/browser-backup-reminder.js`
   changes it.
 - **No way to open it on demand.** Petz 5 has Debug Options > Show backup reminder now; Oddballz has no debug window or
   menu, and none was added for this. In a browser the window is therefore checked on the Petz 5 page
-  (`tests/petz/check_browser_backup_reminder.py`); the Oddballz browser step checks the Options row only.
+  (`tests/petz/check_browser_backup_reminder.py`); the Oddballz browser step checks the General Options box only.
 
 Tests (not run when written): `tests/shared/browser-backup-reminder.test.mjs`, the two reminder
-tests of `tests/oddballz/oddballz-backup-page.test.mjs`, the rows in `tests/oddballz/oddballz-menubar.test.mjs` and
-`tests/oddballz/oddballz-kept-settings.test.mjs`, and in a browser the Options row in the step `local_files_backup` of
-`tests/oddballz/check_browser_oddballz_playpen.py`.
+tests of `tests/oddballz/oddballz-backup-page.test.mjs`, the box in `tests/oddballz/oddballz-general-options.test.mjs`,
+the row in `tests/oddballz/oddballz-kept-settings.test.mjs`, and in a browser the General Options box in the step
+`local_files_backup` of `tests/oddballz/check_browser_oddballz_playpen.py`.
 
 Tests (not run when written): `tests/oddballz/oddballz-backup.test.mjs`,
 `tests/oddballz/oddballz-backup-page.test.mjs`, `tests/shared/browser-backup-core.test.mjs`, the rows in
@@ -861,16 +1125,20 @@ countdown stamp, which is this browser's own).
 | Master, Oddballz, Toys and effects, Music volume; Mute | Options → Sound Options; the Pop Box panel's volume bar (Music) | preference `sound-output` | at each change (Cancel writes the opening values back) | `createBrowserSoundOutput`, when the sound output is made |
 | Mute when the game is in the background | Sound Options | preference `petz-port.background-mute` | at the change | `createBrowserBackgroundMute`, in `mountOddballzPlaypen` |
 | Mute Oddballz in their eggs | Sound Options | preference `sound-no-creature-mute` | at the change | `createOddballzNoCreatureMute` |
-| Game Speed | Options → Game Speed | preference `game-speed` | at the choice | `createOddballzGameSpeed` (`oddballzGameSpeedOf`) |
-| Draw name tags on Oddballz | Options menu | preference `name-tags` | at the choice | `createOddballzNameTagsSetting` (`oddballzNameTagsOf`) |
-| Backup reminders | Options menu; the backup reminder's "Don't show this again" (off only) | preference `backup-reminders` (on unless `false`) | at the choice, or when the reminder closes with its box ticked | `createOddballzBackupRemindersSetting`, in `bindOddballzBackup` |
+| Game Speed | Options → General Options → Game Speed | preference `game-speed` | at the choice | `createOddballzGameSpeed` (`oddballzGameSpeedOf`) |
+| The menu bar shown or hidden | the Shelf's gear ([The Shelf's gear](#the-shelfs-gear)) | preference `petz-port.menu-bar-visible` (shown unless `false`) | at the press | `createBrowserMenuBarSwitch`, in `bindOddballzMenubar` when the page is mounted |
+| Draw name tags on Oddballz | Options → General Options | preference `name-tags` | at the change (Cancel writes the opening value back) | `createOddballzNameTagsSetting` (`oddballzNameTagsOf`) |
+| Show FPS / TPS overlay | Options → General Options | preference `petz-port.fps-overlay` (Petz 5's name, off unless `true`) | at the change (Cancel writes the opening value back) | `createBrowserRateOverlaySetting` (`oddballzRateOverlayOf`), when the playpen starts |
+| Backup reminders | Options → General Options; the backup reminder's "Don't show this again" (off only) | preference `backup-reminders` (on unless `false`) | at the change (Cancel writes the opening value back), or when the reminder closes with its box ticked | `createOddballzBackupRemindersSetting`, in `bindOddballzBackup` |
 | Remind me again in | the backup reminder | preference `backup-reminder-interval` (minutes; an hour without it) | at the choice | `createBackupReminderInterval`, in `bindOddballzBackup` |
 | The backup reminder's countdown (no option: when it last started) | closing the reminder, a backup, turning the reminders on, the first start | preference `backup-reminder-started` (milliseconds; **not in a backup**) | at each of those | `createBackupReminderClock`, when the playpen starts |
+| Make files for: Reframed or Original | File → Backup... | preference `export-target` (`original`, no key for Reframed) | at the choice | `readBrowserExportChoice` (`ODDBALLZ_EXPORT_CHOICE`), when the Backup window opens and when Download is pressed |
 | Background, Toyz, Transparent, Name tags | the Photo window | preferences `petz-port.photo-background`, `-toys`, `-transparent`, `-name-tags` | at the tick | `oddballzPhotoOptions`, when the camera is bound |
 | Repeat | the Pop Box panel | preference `petz-port.jukebox-loop` | at the press | when the panel opens |
 | Ticked palette; ticked Skinz and Toyz pictures | File → Local Files | preferences `palette`, `pictures` | at the tick | `oddballzTickedPalette`, `oddballzTickedPictures`, before the scene is loaded (a change shows from the next start) |
 | Sort, download format, details | the Picture Gallery | preferences `petz-port.gallery-sort`, `-download`, `-details` | at the change | when the gallery opens |
-| Background; the Grub, feeding, pop-up text and text tips boxes | Options → General Options | rows `toy/46`, `toy/47`, `toy/48`, `toy/58`, `toy/96` | on OK (the original's dialog 613 publishes on OK; Cancel, or a page closed with the dialog open, keeps the old values) | `createOddballzWorld`, `restoreOddballzBackground` |
+| Allow sending reports; Report server | Options → Online Options | preferences `petz-port.reports-enabled` (on unless `false`), `petz-port.reports-server` (none for the default server) | at the tick; a server when its field is committed (Enter or leaving it) or reset, a refused one not at all | `createBrowserReportSetting`, when the page is mounted (`reports-page.js`) |
+| Background; the Grub, feeding, pop-up text and text tips boxes | Options → General Options | rows `toy/46`, `toy/47`, `toy/48`, `toy/58`, `toy/96` | at the change (the background once its picture has loaded; Cancel writes the opening values back; the original's dialog 613 publishes on OK, the port's has no OK) | `createOddballzWorld`, `restoreOddballzBackground` |
 | Transformer, Seismo-Ball, Gravitron (four), Atomic Ball, Robo Pogo | Options → Toy Options | rows `toy/100` to `toy/106`, `toy/108` | on OK (the dialog previews; Cancel puts the opening values back) | `bindOddballzToySettings` |
 | Song Length | the Pop Box panel | row `toy/107` | at the choice | `bindOddballzToySettings` |
 | Ticked tunes | the Pop Box panel, Local Files → Songs | row `pop-box/excluded` | at each tick | `bindOddballzPopBoxTunes` |
@@ -898,9 +1166,9 @@ Rows `toy/40` and `toy/68` (the photo limit) are read or carried and no control 
 - A Grub's Dropper coat, and the Grubz that were out: Grubz are in their Jar at every start, and the original gives a
   Grub its own coat back whenever it goes into the Jar (see the note on the playpen below).
 - Whether the Shelf or its egg crate was folded: a start has both open.
-- An edit in an open dialog that has OK (General Options, Toy Options, Egg Info) when the page is closed before OK.
-  Sound Options is the other way round: its changes are kept as they are made, so closing the page with the panel
-  open keeps them even though Cancel would have put the opening values back.
+- An edit in an open dialog that has OK (Toy Options, Egg Info) when the page is closed before OK.
+  Sound Options and General Options are the other way round: their changes are kept as they are made, so closing the
+  page with the window open keeps them even though Cancel would have put the opening values back.
 
 **The save while the page is shown.** The creature that is out, the tray shown and the Shelf's place
 were written only when the creature went back into its egg and when the page was hidden or left (and every 60
@@ -1059,14 +1327,15 @@ a write of `oddballz.storage-probe`, taken out again). When IndexedDB is refused
 one box. Where IndexedDB is denied or cannot be opened the game
 says "Saved progress is unavailable. You can keep playing for this session." and plays on. A private window keeps
 everything until it is closed. A failed write of a row says "Some Oddballz progress could not be saved."; a failed
-General Options or Toy Options write is tried again at that dialog's next OK.
+Toy Options write is tried again at that dialog's next OK, and a failed General Options write with that window's next
+save (a change, Cancel or a close that keeps).
 
 Tests (not run when written): `tests/oddballz/oddballz-kept-settings.test.mjs` (every
 preference and every row changed and read by a new object on the same storage; the keys, the option rows and the
 modules that keep a preference are closed lists, so a new option without a row there fails; the shown page's save
 on its timer and into storage without a leave event). The browser check's Egg Info reload
-(`tests/oddballz/check_browser_oddballz_playpen.py`) also turns Draw name tags on Oddballz on before the reload and
-finds it on after it. `tests/oddballz/oddballz-kept-playpen.test.mjs` (not run when written)
+(`tests/oddballz/check_browser_oddballz_playpen.py`) also turns Draw name tags on Oddballz on in General Options
+before the reload and finds its box ticked after it. `tests/oddballz/oddballz-kept-playpen.test.mjs` (not run when written)
 plays the stock playpen on one modelled origin over several starts: the Switch, four toys and the colours as left; a
 start with nothing kept unchanged; a smaller stage; a toy in the hand, a rolling one and one a creature holds; the
 Robo Pogo and a place over the Shelf; unreadable rows; Backup, Restore and Reset. The notice of a browser that keeps
@@ -1091,7 +1360,7 @@ no option is in the kept-settings file and in `tests/shared/browser-game-page-fi
 - **Transfers (`oddballz/bundle.js`).** The manifest and each bundle file are asked again, twice at most, after 0.4 and 0.8 seconds, when the network fails or the server answers 408, 429 or 5xx. A 4xx and bytes that do not match the manifest are never asked for again. The final error names the file and the reason (`Cannot load <name> of the Oddballz bundle: <network error>` or `(HTTP <status>)`). Petz 5's loader already retried three times on the same statuses (`web/petz/native-application-loader.js`) and was left alone.
 - **Saved rows (`oddballz/storage.js` `readCreatureProfiles`).** A row of `oddballz.game.v1` that this build cannot read (a slot's values that are not pairs, a value that is not a whole number, what an egg learned that is no object, a coat that is no text, an option of another type, Pop Box rows of another shape, an egg name or notes that are no text, a row without a text name) is passed over with a console warning and the game uses that item's default. The row stays in the database: nothing is deleted or rewritten to recover, and a slot whose values cannot be read refuses writes for the visit, so a leave-time checkpoint cannot overwrite it. Before this, one such row made the whole read fail (saved progress unavailable for the visit), and a coat of the wrong type could throw later, at a hatch. A database of a newer version still gives the "Saved progress is unavailable" notice and a playpen. The other readers on the start were checked and already tolerant: the sound levels (`oddballz.sound-output`, a parse failure falls back to defaults), the background mute and the other `localStorage` keys (access wrapped), the Egg Info portrait cache (a record is validated before use), the photo and gallery databases (opened only on demand), and the retired installed-egg database (failures swallowed).
 - **Text metrics (`oddballz/text-tips-canvas.js`).** A canvas that gives no finite font metrics gets the usual proportions of the font's pixel size, with one console warning, instead of the "Invalid TextTips font height" error that stopped the start. No browser is known to do this.
-- **The reason always reaches the player.** A failure of the start opens the failure window with the message followed by the reason; its report (Error details) now always has the error's name and message, because Firefox's stack does not contain them, then the stack, each cause, the browser's user agent and the page address. A start that throws before the playpen can report it, a failure window that cannot be opened, and a page that fails while it is being mounted are said the same way, in the last two cases as plain text on the page. Petz 5's bootstrap message ("The game could not load...") is now followed by the reason; its in-game failure window already showed it.
+- **The reason always reaches the player.** A failure of the start opens the failure window with the message followed by the reason. Its report (Error details) is the one both games make ([Reports and Online Options](#reports-and-online-options)): the error's name and message on its own line, because Firefox's stack does not contain them, then the stack and the first cause, cleaned of addresses and local paths as Petz 5's are, and the browser's user agent. A start that throws before the playpen can report it, a failure window that cannot be opened, and a page that fails while it is being mounted are said the same way, in the last two cases as plain text on the page, which also names each cause and the page address (`oddballzFailureReport`). Petz 5's bootstrap message ("The game could not load...") is now followed by the reason; its in-game failure window already showed it.
 
 **What remains unknown.** Which of these, if any, was the reported failure. Whether the worker in fact fails in that Firefox (the hosted Firefox run of the image check, above, should tell). Whether decoding on the page thread is fast enough there to be pleasant. Stored rows of the right type but with a meaning this build does not expect cannot be enumerated; a private window still separates saved data from the engine. The one-ulp `Math.pow` difference between engines was left alone: nothing shows it can occur on the load path. After the next deploy a failure in Firefox shows its reason in the failure window; that text is the next step.
 
@@ -1241,7 +1510,9 @@ the window is Petz 5's transfer window, moved to
 | --- | --- | --- |
 | Shared | `web/shared/browser-backup-core.js` | `openGameBackupArchive` (an archive opened under a game's member rule; another game's backup told apart by its mark), `createBackupSettingsStore`, `backupSettingsBytes` and `readBackupSettingsMember` (a game's localStorage keys as one set), `localFileBackupEntries` (a backup's Local Files list checked against its members, the game's folders handed in) |
 | Shared | `web/shared/browser-player-transfer-panel.js` | The Backup / Restore window. `modal` (a value, or a function asked at each showing) says whether it opens over the page or beside a running game, `titles` gives the game's own sentences, `onDialog` tells the page of its element, `area` gives the game area it opens in the middle of and is moved in. Download makes the backup when it is pressed, in Oddballz as in Petz 5 ([Backing up and restoring](../interface/backup-and-restore.md#backing-up-and-restoring)). `web/petz/browser-player-transfer-panel.js` re-exports it |
+| Shared | `web/shared/browser-game-files.js` | The drop-down **Make files for:** of the Backup window and the parts of a set of files for an original game (the ZIP, what is left out, the window's lines), which Petz 5's files for the original Petz 5 and for Petz 4 use too ([files for the original Oddballz](#files-for-the-original-oddballz)) |
 | Oddballz | `web/oddballz/backup.js` | `exportOddballzBackup`, `restoreOddballzBackup`, the row check and the sentences. Touches no browser storage; loaded when a row is first used |
+| Oddballz | `web/oddballz/original-files.js` | `exportOddballzOriginalFiles`, the files for the original Oddballz. Touches no browser storage; loaded when they are first made |
 | Oddballz | `web/oddballz/backup-page.js` | The two commands, the page's stores, the running playpen's part, the reload |
 | Oddballz | `web/oddballz/storage.js` | `readOddballzBackupRows`, `replaceOddballzBackupRows`, `oddballzBackupRowName`, `oddballzDatabaseExists`, `oddballzSettingsKey`, `oddballzSettingsBackupStore`, `oddballzRestoreNotice` |
 
@@ -1290,7 +1561,7 @@ with any ZIP tool):
 **Each game refuses the other's backup.** Both manifests are `backup.json`, and
 `format` is the mark. Petz 5's Restore answers an Oddballz backup with "This is a
 backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore...
-there." Oddballz's answers a Petz 5 backup the other way round, and any other
+there." Oddballz's answers a backup of Petz 5 the other way round, and any other
 archive, one without a mark included, with "This file is not an Oddballz backup."
 A file that is no ZIP keeps the container's own refusal. A backup with a higher
 `version` is refused as made by a newer game.
@@ -1371,3 +1642,4 @@ Coordinator verification passed for the completed loose-egg tap, sampled touch-d
 ## Bugs
 
 - [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md)
+- [General Options kept its portrait size after the viewport shrank](bugs/port/general-options-kept-portrait-size.md)

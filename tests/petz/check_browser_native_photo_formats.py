@@ -221,7 +221,8 @@ def general_options(page,path):
  if path:page.wait_for_timeout(300);page.screenshot(path=str(path))
  return seen
 def general_close(page,id):
- general=page.locator('[data-native-dialog-id="128"]');general.locator(f'[data-native-control-id="{id}"]').click();general.wait_for(state='detached',timeout=60000)
+ # id 1: the caption's X, which sends IDOK (the window has no OK button); else that button (2: Cancel).
+ general=page.locator('[data-native-dialog-id="128"]');(general.get_by_label('Close window',exact=True) if id==1 else general.locator(f'[data-native-control-id="{id}"]')).click();general.wait_for(state='detached',timeout=60000)
 
 
 def postcard_leaks(c,picture,browsed=3):
@@ -395,7 +396,7 @@ def child(a):
     page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click();page.locator('[data-port-command="sound-options"]').wait_for(state='visible',timeout=30000)
     assert page.locator('[data-port-command="photo-options"]').count()==0,'the Photo Options row is gone';page.keyboard.press('Escape');poll("()=>document.querySelector('[data-port-command=\"sound-options\"]')===null",timeout=15)
     zone.click();page.locator(photo.DIALOG).wait_for(state='visible',timeout=60000);assert page.locator(GALLERY).count()==0;name=kept(page);close_dialog(page);files=stored_photos(page,[*files,name]);record('camera-gallery')
-    # General Options: no Camera Options; OK and Cancel keep the game's background value.
+    # General Options: no Camera Options; a close that keeps (IDOK, by the X) and Cancel keep the game's background value.
     background=native(page,SHELL,[0x3e5,None]);e['general']=general_options(page,out/'general-options.png');general_close(page,1);assert native(page,SHELL,[0x3e5,None])==background
     general_options(page,None);general_close(page,2);assert native(page,SHELL,[0x3e5,None])==background;assert not errors,errors;record('general')
     assert given==[],('the dialog hands nothing to the computer',given)

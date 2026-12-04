@@ -109,6 +109,17 @@ it stopped with "Native pet update requires getMyAdoptedPetIndex."
 `tests/petz/test_native_happy_pet_certificate.py` pins the original bytes, and
 `tests/petz/native-pet-update.test.mjs` checks the index default (1, 0 and -1).
 
+**Don't show the Happy Pet Certificate (port addition, General Options' Gameplay group).**
+`tests/petz/native-happy-pet-certificate.test.mjs` runs `40a750` and the 0x865 arm with the box ticked: no AdoptFonts,
+no cursor event 0x12, Shell +550 and DlgGlobals +34 untouched and no task queued. Unticked again, the certificate is
+as before. `tests/petz/native-happy-pet-certificate-original.test.mjs` builds the same Calico female cat with
+`certificate: false` and makes the saved-pet world twice, the box unticked and ticked before her first update, then
+hands her posted notice to the 0x865 arm. Both runs set +5bc80, post the same notice and have the same live actors
+(pointer tokens masked) when it arrives, and `40a750` draws no random number. Unticked, dialog 235 opens for her index
+after `birthmusic.wav` is asked for. Ticked, no dialog opens, no sound name is looked up and no sound buffer is
+touched. `tests/petz/browser-gameplay-options.test.mjs` covers the box itself. No run of these tests is recorded yet,
+and the browser check above runs with the box unticked.
+
 ## Modal loops and the world timer
 
 `tests/petz/browser-native-modal-timer.test.mjs` uses the real message platform,
@@ -130,9 +141,9 @@ check and the gates passed.
 
 ## Options: General Options and Screen Saver Options
 
-`tests/petz/check_browser_native_options.py` runs both items on the production page
-with real input. It uses the default worker runtime, or the main thread with
-`--runtime main`.
+`tests/petz/check_browser_native_options.py` runs General Options on the production page
+with real input and checks that the page offers no Screen Saver Options. It uses the
+default worker runtime, or the main thread with `--runtime main`.
 
 ```powershell
 $env:PYTHONPATH='.'; python tests/petz/check_browser_native_options.py
@@ -145,19 +156,27 @@ The check runs these steps:
    travels to the Family Room through Go To.
 2. **Open the dialog.** It clicks Options and General Options... in the
    original menu bar and requires dialog 128. Every check box must match its
-   ShlGlobals byte, and the wallpaper scroll bar, label and group must be
-   hidden. Startup in Desktop Mode must be disabled (Desktop mode is not
-   available in the browser port). The logo preview frame (0x405) must not be
-   shown (port layout). The world must not tick while the dialog is open.
+   ShlGlobals byte, and the Playpen Wallpaper group must be shown with its
+   preview (0x405), scroll bar and name, its 61 rows and "Plain" chosen (port
+   addition, with the port's wallpaper for nothing stored: [Playpen checks](rooms-playpen.md)). Startup in Desktop Mode must
+   be disabled (Desktop mode is not available in the browser port). OK must
+   not be shown while Cancel and Help are, and the
+   keyboard must start on Cancel (the window has no OK button: its options apply
+   as they are changed). The world must keep updating while the dialog is open.
 3. **Change the options.** The Sound Effects check boxes must be hidden (port
    layout) and still mirror their bytes. With real clicks it toggles Mouse
-   Holes Closed and Weather Effects, chooses Always Night and presses OK; the
-   sound bytes must not change.
-4. **Check the effects.** The bytes, the stored option values and the Family
-   Room's day/night controller (state 5, Always Night) must follow.
-5. **Screen Saver Options.** It chooses Screen Saver Options... and requires
-   the original error message naming Display Properties and rundll32.exe. It
-   closes the message with OK and requires the game to keep ticking.
+   Holes Closed and Weather Effects and chooses Always Night: with the dialog
+   still open the bytes, the mode and the Family Room's day/night controller
+   (state 5, Always Night) must follow, and no other byte may move. Cancel must
+   put them all back.
+4. **Keep the effects.** The same clicks, then Escape (IDOK for this dialog):
+   the bytes, the mode and the controller must keep the change; the sound bytes
+   must not change.
+5. **No Screen Saver Options.** It opens Options and requires that the menu has
+   no Screen Saver Options... row: the page shows it only in Petz for Windows,
+   whose host has the screen saver (see
+   [Screen Saver Options](../interface/options-windows.md#options-screen-saver-options)).
+   It closes the menu with Escape and requires the game to keep ticking.
 6. **Second page.** It stores "Start in Fullscreen" as 1, then opens a second
    page in the same browser context. That page must still start in the normal
    scene (the Adoption Center) with `+3f3` set. It must have the saved
@@ -168,17 +187,21 @@ The check runs these steps:
    title-bar Close button. The options must stay unchanged and the warnings
    must be on.
 
-The earlier runs, before the Weather preference correction, passed in both
+The results below were taken while the window had an OK button, which the
+check pressed; the check as it is now (Escape keeps, the X in step 7) has not
+been run. The earlier runs, before the Weather preference correction, passed in both
 runtimes. Before OK, the options were sound on,
 environment sounds on, tips on, weather on and Compressed Time; the dialog
 showed them, and the preview held 139 colours. After OK, sound was off, mouse
 holes closed, weather off and Always Night (mode 3), and the controller moved
 from state 2 to 5. The stored values were Play Sound Effects 0, Cover Mouse
-Hole 1, Weather Enabled 0, Day-Night Mode 3 and Playpen Wallpaper "Logo".
-Screen Saver Options showed "Error Opening Screen Saver Options / Error trying
-to open the Display Properties Control Panel: File Not Found ... File =
-rundll32.exe". The second page started with the saved bytes and Weather
-Effects back on.
+Hole 1, Weather Enabled 0, Day-Night Mode 3 and Playpen Wallpaper "Logo", the
+original's start value. A game with nothing stored now starts with "Plain"
+([the wallpaper](../world/playpen.md#the-wallpaper)).
+The second page started with the saved bytes and Weather Effects back on. In
+the current check, in both runtimes, the Options menu has no Screen Saver
+Options row and no command 20012, and the game goes on updating after the menu
+closes.
 
 The Weather preference passes on both runtimes: the check stores `WEATHER ENABLED=[0]`,
 opens a fresh page with native `+4f8=0`, verifies the reopened General Options
@@ -209,7 +232,8 @@ no `+208` route in the scene-entry finalize (`4ce3a0`). It now uses Alpo
 
 Component coverage: `tests/petz/native-general-options.test.mjs` and the byte
 evidence in `tests/petz/test_native_general_options.py` (see
-[Options: General Options](../interface/options-windows.md#options-general-options)).
+[Options: General Options](../interface/options-windows.md#options-general-options)), and the layout and window
+tests of [General Options without OK](#general-options-without-ok).
 `tests/petz/native-application-ui-resources.test.mjs` and
 `tests/petz/test_native_application_ui_resources.py` cover UI bundle v5 (dialog 128
 and bitmap 244). `tests/petz/browser-runtime-filesystem.test.mjs` covers absolute
@@ -269,7 +293,7 @@ HTML and unsafe links as text, a page link as text and an http link as a
 `JumpHtml` link; that an edited `contents.json` orders the book on the next
 opening and a page it names that does not exist is a row whose topic says it
 could not be loaded; that
-About... shows the shipped `about.md` box under "About Petz 5 Reframed", then
+About... shows the shipped `about.md` box under "About Petz Reframed", then
 the edited one on the next opening (its front-matter caption, a heading as a
 bold line, front matter not shown, a link that opens a new tab, a script tag as
 text), the default caption for a blank `title:`, then an error in the box when
@@ -323,7 +347,7 @@ The check runs these steps:
    world still (Shell `+550` is 1). The caption must be "About Petz 5
    Reframed". The port's box must sit right below the caption with the client
    area starting where it ends, in the dialog's font, with the group titles
-   "Petz 5 Reframed" and "Petz 5 Original". The page must be in a 108-pixel
+   "Petz Reframed" and "Petz 5 Original". The page must be in a 108-pixel
    white `nd-list nd-sunken nd-scroll` box that scrolls, with the credits list
    box's font and edge, lined up with it; the "Petz 5 Original" frame must
    enclose the credits list and no other control. Its two links (hand
@@ -342,7 +366,7 @@ The check runs these steps:
    733 to 735 and the label must name the Family Room.
 4. **Help.** Help > Help... must open the Help Topics dialog by itself (no
    topic window) on its Contents tab, while the world keeps ticking and no
-   modal is raised. The Contents rows shown must be "Petz 5 Reframed", the
+   modal is raised. The Contents rows shown must be "Petz Reframed", the
    titles of the port's pages in the order of `web/content/help/contents.json`,
    "Petz 5 Original" and the seven original books. Both windows must be
    classic windows with classic close buttons. The dialog must be captioned
@@ -386,21 +410,26 @@ The check runs these steps:
    `web/content/intro-page-1.md` and the changelog's version line in its text
    area, and its own text Statics blank, never the original text.
 
-Every dialog it opens (129, 190, 2000, 2006 and 2007) must also pass the
+Every dialog it opens (129, 190, 2000 and 2006) must also pass the
 classic layout check (see [Classic dialog layout](#classic-dialog-layout)).
 
-The full native-action check passes in both runtimes with the editable menu,
-including How To Order, Startup
-Screens and Family Room About.
-runtimes. About listed 143 rows, from "We thank
-all real pets everywhere and the team members of previous Petz" to "This is
-dedicated, once again, to all you Petz fans!". About Area painted 25 colours
-in the Adoption Center and 26 in the Family Room. The help viewer's jump
-scrolled the Options Menu body by 2,402 pixels, `>>` from Menu Bar led to File
-Menu, and the Index's "About" opened Help Menu. Startup Screens showed 2006
-"Welcome to Petz 5", 2007 "Dogz 5 and Catz 5 are Great Gifts!" and 2000 "How
-To Order". The world held still in every dialog and ticked while the help
-window was open.
+The recorded run of the full native-action check passed in both runtimes with
+the editable menu, including How To Order, Startup Screens and Family Room
+About. About listed 143 rows, from "We thank all real pets everywhere and the
+team members of previous Petz" to "This is dedicated, once again, to all you
+Petz fans!". About Area painted 25 colours in the Adoption Center and 26 in the
+Family Room. The help viewer's jump scrolled the Options Menu body by 2,402
+pixels, `>>` from Menu Bar led to File Menu, and the Index's "About" opened
+Help Menu. Startup Screens showed 2006 "Welcome to Petz 5", 2007 "Dogz 5 and
+Catz 5 are Great Gifts!" and 2000 "How To Order": that run was made while the
+port still showed the gift page. The world held still in every dialog and
+ticked while the help window was open.
+
+The port now leaves the gift page out of Startup Screens
+([Help > Startup Screens](../interface/help-and-profile.md#how-to-order-and-startup-screens)).
+The check serves no hidden or disabled keys, so How To Order stays in the list:
+step 6 walks 2006 and 2000, and it requires at least two pages and no modal
+afterwards. No run of the check with this list is recorded.
 
 Component coverage: `tests/petz/native-about-dialogs.test.mjs`,
 `tests/petz/native-application-menu-command.test.mjs` (the five arms),
@@ -418,37 +447,39 @@ node --test tests/petz/browser-help-find.test.mjs
 
 `tests/petz/check_browser_intro_pages.py` (`--runtime main` or the default worker)
 serves the production page from its own server on a free port. It loads the
-page four times, presses Run and walks the opening Intro pages 2006 and 2007,
-opening page 3 (2000) from 2006's How to Order where it is available. Test
-files and images are given to the page through a browser route; the files in
-`web/content` are not changed. The original texts come from the templates in
-`PETZ_GAME_DIR`.
+page four times and presses Run. The Welcome page (2006) is the only opening
+page, as the port leaves out the gift page (2007): its Next must be disabled,
+Play must close it, and no gift page may follow, even with an edited
+`intro-page-2.md`. Page 3 (2000) is opened from 2006's How to Order where it is
+available. Test files and images are given to the page through a browser route,
+and the files in `web/content` are not changed. The original texts come from the
+templates in `PETZ_GAME_DIR`.
 
 1. **Edited.** All three page files hold test text: a caption with `&`, a
    paragraph wrapped over two lines and a fourth paragraph on page 1, a quoted
    title on page 2 and a `\` line break on page 3. Page 1 has a 120 × 60 red
-   image and page 2 a 1000 × 200 blue one. Each page must show its edited
-   caption (title bar and accessible name) and its paragraphs in its text
-   Statics, top to bottom; the Welcome page shows all four of its paragraphs
-   in its text area, above the version line, and its own Statics blank. The red picture must keep its size in the middle of
-   the picture control; the blue one must be as wide as the control's area and
-   keep its aspect ratio.
-2. **Blank and missing.** Pages 1 and 3 answer 404; page 2 has a blank title,
-   no paragraphs and an image that answers 404;
-   `PETZ_UI_DISABLED=intro.how_to_order`. Both pages must show their original
-   captions, texts and pictures (the Welcome page's texts blank, with its
-   version line), and the console must warn about the missing
-   image. How to Order must be visible but disabled, and a click must open
-   nothing.
-3. **Shipped.** With the files as they are and no keys, each page must show its
-   file's caption and paragraphs, else the original. Page 3 must equal the
-   original order page.
+   image and page 2 a 1000 × 200 blue one. Pages 1 and 3 must show their edited
+   captions (title bar and accessible name). Page 3 shows its paragraphs in its
+   text Statics, top to bottom, and the Welcome page all four of its paragraphs
+   in its text area, above the version line, with its own Statics blank. The red
+   picture must keep its size in the middle of the picture control. The edited
+   gift page is not shown.
+2. **Blank and missing.** Pages 1 and 3 answer 404, and page 2 has a blank
+   title, no paragraphs and an image that answers 404, with
+   `PETZ_UI_DISABLED=intro.how_to_order`. The Welcome page must show its
+   original caption and picture, its texts blank, with its version line and no
+   paragraphs. How to Order must be visible but disabled, and a click must open
+   nothing. The check collects the console's warnings about the page files but
+   requires none.
+3. **Shipped.** With the files as they are and no keys, the Welcome page and
+   page 3 must show their files' captions and paragraphs, else the original.
+   Page 3 must equal the original order page.
 4. **Hidden.** The shipped files with `PETZ_UI_HIDDEN=intro.how_to_order`: How
-   to Order must be hidden on both pages, and a script click must open
+   to Order must be hidden on the Welcome page, and a script click must open
    nothing.
 
-Every page must also pass the classic layout check, show no Help button and,
-on 2006 and 2007, Play for Done. The unit tests are in
+Every page shown must also pass the classic layout check and show no Help
+button, and the Welcome page must have Play for Done. The unit tests are in
 `tests/petz/browser-intro-pages.test.mjs` and `tests/petz/test_runtime_config.py`.
 
 **Welcome page.** `tests/petz/browser-intro-pages.test.mjs` (15 tests;
@@ -659,7 +690,7 @@ taller and the client that much lower.
 
 The checks call it as follows:
 
-- Help menu: 129, 190, 2000, 2006 and 2007;
+- Help menu: 129, 190, 2000 and 2006;
 - adoption flow: 163 and 164;
 - slot message: 176;
 - Care Alert: 177;
@@ -938,10 +969,11 @@ real General and Hosts Options from the application menu, with no imported or ad
 
 - General previews turning automatic saving off and selecting two minutes; Cancel restores the opening settings
   (enabled, 60 seconds), while OK keeps the new interval.
-- Hosts previews Disable all hosts below the room list, keeping the Wild West's "All hosts" selection while its
-  effective policy becomes None. Unticking restores the effective room choice; Cancel restores the complete
-  opening policy; OK and reopening keep the override and the room choice. Most hosts at once and Hosts visit even
-  with many pets out, on their lines below Disable all hosts, stay not chosen throughout.
+- Hosts applies Disable all hosts below the room list at once, keeping the Wild West's "All hosts" selection while
+  its effective policy becomes None. Unticking restores the effective room choice; both set back in the window and
+  Close give back the complete opening policy (the window has no OK and no Cancel); Close and reopening keep the
+  override and the room choice. Most hosts at once and Hosts visit even with many pets out, on their lines below
+  Disable all hosts, stay not chosen throughout. No run of this form of the check is recorded yet.
 - A native Close followed by a fresh runtime in the same browser profile keeps the 120-second autosave and the
   global override with the Wild West still at "All hosts", and both reopened panels show them. The check then
   restores the opening settings through the controls.
@@ -1009,15 +1041,16 @@ change.
 
 New:
 
-- `tests/petz/native-behavior-options.test.mjs`: the catalog (76 EXE goals and the Pig module's four; rows per tab
-  67, 67, 70, 59 with ten locked each; the species rules; readable names; plan names are registered plans); a stored
-  choice made valid; the veto in `51c450` on stand-in pets of the two base classes: the property absent, `null`,
+- `tests/petz/native-behavior-options.test.mjs`: the catalog, 76 EXE goals and the Pig module's four, the toy and
+  room goals and five game-started ones. Each row is a goal's check box: Dogz 84, Catz 83, Pigz 87 and Bunnyz 75,
+  with eight locked on each, which in the three groups are 67, 67, 70 and 59 goals a pet chooses, 12, 11, 12 and 11
+  toy and room goals and 5 game-started ones. Also the species rules, readable names and no plans in the catalog, a
+  stored choice made valid, and the veto in `51c450` on stand-in pets of the two base classes: the property absent, `null`,
   empty, and holding only other kinds' goals give the same Filter calls, rows and random state, with one read per
   descriptor; a cleared goal's Filter is not called, draws nothing and gets no GoalToken; a locked goal cannot be
   cleared; a choice for one kind does not reach another, nor a goal of another library; the settings record's round
-  trip, bad records and Cancel's way back.
-  Later additions (written, not run when this was added): rows per tab 86, 85, 89, 77 with eight locked; the three
-  groups and their counts; a Plans list under every goal of the game's own; the toy and room rows by id, module name,
+  trip, bad records and the opening snapshot applied again.
+  Later additions (written, not run when this was added): the toy and room rows by id, module name,
   label and tabs; a room's goal listed and clearable with no registry, changing nothing while its descriptor is
   absent and passed over once registered; a first-version stored record read unchanged.
 - `tests/petz/native-behavior-options-started.test.mjs` (written, not run): the second test, in
@@ -1033,8 +1066,14 @@ New:
   path, each run for 240 recorded updates with the veto absent, `null`, and holding every clearable goal of the three
   other kinds; frames, frame hashes, random draws and every live actor's bytes must be equal.
 - `tests/petz/browser-behavior-panel.test.mjs`: the window on a stand-in page: the four tabs and their keys through
-  the shared tab row, one Goals list a tab, locked rows ticked and greyed, a change applied at once, Cancel putting
-  back, OK, X and Escape keeping, the Reframed sections and each moved switch working from its new place with its
+  the shared tab row, one Goals list a tab, locked rows ticked and greyed, a change applied at once, one write at a
+  time (quick changes while one is under way end in the last state with one write more), Cancel restoring the opening settings, retry after a failed restore,
+  X, Escape and another window keeping, each line's "?" (its name, its box shown and hidden without touching the
+  line's box, its kinds of pet and established facts, no Plans line anywhere, every text of the catalog used), the
+  switches' places (Cats hunt and eat mice in the Catz Goals list, the others in Extra Options), the "(Reframed)" mark
+  on every line only the port has and on no goal of the game's own, Enable all and Disable all leaving the switch line
+  and saying so in their description,
+  and each moved switch working from its new place with its
   old storage key, the deployment keys hiding and disabling them with no empty group box, a failed read, Reset Game
   and Back Up, and the wiring (menu row 61207, page, worker commands, route entries, one tab control for both
   windows).
@@ -1045,7 +1084,10 @@ stop still comes first; and the dialog platform's `closeCommand` default and its
 `browser-cats-eat-mice-setting.test.mjs`, `browser-grow-while-away.test.mjs`,
 `browser-general-options-extension.test.mjs` (General Options has none of the four boxes and no Pets group; Pet
 autosave is at 189; the dialog is 317 or 379 units high), `browser-application-menu-platform.test.mjs` (the new
-row), `tests/petz/test_runtime_config.py` (the four earlier control names map to the new ones).
+row), `tests/petz/test_runtime_config.py` (the four earlier control names map to the new ones). The positions and
+heights given here are those of that layout. The current layout is in
+[Options: General Options](../interface/options-windows.md#options-general-options), and its tests in
+[General Options without OK](#general-options-without-ok).
 
 Browser checks changed, to run on GitHub or an approved machine: `check_browser_native_options` (the three clicks
 apply with the dialog open, the controller follows, Cancel puts back, the title-bar X keeps),
@@ -1058,3 +1100,141 @@ Day-Night change of picture and the Mouse going back to its hole as seen by a pl
 relies on Escape or X cancelling General Options (the checks that open it were searched for both and none was
 found). `check_browser_general_options_port_settings` also asserts a list of Options menu rows that was already out
 of step with the menu before this change (it has no Keybind Options row) and was left as it is.
+
+## General Options without OK
+
+General Options applies every option as it is changed and has no OK button, in both games
+([Petz 5](../interface/options-windows.md#options-general-options),
+[Oddballz](../../oddballz/page-and-storage.md#general-options)): Cancel puts back what the window opened with, and the
+caption's X, Escape and Enter keep everything. In Petz 5 an original option's click makes the writes the original OK
+makes for that control, and the window is laid out on one grid. None of the following has been run yet.
+
+Component tests (Node):
+
+- `tests/petz/native-general-options.test.mjs`: each shown box writes its ShlGlobals byte and then its stored option
+  (Cover Mouse Hole, Want Banner Help, Want Door Locked, Start in Fullscreen, Weather Enabled) at once, and back on the
+  next click; a box the layout hides writes nothing, and neither does any box before the game runs (Shell `+2c`
+  clear); Cancel puts back every changed byte with its stored option, in Shell order, then the mode, and stores the
+  opening value again for a clicked box the game turned back.
+- `tests/petz/native-application-settings-save.test.mjs`: the one write for a byte is the write the Shell save makes
+  for it, under the same condition.
+- `tests/petz/browser-general-options-extension.test.mjs`: on the rows of dialog 128, OK hidden and still the default
+  button, every other ID kept; every group and row on the grid, groups 4 apart, Display across the top, the columns'
+  groups in their order and both ending at 262; a deployment's hidden voice commands closing Help's gap; no Display
+  rows; Room downloads under the columns; and the window on the actual dialog platform: the keyboard starting on
+  Cancel, Tab passing over OK, Escape, Enter and the X sending IDOK and Cancel IDCANCEL.
+- The positions of the port's rows in `browser-name-tags-option`, `browser-skip-intro-setting`,
+  `browser-cats-eat-mice-setting`, `browser-grow-while-away`, `browser-frame-gpu` and `browser-photo-format-settings`.
+- `tests/oddballz/oddballz-general-options.test.mjs`: every box applying at once, Cancel putting back only what still
+  differs in one save, the X, Escape and Enter keeping, a failed save made again with the next change or at a close
+  that keeps, and Draw name tags on Oddballz and Backup reminders as boxes with their settings and keys and no rows of
+  the Options menu; the template with the two groups.
+- Oddballz binder tests that used OK now change a box and close: `oddballz-creature-storage`, `oddballz-frame-buffer`
+  (the Playpen Background shown and saved when its picture has loaded, Cancel putting the opening one back),
+  `oddballz-authored-hatching`, `oddballz-shelf-frame-drawing`, `oddballz-stage-contents`, `oddballz-photo-page`,
+  `oddballz-toy-options-page`; `oddballz-classic-dialogs` (no OK, the two groups at 91 and 121, the window 168 units
+  high), `oddballz-menubar`, `oddballz-name-tags`, `oddballz-backup-page` and `oddballz-kept-settings` (the Options
+  menu without rows for the two options).
+
+Browser checks changed to close General Options by its X (or Escape, or Cancel) instead of OK:
+`check_browser_native_options`, `check_browser_native_resource_labels` (the X as a fourth closing way; Tab from
+Cancel), `check_browser_classic_panels`, `check_browser_mobile_general_options`, `check_browser_mobile_general_layout`,
+`check_browser_phone_dialog_frame`, `check_browser_window_resize`, `check_browser_caption_drag`,
+`check_browser_general_options_port_settings`, `check_browser_gpu_drawing`, `check_browser_voice_feedback`,
+`check_browser_backup_reminder`, `check_browser_game_reset`, `check_browser_options_panels`,
+`check_browser_native_photo_formats`, and the checks that only use General Options on their way (room day/night,
+compressed time, temple and salon precipitation, the salon weather refresh, the night light, tortoise, the case and
+pig checks, the marble vase, the music box, the jukebox, the enchanted box, the snow checks, the autosave and save
+checks, the natural dog conception and the general hosts acceptance); for Oddballz,
+`tests/oddballz/check_browser_oddballz_playpen.py` (the two options through General Options, the grip with no OK).
+
+Not established: any run of these; a real browser in either runtime or on a phone; the Oddballz background picture
+applied while its window is open as a player sees it.
+
+## Behavior Options: Affinity Goals
+
+*No run of these tests is recorded. They were written with the change.*
+
+What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with stand-in pets, no original file:
+
+- `tests/petz/native-affinity-options.test.mjs`: the 28 rules' catalog and which tab lists which (20 a tab, each
+  pair's courtship, mating and litter in that order, every pair of kinds with a litter, Mixed looks on all four tabs,
+  every rule the port's own), the
+  four goals'
+  rows (Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap With Buddy on Bunnyz) cleared
+  like any goal of their own tab, a
+  stored choice made valid, a rule in effect only with what it needs (a pair's rules too), `null` with none in effect,
+  the questions the change points ask (each pair's mating rule lifting its own pair alone, a dog and a cat's litter
+  only under its whole chain), Mixed looks in effect only with some pair's litter rule, the chromosome 2 genes it takes
+  from the carrier (those 476b30 gives a breed range), the Breed tool's question for every pair of kinds in either order (allowed with every
+  rule ticked, the pair's whole chain asked for with every rule off, both chains for two of one sex), the genes a
+  litter of two kinds takes from its carrier, and the settings record: kept only while a rule is ticked, read back,
+  validated, and a record written before the rules read as none ticked.
+- `tests/petz/browser-behavior-affinity-panel.test.mjs`: the window on a stand-in page: the group's place on each tab
+  (right after Goals, in the order Goals, Affinity Goals, then Extra Options below the tabs) and its own scrolling list,
+  no Enable all or Disable all of its own, every line of it marked "(Reframed)" just before its "?", the four goal
+  lines and their "?", a goal unticked as that tab's cleared goal and the game's veto, the Goals pair leaving it and the
+  Catz switch line alone, the 20 rule lines under their headings, a rule between two kinds ticked on both tabs in one
+  write (a pair's mating or litter once the rules it needs are ticked in their order), Mixed looks ticked on all four
+  tabs in one write and greyed with its tick kept until some pair's litter rule is in effect, a rule that needs another
+  greyed with its tick kept (the tab's pairs' mating and litter lines among them), the "?" texts in the words of each
+  tab (two male dogs and puppies on the Dogz tab, baby bunnies on the Bunnyz tab), a pair's mating or litter saying
+  what it needs, the four mating lines of the pairs that court through a rule saying they only have babies with the
+  pair's litter box, every pair's litter text, no text left with a name to fill, no word of the program in a "?"
+  text, every catalog text used, no group without the game's value, and the wiring (the two routes, the world
+  property, the window's value, the registration step). The height styles are pinned too: the window's 690 pixels in
+  lines with its room as its largest height, its text a column, the shown tab a column again after a click or a key,
+  the two groups the tab's whole column, and their lists stretching (each list at least four lines and scrolling
+  inside itself, the Affinity Goals list and its group at most six lines, only the Goals list taking a taller window's
+  room), the note, the tab row, Extra Options' place, the error line and the Cancel and Help row keeping their height,
+  and that row sticky at the bottom. An opened "?" box stays inside its list and the window keeps its height.
+- `tests/petz/browser-behavior-panel.test.mjs` (the Behavior Options window's own tests): a locked goal is one line,
+  the next thing in its list being its own "?" box, whose last line says why it can't be turned off, and the lists hold
+  only goal lines, headings and "?" boxes. The goals' "?" lines are pinned in their new words, the baby-care text with
+  each tab's young. Cats hunt and eat mice is a line of the Catz Goals list where its label falls in the goals'
+  alphabetical order, with its "?" box after it, and no other tab has a switch line. The "(Reframed)" mark is on each
+  switch line and on no goal of the game's own (the rows' `port` flag), a grey span of 10 pixels just before the "?",
+  with no role and no listener, the line's box naming it as its description, its text the catalog's `dialog.reframed`.
+  Enable all and Disable all leave the switch line both ways and their description says so.
+- `tests/petz/check_browser_cats_eat_mice.py` (a browser check): the box is a line of the Catz Goals list with its
+  "(Reframed)" mark, Extra Options is the only group of the port's rules, and a deployment that hides the switch leaves
+  no switch line in that list.
+- `tests/petz/check_browser_classic_panels.py` (a browser check): its Behavior Options row asserts that the Help
+  button adds no height and that the window's text does not scroll at a 1200 by 900 page. In the column the two lists
+  take exactly the room left, so the text's height is the window's. What the check asserts is unchanged, and no run of
+  it with the group is recorded. `tests/petz/check_browser_window_resize.py` grows the window on the Dogz tab, where
+  the Affinity Goals list is already six lines tall, so the Goals list takes all the added height, as it asserts. It
+  takes the window's opening height as its least and the area's bottom as its most, so the 690-pixel opening needs no
+  change to it (about 26 pixels of growth are left at a 1024 by 768 view).
+- `tests/petz/native-affinity-goals.test.mjs`: the four descriptors (default library, class ids `0x7101` to `0x7104`,
+  their bytes, equal to Groom Other's, Run Away Flirt's and Sleep Together's in the game's descriptor data, and each
+  model's adult rule), found again rather than added, freed by the registry's teardown, entries 107 to 110 after the
+  game's own goals, with Run Away Flirt, Chase Flirt and Sleep Together at 80, 13 and 87; Plan 14's question about a
+  registry index; a search with a goal cleared (Groom Buddy, Play Chase With Buddy, Nap With Buddy) giving the same
+  Filter calls, draws and rows as one without it but for a later goal's index; the four Filters through the social
+  wrapper (Bond With Buddy's range with adult rule 1, or 0 for Play Chase With Buddy, half the weight, the priorities,
+  IsDog for the dogs and the Bunny module for the bunnies, the refusals before Pet+810 without a draw); Root Together's
+  Execute; and every goal's Execute through the goal dispatcher (Play Chase With Buddy as Run Away Flirt's with its own
+  index for the two roles, Nap With Buddy as Sleep Together's).
+- `tests/petz/native-chase-flirt.test.mjs` and `native-goal-runaway-flirt.test.mjs`: Plan 14 chasing a runner of Play
+  Chase With Buddy as a runner of Run Away Flirt at phases 9, 17 and 18, and not one of Nap With Buddy; Run Away
+  Flirt's Execute with another registry index in place of 80.
+
+With the imported originals and project Python (the tests skip without them):
+
+- `tests/petz/native-affinity-original.test.mjs`: a cat, a dog, a pig and a bunny adopted through the port's own
+  adoption path, 240 recorded updates in the Family Room each three ways: without the goals, with all four registered
+  and each unticked on its tab (every rule unticked, the pairs' courtship, mating and litter rules among them), and
+  with every rule of the kinds that have no pet in the room ticked as well, with every rule between two of those kinds,
+  which must all be in effect. Frames, frame hashes, random
+  draws and their hash, the pet's state and its goals by class id and plan must be equal. The two runs with the goals
+  registered must also have equal live actor bytes (pointer tokens masked). `PETZ_AFFINITY_UPDATES` and
+  `PETZ_AFFINITY_KINDS` shorten it.
+
+The rules' own tests are on [Affinity rules between two pets](pets-together.md#affinity-rules-between-two-pets),
+[Litters of one sex](breeding-and-family.md#litters-of-one-sex) and
+[Litters of two kinds](breeding-and-family.md#litters-of-two-kinds).
+
+Not established: any run of these; the group in a real browser in either runtime, the window's measured height at a
+1024 by 768 game view and the lists on a phone included; how often the four goals are chosen in play; a whole chase or
+nap of two buddies in play.

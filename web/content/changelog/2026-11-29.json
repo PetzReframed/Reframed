@@ -1,0 +1,48 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "File > Backup... now offers Make files for: Reframed, Petz 5 or Petz 4. Reframed is your backup, as before, and the only one Restore can bring back. Petz 5 makes a set of files for the original Petz 5 game, laid out as its folders: your pets, your photos as BMP pictures, your playscenes, songs, Case skins and breeds, and the sounds you added to the Playscene Editor. The window lists what it left out and why. Petz 4 works as before, and the download icon always makes the Reframed backup."
+    },
+    {
+      "type": "tweak",
+      "message": "File > Local Files now also reminds you to keep a copy with File > Backup... when your browser runs out of room to store a file there."
+    },
+    {
+      "type": "tweak",
+      "message": "Options > Hosts Options, Behavior Options and Online Options apply each change as soon as you make it and no longer have an OK button: Close, the X and Esc just close the window. A server address applies when you press Enter or leave its box."
+    },
+    {
+      "type": "add",
+      "message": "Options > Behavior Options has a ? button at the end of every line. It shows what is known about that goal or rule: the kinds of pet it is for and when a pet starts it. The list no longer shows each goal's plans, and a goal that is always on is one line too: it stays ticked and greyed, and its ? says why."
+    },
+    {
+      "type": "add",
+      "message": "Options > Behavior Options has a new Affinity Goals group on every tab, right after Goals. Friends now do things together: two dogs play chase, two cats groom each other, a pig roots beside a pig friend, and two bunnies nap side by side. Untick one of these to stop it. The group's other boxes start unticked. Tick them to let two pets of the same sex fall in love, mate and have a litter, to let pets keep falling in love while pregnant or raising young, and to let enemies become friends, friends fall out and love last. Pets of two different kinds have boxes too: with their courtship, mating and litter boxes ticked they can fall in love, mate and have babies, which are of the kind of the parent who carries them. The window is a little taller, and the Goals list and the Affinity Goals list each scroll on their own."
+    },
+    {
+      "type": "tweak",
+      "message": "The dice beside Petz Name now picks from 100 names for each breed, never suggests a name one of your pets already has, and also suggests names for breeds added in File > Local Files."
+    },
+    {
+      "type": "tweak",
+      "message": "A bunny visiting the Back Yard can now have any of the colours and coat patterns of the bunnies in the Adoption Center."
+    },
+    {
+      "type": "tweak",
+      "message": "Tools > Breed follows the Affinity Goals boxes of Options > Behavior Options. Two pets of the same sex can be parents while their sex's litter box is ticked on their kind's tab, and pets of two different kinds while their pair's litter box is ticked with the boxes it needs. Kids of two kinds are of the mother's kind and look like her family, with some of the father's personality. The second list shows all your other pets, the first parent's kind first. A pet that can't be the second parent yet is greyed, and the line under the lists says which boxes to tick."
+    },
+    {
+      "type": "tweak",
+      "message": "Options > Behavior Options marks each line that only this version has with a small (Reframed) next to its ?. Cats hunt and eat mice is now a line of the Catz goals, in alphabetical order, so the Catz tab's Goals list is as tall as on the other tabs. Enable all and Disable all leave the lines marked (Reframed) as they are."
+    },
+    {
+      "type": "add",
+      "message": "Go To > Playpen is back from Petz 4: a quiet room with nothing in it but your Petz, their toys and a wallpaper you choose from 61 in Options > General Options."
+    },
+    {
+      "type": "add",
+      "message": "General Options has a new Gameplay group. Its box Don't show the Happy Pet Certificate lets your Petz earn their certificate without its window and music stopping your game."
+    }
+  ]
+}

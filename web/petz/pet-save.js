@@ -1,5 +1,11 @@
 import { patchLnzRegions } from "./byte-patches.js";
+import { BrowserRefusal } from "../shared/browser-refusal.js";
 
+// A check of a pet file that the header, state and appearance readers make, and the copy budget of an edit, is a
+// refusal of the catalog (../shared/browser-refusal.js: petFile.*), its English sentence as its message; the Pet
+// Editor's error lines and a restore's failure say it in the page's words. A field of the native layout is named by
+// its own sentence (petFile.truncated.<field>, petFile.unexpected.<field>), and numbers are values. The checks of a
+// caller's arguments and the behavior and association readers keep their sentences as written.
 export const PET_HEADER_BYTES = 0x330;
 export const PET_STATE_BYTES = 3335;
 export const PET_INSPECTION_MAX_BYTES = 16 * 1024 * 1024;
@@ -28,38 +34,38 @@ function headerChecksum(bytes) {
     bytes[CHECKSUM_OFFSET] - bytes[CHECKSUM_OFFSET + 1]) & 0xffff;
 }
 
-function headerText(bytes, start, length, label) {
+function headerText(bytes, start, length, code) {
   const field = bytes.subarray(start, start + length);
   const end = field.indexOf(0);
-  if (end < 0) throw new Error(`${label} is not terminated within its native header field.`);
+  if (end < 0) throw new BrowserRefusal(`petFile.unterminated.${code}`);
   return new TextDecoder("windows-1252").decode(field.subarray(0, end));
 }
 
 export function inspectPetHeader(bytes) {
   if (!(bytes instanceof Uint8Array)) throw new Error("Pet header inspection requires a byte array.");
   if (bytes.length < PET_HEADER_BYTES) {
-    throw new Error(`Truncated pet header: need ${PET_HEADER_BYTES} bytes, received ${bytes.length}.`);
+    throw new BrowserRefusal("petFile.headerTruncated", { need: PET_HEADER_BYTES, received: bytes.length });
   }
   const header = bytes.subarray(0, PET_HEADER_BYTES);
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
   const version = view.getUint32(0x318, true);
   if (version !== FORMAT_VERSION) {
-    throw new Error(`Unsupported pet header version 0x${version.toString(16).padStart(8, "0")}; only 0x0acb0003 is reconstructed.`);
+    throw new BrowserRefusal("petFile.headerVersion", { version: version.toString(16).padStart(8, "0") });
   }
   const checksum = headerChecksum(header);
   const stored = view.getUint16(CHECKSUM_OFFSET, true);
   if (stored !== checksum) {
-    throw new Error(`Pet header checksum mismatch: stored ${stored}, calculated ${checksum}.`);
+    throw new BrowserRefusal("petFile.headerChecksum", { stored, calculated: checksum });
   }
   const species = view.getInt32(0x310, true);
-  if (species !== 0 && species !== 1) throw new Error(`Unsupported pet species code ${species}; expected cat (0) or dog (1).`);
+  if (species !== 0 && species !== 1) throw new BrowserRefusal("petFile.species", { code: species });
   return {
     scope: "load-info-header",
     formatVersion: "0x0acb0003",
     headerBytes: PET_HEADER_BYTES,
-    name: headerText(header, 2, 256, "Save name"),
-    breedName: headerText(header, 0x102, 256, "Breed name"),
-    definitionPath: headerText(header, 0x202, 260, "Definition path"),
+    name: headerText(header, 2, 256, "saveName"),
+    breedName: headerText(header, 0x102, 256, "breedName"),
+    definitionPath: headerText(header, 0x202, 260, "definitionPath"),
     species: species === 0 ? "cat" : "dog",
     characterId: view.getInt16(0, true),
     headerChecksum: stored,
@@ -83,17 +89,17 @@ export function inspectPetState(bytes, options = {}) {
   const needs = needsMode(options);
   const header = inspectPetHeader(bytes);
   if (bytes.length < PET_STATE_BYTES) {
-    throw new Error(`Truncated pet state prefix: need ${PET_STATE_BYTES} bytes, received ${bytes.length}.`);
+    throw new BrowserRefusal("petFile.stateTruncated", { need: PET_STATE_BYTES, received: bytes.length });
   }
   if (STATE_MARKER.some((value, index) => bytes[PET_HEADER_BYTES + index] !== value)) {
-    throw new Error("Pet state prefix does not begin with the expected native marker.");
+    throw new BrowserRefusal("petFile.stateMarker");
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, PET_STATE_BYTES), outOfRange = [];
   const biorhythms = BRAIN_NAMES.map((name, index) => {
     const value = view.getInt32(BRAIN_OFFSET + index * 4, true);
     if (value < 0 || value > 100) {
       if (needs === "refuse") {
-        throw new Error(`Unsupported saved ${name} value ${value}; this inspector supports native values 0 through 100.`);
+        throw new BrowserRefusal("petFile.need", { need: name, value });
       }
       outOfRange.push({ index, name, value });
     }
@@ -110,7 +116,7 @@ export function inspectPetState(bytes, options = {}) {
 export function inspectPetAppearance(bytes, options = {}) {
   if (!(bytes instanceof Uint8Array)) throw new Error("Pet appearance inspection requires a byte array.");
   if (bytes.length > PET_INSPECTION_MAX_BYTES) {
-    throw new Error("Whole-file inspection is limited to 16 MiB in this browser inspector.");
+    throw new BrowserRefusal("petFile.tooLarge");
   }
   const state = inspectPetState(bytes, options);
   // The picture marker is outside the native checksum. Reject ambiguous framing,
@@ -119,66 +125,67 @@ export function inspectPetAppearance(bytes, options = {}) {
   for (let index = PET_HEADER_BYTES; index <= bytes.length - PICTURE_MARKER.length; index++) {
     if (bytes[index] !== PICTURE_MARKER[0] ||
         !PICTURE_MARKER.every((value, part) => bytes[index + part] === value)) continue;
-    if (payloadEnd !== -1) throw new Error("Ambiguous native picture marker; payload checksum boundary cannot be established.");
+    if (payloadEnd !== -1) throw new BrowserRefusal("petFile.pictureAmbiguous");
     payloadEnd = index;
   }
-  if (payloadEnd < PET_STATE_BYTES) throw new Error("Missing native picture marker after the saved state prefix.");
+  if (payloadEnd < PET_STATE_BYTES) throw new BrowserRefusal("petFile.pictureMissing");
   const checksum = sum16(bytes.subarray(PET_HEADER_BYTES, payloadEnd));
   if (checksum !== state.payloadChecksum) {
-    throw new Error(`Pet payload checksum mismatch: stored ${state.payloadChecksum}, calculated ${checksum}.`);
+    throw new BrowserRefusal("petFile.payloadChecksum", { stored: state.payloadChecksum, calculated: checksum });
   }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let position = PET_STATE_BYTES;
-  function take(count, label) {
+  // field: the layout field's code, petFile.truncated.<field> and petFile.unexpected.<field>.
+  function take(count, field) {
     if (count < 0 || count > payloadEnd - position) {
-      throw new Error(`Truncated or invalid ${label} at byte ${position}.`);
+      throw new BrowserRefusal(`petFile.truncated.${field}`, { position });
     }
     const start = position;
     position += count;
     return bytes.subarray(start, position);
   }
-  function int32(label) {
+  function int32(field) {
     const start = position;
-    take(4, label);
+    take(4, field);
     return view.getInt32(start, true);
   }
-  function marker(expected, label) {
-    const actual = take(expected.length, label);
+  function marker(expected, field) {
+    const actual = take(expected.length, field);
     if (expected.some((value, index) => actual[index] !== value)) {
-      throw new Error(`Unexpected ${label} at byte ${position - expected.length}.`);
+      throw new BrowserRefusal(`petFile.unexpected.${field}`, { position: position - expected.length });
     }
   }
-  take(4, "post-brain field");
-  take(6, "saved-color fields");
+  take(4, "postBrainField");
+  take(6, "savedColorFields");
   for (const [count, stride] of [[512, 1], [15, 4], [512, 4]]) {
-    const actual = int32("saved-color count");
-    if (actual !== count) throw new Error(`Unsupported saved-color count ${actual}; expected ${count} from the native writer.`);
-    take(count * stride, "saved-color array");
+    const actual = int32("savedColorCount");
+    if (actual !== count) throw new BrowserRefusal("petFile.colorCount", { actual, expected: count });
+    take(count * stride, "savedColorArray");
   }
-  take(4, "post-color field");
-  marker(STATE_MARKER, "appearance marker");
-  function definition(label) {
+  take(4, "postColorField");
+  marker(STATE_MARKER, "appearanceMarker");
+  function definition(stage) {
     const offset = position;
     const end = bytes.subarray(position, payloadEnd).indexOf(0);
-    if (end < 0) throw new Error(`Unterminated ${label} LNZ before the payload boundary.`);
-    const text = new TextDecoder("windows-1252").decode(take(end, `${label} LNZ`));
-    take(1, `${label} LNZ terminator`);
-    marker(LNZ_SENTINEL, `${label} LNZ sentinel`);
+    if (end < 0) throw new BrowserRefusal(`petFile.unterminatedLnz.${stage}`);
+    const text = new TextDecoder("windows-1252").decode(take(end, `${stage}Lnz`));
+    take(1, `${stage}LnzTerminator`);
+    marker(LNZ_SENTINEL, `${stage}LnzSentinel`);
     return { offset, byteLength: end, text };
   }
   const adult = definition("adult"), juvenile = definition("juvenile");
-  take(4 + 0xdc8, "appearance binary fields");
-  const records = int32("appearance record count");
+  take(4 + 0xdc8, "appearanceBinaryFields");
+  const records = int32("appearanceRecordCount");
   if (records < 0 || records > Math.floor((payloadEnd - position) / 6)) {
-    throw new Error(`Invalid appearance record count ${records}.`);
+    throw new BrowserRefusal("petFile.recordCount", { count: records });
   }
   for (let index = 0; index < records; index++) {
-    take(2, "appearance record ID");
-    const length = int32("appearance record string length");
-    take(length, "appearance record string");
+    take(2, "appearanceRecordId");
+    const length = int32("appearanceRecordStringLength");
+    take(length, "appearanceRecordString");
   }
-  marker(STATE_MARKER, "post-appearance marker");
+  marker(STATE_MARKER, "postAppearanceMarker");
   return { ...state, scope: "pet-appearance", payloadChecksumVerified: true,
     payloadOffset: PET_HEADER_BYTES, payloadBytes: payloadEnd - PET_HEADER_BYTES,
     pictureOffset: payloadEnd + PICTURE_MARKER.length,
@@ -222,13 +229,13 @@ export function replacePetLnz(bytes, replacements, options = {}) {
         !before.every((value, index) => bytes[definition.offset + index] === value)) {
       throw new Error(`Stale pet LNZ replacement for ${stage}: expected complete definition bytes do not match.`);
     }
-    if (after.length > PET_INSPECTION_MAX_BYTES) throw new Error("Replacement LNZ exceeds the 16 MiB copy budget.");
+    if (after.length > PET_INSPECTION_MAX_BYTES) throw new BrowserRefusal("petFile.replacementSize");
     if (after.includes(0)) throw new Error("Pet LNZ replacements cannot contain NUL bytes.");
     return { offset: definition.offset, byteLength: definition.byteLength, after };
   }).sort((left, right) => left.offset - right.offset);
   const delta = ordered.reduce((sum, replacement) => sum + replacement.after.length - replacement.byteLength, 0);
   if (bytes.length + delta > PET_INSPECTION_MAX_BYTES) {
-    throw new Error("Resized pet exceeds the 16 MiB copy budget.");
+    throw new BrowserRefusal("petFile.resized");
   }
   const result = new Uint8Array(bytes.length + delta);
   let sourceOffset = 0, targetOffset = 0;
@@ -355,7 +362,7 @@ export function readPetState(file) {
 function readPetWhole(file, inspect) {
   if (!(file instanceof Blob)) throw new Error("Choose a local file for appearance inspection.");
   if (file.size > PET_INSPECTION_MAX_BYTES) {
-    throw new Error("Whole-file inspection is limited to 16 MiB in this browser inspector.");
+    throw new BrowserRefusal("petFile.tooLarge");
   }
   return readPetPrefix(file, file.size, inspect);
 }

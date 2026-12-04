@@ -93,6 +93,40 @@ impl RoomMenuSize {
     }
 }
 
+/// The Playpen's smallest stage as the window's inner size: Petz 4's 560 by 440 window less the 26-pixel caption the
+/// page crops (docs petz/world/playpen.md, the desktop app).
+pub const PLAYPEN_MIN_INNER_SIZE: (f64, f64) = (560.0, 414.0);
+
+/// The window while the game is in the Playpen, whose page fills it at one game pixel per pixel: entry keeps the window
+/// no smaller than the Playpen's smallest stage, leaving lifts that limit and gives the window back the size it had on
+/// entry. `saved` is `Some` while the game is in the Playpen and holds that size, `None` when the window was maximized,
+/// full screen or minimized then (`free_size` answers it). A failed step leaves the state as it was, for a retry.
+pub fn playpen_window<S, E>(
+    saved: &mut Option<Option<S>>,
+    active: bool,
+    free_size: impl FnOnce() -> Result<Option<S>, E>,
+    set_minimum: impl FnOnce(bool) -> Result<(), E>,
+    restore: impl FnOnce(S) -> Result<(), E>,
+) -> Result<(), E> {
+    if active {
+        if saved.is_none() {
+            let size = free_size()?;
+            set_minimum(true)?;
+            *saved = Some(size);
+        }
+        return Ok(());
+    }
+    let Some(size) = saved.take() else { return Ok(()) };
+    if let Err(error) = set_minimum(false) {
+        *saved = Some(size);
+        return Err(error);
+    }
+    match size {
+        Some(size) => restore(size),
+        None => Ok(()),
+    }
+}
+
 /// Save the window's mode on entry, then restore it when leaving the Desktop scene.
 pub fn transition<E>(
     previous: &mut Option<bool>,
@@ -178,8 +212,45 @@ pub fn watch_space_transition(
 
 #[cfg(test)]
 mod tests {
-    use super::transition;
+    use super::{playpen_window, transition};
     use std::cell::Cell;
+
+    #[test]
+    fn the_playpen_keeps_a_minimum_and_gives_the_entry_size_back() {
+        let minimum = Cell::new(false);
+        let mut saved = None;
+        playpen_window(&mut saved, true, || Ok::<_, ()>(Some((1024, 742))), |on| { minimum.set(on); Ok(()) }, |_| unreachable!()).unwrap();
+        // Entering again (the page says it once per entry) keeps the size of the first entry.
+        playpen_window(&mut saved, true, || Ok::<_, ()>(Some((1600, 900))), |_| unreachable!(), |_| unreachable!()).unwrap();
+        assert!(minimum.get());
+        assert_eq!(saved, Some(Some((1024, 742))));
+        let restored = Cell::new(None);
+        playpen_window(&mut saved, false, || unreachable!(), |on| { minimum.set(on); Ok::<_, ()>(()) }, |size| { restored.set(Some(size)); Ok(()) }).unwrap();
+        assert!(!minimum.get());
+        assert_eq!((restored.get(), saved), (Some((1024, 742)), None));
+        // Leaving again does nothing.
+        playpen_window::<(u32, u32), ()>(&mut saved, false, || unreachable!(), |_| unreachable!(), |_| unreachable!()).unwrap();
+        assert_eq!(saved, None);
+    }
+
+    #[test]
+    fn a_window_maximized_on_entry_is_left_as_it_is() {
+        let mut saved = None;
+        playpen_window(&mut saved, true, || Ok::<_, ()>(None::<(u32, u32)>), |_| Ok(()), |_| unreachable!()).unwrap();
+        assert_eq!(saved, Some(None));
+        playpen_window(&mut saved, false, || unreachable!(), |_| Ok::<_, ()>(()), |_| unreachable!()).unwrap();
+        assert_eq!(saved, None);
+    }
+
+    #[test]
+    fn a_failed_playpen_step_keeps_its_state_for_a_retry() {
+        let mut saved = None;
+        assert!(playpen_window(&mut saved, true, || Ok(Some((1024, 742))), |_| Err(()), |_| unreachable!()).is_err());
+        assert_eq!(saved, None);
+        playpen_window(&mut saved, true, || Ok(Some((1024, 742))), |_| Ok::<_, ()>(()), |_| unreachable!()).unwrap();
+        assert!(playpen_window(&mut saved, false, || unreachable!(), |_| Err(()), |_| unreachable!()).is_err());
+        assert_eq!(saved, Some(Some((1024, 742))));
+    }
 
     #[test]
     fn native_room_and_menu_use_logical_pixels_under_display_scaling() {

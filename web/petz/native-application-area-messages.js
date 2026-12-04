@@ -8,6 +8,7 @@ import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeApplicationUpdate} from './native-application-update.js';
 import {createNativeAreaActivation} from './native-area-activation.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 // Area4ad4d0, DownloadArea4b0b60, ScreenSaver4b29c0 and Transitory4b23b0.
 // Unrecovered message-specific children stay explicit; unrelated messages
 // return the original zero without pretending those children ran.
@@ -17,6 +18,7 @@ export function createNativeApplicationAreaMessages(world){
  const result=(output,value)=>{if(output?.field0!==undefined)output.field0=value;else{const b=nativeRuntimeMemoryFor(output)?.bytes(output)??output;if(!(b instanceof Uint8Array)||b.length<4)fail('LRESULT storage');new DataView(b.buffer,b.byteOffset,4).setInt32(0,value,true);}};
  function invoke(area,slot,hwnd,message,wParam,lParam,output){if(slot!==0x88)fail('Area message slot88');const table=area?.field0;
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||table===NATIVE_SPECIAL_AREA_TABLES.fullscreen)return 0;
+  if(isNativePlaypenAreaTable(table))return 0; //Petz 4's Playpen 4acca0 keeps its window place on WM_WINDOWPOSCHANGED; the port keeps none
   if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))||isNativeEditorAreaTable(table)){
    if(message===0x47&&area===world.global66a820&&hwnd===shell().field540){if(world.invokeNativeAreaWindowMessageVirtual===undefined)createNativeAreaActivation(world).checkWindowChanges(area,world.global66a0c8,hwnd,message,wParam,lParam);else call('invokeNativeAreaWindowMessageVirtual',area,table,0x6c,world.global66a0c8,hwnd,message,wParam,lParam);} //4b0b60 -> Area::RealCheckForWindowChanges 4aee50
    return 0;

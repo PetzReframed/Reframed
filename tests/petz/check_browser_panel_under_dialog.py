@@ -1,9 +1,11 @@
 """Port windows under the game's modal dialogs, on the production page (web/petz/browser-port-window-stacking.js).
 
 With a port window open, the game opens a modal dialog by itself. The window covers the menu bar, so the check posts
-the main window the WM_COMMAND the menu would send: Options > Screen Saver Options (0x4e2c; 4b2df0 ends in the
-original message box, the browser having no rundll32.exe) and Options > General Options (0x4e2a; DialogBox 128, an
-original dialog the dialog platform draws, as the litter's naming dialog 188 is). The windows are Debug Options, Cheat
+the main window the WM_COMMAND of a menu row: Web > Web Fun Pack (0x4e4f; 4050b0's ShellExecuteA finds no program in a
+browser, so it ends in the original error box, ErrorMessage 401380) and Options > General Options (0x4e2a; DialogBox
+128, an original dialog the dialog platform draws, as the litter's naming dialog 188 is). The page's Web menu shows
+links of its own in place of Web's rows (web/shared/browser-application-menu-platform.js), but the posted command still
+runs the original arm. The windows are Debug Options, Cheat
 Options and File > Local Files in the game area, and Help > Licence..., which lies in the game view instead.
 
 For each window and each dialog:
@@ -33,9 +35,9 @@ from tests.petz.native_application_context import native, application_worker
 
 ROOT = Path(__file__).parents[2]
 POST = """(R,C,G,id)=>{const{world,messages}=R.owners;return messages.hostServices.postMessageA(world.getShlGlobals().field540,0x111,id,0);}"""
-# The game's modal dialogs: the message box of Screen Saver Options (in the browser's top layer) and General Options'
+# The game's modal dialogs: the error box of Web Fun Pack (in the browser's top layer) and General Options'
 # dialog 128 (in the game area, a layer of its own while the phone layout scales it).
-DIALOGS = (('message box', 0x4e2c, 'dialog[data-native-error-dialog]', 'button.nd-default', True),
+DIALOGS = (('message box', 0x4e4f, 'dialog[data-native-error-dialog]', 'button.nd-default', True),
            ('General Options', 0x4e2a, '[data-native-dialog-id="128"][aria-modal="true"]', '[data-native-control-id="2"]', False))
 ACTIVE = 'linear-gradient(90deg, rgb(10, 36, 106), rgb(166, 202, 240))'
 INACTIVE = 'linear-gradient(90deg, rgb(128, 128, 128), rgb(192, 192, 192))'

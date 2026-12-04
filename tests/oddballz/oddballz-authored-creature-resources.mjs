@@ -4,7 +4,7 @@ import {ODDBALLZ_OPCODES as op,ODDBALLZ_SCRIPT_TEXT} from '../../web/oddballz/sc
 // shaping and controllers address numbered body parts even when omitted from the drawing.
 const ballCount=67,frameCount=3;
 
-function animation(){
+function animation(movingAlder){
  const header=Buffer.alloc(3830+4*frameCount);
  for(const [offset,value] of [[0,3830],[2,14],[4,11],[6,ballCount],[8,frameCount],[1428,1],[1430,frameCount]])header.writeUInt16LE(value,offset);
  // Raw BDT coordinates and BHD diameters precede the native 8-bit fixed-point
@@ -20,13 +20,14 @@ function animation(){
   for(const [i,[x,y,z,size]] of body.entries()){
    header.writeInt16LE(size,28+2*i);
    const pos=at+14+6*i;
-   clip.writeInt16LE(x,pos);clip.writeInt16LE(y-(i===0?0:f*2),pos+2);clip.writeInt16LE(z,pos+4);
+   const rise=movingAlder&&i===1?f*16:i===0?0:f*2;
+   clip.writeInt16LE(x,pos);clip.writeInt16LE(y-rise,pos+2);clip.writeInt16LE(z,pos+4);
   }
  }
  return {header,clip};
 }
 
-function scripts(count=1032){
+function scripts(count=1032,movingAlder=false){
  // Action numbers are the game's. The authored scripts share an idle pose
  // except for the emergence actions, which visibly rise before signalling cue 0.
  const pool=[];
@@ -35,7 +36,7 @@ function scripts(count=1032){
   pool.push(words.length+3,op.startPos,...words,op.endPos);
   return offset;
  }
- const still=script([0,0,0,0]),emerge=script([0,1,2,op.cueCode,0,2,1,0]);
+ const rest=script(movingAlder?[0,1,2,1]:[0,0,0,0]),emerge=script([0,1,2,op.cueCode,0,2,1,0]);
  const contact=script([0,op.cueCode,2,1,2,2,2,1,0]);
  // Continued tickling can play either emotion 46 or 47 (actions 1030 and 1031).
  const prefix=Buffer.from(ODDBALLZ_SCRIPT_TEXT+'\0','ascii'),start=prefix.length;
@@ -47,7 +48,7 @@ function scripts(count=1032){
  for(let id=0;id<count;id++){
   const at=start+8+16*id;
   for(const [i,n] of [1,1,1,67,0,0].entries())bytes.writeInt16LE(n,at+i*2);
-  const motion=[505,610,790].includes(id)?contact:hatching.has(id)?emerge:still;
+  const motion=[505,610,790].includes(id)?contact:hatching.has(id)?emerge:rest;
   bytes.writeUInt32LE(motion,at+12);
  }
  const end=start+8+16*count;
@@ -56,8 +57,8 @@ function scripts(count=1032){
  return bytes;
 }
 
-export function addAuthoredHatching(add,record,{forms,ageModels,oddLoveBreedName,sleepSchedule,eggSounds,paintButtons,locopop,snoBlaster}){
- const {header,clip}=animation(),lnz=lines=>Buffer.from(lines.join('\r\n')+'\r\n','ascii');
+export function addAuthoredHatching(add,record,{forms,ageModels,oddLoveBreedName,sleepSchedule,eggSounds,paintButtons,locopop,snoBlaster,movingAlder}){
+ const {header,clip}=animation(movingAlder),lnz=lines=>Buffer.from(lines.join('\r\n')+'\r\n','ascii');
  const resource=(key,bytes,source)=>add(key,bytes,{resource:record(bytes),...(source&&{source})});
  resource('creature/header',header);
  add('creature/animations',clip,{parts:[record(clip)]});
@@ -93,6 +94,6 @@ export function addAuthoredHatching(add,record,{forms,ageModels,oddLoveBreedName
   resource('creatures/AA/lnz',lnz([...model,'[Default Scales]','120','110','','[Little one]',descriptor.littleOne.name,'']),source('AA'));
   resource(descriptor.littleOne.file,lnz([...model,'[Default Scales]','80','90','']),source('AA_SMALL'));
  }else resource('creatures/AA/lnz',lnz(model));
- resource('creatures/AA/scripts',scripts());
+ resource('creatures/AA/scripts',scripts(1032,movingAlder));
  return {creature:{...descriptor,animation:0,frame:0},hatchable:[descriptor]};
 }

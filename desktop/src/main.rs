@@ -74,14 +74,14 @@ fn main() {
     let overlay_smoke = cfg!(any(windows, target_os = "macos")) && std::env::args().any(|arg| arg == "--desktop-overlay-smoke");
     let saver_probe = cfg!(windows) && std::env::args().any(|arg| arg == "--desktop-saver-activation-test");
     let smoke = overlay_smoke || saver_probe || std::env::args().any(|arg| arg == "--smoke-test");
-    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
-    if !updates::PUBLIC_KEY.trim().is_empty() {
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(updates::PUBLIC_KEY.trim()).build());
-    }
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     builder.setup(move |app| {
         if smoke {
             if let Some(path) = std::env::args_os().skip_while(|arg| arg != "--verify-update-package").nth(1) {
-                updates::verify_smoke_package(app.handle(), std::path::Path::new(&path))
+                let key = std::env::args().skip_while(|arg| arg != "--verify-update-public-key").nth(1)
+                    .ok_or_else(|| io::Error::other("Missing installer smoke verification key"))?;
+                updates::verify_smoke_package(app.handle(), std::path::Path::new(&path), &key)
                     .map_err(|error| io::Error::other(error.to_string()))?;
             }
         }
@@ -90,7 +90,7 @@ fn main() {
             "org.reframed.oddballz" => (47552, "/oddballz/", "oddballz", "Oddballz-Reframed"),
             other => return Err(io::Error::other(format!("Unknown game identifier {other}")).into()),
         };
-        let probe_profile = if saver_probe {
+        let probe_profile = if saver_probe || (cfg!(windows) && overlay_smoke) {
             let path = std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").map(std::path::PathBuf::from)
                 .filter(|path| path.is_absolute());
             if game != "petz" || path.is_none() {
@@ -160,8 +160,8 @@ fn main() {
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
         let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
-        // Petz 5's Send report goes to the server chosen in Online Options; Oddballz sends no reports.
-        let routes = if game == "petz" && !smoke { reports::serve(routes, &origin) } else { routes };
+        // Send report goes to the server chosen in Online Options, in both games.
+        let routes = if !smoke { reports::serve(routes, &origin) } else { routes };
         let routes = if game == "petz" {
             let cache = probe_profile.clone().unwrap_or(app.path().app_cache_dir()?);
             voice::serve(routes, &root, cache.join("voice-packages"), &origin)?
@@ -204,9 +204,12 @@ fn main() {
             screensaver::build_window(app.handle(), mode, None, false)?;
             return Ok(());
         }
+        let update_save = updates::SaveRequest::default();
+        let navigation_save = update_save.clone();
         let nav_app = app.handle().clone();
         let menu_size = std::sync::Arc::new(std::sync::Mutex::new(desktop_fullscreen::RoomMenuSize::default()));
         let navigation_menu_size = menu_size.clone();
+        let navigation_playpen = std::sync::Mutex::new(None::<Option<tauri::PhysicalSize<u32>>>);
         let previous_fullscreen = std::sync::Arc::new(std::sync::Mutex::new(None));
         #[cfg(target_os = "macos")]
         let mac_overlay = previous_fullscreen.clone();
@@ -215,15 +218,16 @@ fn main() {
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
             .initialization_script("window.__REFRAMED_DESKTOP__ = true;")
             .initialization_script("window.__REFRAMED_DESKTOP_RESOURCES__ = true;")
-            .incognito(smoke && !saver_probe)
+            .incognito(smoke && probe_profile.is_none())
             .on_navigation(move |url| {
-                if game == "petz" && matches!(url.as_str(),
+                // The Web menu's links, which both games' menu bars have (web/shared/browser-application-menu-platform.js).
+                if matches!(url.as_str(),
                     "https://reframed.petzonline.party/" |
                     "https://github.com/PetzReframed/Reframed" |
                     "https://discord.com/invite/6YS8SAqZsV"
                 ) {
                     if let Err(error) = open::that_detached(url.as_str()) {
-                        eprintln!("Could not open the Petz Web link in the system browser: {error}");
+                        eprintln!("Could not open the Web link in the system browser: {error}");
                     }
                     return false;
                 }
@@ -235,6 +239,10 @@ fn main() {
                     if let Some(window) = nav_app.get_webview_window("main") {
                         macos_overlay_smoke::start(window);
                     }
+                    return false;
+                }
+                if matches!(url.path(), "/__desktop/update-ready" | "/__desktop/update-cancelled") {
+                    navigation_save.finish(url.path() == "/__desktop/update-ready");
                     return false;
                 }
                 if url.path() == "/__desktop/close" {
@@ -278,6 +286,31 @@ fn main() {
                     }
                     return false;
                 }
+                // The Playpen (web/shared/browser-mobile-layout.js setPlaypen): its page fills the window, which keeps the
+                // Playpen's smallest size while the game is there and gets its room size back as the game leaves. Leaving
+                // says how the menu bar is then, which the room's window takes as the menu bar switch gives it.
+                if game == "petz" && matches!(url.path(), "/__desktop/playpen/enter" | "/__desktop/playpen/leave") {
+                    if let Some(window) = nav_app.get_webview_window("main") {
+                        let active = url.path().ends_with("/enter");
+                        let free = || -> tauri::Result<bool> { Ok(!(window.is_maximized()? || window.is_fullscreen()? || window.is_minimized()?)) };
+                        let (width, height) = desktop_fullscreen::PLAYPEN_MIN_INNER_SIZE;
+                        let result = desktop_fullscreen::playpen_window(
+                            &mut *navigation_playpen.lock().unwrap_or_else(|e| e.into_inner()), active,
+                            || -> tauri::Result<Option<tauri::PhysicalSize<u32>>> { Ok(if free()? { Some(window.inner_size()?) } else { None }) },
+                            |on| window.set_min_size(on.then(|| tauri::LogicalSize::new(width, height))),
+                            |size| -> tauri::Result<()> { if free()? { window.set_size(size) } else { Ok(()) } },
+                        ).and_then(|()| {
+                            if active { return Ok(()); }
+                            let mut state = navigation_menu_size.lock().unwrap_or_else(|e| e.into_inner());
+                            state.hidden = url.query_pairs().any(|(key, value)| key == "menu" && value == "hidden");
+                            state.apply(&window)
+                        });
+                        if let Err(error) = result {
+                            eprintln!("Petz Playpen window: {error}");
+                        }
+                    }
+                    return false;
+                }
                 #[cfg(windows)]
                 if (!smoke || (saver_probe && matches!(url.path(), "/__desktop/screensaver/activate" | "/__desktop/screensaver/dismiss"))) && game == "petz" && screensaver::menu(nav_app.clone(), url.path()) { return false; }
                 if smoke && url.path() == "/__desktop_smoke" {
@@ -299,7 +332,7 @@ fn main() {
             if !smoke || saver_probe { window = window.initialization_script("window.__REFRAMED_WINDOWS_PETZ_SAVER__=true;window.__REFRAMED_INLINE_PETZ_SAVER__=true;"); }
             // Native 1024 x 768 frame with the original 26-pixel caption cropped.
             window = window.inner_size(1024.0, 742.0)
-                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true; window.__REFRAMED_PETZ_ROOM_RESIZE__ = true;");
+                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true; window.__REFRAMED_PETZ_ROOM_RESIZE__ = true; window.__REFRAMED_PETZ_PLAYPEN_WINDOW__ = true;");
         } else {
             window = window.inner_size(1280.0, 800.0);
         }
@@ -345,7 +378,7 @@ fn main() {
             });
         }
         if !smoke {
-            updates::start(app.handle().clone(), game, label, server, update_path);
+            updates::start(app.handle().clone(), game, label, server, update_path, update_save);
         }
         Ok(())
     }).run(tauri::generate_context!()).unwrap_or_else(|error| {

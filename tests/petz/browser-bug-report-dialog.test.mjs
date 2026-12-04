@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserBugReportDialog,browserBugReportSize} from '../../web/petz/browser-bug-report-dialog.js';
+import {createBrowserBugReportDialog,browserBugReportSize} from '../../web/shared/browser-bug-report-dialog.js';
 import {createBrowserCrashAttachments} from '../../web/petz/browser-crash-attachments.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
-import {createBrowserReportServer} from '../../web/petz/browser-report-server.js';
+import {createBrowserReportServer} from '../../web/shared/browser-report-server.js';
 import {createBrowserReportSetting,REPORTS_KEY} from '../../web/shared/browser-online-options.js';
 const events=()=>{const map=new Map();return{map,addEventListener(type,fn,options){if(!map.has(type))map.set(type,[]);map.get(type).push({fn,options});},removeEventListener(type,fn){const rows=map.get(type)??[],i=rows.findIndex(row=>row.fn===fn);if(i>=0)rows.splice(i,1);},fire(type,event={}){const e={type,target:this,defaultPrevented:false,stopped:false,preventDefault(){this.defaultPrevented=true;},stopPropagation(){this.stopped=true;},...event};for(const {fn}of [...(map.get(type)??[])])fn(e);return e;},listening(type){return (map.get(type)??[]).length;}};};
 function dom({width=1200,height=900,visual=null}={}){
@@ -54,7 +54,7 @@ test('with uploads off: the three answers, Copy and Download, no Send or attachm
  assert.deepEqual([s.happened.maxLength,s.expected.maxLength,s.steps.maxLength],[2000,1000,2000]);assert.equal(s.happened.required,true);assert.equal(s.happened.attributes['aria-required'],'true');assert.equal(s.text.readOnly,true);
  assert.equal(s.send.hidden,true);assert.equal(all(s.dialog).filter(n=>n.tag==='input').length,0);assert.equal(s.note.textContent,'bugReport.uploadsOff');
  assert.deepEqual(all(s.dialog).filter(n=>n.tag==='button'&&n!==s.closer).map(n=>[n.textContent,n.className]),[['bugReport.copy','nd-push'],['error.download','nd-push'],['error.send','nd-push'],['bugReport.cancel','nd-push']]);
- assert.ok(s.text.value.startsWith('Petz 5 Reframed bug report\nCode: BUG-'),s.text.value);
+ assert.ok(s.text.value.startsWith('Petz Reframed bug report\nCode: BUG-'),s.text.value);
  for(const value of ['','  \n\t ']){s.happened.value=value;s.happened.fire('input');await click(s.download);await click(s.copy);assert.equal(downloads.length,0);assert.deepEqual(doc.defaultView.navigator.clipboard.written,[]);assert.equal(s.status.textContent,'bugReport.needHappened');assert.equal(s.happened.getAttribute('aria-invalid'),'true');assert.equal(doc.activeElement,s.happened);}
  s.happened.value='The dog walked through the wall';s.happened.fire('input');assert.equal(s.happened.getAttribute('aria-invalid'),null);s.steps.value='1. Open the Case';s.steps.fire('input');
  assert.ok(s.text.value.includes('\nRoom: Family Room\n')&&s.text.value.includes('\nWhat happened:\n  The dog walked through the wall\n\nSteps to make it happen again:\n  1. Open the Case\n'),s.text.value);
@@ -99,7 +99,7 @@ test('unticked attachments send the report alone; a saved game ZIP that cannot b
  const unavailable=createBrowserBugReportDialog({document:dom(),i18n,configuration:UPLOADS,attachments:files({available:false})}).open(context());assert.equal(unavailable.choices.screenshot,undefined,'no picture row without a picture');
 });
 
-// The page's report server (web/petz/browser-report-server.js) is asked as the dialog opens. Another server answers
+// The page's report server (web/shared/browser-report-server.js) is asked as the dialog opens. Another server answers
 // later: the note says it is being asked, then the boxes, the note and Send come with its settings, and its fetch sends.
 test('with another report server, the boxes, the note and Send wait for its answer, and the report goes to it',async()=>{
  const doc=dom(),posts=[],attachments=files(),answers=[],area={getBoundingClientRect:()=>({left:0,top:0,right:1024,bottom:742})};

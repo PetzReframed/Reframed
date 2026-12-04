@@ -1,0 +1,56 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "On desktop, choose Update to download the new version, save your game and restart."
+    },
+    {
+      "type": "fix",
+      "message": "The Petz 4 Clothes Closet and Toy Closet stop scrolling at the first and last stocked columns."
+    },
+    {
+      "type": "fix",
+      "message": "Pick a Pet loads saved pets in filename order when you start the game. Pets adopted during play join the end of the list."
+    },
+    {
+      "type": "fix",
+      "message": "The hot and cold taps in the Petz 4 Kitchen stay in place when the water runs. Clicking a handle toggles the water and leaves the window behind it alone."
+    },
+    {
+      "type": "fix",
+      "message": "Pets walking behind the Petz 4 Wild West pump are now hidden by the whole pump. They come back into view when they walk in front."
+    },
+    {
+      "type": "fix",
+      "message": "Snow Scene keeps one carrot when you revisit it or switch between Petz 4 and Petz 5. A carrot placed on the snowman stays there."
+    },
+    {
+      "type": "tweak",
+      "message": "The game is now called Petz Reframed, with rooms and toys from Petz 4 and Petz 5. You’ll see the same name in the game picker, Help and backup messages."
+    },
+    {
+      "type": "fix",
+      "message": "Petz 4 uses its original Adoption Center, Snow Scene and Wild West props. Both closets have searchable shelves and working night-light outlets. Their search bars match the cabinet wood as you scroll. The Toy Closet shows Sunflower Seeds in its own slot and leaves the shelves free of NEW! badges. Each Back Yard keeps its own plants, and Go To lists the rooms for the selected game. Change room sets in General Options to switch between Petz 4 and Petz 5 during play."
+    },
+    {
+      "type": "tweak",
+      "message": "General Options now opens with Gameplay. Room set is its first control and defaults to Petz 4. Mouse Holes Closed and Draw name tags on petz are also in Gameplay. Automatic saving for active pets is under Backups."
+    },
+    {
+      "type": "tweak",
+      "message": "Game Speed is now a slider under Gameplay in General Options. Pause or choose 0.5× to 3× in half steps. Close the window to apply your speed, or choose Cancel to keep playing at the previous speed."
+    },
+    {
+      "type": "tweak",
+      "message": "Behavior Options now has a Cancel button that restores the settings you opened it with. To keep your changes, use the title-bar X or press Esc."
+    },
+    {
+      "type": "fix",
+      "message": "Petz draw correctly in Desktop mode at screen widths such as 1366 pixels, where parts of a pet could appear shifted or discoloured."
+    },
+    {
+      "type": "tweak",
+      "message": "The Pig and Bunny can now visit the Petz 4 Back Yard. You can turn their visits on or off in Hosts Options."
+    }
+  ]
+}

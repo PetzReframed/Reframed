@@ -13,6 +13,15 @@ GAME_DATA_DIRECTORIES = (
 
 SELECTIONS = (
     "tests.babyz.test_nursery_inventory",
+    "tests.babyz.test_nursery_props",
+    "tests.babyz.test_room_inventory",
+    "tests.babyz.test_care_fields",
+    "tests.babyz.test_kitchen_scene",
+    "tests.babyz.test_room_scenes",
+    "tests.babyz.test_house_travel",
+    "tests.babyz.test_nursery_crib",
+    "tests.babyz.test_room_toys",
+    "tests.babyz.test_page_modules",
     "tests.oddballz.test_oddballz_ne",
     "tests.oddballz.test_oddballz_formats",
     "tests.petz.test_native_adoption_resources.AuthoredAdoptionResourcesTests",

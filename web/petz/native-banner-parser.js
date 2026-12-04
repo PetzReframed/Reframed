@@ -20,7 +20,7 @@ export function createNativeBannerParser(world){
  const integer=n=>{if(!Number.isInteger(n)||n< -2147483648||n>2147483647)fail('signed vector DWORD');return n;};
  const copy=(dest,offset,src,start,count)=>{const d=new DataView(dest.buffer,dest.byteOffset,dest.length),s=new DataView(src.buffer,src.byteOffset,src.length);for(let i=0;i<count;i+=4)d.setInt32(offset+i,s.getInt32(start+i,true),true);};
  const zero=(dest,offset,count)=>{const d=new DataView(dest.buffer,dest.byteOffset,dest.length);for(let i=0;i<count;i+=4)d.setInt32(offset+i,0,true);};
- function parse(text,vector){
+ function parse(text,vector,literal=false){
   const input=bytes(text);if(at(input,0)===0)return;
   const scratch=call('getNativeBannerParseScratch',0xa64);if(!(scratch instanceof Uint8Array)||scratch.length!==0xa64)fail('actual0xa64-byte scratch');
   let position=0,length=0;
@@ -32,11 +32,11 @@ export function createNativeBannerParser(world){
    put(scratch,0x264+length,0);
    const outputs=[scratch.subarray(0x24),scratch.subarray(0x128),...Array.from({length:14},(_,i)=>new DataView(scratch.buffer,scratch.byteOffset+0x22c+i*4,4))];
    call('nativeBannerSscanf',scratch.subarray(0x264),NATIVE_BANNER_FORMAT,outputs);
-   const id=call('nativeBannerAtoi',scratch.subarray(0x24));
+   if(!literal){const id=call('nativeBannerAtoi',scratch.subarray(0x24));
    const shell=call('getShlGlobals');call('loadStringA',shell.field518,id,scratch.subarray(0x24),0x800);
    // 4b41fb: a missing or empty string pushes ">>>>>>>>>> Missing String, ID = %d" for 4098f0, a bare RET
    // in the shipped build; nativeBannerDiagnostic, when a caller supplies it, observes the call.
-   if(scratch[0x24]===0&&world.nativeBannerDiagnostic!==undefined)call('nativeBannerDiagnostic',0x6481dc,id);
+   if(scratch[0x24]===0&&world.nativeBannerDiagnostic!==undefined)call('nativeBannerDiagnostic',0x6481dc,id);}
    const needed=(integer(vector.field4)+1)|0;
    if(needed>integer(vector.field8)){
     const capacity=Math.max(needed,Math.max(1,integer(vector.field8)<<1));

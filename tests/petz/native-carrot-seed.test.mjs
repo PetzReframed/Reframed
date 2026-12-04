@@ -4,6 +4,8 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 import {createNativeCarrotSeed} from '../../web/petz/native-carrot-seed.js';
+import {withPrivateGardenPlant} from '../../web/petz/native-saved-toy-read-identity.js';
+import {nativeBackYardTables,NATIVE_BACK_YARD_MODULE_SHA256} from '../../web/petz/native-back-yard-construction.js';
 import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {createNativeFamilyRoomToyDestruction} from '../../web/petz/native-family-room-toy-destruction.js';
@@ -45,6 +47,20 @@ test('matching saved position restores physical state and preserves original ori
  assert.ok(f.trace.some(r=>r[0]==='group'&&r[1]==='UsedBE'));assert.equal(f.draws(),0);
  assert.deepEqual([f.s.flag3c68,f.s.flag3c70,f.s.flag3669,f.s.flag366a,f.s.flag3667,f.s.flag3665],[0,0,0,1,1,1]);
  assert.equal(f.s.field3b6c,-50000);assert.equal(f.s.flag3b78,1);assert.equal(f.s.field3c90,0);assert.equal(f.h.stackDiagnostics().frames,0);
+});
+test('a private garden carrot ignores an overlapping Snow decoration and a rooted carrot leaves Snow ordinals untouched',()=>{
+ const f=fixture();f.api().tail(f.a);f.s.field140=25;f.s.field144=-9;
+ f.options.set('Carrot IDTotal Key',ints(1));f.options.set("Carrot 0's Location",ints(25,-9));
+ const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Carrot Seeds.toy');
+ const seed=createNativeFamilyRoomToyConstruction(f.w).construct(f.w.allocateNativePetConstruction(0x3ca4),module,true);
+ f.s.field0=seed.execution.field0;f.s.field3c74=5;f.s.field3c24=null;
+ const invoke=(actor,table,slot,...args)=>slot===0x2f0?createNativeToyUpdateVirtuals(f.w)(actor,table,slot,...args):f.invoke(actor,table,slot,...args);
+ withPrivateGardenPlant(f.a,()=>createNativeCarrotSeed(f.w,invoke).properties(f.a,0,null));
+ assert.ok(!f.trace.some(([op])=>op==='read'));
+ assert.equal(f.s.flag3c70,1);assert.equal(f.s.field3c7c,80);
+ f.s.field3b64={field0:nativeBackYardTables({container:'Area/Back Yard.env',sha256:NATIVE_BACK_YARD_MODULE_SHA256}).root};
+ f.api().saveDecoration(f.a);
+ assert.ok(!f.trace.some(([op])=>op==='write'));
 });
 test('Carrot persistence uses current native rectangle signed midpoint and appends actual option rows',()=>{
  const f=fixture();f.api().tail(f.a);f.api().restored(f.a);f.s.field3c90=4;

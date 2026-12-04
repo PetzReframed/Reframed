@@ -207,7 +207,7 @@ test('additive breed selection sees verified local identities and retail adoptio
  const local=await openBrowserLocalFilesStore(options);
  try{await local.put({folder:'catz',name:'Hexcat.cat',bytes,stat:{ctime:1,mtime:1}});}finally{local.close();}
  const occupied=await readBrowserLocalBreedInventory(options);
- assert.deepEqual(occupied,[{fileName:'Hexcat.cat',id:21001,listedName:'Hexcat'}]);
+ assert.deepEqual(occupied,[{fileName:'Hexcat.cat',id:21001,listedName:'Hexcat',petz4:false}]);
  const peer=inspectCustomBreedFile('Hexdog.cat',makeHexedBreed(fixture.calico,{parentName:'Calico',name:'Hexdog',id:21002}));
  assert.equal(additiveBreedClash(peer,occupied),null);
  for(const [overlap,code,detail]of [[{fileName:'HEXCAT.CAT'},'name-clash','Hexcat.cat'],[{id:21001},'id-clash','Hexcat.cat'],

@@ -10,7 +10,7 @@ For test coverage, see the [game chooser and page](testing/page-and-chooser.md),
 | --- | --- |
 | [Oddballz: scope and assets](scope-and-assets.md) | Port scope, assets from the original disk, downloadable eggs and how to import, verify and rebuild `resources/oddballz/`. |
 | [Oddballz: formats and the bundle](formats-and-bundle.md) | Oddballz file formats, their relationship to Petz 5 formats and the bundle the browser loads. |
-| [Oddballz: the page and what it stores](page-and-storage.md) | Game selection, dialogs, the Welcome page, Local Files, backups, persistent storage and browser support. |
+| [Oddballz: the page and what it stores](page-and-storage.md) | Game selection, dialogs, the Welcome page, reports and Online Options, Local Files, backups, persistent storage and browser support. |
 | [Oddballz: the playpen and the creature](playpen-and-creature-drawing.md) | How the game draws the playpen and its creatures, and how scripts animate them. |
 | [Oddballz: hatching, hands and behaviour](creature-behaviour.md) | Hatching, hand interactions, creature responses from the original program, the creatures' food preferences, transformation coats and natural play. |
 | [Oddballz: the camera and the Pop Box](camera-and-pop-box.md) | Camera and gallery features shared with Petz 5, the Photo window, postcards and the Pop Box panel. |
@@ -53,6 +53,7 @@ For test coverage, see the [game chooser and page](testing/page-and-chooser.md),
 | [Window reactions ignored coat strokes](bugs/port/window-reactions-ignored-coat-strokes.md) | The petting receiver skipped creatures in global state 20. |
 | [A shared funnel could take a creature released on the floor](bugs/port/shared-funnel-took-a-creature-from-the-floor.md) | Another unit's return could carry a distant creature into the funnel. |
 | [A swallowed Gravitron did not pull loose toys](bugs/port/swallowed-gravitron-did-not-pull-toys.md) | While the creature owned the Gravitron, the toy's field could not move loose playpen objects. |
+| [General Options kept its portrait size after the viewport shrank](bugs/port/general-options-kept-portrait-size.md) | The Game Speed slider could fall below the phone screen. |
 | [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md) | A second deployment policy hid the retail ordering command after the game enabled it. |
 | [Spitting out a Gravitron could move the player’s toy](bugs/port/spitting-out-gravitron-moved-the-player-toy.md) | The spit cue could move another Gravitron and leave the swallowed toy hidden. |
 | [Swallowed Gravitron play blocked coat strokes](bugs/port/swallowed-gravitron-blocked-coat-strokes.md) | The creature ignored a free hand touching exposed coat during swallowed Gravitron play. |

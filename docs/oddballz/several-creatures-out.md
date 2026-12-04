@@ -6,14 +6,7 @@ A port addition that lets several creatures be out together: the units, the page
 
 ## Several creatures out
 
-A port addition: several creatures can be out at once (ten unless the server's `ODDBALLZ_MAX_CREATURES` says
-otherwise, from 1 to 80: [Oddballz: creatures out at once](../setup/deployment-settings.md#oddballz-creatures-out-at-once)),
-creatures that are out together notice each other, and a
-type can be out more than once from copies of its egg. It was built in three steps, which the sections below
-follow. The first put the one creature behind a unit and a view, with no change in behaviour. The second lets
-several units exist, behind the world option `creatures` (1 by default, at most 5). The third is the page's part
-(the page asks for five), noticing each other, OddLove side by side and egg copies. **A playpen with one creature
-out runs exactly as it did before any of this**: the same object, the same random draws, the same saved rows.
+The desktop playpen holds up to 100 Oddballz at once. Hosted games default to ten and support a limit from 1 to 80 through [the server setting](../setup/deployment-settings.md#oddballz-creatures-out-at-once). Creatures can notice each other and play together. Copying an egg gives you another creature of the same type with its own name, coat and memories.
 
 **What the original has.** A count of creatures (shell `+40c`), set to 1 in one place (`11a0:026a`) and never
 changed; a table of five creature types (`DS:476a`: 8, 33, 34, 35, 36); loops over the count in the stage's set-up
@@ -33,6 +26,8 @@ the creature's routines are given the world, as before there were units, so one 
 nothing more (the first step gave it a view from the start; one unalternated run measured about 4 to 5% slower, and the
 view was moved to the making of the second unit). `world.units` lists the units; it is not an enumerable field of
 the world.
+
+The update and the page both check which units have an egg out. While eggs stay in opening order, the recorded egg entry is usually at its unit number in the crate's list. Each check first compares the entry there by identity. If it differs, the check searches the current list, so a return that shifts the other entries takes effect immediately. Reopening the same tray and slot creates a fresh entry. With all eggs out in unit order, filtering the roster once for the update and once for the page takes 19 entry comparisons for ten units or 199 for 100. Searching from the start each time takes 109 or 10,099 respectively.
 
 - **Who is meant.** The frame, the shelf and the toys hold the world: the room. A creature's routines hold its view,
   and `w.cat`, `w.egg`, `w.event(n)` there are that creature's.

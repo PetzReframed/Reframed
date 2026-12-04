@@ -2,7 +2,8 @@
 
 [Documentation](../README.md) | [Testing](README.md)
 
-What is verified about the player backup (File > Back Up... and Restore...), the two icons of the menu bar, the
+What is verified about the player backup (File > Back Up... and Restore...), the files for another game that the
+Backup window makes instead, the two icons of the menu bar, the
 backup reminder, frame pictures in a backup, and the storage failures a backup recovers from. The feature is described in
 [backup and restore](../interface/backup-and-restore.md). Unless a section says otherwise, the browser checks run
 the production page in headless Edge with their own server and fresh profiles and make their own pets and files;
@@ -167,6 +168,22 @@ two rows leave the stage 720 pixels tall). In the phone zoom check a tap after t
 the game's cursor when a pet has walked into the room; the tap lands on the same point of the picture with and
 without the icons, so this is a property of that check, not of the icons.
 
+**Oddballz's download icon** ([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)).
+`tests/petz/browser-application-menu-platform.test.mjs` checks that a main bar given `backUpNow` instead of
+`playerFiles` has the download icon alone, named by the game's label, whose press is the game's, and that its File
+menu gets none of the rows `playerFiles` brings. `tests/oddballz/oddballz-menubar.test.mjs` checks that Oddballz's
+bar, with File > Back Up... bound before it, ends with the download icon and then Full screen, the icon named and
+titled "Download a backup of your Oddballz", disabled, busy and named "Backing up…" while its backup is made, a press
+meanwhile making no other, the keyboard's focus given back, and no download icon on a page without Back Up....
+`tests/oddballz/oddballz-backup-page.test.mjs` checks the press itself: Back Up...'s backup downloaded at once,
+Back Up...'s window offering the made file when `navigator.userActivation` reports an expired activation, whose
+Download then starts it, a failure said as Back Up... says it, and nothing made while Back Up... is greyed. Node
+component tests only, not run when written. No browser check presses Oddballz's icon.
+
+```
+node --test tests/petz/browser-application-menu-platform.test.mjs tests/oddballz/oddballz-menubar.test.mjs tests/oddballz/oddballz-backup-page.test.mjs
+```
+
 ## The backup reminder
 
 The window that replaced the hourly notice
@@ -254,9 +271,9 @@ python -m tests.petz.check_browser_backup_reminder --runtime main --out <new fol
 
 Oddballz has no way to open the reminder on demand, so its browser step
 (`local_files_backup` of `tests/oddballz/check_browser_oddballz_playpen.py`, run with
-`--include-food`) checks the Options > Backup reminders row (ticked at the
-start, off and on again, kept), that the first start wrote the stamp and that
-the backup's settings do not hold it.
+`--include-food`) checks the Backup reminders box of General Options (ticked at
+the start, off and on again at once, kept, and no row of the Options menu), that
+the first start wrote the stamp and that the backup's settings do not hold it.
 
 **Other checks the kept countdown touches.** The stamp is one more key in storage, and a
 countdown that follows the time of day can come due inside a check:
@@ -270,8 +287,8 @@ countdown that follows the time of day can come due inside a check:
 - Two steps of `tests/oddballz/check_browser_oddballz_playpen.py` set the page's
   clock a day ahead and start the playpen again (the phone Walret return and
   the Walret profile days): the reminder would be due and open over the playpen
-  a minute into that start, so each turns Options > Backup reminders off in its
-  profile before that start.
+  a minute into that start, so each turns Backup reminders off in its profile
+  (its kept preference) before that start.
 - No Petz 5 check sets the page's clock. One that keeps a single browser
   profile playing, or reloading, for longer than an hour of real time would
   meet the reminder; none was identified by reading.
@@ -313,6 +330,39 @@ Unit tests cover all File policy keys and the earlier toolbar aliases, validatio
 cancellation without writes, late backup results that are discarded, direct download URLs and their revocation, and
 reopening the picker after an invalid input or a cancelled native Close, and that the page has no Back up or
 Restore button outside the File menu.
+
+## Files for another game
+
+What is checked of the Backup window's **Make files for:** and of the files it makes for an original game
+([Petz 5's choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for),
+[the files for the original Oddballz](../oddballz/page-and-storage.md#files-for-the-original-oddballz)). Written with the
+three choices and not run by their writer:
+
+- `tests/shared/browser-game-files.test.mjs`: the choice both games share (the default kept as no key, a kept value
+  that is no target read as the default, a storage that refuses), its classic drop-down in the game's words, a set of
+  files (stored members and no `backup.json`, two names that Windows takes for one refused, what is left out named and
+  then counted, no file when nothing was put in) and the window's lines.
+- `tests/petz/browser-export-target.test.mjs`: Petz 5's three choices (Reframed for a browser that stored nothing, a
+  stored Petz 4 kept, Petz 5 kept, the three names) and Local Files' Download for each.
+- `tests/petz/browser-files-for-petz5.test.mjs`: the files for the original Petz 5, with pets made by the port's own save
+  writer (a female cat in Adopted Petz, a male dog in RunAway Petz, a sow adopted as this game's pig). It checks every
+  member in its folder, byte for byte, the photos as BMP (a BMP as it is, a JPEG XL one through a stand-in of the codec
+  worker's decoder, a PNG, a GIF, a damaged one) with the next free name for a converted one, a breed file made from a
+  Petz 4 breed left out, and every kind left out with its sentence. Also: no file when nothing can be given, a GIF photo
+  without the page's decoder, a local file that cannot be read, two pets under one name.
+- `tests/oddballz/oddballz-original-files.test.mjs`, the Original test of `tests/oddballz/oddballz-backup-page.test.mjs`
+  and its row in `tests/oddballz/oddballz-kept-settings.test.mjs` ([what they cover](../oddballz/page-and-storage.md#files-for-the-original-oddballz)).
+- Brought to the three choices: `tests/petz/browser-player-transfer-panel.test.mjs` (the options and the default), the
+  breed inventory rows of `tests/petz/browser-container-form.test.mjs` and `tests/petz/custom-breed-file.test.mjs`
+  (`petz4`).
+- Browser checks, changed and not run: `tests/petz/check_browser_file_transfer_menu.py` downloads the files for the
+  original Petz 5 (the male cat's file and the photo in their folders, no `backup.json`) before those for Petz 4, then
+  chooses Reframed again. `tests/petz/check_browser_local_files.py` sees the three choices, Ignore errors greyed for
+  Petz 5 and the skin downloaded as it is. The Oddballz step `local_files_backup` of
+  `tests/oddballz/check_browser_oddballz_playpen.py` downloads the Original files.
+
+Not established: that the original Petz 5 or the original Oddballz takes any of these files. No browser run of the
+choice is recorded.
 
 ## Frame pictures in the player backup
 
@@ -433,7 +483,8 @@ Chromium through `check_browser_file_backup.py`.
   - Covered, by an injected `QuotaExceededError`: `check_browser_native_pet_storage.py` (a pet save, a move and a
     restore batch), `browser-file-library.test.js` and `browser-file-backup.test.js` (the pet library and its
     restore). In Node: `browser-local-files-limits.test.mjs` (a Local Files write the browser refuses changes nothing,
-    besides the deployment's own bounds), `browser-player-backup.test.mjs` (a settings write and a store that run out
+    besides the deployment's own bounds), `browser-saved-data.test.mjs` (the Local Files window then says to keep a
+    copy with File > Backup...), `browser-player-backup.test.mjs` (a settings write and a store that run out
     of room), `browser-option-file-platform.test.mjs`, `browser-option-checkpoint.test.mjs` and
     `browser-world-checkpoint-storage.test.mjs` (option files and the room checkpoint in localStorage).
   - Not covered: a browser that really runs out. A check would give a profile a small quota (a small disk image or

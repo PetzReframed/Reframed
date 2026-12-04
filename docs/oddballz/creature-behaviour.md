@@ -161,6 +161,26 @@ retain their side effects; frame state and controller histories restore. Swing
 resolves the hidden Cursor owner and snapshots both stored
 point words before layer callbacks, then controller updates follow the layers.
 
+A target controller whose input equals its target and whose velocity is zero can skip the braking and damping arithmetic when acceleration is finite and nonnegative and damping is finite. It still checks the braking divisor, normalizes angular values, clips at the limits and updates its direction history. In 128 seeded stock Walret updates, all 1,184 target calls outside the walking states met the input and velocity conditions. During walking, 3,425 of 3,589 calls met them (95.4%). [Controller census](../../tests/oddballz/census-controllers.mjs)
+
+The controller benchmark compares return values, stored state and exceptions for 510 inputs against the previous implementation. Over batches of 8,192 controller updates, the median time ratios were 0.017 for settled targets, 0.991 for moving inputs and 1.038 for inputs one unit from the target. Those measurements cover the controller alone. Complete multi-creature tick time also includes the script interpreter, animation, creature interactions and stage update. [Paired benchmark](../../tests/oddballz/benchmark-settled-targets.mjs)
+
+A separate Node replay uses an authored Alder playpen that runs without original game assets. After pointer hatching and warm-up, each stationary creature executed one script step per update for 64 updates. Both revisions followed the same per-tick trajectory at all three counts. The table gives the median time for a complete simulation update in each of two runs per revision. The runs alternated in baseline, candidate, candidate, baseline order. Drawing ran outside the update timing. [Authored playpen comparison](../../tests/oddballz/compare-authored-updates.mjs)
+
+| Creatures | Baseline `6d108dd9` (ms) | Candidate (ms) |
+| ---: | ---: | ---: |
+| 10 | 0.587 / 0.640 | 0.193 / 0.219 |
+| 20 | 1.179 / 1.342 | 0.364 / 0.405 |
+| 50 | 3.438 / 3.515 | 1.276 / 1.299 |
+
+Each stationary replay produced one distinct visible stage image over its 64 measured frames. At 50 creatures the two median stage draw times were 0.866 and 0.877 ms on the baseline and 0.844 and 0.856 ms on the candidate. Stage drawing ran separately from the simulation update and pixel verification. The stock Walret census above covers moving behavior, while browser input handling and canvas upload have separate costs.
+
+The moving replay cycles three authored body poses and carries one creature for 32 pixels with the right mouse button. At 10 creatures, the two median update times went from 1.168 / 1.307 ms to 0.609 / 0.665 ms. At 20 they went from 1.738 / 1.963 ms to 0.818 / 0.749 ms. At 50 they went from 4.187 / 4.366 ms to 1.928 / 1.897 ms. The 50-creature replay recorded independent ear motion on 49 creatures and 39 distinct visible frames. Every measured frame and simulation trajectory matched the baseline. Median draw times at 50 were close, ranging from 0.856 to 0.898 ms on the baseline and 0.872 to 0.873 ms on the candidate.
+
+To repeat the desktop-capacity workload, run `node tests/oddballz/compare-authored-updates.mjs 6d108dd9 --moving 100`. It needs Node, Git and tar, and builds the Alder fixture in memory. The driver sets both worlds' crate capacity to 100 because the baseline's constructor caps it at 80. All 100 creatures executed 64 script steps. The trajectories and all published stage images matched, including 49 distinct images. Median simulation update times were 9.51 / 9.20 ms on the baseline and 4.44 / 6.07 ms on the candidate. Median draw times were about 1.90 ms on the baseline and 1.82 / 2.02 ms on the candidate. This replay measures the simulation and indexed stage draw in Node. Interactive desktop presentation and compositor timing require a separate browser or webview measurement.
+
+Each ScriptSprite copies 76 privately configured controller records. Across 100 creatures, the isolated constructor comparison reduced the number of distinct method functions from 136,801 to 1,369. Constructing all 7,600 records took 105.12 / 81.54 ms with separate configuration and 8.01 / 8.40 ms with copying. Retained JavaScript heap after forced collection fell from 12.47 / 12.47 MB to 4.66 / 4.69 MB (decimal MB). All initial controller fields matched. The moving replay followed the same trajectory for 64 ticks and produced 49 distinct stage images. Its median update time was flat, and its 95th percentile increased from 16.56 / 13.77 ms to 20.52 / 18.32 ms. The measured gain covers controller creation and retained memory. Run `node tests/oddballz/compare-authored-updates.mjs 6d108dd9 --controllers --moving 100` to isolate the constructor. [Paired comparison](../../tests/oddballz/compare-authored-updates.mjs)
+
 The creature publishes its stored point through the native rectangle-setter
 boundary. Intermediate script alignment does not publish it; final bounds or a
 changed pose key do. Pickup positioning, world centering and funnel movement use
@@ -793,7 +813,7 @@ A fresh left press with a free hand requests the original tool text for the slot
 
 Select Tunes has no window in the port: its ticks, its preview and Add Song are in the Pop Box's panel (see "The tunes: one place" under The Pop Box's panel). The paragraphs below describe the dialog as it was for Select Tunes; for Toy Options and General Options they still hold. (As it was: In Select Tunes, Home and End focus the first and last song. Moving focus leaves the selected tunes unchanged, so a player can reach either end of a long list before choosing a song. The keyboard check also covers previewing and saving the selection.)
 
-In Toy Options (606), General Options (613) and Select Tunes (10065), Enter on a checkbox or slider runs the dialog’s default OK command. Select Tunes returns to its parent after saving the checked filenames. In its song list, Up and Down move focus without changing the checked filenames and stop at the first and last rows. The dialog test passed for both boundaries, preview and Enter to save. Modified-arrow range selection remains unverified. A focused Cancel button still discards the preview. Component tests cover the commands, persisted selections and focus ownership. Keyboard use in a real browser awaits verification.
+In Toy Options (606) and Select Tunes (10065), Enter on a checkbox or slider runs the dialog’s default OK command. General Options (613) has no OK (every option applies as it is changed): Enter there closes the window and keeps everything. Select Tunes returns to its parent after saving the checked filenames. In its song list, Up and Down move focus without changing the checked filenames and stop at the first and last rows. The dialog test passed for both boundaries, preview and Enter to save. Modified-arrow range selection remains unverified. A focused Cancel button still discards the preview. Component tests cover the commands, persisted selections and focus ownership. Keyboard use in a real browser awaits verification.
 
 ## Picking up a playing Pop Box
 

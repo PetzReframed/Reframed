@@ -31,3 +31,77 @@ test('resizable base pointers keep dynamic alignment and bounds after shrink and
   else{assert.equal(heap.readPointer(raw,0),null);heap.writePointer(raw,12,99);assert.equal(heap.readPointer(raw,12),99);assert.throws(()=>heap.readPointer(raw,16),/in-bounds/);}
  }
 });
+
+test('validated whole byte views follow a bound object when its backing changes',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const allocate=heap.hostServices.allocateNativePetConstruction,raw=allocate(40),other=allocate(40);
+ const inner=raw.subarray(3,23),sibling=raw.subarray(12,19),foreign=other.subarray(0,4);
+ let source=inner,reads=0;
+ const view={get backing(){reads++;return source;}};
+ heap.bindView(view,raw);
+ for(const bytes of [inner,inner,sibling,sibling,raw]){
+  source=bytes;const before=reads;
+  assert.equal(heap.bytes(view),bytes);
+  assert.equal(reads,before+1);
+ }
+ const foreignOwner={backing:foreign};heap.bindView(foreignOwner,other);
+ assert.equal(heap.bytes(foreignOwner),foreign);
+ source=foreign;assert.throws(()=>heap.bytes(view),/within owned allocation/);
+ source=inner;assert.throws(()=>heap.bytes(view,17,5),/in-bounds byte view/);
+ heap.hostServices.freeNativePetConstruction(raw);
+ const before=reads;assert.throws(()=>heap.bytes(view),/not been freed/);assert.equal(reads,before);
+});
+test('a cached projection follows fixed detachment and resizable slice bounds',()=>{
+ for(const resizable of [false,true]){
+  const buffer=resizable?new ArrayBuffer(64,{maxByteLength:128}):new ArrayBuffer(64);
+  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(buffer,8,n)});
+  const raw=memory.hostServices.allocateNativePetConstruction(32),slice=raw.subarray(4,17),projection={backing:slice};
+  memory.bindView(projection,raw);
+  for(let i=0;i<3;i++)assert.equal(memory.bytes(projection),slice);
+  if(resizable)buffer.resize(14);else structuredClone(buffer,{transfer:[buffer]});
+  assert.equal(memory.bytes(projection).length,0);
+  assert.throws(()=>memory.bytes(projection,0,1),/in-bounds/);
+  if(resizable){
+   buffer.resize(64);assert.equal(memory.bytes(projection),slice);assert.equal(slice.length,13);
+   // Only the base allocation goes out of range at this length.
+   buffer.resize(28);assert.throws(()=>memory.bytes(projection),/within owned allocation/);
+  }
+ }
+});
+
+test('pointer reads through a whole slice recheck storage lifetime, alignment and range', () => {
+  const buffer = new ArrayBuffer(64);
+  const memory = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(buffer, 8, size)});
+  const base = memory.hostServices.allocateNativePetConstruction(32);
+  for (const view of [memory.bytes(base, 4, 12), base.subarray(4, 16)]) {
+    memory.writePointer(view, 4, 72);
+    for (let i = 0; i < 3; i++) {
+      assert.equal(memory.readPointer(base, 8), 72);
+      assert.equal(memory.readPointer(view, 4), 72);
+      assert.equal(memory.bytes(view), view);
+    }
+    assert.throws(() => memory.readPointer(view, 12), /in-bounds/);
+    assert.throws(() => memory.readPointer(view, 1), /DWORD-aligned/);
+  }
+  const view = memory.bytes(base, 8, 4);
+  assert.equal(memory.readPointer(view, 0), 72);
+  structuredClone(buffer, {transfer: [buffer]});
+  assert.throws(() => memory.readPointer(view, 0), /in-bounds/);
+  memory.hostServices.freeNativePetConstruction(base);
+  assert.throws(() => memory.bytes(view), /not been freed/);
+});
+
+test('an interior slice still checks its owner when a resizable buffer shrinks', () => {
+  const buffer = new ArrayBuffer(64, {maxByteLength: 128});
+  Object.defineProperty(buffer, 'resizable', {value: false});
+  const memory = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(buffer, 8, size)});
+  const base = memory.hostServices.allocateNativePetConstruction(32);
+  const slice = memory.bytes(base, 4, 8);
+  memory.writePointer(slice, 0, 27);
+  assert.equal(memory.readPointer(slice, 0), 27);
+  buffer.resize(28);
+  assert.throws(() => memory.bytes(slice), /within owned allocation/);
+  assert.throws(() => memory.readPointer(slice, 0), /within owned allocation/);
+  buffer.resize(64);
+  assert.equal(memory.readPointer(slice, 0), 27);
+});

@@ -4,6 +4,7 @@ import {createBrowserHostSettings} from '../../web/petz/browser-host-options.js'
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
+import {browserLatestWrites} from '../../web/shared/browser-options-panels.js';
 import {BROWSER_SOUND_CHANNELS} from '../../web/petz/browser-sound-options.js';
 import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/petz/browser-keybind-settings.js';
 import {TEST_PETS} from './test-pets.js';
@@ -306,65 +307,74 @@ test('Cancel rollback completes before a concurrent reopen captures its baseline
 });
 
 
-test('Hosts preview per room and restore on Cancel and panel replacement; OK and Escape persist',async()=>{
- const f=fixture();await f.api.open('hosts');assert.equal(f.all().filter(e=>e.tag==='select'&&e.dataset.hostRoom).length,10);assert.equal(f.input('Wild West').children.find(e=>e.value==='modded').disabled,true);
- f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all');assert.equal(f.hosts.get('southSeas'),'original');
- f.button('Cancel').fire('click');await settle();assert.equal(f.hosts.get('wildWest'),'original');assert.equal(f.overlay(),undefined);
- await f.api.open('hosts');f.input('South Seas').value='none';f.input('South Seas').fire('change');f.button('OK').fire('click');await settle();assert.equal(f.hosts.get('southSeas'),'none');
- await f.api.open('hosts');f.input('South Seas').value='original';f.input('South Seas').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('southSeas'),'original','Escape keeps, as OK does');
- await f.api.open('hosts');f.input('South Seas').value='all';f.input('South Seas').fire('change');await f.api.open('debug');assert.equal(f.hosts.get('southSeas'),'original','another panel opened over it is no OK');f.api.dispose();
+// One write at a time, the newest waiting: the queue behind Hosts, Behavior and Online Options.
+test('browserLatestWrites: one write at a time, in order; a change made meanwhile takes the place of the one waiting; a failure stops nothing',async()=>{
+ const written=[],finish=[],writes=browserLatestWrites(value=>{written.push(value);return new Promise((resolve,reject)=>finish.push([resolve,reject]));});
+ const first=writes.write(1);await settle();assert.deepEqual(written,[1]);
+ const second=writes.write(2),third=writes.write(3);assert.equal(second,third,'one write carries both');await settle();assert.deepEqual(written,[1],'they wait for the first');
+ let flushed=false;void writes.flush().then(()=>{flushed=true;});
+ finish.shift()[1](Error('refused'));await assert.rejects(first,/refused/);await settle();assert.deepEqual(written,[1,3],'the newest alone, after a failure too');assert.equal(flushed,false);
+ finish.shift()[0]('kept');assert.equal(await third,'kept');await settle();assert.equal(flushed,true,'flush answers once no write is left');
+ await writes.flush();assert.deepEqual(written,[1,3]);
 });
 
+test('Hosts applies each room at once and has no OK: Close, Escape, the caption X and another window opened over it keep',async()=>{
+ const f=fixture();await f.api.open('hosts');assert.equal(f.all().filter(e=>e.tag==='select'&&e.dataset.hostRoom).length,10);assert.equal(f.input('Wild West').children.find(e=>e.value==='modded').disabled,true);
+ assert.deepEqual([f.button('OK'),f.button('Cancel'),f.button('Close')?.className],[undefined,undefined,'nd-push']);
+ f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all');assert.equal(f.hosts.get('southSeas'),'original');
+ f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('wildWest'),'all','Close puts nothing back');
+ await f.api.open('hosts');assert.equal(f.input('Wild West').value,'all');f.input('South Seas').value='none';f.input('South Seas').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('southSeas'),'none','Escape keeps');
+ await f.api.open('hosts');f.input('South Seas').value='all';f.input('South Seas').fire('change');f.x().fire('click');await settle();assert.equal(f.hosts.get('southSeas'),'all','the caption X keeps');
+ await f.api.open('hosts');f.input('South Seas').value='original';f.input('South Seas').fire('change');await f.api.open('debug');assert.equal(f.overlay().dataset.browserOptions,'debug');assert.equal(f.hosts.get('southSeas'),'original','another window opened over it keeps too');f.api.dispose();
+});
 
-test('Hosts Cancel drains pending worker previews before rollback and a concurrent reopen',async()=>{
+test('Hosts Close waits for a pending worker write and puts nothing back; a window opened meanwhile reads after it',async()=>{
  const f=fixture(),apply=f.hosts.apply,pending=[];f.hosts.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
- await f.api.open('hosts');f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();
- f.button('Cancel').fire('click');const reopen=f.api.open('hosts');assert.equal(pending.length,1);
- pending.shift()();await settle();assert.equal(pending.length,1,'rollback queued after live preview');assert.equal(f.input('Wild West').disabled,true);f.input('Wild West').value='all';f.input('Wild West').fire('change');assert.equal(pending.length,1,'closing dialog cannot append a late preview');pending.shift()();await reopen;
- assert.equal(f.input('Wild West').value,'original');assert.equal(f.hosts.get('wildWest'),'original');
+ await f.api.open('hosts');f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();assert.equal(pending.length,1);
+ f.button('Close').fire('click');const reopen=f.api.open('hosts');await settle();assert.ok(f.overlay(),'closing waits for the write');assert.equal(f.input('Wild West').disabled,true);
+ f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();assert.equal(pending.length,1,'a closing window starts no write');
+ pending.shift()();await reopen;assert.equal(pending.length,0,'nothing is put back');
+ assert.equal(f.input('Wild West').value,'none');assert.equal(f.hosts.get('wildWest'),'none');
  f.hosts.apply=apply;f.api.dispose();await settle();
+});
+
+test('Hosts changes made while a write is under way end in the last one, with one write more',async()=>{
+ const f=fixture(),apply=f.hosts.apply,pending=[],written=[];f.hosts.apply=value=>{written.push(value.wildWest);return new Promise(resolve=>pending.push(()=>resolve(apply(value))));};
+ await f.api.open('hosts');const room=f.input('Wild West');room.value='none';room.fire('change');await settle();
+ for(const mode of ['all','original','none','all']){room.value=mode;room.fire('change');}
+ await settle();assert.deepEqual(written,['none'],'the later changes wait');pending.shift()();await settle();
+ assert.deepEqual(written,['none','all'],'one write more, with the last change');pending.shift()();await settle();
+ assert.equal(f.hosts.get('wildWest'),'all');assert.equal(pending.length,0);f.hosts.apply=apply;f.api.dispose();await settle();
 });
 
 test('Hosts failed initial read leaves controls disabled and can close and reopen',async()=>{
  const f=fixture(),snapshot=f.hosts.snapshot;f.hosts.snapshot=async()=>{throw Error('read unavailable');};await f.api.open('hosts');assert.equal(f.input('Wild West').disabled,true);
- f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);f.hosts.snapshot=snapshot;await f.api.open('hosts');assert.equal(f.input('Wild West').disabled,false);f.api.dispose();await settle();
+ f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);f.hosts.snapshot=snapshot;await f.api.open('hosts');assert.equal(f.input('Wild West').disabled,false);f.api.dispose();await settle();
 });
 
-test('Hosts failed OK followed by Escape tries the OK again and keeps the choice',async()=>{
- const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
- f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'none');
- f.hosts.apply=async()=>{throw Error('storage quota');};f.button('OK').fire('click');await settle();
- assert.ok(f.overlay(),'failed OK keeps the dialog open');
- f.overlay().fire('keydown',{key:'Escape'});await settle();assert.ok(f.overlay(),'Escape is OK: while the write still fails the dialog stays');
- f.hosts.apply=apply;f.overlay().fire('keydown',{key:'Escape'});await settle();
- assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('wildWest'),'none','kept');f.api.dispose();
+test('Hosts: a failed write says why until a later one succeeds; Close writes nothing and closes',async()=>{
+ const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');const alert=()=>f.overlay().children[0].children[1].children.find(e=>e.getAttribute('role')==='alert');
+ f.hosts.apply=async()=>{throw Error('storage quota');};f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();
+ assert.equal(alert().textContent,'storage quota');assert.equal(f.hosts.get('wildWest'),'original','not applied');assert.equal(f.input('Wild West').disabled,false);
+ f.hosts.apply=apply;f.input('South Seas').value='none';f.input('South Seas').fire('change');await settle();
+ assert.equal(alert().textContent,'','a later write that succeeds clears it');assert.deepEqual([f.hosts.get('wildWest'),f.hosts.get('southSeas')],['none','none'],'each write carries the whole window');
+ let calls=0;f.hosts.apply=value=>{calls++;return apply(value);};f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(calls,0,'Close writes nothing');f.api.dispose();
 });
 
-for(const dismissal of ['Cancel'])test(`Hosts failed OK followed by ${dismissal} restores opening policy`,async()=>{
- const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
- f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'none');
- f.hosts.apply=async()=>{throw Error('storage quota');};f.button('OK').fire('click');await settle();
- assert.ok(f.overlay(),'failed OK keeps the dialog open');assert.equal(f.input('Wild West').disabled,false);
- f.hosts.apply=apply;f.button('Cancel').fire('click');await settle();
- assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('wildWest'),'original','dismissal must roll back even after a failed OK');f.api.dispose();
-});
-
-test('Hosts pending rollback cannot reopen a panel after disposal',async()=>{
- const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
- f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();
- let finish;f.hosts.apply=value=>new Promise(resolve=>{finish=()=>resolve(apply(value));});
- const opening=f.api.open('debug');await settle();assert.equal(typeof finish,'function','replacement awaits rollback');
+test('Hosts: a write under way when the panels are disposed opens no window afterwards',async()=>{
+ const f=fixture(),apply=f.hosts.apply;let finish;f.hosts.apply=value=>new Promise(resolve=>{finish=()=>resolve(apply(value));});
+ await f.api.open('hosts');f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();
+ const opening=f.api.open('debug');await settle();assert.equal(typeof finish,'function','the next window waits for the write');
  f.api.dispose();finish();await opening;await settle();
- assert.equal(f.hosts.get('wildWest'),'original');assert.equal(Boolean(f.overlay()),false,'a disposed panel manager must not create the queued replacement');
+ assert.equal(f.hosts.get('wildWest'),'none','the change is kept');assert.equal(Boolean(f.overlay()),false,'a disposed panel manager must not create the queued replacement');
 });
 
 
-test('Hosts visible previews and OK retain hidden room settings, and Cancel restores the full snapshot',async()=>{
+test('Hosts changes keep the hidden rooms\' settings',async()=>{
  const f=fixture();for(const key of ['adoptionCenter','familyRoom','nursery','kitchen','salon'])f.hosts.set(key,'none');const initial=f.hosts.snapshot();
  await f.api.open('hosts');f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();
  for(const key of ['adoptionCenter','familyRoom','nursery','kitchen','salon'])assert.equal(f.hosts.get(key),'none');
- f.button('OK').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),{...initial,wildWest:'all'});
- await f.api.open('hosts');f.input('South Seas').value='none';f.input('South Seas').fire('change');await settle();f.button('Cancel').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),{...initial,wildWest:'all'});f.api.dispose();
+ assert.deepEqual(f.hosts.snapshot(),{...initial,wildWest:'all'});f.button('Close').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),{...initial,wildWest:'all'});f.api.dispose();
 });
 
 test('empty visible rooms expose only No hosts and omit explanatory rows',async()=>{
@@ -372,10 +382,11 @@ test('empty visible rooms expose only No hosts and omit explanatory rows',async(
  assert.equal(f.all().some(e=>e.textContent==='No hosts are assigned to this room.'),false);f.api.dispose();await settle();
 });
 
-test('Hosts global disable follows Sound mute placement, previews and rolls back without replacing room choices',async()=>{
- const f=fixture();await f.api.open('hosts');const initial=f.hosts.snapshot(),box=f.input('Disable all hosts'),room=f.input('Wild West');assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.parentElement.style.margin,'6px 0');assert.equal(box.parentElement.previousElementSibling?.className??box.parentElement.parentElement.children[1].className,'nd-scroll');
- room.value='all';room.fire('change');await settle();box.checked=true;box.fire('change');await settle();assert.equal(f.hosts.snapshot().wildWest,'all');assert.equal(f.hosts.get('wildWest'),'none');assert.equal(room.value,'all');f.button('Cancel').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),initial);
- await f.api.open('hosts');f.input('Disable all hosts').checked=true;f.input('Disable all hosts').fire('change');await settle();f.button('OK').fire('click');await settle();assert.equal(f.hosts.snapshot().disableAll,true);await f.api.open('hosts');assert.equal(f.input('Disable all hosts').checked,true);f.api.dispose();await settle();
+test('Hosts global disable follows Sound mute placement and applies at once without replacing room choices',async()=>{
+ const f=fixture();await f.api.open('hosts');const box=f.input('Disable all hosts'),room=f.input('Wild West');assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.parentElement.style.margin,'6px 0');assert.equal(box.parentElement.previousElementSibling?.className??box.parentElement.parentElement.children[1].className,'nd-scroll');
+ room.value='all';room.fire('change');await settle();box.checked=true;box.fire('change');await settle();assert.equal(f.hosts.snapshot().wildWest,'all');assert.equal(f.hosts.get('wildWest'),'none');assert.equal(room.value,'all');assert.equal(f.hosts.snapshot().disableAll,true);
+ f.button('Close').fire('click');await settle();await f.api.open('hosts');assert.equal(f.input('Disable all hosts').checked,true);assert.equal(f.input('Wild West').value,'all');
+ f.input('Disable all hosts').checked=false;f.input('Disable all hosts').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all','cleared: the room choice applies again');f.api.dispose();await settle();
 });
 
 test('Debug test-crash control exists only for supplied callback and respects its availability',async()=>{
@@ -437,7 +448,7 @@ test('Debug shows the phone controls check box only when the page offers it, and
 });
 // Most hosts at once and Hosts visit even with many pets out (moved here from Cheat Options > Rooms > Hosts).
 const memoryStorage=()=>{const values=new Map();return{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
-test('Hosts: Most hosts at once and Hosts visit even with many pets out sit below Disable all hosts, preview, and Cancel restores them, not chosen included; OK and Escape keep them',async()=>{
+test('Hosts: Most hosts at once and Hosts visit even with many pets out sit below Disable all hosts and apply at once; set back to what the window opened with, they are not chosen',async()=>{
  const f=fixture(),storage=memoryStorage();Object.assign(f.hosts,createBrowserHostSettings({storage,defaultVisits:{mostAtOnce:2,withManyPets:false}}));
  await f.api.open('hosts');const most=f.input('Most hosts at once'),many=f.input('Hosts visit even with many pets out'),box=f.input('Disable all hosts'),lines=box.parentElement.parentElement.children,at=e=>lines.indexOf(e.parentElement);
  assert.equal(most.tag,'select');assert.deepEqual(most.children.map(o=>[o.value,o.textContent]),[['1','1'],['2','2']]);assert.equal(most.value,'2','the deployment default');assert.equal(many.type,'checkbox');assert.equal(many.checked,false);assert.equal(most.disabled||many.disabled,false);
@@ -445,19 +456,18 @@ test('Hosts: Most hosts at once and Hosts visit even with many pets out sit belo
  for(const e of [most,many])assert.deepEqual([e.parentElement.tag,e.parentElement.style.display,e.parentElement.style.alignItems,e.parentElement.style.margin],['label','flex','center','6px 0'],'the label beside the control, as Disable all hosts');
  assert.equal(most.parentElement.children[0].textContent,'Most hosts at once');assert.equal(many.parentElement.children[1].textContent,'Hosts visit even with many pets out');
  assert.ok(!lines.some(e=>/1 is the original game|lifts the original rule/.test(e.textContent??'')),'no explanation line under the two settings');
- most.value='1';most.fire('change');many.checked=true;many.fire('change');await settle();assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().withManyPets],[1,true],'previewed at once');
- f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen],[2,{mostAtOnce:null,withManyPets:null}],'Cancel: the default again, not chosen');
- await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen.mostAtOnce],[1,1],'Escape keeps, as OK does');
- await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');f.input('Hosts visit even with many pets out').checked=true;f.input('Hosts visit even with many pets out').fire('change');f.button('OK').fire('click');await settle();
+ most.value='1';most.fire('change');many.checked=true;many.fire('change');await settle();assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().withManyPets],[1,true],'applied at once');
  assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:1,withManyPets:true});const stored=JSON.parse(storage.getItem('petz-port.host-options'));assert.deepEqual([stored.mostAtOnce,stored.withManyPets],[1,true],'stored with the room choices');
- await f.api.open('hosts');assert.deepEqual([f.input('Most hosts at once').value,f.input('Hosts visit even with many pets out').checked],['1',true],'reopened as kept');f.input('Most hosts at once').value='2';f.input('Most hosts at once').fire('change');await f.api.open('debug');assert.equal(f.hosts.snapshot().mostAtOnce,1,'another panel restores too');f.api.dispose();await settle();
+ most.value='2';most.fire('change');many.checked=false;many.fire('change');await settle();assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen],[2,{mostAtOnce:null,withManyPets:null}],'set back to the defaults the window opened with: not chosen');
+ most.value='1';most.fire('change');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen.mostAtOnce],[1,1],'Escape keeps');
+ await f.api.open('hosts');assert.deepEqual([f.input('Most hosts at once').value,f.input('Hosts visit even with many pets out').checked],['1',false],'reopened as kept');f.input('Most hosts at once').value='2';f.input('Most hosts at once').fire('change');await f.api.open('debug');assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen.mostAtOnce],[2,2],'another window opened over it keeps too: a change from a chosen 1 is a choice');f.api.dispose();await settle();
 });
 test('Hosts: a deployment hides or disables Most hosts at once and Hosts visit even with many pets out by their keys',async()=>{
  const f=fixture(),asked=[];f.hosts.control=key=>{asked.push(key);return{hidden:key==='menu.options.hosts_options.most_hosts',allowed:false};};
  await f.api.open('hosts');assert.deepEqual(asked,['menu.options.hosts_options.most_hosts','menu.options.hosts_options.many_pets']);assert.equal(f.input('Most hosts at once'),undefined,'hidden');
  const many=f.input('Hosts visit even with many pets out'),lines=many.parentElement.parentElement.children;assert.equal(many.disabled,true,'disabled');assert.equal(f.input('Wild West').disabled,false,'the rooms are not');
  assert.ok(!lines.some(e=>/lifts the original rule/.test(e.textContent??'')),'no explanation line');
- f.button('OK').fire('click');await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null});f.api.dispose();await settle();
+ f.button('Close').fire('click');await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null});f.api.dispose();await settle();
  const g=fixture();g.hosts.control=()=>({hidden:true,allowed:true});await g.api.open('hosts');assert.equal(g.input('Most hosts at once'),undefined);assert.equal(g.input('Hosts visit even with many pets out'),undefined);
  const body=g.input('Disable all hosts').parentElement.parentElement;assert.equal(body.children.some(e=>String(e.textContent).includes('more than two pets')),false,'no explanation without them');g.api.dispose();await settle();
 });
@@ -495,7 +505,7 @@ test('the Editor chooser says a refusal by its code in the window\'s words, Engl
  }
 });
 
-test('Online Options persists the Rehome choice and resets each server to its game default',async()=>{
+test('Online Options applies each change at once and has no OK: a box as it is clicked, a server as it is committed or reset; Close only closes',async()=>{
  const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
  const options={storage,defaultServer:'https://game.example'},rehome=createBrowserRehomeSetting(options);
  const requests=[],writes=[];let updates={server:'https://mirror.example/releases',autoUpdate:false};
@@ -503,17 +513,27 @@ test('Online Options persists the Rehome choice and resets each server to its ga
   if(opts.method==='PUT'){updates=JSON.parse(opts.body);writes.push(updates);}return Response.json(updates);};
  const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,desktopFetch});
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
+ const seen=[];rehome.subscribe(value=>seen.push(['enabled',value]));rehome.subscribeServer(value=>seen.push(['server',value]));
  await panels.open('online');
+ assert.deepEqual([button('OK'),button('Cancel'),button('Close')?.className],[undefined,undefined,'nd-push']);
  assert.equal(input('Enable Rehome').checked,true);assert.equal(input('Rehome server').value,options.defaultServer);
- input('Enable Rehome').checked=false;input('Rehome server').value='https://pool.example/';
- const reset=all().filter(e=>e.textContent==='Reset');reset[1].fire('click');await settle();input('Check for updates automatically').checked=true;
- button('OK').fire('click');await settle();
- assert.deepEqual(requests,['GET','PUT']);assert.deepEqual(writes,[{server:'https://github.com/PetzReframed/Reframed/releases/latest/download',autoUpdate:true}]);
+ input('Enable Rehome').checked=false;input('Enable Rehome').fire('change');assert.equal(rehome.enabled,false,'a box applies as it is clicked');assert.equal(rows.get('petz-port.rehome-enabled'),'false');
+ // A server applies when its field is committed, not while it is typed; Enter and the change that follows are one commit.
+ input('Rehome server').value='https://pool.example/';assert.equal(rehome.serverUrl,options.defaultServer,'not while it is typed');
+ input('Rehome server').fire('keydown',{key:'Enter'});input('Rehome server').fire('change');assert.equal(rehome.serverUrl,'https://pool.example');assert.equal(rehome.usesCustomServer,true);
+ assert.deepEqual(seen,[['enabled',false],['server','https://pool.example']],'one notice a change: the rehoming window and the worker are told once');
+ // The installed game's update settings are written whole as each part changes.
+ const reset=all().filter(e=>e.textContent==='Reset');reset[1].fire('click');await settle();
+ assert.deepEqual(writes,[{autoUpdate:false,server:'https://github.com/PetzReframed/Reframed/releases/latest/download'}],'Reset applies at once');
+ input('Check for updates automatically').checked=true;input('Check for updates automatically').fire('change');await settle();
+ assert.deepEqual(writes.at(-1),{autoUpdate:true,server:'https://github.com/PetzReframed/Reframed/releases/latest/download'});
+ // A server typed and not committed is not applied: Escape only closes.
+ input('Rehome server').value='https://typed.example';container.children.find(e=>e.dataset.browserOptions).fire('keydown',{key:'Escape'});assert.equal(input('Enable Rehome'),undefined,'Escape closes the window');
+ assert.equal(rehome.serverUrl,'https://pool.example');assert.deepEqual(requests,['GET','PUT','PUT']);
  const reopened=createBrowserRehomeSetting(options);assert.equal(reopened.enabled,false);assert.equal(reopened.serverUrl,'https://pool.example');assert.equal(reopened.usesCustomServer,true);
- await panels.open('online');button('Reset').fire('click');await settle();
- input('Update server').value='https://unconfirmed.example/releases';input('Check for updates automatically').checked=false;
- button('Cancel').fire('click');assert.equal(rehome.usesCustomServer,true);assert.equal(writes.length,1);
- await panels.open('online');button('Reset').fire('click');await settle();button('OK').fire('click');await settle();assert.equal(rehome.serverUrl,options.defaultServer);assert.equal(rehome.usesCustomServer,false);
+ await panels.open('online');assert.deepEqual([input('Enable Rehome').checked,input('Rehome server').value,input('Check for updates automatically').checked],[false,'https://pool.example',true],'reopened as applied');
+ button('Reset').fire('click');await settle();assert.equal(rehome.serverUrl,options.defaultServer);assert.equal(rehome.usesCustomServer,false);assert.equal(rows.has('petz-port.rehome-server'),false,'the default server is not stored');
+ button('Close').fire('click');assert.equal(input('Enable Rehome'),undefined,'Close closes the window');assert.equal(rehome.serverUrl,options.defaultServer,'and puts nothing back');
  for(const invalid of ['https://user@site.example','http://site.example','https://site.example/path','https://site.example/?','https://site.example/#'])assert.throws(()=>rehome.setServerUrl(invalid));
  const browser=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome});
  await browser.open('online');assert.equal(input('Update server'),undefined);browser.close();
@@ -521,17 +541,19 @@ test('Online Options persists the Rehome choice and resets each server to its ga
  await desktop.open('online');assert.equal(input('Enable Rehome'),undefined);assert.ok(input('Update server'));desktop.close();
 });
 
-test('Online Options says why a Rehome server is refused in the page catalog and keeps the server it had',async()=>{
+test('Online Options says why a Rehome server is refused in the page catalog, applies nothing and keeps the typed text',async()=>{
  const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
  const i18n=createBrowserI18n({messages:{'online.serverInvalid':'Origin test','online.serverIncompatible':'Compatible test'}});
  const rehome=createBrowserRehomeSetting({storage,defaultServer:'https://game.example',i18n}),panels=createBrowserOnlineOptions({container,i18n,rehome});
- const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label),alert=()=>container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert');
+ const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),alert=()=>container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert');
  await panels.open('online');
  for(const [server,said]of [['https://site.example/path','Origin test'],['https://user@site.example','Origin test'],['http://site.example','Compatible test']]){
-  input('Rehome server').value=server;button('OK').fire('click');await settle();
+  input('Rehome server').value=server;input('Rehome server').fire('change');
   assert.equal(alert().textContent,said);assert.equal(input('Rehome server').value,server,'the typed server stays as typed');
   assert.equal(rehome.serverUrl,'https://game.example');assert.equal(rows.size,0);
  }
+ input('Rehome server').value='https://pool.example';input('Rehome server').fire('keydown',{key:'Enter'});
+ assert.equal(alert().textContent,'','a server that applies clears the reason');assert.equal(rehome.serverUrl,'https://pool.example');
  panels.close();
  // Without the page's catalog the setting answers in the English catalog's words.
  const english=createBrowserRehomeSetting({defaultServer:'https://game.example'});
@@ -540,31 +562,57 @@ test('Online Options says why a Rehome server is refused in the page catalog and
  assert.equal(createBrowserRehomeSetting({defaultServer:'https://game.example',desktop:true}).normalize('http://site.example/'),'http://site.example');
 });
 
-// Crash and bug reports (Petz 5's Send report, web/petz/browser-report-server.js): a switch and a server of their own,
+// Crash and bug reports (Petz 5's Send report, web/shared/browser-report-server.js): a switch and a server of their own,
 // on by default, kept under their own keys and checked as Rehome's are.
+test('Online Options\' Disable online check box, left of Close, turns every online switch off and back at once',async()=>{
+ const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+ const options={storage,defaultServer:'https://game.example'},rehome=createBrowserRehomeSetting(options),reports=createBrowserReportSetting(options);
+ const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,reports});
+ const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
+ const toggle=(e,value)=>{e.checked=value;e.fire('change');};
+ await panels.open('online');
+ const off=input('Disable online'),slot=off.parentElement.parentElement,row=slot.parentElement;
+ assert.equal(off.type,'checkbox');assert.equal(off.checked,false,'clear while a switch is on');
+ assert.equal(row.dataset.windowFooter,'true');assert.equal(row.children[0],slot);assert.equal(slot.style.marginRight,'auto','at the row\'s left end');
+ assert.deepEqual(row.children.slice(1).map(e=>e.textContent),['Close']);
+ // Ticked: every switch off at once; the servers stay.
+ toggle(input('Allow sending reports'),false);assert.equal(off.checked,false,'one switch is still on');assert.equal(reports.enabled,false,'a switch applies at once');
+ toggle(off,true);assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[false,false]);
+ assert.deepEqual([input('Rehome server').value,input('Report server').value],['https://game.example','https://game.example'],'the servers stay');
+ assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);assert.deepEqual(Object.fromEntries(rows),{'petz-port.rehome-enabled':'false',[REPORTS_KEY]:'false'});
+ // Cleared: the switches as they were before it was ticked (Rehome on, reports off), at once.
+ toggle(off,false);assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[true,false]);assert.deepEqual([rehome.enabled,reports.enabled],[true,false]);
+ // Every switch turned off by hand ticks it; one turned on again clears it.
+ toggle(input('Enable Rehome'),false);assert.equal(off.checked,true);toggle(input('Enable Rehome'),true);assert.equal(off.checked,false);
+ button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[true,false],'Close puts nothing back');
+ // Reopened with every switch off, the box shows ticked; cleared with nothing to put back, it turns every switch on.
+ await panels.open('online');toggle(input('Disable online'),true);button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);
+ await panels.open('online');assert.equal(input('Disable online').checked,true);toggle(input('Disable online'),false);
+ assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[true,true]);assert.deepEqual([rehome.enabled,reports.enabled],[true,true]);panels.close();
+ // A window with no online switch (no Rehome, no reports, no desktop updates) has no such box.
+ const none=createBrowserOnlineOptions({container,i18n:createBrowserI18n()});await none.open('online');assert.equal(input('Disable online'),undefined);none.close();
+});
+
 test('Online Options keeps the report switch and server as Rehome\'s, under keys of their own',async()=>{
  const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
  assert.deepEqual([REPORTS_KEY,REPORTS_SERVER_KEY],['petz-port.reports-enabled','petz-port.reports-server']);
  const options={storage,defaultServer:'https://game.example'},rehome=createBrowserRehomeSetting(options),reports=createBrowserReportSetting(options);
  assert.deepEqual([reports.enabled,reports.serverUrl,reports.usesCustomServer],[true,'https://game.example',false],'on, at the default server');
  const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,reports});
- const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
- const resets=()=>all().filter(e=>e.textContent==='Reset'),alert=()=>container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert');
+ const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label);
+ const resets=()=>all().filter(e=>e.textContent==='Reset'),alert=()=>container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert'),toggle=(e,value)=>{e.checked=value;e.fire('change');};
  await panels.open('online');
  assert.equal(input('Allow sending reports').checked,true);assert.equal(input('Report server').value,'https://game.example');assert.equal(resets().length,2,'Rehome\'s and the reports\'');
- input('Allow sending reports').checked=false;input('Report server').value='https://reports.example/';button('OK').fire('click');await settle();
- assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'false',[REPORTS_SERVER_KEY]:'https://reports.example'});
+ toggle(input('Allow sending reports'),false);input('Report server').value='https://reports.example/';input('Report server').fire('change');
+ assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'false',[REPORTS_SERVER_KEY]:'https://reports.example'},'each applied at once');
  assert.deepEqual([rehome.enabled,rehome.serverUrl],[true,'https://game.example'],'Rehome keeps its own');
  const reopened=createBrowserReportSetting(options);assert.deepEqual([reopened.enabled,reopened.serverUrl,reopened.usesCustomServer],[false,'https://reports.example',true]);
- // Cancel discards; Reset puts the default server back and OK keeps it, which forgets the stored server.
- await panels.open('online');input('Allow sending reports').checked=true;resets()[1].fire('click');await settle();assert.equal(input('Report server').value,'https://game.example');
- button('Cancel').fire('click');await settle();assert.deepEqual([reports.enabled,reports.serverUrl],[false,'https://reports.example']);
- await panels.open('online');input('Allow sending reports').checked=true;resets()[1].fire('click');await settle();button('OK').fire('click');await settle();
+ // Reset puts the default server back at once, which forgets the stored server.
+ toggle(input('Allow sending reports'),true);resets()[1].fire('click');await settle();assert.equal(input('Report server').value,'https://game.example');
  assert.deepEqual([reports.enabled,reports.serverUrl,reports.usesCustomServer],[true,'https://game.example',false]);assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'true'});
- // A refused report server says why and keeps every setting as it was, Rehome's included.
- await panels.open('online');input('Enable Rehome').checked=false;
+ // A refused report server says why and changes nothing, Rehome's included.
  for(const [server,said]of [['https://user@reports.example','Enter an HTTP or HTTPS server origin.'],['https://reports.example/send','Enter an HTTP or HTTPS server origin.'],['http://reports.example','Enter a compatible server origin without credentials.']]){
-  input('Report server').value=server;button('OK').fire('click');await settle();
+  input('Report server').value=server;input('Report server').fire('change');
   assert.equal(alert().textContent,said);assert.equal(input('Report server').value,server);assert.equal(rehome.enabled,true);assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'true'});
  }
  panels.close();
@@ -572,6 +620,23 @@ test('Online Options keeps the report switch and server as Rehome\'s, under keys
  const theirs=new Map([['petz-port.rehome-enabled','false'],['petz-port.rehome-server','https://pool.example']]);
  const apart=createBrowserReportSetting({storage:{getItem:k=>theirs.get(k)??null},defaultServer:'https://game.example'});assert.deepEqual([apart.enabled,apart.serverUrl],[true,'https://game.example']);
  assert.equal(createBrowserReportSetting({defaultServer:'https://reframed.petzonline.party',desktop:true}).normalize('http://127.0.0.1:8000/'),'http://127.0.0.1:8000');
- // Without a report setting (Oddballz sends no reports) the window has no such section.
+ // Without a report setting the window has no such section.
  const other=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome});await other.open('online');assert.equal(input('Allow sending reports'),undefined);assert.equal(resets().length,1);other.close();
+});
+
+// The installed game's update settings go to its own server (desktop/src/update_settings.rs): a slower write than the
+// browser's settings, so quick changes wait for it, and only the newest is written after it.
+test('Online Options writes the installed game\'s update settings one at a time, the newest waiting; a window opened meanwhile reads after them',async()=>{
+ const {container}=dom(),bodies=[],finish=[];let stored={autoUpdate:true,server:'https://mirror.example/releases'};
+ const desktopFetch=(path,opts)=>{if(opts.method==='GET')return Promise.resolve(Response.json(stored));bodies.push(JSON.parse(opts.body));return new Promise(resolve=>finish.push(()=>{stored=JSON.parse(opts.body);resolve(Response.json(stored));}));};
+ const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),desktopFetch});
+ const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label),toggle=(e,value)=>{e.checked=value;e.fire('change');};
+ await panels.open('online');const box=input('Check for updates automatically');assert.equal(box.checked,true);
+ toggle(box,false);await settle();assert.equal(bodies.length,1);
+ toggle(box,true);toggle(box,false);input('Update server').value='https://other.example/releases';input('Update server').fire('change');await settle();
+ assert.equal(bodies.length,1,'the later changes wait for the write under way');
+ finish.shift()();await settle();assert.deepEqual(bodies,[{autoUpdate:false,server:'https://mirror.example/releases'},{autoUpdate:false,server:'https://other.example/releases'}],'then one write, with the newest');
+ button('Close').fire('click');assert.equal(input('Update server'),undefined,'Close does not wait for it');
+ const opening=panels.open('online');await settle();assert.equal(input('Update server').value,'','the new window reads after the write under way');
+ finish.shift()();await opening;assert.deepEqual([input('Check for updates automatically').checked,input('Update server').value],[false,'https://other.example/releases']);panels.close();
 });

@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
-import {fillNativePaletteSpan,copyNativeTextureSpan} from './native-palette-spans.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan,nativeColorTableByte} from './native-palette-spans.js';
 
 //466920..467274. Clips actual child scanlines against a parent pen's inward
 //outline, using the shared BYTE widths/offsets and surface WORD row deltas.
@@ -14,7 +14,7 @@ export function createNativeClippedCircle(world){
  const data=raw=>{const b=bytes(raw);return new DataView(b.buffer,b.byteOffset,b.length);};
  const record=(raw,length,pointers=[])=>{const heap=nativeRuntimeMemoryFor(raw);if(!heap)fail('shared receiver');const owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(heap,owner,offset,length,pointers);};
  const global=(name,service)=>world[name]===undefined?call(service):world[name];
- const mapped=n=>data(global('global663388','getNativeBitmapColorMap')).getUint8(n===255?244:n===0?245:n===8?7:n===9?248:n);
+ const mapped=n=>nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),n===255?244:n===0?245:n===8?7:n===9?248:n);
  const triangle=n=>{const product=Math.imul(n-1,n);return ((product-(product>>31))|0)>>1;};
  const nil=x=>x===null||x===0;
  function virtual(surface,slot){const s=record(surface,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeClippedCircleVirtual',surface,table,slot);}

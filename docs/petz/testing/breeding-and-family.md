@@ -103,6 +103,133 @@ in the other); no natural change between peers and no save and reload has been e
 
 This is selected conception. Natural mating and birth are separate, below.
 
+## Litters of one sex
+
+*No run of these tests is recorded. They were written with the change.*
+
+The litter rules of Behavior Options > Affinity Goals ([Affinity Goals](../pets/affinity.md#the-rules)):
+
+- `tests/petz/native-affinity-litter-original.test.mjs` (imported assets): a selected conception of two built female
+  cats, then of two built male cats, in the Family Room. With every rule off the pair does not conceive. With the
+  Catz tab's courtship, mating and litter rules of that sex the pet that calls Mate carries the litter, its own
+  file is written with it and reads back with the same litter count, its partner carries nothing, and the litter's
+  ancestry has the carrier in the mother's place and its partner in the father's. Birth is not run.
+- `tests/petz/native-pet-lifecycle.test.mjs`: a male that carries a litter, or keeps one in a child slot, goes
+  through the birth's Nursery request and the restoring of his young as a female does, and any other male is passed
+  over as in the original (`4d1270`).
+- `tests/petz/native-pet-bootstrap.test.mjs`: a male that carries a litter gets the pregnancy's start-up change, and a
+  male without one does not.
+- The Mate scene, the Filter and the Hart for such pairs are in
+  [Affinity rules between two pets](pets-together.md#affinity-rules-between-two-pets).
+
+Not established: any run of these; a birth, nursing or independence of a male's litter in play, and how they look;
+the Petz Profile's "Pregnant:" row and the pregnancy cheats for a carrying male, which no test covers; the original
+game's handling of such a file beyond reading `4d1270` (it returns for a male, so the litter is never delivered).
+
+## Litters of two kinds
+
+*No run of these tests is recorded. They were written with the change.*
+
+The litter rules of every pair of two kinds
+([A litter of two kinds](../pets/affinity.md#a-litter-of-two-kinds)):
+
+- `tests/petz/native-affinity-cross-litter-original.test.mjs` (imported assets): five built pairs, each male with a
+  female, mated through PetSprite::Mate `57f1b0` in the Family Room, the male calling: a male dog (in a home with the
+  Pigz and Bunnyz switch on) with the sow, the buck with the female cat, the boar with the doe, the buck with the sow
+  (Pigz with Bunnyz litter in both directions: a doe and a sow carrying) and a male dog with the female cat (Dogz with
+  Catz litter, a cat carrying). With every rule off, and with each part of the pair's chain short of its litter rule,
+  the pair does not conceive. With the whole chain the female carries, her file is written with the litter and reads
+  back with the same count and the same LnZ rows, the male carries nothing, the ancestry has her in the mother's place
+  and him in the father's, every unborn young's LnZ rows name her breed only, and the litter's genome is checked
+  against its parents (`tests/petz/native-carrier-genome-fixture.js`: her values on her side but for the LnZ values
+  the look may write there, the carrier's genes and LnZ genes hers on his side, the rest his, no value outside 0 to
+  100 or -1 in chromosomes 0 and 1, and no bit 6 of sprite gene 38 in a litter of the dog kind). For the first two
+  pairs the test after each one restores that pregnancy from the written file and delivers it through
+  `tests/petz/native-pet-natural-birth-fixture.js`: the newborns' breed file is in their mother's folder with her
+  extension (the piglets' `\Resource\Pigz`, the kittens' `\Resource\Catz`), and the fixture then raises the family to
+  independence as for the natural birth of one kind. It is a long run: `PETZ_NATURAL_FAMILY_UPDATES` and
+  `PETZ_NATURAL_RESTORED_FAMILY_UPDATES` shorten two of its parts, and `--test-name-pattern conceive` runs the
+  conceptions alone. No other test delivers piglets in the Nursery, so a failure there may be the pig's birth itself.
+  The births of the other three pairs' litters are not run.
+- `tests/petz/native-affinity-mate.test.mjs`: every pair of two kinds, each kind carrying in turn, with each parent's
+  genome tagged allele by allele (chromosome 2 the carrier's on both sides, chromosomes 0 and 1 one side from each
+  parent but for the genes the carrier gives): no conception with every rule off, without any one rule of the pair's
+  chain, under every other pair's chain, or with a pig's or a bunny's switch off, and a dog and a cat whatever the
+  switches. Two of one sex and two kinds only under both chains (two females, a dog and a pig, and two males, a cat and
+  a dog). A chosen mother of two kinds, a dog and a cat among them. A litter of a dog and a cat whose genomes
+  `createBody` started, the cat's sprite gene 38 holding bit 6, checked through the same fixture both ways: the dog's
+  litter has no bit 6 there and the cat's keeps it. The Hart's label for six carriers.
+- `tests/petz/native-pig-offspring.test.mjs` (needs `PETZ_GAME_DIR`): the coat pass follows the carrier, for a pig or
+  a bunny carrying a litter of any other kind and none for a dog or a cat.
+- Tools > Breed makes kids of two kinds by the same path, under the same rules: [The Breed tool](#the-breed-tool).
+
+With Mixed looks ([Mixed looks](../pets/affinity.md#mixed-looks)):
+
+- `tests/petz/native-affinity-cross-litter-original.test.mjs` (imported assets) also mates a male dog with the female
+  cat and the boar with the doe under their pair's chain and Mixed looks (Mixed looks ticked with each shorter chain:
+  no conception). The litter's genome is checked with the fixture's `mixed` option (her breed genes of chromosome 2 on
+  both sides, his values and his gene 0 or his look on his side), his look by part is in gene 0 on his side and her
+  file keeps it, every young has the 67 balls of her family, an adult size of 75 to 160, his colours and outline
+  colours on the coat balls of the parts its seed chose with no paint row of a colour group there, and for the kittens
+  his proportions and tail sizes of those parts within the cats' stock ranges. The male dog's litter with the female cat
+  is born too, in the same way as above. It also mates the male cat with the female dog under their pair's chain and
+  Mixed looks after his coat balls drawn without an outline are given outline colour -1, outside 0 to 255: a young
+  carries it on a ball it outlines, and the dog's litter is born
+  ([A colour outside the colour table stopped the game](../engine/bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md)).
+- `tests/petz/native-affinity-mate.test.mjs`: every pair of two kinds, each kind carrying in turn, with Mixed looks and
+  without: unticked the origins of every allele are as before, ticked the breed genes of chromosome 2 are the
+  carrier's on both sides and the other parent's values his, with as many draws of the game's random stream either
+  way. His look is kept in gene 0 on his side, not without the rule, not without a look of his and not for two of one
+  kind. The litter of a dog and a cat whose genomes `createBody` started passes the fixture with Mixed looks too.
+- `tests/petz/native-affinity-looks.test.mjs`: the ball map (53 pairs one to one, equal body areas, consistent with the
+  original's ball trees, the ear tips, the balls left out), the trees against Petz 5.exe's XSkeleton tables (needs
+  `PETZ_GAME_DIR`), the parts, the look kept in gene 0 read back exactly and no other value read as one, the colours by
+  part, the choice of parts (the same seed the same choice, even odds), the finish of a litter of two kinds (only the
+  colour, outline colour and texture of coat balls of the chosen parts change, with those parts' proportions and tail
+  sizes, the young LnZ the same parts, the same seed the same young, no draw of the game's stream), textures only where
+  the young's own modules find them and the restored COTTONGREY only on a bunny, a look kept giving colours only, the
+  readers of the LnZ genes beginning at gene 2, and through `4c7a30` the looks finish and the father's eye pair with the
+  rule and the carrier's without. For the proportions: the stock ranges built again from the tracked breed files and
+  equal to the module's table, the skeletons' rest poses (CAT, DOG and BN: no ball turned, the same axes), both of
+  which skip in a checkout without `resources/petz` (the source job's), the proportions of every part within the young's kind's range for its age (a dog carrying a cat's litter and a cat a
+  dog's), a born father's pairs giving what his breed's would, a piglet and a baby bunny keeping theirs, and the spots
+  of a painted ball becoming the father's, out of any colour group, where their texture is found.
+- `tests/petz/native-affinity-original.test.mjs` (imported assets) ticks Mixed looks in its rules run as well, and
+  for a cat or a bunny in the room the part mixing of a dog and a pig with it.
+
+With Mixed looks for a dog and a pig ([Dogz with Pigz: parts of both](../pets/affinity.md#dogz-with-pigz-parts-of-both)):
+
+- `tests/petz/native-affinity-mate.test.mjs`: the pair's litter has the other parent's whole chromosome 2 on his side
+  and keeps no look in gene 0, with as many draws as unticked. A genome with the Pig's breed beside a dog's gives a
+  litter of the carrier's kind: a dog carrier's own gamete takes her breed and seed, a dog father's genes take her
+  gamete's, a sow's litter with a boar has the Pig's breed only, and with part mixing the boar's breeds stay.
+- `tests/petz/native-lnz-appearance-selection.test.mjs`: CalculatePrimaryBreed among the parts allowed only.
+- `tests/petz/native-lnz-appearance-descriptor.test.mjs`: BodyDef with a dog's breed and the Pig's gathered: the
+  young's own breed is of its carrier's kind whether its parts are all the other kind's (the body then takes the
+  mother's side) or only some, for a dog and for the Pig carrying, and without `kid` the nearest of all, as the
+  original.
+- `tests/petz/native-affinity-looks.test.mjs`: which parts take the Pig's colours, nostrils and spots
+  (`nativePigPartSources`).
+- `tests/petz/native-pig-offspring.test.mjs` (needs `PETZ_GAME_DIR`): the per-part pig finish and the descriptor's
+  `kid` for a dog or the Pig carrying, and the other finishes unchanged.
+- `tests/petz/native-affinity-cross-litter-original.test.mjs` (imported assets): a male dog with a sow and a boar with
+  a female dog conceive under the pair's chain and Mixed looks. Each litter's genome passes the fixture's `parts`
+  check, no look is kept, every young has the dog's 67 balls in both forms, its own breed of her kind and every LnZ row
+  hers or his. The sow's litter is born.
+- `tests/petz/browser-breed-tool-original.test.mjs` (imported assets): kids of a male dog and the female cat under
+  Mixed looks keep his look in their genome, and the two definitions of each kid's file pass the Pet Editor's preview
+  checks. Kids of a male dog and the sow under Mixed looks mix parts: the tool's snapshot says so (`partMixing`), the
+  genome passes the fixture's `parts` check, no look is kept, and the kids are piglets of her breed whose two
+  definitions pass the preview checks and whose files export to the Petz 4 form.
+
+Not established: any run of these, how such a litter looks beside its parents (no test compares them), a birth or
+growing up of such young in play, the birth of a litter of any of the four pairs that court only through a rule, a
+conception with the imported originals of a dog and a bunny, of a cat and a pig, or of a dog carrying a cat's litter,
+and how the original game shows a pet with a parent of another kind. For Mixed looks: how a young with mixed looks
+looks on screen, and a later litter that shows a look kept in a genome with the imported originals. For a dog and a
+pig: how a young with the other kind's parts looks and moves, the pig finish by part on real rows (only its choice of
+sources is tested), and a later litter of such a young with the imported originals.
+
 ## Birth from a restored pregnancy
 
 `tests/petz/native-pet-birth-original.test.mjs` restores the pregnancy of a built cat pair in a fresh native world,
@@ -346,7 +473,17 @@ observation launches one day after the pets' save and advances only platform tim
 on through birth, family readback, calendar launches, independence and fresh sessions of the offspring, with the
 shared fixtures `tests/petz/native-pet-natural-birth-fixture.js` and
 `tests/petz/native-pet-natural-family-evolution-fixture.js`. Two dogs of one breed register that breed module and
-catalog row once, as the original game does.
+catalog row once, as the original game does. The two fixtures take the game folder from the Shell (`+38`): it is
+`C:\Petz` in a world with the pig and bunny switch on and `C:\Petz5` otherwise. They used to name `C:\Petz5`, so a
+pig's or a bunny's litter, or a litter born in a world with the switch on, stopped at its first save: the file was
+mounted in a folder that world does not have. They delete their pets through each pet's own slot 0
+(`native-actor-deletion.js`), as the game and the saved-world fixture do. They used to call PetSprite's deleting
+destructor `4cfea0` alone, which retires the reference head at `+4bd8`. The Pig, the Bunny and the Sheepdog keep their
+head further on (`+4c08`, `+4bf0`, `+4be0`, `native-breed-deletion.js`), and the Pig and the Bunny keep a plan's registry
+index at `+4bd8`, so deleting a piglet stopped with "Cannot create property 'field0' on number" and that index. The
+game never deletes a pet that way, so no player met it. `tests/petz/native-breed-deletion.test.mjs` pins both fixtures
+to the pet's own slot 0 and shows the failure on a real Pig (needs `PETZ_GAME_DIR`).
+`tests/petz/native-pig-litter-original.test.mjs` also delivers its sow's litter through them now.
 
 | Setting | Effect |
 | --- | --- |
@@ -696,10 +833,27 @@ Component tests without the game's assets:
   one generation above them, to the parents only and to none: the dropped records are freed, the kept ones are not,
   the generation counts equal the ones the game's own adoption gives the same shape, and the heap is balanced. On
   PetzInfo storage the tool refuses, before any native call and without changing a pet: no pet storage, a parent
-  that is no longer there, one pet twice, a cat with a dog, and a mother who is pregnant or raising a litter; two
-  males, a three-year-old female, a twelve-year-old and a neutered male are not refused and reach `PetSprite::Mate`.
-- `tests/petz/browser-breed-panel.test.mjs`. The window: the two lists, a put-away pet marked in them and chosen as
-  either parent, the mother line, each option off until its box is ticked, the exact request for every combination, Breed disabled for a value outside its range, every
+  that is no longer there, one pet twice, a cat with a dog without their rules (the three boxes of their pair, and
+  for two females the females' chain on both tabs too), and a mother who is pregnant or raising a litter; a
+  twelve-year-old, a neutered male and a female with a male of each kind (cats, dogs, pigs and bunnies) are not
+  refused and reach `PetSprite::Mate`. The pairs that Behavior Options' litter rules let be parents, with pets of each
+  kind named by role (cats and dogs as stand-ins of the two base classes, pigs and bunnies as admitted children of
+  their modules): two of one sex only under that sex's chain on their kind's tab (a part of the chain, a chain ticked
+  without its courtship, or another kind's tab asks for the rest); a female and a male of every pair of two kinds,
+  each kind once the female and either chosen first, only under their pair's litter rule with the rules it needs (the
+  courtship too for the four pairs that court only through a rule) and while each pig or bunny of the pair has its
+  switch on; a dog and a cat whatever the switches; two of one sex of two kinds only under both chains. Their stand-in
+  sprites have different species values, so reaching Mate shows that the tool leaves that test to Mate for two kinds.
+  Each refusal's code and values, and the snapshot's greyed pairs as the rules change.
+  `tests/petz/native-affinity-options.test.mjs` checks the question by kinds and sexes alone
+  (`nativeAffinityLitterNeeds`), and `native-affinity-mate.test.mjs` a chosen mother of two kinds in Mate: she
+  carries, the litter's genome tagged allele by allele, and without the pair's rule or with the pig switched off Mate
+  refuses.
+- `tests/petz/browser-breed-panel.test.mjs`. The window: the two lists, the second with every other pet (the first
+  one's kind first, then cats, dogs, pigs and bunnies) and the tool's refused pairs greyed but choosable, the line
+  under the lists for such a pair (the boxes to tick, by label and tab, in each of the three sentences, or that the
+  two can't have kids together) with Breed off, a new snapshot ungreying them, a put-away pet marked in them and
+  chosen as either parent, the mother line (for two kinds the kids' kind, hers, and with Mixed looks in effect looks from both parents), each option off until its box is ticked, the exact request for every combination, Breed disabled for a value outside its range, every
   sentence of the status line and the room line, and a translated catalog; the window's one line, no Close button
   (the title-bar X closes it) and its Help button, at the right end of the Refresh row with both of the classic size,
   asking for the `breed-tool` page, none without the page's Help.
@@ -709,6 +863,17 @@ Component tests without the game's assets:
   `command.61208` and the two earlier pair-cheat keys hide and disable the row, and `menu.options.cheat_options`
   does not. The wiring of page, worker and server routes, and that the Cheat Options window no longer has Love and
   Make pregnant.
+- The kids' names ([Names](../interface/tools-menu.md#how-a-kid-is-made)). `tests/petz/browser-pet-names.test.mjs`
+  requires the list's 5,000 names in alphabetical order, each one word of 2 to 12 letters with a capital first letter
+  and none twice in any letter case, none of them a test pet's name, and each through the naming dialog's edit filter
+  (`40ea10`), the save path length and its OK check (`40e940`). Against roster rows made by the port's LoadInfo
+  constructor, a draw never gives a name a pet has, as the OK check compares names, nor one another kid of the press
+  got, and gives none when every name is taken; every free name can be drawn, each by one draw of the window's
+  randomness; the list is fetched once, and a list that cannot be loaded or is not valid gives none and is asked for
+  again. `tests/petz/test_name_filter.py` runs the name check of shared pets over the whole list, and
+  `tests/petz/test_server.py` requires the source server to serve it with `Cache-Control: no-store`, as the dice's
+  lists. `tests/petz/browser-breed-options.test.mjs`: a refused press loads no names, and a press loads them before
+  the game's Mate.
 
 In a saved-pet world, with parents adopted through port code (`tests/petz/browser-breed-tool-original.test.mjs`,
 which needs the imported assets):
@@ -728,18 +893,40 @@ which needs the imported assets):
   put away. The roster is the roster from before with the kids after it, the Case's two slots hold what they
   held, and no pet is out when both parents are in the Case. The kids' parent records carry the put-away parents'
   GUIDs, and the kid of two kids has its grandparents' records.
-- Two male cats, one of them under the adult age and one neutered through the Spay / neuter cheat: ten kids in
-  three litters, the first chosen recorded as the mother; chosen the other way round, the other one.
+- Two male cats, one of them under the adult age and one neutered through the Spay / neuter cheat: with every rule
+  off, and with Male + male litter on the Dogz tab, refused and greyed with the Catz tab's three boxes and nothing
+  made; with that chain on the Catz tab, ten kids in three litters, the first chosen recorded as the mother; chosen
+  the other way round, the other one. (The kid of two male kids above is made under the same chain.)
+- A male dog (in a home with the Pigz and Bunnyz switch on) and the sow, then the buck and the female cat: refused
+  and greyed with the pair's two boxes, then with its litter box alone, and with the pig's or the bunny's switch
+  turned off refused as two pets that can't have kids together, nothing made; under the pair's chain, kids in two
+  presses (the male chosen first, then the female), each of the mother's breed with her breed file in its roster row
+  (piglets, then kittens), her record as the mother and his as the father. (The file's species byte is not asked: the
+  saved-pet world's catalog rows all have a cat's type, which a kid's header copies.) Each kid's genome against its
+  parents, through the fixture the mating test uses (`tests/petz/native-carrier-genome-fixture.js`): on its mother's
+  side her values but for the LnZ values the look may write there
+  ([the litter's LnZ genes](../pets/breeding-and-litters.md#the-litters-lnz-genes)), on its father's side his for
+  chromosomes 0 and 1 but for the genes she gives and hers for chromosome 2, no value outside 0 to 100 or -1 in
+  chromosomes 0 and 1, no bit 6 of sprite gene 38 for the piglets, with genes that tell the parents apart in
+  chromosome 2 and in chromosomes 0 and 1.
 - With five Case slots (`native-case-slots.js`, as `PETZ_MAX_PETS=5`): Out in the room takes kids out through the
   Case command until the slots are full and puts the rest away. The game's own predicate (Pet +590) holds between
   a kid with its tree and each parent, in both directions, and not between a kid without a tree and its parents,
   nor between two litter mates with their trees.
+- The kids' names, with the tool's list ([Names](../interface/tools-menu.md#how-a-kid-is-made)): five kids of the cat
+  pair in two litters, then one more, each named from the list with a name that no pet had and no other kid got,
+  in its roster row, its ancestry record and its file; the list fetched once, by the first press. The game's random
+  stream, counted through the world's `nextRandom`, stands at each name's draw where the child factory left it, for
+  every kid: the naming makes no draw of the game's. With a list whose every name a pet has, the kid keeps the
+  factory's name. This shows no game draw between a kid's making and its name; that a press with the list makes
+  exactly the draws of the same press without it is not compared.
 
 On the production page, `tests/petz/check_browser_breed_tool.py --out DIRECTORY` builds a male and a female cat
 with `tests/petz/build-test-pets.mjs`, takes one of them out in a game that allows four pets out and leaves the
 other in the Case, and works the window with the pet that is out and the put-away one: three kids put away, then
 four more with an age, one sex and a trimmed tree out in the room, where three fit. It requires the window's
-sentences, the kids' files in the browser's pet storage, the put-away kids in the Case's list, the kids out with
+sentences, every kid named from the tool's list, the kids' files in the browser's pet storage, the put-away kids in
+the Case's list, the kids out with
 the chosen age and sex, and a game that goes on. For the put-away parent it requires, after each press, that the
 pet is still in the Case's list, that the room has no sprite beyond the pets that are out, and that its stored
 file is the file from before. Then the window's Help button: it is at the right end of the Refresh row, adds no

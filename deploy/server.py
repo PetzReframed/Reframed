@@ -26,14 +26,14 @@ from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
 from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, handler_for
+from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers. /api/crash-reports: the report settings a game
 # that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
 GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                       '/api/crash-reports'))
+                       '/api/crash-reports', '/api/restored-family-room-art'))
 
 
 def allowed_get(path):
@@ -41,6 +41,11 @@ def allowed_get(path):
     # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
     if path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
         return True
+    if path.startswith(RESTORED_ROOM_PREFIX):
+        room, _, filename = path[len(RESTORED_ROOM_PREFIX):].partition('/')
+        room = room.replace('%20', ' ')
+        return bool(re.fullmatch(r'[A-Za-z][A-Za-z0-9 ]{0,63}', room)
+                    and re.fullmatch(r'[A-Za-z0-9_-]{1,100}\.(?:jxl|json|spr|flh|srf|str|rcdata|txt|pzsf|wav)', filename))
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')
         return not path.startswith('/tests/') and not filename.startswith('../') and (
@@ -194,8 +199,9 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
 
 def load_babyz_nursery(directory):
     """Load only files referenced by the privately prepared Nursery page."""
+    # A JSON module (the language catalog of the shared backup code, babyz/storage.md) needs its own media type.
     types = {'js': 'text/javascript', 'mjs': 'text/javascript', 'css': 'text/css',
-             'png': 'image/png', 'wav': 'audio/wav'}
+             'png': 'image/png', 'wav': 'audio/wav', 'json': 'application/json'}
     root = directory.resolve(strict=True)
     index = root / 'index.html'
     if index.resolve(strict=True) != index:
@@ -204,7 +210,7 @@ def load_babyz_nursery(directory):
     routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"')}
     names = set(re.findall(r'"\./assets/([^"]+)"', page.decode('utf-8')))
     for name in names:
-        if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav)', name):
+        if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav|json)', name):
             raise ValueError(f'Invalid Nursery resource name: {name}')
         path = root / 'assets' / name
         if path.resolve(strict=True) != path:

@@ -1,0 +1,250 @@
+"""The house page from authored resources: the button bar and the house it opens, and the seven rooms on one page
+with one baby (tools/babyz/house_browser.py, babyz/travel.md)."""
+
+from collections import Counter
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from server.petz.assets import AssetError
+from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip
+from tests.babyz.test_nursery_inventory import pcm_clip
+from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_pose
+from tests.petz.fixtures.resource_pe import resource_pe
+from tools.babyz.house_browser import HOUSE_BUTTONS, house_baby, house_layout, placed, write_house_page
+from tools.babyz.page_modules import HOUSE_MODULES, module_sources
+from tools.babyz.room_preview import ROOMS
+from tools.petz.assets.kinds.surface_maps import encode as surface_map
+
+
+def frame(name: str, left: int, top: int, right: int, bottom: int) -> dict:
+    return {"name": name, "left": left, "top": top, "right": right, "bottom": bottom,
+            "width": right - left, "height": bottom - top}
+
+
+# The bounds of the reference installation's bar and house frames, which the installation comparison
+# (test_installed_travel.py) reads from BabyzRez.dll.
+BAR = [frame("LL", 193, 268, 440, 367), frame("Nav_LL_D", 282, 282, 319, 319), frame("Nav_LL_L", 282, 282, 319, 319),
+       frame("TL", 260, 184, 358, 430), frame("Nav_TL_D", 283, 282, 319, 319), frame("Nav_TL_L", 282, 282, 319, 319)]
+HOUSE = [frame("HouseNav", 58, 56, 200, 186)]
+ROOM_NAMES = [room for room, *_ in HOUSE_BUTTONS]
+
+
+class Page(HTMLParser):
+    """Every start tag of a page with its attributes, in document order."""
+    def __init__(self, html: str):
+        super().__init__()
+        self.tags = []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
+
+    def having(self, key: str, value: str | None = None) -> list[tuple[str, dict]]:
+        return [(tag, attrs) for tag, attrs in self.tags if key in attrs and (value is None or attrs[key] == value)]
+
+
+class HouseLayoutTests(unittest.TestCase):
+    def test_larger_shell_puts_the_bar_at_the_lower_left_and_the_house_above_it(self):
+        layout = house_layout(BAR, HOUSE, 1024, 768)
+        # set_draw_position: the 247 by 99 bar's middle at (120, 735), so it reaches 17 pixels below the room.
+        self.assertEqual((layout["orientation"], layout["bar"], layout["nav"], layout["pressed"]),
+                         ("LL", (-3, 686, 244, 785), (34, 697, 69, 732), (0, 0)))
+        # Five by five tiles cover the 143 by 131 picture and its margin, and the picture lies 8 and 14 inside them.
+        # The house's middle lies 130 right of the bar's left edge and 85 above its top.
+        self.assertEqual((layout["columns"], layout["rows"], layout["size"], layout["picture"], layout["house"]),
+                         (5, 5, (160, 160), (8, 14), (47, 521, 207, 681)))
+        self.assertEqual(layout["buttons"], [
+            ("Attic", (74, 538, 177, 570)), ("Clothes Closet", (110, 572, 142, 606)),
+            ("Family Room", (76, 608, 125, 642)), ("Kitchen", (128, 609, 177, 643)), ("Nursery", (76, 572, 108, 606)),
+            ("Playroom", (144, 572, 176, 606)), ("Back Yard", (58, 638, 192, 663))])
+
+    def test_smaller_shell_puts_the_bar_upright_at_the_top_left_and_the_house_beside_it(self):
+        for width, height in ((1000, 768), (1024, 680), (800, 600)):
+            with self.subTest(width=width, height=height):
+                layout = house_layout(BAR, HOUSE, width, height)
+                self.assertEqual((layout["orientation"], layout["bar"], layout["nav"], layout["pressed"]),
+                                 ("TL", (-16, -3, 82, 243), (33, 33, 68, 68), (1, 0)))
+                self.assertEqual(layout["house"], (107, 22, 267, 182))
+                self.assertEqual(layout["buttons"][0], ("Attic", (134, 39, 237, 71)))
+
+    def test_whole_tiles_cover_the_picture_and_centre_it_with_truncated_halves(self):
+        # A 150 by 100 picture is measured as 151 by 101, which with its margin of 10 takes six by four tiles.
+        layout = house_layout(BAR, [frame("HouseNav", 0, 0, 150, 100)], 1024, 768)
+        self.assertEqual((layout["columns"], layout["rows"], layout["size"], layout["picture"]), (6, 4, (192, 128), (20, 13)))
+        # A margin that ends on a tile's edge takes no further tile.
+        layout = house_layout(BAR, [frame("HouseNav", 0, 0, 53, 21)], 1024, 768)
+        self.assertEqual((layout["columns"], layout["rows"], layout["picture"]), (2, 1, (5, 5)))
+
+    def test_controls_are_placed_in_percent_of_the_box_that_holds_them(self):
+        self.assertEqual(placed((256, 192, 512, 384), (0, 0, 1024, 768)), "left:25.0%;top:25.0%;width:25.0%;height:25.0%")
+        self.assertEqual(placed((40, 30, 50, 40), (30, 20, 70, 60)), "left:25.0%;top:25.0%;width:25.0%;height:25.0%")
+        self.assertEqual(placed((-10, 0, 0, 10), (0, 0, 40, 40)), "left:-25.0%;top:0.0%;width:25.0%;height:25.0%")
+
+    def test_each_room_keeps_one_place_for_the_baby(self):
+        self.assertEqual(house_baby('<svg><use id="room-entry-pose" href="#entry-reference-0"/></svg>'),
+                         '<svg><use data-house-baby="" display="none" href="#entry-reference-0"/></svg>')
+        for scene in ("<svg></svg>", '<use id="room-entry-pose" /><use id="room-entry-pose" />'):
+            with self.subTest(scene=scene), self.assertRaises(AssetError):
+                house_baby(scene)
+
+
+class HousePageTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "Resource/Area").mkdir(parents=True)
+        toys = self.root / "Resource/Toyz"
+        toys.mkdir()
+        # Every room is 64 by 48 pixels over eight 8-pixel floor columns.
+        room = {"SRF": surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8, "lowest": [0] * 8}),
+                "BMP": bitmap(64, 48, [bytes(64)] * 48)}
+        for name, backdrop, extra in [("Nursery", "NURSERY", {}), ("Kitchen", "KITCHEN", PROPS),
+                                      *((name, spec.backdrop, {}) for name, spec in ROOMS.items())]:
+            entries = {(kind, backdrop): data for kind, data in room.items()}
+            for film, frames in extra.items():
+                entries.update(filmstrip(film, frames))
+            (self.root / f"Resource/Area/{name}.env").write_bytes(resource_pe(entries)[0])
+        # The Nursery's movable toys, and a Milk Bottle that the Nursery and the Kitchen both place.
+        filmstrip_toy(toys / "Rubber Star Ball.toy", "BALL_S1", b"RestingA", (0, 0, 6, 4), 30)
+        filmstrip_toy(toys / "Intercom.toy", "INTERCOM_X1", b"OnResting", (0, 0, 6, 4), 40)
+        (toys / "Milk Bottle.toy").write_bytes(resource_pe({("TXT", "AUTHORED"): b"toy", **MILK_AWAY})[0])
+        library = {("LNZ", "MILK"): MILK}
+        library["BHD", "MILK"], library["BDT", "MILK0"] = single_pose(
+            (4, 6, 3, 2), ((0, 0, 0), (-10, 0, 0), (8, 0, -2), (4, 0, -2)))
+        # The bar's and the house's frames, each in its own color, and the sound lists the two buttons play.
+        bar = [("TL", (0, 0, 20, 40), 1), ("Nav_TL_L", (0, 0, 4, 4), 2), ("Nav_TL_D", (0, 0, 3, 4), 3),
+               ("LL", (0, 0, 40, 20), 4), ("Nav_LL_L", (0, 0, 4, 4), 5), ("Nav_LL_D", (0, 0, 4, 4), 6)]
+        house = [("HouseNav", (0, 0, 60, 40), 10), *((name, (0, 0, 32, 32), 11 + index) for index, name in enumerate(
+            ("HouseNav_TL", "HouseNav_TR", "HouseNav_BL", "HouseNav_BR", "HouseNav_T", "HouseNav_B", "HouseNav_L",
+             "HouseNav_R", "HouseNav_Tile")))]
+        # The Back Yard's pressed frame is wider and higher than its 134 by 25 button, as in the reference library.
+        names = [name for _, _, _, lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed)]
+        house += [(name, (0, 0, 140, 30) if name == "HouseNavYard_L" else (0, 0, 8, 6), 30 + index)
+                  for index, name in enumerate(names)]
+        library.update(filmstrip("BBAR_X1", bar))
+        library.update(filmstrip("HOUSENAV", house))
+        library["TXT", "SOUNDS_BBAR_X1"] = b"Sounds root path=Art\\Sprites\\BBar_X1\\Sounds\r\nbutton01.wav\r\n"
+        library["TXT", "SOUNDS_HOUSENAV"] = b"Sounds root path=Art\\Sprites\\HouseNav\\Sounds\r\nhousebutton.wav\r\n"
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(library)[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", "BUTTON01"): pcm_clip(b"\x01\x02"), ("WAV", "HOUSEBUTTON"): pcm_clip(b"\x03\x04")})[0])
+
+    def write(self, output: Path, **options) -> None:
+        pose = '<section id="pose"><g id="entry-reference-0"></g></section>'
+        with (patch("tools.babyz.kitchen_browser.entry_pose_view", return_value=pose) as pose_view,
+              patch("tools.babyz.room_browser.entry_pose_view") as room_pose_view,
+              patch("tools.babyz.nursery_browser.entry_pose_view") as nursery_pose_view,
+              patch("tools.babyz.room_browser.room_layers", return_value=[]),
+              patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.draw_red_picture_frame", return_value=((0, 0, 1, 1), (0, 0, 1, 1))),
+              patch("tools.babyz.nursery_browser.movable_toy_view",
+                    side_effect=lambda *args: f'<svg class="movable-toy" data-toy="{args[4]}"></svg>')):
+            write_house_page(self.root, output, **options)
+        # Only the Kitchen builds the pose view, and every other room shows that one.
+        self.assertEqual(pose_view.call_count, 1)
+        self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
+
+    def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
+        output = self.root / "house.html"
+        self.write(output)
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        self.assertIn("<title>Babyz House</title>", html)
+        self.assertIn('<h1 id="house-room">Playroom</h1>', html)
+        # The rooms in the order of the house's buttons, the Playroom shown first.
+        sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and
+                    attrs.get("class") == "house-room"]
+        self.assertEqual(sections, [(room, room != "Playroom") for room in ROOM_NAMES])
+        # No id twice: the Nursery's resting Milk Bottle gives the Kitchen's carried one its id.
+        ids = Counter(attrs["id"] for _, attrs in page.having("id"))
+        self.assertEqual([name for name, count in ids.items() if count > 1], [])
+        self.assertEqual((ids["milk-bottle"], ids["nursery-milk-bottle"], ids["room-entry-pose"]), (1, 1, 0))
+        for name in ("babyz-storage", "baby-touch", "held-audio", "house-audio", "pose", "baby-save-copy",
+                     "kitchen-fridge", "house-controls", "house-nav", "house-nav-button"):
+            self.assertEqual(ids[name], 1, name)
+        self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-room"], "Playroom")
+        # Each room has the baby's place, out of sight until the travel shows it, with its own floor.
+        babies = page.having("data-house-baby")
+        self.assertEqual([(tag, attrs["display"], attrs["data-room-floors"]) for tag, attrs in babies],
+                         [("use", "none", "30,30,30,30,30,30,30,30")] * 7)
+        self.assertEqual([attrs["aria-label"] for tag, attrs in page.tags if tag == "svg" and
+                          attrs.get("class") == "entry-centers"], [f"Baby in the {room}" for room in ROOM_NAMES])
+        # The travel's module comes before the storage's, the pose view before the rooms' modules.
+        self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),
+                        html.index('import "babyz-module/babyz/storage-page.mjs";'))
+        self.assertLess(html.index('<section id="pose">'), html.index("bindKitchenFridge(document)"))
+        self.assertIn('"babyz-module/babyz/house-travel.mjs"', html)
+        # One script declares the baby's sounds, the house's and the Nursery's.
+        self.assertEqual(html.count("const heldSounds ="), 1)
+        self.assertEqual(html.count("const propSounds ="), 1)
+        # The Nursery's ball and the Playroom's are carried, and each room plays its toys' sounds for its own scene.
+        self.assertEqual(html.count('data-toy="Rubber Star Ball"'), 2)
+        self.assertEqual([attrs.get("data-room") for tag, attrs in page.tags if tag == "div" and
+                          attrs.get("class") == "scene"], [None if room == "Kitchen" else room for room in ROOM_NAMES])
+        self.assertIn("""const nurseryToys = document.querySelector('.scene[data-room="Nursery"]');""", html)
+        self.assertIn("""const toyScene = document.querySelector('.scene[data-room="Playroom"]');""", html)
+        self.assertNotIn('document.addEventListener("babyz-star-ball', html)
+        self.assertIn('document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));',
+                      html)
+
+    def test_page_draws_the_upright_bar_and_the_house_of_a_small_room(self):
+        output = self.root / "house.html"
+        self.write(output)
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        controls = page.having("id", "house-controls")[0][1]
+        self.assertEqual((controls["data-size"], controls["data-first-room"], "hidden" in controls),
+                         ("64,48", "Playroom", True))
+        # The 20 by 40 bar's middle lies at (-6, 17), so the bar spans (-16, -3)-(4, 37). Its Nav button lies 49 right
+        # and 36 below, and the 96 by 64 house's middle 25 right of the bar and 25 below its top.
+        self.assertEqual(page.having("id", "house-nav-button")[0][1]["data-rect"], "33,33,68,68")
+        self.assertEqual(page.having("class", "house-bar")[0][1]["style"],
+                         f"left:{100 * -16 / 64}%;top:{100 * -3 / 48}%;width:{100 * 20 / 64}%;height:{100 * 40 / 48}%")
+        self.assertEqual(page.having("id", "house-nav")[0][1]["style"],
+                         f"left:{100 * 29 / 64}%;top:{100 * 22 / 48}%;width:{100 * 96 / 64}%;height:{100 * 64 / 48}%")
+        buttons = [(attrs["data-room"], attrs["aria-label"]) for tag, attrs in page.tags
+                   if tag == "button" and "data-rect" in attrs and "data-room" in attrs]
+        self.assertEqual(buttons, [(room, label) for room, _, _, _, _, label in HOUSE_BUTTONS])
+        self.assertEqual(page.having("aria-label", "Attic")[0][1]["data-rect"], "65,36,168,68")
+        # Each button has its lit and its pressed frame, the Back Yard's the other way round, and the bar its two.
+        states = [(attrs["data-room"], attrs["data-house-state"]) for _, attrs in page.having("data-house-state")]
+        self.assertEqual(states, [(room, state) for room in ROOM_NAMES for state in ("1", "2")])
+        # A frame shows at most its button's size: the Back Yard's pressed frame is cut to 134 by 25.
+        yard = [attrs["style"] for _, attrs in page.having("data-house-state", "2") if attrs["data-room"] == "Back Yard"]
+        self.assertEqual(len(yard), 1)
+        self.assertTrue(yard[0].endswith(f"width:{100 * 134 / 96}%;height:{100 * 25 / 64}%"), yard[0])
+        self.assertEqual([attrs["data-bar-state"] for _, attrs in page.having("data-bar-state")], ["1", "2"])
+        # The pressed frame of the upright bar's Nav button lies one pixel right of the lit one.
+        lit, pressed = (attrs["style"] for _, attrs in page.having("data-bar-state"))
+        self.assertTrue(lit.startswith(f"left:{100 * 49 / 20}%;top:{100 * 36 / 40}%;"), lit)
+        self.assertTrue(pressed.startswith(f"left:{100 * 50 / 20}%;top:{100 * 36 / 40}%;width:{100 * 3 / 20}%"), pressed)
+        sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
+        self.assertEqual({key: (bank["press"], len(bank["clips"])) for key, bank in sounds.items()},
+                         {"bar": ([0], 1), "house": ([0], 1)})
+
+    def test_hosted_page_names_its_files(self):
+        site = self.root / "house"
+        self.write(site, hosted=True)
+        hosted = (site / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("data:image/png", hosted)
+        self.assertNotIn("importmap", hosted)
+        listing = json.loads(re.search(r'<script type="application/json" data-page-modules>(.*?)</script>', hosted)[1])
+        self.assertTrue(listing)
+        for name in [*listing, *re.findall(r'src="\./assets/([0-9a-f]{64}\.\w+)"', hosted)]:
+            self.assertTrue((site / "assets" / Path(name).name).is_file(), name)
+
+    def test_house_module_reaches_the_storage_through_its_bare_name(self):
+        sources = module_sources(HOUSE_MODULES)
+        media, text = sources["babyz-module/babyz/house-travel.mjs"]
+        self.assertEqual(media, "text/javascript")
+        self.assertIn('from "babyz-module/babyz/storage.mjs"', text)
+
+
+if __name__ == "__main__":
+    unittest.main()

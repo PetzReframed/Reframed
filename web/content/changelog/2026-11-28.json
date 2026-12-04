@@ -5,6 +5,22 @@
       "message": "Widescreen playrooms give pets and toys more space on both sides and across the floor below. The original 1024 × 768 room stays at native size inside a 1920 × 1080 playfield. Switch layouts in General Options. Computers start in widescreen and phones start in Classic."
     },
     {
+      "type": "tweak",
+      "message": "Options > General Options applies each option as soon as you change it and no longer has an OK button: close the window to keep your changes, or press Cancel to undo them. Its groups are laid out evenly."
+    },
+    {
+      "type": "add",
+      "message": "Options > Online Options has a Disable online check box that turns off Rehome, sending reports and automatic updates at once, and puts them back when cleared."
+    },
+    {
+      "type": "tweak",
+      "message": "File > Local Files... is available before you press Run, so files that keep the game from starting can be removed or switched off there."
+    },
+    {
+      "type": "fix",
+      "message": "A toy or pet in front of the Toy Case now covers its search and menu gear buttons, as it covers the Case's own buttons, and a click on the covered part goes to the toy or pet."
+    },
+    {
       "type": "fix",
       "message": "Returning a pet to the Toy Case clears its name from the door in Desktop mode and in rooms."
     },
@@ -27,6 +43,18 @@
     {
       "type": "fix",
       "message": "Help > Report a Bug... shows its opening line again, which says what the report includes besides your answers."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed the game stopping when a pet caught a thrown toy while playing fetch, such as a puppy leaping for a Flying Disk."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed the game stopping at the Growing Up message after Cheat Options' Grow up had grown only part of a litter, and then stopping at every start. Grow up now grows a whole litter together, and a mother saved that way loads again with the young still in her care."
+    },
+    {
+      "type": "tweak",
+      "message": "Go To lists the Asian Temple with a space in its name."
     }
   ]
 }

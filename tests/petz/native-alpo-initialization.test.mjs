@@ -28,6 +28,8 @@ test("identity collision checking and real unique-ID snapshot share raw registry
   };
   assert.equal(createNativeAlpoInitialization(actor, world).ensureUniqueId(), 101);
   assert.equal(actor.execution.field3694, 101);
+  world.nativeInactiveRoomIds=new Set([101,102]);
+  assert.equal(createNativeAlpoInitialization(actor,world).ensureUniqueId(),103);
   assert.equal(memory.diagnostics().heapAllocations, 1);
   memory.hostServices.freeNativePetConstruction(actors);
 });

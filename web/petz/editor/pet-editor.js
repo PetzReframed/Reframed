@@ -22,7 +22,8 @@ const inRange = value => Math.min(100, Math.max(0, value));
 // puts the copy back into the game (browser-pet-editor-session.js): a template adopted under the name given here, a
 // pet's file replaced after a download of its previous file when the box is ticked. It answers {refused: {code, args}}
 // when the game refused, else the page has closed the window. The error line shows a refusal of the text, the hex view
-// or a visual edit in the page's words (pet-editor-refusal.js) and any other error as its message.
+// or a visual edit and a check of the pet file (pet-save.js) in the page's words (pet-editor-refusal.js), and any other
+// error as its message.
 // mountPetEditor returns {root, edited(), focus(), dispose()}: edited() is true while the copy differs from the bytes it
 // was opened with or a text draft is not applied.
 export function mountPetEditor({ document: doc, name, bytes, t, download, onBack, preview, kind = "pet", putBack }) {

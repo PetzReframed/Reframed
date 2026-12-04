@@ -38,10 +38,14 @@ page again at once (nothing has started that would need saving), and closing it
 brings the Welcome page back. A deployment that hides or disables File > Local Files...
 hides or greys the button.
 
-Before Run and after Close, the page's File menu offers **Picture Gallery...**,
-**Backup...** and **Restore...**. Local Files and Save Petz are omitted from this
-preload menu. Local Files remains available from the game's File menu and the
-Welcome page's Files button described above.
+Before Run and after Close, the page's File menu offers **Local Files...**,
+**Picture Gallery...**, **Backup...** and **Restore...**; Save Petz is omitted,
+since nothing is running to save. A player whose files keep the game from
+starting can delete them or switch them off there before pressing Run. Every
+action of this menu is guarded: what one fails at is said in the calm window of
+an error the page recovered from, and the page, Run included, stays as it was
+([`browser-application-menu-platform.js`](../../web/shared/browser-application-menu-platform.js)
+`attachBrowserIdleFileMenu`).
 
 ### The window
 
@@ -89,6 +93,12 @@ inside the window, and Escape leaves a question or the rename box first and then
 closes the window. The game's own files cannot be renamed, deleted or downloaded;
 trying says so. For a playscene these are done by the running game, which may
 refuse one that is in use ([the folders](#the-folders)); Download gives the stored file's exact bytes.
+In Petz 5 the first line ends with the Backup window's drop-down, **Make files for:**
+([the choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for)): with
+*Reframed* or *Petz 5* Download gives the file as this game holds it, which is the original's own form
+already. With *Petz 4* it gives a pet in Petz 4's form and a song as it is, and refuses any other kind with its
+reason unless **Ignore errors** is ticked ([files for Petz 4](../petz/interface/file-storage.md#files-for-petz-4)).
+Oddballz's window has no such line.
 
 **Phone mode.** On a small screen the window is reflowed like the other port
 panels: the folder list above the file list, 44-pixel buttons, rows and rename box,
@@ -573,10 +583,18 @@ asks the browser what it says of itself.
   browser answers.
 - **Keep a copy.** One sentence that points to File > Backup...: where Local Files could not be opened ("This
   browser's storage cannot be used now"), where the storage looks private, meaning not kept and with room for under
-  1 GiB by the browser's estimate ("This browser may keep nothing once it is closed (private browsing)"), and where
-  the estimate's usage is at least 90% of its quota ("This site's storage is nearly full"). The private test is the
-  one the iPhone note uses (`storageKind` in `browser-capabilities.js`). The 90% is the project's judgment, not a
-  figure any browser gives.
+  1 GiB by the browser's estimate ("This browser may keep nothing once it is closed (private browsing)"), where the
+  browser refused one of the window's writes for want of room ("This browser ran out of room for this site's data"),
+  and where the estimate's usage is at least 90% of its quota ("This site's storage is nearly full"). The first of
+  these that applies is the one said. The private test is the one the iPhone note uses (`storageKind` in
+  `browser-capabilities.js`). The 90% is the project's judgment, not a figure any browser gives.
+
+  A refused write is the browser's own answer. Its estimate need not foresee one, so the refusal is said whatever the
+  estimate shows. The window's own line for it says "This browser has no room left for it." (code `browser-quota`).
+  Adding, replacing or renaming a file or a playscene can meet it, and so can keeping a check box's setting. The
+  sentence stays until the window is closed. A refusal by the game's own bounds (the deployment's total and number of
+  files) adds no sentence, because the browser still has room. Backup reads the stores and starts a download, so it
+  needs no room in the site's storage.
 
 Sizes are said as the window says a file's size: KB below 1 MiB, MB with one decimal below 1 GiB, and GB with one
 decimal from 1 GiB (`localFilesSize` in the shared window). The desktop games keep their files on disk and have no

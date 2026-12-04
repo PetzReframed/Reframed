@@ -23,6 +23,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ImageInputsTests(unittest.TestCase):
+    def test_room_performance_only_checks_out_baselines_from_the_event_commit_history(self):
+        path = '.github/workflows/petz-room-performance.yml'
+        workflow = (ROOT / path).read_text(encoding='utf-8')
+        checkouts = re.findall(r'uses: actions/checkout@[^\n]+\n        with:\n((?:          [^\n]+\n)+)', workflow)
+        self.assertEqual(len(checkouts), 2)
+        for options in checkouts:
+            self.assertNotIn('ref:', options)
+            self.assertIn('persist-credentials: false', options)
+        self.assertIn('path: baseline-game', checkouts[1])
+        self.assertIn('fetch-depth: 0', checkouts[1])
+        selection = workflow.split('working-directory: baseline-game', 1)[1].split('\n      - ', 1)[0]
+        self.assertIn('trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {', selection)
+        self.assertIn('git checkout --detach "$trusted"', selection)
+        self.assertIsNone(pr_image_scope.affects_image([path], set()))
+
     def test_authored_playpen_checkout_contains_transitive_test_dependencies(self):
         workflow = (ROOT / '.github/workflows/oddballz-playpen.yml').read_text(encoding='utf-8')
         authored = workflow.split('  authored-playpen:\n', 1)[1].split('\n  playpen:\n', 1)[0]
@@ -281,7 +296,8 @@ class ImageInputsTests(unittest.TestCase):
                          "format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}")
         guarded = []
         for step in container.split('\n      - ')[1:]:
-            writes = any(word in step for word in ('docker login', 'docker push', 'docker tag', 'require_private_image', 'PRODUCTION_IMAGE=', 'GHCR_TOKEN'))
+            writes = any(word in step for word in ('docker login', 'docker push', 'docker tag', 'require_private_image', 'PRODUCTION_IMAGE=',
+                                                   'PRODUCTION_PICTURE_IMAGE=', 'GHCR_TOKEN'))
             self.assertEqual("\n        if: env.PUBLISH == 'true'\n" in step, writes, step.splitlines()[0])
             guarded.append(writes)
         self.assertEqual(guarded.count(True), 2)
@@ -298,8 +314,7 @@ class ImageInputsTests(unittest.TestCase):
                         for word in line.split()]
         for suite in ('deploy.test_cache', 'deploy.test_compression', 'deploy.test_web_releases',
                       'tests.petz.test_asset_checkout_bytes', 'tests.petz.test_runtime_assets',
-                      'tests.petz.test_server_runtime_assets', 'tests.petz.test_private_image_destination',
-                      'deploy.test_container_readiness', 'deploy.test_check_oddballz_image'):
+                      'tests.petz.test_server_runtime_assets', 'deploy.test_container_readiness', 'deploy.test_check_oddballz_image'):
             with self.subTest(suite=suite):
                 self.assertEqual(source_tests.count(suite), 1)
                 self.assertNotIn(suite, container.split())
@@ -340,8 +355,9 @@ class ImageInputsTests(unittest.TestCase):
         # The trusted caller publishes the image its own job checked, one publication at a time.
         self.assertIn('uses: ./.github/workflows/game-container.yml\n    with:\n      publish: true\n', publish)
         self.assertIn('    concurrency:\n      group: approved-original-assets-runtime\n      cancel-in-progress: false\n', publish)
-        self.assertIn('needs: [publish]', announce)
+        self.assertIn('needs: [publish, desktop-release]', announce)
         self.assertIn("needs.publish.result == 'success'", announce)
+        self.assertIn("needs.desktop-release.result == 'success'", announce)
         # The required check always reports on a pull request that is ready for review and is green only for passed
         # checks (or an unneeded image). A draft runs no check: the source job and the gate are skipped for it, and
         # marking it ready for review starts them.
@@ -358,19 +374,38 @@ class ImageInputsTests(unittest.TestCase):
         for word in ('continue-on-error', '|| true', 'shell:'):
             self.assertNotIn(word, gate)
 
-    def test_a_missing_package_is_created_with_a_placeholder_before_the_game_image(self):
+    def test_publication_pushes_only_the_two_checked_images_under_matching_tags(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
-        start = workflow.index('      - name: Require a private registry destination and publish validated tags\n')
-        step = workflow[start:workflow.index('\n      - name: ', start + 1)]
-        # The first answer is kept in an assignment, so any answer but a private package or "missing" stops the step;
-        # a placeholder is pushed only for a missing package, and the game image only after a private answer.
-        order = [step.index(text) for text in ('state="$(check --missing-ok)"', 'if [[ "$state" == missing ]]; then',
-                                               'docker push "$PRODUCTION_IMAGE:package-created"', 'if check; then break; fi',
-                                               'docker push "$PRODUCTION_IMAGE:$tag"')]
-        self.assertEqual(order, sorted(order))
-        self.assertEqual(step.count('docker push'), 3)
-        # The placeholder holds no game file: an empty base and one text file.
-        self.assertIn("printf 'FROM scratch\\nCOPY README /README\\n' > \"$placeholder/Dockerfile\"", step)
+        step, = [step for step in workflow.split('      - name: ') if 'docker push' in step]
+        self.assertIn("        if: env.PUBLISH == 'true'\n", step)
+        self.assertIn('GHCR_TOKEN: ${{ github.token }}', step)
+        self.assertLess(step.index('docker login ghcr.io'), step.index('docker push'))
+        self.assertLess(step.index('"$PICTURE_IMAGE_ID"'), step.index('docker tag'))
+        # The exact pushes and tags, and no push anywhere else in the workflow.
+        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$PRODUCTION_IMAGE:$tag',
+                         '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_PICTURE_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL'])
+        self.assertEqual(workflow.count('docker push'), step.count('docker push'))
+        self.assertEqual(re.findall(r'docker tag "([^"]+)" "([^"]+)"', step), [
+            ('$READY_IMAGE', '$PRODUCTION_IMAGE:$tag'), ('$READY_IMAGE', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'),
+            ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$tag'), ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL')])
+        self.assertEqual(workflow.count('docker tag'), step.count('docker tag'))
+
+    def test_the_pet_picture_renderer_is_checked_before_either_package_is_published(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        steps = workflow.split('\n      - name: ')
+        built = next(step for step in steps if step.startswith('Build and smoke-test the pet picture renderer\n'))
+        drawn = next(step for step in steps if step.startswith("Draw a test cat's and dog's pictures from the production game's bundle\n"))
+        publish = next(step for step in steps if 'docker push' in step)
+        # Its own package, named as the game's is and labelled with this repository, so that it belongs to it.
+        self.assertIn('picture="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed-pet-picture"', workflow)
+        self.assertIn('--target pet-picture', built)
+        self.assertIn('--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"', built)
+        # Its hosted check runs as the browser checks do, against the production image, and gates publication.
+        self.assertIn("\n        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n", drawn)
+        self.assertNotIn('continue-on-error', drawn)
+        self.assertIn('BUNDLE_URL=http://127.0.0.1:18080/api/native-application/', drawn)
+        self.assertLess(steps.index(built), steps.index(drawn))
+        self.assertLess(steps.index(drawn), steps.index(publish))
 
     def test_pull_request_scope_skips_the_image_job_only_for_paths_that_cannot_reach_it(self):
         needed = pr_image_scope.image_tests()
@@ -397,7 +432,7 @@ class ImageInputsTests(unittest.TestCase):
             self.assertEqual(pr_image_scope.affects_image(['tests/shared/test_changelog.py', path, 'AGENTS.md'], needed), path)
         unrelated = ['tests/shared/test_changelog.py', 'tests/shared/test_production_image_inputs.py', 'tests/petz/a-new.test.mjs',
                      'tests/shared/build-web-release.test.mjs', 'tests/petz/test_asset_checkout_bytes.py',
-                     'tests/petz/test_server_runtime_assets.py', 'tests/petz/test_private_image_destination.py',
+                     'tests/petz/test_server_runtime_assets.py', 'tests/petz/test_runtime_config.py',
                      'tests/oddballz/check_browser_oddballz_playpen.py', 'docs/README.md', 'docs/petz/pets/README.md',
                      '.github/wiki/build_wiki.py', *pr_image_scope.UNRELATED, *pr_image_scope.UNRELATED_WORKFLOWS]
         self.assertIsNone(pr_image_scope.affects_image(unrelated, needed))
@@ -670,8 +705,10 @@ class ImageInputsTests(unittest.TestCase):
         # The Petz 5 tree keeps a few module files in resources/shared/ (tools/petz/assets/tree.py OUTSIDE); the build reads them.
         self.assertTrue({'resources/petz', 'resources/shared'} <= set(checkout.group(1).split()))
         self.assertNotIn('PETZ_PREPARED_IMAGE', workflow)
-        # The workflow publishes the package compose.yaml pulls; its name does not follow the repository's.
+        # The workflow publishes the package compose.yaml pulls; its name does not follow the repository's. The pet
+        # picture renderer's package is the only other one.
         self.assertIn('image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed"', workflow)
+        self.assertEqual(re.findall(r'ghcr\.io/\$\{GITHUB_REPOSITORY_OWNER,,\}/([a-z-]+)', workflow), ['reframed', 'reframed-pet-picture'])
         self.assertIn('image: ${PETZ_IMAGE:-ghcr.io/petzreframed/reframed:main}', (ROOT / 'compose.yaml').read_text())
         # The committed named asset tree is built into the files the export reads (docs formats/asset-layout.md).
         self.assertIn("(root/'index.json').is_file()", workflow)
@@ -687,7 +724,7 @@ class ImageInputsTests(unittest.TestCase):
         smoke = workflow.index('deploy/smoke.py')
         worker = workflow.index('--runtime worker')
         main = workflow.index('--runtime main')
-        private = workflow.index('-m tools.shared.require_private_image')
+        login = workflow.index('docker login ghcr.io')
         push = workflow.index('docker push')
         self.assertLess(tree, export)
         self.assertLess(export, compress)
@@ -701,8 +738,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(workflow.index('actions/setup-node'), compress)
         for check in (smoke, worker, main):
             self.assertLess(build, check)
-            self.assertLess(check, push)
-        self.assertLess(private, push)
+            self.assertLess(check, login)
+        self.assertLess(login, push)
         build_command = workflow[build:smoke]
         self.assertIn('--target runtime', runtime_command)
         self.assertIn('--build-arg "PETZ_BUILD_COMMIT=$engine_commit"', runtime_command)

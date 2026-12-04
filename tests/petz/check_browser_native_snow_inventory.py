@@ -71,7 +71,8 @@ def validate(state, mode=2):
     modules = [r['module'] for r in state['toys']]
     for name in ['Coal Bag','Sled']:
         assert modules.count('Toyz/'+name+'.toy') == 1, state
-    assert any(r['plantedSeed'] for r in state['toys']), state
+    carrots = [r for r in state['toys'] if r['plantedSeed']]
+    assert len(carrots) == 1 and carrots[0]['selector'] == 1 and not carrots[0]['saveable'], state
     assert not any(state['priorTemporaryRegistered']), state
     assert state['runtime']['stack'] == {'frames':0,'bytes':0}, state
     assert state['runtime']['display']['leases'] == 0, state

@@ -64,11 +64,13 @@ export function createNativeBeachLifecycle(world){
  function initTemp(area){const module=area.field0.module;return frame(area,0x140,(h,raw,v)=>{
   const box=fillBox(area,v);
   for(const o of[0xc94,0xc98]){const key='field'+o.toString(16);area[key]=null;area[key]=props.make(module,'bhcloud');prop(area[key],0x2d8,id(),area.fieldaec);}
+  if(world.restoredRoomSet?.Beach){area.restoredThirdCloud=props.make(module,'bhcloud');prop(area.restoredThirdCloud,0x2d8,id(),area.fieldaec);}
   area.fieldc9c=null;area.fieldc9c=props.make(module,'bhplane');prop(area.fieldc9c,0x2d8,id(),area.fieldaec);
   area.fieldca0=props.make(module,'bhwave');const wave=area.fieldca0;nativeRuntimeMemoryFor(wave).bytes(wave,0x3696,11).set(cstring('Ocean Wave'));
-  prop(wave,0x190,2,0x24);prop(wave,0x2d8,id(),area.fieldaec,cstring('\\Art\\Sprites\\Area\\Beach\\BeachWaves.spr'),1,0,0,0,0);
+  prop(wave,0x190,2,0x24);prop(wave,0x2d8,id(),area.fieldaec,cstring('\\Art\\Sprites\\Area\\Beach\\'+(world.restoredRoomSet?.Beach?'Beach_Waves.spr':'BeachWaves.spr')),1,0,0,0,0);
   if(rand()%100<30||world.acceptNativeBeachCrabDraw===true)crabToy(area,h,v,box);
   if(rand()%100<30)shellToy(h,v,box,SHELLS[rand()%4]);
+  if(world.restoredRoomSet?.Beach)return;
   const again=fillBox(area,v),drawn=TOYS[(rand()>>>0)%3],forced=world.forceNativeBeachThemedToy;
   themedToy(area,h,v,again,forced===undefined?drawn:'\\Resource\\Toyz\\'+forced+'.toy');});}
  // InitTempAlpo's three toy branches: for its own draws, or for Cheat Options > Rooms > Room items
@@ -84,6 +86,7 @@ export function createNativeBeachLifecycle(world){
  // adjective 2 == 0x1a (the shells, and a Diamond) gets +6c(1); last the toy link's toy, only
  // while the Beach itself hosts it (its Host casts to this Area and not to an AlpoSprite).
  function killTemp(area){
+  if(area.restoredThirdCloud){prop(area.restoredThirdCloud,0,1);area.restoredThirdCloud=null;}
   for(const o of[0xc94,0xc98,0xc9c,0xca0]){const key='field'+o.toString(16),sprite=area[key];if(!nil(sprite)){prop(sprite,0,1);area[key]=null;}}
   if(!nil(area.fieldca4)){createNativeAdoptionToyDestruction(world).deleteActor(area.fieldca4,1);area.fieldca4=null;} //the crab's slot 0, module 10001380
   frame(area,0x30,(h,raw,v)=>{v.pointers.add(0);const vector=v.record(0,12);vector.field0=call('allocateNativePetConstruction',0);vector.field4=0;vector.field8=0;
@@ -102,7 +105,7 @@ export function createNativeBeachLifecycle(world){
   props.toyVirtual(toy,0x6c,1);clear(link);}
  // RealFillOnce 10002d60(mode, explicit): with mode 1 or 2, the Green Flying Disk at (140, 350)
  // through Host +20 InitFillToyz; explicit is not read.
- function fillOnce(area,mode){if(mode!==1&&mode!==2)return;return frame(area,8,(h,raw,v)=>{const p=v.record(0,8);p.field0=0x8c;p.field4=0x15e;
+ function fillOnce(area,mode,explicit){if(world.restoredRoomSet?.Beach&&!(Number(explicit)&255))frame(area,8,(h,raw,v)=>{const point=v.record(0,8);point.field0=580;point.field4=440;return world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring('Beach Ball'),0,point):call('initializeNativeHostToy',area,cstring('Beach Ball'),0,point);});if(mode!==1&&mode!==2)return;return frame(area,8,(h,raw,v)=>{const p=v.record(0,8);p.field0=0x8c;p.field4=0x15e;
   return world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring('Green Flying Disk'),0,p):call('initializeNativeHostToy',area,cstring('Green Flying Disk'),0,p);});}
  // RealGoToArea 10002cd0: the wave's first start (+c84 = tick + 20*(5 + r%10)), the clouds'
  // direction (+c88, an odd draw), the cloud timer (+c8c = 200 + r%200), the plane timer
@@ -118,15 +121,15 @@ export function createNativeBeachLifecycle(world){
  // 0x104 behind a 10% and a 5% draw. Three of these draw a CRT number they never use.
  function ambience(area){frame(area,0x20,(h,raw,v)=>{const out=v.record(0,20);
   if(area.fieldc8c!==0)area.fieldc8c=Math.max((area.fieldc8c-1)|0,0);
-  else{area.fieldc8c=(200+rand()%200)|0;const i=rand()%2;prop(area['field'+(0xc94+i*4).toString(16)],0x2dc,area.flagc88&255);}
+  else{area.fieldc8c=(200+rand()%200)|0;const i=rand()%(world.restoredRoomSet?.Beach?3:2);prop(i===2?area.restoredThirdCloud:area['field'+(0xc94+i*4).toString(16)],0x2dc,area.flagc88&255);}
   if(area.fieldc90!==0)area.fieldc90=Math.max((area.fieldc90-1)|0,0);
-  else{area.fieldc90=(1980+rand()%1980)|0;if(rand()%100<25){const fast=Number(rand()%100<50),right=Number(rand()%100<50);prop(area.fieldc9c,0x2dc,fast,right);if(!fast){rand();sound(area,out,0x105,rand2(-100,100));}}}
+  else{area.fieldc90=(1980+rand()%1980)|0;if(rand()%100<25){const fast=Number(rand()%100<50),right=world.restoredRoomSet?.Beach?Number(!(area.flagc88&255)):Number(rand()%100<50);prop(area.fieldc9c,0x2dc,fast,right);if(!fast){rand();sound(area,out,0x105,rand2(-100,100));}}}
   if(tick()%20!==0)return;
   if(tick()>(area.fieldc84|0)){prop(area.fieldca0,0x2dc,1);sound(area,out,0x106+rand()%5,0);const long=rand()%100<25,r=rand();area.fieldc84=(tick()+Math.imul((long?10:20)+r%20,20))|0;}
   if(tick()>(area.fieldc80|0)){const n=rand()%6;sound(area,out,0xf0+n,0);area.fieldc80=(tick()+GULL_WAIT[n])|0;}
   if(area.flagc7c&255){if(rand()%100<40){const n=rand()%14;sound(area,out,0xf6+n,rand2(-100,100));}area.flagc7c=Number(rand()%100<90);}else area.flagc7c=Number(rand()%100<5);
   if(rand()%100<10&&rand()%100<5){rand();sound(area,out,0x104,rand2(-100,100));}});}
- function* runUpdateTask(area,updateScenePhase){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
+ function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.Beach)nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
   if(world.runNativeBeachBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeBeachBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   ambience(area);}
  function invoke(area,table,slot,...args){

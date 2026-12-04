@@ -4,12 +4,13 @@ Cheat Options > Rooms > Hosts).
 Its own servers on free ports with skipPregame (a fresh profile starts in the Adoption Center); no pet is needed.
 - Deployment default: on a server configured with Most hosts at once 2 and Hosts visit even with many pets out
   (PETZ_MAX_HOSTS=2, PETZ_HOSTS_WITH_MANY_PETS=true) a fresh profile starts with both, in Hosts Options and the game,
-  and OK in Hosts Options does not store them as the player's choice (the defaults stay defaults).
+  and closing Hosts Options does not store them as the player's choice (the defaults stay defaults).
 - Carried over: a choice stored by Cheat Options before the settings moved (petz-port.host-visits: 2 and on) is what a
   profile starts with, in Hosts Options and the game, and Hosts Options keeps it with the room choices.
 - Defaults: Most hosts at once 1 (of 1 and 2), the many-pets option off, no Visiting host drop-down, and no setting
-  left in Cheat Options' Hosts group. In Hosts Options both preview in the game at once; Cancel puts the defaults
-  back (not stored as a choice); OK keeps them with the room choices (petz-port.host-options): after a reload they
+  left in Cheat Options' Hosts group. In Hosts Options both apply in the game at once (the window has no OK); set back
+  to the defaults it opened with they are not stored as a choice; changed, they are kept with the room choices
+  (petz-port.host-options) when it closes: after a reload they
   are as chosen.
 - Arabia at 2: Pharoah (the Siamese host) is called, then Jones (the Mutt), through the panel. With one here the
   drop-down offers only the other kind; with both here Call says as many hosts as Most hosts at once in Hosts Options
@@ -182,11 +183,12 @@ def run(browser, origin, runtime, out):
         most = hosts_panel().get_by_label('Most hosts at once', exact=True)
         return {'most': most.input_value(), 'mostChoices': most.evaluate("e=>[...e.options].map(o=>[o.value,o.textContent])"), 'manyPets': hosts_panel().get_by_label('Hosts visit even with many pets out', exact=True).is_checked()}
     def set_visits(most=None, many=None):
-        # Hosts Options' two settings, kept with OK; the game has them at once. The Rooms tab opens again if it was open.
+        # Hosts Options' two settings: the game has them at once, and Close keeps them. The Rooms tab opens again if it
+        # was open.
         was_open = bool(panel().count()); p = open_hosts_options()
         if most is not None: p.get_by_label('Most hosts at once', exact=True).select_option(str(most))
         if many is not None: p.get_by_label('Hosts visit even with many pets out', exact=True).set_checked(many)
-        p.get_by_role('button', name='OK', exact=True).click(); p.wait_for(state='detached')
+        p.get_by_role('button', name='Close', exact=True).click(); p.wait_for(state='detached')
         if most is not None: wait_native(page, f"R=>R.owners.world.nativeHostLimit==={most}")
         if many is not None: wait_native(page, f"R=>R.owners.world.nativeHostsWithManyPets==={'true' if many else 'false'}")
         if was_open: open_rooms()
@@ -197,7 +199,7 @@ def run(browser, origin, runtime, out):
         close_panel()
         menu(page, r'^Hosts Options'); options_panel = page.locator(HOSTS_PANEL); options_panel.wait_for()
         page.wait_for_function("()=>{const s=document.querySelector('[data-host-room=arabia]');return s&&!s.disabled}")
-        options_panel.locator('[data-host-room="arabia"]').select_option(mode); options_panel.get_by_role('button', name='OK', exact=True).click(); options_panel.wait_for(state='detached')
+        options_panel.locator('[data-host-room="arabia"]').select_option(mode); options_panel.get_by_role('button', name='Close', exact=True).click(); options_panel.wait_for(state='detached')
         wait_native(page, f"R=>R.owners.world.nativeHostOptions.get('arabia')==='{mode}'")
     def ensure_both(label):
         # Both hosts here and staying, each of its kind and breed, in Arabia and in the pet roster. A host can leave by
@@ -268,10 +270,12 @@ def run(browser, origin, runtime, out):
         assert cheat['settings'] == 0 and cheat['visiting'] is None and cheat['reasons'] == {'call': 'No hosts visit this room.', 'send': 'No hosts visit this room.'}, defaults
         hosts_panel().get_by_label('Most hosts at once', exact=True).select_option('2'); hosts_panel().get_by_label('Hosts visit even with many pets out', exact=True).set_checked(True)
         wait_native(page, "R=>R.owners.world.nativeHostLimit===2&&R.owners.world.nativeHostsWithManyPets===true")
-        hosts_panel().get_by_role('button', name='Cancel', exact=True).click(); hosts_panel().wait_for(state='detached')
-        wait_native(page, "R=>R.owners.world.nativeHostLimit===1&&R.owners.world.nativeHostsWithManyPets===false"); page.wait_for_timeout(1000)
-        cancelled = {'stored': page.evaluate(STORED), 'game': native(page, SETTINGS)}; record('cancelled', cancelled, shot=False)
-        assert cancelled['stored'][0]['mostAtOnce'] is None and cancelled['stored'][0]['withManyPets'] is None and cancelled['stored'][1] is None, cancelled
+        # Set back to the defaults the window opened with, the two are not stored as a choice.
+        hosts_panel().get_by_label('Most hosts at once', exact=True).select_option('1'); hosts_panel().get_by_label('Hosts visit even with many pets out', exact=True).set_checked(False)
+        wait_native(page, "R=>R.owners.world.nativeHostLimit===1&&R.owners.world.nativeHostsWithManyPets===false")
+        hosts_panel().get_by_role('button', name='Close', exact=True).click(); hosts_panel().wait_for(state='detached'); page.wait_for_timeout(1000)
+        set_back = {'stored': page.evaluate(STORED), 'game': native(page, SETTINGS)}; record('setBack', set_back, shot=False)
+        assert set_back['stored'][0]['mostAtOnce'] is None and set_back['stored'][0]['withManyPets'] is None and set_back['stored'][1] is None, set_back
         set_visits(most=2, many=True); page.wait_for_timeout(1000)
         stored = page.evaluate(STORED)
         assert [stored[0]['mostAtOnce'], stored[0]['withManyPets'], stored[0]['rooms']['arabia'], stored[1]] == [2, True, 'original', None], stored
@@ -280,7 +284,7 @@ def run(browser, origin, runtime, out):
         kept = {'hostsOptions': visit_settings(), 'game': native(page, SETTINGS), 'stored': stored, 'cheat': cheat}
         record('kept', kept)
         assert kept['game'] == {'limit': 2, 'manyPets': True} and kept['hostsOptions']['most'] == '2' and kept['hostsOptions']['manyPets'] is True and kept['cheat']['visiting'] == [['', 'No host is here']], kept
-        hosts_panel().get_by_role('button', name='Cancel', exact=True).click(); hosts_panel().wait_for(state='detached')
+        hosts_panel().get_by_role('button', name='Close', exact=True).click(); hosts_panel().wait_for(state='detached')
         set_visits(many=False)
 
         # Arabia at 2: Pharoah, then Jones.
@@ -329,7 +333,7 @@ def run(browser, origin, runtime, out):
             assert window['y'] >= -0.5 and window['y'] + window['height'] <= height + 0.5 and body['overflowY'] == 'auto' and body['scroll'] > body['client'] and body['top'] > 0, phone[f'hosts-options-{width}x{height}']
         record('phone', phone, shot=False)
         page.set_viewport_size({'width': 1200, 'height': 900}); page.wait_for_timeout(300)
-        p.get_by_role('button', name='Cancel', exact=True).click(); p.wait_for(state='detached')
+        p.get_by_role('button', name='Close', exact=True).click(); p.wait_for(state='detached')
 
         # Petz Photo with two hosts: one, the other, back, both. A host that left while the camera was pressed (the
         # dialog then offers no other pet) is called again and the photo taken again.
@@ -435,7 +439,7 @@ def run_deployment(browser, origin, runtime, out):
         page.screenshot(path=str(out / 'deployment-panel.png'))
         panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
         hosts, result['hostsOptions'] = hosts_options_values(page); page.screenshot(path=str(out / 'deployment-hosts-options.png'))
-        hosts.get_by_role('button', name='OK', exact=True).click(); hosts.wait_for(state='detached'); page.wait_for_timeout(1000)
+        hosts.get_by_role('button', name='Close', exact=True).click(); hosts.wait_for(state='detached'); page.wait_for_timeout(1000)
         result['stored'] = page.evaluate(STORED)
         assert result['game'] == {'limit': 2, 'manyPets': True} and result['hostsOptions'] == {'most': '2', 'manyPets': True} and result['cheat'] == {'visiting': True, 'settings': 0}, result
         assert result['stored'][0]['mostAtOnce'] is None and result['stored'][0]['withManyPets'] is None, ('the defaults are not stored as a choice', result)
@@ -455,7 +459,7 @@ def run_carry_over(browser, origin, runtime, out):
         page, errors, poll, tick = start(context, origin, runtime)
         result['game'] = native(page, SETTINGS)
         hosts, result['hostsOptions'] = hosts_options_values(page); page.screenshot(path=str(out / 'carried-hosts-options.png'))
-        hosts.get_by_role('button', name='Cancel', exact=True).click(); hosts.wait_for(state='detached'); page.wait_for_timeout(1000)
+        hosts.get_by_role('button', name='Close', exact=True).click(); hosts.wait_for(state='detached'); page.wait_for_timeout(1000)
         result['stored'] = page.evaluate(STORED)
         assert result['game'] == {'limit': 2, 'manyPets': True} and result['hostsOptions'] == {'most': '2', 'manyPets': True}, result
         assert result['stored'][0]['mostAtOnce'] == 2 and result['stored'][0]['withManyPets'] is True, ('kept with the room choices', result)

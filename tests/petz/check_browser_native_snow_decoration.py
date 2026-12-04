@@ -150,6 +150,10 @@ def run(browser, origin, runtime, out, served, mode=2):
             if area!='Snow Scene':travel(page,poll,tick,'global66aacc' if area=='Adoption Center' else 'global66ab54',0x3c90 if area=='Adoption Center' else 0x3ca4,'Snow Scene')
             wait(25);native(page,INSTALL)
         def state():return native(page,STATE)
+        def room_carrot(snapshot):
+            carrots=[r for r in snapshot['toys'] if r['module']=='Toyz/Carrot Seeds.toy' and r['selector']==1 and r['inArea']]
+            assert len(carrots)==1,snapshot
+            return carrots[0]
         def close_checked(label):
             nonlocal native_closed
             def record(closed):
@@ -171,8 +175,7 @@ def run(browser, origin, runtime, out, served, mode=2):
         page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'));ready()
         assert ('worker' if application_worker(page) else 'main')==runtime
         enter();before=state();save('initial',state=before)
-        chosen=[next(r for r in before['toys'] if r['kind']=='coal'),
-                next(r for r in before['toys'] if r['module']=='Toyz/Carrot Seeds.toy' and r['selector']==1 and r['inArea'])]
+        chosen=[next(r for r in before['toys'] if r['kind']=='coal'),room_carrot(before)]
         decorated=[]
         for index, original in enumerate(chosen):
             current=state();rect=actor(original['token'])['rect'];case=current['caseRect']
@@ -251,6 +254,7 @@ def run(browser, origin, runtime, out, served, mode=2):
                 assert len(matching)==1,matching
                 for key in ['selector','properties','rect']:assert matching[0][key]==old[key],(key,old,matching)
         def verify_restored(after):
+            assert room_carrot(after)['id']==decorated[1]['id'],after
             for old in decorated:
                 matches=[r for r in after['toys'] if r['module']==old['module'] and r['selector']==old['selector'] and r['rect']==old['rect']]
                 assert len(matches)==1,{'original':old,'matches':matches,'state':after}
@@ -277,6 +281,11 @@ def run(browser, origin, runtime, out, served, mode=2):
         verify_options(closed_stored,'verified-native-close-sidecars')
         page.reload(wait_until='domcontentloaded');ready();enter();reopened=state();save('native-close-reopened',state=reopened)
         verify_restored(reopened)
+        travel(page,poll,tick,'global66ab54',0x3ca4,'Family Room')
+        enter();reentry=state();save('decorated-reentry',state=reentry)
+        carrot=room_carrot(reentry)
+        for key in ['id','rect','orientation','physical','saveable']:
+            assert carrot[key]==decorated[1][key],(key,carrot,decorated[1])
         close_checked('final-closed');assert not errors,errors
         evidence['status']='passed';save('accepted')
     except Exception as error:

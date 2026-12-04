@@ -26,6 +26,11 @@ function fixture(){
  return{heap,world,area,api,calls,clean};
 }
 
+test('restored Gypsy Circus places both dials and the handle at their earlier depths and points',()=>{
+ const f=fixture();f.world.restoredRoomSet={'Gypsy Circus':{}};f.api.makeMachine(f.area);
+ assert.deepEqual(f.calls.slice(1).map(c=>[c.file,c.depth,c.point]),[
+  ['Dial01.spr',-50000,[452,301]],['Dial02.spr',-50000,[382,240]],['Handle.spr',-50000,[266,267]]]);f.clean();
+});
 test('band constructs all eight original actors, groups, sounds and intrusive parent links with exactly two draws',()=>{
  const f=fixture(),draws=[199*4,49*4],library=f.area.fieldaec;f.world.nextRandom=()=>{assert.ok(draws.length);return draws.shift();};f.api.makeBand(f.area);
  assert.deepEqual(f.calls.map(c=>[c.group,...c.point]),[['Band',421,637],['Bell',509,616],['Cymbal',355,588],['Drum',444,626],['Horns',324,671],['SnareDrum',419,527],['Tuba',479,526],['Xylophone',374,679]]);

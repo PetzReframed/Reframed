@@ -1,7 +1,7 @@
 """Integrated General Options settings, live preview/rollback and persistence.
 Real input checks desktop/small layout, FPS/overlay/voice choices, Cancel
-rollback, Escape/titlebar keeping, the neglect choices in Behavior Options
-(moved there from General Options), OK persistence across reload, rate telemetry,
+rollback, Escape/titlebar keeping (the window has no OK button), the neglect choices in
+Behavior Options (moved there from General Options), persistence across reload, rate telemetry,
 website menu visibility and strict shutdown. Each run owns fresh browser storage
 and free-port servers. --runtime main selects main; default selects worker.
 """
@@ -10,7 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
+from tests.petz.check_browser_native_options import start, menu, open_general, close_general, control, DIALOG
 from tests.petz.check_browser_native_goto import press
 from tests.petz.native_application_context import application_worker, native, wait_native
 from tests.petz.check_browser_native_snow_decoration import close_observed
@@ -76,11 +76,11 @@ def run(browser, origin, hidden_origin, runtime):
         out['gotoDefault'] = goto_rows(page, poll, tick)
         assert '11020' in out['gotoDefault'] and '11022' in out['gotoDefault'], out
 
-        # Options has its original rows, the port's panels (Hosts Options among them) and the port Game Speed submenu, and no Frame Rate submenu.
+        # Options has its original rows, the port's panels (Hosts Options among them) with Game Speed and Presentation FPS inside General Options.
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         page.locator('[role=menubar] [role=menu]').wait_for(state='visible')
         out['optionsRows'] = page.evaluate(OPTIONS_ROWS); page.keyboard.press('Escape')
-        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Keybind Options...', 'Online Options...', '-', 'Cheat Options...', 'Debug Options...', '-', 'Game Speed', 'Cleanup'], out['optionsRows']
+        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Keybind Options...', 'Online Options...', '-', 'Cheat Options...', 'Debug Options...', '-', 'Cleanup'], out['optionsRows']
         assert page.locator('[data-ui-control="menu.options.frame_rate"],[data-port-command="frame-rate"]').count() == 0
 
         # Debug Options no longer holds the FPS select.
@@ -114,7 +114,7 @@ def run(browser, origin, hidden_origin, runtime):
         weather = extension.get_by_label('Fast weather', exact=True)
         # Adoptable pigs and bunnies is the box of File > Local Files' Breeds: Pigz and Bunnyz now, not a General Options control.
         assert weather.count() == 0 and extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True).count() == 0
-        # The port's pet rules are Behavior Options' now (Goals Reframed and Extra Options), not General Options controls.
+        # The port's pet rules are Behavior Options' now (the Catz Goals list and Extra Options), not General Options controls.
         for moved in (PUT_AWAY, OFFLINE, 'Cats hunt and eat mice', 'Petz grow up while game is closed'):
             assert extension.get_by_label(moved, exact=True).count() == 0, moved
         assert extension.locator('[data-options-group="pets"]').count() == 0
@@ -128,7 +128,7 @@ def run(browser, origin, hidden_origin, runtime):
         assert not extension.get_by_label('Show FPS / TPS overlay', exact=True).is_checked()
         assert extension.get_by_label(FEEDBACK, exact=True).is_checked()
         assert extension.get_by_label('Fast weather', exact=True).count() == 0
-        # Escape and the titlebar X keep a change, as OK does; only the Cancel button puts it back.
+        # Escape and the titlebar X keep a change (the window has no OK button); only the Cancel button puts it back.
         for dismissal, keep in [('escape', False), ('caption', True)]:
             box = extension.get_by_label(FEEDBACK, exact=True)
             if keep: box.check()
@@ -145,24 +145,25 @@ def run(browser, origin, hidden_origin, runtime):
         extension.get_by_label('Presentation FPS', exact=True).select_option('60')
         extension.get_by_label('Show FPS / TPS overlay', exact=True).check()
         extension.get_by_label(FEEDBACK, exact=True).uncheck()
-        control(page, 1).click()
+        close_general(page)
         dialog.wait_for(state='detached', timeout=60000)
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") == '60'
-        # The two neglect switches in Behavior Options (Extra Options, below the tabs): a tick applies at once, the Cancel
-        # button puts both back, OK keeps them.
+        # The two neglect switches in Behavior Options (Extra Options, below the tabs): a tick applies at once, and the
+        # title bar X keeps the change and Cancel restores the opening choices.
         panel = open_behavior(page)
         assert not panel.get_by_label(PUT_AWAY, exact=True).is_checked() and not panel.get_by_label(OFFLINE, exact=True).is_checked()
+        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
         panel.get_by_label(PUT_AWAY, exact=True).check()
         neglect_state(page, [True, False])
         panel.get_by_label(OFFLINE, exact=True).check()
         neglect_state(page, [True, True])
-        panel.get_by_role('button', name='Cancel', exact=True).click(); panel.wait_for(state='detached')
-        neglect_state(page, [False, False])
-        panel = open_behavior(page)
-        assert not panel.get_by_label(PUT_AWAY, exact=True).is_checked() and not panel.get_by_label(OFFLINE, exact=True).is_checked()
-        panel.get_by_label(PUT_AWAY, exact=True).check(); panel.get_by_label(OFFLINE, exact=True).check()
+        panel.get_by_role('button', name='Close window', exact=True).click(); panel.wait_for(state='detached')
         neglect_state(page, [True, True])
-        panel.get_by_role('button', name='OK', exact=True).click(); panel.wait_for(state='detached')
+        panel = open_behavior(page)
+        assert panel.get_by_label(PUT_AWAY, exact=True).is_checked() and panel.get_by_label(OFFLINE, exact=True).is_checked()
+        panel.get_by_label(OFFLINE, exact=True).uncheck()
+        neglect_state(page, [True, False])
+        panel.get_by_role('button', name='Cancel', exact=True).click(); panel.wait_for(state='detached')
         neglect_state(page, [True, True])
         # The overlay's TPS must follow the native update counter: compare it with the
         # tick rate measured from the page snapshot over the same seconds (a loaded
@@ -196,7 +197,7 @@ def run(browser, origin, hidden_origin, runtime):
         overlay_box.uncheck(); poll("s=>document.querySelector(s)===null", OVERLAY)
         feedback.check(); poll("()=>localStorage.getItem('petz-port.voice-feedback')==='true'")
         extension.get_by_label('Presentation FPS', exact=True).select_option(out['fpsBefore'])
-        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        close_general(page); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         # Behavior Options shows the kept neglect choices; one is cleared there and kept with the titlebar X.
         panel = open_behavior(page)
         assert panel.get_by_label(PUT_AWAY, exact=True).is_checked() and panel.get_by_label(OFFLINE, exact=True).is_checked()

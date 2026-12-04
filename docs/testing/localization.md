@@ -62,9 +62,10 @@ Discard pilot and Guide pilot.
 
 Both runtimes pass.
 Each run ends with a Close with no owners and
-disposed input. Tab/Shift-Tab visits footer IDs 1→2→1; Escape and focused
-Cancel-Space preserve the original Mouse Holes byte, default Enter commits
-0→1, focused OK-Space restores 1→0, and focused Help-Space opens existing Help
+disposed input. Tab/Shift-Tab visits footer IDs 1→2→1; focused Cancel-Space
+preserves the original Mouse Holes byte, Escape keeps the change as OK does
+(the port's rule for General Options), default Enter commits 0→1, focused
+OK-Space restores 1→0, and focused Help-Space opens existing Help
 while General remains open. Screenshots retain visible short labels.
 
 Focused tests cover exact module/procedure/resource/control identity, English
@@ -86,8 +87,9 @@ tests pass; local original-resource inventory validation covers all 21 tuples.
 
 The extended check passes on both runtimes. Short overrides display Burrows
 closed, Clear, Case pilot and Help pilot while native buffers retain the
-original checkbox and Reset text. Keyboard Cancel/Escape preserves the Mouse
-Holes byte; Enter and OK-Space commit 0→1 then 1→0. Public Reset-Space leaves
+original checkbox and Reset text. Keyboard Cancel preserves the Mouse Holes
+byte, Escape keeps the change as OK does; Enter and OK-Space commit 0→1 then
+1→0. Public Reset-Space leaves
 all nine original warning flags enabled, and Help remains reachable. The
 explicit WM_SETTEXT episode writes a literal checkbox label through the native
 adapter, checks native/display readback after a Space toggle, then Cancels;
@@ -180,7 +182,8 @@ protections. Stable group dataset keys remain
 Component cases check each label against the catalog (they fail against a hardcoded label), together with the
 extension, language and transport, neglect, autosave, frame-rate, catalog and shell tests.
 They retain numeric settings, policy keys, native IDs, separate service writes,
-subscriptions and OK/Cancel semantics. This adds no new real-browser translated
+subscriptions and the keep (IDOK: the X, Escape and Enter; the window has no OK button) and Cancel semantics. This
+adds no new real-browser translated
 layout or native resource coverage. Only English ships; text outside the scoped
 native General static-label slice remains separate.
 
@@ -202,7 +205,11 @@ the cached value is already English. Cancel retains the opening effective
 English selection; OK, reopening and a fresh same-profile runtime preserve
 English in the control, browser storage and `document.documentElement.lang`.
 The existing General autosave and Hosts preview/Cancel/OK/reload checks also
-pass in these runs. `general-language.png` and `general-after-reload.png`
+passed in these runs, in the form they had then. Hosts Options now applies each
+change at once and has no OK and no Cancel, and the acceptance
+(`tests/petz/native_general_hosts_ui_acceptance.py`) sets the room and Disable
+all hosts back in the window and closes it with Close. No run of that form is
+recorded here. `general-language.png` and `general-after-reload.png`
 retain the 1200×900 layout: Language occupies the free lower-left group,
 opposite Pet autosave, with no overlapping controls or footer.
 
@@ -259,20 +266,27 @@ node --test tests/petz/browser-player-backup.test.mjs tests/petz/browser-local-f
 These Node tests run Back Up and Restore over recording stores, and over the local files store on an in-memory
 IndexedDB model for a deployment's bounds. They cover the six `backup.reason.*` and `restore.reason.*` entries and
 `exportTarget.localFileUnreadable`: English text, injected text and English fallback for an entry an injected catalog
-leaves out, with file names and numbers as given. What each covers is listed in
-[localization](../formats/localization.md#validation-boundary). The page, its Back Up and Restore windows and a browser
-are not part of them. The [Local Files browser check](local-files.md) expects the same English size refusal.
+leaves out, with file names and numbers as given. They also cover the checks of the archive (`restore.check.*`,
+`backup.check.*` and the stores' `store.*`): a refusal's key and values, the English sentence it had before and the
+words of an injected catalog, a pet's reason given by the pet file's reader, the Back Up and Restore window's status
+line over a small stand-in DOM, and a scan of the backup modules and the stores for an entry of every check they name
+and a module for every such entry. What each covers is listed in
+[localization](../formats/localization.md#validation-boundary). The page and a browser are not part of them. The
+[Local Files browser check](local-files.md) expects the same English size refusal.
 
 ## Pet Editor refusals
 
 ```powershell
-node --test tests/petz/pet-editor-ball-editor.test.mjs tests/petz/pet-editor-lnz-fields.test.mjs tests/petz/browser-pet-editor-menu.test.mjs tests/petz/pet-editor-document.test.mjs
+node --test tests/petz/pet-editor-ball-editor.test.mjs tests/petz/pet-editor-lnz-fields.test.mjs tests/petz/browser-pet-editor-menu.test.mjs tests/petz/pet-editor-document.test.mjs tests/petz/pet-editor-preview-model.test.mjs
 ```
 
-These Node tests run the editor's ball, field and text modules on definitions written in the tests, and read the
-modules' sources for the rest. They cover the `petEditor.refusal.*` entries: a refusal's code, values and English
-message, the window's words with English fallback, text of the file kept as given, a catalog entry for every refusal
-the modules throw, and the two error lines that show them. The editor window, its preview and the visual editor's
+These Node tests run the editor's ball, field and text modules on definitions written in the tests, the pet file's
+reader on a pet file written in the test, and the preview model on resources written in the test, and read the
+modules' sources for the rest. They cover the `petEditor.refusal.*` entries, the preview model's
+`petEditor.refusal.model.*` and the pet file's `petFile.*`: a refusal's code or key, values and English message (the
+sentence it had before), the window's words with English fallback, text of the file kept as given, a catalog entry for
+every refusal the modules throw and for every word they name one by, a module for every such entry, and the two error
+lines that show them. The editor window, its preview and the visual editor's
 [browser check](../petz/interface/pet-editor.md#checks) are not part of them.
 
 ## Picture Gallery, Music Box, bug report and overlay text
@@ -285,7 +299,10 @@ These Node tests run the gallery's data module over stand-in stores, the Music B
 application module as written over stand-ins, the bug report dialog over a small stand-in DOM and the overlay over a
 stand-in timer. They cover the three `pictureGallery.*` refusals, `jukebox.busySaving`, `bugReport.savedDataMissing`
 and the two `overlay.*` readouts: English text, injected text and English fallback for an entry an injected catalog
-leaves out. No game session, Picture Gallery window, Jukebox window or browser is part of them.
+leaves out. The picture and photo stores' `store.pictures.*` and `store.photos.*` sentences run over the real stores
+on an in-memory IndexedDB, with their English sentence as before and an injected catalog's words, and a read of the
+window's and the page's sources finds both saying a failure through the same function. No game session, Picture
+Gallery window, Jukebox window or browser is part of them.
 
 ## Cheat, Breed and Editor tool messages
 

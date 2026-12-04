@@ -18,6 +18,8 @@ import {createNativeAreaActivation} from './native-area-activation.js';
 import {createNativeAdoptionAreaSprites} from './native-adoption-area-sprites.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
+import {invokeNativePlaypenArea} from './native-playpen-area.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 // ENV RealGoTo10003140..100031b9 and RealExit100031c0..100031db.
 // Inherited70/74 are tail dispatches4ad4b0/4ad4c0 through the LIVE78/7c.
 // Thumbnail conversion remains explicit; sprite/base activation use recovered bodies.
@@ -46,6 +48,7 @@ export function createNativeAdoptionAreaLifecycle(world){
  function invoke(area,table,slot,...args){
   if(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver)return invokeNativeScreenSaverArea(world,area,slot,...args);
   if(table===NATIVE_SPECIAL_AREA_TABLES.transitory&&world.desktopSceneAvailable)return invokeNativeDesktopArea(world,area,slot,...args);
+  if(isNativePlaypenAreaTable(table))return invokeNativePlaypenArea(world,area,slot,...args);
   if(isNativeEditorAreaTable(table))return createNativeEditorAreaLifecycle(world).invoke(area,table,slot,...args);
   if(isNativeNurseryAreaTable(table))return createNativeNurseryLifecycle(world).invoke(area,table,slot,...args);
   if(isNativeSceneAreaTable(table))return createNativeSceneAreaVirtuals(world).invoke(area,table,slot,...args);

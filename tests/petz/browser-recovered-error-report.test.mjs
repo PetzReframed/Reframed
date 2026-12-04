@@ -1,12 +1,12 @@
-// Petz 5's report of an error the game recovered from (web/petz/browser-recovered-error-report.js): each window is the
+// Petz 5's report of an error the game recovered from (web/shared/browser-recovered-error-report.js): each window is the
 // crash window's calm form made for its report (code ERR-), with Copy, Download and Send acting on that report, and the
 // shared rules decide when one opens (tests/shared/browser-recovered-errors.test.mjs). The page's wiring: the source
 // checks at the end.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserRecoveredErrorReporter} from '../../web/petz/browser-recovered-error-report.js';
-import {createBrowserReportServer} from '../../web/petz/browser-report-server.js';
+import {createBrowserRecoveredErrorReporter} from '../../web/shared/browser-recovered-error-report.js';
+import {createBrowserReportServer} from '../../web/shared/browser-report-server.js';
 import {createBrowserReportSetting,REPORTS_KEY} from '../../web/shared/browser-online-options.js';
 
 function dom(){
@@ -39,7 +39,7 @@ test('a recovered error opens a calm window with its own ERR report, its message
  const f=fixture();assert.equal(f.reporter.report(Error('The list could not be read'),'Local Files window'),true);
  const [dialog]=shown(f.doc);assert.ok(dialog);assert.equal(dialog.dataset.recoveredError,'true');assert.equal(dialog.modal,undefined,'not modal');
  const text=all(dialog).find(n=>n.tag==='textarea').value;
- assert.match(text,/^Petz 5 Reframed recovered error report\nCode: ERR-[0-9A-F]{8}\nTime: 2000-01-01T00:00:00\.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: Error: The list could not be read\n/);
+ assert.match(text,/^Petz Reframed recovered error report\nCode: ERR-[0-9A-F]{8}\nTime: 2000-01-01T00:00:00\.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: Error: The list could not be read\n/);
  const code=text.split('\n')[1].slice(6),message=all(dialog).find(n=>n.tag==='p');
  assert.equal(message.textContent,'error.recovered '+JSON.stringify({code,message:'The list could not be read'}));
  assert.equal(f.evidence.captured,1);
@@ -68,7 +68,7 @@ test('the X closes the window and lets its picture go; the next kind of error ge
  f.reporter.close();assert.equal(shown(f.doc).length,0);assert.equal(f.evidence.disposed,2);
 });
 
-// The page's report server (web/petz/browser-report-server.js) is asked as each window opens. Another server answers
+// The page's report server (web/shared/browser-report-server.js) is asked as each window opens. Another server answers
 // later: Send, the boxes and the picture wait for its settings, and its own fetch sends.
 test('with another report server, Send, the boxes and the picture wait for its answer, and the report goes to it',async()=>{
  const answers=[],sent=[],remote={lookup(take,say){say('asking');answers.push(({configuration,said=''})=>{take({configuration,fetch:async(url,options)=>{sent.push([url,JSON.parse(options.body)]);return{status:201,json:async()=>({id:'remote-1'})};}});say(said);});}};

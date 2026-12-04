@@ -5,7 +5,8 @@ import {browserCaptionDrag,moveBrowserNativeWindow} from '../shared/browser-capt
 import {installClassicDialogStyle,classicPushButton,CLASSIC_MESSAGE_FONT} from '../shared/browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
-import {createCaseStyleButton} from './browser-case-search.js';
+import {createBrowserMenuBarSwitch} from '../shared/browser-menu-bar-gear.js';
+import {createCaseButtonZone} from './browser-case-search.js';
 // Copies original WNDCLASS before native scratch expires. Window handles own
 // actual contained DOM, placement and message records. Main-window chrome is
 // browser-owned; client geometry uses its real caption/menu/border insets.
@@ -32,7 +33,7 @@ export function browserWindowPointerGesture(node,begin){
  node.addEventListener('pointerdown',down);return()=>{finish();node.removeEventListener('pointerdown',down);};
 }
 
-export function createBrowserApplicationWindowPlatform(memory,{container,windowPlatform,messagePlatform,viewport,resolveProcedure,menuPlatform,surface,getSystemColor,clientInput,presenter=null,optionStorage=null,i18n=createBrowserI18n(),uiConfiguration={}}={}){
+export function createBrowserApplicationWindowPlatform(memory,{container,foregroundWindowIndex,windowPlatform,messagePlatform,viewport,resolveProcedure,menuPlatform,surface,getSystemColor,clientInput,presenter=null,optionStorage=null,i18n=createBrowserI18n(),uiConfiguration={}}={}){
  const fail=detail=>{throw Error(`Browser application window adapter requires ${detail}.`);};
  if(!memory?.bytes||!container?.ownerDocument?.createElement||typeof container.appendChild!=='function'||!windowPlatform?.bindWindow||!messagePlatform?.createWindow||typeof viewport!=='function'||typeof resolveProcedure!=='function')fail('shared memory, DOM game container, window/message owners, viewport and procedure resolver');
  const policy=createUiAvailability(uiConfiguration);
@@ -68,35 +69,27 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  }
  function retire(hwnd){const w=windows.get(hwnd);if(!w)return;for(const dispose of w.pointerDisposers??[])dispose();w.taskbar?.remove();clientInput?.unbindWindow(hwnd);if(w.canvas){surface.unbindWindow(hwnd);presenter?.unbind(w.canvas);}windowPlatform.unbindWindow(hwnd);messagePlatform.destroyWindow(hwnd);w.menu?.dispose();w.element.remove();windows.delete(hwnd);}
  function attachMenuToggle(w,bar){
-  const key='petz-port.menu-bar-visible',normalDisplay=bar.style.display??'';
-  let roomVisible=true,visible;
-  try{roomVisible=optionStorage?.getItem(key)!=='false';}catch{/* Storage can be unavailable in a private browser. */}
-  const button=createCaseStyleButton(container.ownerDocument,true);
+  // The gear's page button; its picture is drawn in the Case's picture (browser-case-search.js createBrowserCaseMenuToggle).
+  const button=createCaseButtonZone(container.ownerDocument);
   button.dataset.petzMenuToggle='true';
   Object.assign(button.style,{left:'0',top:'0'});
   bar.id='petz-main-menubar';
   button.setAttribute('aria-controls',bar.id);
-  function show(next){
-   visible=next;
-   if(!next)w.menu.close?.();
+  // The bar's switch is both games' (shared/browser-menu-bar-gear.js); it keeps the room preference in the options storage.
+  const menuBar=createBrowserMenuBarSwitch(bar,{storage:optionStorage,close:()=>w.menu.close?.(),shown:next=>{
    // Desktop overlays its menu. Only a room preference changes the page crop.
    if(!w.windowedInsets)bar.dataset.roomMenuHidden=String(!next);
-   bar.hidden=!next;bar.style.display=next?normalDisplay:'none';
    const label=i18n.t(next?'menuBar.hide':'menuBar.show');
    button.title=label;button.setAttribute('aria-label',label);button.setAttribute('aria-expanded',String(next));
-  }
-  w.toggleMenu=()=>{
-   show(!visible);
-   if(w.windowedInsets)return;
-   roomVisible=visible;
-   try{optionStorage?.setItem(key,String(visible));}catch{/* Keep the choice for this session. */}
-  };
+  }});
+  // In Desktop the gear shows or hides the bar for that visit only.
+  w.toggleMenu=()=>menuBar.toggle(!w.windowedInsets);
   button.addEventListener('click',w.toggleMenu);
   // Let the browser show keyboard focus without drawing a ring on pointer clicks.
   button.style.outline='';button.style.outlineOffset='-3px';
   button.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();});
   w.caseMenuButton=button;
-  w.resetMenu=desktop=>show(desktop?false:roomVisible);
+  w.resetMenu=desktop=>menuBar.show(desktop?false:menuBar.kept);
   w.resetMenu(false);
  }
  function destroyWindow(hwnd){const w=windows.get(hwnd);if(!w||w.destroying)return false;if([...paints.values()].some(p=>p.hwnd===hwnd))fail('destruction after paint ends');w.destroying=true;send(hwnd,2,0,0);if(windows.has(hwnd))send(hwnd,0x82,0,0);retire(hwnd);return true;}
@@ -197,6 +190,16 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  }
  // Modeless dialogs share placement ownership with application windows.
  // Its live-handle and visibility checks also apply to foreground activation.
+ function getForegroundWindow(){
+  if(foregroundWindowIndex){
+   const entries=[...windows];
+   const index=foregroundWindowIndex(entries.map(([,w])=>w.element));
+   return index<0?null:entries[index][0];
+  }
+  const active=container.ownerDocument.activeElement;
+  for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;
+  return null;
+ }
  function setForegroundWindow(hwnd){return windowPlatform.hostServices.bringWindowToTop(hwnd);}
  function defWindowProcA(hwnd,message,wParam,lParam){
   const w=windows.get(hwnd);if(!w)fail('live default-procedure owner');if(message===0x81)return 1;
@@ -241,5 +244,5 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  return{setDesktopBounds,setWideRoom(hwnd,active){
   const {insets}=windows.get(hwnd);
   windowPlatform.setDesktopBounds(hwnd,active?{left:0,top:0,right:WIDE_ROOM_WIDTH+insets.left+insets.right,bottom:WIDE_ROOM_HEIGHT+insets.top+insets.bottom}:null);
- },caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
+ },caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow,isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
 }

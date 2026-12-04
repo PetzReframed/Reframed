@@ -29,7 +29,7 @@ export function createNativeWildWestAreaConstruction(world){
   catch(error){if(Number.isInteger(error?.nativeCode)&&head){head.field0=NATIVE_AREA_TABLES.linkHead;while(head.field4!==head)world.unlinkReferenceLink(head.field4,head.field4.field0);head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   const link=area.fieldc6c;link.field8=link;link.field4=link;link.fieldc=null;link.field0=t.hostLink;
   for(const offset of [0xc88,0xc8c,0xc90,0xc98,0xc9c])area['field'+offset.toString(16)]=null;
-  area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(area.field4.field4+4).toString(16)].field0=t.head;area.flag694=1;area.flag9d8=1;area.fieldae0=5;area.field21c=null;area.fieldc94=null;area.fieldca0=null;
+  area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(area.field4.field4+4).toString(16)].field0=t.head;if(!world.restoredRoomSet?.['Wild West']){area.flag694=1;area.flag9d8=1;area.fieldae0=5;}area.field21c=null;area.fieldc94=null;area.fieldca0=null;
   return area;
  }
  return{construct};
@@ -38,8 +38,9 @@ export function createNativeWildWestAreaConstruction(world){
 // Area-only pump ledges have no sprite draw-after link. Native State47 can
 // leave a Case-before link behind; keep supported pets above this assembly
 // without changing their physical support or native reference ownership.
-export function orderNativeWildWestPumpLedgePets(scene,vector){
- if(!isNativeWildWestAreaTable(scene.field0))return [];
+export function orderNativeWildWestPumpLedgePets(scene,vector,world){
+ // Petz 4 uses this ledge type for the building. Only Petz 5 has a pump ledge.
+ if(!isNativeWildWestAreaTable(scene.field0)||world.restoredRoomSet?.['Wild West'])return [];
  const heap=nativeRuntimeMemoryFor(scene),pump=scene.fieldc88;if(pump===null||pump===0)return [];
  const p=pump.execution,parts=new Set([pump,p.field3c60,p.field3c64,p.field3c68]),rows=Array.from({length:vector.field4},(_,i)=>heap.readPointer(vector.field0,i*4));
  let last=-1;for(let i=0;i<rows.length;i++)if(parts.has(rows[i]))last=i;

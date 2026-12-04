@@ -13,9 +13,9 @@ import zlib
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.scp import Action, Instruction, Script
-from tools.babyz.entry_animation import held_motion_prefix
+from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, held_motion_prefix, layered_actions
 from tests.petz.fixtures.resource_pe import resource_pe
-from tests.shared.scp_fixture import DONE, END, SEQUENCE, START, TO_START, descriptors, fixture as script_fixture
+from tests.shared.scp_fixture import DONE, END, SEQUENCE, START, TO_END, TO_START, descriptors, fixture as script_fixture
 from tools.babyz.base_pose import decode_animation_group, decode_baby_animation_group, decode_base_pose
 from tools.babyz.milk_materials import resting_milk_points
 from tools.babyz.nursery_inventory import bookshelf_inventory, nursery_inventory
@@ -24,9 +24,23 @@ from tools.babyz.nursery_browser import (global_prop_audio, held_audio, movable_
                                         saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
 from tools.babyz.nursery_preview import centering_offset, draw_red_picture_frame, draw_resting_toys, write_preview
 from tools.babyz.rename_save import rename_saved_baby
-from tools.babyz.pose_preview import entry_center_overlay, entry_point, entry_pose_view, entry_trig, gaze_target_offset, moved_pose_balls
-from tools.babyz.pose_lines import PoseLine, base_polygons, room_shapes
+from tools.babyz.pose_preview import (added_ball, entry_center_overlay, entry_point, entry_pose_view, entry_trig, gaze_target_offset,
+                                      moved_pose_balls)
+from tools.babyz.ball_raster import run_pixels
+from tools.babyz.pose_lines import PoseLine, base_polygons, room_primitives, room_shapes
 from tools.babyz.pose_tears import attached_position
+
+
+def raster(node) -> dict:
+    """The pixel colors of a drawn primitive's runs."""
+    return {point: path.get("fill") for path in node.iter("path") for point in run_pixels(path.get("d"))}
+
+
+def ball_circle(node) -> tuple[int, int, int]:
+    """Center and half-width of a whole zero-fuzz ball: its circle spans its rectangle less one pixel."""
+    xs, ys = zip(*raster(node))
+    half = (max(xs) - min(xs) + 2) // 2
+    return min(xs) + half, min(ys) + half, half
 
 
 def backdrop() -> bytes:
@@ -325,6 +339,20 @@ class NurseryInventoryTests(unittest.TestCase):
         scuffle = held_audio(self.root, room, room.resources[0].language, 2)["scuffle"]
         self.assertEqual(scuffle["first"], [0] * 4)
         self.assertEqual(scuffle["otherwise"], [1] * 3)
+
+    def test_held_audio_groups_each_script_sound_list_under_its_slots(self):
+        rows = ["Sounds root path=."] + ["unused.wav"] * 2395 + ["shared/suckle1.wav", "missing.wav", "suckle1.wav"]
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "CUSND"): "\r\n".join(rows).encode()})[0])
+        suckle = pcm_clip(bytes([5, 6]))
+        (self.root / "Resource/Babyz2Snd.dll").write_bytes(resource_pe({("WAV", "SUCKLE1"): suckle})[0])
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        room = PeFile(self.module)
+        language = room.resources[0].language
+        script = held_audio(self.root, room, language, script_sounds=[(2395, 2396, 2397)])["script"]
+        self.assertEqual(script["2395,2396,2397"], [0, None, 0])
+        self.assertEqual(b64decode(script["clips"][0].split(",", 1)[1]), suckle)
+        self.assertNotIn("script", held_audio(self.root, room, language))
 
     def test_missing_backdrop_is_reported(self):
         image, _ = resource_pe({("BMP", "ICON_NURSERY"): backdrop()})
@@ -717,7 +745,7 @@ class NurseryInventoryTests(unittest.TestCase):
             (toy_dir / f"{toy}.toy").write_bytes(resource_pe({("FLH", name): header, ("FLM", name): pixels})[0])
         width, height = 480, 275
         indices = bytearray(width * height)
-        draw_resting_toys(self.root, indices, width, height)
+        draw_resting_toys(self.root, indices, width, height, ["#000000"] * 256)
         for x in (198, 465):
             at = 271 * width + x
             self.assertEqual(indices[at - 1:at + 2], bytes([1, 2, 0]))
@@ -762,7 +790,7 @@ class NurseryInventoryTests(unittest.TestCase):
             decode_base_pose(header, data)
 
     def write_entry_animation_fixture(self, *, linked=False, tears=False, moves=False, held=False, held_loops=False,
-                                      eyes=False, landing=False):
+                                      eyes=False, landing=False, chair=False):
         header, base = self.two_ball_pose()
         pose = base[11:]
         if eyes:
@@ -788,6 +816,12 @@ class NurseryInventoryTests(unittest.TestCase):
             scripts.extend([[START, SEQUENCE, 1, 0, END], [START, SEQUENCE, 2, 1, END]])
             if landing:
                 scripts.append([START, 0, TO_START, 24, SEQUENCE, 1, 2, END])
+                if chair:
+                    # Actions 435, 433, 466, 62, 651, 467 and 442 take rows 9 to 15. TO_END is the fixture's
+                    # one-slot soundPlay1 here.
+                    scripts.extend([[START, 1, END], [START, 2, END], [START, TO_START, 24, 0, END],
+                                    [START, 1, TO_END, 2395, 2, END], [START, 0, END], [START, 1, END],
+                                    [START, SEQUENCE, 2, 1, END]])
         master = script_fixture(scripts)
         for row in range(3):
             struct.pack_into("<I", master, 82 + 32 * row, row + 1)
@@ -804,6 +838,12 @@ class NurseryInventoryTests(unittest.TestCase):
             struct.pack_into("<4I", master, 82 + 32 * 7, 67, 1, 6, 6)
             if landing:
                 struct.pack_into("<4I", master, 82 + 32 * 8, 20, 1, 6, 3)
+                if chair:
+                    rows = ((435, 6, 42, 1), (433, 42, 42, 0), (466, 42, 16, 1), (62, 16, 16, 0), (651, 16, 16, 0),
+                            (467, 16, 42, 1), (442, 42, 6, 1))
+                    for row, (action, start, end, flag) in enumerate(rows, start=9):
+                        struct.pack_into("<4I", master, 82 + 32 * row, action, 1, start, end)
+                        struct.pack_into("<H", master, 82 + 32 * row + 20, flag)
         child = script_fixture([])
         struct.pack_into("<I", child, 66, 1)
         entries = {("SCP", "BABY"): bytes(master), ("SCP", "CR"): bytes(child), ("SCP", "SH"): bytes(child),
@@ -818,7 +858,8 @@ class NurseryInventoryTests(unittest.TestCase):
             entries["LNZ", "CU"] += b"12 0 0 0 0 0 0 -1\n13 0 0 0 0 0 0 -1\n[Eyes]\n0 1\n2 3\n"
         if tears:
             entries["LNZ", "BABYMASTER"] += b"[Draw Linez Before Ballz]\n0\n"
-            rows = [f"0,{slot * 20},0,0,2,0,0,0,0,-1,99,8,{4 if slot < 15 else 5},-1" for slot in range(18)]
+            # The tears lie far enough apart that none covers another.
+            rows = [f"0,{slot * 40},0,0,2,0,0,0,0,-1,99,8,{4 if slot < 15 else 5},-1" for slot in range(18)]
             entries["LNZ", "CU"] += ("[Add Ball]\n" + "\n".join(rows) + "\n[Linez]\n14,15,-1,-1,-1,-1,100,100,1,0\n").encode()
         if moves:
             entries["LNZ", "BABYMASTER"] += b"[Move]\n0,100,0,0\n"
@@ -827,6 +868,8 @@ class NurseryInventoryTests(unittest.TestCase):
         metadata = descriptors()
         if held:
             metadata = metadata.replace(b"sequenceToStart1".ljust(34, b"\0"), b"cueCode1".ljust(34, b"\0"))
+        if chair:
+            metadata = metadata.replace(b"sequenceToEnd1".ljust(34, b"\0"), b"soundPlay1".ljust(34, b"\0"))
         (self.root / "Babyz.exe").write_bytes(metadata)
         self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
         return len(pose)
@@ -871,7 +914,7 @@ class NurseryInventoryTests(unittest.TestCase):
         loops = [g for g in defs if g.get("id").startswith(("held-still-", "held-moving-"))]
         self.assertEqual([g.get("id") for g in loops],
                          ["held-still-0", "held-still-1", "held-moving-0", "held-moving-1"])
-        self.assertEqual([g[0].get("r") for g in loops], ["8", "8", "7", "8"])
+        self.assertEqual([ball_circle(g[0])[2] for g in loops], [8, 8, 7, 8])
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in loops))
         self.assertEqual([g.get("id") for g in defs[-4:]], [f"held-repickup-{i}" for i in range(4)])
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in defs[-4:]))
@@ -892,6 +935,91 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual([g.get("data-cue-mask") for g in frames], [None, str(1 << 24), None])
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in frames))
 
+    def test_kitchen_high_chair_groups_carry_states_pickups_cues_and_sounds(self):
+        self.write_entry_animation_fixture(held=True, held_loops=True, landing=True, chair=True)
+        colors = ["#112233", "#445566"]
+        html = entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True, chair=True)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        chair = [g for g in defs if g.get("id").startswith(("chair-", "suckle-"))]
+        # A frame in script state 42 is lifted with action 442, one in state 16 or 6 with action 17.
+        self.assertEqual([(g.get("id"), g.get("data-states"), g.get("data-pickup-sequence")) for g in chair], [
+            ("chair-drop-0", "6,42", "chair-lift-"), ("chair-sit-0", "42,42", "chair-lift-"),
+            ("suckle-start-0", "42,16", "held-reference-"), ("suckle-a-0", "16,16", "held-reference-"),
+            ("suckle-a-1", None, "held-reference-"), ("suckle-b-0", "16,16", "held-reference-"),
+            ("suckle-end-0", "16,42", "chair-lift-"), ("chair-lift-0", "42,6", "held-reference-"),
+            ("chair-lift-1", None, "held-reference-")])
+        self.assertEqual([g.get("data-cue-mask") for g in chair], [None, None, str(1 << 24)] + [None] * 6)
+        self.assertEqual([g.get("data-sound") for g in chair], [None] * 4 + ["2395"] + [None] * 4)
+        # The two-ball appearance has no added ball 123 to mark.
+        self.assertTrue(all(g.get("data-suckle-ball") is None for g in chair))
+        self.assertNotIn('id="chair-', entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True))
+
+    def test_high_chair_groups_need_every_action_and_transition(self):
+        frame = lambda n: Instruction(n, None, "frame", (n,))
+        boundary = Instruction(9, None, "endPos", ())
+        rows = (("chair-drop-", 435, 6, 42), ("chair-sit-", 433, 42, 42), ("suckle-start-", 466, 42, 16),
+                ("suckle-a-", 62, 16, 16), ("suckle-b-", 651, 16, 16), ("suckle-end-", 467, 16, 42),
+                ("chair-lift-", 442, 42, 6))
+        scripts = {row: Script(row, 0, (frame(row), boundary)) for row in range(len(rows))}
+
+        def groups(transitions=(466, 467)):
+            actions = {action: Action(action, start, end, (0, 0, int(action in transitions)), (row,))
+                       for row, (_, action, start, end) in enumerate(rows)}
+            source = SimpleNamespace(actions=actions, scripts=scripts)
+            return chair_frames([("BABY", source)], source)
+
+        self.assertEqual(groups(), [(prefix, start, end, [(row, 0, False, ())])
+                                    for row, (prefix, _, start, end) in enumerate(rows)])
+        self.assertEqual(groups(transitions=(466,)), [])
+
+    def test_spoon_bite_and_layered_actions_count_frames_and_sounds(self):
+        def script(offset, *ops):
+            items = (("startPos", ()), *ops, ("endPos", ()))
+            return Script(offset, 0, tuple(Instruction(i, None, name, args) for i, (name, args) in enumerate(items)))
+
+        scripts = {0: script(0, ("sequence2", (2563, 2581))),
+                   1: script(1, ("soundPlay4", (2430, 2431, 2432, 2433)), ("soundPlay4", (2420, 2421, 2422, 2423))),
+                   2: script(2, ("sequence2", (4636, 4637)), ("soundPlay5", (2400, 2401, 2402, 2403, 2404)),
+                             ("sequence2", (4638, 4647))),
+                   3: script(3, ("sequence2", (4672, 4673)), ("soundPlay1", (2440,)), ("sequence2", (4674, 4684))),
+                   4: script(4, ("frame", (1,))), 5: script(5, ("lookAtUser0", ()))}
+        actions = {443: Action(443, 42, 42, (), (0,)), 343: Action(343, 1, 1, (), (1, 4)),
+                   341: Action(341, 1, 1, (), (2,)), 342: Action(342, 1, 1, (), (3,))}
+        source = SimpleNamespace(actions=actions, scripts=scripts)
+        sources = [("BABY", source)]
+        # Action 443 plays from state 42 back to it.
+        self.assertEqual(chair_frames(sources, source, SPOON_GROUPS),
+                         [("spoon-bite-", 42, 42, [(frame, 0, False, ()) for frame in range(2563, 2582)])])
+        # A layered action's first variant: its frame count and each soundPlay command after the frames before it.
+        self.assertEqual(layered_actions(sources), {
+            "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
+            "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)), "swallow": (13, ((2, (2440,)),))})
+        # Another command, or a missing action, leaves all of them out.
+        actions[341] = Action(341, 1, 1, (), (5,))
+        self.assertEqual(layered_actions(sources), {})
+        del actions[341]
+        self.assertEqual(layered_actions(sources), {})
+        actions[443] = Action(443, 42, 6, (), (0,))
+        self.assertEqual(chair_frames(sources, source, SPOON_GROUPS), [])
+
+    def test_held_prefix_plays_a_sound_command_only_when_asked(self):
+        ops = [("cueCode1", (24,)), ("sequence2", (6191, 6192)), ("soundPlay5", (2395, 2396, 2397, 2398, 2399)),
+               ("frame", (6193,)), ("endPos", ())]
+        script = Script(0, 0, tuple(Instruction(i, None, name, args) for i, (name, args) in enumerate(ops)))
+        sources = [("BABY", SimpleNamespace(actions={62: Action(62, 16, 16, (), (0,))}, scripts={0: script}))]
+        self.assertEqual(held_motion_prefix(62, sources, start_state=16, end_state=16),
+                         ([(6191, 1 << 24, False), (6192, 0, False)], False))
+        self.assertEqual(held_motion_prefix(62, sources, start_state=16, end_state=16, sounds=True),
+                         ([(6191, 1 << 24, False, ()), (6192, 0, False, ()), (6193, 0, False, (2395, 2396, 2397, 2398, 2399))],
+                          True))
+
+    def test_suckle_ball_reads_the_parent_and_offset_of_its_added_ball_row(self):
+        appearance = {"add ball": ["1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1", "0, -4, 8, 10, 150, 244, 0, 0, 0, -1, 20, 8, 0, 1"]}
+        self.assertEqual(added_ball(appearance, 2, 3), (0, (-4, 8, 10)))
+        self.assertEqual(added_ball(appearance, 2, 2), (1, (2, 3, 4)))
+        self.assertIsNone(added_ball(appearance, 2, 4))
+        self.assertIsNone(added_ball({"add ball": ["2, 0, 0, 0"]}, 2, 2))
+
     def test_default_room_pickup_suppresses_transition_to_held_action_start_state(self):
         self.write_entry_animation_fixture(held=True)
         html = entry_pose_view(self.root, ["#112233", "#445566"], 0, 0, 0, room_pose=True, interactive=True)
@@ -899,7 +1027,7 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual([g.get("id") for g in defs], ["entry-reference-0", "held-reference-0",
                                                        "held-reference-1", "held-reference-2", "held-reference-3"])
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-reference-" for g in defs[1:]))
-        self.assertEqual([g[0].get("r") for g in defs[1:]], ["7", "8", "8", "7"])
+        self.assertEqual([ball_circle(g[0])[2] for g in defs[1:]], [7, 8, 8, 7])
         self.assertEqual([g.get("data-cue-mask") for g in defs[1:]], [None, str(1 << 24), None, str(1 << 24)])
         self.assertEqual(defs[-2].get("data-hit-balls"), defs[0].get("data-hit-balls"))
 
@@ -954,11 +1082,11 @@ class NurseryInventoryTests(unittest.TestCase):
         self.write_entry_animation_fixture()
         html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True, interactive=True)
         defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
-        for frame, expected in zip(defs, (("0", "0", "7"), ("13", "0", "8")), strict=True):
+        for frame, expected in zip(defs, ((0, 0, 7), (13, 0, 8)), strict=True):
             ball, = list(frame)
-            self.assertEqual((ball.get("cx"), ball.get("cy"), ball.get("r")), expected)
-            self.assertEqual(frame.get("data-hit-balls"), f"[[0,{','.join(expected)}]]")
-            self.assertEqual(frame.get("data-hold-center"), ",".join(expected[:2]))
+            self.assertEqual(ball_circle(ball), expected)
+            self.assertEqual(frame.get("data-hit-balls"), f"[[0,{','.join(map(str, expected))}]]")
+            self.assertEqual(frame.get("data-hold-center"), ",".join(map(str, expected[:2])))
         floors = [300 + column for column in range(128)]
         srf = struct.pack("<3i", 8, 96, 128) + bytes(96 * 128) + struct.pack("<128i", *floors) + bytes(128 * 4)
         self.module.write_bytes(resource_pe({("SRF", "NURSERY"): srf})[0])
@@ -986,7 +1114,7 @@ class NurseryInventoryTests(unittest.TestCase):
         self.write_entry_animation_fixture()
         html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True, entry_rotation=32)
         defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
-        self.assertEqual([frame[0].get("cx") for frame in defs], ["0", "9"])
+        self.assertEqual([ball_circle(frame[0])[0] for frame in defs], [0, 9])
         with self.assertRaisesRegex(AssetError, "between -32 and 32"):
             entry_trig(33)
 
@@ -995,10 +1123,11 @@ class NurseryInventoryTests(unittest.TestCase):
                  2: (2, 40, 50, 7, "white"), 3: (7, 42, 49, 3, "green")}
         shapes = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 1, 2,
                                                   eyes={0: 1, 2: 3}, frame=7) + "</g>")
-        self.assertEqual([node.tag for node in shapes], ["circle", "clipPath", "circle"] * 2)
+        self.assertEqual([node.tag for node in shapes], ["g", "clipPath", "circle"] * 2)
         for start, expected in ((0, ("1", "7", "21", "blue")), (3, ("3", "41", "47", "green"))):
             eye, clip, iris = shapes[start:start+3]
-            self.assertEqual(eye.attrib, clip[0].attrib)
+            # The iris is clipped to the eye's drawn pixels.
+            self.assertEqual(set(run_pixels(clip[0].get("d"))), set(raster(eye)))
             self.assertEqual(iris.get("clip-path"), f"url(#{clip.get('id')})")
             self.assertEqual(tuple(iris.get(key) for key in ("data-iris", "cx", "cy", "fill")), expected)
         self.assertNotEqual(shapes[1].get("id"), shapes[4].get("id"))
@@ -1045,17 +1174,22 @@ class NurseryInventoryTests(unittest.TestCase):
 
     def test_room_mouth_polygons_draw_at_last_vertex_in_declared_point_order(self):
         colors = ["#112233", "#994455"]
-        appearance = {"polygons": ["0,2,1,3,1,-1,-1,0,-1", "1,0,2,3,0,-1,-1,0,-1"]}
-        polygons = base_polygons(appearance, 4, colors)
-        balls = {0: (0, 4, 5, 2, colors[0]), 1: (3, 7, 9, 2, colors[0]),
-                 2: (1, 7, 5, 2, colors[0]), 3: (2, 4, 9, 2, colors[0])}
+        appearance = {"polygons": ["0,2,1,3,1,-1,-1,0,-1", "2,4,5,1,0,-1,-1,0,-1"]}
+        polygons = base_polygons(appearance, 6, colors)
+        balls = {0: (0, 4, 5, 2, colors[0]), 1: (3, 7, 9, 2, colors[0]), 2: (1, 7, 5, 2, colors[0]),
+                 3: (2, 4, 9, 2, colors[0]), 4: (1, 10, 5, 2, colors[0]), 5: (2, 10, 9, 2, colors[0])}
         shapes = ET.fromstring("<g>" + room_shapes(balls, [], False, colors, 2, 3, polygons) + "</g>")
-        self.assertEqual([shape.tag for shape in shapes], ["circle"] * 4 + ["polygon"] * 2)
-        self.assertEqual([shape.get("data-face") for shape in shapes[-2:]], ["1", "0"])
-        self.assertEqual(shapes[-1].get("points"), "1,1 4,1 4,5 1,5")
-        self.assertEqual(shapes[-1].get("fill"), colors[1])
+        # Both faces complete at ball 1, the last visited, and draw in reverse list order.
+        self.assertEqual([shape.get("data-face") for shape in shapes if shape.get("data-face")], ["1", "0"])
+        face_one, face_zero = (raster(shape) for shape in shapes if shape.get("data-face"))
+        # XDrawLine fills each face between its vertices moved one pixel up and left, both edges included. Face 0,
+        # drawn last, covers the column the faces share.
+        self.assertEqual(face_zero, {(x, y): colors[1] for x in range(1, 5) for y in range(1, 6)})
+        self.assertEqual(face_one, {(x, y): colors[0] for x in range(5, 8) for y in range(1, 6)})
         del balls[3]
-        self.assertNotIn("<polygon", room_shapes(balls, [], False, colors, 2, 3, polygons))
+        drawn = room_shapes(balls, [], False, colors, 2, 3, polygons)
+        self.assertNotIn('data-face="0"', drawn)
+        self.assertIn('data-face="1"', drawn)
 
     def test_saved_mouth_polygons_use_serialized_color_fields_in_room_poses(self):
         colors = ["#112233", "#994455"]
@@ -1068,8 +1202,10 @@ class NurseryInventoryTests(unittest.TestCase):
                                    saved_appearance=prefix + outline)
             defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
             self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
-            for frame in defs:
-                self.assertEqual([node.get("fill") for node in frame if node.get("data-face")], expected)
+            # The repeated vertex completes the face at the first ball drawn, so in some frames the second ball
+            # covers all of it.
+            self.assertEqual({color for frame in defs for node in frame if node.get("data-face")
+                              for color in raster(node).values()}, set(expected))
 
     def test_room_tears_follow_parent_rotation_and_runtime_sizes(self):
         parent = {"position": [1, 3, -5], "words": [0x4040, 0x00c0]}
@@ -1081,9 +1217,10 @@ class NurseryInventoryTests(unittest.TestCase):
                 html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, tear_level=level)
                 defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
                 for frame in defs:
-                    balls = [int(node.get("r")) for node in frame.findall("circle") if node.get("fill") == colors[2]]
+                    balls = [ball_circle(node)[2] for node in frame.findall("g[@data-ball]")
+                             if set(raster(node).values()) == {colors[2]}]
                     self.assertEqual(sorted(balls), radii)
-                    self.assertEqual(len(frame.findall("polygon")), int(level > 0))
+                    self.assertEqual(len(frame.findall("g[@data-line]")), int(level > 0))
         with self.assertRaisesRegex(AssetError, "multiple of ten"):
             entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, tear_level=15)
 
@@ -1091,7 +1228,8 @@ class NurseryInventoryTests(unittest.TestCase):
         self.write_entry_animation_fixture(tears=True, held=True)
         colors = ["#112233", "#445566", "#6789ad", "#abcdef"]
         rows = ["0 0 0 0 3 0 0 0 0 -1 100 8 1 -1 -1"] * 12
-        rows += [f"0 {slot} 2 3 3 0 0 0 0 -1 100 8 {4 if slot < 3 else 5} -1 -1" for slot in range(6)]
+        # The tears lie in front of their parent and apart from each other.
+        rows += [f"0 {slot * 40} 2 -3 3 0 0 0 0 -1 100 8 {4 if slot < 3 else 5} -1 -1" for slot in range(6)]
         saved = ("[Add Ball]\n" + "\n".join(rows)).encode()
         for cache, color in ((saved, colors[3]), (saved[:-2] + b"0", colors[2])):
             html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True,
@@ -1099,8 +1237,9 @@ class NurseryInventoryTests(unittest.TestCase):
             defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
             self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
             for frame in defs:
-                sizes = [int(node.get("r")) for node in frame.findall("circle") if node.get("fill") == color]
-                self.assertEqual(sorted(sizes), [2, 2, 2, 2, 3, 3])
+                tears = [node for node in frame.findall("g[@data-ball]") if int(node.get("data-ball")) >= 14]
+                self.assertEqual(sorted(ball_circle(node)[2] for node in tears), [2, 2, 2, 2, 3, 3])
+                self.assertEqual({color for node in tears for color in raster(node).values()}, {color})
 
     def test_default_attachment_group_draws_and_picks_only_active_unomitted_balls(self):
         self.write_entry_animation_fixture(held=True)
@@ -1114,8 +1253,8 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
         for frame in defs:
             self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3])
-            dot, = [node for node in frame.findall("circle") if node.get("fill") == colors[2]]
-            self.assertEqual(dot.get("r"), "8")
+            dot, = [node for node in frame.findall("g[@data-ball]") if set(raster(node).values()) == {colors[2]}]
+            self.assertEqual((dot.get("data-ball"), ball_circle(dot)[2]), ("3", 8))
 
     def test_attachment_size_reference_uses_current_hidden_ball_before_clamping(self):
         self.write_entry_animation_fixture()
@@ -1213,25 +1352,29 @@ class NurseryInventoryTests(unittest.TestCase):
 
         rows = b"[Draw Linez Before Ballz]\n1\n[Linez]\n0 1 -1 -2 0 0 75 95 1 0\n"
         shapes = first_frame(rows)
-        self.assertEqual([node.tag for node in shapes], ["polygon", "circle", "circle"])
-        self.assertEqual((shapes[0].get("data-line"), shapes[0].get("fill")), ("0 1", "#112233"))
+        # The deeper ball 1 draws first, and the mode-0 line before it.
+        self.assertEqual([node.get("data-line") or node.get("data-ball") for node in shapes], ["0 1", "1", "0"])
+        self.assertEqual(set(raster(shapes[0]).values()), {"#112233"})
         self.assertEqual(first_frame(rows.replace(b"75 95 1 0", b"75 95 1 4"))[0].get("data-line"), "1 0")
-        self.assertEqual([node.tag for node in first_frame(b"[Linez]\n")], ["circle", "circle"])
+        self.assertEqual([node.get("data-ball") for node in first_frame(b"[Linez]\n")], ["1", "0"])
 
     def test_room_pose_base_lines_use_endpoint_color_width_and_draw_order(self):
         self.write_entry_animation_fixture(linked=True)
         html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True)
         defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
-        for frame in defs:
-            self.assertEqual([shape.tag for shape in frame], ["polygon", "circle", "circle"])
-            self.assertEqual(frame[0].get("data-line"), "1 0")
-            self.assertEqual(frame[0].get("fill"), "#112233")
+        # In the second frame the two balls cover the whole line.
+        self.assertEqual([[shape.get("data-line") or shape.get("data-ball") for shape in frame] for frame in defs],
+                         [["1 0", "1", "0"], ["1", "0"]])
+        self.assertEqual(set(raster(defs[0][0]).values()), {"#112233"})
         balls = {0: (4, 0, 0, 4, "#123456"), 1: (-2, 10, 0, 2, "#234567")}
         line = PoseLine(0, 1, -2, 100, 50)
-        nodes = ET.fromstring("<g>" + room_shapes(balls, [line], True, [], 0, 0) + "</g>")
-        self.assertEqual([shape.tag for shape in nodes], ["polygon", "circle", "circle"])
-        self.assertEqual(nodes[0].get("fill"), "#234567")
-        self.assertEqual(nodes[0].get("points"), "-1,2 -1,-4 9,-1 9,-1")
+        (first, pixels), *rest = room_primitives(balls, [line], True, [], 0, 0)
+        self.assertEqual([first] + [attribute for attribute, _ in rest],
+                         ['data-line="0 1"', 'data-ball="1"', 'data-ball="0"'])
+        # The quadrilateral (-1,2) (-1,-4) (9,-1) (9,-1) takes ball 1's color.
+        self.assertEqual(set(pixels.values()), {"#234567"})
+        self.assertTrue({(-1, y) for y in range(-4, 3)} | {(9, -1)} <= set(pixels))
+        self.assertEqual((min(pixels)[0], max(pixels)[0]), (-1, 9))
 
     def test_mixed_saved_line_modes_draw_once_in_endpoint_visit_order(self):
         fills = ["zero", "both", "start", "end", "default"]
@@ -1242,8 +1385,8 @@ class NurseryInventoryTests(unittest.TestCase):
             (0, True, ["default", "zero", "a", "start", "b", "end", "both"]),
         ):
             balls = {0: (start_z, 0, 0, 5, "a"), 1: (1, 10, 0, 5, "b")}
-            nodes = ET.fromstring("<g>" + room_shapes(balls, lines, before, fills, 0, 0) + "</g>")
-            self.assertEqual([node.get("fill") for node in nodes], expected)
+            primitives = room_primitives(balls, lines, before, fills, 0, 0)
+            self.assertEqual([next(iter(pixels.values())) for _, pixels in primitives], expected)
 
     def test_baby_alignment_uses_raw_xz_direction_and_native_distance_threshold(self):
         header, _ = self.two_ball_pose()

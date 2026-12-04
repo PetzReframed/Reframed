@@ -4,16 +4,16 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center; the check travels to
 the Family Room through Go To. It opens Options > General Options in the
 original menu bar (WM_COMMAND 0x4e2a -> 4046b0 -> DoGeneralDialog 40a890) and
 requires dialog 128 with its procedure 40b0b0: every check box mirrors its
-ShlGlobals byte, the wallpaper chooser is hidden, the logo preview frame is
-not shown (port layout; check_browser_classic_panels checks the moved groups)
-and the world keeps updating behind it. The Sound Effects group (now in Sound Options) is
+ShlGlobals byte, the Playpen Wallpaper group shows its preview, scroll bar and name
+(port addition, Petz 4's chooser; check_browser_native_playpen.py uses it and
+check_browser_classic_panels checks the places) and the world keeps updating behind it. The Sound Effects group (now in Sound Options) is
 hidden and OK leaves its bytes unchanged. With real clicks it toggles Mouse
 Holes Closed and Weather Effects and chooses Always Night: the ShlGlobals bytes and the
 Family Room's day/night controller (Area +690, updated from +4fc by Area::RunUpdate) must
 follow at once, with the dialog open (port addition); Cancel must put them back; the same
-clicks and OK must keep them, with the stored options. Options > Screen Saver
-Options (0x4e2c -> 4b2df0) must end in the original error message, because the
-browser has no rundll32.exe to open the Display Properties screen saver tab.
+clicks and Escape (IDOK: the window has no OK button) must keep them, with the stored options. The Options menu must
+have no Screen Saver Options (0x4e2c, command 20012): only Petz for Windows,
+whose host has the screen saver, shows it (web/petz/desktop-screen-saver.js).
 With Startup in Desktop Mode then stored as 1 (the dialog keeps that box
 disabled: Desktop mode is not available in the browser port), a second page in
 the same browser context must still start in the normal scene, with the saved options
@@ -102,6 +102,12 @@ def open_general(page):
     page.locator(DIALOG).wait_for(state='visible', timeout=60000)
 
 
+def close_general(page):
+    """Close General Options and keep its changes. The window has no OK button: its options apply as they are changed,
+    and its caption's X sends IDOK (the dialog platform's closeCommand), the original OK step, as Escape does."""
+    page.locator(DIALOG).get_by_label('Close window', exact=True).click()
+
+
 def mirrored(page, options):
     # A worker Application's DOM writes reach the page asynchronously, so the
     # check boxes may still be settling when the dialog first shows.
@@ -132,16 +138,20 @@ def run(browser, origin, runtime):
         out['layout'] = check_dialog_geometry(page, 128, placed_by_procedure=True)
         out['mirrored'] = mirrored(page, before)
         assert all(out['mirrored'].values()), out
-        out['hidden'] = {hex(id): control(page, id).is_visible() for id in (0x3FC, 0x3FE, 0x52F)}
-        assert not any(out['hidden'].values()), out
+        out['wallpaperGroup'] = {hex(id): control(page, id).is_visible() for id in (0x3FC, 0x3FE, 0x52F, 0x405)}
+        assert all(out['wallpaperGroup'].values()), out
         # Port limitation: Startup in Desktop Mode stays disabled; Desktop mode is not available in the browser port.
         out['desktopModeDisabled'] = control(page, 0x400).is_disabled()
         assert out['desktopModeDisabled'], out
         out['radios'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
-        out['logoShown'] = control(page, 0x405).is_visible()
-        assert not out['logoShown'], out
+        # No OK button (the options apply as they are changed): Cancel and Help stay, and the keyboard starts on Cancel.
+        out['buttons'] = {hex(id): control(page, id).is_visible() for id in (1, 2, 9)}
+        assert out['buttons'] == {'0x1': False, '0x2': True, '0x9': True}, out
+        page.wait_for_function("s=>Boolean(document.activeElement?.closest?.(s))&&document.activeElement.dataset.nativeControlId==='2'", arg=DIALOG, timeout=15000)
         out['open'] = native(page, OPTIONS)
-        assert out['open']['rows'] == 2 and out['open']['row'] == 1 and out['open']['modal'] == 1, out
+        # Petz 4's rows: the 60 shipped wallpapers other than Logo.bmp, then "Logo". With nothing stored the chosen one is
+        # "Plain", row 41 (port deviation: the original starts with "Logo").
+        assert out['open']['rows'] == 61 and out['open']['row'] == 41 and out['open']['modal'] == 1, out
         held = tick(); page.wait_for_timeout(1500); out['ticksWhileOpen'] = tick() - held
         # DialogBox's modal loop still dispatches WM_TIMER: after the +34 countdown tick the world keeps
         # updating behind General Options (40a890 runs from the menu, outside 402f30).
@@ -167,14 +177,14 @@ def run(browser, origin, runtime):
         cancelled = native(page, OPTIONS); out['cancelled'] = cancelled
         assert cancelled['bytes'] == before['bytes'] and cancelled['mode'] == before['mode'] and cancelled['modal'] == 0, out
         if cancelled['controller'] is not None: assert cancelled['controller'] == before['controller'], out
-        # Again, and OK.
+        # Again, and Escape, which keeps them (IDOK for this dialog in the port).
         open_general(page)
         out['mirroredAfterCancel'] = mirrored(page, cancelled)
         assert all(out['mirroredAfterCancel'].values()), out
         control(page, 0x3FB).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
         out['radiosChosen'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
         assert out['radiosChosen'] == {'0x4f8': False, '0x4f9': False, '0x4fa': True, '0x4fb': False}, out
-        control(page, 1).click()
+        page.keyboard.press('Escape')
         dialog.wait_for(state='detached', timeout=60000)
         wait_ticks(10)
         after = native(page, OPTIONS); out['after'] = after
@@ -184,15 +194,17 @@ def run(browser, origin, runtime):
         out['stored'] = page.evaluate(STORED)
         if after['controller'] is not None: assert after['controller'] == 5, out
 
-        # Screen Saver Options: the browser has no rundll32.exe, so 4b2df0 shows its error message.
-        menu(page, r'^Screen Saver Options')
-        alert = page.get_by_role('alertdialog')
-        alert.wait_for(state='visible', timeout=60000)
-        out['screenSaver'] = alert.inner_text()
-        assert 'Display Properties' in out['screenSaver'] and 'rundll32.exe' in out['screenSaver'], out
-        alert.get_by_role('button', name='OK').click()
-        alert.wait_for(state='detached', timeout=60000)
-        resumed = tick(); wait_ticks(10); out['ticksAfterScreenSaver'] = tick() - resumed
+        # Screen Saver Options: the page hides it unless the Windows desktop host has the screen saver
+        # (desktopScreenSaver, web/petz/desktop-screen-saver.js; web/shared/ui-availability.js hides command 20012).
+        out['windowsSaverHost'] = page.evaluate("()=>window.__REFRAMED_WINDOWS_PETZ_SAVER__===true")
+        assert out['windowsSaverHost'] is False, out
+        page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
+        general = page.get_by_role('menuitem', name=re.compile(r'^General Options', re.I)); general.wait_for(timeout=60000)
+        out['screenSaverRows'] = page.get_by_role('menuitem', name=re.compile(r'^Screen Saver Options', re.I)).count() + page.locator('[data-ui-command="20012"]').count()
+        assert out['screenSaverRows'] == 0, out
+        page.keyboard.press('Escape')
+        general.wait_for(state='hidden', timeout=60000)
+        resumed = tick(); wait_ticks(10); out['ticksAfterMenu'] = tick() - resumed
         assert not errors and not page.evaluate(SNAPSHOT)['error'], errors
         # Store Startup in Desktop Mode as the original would; the next start must still be normal.
         out['storedDesktop'] = page.evaluate(DESKTOP)

@@ -19,7 +19,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.native_application_context import native
+from tests.petz.native_application_context import native, goto_row
 from tests.petz.check_browser_native_goto import built_cat, AREA, SNAPSHOT, BUTTON, arrive
 
 OUT = Path('local/menu-look')
@@ -81,7 +81,8 @@ def verify(out, page):
         assert r['icon'] and (r['icon']['left'] - r['box']['left'], r['icon']['top'] - r['box']['top']) == (3, 2), r
         assert r['text_at'] == [33, 8] and 'Tahoma' in r['font'] and '11px' in r['font'], r
     custom = next(r for r in rows if r['text'] == 'Custom Scenes'); assert custom['arrow'] and custom['arrow']['height'] == 7, custom
-    disabled = next(r for r in rows if r['text'] == 'Desktop'); assert disabled['disabled'] and disabled['opacity'] == '1' and disabled['color'] == 'rgb(128, 128, 128)' and '255, 255, 255' in disabled['textShadow'], disabled
+    # A grayed row: the current scene's (a browser shows no Desktop row, which the installed game greys).
+    disabled = next(r for r in rows if r['disabled']); assert disabled['disabled'] and disabled['opacity'] == '1' and disabled['color'] == 'rgb(128, 128, 128)' and '255, 255, 255' in disabled['textShadow'], disabled
     c = colours('goTo', {**frame_points(goto, 3), 'separatorShadow': (seps[0]['box']['left'] + 20, seps[0]['box']['top'] + 4), 'separatorLight': (seps[0]['box']['left'] + 20, seps[0]['box']['top'] + 5), 'row': (rows[0]['box']['left'] + width - 3, rows[0]['box']['top'] + 2)})
     assert c == {'outerTopLeft': MENU, 'outerBottomRight': DARK, 'innerTopLeft': WHITE, 'innerBottomRight': SHADOW, 'padding': MENU, 'separatorShadow': SHADOW, 'separatorLight': WHITE, 'row': MENU}, c
     checks['goTo'] = {'width': goto['box']['width'], 'height': goto['box']['height'], 'rows': len(rows), 'separators': len(seps), **c}
@@ -91,7 +92,7 @@ def verify(out, page):
     assert c == {'boxTop': WHITE, 'boxLeft': WHITE, 'boxRight': HIGHLIGHT, 'boxBottom': HIGHLIGHT, 'band': HIGHLIGHT, 'iconCellOutside': MENU}, c
     checks['goToHover'] = c
     # 407540 with ODS_SELECTED|ODS_GRAYED: highlighted, then ANDed with the 407b80 checker from x=0x1d.
-    row = next(r for r in panel('goToDisabledHover', 'track')['rows'] if r['text'] == 'Desktop'); b = row['box']
+    row = next(r for r in panel('goToDisabledHover', 'track')['rows'] if r['disabled']); b = row['box']
     assert row['highlighted'], row
     c = colours('goToDisabledHover', {'ditherBlack': (b['left'] + 0x1d + 71, b['top'] + 1), 'ditherBand': (b['left'] + 0x1d + 70, b['top'] + 1)})
     assert c == {'ditherBlack': [0, 0, 0], 'ditherBand': HIGHLIGHT}, c
@@ -194,7 +195,7 @@ def run(browser, origin, runtime, prefix, capture_only=False):
         def go_to(global_name, offset, destination):
             press(page, poll, tick, global_name, offset)
             poll(SHOWN, '[data-native-track-popup="true"]')
-            page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
+            page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(destination)}")').click()
             poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
             arrive(page, poll, tick, destination)
 
@@ -216,7 +217,7 @@ def run(browser, origin, runtime, prefix, capture_only=False):
         out['shots']['goTo'] = screenshot(page, f'{prefix}goto.png', pngs); out['measure']['goTo'] = page.evaluate(MEASURE); out['png']['goTo'] = pngs[f'{prefix}goto.png']
         hover_row(page, '[data-native-track-popup="true"] [role=menuitem]:text-is("Adoption Center")')
         out['shots']['goToHover'] = screenshot(page, f'{prefix}goto-hover.png', pngs); out['measure']['goToHover'] = page.evaluate(MEASURE); out['png']['goToHover'] = pngs[f'{prefix}goto-hover.png']
-        hover_row(page, '[data-native-track-popup="true"] [role=menuitem]:text-is("Desktop")')
+        hover_row(page, '[data-native-track-popup="true"] [role=menuitem]:disabled')
         out['shots']['goToDisabledHover'] = screenshot(page, f'{prefix}goto-disabled-hover.png', pngs); out['measure']['goToDisabledHover'] = page.evaluate(MEASURE); out['png']['goToDisabledHover'] = pngs[f'{prefix}goto-disabled-hover.png']
         page.locator('[data-native-track-popup="true"] [role=menuitem]:text-is("Custom Scenes")').click(); page.wait_for_timeout(200)
         out['shots']['goToCustom'] = screenshot(page, f'{prefix}goto-custom.png', pngs); out['measure']['goToCustom'] = page.evaluate(MEASURE); out['png']['goToCustom'] = pngs[f'{prefix}goto-custom.png']

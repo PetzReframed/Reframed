@@ -1,9 +1,16 @@
-// The game a download is made for (port addition): "Petz 5" or "Petz 4", one choice shown in File >
-// Back Up...'s window and on File > Local Files...' first line, remembered in this browser (petz-port.export-target).
-// "Petz 5" changes nothing: every file is the one the game holds. "Petz 4" gives only what Petz 4 can hold, in the
+// The game a download is made for (port addition): "Reframed", "Petz 5" or "Petz 4", one choice shown in File >
+// Back Up...'s window and on File > Local Files...' first line, remembered in this browser (petz-port.export-target),
+// through the drop-down both games show (../shared/browser-game-files.js).
+// "Reframed", the default, changes nothing: the backup and every file are the ones this game holds, and that backup
+// is the one download Restore reads. The default is kept as no key, which is also how the default (this same backup)
+// was kept when the choice was Petz 5 or Petz 4: a browser with nothing stored has Reframed, a stored "petz4" Petz 4.
+// "Petz 5" makes, in File > Back Up..., the files the original Petz 5 keeps, in its forms and in the folders of a Petz 5
+// installation, and names what it leaves out (exportBrowserFilesForPetz5, below). A Local Files download is the file in
+// its original form already: there Petz 5 gives the file as Reframed does.
+// "Petz 4" gives only what Petz 4 can hold, in the
 // form Petz 4 writes, and names everything else as left out with its reason: a Petz 4 download never holds a file
 // Petz 4 would read wrongly, unless the player ticks "Ignore errors" in Local Files (savedPetForPetz4, force). The study with the evidence is local/petz/export-choice/STUDY.md; the docs say the same
-// (petz/interface/file-storage.md, "Files for Petz 4").
+// (petz/interface/file-storage.md, "Files for Petz 4"; the files for the original Petz 5: "Files for the original Petz 5").
 // - A pet. Petz 4 writes LoadInfo version 0xacb0002, Petz 5 0xacb0003. The payload differs in the three places Petz 5's
 //   own reader branches on (native-lnz-aggregate-reading.js, native-petz-info-reading.js,
 //   native-petz-info-tail-reading.js), which Petz 4's writer (PetzInfo::StreamOut 4d65d0, LnzInfo::StreamOut 4c3860 of
@@ -33,11 +40,15 @@
 //   file in Petz 4, and skins, palettes, frame pictures, uploads, settings and the mod selection are Petz 5's or this
 //   port's own.
 // The page and the Local Files window load this module for the choice alone; the ZIP writer is fetched when files
-// for Petz 4 are made.
+// for a game are made (../shared/browser-game-files.js createBrowserGameFiles), and so are the Picture Gallery's
+// converter and the picture keeper for the files for the original Petz 5.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
-export const BROWSER_EXPORT_TARGETS=Object.freeze(['petz5','petz4']),BROWSER_EXPORT_TARGET_KEY='petz-port.export-target';
-export const readBrowserExportTarget=storage=>{try{const value=storage?.getItem(BROWSER_EXPORT_TARGET_KEY);return BROWSER_EXPORT_TARGETS.includes(value)?value:'petz5';}catch{return'petz5';}};
-export function writeBrowserExportTarget(storage,target){if(!BROWSER_EXPORT_TARGETS.includes(target))return;try{if(target==='petz5')storage?.removeItem(BROWSER_EXPORT_TARGET_KEY);else storage?.setItem(BROWSER_EXPORT_TARGET_KEY,target);}catch{}}
+import {readBrowserExportChoice,writeBrowserExportChoice,createBrowserExportChoiceSelect,createBrowserGameFiles,browserGameFilesLines} from '../shared/browser-game-files.js';
+import {PETZ_HOSTED_SPECIES} from './species.js';
+export const BROWSER_EXPORT_TARGETS=Object.freeze(['reframed','petz5','petz4']),BROWSER_EXPORT_TARGET_KEY='petz-port.export-target';
+const CHOICE=Object.freeze({key:BROWSER_EXPORT_TARGET_KEY,targets:BROWSER_EXPORT_TARGETS,texts:'exportTarget.'});
+export const readBrowserExportTarget=storage=>readBrowserExportChoice(storage,CHOICE);
+export function writeBrowserExportTarget(storage,target){writeBrowserExportChoice(storage,target,CHOICE);}
 // "Ignore errors", the check box under the choice in File > Local Files: a label with its box. It is not kept; every
 // opened window starts with it clear.
 export function createBrowserExportForceCheck(doc,{t}){
@@ -45,13 +56,9 @@ export function createBrowserExportForceCheck(doc,{t}){
  box.type='checkbox';text.textContent=t('exportTarget.force');Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px'});label.append(box,text);
  return{element:label,box};
 }
-// The choice as both windows show it: a label with its drop-down. onChange(target) after the choice is kept.
-export function createBrowserExportTargetSelect(doc,{t,storage,onChange=null}){
- const label=doc.createElement('label'),select=doc.createElement('select');label.dataset.exportTarget='true';label.textContent=t('exportTarget.label')+' ';select.className='nd-combo'; //the classic drop-down of the window it stands in (browser-classic-dialog-style.js)
- for(const target of BROWSER_EXPORT_TARGETS){const option=doc.createElement('option');option.value=target;option.textContent=t('exportTarget.'+target);select.append(option);}
- select.value=readBrowserExportTarget(storage);select.addEventListener('change',()=>{writeBrowserExportTarget(storage,select.value);onChange?.(select.value);});label.append(select);
- return{element:label,select};
-}
+// The choice as both windows show it: a label with its drop-down (the shared one). onChange(target) after the choice
+// is kept.
+export const createBrowserExportTargetSelect=(doc,{t,storage,onChange=null})=>createBrowserExportChoiceSelect(doc,{t,storage,choice:CHOICE,onChange});
 // code: unreadable, breed (detail: the breed), dressed (detail: the garments Petz 4 could not put on, by file name),
 // litter, newborn for a pet; kind (detail: the folder) for a file of a kind Petz 4 has no form of.
 export class ExportTargetError extends Error{constructor(code,detail=''){super('Not a file for Petz 4: '+code+(detail?' ('+detail+')':''));this.name='ExportTargetError';this.code=code;this.detail=String(detail);}}
@@ -241,6 +248,7 @@ export function savedPetForPetz4(data,{force=false}={}){
 // File > Local Files...' Download for the chosen game. folder: the window's folder ('petz', 'songz', ...). force: the
 // window's "Ignore errors". A pet is then written although Petz 4 could not hold it as it is (savedPetForPetz4), and a
 // file of a kind Petz 4 has no form of is given as this game holds it; ignored on the answer lists what was passed over.
+// Reframed and Petz 5 give the file as this game holds it, which is the original's own form already.
 export function exportTargetFile(target,folder,file,{force=false}={}){
  if(target!=='petz4')return file;
  if(folder==='petz'){const made=savedPetForPetz4(file.bytes,{force});return made.ignored.length?{...file,bytes:made.bytes,ignored:made.ignored}:{...file,bytes:made.bytes};}
@@ -253,36 +261,89 @@ export function exportTargetFile(target,folder,file,{force=false}={}){
 // the ones a backup reads (browser-player-backup.js). Answers {file (null when nothing can be given), pets, photos,
 // songs, leftOut: [{code, name, detail} for a pet, {code, count} for a kind], lost: [{code, name}]}. A song that cannot
 // be read stops it, in the page's words (i18n: exportTarget.localFileUnreadable; without it, the English catalog's).
+// The ZIP and what is left out are the parts both sets of files share (../shared/browser-game-files.js).
 const LOCAL_KINDS=Object.freeze({skinz:'skins',catz:'breeds',dogz:'breeds',palettes:'palettes'});
 export async function exportBrowserFilesForPetz4({pets,playscenes,photos,uploads=null,localFiles=null,framePictures=null,settings=null,loadModLock=null,i18n=createBrowserI18n()}){
- const {createBackupArchiveWriter,backupArchiveFilename}=await import('../shared/browser-file-backup.js'),writer=createBackupArchiveWriter(),names=new Set(),leftOut=[],lost=[],kinds=new Map();let petCount=0,photoCount=0,songCount=0;
- const add=(member,part)=>{const key=member.toLowerCase();if(names.has(key))throw Error('Two files for Petz 4 are named '+member+'.');names.add(key);writer.add(member,part);};
- const leave=(code,count=1)=>{if(count>0)kinds.set(code,(kinds.get(code)??0)+count);};
+ const files=await createBrowserGameFiles('Petz 4'),lost=[];let petCount=0,photoCount=0,songCount=0;
  for(const f of await pets.loadFiles()){
   const name=f.name.replace(/\.pet$/i,'');
-  if(f.directory!=='Adopted Petz'){leftOut.push({code:'folder',name,detail:f.directory});continue;}
-  try{const made=savedPetForPetz4(f.bytes);add('Adopted Petz/'+f.name,{bytes:made.bytes});petCount++;for(const code of made.lost)lost.push({code,name});}
-  catch(error){if(!(error instanceof ExportTargetError))throw error;leftOut.push({code:error.code,name,detail:error.detail});}
+  if(f.directory!=='Adopted Petz'){files.name('folder',name,f.directory);continue;}
+  try{const made=savedPetForPetz4(f.bytes);files.add('Adopted Petz/'+f.name,{bytes:made.bytes});petCount++;for(const code of made.lost)lost.push({code,name});}
+  catch(error){if(!(error instanceof ExportTargetError))throw error;files.name(error.code,name,error.detail);}
  }
- for(const f of await photos.loadFiles()){if(/\.bmp$/i.test(f.name)){add('PetzPix/'+f.name,{bytes:f.bytes});photoCount++;}else leave('photos');}
+ for(const f of await photos.loadFiles()){if(/\.bmp$/i.test(f.name)){files.add('PetzPix/'+f.name,{bytes:f.bytes});photoCount++;}else files.leave('photos');}
  for(const row of localFiles?await localFiles.list():[]){
-  if(row.folder!=='songz'){leave(LOCAL_KINDS[row.folder]??'files');continue;}
+  if(row.folder!=='songz'){files.leave(LOCAL_KINDS[row.folder]??'files');continue;}
   let file;try{file=await localFiles.backupEntry(row.key);}catch{throw Error(i18n.t('exportTarget.localFileUnreadable',{name:row.name}));}
-  if(file){add('Resource/Songz/'+file.name,{blob:file.blob,size:file.size,crc:file.crc});songCount++;}
+  if(file){files.add('Resource/Songz/'+file.name,{blob:file.blob,size:file.size,crc:file.crc});songCount++;}
  }
- leave('playscenes',(await playscenes.listNames()).length);
- if(uploads)leave('uploads',(await uploads.loadFiles()).length);
- if(framePictures)leave('framePictures',(await framePictures.list()).length);
- if(settings?.loadEntries().length)leave('settings');
- if(loadModLock&&await loadModLock()!==undefined)leave('mods');
- for(const [code,count] of kinds)leftOut.push({code,count});
- const file=petCount+photoCount+songCount?new File(writer.finish(),backupArchiveFilename('petz-4-files'),{type:'application/zip',lastModified:0}):null;
- return{file,target:'petz4',pets:petCount,photos:photoCount,songs:songCount,leftOut,lost};
+ files.leave('playscenes',(await playscenes.listNames()).length);
+ if(uploads)files.leave('uploads',(await uploads.loadFiles()).length);
+ if(framePictures)files.leave('framePictures',(await framePictures.list()).length);
+ if(settings?.loadEntries().length)files.leave('settings');
+ if(loadModLock&&await loadModLock()!==undefined)files.leave('mods');
+ return{...files.finish('petz-4-files'),target:'petz4',pets:petCount,photos:photoCount,songs:songCount,lost};
 }
-// The lines the Back Up window lists under a download for Petz 4, in the page's words: first the pets left out, each
-// with its reason, then what a pet went without, then the kinds.
-export function exportTargetLines({leftOut,lost},t){
- return[...leftOut.filter(row=>row.name!==undefined).map(row=>t('exportTarget.left.pet',{name:row.name,reason:t('exportTarget.pet.'+row.code,{detail:row.detail??''})})),
-  ...lost.map(row=>t('exportTarget.lost.'+row.code,{name:row.name})),
-  ...leftOut.filter(row=>row.name===undefined).map(row=>t('exportTarget.left.'+row.code,{count:row.count}))];
+// File > Back Up... for the original Petz 5: one ZIP in the folders of a Petz 5 installation, for the player to copy
+// there, of what the original keeps for a player, each file in the original's form. It has no backup.json: this game
+// does not restore it. The stores are the ones a backup reads (browser-player-backup.js), and each gives its files in
+// their original form (a package or a form rebuilt: browser-picture-keep.js, browser-container-form.js).
+// - Every pet as it is, in its folder (Adopted Petz, RunAway Petz, Returned Petz, Invalid Petz II Petz, Petz Missing
+//   Breedz): the game writes the original's own file. A pig or a bunny whose breed file is in a folder only this game
+//   has (\Resource\Pigz, \Resource\Bunnyz: native-pigs-bunnies.js; code hosted) is left out by name: the original
+//   keeps those two breeds hidden in Dogz and Catz, has no such file, and adopts neither.
+// - Every photo and postcard as a BMP in PetzPix: a BMP photo as it is; a JPEG XL, PNG or GIF one as the BMP the
+//   Picture Gallery downloads (browser-picture-gallery.js bmp: the 24-bit picture the game writes for a photo, a
+//   Transparent photo on its fill), under its name with .bmp, or the gallery's next free name when a BMP has that one.
+//   A photo that cannot be read is counted as left out. keeper decodes a JPEG XL photo (browser-picture-keep.js, in its
+//   codec worker); decodeGif(bytes) a GIF one (the page's own decoder: without it a GIF photo cannot be read).
+// - Every playscene of the Editor in Resource\Area and every sound added to the Editor in Resource\Playscene Editor.
+// - The local files in their folders: songs in Resource\Songz, Case skins in Skinz, breed files in Resource\Catz and
+//   Resource\Dogz. A breed file made from a Petz 4 breed (the breed loader's inspection: localFiles.breedInventory(),
+//   petz4) is counted as left out: its program is Petz 4's and imports from Petz 4.exe, which a Petz 5 installation
+//   does not have; this game never runs a breed's program and gives such a file the code of the Petz 5 breed of its
+//   name (custom-breed-file.js). Every local file is read and checked before the breeds are inspected, so a file that
+//   cannot be read stops it by its name, as a song stops Petz 4's files.
+// - Left out and counted: palettes (only this game draws a breed in a palette of its own, native-pet-palettes.js),
+//   other local files, the files of C:\Uploads (the page's file boxes keep them; the original opens such a file where
+//   it is on the computer), frame pictures, the game settings with the room contents and Case toys, the mod selection.
+// Answers {file, target, pets, playscenes, photos, files (the songs, skins, breed files and Editor sounds), leftOut,
+// lost (always empty: a file given is the file as it is)}.
+const PETZ5_FOLDERS=Object.freeze({songz:'Resource/Songz/',skinz:'Skinz/',catz:'Resource/Catz/',dogz:'Resource/Dogz/'});
+const HOSTED_BREED=new RegExp('^\\\\Resource\\\\(?:'+PETZ_HOSTED_SPECIES.map(s=>s.folder).join('|')+')\\\\','i'),breedFolder=folder=>folder==='catz'||folder==='dogz';
+export async function exportBrowserFilesForPetz5({pets,playscenes,photos,uploads=null,localFiles=null,framePictures=null,settings=null,loadModLock=null,keeper=null,decodeGif=null,i18n=createBrowserI18n()}){
+ const files=await createBrowserGameFiles('Petz 5');let petCount=0,sceneCount=0,photoCount=0,fileCount=0;
+ for(const f of await pets.loadFiles()){
+  if(HOSTED_BREED.test(cstring(f.bytes,0x202,260))){files.name('hosted',f.name.replace(/\.pet$/i,''));continue;}
+  files.add(f.directory+'/'+f.name,{bytes:f.bytes});petCount++;
+ }
+ for(const f of await playscenes.loadFiles()){files.add('Resource/Area/'+f.name,{bytes:f.bytes});sceneCount++;}
+ const [{createBrowserPictureGallery,browserPictureGalleryName},{browserPictureKeeper}]=await Promise.all([import('../shared/browser-picture-gallery.js'),import('../shared/browser-picture-keep.js')]);
+ const gallery=createBrowserPictureGallery({stores:{photos},keeper:keeper??browserPictureKeeper(),decodeGif,i18n}),shots=await photos.catalog(),bmp=name=>/\.bmp$/i.test(name);
+ const taken=new Set(shots.filter(row=>bmp(row.name)).map(row=>row.name.toLowerCase()));
+ for(const row of shots){
+  let bytes;try{bytes=await gallery.bmp({kind:'photo',...row});}catch{files.leave('photos');continue;}
+  files.add('PetzPix/'+(bmp(row.name)?row.name:browserPictureGalleryName({kind:'photo',name:row.name},taken,'bmp')),{bytes});photoCount++;
+ }
+ for(const f of uploads?await uploads.loadFiles():[]){if(f.folder!=='Playscene Editor'){files.leave('uploads');continue;}files.add('Resource/Playscene Editor/'+f.name,{bytes:f.bytes});fileCount++;}
+ const local=[];
+ for(const row of localFiles?await localFiles.list():[]){
+  if(!PETZ5_FOLDERS[row.folder]){files.leave(row.folder==='palettes'?'palettes':'files');continue;}
+  let file;try{file=await localFiles.backupEntry(row.key);}catch{throw Error(i18n.t('exportTarget.localFileUnreadable',{name:row.name}));}
+  if(file)local.push(file);
+ }
+ const petz4=local.some(file=>breedFolder(file.folder))?new Set((await localFiles.breedInventory()).filter(breed=>breed.petz4).map(breed=>breed.fileName.toLowerCase())):new Set();
+ for(const file of local){
+  if(breedFolder(file.folder)&&petz4.has(file.name.toLowerCase())){files.leave('breeds');continue;}
+  files.add(PETZ5_FOLDERS[file.folder]+file.name,{blob:file.blob,size:file.size,crc:file.crc});fileCount++;
+ }
+ if(framePictures)files.leave('framePictures',(await framePictures.list()).length);
+ if(settings?.loadEntries().length)files.leave('settings');
+ if(loadModLock&&await loadModLock()!==undefined)files.leave('mods');
+ return{...files.finish('petz-5-files'),target:'petz5',pets:petCount,playscenes:sceneCount,photos:photoCount,files:fileCount,lost:[]};
 }
+// The lines the Back Up window lists under a set of files for Petz 4 or for the original Petz 5, in the page's words
+// (../shared/browser-game-files.js browserGameFilesLines): first the pets left out, each with its reason, then what a
+// pet went without, then the kinds. Petz 4's sentences are exportTarget.*, the original Petz 5's exportTarget.petz5.*.
+const LINES=Object.freeze({petz4:'exportTarget.',petz5:'exportTarget.petz5.'});
+export const exportTargetLines=(result,t)=>browserGameFilesLines(result,t,LINES[result.target]??LINES.petz4);

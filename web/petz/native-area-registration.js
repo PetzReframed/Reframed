@@ -117,6 +117,9 @@ export function createNativeAreaRegistration(world) {
   // This returns the Area without destroying it: the caller owns that decision.
   function remove(manager, name) {
     const scene = createNativeAreaLookup(world).find(manager, name);
+    return removeScene(manager, scene);
+  }
+  function removeScene(manager, scene) {
     const count = integer(manager.field38), old = manager.field34;
     let index = 0;
     while (index < count && !(entry(old, index).fieldc === scene ||
@@ -137,5 +140,5 @@ export function createNativeAreaRegistration(world) {
     }
     return scene;
   }
-  return { add, assign, remove };
+  return { add, assign, remove, removeScene };
 }

@@ -19,6 +19,8 @@ import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeHostObjectSaving,NATIVE_HOST_SAVE_PROPERTIES} from './native-host-object-saving.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeCaseOptions} from './native-case-options.js';
+import {isBackYardRoot} from './native-carrot-seed.js';
+import {isSavedGardenPlant} from './native-restored-host-rows.js';
 import {isNativeSnowSceneAreaTable} from './native-snow-scene-construction.js';
 import {createNativeWorldControllerDestruction} from './native-world-controller-destruction.js';
 
@@ -98,16 +100,19 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    const n=new DataView(cell.buffer).getInt32(0,true);if(n<=0)return false;if(n>0x7fffffff/0x2b4)fail('bounded saved Host decoration rows');
    const bytes=new Uint8Array(n*0x2b4);if(!reader.read(world.global6658d0,`Host ${name}'s AlpoInfo`,bytes,bytes.length,3,0))return false;
    const d=new DataView(bytes.buffer);
-   for(let i=0;i<n;i++){const at=i*0x2b4,path=text(bytes.subarray(at,at+260)).replaceAll('\\','/').toLowerCase(),name=text(bytes.subarray(at+260,at+520));
-    if(d.getInt32(at+0x208,true)===1&&(path.endsWith('/coal bag.toy')||path.endsWith('/carrot seeds.toy')))return true;
-    if(visit(`${name} ${d.getInt16(at+0x20c,true)}`))return true;
+   for(let i=0;i<n;i++){const at=i*0x2b4,path=text(bytes.subarray(at,at+260)).replaceAll('\\','/').toLowerCase(),toyName=text(bytes.subarray(at+260,at+520));
+    if(d.getInt32(at+0x208,true)===1){
+     if(path.endsWith('/coal bag.toy'))return true;
+     if(path.endsWith('/carrot seeds.toy')&&(name!=='Back Yard'||!isSavedGardenPlant(bytes.subarray(at,at+0x2b4),world)))return true;
+    }
+    if(visit(`${toyName} ${d.getInt16(at+0x20c,true)}`))return true;
    }return false;
   }return names.some(visit);
  }
  function currentUnloadedNames(){
   const manager=world.global66a810,heap=nativeRuntimeMemoryFor(manager),names=[],refs=nativeOberonSceneReferences(manager.field34);
   for(let i=0;i<manager.field38;i++){const area=refs[i].fieldc;if(!nil(area)&&!area.flag8)names.push(text(area.field9));}
-  for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution;if(!s.field3430.flag8)names.push(text(s.field3430.field9));}
+  for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor)||world.isDormantRoomActor?.(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution;if(!s.field3430.flag8)names.push(text(s.field3430.field9));}
   return names;
  }
  function capture(options){const heap=nativeRuntimeMemoryFor(world.global66a810);return heap?heap.scratchTokens(()=>captureWorld(options)):captureWorld(options);}
@@ -215,7 +220,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   // each cast (the only call here that may run other code).
   let registrySlots=nativeRuntimePointerSlots(registry);
   for(let i=0;i<n;i++){
-   const pointer=registrySlots!==null&&i<registrySlots.count?registrySlots.read(i*4):heap.readPointer(registry,i*4);if(nil(pointer))continue;
+   const pointer=registrySlots!==null&&i<registrySlots.count?registrySlots.read(i*4):heap.readPointer(registry,i*4);if(nil(pointer)||world.isDormantRoomActor?.(pointer))continue;
    const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer),s=actor.execution;
    if(!nil(cursor)&&s.field3c38===cursor)return{captured:false,reason:'pointer-capture'};
    const host=s.field3430,table=s.field0,hostTable=host.field0,known=last?.actors.get(pointer);
@@ -235,7 +240,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
     nurseryWindows.push({key,bytes:heap.bytes(actor,0x3c60,1).slice()});
    }
    const kind=nativeFamilyRoomToyKind(table);
-   if(s.flag366a&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&table.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669)))liveDecoration=true;
+   if(s.flag366a&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&table.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669&&!isBackYardRoot(s))))liveDecoration=true;
    if(kind==='clock'&&s.flag366a&&!(s.field39a8&0x200)){
     const name=heap.bytes(actor,0x3696,256),end=name.indexOf(0);if(end<0)fail('terminated clock name');
     const key=String.fromCharCode(...name.subarray(0,end))+' '+((s.field3694<<16)>>16)+"'s Physical";
@@ -348,7 +353,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    const rows={Coal:[],Carrot:[]},walked=new Set();
    function walk(host){if(walked.has(host))return;walked.add(host);
     for(const actor of serialized.get(host)??[]){const s=actor.execution;if(temporal(actor)||!(s.flag366a&255)||(s.field39a8&0x200))continue;
-     const kind=nativeFamilyRoomToyKind(s.field0),prefix=kind==='coal'?'Coal':kind==='seed'&&s.field0.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669?'Carrot':null;
+     const kind=nativeFamilyRoomToyKind(s.field0),prefix=kind==='coal'?'Coal':kind==='seed'&&s.field0.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669&&!isBackYardRoot(s)?'Carrot':null;
      if(prefix){if(text(s.field3696)!==prefix)fail('canonical decoration option name');rows[prefix].push(actor);}
      walk(s.field3430);
     }
@@ -356,7 +361,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    // A separately restored actor root is not interchangeable with Area replay
    // order. Refuse an incomplete namespace instead of silently losing it.
    for(const [host,selection] of serialized)if(!walked.has(host))for(const actor of selection){const s=actor.execution,kind=nativeFamilyRoomToyKind(s.field0);
-    if(!temporal(actor)&&(s.flag366a&255)&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&s.field0.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669)))fail('decoration outside the saved Area replay graph');
+    if(!temporal(actor)&&(s.flag366a&255)&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&s.field0.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669&&!isBackYardRoot(s))))fail('decoration outside the saved Area replay graph');
    }
    const remove=createNativeCaseOptions(world).removeOption;
    for(const prefix of ['Coal','Carrot']){
@@ -394,8 +399,8 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   const shell=world.getShlGlobals();if(nil(shell)||!shell.flag2c||!shell.field30||!shell.flag2d||world.getNativeShellGlobalStorage().global668a84.flag10)return;
   if(savedDecorationsIn(currentUnloadedNames())){
    const heap=nativeRuntimeMemoryFor(world.global66a810);
-   for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution,kind=nativeFamilyRoomToyKind(s.field0);
-    if(s.flag366a&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&s.field0.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669)))fail('partial unloaded decoration namespace during Close');
+   for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor)||world.isDormantRoomActor?.(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution,kind=nativeFamilyRoomToyKind(s.field0);
+    if(s.flag366a&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&s.field0.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669&&!isBackYardRoot(s))))fail('partial unloaded decoration namespace during Close');
    }return;
   }
   const options=createNativeOptionWriting(world),remove=createNativeCaseOptions(world).removeOption;

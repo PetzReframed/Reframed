@@ -141,7 +141,7 @@ export function createNativePetzProfile(world){
   }else load(0x1be3,infoBreed,TEXT);
   const female=pet.flag5bbb0!==0;
   load(female?0x1be4:0x1be5,text(0x7e),TEXT);load(adopted?0x1bdf:0x1be0,text(0xb0),TEXT);load(female?0x1be1:0x1be2,text(0x146),TEXT);load(pet.flag5bbb1!==0?0x1be6:0x1be7,text(0x178),TEXT);
-  if(female&&!((data.getUint32(0x314,true)>>>3)&1)){load(0x1be8,text(0x1aa),TEXT);load(nil(pet.field5bb90)?0x1be7:0x1be6,text(0x1dc),TEXT);}
+  if((female||!nil(pet.field5bb90))&&!((data.getUint32(0x314,true)>>>3)&1)){load(0x1be8,text(0x1aa),TEXT);load(nil(pet.field5bb90)?0x1be7:0x1be6,text(0x1dc),TEXT);} //"Pregnant:" for a female, and for a male that carries a litter (Affinity Goals' maleLitter, port addition)
   else{strcpy(text(0x1aa),Uint8Array.of(32,0));strcpy(text(0x1dc),Uint8Array.of(32,0));} //63b064
   const time=frame(0x30,4),clock=new DataView(time.buffer,time.byteOffset,4);clock.setInt32(0,ancestry.field14||ancestry.field18,true);
   const tm=call('localtime',time);if(nil(tm))fail('localtime result');strftime(text(0xe2),tm);

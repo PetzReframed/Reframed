@@ -283,14 +283,32 @@ test('the strip takes its ends and colours from the wardrobe as the game draws i
  a.put(663,157,[120,60,70]);filter.input({execution:s},()=>{});assert.equal(places.length,2);assert.deepEqual(places[1].slice(0,3).concat(places[1][7]),[690,149,952,0x783c46]);
 });
 
+test('Petz 4 closet searches keep their cabinet wood as items scroll across the top shelf',()=>{
+ for(const [toys,wood] of [[true,[0xb47316,0xa15e0c,0x603e0b,0x422707]],[false,[0xaf6d13,0x934e04,0x603e0b,0x452719]]]){
+  const a=artWorld(),places=[];
+  const filter=createNativeClothesClosetFilter(a.world,{toys,place:(...args)=>places.push(args)});
+  const s={field3ce0:a.rect,field3cd0:{field0:718,field4:159,field8:903,fieldc:423},field3ca4:{field0:null,field4:0},field3cf0:7,field3cf4:5};
+  const expected=[718,136,903,810,291,718,903,...wood,423];
+  for(const colour of [[138,22,170],[86,194,47],[255,255,255]]){
+   for(const [x,y] of [[663,157],[811,150],[811,154],[811,152]])a.put(x,y,colour);
+   filter.input({execution:s},()=>{},true);
+   assert.deepEqual(places,[expected]);
+  }
+  filter.close();
+  filter.input({execution:s},()=>{},true);
+  assert.deepEqual(places,[expected,expected]);
+ }
+});
+
 // Deployment keys: closet.search and closet.category leave their control out; without both there is no filter at all.
 test('the strip is always shown with the closet; hidden or disabled keys leave out their control, both leave no filter',()=>{
  for(const uiConfiguration of[{hidden:['closet']},{disabled:['closet']},{hidden:['closet.search'],disabled:['closet.category']}]){const world={};
   assert.equal(createBrowserClothesClosetFilter(world,{uiConfiguration,client:()=>{throw Error('no page element may be made');},overlay(){},i18n:{t:k=>k}}),null);assert.equal(world.nativeClothesClosetFilter,undefined);}
- for(const [uiConfiguration,search,kind]of[[{},true,true],[{hidden:['closet.search']},false,true],[{disabled:['closet.category']},true,false]]){
+ assert.equal(createBrowserClothesClosetFilter({},{toys:true,uiConfiguration:{disabled:['case.search']}}),null);
+ for(const [uiConfiguration,search,kind,toys=false]of[[{},true,true],[{hidden:['closet.search']},false,true],[{disabled:['closet.category']},true,false],[{hidden:['closet']},true,false,true]]){
   const made=[],element=tag=>{const e={tag,style:{},dataset:{},children:[],attributes:{},listeners:{},hidden:false,value:'',ownerDocument:doc,appendChild(c){e.children.push(c);return c;},setAttribute(k,v){e.attributes[k]=v;},addEventListener(k,fn){e.listeners[k]=fn;},remove(){e.removed=true;},focus(){e.focused=true;}};made.push(e);return e;},doc={createElement:element,createElementNS:(_ns,tag)=>element(tag)},host=element('div');
-  const a=artWorld(),records=[],filter=createBrowserClothesClosetFilter(a.world,{uiConfiguration,client:()=>host,overlay:r=>{for(const [e,key,value]of r.styles)e.style[key]=value;records.push(r);},i18n:{t:k=>k}});
-  assert.equal(a.world.nativeClothesClosetFilter,filter);
+  const a=artWorld(),records=[],filter=createBrowserClothesClosetFilter(a.world,{toys,uiConfiguration,client:()=>host,overlay:r=>{for(const [e,key,value]of r.styles)e.style[key]=value;records.push(r);},i18n:{t:k=>k}});
+  assert.equal(toys?a.world.nativeToyClosetFilter:a.world.nativeClothesClosetFilter,filter);
   // The first closet input shows it, with no press: the strip in the opening, from post to post under the crown, 23 pixels high.
   const modules=moduleServices(new Map([['top hat.clo',{name:'Clot_TopHat',clz:bytes('[Add Clothing]\nHat\nend\n')}],['red vest.clo',{name:'Clot_RedVest',clz:bytes('[Flat Clothing]\nShirt\nend\n')}]]));Object.assign(a.world,modules,{getShlGlobals:()=>({field38:'C:\\Petz'})});
   const s={field3ce0:a.rect,field3cd0:{field0:718,field4:159,field8:903,fieldc:423},field3ca4:{field0:a.world.allocateNativePetConstruction(2*0x430),field4:2},field3cf0:5,field3cf4:3},rows=nativeLoadInfoRows(s.field3ca4.field0);
@@ -304,6 +322,7 @@ test('the strip is always shown with the closet; hidden or disabled keys leave o
   // A recess in the cabinet's colours: the rail's wood on the bar, the shadow in the controls, the outline on the top and
   // left edges and the post's lit wood on the bottom and right ones, readable text.
   const edit=made.find(e=>e.tag==='input'),select=made.find(e=>e.tag==='select');
+  if(toys){assert.equal(edit.attributes['aria-label'],'toyCloset.find');assert.equal(find('closetFilterField').dataset.uiControl,'case.search');}
   assert.equal(bar.style.backgroundColor,'rgb(70, 36, 22)');
   for(const box of[bar,edit,select].filter(Boolean))assert.deepEqual([box.style.borderTopColor,box.style.borderLeftColor,box.style.borderBottomColor,box.style.borderRightColor],['rgb(13, 6, 4)','rgb(13, 6, 4)','rgb(140, 73, 46)','rgb(140, 73, 46)']);
   for(const control of[edit,select].filter(Boolean)){assert.equal(control.style.backgroundColor,'rgb(33, 15, 8)');assert.equal(control.style.color,'rgb(238, 228, 224)');}
@@ -314,6 +333,7 @@ test('the strip is always shown with the closet; hidden or disabled keys leave o
   // Nothing matches: the line shows with that frame's record, in the cabinet's colours.
   if(search){edit.value='zz';edit.listeners.input();}else{select.value='pants';select.listeners.change();}
   filter.input({execution:s},()=>redrawn++);const hint=find('closetFilterEmpty');assert.equal(hint.style.display,'block');assert.equal(hint.style.backgroundColor,'rgb(70, 36, 22)');
+  if(toys)assert.equal(hint.textContent,'toyCloset.empty');
   // Escape empties the query and gives the keys back to the game; the strip stays.
   let stopped=0;bar.listeners.keydown({key:'a'});bar.listeners.keydown({key:'Escape',preventDefault(){stopped++;},stopPropagation(){stopped++;}});assert.equal(stopped,2);assert.equal(host.focused,true);
   filter.input({execution:s},()=>redrawn++);assert.equal(filter.view({execution:s}),null);assert.equal(hint.style.display,'none');assert.equal(bar.style.display,'flex');assert.equal(records.at(-1).hidden,false);
