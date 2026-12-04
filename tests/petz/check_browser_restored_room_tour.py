@@ -7,6 +7,8 @@ import time
 
 from tests.petz.native_application_context import native, answer_certificates, application_worker
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, ROWS, press
+from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
+from tests.petz.check_browser_widescreen_rooms import CENTER
 
 TRAVEL = ('Arabia', 'Gypsy Circus', 'Snow Scene', 'South Seas Island', 'Wild West')
 CLOSETS = ('Clothes Closet', 'Toy Closet')
@@ -64,6 +66,11 @@ INSTALL = """async (R,C,G,[petName,petId])=>{
  capture(w.global668e30,initialBitmap);
 }"""
 READ = """(R,C,G)=>({events:G.restoredTour.events,problems:G.restoredTour.problems,owners:G.restoredTour.pets()})"""
+ROOM_WEATHER = '''async R=>{
+ const {world}=R.owners;
+ const {createBrowserCheatRoomWeather}=await import('/petz/browser-cheat-room-weather.js');
+ return createBrowserCheatRoomWeather(world).snapshot().choices.map(choice=>choice.value);
+}'''
 WILD_WEST_PUMP = """async R=>{
  const w=R.owners.world,root=w.global66a820.fieldc88.execution;
  const {createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');
@@ -75,6 +82,65 @@ WILD_WEST_PUMP = """async R=>{
           s.field144-now.field4+Math.trunc((first.field4+first.fieldc)/2)];
  });
 }"""
+
+
+def set_widescreen(page, enabled):
+    open_general(page)
+    dialog = page.locator(DIALOG)
+    checkbox = dialog.get_by_role('checkbox', name='Widescreen playrooms', exact=True)
+    previous = checkbox.is_checked()
+    checkbox.set_checked(enabled)
+    close_general(page)
+    dialog.wait_for(state='hidden')
+    return previous
+
+
+def check_wide_kitchen(page, healthy):
+    """Compare both lighting states with the edition-specific JXL decoded outside the runtime."""
+    points = [[x, y] for y in range(31, 1080, 131) for x in range(37, 1920, 149)]
+    dialog = page.locator(DIALOG)
+    radios = (0x4fb, 0x4f8, 0x4f9, 0x4fa)
+    open_general(page)
+    mode = native(page, 'R=>R.owners.world.getShlGlobals().field4fc')
+
+    def apply(radio):
+        control(page, radio).click()
+        close_general(page)
+        dialog.wait_for(state='hidden')
+
+    for night in (False, True):
+        if night:
+            open_general(page)
+        apply(radios[3 if night else 0])
+        key = 'p4-kitchenn' if night else 'p4-kitchen'
+        samples = points if night else [[x,y] for x,y in points if y>=768 or x<448 or x>=1472]
+        expected = page.evaluate("""async ([key,points])=>{
+          const {decodeIntroPicture}=await import('/petz/browser-intro-pages.js');
+          const url='/content/images/wide-'+key+'.jxl',response=await fetch(url);
+          if(!response.ok)throw Error(url+' '+response.status);
+          const {width,height,rgba}=await decodeIntroPicture(await response.blob(),url);
+          if(width!==1920||height!==1080)throw Error('Unexpected art dimensions '+width+'x'+height);
+          return points.map(([x,y])=>{const i=(y*width+x)*4;return rgba[i]<<16|rgba[i+1]<<8|rgba[i+2];});
+        }""", [key,samples])
+        deadline = time.monotonic()+60
+        while True:
+            healthy()
+            actual = native(page, """(R,C,G,points)=>{
+              const {world,heap}=R.owners,s=world.wideRoomBackground();
+              if(!s||s.field14!==1920||s.field18!==1080||world.getShlGlobals().field2bc!==448)return null;
+              const data=heap.bytes(s.field94);
+              return points.map(([x,y])=>{const i=(1079-y)*s.field1c+x*3;return data[i+2]<<16|data[i+1]<<8|data[i];});
+            }""", samples)
+            if actual==expected:
+                break
+            assert time.monotonic()<deadline, {'key':key,'observed':actual,'expected':expected}
+            page.wait_for_timeout(100)
+        if not night:
+            assert native(page,CENTER) is None, 'The daytime Kitchen lost its original Petz 4 centre'
+        assert page.locator('[data-wide-room=true] [data-petz-main-window] canvas').first.evaluate(
+            'canvas=>[canvas.width,canvas.height]') == [1920,1080]
+    open_general(page)
+    apply(radios[mode])
 
 
 def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=False):
@@ -130,6 +196,9 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
             failures.append((response.status, response.url))
 
     def failed_request(request):
+        # The layout aborts obsolete artwork while leaving travel scenes or changing the lighting.
+        if request.failure=='net::ERR_ABORTED' and '/content/images/wide-' in request.url and request.url.endswith('.jxl'):
+            return
         if '/icons/favicon' not in request.url and request.resource_type in ('script','fetch','xhr'):
             failures.append((request.failure,request.url))
 
@@ -150,6 +219,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 fail_runtime('native inspection failed: '+str(failure),runtime_state())
 
         assert native(page, AREA) == 'Family Room'
+        previous_wide = set_widescreen(page, True)
         for destination in route:
             answer_certificates(page)
             initial = check()
@@ -200,6 +270,8 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 healthy()
                 assert time.monotonic()<deadline, {'from':current,'to':destination,'waitingForTick':target}
                 page.wait_for_timeout(75)
+            if destination == 'Kitchen':
+                check_wide_kitchen(page, healthy)
             if destination in CLOSETS:
                 toys = destination == 'Toy Closet'
                 field = page.get_by_role('textbox', name='Find a toy in the closet' if toys else 'Find clothes in the closet')
@@ -213,6 +285,14 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 out = Path(screenshot_dir)
                 out.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=out / (destination + '.png'))
+            weather = native(page, ROOM_WEATHER)
+            expected_weather = []
+            if destination in ('Adoption Center', 'Back Yard', 'Beach', 'Snow Scene', 'South Seas Island', 'Family Room'):
+                expected_weather = ['natural', 'clear', 'rain']
+                if destination not in ('Beach', 'South Seas Island'):
+                    expected_weather.append('snow')
+            if weather != expected_weather:
+                visit_problems.append({'room':destination,'weather':weather,'expected':expected_weather})
             if destination == 'Snow Scene':
                 carrots = native(page, """async R=>{
                   const {world,manager}=R.owners;
@@ -240,6 +320,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
         assert not (visit_problems or final['problems'] or observed!=expected), {
             'visits':visit_problems,'backdrops':final['problems'],
             'missing':sorted(expected-observed),'unexpected':sorted(observed-expected)}
+        set_widescreen(page, previous_wide)
     finally:
         if installed and not page.is_closed():
             failing=sys.exc_info()[0] is not None

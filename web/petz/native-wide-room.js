@@ -1,4 +1,6 @@
 import {restoredRoomInventory} from './native-restored-room-inventory.js';
+import {createNativeAreaAnimation} from './native-area-animation.js';
+import {wideRoomArtBase} from './wide-room-art.js';
 import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forgetWideRoomLanding} from './native-wide-room-recovery.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
@@ -7,29 +9,47 @@ import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wi
 const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map(([name,room])=>[(room.module??room.sourceModule)[0],name]));
 const metrics=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8','field2bc','field2c0'];
 
-// DIB sections store scanlines bottom up. The middle comes from the native surface,
-// preserving every pixel of the current variant, including its original palette conversion.
-export function fillWideRoomPixels(out,stride,center,centerStride,art){
+// DIB sections store scanlines bottom up. Petz 5 Snow Scene has two black
+// bottom rows. South Seas has a tinted last column and bottom row. Their wide
+// pictures supply these edge pixels, which appear inside the expanded playfield.
+export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
+ const room=wideRoomArtBase(key);
+ const nativeWidth=room==='southseas'?CLASSIC_ROOM_WIDTH-1:CLASSIC_ROOM_WIDTH;
+ let nativeHeight=CLASSIC_ROOM_HEIGHT;
+ if(room==='snowscene')nativeHeight-=2;
+ if(room==='southseas')nativeHeight-=1;
+ if(room?.startsWith('p4-')&&key!==room)nativeHeight=0;
  function copyArtRow(y,start,end){
   let rgba=(y*width+start)*4,bgr=(height-1-y)*stride+start*3;
   for(let x=start;x<end;x++,rgba+=4,bgr+=3){
    out[bgr]=art[rgba+2];out[bgr+1]=art[rgba+1];out[bgr+2]=art[rgba];
   }
  }
- for(let y=0;y<CLASSIC_ROOM_HEIGHT;y++){
+ for(let y=0;y<nativeHeight;y++){
   const row=(height-1-y)*stride,src=(CLASSIC_ROOM_HEIGHT-1-y)*centerStride;
-  out.set(center.subarray(src,src+CLASSIC_ROOM_WIDTH*3),row+wing*3);
+  out.set(center.subarray(src,src+nativeWidth*3),row+wing*3);
   if(art){
    copyArtRow(y,0,wing);
-   copyArtRow(y,wing+CLASSIC_ROOM_WIDTH,width);
+   copyArtRow(y,wing+nativeWidth,width);
   }
  }
- if(art)for(let y=CLASSIC_ROOM_HEIGHT;y<height;y++)copyArtRow(y,0,width);
+ if(art)for(let y=nativeHeight;y<height;y++)copyArtRow(y,0,width);
 }
 
-export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify}){
+export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
+ let restoredClock=null;
+ function lighting(base,area){
+  if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
+  restoredClock??=createNativeAreaAnimation(world).presentationClock();
+  if(restoredClock(area))return base+'n';
+  if(area.field9b8&&wideRoomArtBase(base+'r')===base){
+   const weather=heap.bytes(area.field9b8,0xc,2);
+   if(weather[0]||weather[1])return base+'r';
+  }
+  return base;
+ }
  function resize(active){sizing=true;try{resizeWindow(active);}finally{sizing=false;}}
  function updateDisplay(){
   const renderer=world.global668e30,shell=world.getShlGlobals();
@@ -49,12 +69,14 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify}){
  }
  function select(bitmap,nativeSurface){
   const entry=bitmaps.get(bitmap),valid=nativeSurface?.field14===CLASSIC_ROOM_WIDTH&&nativeSurface.field18===CLASSIC_ROOM_HEIGHT;
-  const next=valid?entry?.resource??null:null;
+  if(room!==entry?.name)restoredClock=null;
+  const next=valid?lighting(entry?.resource??null,world.global66a820):null;
   if(next===key&&source===nativeSurface)return;
   if(background&&next&&room===entry.name&&previous.area===world.global66a820){
    // Preserve the live playfield during a lighting transition. The centre changes
    // with the native bitmap, while the extensions retain their last complete image.
-   fillWideRoomPixels(heap.bytes(background.field94),background.field1c,heap.bytes(nativeSurface.field94),nativeSurface.field1c,null);
+   if(!entry.name.startsWith('p4-'))
+    fillWideRoomPixels(heap.bytes(background.field94),background.field1c,heap.bytes(nativeSurface.field94),nativeSurface.field1c,null,next);
   }else{
    const reentered=background&&next&&key===next;
    end();
@@ -66,7 +88,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify}){
   if(!art){if(expected===key||expected===null)end();return false;}
   if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4)return false;
   if(background){
-   fillWideRoomPixels(heap.bytes(background.field94),background.field1c,heap.bytes(source.field94),source.field1c,art);
+   fillWideRoomPixels(heap.bytes(background.field94),background.field1c,heap.bytes(source.field94),source.field1c,art,expected);
    world.global668e30.flag10=1;
    return true;
   }
@@ -74,7 +96,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify}){
   const wide=surfaces.constructSurface(raw);
   try{
    surfaces.initializeSurface(wide,{field0:0,field4:0,field8:width,fieldc:height},24,0,1,0);
-   fillWideRoomPixels(heap.bytes(wide.field94),wide.field1c,heap.bytes(source.field94),source.field1c,art);
+   fillWideRoomPixels(heap.bytes(wide.field94),wide.field1c,heap.bytes(source.field94),source.field1c,art,expected);
   }catch(error){createNativeSurfaceDestruction(world).invoke(wide,wide.field0,0,1);throw error;}
   background=wide;
   previous={canvasWidth:canvas.width,canvasHeight:canvas.height,metrics:metrics.map(k=>shell[k]),area:world.global66a820,
@@ -89,20 +111,29 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify}){
  return {install,end,hostServices:{
   forgetWideRoomLanding,
   sizingWideRoom:()=>sizing,
+  restoredWideRoomTimeAvailable:area=>Boolean(background&&area===previous.area&&room?.startsWith('p4-')&&wideRoomArtBase(room+'n')===room),
+  updateRestoredWideRoomLighting(area){
+   if(area!==world.global66a820||!room?.startsWith('p4-'))return;
+   const next=lighting(room,area);
+   if(key!==next){key=next;notify(key,++revision);}
+  },
   leaveWideRoom(area){if(previous?.area===area)end(false);if(key!==null){source=null;room=null;key=null;notify(null,++revision);}},
   noteWideRoomMove(actor,oldX,oldY,x,y){if(background)noteWideRoomMove(world,actor,oldX,oldY,x,y);},
   rememberRoomBitmap(bitmap,bytes,container){
    // The Petz 4 counterpart may use the same module and BMP name (Circus is Gypsy Circus).
    // Capture its edition at load time because both room graphs survive live switches.
-   if(world.restoredRoomSet?.[restoredRoomsByContainer.get(container)]||
-      (world.restoredFamilyRoom&&container==='Area/Family Room.env')){
-    bitmaps.delete(bitmap);return;
-   }
+   bitmaps.delete(bitmap);
+   const restored=restoredRoomsByContainer.get(container);
    const end=bytes.indexOf(0),path=String.fromCharCode(...bytes.subarray(0,end<0?bytes.length:end));
    const match=/^\\Art\\Sprites\\Area\\[^\\]+\\([a-z0-9]+)\.bmp$/i.exec(path);
    const name=container?.match(/^Area\/(.+)\.env$/i)?.[1].replaceAll(' ','').toLowerCase();
    if(!name||name==='editor'||!match)return;
    const resource=match[1].toLowerCase();
+   if(world.restoredRoomSet?.[restored]||(world.restoredFamilyRoom&&restored==='Family Room')){
+    if(resource===restoredRoomInventory[restored].day.toLowerCase())
+     bitmaps.set(bitmap,{name:'p4-'+resource,resource:'p4-'+resource});
+    return;
+   }
    if([name,name+'n',name+'r'].includes(resource))bitmaps.set(bitmap,{name,resource});
   },
   selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideRoomBackground:()=>background

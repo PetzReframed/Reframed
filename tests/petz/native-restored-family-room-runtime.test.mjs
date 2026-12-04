@@ -20,25 +20,37 @@ function fixture(){
  return {heap,world,area};
 }
 
-test('Restored Family Room keeps its wall, builds two temporary actors and calls the base area update',()=>{
+test('Restored Family Room keeps its wall and switches its window actors with indoor weather',()=>{
  const {heap,world,area}=fixture();
- for(const flag of ['flag694','flag6a9','flag9bc','flag9bd','flag9be','flag9bf'])assert.equal(area[flag],0);
+ for(const flag of ['flag694','flag6a9','flag9bf'])assert.equal(area[flag],0);
+ for(const flag of ['flag9bc','flag9bd','flag9be'])assert.equal(area[flag],1);
  createNativeFamilyRoomInitialization(world).configureRegions(area);
  const regions=createNativeHeapRecordViews(heap,area.field668);
  assert.ok(regions.record(3*52,52).field4>0);
  assert.equal(regions.record(13*52,52).field4,0);
 
- const initialized=[],admitted=[],base=[];
- world.initializeNativeFamilyRoomBackgroundActor=(_actor,table)=>initialized.push(nativeFamilyRoomBackgroundKind(table));
+ const initialized=[],admitted=[],base=[],weather=[];
+ world.initializeNativeFamilyRoomBackgroundActor=(_actor,table,_slot,_id,name,mode)=>{
+  const kind=nativeFamilyRoomBackgroundKind(table);initialized.push(kind);
+  if(kind==='weather')weather.push([name,mode&255]);
+ };
  world.registerNativeFamilyRoomBackgroundActor=actor=>admitted.push(actor);
  world.runNativeFamilyRoomBaseAreaUpdate=receiver=>{base.push(receiver);};
  const lifecycle=createNativeFamilyRoomLifecycle(world);
  lifecycle.invoke(area,area.field0,0x8c);
- assert.deepEqual(initialized,['background','foreground']);
+ assert.deepEqual(initialized,['background','foreground','weather','weather']);
+ assert.deepEqual(weather,[['Snow',1],['Rain',1]]);
  assert.deepEqual(admitted,[area.fieldc6c,area.fieldc70]);
- assert.deepEqual([area.fieldc74,area.fieldc78,area.fieldc7c],[null,null,null]);
- lifecycle.update(area);
- assert.deepEqual(base,[area]);
+ assert.equal(area.fieldc7c,null);
+ area.field9b8=world.allocateNativePetConstruction(0x44);
+ const flags=heap.bytes(area.field9b8);
+ world.resetNativeFamilyRoomFilmstrip=()=>{};
+ for(const [rain,snow] of [[1,0],[0,1],[0,0]]){
+  flags[0xc]=rain;flags[0xd]=snow;
+  lifecycle.update(area);
+  assert.deepEqual([area.fieldc78.execution.flag3c60,area.fieldc74.execution.flag3c60],[rain,snow]);
+ }
+ assert.deepEqual(base,[area,area,area]);
 
  const persisted=[];
  world.global66a094=null;
@@ -47,7 +59,7 @@ test('Restored Family Room keeps its wall, builds two temporary actors and calls
  world.getNativeFamilyRoomDestructionStackBytes=stack;
  world.writeNativeFamilyRoomBackgroundOption=(_owner,key)=>persisted.push(new TextDecoder().decode(key.subarray(0,key.indexOf(0))));
  lifecycle.invoke(area,area.field0,0x90);
- assert.deepEqual([area.fieldc6c,area.fieldc70],[null,null]);
+ assert.deepEqual([area.fieldc6c,area.fieldc70,area.fieldc74,area.fieldc78],[null,null,null,null]);
  assert.deepEqual(persisted.map(key=>key.split(' ').pop()),['Burn','Open']);
  assert.equal(heap.stackDiagnostics().frames,0);
 });

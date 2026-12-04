@@ -24,6 +24,6 @@ Playpen Wallpaper chooses the wallpaper of the Playpen, the room from Petz 4 tha
 
 Gameplay has Don't show the Happy Pet Certificate. When a pet is perfectly happy, it earns the Happy Pet Certificate. With this box ticked, your pet still earns it, and its Petz Profile still shows it, but the certificate's window and its music don't come, so your game goes on without a stop. Untick the box to see the certificate again.
 
-Under Gameplay, tick **Widescreen playrooms** for extra space in supported Petz 5 rooms. Restored Petz 4 rooms keep their original size. Clear it to use the original room view. This setting starts on in the desktop app and desktop browsers and off on mobile devices. The game remembers your choice.
+Under Gameplay, tick **Widescreen playrooms** for extra space in supported Petz 5 and restored Petz 4 rooms. Some restored rooms can show night or overcast artwork. If artwork for the current room and lighting is unavailable, the game shows the original room view. Clear the option to use that view throughout. This setting starts on in the desktop app and desktop browsers and off on mobile devices. The game remembers your choice.
 
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.

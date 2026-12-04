@@ -1,7 +1,8 @@
 """Register new day-room outpaints and pack the stock lighting variants as lossless JPEG XL.
 
 Run as python -m tools.petz.pack_widescreen_art --originals ... --outpaints ... --work ...
---cjxl ... --djxl ... [ROOM ...]. Requires OpenCV and NumPy for this preparation step.
+--cjxl ... --djxl ... [ROOM ...]. Add --restored-lighting DIR to pack the restored room set.
+Requires OpenCV and NumPy. Restored palette matching also requires Pillow.
 """
 import argparse
 import os
@@ -11,7 +12,8 @@ import subprocess
 import cv2 as cv
 import numpy as np
 
-from server.petz.runtime_assets import WIDESCREEN_FILES, WIDESCREEN_SOURCE
+from tools.petz.room_floor_seams import blend_floor_seams
+from server.petz.runtime_assets import RESTORED_WIDESCREEN_FILES, WIDESCREEN_FILES, WIDESCREEN_SOURCE
 
 
 def image(path):
@@ -86,7 +88,7 @@ def variant_pixels(day, lighting, generated, yy, xx):
     return result
 
 
-def join(pic, original, yy, xx):
+def join(pic, original, yy, xx, protect_details=False):
     # Continue both brightness and texture over the last few exterior pixels. The
     # colour correction fades before it reaches any distant generated architecture.
     near_x = np.clip(xx,448,1471)
@@ -117,8 +119,113 @@ def join(pic, original, yy, xx):
     distance = (dist[near]-1)[:,None]
     taper = np.exp(-distance/42) * np.minimum(1,(180-distance)/55)
     correction = broad*taper + (edge-broad)*np.exp(-distance/2.2)
+    if protect_details:
+        # A post beside the beach join crosses rows whose nearest native colour is sky.
+        # Only transfer corrections to painted pixels made of the same material.
+        difference = pic[y,x].astype('f')-pic[first_y,first_x]
+        correction *= np.exp(-(np.max(abs(difference),axis=1)/38)**2)[:,None]
     pic[y,x] = np.clip(pic[y,x]+correction,0,255).round().astype('uint8')
     pic[:768,448:1472] = original
+
+
+def align_restored_edges(room, original, pic):
+    # Thin features are visible several pixels away from an otherwise good global fit.
+    # Match the native scanlines crossing the wall, rope, tent stripes or tile grid
+    # to their painted continuations and taper that local warp into the outer image.
+    lines = {
+        'ADOPTIONCENTER': ((177,), (180,), 135, 220),
+        'BEACH': ((), (122,), 100, 145),
+        'CIRCUS': ((15,53,92,128,167), (7,48,80,118,156,201,252,303), 0, 345),
+        'KITCHEN': ((352,455,549,606,755), (351,416,551,610,762), 345, 1079),
+    }.get(room)
+    if not lines:
+        return pic
+    scan = np.arange(1080)
+    offsets = np.zeros((2,1080),'f')
+    for side,nodes in enumerate(lines[:2]):
+        if not nodes:
+            continue
+        native = original[:,2:8] if side == 0 else original[:,-8:-2]
+        wing = pic[:,445:448] if side == 0 else pic[:,1472:1475]
+        native = native.astype('f').mean(axis=1)
+        wing = wing.astype('f').mean(axis=1)
+        shifts = []
+        for y in nodes:
+            top,end = max(0,y-7),min(768,y+8)
+            low = max(0,top-12)
+            score = cv.matchTemplate(wing[low:end+12,None,:],native[top:end,None,:],cv.TM_CCOEFF_NORMED)
+            shifts.append(float(np.argmax(score)+low-top))
+        offsets[side] = np.interp(scan,[lines[2],*nodes,lines[3]],[0,*shifts,0])
+    y,x = np.indices(pic.shape[:2],dtype='f')
+    across = np.clip((x-448)/1023,0,1)
+    shift = offsets[0,:,None]*(1-across)+offsets[1,:,None]*across
+    distance = np.maximum.reduce((448-x,x-1471,np.zeros_like(x)))
+    shift *= np.exp(-(distance/160)**2)
+    return cv.remap(pic,x,y+shift,cv.INTER_CUBIC,borderMode=cv.BORDER_REPLICATE)
+
+
+def restored_tone(pic,original,yy,xx):
+    # Continue slow exposure changes through the generated wings and floor. Observe both
+    # images on the same side of the seam, so a railing or a coastline cannot offset
+    # the brightness of an entire strip when it crosses the native perimeter.
+    center = pic[:768,448:1472]
+    difference = original.astype('f')-center.astype('f')
+    field = cv.GaussianBlur(cv.resize(difference,(128,96),interpolation=cv.INTER_AREA),(0,0),3)
+    field = cv.resize(field,(1024,768),interpolation=cv.INTER_CUBIC)
+    u,v = np.clip(xx-448,0,1023),np.minimum(yy,767)
+    distance = np.hypot(xx-448-u,yy-v)
+    fade = np.exp(-distance/230)[:,None]
+    pic[yy,xx] = np.clip(pic[yy,xx]+field[v,u]*fade,0,255).round().astype('uint8')
+
+
+def restored_grain(pic, original, yy, xx):
+    # Recover the native high-frequency grain near a seam. The random, local samples
+    # carry only the high-pass residual. Scene objects, lines, and shading stay painted.
+    u,v = np.clip(xx-448,0,1023),np.minimum(yy,767)
+    distance = np.hypot(xx-448-u,yy-v)
+    near = distance < 150
+    y,x,u,v,d = yy[near],xx[near],u[near],v[near],distance[near]
+    low = cv.GaussianBlur(pic.astype('f'),(0,0),2.8)
+    native_low = cv.GaussianBlur(original.astype('f'),(0,0),2.8)
+    rng = np.random.default_rng(541)
+    du = np.clip(u + rng.integers(-27,28,len(x)),0,1023)
+    dv = np.clip(v + rng.integers(-27,28,len(y)),0,767)
+    # Sample full neighbourhoods even at the outside row or column of the native BMP.
+    du = np.where(u==0,rng.integers(0,28,len(x)),du)
+    du = np.where(u==1023,1023-rng.integers(0,28,len(x)),du)
+    dv = np.where(v==767,767-rng.integers(0,28,len(x)),dv)
+    donor = original[dv,du].astype('f')-native_low[dv,du]
+    painted = pic[y,x].astype('f')-low[y,x]
+    disagreement = np.max(abs(low[y,x]-native_low[dv,du]),axis=1)
+    strength = np.exp(-((disagreement/32)**2)) * (1-d/150)**2
+    strength *= np.exp(-(np.max(abs(painted),axis=1)/27)**2)
+    grain = np.clip(donor,-38,38)-painted
+    pic[y,x] = np.clip(pic[y,x]+grain*strength[:,None],0,255).round().astype('uint8')
+
+
+def restored_texture(pic, original, room):
+    # The restored BMPs use indexed colour. Dither painted extensions into that
+    # same palette so floor and wall grain remain continuous at native resolution.
+    from PIL import Image
+    native = Image.fromarray(cv.cvtColor(original,cv.COLOR_BGR2RGB))
+    colours = native.getcolors(256)
+    if colours is None:
+        raise ValueError('Restored backdrop has more than 256 colours')
+    entries = [colour for _,colour in sorted(colours,reverse=True)]
+    palette = Image.new('P',(1,1))
+    palette.putpalette([c for rgb in entries+[entries[0]]*(256-len(entries)) for c in rgb])
+    rgb = Image.fromarray(cv.cvtColor(pic,cv.COLOR_BGR2RGB))
+    textured = rgb.quantize(palette=palette,dither=Image.Dither.FLOYDSTEINBERG).convert('RGB')
+    result = cv.cvtColor(np.asarray(textured),cv.COLOR_RGB2BGR)
+    if room == 'BEACH':
+        # The original beach has a single flat sky colour up to the rope and dunes.
+        # Slightly different generated blues otherwise dither as stray cyan speckles.
+        sky = original[0,0]
+        sky_area = pic[:240]
+        flat_blue = np.max(abs(sky_area.astype('i2')-sky),axis=2) < 22
+        result[:240][flat_blue] = sky
+    result[:768,448:1472] = original
+    return result
 
 
 def pack(room, args):
@@ -128,34 +235,135 @@ def pack(room, args):
     base, match = register(day,image(args.outpaints/(room+'.png')))
     print(room,match,flush=True)
     yy,xx = np.nonzero(np.pad(np.zeros((768,1024),dtype=bool),((0,312),(448,448)),constant_values=True))
+    if args.restored_lighting:
+        base = align_restored_edges(room,day,base)
+        # The Kitchen's black and white floor needs geometric registration alone.
+        # Colour blending over a checker boundary casts a grey stripe across the tiles.
+        kitchen_floor = base[352:].copy() if room == 'KITCHEN' else None
+        restored_tone(base,day,yy,xx)
+        join(base,day,yy,xx,protect_details=room == 'BEACH')
+        restored_grain(base,day,yy,xx)
+        if kitchen_floor is not None:
+            base[352:] = kitchen_floor
+        base = restored_texture(base,day,room)
+        base = blend_floor_seams(base,day,room)
     for suffix in ('','N','R'):
         key = room+suffix
-        name = 'wide-'+key.lower()+'.jxl'
-        if name not in WIDESCREEN_FILES:
-            continue
-        original = day if not suffix else image(args.originals/(key+'.png'))
-        pic = base.copy() if not suffix else variant_pixels(day,original,base,yy,xx)
-        join(pic,original,yy,xx)
+        if args.restored_lighting:
+            name = 'wide-p4-'+key.lower()+'.jxl'
+            if name not in RESTORED_WIDESCREEN_FILES:
+                continue
+            original = day if not suffix else None
+            pic = base if not suffix else restored_variant(room,suffix,base,args.restored_lighting)
+        else:
+            name = 'wide-'+key.lower()+'.jxl'
+            if name not in WIDESCREEN_FILES:
+                continue
+            original = day if not suffix else image(args.originals/(key+'.png'))
+            pic = base.copy() if not suffix else variant_pixels(day,original,base,yy,xx)
+            width, height = native_center_size(name)
+            clean = cv.copyMakeBorder(original[:height,:width], 0, 768-height, 0, 1024-width,
+                                      cv.BORDER_REPLICATE)
+            join(pic,clean,yy,xx)
         png = args.work/(key+'.png')
         cv.imwrite(str(png),pic,[cv.IMWRITE_PNG_COMPRESSION,2])
         publish(pic, original, name, args)
 
 
+def smooth_lighting(base, gains):
+    # Guided upsampling keeps sky illumination on the sky side of a fence or a tree.
+    # Fit a local linear map from the daylight RGB sample to the change in exposure.
+    # Average the palette dither before estimating the local lighting.
+    tones = cv.GaussianBlur(base,(0,0),1.3).astype('f')/255
+    guide = tones[::4,::4]
+    def mean(a):
+        return cv.boxFilter(a,-1,(7,7),normalize=True)
+    center,light = mean(guide),mean(gains)
+    covariance = np.empty(guide.shape[:2]+(3,3),dtype='f')
+    cross = np.empty_like(covariance)
+    for i in range(3):
+        for j in range(3):
+            covariance[:,:,i,j] = mean(guide[:,:,i]*guide[:,:,j])-center[:,:,i]*center[:,:,j]
+            cross[:,:,i,j] = mean(guide[:,:,i]*gains[:,:,j])-center[:,:,i]*light[:,:,j]
+        covariance[:,:,i,i] += .00025
+    slope = np.linalg.solve(covariance,cross)
+    intercept = light-np.einsum('...ij,...i->...j',slope,center)
+    size = (base.shape[1],base.shape[0])
+    field = cv.resize(mean(intercept),size,interpolation=cv.INTER_LINEAR)
+    for i in range(3):
+        weight = cv.resize(mean(slope[:,:,i,:]),size,interpolation=cv.INTER_LINEAR)
+        field += tones[:,:,i:i+1]*weight
+    return field.clip(-4,2)
+
+
+def restored_variant(room, suffix, base, references):
+    # Apply lighting to the complete restored painting, including its native center.
+    day = image(references/(room+'.png'))
+    lighting = image(references/(room+suffix+'.png'))
+    # The two editions often have different objects and colours in the same location.
+    # Learn local illumination from the stock room and apply it to the restored texture.
+    # Smooth the sampled gains so a colour match cannot stamp reference texture on a wall.
+    yy,xx = np.mgrid[0:base.shape[0]:4,0:base.shape[1]:4].astype(np.int32)
+    lit = variant_pixels(day,lighting,base,yy.ravel(),xx.ravel())[yy,xx]
+    gains = np.log((lit.astype('f')+12)/(base[yy,xx].astype('f')+12))
+    gains = smooth_lighting(base,gains)
+    result = np.clip((base.astype('f')+12)*np.exp(gains)-12,0,255).round().astype('uint8')
+    if room in ('FAMILYROOM','KITCHEN') and suffix == 'N':
+        # Neutral furnishings in the older rooms have different colours and positions.
+        # Estimate indoor light by height, excluding the large local changes from the
+        # stock windows. The restored glass panes retain the exterior lighting.
+        ratio = np.log((lighting.astype('f')+12)/(day.astype('f')+12))
+        levels = np.median(ratio,axis=1)
+        levels = cv.GaussianBlur(levels[:,None,:],(1,0),sigmaX=0,sigmaY=90)[:,0]
+        levels = levels[np.minimum(np.arange(base.shape[0]),len(levels)-1)]
+        indoor = np.clip((base.astype('f')+12)*np.exp(levels[:,None,:])-12,0,255).round().astype('uint8')
+        if room == 'KITCHEN':
+            indoor[:120,845:1085] = result[:120,845:1085]
+        else:
+            indoor[56:209,1330:1530] = result[56:209,1330:1530]
+        result = indoor
+    if room == 'FAMILYROOM':
+        # Only the view through the restored Family Room's window is outside.
+        # Keep the middle sash, the curtains and the carpet in their indoor lighting.
+        if suffix == 'R':
+            result = base.copy()
+        for top,bottom in ((56,130),(143,209)):
+            panes = base[top:bottom,1330:1530].astype('f')
+            if suffix == 'R':
+                grey = cv.cvtColor(panes,cv.COLOR_BGR2GRAY)[:,:,None]
+                shade = (panes*.48+grey*.52)*[.87,.84,.80]
+            else:
+                shade = result[top:bottom,1330:1530].astype('f')*[.55,.46,.40]
+            result[top:bottom,1330:1530] = shade.round().astype('uint8')
+    return result
+
+
+def native_center_size(name):
+    # The renderer restores the installed bitmap except for the black or discolored
+    # outermost rows and column of these stock backdrops.
+    if name in ('wide-snowscene.jxl', 'wide-snowscenen.jxl'):
+        return 1024, 766
+    if name in ('wide-southseas.jxl', 'wide-southseasn.jxl', 'wide-southseasr.jxl'):
+        return 1023, 767
+    return 1024, 768
+
+
 def publish(pic, original, name, args):
-    # The runtime restores its installed native backdrop to this rectangle. Publishing one
-    # uniform value here avoids redistributing duplicate original artwork in every variant.
+    width, height = native_center_size(name)
     shipping = pic.copy()
-    shipping[:768,448:1472] = 0
+    if original is not None:
+        shipping[:height,448:448+width] = 0
     source = args.work/(name+'.input.png')
     temp = args.work/name
     checked = args.work/(name+'.decoded.png')
     cv.imwrite(str(source),shipping,[cv.IMWRITE_PNG_COMPRESSION,1])
-    subprocess.run([str(args.cjxl),str(source),str(temp),'-d','0','-e','6','--num_threads=2','--quiet'],check=True)
-    subprocess.run([str(args.djxl),str(temp),str(checked),'--num_threads=2','--quiet'],check=True)
+    subprocess.run([str(args.cjxl),str(source),str(temp),'-d','0','-e','6','--num_threads=1','--quiet'],check=True)
+    subprocess.run([str(args.djxl),str(temp),str(checked),'--num_threads=1','--quiet'],check=True)
     restored = image(checked)
     if not np.array_equal(restored,shipping):
         raise ValueError(f'{name} failed the full RGB lossless round-trip')
-    restored[:768,448:1472] = original
+    if original is not None:
+        restored[:height,448:448+width] = original[:height,:width]
     if not np.array_equal(restored,pic):
         raise ValueError(f'{name} failed native center restoration')
     checked.unlink()
@@ -169,6 +377,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('originals','outpaints','work','cjxl','djxl'):
         parser.add_argument('--'+name,type=Path,required=True)
+    parser.add_argument('--restored-lighting',type=Path,metavar='DIR',
+                        help='pack restored rooms using stock day/night/weather PNGs in DIR as lighting references')
     parser.add_argument('--output',type=Path,default=WIDESCREEN_SOURCE)
     parser.add_argument('rooms',nargs='*')
     args = parser.parse_args()
@@ -177,7 +387,9 @@ def main():
     cv.setNumThreads(1)
     for room in args.rooms or sorted(p.stem for p in args.outpaints.glob('*.png')):
         room = room.upper()
-        if 'wide-'+room.lower()+'.jxl' not in WIDESCREEN_FILES:
+        files = RESTORED_WIDESCREEN_FILES if args.restored_lighting else WIDESCREEN_FILES
+        prefix = 'wide-p4-' if args.restored_lighting else 'wide-'
+        if prefix+room.lower()+'.jxl' not in files:
             raise ValueError(f'Unknown stock room {room}')
         pack(room,args)
 

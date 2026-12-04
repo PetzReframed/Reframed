@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Weather Effects brings rain and snow to the Petz 4 Adoption Center, Back Yard, Snow Scene and Family Room window. The Beach and South Seas Island get rain."
+    },
+    {
+      "type": "add",
+      "message": "Widescreen playrooms now extend the Petz 4 rooms and travel scenes to 1920 × 1080. Rooms with night or overcast lighting change with the time and weather."
+    }
+  ]
+}

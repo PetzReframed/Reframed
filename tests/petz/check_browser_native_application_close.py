@@ -159,6 +159,10 @@ def main(worker=False):
    browser=p.chromium.launch(channel='msedge' if sys.platform=='win32' else None,headless=True)
    try:
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(e.stack or str(e)));page.on('requestfailed',lambda r:None if r.url.endswith('/icons/favicon-32.png') else (failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
+    if tour:
+     # The initial shutdown/adoption fixture explicitly goes offline. Fetch the optional
+     # wide pictures during the online room tour, where their pixels can be verified.
+     page.add_init_script("localStorage.setItem('petz-port.widescreen-playrooms','false')")
     if heap_audit or switch_room:
      def instrument_memory(route):
       response=route.fetch()

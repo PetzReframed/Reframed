@@ -38,6 +38,17 @@ test('a failed optional variant leaves the native layout in place',async()=>{
  owner.frame({key:'familyroomr',x:100});assert.equal(fetched,1);
 });
 
+test('switching editions requests its own backdrop and restores classic dimensions if it is absent',async()=>{
+ const fetched=[],workspace={style:{setProperty(){},removeProperty(){}},dataset:{}};
+ const view={fetch:async url=>{fetched.push(url);return {ok:!url.includes('p4-circus'),blob:async()=>({})};}};
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace,setting:{enabled:true,subscribe(){}},
+  refresh(){},decode:async()=>({width:1920,height:1080,rgba:[]}),install:(_key,pixels)=>Boolean(pixels)});
+ for(const [key,active] of [['circus',true],['p4-circus',false],['p4-toycloset',true]]){
+  owner.frame({key});await new Promise(resolve=>setImmediate(resolve));assert.equal(owner.active(),active);
+ }
+ assert.deepEqual(fetched,['/content/images/wide-circus.jxl','/content/images/wide-p4-circus.jxl','/content/images/wide-p4-toycloset.jxl']);
+});
+
 test('native DIB preserves every original byte and fills the adjacent wings and floor',()=>{
  const stride=1920*3,sourceStride=1024*3,center=new Uint8Array(sourceStride*768),art=new Uint8Array(1920*1080*4);
  for(let i=0;i<center.length;i++)center[i]=(i*23+(i>>>9))&255;
@@ -61,6 +72,33 @@ test('enabling the layout loads the last stock backdrop without a simulation tic
  owner.frame({key:'backyardn'});assert.deepEqual(fetched,[]);
  setting.enabled=true;changed(true);await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(fetched,['/content/images/wide-backyardn.jxl']);
+});
+
+test('widescreen replaces only the original Petz 5 Snow Scene and South Seas border pixels',()=>{
+ const stride=1920*3,classicStride=1024*3;
+ const source=new Uint8Array(classicStride*768),art=new Uint8Array(1920*1080*4).fill(91);
+ const wide=new Uint8Array(stride*1080);
+ for(const [key,nativeWidth,nativeHeight] of [
+  ['snowscene',1024,766],['snowscenen',1024,766],
+  ['southseas',1023,767],['southseasn',1023,767],['southseasr',1023,767],
+  ['p4-snowscene',1024,768],['p4-southseas',1024,768],
+ ]){
+  source.fill(23);
+  fillWideRoomPixels(wide,stride,source,classicStride,art,key);
+  for(const value of [23,47]){
+   if(value===47){
+    // While a new lighting variant decodes, keep the last valid edge artwork.
+    source.fill(value);
+    fillWideRoomPixels(wide,stride,source,classicStride,null,key);
+   }
+   const unchanged=new Uint8Array(classicStride).fill(91),corrected=unchanged.slice();
+   unchanged.fill(value,0,nativeWidth*3);
+   for(let y=0;y<768;y++){
+    const i=(1079-y)*stride+448*3;
+    assert.deepEqual(wide.subarray(i,i+classicStride),y<nativeHeight?unchanged:corrected,key+' row '+y);
+   }
+  }
+ }
 });
 
 test('same-room lighting keeps the desktop wide until a replacement succeeds or definitively fails',async()=>{

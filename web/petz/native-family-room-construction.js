@@ -44,7 +44,11 @@ export function createNativeFamilyRoomConstruction(world){
     area.field0=tables.root;area.fieldae8.field0=tables.download;area.fieldc18.field0=tables.banner;
     area[`field${(vb.field4+4).toString(16)}`].field0=tables.head;
     area.fieldc74=null;area.fieldc78=null;area.fieldc7c=null;
-    if(world.restoredFamilyRoom!==true)for(const offset of [0x694,0x6a9,0x9bc,0x9bd,0x9be,0x9bf])area[`flag${offset.toString(16)}`]=1;
+    if(world.restoredFamilyRoom!==true){
+      area.flag694=1;area.flag6a9=1;area.flag9bf=1;
+    }
+    // Indoor makers supply the weather state for the window sprites.
+    area.flag9bc=1;area.flag9bd=1;area.flag9be=1;
     return area;
   }
   return {construct};

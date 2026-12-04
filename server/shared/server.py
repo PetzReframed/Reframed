@@ -810,6 +810,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-desktop-pixels.js": ("petz/browser-desktop-pixels.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-room-recovery.js": ("petz/native-wide-room-recovery.js", "text/javascript; charset=utf-8"),
           "/petz/wide-room-geometry.js": ("petz/wide-room-geometry.js", "text/javascript; charset=utf-8"),
+          "/petz/wide-room-art.js": ("petz/wide-room-art.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-room.js": ("petz/native-wide-room.js", "text/javascript; charset=utf-8"),
           "/petz/browser-wide-room.js": ("petz/browser-wide-room.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-scene.js": ("petz/browser-desktop-scene.js", "text/javascript; charset=utf-8"),
@@ -2323,7 +2324,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
     # PETZ_VOICE_ENGINE_DIR, else voice_root, and none at all for a prepared runtime, which does not contain them.
-    from server.petz.runtime_assets import RuntimeAssets, WIDESCREEN_FILES, WIDESCREEN_SOURCE
+    from server.petz.runtime_assets import RuntimeAssets, RESTORED_WIDESCREEN_FILES, WIDESCREEN_FILES, WIDESCREEN_SOURCE
     if (store is None) == (prepared_runtime is None):
         raise ValueError('Supply either imported source assets or a prepared runtime')
     widescreen_art = WIDESCREEN_SOURCE
@@ -2852,7 +2853,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     self.send_data(200, path.read_bytes(), "text/markdown; charset=utf-8")
                 elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|jxl))", parsed.path, re.I):
                     filename = image.group(1)
-                    path = listed_file(widescreen_art if filename in WIDESCREEN_FILES else content_images, filename)
+                    wide = filename in WIDESCREEN_FILES or filename in RESTORED_WIDESCREEN_FILES
+                    path = listed_file(widescreen_art if wide else content_images, filename)
                     if path is None:
                         self.send_json(404, {"error": "Image not found"})
                         return

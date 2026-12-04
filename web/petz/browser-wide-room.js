@@ -1,12 +1,6 @@
 import {decodeIntroPicture} from './browser-intro-pages.js';
+import {wideRoomArtBase} from './wide-room-art.js';
 import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
-
-const stock=/^(?:(adoptioncenter|asiantemple|backyard|beach|familyroom|salon|southseas)[nr]?|(arabia|circus|kitchen|nursery|snowscene|wildwest)n?|(hauntedmansion|fantasycastle))$/;
-
-function stockRoom(key){
- const match=stock.exec(key);
- return match?match[1]??match[2]??match[3]:null;
-}
 
 export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,phone=false){
  const artHeight=Math.max(1,availableHeight-menuHeight);
@@ -47,11 +41,11 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   }else show(accepted);
  }
  function sync(force=false){
-  const room=stockRoom(selected),next=setting.enabled&&room?selected:null;
+  const room=wideRoomArtBase(selected),next=setting.enabled&&room?selected:null;
   if(next===requested&&!force)return;
   if(next===requested&&active&&!request)return;
   request?.abort();request=null;
-  const retain=active&&next&&stockRoom(requested)===room;
+  const retain=active&&next&&wideRoomArtBase(requested)===room;
   if(!retain){
    if(requested&&install)void Promise.resolve(install(next?requested:null,null)).catch(()=>{});
    show(false);

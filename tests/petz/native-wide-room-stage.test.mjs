@@ -55,6 +55,20 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(world.wideRoomActive(),false);assert.equal(world.wideRoomBackground(),null);
  assert.deepEqual([shell.field2bc,canvas.width,renderer.field8.field14,world.global663500.fieldc],[0,1024,1024,0]);
  assert.deepEqual(changes,[true,false]);
+ world.restoredFamilyRoom=true;
+ world.global66a820={};
+ world.readNativeAreaHelpOption=(_registry,_key,out)=>{out[0]=3;};
+ world.rememberRoomBitmap(bitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom.bmp\0'),'Area/Family Room.env');
+ world.selectRoomBitmap(bitmap,nightSurface);
+ assert.equal(wide.install('p4-familyroomn',art),true);
+ const relit=heap.bytes(world.wideRoomBackground().field94),middle=(312*1920+448)*3;
+ assert.deepEqual([...relit.slice(middle,middle+3)],[53,52,51]);
+ shell.field4fc=0;
+ world.updateRestoredWideRoomLighting(world.global66a820);
+ assert.equal(wide.install('p4-familyroom',art),true);
+ assert.deepEqual([...relit.slice(middle,middle+3)],[1,2,3]);
+ wide.install(null,null);
+ assert.equal(world.wideRoomActive(),false);
 });
 
 test('restored backdrops retain their edition across live switches, including renamed rooms',()=>{
@@ -68,12 +82,17 @@ test('restored backdrops retain their edition across live switches, including re
  world.restoredRoomSet=null;
  selectRoomBitmap(original,source);
  selectRoomBitmap(restored,source);
- assert.deepEqual(frames,['circus',null]);
+ assert.deepEqual(frames,['circus','p4-circus']);
  selectRoomBitmap(original,source);
  assert.equal(frames.at(-1),'circus');
  const family={};
  world.restoredFamilyRoom=true;
  rememberRoomBitmap(family,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom.bmp\0'),'Area/Family Room.env');
  selectRoomBitmap(family,source);
- assert.equal(frames.at(-1),null);
+ assert.equal(frames.at(-1),'p4-familyroom');
+ const travel={};
+ world.restoredRoomSet={'South Seas IslandTrn':{}};
+ rememberRoomBitmap(travel,new TextEncoder().encode('\\Art\\Sprites\\Area\\SouthSeasTrn\\SouthSeasTrn.bmp\0'),'Area/South Seas IslandTrn.env');
+ selectRoomBitmap(travel,source);
+ assert.equal(frames.at(-1),'p4-southseastrn');
 });

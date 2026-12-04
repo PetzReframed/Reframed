@@ -1,4 +1,4 @@
-import {nativeFamilyRoomBackgroundKind,nativeFamilyRoomBackgroundHostKind,createNativeFamilyRoomBackground} from './native-family-room-background.js';
+import {nativeFamilyRoomBackgroundKind,nativeFamilyRoomBackgroundHostKind,createNativeFamilyRoomBackground,restoredFamilyRoomWeatherBounds} from './native-family-room-background.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
@@ -121,7 +121,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
     use('pushNativeFamilyRoomFilmGroup',(p,n)=>createNativeFilmstripPlayback(world).selectNamed(p,n),s.field3c24,text);
     call('getShlGlobals');const out=views.record(0,16);
     use('getNativeFamilyRoomNamedRectangle',(p,o,n)=>createNativeFilmstripFrames(world).namedRectangle(p,o,n),s.field3c24,out,text);
-    child(actor,0x2c,out);
+    child(actor,0x2c,world.restoredFamilyRoom===true?restoredFamilyRoomWeatherBounds:out);
    }
    use('runNativeFamilyRoomBaseUpdate',a=>createNativePetUpdate(a,world,updateScenePhase).runAlpoUpdate(),actor);
    child(actor,0x1f8);heap.releaseStackStorage(raw);
@@ -138,6 +138,21 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===8&&kind==='foreground')return runWindow(actor);
   return call('invokeUnknownNativeFamilyRoomHostPhase',actor,table,slot);
  }
+ function drawRestoredWindowWeather(strip,clip,destination){
+  const frame=strip.field112,source=createNativeFilmstripFrames(world).rectangle(strip,{},frame);
+  const open=world.global66a820.fieldc70.execution.flag3c60;
+  const left=Math.max(clip.field0,restoredFamilyRoomWeatherBounds.field0),right=Math.min(clip.field8,restoredFamilyRoomWeatherBounds.field8);
+  if(left>=right)return;
+  const drawing=createNativeTextureDrawing(world);
+  // The two panes move with the sash in OpenA. Draw each half of the Petz 5
+  // film inside the glass, leaving the white rails, latch and curtain intact.
+  for(const [top,bottom,offsetY] of (open?[[65,128,7],[145,216,20]]:[[57,122,-1],[143,208,12]])){
+   const mask={field0:left,field4:Math.max(top,clip.field4),field8:right,fieldc:Math.min(bottom,clip.fieldc)};
+   if(mask.field4>=mask.fieldc)continue;
+   const bounds={...source,field4:source.field4+offsetY,fieldc:source.fieldc+offsetY};
+   drawing.draw(strip,frame,destination,bounds,mask,253,true);
+  }
+ }
  function invoke(actor,table,slot,...args){
   const kind=nativeFamilyRoomBackgroundKind(table);if(!kind)return call('invokeUnknownNativeFamilyRoomDrawingVirtual',actor,table,slot,...args);
   const s=actor.execution;
@@ -145,6 +160,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,s.field0,0x120,1);}
   if(slot===0x74){
    if(!s.flag3c60&&(kind==='weather'||(kind==='foreground'&&world.restoredFamilyRoom===true)))return;
+   if(kind==='weather'&&world.restoredFamilyRoom===true)return drawRestoredWindowWeather(s.field3c24,args[0],args[2]);
    use('drawNativeFamilyRoomAlpo',(a,...v)=>createNativeToyDrawing(world).drawAlpo(a,...v),actor,...args);
    if(kind==='background'&&s.flag3c70){
     const heap=nativeRuntimeMemoryFor(actor),rect=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c60,16),strip=s.field3c24;

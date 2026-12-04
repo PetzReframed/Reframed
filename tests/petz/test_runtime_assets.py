@@ -96,14 +96,15 @@ class RuntimeAssetsTests(unittest.TestCase):
             source, art, output = root / 'source', root / 'art', root / 'output'
             self.fixture(source)
             art.mkdir()
-            for name in runtime.WIDESCREEN_FILES:
+            art_files = runtime.WIDESCREEN_FILES | {'wide-p4-circusn.jxl', 'wide-p4-beachr.jxl', 'wide-p4-toycloset.jxl'}
+            for name in art_files:
                 (art / name).write_bytes(name.encode())
             (art / 'unrelated.jxl').write_bytes(b'unlisted')
-            for unused in ('wide-fantasycastlen.jxl', 'wide-oldadoptioncenter.jxl'):
+            for unused in ('wide-fantasycastlen.jxl', 'wide-oldadoptioncenter.jxl', 'wide-p4-circusr.jxl'):
                 (art / unused).write_bytes(b'unused room picture')
             runtime.export_runtime_assets(source, output, widescreen_art=art)
             folder = output / 'widescreen'
-            self.assertEqual({path.name for path in folder.iterdir()}, runtime.WIDESCREEN_FILES)
+            self.assertEqual({path.name for path in folder.iterdir()}, art_files)
             self.assertTrue((folder / 'wide-fantasycastle.jxl').is_file())
             self.assertTrue((folder / 'wide-adoptioncenter.jxl').is_file())
             self.assertFalse((folder / 'wide-fantasycastlen.jxl').exists())

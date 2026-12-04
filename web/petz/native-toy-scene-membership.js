@@ -20,7 +20,7 @@ import {nativeFamilyRoomToyKind,isNativeFamilyRoomToyPlainRemoval} from './nativ
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeCaseGeometry} from './native-case-geometry.js';
-import {nativeFamilyRoomBackgroundKind,createNativeFamilyRoomBackground} from './native-family-room-background.js';
+import {nativeFamilyRoomBackgroundKind,createNativeFamilyRoomBackground,restoredFamilyRoomWeatherBounds} from './native-family-room-background.js';
 import {isNativeAdoptionBackgroundTable} from './native-adoption-background-construction.js';
 import {NATIVE_DOOR_TABLES,createNativeAdoptionDoor} from './native-adoption-door.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
@@ -95,7 +95,9 @@ export function createNativeToySceneMembership(world){
   if(!s.flag3690)return;
   const film=s.field3c24;s.flag3690=0;
   if(!nil(film)&&(((world.stepNativeToyFilmstrip435da0===undefined?(refreshPlayback??=createNativeFilmstripPlayback(world)).step(film,rect):call('stepNativeToyFilmstrip435da0',film,rect))&255)!==0)){
-   invoke(actor,0x2c,rect);
+   // The restored Family Room paints both panes beyond the original film's frame.
+   const windowWeather=world.restoredFamilyRoom===true&&nativeFamilyRoomBackgroundKind(s.field0)==='weather';
+   invoke(actor,0x2c,windowWeather?restoredFamilyRoomWeatherBounds:rect);
    const cast=()=>{const host=s.field3b64;if(nil(host))return null;if(world.castNativeHost===undefined)return castNativeStartupAlpoSprite(host,unknown=>call('castNativeHost',actor,unknown,'AlpoSprite'));let owner=actor;if(isNativeBreedHostVtable(host.field0)||host.field0===NATIVE_CASE_TABLES.host||host.field0===NATIVE_DOOR_TABLES.update){const heap=nativeRuntimeMemoryFor(host);owner=createNativeActorStorage(heap,heap.owner(host));}return call('castNativeHost',owner,host,'AlpoSprite');};
    if(!nil(cast()))invoke(cast(),0x1ac,1);
   }

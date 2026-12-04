@@ -38,6 +38,15 @@ WIDESCREEN_FILES = frozenset(
     }.items()
     for suffix in ('', *variants)
 )
+RESTORED_WIDESCREEN_FILES = frozenset(
+    f'wide-p4-{room}{suffix}.jxl' for room in (
+        'adoptioncenter', 'arabia', 'arabiatrn', 'backyard', 'beach', 'circus', 'circustrn',
+        'clothescloset', 'familyroom', 'kitchen', 'snowscene', 'snowscenetrn', 'southseas',
+        'southseastrn', 'toycloset', 'wildwest', 'wildwesttrn',
+    )
+    for suffix in ('', 'n', 'r')
+    if not suffix or f'wide-{room}{suffix}.jxl' in WIDESCREEN_FILES
+)
 
 
 def is_link(path):
@@ -299,6 +308,7 @@ def load_runtime_assets(root):
     expected = native_inventory(root, verified) | native_notices(root) | voices | {HELP, VOCABULARY}
     if any(name.startswith('widescreen/') for name in names):
         expected.update('widescreen/' + name for name in WIDESCREEN_FILES)
+        expected.update(names.intersection('widescreen/' + name for name in RESTORED_WIDESCREEN_FILES))
     if len(expected) > 2048:
         raise ValueError('Invalid prepared runtime file list')
     oddballz = None
@@ -352,8 +362,10 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, rest
     voices, voice = voice_inventory(imported_root); names |= voices
     sources = {name: checked_path(imported_root, name) for name in names}
     if widescreen_art is not None:
-        for name in WIDESCREEN_FILES:
+        for name in WIDESCREEN_FILES | RESTORED_WIDESCREEN_FILES:
             source = checked_path(widescreen_art, name)
+            if name in RESTORED_WIDESCREEN_FILES and not source.exists():
+                continue
             key = 'widescreen/' + name
             approved_hashes[key] = digest_file(source)
             sources[key] = source

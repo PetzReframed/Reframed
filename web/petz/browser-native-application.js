@@ -344,6 +344,7 @@ const caseNullWatch=installNativeCaseNullWatch(world);
 const manager=createNativeOberonStorage(heap,heap.registerStaticStorage(new Uint8Array(0x64)));bindNativeOberonGlobals(world,manager);
 // Page loading indicator: a scene change 4ceb10 queues (not the current scene) is reported with the tick it was queued on.
 const wideRoom=onSceneLoad&&widescreenPlayrooms&&uiConfiguration.desktopSaverMode!=='showcase'?createNativeWideRoom({world,heap,canvas,
+ enabled:()=>widescreenPlayrooms.enabled,
  resizeWindow:active=>windows.setWideRoom(world.getShlGlobals().field540,active),
  notify:(key,revision)=>onSceneLoad({roomFrame:{key,revision}})}):null;
 if(wideRoom)Object.assign(world,wideRoom.hostServices);

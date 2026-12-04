@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/verify-restored-family-room.yml'
       - 'resources/restored-rooms/**'
+      - 'resources/shared/widescreen/wide-p4-*.jxl'
+      - 'web/petz/*wide-room*.js'
       - 'web/petz/*restored-room*.js'
       - 'web/petz/browser-general-options-extension.js'
       - 'web/petz/*restored-family-room*.js'
@@ -77,6 +79,11 @@ jobs:
             tests/petz/native-room-set-switch.test.mjs \
             tests/petz/native-filmstrip-loading.test.mjs \
             tests/petz/restored-room-set.test.mjs \
+            tests/petz/restored-room-weather.test.mjs \
+            tests/petz/browser-wide-room.test.mjs \
+            tests/petz/native-wide-room-stage.test.mjs \
+            tests/petz/native-area-animation.test.mjs \
+            tests/petz/browser-cheat-room-time.test.mjs \
             tests/petz/native-restored-area-lifecycle.test.mjs \
             tests/petz/native-restored-counterpart-runtime.test.mjs \
             tests/petz/native-restored-counterpart-text.test.mjs \
