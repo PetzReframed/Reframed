@@ -9,6 +9,8 @@ import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
+import {registerOutdoorWeatherParticle,fitOutdoorWeatherParticle} from './native-wide-weather.js';
+import {WIDE_ROOM_WING} from './wide-room-geometry.js';
 const table=address=>Object.freeze({address});
 const tables=(root,host,member,head,vb,hostVb)=>Object.freeze({root:table(root),host:table(host),member:table(member),head:table(head),vb:Object.freeze({address:vb,field0:-0x130,field4:0x3b48}),hostVb:Object.freeze({address:hostVb,field0:-4,field4:0x844})});
 export const NATIVE_WEATHER_PARTICLE_TABLES=Object.freeze({base:tables(0x5bc8ec,0x5bc8b8,0x5bc8a8,0x5bc898,0x5bcbe0,0x5bcbd8),rain:tables(0x5bcc40,0x5bcc0c,0x5bcbfc,0x5bcbec,0x5bcf34,0x5bcf2c),snow:tables(0x5bcf94,0x5bcf60,0x5bcf50,0x5bcf40,0x5bd288,0x5bd280)});
@@ -34,7 +36,13 @@ export function createNativeWeatherParticles(world){
   install(t);s.field3c68=y;s.field3c64=x;for(const o of [0x3665,0x3667,0x3669,0x366a])s[`flag${o.toString(16)}`]=0;s.flag3668=1;s.field3c6c=0;s.field3c70=0;s.flag3c74=0;s.flag3c75=0;s.field3c60=kind==='rain'?4:1;return actor;
  }
  function shellField(shell,offset){const heap=nativeRuntimeMemoryFor(shell);if(heap){const raw=heap.bytes(shell,offset,4);return new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);}if(typeof shell.field2ac==='object')return shell.field2ac[['left','top','right','bottom'][(offset-0x2ac)/4]];return shell[`field${offset.toString(16)}`];}
- function reset(actor){const s=actor.execution,value=call('nextRandom')>>2,divisor=s.field3c64|0;if(divisor===0)throw Object.assign(new Error('Native particle IDIV by zero.'),{nativeCode:0xc0000094});s.field3c70=0;s.field3c6c=(value%divisor)|0;}
+ function reset(actor){
+  const s=actor.execution,wide=fitOutdoorWeatherParticle(actor,world);
+  const value=call('nextRandom')>>2,divisor=s.field3c64|0;
+  if(divisor===0)throw Object.assign(new Error('Native particle IDIV by zero.'),{nativeCode:0xc0000094});
+  s.field3c70=0;
+  s.field3c6c=wide?Math.floor(value*divisor/8192)-WIDE_ROOM_WING:(value%divisor)|0;
+ }
  function invoke(actor,captured,slot,...args){
   if(world.invokeNativeWeatherParticleVirtual!==undefined)return call('invokeNativeWeatherParticleVirtual',actor,captured,slot,...args);
   if(nativeWeatherParticleKind(captured)){
@@ -46,7 +54,7 @@ export function createNativeWeatherParticles(world){
   }
   return call('invokeUnknownNativeWeatherParticleVirtual',actor,captured,slot,...args);
  }
- function initialize(actor,captured,id,library){
+ function initialize(actor,captured,id,library,poolIndex){
   const kind=nativeWeatherParticleKind(captured);if(!kind)fail('canonical captured particle initializer');const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=call('getNativeWeatherParticleLoadInfoStackBytes',actor,0x430);if(!(raw instanceof Uint8Array)||raw.length!==0x430)fail('0x430 automatic bytes');
   const stack=heap.registerStackStorage(raw),table=s.field0;
   try{const info=createNativeBreedLoadInfo(world).construct(stack,id,kind==='rain'?'RainDrop':'SnowFlake');invoke(actor,table,0x1f4,info,4);}finally{heap.releaseStackStorage(stack);}
@@ -57,6 +65,11 @@ export function createNativeWeatherParticles(world){
   use('resetNativeWeatherParticleFilmstrip',(r,v)=>createNativeFilmstripPlayback(world).reset(r,v),s.field3c24,0);
   use('registerNativeWeatherParticle',a=>createNativePetUtilitySprites(a,world).register(a),actor);
   if(s.field3c64<0||s.field3c68<0){const shell=call('getShlGlobals'),left=shellField(shell,0x2ac),top=shellField(shell,0x2b0),width=(shellField(shell,0x2b4)-left)|0,height=shellField(shell,0x2b8);s.field3c64=width;s.field3c68=(height-top)|0;}
+  if(poolIndex!==undefined&&world.wideRoomActive){
+   const classic=world.wideWeatherClassicSize?.();
+   if(classic){s.field3c64=classic.width;s.field3c68=classic.height;}
+   registerOutdoorWeatherParticle(actor,poolIndex,s.field3c64,s.field3c68,heap.owner(actor));
+  }
   invoke(actor,s.field0,0x2e8);use('moveNativeWeatherParticleToCurrent',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),actor);s.flag3b78=1;return true;
  }
  return {construct,initialize,reset,invoke};

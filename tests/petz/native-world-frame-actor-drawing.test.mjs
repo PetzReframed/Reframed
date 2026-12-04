@@ -4,6 +4,9 @@ import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memor
 import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
 import { createNativeWorldFrameActorDrawing } from '../../web/petz/native-world-frame-actor-drawing.js';
 import { createBrowserFrameMotionCapture } from '../../web/petz/browser-frame-motion.js';
+import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
+import {createNativeWeatherParticleDrawing} from '../../web/petz/native-weather-particle-drawing.js';
+import {registerOutdoorWeatherParticle,fitOutdoorWeatherParticle} from '../../web/petz/native-wide-weather.js';
 
 function fixture(rectangles = []) {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
@@ -33,6 +36,30 @@ function fixture(rectangles = []) {
   return { memory, world, actor, region, bounds, dirty, destination, log, coords, put, alloc, api,
     draw: () => api.draw(null, actor.raw, destination, region.state) };
 }
+
+for(const kind of ['rain','snow'])test(`native ${kind} draws across both wings below the classic floor, with a single AfterDraw`,()=>{
+  const f=fixture([[-448,0,1472,1080]]),positions=[];
+  const actor=createNativeWeatherParticles(f.world).construct(f.world.allocateNativePetConstruction(0x3c84),kind);
+  const s=actor.execution;
+  Object.assign(s,{field3c64:1024,field3c68:768,field3c24:{fieldc:1,field112:3},flag3c75:1,
+    field140:610,field144:990,field148:614,field14c:996});
+  f.world.wideRoomActive=()=>true;
+  registerOutdoorWeatherParticle(actor,0,1024,768);fitOutdoorWeatherParticle(actor,f.world);
+  const draws=createNativeWeatherParticleDrawing(f.world);
+  let finishes=0;
+  f.world.invokeNativeFramePublicationVirtual=(value,table,slot,...args)=>{
+    if(slot===0x50){finishes++;return;}
+    return draws.invoke(value,table,slot,...args);
+  };
+  f.world.drawNativeBitmap=(_film,frame,destination,bounds)=>{
+    assert.equal(frame,3);assert.equal(destination,f.destination);positions.push(f.coords(bounds));
+  };
+  const paint=()=>f.api.draw(null,actor,f.destination,f.region.state);
+  paint();
+  assert.deepEqual(positions,[[610,990,614,996],[1110,990,1114,996],[-250,990,-246,996]]);
+  s.flag3c75=0;paint();
+  assert.equal(positions.length,3);assert.equal(finishes,2);
+});
 
 test('clips each intersecting region, ignores touching edges, and completes with original draw bounds', () => {
   const f = fixture([[0, 0, 20, 20], [20, 20, 40, 40], [30, 0, 40, 10]]);

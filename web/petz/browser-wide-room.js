@@ -15,6 +15,10 @@ export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,phon
 export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,install,decode=decodeIntroPicture}){
  const doc=page.ownerDocument,view=doc.defaultView;
  let selected=null,revision=0,requested=null,request=null,active=false,painted=false,ready=true,traveling=false,installing=false;
+ function clearPresented(){
+  delete workspace.dataset.wideRoomPresentedKey;
+  delete workspace.dataset.wideRoomPresentedRevision;
+ }
  function cover(loading){
   if(loading)workspace.dataset.wideRoomLoading='true';
   else delete workspace.dataset.wideRoomLoading;
@@ -23,7 +27,7 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   if(active===next)return;
   active=next;
   if(next){workspace.style.setProperty('--room-origin-x',wing+'px');workspace.dataset.wideRoom='true';}
-  else{delete workspace.dataset.wideRoom;workspace.style.removeProperty('--room-origin-x');}
+  else{clearPresented();delete workspace.dataset.wideRoom;workspace.style.removeProperty('--room-origin-x');}
   refresh();
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_ROOM_RESIZE__===true)
    view.location.assign('/__desktop/room-layout/'+(next?'wide':'classic'));
@@ -57,7 +61,7 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   if(traveling&&setting.enabled)return;
   const next=setting.enabled&&wideRoomArtBase(selected)?selected:null;
   if(next===requested&&!force)return;
-  request?.abort();request=null;installing=false;
+  clearPresented();request?.abort();request=null;installing=false;
   if(!next){
    if((active||requested)&&install)void Promise.resolve(install(null,null,setting.enabled&&revision?revision:undefined)).catch(()=>{});
    requested=null;painted=false;cover(false);show(false);return;
@@ -73,12 +77,16 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
  setting.subscribe(()=>sync());
  return {frame({key,revision:next=0,transition=false,presented=false},canInstall=true){
   if(presented){
-   if(installing&&active&&requested===key&&next===revision){painted=true;installing=false;cover(false);}
+   if(installing&&active&&requested===key&&next===revision){
+    painted=true;installing=false;cover(false);
+    workspace.dataset.wideRoomPresentedKey=key;
+    workspace.dataset.wideRoomPresentedRevision=String(next);
+   }
    return;
   }
   ready=canInstall;
   if(transition){
-   traveling=true;selected=null;requested=undefined;revision=next;
+   clearPresented();traveling=true;selected=null;requested=undefined;revision=next;
    request?.abort();request=null;installing=false;return;
   }
   const replaced=key===selected&&next!==revision;

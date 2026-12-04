@@ -1,4 +1,5 @@
 import {WIDE_ROOM_WING,WIDE_ROOM_WIDTH} from './wide-room-geometry.js';
+import {forWideWeatherCopies,outdoorWeatherField} from './native-wide-weather.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
 import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from '../shared/native-runtime-memory.js';
@@ -62,6 +63,17 @@ export function createNativeWorldFramePublication(world) {
   function append(destination, source) {
     for (let i = 0; i < count(source); i++) add(destination, at(source, i));
   }
+  function appendActor(destination, actor, offset) {
+    const source=region(actor,offset);
+    if(!outdoorWeatherField(actor)?.wide||!world.wideRoomActive?.())return append(destination,source);
+    for(let i=0;i<count(source);i++){
+      const rect=at(source,i);
+      add(destination,rect);
+      forWideWeatherCopies(actor,rect,dx=>add(destination,{
+        field0:rect.field0+dx,field4:rect.field4,field8:rect.field8+dx,fieldc:rect.fieldc
+      }));
+    }
+  }
   function entry(vector, index) {
     const allocation = vector.field0, memory = nativeRuntimeMemoryFor(allocation);
     if (!memory) fail('actual actor pointer vector');
@@ -108,12 +120,12 @@ export function createNativeWorldFramePublication(world) {
         for (let i = 0; i < vector.field4; i++) {
           let actor = entry(vector, i), s = actorRecord(actor);
           if (s.flag137 === 0 || s.flag136 === 0) continue;
-          append(current, region(actor, 0x194));
-          actor = entry(vector, i); append(current, region(actor, 0x160));
+          appendActor(current, actor, 0x194);
+          actor = entry(vector, i); appendActor(current, actor, 0x160);
           actor = entry(vector, i); s = actorRecord(actor);
           if (s.flag13d !== 0) {
-            append(background, region(actor, 0x194));
-            append(background, region(entry(vector, i), 0x160));
+            appendActor(background, actor, 0x194);
+            appendActor(background, entry(vector, i), 0x160);
           }
         }
       }
@@ -139,12 +151,12 @@ export function createNativeWorldFramePublication(world) {
         for (let i = 0; i < vector.field4; i++) {
           let actor = entry(vector, i);
           if (actorRecord(actor).flag137 === 0) continue;
-          append(pending, region(actor, 0x194));
-          append(pending, region(entry(vector, i), 0x160));
+          appendActor(pending, actor, 0x194);
+          appendActor(pending, entry(vector, i), 0x160);
           actor = entry(vector, i);
           if (actorRecord(actor).flag13d !== 0) {
-            append(background, region(actor, 0x194));
-            append(background, region(entry(vector, i), 0x160));
+            appendActor(background, actor, 0x194);
+            appendActor(background, entry(vector, i), 0x160);
           }
         }
       }

@@ -7,6 +7,8 @@ on:
       - 'resources/restored-rooms/**'
       - 'resources/shared/widescreen/wide-p4-*.jxl'
       - 'web/petz/*wide-room*.js'
+      - 'web/petz/native-wide-weather.js'
+      - 'web/petz/native-weather-*.js'
       - 'web/petz/*restored-room*.js'
       - 'web/petz/browser-general-options-extension.js'
       - 'web/petz/*restored-family-room*.js'
@@ -20,6 +22,7 @@ on:
       - 'tests/petz/*restored*.mjs'
       - 'tests/petz/check_browser_native_worker_import.py'
       - 'tests/petz/check_browser_restored_room_tour.py'
+      - 'tests/petz/check_browser_wide_precipitation.py'
       - 'tests/petz/check_browser_live_room_set.py'
       - 'tests/petz/browser-room-session-restart.test.mjs'
       - 'tests/petz/check_browser_native_application_close.py'
@@ -84,6 +87,8 @@ jobs:
             tests/petz/browser-frame-presenter.test.mjs \
             tests/petz/browser-worker-canvas.test.mjs \
             tests/petz/native-world-frame-publication.test.mjs \
+            tests/petz/native-world-frame-actor-drawing.test.mjs \
+            tests/petz/native-weather-particles.test.mjs \
             tests/petz/native-wide-room-stage.test.mjs \
             tests/petz/native-area-animation.test.mjs \
             tests/petz/browser-cheat-room-time.test.mjs \

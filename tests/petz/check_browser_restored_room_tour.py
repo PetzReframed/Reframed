@@ -9,6 +9,7 @@ from tests.petz.native_application_context import native, answer_certificates, a
 from tests.petz.check_browser_native_goto import AREA, PETS_AT, ROWS
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
 from tests.petz.check_browser_widescreen_rooms import CENTER
+from tests.petz.check_browser_wide_precipitation import check_wide_precipitation
 
 TRAVEL = ('Arabia', 'Gypsy Circus', 'Snow Scene', 'South Seas Island', 'Wild West')
 CLOSETS = ('Clothes Closet', 'Toy Closet')
@@ -176,6 +177,10 @@ def check_wide_kitchen(page, healthy):
 
 
 def wait_for_wide_room(page, name, healthy):
+    base = page.evaluate("""async name=>{
+      const {restoredRoomInventory}=await import('/petz/native-restored-room-inventory.js');
+      return 'p4-'+restoredRoomInventory[name].day.toLowerCase();
+    }""", name)
     deadline = time.monotonic() + 90
     while True:
         healthy()
@@ -184,50 +189,30 @@ def wait_for_wide_room(page, name, healthy):
           const {world,heap}=R.owners,area=world.global66a820,s=world.wideRoomBackground();
           const text=area.field32a,room=String.fromCharCode(...text.slice(0,text.indexOf(0)));
           return {room,size:s?[s.field14,s.field18]:null,origin:world.getShlGlobals().field2bc,
-                  fading:heap.bytes(area,0x9c9,1)[0]};
+                  loading:world.holdWideRoomFrame(),fading:heap.bytes(area,0x9c9,1)[0]};
         }""")
-        size = page.evaluate("""()=>{
-          const c=document.querySelector('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] [data-desktop-client]');
-          const canvas=c?.querySelector('canvas');
-          return canvas?[c.clientWidth,c.clientHeight,canvas.width,canvas.height]:null;
+        displayed = page.evaluate("""()=>{
+          const w=document.querySelector('[data-wide-room-presented-key]');
+          const c=w?.querySelector('[data-petz-main-window] [data-desktop-client]'),canvas=c?.querySelector('canvas');
+          return canvas?{key:w.dataset.wideRoomPresentedKey,size:[c.clientWidth,c.clientHeight,canvas.width,canvas.height]}:null;
         }""")
         if (ALIASES.get(state['room'],state['room'])==name and state['size']==[1920,1080]
-                and state['origin']==448 and not state['fading'] and size==[1920,1080,1920,1080]):
+                and state['origin']==448 and not state['loading'] and not state['fading'] and displayed
+                and displayed['key'] in (base,base+'n',base+'r') and displayed['size']==[1920,1080,1920,1080]):
             return
-        assert time.monotonic()<deadline, {'room':name,'native':state,'browserDimensions':size}
+        assert time.monotonic()<deadline, {'room':name,'native':state,'displayed':displayed}
         page.wait_for_timeout(100)
 
 
 def check_family_window(page, restored, wait_ticks):
-    """Click the original window and compare pixels beyond its right edge in both positions."""
+    """Compare the displayed canvas with the selected lighting's sash at native pixel coordinates."""
     client = page.locator('[data-wide-room=true] [data-petz-main-window] [data-desktop-client]')
-    # These columns sit between the original right edge (1472) and the curtain.
-    points = [[x,y] for x in (1474,1486,1501,1514) for y in range(66,206,3)]
-    art = page.evaluate("""async ([key,points])=>{
-      const {wideFamilyWindow}=await import('/petz/wide-room-geometry.js');
-      const {decodeIntroPicture}=await import('/petz/browser-intro-pages.js');
-      const {x,y,width,height,states}=wideFamilyWindow(key), images=[];
-      for(const suffix of ['','n','r']){
-        const url='/content/images/wide-'+key+suffix+'-window.jxl',res=await fetch(url);
-        if(!res.ok)throw Error(url+' '+res.status);
-        const picture=await decodeIntroPicture(await res.blob(),url);
-        images.push(Array.from({length:states},(_,i)=>points.map(([px,py])=>{
-          const offset=((py-y+i*height)*width+px-x)*4,r=picture.rgba;
-          return r[offset]<<16|r[offset+1]<<8|r[offset+2];
-        })));
-      }
-      return images;
-    }""", ['p4-familyroom' if restored else 'familyroom',points])
-    def observe():
-        return native(page,"""(R,C,G,points)=>{
-          const {world,heap}=R.owners,ws=world.wideRoomBackground();
-          const bytes=heap.bytes(ws.field94);
-          return {open:!!world.global66a820.fieldc70.execution.flag3c60,pixels:points.map(([x,y])=>{
-            const i=(1079-y)*ws.field1c+x*3;return bytes[i+2]<<16|bytes[i+1]<<8|bytes[i];
-          })};
-        }""", points)
-    before = observe()
-    for expected_open in (not before['open'], before['open']):
+    canvas = client.locator('canvas').first
+    base = 'p4-familyroom' if restored else 'familyroom'
+    points = [[x,y] for x in (1474,1486,1501,1514) for y in range(60,208,2)]
+    before = native(page, 'R=>!!R.owners.world.global66a820.fieldc70.execution.flag3c60')
+    art = {}
+    for expected_open in (not before,before):
         x,y = client.evaluate("""e=>{const r=e.getBoundingClientRect();return [
           r.left+(448+950)*r.width/e.clientWidth,r.top+85*r.height/e.clientHeight];}""")
         page.mouse.move(x,y)
@@ -237,10 +222,40 @@ def check_family_window(page, restored, wait_ticks):
         finally:
             page.mouse.up()
         wait_ticks(2)
-        seen = observe()
-        assert seen['open'] == expected_open, {'restored':restored,'open':seen['open'],'pointer':[x,y]}
-        assert any(seen['pixels']==states[int(expected_open)] for states in art), {
-            'restored':restored,'open':expected_open,'pixels':seen['pixels'][:12]}
+        assert native(page,'R=>!!R.owners.world.global66a820.fieldc70.execution.flag3c60') == expected_open
+        deadline = time.monotonic()+15
+        while True:
+            key,pixels = canvas.evaluate("""(canvas,points)=>{
+              const key=canvas.closest('[data-wide-room]').dataset.wideRoomPresentedKey;
+              if(!key)return [null,[]];
+              const x=1474,y=60,w=41,h=148,c=document.createElement('canvas');c.width=w;c.height=h;
+              const ctx=c.getContext('2d');ctx.drawImage(canvas,x,y,w,h,0,0,w,h);
+              const data=ctx.getImageData(0,0,w,h).data;
+              return [key,points.map(([px,py])=>Array.from(data.subarray(((py-y)*w+px-x)*4,((py-y)*w+px-x)*4+3)))];
+            }""", points)
+            if key in (base,base+'n',base+'r'):
+                if key not in art:
+                    art[key] = page.evaluate("""async ([key,points])=>{
+                      const {wideFamilyWindow}=await import('/petz/wide-room-geometry.js');
+                      const {decodeIntroPicture}=await import('/petz/browser-intro-pages.js');
+                      const {x,y,width,height,states}=wideFamilyWindow(key);
+                      const url='/content/images/wide-'+key+'-window.jxl',res=await fetch(url);
+                      if(!res.ok)throw Error(url+' '+res.status);
+                      const {rgba}=await decodeIntroPicture(await res.blob(),url);
+                      return Array.from({length:states},(_,state)=>points.map(([px,py])=>{
+                        const i=((py-y+state*height)*width+px-x)*4;return Array.from(rgba.subarray(i,i+3));
+                      }));
+                    }""", [key,points])
+                expected,other = art[key][int(expected_open)],art[key][int(not expected_open)]
+                # Use pixels that distinguish the two positions. A passing pet or native rain
+                # can cover individual pixels. Poll the canvas until most of the sash is visible.
+                relevant = [i for i in range(len(points)) if max(abs(a-b) for a,b in zip(expected[i],other[i]))>12]
+                assert relevant, {'identicalWindowStates':key}
+                matching = sum(max(abs(a-b) for a,b in zip(expected[i],pixels[i]))<=5 for i in relevant)
+                if matching>=len(relevant)*.8:
+                    break
+            assert time.monotonic()<deadline, {'expected':base,'presented':key,'open':expected_open}
+            page.wait_for_timeout(100)
 
 
 def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=False):
@@ -408,6 +423,8 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 assert time.monotonic()<deadline, {'destination':destination,'active':active,'events':state['events']}
                 page.wait_for_timeout(75)
             wait_for_wide_room(page, destination, healthy)
+            if destination == 'Adoption Center':
+                check_wide_precipitation(page, healthy)
             if destination == 'Kitchen':
                 check_wide_kitchen(page, healthy)
             if destination in CLOSETS:

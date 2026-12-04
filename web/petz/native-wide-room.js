@@ -149,6 +149,12 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  return {install,end,hostServices:{
   forgetWideRoomLanding,
   sizingWideRoom:()=>sizing,
+  wideWeatherClassicSize(){
+   if(!previous)return null;
+   const {left,top,right,bottom}=previous.classicRect;
+   const w=right-left,h=bottom-top;
+   return {width:w>0?w:CLASSIC_ROOM_WIDTH,height:h>0?h:CLASSIC_ROOM_HEIGHT};
+  },
   holdWideRoomFrame:()=>loading||transition,
   wideRoomFrameComposed(){
    if(awaitingFrame){awaitingFrame=false;notify(key,revision,false,true);}
@@ -189,7 +195,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    }
    if([name,name+'n',name+'r'].includes(resource))bitmaps.set(bitmap,{name,resource});
   },
-  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideFamilyWindowActive:()=>Boolean(familyWindow),refreshWideFamilyWindow:refreshWindow,
+  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideFamilyWindowActive:()=>Boolean(familyWindow),wideFamilyWindowNight:()=>Boolean(familyWindow&&key==='p4-familyroomn'),refreshWideFamilyWindow:refreshWindow,
   wideRoomBackground:()=>{refreshWindow();return background;}
  }};
 }

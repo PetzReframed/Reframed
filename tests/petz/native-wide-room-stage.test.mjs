@@ -23,12 +23,15 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  const notices=[];
  const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>changes.push(enable),notify:(...event)=>notices.push(event)});
  Object.assign(world,wide.hostServices);
+ assert.equal(world.wideWeatherClassicSize(),null);
+ Object.assign(shell.field2ac,{left:0,top:0,right:900,bottom:700});
  world.rememberRoomBitmap(bitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom.bmp\0'),'Area/Family Room.env');
  world.selectRoomBitmap(bitmap,source);
  const art=new Uint8Array(1920*1080*4);
  assert.equal(wide.install('backyard',art),false);
  assert.equal(wide.install('familyroom',art),true);
  assert.equal(world.wideRoomActive(),true);
+ assert.deepEqual(world.wideWeatherClassicSize(),{width:900,height:700});
  assert.deepEqual([shell.field2bc,canvas.width,renderer.field8.field14,renderer.field8.fieldc],[448,1920,1920,448]);
  assert.equal(renderer.field8.field1c%3,0);assert.equal(renderer.fieldc.field1c%3,0);
  assert.equal(world.global663500.fieldc,448);
@@ -60,6 +63,7 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(world.holdWideRoomFrame(),true);
  assert.deepEqual(notices.at(-1),[null,3,true]);
  world.enteringWideRoom({field0:{module:{container:'Area/Family Room.env'}}});
+ assert.deepEqual(world.wideWeatherClassicSize(),{width:900,height:700});
  world.selectRoomBitmap(night,nightSurface);
  assert.equal(wide.install('familyroomn',null,2),false);
  assert.equal(wide.install(null,null,3),false);
@@ -71,6 +75,7 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  world.leaveWideRoom();
  world.enteringWideRoom({field0:{}});
  assert.equal(world.wideRoomActive(),false);assert.equal(world.wideRoomBackground(),null);
+ assert.equal(world.wideWeatherClassicSize(),null);
  assert.deepEqual([shell.field2bc,canvas.width,renderer.field8.field14,world.global663500.fieldc],[0,1024,1024,0]);
  assert.deepEqual(changes,[true,false]);
  world.restoredFamilyRoom=true;

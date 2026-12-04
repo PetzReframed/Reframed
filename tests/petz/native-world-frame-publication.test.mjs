@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
 import { createNativeWorldFramePublication } from '../../web/petz/native-world-frame-publication.js';
+import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
+import {registerOutdoorWeatherParticle,fitOutdoorWeatherParticle} from '../../web/petz/native-wide-weather.js';
 
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
@@ -158,6 +160,27 @@ test('partial publication preserves two actors’ rectangle order without re-reg
     frame();
   } finally { Set.prototype.add = add; }
   assert.equal(registrations, 0);
+});
+
+test('partial publication erases the previous wide rain footprint and publishes its new location on both wings',()=>{
+  const f=fixture(),raw=f.world.allocateNativePetConstruction(0x3c84);
+  const actor=createNativeWeatherParticles(f.world).construct(raw,'rain');
+  const views=createNativeHeapRecordViews(f.memory,raw);
+  const s=actor.execution;
+  Object.assign(s,{field3c64:1024,field3c68:768,flag136:1,flag137:1,flag13d:1,field138:0,flag13c:0});
+  f.world.wideRoomActive=()=>true;
+  registerOutdoorWeatherParticle(actor,0,1024,768,raw);fitOutdoorWeatherParticle(actor,f.world);
+  f.memory.pointerWords(f.vector.field0)[0]=actor;f.vector.field4=1;
+  for(const [offset,y] of [[0x194,990],[0x160,994]]){
+    for(const i of [0,12,44])views.pointers.add(offset+i);
+    const region=views.record(offset,0x34),rect=f.alloc(16);
+    Object.assign(rect.record,{field0:610,field4:y,field8:614,fieldc:y+6});
+    region.field0=rect.raw;region.field4=1;
+  }
+  const pixels=new Set();
+  f.world.blitNativeFramePublicationSurface=(_source,_dest,rect)=>pixels.add([rect.field0,rect.field4].join(','));
+  f.api.publish(f.renderer.raw,f.vector);
+  assert.deepEqual([...pixels].sort(),['610,990','610,994','1110,990','1110,994','-250,990','-250,994'].sort());
 });
 
 test('delegated region indexing ignores index and reloads the live delegate for each call', () => {

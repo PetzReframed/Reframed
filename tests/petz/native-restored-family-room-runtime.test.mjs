@@ -4,8 +4,8 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeFamilyRoomConstruction,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 import {createNativeFamilyRoomInitialization} from '../../web/petz/native-family-room-initialization.js';
-import {createNativeFamilyRoomBackground,nativeFamilyRoomBackgroundKind} from '../../web/petz/native-family-room-background.js';
-import {createNativeFamilyRoomBackgroundPhases} from '../../web/petz/native-family-room-background-phases.js';
+import {createNativeFamilyRoomBackground,familyRoomWeatherBounds,nativeFamilyRoomBackgroundKind} from '../../web/petz/native-family-room-background.js';
+import {createNativeFamilyRoomBackgroundPhases,familyWindowWeatherBlits} from '../../web/petz/native-family-room-background-phases.js';
 import {createNativeFamilyRoomLifecycle} from '../../web/petz/native-family-room-lifecycle.js';
 
 const module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256};
@@ -51,6 +51,11 @@ test('Restored Family Room keeps its wall and switches its window actors with in
   assert.deepEqual([area.fieldc78.execution.flag3c60,area.fieldc74.execution.flag3c60],[rain,snow]);
  }
  assert.deepEqual(base,[area,area,area]);
+ for(const night of [true,false]){
+  world.wideFamilyWindowNight=()=>night;
+  lifecycle.update(area);
+  assert.deepEqual([area.fieldc78.execution.flag3c81,area.fieldc74.execution.flag3c81],[Number(!night),Number(!night)]);
+ }
 
  const persisted=[];
  world.global66a094=null;
@@ -106,4 +111,32 @@ test('Restored window uses OpenA for its click area and paints it only while ope
  assert.deepEqual(paint,[1,1]);
  assert.deepEqual(names,['OpenA','OpenA']);
  assert.equal(heap.stackDiagnostics().frames,0);
+});
+
+test('Family Room weather repeats a live film frame inside both wide panes and respects the dirty clip',()=>{
+ const rect=(field0,field4,field8,fieldc)=>({field0,field4,field8,fieldc});
+ const frame=rect(859,58,1024,196);
+ for(const restored of [false,true])for(const open of [false,true]){
+  const world={restoredFamilyRoom:restored,wideFamilyWindowActive:()=>true};
+  const bounds=familyRoomWeatherBounds(world,frame);
+  const strips=[];
+  familyWindowWeatherBlits(restored,open,true,frame,bounds,(dst,mask)=>strips.push({dst,mask}));
+  const covers=(x,y)=>strips.some(({mask})=>x>=mask.field0&&x<mask.field8&&y>=mask.field4&&y<mask.fieldc);
+  for(const x of [902,1023,1024,1050]){
+   assert.ok(covers(x,80));
+   assert.ok(covers(x,restored?(open?215:207):(open?207:194)));
+   assert.equal(covers(x,135),false);
+  }
+  assert.equal(covers(restored?1083:1098,80),false);
+  if(restored&&!open){assert.equal(covers(969,125),false);assert.ok(covers(951,125));}
+  for(const {dst,mask} of strips){
+   const top=mask.field4-dst.field4+frame.field4,bottom=mask.fieldc-dst.field4+frame.field4;
+   assert.ok((top>=58&&bottom<=129)||(top>=140&&bottom<=196));
+  }
+  const wingClip=rect(1030,85,1041,90),clipped=[];
+  familyWindowWeatherBlits(restored,open,true,frame,wingClip,(_dst,mask)=>clipped.push(mask));
+  assert.deepEqual(clipped,[wingClip]);
+  world.wideFamilyWindowActive=()=>false;
+  assert.equal(familyRoomWeatherBounds(world,frame).field8,1024);
+ }
 });

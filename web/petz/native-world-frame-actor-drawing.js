@@ -17,12 +17,13 @@ import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-backg
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {createNativeCursorDrawing} from './native-cursor-drawing.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
+import {forWideWeatherCopies,outdoorWeatherField} from './native-wide-weather.js';
 import {createNativeWeatherParticleDrawing} from './native-weather-particle-drawing.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {createNativeAdoptionDoorDrawing} from './native-adoption-door-drawing.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {createNativeAdoptionSpriteDrawing} from './native-adoption-sprite-drawing.js';
-import {isNativeToyDrawingTable,createNativeToyDrawing} from './native-toy-drawing.js';
+import {isNativeToyDrawingTable,createNativeToyDrawing,drawProjectedWeatherSprite} from './native-toy-drawing.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
 import {createNativeAdoptionBackgroundDrawing} from './native-adoption-background-drawing.js';
 import { createNativePetDrawing } from './native-pet-drawing.js';
@@ -137,6 +138,29 @@ export function createNativeWorldFrameActorDrawing(world) {
         paint(clipped);
       }
       motion?.after(actor, destination, combined, bounds);
+      const field=outdoorWeatherField(actor);
+      if(field?.wide&&field.actor.execution.flag3c75&&world.wideRoomActive?.()){
+        const top=bounds.field4,bottom=bounds.fieldc;
+        forWideWeatherCopies(actor,bounds,dx=>{
+          const copy={field0:bounds.field0+dx,field4:top,field8:bounds.field8+dx,fieldc:bottom};
+          // Publication has already added this moving actor's translated footprint.
+          if(state.flag137&&(state.field138||state.flag13c)){
+            drawProjectedWeatherSprite(world,actor,copy,copy,destination);return;
+          }
+          for(let i=0;i<count(region);i++){
+            const r=at(region,i);
+            const l=Math.max(copy.field0,r.field0),t=Math.max(top,r.field4);
+            const right=Math.min(copy.field8,r.field8),b=Math.min(bottom,r.fieldc);
+            if(right<=l||b<=t)continue;
+            // Like the native actor, moving drops repaint their whole footprint.
+            // Each projection has no simulation or motion-history owner of its own.
+            if(state.field138||state.flag13c){
+              drawProjectedWeatherSprite(world,actor,copy,copy,destination);break;
+            }
+            drawProjectedWeatherSprite(world,actor,{field0:l,field4:t,field8:right,fieldc:b},copy,destination);
+          }
+        });
+      }
       virtual(actor, state.field0, 0x50);
       memory.releaseStackStorage(stack);
     } catch (error) {

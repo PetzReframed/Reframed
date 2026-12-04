@@ -68,7 +68,11 @@ test('startup reserves the wide view before initialization and reveals only the 
  assert.equal(workspace.dataset.wideRoomLoading,'true');
  await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(installs,[['kitchen',1],['kitchen',3]]);
  owner.frame({key:'kitchen',revision:3,presented:true});assert.equal(workspace.dataset.wideRoomLoading,undefined);
+ assert.equal(workspace.dataset.wideRoomPresentedKey,'kitchen');
+ assert.equal(workspace.dataset.wideRoomPresentedRevision,'3');
  owner.frame({key:null,revision:4,transition:true});assert.equal(owner.active(),true);
+ assert.equal(workspace.dataset.wideRoomPresentedKey,undefined);
+ assert.equal(workspace.dataset.wideRoomPresentedRevision,undefined);
  owner.frame({key:null,revision:5});assert.equal(owner.active(),false);
 });
 

@@ -1,4 +1,4 @@
-import {nativeFamilyRoomBackgroundKind,nativeFamilyRoomBackgroundHostKind,createNativeFamilyRoomBackground,restoredFamilyRoomWeatherBounds} from './native-family-room-background.js';
+import {nativeFamilyRoomBackgroundKind,nativeFamilyRoomBackgroundHostKind,createNativeFamilyRoomBackground,familyRoomWeatherBounds} from './native-family-room-background.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
@@ -16,6 +16,45 @@ import {createNativeSoundPlayback} from './native-sound-playback.js';
 import {createNativeSoundCache} from './native-sound-cache.js';
 import {nativeSoundCacheStorage} from './native-sound-cache-storage.js';
 import {nativeStackWords} from './native-stack-storage.js';
+
+// The precipitation films have two populated bands, y=58..128 and 140..195.
+// Clip their current frame into each visible pane. The authored blank rows
+// between the two bands must never become a horizontal gap inside a pane.
+export function familyWindowWeatherBlits(restored,open,wide,frame,clip,paint){
+ function tile(left,top,right,bottom,dx,dy){
+  const bounds={field0:frame.field0+dx,field4:frame.field4+dy,field8:frame.field8+dx,fieldc:frame.fieldc+dy};
+  const mask={field0:Math.max(left,clip.field0,bounds.field0),field4:Math.max(top,clip.field4,bounds.field4),
+   field8:Math.min(right,clip.field8,bounds.field8),fieldc:Math.min(bottom,clip.fieldc,bounds.fieldc)};
+  if(mask.field0<mask.field8&&mask.field4<mask.fieldc)paint(bounds,mask);
+ }
+ function pane(left,top,right,bottom,dy){
+  tile(left,top,Math.min(right,1024),bottom,0,dy);
+  if(!wide||right<=1024)return;
+  if(restored){tile(1024,top,right,bottom,112,dy);return;}
+  // The stock right curtain slopes outward. Group scanlines with the same
+  // painted inner edge, matching the sash extension in pack_stock_window.
+  for(let y=top;y<bottom;){
+   const edge=1024+Math.round(69+(y-57)*.062);
+   let end=y+1;
+   while(end<bottom&&1024+Math.round(69+(end-57)*.062)===edge)end++;
+   tile(1024,y,Math.min(right,edge),end,112,dy);y=end;
+  }
+ }
+ if(restored){
+  const left=wide?882:890,right=wide?1082:1024;
+  if(open){pane(left,65,right,128,7);pane(left,145,right,216,87);}
+  else{
+   pane(left,56,right,122,-2);
+   // The closed latch projects above the middle rail.
+   pane(left,122,959,129,3);pane(980,122,right,129,3);
+   pane(left,143,right,208,85);
+  }
+ }else{
+  pane(855,58,1103,61,0);
+  pane(855,75,1103,129,0);
+  pane(855,154,1103,open?208:195,open?12:0);
+ }
+}
 
 // FamilyRoom Host receivers are actor+3430. Canonical table identity selects
 // the captured body; child virtuals always read the current actor table.
@@ -122,7 +161,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
     use('pushNativeFamilyRoomFilmGroup',(p,n)=>createNativeFilmstripPlayback(world).selectNamed(p,n),s.field3c24,text);
     call('getShlGlobals');const out=views.record(0,16);
     use('getNativeFamilyRoomNamedRectangle',(p,o,n)=>createNativeFilmstripFrames(world).namedRectangle(p,o,n),s.field3c24,out,text);
-    child(actor,0x2c,world.restoredFamilyRoom===true?restoredFamilyRoomWeatherBounds:out);
+    child(actor,0x2c,familyRoomWeatherBounds(world,out));
    }
    use('runNativeFamilyRoomBaseUpdate',a=>createNativePetUpdate(a,world,updateScenePhase).runAlpoUpdate(),actor);
    child(actor,0x1f8);heap.releaseStackStorage(raw);
@@ -139,20 +178,12 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===8&&kind==='foreground')return runWindow(actor);
   return call('invokeUnknownNativeFamilyRoomHostPhase',actor,table,slot);
  }
- function drawRestoredWindowWeather(strip,clip,destination){
+ function drawWindowWeather(strip,clip,destination){
   const frame=strip.field112,source=createNativeFilmstripFrames(world).rectangle(strip,{},frame);
-  const open=world.global66a820.fieldc70.execution.flag3c60;
-  const left=Math.max(clip.field0,restoredFamilyRoomWeatherBounds.field0),right=Math.min(clip.field8,restoredFamilyRoomWeatherBounds.field8);
-  if(left>=right)return;
+  const open=Boolean(world.global66a820.fieldc70.execution.flag3c60);
   const drawing=createNativeTextureDrawing(world);
-  // The two panes move with the sash in OpenA. Draw each half of the Petz 5
-  // film inside the glass, leaving the white rails, latch and curtain intact.
-  for(const [top,bottom,offsetY] of (open?[[65,128,7],[145,216,20]]:[[57,122,-1],[143,208,12]])){
-   const mask={field0:left,field4:Math.max(top,clip.field4),field8:right,fieldc:Math.min(bottom,clip.fieldc)};
-   if(mask.field4>=mask.fieldc)continue;
-   const bounds={...source,field4:source.field4+offsetY,fieldc:source.fieldc+offsetY};
-   drawing.draw(strip,frame,destination,bounds,mask,253,true);
-  }
+  familyWindowWeatherBlits(world.restoredFamilyRoom===true,open,Boolean(world.wideFamilyWindowActive?.()),source,clip,
+   (bounds,mask)=>drawing.draw(strip,frame,destination,bounds,mask,253,true));
  }
  function invoke(actor,table,slot,...args){
   const kind=nativeFamilyRoomBackgroundKind(table);if(!kind)return call('invokeUnknownNativeFamilyRoomDrawingVirtual',actor,table,slot,...args);
@@ -162,7 +193,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===0x74){
    if(kind==='foreground'&&world.restoredFamilyRoom===true&&world.wideFamilyWindowActive?.())return;
    if(!s.flag3c60&&(kind==='weather'||(kind==='foreground'&&world.restoredFamilyRoom===true)))return;
-   if(kind==='weather'&&world.restoredFamilyRoom===true)return drawRestoredWindowWeather(s.field3c24,args[0],args[2]);
+   if(kind==='weather'&&(world.restoredFamilyRoom===true||world.wideFamilyWindowActive?.()))return drawWindowWeather(s.field3c24,args[0],args[2]);
    use('drawNativeFamilyRoomAlpo',(a,...v)=>createNativeToyDrawing(world).drawAlpo(a,...v),actor,...args);
    if(kind==='background'&&s.flag3c70){
     const heap=nativeRuntimeMemoryFor(actor),rect=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c60,16),strip=s.field3c24;
