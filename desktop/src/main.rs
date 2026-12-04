@@ -241,8 +241,7 @@ fn main() {
                     }
                     return false;
                 }
-                if matches!(url.path(), "/__desktop/update-ready" | "/__desktop/update-cancelled") {
-                    navigation_save.finish(url.path() == "/__desktop/update-ready");
+                if navigation_save.handle_navigation(url.path()) {
                     return false;
                 }
                 if url.path() == "/__desktop/close" {

@@ -131,7 +131,7 @@ def run(a):
   assert page.locator('#visual-error').is_hidden(),page.locator('#visual-error').text_content()
   moved=text();assert moved!=original,'the drag changed the definition';e['moveLabel']=status();drawn('moved')
   page.screenshot(path=str(a.out/'moved.png'))
-  page.locator('#editor-undo').click();page.wait_for_function("()=>/^Undo 0 \\| Redo 1/.test(document.getElementById('editor-history').textContent)",timeout=60000)
+  page.locator('#visual-parts').press('Control+z');page.wait_for_function("()=>/^Undo 0 \\| Redo 1/.test(document.getElementById('editor-history').textContent)",timeout=60000)
   assert text()==original,'Undo gives the definition back';drawn('undone');save('move')
   # 7. A palette colour on the selected ball redraws the pet.
   page.locator('#visual-quick-tools [data-tool="select"]').click();page.mouse.click(hit['x'],hit['y'])

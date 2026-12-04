@@ -51,6 +51,10 @@
     {
       "type": "tweak",
       "message": "The Pig and Bunny can now visit the Petz 4 Back Yard. You can turn their visits on or off in Hosts Options."
+    },
+    {
+      "type": "tweak",
+      "message": "Breed remembers the parents and settings from your last litter, even after you close the game."
     }
   ]
 }

@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Desktop updates now wait for the game to finish loading or saving before installing."
+    },
+    {
+      "type": "tweak",
+      "message": "Undo and Redo shortcuts work from the Pet Editor toolbar and inspector as well as the preview."
+    },
+    {
       "type": "add",
       "message": "Weather Effects brings rain and snow to the Petz 4 Adoption Center, Back Yard, Snow Scene and Family Room window. The Beach and South Seas Island get rain."
     },

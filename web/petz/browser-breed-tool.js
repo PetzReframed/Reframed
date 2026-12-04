@@ -130,7 +130,12 @@ export function createBrowserBreedTool(world,{live,drive=null,kidNames=null}){
   const adoption=createNativeAreaLookup(world).find(world.global66a810,'Adoption Center'),adopting=!nil(adoption)&&world.global66a810.field4.fieldc===adoption;
   return{most,free:adopting?0:empty.length,slot:adopting?undefined:empty[0]};
  }
- const brief=row=>({id:row.id,name:row.name,species:row.species,female:row.female,age:row.age,pregnant:row.pregnant,raisingLitter:row.raisingLitter,away:row.away===true});
+ function parentGuid(info){
+  if(nil(info.field5bbb4))return null;
+  const guid=heapOf(info).bytes(info.field5bbb4,0x1c,16);
+  return guid.some(byte=>byte!==0)?Array.from(guid,byte=>byte.toString(16).padStart(2,'0')).join(''):null;
+ }
+ const brief=({row,info})=>({id:row.id,guid:parentGuid(info),name:row.name,species:row.species,female:row.female,age:row.age,pregnant:row.pregnant,raisingLitter:row.raisingLitter,away:row.away===true});
  // Whether two pets may be parents together under the Behavior Options rules in effect now (world.nativeAffinityRules,
  // which the settings' subscriber keeps current, the rules Mate asks): null, or the refusal as the window words it.
  // never: no rule lets them have kids together (a pet of no kind that breeds here: a pig or a bunny while its animal is
@@ -145,9 +150,9 @@ export function createBrowserBreedTool(world,{live,drive=null,kidNames=null}){
  // looks (Affinity Goals' rule mixedLooks in effect), for the window's mother line; partMixing: whether a dog's and a
  // pig's kids also take parts from both (with it, the Dogz with Pigz litter rule in effect).
  function snapshot(){
-  const rows=[...live(),...stored()].map(x=>x.row),blocked={},rules=world.nativeAffinityRules??null;
+  const rows=[...live(),...stored()].map(brief),blocked={},rules=world.nativeAffinityRules??null;
   for(const a of rows)for(const b of rows){if(a===b)continue;const why=pairing(a,b);if(why)(blocked[a.id]??={})[b.id]=why;}
-  return{pets:rows.map(brief),blocked,room:(({most,free})=>({most,free}))(room()),mixedLooks:nativeAffinityMixedLooksOn(rules),partMixing:nativeAffinityPartMixingOn(rules)};
+  return{pets:rows,blocked,room:(({most,free})=>({most,free}))(room()),mixedLooks:nativeAffinityMixedLooksOn(rules),partMixing:nativeAffinityPartMixingOn(rules)};
  }
  // The stand-in of a put-away parent (header): {actor, info, row} as a pet out, and what release puts back.
  function standIn({index,info:real,row}){

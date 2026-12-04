@@ -6,11 +6,39 @@ import {PetDocument} from '../../web/petz/pet-document.js';
 import {inspectPetAppearance,patchPetLnz,replacePetLnz} from '../../web/petz/pet-save.js';
 import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {inspectLnzFields,changeLnzNumbers} from '../../web/petz/editor/lnz-fields.js';
+import {bindPetEditorHistoryKeys} from '../../web/petz/editor/pet-editor.js';
 import {petEditorMarkup} from '../../web/petz/editor/pet-editor-markup.js';
 import {petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
 import {BrowserRefusal} from '../../web/shared/browser-refusal.js';
 import {BUILT_PET_REQUIRED,builtPetBytes} from './native-built-pet-fixture.js';
 import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
+test('editor history shortcuts work across the workspace and preserve typing history', () => {
+  let handle;
+  const actions = [], root = {
+    addEventListener(type, fn) { assert.equal(type, 'keydown'); handle = fn; },
+    querySelector(selector) { return {click: () => actions.push(selector)}; },
+  };
+  bindPetEditorHistoryKeys(root, () => actions.push('cancel gesture'));
+  function press(tagName, overrides = {}, target = {}) {
+    const event = {key:'z', ctrlKey:true, target:{tagName,...target}, ...overrides,
+      preventDefault() { this.defaultPrevented = true; }};
+    handle(event);
+    return Boolean(event.defaultPrevented);
+  }
+  assert.ok(press('BUTTON'));
+  assert.ok(press('SELECT',{ctrlKey:false, metaKey:true, shiftKey:true, key:'Z'}));
+  assert.ok(press('CANVAS',{key:'y'}));
+  assert.ok(press('INPUT',{}, {type:'range'}));
+  for (const target of [{tagName:'TEXTAREA'}, {tagName:'INPUT',type:'search'}, {tagName:'INPUT',type:'number'},
+    {tagName:'SPAN',isContentEditable:true}]) assert.equal(press(target.tagName,{},target),false);
+  for (const modifiers of [{ctrlKey:false}, {altKey:true}, {isComposing:true}, {key:'s'}]) {
+    assert.equal(press('BUTTON',modifiers),false);
+  }
+  press('BUTTON',{defaultPrevented:true});
+  assert.deepEqual(actions, ['cancel gesture','#editor-undo','cancel gesture','#editor-redo',
+    'cancel gesture','#editor-redo','cancel gesture','#editor-undo']);
+});
+
 // Tools > Editor: loading a pet into the editor. A pet built by role (the female cat, adopted through the port's
 // own code) is opened as the editor window opens it (editor/pet-editor.js): its two definitions as text, a guided
 // number edit and a text edit that changes the definition's length written back with both checksums, and the exact

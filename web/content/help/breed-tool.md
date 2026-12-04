@@ -7,6 +7,8 @@ The Breed Tool makes kids of two of your Petz at once, with the game's own breed
 3. Choose how many kids to make, and where they go.
 4. Click on Breed.
 
+The next time you open Breed, it remembers the parents and settings from your last litter. If a parent is missing, choose a replacement before pressing Breed.
+
 The line under Breed tells you which kids were made. Each kid is saved as a Petz of its own, with a name picked at random from a list of 5,000 names for Petz of every kind. A kid never gets a name that one of your Petz already has, or that another kid made with it got. If the list can't be loaded, or all of its names are taken, a kid gets the name the game suggests instead: its breed's name and a number.
 
 ## Choosing the Parents

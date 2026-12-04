@@ -1,4 +1,23 @@
 import {BROWSER_BREED_LIMITS,BROWSER_BREED_SEXES,BROWSER_BREED_KINDS,browserBreedMother} from './browser-breed-options.js';
+const lastBreedKey='petz-port.last-breed';
+const sessionChoices=new WeakMap();
+function lastBreed(doc){
+ if(sessionChoices.has(doc))return sessionChoices.get(doc);
+ try{return JSON.parse(doc.defaultView.localStorage.getItem(lastBreedKey));}
+ catch{return null;}
+}
+function keepBreed(doc,choices){
+ try{doc.defaultView.localStorage.setItem(lastBreedKey,JSON.stringify(choices));sessionChoices.delete(doc);}
+ catch{sessionChoices.set(doc,choices);}
+}
+function parentIdentity(row){return {guid:row.guid??null,name:row.name,species:row.species};}
+function rememberedParent(rows,identity){
+ if(!identity)return '';
+ const matches=rows.filter(row=>identity.guid?row.guid===identity.guid:!row.guid&&row.species===identity.species&&row.name===identity.name);
+ if(matches.length===1)return matches[0].id;
+ const named=matches.filter(row=>row.name===identity.name);
+ return named.length===1?named[0].id:'';
+}
 // Tools > Breed (port addition): the controls of the classic port panel made by browser-options-panels.js (its
 // helpers are passed in). Two parents from the player's pets, out in the room or put away (a put-away one is marked
 // in the list; the second list holds every other pet, the first one's kind first, and greys the ones the tool would
@@ -12,6 +31,7 @@ import {BROWSER_BREED_LIMITS,BROWSER_BREED_SEXES,BROWSER_BREED_KINDS,browserBree
 // breed: {snapshot(), apply(request)} (browser-breed-options.js).
 export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,i18n}){
  const {t}=i18n,{count:COUNT,age:AGE,generations:GENERATIONS}=BROWSER_BREED_LIMITS;
+ const doc=p.body.ownerDocument;let previous=lastBreed(doc);
  const add=(parent,element)=>{parent.appendChild(element);return element;};
  const section=label=>{const e=node('fieldset');e.style.margin='8px 0';e.appendChild(node('legend',label));return add(p.body,e);};
  const line=parent=>{const e=node('div');Object.assign(e.style,{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'6px',margin:'6px 0'});return add(parent,e);};
@@ -20,7 +40,7 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
  const changed=()=>{refill();enabled(p);};
  const combo=(parent,label,name,allowed,shown=true)=>{const wrap=node('label',shown?label+' ':''),e=node('select');e.setAttribute('aria-label',label);e.className='nd-combo';e.style.maxWidth='100%';e.dataset.breed=name;wrap.appendChild(e);parent.appendChild(wrap);p.controls.push({element:e,allowed});e.addEventListener('change',changed);return e;};
  // A row [value, text, greyed]: a greyed one can still be chosen, so the line under the lists can say why it may not.
- const options=(select,rows)=>{const previous=select.value;for(const child of [...select.children])child.remove();for(const [value,text,greyed=false]of rows){const o=node('option',text);o.value=String(value);if(greyed){o.className='nd-disabled';o.dataset.breedBlocked='true';}select.appendChild(o);}select.value=rows.some(([value])=>String(value)===previous)?previous:String(rows[0]?.[0]??'');};
+ const options=(select,rows,previous=select.value)=>{for(const child of [...select.children])child.remove();for(const [value,text,greyed=false]of rows){const o=node('option',text);o.value=String(value);if(greyed){o.className='nd-disabled';o.dataset.breedBlocked='true';}select.appendChild(o);}select.value=rows.some(([value])=>String(value)===previous)?previous:String(rows[0]?.[0]??'');};
  const number=(parent,label,name,[low,high],value,allowed,shown=true)=>{const wrap=node('label',shown?label+' ':''),e=node('input');e.type='number';e.className='nd-edit nd-sunken';Object.assign(e.style,{font:'inherit',height:'21px',width:'60px'});e.min=String(low);e.max=String(high);e.step='1';e.value=String(value);e.setAttribute('aria-label',label);e.dataset.breed=name;wrap.appendChild(e);parent.appendChild(wrap);p.controls.push({element:e,allowed});e.addEventListener('input',changed);return e;};
  const whole=(e,[low,high])=>/^[0-9]+$/.test(e.value.trim())&&Number(e.value)>=low&&Number(e.value)<=high;
  const box=(parent,label,name)=>{const e=input(p,label,'checkbox',parent);e.dataset.breed=name;p.controls.at(-1).allowed=ready;e.addEventListener('change',changed);return e;};
@@ -53,14 +73,31 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
  // The mother, and for two kinds the kind of their kids: hers, with her family's looks or, with Mixed looks in effect
  // (the snapshot's mixedLooks), looks from both parents, and for a dog and a pig with part mixing (partMixing) parts too.
  const motherLine=(a,b)=>{const dam=browserBreedMother(a,b),other=dam===a?b:a,parts=p.status?.partMixing&&[dam.species,other.species].sort().join()==='dog,pig';return dam.species===other.species?t('breed.mother',{name:dam.name}):t(parts?'breed.motherParts':p.status?.mixedLooks?'breed.motherMixed':'breed.motherKinds',{name:dam.name,young:t('behavior.young.'+BROWSER_BREED_KINDS[dam.species])});};
- function refill(){
-  const rows=pets();options(first,[['',t(rows.length?'breed.choosePet':'breed.noPets')],...rows.map(row=>[row.id,label(row)])]);
+ function refill(saved){
+  const rows=pets();options(first,[['',t(rows.length?'breed.choosePet':'breed.noPets')],...rows.map(row=>[row.id,label(row)])],saved?rememberedParent(rows,saved.first):first.value);
   const a=firstRow(),others=a?partners(a):[];
-  options(second,[['',t(!a?'breed.chooseFirst':others.length?'breed.choosePet':'breed.noPartner')],...others.map(row=>[row.id,label(row),blocked(a,row)!==null])]);
+  options(second,[['',t(!a?'breed.chooseFirst':others.length?'breed.choosePet':'breed.noPartner')],...others.map(row=>[row.id,label(row),blocked(a,row)!==null])],saved?rememberedParent(others,saved.second):second.value);
   const b=secondRow(),why=a&&b?blocked(a,b):null;mother.textContent=!a||!b?t('breed.motherNone'):why?reason(why):motherLine(a,b);
   const space=p.status?.room;room.textContent=destination.value!=='room'||!space?'':t(space.free>0?'breed.room':'breed.roomNone',{free:space.free,most:space.most});
  }
- const made=add(p.body,button(p,t('breed.make'),async()=>{const asked=request();show(await breed.apply(asked),asked);},complete));made.dataset.breed='make';
+ function restoreKids(saved){
+  const inRange=(value,[low,high])=>Number.isInteger(value)&&value>=low&&value<=high;
+  if(inRange(saved.count,COUNT))amount.value=String(saved.count);
+  if(inRange(saved.age,AGE)){ageBox.checked=true;age.value=String(saved.age);}
+  if(BROWSER_BREED_SEXES.includes(saved.sex)){sexBox.checked=true;sex.value=saved.sex;}
+  if(saved.tree==='none'||inRange(saved.tree,GENERATIONS)){
+   treeBox.checked=true;tree.value=saved.tree==='none'?'none':'keep';
+   if(saved.tree!=='none')generations.value=String(saved.tree);
+  }
+  if(saved.destination==='room')destination.value='room';
+ }
+ const made=add(p.body,button(p,t('breed.make'),async()=>{
+  const asked=request(),{count,age,sex,tree,destination}=asked;
+  const choices={first:parentIdentity(firstRow()),second:parentIdentity(secondRow()),count,age,sex,tree,destination};
+  const state=await breed.apply(asked);
+  if(state.result?.made?.length)keepBreed(doc,choices);
+  show(state,asked);
+ },complete));made.dataset.breed='make';
  const status=add(p.body,node('p'));status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.dataset.breed='status';
  function report(state,asked){
   if(state.busy)return t('breed.busy');
@@ -71,7 +108,9 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
   if(stopped)parts.push(t('breed.stopped.'+stopped));
   return parts.join(' ');
  }
- const show=(state,asked=null)=>{if(!isActive())return;p.status=state;refill();status.textContent=report(state,asked);};
+ const show=(state,asked=null)=>{if(!isActive())return;p.status=state;
+  if(state.ready&&previous){restoreKids(previous);refill(previous);previous=null;}else refill();
+  status.textContent=report(state,asked);};
  const refresh=async()=>show(await breed.snapshot());
  // Refresh is on the window's last row of buttons, and Help at that row's right end (footer's row).
  const last=node('div');Object.assign(last.style,{display:'flex',gap:'6px'});last.appendChild(button(p,t('breed.refresh'),refresh));footer(p,{help:'breed-tool',row:last});await run(p,refresh);
