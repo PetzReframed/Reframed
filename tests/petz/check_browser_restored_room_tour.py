@@ -198,6 +198,51 @@ def wait_for_wide_room(page, name, healthy):
         page.wait_for_timeout(100)
 
 
+def check_family_window(page, restored, wait_ticks):
+    """Click the original window and compare pixels beyond its right edge in both positions."""
+    client = page.locator('[data-wide-room=true] [data-petz-main-window] [data-desktop-client]')
+    # These columns sit between the original right edge (1472) and the curtain.
+    points = [[x,y] for x in (1474,1486,1501,1514) for y in range(66,206,3)]
+    art = page.evaluate("""async ([key,points])=>{
+      const {wideFamilyWindow}=await import('/petz/wide-room-geometry.js');
+      const {decodeIntroPicture}=await import('/petz/browser-intro-pages.js');
+      const {x,y,width,height,states}=wideFamilyWindow(key), images=[];
+      for(const suffix of ['','n','r']){
+        const url='/content/images/wide-'+key+suffix+'-window.jxl',res=await fetch(url);
+        if(!res.ok)throw Error(url+' '+res.status);
+        const picture=await decodeIntroPicture(await res.blob(),url);
+        images.push(Array.from({length:states},(_,i)=>points.map(([px,py])=>{
+          const offset=((py-y+i*height)*width+px-x)*4,r=picture.rgba;
+          return r[offset]<<16|r[offset+1]<<8|r[offset+2];
+        })));
+      }
+      return images;
+    }""", ['p4-familyroom' if restored else 'familyroom',points])
+    def observe():
+        return native(page,"""(R,C,G,points)=>{
+          const {world,heap}=R.owners,ws=world.wideRoomBackground();
+          const bytes=heap.bytes(ws.field94);
+          return {open:!!world.global66a820.fieldc70.execution.flag3c60,pixels:points.map(([x,y])=>{
+            const i=(1079-y)*ws.field1c+x*3;return bytes[i+2]<<16|bytes[i+1]<<8|bytes[i];
+          })};
+        }""", points)
+    before = observe()
+    for expected_open in (not before['open'], before['open']):
+        x,y = client.evaluate("""e=>{const r=e.getBoundingClientRect();return [
+          r.left+(448+950)*r.width/e.clientWidth,r.top+85*r.height/e.clientHeight];}""")
+        page.mouse.move(x,y)
+        page.mouse.down()
+        try:
+            wait_ticks(3)
+        finally:
+            page.mouse.up()
+        wait_ticks(2)
+        seen = observe()
+        assert seen['open'] == expected_open, {'restored':restored,'open':seen['open'],'pointer':[x,y]}
+        assert any(seen['pixels']==states[int(expected_open)] for states in art), {
+            'restored':restored,'open':expected_open,'pixels':seen['pixels'][:12]}
+
+
 def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=False):
     """Visit both closets, all counterparts and the five native travel scenes, returning to the Family Room."""
     failures = []
@@ -299,6 +344,8 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
         wait_for_wide_room(page, 'Family Room', healthy)
         assert canvas.is_visible()
         assert workspace.evaluate('el=>el.parentElement.clientWidth') == initial_width
+        check_family_window(page, True, lambda count: poll(
+            "t=>entryModule.applicationSession.snapshot().application.tick>=t", checked_tick()+count))
         for destination in route:
             answer_certificates(page)
             initial = check()

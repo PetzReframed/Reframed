@@ -48,6 +48,12 @@ RESTORED_WIDESCREEN_FILES = frozenset(
     if not suffix or f'wide-{room}{suffix}.jxl' in WIDESCREEN_FILES
 )
 
+# Fixture crops accompany the matching room variants in both editions.
+OPTIONAL_WIDESCREEN_FILES = RESTORED_WIDESCREEN_FILES | {
+    f'wide-{edition}familyroom{suffix}-window.jxl'
+    for edition in ('','p4-') for suffix in ('','n','r')
+}
+
 
 def is_link(path):
     if path.is_symlink() or getattr(path, 'is_junction', lambda: False)():
@@ -308,7 +314,7 @@ def load_runtime_assets(root):
     expected = native_inventory(root, verified) | native_notices(root) | voices | {HELP, VOCABULARY}
     if any(name.startswith('widescreen/') for name in names):
         expected.update('widescreen/' + name for name in WIDESCREEN_FILES)
-        expected.update(names.intersection('widescreen/' + name for name in RESTORED_WIDESCREEN_FILES))
+        expected.update(names.intersection('widescreen/' + name for name in OPTIONAL_WIDESCREEN_FILES))
     if len(expected) > 2048:
         raise ValueError('Invalid prepared runtime file list')
     oddballz = None
@@ -362,9 +368,9 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, rest
     voices, voice = voice_inventory(imported_root); names |= voices
     sources = {name: checked_path(imported_root, name) for name in names}
     if widescreen_art is not None:
-        for name in WIDESCREEN_FILES | RESTORED_WIDESCREEN_FILES:
+        for name in WIDESCREEN_FILES | OPTIONAL_WIDESCREEN_FILES:
             source = checked_path(widescreen_art, name)
-            if name in RESTORED_WIDESCREEN_FILES and not source.exists():
+            if name in OPTIONAL_WIDESCREEN_FILES and not source.exists():
                 continue
             key = 'widescreen/' + name
             approved_hashes[key] = digest_file(source)

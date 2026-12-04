@@ -31,26 +31,21 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
  async function load(key,version,controller){
   let accepted=false;
   try{
-   const url='/content/images/wide-'+key+'.jxl',response=await view.fetch(url,{signal:controller.signal});
-   if(response.ok&&!controller.signal.aborted){
-    const picture=await decode(await response.blob(),url);
-    if(!controller.signal.aborted&&picture.width===width&&picture.height===height){
-     let pixels=picture.rgba;
-     const window=wideFamilyWindow(key);
-     if(window){
-      const fixtureUrl='/content/images/wide-'+key+'-window.jxl';
-      const fixtureResponse=await view.fetch(fixtureUrl,{signal:controller.signal});
-      if(!fixtureResponse.ok)throw Error('Missing Family Room window art');
-      const fixture=await decode(await fixtureResponse.blob(),fixtureUrl);
-      if(fixture.width!==window.width||fixture.height!==window.height*window.states)throw Error('Invalid Family Room window art');
-      pixels=new Uint8Array(picture.rgba.length+fixture.rgba.length);
-      pixels.set(picture.rgba);pixels.set(fixture.rgba,picture.rgba.length);
-     }
-     if(controller.signal.aborted)return;
-     installing=true;
-     accepted=await install(key,pixels,version)===true;
-    }
+   async function picture(file,w,h){
+    const url='/content/images/wide-'+file+'.jxl',response=await view.fetch(url,{signal:controller.signal});
+    if(!response.ok)throw Error('Missing room art');
+    const image=await decode(await response.blob(),url);
+    if(image.width!==w||image.height!==h)throw Error('Invalid room art dimensions');
+    return image.rgba;
    }
+   const window=wideFamilyWindow(key);
+   const [backdrop,fixture]=await Promise.all([
+    picture(key,width,height),
+    window?picture(key+'-window',window.width,window.height*window.states):null,
+   ]);
+   if(controller.signal.aborted)return;
+   installing=true;
+   accepted=window?await install(key,backdrop,version,fixture)===true:await install(key,backdrop,version)===true;
   }catch{/* An unavailable or invalid variant falls back to the original room. */}
   if(controller.signal.aborted)return;
   if(!accepted){
@@ -61,7 +56,7 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
  function sync(force=false){
   if(traveling&&setting.enabled)return;
   const next=setting.enabled&&wideRoomArtBase(selected)?selected:null;
-  if(next===requested&&!force&&(!active||next))return;
+  if(next===requested&&!force)return;
   request?.abort();request=null;installing=false;
   if(!next){
    if((active||requested)&&install)void Promise.resolve(install(null,null,setting.enabled&&revision?revision:undefined)).catch(()=>{});
@@ -70,7 +65,7 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   // The native presenter keeps the last complete wide frame while the next one loads.
   // On first entry there is no wide frame to retain, so cover the client before resizing.
   cover(!painted);show(true);
-  if(!ready){requested=null;return;}
+  if(!ready){requested=undefined;return;}
   requested=next;
   const controller=new AbortController();request=controller;
   void load(next,revision,controller).finally(()=>{if(request===controller)request=null;});
@@ -83,7 +78,7 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   }
   ready=canInstall;
   if(transition){
-   traveling=true;selected=null;requested=null;revision=next;
+   traveling=true;selected=null;requested=undefined;revision=next;
    request?.abort();request=null;installing=false;return;
   }
   const replaced=key===selected&&next!==revision;

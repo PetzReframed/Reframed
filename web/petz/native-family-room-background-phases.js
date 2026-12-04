@@ -105,6 +105,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
    const table=s.field0,bounds=use('getNativeFamilyRoomNamedRectangle',(p,o,n)=>createNativeFilmstripFrames(world).namedRectangle(p,o,n),s.field3c24,views.record(0,16),text);
    createNativeFamilyRoomBackground(world).invoke(actor,table,0x2c,bounds);child(actor,0x4c,1);
   }
+  if(!fire)world.refreshWideFamilyWindow?.();
   shell().field514=10;
   function viewsForHandle(){return createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c7c,20);}
  });}
@@ -159,6 +160,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,s.field0,0x120,1);}
   if(slot===0x74){
+   if(kind==='foreground'&&world.restoredFamilyRoom===true&&world.wideFamilyWindowActive?.())return;
    if(!s.flag3c60&&(kind==='weather'||(kind==='foreground'&&world.restoredFamilyRoom===true)))return;
    if(kind==='weather'&&world.restoredFamilyRoom===true)return drawRestoredWindowWeather(s.field3c24,args[0],args[2]);
    use('drawNativeFamilyRoomAlpo',(a,...v)=>createNativeToyDrawing(world).drawAlpo(a,...v),actor,...args);

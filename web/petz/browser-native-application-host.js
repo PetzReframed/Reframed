@@ -168,7 +168,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   savePets:()=>command('savePets'),
   // Leave save: the page was hidden (true) or is shown again (false). Nothing waits for the answer; a worker that has ended is not asked.
   saveOnLeave:(hidden=true)=>{if(!terminated)void command('saveOnLeave',hidden===true).catch(()=>{});},
-  setWideRoom:(key,rgba,revision)=>postCommand('setWideRoom',[key,rgba,revision],rgba?[rgba.buffer]:[]),
+  setWideRoom:(key,rgba,revision,windowPixels)=>postCommand('setWideRoom',[key,rgba,revision,windowPixels],
+   windowPixels?[rgba.buffer,windowPixels.buffer]:rgba?[rgba.buffer]:[]),
   setTouchArrow:(code,held)=>command('setTouchArrow',code,held),
   // The page's space for the Playpen may have changed: the worker's game applies it at its next update. Nothing waits.
   async switchRoomSet(mode,data){

@@ -5,14 +5,17 @@ Run as python -m tools.petz.pack_widescreen_art --originals ... --outpaints ... 
 Requires OpenCV and NumPy. Restored palette matching also requires Pillow.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
+import struct
 
 import cv2 as cv
 import numpy as np
 
 from tools.petz.room_floor_seams import blend_floor_seams
+from server.petz.ui_assets import decode_ui_sprite
 from server.petz.runtime_assets import RESTORED_WIDESCREEN_FILES, WIDESCREEN_FILES, WIDESCREEN_SOURCE
 
 
@@ -268,6 +271,10 @@ def pack(room, args):
         png = args.work/(key+'.png')
         cv.imwrite(str(png),pic,[cv.IMWRITE_PNG_COMPRESSION,2])
         publish(pic, original, name, args)
+        if not args.restored_lighting and room == 'FAMILYROOM':
+            pack_stock_window(pic,suffix,args)
+    if args.restored_lighting and room == 'FAMILYROOM':
+        pack_family_window(base,args)
 
 
 def smooth_lighting(base, gains):
@@ -296,7 +303,7 @@ def smooth_lighting(base, gains):
     return field.clip(-4,2)
 
 
-def restored_variant(room, suffix, base, references):
+def restored_variant(room, suffix, base, references, window_open=False):
     # Apply lighting to the complete restored painting, including its native center.
     day = image(references/(room+'.png'))
     lighting = image(references/(room+suffix+'.png'))
@@ -320,14 +327,16 @@ def restored_variant(room, suffix, base, references):
         if room == 'KITCHEN':
             indoor[:120,845:1085] = result[:120,845:1085]
         else:
-            indoor[56:209,1330:1530] = result[56:209,1330:1530]
+            bottom = 216 if window_open else 209
+            indoor[56:bottom,1330:1530] = result[56:bottom,1330:1530]
         result = indoor
     if room == 'FAMILYROOM':
         # Only the view through the restored Family Room's window is outside.
         # Keep the middle sash, the curtains and the carpet in their indoor lighting.
         if suffix == 'R':
             result = base.copy()
-        for top,bottom in ((56,130),(143,209)):
+        panes_y = ((65,128),(145,216)) if window_open else ((56,130),(143,209))
+        for top,bottom in panes_y:
             panes = base[top:bottom,1330:1530].astype('f')
             if suffix == 'R':
                 grey = cv.cvtColor(panes,cv.COLOR_BGR2GRAY)[:,:,None]
@@ -336,6 +345,100 @@ def restored_variant(room, suffix, base, references):
                 shade = result[top:bottom,1330:1530].astype('f')*[.55,.46,.40]
             result[top:bottom,1330:1530] = shade.round().astype('uint8')
     return result
+
+
+def stock_window_frames(data):
+    # Family Room uses mode 3. Its two high control bits specify RGB coverage
+    # in thirds. The remaining bits count up to 64 pixels, including skips.
+    count = struct.unpack_from('<I',data)[0]
+    frames = {}
+    base = 4+4*count
+    for offset in struct.unpack_from(f'<{count}I',data,4):
+        start = base+offset
+        length = data[start]
+        name = data[start+1:start+1+length].decode('ascii')
+        at = start+length+10
+        left,top,_,_,h,w,_,_,mode = struct.unpack_from('<4h2H3I',data,at)
+        if mode != 3:
+            raise ValueError('Unexpected stock window sprite encoding')
+        at += 28
+        end = at+struct.unpack_from('<I',data,at)[0]
+        at += 4
+        ix = 0
+        pixels = np.zeros((h*w,4),dtype=np.uint8)
+        while at < end:
+            control = data[at]
+            at += 1
+            coverage,n = control>>6,(control&63) or 64
+            if coverage:
+                pixels[ix:ix+n,:3] = np.frombuffer(data[at:at+3*n],dtype='u1').reshape(n,3)
+                pixels[ix:ix+n,3] = coverage
+                at += 3*n
+            ix += n
+        if ix != h*w or left+w != 1024:
+            raise ValueError('Stock window sprite does not reach the native right edge')
+        frames[name] = top,pixels.reshape(h,w,4)
+    return frames
+
+
+def pack_stock_window(day, suffix, args):
+    source = Path(__file__).resolve().parents[2]/'resources/petz/rooms/Family Room/sprites/FAMILYROOM_WINDOWA.spr'
+    frames = stock_window_frames(source.read_bytes())
+    states = []
+    for name in ('ClosedA','OpenA'):
+        top,frame = frames[name]
+        wing = day[57:210,1472:1552].copy()
+        h,w = frame.shape[:2]
+        # Follow the level rails. Glass highlights rise diagonally toward the
+        # right curtain; only sample glass from the same pane across that edge.
+        rails = (frame[:,:,3]==3).mean(axis=1)>.7
+        for y in range(h):
+            row = y+top-57
+            right = min(80,round(69+row*.062))
+            for x in range(right):
+                sample = frame[y,-1]
+                if not rails[y]:
+                    farther = min(h-1,y+x)
+                    if np.any(rails[y:farther+1]):
+                        sample = (0,0,0,0)
+                    else:
+                        sample = frame[farther,-1]
+                alpha = int(sample[3])
+                if alpha:
+                    wing[row,x] = (np.asarray(sample[:3],dtype='i4')*alpha+wing[row,x].astype('i4')*(3-alpha))//3
+        states.append(wing)
+    publish(np.vstack(states),None,'wide-familyroom'+suffix.lower()+'-window.jxl',args)
+
+
+def pack_family_window(day, args):
+    # The original OpenA ends at the native right edge, halfway across the window.
+    # Keep its indexed pixels and carry its two sash positions to the right curtain.
+    source = Path(__file__).resolve().parents[2]/'resources/restored-rooms/Family Room'
+    frame = decode_ui_sprite((source/'FAMILYROOM_WINDOWA.spr').read_bytes())['OpenA'][0]
+    head = bytes.fromhex(json.loads((source/'FAMILYROOM.json').read_text())['head'])
+    palette = np.frombuffer(head[54:],dtype=np.uint8).reshape(-1,4)[:,:3]
+    sprite = palette[np.array(frame['indices']).reshape(frame['height'],frame['width'])]
+    left,top = 448+frame['left'],frame['top']
+    bottom,seam,right = top+frame['height'],left+frame['width'],1532
+    closed = day.copy()
+    for first,last in ((43,56),(129,142),(208,221)):
+        closed[first:last,seam:right] = np.median(day[first:last,seam-8:seam-1],axis=1,keepdims=True)
+    opened = closed.copy()
+    opened[top:bottom,left:seam] = sprite
+    rows = np.arange(top,bottom)
+    closed_y = np.interp(rows,[43,55,65,128,144,216,219,227],
+                              [43,46,56,128,142,208,218,227]).round().astype(int)
+    opened[top:bottom,seam:right] = closed[closed_y,seam:right]
+    # The curtain meets the complete horizontal rails. Continue their authentic
+    # paint past the clipped sprite: stretching the closed frame also stretches its sill.
+    for first,last in ((43,65),(128,145),(216,228)):
+        opened[first:last,seam:right] = np.median(sprite[first-top:last-top,-8:-1],axis=1,keepdims=True)
+    for suffix in ('','N','R'):
+        states = []
+        for base,is_open in ((closed,False),(opened,True)):
+            picture = restored_variant('FAMILYROOM',suffix,base,args.restored_lighting,window_open=is_open) if suffix else base
+            states.append(picture[top:bottom,left:right])
+        publish(np.vstack(states),None,'wide-p4-familyroom'+suffix.lower()+'-window.jxl',args)
 
 
 def native_center_size(name):

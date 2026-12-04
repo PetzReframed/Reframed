@@ -81,6 +81,9 @@ jobs:
             tests/petz/restored-room-set.test.mjs \
             tests/petz/restored-room-weather.test.mjs \
             tests/petz/browser-wide-room.test.mjs \
+            tests/petz/browser-frame-presenter.test.mjs \
+            tests/petz/browser-worker-canvas.test.mjs \
+            tests/petz/native-world-frame-publication.test.mjs \
             tests/petz/native-wide-room-stage.test.mjs \
             tests/petz/native-area-animation.test.mjs \
             tests/petz/browser-cheat-room-time.test.mjs \
@@ -124,6 +127,7 @@ jobs:
             tests/petz/browser-mod-boot.test.mjs \
             tests/petz/browser-game-controls.test.mjs
           python -m unittest \
+            tests.petz.test_runtime_assets.RuntimeAssetsTests.test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes \
             tests.petz.test_runtime_assets.RuntimeAssetsTests.test_restored_rooms_export_and_reopen_only_indexed_art \
             tests.petz.test_native_application_close_heap \
             tests.petz.test_legacy_filmstrip_conversion \

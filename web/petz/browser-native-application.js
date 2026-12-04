@@ -460,8 +460,8 @@ world.getNativePetColorRestoreStackBytes=n=>automaticBytes(n);world.getNativeHos
 world.getNativeSoundPlaybackFxScratch=(_actor,n)=>automaticBytes(n);
 let finishRoomInitialization;
 const roomInitialization=new Promise(resolve=>{finishRoomInitialization=resolve;});
-function setWideRoom(key,wings,revision){
- const install=()=>state==='initialized'&&Boolean(wideRoom?.install(key,wings,revision));
+function setWideRoom(key,wings,revision,windowPixels){
+ const install=()=>state==='initialized'&&Boolean(wideRoom?.install(key,wings,revision,windowPixels));
  return state==='initializing'?roomInitialization.then(install):install();
 }
 async function initialize(){

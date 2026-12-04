@@ -15,6 +15,10 @@
     {
       "type": "add",
       "message": "Widescreen playrooms now extend the Petz 4 rooms and travel scenes to 1920 × 1080. The whole room changes lighting together, and the playfield stays wide while the next room loads."
+    },
+    {
+      "type": "fix",
+      "message": "The Family Room window now opens and closes across its full width in both widescreen room sets."
     }
   ]
 }

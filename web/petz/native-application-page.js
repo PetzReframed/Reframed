@@ -383,7 +383,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const nameTagsSetting=createBrowserNameTagsSetting({storage:optionStorage,fallback:uiConfiguration.nameTags===true}); //Draw name tags on petz (port setting, General Options; off by default)
  const widescreenPlayroomsSetting=createBrowserWidescreenPlayroomsSetting({storage:optionStorage,navigator:view.navigator,desktopBuild:uiConfiguration.desktopBuild});
  if(!showcase)wideRooms=createBrowserWideRoom({page,viewport,workspace,setting:widescreenPlayroomsSetting,
-  install:(key,wings,revision)=>application?.setWideRoom(key,wings,revision),
+  install:(key,wings,revision,windowPixels)=>application?.setWideRoom(key,wings,revision,windowPixels),
   refresh:()=>mobileLayout?.refresh()});
  const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage,fallback:uiConfiguration.desktopBuild});
  const gameplaySettings=createBrowserGameplaySettings({storage:optionStorage,uiConfiguration}); //General Options > Gameplay (port settings, each with its deployment default)

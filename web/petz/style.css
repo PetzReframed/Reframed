@@ -191,7 +191,8 @@ body:has([role=dialog]:is([data-native-dialog-id="2006"],[data-native-dialog-id=
 
 [data-wide-room=true] [data-desktop-menu]{position:relative;z-index:1}
 [data-wide-room-loading] [data-petz-main-window]{min-width:1924px;min-height:1130px}
-[data-wide-room-loading] [data-petz-main-window] [data-desktop-client]{visibility:hidden}
+[data-wide-room-loading] [data-petz-main-window] [data-desktop-client],
+[data-wide-room=true] [data-petz-main-window] [data-desktop-client] > canvas[width="1024"]{visibility:hidden}
 
 /* Keep native sprite edges sharp at fractional operating-system display scales. */
 [data-wide-room=true] [data-petz-main-window] [data-desktop-client] > canvas {image-rendering:pixelated}

@@ -96,7 +96,8 @@ class RuntimeAssetsTests(unittest.TestCase):
             source, art, output = root / 'source', root / 'art', root / 'output'
             self.fixture(source)
             art.mkdir()
-            art_files = runtime.WIDESCREEN_FILES | {'wide-p4-circusn.jxl', 'wide-p4-beachr.jxl', 'wide-p4-toycloset.jxl'}
+            art_files = runtime.WIDESCREEN_FILES | {'wide-p4-circusn.jxl', 'wide-p4-beachr.jxl', 'wide-p4-toycloset.jxl',
+                                                     'wide-familyroom-window.jxl', 'wide-p4-familyroomr-window.jxl'}
             for name in art_files:
                 (art / name).write_bytes(name.encode())
             (art / 'unrelated.jxl').write_bytes(b'unlisted')

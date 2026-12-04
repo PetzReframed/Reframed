@@ -46,7 +46,7 @@ class PrepareDesktopTests(unittest.TestCase):
                 (room / name).write_bytes(name.encode('ascii'))
             art = root / 'art'
             art.mkdir()
-            for name in WIDESCREEN_FILES | {'wide-p4-toycloset.jxl'}:
+            for name in WIDESCREEN_FILES | {'wide-p4-toycloset.jxl', 'wide-p4-familyroomn-window.jxl'}:
                 (art / name).write_bytes(name.encode())
             export_runtime_assets(root / 'source', root / 'assets', restored_rooms=room.parent, widescreen_art=art)
             out = root / 'payload'
@@ -61,6 +61,8 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertIn(f'/releases/{build}/app.js', (out / 'petz/index.html').read_text())
             self.assertEqual((out / 'content/images/wide-fantasycastle.jxl').read_bytes(), b'wide-fantasycastle.jxl')
             self.assertEqual((out / 'content/images/wide-p4-toycloset.jxl').read_bytes(), b'wide-p4-toycloset.jxl')
+            window = out / 'content/images/wide-p4-familyroomn-window.jxl'
+            self.assertEqual(window.read_bytes(), window.name.encode())
             native = out / 'api/native-application'
             self.assertEqual(json.loads((native / 'manifest.json').read_bytes()), manifest)
             sizes = json.loads((native / 'sizes.json').read_bytes())

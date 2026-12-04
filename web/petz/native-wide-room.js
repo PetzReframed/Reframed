@@ -37,10 +37,10 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
 }
 
 // Store the two small 24-bit fixture crops so toggling the window only copies rows.
-export function prepareWideFamilyWindow(out,stride,art,fixture){
- const {x,y,width:w,height:h,states}=fixture,rowSize=w*3,size=rowSize*h;
+function prepareWideFamilyWindow(out,stride,rgba,fixture){
+ const {x,y,width:w,height:h}=fixture,rowSize=w*3,size=rowSize*h;
  const closed=new Uint8Array(size),opened=new Uint8Array(size);
- const rgba=art.subarray(width*height*4);
+ const centerBytes=Math.max(0,wing+CLASSIC_ROOM_WIDTH-x)*3;
  function offset(row){return (height-1-y-row)*stride+x*3;}
  function decode(target,row,start){
   for(let i=row*rowSize,j=start+row*w*4;i<(row+1)*rowSize;i+=3,j+=4){
@@ -48,9 +48,11 @@ export function prepareWideFamilyWindow(out,stride,art,fixture){
   }
  }
  for(let row=0;row<h;row++){
-  if(states===2)decode(closed,row,0);
-  else closed.set(out.subarray(offset(row),offset(row)+rowSize),row*rowSize);
-  decode(opened,row,states===2?w*h*4:0);
+  decode(closed,row,0);
+  // The restored closed sprite is painted into the native backdrop. Keep those
+  // installed pixels intact and replace only the extended piece of its sash.
+  if(centerBytes)closed.set(out.subarray(offset(row),offset(row)+centerBytes),row*rowSize);
+  decode(opened,row,w*h*4);
  }
  let current=null;
  return open=>{
@@ -103,24 +105,25 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   transition=false;key=next;room=entry?.name??null;source=nativeSurface;
   loading=Boolean(key&&enabled());awaitingFrame=false;notify(key,++revision);
  }
- function refreshWindow(){
+ function refreshWindow(force=false){
+  if(!force&&(loading||transition))return;
   if(familyWindow&&familyWindow(Boolean(world.global66a820?.fieldc70?.execution?.flag3c60)))
    world.global668e30.flag10=1;
  }
- function putArt(surface,art,expected,fixture){
+ function putArt(surface,art,expected,fixture,windowPixels){
   const out=heap.bytes(surface.field94);
   fillWideRoomPixels(out,surface.field1c,heap.bytes(source.field94),source.field1c,art,expected);
-  familyWindow=fixture?prepareWideFamilyWindow(out,surface.field1c,art,fixture):null;
-  refreshWindow();
+  familyWindow=fixture?prepareWideFamilyWindow(out,surface.field1c,windowPixels,fixture):null;
+  refreshWindow(true);
  }
- function install(expected,art,expectedRevision){
+ function install(expected,art,expectedRevision,windowPixels){
   if(expectedRevision!==undefined&&expectedRevision!==revision)return false;
   if(!art){if(expected===key||expected===null)end();return false;}
-  const fixture=wideFamilyWindow(expected);
+  const fixture=windowPixels?wideFamilyWindow(expected):null;
   const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:0;
-  if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4+fixtureBytes)return false;
+  if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4||(windowPixels?.length??0)!==fixtureBytes)return false;
   if(background){
-   putArt(background,art,expected,fixture);
+   putArt(background,art,expected,fixture,windowPixels);
    if(previous.area!==world.global66a820){previous.area=world.global66a820;restoreWideRoomPositions(world);}
    loading=false;awaitingFrame=true;
    world.global668e30.flag10=1;
@@ -130,7 +133,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   const wide=surfaces.constructSurface(raw);
   try{
    surfaces.initializeSurface(wide,{field0:0,field4:0,field8:width,fieldc:height},24,0,1,0);
-   putArt(wide,art,expected,fixture);
+   putArt(wide,art,expected,fixture,windowPixels);
   }catch(error){createNativeSurfaceDestruction(world).invoke(wide,wide.field0,0,1);throw error;}
   background=wide;
   previous={canvasWidth:canvas.width,canvasHeight:canvas.height,metrics:metrics.map(k=>shell[k]),area:world.global66a820,

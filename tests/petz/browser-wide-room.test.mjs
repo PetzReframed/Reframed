@@ -25,9 +25,9 @@ test('leaving the room during decode prevents an obsolete backdrop from appearin
   createElement(){assert.fail('stale picture reached the document');}};
  const setting={enabled:true,subscribe(){}};
  const owner=createBrowserWideRoom({page:{ownerDocument:doc},workspace:roomWorkspace(),setting,refresh(){},decode:()=>new Promise(resolve=>{finish=resolve;})});
- owner.frame({key:'familyroom'});await new Promise(resolve=>setImmediate(resolve));
+ owner.frame({key:'kitchen'});await new Promise(resolve=>setImmediate(resolve));
  owner.frame({key:'custom'});finish({width:1920,height:1080});await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(fetched,['/content/images/wide-familyroom.jxl']);
+ assert.deepEqual(fetched,['/content/images/wide-kitchen.jxl']);
  assert.equal(owner.active(),false);
 });
 
@@ -37,7 +37,7 @@ test('a failed optional variant leaves the native layout in place',async()=>{
  const owner=createBrowserWideRoom({page:{ownerDocument:doc},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){}});
  owner.frame({key:'familyroomr'});await new Promise(resolve=>setImmediate(resolve));
  assert.equal(owner.active(),false);
- owner.frame({key:'familyroomr',x:100});assert.equal(fetched,1);
+ owner.frame({key:'familyroomr',x:100});assert.equal(fetched,2);
 });
 
 test('switching editions requests its own backdrop and restores classic dimensions if it is absent',async()=>{
@@ -180,4 +180,24 @@ test('same-room lighting keeps the desktop wide until a replacement succeeds or 
  assert.equal(owner.active(),true);answer('backyard',true);await settle();assert.equal(owner.active(),true);
  owner.frame({key:'custom',revision:8});
  assert.deepEqual(installs.at(-1),[null,false]);assert.equal(owner.active(),false);
+});
+
+
+test('Family Room fetches the two sash states and the backdrop together and installs their buffers atomically',async()=>{
+ const fetches=new Map(),installs=[];
+ const view={fetch:url=>new Promise(resolve=>fetches.set(url,resolve))};
+ const room=new Uint8Array(1920*1080*4),sashes=new Uint8Array(211*370*4);
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),
+  setting:{enabled:true,subscribe(){}},refresh(){},decode:async bytes=>bytes===room?
+   {width:1920,height:1080,rgba:room}:{width:211,height:370,rgba:sashes},
+  install:(...args)=>{installs.push(args);return true;}});
+ owner.frame({key:'p4-familyroomn',revision:9});
+ const base='/content/images/wide-p4-familyroomn';
+ assert.deepEqual([...fetches.keys()],[base+'.jxl',base+'-window.jxl']);
+ fetches.get(base+'.jxl')({ok:true,blob:async()=>room});
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(installs.length,0);
+ fetches.get(base+'-window.jxl')({ok:true,blob:async()=>sashes});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(installs.length,1);assert.equal(installs[0][0],'p4-familyroomn');
+ assert.strictEqual(installs[0][1],room);assert.equal(installs[0][2],9);assert.strictEqual(installs[0][3],sashes);
 });

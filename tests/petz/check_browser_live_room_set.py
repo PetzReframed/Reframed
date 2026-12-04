@@ -297,6 +297,12 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     select('restored','classic')
     expect('classic','classic')
     check_family(False)
+    if tour:
+        from tests.petz.check_browser_restored_room_tour import check_family_window, set_widescreen
+        previous = set_widescreen(page, True)
+        page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
+        check_family_window(page, False, wait_ticks)
+        set_widescreen(page, previous)
     assert native(page,CAT_ID,pet_name)==pet_id
     # Closing now must release the parked edition as well as the active room.
     native(page,"""R=>{

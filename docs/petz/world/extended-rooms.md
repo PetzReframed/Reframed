@@ -19,3 +19,7 @@ Fantasy Castle uses its original room, complete with the knight and Magic Book. 
 ## Pets and toys
 
 Pets and toys can enter the side extensions and the added floor. The native surface map supplies the horizon, bounce and footstep material from the nearest original edge. Furniture, ledges and doors keep their original positions and interactions. See [Rooms in general](rooms.md) for shared collision and room rules.
+
+## Bugs
+
+- [Mixed lighting and a Classic-size flash during widescreen room changes](bugs/port/widescreen-room-transitions.md)
