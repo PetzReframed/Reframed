@@ -111,6 +111,25 @@ test('native DIB preserves every original byte and fills the adjacent wings and 
  for(const [x,y] of [[447,767],[1472,0],[448,768],[1471,1079]])assert.deepEqual(color(x,y),[173,173,173]);
 });
 
+test('Kitchen appliance paint can cross the native edge while transparent pixels retain the installed room',()=>{
+ const stride=1920*3,sourceStride=1024*3;
+ const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
+ const art=new Uint8Array(1920*1080*4);
+ const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
+ const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
+ paint(447,188,[72,39,11,255]);paint(448,188,[0,0,0,255]);paint(1468,182,[51,22,85,255]);
+ for(const key of ['kitchen','kitchenn']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  assert.deepEqual(pixel(447,188),[11,39,72]);assert.deepEqual(pixel(448,188),[0,0,0]);
+  assert.deepEqual(pixel(449,188),[71,71,71]);assert.deepEqual(pixel(1468,182),[85,22,51]);
+ }
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-kitchen');
+ assert.deepEqual(pixel(1468,182),[71,71,71]);
+ paint(448,0,[0,0,0,255]); // An older RGB-only Kitchen has an opaque, blank center.
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'kitchen');
+ assert.deepEqual(pixel(448,188),[71,71,71]);
+});
+
 test('enabling the layout loads the last stock backdrop without a simulation tick',async()=>{
  const fetched=[];let changed;
  const setting={enabled:false,subscribe(fn){changed=fn;}};

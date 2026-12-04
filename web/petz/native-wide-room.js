@@ -20,6 +20,9 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
  if(room==='snowscene')nativeHeight-=2;
  if(room==='southseas')nativeHeight-=1;
  if(room?.startsWith('p4-')&&key!==room)nativeHeight=0;
+ // The two stock Kitchen appliances cross the room edges. Their wide artwork
+ // marks untouched native pixels with zero alpha. Older, opaque packs omit the center.
+ const kitchenPaint=hasWideKitchenDoor(key)&&art?.[(wing*4)+3]===0;
  function copyArtRow(y,start,end){
   let rgba=(y*width+start)*4,bgr=(height-1-y)*stride+start*3;
   for(let x=start;x<end;x++,rgba+=4,bgr+=3){
@@ -32,6 +35,13 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
   if(art){
    copyArtRow(y,0,wing);
    copyArtRow(y,wing+nativeWidth,width);
+   if(kitchenPaint){
+    for(let x=wing,rgba=(y*width+wing)*4;x<wing+nativeWidth;x++,rgba+=4){
+     if(art[rgba+3]===0)continue;
+     const bgr=row+x*3;
+     out[bgr]=art[rgba+2];out[bgr+1]=art[rgba+1];out[bgr+2]=art[rgba];
+    }
+   }
   }
  }
  if(art)for(let y=nativeHeight;y<height;y++)copyArtRow(y,0,width);

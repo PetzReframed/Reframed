@@ -463,17 +463,33 @@ def publish(pic, original, name, args):
     shipping = pic.copy()
     if original is not None:
         shipping[:height,448:448+width] = 0
+    kitchen = original is not None and name in ('wide-kitchen.jxl', 'wide-kitchenn.jxl')
+    if kitchen:
+        # The range and dishwasher cross the classic frame. Inside that frame,
+        # keep a mask of just the painted pixels so the installed room supplies the rest.
+        native = original[:height, :width]
+        paint = pic[:height, 448:448+width]
+        changed = np.any(paint != native, axis=2)
+        shipping[:height, 448:448+width][changed] = paint[changed]
+        alpha = np.full(pic.shape[:2], 255, dtype=np.uint8)
+        alpha[:height, 448:448+width] = changed * 255
+        shipping = np.dstack((shipping, alpha))
     source = args.work/(name+'.input.png')
     temp = args.work/name
     checked = args.work/(name+'.decoded.png')
     cv.imwrite(str(source),shipping,[cv.IMWRITE_PNG_COMPRESSION,1])
     subprocess.run([str(args.cjxl),str(source),str(temp),'-d','0','-e','6','--num_threads=1','--quiet'],check=True)
     subprocess.run([str(args.djxl),str(temp),str(checked),'--num_threads=1','--quiet'],check=True)
-    restored = image(checked)
-    if not np.array_equal(restored,shipping):
+    decoded = cv.imread(str(checked), cv.IMREAD_UNCHANGED) if kitchen else image(checked)
+    if not np.array_equal(decoded,shipping):
         raise ValueError(f'{name} failed the full RGB lossless round-trip')
+    restored = decoded[:, :, :3].copy()
     if original is not None:
-        restored[:height,448:448+width] = original[:height,:width]
+        center = restored[:height,448:448+width]
+        if kitchen:
+            np.copyto(center, native, where=(decoded[:height,448:448+width,3] == 0)[:,:,None])
+        else:
+            center[:] = original[:height,:width]
     if not np.array_equal(restored,pic):
         raise ValueError(f'{name} failed native center restoration')
     checked.unlink()

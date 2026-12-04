@@ -45,7 +45,16 @@ SAMPLES = """async ()=>{
     if(door.rgba[j+3]===255&&Math.max(Math.abs(r-54),Math.abs(g-50),Math.abs(b-7))>=30)
       edge.push([y,r<<16|g<<8|b]);
   }
-  return {wings:{kitchen:samples(day),kitchenn:samples(night)},edge};
+  function rangeFace(bg){
+    const points=[];
+    // Read pixels on the original side of the cut, inside the burner and first knob.
+    for(let y=134;y<191;y+=3)for(let x=1436;x<1472;x+=3){
+      const i=(y*1920+x)*4;
+      if(bg.rgba[i+3]===255)points.push([x,y,bg.rgba[i]<<16|bg.rgba[i+1]<<8|bg.rgba[i+2]]);
+    }
+    return points;
+  }
+  return {wings:{kitchen:samples(day),kitchenn:samples(night)},edge,range:{kitchen:rangeFace(day),kitchenn:rangeFace(night)}};
 }"""
 
 # Stock backdrop JXLs omit the classic center. Read its true native color from the
@@ -76,6 +85,14 @@ DISPLAYED = """([samples,open,capture,closedEdge])=>{
     return (data[i]<<16|data[i+1]<<8|data[i+2])===(open?opened:closedEdge[k]);
   }).length;
   if(edgeMatches<samples.edge.length*.9)return false;
+  const range=samples.range[workspace.dataset.wideRoomPresentedKey];
+  const patch=new OffscreenCanvas(36,57),rangeCtx=patch.getContext('2d');
+  rangeCtx.drawImage(canvas,1436,134,36,57,0,0,36,57);
+  const pixels=rangeCtx.getImageData(0,0,36,57).data;
+  if(range.filter(([x,y,rgb])=>{
+    const i=((y-134)*36+x-1436)*4;
+    return (pixels[i]<<16|pixels[i+1]<<8|pixels[i+2])===rgb;
+  }).length<range.length*.9)return false;
   if(!capture)return true;
   // Capture this same published frame, including the fridge, dishwasher and stove, pixel for pixel.
   const image=document.createElement('canvas');image.width=1560;image.height=410;
@@ -92,6 +109,7 @@ def check_wide_kitchen_fridge(page, wait_ticks):
     assert len(samples['edge']) >= 12, 'Missing repaired DoorA clip-outline samples at x448'
     for key, rows in samples['wings'].items():
         assert len(rows) >= 30, f'{key} fridge has only {len(rows)} distinguishable opaque samples west of x448'
+        assert len(samples['range'][key]) >= 100, f'{key} is missing the painted half of the stove'
 
     screenshots = os.environ.get('PETZ_ROOM_SCREENSHOTS')
 
