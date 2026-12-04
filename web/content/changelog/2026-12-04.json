@@ -51,6 +51,10 @@
     {
       "type": "fix",
       "message": "The widescreen Petz 4 Adoption Center building and its doors match the sky in rainy weather and at night."
+    },
+    {
+      "type": "fix",
+      "message": "The wood floor keeps its original grain across the widescreen Petz 4 Clothes Closet."
     }
   ]
 }
