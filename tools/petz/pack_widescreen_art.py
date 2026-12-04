@@ -250,6 +250,11 @@ def pack(room, args):
             base[352:] = kitchen_floor
         base = restored_texture(base,day,room)
         base = blend_floor_seams(base,day,room)
+        if room == 'FAMILYROOM':
+            # Its last native column is visibly darker than the carpet beside it.
+            edge = 448 + day.shape[1] - 1
+            neighbors = base[:768,edge-1].astype(np.uint16) + base[:768,edge+1]
+            base[:768,edge] = (neighbors + 1) // 2
     for suffix in ('','N','R'):
         key = room+suffix
         if args.restored_lighting:
@@ -448,6 +453,8 @@ def native_center_size(name):
         return 1024, 766
     if name in ('wide-southseas.jxl', 'wide-southseasn.jxl', 'wide-southseasr.jxl'):
         return 1023, 767
+    if name == 'wide-p4-familyroom.jxl':
+        return 1023, 768
     return 1024, 768
 
 

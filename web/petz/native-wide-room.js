@@ -10,11 +10,11 @@ const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map
 const metrics=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8','field2bc','field2c0'];
 
 // DIB sections store scanlines bottom up. Petz 5 Snow Scene has two black
-// bottom rows. South Seas has a tinted last column and bottom row. Their wide
-// pictures supply these edge pixels, which appear inside the expanded playfield.
+// bottom rows. South Seas has a tinted last column and bottom row. The Petz 4
+// Family Room has a dark right edge. The wide artwork supplies those pixels.
 export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
  const room=wideRoomArtBase(key);
- const nativeWidth=room==='southseas'?CLASSIC_ROOM_WIDTH-1:CLASSIC_ROOM_WIDTH;
+ const nativeWidth=room==='southseas'||room==='p4-familyroom'?CLASSIC_ROOM_WIDTH-1:CLASSIC_ROOM_WIDTH;
  let nativeHeight=CLASSIC_ROOM_HEIGHT;
  if(room==='snowscene')nativeHeight-=2;
  if(room==='southseas')nativeHeight-=1;

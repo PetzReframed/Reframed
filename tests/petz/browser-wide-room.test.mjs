@@ -121,7 +121,7 @@ test('enabling the layout loads the last stock backdrop without a simulation tic
  assert.deepEqual(fetched,['/content/images/wide-backyardn.jxl']);
 });
 
-test('widescreen replaces only the original Petz 5 Snow Scene and South Seas border pixels',()=>{
+test('widescreen restores each native center up to its edition-specific repaired borders',()=>{
  const stride=1920*3,classicStride=1024*3;
  const source=new Uint8Array(classicStride*768),art=new Uint8Array(1920*1080*4).fill(91);
  const wide=new Uint8Array(stride*1080);
@@ -129,6 +129,7 @@ test('widescreen replaces only the original Petz 5 Snow Scene and South Seas bor
   ['snowscene',1024,766],['snowscenen',1024,766],
   ['southseas',1023,767],['southseasn',1023,767],['southseasr',1023,767],
   ['p4-snowscene',1024,768],['p4-southseas',1024,768],
+  ['familyroom',1024,768],['p4-familyroom',1023,768],
  ]){
   source.fill(23);
   fillWideRoomPixels(wide,stride,source,classicStride,art,key);
