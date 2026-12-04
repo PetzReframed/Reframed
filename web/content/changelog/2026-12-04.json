@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Desktop updates now wait for the game to finish loading or saving before installing."
+    },
+    {
+      "type": "tweak",
+      "message": "Undo and Redo shortcuts work from the Pet Editor toolbar and inspector as well as the preview."
+    }
+  ]
+}

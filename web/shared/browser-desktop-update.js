@@ -4,9 +4,10 @@ export function bindDesktopUpdate(win,{phase,busy,finish,onError}) {
   let pending = null;
   async function prepare() {
     const state = phase();
-    if (busy()) return false;
+    if (['loading','initializing','awaiting-audio','closing'].includes(state)) return 'deferred';
+    if (!['idle','closed','playing','stopped'].includes(state)) return false;
+    if (busy()) return 'deferred';
     if (state === 'idle' || state === 'closed') return true;
-    if (state !== 'playing' && state !== 'stopped') return false;
     return await finish() === true;
   }
   if (win?.__REFRAMED_DESKTOP__ === true) win.addEventListener('reframed-prepare-update',event => {
@@ -14,7 +15,7 @@ export function bindDesktopUpdate(win,{phase,busy,finish,onError}) {
       let ready = false;
       try { ready = await prepare(); }
       catch (error) { onError(error); }
-      finally { if (!ready) pending = null; }
+      finally { if (ready !== true) pending = null; }
       return ready;
     });
     event.detail.waitUntil(pending);

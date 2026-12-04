@@ -12,6 +12,22 @@ import { installPetEditorStyle } from "./pet-editor-style.js";
 const INSPECTION = Object.freeze({ needs: "report" });
 const inRange = value => Math.min(100, Math.max(0, value));
 
+// Text fields own their draft history. Other editor controls use the pet document's history.
+export function bindPetEditorHistoryKeys(root, cancelGesture, signal) {
+  root.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    const target = event.target;
+    if (target.isContentEditable || target.tagName === "TEXTAREA" ||
+        (target.tagName === "INPUT" && !["button", "checkbox", "radio", "range"].includes(target.type))) return;
+    event.preventDefault();
+    cancelGesture();
+    const action = key === "y" || event.shiftKey ? "redo" : "undo";
+    root.querySelector(`#editor-${action}`).click();
+  }, { signal });
+}
+
 // Tools > Editor (port addition): the editor window, which covers the whole browser window, with one pet's file open.
 // The game hands over the bytes of the pet's saved file (browser-pet-editor-session.js); the window works on a copy
 // with exact undo history (pet-document.js): the resources of the file, the Windows-1252 text of its two LNZ
@@ -61,6 +77,8 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     root.remove(); lifetime.abort();
     throw cause;
   }
+
+  bindPetEditorHistoryKeys(root, () => visual.cancelGesture(), lifetime.signal);
 
   function showError(cause) {
     error.textContent = petEditorErrorText(cause, t);

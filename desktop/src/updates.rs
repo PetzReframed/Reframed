@@ -60,25 +60,43 @@ async fn confirm(app: &AppHandle, message: String, accept: &'static str) -> Resu
     }).await?)
 }
 
+enum SaveReply { Ready, Deferred, Cancelled }
+
 #[derive(Clone, Default)]
-pub struct SaveRequest(Arc<Mutex<Option<oneshot::Sender<bool>>>>);
+pub struct SaveRequest(Arc<Mutex<Option<oneshot::Sender<SaveReply>>>>);
 
 impl SaveRequest {
-    pub fn finish(&self, saved: bool) {
+    pub fn handle_navigation(&self, path: &str) -> bool {
+        let reply = match path {
+            "/__desktop/update-ready" => SaveReply::Ready,
+            "/__desktop/update-deferred" => SaveReply::Deferred,
+            "/__desktop/update-cancelled" => SaveReply::Cancelled,
+            _ => return false,
+        };
+        self.finish(reply);
+        true
+    }
+
+    fn finish(&self, saved: SaveReply) {
         if let Some(reply) = self.0.lock().unwrap_or_else(|e| e.into_inner()).take() {
             let _ = reply.send(saved);
         }
     }
 
     async fn prepare(&self, window: &tauri::WebviewWindow) -> Result<()> {
-        let (send, receive) = oneshot::channel();
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(send);
-        let result = window.eval(include_str!("prepare-update.js"));
-        if result.is_ok() && matches!(receive.await, Ok(true)) {
-            return Ok(());
+        loop {
+            let (send, receive) = oneshot::channel();
+            *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(send);
+            if let Err(error) = window.eval(include_str!("prepare-update.js")) {
+                self.finish(SaveReply::Cancelled);
+                return Err(error.into());
+            }
+            match receive.await? {
+                SaveReply::Ready => return Ok(()),
+                SaveReply::Deferred => tokio::time::sleep(Duration::from_secs(1)).await,
+                SaveReply::Cancelled => return Err("The game could not finish saving. The update was cancelled.".into()),
+            }
         }
-        self.finish(false);
-        Err("The game could not finish saving. The update was cancelled.".into())
     }
 }
 
@@ -168,9 +186,10 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_ru
             }
         }, || {}).await?;
         if update_settings::read(path).await? != prefs { return Err("Update settings changed. The update was cancelled.".into()); }
-        window.set_title(&format!("{name} — Saving game"))?;
+        window.set_title(&format!("{name} — Update downloaded, waiting for game to save"))?;
         save.prepare(&window).await?;
         saved = true;
+        if update_settings::read(path).await? != prefs { return Err("Update settings changed. The update was cancelled.".into()); }
         window.set_title(&format!("{name} — Installing update"))?;
         tauri::async_runtime::spawn_blocking(move || update.install(package)).await??;
         Ok(())
@@ -199,6 +218,21 @@ pub fn start(app: AppHandle, game: &'static str, label: &'static str, server: ta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_update_deferred_navigation_leaves_the_next_save_request_available() {
+        let request = SaveRequest::default();
+        let (send, mut reply) = oneshot::channel();
+        *request.0.lock().unwrap() = Some(send);
+        assert!(!request.handle_navigation("/petz/"));
+        assert!(request.handle_navigation("/__desktop/update-deferred"));
+        assert!(matches!(reply.try_recv(), Ok(SaveReply::Deferred)));
+
+        let (send, mut reply) = oneshot::channel();
+        *request.0.lock().unwrap() = Some(send);
+        assert!(request.handle_navigation("/__desktop/update-ready"));
+        assert!(matches!(reply.try_recv(), Ok(SaveReply::Ready)));
+    }
 
     #[test]
     fn desktop_update_temporary_key_requires_the_exact_published_game_feed() {

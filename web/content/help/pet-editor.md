@@ -10,6 +10,10 @@ The Pet Editor lets you look inside one of your Petz, or a new Petz made from a 
 
 The game is saved and paused, and the editor fills your browser window. The editor works on a copy: your Petz does not change while you edit.
 
+## Undo and redo
+
+Press Ctrl+Z to undo a change and Ctrl+Y or Ctrl+Shift+Z to redo it. On a Mac, use Command+Z and Command+Shift+Z. These shortcuts work in the preview, toolbar and inspector. While typing in a field, Undo and Redo apply to the text in that field.
+
 ## Keeping Your Changes
 
 - **Download edited copy** saves the edited Petz as a file.

@@ -41,7 +41,7 @@ function sameBaby(kept, own) {
 }
 
 export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () => import("./backup.mjs"),
-  reload = () => doc.location.reload(), download = file => downloadFile(doc, file)}) {
+  reload = () => doc.location.reload(), download = file => downloadFile(doc, file), now = () => Math.floor(Date.now() / 1000)}) {
   const section = doc.getElementById("babyz-storage");
   if (!section) return;
   let room = section.dataset.room;
@@ -66,6 +66,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
     // Without session storage the reload after a restore says nothing.
   }
   let baby = null, kept = false, said = storage ? "" : UNAVAILABLE;
+  let hasCare = false;
+  function saveBaby(changes, savedTime = now()) {
+    const save = hasCare || changes ? editCareFields(baby.save, {...changes, savedTime}) : baby.save;
+    if (kept) keepBaby(storage, baby.id, {room, save});
+    baby.save = save;
+  }
   const keptLine = () => readBabySaveParts(baby.save).name + " is kept in this browser, in the " + room + ".";
   if (block) {
     const supplied = JSON.parse(block.textContent);
@@ -82,8 +88,18 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
       else {
         kept = true;
         if (found) baby.save = found.save;
+        let fields;
         try {
-          if (!found || found.room !== room) keepBaby(storage, baby.id, {room, save: baby.save});
+          fields = readCareFields(baby.save);
+          hasCare = true;
+        } catch {
+          // A framed save with a shorter body can still be kept and backed up.
+        }
+        try {
+          const savedTime = now();
+          // LoadBabyBiorhythms restores energy after more than 180 minutes since SavePetzInfo.
+          const rested = fields && savedTime - fields.savedTime > 180 * 60;
+          if (!found || found.room !== room || rested) saveBaby(rested ? {energy: 100} : null, savedTime);
           said = keptLine();
         } catch (error) {
           said = "This browser could not keep the baby: " + error.message;
@@ -118,9 +134,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
   doc.addEventListener("babyz-care-fields", event => {
     if (!baby) return;
     try {
-      const save = editCareFields(baby.save, event.detail ?? {});
-      if (kept) keepBaby(storage, baby.id, {room, save});
-      baby.save = save;
+      saveBaby(event.detail ?? {});
       if (kept) show(keptLine());
     } catch (error) {
       show(error.message);
@@ -131,7 +145,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
     room = event.detail.room;
     if (!kept) return;
     try {
-      keepBaby(storage, baby.id, {room, save: baby.save});
+      saveBaby();
       show(keptLine());
     } catch (error) {
       show("This browser could not keep the baby: " + error.message);

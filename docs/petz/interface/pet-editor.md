@@ -90,7 +90,7 @@ written only by Put back into the game (below).
   page cannot hold is refused rather than replaced (`web/petz/editor/lnz-text.js`, unlike the game's best-fit
   conversion of typed text in `native-ansi-text.js`); line endings are kept or chosen explicitly. Applying a draft
   makes one undo step; a definition that changes length is rewritten with both checksums.
-- **History.** Undo, redo and reset to the original bytes, with the history limits of `pet-document.js`.
+- **History.** Undo, redo and reset to the original bytes, with the history limits of `pet-document.js`. The keyboard shortcuts work across the preview, toolbar and inspector. Text fields keep their own undo history while typing.
 - **Bytes.** A read-only hex view of the current or the original bytes, with an offset field and a byte search; a
   selection in the text and in the hex view follow each other.
 - **Download.** A copy of the edited file, named `<pet>.edited.pet`, after the player ticks that other games may not

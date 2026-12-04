@@ -26,7 +26,7 @@ export function readCareFields(bytes) {
     lastMealTime: view.getInt32(LAST_MEAL_TIME, true), savedTime: view.getInt32(SAVED_TIME, true)};
 }
 
-// A copy with the given fields ({energy, fullness, fatness, lastMealTime}, each optional) and both checksums
+// A copy with the given fields ({energy, fullness, fatness, lastMealTime, savedTime}, each optional) and both checksums
 // updated; every other byte is kept.
 export function editCareFields(bytes, changes) {
   const bodyEnd = checkedBody(bytes);
@@ -34,11 +34,11 @@ export function editCareFields(bytes, changes) {
   const view = new DataView(copy.buffer);
   for (const [name, value] of Object.entries(changes)) {
     if (value === undefined) continue;
-    if (name === "lastMealTime") {
+    if (name === "lastMealTime" || name === "savedTime") {
       if (!Number.isInteger(value) || value < 0 || value > 0x7fffffff) {
-        throw new Error("The last meal time must be a whole number of seconds from 0 to 2147483647.");
+        throw new Error(`The ${name === "savedTime" ? "save time" : "last meal time"} must be a whole number of seconds from 0 to 2147483647.`);
       }
-      view.setInt32(LAST_MEAL_TIME, value, true);
+      view.setInt32(name === "savedTime" ? SAVED_TIME : LAST_MEAL_TIME, value, true);
     } else if (Object.hasOwn(WRITABLE_BRAINS, name)) {
       // XBrain::SetVal keeps 0-100 (0x492f8a-0x492f9d); the stream reader copies any value unchecked.
       if (!Number.isInteger(value) || value < 0 || value > 100) {
