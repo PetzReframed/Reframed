@@ -43,6 +43,10 @@
     {
       "type": "fix",
       "message": "The brick wall and lawn in the widescreen Petz 5 Adoption Center now meet the original room more smoothly in daylight, at night and in rainy weather."
+    },
+    {
+      "type": "fix",
+      "message": "Moving leaves and window blinds match the lighting in the widescreen Petz 4 Back Yard at night and during rain."
     }
   ]
 }

@@ -30,7 +30,8 @@ export function drawProjectedWeatherSprite(world,value,clip,bounds,destination){
 }
 function drawAlpoFrame(world,value,clip,bounds,destination,observeMotion){
   const actor=owner(value),film=actor.execution.field3c24;if(film===null||film===0)return;
-  const view=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film;
+  let view=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film;
+  if(world.shadeWideYardProp&&nativeKitchenPropKind(actor.execution.field0)==='yardprop')view=world.shadeWideYardProp(view);
   // Presentation observes the actual unscaled SPR origin; custom drawing keeps its existing bounds anchor.
   if(observeMotion)world.nativeFrameMotion?.sprite?.(actor,destination,view,bounds,world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined);
   let textures=texturesByWorld.get(world);
