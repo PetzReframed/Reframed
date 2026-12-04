@@ -27,6 +27,10 @@
     {
       "type": "fix",
       "message": "In the widescreen Petz 5 Kitchen, the stove and burners extend past the old room edge, and the fridge door opens to its full width."
+    },
+    {
+      "type": "fix",
+      "message": "The widescreen Salon’s wallpaper and wood trim line up on both sides of the room in daylight, at night and in the rain."
     }
   ]
 }
