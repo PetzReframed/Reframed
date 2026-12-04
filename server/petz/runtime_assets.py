@@ -26,6 +26,35 @@ ODDBALLZ_FILE_LIMIT = 2048
 ODDBALLZ_MANIFEST_LIMIT = 4 * 1024 * 1024
 
 
+# One JPEG XL supplies the side and floor extensions for each active room background.
+WIDESCREEN_SOURCE = Path(__file__).resolve().parents[2] / 'resources/shared/widescreen'
+WIDESCREEN_FILES = frozenset(
+    f'wide-{room}{suffix}.jxl'
+    for room, variants in {
+        'adoptioncenter': 'nr', 'arabia': 'n', 'asiantemple': 'nr',
+        'backyard': 'nr', 'beach': 'nr', 'circus': 'n', 'familyroom': 'nr', 'fantasycastle': '',
+        'hauntedmansion': '', 'kitchen': 'n', 'nursery': 'n', 'salon': 'nr', 'snowscene': 'n',
+        'southseas': 'nr', 'wildwest': 'n',
+    }.items()
+    for suffix in ('', *variants)
+)
+RESTORED_WIDESCREEN_FILES = frozenset(
+    f'wide-p4-{room}{suffix}.jxl' for room in (
+        'adoptioncenter', 'arabia', 'arabiatrn', 'backyard', 'beach', 'circus', 'circustrn',
+        'clothescloset', 'familyroom', 'kitchen', 'snowscene', 'snowscenetrn', 'southseas',
+        'southseastrn', 'toycloset', 'wildwest', 'wildwesttrn',
+    )
+    for suffix in ('', 'n', 'r')
+    if not suffix or f'wide-{room}{suffix}.jxl' in WIDESCREEN_FILES
+)
+
+# Fixture crops accompany the matching room variants in both editions.
+OPTIONAL_WIDESCREEN_FILES = RESTORED_WIDESCREEN_FILES | {'wide-kitchen-fridge-door.jxl'} | {
+    f'wide-{edition}familyroom{suffix}-window.jxl'
+    for edition in ('','p4-') for suffix in ('','n','r')
+}
+
+
 def is_link(path):
     if path.is_symlink() or getattr(path, 'is_junction', lambda: False)():
         return True
@@ -283,6 +312,9 @@ def load_runtime_assets(root):
     names = set(verified)
     voices, voice = voice_inventory(root)
     expected = native_inventory(root, verified) | native_notices(root) | voices | {HELP, VOCABULARY}
+    if any(name.startswith('widescreen/') for name in names):
+        expected.update('widescreen/' + name for name in WIDESCREEN_FILES)
+        expected.update(names.intersection('widescreen/' + name for name in OPTIONAL_WIDESCREEN_FILES))
     if len(expected) > 2048:
         raise ValueError('Invalid prepared runtime file list')
     oddballz = None
@@ -307,7 +339,7 @@ def load_runtime_assets(root):
     return RuntimeAssets(root, manifest, vocabulary, oddballz, restored_rooms)
 
 
-def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None):
+def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None, widescreen_art=None):
     """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
@@ -335,6 +367,14 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, rest
     validate_vocabulary(read_json(checked_path(imported_root, VOCABULARY), 3*1024*1024))
     voices, voice = voice_inventory(imported_root); names |= voices
     sources = {name: checked_path(imported_root, name) for name in names}
+    if widescreen_art is not None:
+        for name in WIDESCREEN_FILES | OPTIONAL_WIDESCREEN_FILES:
+            source = checked_path(widescreen_art, name)
+            if name in OPTIONAL_WIDESCREEN_FILES and not source.exists():
+                continue
+            key = 'widescreen/' + name
+            approved_hashes[key] = digest_file(source)
+            sources[key] = source
     if oddballz_bundle is not None:
         bundle = Path(oddballz_bundle).absolute()
         if destination.resolve().is_relative_to(bundle.resolve()):
@@ -371,6 +411,8 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--oddballz-bundle', type=Path, help='Also export this prepared Oddballz bundle')
     parser.add_argument('--restored-rooms', type=Path, help='Also export this converted Petz 4 room set')
+    parser.add_argument('--widescreen-art', type=Path, default=WIDESCREEN_SOURCE if WIDESCREEN_SOURCE.is_dir() else None,
+                        help='Folder of widescreen room extensions (default: the project artwork when available)')
     args = parser.parse_args()
-    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms)
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art)
     print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

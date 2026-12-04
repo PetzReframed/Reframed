@@ -1,4 +1,4 @@
-import {nativeFamilyRoomBackgroundKind,nativeFamilyRoomBackgroundHostKind,createNativeFamilyRoomBackground} from './native-family-room-background.js';
+import {nativeFamilyRoomBackgroundKind,nativeFamilyRoomBackgroundHostKind,createNativeFamilyRoomBackground,familyRoomWeatherBounds} from './native-family-room-background.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
@@ -16,6 +16,50 @@ import {createNativeSoundPlayback} from './native-sound-playback.js';
 import {createNativeSoundCache} from './native-sound-cache.js';
 import {nativeSoundCacheStorage} from './native-sound-cache-storage.js';
 import {nativeStackWords} from './native-stack-storage.js';
+
+// Classic scene coordinates of the painted inner edge of the widescreen right curtain.
+function wideGlassRight(restored,y){
+ return restored?963:955+Math.round((Math.min(209,Math.max(52,y))-52)*.055);
+}
+
+// The precipitation films have two populated bands, y=58..128 and 140..195.
+// Clip their current frame into each visible pane. The authored blank rows
+// between the two bands must never become a horizontal gap inside a pane.
+export function familyWindowWeatherBlits(restored,open,wide,frame,clip,paint){
+ function tile(left,top,right,bottom,dx,dy){
+  const bounds={field0:frame.field0+dx,field4:frame.field4+dy,field8:frame.field8+dx,fieldc:frame.fieldc+dy};
+  const mask={field0:Math.max(left,clip.field0,bounds.field0),field4:Math.max(top,clip.field4,bounds.field4),
+   field8:Math.min(right,clip.field8,bounds.field8),fieldc:Math.min(bottom,clip.fieldc,bounds.fieldc)};
+  if(mask.field0<mask.field8&&mask.field4<mask.fieldc)paint(bounds,mask);
+ }
+ function pane(left,top,right,bottom,dy){
+  if(!wide||restored){tile(left,top,Math.min(right,1024),bottom,0,dy);return;}
+  // The right curtain slopes outwards from x=955 at the top of the glass.
+  const edge=y=>wideGlassRight(false,y);
+  for(let y=top;y<bottom;){
+   let end=y+1;
+   while(end<bottom&&edge(end)===edge(y))end++;
+   tile(left,y,Math.min(right,edge(y)),end,0,dy);y=end;
+  }
+ }
+ if(restored&&!wide){
+  if(open){pane(890,65,1024,128,7);pane(890,145,1024,216,20);}
+  else{pane(890,57,1024,122,-1);pane(890,143,1024,208,12);}
+ }else if(restored){
+  const left=882,right=963;
+  if(open){pane(left,65,right,128,7);pane(left,145,right,216,87);}
+  else{
+   pane(left,56,right,122,-2);
+   // The closed latch projects above the middle rail.
+   pane(left,122,911,129,3);pane(932,122,right,129,3);
+   pane(left,143,right,208,85);
+  }
+ }else{
+  pane(855,58,1024,61,0);
+  pane(855,75,1024,129,0);
+  pane(855,154,1024,open?208:195,open?12:0);
+ }
+}
 
 // FamilyRoom Host receivers are actor+3430. Canonical table identity selects
 // the captured body; child virtuals always read the current actor table.
@@ -87,6 +131,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(!shell().flag2da||shell().flag2db)return;
   const mouse=shell(),rect=fire?createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c60,16):child(actor,0x28),x=mouse.field2f8;
   if((x|0)<(rect.field0|0)||(x|0)>=(rect.field8|0))return;const y=mouse.field2fc;if((y|0)<(rect.field4|0)||(y|0)>=(rect.fieldc|0))return;
+  if(!fire&&world.wideFamilyWindowActive?.()&&x>=wideGlassRight(world.restoredFamilyRoom===true,y))return;
   const out=views.record(fire?8:0,20),sound=(index,pan=0)=>child(actor,0x2a4,out,index,0,100,pan,0),randomSound=base=>{const table=s.field0,index=((random()>>2)%3)+base;return virtual(actor,table,0x2a4,out,index,0,100,0,0);};
   let event;
   if(fire){
@@ -105,6 +150,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
    const table=s.field0,bounds=use('getNativeFamilyRoomNamedRectangle',(p,o,n)=>createNativeFilmstripFrames(world).namedRectangle(p,o,n),s.field3c24,views.record(0,16),text);
    createNativeFamilyRoomBackground(world).invoke(actor,table,0x2c,bounds);child(actor,0x4c,1);
   }
+  if(!fire)world.refreshWideFamilyWindow?.();
   shell().field514=10;
   function viewsForHandle(){return createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c7c,20);}
  });}
@@ -121,7 +167,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
     use('pushNativeFamilyRoomFilmGroup',(p,n)=>createNativeFilmstripPlayback(world).selectNamed(p,n),s.field3c24,text);
     call('getShlGlobals');const out=views.record(0,16);
     use('getNativeFamilyRoomNamedRectangle',(p,o,n)=>createNativeFilmstripFrames(world).namedRectangle(p,o,n),s.field3c24,out,text);
-    child(actor,0x2c,out);
+    child(actor,0x2c,familyRoomWeatherBounds(world,out));
    }
    use('runNativeFamilyRoomBaseUpdate',a=>createNativePetUpdate(a,world,updateScenePhase).runAlpoUpdate(),actor);
    child(actor,0x1f8);heap.releaseStackStorage(raw);
@@ -138,13 +184,22 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===8&&kind==='foreground')return runWindow(actor);
   return call('invokeUnknownNativeFamilyRoomHostPhase',actor,table,slot);
  }
+ function drawWindowWeather(strip,clip,destination){
+  const frame=strip.field112,source=createNativeFilmstripFrames(world).rectangle(strip,{},frame);
+  const open=Boolean(world.global66a820.fieldc70.execution.flag3c60);
+  const drawing=createNativeTextureDrawing(world);
+  familyWindowWeatherBlits(world.restoredFamilyRoom===true,open,Boolean(world.wideFamilyWindowActive?.()),source,clip,
+   (bounds,mask)=>drawing.draw(strip,frame,destination,bounds,mask,253,true));
+ }
  function invoke(actor,table,slot,...args){
   const kind=nativeFamilyRoomBackgroundKind(table);if(!kind)return call('invokeUnknownNativeFamilyRoomDrawingVirtual',actor,table,slot,...args);
   const s=actor.execution;
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,s.field0,0x120,1);}
   if(slot===0x74){
+   if(kind==='foreground'&&world.wideFamilyWindowActive?.())return;
    if(!s.flag3c60&&(kind==='weather'||(kind==='foreground'&&world.restoredFamilyRoom===true)))return;
+   if(kind==='weather'&&(world.restoredFamilyRoom===true||world.wideFamilyWindowActive?.()))return drawWindowWeather(s.field3c24,args[0],args[2]);
    use('drawNativeFamilyRoomAlpo',(a,...v)=>createNativeToyDrawing(world).drawAlpo(a,...v),actor,...args);
    if(kind==='background'&&s.flag3c70){
     const heap=nativeRuntimeMemoryFor(actor),rect=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c60,16),strip=s.field3c24;

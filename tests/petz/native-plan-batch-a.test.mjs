@@ -81,3 +81,12 @@ test('Pet+6d8 4f4dc0 stores the flag before +84(0,5)',()=>{
  f.world.invokeNativeFollowPlanOwnerVirtual=(a,t,slot,...args)=>{if(slot===0x84){assert.deepEqual(args,[0,5]);assert.equal(f.actor.execution.flag4b88,1);throw stop;}return 0;};
  assert.throws(()=>createNativePlanRunAround(f.world).ownerVirtual(f.actor,f.actor.execution.field0,0x6d8,125,0x101,f.target,f.second),e=>e===stop);
 });
+
+test('the run-around plan issues locomotion targets in both side wings of the native room',()=>{
+ const f=fixture(createNativePlanRunAround,'RunAround');
+ f.world.getShell=()=>({field2ac:{left:-171,top:0,right:1195,bottom:768}});
+ f.plan.field28=36;f.run();f.plan.field38=4;
+ f.run();f.run();
+ const targets=f.events.filter(e=>e[1]===0x6b4).map(e=>e[2]).sort((a,b)=>a-b);
+ assert.deepEqual(targets,[-121,1145]);
+});

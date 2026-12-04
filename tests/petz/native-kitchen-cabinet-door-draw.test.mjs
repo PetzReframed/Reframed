@@ -11,6 +11,7 @@ import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-f
 import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
 import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
 import {createNativePictureFrameBitmap} from '../../web/petz/native-picture-frame-bitmap.js';
+import {wideDoorBounds,prepareWideKitchenDoor} from '../../web/petz/native-wide-kitchen-door.js';
 import {gameFile} from './game-files.mjs';
 // Original-game fix (petz/world/bugs/original/cabinet-item-drawn-over-the-open-door.md): Sprite_Cabn::Draw 4e05b0 paints the open
 // cabinet's DoorA frame (interior and open door in one picture), then each
@@ -26,7 +27,7 @@ import {gameFile} from './game-files.mjs';
 const W=1024,H=400,NODE='Toyz/';
 const resources={};
 const add=(file,inventory,names)=>{const bytes=gameFile(`Resource/${file}`);for(const name of names){const r=inventory.resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}};
-add('Area/Kitchen.env',NATIVE_KITCHEN_RESOURCE_INVENTORY[0],['KITCHEN_CABINETD','KITCHEN_CABINETE']);
+add('Area/Kitchen.env',NATIVE_KITCHEN_RESOURCE_INVENTORY[0],['KITCHEN_CABINETA','KITCHEN_CABINETD','KITCHEN_CABINETE']);
 const TOYS={'Candy Hearts':'TBOX_H1_AWAY','Green Picture Frame':'PICT_D2_AWAY'},row=name=>NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container===NODE+name+'.toy');
 for(const [name,away] of Object.entries(TOYS))add(NODE+name+'.toy',row(name),[away]);
 const ints=(heap,p,o,n)=>{const b=heap.bytes(p),d=new DataView(b.buffer,b.byteOffset,b.length);return Array.from({length:n},(_,i)=>d.getInt32(o+i*4,true));};
@@ -94,3 +95,31 @@ for(const [name,label,letter,index,cell,doorLeft] of CASES){
   assert.deepEqual(covered,[0,0,0,0,0,0],'door pixels covered at cell offsets -3..2');
  });
 }
+
+test('the wide open refrigerator replaces DoorA at cabinet depth and repaints a wing-only clip',()=>{
+ const f=fixture(),c=cabinet(f,'A',0),out=surface(f),rgba=new Uint8Array(261*366*4);
+ const original={field0:0,field4:0,field8:236,fieldc:366};
+ // The native client origin is offset on a wide surface. The opaque test pixels straddle world x=0.
+ new DataView(f.heap.bytes(out.port).buffer,f.heap.bytes(out.port).byteOffset).setInt32(12,30,true);
+ const offset=(4*261+24)*4;
+ rgba.set([90,60,30,85, 0,0,0,255, 12,34,56,255],offset);
+ const replacement=prepareWideKitchenDoor(rgba);
+ f.world.wideKitchenDoorFor=actor=>actor===c.actor?replacement:null;
+ const bounds=wideDoorBounds(f.world,c.actor,original),paper=0x151515;
+ assert.deepEqual(bounds,{field0:-25,field4:0,field8:236,fieldc:366});
+ assert.equal(original.field0,0);
+ assert.equal(wideDoorBounds(f.world,{},original),original);
+ out.pixels().fill(21);
+ c.s.field353c=0;c.api.draw(c.actor,bounds,bounds,out.port,0);
+ assert.equal(pixel(out.pixels(),30,4),paper);
+ c.s.field353c=2;c.api.draw(c.actor,bounds,bounds,out.port,0);
+ assert.equal(pixel(out.pixels(),29,4),0x2c2218);
+ assert.equal(pixel(out.pixels(),30,4),0,'opaque black outline replaces the stock border');
+ assert.equal(pixel(out.pixels(),31,4),0x0c2238);
+ assert.equal(pixel(out.pixels(),32,4),paper,'transparent span reveals the backdrop');
+ out.pixels().fill(21);
+ const clip={field0:-1,field4:4,field8:0,fieldc:5};
+ c.api.draw(c.actor,clip,bounds,out.port,0);
+ assert.equal(pixel(out.pixels(),29,4),0x2c2218);
+ assert.equal(pixel(out.pixels(),30,4),paper,'a nearer sprite outside the dirty region keeps its pixels');
+});

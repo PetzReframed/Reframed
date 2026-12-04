@@ -1,3 +1,6 @@
+import {WIDE_ROOM_WING,WIDE_ROOM_WIDTH} from './wide-room-geometry.js';
+import {wideDoorBounds} from './native-wide-kitchen-door.js';
+import {forWideWeatherCopies,outdoorWeatherField} from './native-wide-weather.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
 import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from '../shared/native-runtime-memory.js';
@@ -61,6 +64,25 @@ export function createNativeWorldFramePublication(world) {
   function append(destination, source) {
     for (let i = 0; i < count(source); i++) add(destination, at(source, i));
   }
+  function appendActor(destination, actor, offset) {
+    const source=region(actor,offset);
+    if(world.wideKitchenDoorFor?.(actor)){
+      const left=rectangle(actor,0x140).field0;
+      for(let i=0;i<count(source);i++){
+        const rect=at(source,i);
+        add(destination,rect.field0===left?wideDoorBounds(world,actor,rect):rect);
+      }
+      return;
+    }
+    if(!outdoorWeatherField(actor)?.wide||!world.wideRoomActive?.())return append(destination,source);
+    for(let i=0;i<count(source);i++){
+      const rect=at(source,i);
+      add(destination,rect);
+      forWideWeatherCopies(actor,rect,dx=>add(destination,{
+        field0:rect.field0+dx,field4:rect.field4,field8:rect.field8+dx,fieldc:rect.fieldc
+      }));
+    }
+  }
   function entry(vector, index) {
     const allocation = vector.field0, memory = nativeRuntimeMemoryFor(allocation);
     if (!memory) fail('actual actor pointer vector');
@@ -78,7 +100,7 @@ export function createNativeWorldFramePublication(world) {
     const scratchRect = rectangle(stack, 0xc);
     try {
       const mode = world.global668e20, surface = state.fieldc;
-      virtual(surface, 0x20, mode, mode);
+      virtual(surface, 0x20, mode+(world.wideRoomActive?.()?WIDE_ROOM_WING:0), mode);
       for (let i = 0; i < vector.field4; i++) {
         let actor = entry(vector, i), s = actorRecord(actor);
         if (s.field140 !== s.field150 || s.field144 !== s.field154 || s.field148 !== s.field158 || s.field14c !== s.field15c)
@@ -94,20 +116,25 @@ export function createNativeWorldFramePublication(world) {
         const hasBuffer = state.field8;
         state.flag11 = 1; state.flag10 = 0;
         if (!nil(hasBuffer)) {
-          clear(current); add(current, virtual(state.field8, 0xc, scratchRect));
-          clear(background); add(background, virtual(state.field8, 0xc, scratchRect));
+          const fullBounds=()=>{
+            const bounds=virtual(state.field8,0xc,scratchRect);
+            if(world.wideRoomActive?.()){bounds.field0=-WIDE_ROOM_WING;bounds.field8=WIDE_ROOM_WIDTH-WIDE_ROOM_WING;}
+            return bounds;
+          };
+          clear(current);add(current,fullBounds());
+          clear(background);add(background,fullBounds());
         }
       } else {
         clear(background);
         for (let i = 0; i < vector.field4; i++) {
           let actor = entry(vector, i), s = actorRecord(actor);
           if (s.flag137 === 0 || s.flag136 === 0) continue;
-          append(current, region(actor, 0x194));
-          actor = entry(vector, i); append(current, region(actor, 0x160));
+          appendActor(current, actor, 0x194);
+          actor = entry(vector, i); appendActor(current, actor, 0x160);
           actor = entry(vector, i); s = actorRecord(actor);
           if (s.flag13d !== 0) {
-            append(background, region(actor, 0x194));
-            append(background, region(entry(vector, i), 0x160));
+            appendActor(background, actor, 0x194);
+            appendActor(background, entry(vector, i), 0x160);
           }
         }
       }
@@ -133,12 +160,12 @@ export function createNativeWorldFramePublication(world) {
         for (let i = 0; i < vector.field4; i++) {
           let actor = entry(vector, i);
           if (actorRecord(actor).flag137 === 0) continue;
-          append(pending, region(actor, 0x194));
-          append(pending, region(entry(vector, i), 0x160));
+          appendActor(pending, actor, 0x194);
+          appendActor(pending, entry(vector, i), 0x160);
           actor = entry(vector, i);
           if (actorRecord(actor).flag13d !== 0) {
-            append(background, region(actor, 0x194));
-            append(background, region(entry(vector, i), 0x160));
+            appendActor(background, actor, 0x194);
+            appendActor(background, entry(vector, i), 0x160);
           }
         }
       }
@@ -172,9 +199,14 @@ export function createNativeWorldFramePublication(world) {
             world.nativeToyClosetFilter?.shade(state.fieldb8);
           }
         }
-        for (let i = 0; i < count(pending); i++) {
-          const destination = at(pending, i), source = at(pending, i);
-          call('blitNativeFramePublicationSurface', state.fieldc, world.global663500, source, destination, 0); //43e970
+        // Continue native drawing and AfterDraw while an edition or lighting change loads.
+        // Keep the previous complete frame on screen until its replacement can be drawn in full.
+        if (!world.holdWideRoomFrame?.()) {
+          for (let i = 0; i < count(pending); i++) {
+            const destination = at(pending, i), source = at(pending, i);
+            call('blitNativeFramePublicationSurface', state.fieldc, world.global663500, source, destination, 0); //43e970
+          }
+          world.wideRoomFrameComposed?.();
         }
       }
       clear(current); clear(pending);

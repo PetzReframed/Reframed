@@ -130,6 +130,11 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   if(!marked.size)queueMicrotask(clearPublishedMarks);
   marked.add(key);counts.published++;if(unshown)counts.skipped++;
  }
+ const roomFrames=new WeakMap();
+ function finishRoomFrame(key){
+  const complete=roomFrames.get(key);
+  if(complete){roomFrames.delete(key);complete();}
+ }
  function shown(key,time){
   counts.presented++;const last=shownAt.get(key);shownAt.set(key,time);
   if(last===undefined)return;
@@ -197,11 +202,12 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  function presentBacking(backing,time){
   if(!pending.delete(backing))return;
   draw(visibles.get(backing),backing);shown(backing,time);
+  finishRoomFrame(backing);finishRoomFrame(visibles.get(backing));
  }
  function presentBitmap(visible,time){
   const source=submitted.get(visible);if(!source)return;
   submitted.delete(visible);
-  try{draw(visible,source);shown(visible,time);}
+  try{draw(visible,source);shown(visible,time);finishRoomFrame(visible);}
   finally{if(submitted.get(visible)!==source)source.close?.();}
  }
  function putMotionPhase(context,m,phase,desktop){
@@ -482,6 +488,8 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     snapshots.set(backing,token);
     return view.createImageBitmap(backing).then(image=>{
      if(!releaseSnapshot(backing,token)||!current()){image.close();return;}
+     const complete=roomFrames.get(backing);
+     if(complete){roomFrames.delete(backing);roomFrames.set(visible,complete);}
      submit(visible,image,motion,id,records,false,expectsPoses,stockProducer);
     },error=>{
      if(releaseSnapshot(backing,token)&&current())throw error;
@@ -541,6 +549,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   bind(backing,visible){if(disposed)return;if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);producer?.bind(backing,visible);invalidate(backing);},
   unbind(backing){const visible=visibles.get(backing);producer?.unbind(backing);snapshots.delete(backing);snapshotRecords.delete(backing);discardDirectRecords(backing);visibles.delete(backing);pending.delete(backing);shownAt.delete(backing);retireVisible(visible);},
   invalidate,
+  afterRoomFrame(backing,complete){roomFrames.delete(visibles.get(backing));roomFrames.set(backing,complete);},
   motion(surface){if(!disposed&&makeProducer)return production().motion(surface);},
   poses(owners){if(!disposed&&makeProducer)return production().poses(owners);},
   submit(visible,source,motion=null,frame=0,records=null,expectsPoses,owned=false){submit(visible,source,motion,frame,records,true,expectsPoses,owned);},

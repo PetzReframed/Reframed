@@ -276,8 +276,7 @@ A failed write first shows the game's own save-failed question, as any pet save 
 | `menu.tools.editor`, `command.61209` | Editor... ([its other keys](pet-editor.md#deployment-keys)). |
 | `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant` | Breed... as well. The window took the place of these two Cheat Options buttons, so a deployment that named either key keeps the same restriction. Only the two exact keys count. |
 
-`menu.options.cheat_options` alone does not restrict the Tools menu: Breed is a tool of the menu bar, not a cheat of
-that window. The keys are listed in `.env.example`.
+To restrict the whole Tools menu, use `menu.tools`. For other menu keys, see [Deployment settings](../../setup/deployment-settings.md#native-game-menus).
 
 ## Cheat Options
 

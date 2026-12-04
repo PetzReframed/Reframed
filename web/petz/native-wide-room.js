@@ -1,0 +1,234 @@
+import {restoredRoomInventory} from './native-restored-room-inventory.js';
+import {createNativeAreaAnimation} from './native-area-animation.js';
+import {wideRoomArtBase} from './wide-room-art.js';
+import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forgetWideRoomLanding} from './native-wide-room-recovery.js';
+import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
+import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,hasWideKitchenDoor,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {createWideFixtureLighting} from './native-wide-yard-lighting.js';
+import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
+
+const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map(([name,room])=>[(room.module??room.sourceModule)[0],name]));
+const metrics=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8','field2bc','field2c0'];
+
+// DIB sections store scanlines bottom up. Petz 5 Snow Scene has two black
+// bottom rows. South Seas has a tinted last column and bottom row. The Petz 4
+// Family Room has a dark right edge. The wide artwork supplies those pixels.
+export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
+ const room=wideRoomArtBase(key);
+ const nativeWidth=room==='southseas'||room==='p4-familyroom'?CLASSIC_ROOM_WIDTH-1:CLASSIC_ROOM_WIDTH;
+ let nativeHeight=CLASSIC_ROOM_HEIGHT;
+ if(room==='snowscene')nativeHeight-=2;
+ if(room==='southseas')nativeHeight-=1;
+ if(room?.startsWith('p4-')&&key!==room)nativeHeight=0;
+ // The two stock Kitchen appliances cross the room edges. Their wide artwork
+ // marks untouched native pixels with zero alpha. Older, opaque packs omit the center.
+ const kitchenPaint=hasWideKitchenDoor(key)&&art?.[(wing*4)+3]===0;
+ function copyArtRow(y,start,end){
+  let rgba=(y*width+start)*4,bgr=(height-1-y)*stride+start*3;
+  for(let x=start;x<end;x++,rgba+=4,bgr+=3){
+   out[bgr]=art[rgba+2];out[bgr+1]=art[rgba+1];out[bgr+2]=art[rgba];
+  }
+ }
+ for(let y=0;y<nativeHeight;y++){
+  const row=(height-1-y)*stride,src=(CLASSIC_ROOM_HEIGHT-1-y)*centerStride;
+  out.set(center.subarray(src,src+nativeWidth*3),row+wing*3);
+  if(art){
+   copyArtRow(y,0,wing);
+   copyArtRow(y,wing+nativeWidth,width);
+   if(kitchenPaint){
+    for(let x=wing,rgba=(y*width+wing)*4;x<wing+nativeWidth;x++,rgba+=4){
+     if(art[rgba+3]===0)continue;
+     const bgr=row+x*3;
+     out[bgr]=art[rgba+2];out[bgr+1]=art[rgba+1];out[bgr+2]=art[rgba];
+    }
+   }
+  }
+ }
+ if(art)for(let y=nativeHeight;y<height;y++)copyArtRow(y,0,width);
+}
+
+// Store the two small 24-bit fixture crops so toggling the window only copies rows.
+function prepareWideFamilyWindow(out,stride,rgba,fixture){
+ const {x,y,width:w,height:h}=fixture,rowSize=w*3,size=rowSize*h;
+ const closed=new Uint8Array(size),opened=new Uint8Array(size);
+ function offset(row){return (height-1-y-row)*stride+x*3;}
+ function decode(target,row,start){
+  for(let i=row*rowSize,j=start+row*w*4;i<(row+1)*rowSize;i+=3,j+=4){
+   target[i]=rgba[j+2];target[i+1]=rgba[j+1];target[i+2]=rgba[j];
+  }
+ }
+ for(let row=0;row<h;row++){
+  decode(closed,row,0);
+  decode(opened,row,w*h*4);
+ }
+ let current=null;
+ return open=>{
+  if(current===open)return false;
+  const source=open?opened:closed;
+  for(let row=0;row<h;row++)out.set(source.subarray(row*rowSize,(row+1)*rowSize),offset(row));
+  current=open;return true;
+ };
+}
+
+export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true}){
+ const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world);
+ let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
+ let fixtureLighting=null,litRoom=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
+ function lighting(base,area){
+  if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
+  restoredClock??=createNativeAreaAnimation(world).presentationClock();
+  if(restoredClock(area))return base+'n';
+  if(area.field9b8&&wideRoomArtBase(base+'r')===base){
+   const weather=heap.bytes(area.field9b8,0xc,2);
+   if(weather[0]||weather[1])return base+'r';
+  }
+  return base;
+ }
+ function resize(active){sizing=true;try{resizeWindow(active);}finally{sizing=false;}}
+ function updateDisplay(){
+  const renderer=world.global668e30,shell=world.getShlGlobals();
+  surfaces.initialize(renderer,!shell.flag2a,true);
+  if(world.global663500){world.global663500.fieldc=shell.field2bc;world.global663500.field10=shell.field2c0;}
+ }
+ function end(recover=true){
+  if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
+  fixtureLighting=litRoom=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
+  if(!previous)return;
+  const saved=previous,shell=world.getShlGlobals();
+  if(recover&&saved.area===world.global66a820)recoverWideRoomPositions(world,saved.classicRect);
+  previous=null;
+  const old=background;background=null;
+  if(old)createNativeSurfaceDestruction(world).invoke(old,old.field0,0,1);
+  canvas.width=saved.canvasWidth;canvas.height=saved.canvasHeight;
+  saved.metrics.forEach((v,i)=>{shell[metrics[i]]=v;});
+  resize(false);updateDisplay();
+ }
+ function select(bitmap,nativeSurface){
+  const entry=bitmaps.get(bitmap),valid=nativeSurface?.field14===CLASSIC_ROOM_WIDTH&&nativeSurface.field18===CLASSIC_ROOM_HEIGHT;
+  if(room!==entry?.name)restoredClock=null;
+  const next=valid&&wideRoomArtBase(entry?.resource)?lighting(entry.resource,world.global66a820):null;
+  if(!transition&&next===key&&source===nativeSurface)return;
+  if(!next)end();
+  transition=false;key=next;room=entry?.name??null;source=nativeSurface;
+  loading=Boolean(key&&enabled());awaitingFrame=false;notify(key,++revision);
+ }
+ function refreshWindow(force=false){
+  if(!force&&(loading||transition))return;
+  if(familyWindow&&familyWindow(Boolean(world.global66a820?.fieldc70?.execution?.flag3c60)))
+   world.global668e30.flag10=1;
+ }
+ function putArt(surface,art,expected,fixture,windowPixels){
+  const out=heap.bytes(surface.field94);
+  fillWideRoomPixels(out,surface.field1c,heap.bytes(source.field94),source.field1c,art,expected);
+  const base=wideRoomArtBase(expected);
+  litRoom=expected!==base&&(base==='p4-backyard'||base==='p4-adoptioncenter')?base:null;
+  fixtureLighting=litRoom
+   ?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette())
+   :null;
+  doorActor=doorBacking=null;
+  kitchenDoor=hasWideKitchenDoor(expected)?prepareWideKitchenDoor(windowPixels):null;
+  familyWindow=fixture?prepareWideFamilyWindow(out,surface.field1c,windowPixels,fixture):null;
+  refreshWindow(true);
+ }
+ function install(expected,art,expectedRevision,windowPixels){
+  if(expectedRevision!==undefined&&expectedRevision!==revision)return false;
+  if(!art){if(expected===key||expected===null)end();return false;}
+  const fixture=wideFamilyWindow(expected);
+  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:hasWideKitchenDoor(expected)?wideKitchenDoor.width*wideKitchenDoor.height*4:0;
+  if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4||(windowPixels?.length??0)!==fixtureBytes)return false;
+  if(background){
+   putArt(background,art,expected,fixture,windowPixels);
+   if(previous.area!==world.global66a820){previous.area=world.global66a820;restoreWideRoomPositions(world);}
+   loading=false;awaitingFrame=true;
+   world.global668e30.flag10=1;
+   return true;
+  }
+  const shell=world.getShlGlobals(),raw=world.allocateNativePetConstruction(0xac);
+  const wide=surfaces.constructSurface(raw);
+  try{
+   surfaces.initializeSurface(wide,{field0:0,field4:0,field8:width,fieldc:height},24,0,1,0);
+   putArt(wide,art,expected,fixture,windowPixels);
+  }catch(error){createNativeSurfaceDestruction(world).invoke(wide,wide.field0,0,1);throw error;}
+  background=wide;
+  previous={canvasWidth:canvas.width,canvasHeight:canvas.height,metrics:metrics.map(k=>shell[k]),area:world.global66a820,
+   classicRect:{...shell.field2ac}};
+  try{
+   canvas.width=width;canvas.height=height;
+   [0,0,width,height,0,0,width,height,wing,0].forEach((v,i)=>{shell[metrics[i]]=v;});
+   resize(true);updateDisplay();restoreWideRoomPositions(world);
+  }catch(error){end();throw error;}
+  loading=false;awaitingFrame=true;
+  return true;
+ }
+ return {install,end,hostServices:{
+  shadeWideRoomFixture(actor,film,index){
+   if(!fixtureLighting)return film;
+   if(litRoom==='p4-backyard'){
+    if(nativeKitchenPropKind(actor.execution.field0)!=='yardprop')return film;
+   }else{
+    const building=world.global66aacc,door=building?.execution?.field3d1c;
+    if(actor!==building&&actor!==door)return film;
+   }
+   return fixtureLighting(film,index);
+  },
+  wideKitchenDoorFor(actor){
+   if(!kitchenDoor)return null;
+   const fridge=world.global66a820?.fieldc6c;
+   if(!fridge)return null;
+   if(fridge!==doorActor){doorActor=fridge;doorBacking=heap.owner(fridge);}
+   return actor===doorActor||actor===doorBacking?kitchenDoor:null;
+  },
+  forgetWideRoomLanding,
+  sizingWideRoom:()=>sizing,
+  wideWeatherClassicSize(){
+   if(!previous)return null;
+   const {left,top,right,bottom}=previous.classicRect;
+   const w=right-left,h=bottom-top;
+   return {width:w>0?w:CLASSIC_ROOM_WIDTH,height:h>0?h:CLASSIC_ROOM_HEIGHT};
+  },
+  holdWideRoomFrame:()=>loading||transition,
+  wideRoomFrameComposed(){
+   if(awaitingFrame){awaitingFrame=false;notify(key,revision,false,true);}
+  },
+  restoredWideRoomTimeAvailable:area=>Boolean(background&&area===previous.area&&room?.startsWith('p4-')&&wideRoomArtBase(room+'n')===room),
+  updateRestoredWideRoomLighting(area){
+   if(area!==world.global66a820||!room?.startsWith('p4-'))return;
+   const next=lighting(room,area);
+   if(key!==next){key=next;loading=enabled();awaitingFrame=false;notify(key,++revision);}
+  },
+  leaveWideRoom(){
+   if(key===null)return;
+   transition=enabled();loading=false;awaitingFrame=false;
+   source=null;room=null;key=null;notify(null,++revision,transition);
+  },
+  enteringWideRoom(area){
+   if(!transition)return;
+   const container=area.field0?.module?.container,restored=restoredRoomsByContainer.get(container);
+   const name=container?.match(/^Area\/(.+)\.env$/i)?.[1].replaceAll(' ','').toLowerCase();
+   if(wideRoomArtBase(name)||(restored&&world.restoredRoomSet?.[restored]))return;
+   end(false);notify(null,++revision);
+  },
+  noteWideRoomMove(actor,oldX,oldY,x,y){if(background)noteWideRoomMove(world,actor,oldX,oldY,x,y);},
+  rememberRoomBitmap(bitmap,bytes,container){
+   // The Petz 4 counterpart may use the same module and BMP name (Circus is Gypsy Circus).
+   // Capture its edition at load time because both room graphs survive live switches.
+   bitmaps.delete(bitmap);
+   const restored=restoredRoomsByContainer.get(container);
+   const end=bytes.indexOf(0),path=String.fromCharCode(...bytes.subarray(0,end<0?bytes.length:end));
+   const match=/^\\Art\\Sprites\\Area\\[^\\]+\\([a-z0-9]+)\.bmp$/i.exec(path);
+   const name=container?.match(/^Area\/(.+)\.env$/i)?.[1].replaceAll(' ','').toLowerCase();
+   if(!name||name==='editor'||!match)return;
+   const resource=match[1].toLowerCase();
+   if(world.restoredRoomSet?.[restored]||(world.restoredFamilyRoom&&restored==='Family Room')){
+    if(resource===restoredRoomInventory[restored].day.toLowerCase())
+     bitmaps.set(bitmap,{name:'p4-'+resource,resource:'p4-'+resource});
+    return;
+   }
+   if([name,name+'n',name+'r'].includes(resource))bitmaps.set(bitmap,{name,resource});
+  },
+  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideFamilyWindowActive:()=>Boolean(familyWindow),wideFamilyWindowNight:()=>Boolean(familyWindow&&key==='p4-familyroomn'),refreshWideFamilyWindow:refreshWindow,
+  wideRoomBackground:()=>{refreshWindow();return background;}
+ }};
+}

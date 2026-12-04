@@ -2,7 +2,19 @@
 
 [Documentation](../../README.md) | [World](README.md)
 
-A port addition and deliberate deviation that shortens the original weather waits. The page gives the original timing and what the option changes.
+Weather Effects controls natural rain and snow. This page describes which restored rooms can receive precipitation and how the port handles idle weather particles.
+
+## Weather in the Petz 4 room set
+
+Six restored playscenes use the weather supported by their Petz 5 counterparts. The five outdoor rooms draw falling particles over the current backdrop. In the Family Room, precipitation appears outside the window. Classic uses the original Petz 4 daytime picture. See [widescreen artwork and lighting](extended-rooms.md#artwork-and-lighting) for night and overcast backdrops.
+
+| Restored room | Natural precipitation |
+| --- | --- |
+| Adoption Center, Back Yard, Snow Scene | Rain or snow |
+| Beach, South Seas Island | Rain |
+| Family Room | Rain or snow outside the window |
+
+The Kitchen, the other restored rooms and all five travel scenes stay dry. In the Snow Scene, dragging across the ground to make snowballs works independently of falling snow. The original room modules and their props are compared in [Restored rooms](restored-rooms.md).
 
 ## Fast weather (port addition, deliberate deviation)
 
@@ -32,8 +44,8 @@ removes that cost in all play sessions, including browsers with a saved `petz-po
 | Mouse, cursor, sound, saves | — | none: no input flag, no sound, not a toy (not saved). |
 | Exit | `4af3c0` → `4f1950` → makers `4f0d60`/`4f12e0` → `4f04f0`/`4f07c0` | destroyed with its maker; every entry builds new ones. |
 
-AsianTemple and the Salon draw their weather with their own props
-(`Sprite_AT_Weather`, `Sprite_Salon_Weather`) from the controller's `+c`/`+d`;
+In Petz 5, the Family Room, AsianTemple and the Salon draw their weather with their own props
+(`Sprite_FR_Weather`, `Sprite_AT_Weather`, `Sprite_Salon_Weather`) from the controller's `+c`/`+d`;
 they hold no particles. Day and night do not touch particles.
 
 **What the port does (`native-weather-dormancy.js`).** An idle particle whose

@@ -2,13 +2,9 @@
 
 [Documentation](../README.md) | [Set-up and deployment](README.md)
 
-The game server reads `.env` in the code repository root when it starts.
-For a fresh checkout, copy `.env.example` to `.env`. The local `.env` is
-ignored by Git; `.env.example` contains the default settings.
-Restart the server and reload open game pages after changing settings.
-Process environment variables override the file, including empty values.
-A container can supply the same variables through Docker Compose `env_file`
-or its environment; the browser receives the resolved settings from the server.
+Copy `.env.example` to `.env` in the repository root. After editing it, restart the local server or recreate the Compose container with `docker compose up -d`, then reload the game page. Values in the process environment take precedence, even when empty.
+
+For menu and button names, see [Toolbar and window controls](#toolbar-and-window-controls) and [Native game menus](#native-game-menus). For container paths, permissions and proxy setup, see [Docker deployment](docker.md).
 
 The process environment variable `PETZ_ENV_FILE` names another settings file to
 read in place of that `.env`; set to an empty value, no file is read and only
@@ -168,18 +164,15 @@ the storage directory nor internal filesystem errors. The runtime configuration
 exposes enablement, attachment switches and size limits, and the build identifier.
 `GET /api/crash-reports` gives the same for a game elsewhere.
 
-**Options → Debug Options → Test crash report** confirms, safely pauses the
-running game, and invokes the same page failure handler and report popup used
-for runtime errors. It tests reporting and attachment UI; it does not recreate
-a particular native-engine fault or its damaged state. Add
-`menu.options.debug_options.test_crash` to the existing comma-separated
-`PETZ_UI_HIDDEN` or `PETZ_UI_DISABLED` setting to hide or disable that action.
+Set `PETZ_TEST_CRASH=true` to show **Options → Debug Options → Test crash report**. It is off by default. After confirmation, the game pauses and opens the same report window used for runtime errors. The button also respects `menu.options.debug_options.test_crash` in `PETZ_UI_HIDDEN` and `PETZ_UI_DISABLED`.
 
 The storage design follows [OWASP's file-upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
 on generated names, bounded sizes and storage outside served directories.
 Python's [HTTP server documentation](https://docs.python.org/3/library/http.server.html)
 describes the base development server's deployment limits. Tests and their scope
 are recorded in [Testing](../testing/crash-and-bug-reports.md#crash-report-storage-and-upload).
+
+## Game controls and player defaults
 
 Petz’s **Web** menu opens Reframed, GitHub and Discord in a new browser tab or, in the installed desktop game, the system browser. Oddballz’s menu bar has the same Web menu, which takes no deployment keys: `menu.web` does not hide it ([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)). The Carrying Case’s **Go To** menu keeps **www.petz.com** and **Petz Publisher** disabled in both builds. Deployments can still hide those rows using `goto.www_petz_com` and `goto.petz_publisher`.
 
@@ -192,7 +185,7 @@ PETZ_FRAME_INTERPOLATION=translation
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `PETZ_UI_HIDDEN` | Empty | Comma-separated controls to hide and prevent from activating. |
+| `PETZ_UI_HIDDEN` | `menu.help.how_to_order,intro.how_to_order` | Comma-separated controls to hide. Add keys to the existing list to keep How to Order hidden. |
 | `PETZ_UI_DISABLED` | Empty | Comma-separated controls to keep visible but prevent from activating. |
 | `PETZ_SKIP_PREGAME` | `false` | Testing aid. Start the game when the page loads and answer the opening Intro pages automatically. |
 | `PETZ_INTRO_ALWAYS` | `false` | Testing aid. Show the opening Intro pages at every start, not only on the first run (the original shows them while its First Time Run setting is on, which the first save of the settings turns off). Only the Intro pages: the rest of a first run, such as starting in the Adoption Center, does not happen. `PETZ_SKIP_PREGAME=true` still answers them. A player who ticked General Options > Skip the intro (port addition, `menu.options.general_options.skip_intro`) sees none, on a first run too ([Options windows](../petz/interface/options-windows.md)). |
@@ -760,6 +753,7 @@ reload open game pages after changing these settings.
 | `PETZ_MODS_CATALOG_URL` | empty | The generated catalog index the page may read: a `/path` on the game's own origin (a static mirror served by your proxy) or an address on one of `PETZ_MODS_ALLOWED_ORIGINS`. It must end in `.json` and carry no query, fragment or credentials. Empty: Browse and Updates say there is no catalog; Installed and Import Package still work. Players cannot enter a catalog address. |
 | `PETZ_MODS_ALLOWED_ORIGINS` | empty | Comma-separated origins, at most 16, the page may fetch the catalog and packages from: `https://host[:port]` (plain `http` only for `127.0.0.1` and `localhost`). While the feature is on they are added to the policy as `connect-src 'self' <origins>`. No wildcard, path or other scheme is accepted. |
 | `PETZ_MODS_ALLOW_LOCAL_IMPORT` | `false` | Show Import Package... in the Installed view. A local package is checked exactly like a download but was reviewed by no catalog. |
+| `PETZ_MODS_BREEDS_ENABLED` | `false` | Allow new Cat and Dog breed packs. Importing a package from disk also requires `PETZ_MODS_ENABLED` and `PETZ_MODS_ALLOW_LOCAL_IMPORT`. Turning off new breed packs keeps previously selected breeds available. |
 | `PETZ_MODS_MAX_DOWNLOAD_BYTES` | `67108864` | Largest package file (64 MiB); allowed range 65536–135266304. |
 | `PETZ_MODS_MAX_EXPANDED_BYTES` | `67108864` | Largest unpacked pack (64 MiB); allowed range 65536–134217728. |
 | `PETZ_MODS_MAX_FILES` | `64` | Most files in one pack; allowed range 1–64. |
@@ -1340,6 +1334,10 @@ for inspecting a runtime-generated option.
 | Options > Keybind Options... | `menu.options.keybind_options` | `command.61206` |
 | Petz Photo dialog: Toyz, Transparent, Gallery | `photo.toys`, `photo.transparent`, `photo.gallery` | — |
 | Options > General Options: FPS / TPS overlay switch | `menu.options.general_options.fps_overlay` | — |
+| Options > General Options > Gameplay > Widescreen playrooms | `menu.options.general_options.widescreen_playrooms` | — |
+| General Options > Backup reminders | `menu.options.general_options.backup_reminders` | Hiding this control also suppresses the reminder popup. |
+| General Options > Background room downloads | `menu.options.general_options.room_background_downloads`, `menu.options.general_options.download_remaining_rooms` | Preference and download button, respectively. |
+| File > Import From > Auto Search | `menu.file.import_from.auto_search` | Includes the network-drive checkbox. Manual Search stays available. |
 | Options > General Options: Use GPU drawing switch | `menu.options.general_options.gpu_drawing` | — |
 | Options > General Options > Gameplay: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
 | Options > General Options: Skip the intro switch | `menu.options.general_options.skip_intro` | — |
@@ -1416,6 +1414,7 @@ hides and never shows one of them.
 | Options > Debug Options | `menu.options.debug_options` | `command.61201` |
 | Options > Cheat Options | `menu.options.cheat_options` | `command.61202` |
 | Options > Cheat Options > each action | `menu.options.cheat_options.<action>` | (none) |
+| Options > Cheat Options > Maximum pets out | `menu.options.cheat_options.max_pets` | — |
 | Options > Hosts Options... | `menu.options.hosts_options` | `command.61204` |
 | Options > Hosts Options: Most hosts at once, Hosts visit even with many pets out | `menu.options.hosts_options.most_hosts`, `menu.options.hosts_options.many_pets` (earlier `menu.options.cheat_options.max_hosts`, `menu.options.cheat_options.hosts_many_pets`) | — |
 | Options > Behavior Options... | `menu.options.behavior_options` | `command.61207` |

@@ -108,6 +108,8 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 ### Port
 
+- [Mixed lighting during widescreen room changes](bugs/port/widescreen-room-transitions.md)
+
 | Bug | Summary |
 | --- | --- |
 | [Pet missing after Case admission and Temple travel](bugs/port/pet-missing-after-case-admission-and-temple-travel.md) | Travel sent the pet back into the Case because the admission check counted a pet still waiting at the closed door. |

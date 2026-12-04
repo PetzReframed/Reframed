@@ -90,6 +90,35 @@ class RuntimeAssetsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Native payload integrity mismatch'):
                 self.export(source, Path(tmp) / 'conflict')
 
+    def test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, art, output = root / 'source', root / 'art', root / 'output'
+            self.fixture(source)
+            art.mkdir()
+            art_files = runtime.WIDESCREEN_FILES | {'wide-p4-circusn.jxl', 'wide-p4-beachr.jxl', 'wide-p4-toycloset.jxl',
+                                                     'wide-familyroom-window.jxl', 'wide-p4-familyroomr-window.jxl'}
+            for name in art_files:
+                (art / name).write_bytes(name.encode())
+            (art / 'unrelated.jxl').write_bytes(b'unlisted')
+            for unused in ('wide-fantasycastlen.jxl', 'wide-oldadoptioncenter.jxl', 'wide-p4-circusr.jxl'):
+                (art / unused).write_bytes(b'unused room picture')
+            runtime.export_runtime_assets(source, output, widescreen_art=art)
+            folder = output / 'widescreen'
+            self.assertEqual({path.name for path in folder.iterdir()}, art_files)
+            self.assertTrue((folder / 'wide-fantasycastle.jxl').is_file())
+            self.assertTrue((folder / 'wide-adoptioncenter.jxl').is_file())
+            self.assertFalse((folder / 'wide-fantasycastlen.jxl').exists())
+            self.assertFalse((folder / 'wide-oldadoptioncenter.jxl').exists())
+            target = folder / 'wide-kitchenn.jxl'
+            self.assertEqual(target.read_bytes(), target.name.encode())
+            target.write_bytes(b'X' * target.stat().st_size)
+            with self.assertRaisesRegex(ValueError, 'Runtime payload integrity mismatch'):
+                runtime.load_runtime_assets(output)
+            (art / target.name).unlink()
+            with self.assertRaises(FileNotFoundError):
+                runtime.export_runtime_assets(source, root / 'incomplete', widescreen_art=art)
+
     def test_export_checks_copied_help_against_the_approved_build(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, output = Path(tmp) / 'source', Path(tmp) / 'output'

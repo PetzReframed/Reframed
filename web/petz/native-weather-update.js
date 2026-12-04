@@ -1,4 +1,5 @@
 import {createNativeWeatherSpawning} from './native-weather-spawning.js';
+import {fitOutdoorWeatherParticle} from './native-wide-weather.js';
 import {NATIVE_WEATHER_PARTICLE_TABLES,nativeWeatherParticleKind,createNativeWeatherParticles} from './native-weather-particles.js';
 import {NATIVE_WEATHER_SPRITE_TABLES,nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtime-memory.js';
@@ -67,6 +68,7 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
  // The output point's record is projected only for a falling particle (+3c75), the one path that passes it.
 // Port addition (Fast weather, native-weather-dormancy.js): an idle particle is offered for parking.
  function runParticle(actor){const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));particleBase(actor);const s=actor.execution;if(!s.flag3c75){heap.releaseStackStorage(raw);world.nativeWeatherDormancy?.observe(actor);return;}world.nativeWeatherDormancy?.active(actor);const output=createNativeHeapRecordViews(heap,raw).record(0,8);
+  fitOutdoorWeatherParticle(actor,world);
   if(s.field3c70<((s.field3c68+10)|0)){s.field3c70=(s.field3c70+s.field3c60)|0;if(Number(virtual(actor,s.field0,0x2b8,5))&255){const choice=(call('nextRandom')>>2)%2;s.field3c6c=(s.field3c6c+(choice?1:-1))|0;}virtual(actor,s.field0,0x38,output,s.field3c6c,s.field3c70);}
   if(s.field3c70>=((s.field3c68+10)|0)){virtual(actor,s.field0,0x2e8);if(!s.flag3c74)s.flag3c75=0;}virtual(actor,s.field0,0x1f8);heap.releaseStackStorage(raw);
  }

@@ -10,6 +10,8 @@ The Petz 4 Go To menu includes both closets. Each closet displays five shelves w
 
 Each Back Yard keeps its own planted flowers and vegetables. Loose toys and seed packets travel between room sets with the rest of the household.
 
+Five restored outdoor playscenes use Petz 5 precipitation. The Family Room shows rain and snow outside its window. Classic uses the original Petz 4 daytime picture. Widescreen can show a relit backdrop while preserving fixture positions. See [weather in the Petz 4 room set](weather.md#weather-in-the-petz-4-room-set) and [widescreen artwork and lighting](extended-rooms.md#artwork-and-lighting).
+
 The comparisons below identify which artwork, props, room boundaries, sounds and interactions come from each original room. The Petz 4 set uses the converted resources shipped with Reframed.
 
 ## Exporting the room art
@@ -119,10 +121,11 @@ module names the Seat film.
 - **Reuse as it is:** RealFillOnce, GetHasMice, the ledge and Lair part of RealInitArea, the ten region 3 rectangles,
   Sprite_Fire (with the earlier art and Petz 5's tick counts), GoalWatchFire's filter, clone and destructor, the
   Lairs, the surface map and the sounds.
-- **A variant:** SetAdjRegion without region 13; InitTempAlpo and KillTempAlpo with the Fire and the Window only; the
+- **A variant:** SetAdjRegion without region 13; the
   window with depth -50000, OpenA only and drawn only while open, its bird-song check at Petz 5's 20 ticks; banner and
   About texts read as text.
-- **Off:** the room's own RunUpdate (weather, day and night), Sprite_FR_Weather, Sprite_DayToCloudy_FR, the night and
+- **Port addition:** Rain and snow appear outside the window.
+- **Off:** Day and night, Sprite_DayToCloudy_FR, the night and
   rain pictures and the outlet.
 - **The WatchFire goal's numbers.** The plans are the same: the earlier plan table still has `goToOpenArea` at 33,
   which Petz 5 dropped, so the earlier 0x23 and 0x36 are `goToSprite` and `metascript`, Petz 5's 0x22 and 0x35 (each
@@ -250,7 +253,7 @@ carries a DAYTOCLOUDY film that none of its code names ([prop table](../../data/
   PropB) instead of Sprite_BackyardProp; PatchDownloadedScripts and RealInitArea with four stamps; Petz 5's timer
   counts ([tick counts](#tick-counts)); banner and About texts read as text.
 - **Visitors:** the Petz 5 Pig and Bunny can visit this yard. Hosts Options controls visits in both room sets.
-- **Off:** Sprite_BackyardProp, the night, dusk and rain pictures, the weather flags and the
+- **Off:** Sprite_BackyardProp, the night, dusk and rain pictures and the
   Shell `+1` write.
 - **The goal's numbers:** register 0x4e91, keep Petz 5's plan numbers. No blocker was found.
 
@@ -312,7 +315,7 @@ frames (Petz 5: two of 15), the planes four pictures (two), the waves PropA of 3
   (0,0)-(1024,75); InitTempAlpo, KillTempAlpo and RunUpdate with three clouds and no entry toy; the cloud's start with
   three pictures and the rand height; the plane against the clouds' direction with the four earlier pictures, whose
   index then stays inside its table; the wave's random start point; banner and About texts read as text.
-- **Off:** the entry toy and its smart pointer, the night, dusk and rain pictures, the weather flags and the Shell
+- **Off:** the entry toy and its smart pointer, the night, dusk and rain pictures and the Shell
   `+1` write.
 - No blocker was found. The port's Beach props (`web/petz/native-beach-props.js`) carry Petz 5's two clouds and two
   plane pictures, so the third cloud, the four plane pictures and the wave's start point are new work for stage 4.
@@ -366,8 +369,8 @@ As decided, the restored Adoption Center keeps Petz 5's logic and texts (rehomin
 shows the earlier picture with the earlier surface map.
 
 - **Reuse as it is:** Petz 5's module apart from the variants below, with its tick counts, texts and boards.
-- **The earlier data:** OLDADOPTIONCENTER as the only backdrop, so the constructor and GetSprite without `+694`,
-  `+6a9` and the weather flags ([a room without a night picture](#a-room-without-a-night-picture)); the earlier
+- **The earlier data:** OLDADOPTIONCENTER as the only backdrop, so the constructor and GetSprite without `+694` and
+  `+6a9` ([a room without a night picture](#a-room-without-a-night-picture)); the earlier
   surface map. The earlier regions belong to the earlier picture as the surface map does; a SetAdjRegion variant with
   them is recommended (Petz 5's describe Petz 5's picture).
 - **Blocker:** without `+694` the room has no day and night controller, and Petz 5's RunUpdate reads the controller's
@@ -498,9 +501,9 @@ groups (OnscreenA of 51 frames, WaitA of 10, OffscreenA of 40) and first-frame b
   RealExitArea, the ambient sounds, the surface map, the sounds and the host LnZs, all with Petz 5's tick counts.
 - **A variant:** RunUpdate without the ship and surf step; SetAdjRegion with the earlier regions 0, 4, 6 and 8;
   InitTempAlpo with the earlier sixteen themed toys; RealFillOnce with the earlier four toys at their points; the
-  constructor without `+694`, `+6a9` and the weather flags; the room's name South Seas Island; banner and About texts
+  constructor without `+694` and `+6a9`; the room's name South Seas Island; banner and About texts
   read as text.
-- **Off:** the night, dusk and rain pictures, the weather flags, the ship's start and the surf of RunUpdate.
+- **Off:** the night, dusk and rain pictures, the ship's start and the surf of RunUpdate.
 - No blocker was found: no code of Petz 5's South Seas reads the day and night controller. **Open for stage 4:** with
   the earlier region 0, MaybeMakeHole digs, a path Petz 5 never reaches; one of its five buried toys is named without
   `.toy` and could not load. Whether the earlier ship appears is to be observed in a running earlier game.
@@ -583,10 +586,10 @@ SNOWSMOKE (SmokeDay and SmokeNight, 80 frames each) and SNOWLITESNIGHT (one fram
 - **A variant:** InitTempAlpo with the earlier Sprite_Snow, the four trees and the two geese, without the lights and
   the Carrot Seeds, and KillTempAlpo to match; Sprite_Smoke's initializer and update with the earlier film Smke_X1
   and its one group; RunUpdate with the geese's call and flight (the flight 40 ticks after the call,
-  [tick counts](#tick-counts)) and without the controller, the lights and the Shell `+1` write; RealFillOnce with the
+  [tick counts](#tick-counts)) and without the day and night controller, the lights and the Shell `+1` write; RealFillOnce with the
   two fixed points; PatchDownloadedScripts and RealInitArea with four stamps, RealInitArea also with the geese's call
-  state; the constructor without `+694`, `+9bc` and `+9bd`; banner and About texts read as text.
-- **Off:** the night picture, the weather flags, Sprite_SS_Lite, the Smoke's day and night groups, the Carrot Seeds
+  state; the constructor without `+694`; banner and About texts read as text.
+- **Off:** the night picture, Sprite_SS_Lite, the Smoke's day and night groups, the Carrot Seeds
   and the Shell `+1` write.
 - **The goals' numbers:** register Petz 5's class codes 0x4e9a, 0x4e9b and 0x4e9c and the state's 0x6201, and keep
   Petz 5's plan numbers; the earlier codes cannot be kept, since the earlier ActCold's 0x4e9c is Petz 5's RunAndSlide.

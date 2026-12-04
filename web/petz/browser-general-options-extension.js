@@ -2,6 +2,7 @@
 // in the same client area. Every option applies as it is changed and the window has no OK button: the caption's X,
 // Escape and Enter keep the changes (this dialog gets X and Escape as IDOK, the dialog platform's closeCommand, and
 // Enter presses the hidden default OK), and the Cancel button puts back what the dialog opened with.
+import {browserMobileDevice} from '../shared/browser-picture-codec-slots.js';
 import {BROWSER_GAME_SPEED_STEPS,browserGameSpeedLabel} from '../shared/browser-game-speed-slider.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {BROWSER_LOCALES,createBrowserI18n} from '../shared/browser-i18n.js';
@@ -148,6 +149,11 @@ export const createBrowserNameTagsSetting=options=>booleanSetting(BROWSER_NAME_T
 export const BROWSER_SKIP_INTRO_CONTROL='menu.options.general_options.skip_intro';
 export const BROWSER_SKIP_INTRO_KEY='petz-port.skip-intro';
 export const createBrowserSkipIntroSetting=options=>booleanSetting(BROWSER_SKIP_INTRO_KEY,options);
+export const BROWSER_WIDESCREEN_PLAYROOMS_CONTROL='menu.options.general_options.widescreen_playrooms';
+export const BROWSER_WIDESCREEN_PLAYROOMS_KEY='petz-port.widescreen-playrooms';
+export function createBrowserWidescreenPlayroomsSetting({storage=null,navigator=null,desktopBuild=false,fallback=desktopBuild||!browserMobileDevice(navigator)}={}){
+ return booleanSetting(BROWSER_WIDESCREEN_PLAYROOMS_KEY,{storage,fallback});
+}
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 // General Options > Gameplay (port addition): the group's toggles, one entry each, so that a toggle is added here and
@@ -203,6 +209,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
   reminders:!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),roomBox:Boolean(roomDownloads)&&!policy.hidden(roomBackgroundKey),roomButton:Boolean(roomDownloads)&&!policy.hidden(roomDownloadKey)};
  for(const toggle of BROWSER_GAMEPLAY_TOGGLES)shown['gameplay.'+toggle.key]=!policy.hidden(toggle.control);
  const places=new Map(),put=(key,x,y,width,height)=>places.set(key,[x,y,width,height]),high=rows=>13*rows+13;
+ shown.widescreen=!policy.hidden(BROWSER_WIDESCREEN_PLAYROOMS_CONTROL);
  shown.roomSet=roomSet==='classic'||roomSet==='restored';
  shown.speed=Boolean(gameSpeed)&&!policy.hidden(speedKey)&&!policy.hidden(oldSpeedKey)&&BROWSER_GAME_SPEED_STEPS.some(rate=>!speedKeys(rate).some(policy.hidden));
  const column=(x,groups)=>{
@@ -215,7 +222,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
   }
   return y;
  };
- const gameplayRows=['roomSet','speed',0x3fb,'tags',...BROWSER_GAMEPLAY_TOGGLES.map(toggle=>'gameplay.'+toggle.key)];
+ const gameplayRows=['roomSet','widescreen','speed',0x3fb,'tags',...BROWSER_GAMEPLAY_TOGGLES.map(toggle=>'gameplay.'+toggle.key)];
  const left=column(4,[['gameplay',gameplayRows],['Supply Case',[0x404]],['Help',[0x3fd,'feedback']],['Startup',[0x3ff,0x400]],['Warnings and Confirmations',[0x473]]]);
  const right=column(182,[['display',['fps','overlay','gpu']],[0x527,[0x40b]],[0x528,[0x4f8,0x4f9,0x4fa,0x4fb]],['intro',['skipIntro']],['language',['locale']],['backups',['reminders','autosave','interval']]]);
  const [x,y]=places.get(0x473);put('Turn All Warnings && Confirmations On',x+32,y+3,122,11);
@@ -241,7 +248,7 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   return at?move(c,at):c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,gameSpeed=null,frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,gameSpeed=null,frameRate=null,rateOverlay=null,gpuDrawing=null,widescreenPlayrooms=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   // The places come from the deployment's keys alone, as the native controls' do (generalOptionsPlan): a service not
@@ -254,7 +261,8 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
   const reminders=backupReminders&&shown.reminders,tags=nameTags&&shown.tags,intro=skipIntro&&shown.skipIntro;
   const roomBox=shown.roomBox,roomButton=shown.roomButton;
   const toggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
-  if(!shown.speed&&!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
+  const widescreen=widescreenPlayrooms&&shown.widescreen;
+  if(!widescreen&&!shown.speed&&!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -283,6 +291,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    select.title=i18n.t('general.gameplay.roomSet.help');row(select,label,'gameplay','roomSet').title=select.title;
    commitRoomSet=()=>{const value=select.value;if(!select.disabled&&value!==uiConfiguration.roomSet&&['classic','restored'].includes(value))onOptionsRequest({roomSet:value});};
   }
+  if(widescreen)check(widescreenPlayrooms,BROWSER_WIDESCREEN_PLAYROOMS_CONTROL,i18n.t('general.widescreenPlayrooms'),'gameplay','widescreen');
   let commitSpeed=null;
   if(shown.speed){
    const state=gameSpeed.state(),opening=state.paused?0:state.rate;

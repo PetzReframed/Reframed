@@ -219,6 +219,7 @@ export function createNativeWorldUpdate(shell, world) {
       if (next !== resource(value, "field4")) {
         call("assignWorldSceneReference", reference(value, "field4"), next);
       }
+      world.enteringWideRoom?.(currentScene(value));
       sceneLifecycle(currentScene(value), 0x70);
       yield* resolveSceneChangesTask(value);
       return true;

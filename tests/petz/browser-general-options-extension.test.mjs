@@ -1,5 +1,6 @@
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDERS_KEY,BROWSER_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/petz/browser-general-options-extension.js';
+import {createBrowserWidescreenPlayroomsSetting,BROWSER_WIDESCREEN_PLAYROOMS_CONTROL,BROWSER_WIDESCREEN_PLAYROOMS_KEY} from '../../web/petz/browser-general-options-extension.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserGeneralOptionsExtension,createBrowserVoiceFeedbackSetting,browserGeneralOptionsLayout,BROWSER_FPS_OVERLAY_CONTROL,BROWSER_VOICE_FEEDBACK_CONTROL,BROWSER_VOICE_FEEDBACK_KEY} from '../../web/petz/browser-general-options-extension.js';
@@ -224,7 +225,7 @@ async function generalOptionsBoxes(overrides={},roomDownloads=null){
  const setting=enabled=>({enabled,set(value){this.enabled=value;}});
  const out=browserGeneralOptionsLayout(dialog128(),{uiConfiguration,roomDownloads}),shown=c=>Boolean(c.style&0x10000000);
  const node=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate:{fps:20,set(){}},rateOverlay:setting(false),gpuDrawing:{...setting(false),available:true},voiceFeedback:setting(true),
-  onOptionsRequest(){},gameplay:{hideCertificate:setting(false)},nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
+  onOptionsRequest(){},widescreenPlayrooms:setting(true),gameplay:{hideCertificate:setting(false)},nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
  const px=element=>['left','top','width','height'].map(key=>Number.parseFloat(element.style[key]));
  const groups=[...out.controls.filter(c=>shown(c)&&(c.style&15)===7).map(c=>({name:c.title.length>1?c.title:c.id,rect:[c.x,c.y,c.width,c.height]})),
   ...node.children.filter(c=>c.getAttribute('role')==='group').map(c=>({name:c.dataset.optionsGroup,rect:px(c)}))];
@@ -260,7 +261,7 @@ test('General Options stands every group on one grid, 4 units apart, and Cancel 
   for(let i=1;i<list.length;i++)assert.equal(list[i].rect[1],list[i-1].rect[1]+list[i-1].rect[3]+4,String(list[i].name));
  }
  const groupRows=group=>rows.filter(row=>inside(row.rect,group.rect)).sort((a,b)=>a.rect[1]-b.rect[1]).map(row=>row.name);
- assert.deepEqual(groupRows(left[0]),['Room set',0x3fb,'Draw name tags on petz',"Don't show the Happy Pet Certificate"]);
+ assert.deepEqual(groupRows(left[0]),['Room set','Widescreen playrooms',0x3fb,'Draw name tags on petz',"Don't show the Happy Pet Certificate"]);
  assert.deepEqual(new Set(groupRows(right.at(-1))),new Set(['Backup reminders','Automatically save active pets','Save every']));
  assert.equal(boxes.node.focusable()[0],find(boxes.node,'Room set'));
  const end=list=>list.at(-1).rect[1]+list.at(-1).rect[3],bottom=Math.max(end(left),end(right))+4;
@@ -406,4 +407,23 @@ test('General translated existing group titles preserve English dataset identiti
  const node=createBrowserGeneralOptionsExtension({i18n,language,petAutosave:createBrowserPetAutosaveSettings(),frameRate:{fps:20,set(){}}})(doc);
  const groups=node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,c.getAttribute('aria-label')]);assert.deepEqual(Object.fromEntries(groups),{gameplay:'Gameplay',display:'Screen',language:'Locale choices',backups:'Backup settings'});
  assert.ok(find(node,'Presentation FPS'));assert.ok(find(node,'Language'));assert.ok(find(node,'Automatically save active pets'));node.finish(0,null,{commandId:1});
+});
+
+test('Widescreen playrooms defaults to the device and remembers a General Options choice',()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+ const setting=options=>createBrowserWidescreenPlayroomsSetting({storage,...options});
+ const phone={userAgentData:{mobile:true}};
+ for(const navigator of [phone,{userAgent:'Android'},{platform:'MacIntel',maxTouchPoints:5}]){
+  assert.equal(setting({navigator}).enabled,false);
+ }
+ assert.equal(setting({navigator:{platform:'Win32',maxTouchPoints:10}}).enabled,true);
+ assert.equal(setting({navigator:phone,desktopBuild:true}).enabled,true);
+ assert.equal(values.size,0);
+ const widescreenPlayrooms=setting({navigator:phone}),open=()=>createBrowserGeneralOptionsExtension({widescreenPlayrooms})(doc);
+ const node=open(),box=find(node,'Widescreen playrooms');assert.equal(box.checked,false);
+ box.checked=true;box.fire('change');assert.equal(widescreenPlayrooms.enabled,true);
+ node.finish(2);assert.equal(widescreenPlayrooms.enabled,false);
+ const next=open(),choice=find(next,'Widescreen playrooms');choice.checked=true;choice.fire('change');next.finish(0,null,{commandId:1});
+ assert.equal(values.get(BROWSER_WIDESCREEN_PLAYROOMS_KEY),'true');assert.equal(setting({navigator:phone}).enabled,true);
+ assert.equal(createBrowserGeneralOptionsExtension({widescreenPlayrooms,uiConfiguration:{hidden:[BROWSER_WIDESCREEN_PLAYROOMS_CONTROL]}})(doc),null);
 });

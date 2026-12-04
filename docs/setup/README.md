@@ -4,6 +4,8 @@
 
 Use these guides to run the game locally, prepare its assets or deploy it with Docker.
 
+To configure a server, copy `.env.example` to `.env`. For menu keys, accepted values and examples, see [Game controls and player defaults](deployment-settings.md#game-controls-and-player-defaults). For host folders and permissions, see [Data and log folders](docker.md#data-and-log-folders).
+
 | Page | Contents |
 | --- | --- |
 | [Running the game and managing assets](assets-and-running.md) | Local startup, asset imports, manifests, bundle validation and portability. |

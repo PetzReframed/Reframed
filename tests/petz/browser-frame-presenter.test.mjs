@@ -123,7 +123,10 @@ test('presentation copies each written backing once at the next animation frame'
  const {view,canvas,frames,run}=fixture(),presenter=createBrowserFramePresenter(view),backing=canvas(371,250),visible=canvas(1,1);
  presenter.bind(backing,visible);assert.equal(frames.length,1);
  presenter.invalidate(backing);presenter.invalidate(backing);assert.equal(frames.length,1,'one frame request per presentation');
- assert.equal(run(),1);assert.deepEqual([visible.width,visible.height],[371,250]);
+ let shown=null;
+ presenter.afterRoomFrame(backing,()=>{shown=[visible.width,visible.height,visible.draws.length];});
+ assert.equal(shown,null);
+ assert.equal(run(),1);assert.deepEqual(shown,[371,250,1]);assert.deepEqual([visible.width,visible.height],[371,250]);
  assert.deepEqual(visible.draws,[{source:backing,x:0,y:0,operation:'copy'}]);
  assert.equal(run(),0,'no presentation without a new write');
  backing.width=200;presenter.invalidate(backing);run();assert.equal(visible.width,200);assert.equal(visible.draws.length,2);

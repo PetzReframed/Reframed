@@ -40,6 +40,7 @@
   "general.presentationFps": "Presentation FPS",
   "general.originalRate": "20 (Original)",
   "general.fpsOverlay": "Show FPS / TPS overlay",
+  "general.widescreenPlayrooms": "Widescreen playrooms",
   "general.gpuDrawing": "Use GPU drawing",
   "online.title": "Online Options",
   "online.command": "Online Options...",

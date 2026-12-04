@@ -188,7 +188,7 @@ jobs:
           JS
       - name: Export runtime assets and record the manifest digest
         run: |
-          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --restored-rooms resources/restored-rooms
+          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
           python - <<'PY'
           import hashlib, os
           from pathlib import Path

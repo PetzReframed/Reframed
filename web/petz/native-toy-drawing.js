@@ -23,10 +23,17 @@ const texturesByWorld=new WeakMap();
 export const isNativeToyDrawingTable=table=>Boolean(isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table)||nativeAdoptionBallKind(table));
 const owner=value=>value.execution?value:createNativeActorStorage(nativeRuntimeMemoryFor(value),nativeRuntimeMemoryFor(value).owner(value),'alpo');
 export function drawNativeAlpoSprite(world,value,clip,bounds,destination){
+  return drawAlpoFrame(world,value,clip,bounds,destination,true);
+}
+export function drawProjectedWeatherSprite(world,value,clip,bounds,destination){
+  return drawAlpoFrame(world,value,clip,bounds,destination,false);
+}
+function drawAlpoFrame(world,value,clip,bounds,destination,observeMotion){
   const actor=owner(value),film=actor.execution.field3c24;if(film===null||film===0)return;
-  const view=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film;
+  let view=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film;
+  if(world.shadeWideRoomFixture)view=world.shadeWideRoomFixture(actor,view,view.field112);
   // Presentation observes the actual unscaled SPR origin; custom drawing keeps its existing bounds anchor.
-  world.nativeFrameMotion?.sprite?.(actor,destination,view,bounds,world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined);
+  if(observeMotion)world.nativeFrameMotion?.sprite?.(actor,destination,view,bounds,world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined);
   let textures=texturesByWorld.get(world);
   if(!textures){textures=createNativeTextureDrawing(world);texturesByWorld.set(world,textures);}
   return textures.draw(view,view.field112,destination,bounds,clip,253);

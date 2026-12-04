@@ -7,6 +7,54 @@
     {
       "type": "tweak",
       "message": "Undo and Redo shortcuts work from the Pet Editor toolbar and inspector as well as the preview."
+    },
+    {
+      "type": "add",
+      "message": "Weather Effects brings rain and snow to the Petz 4 Adoption Center, Back Yard, Snow Scene and Family Room window. The Beach and South Seas Island get rain."
+    },
+    {
+      "type": "add",
+      "message": "Widescreen playrooms now extend the Petz 4 rooms and travel scenes to 1920 × 1080. The whole room changes lighting together, and the playfield stays wide while the next room loads."
+    },
+    {
+      "type": "fix",
+      "message": "The Family Room window now opens and closes across its full width in both widescreen room sets."
+    },
+    {
+      "type": "fix",
+      "message": "Rain and snow reach both sides and the foreground of widescreen outdoor rooms. In the Family Room, they fill the window right up to the curtain."
+    },
+    {
+      "type": "fix",
+      "message": "The widescreen Petz 5 Kitchen has four distinct stove burners, a dishwasher with a handle and controls, and a fridge door that opens to its full width."
+    },
+    {
+      "type": "fix",
+      "message": "The widescreen Salon’s wallpaper and wood trim line up on both sides of the room in daylight, at night and in the rain."
+    },
+    {
+      "type": "fix",
+      "message": "The stone slabs and mosaic bands on the right side of the widescreen Petz 5 Arabia floor line up in daylight and at night."
+    },
+    {
+      "type": "fix",
+      "message": "The widescreen Family Room window fits both curtains within the original Petz 5 window width in both room sets."
+    },
+    {
+      "type": "fix",
+      "message": "The brick wall and lawn in the widescreen Petz 5 Adoption Center now meet the original room more smoothly in daylight, at night and in rainy weather."
+    },
+    {
+      "type": "fix",
+      "message": "Moving leaves and window blinds match the lighting in the widescreen Petz 4 Back Yard at night and during rain."
+    },
+    {
+      "type": "fix",
+      "message": "The widescreen Petz 4 Adoption Center building and its doors match the sky in rainy weather and at night."
+    },
+    {
+      "type": "fix",
+      "message": "The wood floor keeps its original grain across the widescreen Petz 4 Clothes Closet."
     }
   ]
 }

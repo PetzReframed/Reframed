@@ -27,7 +27,7 @@ export function createNativeWeatherSpriteInitialization(world){
     const raw=allocate(0x3c84);let particle;
     try{particle=use('constructNativeWeatherParticle',(r,k,x,y)=>particles.construct(r,k,x,y),raw,kind,-1,-1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',raw);throw e;}
     const table=particle.execution.field0,library=s.field4,nextId=call('mapNativeLoadInfoId',1000);
-    use('initializeNativeWeatherParticle',(a,t,id,l)=>particles.initialize(a,t,id,l),particle,table,nextId,library);
+    use('initializeNativeWeatherParticle',(a,t,id,l)=>particles.initialize(a,t,id,l,i),particle,table,nextId,library);
     particle.execution.flag3c75=0;particle.execution.flag3c74=0;
     const required=(s.field3c64+1)|0;
     if(required>s.field3c68){const capacity=Math.max(required,Math.imul(s.field3c68,2),1),old=s.field3c60;s.field3c68=capacity;const replacement=allocate(Math.imul(capacity,4));s.field3c60=replacement;

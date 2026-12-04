@@ -22,6 +22,16 @@ test('unsupported rooms and invalid modes reject; failed persistence retains pri
  assert.throws(()=>api.apply({mode:'dawn'}),/supported/);f.storage.setItem=()=>{throw Error('quota');};assert.throws(()=>api.apply({mode:'night'}),/quota/);assert.equal(api.modeForArea(f.a),0);
  f.heap.bytes(f.a,0x694,1)[0]=0;assert.equal(api.snapshot().supported,false);assert.throws(()=>api.apply({mode:'day'}),/does not support/);
 });
+
+test('restored widescreen lighting accepts an override without creating a native day/night owner',()=>{
+ const f=fixture(),api=createBrowserCheatRoomTime(f.world,{storage:f.storage});
+ f.heap.bytes(f.a,0x694,1)[0]=0;f.a.field690=null;
+ f.world.restoredWideRoomTimeAvailable=area=>area===f.a;
+ assert.equal(api.snapshot().supported,true);
+ api.apply({mode:'night'});assert.equal(api.modeForArea(f.a),3);
+ f.world.restoredWideRoomTimeAvailable=()=>false;
+ assert.equal(api.snapshot().supported,false);
+});
 // What it says is a sentence of the catalog (browser-cheat-options.js), with the room's name as the game has it.
 test('the lighting result, reason and refusal carry the record of their catalog sentence',()=>{
  const f=fixture(),api=createBrowserCheatRoomTime(f.world,{storage:f.storage}),room=browserCheatCurrentRoom(f.world).label;

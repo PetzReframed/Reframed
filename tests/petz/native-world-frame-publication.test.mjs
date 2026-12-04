@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
 import { createNativeWorldFramePublication } from '../../web/petz/native-world-frame-publication.js';
+import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
+import {registerOutdoorWeatherParticle,fitOutdoorWeatherParticle} from '../../web/petz/native-wide-weather.js';
 
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
@@ -65,6 +67,22 @@ test('full redraw preserves buffer ordering and submits identical live source/de
   assert.equal(f.renderer.record.flag10, 0); assert.equal(f.renderer.record.flag11, 0);
   assert.equal(f.regions[0].field4, 0); assert.equal(f.regions[1].field4, 0);
   assert.equal(f.regions[2].field4, 1); // background is retained
+});
+
+test('a pending room draws offscreen and submits its first complete replacement before acknowledging', () => {
+  const f=fixture();
+  f.renderer.record.field8=f.buffer;
+  f.shell.field2b4=100;f.shell.field2b8=80;
+  let waiting=true;
+  f.world.holdWideRoomFrame=()=>waiting;
+  f.world.wideRoomFrameComposed=()=>f.log.push(['composed']);
+  f.renderer.record.flag10=1;
+  f.api.publish(f.renderer.raw,f.vector);
+  assert.ok(f.log.some(row=>row[0]==='copy'));
+  assert.ok(!f.log.some(row=>row[0]==='blit'||row[0]==='composed'));
+  waiting=false;f.renderer.record.flag10=1;
+  f.api.publish(f.renderer.raw,f.vector);
+  assert.deepEqual(f.log.slice(-2).map(row=>row[0]),['blit','composed']);
 });
 
 test('default region and buffer-copy bodies compose into full redraw with real heap ownership', () => {
@@ -144,6 +162,27 @@ test('partial publication preserves two actors’ rectangle order without re-reg
   assert.equal(registrations, 0);
 });
 
+test('partial publication erases the previous wide rain footprint and publishes its new location on both wings',()=>{
+  const f=fixture(),raw=f.world.allocateNativePetConstruction(0x3c84);
+  const actor=createNativeWeatherParticles(f.world).construct(raw,'rain');
+  const views=createNativeHeapRecordViews(f.memory,raw);
+  const s=actor.execution;
+  Object.assign(s,{field3c64:1024,field3c68:768,flag136:1,flag137:1,flag13d:1,field138:0,flag13c:0});
+  f.world.wideRoomActive=()=>true;
+  registerOutdoorWeatherParticle(actor,0,1024,768,raw);fitOutdoorWeatherParticle(actor,f.world);
+  f.memory.pointerWords(f.vector.field0)[0]=actor;f.vector.field4=1;
+  for(const [offset,y] of [[0x194,990],[0x160,994]]){
+    for(const i of [0,12,44])views.pointers.add(offset+i);
+    const region=views.record(offset,0x34),rect=f.alloc(16);
+    Object.assign(rect.record,{field0:610,field4:y,field8:614,fieldc:y+6});
+    region.field0=rect.raw;region.field4=1;
+  }
+  const pixels=new Set();
+  f.world.blitNativeFramePublicationSurface=(_source,_dest,rect)=>pixels.add([rect.field0,rect.field4].join(','));
+  f.api.publish(f.renderer.raw,f.vector);
+  assert.deepEqual([...pixels].sort(),['610,990','610,994','1110,990','1110,994','-250,990','-250,994'].sort());
+});
+
 test('delegated region indexing ignores index and reloads the live delegate for each call', () => {
   const f = fixture(), region = f.regions[0], first = { field0: {} }, second = { field0: {} };
   region.field2c = first; region.field30 = 81;
@@ -188,4 +227,22 @@ test('a scaled frame passes its brightness to the Case search shade right after 
   assert.deepEqual(rows.slice(0, 2), [['scale', true, 0x3f000000], ['shade', 0x3f000000]]);
   assert.equal(rows[2][0], 'blit');
   assert.equal(f.world.global6443bc, 0x3f000000);
+});
+
+test('open and closed refrigerator damage reaches the wing without changing cabinet shelf regions',()=>{
+  const f=fixture(),actor=f.alloc(0x1c8),sent=[];
+  f.memory.pointerWords(f.vector.field0)[0]=actor.raw;f.vector.field4=1;
+  actor.record.flag136=actor.record.flag137=actor.record.flag13d=1;
+  for(const [index,offset] of [0x194,0x160].entries()){
+    for(const n of [0,12,44])actor.views.pointers.add(offset+n);
+    const region=actor.views.record(offset,0x34),r=f.alloc(16);
+    r.record.field0=index?35:0;r.record.field4=8;r.record.field8=200;r.record.fieldc=197;
+    region.field0=r.raw;region.field4=1;
+  }
+  f.world.wideKitchenDoorFor=a=>a===actor.raw;
+  f.world.blitNativeFramePublicationSurface=(_src,_dst,rect)=>sent.push(rect.field0);
+  f.api.publish(f.renderer.raw,f.vector);
+  assert.ok(sent.includes(-25));
+  assert.ok(sent.includes(35));
+  assert.deepEqual([...new Set(sent)],[-25,35]);
 });
