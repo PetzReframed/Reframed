@@ -19,7 +19,7 @@ STAGE = """async (R,C,G,mode)=>{
  const actors=[];
  for(let i=0;i<area.field114&&actors.length<3;i++){
   const a=heap.readPointer(area.field110,i*4),s=a?.execution;
-  if(s?.flag3c75&&s.flag3c74&&nativeWeatherParticleKind(s.field0)===mode)actors.push(a);
+  if(s&&nativeWeatherParticleKind(s.field0)===mode&&s.flag3c75&&s.flag3c74)actors.push(a);
  }
  if(actors.length<3)return false;
  const {createNativeWorldFrameActorDrawing}=await import('/petz/native-world-frame-actor-drawing.js');
@@ -29,15 +29,19 @@ STAGE = """async (R,C,G,mode)=>{
  const positions=[[-260,230],[1280,270],[550,812]];
  const owner=new Map(actors.map((a,i)=>[a,i])),samples=zones.map(()=>[]);
  world[key]=function(renderer,actor,destination,region){
-  const i=owner.get(actor),s=actor.execution;
-  if(i===undefined||!s.flag3c75)return draw.call(this,renderer,actor,destination,region);
+  const i=owner.get(actor);
+  if(i===undefined||!actor.execution.flag3c75)return draw.call(this,renderer,actor,destination,region);
+  const s=actor.execution,shell=world.getShlGlobals();
   const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
   const origin=surface.bitmapOriginForSurface(destination),pixels=surface.bitmapPixels(handle);
-  const [x0,x1,y0,y1]=zones[i],l=s.field140+origin.x,r=s.field148+origin.x;
-  const t=s.field144+origin.y,b=s.field14c+origin.y,points=[];
-  if(info.width===1920&&info.height===1080&&r-l<=40&&b-t<=40){
+  const [x0,x1,y0,y1]=zones[i],l=s.field140+shell.field2bc,r=s.field148+shell.field2bc;
+  const t=s.field144+shell.field2c0,b=s.field14c+shell.field2c0,points=[];
+  if(info.bitsPerPixel===24&&r-l<=40&&b-t<=40){
    for(let y=Math.max(y0,t);y<Math.min(y1,b);y++)for(let x=Math.max(x0,l);x<Math.min(x1,r);x++){
-    const at=(info.topDown?y:info.height-1-y)*info.stride+x*3;
+    // A foreground frame has a guard band around the visible client.
+    const sx=x-shell.field2bc+origin.x,sy=y-shell.field2c0+origin.y;
+    if(sx<0||sy<0||sx>=info.width||sy>=info.height)continue;
+    const at=(info.topDown?sy:info.height-1-sy)*info.stride+sx*3;
     points.push([x,y,at,pixels[at+2]<<16|pixels[at+1]<<8|pixels[at]]);
    }
   }
