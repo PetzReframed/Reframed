@@ -6,7 +6,7 @@ import sys
 import time
 
 from tests.petz.native_application_context import native, answer_certificates, application_worker
-from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, ROWS, press
+from tests.petz.check_browser_native_goto import AREA, PETS_AT, ROWS
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
 from tests.petz.check_browser_widescreen_rooms import CENTER
 
@@ -143,6 +143,29 @@ def check_wide_kitchen(page, healthy):
     apply(radios[mode])
 
 
+def wait_for_wide_room(page, name, healthy):
+    deadline = time.monotonic() + 90
+    while True:
+        healthy()
+        answer_certificates(page)
+        state = native(page, """R=>{
+          const {world,heap}=R.owners,area=world.global66a820,s=world.wideRoomBackground();
+          const text=area.field32a,room=String.fromCharCode(...text.slice(0,text.indexOf(0)));
+          return {room,size:s?[s.field14,s.field18]:null,origin:world.getShlGlobals().field2bc,
+                  fading:heap.bytes(area,0x9c9,1)[0]};
+        }""")
+        size = page.evaluate("""()=>{
+          const c=document.querySelector('[data-wide-room=true] [data-petz-main-window] [data-desktop-client]');
+          const canvas=c?.querySelector('canvas');
+          return canvas?[c.clientWidth,c.clientHeight,canvas.width,canvas.height]:null;
+        }""")
+        if (ALIASES.get(state['room'],state['room'])==name and state['size']==[1920,1080]
+                and state['origin']==448 and not state['fading'] and size==[1920,1080,1920,1080]):
+            return
+        assert time.monotonic()<deadline, {'room':name,'native':state,'browserDimensions':size}
+        page.wait_for_timeout(100)
+
+
 def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=False):
     """Visit both closets, all counterparts and the five native travel scenes, returning to the Family Room."""
     failures = []
@@ -220,6 +243,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
 
         assert native(page, AREA) == 'Family Room'
         previous_wide = set_widescreen(page, True)
+        wait_for_wide_room(page, 'Family Room', healthy)
         for destination in route:
             answer_certificates(page)
             initial = check()
@@ -228,16 +252,33 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
             button = ('global66aacc', 0x3c90) if current == 'Adoption Center' else ('global66ab54', 0x3ca4)
             popup = page.locator('[data-native-track-popup=true]')
             for attempt in range(8):
-                point = native(page, BUTTON, [*button, None])['rect']
-                covered = native(page, PETS_AT, [(point[0]+point[2])//2, (point[1]+point[3])//2])
-                press(page, poll, checked_tick, *button)
+                rect, camera = native(page, """(R,C,G,[actor,offset])=>{
+                  const {world,heap}=R.owners,shell=world.getShlGlobals(),bytes=heap.bytes(world[actor],offset,16);
+                  const d=new DataView(bytes.buffer,bytes.byteOffset,16);
+                  return [[0,4,8,12].map(i=>d.getInt32(i,true)),[shell.field2bc,shell.field2c0]];
+                }""",button)
+                center = [(rect[0]+rect[2])//2, (rect[1]+rect[3])//2]
+                covered = native(page, PETS_AT, center)
+                # The worker owns sprite bounds. The browser owns the visible crop and CSS transform.
+                point = page.evaluate("""([x,y])=>{
+                  const c=document.querySelector('[data-wide-room=true] [data-petz-main-window] [data-desktop-client]');
+                  const r=c.getBoundingClientRect(),px=r.left+x*r.width/c.clientWidth,
+                        py=r.top+y*r.height/c.clientHeight,hit=document.elementFromPoint(px,py);
+                  return {x:px,y:py,hit:hit?.tagName,overClient:hit===c||hit?.tagName==='CANVAS'&&c.contains(hit)};
+                }""", [center[0]+camera[0],center[1]+camera[1]])
+                assert point['overClient'], {'from':current,'to':destination,'button':rect,'pointer':point}
+                page.mouse.move(point['x'], point['y'])
+                page.mouse.down()
+                poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", checked_tick()+2)
+                page.mouse.up()
+                covered = covered or native(page, PETS_AT, center)
                 deadline = time.monotonic() + (2 if covered else 10)
                 while not popup.count() and time.monotonic() < deadline:
                     check()
                     page.wait_for_timeout(75)
                 if popup.count():
                     break
-                assert covered and attempt < 7, {'from':current,'to':destination,'covered':covered}
+                assert covered and attempt < 7, {'from':current,'to':destination,'covered':covered,'button':rect,'pointer':point}
             rows = page.evaluate(ROWS)
             assert PETZ_5_ONLY.isdisjoint(r['text'] for r in rows), rows
             choices = [r['text'] for r in rows if not r['disabled'] and ALIASES.get(r['text'],r['text']) == destination]
@@ -264,12 +305,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                     break
                 assert time.monotonic()<deadline, {'destination':destination,'active':active,'events':state['events']}
                 page.wait_for_timeout(75)
-            target=checked_tick()+3
-            deadline=time.monotonic()+90
-            while checked_tick()<target:
-                healthy()
-                assert time.monotonic()<deadline, {'from':current,'to':destination,'waitingForTick':target}
-                page.wait_for_timeout(75)
+            wait_for_wide_room(page, destination, healthy)
             if destination == 'Kitchen':
                 check_wide_kitchen(page, healthy)
             if destination in CLOSETS:
