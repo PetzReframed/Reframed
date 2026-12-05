@@ -15,3 +15,15 @@ test('child failure retains prefix and never reports a successful transition',()
 test('embedded transition uses actual heap state, history and 46c dispatch, preserving failed entry prefix',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],world={...heap.hostServices,nextMilliseconds:()=>1700,invokeNativeMouseSpriteVirtual:(a,t,slot,enter,leave)=>events.push([slot,enter,leave])},machine=createNativeMouseStateMachine(world).construct(world.allocateNativePetConstruction(0x48));machine.field0=T.state;const actor={execution:{field0:T.root,field3d00:machine,field31fc:0,field3200:0}},api=createNativeMouseStateActivation(world);api.change(actor,1);assert.deepEqual(events,[[0x46c,1,0]]);assert.equal(machine.field34,100);assert.equal(machine.fieldc,1);assert.equal(machine.flag40,0);world.invokeNativeMouseSpriteVirtual=(a,t,slot,enter)=>{if(enter)throw Error('entry');};assert.throws(()=>api.change(actor,3),/entry/);assert.equal(machine.field4,3);assert.equal(machine.field10,1);assert.equal(machine.flag40,1);});
 
 test('outer shell transition uses the actual allocated machine and canonical second-state entry',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],world={...heap.hostServices,nextMilliseconds:()=>1700,getShlGlobals:()=>({flag3ef:1}),changeNativeMouseEmbeddedState4cbbd0:(actor,id)=>events.push(id)},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),machine=createNativeMouseStateMachine(world).construct(world.allocateNativePetConstruction(0x48));machine.field44=actor;actor.execution.field3d48=machine;actor.execution.field3d7c=null;createNativeMouseStateActivation(world).execute(actor,T.root,0x450,0,0);assert.equal(machine.field4,2);assert.equal(machine.flag40,0);assert.deepEqual(events,[3]);assert.equal(heap.stackDiagnostics().frames,0);});
+// Port addition: Scene > Disable Cockroaches (world.nativeGameplay.disableCockroaches) is to a cockroach (+3d5c) what
+// Mouse Holes Closed (Shell +3ef) is to both in the two states that read it.
+test('Disable Cockroaches sends a roaming cockroach home and keeps it from setting out again; a mouse is not affected',()=>{
+ for(const special of[0,1])for(const disabled of[false,true]){
+  const f=fixture(),turned=Boolean(special)&&disabled;f.actor.execution.flag3d5c=special;f.world.nativeGameplay={disableCockroaches:disabled};
+  f.api.execute(f.actor,T.root,0x450,1,1);
+  assert.deepEqual(f.events,turned?[[f.actor.execution.field3d48,f.actor.execution.field3d48.field0,0x20,2]]:[],`roaming ${special} ${disabled}`);
+  f.events.length=0;f.world.invokeNativeMouseActivationVirtual=(o,t,s,...a)=>{f.events.push([s,...a]);return s===0x48c?1:s===0xc?10:0;};
+  f.api.execute(f.actor,T.root,0x44c,0,0);
+  assert.deepEqual(f.events,turned?[[0x48c],[0xc]]:[[0x48c],[0x84,2,5],[0x20,3]],`heading home ${special} ${disabled}`);
+ }
+});

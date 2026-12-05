@@ -13,10 +13,16 @@ import {createNativeTextureDrawing} from './native-texture-drawing.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
 import {createNativeYarnDrawing} from './native-yarn-drawing.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createMenorahCalendarLighting} from './native-menorah-calendar.js';
+import {isWideBeachWave} from './native-wide-beach-wave.js';
+import {createWideBeachWaveDrawing} from './native-wide-beach-wave-drawing.js';
 
 // Actor dispatch may construct a fresh toy drawing owner for every call.
 // Texture services read the world's current hooks and keep geometry per blit.
 const texturesByWorld=new WeakMap();
+const menorahsByWorld=new WeakMap();
+const wavesByWorld=new WeakMap();
 
 // Alpo4ac7e0 uses the current Filmstrip WORD and constant253, ignoring flags.
 // Mouse/Milk/Bone4cbdc0 forward directly to ScriptSprite481bb0, without the Pet gate.
@@ -30,8 +36,18 @@ export function drawProjectedWeatherSprite(world,value,clip,bounds,destination){
 }
 function drawAlpoFrame(world,value,clip,bounds,destination,observeMotion){
   const actor=owner(value),film=actor.execution.field3c24;if(film===null||film===0)return;
+  if(isWideBeachWave(world,actor)){
+    let waves=wavesByWorld.get(world);
+    if(!waves){waves=createWideBeachWaveDrawing(world);wavesByWorld.set(world,waves);}
+    return waves.draw(actor,clip,bounds,destination);
+  }
   let view=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film;
   if(world.shadeWideRoomFixture)view=world.shadeWideRoomFixture(actor,view,view.field112);
+  if(nativeFamilyRoomToyKind(actor.execution.field0)==='menorah'){
+    let light=menorahsByWorld.get(world);
+    if(!light){light=createMenorahCalendarLighting(()=>world.getNativeMenorahTime?.()??Date.now());menorahsByWorld.set(world,light);}
+    view=light(view,view.field112);
+  }
   // Presentation observes the actual unscaled SPR origin; custom drawing keeps its existing bounds anchor.
   if(observeMotion)world.nativeFrameMotion?.sprite?.(actor,destination,view,bounds,world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined);
   let textures=texturesByWorld.get(world);

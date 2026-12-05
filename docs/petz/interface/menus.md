@@ -14,9 +14,11 @@ another menu heading switches menus; submenu items remain selectable.
 Moving keyboard focus outside the menus or switching away from the browser
 window dismisses them as well.
 
-The main window's bar is File, Options, Tools, Web, Help. Tools is a port menu
+The main window's bar is File, Options, Tools, Scene, Web, Help. Tools is a port menu
 after Options with one row, Breed...; it has no menu of the game's resources
-behind it. See [the Tools menu and the Breed window](tools-menu.md).
+behind it. See [the Tools menu and the Breed window](tools-menu.md). Scene is a
+port menu after Tools with the settings of the room the game is in, greyed out
+in a room that has none. See [the Scene menu](scene-menu.md).
 
 **Oddballz uses this bar.** The Oddballz page's menu bar is this
 same code (`createBrowserApplicationMenuPlatform().attachMenu` with `main: true`

@@ -1,6 +1,7 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativeActorRecordViews} from './native-actor-storage.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
@@ -59,7 +60,11 @@ export function createNativeLegacyVacuum(world,dispatch){
  // Original 14e0 owns160 bytes: found byte3, vector4, Match/point16, name32.
  function* runAlwaysTask(a,runBase){const f=automatic(a,160),{h,raw,views}=f,s=a.execution;let stage=-1;views.pointers.add(4);for(const o of[16,20,24])views.pointers.add(o);const out=views.record(4,12),predicate=views.record(16,16);const release=(unwind=false)=>{if(!nil(out.field0)){call('freeNativePetConstruction',out.field0);if(unwind)out.field0=null;}};
   try{yield*resolveNativeTaskResultTask(runBase(a));const held=v(a,0x21c),old=s.flag3c78;if(!nil(held)){if(!old)s.flag3c78=1;if(!s.flag3c79)s.flag3c79=1;out.field0=null;out.field4=out.field8=0;out.field0=allocate(h,0);stage=0;const scene=world.global66a810.field4.fieldc;predicates.constructPredicate(predicate,0);stage=1;enumerate(scene,out,predicate,0);stage=0;head.destroy(predicate);h.bytes(raw,3,1)[0]=0;
-   for(let i=0;i<out.field4;i++){const child=h.readPointer(out.field0,i*4);if(child===a||!low(target(child,0x20)))continue;const point=target(child,0x34,createNativeHeapRecordViews(h,raw).record(16,8)),x=point.field0;if(x<s.field3c68||x>=s.field3c70)continue;const y=point.field4;if(y<s.field3c6c||y>=s.field3c74)continue;const adjective=target(child,0x18c,2);if(![31,3,13,15,46,47,51,53,64,74,33,75].includes(adjective))continue;target(child,0x6c,1);h.bytes(raw,3,1)[0]=1;}
+   for(let i=0;i<out.field4;i++){const child=h.readPointer(out.field0,i*4);if(child===a||!low(target(child,0x20)))continue;const point=target(child,0x34,createNativeHeapRecordViews(h,raw).record(16,8)),x=point.field0;if(x<s.field3c68||x>=s.field3c70)continue;const y=point.field4;if(y<s.field3c6c||y>=s.field3c74)continue;const adjective=target(child,0x18c,2),table=child.execution.field0;
+    // Port addition: Hair Balls share category 1 with ordinary balls. Only the
+    // canonical Hair Ball module joins the original debris categories.
+    const hairball=nativeAdoptionBallKind(table)==='star'&&table.module.container==='Toyz/Hair Ball.toy';
+    if(!hairball&&![31,3,13,15,46,47,51,53,64,74,33,75].includes(adjective))continue;target(child,0x6c,1);h.bytes(raw,3,1)[0]=1;}
    if(!h.bytes(raw,3,1)[0]){const film=s.field3c24;if(film.field114.field90<=film.field114.field98)push(film,'GrabbedA');}
    else{const film=s.field3c24,source=film.field10,destination=h.bytes(raw,32,128);let i=0;do{if(!(source instanceof Uint8Array)||i>=source.length||i>=destination.length)fail('terminated128-byte current group');destination[i]=source[i];}while(destination[i++]!==0);const name=new TextDecoder().decode(destination.subarray(0,i-1));if(name==='GrabbedA'){reset(film,0);push(s.field3c24,'Cleaning');}else if(film.field114.field90<=film.field114.field98)push(film,'Cleaning');}
    stage=-1;release();

@@ -60,6 +60,10 @@ def write_petz_payload(root, assets):
     sizes = {path.name: path.stat().st_size for path in bundle.iterdir()}
     write_json(bundle / 'sizes.json', {'format': 'petz-native-application-sizes-v1', 'coding': 'identity', 'files': sizes})
     shutil.copyfile(assets.help_packet, root / 'api/native-help')
+    if assets.backyard_ant_model is not None:
+        ant_model = root / 'api/petz/backyard-ants/model.json'
+        ant_model.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(assets.backyard_ant_model, ant_model)
     write_json(root / 'api/voice-vocabulary', {'resources': assets.voice_vocabulary})
     write_json(root / 'api/voice-engine', write_desktop_voice(root))
     if (assets.root / 'notices').is_dir():

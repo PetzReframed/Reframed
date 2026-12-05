@@ -7,15 +7,14 @@ const channel=(color,k)=>(color>>>(k*8))&255;
 // Petz 4's outdoor fixture filmstrips contain opaque pieces of the daytime scene.
 // Match stationary pixels to the current backdrop and moving pixels to the same
 // material nearby. Keep the original run masks, frame coordinates and timing.
-export function createWideFixtureLighting(day,dayStride,lit,litStride,palette){
- const groups=new WeakMap();
+export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,exactBackground=false){
+ const groups=new WeakMap(),materials=new WeakMap();
  function region(x,y,width,height){
   const tones=new Map();
   for(let row=0;row<height;row++){
-   let a=(CLASSIC_ROOM_HEIGHT-1-y-row)*dayStride+x*3;
    let b=(WIDE_ROOM_HEIGHT-1-y-row)*litStride+(WIDE_ROOM_WING+x)*3;
-   for(let col=0;col<width;col++,a+=3,b+=3){
-    const key=rgbKey(day,a);
+   for(let col=0;col<width;col++,b+=3){
+    const key=rgbKey(day,(CLASSIC_ROOM_HEIGHT-1-y-row)*dayStride+(x+col)*3);
     let sample=tones.get(key);
     if(!sample){sample=[0,0,0,0];tones.set(key,sample);}
     for(let k=0;k<3;k++)sample[k]+=lit[b+k];
@@ -45,15 +44,30 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette){
   }
   if(!sprite)return film;
   let group=groups.get(sprite);
-  if(!group){group={frames:new Map(),regions:new Map()};groups.set(sprite,group);}
+  if(!group){
+   group={frames:new Map(),regions:new Map()};
+   groups.set(sprite,group);
+  }
   if(group.frames.has(index))return group.frames.get(index);
   const offset=(index-sprite.field14)*24,bytes=sprite.field18.slice(offset,offset+24);
   const d=new DataView(bytes.buffer,bytes.byteOffset,24);
   const x=d.getInt16(0,true),y=d.getInt16(2,true),h=d.getUint16(8,true),w=d.getUint16(10,true);
   if(d.getUint32(20,true)!==1||!w||!h||x<0||y<0||(x+w)*3>dayStride||y+h>CLASSIC_ROOM_HEIGHT)return film;
   const shape=[x,y,w,h].join(',');
-  if(!group.regions.has(shape))group.regions.set(shape,region(x,y,w,h));
-  const colors=group.regions.get(shape),stream=sprite.field8;
+  if(exactBackground&&!materials.has(shared)){
+   // Door and lock share materials. Sampling the tiny lock against the open
+   // doorway alone would tint its wooden backing like the interior floor.
+   let left=x,top=y,right=x+w,bottom=y+h;
+   for(let i=0;i<shared.field88;i++)for(let frame=0;frame<entries[i].field1c;frame++){
+    const bytes=entries[i].field18,view=new DataView(bytes.buffer,bytes.byteOffset+frame*24,24);
+    const fx=view.getInt16(0,true),fy=view.getInt16(2,true),fh=view.getUint16(8,true),fw=view.getUint16(10,true);
+    if(view.getUint32(20,true)!==1||!fw||!fh||fx<0||fy<0||(fx+fw)*3>dayStride||fy+fh>CLASSIC_ROOM_HEIGHT)continue;
+    left=Math.min(left,fx);top=Math.min(top,fy);right=Math.max(right,fx+fw);bottom=Math.max(bottom,fy+fh);
+   }
+   materials.set(shared,region(left,top,right-left,bottom-top));
+  }
+  if(!exactBackground&&!group.regions.has(shape))group.regions.set(shape,region(x,y,w,h));
+  const colors=exactBackground?materials.get(shared):group.regions.get(shape),stream=sprite.field8;
   let read=d.getUint32(12,true);
   const size=new DataView(stream.buffer,stream.byteOffset+read,4).getUint32(0,true);
   const end=read+size,out=new Uint8Array(4+4*w*h);
@@ -68,10 +82,11 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette){
     const a=(CLASSIC_ROOM_HEIGHT-1-row)*dayStride+3*col;
     const b=(WIDE_ROOM_HEIGHT-1-row)*litStride+3*(WIDE_ROOM_WING+col);
     const color=stream[read++],p=color*4;
-    const similar=Math.abs(palette[p]-day[a])<=12
-      &&Math.abs(palette[p+1]-day[a+1])<=12&&Math.abs(palette[p+2]-day[a+2])<=12;
+    const reference=rgbKey(day,a);
+    const similar=Math.abs(palette[p]-channel(reference,0))<=12
+      &&Math.abs(palette[p+1]-channel(reference,1))<=12&&Math.abs(palette[p+2]-channel(reference,2))<=12;
     for(let k=0;k<3;k++){
-     const value=similar?lit[b+k]+palette[p+k]-day[a+k]:colors[color][k];
+     const value=similar?lit[b+k]+(exactBackground?0:palette[p+k]-day[a+k]):colors[color][k];
      out[write++]=Math.max(0,Math.min(255,Math.round(value)));
     }
    }

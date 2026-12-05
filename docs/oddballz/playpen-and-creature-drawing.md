@@ -4,6 +4,12 @@
 
 The playpen drawn over the window, how the program draws a creature and how its scripts animate it.
 
+The question and exclamation indicators above a creature are shapes made from
+added-ball groups 3 and 4. Their current visibility, positions and sizes must
+reach the pose and sprite bounds together. Their authored black strokes use
+colour 244, independently of the creature's coat, but a black blob in place of
+the symbol is a geometry failure. See [added-ball groups and cached poses](bugs/original/added-ball-groups-reuse-stale-poses.md).
+
 ## The playpen (milestone 3)
 
 What the page draws is the playpen as a first start shows it with no creature out, read from the original
@@ -243,7 +249,7 @@ The lean: the ballz constructor (`1030:01d6`) sets its own tilt to -7, so every 
 -7 less a tenth of how far the creature's facing is from a quarter turn: with a the pan plus the angle of the line
 from the neck to the butt in the frame (as shaped, before the pose), the lean is `-7 - |64 - a| / 10` for a above 0 and
 `-7 - |a + 64| / 10` otherwise. A creature facing the player with its butt straight behind its neck leans -13, about
-18 degrees. During animation, the ordinary four-slot pose cache reuses each slot’s 58-word BallState comparison key. An eight-frame regression fills the cache, checks subsequent hits and verifies that previously returned geometry retains its own coordinates and bounds. The reuse saves 116 bytes of key storage per miss after warm-up. The BallState starts empty (`1068:10d0`) but for the two scales the creature sets from its LNZ
+18 degrees. During animation, the ordinary four-slot pose cache reuses each slot’s 58-word BallState comparison key. A cached pose must also match the current added-ball group geometry, which lives outside those words. An eight-frame regression fills the cache, checks subsequent hits and verifies that previously returned geometry retains its own coordinates and bounds. The key reuse saves 116 bytes of key storage per miss after warm-up. The BallState starts empty (`1068:10d0`) but for the two scales the creature sets from its LNZ
 (`10c0:0fcf`).
 
 Walret's frame 0 of `ODD1`, shaped and posed: the lean is -13; the bounds are -65, -153, 64, 36 (left, top, right,
@@ -627,6 +633,12 @@ keeps it:
   the creature can stay just out of sight); the state becomes the one drawn.
 - The stage draws the creature at its rectangle's corner with the pose of its state.
 
+When added-ball groups change without a new animation frame, the port refreshes
+the pose and rectangle together. A marker growing above the body changes the
+sprite's bounds while keeping the body's stage position. This is the
+[group-geometry correction](bugs/original/added-ball-groups-reuse-stale-poses.md),
+separate from an action's scripted movement or glue-ball alignment.
+
 ### Layers and the pose cache
 
 A layered action (`1068:6cc2`) has a stack of its own among five, a repeat count (999 for ever) and a first frame
@@ -635,10 +647,12 @@ BallState words 0x41 + layer and 0x46 + layer hold its first frame and its frame
 cue word; sound verbs draw their random numbers and are recorded; other verbs are skipped). An empty layer stack is
 played again, with no new layer frame that update, until its count runs out; then its words are -1. The pose lays on
 each layer whose frame is not its first (`1030:4b02`): every ball but those of `[Dont Layer Ballz]` moves by the layer
-frame's position less the first frame's, and the size changes add up. The pose itself (`1030:4e80`) is kept in four
-places, filled in turn and found by the first 0x3a words of the BallState only: the layers' words are not part of the
-key, so a pose asked for again with other layer frames is the one kept, as in the original. The port asks for poses
-in the program's order (the rectangle's rules, then the drawing's), so the same poses are kept.
+frame's position less the first frame's, and the size changes add up. The native pose cache (`1030:4e80`) keeps four
+places, filled in turn and found by the first 0x3a words of the BallState. The layers' words are not part of that
+key, so a pose asked for again with other layer frames is the one kept, as in the original. The port retains this
+layer comparison and replacement order, but also requires the added-ball group geometry to match. A group changing
+visibility or percentage invalidates geometry even when the BallState comparison words are unchanged. The
+[bug page](bugs/original/added-ball-groups-reuse-stale-poses.md) distinguishes this correction from the native key.
 
 ### The brain's stand-in
 
@@ -659,11 +673,15 @@ read, shown against a second writing of the decompiled statements; no run of the
 | The verb table | The program's (`DS:1412`: names and operand counts; targetSprite4's table count 3, read as 4) | Against the program's bytes where the unpacked program is at hand |
 | Reading and loading a library, the "any" actions' pass, T | As read from `1068:2d9a` | Hand-made libraries; every library of the tree |
 | The interpreter, playing, transitions, levels, loops, layers, the stack, the random numbers | Exact | 150 random libraries of every verb, 250 updates each; every script of the thirteen creatures and of the retail library, 40 updates each (22,288 scripts, 719,753 frames, 78,479 transition actions); hand-worked updates |
-| The aligned frame, the rectangle, the facing's turn, the stage's edge | Exact | A second writing of `1030:30fa`, `322f`, `3aef`, `3942` and the end of `1070:0052` with its own pose cache, 1,500 updates of Walret at two stage sizes (112 aligned frames; Walret's idle glues no ball at the end of an update, so `322f` is met through the aligned frames only) |
-| The layered frames, the pose cache | Exact | `1030:4b02` written again on 200 made frames; the cache's key and order |
+| The aligned frame, the rectangle, the facing's turn, the stage's edge | Native alignment, with a port correction for changed added-ball bounds | A second writing of `1030:30fa`, `322f`, `3aef`, `3942` and the end of `1070:0052` with its own pose cache, 1,500 updates of Walret at two stage sizes (112 aligned frames; Walret's idle glues no ball at the end of an update, so `322f` is met through the aligned frames only). Group-change verification is separate in the [bug page](bugs/original/added-ball-groups-reuse-stale-poses.md). |
+| The layered frames, the pose cache | Native layering and four-slot replacement, with a port check for current added-ball geometry | `1030:4b02` written again on 200 made frames; the native comparison key and order. Group-change verification is separate in the [bug page](bugs/original/added-ball-groups-reuse-stale-poses.md). |
 | The animation on the page | Exact as Node draws it | A browser at four window sizes, then seven moments on a desktop and four on a phone and three new window sizes: each canvas is Node's at the update count the page shows |
 | Which library | Inferred: the egg's own | |
 | The timer | One update a period of [Game Speed](#game-speed) (54.925 ms by default; the program asks Windows for 30 ms); the page's frames count it (at most two updates a frame) | |
 | Where the random stream starts, the first frame and the place | Standalone reference rendering defaults to seed 1 and continues after the span tables, from frame 0 of `ODD1` at the stage's middle. Mounted play samples the startup clock. | |
 | The brain | A stand-in: passTheTime's last choice | |
 | Not ported at milestone 5; see M6 for current components | Fudgers (their output stays the identity they have while idle, which is all a creature shows until a fudger verb runs), head tracking, eyelids, aim, swing, targets, throws, `alignBallToPt`, attached sprites, the per-frame shape changes, sounds (milestone 10), the debug keys | |
+
+## Bugs
+
+- [Added-ball groups can reuse stale poses](bugs/original/added-ball-groups-reuse-stale-poses.md): the native cache key omits group geometry. The port refreshes changed marker geometry and its bounds together.

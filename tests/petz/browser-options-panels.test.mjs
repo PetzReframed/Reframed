@@ -158,6 +158,29 @@ test('Debug uses service gates and real actions without resuming on close; prese
  await f.api.open('debug');f.button('Resume').fire('click');await settle();assert.equal(f.button('Step one tick').disabled,true);assert.equal(f.calls.at(-1),'resume');f.api.dispose();
 });
 
+test('Debug room geometry checkbox waits for its command and keeps visibility when closed while paused',async()=>{
+ const plain=fixture();await plain.api.open('debug');assert.equal(plain.input('Show room boundaries and hitboxes'),undefined);plain.api.dispose();
+ const f=fixture({i18n:createBrowserI18n({messages:{'debug.geometry':'Outline interactions'}})}),status=f.debug.status;let shown=false,finish;
+ f.debug.status=async()=>({...await status(),geometry:shown,canSetGeometry:true});
+ f.debug.setGeometry=value=>new Promise(resolve=>{f.calls.push(['geometry',value]);finish=()=>{shown=value;resolve();};});
+ await f.api.open('debug');const box=f.input('Outline interactions');assert.equal(box.checked,false);assert.equal(box.disabled,false);
+ f.button('Pause').fire('click');await settle();box.checked=true;box.fire('change');assert.equal(box.disabled,true);assert.equal(f.button('Resume').disabled,true);
+ box.fire('change');assert.deepEqual(f.calls,['pause',['geometry',true]]);finish();await settle();assert.equal(box.checked,true);assert.equal(box.disabled,false);
+ f.x().fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.calls,['pause',['geometry',true]]);
+ await f.api.open('debug');assert.equal(f.input('Outline interactions').checked,true);assert.equal(f.button('Resume').disabled,false);
+ f.input('Outline interactions').checked=false;f.input('Outline interactions').fire('change');finish();await settle();assert.equal(f.input('Outline interactions').checked,false);f.api.dispose();
+});
+
+test('Debug room geometry checkbox respects runtime gates and restores state after a failed command',async()=>{
+ const f=fixture(),status=f.debug.status;let allowed=false;
+ f.debug.status=async()=>({...await status(),geometry:true,canSetGeometry:allowed});
+ f.debug.setGeometry=async value=>{f.calls.push(['geometry',value]);throw Error('geometry write failed');};
+ await f.api.open('debug');const box=f.input('Show room boundaries and hitboxes');assert.equal(box.checked,true);assert.equal(box.disabled,true);
+ box.checked=false;box.fire('change');assert.deepEqual(f.calls,[]);
+ allowed=true;f.button('Refresh diagnostics').fire('click');await settle();assert.equal(box.disabled,false);assert.equal(box.checked,true);
+ box.checked=false;box.fire('change');await settle();assert.equal(box.checked,true);assert.equal(box.disabled,false);assert.deepEqual(f.calls,[['geometry',false],['error','geometry write failed']]);f.api.dispose();
+});
+
 test('Reset requires an explicit impact choice and forwards exactly that scope',async()=>{
  const f=fixture();await f.api.open('debug');const reset=f.button('Reset game');assert.equal(reset.disabled,true);reset.fire('click');assert.deepEqual(f.calls,[]);
  f.input('Reset scope').value='rooms';f.input('Reset scope').fire('change');assert.equal(reset.disabled,false);reset.fire('click');await settle();assert.deepEqual(f.calls,[['reset','rooms']]);

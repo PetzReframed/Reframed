@@ -121,6 +121,11 @@ outside the mapping.
 python -m tests.petz.check_browser_native_resource_labels --runtime main|worker --out <new folder>
 ```
 
+The runs above used Mouse Holes Closed (control 1019, shown as "Burrows closed") as their sample check box. That box
+is now a row of [the Scene menu](../petz/interface/scene-menu.md) and hidden in General Options, so the check uses
+Show On-screen Tips (control 1021, Shell `+3f1`, shown as "Hints shown") instead. The check has not been run since
+that change.
+
 ## English picker and Help chrome
 
 `python -m tests.petz.check_browser_picker_help_i18n` loads only the components and the catalog in Edge, with no

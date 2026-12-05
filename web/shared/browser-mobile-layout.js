@@ -63,7 +63,7 @@ function browserOptions(overlay,width,height,menuRow,scale,style){
  style(overlay,{transformOrigin:'0 0',transform:`scale(${1/scale})`,top:BROWSER_GAME_TOP+menuRow/scale+'px',width:width+'px',height:height+'px',right:'auto',bottom:'auto',padding:'8px'});
  const dialog=overlay.querySelector('[role=dialog]');if(!dialog)return;
  const body=dialog.querySelector(':scope > .nd-scroll'),caption=dialog.querySelector('.nd-caption');
- style(dialog,{width:Math.min(480,width-16)+'px',maxHeight:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px'});
+ style(dialog,{width:Math.min(480,width-16)+'px',maxHeight:`min(${Math.max(80,height-16)}px, var(--nd-options-height, 100%))`,fontSize:'16px',lineHeight:'22px'});
  if(caption)style(caption,{height:'48px',lineHeight:'48px',fontSize:'16px',paddingRight:'50px'});
  const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
  if(!body)return;

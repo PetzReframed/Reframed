@@ -29,6 +29,7 @@ import {createBrowserI18n} from './browser-i18n.js';
 import {soundLevelRow} from './browser-trackbar-wheel.js';
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
+import {browserWindowOffset} from './browser-window-resize.js';
 // The writes of a window that applies each change at once: one at a time, in order. A change made while a write is
 // under way waits for it, taking the place of a change that already waits: each value is the window's whole state, so
 // quick changes (a list ticked and unticked many times) cost at most one write more, and the last one is what stays.
@@ -46,7 +47,7 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
  const {t}=i18n,doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve();
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  function close(){const p=active;if(!p)return true;if(p.closing)return p.closing;
-  const finish=()=>{if(active===p){active=null;p.unsubscribe?.();p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}return true;};
+  const finish=()=>{if(active===p){active=null;p.stopFitting?.();p.unsubscribe?.();p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}return true;};
   const failed=error=>{p.closing=null;p.closeFailed?.();if(active===p)p.error.textContent=String(error.message??error);try{onError?.(error);}catch{}return false;};
   try{const result=p.beforeClose?.();if(result?.then)return p.closing=Promise.resolve(result).then(finish,failed);return finish();}catch(error){return failed(error);}
  }
@@ -54,16 +55,45 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
  async function run(p,action){if(active!==p||p.busy)return;p.busy=true;p.error.textContent='';enabled(p);try{await action();}catch(error){if(active===p){p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}}}finally{if(active===p){p.busy=false;enabled(p);}}}
  function button(p,label,action,allowed=()=>true){const b=classicPushButton(doc,label);p.controls.push({element:b,allowed});b.addEventListener('click',()=>{if(!b.disabled)void run(p,action);});return b;}
  function input(p,label,type,parent=p.body){const line=node('label'),e=node('input');e.type=type;e.style.font='inherit';if(type==='number'){e.className='nd-edit nd-sunken';e.style.height='21px';}e.setAttribute('aria-label',label);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});if(type==='checkbox'){line.appendChild(e);line.appendChild(node('span',label));}else{line.appendChild(node('span',label));line.appendChild(e);}p.controls.push({element:e,allowed:()=>true});parent.appendChild(line);return e;}
+ function watchBounds(p){
+  const view=doc.defaultView;if(typeof view?.requestAnimationFrame!=='function'||typeof p.dialog.getBoundingClientRect!=='function')return()=>{};
+  const gameView=container.closest?.('[data-game-view]'),visual=view.visualViewport;let frame=null,stopped=false;
+  function fit(){
+   frame=null;if(stopped||active!==p)return;
+   const area=p.overlay.getBoundingClientRect(),clip=gameView?.getBoundingClientRect()??area;
+   if(!(area.width>0&&area.height>0))return;
+   const x=visual?.offsetLeft??0,y=visual?.offsetTop??0,left=Math.max(area.left,clip.left,x),top=Math.max(area.top,clip.top,y),
+    right=Math.min(area.right,clip.right,x+(visual?.width??view.innerWidth)),bottom=Math.min(area.bottom,clip.bottom,y+(visual?.height??view.innerHeight));
+   if(!(right>left&&bottom>top))return;
+   const scale=p.overlay.offsetWidth/area.width;
+   // Keep the body's existing scroll layout. These caps also apply when the
+   // logical game is taller than the visible page or a tab grows after a drag.
+   for(const [key,value]of [['--nd-options-width',Math.floor((right-left)*scale)+'px'],['--nd-options-height',Math.floor((bottom-top)*scale)+'px']])
+    if(p.dialog.style.getPropertyValue(key)!==value)p.dialog.style.setProperty(key,value);
+   const rect=p.dialog.getBoundingClientRect(),dx=Math.max(left,Math.min(rect.left,right-rect.width))-rect.left,dy=Math.max(top,Math.min(rect.top,bottom-rect.height))-rect.top;
+   if(dx||dy){const [ox,oy]=browserWindowOffset(p.dialog);p.dialog.style.translate=`${ox+dx*scale}px ${oy+dy*scale}px`;}
+  }
+  // Size writes run outside ResizeObserver delivery, and only while this panel
+  // is open. Observing the visible frame also catches changes to the room size.
+  const queue=()=>{if(!stopped&&frame===null)frame=view.requestAnimationFrame(fit);};
+  const observer=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;
+  for(const element of new Set([p.dialog,p.overlay,gameView].filter(Boolean)))observer?.observe(element);
+  // Caption/grip movement changes translate without resizing the observed box.
+  const events=[[view,'resize'],[view,'scroll'],[visual,'resize'],[visual,'scroll'],[gameView,'scroll'],[p.dialog,'pointermove'],[p.dialog,'pointerup']];
+  for(const [target,event]of events)target?.addEventListener?.(event,queue);
+  queue();return()=>{stopped=true;observer?.disconnect();if(frame!==null)view.cancelAnimationFrame(frame);for(const [target,event]of events)target?.removeEventListener?.(event,queue);};
+ }
  function make(kind){
   const previous=doc.activeElement,overlay=node('div'),own=kind==='sound'?null:panels[kind],name=own?own.title():t('soundOptions.title'),{dialog,body}=classicPortPanel(doc,name,()=>active?.keep?active.keep():close(),own?.closeLabel?own.closeLabel():i18n.t('dialog.closeWindow'));overlay.dataset.browserOptions=kind;
   // Centred in the shown game area, below the rows the page cuts off (browser-game-area.js).
   Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',name);dialog.tabIndex=-1;
+  Object.assign(dialog.style,{maxWidth:'min(100%, var(--nd-options-width, 100%))',maxHeight:'min(100%, var(--nd-options-height, 100%))'});
   const error=node('p');error.setAttribute('role','alert');Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap'});
   const p={kind,overlay,dialog,body,error,previous,controls:[],busy:false,status:null};
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
   overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(p.keep)p.keep();else close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
-  overlay.appendChild(dialog);container.appendChild(overlay);active=p;dialog.focus();return p;
+  overlay.appendChild(dialog);container.appendChild(overlay);active=p;p.stopFitting=watchBounds(p);dialog.focus();return p;
  }
  function footer(p,{cancel=false,cancelLabel='Cancel',closeLabel=null,help:page=null,row:last=null,start=null}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(start){start.style.marginRight='auto';row.appendChild(start);}if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}if(closeLabel!==null){const b=classicPushButton(doc,closeLabel);b.addEventListener('click',()=>void close());row.appendChild(b);}
   if(page&&typeof help==='function'){const b=classicPushButton(doc,t('dialog.help'));b.dataset.windowHelp=page;b.addEventListener('click',()=>help(page,p.dialog));if(last){b.style.marginLeft='auto';last.appendChild(b);}else row.appendChild(b);}

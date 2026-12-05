@@ -56,6 +56,13 @@ call; subsequent gates reread the actor mode. The companion reference helper
 `4cc220` returns the actual first or second Mouse reference. Five component
 tests and complete original-body evidence cover these paths.
 
+Port addition: Scene > Disable Cockroaches
+([the Scene menu](../interface/scene-menu.md#disable-cockroaches)) sets the same gate for a
+Cockroach that a room without cockroaches sets, after the original gates are
+evaluated in their order. The two outer states that read Mouse Holes Closed
+(slots `450` and `44c`) read the switch the same way for a Cockroach, so one
+that is out turns back home. A Mouse is not affected.
+
 Mouse proximity `52cb60` queries all eligible pets when given a null target,
 preserves the two live cursor reads for cursor exclusion, and releases borrowed
 candidate storage through the original exception states. Its `52ccd0` child

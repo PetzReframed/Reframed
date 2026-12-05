@@ -46,6 +46,7 @@
 // handed, with the frame's phase, to browser-name-tag-frames.js, which draws the tags on a canvas of its own.
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
 import {createBrowserNameTagFrames} from './browser-name-tag-frames.js';
+import {createBrowserDebugGeometryFrames} from './browser-debug-geometry-frames.js';
 import {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 import {createBrowserFrameGpu} from './browser-frame-gpu.js';
 import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
@@ -67,7 +68,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
  const poseCounts={joined:0,dropped:0,phases:0},counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlaid=new WeakMap();
- let overlays=[],spareOverlays=null,nameTags=null;
+ let overlays=[],spareOverlays=null,nameTags=null,debugGeometry=null;
  const drainingOverlays=[];
  const intervalLimit=4096;
  let oldestInterval=0;
@@ -158,6 +159,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   const s=o.element.style,left=`${o.x+Math.round((o.dx??0)*(1-phase))}px`,top=`${o.y+Math.round((o.dy??0)*(1-phase))}px`;
   if(s.left!==left)s.left=left;if(s.top!==top)s.top=top;if(o.element.hidden!==o.hidden)o.element.hidden=o.hidden;
   if(o.tags)(nameTags??=createBrowserNameTagFrames(view))(o,phase,visible,frame);
+  if(o.geometry!==undefined)(debugGeometry??=createBrowserDebugGeometryFrames(view)).show(o,visible);
  }
  function hasPoseAt(header,phase){return header.pets.some(pet=>pet.poses.some(p=>Math.abs(p.t-phase)<1e-9));}
  function disjoint(a,b,canvas){
@@ -518,6 +520,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  }
  function retireVisible(visible){
   clearPhasePool();
+  debugGeometry?.retire(visible);
   if(watchedCanvases.delete(visible))visible.removeEventListener('contextrestored',restoredCanvas);
   if(visible){
    const source=submitted.get(visible);
@@ -540,6 +543,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    for(const collection of [visibles,pending,submitted,motions,arrivals,snapshots,snapshotRecords,shownAt,marked,early,waiting])collection.clear();
    waiters.length=overlays.length=0;spareOverlays=null;
    gpu?.dispose();gpu=null;
+   debugGeometry?.dispose();debugGeometry=null;
   }
  }
  const api=Object.freeze({

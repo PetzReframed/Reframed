@@ -20,6 +20,9 @@ export function createNativeMouseStateActivation(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Mouse activation requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native Mouse activation requires synchronous ${name}.`);return result;};
  const nil=p=>p===null||p===0;
  const state=owner=>owner.execution??owner;
+ // Mouse Holes Closed (Shell +3ef) as the two states below read it. Port addition: Scene > Disable Cockroaches
+ // (world.nativeGameplay.disableCockroaches) is the same for a cockroach (+3d5c): one that is out turns back home.
+ const closed=s=>Boolean(call('getShlGlobals').flag3ef)||Boolean(s.flag3d5c)&&world.nativeGameplay?.disableCockroaches===true;
  const invoke=(owner,table,slot,...args)=>{if(world.invokeNativeMouseActivationVirtual!==undefined)return call('invokeNativeMouseActivationVirtual',owner,table,slot,...args);if(table===NATIVE_MOUSE_STATE_MACHINE_TABLE&&slot===0x20)return createNativeMouseStateMachine(world).invoke(owner,table,slot,...args);if(table===NATIVE_MOUSE_SPRITE_TABLES.root){if(slot===0x3a0)return createNativeScriptSpriteAttachment(world).drop(owner,...args);if(slot===0xb4)return createNativeLayeredActions(owner,world).resetLayeredAction(...args);}if(slot===0x6c)return createNativeActorRemoval(world).invoke(owner,table,slot,...args);if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);return createNativeMouseStateActive(world).invoke(owner,table,slot,...args);};
  function change(actor,id){
   if(world.changeNativeMouseEmbeddedState4cbbd0!==undefined)return call('changeNativeMouseEmbeddedState4cbbd0',actor,id);
@@ -44,13 +47,13 @@ export function createNativeMouseStateActivation(world){
   if(slot===0x44c){
    if(enter&255){const target=s.field3d7c;if(!nil(target))v(0xdc,1,target,0,2500,0);change(actor,3);return;}
    if(leave&255)return;
-   if(v(0x48c)&255){if(!call('getShlGlobals').flag3ef){v(0x84,2,5);const machine=s.field3d48;invoke(machine,machine.field0,0x20,3);return;}}
+   if(v(0x48c)&255){if(!closed(s)){v(0x84,2,5);const machine=s.field3d48;invoke(machine,machine.field0,0x20,3);return;}}
    const heap=nativeRuntimeMemoryFor(actor);let trait=s.field3d4c;if(heap){const views=createNativeHeapRecordViews(heap,heap.readPointer(actor,0x3d4c));views.pointers.add(0);trait=views.record(0,44);}if(invoke(trait,trait.field0,0xc)>=10)return;
    const candidate=v(0x4a4);if(s.field3d7c===candidate)return;
    links.assign(s.field3d70,v(0x4a4));change(actor,3);return;
   }
   if(slot===0x450){
-   if(call('getShlGlobals').flag3ef){const machine=s.field3d48;invoke(machine,machine.field0,0x20,2);return;}
+   if(closed(s)){const machine=s.field3d48;invoke(machine,machine.field0,0x20,2);return;}
    if(enter&255){const target=s.field3d7c;if(!nil(target))v(0xdc,1,target,0,2500,0);}
    if(leave&255)return;
    if([8,6,7].includes(s.field3d04))return;

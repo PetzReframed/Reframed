@@ -29,10 +29,10 @@ class RuntimeConfigTests(unittest.TestCase):
    return load_runtime_config(path,{} if env is None else env)
  def test_defaults_and_missing_file(self):
   with tempfile.TemporaryDirectory() as directory:
-   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':['menu.help.how_to_order','intro.how_to_order'],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'hideHappyPetCertificate':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
+   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':['menu.help.how_to_order','intro.how_to_order'],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'catsEatFish':False,'growWhileAway':False,'nameTags':False,'hideHappyPetCertificate':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_quotes_comments_containers_and_command_ids(self):
   config=self.load('# note\nPETZ_UI_HIDDEN="menu.web, toolbar.import_pet,menu.web" # comment\nexport PETZ_UI_DISABLED=menu.file.import_from,command.20003 # exit\nPETZ_ALLOW_PROTOTYPE=false')
-  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'hideHappyPetCertificate':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
+  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'catsEatFish':False,'growWhileAway':False,'nameTags':False,'hideHappyPetCertificate':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
@@ -100,7 +100,7 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(sorted(self.load('PETZ_UI_HIDDEN=window.restore_minimized,window.minimize\nPETZ_UI_DISABLED=window.maximize,window')['hidden']),['window.minimize','window.restore_minimized'])
  def test_only_public_allowlisted_settings_are_exported(self):
   config=self.load('PASSWORD=secret\nAPI_TOKEN=private',{'PASSWORD':'secret','API_TOKEN':'private'})
-  self.assertEqual(set(config),{'hidden','disabled','skipPregame','introAlways','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','catsEatMice','growWhileAway','hideHappyPetCertificate','nameTags','testCrash','maxPets','maxPetsCap','localFilesMaxMb','localFilesMaxFiles','maxHosts','hostsWithManyPets','assetDelivery','assetBackground'})
+  self.assertEqual(set(config),{'hidden','disabled','skipPregame','introAlways','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','catsEatMice','catsEatFish','growWhileAway','hideHappyPetCertificate','nameTags','testCrash','maxPets','maxPetsCap','localFilesMaxMb','localFilesMaxFiles','maxHosts','hostsWithManyPets','assetDelivery','assetBackground'})
   self.assertNotIn('secret',json.dumps(config))
  def test_invalid_controls_and_booleans_fail_startup(self):
   for text in ['PETZ_FPS=30','PETZ_FPS=sixty','PETZ_FRAME_INTERPOLATION=smooth','PETZ_UI_HIDDEN=toolbar.typo','PETZ_UI_DISABLED=command.NaN','PETZ_SKIP_PREGAME=yes','PETZ_SKIP_PREGAME=','PETZ_UI_HIDDEN="menu.web']:
@@ -264,6 +264,15 @@ class RuntimeConfigTests(unittest.TestCase):
   for value in ['on','1','']:
    with self.subTest(value=value),self.assertRaises(ValueError):self.load('PETZ_CATS_EAT_MICE='+value)
   self.assertIn('PETZ_CATS_EAT_MICE=false',(Path(__file__).resolve().parents[2]/'.env.example').read_text(encoding='utf-8').splitlines())
+
+ def test_cats_eat_fish_is_off_by_default_and_has_a_behavior_control(self):
+  self.assertFalse(self.load()['catsEatFish']);self.assertTrue(self.load('PETZ_CATS_EAT_FISH=true')['catsEatFish'])
+  self.assertFalse(self.load('PETZ_CATS_EAT_FISH=true',{'PETZ_CATS_EAT_FISH':'false'})['catsEatFish'])
+  key='menu.options.behavior_options.cats_eat_fish'
+  self.assertEqual(self.load('PETZ_UI_DISABLED='+key)['disabled'],[key]);self.assertEqual(self.load('PETZ_UI_HIDDEN='+key)['hidden'],[key])
+  for value in ['on','1','']:
+   with self.subTest(value=value),self.assertRaises(ValueError):self.load('PETZ_CATS_EAT_FISH='+value)
+  self.assertIn('PETZ_CATS_EAT_FISH=false',(Path(__file__).resolve().parents[2]/'.env.example').read_text(encoding='utf-8').splitlines())
 
  # Petz grow up while game is closed (port addition): off unless PETZ_GROW_WHILE_AWAY=true; General Options' box has its own control key.
  def test_grow_while_away_is_off_by_default_and_has_a_general_options_control(self):

@@ -13,7 +13,7 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.js';
 import {createBrowserRateOverlaySetting} from '../shared/browser-rate-overlay.js';
-import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
+import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserCatsEatFishSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 import {createBrowserGameplaySettings} from './browser-general-options-extension.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null;
@@ -55,7 +55,7 @@ function fatalRuntimeFailure(error){
 
 
 const importNativeApplication=()=>import('./browser-native-application.js');
-async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,widescreenPlayrooms:wide=true,gameplay:gameplayValues=null,rehomeEnabled=true,rehomeDefault,rehomeServer}){
+async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,catsEatFish:fish=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,widescreenPlayrooms:wide=true,gameplay:gameplayValues=null,rehomeEnabled=true,rehomeDefault,rehomeServer}){
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
@@ -77,6 +77,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  // Behavior Options' switches (port settings, off by default; they and the two neglect ones above were General Options' in earlier builds):
  // Cats hunt and eat mice: the page persists it; the game here applies it.
  const catsEatMice=createBrowserCatsEatMiceSetting({storage:{getItem:()=>String(mice===true),setItem(){}}});catsEatMice.subscribe(value=>post({k:'catsEatMice',v:value}));
+ const catsEatFish=createBrowserCatsEatFishSetting({storage:{getItem:()=>String(fish===true),setItem(){}}});catsEatFish.subscribe(value=>post({k:'catsEatFish',v:value}));
  // Petz grow up while game is closed: the page persists it; the game here read it when it started.
  const growWhileAway=createBrowserGrowWhileAwaySetting({storage:{getItem:()=>String(growAway===true),setItem(){}}});growWhileAway.subscribe(value=>post({k:'growWhileAway',v:value}));
  // General Options' Draw name tags on petz (port setting, off by default): the page persists it; the game here gives each frame its tags.
@@ -94,7 +95,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([importNativeApplication(),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
@@ -195,7 +196,7 @@ const commands={
  voiceDisable:()=>application.voiceOptions.disable(),
  voiceWords:value=>application.voiceOptions.words(value),
  voiceSnapshot:()=>application.voiceOptions.snapshot(),
- debug:name=>{if(!['status','pause','resume','step','diagnosticsText'].includes(name))throw Error('Unknown debug operation.');return application.debugOptions[name]();},
+ debug:(name,...args)=>{if(!['status','pause','resume','step','diagnosticsText','setGeometry'].includes(name))throw Error('Unknown debug operation.');return application.debugOptions[name](...args);},
  close:async id=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request);}finally{closeRequests.delete(id);}},
  failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);const failure=Object.assign(Error(error.m),{name:error.n});if(request)request.commands.fail(failure);else application.fail(failure);},
 };

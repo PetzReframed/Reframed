@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "The Petz 4 Adoption Center now has usable ledges along both exposed walls in widescreen."
+    }
+  ]
+}

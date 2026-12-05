@@ -108,7 +108,20 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 ### Port
 
+- [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
+- [Ants disappeared when their entry target was picked up](bugs/port/back-yard-ants-disappear-during-entry.md)
+- [Loading the Back Yard ant model stopped the game](bugs/port/back-yard-ant-loading-task.md)
+- [Taking a toy from the Toy Closet stopped the game](bugs/port/toy-closet-pickup-stops-runtime.md)
 - [Mixed lighting during widescreen room changes](bugs/port/widescreen-room-transitions.md)
+- [Texture bands around widescreen room frames](bugs/port/widescreen-texture-bands.md)
+- [Darker carpet edges outlined the old frame in the widescreen Toy Closet](bugs/port/widescreen-toy-closet-frame-outline.md)
+- [A brighter last row and first lawn column outlined the old frame in the widescreen Back Yard](bugs/port/widescreen-back-yard-frame-outline.md)
+- [The widescreen Back Yard's fence dropped at the old right edge](bugs/port/widescreen-back-yard-fence-step.md)
+- [A greyer last column outlined the old frame in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-frame-outline.md)
+- [A darker strip of the last column marked the old right edge in the widescreen Beach](bugs/port/widescreen-beach-frame-outline.md)
+- [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
+- [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md)
+- [Plan 24 had no docking route for the Wild West trough](bugs/port/wild-west-trough-drinking-dock.md)
 
 | Bug | Summary |
 | --- | --- |
@@ -151,6 +164,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A pet's footsteps in the Editor stopped the game](bugs/port/pet-footsteps-in-the-editor-stopped-the-game.md) | The Editor's footprint letters were missing. |
 | [A toy dropped while the obstacle course runs stopped the game](bugs/port/toy-dropped-during-the-obstacle-course-stopped-the-game.md) | The obstacle course did not answer the drop tests. |
 | [The Adoption Center's butterfly could stop the game](bugs/port/adoption-center-butterfly-could-stop-the-game.md) | The butterfly's cast asked for a missing host service. |
+| [Restored Adopt Now lettering was white](bugs/port/restored-adoption-button-caption-color.md) | The translated caption did not retain the original yellow lettering. |
 | [The Back Yard's arriving butterfly could stop the game](bugs/port/back-yard-butterfly-arrival-could-stop-the-game.md) | The butterfly's cast asked for a missing host service. |
 | [Cleanup with a Mouse holding a toy stopped the game](bugs/port/cleanup-with-a-mouse-holding-a-toy-stopped-the-game.md) | The removed sprite's +1c and +20 were answered only for live tables. |
 | [A Paint Brush dropped on an empty cabinet cell stopped the game](bugs/port/paint-brush-on-an-empty-cabinet-cell-stopped-the-game.md) | The toy update dispatcher lacked the Hosts' +68. |

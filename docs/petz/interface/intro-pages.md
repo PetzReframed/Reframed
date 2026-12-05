@@ -41,8 +41,8 @@ client's width.
 
 The Welcome page is larger than its template, about 200 pixels wider and 180
 taller (two constants in dialog units, `INTRO_WELCOME_EXTRA_WIDTH` and
-`INTRO_WELCOME_EXTRA_HEIGHT`, exported by `web/petz/browser-intro-pages.js`), and stays centred
-on the game. It draws its logo two thirds as large as before (one constant,
+`INTRO_WELCOME_EXTRA_HEIGHT`, exported by `web/petz/browser-intro-pages.js`), and opens centred
+in the visible browser game area, excluding the cropped native caption strip. It draws its logo two thirds as large as before (one constant,
 `INTRO_WELCOME_LOGO_SCALE`), centred, and the box below it takes the room: 16
 pixels in from each side of the page, from just below the logo to 8 pixels above
 the buttons. The box shows its file's paragraphs, if it has any, and then the
@@ -70,3 +70,7 @@ then the buttons as 44-pixel targets, Files and Discord (and Games) after Play. 
 for the details and
 [the changelog](../../setup/deployment-settings.md#changelog-on-the-welcome-page)
 for its format.
+
+## Bugs
+
+- [Intro centered in a stale work area](bugs/port/intro-centered-in-stale-work-area.md)

@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 # project's tests set it, so that a developer's private .env never reaches them).
 ENV_PATH = Path(os.environ['PETZ_ENV_FILE']) if 'PETZ_ENV_FILE' in os.environ else Path(__file__).resolve().parents[2] / '.env'
 ASSET_DELIVERY = ('all', 'shadow', 'rooms')
-KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_GROW_WHILE_AWAY', 'PETZ_NAME_TAGS', 'PETZ_TEST_CRASH', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND', 'PETZ_HIDE_HAPPY_PET_CERTIFICATE')
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_CATS_EAT_FISH', 'PETZ_GROW_WHILE_AWAY', 'PETZ_NAME_TAGS', 'PETZ_TEST_CRASH', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND', 'PETZ_HIDE_HAPPY_PET_CERTIFICATE')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
 MAX_PETS_LIMIT = 100
 DEFAULT_MAX_PETS = 50
@@ -133,6 +133,7 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'false'), 'maxPets': max_pets, 'maxPetsCap': cap,
             # Cats hunt and eat mice (port addition, deliberate deviation), off by default.
             'catsEatMice': boolean('PETZ_CATS_EAT_MICE', 'false'),
+            'catsEatFish': boolean('PETZ_CATS_EAT_FISH', 'false'),
             # Petz grow up while game is closed (port addition, deliberate deviation), off by default.
             'growWhileAway': boolean('PETZ_GROW_WHILE_AWAY', 'false'),
             # Draw name tags on petz (port addition, presentation only), off by default.

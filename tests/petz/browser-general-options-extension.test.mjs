@@ -200,12 +200,13 @@ const DIALOG_128=[[1,'OK',171,225,92,15,0x50010001],[2,'Cancel',171,243,92,15,0x
   [0xffff,'Camera Options',4,163,160,39,0x50000007],[0xffff,'Startup',4,206,160,39,0x50000007],[0xffff,'Warnings and Confirmations',4,249,160,27,0x50000007],[0x52f,'Playpen Wallpaper',172,4,92,114,0x50000007],
   [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
 const dialog128=()=>Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(DIALOG_128.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
-test('the General Options port layout hides the Sound Effects and Camera Options groups and OK, shows the Playpen Wallpaper group in a third column and keeps every native ID',()=>{
+test('the General Options port layout hides the Sound Effects and Camera Options groups, Mouse Holes Closed and OK, shows the Playpen Wallpaper group in a third column and keeps every native ID',()=>{
  const template=dialog128(),out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
  assert.equal(out.width,452);assert.equal(out.style,template.style);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
  assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
- for(const id of [0x3f8,0x401,0x403,0x3f9,0x3fa,0x402])assert.equal(shown(at(id)),false);
+ // Mouse Holes Closed (0x3fb) is a row of the Scene menu.
+ for(const id of [0x3f8,0x401,0x403,0x3f9,0x3fa,0x402,0x3fb])assert.equal(shown(at(id)),false);
  // The Playpen Wallpaper group at Petz 4's size, to the right of the two columns, with its controls where Petz 4's dialog
  // places them in it (preview +8,+13, scroll bar +8,+78, name +10,+100).
  assert.deepEqual([0x52f,0x405,0x3fc,0x3fe].map(id=>[shown(at(id)),at(id).x,at(id).y,at(id).width,at(id).height]),[[true,356,4,92,114],[true,364,17,76,60],[true,364,82,76,17],[true,366,104,71,8]]);
@@ -225,7 +226,7 @@ async function generalOptionsBoxes(overrides={},roomDownloads=null){
  const setting=enabled=>({enabled,set(value){this.enabled=value;}});
  const out=browserGeneralOptionsLayout(dialog128(),{uiConfiguration,roomDownloads}),shown=c=>Boolean(c.style&0x10000000);
  const node=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate:{fps:20,set(){}},rateOverlay:setting(false),gpuDrawing:{...setting(false),available:true},voiceFeedback:setting(true),
-  onOptionsRequest(){},widescreenPlayrooms:setting(true),gameplay:{hideCertificate:setting(false)},nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
+  onOptionsRequest(){},widescreenPlayrooms:setting(true),gameplay:{hideCertificate:setting(false),skipTravelIntros:setting(false),disableAnts:setting(false),disableCockroaches:setting(false)},nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
  const px=element=>['left','top','width','height'].map(key=>Number.parseFloat(element.style[key]));
  const groups=[...out.controls.filter(c=>shown(c)&&(c.style&15)===7).map(c=>({name:c.title.length>1?c.title:c.id,rect:[c.x,c.y,c.width,c.height]})),
   ...node.children.filter(c=>c.getAttribute('role')==='group').map(c=>({name:c.dataset.optionsGroup,rect:px(c)}))];
@@ -261,7 +262,7 @@ test('General Options stands every group on one grid, 4 units apart, and Cancel 
   for(let i=1;i<list.length;i++)assert.equal(list[i].rect[1],list[i-1].rect[1]+list[i-1].rect[3]+4,String(list[i].name));
  }
  const groupRows=group=>rows.filter(row=>inside(row.rect,group.rect)).sort((a,b)=>a.rect[1]-b.rect[1]).map(row=>row.name);
- assert.deepEqual(groupRows(left[0]),['Room set','Widescreen playrooms',0x3fb,'Draw name tags on petz',"Don't show the Happy Pet Certificate"]);
+ assert.deepEqual(groupRows(left[0]),['Room set','Widescreen playrooms','Draw name tags on petz',"Don't show the Happy Pet Certificate",'Skip travel intros'],'the Scene menu has Mouse Holes Closed, Disable Ants and Disable Cockroaches');
  assert.deepEqual(new Set(groupRows(right.at(-1))),new Set(['Backup reminders','Automatically save active pets','Save every']));
  assert.equal(boxes.node.focusable()[0],find(boxes.node,'Room set'));
  const end=list=>list.at(-1).rect[1]+list.at(-1).rect[3],bottom=Math.max(end(left),end(right))+4;

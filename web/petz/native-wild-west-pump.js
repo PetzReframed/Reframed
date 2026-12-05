@@ -86,7 +86,7 @@ export function createNativeWildWestPump(world){
    s.field3b6c=0;for(const key of['field3c60','field3c64','field3c68'])alignPumpDepth(s[key],actor);
   });
   if(kind==='handle')return frame(actor,0x464,f=>{s.field3c60=parent;initInfo(actor,f,36,id,'PmpH');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\PmpH_X1.spr',world.restoredRoomSet?.['Wild West']?'Handle':'waterpumpanim',9498);const r=f.v.record(1108,16);filmBounds(actor,r);const y=Math.trunc(((r.fieldc+r.field4)|0)/2),x=Math.trunc(((r.field8+r.field0)|0)/2);invoke(actor,s.field0,0x38,f.v.record(20,8),x,y);use('loadNativeWildWestPumpSounds',(a,name)=>createNativeSoundStartup(a,world).load(name),actor,'\\Art\\Sprites\\Area\\WildWest\\Sounds_Area_WildWest_Pump.txt');invoke(actor,s.field0,0x1f8);if(!restored)s.field3b6c=-50000;});
-  if(kind==='trough')return frame(actor,0x44c,f=>{s.field3c64=parent;initInfo(actor,f,8,id,'Trough');saveLevel(actor,0);const group=['Refill0to1','Refill1to2','Refill2to3','Refill3to3'][s.field3c68>>>0]??'Refill0to1';common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Trgh_X1.spr',group,baseDepth);invoke(actor,s.field0,0x2d8,0,0);const rect=f.v.record(1084,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);invoke(actor,s.field0,0x1f8);s.field3b6c=baseDepth;});
+  if(kind==='trough')return frame(actor,0x44c,f=>{s.field3c64=parent;initInfo(actor,f,8,id,'Trough');saveLevel(actor,0);configureWater(actor);const group=['Refill0to1','Refill1to2','Refill2to3','Refill3to3'][s.field3c68>>>0]??'Refill0to1';common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Trgh_X1.spr',group,baseDepth);invoke(actor,s.field0,0x2d8,0,0);const rect=f.v.record(1084,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);invoke(actor,s.field0,0x1f8);s.field3b6c=baseDepth;});
   if(kind==='water')return frame(actor,0x444,f=>{s.field3c60=parent;initInfo(actor,f,4,id,'Pmp2');common.initArt(actor,library,'\\Art\\Sprites\\Area\\WildWest\\Pump_X2.spr','Drops',baseDepth);const rect=f.v.record(1076,16);filmBounds(actor,rect);invoke(actor,s.field0,0x2c,rect);s.field3b6c=baseDepth;invoke(actor,s.field0,0x1f8);});
  }
  const idle=s=>{const q=s.field3c24.field114;return q.field90<=q.field98;};
@@ -99,7 +99,11 @@ export function createNativeWildWestPump(world){
  function sound(actor,out,index){return invoke(actor,actor.execution.field0,0x2a4,out,index,0,100,0,0);}
  function waterAnimation(actor,pumped=false){return frame(actor,8,()=>{if(pumped){if(!idle(actor.execution))play.reset(actor.execution.field3c24,0);select(actor,'Pumped');}else if(idle(actor.execution))select(actor,'Drops');});}
  function waterBusy(actor){return frame(actor,8,()=>Number(!idle(actor.execution)));}
- function refill(actor){return frame(actor,8,()=>{const s=actor.execution;let group='Refill0to1';if(s.field3c68===1)group='Refill1to2';else if(s.field3c68===2)group='Refill2to3';else if(s.field3c68===3){group='Refill3to3';s.field3c68=2;}select(actor,group);s.field3c68=(s.field3c68+1)|0;});}
+ // Port behavior: the fixed trough offers finite water through the existing
+ // Drinkable interface. Keep its three visual fill levels and manual pump.
+ function configureWater(actor){const s=actor.execution;for(const[index,value]of[[0,6],[2,5],[6,9],[7,14],[11,50],[12,s.field3c68>0?80:0],[14,95]])s['field'+(0x3ac4+index*4).toString(16)]=value;}
+ function supplyChanged(actor){actor.execution.field3af4=actor.execution.field3c68>0?80:0;saveLevel(actor,1);}
+ function refill(actor){return frame(actor,8,()=>{const s=actor.execution;let group='Refill0to1';if(s.field3c68===1)group='Refill1to2';else if(s.field3c68===2)group='Refill2to3';else if(s.field3c68===3){group='Refill3to3';s.field3c68=2;}select(actor,group);s.field3c68=(s.field3c68+1)|0;supplyChanged(actor);});}
  function pump(actor){actor=nativeWildWestPumpView(actor,'pump');return frame(actor,48,f=>{const s=actor.execution;if(!nil(s.field3c64)&&s.field3c64.execution.flag3c70)return;notify(actor);s.field3c6c=(s.field3c6c+1)|0;
   if((s.field3c6c|0)>=3){waterAnimation(s.field3c68,true);if(!nil(s.field3c64))refill(s.field3c64);s.field3c6c=0;const index=rand()%3+5;sound(actor,f.v.record(28,20),index);}
   else if((s.field3c6c|0)<2&&rand()%2===0){const index=rand()%5;sound(actor,f.v.record(8,20),index);waterAnimation(s.field3c68);}
@@ -110,10 +114,10 @@ export function createNativeWildWestPump(world){
  });}
  function drinkable(receiver,table,slot,pet){const h=nativeRuntimeMemoryFor(receiver),owner=h?.owner(receiver);if(!owner||h.bytes(receiver).byteOffset-h.bytes(owner).byteOffset!==0x3c60)throw Error('Native Trough requires Drinkable interface at3c60.');const actor=nativeWildWestPumpView(owner,'trough'),s=actor.execution;if(!table?.module||cache.get(table.module)?.drinkable!==table)throw Error('Native Trough requires canonical Drinkable interface.');
   if(slot===4)return frame(actor,4,()=>Number((s.field3c68|0)>0));
-  if(slot===0)return frame(actor,12,()=>{if((s.field3c68|0)>0&&idle(s)){select(actor,s.field3c68===2?'LowerB':s.field3c68===1?'LowerA':'LowerC');s.flag3c70=1;}});
+  if(slot===0)return frame(actor,12,()=>{if((s.field3c68|0)>0&&idle(s)){select(actor,s.field3c68===2?'LowerB':s.field3c68===1?'LowerA':'LowerC');s.field3c68--;s.flag3c70=1;supplyChanged(actor);}});
   throw Error('Native Trough Drinkable virtual is outside original two-slot table.');
  }
- function properties(actor,explicit,_a){return frame(actor,4,()=>{if(!(Number(explicit)&255))return;const s=actor.execution;invoke(actor,s.field0,0x190,6,9);invoke(actor,s.field0,0x190,7,14);for(const[i,base]of[[11,45],[12,75],[14,90]]){const value=rand()%11+base;invoke(actor,s.field0,0x190,i,value);}});}
+ function properties(actor,explicit,_a){return frame(actor,4,()=>{if(!(Number(explicit)&255))return;const s=actor.execution;invoke(actor,s.field0,0x190,6,9);invoke(actor,s.field0,0x190,7,14);for(const[i,base]of[[11,45],[12,75],[14,90]]){const value=rand()%11+base;invoke(actor,s.field0,0x190,i,value);}if(s.field3c68<=0)invoke(actor,s.field0,0x190,12,0);});}
  function* hostUpdateTask(actor,runAlpo,kind=nativeKitchenPropKind(actor.execution.field0)){actor=nativeWildWestPumpView(actor,kind.slice(4));const s=actor.execution,f=automatic(actor,kind==='westpump'?24:kind==='westtrough'?44:4);try{
   const restored=Boolean(world.restoredRoomSet?.['Wild West']);
   if(kind==='westtrough' && restored){

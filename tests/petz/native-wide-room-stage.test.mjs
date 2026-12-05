@@ -25,6 +25,7 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>changes.push(enable),notify:(...event)=>notices.push(event)});
  Object.assign(world,wide.hostServices);
  assert.equal(world.wideWeatherClassicSize(),null);
+ assert.equal(world.wideAdoptionFacadeActive(),false);
  Object.assign(shell.field2ac,{left:0,top:0,right:900,bottom:700});
  world.rememberRoomBitmap(bitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom.bmp\0'),'Area/Family Room.env');
  world.selectRoomBitmap(bitmap,source);
@@ -127,9 +128,17 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(world.wideKitchenDoorFor(cabinet),null);
 
  // The restored building sprite contains an opaque rectangle of sky. Its separate
- // door and lock need the same light, while the Case door uses its own artwork.
+ // door and lock match the complete painting in daylight as well as other lighting.
  world.restoredRoomSet={'Adoption Center':{}};
  const adoptionBitmap={},door={},building={execution:{field3d1c:door}};
+ const adoptionRegions=heap.hostServices.allocateNativePetConstruction(31*52),adoptionRows=heap.hostServices.allocateNativePetConstruction(16),adoptionWeights=heap.hostServices.allocateNativePetConstruction(4);
+ const regionBytes=heap.bytes(adoptionRegions),regionData=new DataView(regionBytes.buffer,regionBytes.byteOffset,regionBytes.length);
+ const rowBytes=heap.bytes(adoptionRows),rowData=new DataView(rowBytes.buffer,rowBytes.byteOffset,rowBytes.length);
+ [0,320,1024,768].forEach((value,index)=>rowData.setInt32(index*4,value,true));
+ heap.writePointer(adoptionRegions,2*52,adoptionRows);heap.writePointer(adoptionRegions,2*52+12,adoptionWeights);
+ for(const [offset,value] of [[4,1],[8,1],[16,1],[20,1],[28,0],[32,320],[36,1024],[40,768]])regionData.setInt32(2*52+offset,value,true);
+ const classicRegions=regionBytes.slice();
+ const adoptionArea={field668:adoptionRegions,field66c:31};world.global66a820=adoptionArea;
  world.global66aacc=building;
  world.getNativeBitmapDibPalette=()=>new Uint8Array(1024);
  world.rememberRoomBitmap(adoptionBitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\AdoptionCenter\\AdoptionCenter.bmp\0'),'Area/Adoption Center.env');
@@ -141,8 +150,12 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  for(const [key,tint] of [['p4-adoptioncentern',24],['p4-adoptioncenterr',90]]){
   art.set([tint,32,16,255],448*4);
   assert.equal(wide.install(key,art),true);
-  for(const target of [building,door]){
-   const shaded=world.shadeWideRoomFixture(target,film,0);
+  assert.notEqual(heap.readPointer(adoptionRegions,2*52),adoptionRows,'a successful restored install publishes expanded native regions');
+  assert.equal(regionData.getInt32(2*52+28,true),-448);assert.equal(regionData.getInt32(2*52+40,true),1080);
+  assert.equal(world.wideAdoptionFacadeActive(),true);
+  assert.equal(world.shadeWideRoomFixture(building,film,0),film);
+  {
+   const shaded=world.shadeWideRoomFixture(door,film,0);
    assert.deepEqual([...shaded.field148.field84[0].field8.slice(-3)],[16,32,tint]);
   }
   assert.equal(world.shadeWideRoomFixture({},film,0),film);
@@ -152,8 +165,28 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
   world.updateRestoredWideRoomLighting(world.global66a820);
  }
  assert.equal(wide.install('p4-adoptioncenter',art),true);
+ assert.equal(world.wideAdoptionFacadeActive(),true);
  assert.equal(world.shadeWideRoomFixture(building,film,0),film);
+ {
+  const shaded=world.shadeWideRoomFixture(door,film,0);
+  assert.deepEqual([...shaded.field148.field84[0].field8.slice(-3)],[16,32,90]);
+ }
+ assert.equal(world.shadeWideRoomFixture({},film,0),film);
+ const enlargedRows=heap.readPointer(adoptionRegions,2*52);
+ assert.equal(wide.install('p4-adoptioncenter',art,-1),false);
+ assert.ok(heap.readPointer(adoptionRegions,2*52)===enlargedRows,'stale artwork cannot replace live regions');
+ assert.equal(wide.install('p4-adoptioncenter',art),true);
+ assert.ok(heap.readPointer(adoptionRegions,2*52)===enlargedRows,'lighting installs do not expand twice');
+ world.leaveWideRoom();
+ assert.deepEqual(regionBytes,classicRegions,'travel restores regions while the old wide backdrop remains');
+ assert.equal(world.wideRoomActive(),true);
+ world.selectRoomBitmap(adoptionBitmap,source);
+ assert.equal(wide.install(notices.at(-1)[0],art),true);
+ assert.notEqual(heap.readPointer(adoptionRegions,2*52),adoptionRows);
  wide.end();
+ assert.deepEqual(regionBytes,classicRegions,'Classic restores the exact original region record');
+ assert.equal(world.wideAdoptionFacadeActive(),false);
+ assert.equal(world.shadeWideRoomFixture(building,film,0),film);
 });
 
 test('restored backdrops retain their edition across live switches, including renamed rooms',()=>{

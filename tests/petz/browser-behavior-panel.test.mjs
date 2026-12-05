@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {createBrowserBehaviorSettings} from '../../web/petz/browser-behavior-options.js';
 import {nativeBehaviorGoals,nativeBehaviorVeto,NATIVE_BEHAVIOR_SPECIES} from '../../web/petz/native-behavior-options.js';
-import {createBrowserCatsEatMiceSetting,createBrowserNeglectPutAwaySetting,createBrowserNeglectOfflineSetting,createBrowserGrowWhileAwaySetting,BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL,BROWSER_CATS_EAT_MICE_KEY} from '../../web/petz/browser-general-options-extension.js';
+import {createBrowserCatsEatFishSetting,BROWSER_CATS_EAT_FISH_CONTROL,BROWSER_CATS_EAT_FISH_KEY,createBrowserCatsEatMiceSetting,createBrowserNeglectPutAwaySetting,createBrowserNeglectOfflineSetting,createBrowserGrowWhileAwaySetting,BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL,BROWSER_CATS_EAT_MICE_KEY} from '../../web/petz/browser-general-options-extension.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
@@ -22,9 +22,10 @@ function dom(){
  doc.root=doc.createElement('main');return{doc,container:doc.root};
 }
 // The game's side as browser-native-application.js gives it: the stored choice and the four switch services.
-function fixture({uiConfiguration={},without=[],help=null}={}){
+function fixture({uiConfiguration={},without=[],help=null,fish=false}={}){
  const f=dom(),values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))},policy=createUiAvailability(uiConfiguration);
  const settings=createBrowserBehaviorSettings({storage}),services={catsEatMice:createBrowserCatsEatMiceSetting({storage}),neglectPutAway:createBrowserNeglectPutAwaySetting({storage}),neglectOffline:createBrowserNeglectOfflineSetting({storage}),growWhileAway:createBrowserGrowWhileAwaySetting({storage})};
+ if(fish)services.catsEatFish=createBrowserCatsEatFishSetting({storage});
  for(const name of without)services[name]=null;
  const snapshot=()=>({...settings.snapshot(),switches:Object.fromEntries(Object.entries(services).map(([name,service])=>[name,service?service.enabled===true:null]))}),applied=[];
  const behavior={snapshot:async()=>snapshot(),apply:async value=>{applied.push(JSON.parse(JSON.stringify(value)));settings.apply(value);for(const [name,service] of Object.entries(services))if(service&&typeof value.switches?.[name]==='boolean')service.set(value.switches[name]);return snapshot();},control:key=>({hidden:policy.hidden(key),allowed:policy.allowed(key)})};
@@ -257,6 +258,28 @@ test('Reframed: Cats hunt and eat mice in the Catz list, the three rules for eve
  f.flip(f.switchBox('catsEatMice'),false);await settle();assert.equal(f.services.catsEatMice.enabled,false);assert.equal(f.services.neglectPutAway.enabled,true);
  assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:[],bunnyz:[]},'a switch does not touch the goals');f.api.dispose();
 });
+test('fish eating is a separate Catz goal with help, immediate persistence, Cancel restoration and no bulk toggle',async()=>{
+ const f=fixture({fish:true});await f.api.open('behavior');
+ const box=f.switchBox('catsEatFish'),row=box.parentElement,list=row.parentElement;
+ assert.equal(list.dataset.behaviorList,'catz');assert.equal(row.children[1].textContent,'Cats eat fish from bowls');
+ assert.equal(box.checked,false);assert.equal(box.disabled,false);assert.ok(row.children.some(e=>e.dataset.reframed==='true'));
+ const about=list.children[list.children.indexOf(row)+1];assert.equal(about.id,row.children.at(-1).getAttribute('aria-controls'));
+ assert.equal(about.children.at(-1).textContent,'When this is ticked, a hungry cat that is very lively may eat the fish in a Goldfish Bowl. The fish returns after a while.');
+ f.flip(box,true);await settle();assert.equal(f.services.catsEatFish.enabled,true);assert.equal(f.values.get(BROWSER_CATS_EAT_FISH_KEY),'true');assert.equal(f.services.catsEatMice.enabled,false);
+ const under=node=>node.children.flatMap(child=>[child,...under(child)]);
+ for(const action of ['off','on']){under(f.panel('catz')).find(e=>e.dataset.behaviorAll===action).fire('click');await settle();assert.equal(f.services.catsEatFish.enabled,true);assert.equal(f.services.catsEatMice.enabled,false);}
+ f.button('Cancel').fire('click');await settle();assert.equal(f.services.catsEatFish.enabled,false);assert.equal(f.values.get(BROWSER_CATS_EAT_FISH_KEY),'false');
+ await f.api.open('behavior');f.flip(f.switchBox('catsEatFish'),true);await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();await f.api.open('behavior');assert.equal(f.switchBox('catsEatFish').checked,true);f.api.dispose();
+});
+test('fish eating respects deployment visibility and disabled state and is omitted without its service',async()=>{
+ for(const kind of ['hidden','disabled']){
+  const f=fixture({fish:true,uiConfiguration:{[kind]:[BROWSER_CATS_EAT_FISH_CONTROL]}});await f.api.open('behavior');
+  if(kind==='hidden')assert.equal(f.switchBox('catsEatFish'),undefined);
+  else{const box=f.switchBox('catsEatFish');assert.equal(box.disabled,true);f.flip(box,true);await settle();assert.equal(f.services.catsEatFish.enabled,false);}
+  assert.ok(f.switchBox('catsEatMice'));f.api.dispose();
+ }
+ const f=fixture({fish:true,without:['catsEatFish']});await f.api.open('behavior');assert.equal(f.switchBox('catsEatFish'),undefined);f.api.dispose();
+});
 test('a deployment hides or disables each moved switch by its key; a hidden one leaves no row, and no empty group box',async()=>{
  assert.deepEqual([BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL],['menu.options.behavior_options.cats_eat_mice','menu.options.behavior_options.neglect_put_away','menu.options.behavior_options.neglect_offline','menu.options.behavior_options.grow_while_away']);
  const hidden=fixture({uiConfiguration:{hidden:[BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL]}});await hidden.api.open('behavior');
@@ -357,7 +380,7 @@ test('a goal\'s "?" box says its kinds of pet and what is established of it; a r
 test('every fact of the table has its text in the catalog, and every text of the "?" boxes is used',()=>{
  const facts=new Set(NATIVE_BEHAVIOR_SPECIES.flatMap(species=>nativeBehaviorGoals(species).flatMap(goal=>goal.about)));
  for(const fact of facts)assert.equal(typeof catalog['behavior.info.'+fact],'string',fact);
- const used=new Set(['kinds',...facts,'catsEatMice','neglectPutAway','neglectOffline','growWhileAway']);
+ const used=new Set(['kinds',...facts,'catsEatMice','catsEatFish','neglectPutAway','neglectOffline','growWhileAway']);
  assert.deepEqual(Object.keys(catalog).filter(key=>key.startsWith('behavior.info.')&&!used.has(key.slice(14))),[]);
  assert.equal(catalog['behavior.infoButton'],'About {name}');
 });

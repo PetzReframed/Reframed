@@ -9,8 +9,8 @@ test('native exception identity survives without captured success or additional 
 });
 
 test('explicit native text probe retains original handle, exact bytes and later callback errors',()=>{
- const handle={},calls=[],world={getDlgItem(){return{};},getDlgItemTextA(h,id,out){assert.equal(h,handle);assert.equal(id,1019);out.set([38,65,0]);return 2;},setDlgItemTextA(...args){calls.push(args);return 7;}};
- const probe=installGeneralHandleObserver(world);assert.throws(()=>probe.setCheckboxText('x'),/Completed public/);probe.begin();world.getDlgItem(handle,1019);probe.end();
- assert.deepEqual(probe.read([1019]),[{id:1019,length:2,bytes:[38,65,0]}]);assert.equal(probe.setCheckboxText('Later && {literal}'),7);assert.deepEqual(calls,[[handle,1019,'Later && {literal}']]);
+ const handle={},calls=[],world={getDlgItem(){return{};},getDlgItemTextA(h,id,out){assert.equal(h,handle);assert.equal(id,1021);out.set([38,65,0]);return 2;},setDlgItemTextA(...args){calls.push(args);return 7;}};
+ const probe=installGeneralHandleObserver(world);assert.throws(()=>probe.setCheckboxText('x'),/Completed public/);probe.begin();world.getDlgItem(handle,1021);probe.end();
+ assert.deepEqual(probe.read([1021]),[{id:1021,length:2,bytes:[38,65,0]}]);assert.equal(probe.setCheckboxText('Later && {literal}'),7);assert.deepEqual(calls,[[handle,1021,'Later && {literal}']]);
  const fault={};world.setDlgItemTextA=()=>{throw fault;};assert.throws(()=>probe.setCheckboxText('x'),e=>e===fault);probe.restore();assert.throws(()=>probe.setCheckboxText('x'),/Completed public/);
 });

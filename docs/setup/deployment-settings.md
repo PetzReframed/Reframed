@@ -268,21 +268,22 @@ Reset rooms/settings preserves existing timing credits while resetting future
 protection preferences; deleting all pets removes the timing ledger too.
 See [runtime semantics](../petz/pets/neglect-and-growing-up.md#independent-neglect-protection).
 
-The Cats hunt and eat mice switch on Behavior Options' Catz tab (port
-addition, a deliberate deviation) defaults off, the exact original:
+The two optional feeding rules on Behavior Options' Catz tab are independent
+port additions and default off:
 
 | Setting | Deployment default | Browser preference | UI availability key |
 | --- | --- | --- | --- |
 | Cats hunt and eat mice | `PETZ_CATS_EAT_MICE=false` | `petz-port.cats-eat-mice` | `menu.options.behavior_options.cats_eat_mice` (earlier `menu.options.general_options.cats_eat_mice`) |
+| Cats eat fish from bowls | `PETZ_CATS_EAT_FISH=false` | `petz-port.cats-eat-fish` | `menu.options.behavior_options.cats_eat_fish` |
 
-`PETZ_CATS_EAT_MICE` must be `true` or `false`; anything else stops the server
-at startup. It reaches the page as `catsEatMice` in `/api/runtime-config`. A
-stored browser choice overrides the deployment default, and a change applies
-at once. Hidden, the row is left out and the configured choice (the stored
-one, or the default) stays in effect; disabled, the row shows it without
-allowing a change. A deployment that wants the original for everyone keeps the
-default `false` and hides the key. See
-[Cats eat mice](../petz/pets/cats-eat-mice.md#cats-eat-mice-port-addition-deliberate-deviation-off-by-default).
+Both variables must be `true` or `false`. Anything else stops the server at
+startup. They reach the page as `catsEatMice` and `catsEatFish` in
+`/api/runtime-config`. A stored browser choice overrides its deployment default,
+and a change applies at once. Hidden, a row is left out and its configured
+choice (the stored one, or the default) stays in effect. Disabled, the row shows
+that choice without allowing a change. Reset Game removes both stored choices
+and Back Up carries them. See [Cats eat mice](../petz/pets/cats-eat-mice.md) and
+[Cats eat fish from bowls](../petz/pets/cats-eat-fish.md).
 
 The Petz grow up while game is closed switch in Behavior Options' Extra
 Options group (port addition, a deliberate deviation)
@@ -1304,7 +1305,7 @@ or window buttons.
 ## Native game menus
 
 Use `menu` for all menus, or `menu.file`, `menu.options`, `menu.tools`,
-`menu.web` and `menu.help` for individual top menus. A submenu key also covers
+`menu.scene`, `menu.web` and `menu.help` for individual top menus. A submenu key also covers
 its children.
 Every command can use either its label path or `command.<decimal ID>`.
 Command IDs remain stable when the game changes a label at runtime.
@@ -1419,6 +1420,7 @@ hides and never shows one of them.
 | Options > Hosts Options: Most hosts at once, Hosts visit even with many pets out | `menu.options.hosts_options.most_hosts`, `menu.options.hosts_options.many_pets` (earlier `menu.options.cheat_options.max_hosts`, `menu.options.cheat_options.hosts_many_pets`) | — |
 | Options > Behavior Options... | `menu.options.behavior_options` | `command.61207` |
 | Options > Behavior Options > Goals: Cats hunt and eat mice (Catz tab); Extra Options: Prevent neglect while put away, Prevent neglect while game is closed, Petz grow up while game is closed | `menu.options.behavior_options.cats_eat_mice`, `.neglect_put_away`, `.neglect_offline`, `.grow_while_away` (earlier `menu.options.general_options.<same name>`) | — |
+| Options > Behavior Options > Catz > Goals: Cats eat fish from bowls | `menu.options.behavior_options.cats_eat_fish` | — |
 | Options > Voice Commands Options... | `menu.options.voice_commands` | `command.61203` |
 | Options > Mods... (only with `PETZ_MODS_ENABLED=true`) | `menu.options.mods` | `command.61205` |
 | Options > General Options: Presentation FPS | `menu.options.frame_rate` | `command.61020`, `command.61040`, `command.61060` (20, 40, 60) |
@@ -1431,6 +1433,10 @@ hides and never shows one of them.
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
 | Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
+| Scene (a port menu after Tools; see [the Scene menu](../petz/interface/scene-menu.md)) | `menu.scene` | Container |
+| Scene > Mouse Holes Closed | `menu.scene.mouse_holes_closed` | `command.61220` |
+| Scene > Disable Ants | `menu.scene.disable_ants` | `command.61221` |
+| Scene > Disable Cockroaches | `menu.scene.disable_cockroaches` | `command.61222` |
 
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
@@ -1468,6 +1474,12 @@ both rows hidden the menu is not shown. Editor... is also shown but unavailable
 while File > Save Petz is hidden or disabled (`menu.file`, `menu.file.save_petz`,
 `toolbar.save_pets`, `command.61402`): the editor opens on that save. See
 [the pet editor](../petz/interface/pet-editor.md#deployment-keys).
+
+`menu.scene` restricts the Scene menu and each row has its own key. The menu
+shows a row only in a room where its setting has an effect, and it is greyed
+out in a room whose rows are all hidden. Mouse Holes Closed was a box of
+General Options in the original. The General Options keys do not restrict its
+row. See [the Scene menu](../petz/interface/scene-menu.md#deployment-keys).
 `menu.options.cheat_options.love` and `menu.options.cheat_options.make_pregnant`,
 the keys of the two Cheat Options buttons the Breed window replaced, restrict
 Breed... too, in the hidden list or in the disabled list. Only the two exact

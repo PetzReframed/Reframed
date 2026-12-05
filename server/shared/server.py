@@ -165,6 +165,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-music-box-jukebox.js": ("petz/browser-music-box-jukebox.js", "text/javascript; charset=utf-8"),
           "/petz/browser-game-speed-control.js": ("petz/browser-game-speed-control.js", "text/javascript; charset=utf-8"),
           "/petz/browser-debug-options.js": ("petz/browser-debug-options.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-debug-geometry.js": ("petz/browser-debug-geometry.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-debug-geometry-frames.js": ("petz/browser-debug-geometry-frames.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-options.js": ("petz/browser-cheat-options.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-inventory.js": ("petz/browser-cheat-inventory.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-pets.js": ("petz/browser-cheat-pets.js", "text/javascript; charset=utf-8"),
@@ -513,6 +515,18 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-back-yard-behavior.js": ("petz/native-back-yard-behavior.js", "text/javascript; charset=utf-8"),
           "/petz/native-back-yard-props.js": ("petz/native-back-yard-props.js", "text/javascript; charset=utf-8"),
           "/petz/native-back-yard-lifecycle.js": ("petz/native-back-yard-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/petz/native-backyard-ants.js": ("petz/native-backyard-ants.js", "text/javascript; charset=utf-8"),
+          "/petz/native-scene-options.js": ("petz/native-scene-options.js", "text/javascript; charset=utf-8"),
+          "/petz/native-backyard-ant-food.js": ("petz/native-backyard-ant-food.js", "text/javascript; charset=utf-8"),
+          "/petz/backyard-ant-group.js": ("petz/backyard-ant-group.js", "text/javascript; charset=utf-8"),
+          "/shared/backyard-ant-model.js": ("shared/backyard-ant-model.js", "text/javascript; charset=utf-8"),
+          "/oddballz/art.js": ("oddballz/art.js", "text/javascript; charset=utf-8"),
+          "/oddballz/ballz.js": ("oddballz/ballz.js", "text/javascript; charset=utf-8"),
+          "/oddballz/draw.js": ("oddballz/draw.js", "text/javascript; charset=utf-8"),
+          "/oddballz/lnz.js": ("oddballz/lnz.js", "text/javascript; charset=utf-8"),
+          "/oddballz/raster.js": ("oddballz/raster.js", "text/javascript; charset=utf-8"),
+          "/oddballz/shape.js": ("oddballz/shape.js", "text/javascript; charset=utf-8"),
+          "/oddballz/texture.js": ("oddballz/texture.js", "text/javascript; charset=utf-8"),
           "/petz/native-asian-temple-resource-inventory.js": ("petz/native-asian-temple-resource-inventory.js", "text/javascript; charset=utf-8"),
           "/petz/native-asian-temple-resources.js": ("petz/native-asian-temple-resources.js", "text/javascript; charset=utf-8"),
           "/petz/native-asian-temple-construction.js": ("petz/native-asian-temple-construction.js", "text/javascript; charset=utf-8"),
@@ -674,6 +688,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-legacy-easter-basket.js": ("petz/native-legacy-easter-basket.js", "text/javascript; charset=utf-8"),
           "/petz/native-legacy-easter-egg.js": ("petz/native-legacy-easter-egg.js", "text/javascript; charset=utf-8"),
           "/petz/native-legacy-menorah.js": ("petz/native-legacy-menorah.js", "text/javascript; charset=utf-8"),
+          "/petz/native-menorah-calendar.js": ("petz/native-menorah-calendar.js", "text/javascript; charset=utf-8"),
           "/petz/native-legacy-toy-load-info.js": ("petz/native-legacy-toy-load-info.js", "text/javascript; charset=utf-8"),
           "/petz/native-propeller-plane.js": ("petz/native-propeller-plane.js", "text/javascript; charset=utf-8"),
           "/petz/native-propeller-plane-motion.js": ("petz/native-propeller-plane-motion.js", "text/javascript; charset=utf-8"),
@@ -809,11 +824,14 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-desktop-input-region.js": ("petz/browser-desktop-input-region.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-pixels.js": ("petz/browser-desktop-pixels.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-room-recovery.js": ("petz/native-wide-room-recovery.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-room-regions.js": ("petz/native-wide-room-regions.js", "text/javascript; charset=utf-8"),
           "/petz/wide-room-geometry.js": ("petz/wide-room-geometry.js", "text/javascript; charset=utf-8"),
           "/petz/wide-room-art.js": ("petz/wide-room-art.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-room.js": ("petz/native-wide-room.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-weather.js": ("petz/native-wide-weather.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-kitchen-door.js": ("petz/native-wide-kitchen-door.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-beach-wave-drawing.js": ("petz/native-wide-beach-wave-drawing.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-beach-wave.js": ("petz/native-wide-beach-wave.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-yard-lighting.js": ("petz/native-wide-yard-lighting.js", "text/javascript; charset=utf-8"),
           "/petz/browser-wide-room.js": ("petz/browser-wide-room.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-scene.js": ("petz/browser-desktop-scene.js", "text/javascript; charset=utf-8"),
@@ -1102,6 +1120,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-mouse-input.js": ("petz/native-mouse-input.js", "text/javascript; charset=utf-8"),
           "/petz/native-mouse-area-exit.js": ("petz/native-mouse-area-exit.js", "text/javascript; charset=utf-8"),
           "/petz/native-cat-mouse-food.js": ("petz/native-cat-mouse-food.js", "text/javascript; charset=utf-8"),
+          "/petz/native-cat-fish-food.js": ("petz/native-cat-fish-food.js", "text/javascript; charset=utf-8"),
           "/petz/native-pet-emotion-behavior.js": ("petz/native-pet-emotion-behavior.js", "text/javascript; charset=utf-8"),
           "/petz/native-case-pet-admission.js": ("petz/native-case-pet-admission.js", "text/javascript; charset=utf-8"),
           "/petz/native-pet-state-enter-door.js": ("petz/native-pet-state-enter-door.js", "text/javascript; charset=utf-8"),
@@ -2034,27 +2053,21 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/games/chooser.js": ("games/chooser.js", "text/javascript; charset=utf-8"),
                   ODDBALLZ_PAGE: ("oddballz/index.html", "text/html; charset=utf-8"),
                   "/oddballz/app.js": ("oddballz/app.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/art.js": ("oddballz/art.js", "text/javascript; charset=utf-8"),
                   "/oddballz/background-ticker-worker.js": ("oddballz/background-ticker-worker.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/ballz.js": ("oddballz/ballz.js", "text/javascript; charset=utf-8"),
                   "/oddballz/bundle.js": ("oddballz/bundle.js", "text/javascript; charset=utf-8"),
                   "/oddballz/help.js": ("oddballz/help.js", "text/javascript; charset=utf-8"),
                   "/oddballz/creature.js": ("oddballz/creature.js", "text/javascript; charset=utf-8"),
                   "/oddballz/cursor.js": ("oddballz/cursor.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/draw.js": ("oddballz/draw.js", "text/javascript; charset=utf-8"),
                   "/oddballz/desktop-profiles.js": ("oddballz/desktop-profiles.js", "text/javascript; charset=utf-8"),
                   "/oddballz/egg.js": ("oddballz/egg.js", "text/javascript; charset=utf-8"),
                   "/oddballz/fudger.js": ("oddballz/fudger.js", "text/javascript; charset=utf-8"),
                   "/oddballz/input.js": ("oddballz/input.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/lnz.js": ("oddballz/lnz.js", "text/javascript; charset=utf-8"),
                   "/oddballz/background-options.js": ("oddballz/background-options.js", "text/javascript; charset=utf-8"),
                   "/oddballz/classic-dialogs.js": ("oddballz/classic-dialogs.js", "text/javascript; charset=utf-8"),
                   "/oddballz/dialog-templates.js": ("oddballz/dialog-templates.js", "text/javascript; charset=utf-8"),
                   "/oddballz/playpen.js": ("oddballz/playpen.js", "text/javascript; charset=utf-8"),
                   "/oddballz/pointer.js": ("oddballz/pointer.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/raster.js": ("oddballz/raster.js", "text/javascript; charset=utf-8"),
                   "/oddballz/script.js": ("oddballz/script.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/shape.js": ("oddballz/shape.js", "text/javascript; charset=utf-8"),
                   "/oddballz/slider.js": ("oddballz/slider.js", "text/javascript; charset=utf-8"),
                   "/oddballz/cat-sliders.js": ("oddballz/cat-sliders.js", "text/javascript; charset=utf-8"),
                   "/oddballz/food-settings.js": ("oddballz/food-settings.js", "text/javascript; charset=utf-8"),
@@ -2153,7 +2166,6 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/egg-profile-page.js": ("oddballz/egg-profile-page.js", "text/javascript; charset=utf-8"),
                   "/oddballz/egg-profile-import.js": ("oddballz/egg-profile-import.js", "text/javascript; charset=utf-8"),
                   "/oddballz/egg-info-page.js": ("oddballz/egg-info-page.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/texture.js": ("oddballz/texture.js", "text/javascript; charset=utf-8"),
                   "/oddballz/welcome-page.js": ("oddballz/welcome-page.js", "text/javascript; charset=utf-8"),
                   "/oddballz/world.js": ("oddballz/world.js", "text/javascript; charset=utf-8"),
                   "/oddballz/units.js": ("oddballz/units.js", "text/javascript; charset=utf-8"),
@@ -2327,16 +2339,19 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
     # PETZ_VOICE_ENGINE_DIR, else voice_root, and none at all for a prepared runtime, which does not contain them.
-    from server.petz.runtime_assets import RuntimeAssets, OPTIONAL_WIDESCREEN_FILES, WIDESCREEN_FILES, WIDESCREEN_SOURCE
+    from server.petz.runtime_assets import (RuntimeAssets, OPTIONAL_WIDESCREEN_FILES, WIDESCREEN_FILES, WIDESCREEN_SOURCE,
+                                          BACKYARD_ANT_SOURCE, read_backyard_ant_model)
     if (store is None) == (prepared_runtime is None):
         raise ValueError('Supply either imported source assets or a prepared runtime')
     widescreen_art = WIDESCREEN_SOURCE
+    ant_model = BACKYARD_ANT_SOURCE
     if prepared_runtime is not None:
         if not isinstance(prepared_runtime, RuntimeAssets):
             raise TypeError('Expected validated RuntimeAssets')
         if application_bundle_root is not None:
             raise ValueError('Prepared runtime owns its application bundle path')
         widescreen_art = prepared_runtime.root / 'widescreen'
+        ant_model = prepared_runtime.backyard_ant_model
         application_bundle_root = prepared_runtime.application_bundle_root
         help_packet = prepared_runtime.help_packet
         voice_root = prepared_runtime.voice_root
@@ -2464,6 +2479,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
             self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
+
+        def send_backyard_ant_model(self, path: Path, body: bytes) -> None:
+            self.send_data(200, body, 'application/json')
 
         def send_page_redirect(self, status: int, target: str) -> None:
             # urlsplit discards literal CR, LF and TAB before returning its query.
@@ -2815,7 +2833,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 # used without the deployment wrapper, never enter research
                 # handlers that require an imported source AssetStore.
                 public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                    '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports', '/api/restored-family-room-art'} or re.fullmatch(
+                    '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports', '/api/restored-family-room-art',
+                    '/api/petz/backyard-ants/model.json'} or re.fullmatch(
                     r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin'
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
@@ -2837,6 +2856,17 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     self.send_json(404, {"error": "Not found"})
                 elif parsed.path == "/api/runtime-config":
                     self.send_json(200, runtime_config)
+                elif parsed.path == '/api/petz/backyard-ants/model.json':
+                    if parsed.query:
+                        raise RequestError('Back Yard ant model does not accept query parameters')
+                    if ant_model is None or not ant_model.is_file():
+                        self.send_json(404, {'error': 'Back Yard ant model is missing'})
+                        return
+                    try:
+                        body = read_backyard_ant_model(ant_model)
+                    except ValueError as error:
+                        raise AssetError('Back Yard ant model packet is invalid') from error
+                    self.send_backyard_ant_model(ant_model, body)
                 elif parsed.path == PETZ_PAGE and retired_petz_mode(parsed.query):
                     # The game page has no prototype or workbench mode.
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})

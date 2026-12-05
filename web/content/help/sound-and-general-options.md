@@ -12,7 +12,7 @@ You hear each change at once. Click on the X in the title bar, or press Esc, to 
 
 ## General Options
 
-Gameplay comes first. Its first control, Room set, starts at Petz 4. Select Petz 5 and close the window to switch to its rooms. In Gameplay, tick Mouse Holes Closed to keep mice in their holes, or Draw name tags on petz to show each pet’s name above its head.
+Gameplay comes first. Its first control, Room set, starts at Petz 4. Select Petz 5 and close the window to switch to its rooms. In Gameplay, tick Draw name tags on petz to show each pet’s name above its head. Mouse Holes Closed is in the Scene menu, which this page tells about below.
 
 In Gameplay, use the Game Speed slider to pause or choose a speed from 0.5× to 3× in half steps. Close General Options to start playing at that speed, or choose Cancel to discard the change. Each new game session starts at 1× (Normal).
 
@@ -27,3 +27,13 @@ Gameplay has Don't show the Happy Pet Certificate. When a pet is perfectly happy
 Under Gameplay, tick **Widescreen playrooms** for extra space in supported Petz 5 and restored Petz 4 rooms. Some restored rooms can show night or overcast artwork. If artwork for the current room and lighting is unavailable, the game shows the original room view. Clear the option to use that view throughout. This setting starts on in the desktop app and desktop browsers and off on mobile devices. The game remembers your choice.
 
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.
+
+## The Scene menu
+
+The Scene menu on the menu bar has the settings of the room you are in. In a room that has none, the menu is greyed out.
+
+- Mouse Holes Closed keeps the mice in their holes. You find it in the rooms that have mouse holes, such as the Family Room and the Back Yard.
+- Disable Ants keeps the ants out of the Back Yard.
+- Disable Cockroaches keeps the cockroaches out of the Kitchen.
+
+Click on a setting to turn it on. A tick shows that it is on. Click on it again to turn it off. A setting stays the way you left it when you go to another room and when you start the game again.

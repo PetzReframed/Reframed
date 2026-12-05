@@ -8,6 +8,7 @@ import {createNativeAreaStorage} from '../../web/petz/native-area-construction.j
 import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';
 import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
 import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
 
 const bytes=s=>Uint8Array.from([...s].map(c=>c.charCodeAt(0)).concat(0));
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
@@ -79,6 +80,67 @@ test('SetArea reports each request result to the page loading indicator after th
  f.world.nativeSceneRequested=scene=>seen.push([scene,f.manager.field14.fieldc,f.heap.stackDiagnostics().frames]);
  assert.equal(f.ops.request(f.manager,'strand'),f.other);assert.equal(f.ops.request(f.manager,'beach'),null);
  assert.deepEqual(seen,[[f.other,f.other,0],[null,null,0]]);
+});
+
+function travelScene(name,canonical=name){
+ const area=scene(name);area.field0=registerNativeSceneAreaTables(canonical,{root:{},download:{},banner:{}}).root;return area;
+}
+
+test('skip travel intros follows all five restored aliases and reads the toggle on each queued request',()=>{
+ for(const [requested,canonical,destinationName]of[
+  ['ArabiaTrn','ArabiaTrn','Arabia'],['CircusTrn','Gypsy CircusTrn','Circus'],
+  ['Snow SceneTrn','Snow SceneTrn','Snow Scene'],['South SeasTrn','South Seas IslandTrn','South Seas'],
+  ['Wild WestTrn','Wild WestTrn','Wild West'],
+ ]){
+  const f=fixture(),intro=travelScene(canonical),destination=travelScene(destinationName),seen=[];
+  f.world.restoredRoomSet={};f.world.nativeGameplay={skipTravelIntros:false};
+  f.rows([null,intro,destination,f.fallback]);f.ops.assign(f.manager.field4,f.fallback);
+  const observe=kind=>selected=>seen.push([kind,selected,f.manager.field14.fieldc,f.manager.field4.fieldc,f.heap.stackDiagnostics().frames]);
+  f.world.nativePetNameTags={sceneRequested:observe('tags')};f.world.nativeSceneRequested=observe('page');
+  let previous=null;
+  for(const enabled of[false,true,false]){
+   f.world.nativeGameplay.skipTravelIntros=enabled;seen.length=0;
+   const expected=enabled?destination:intro;
+   assert.equal(f.ops.request(f.manager,requested),expected,`${requested}, skip=${enabled}`);
+   assert.equal(f.manager.field14.fieldc,expected);assert.equal(f.manager.field4.fieldc,f.fallback);
+   assert.deepEqual(seen,[['tags',expected,expected,f.fallback,0],['page',expected,expected,f.fallback,0]]);
+   if(previous!==null)assert.equal(previous.field14.field4,previous.field14,'the previous pending scene reference detaches');
+   previous=expected;
+   assert.deepEqual(f.events,[],'requesting travel must not activate or exit a scene');
+   assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+  }
+ }
+});
+
+test('skip travel intros keeps the canonical introduction when its final destination is absent',()=>{
+ const f=fixture(),intro=travelScene('Gypsy CircusTrn'),seen=[];
+ f.world.restoredRoomSet={};f.world.nativeGameplay={skipTravelIntros:true};f.rows([null,intro]);
+ f.ops.assign(f.manager.field4,f.fallback);f.world.nativeSceneRequested=selected=>seen.push([selected,f.manager.field14.fieldc]);
+ assert.equal(f.ops.request(f.manager,'CircusTrn'),intro);
+ assert.equal(f.manager.field14.fieldc,intro);assert.equal(f.manager.field4.fieldc,f.fallback);
+ assert.deepEqual(seen,[[intro,intro]]);assert.deepEqual(f.events,[]);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('skip travel intros does not infer a transition from a custom scene name ending in Trn',()=>{
+ for(const custom of[scene('CustomTrn'),travelScene('CustomTrn','Beach')]){
+  const f=fixture(),destination=scene('Custom');f.world.restoredRoomSet={};f.world.nativeGameplay={skipTravelIntros:true};
+  f.rows([custom,destination]);f.ops.assign(f.manager.field4,f.fallback);
+  assert.equal(f.ops.request(f.manager,'CustomTrn'),custom);
+  assert.equal(f.manager.field14.fieldc,custom);assert.equal(f.manager.field4.fieldc,f.fallback);
+  assert.deepEqual(f.events,[]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});
+
+test('skip travel intros resolves a localized request before restored and destination name aliases',()=>{
+ const f=fixture(),intro=travelScene('Gypsy CircusTrn'),destination=travelScene('Circus'),seen=[];
+ f.world.restoredRoomSet={};f.world.nativeGameplay={skipTravelIntros:true};f.rows([intro,destination]);
+ f.shell.field378=1;f.shell.field380=['VOYAGE DU CIRQUE'];f.shell.field374=['CircusTrn'];
+ f.ops.assign(f.manager.field4,f.fallback);f.world.nativeSceneRequested=selected=>seen.push(selected);
+ assert.equal(f.ops.request(f.manager,'Voyage du Cirque'),destination);
+ assert.equal(f.manager.field14.fieldc,destination);assert.equal(f.manager.field4.fieldc,f.fallback);
+ assert.deepEqual(seen,[destination]);assert.deepEqual(f.events,[]);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
 
 test('SetArea skips holes, captures search count/backing, and reloads the selected pointer from the live vector',()=>{

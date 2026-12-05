@@ -50,9 +50,9 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    await run(p,async()=>{await keybindWrites;const value=await keybinds.snapshot();if(!isActive())return;initial={...value};values={...value};show();});
   }},
   debug:{title:()=>t('debug.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){
-   const doc=container.ownerDocument;
+   const doc=container.ownerDocument;let geometry=null;
    const summary=node('p'),actions=node('div'),diagnostics=node('textarea');Object.assign(actions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});diagnostics.readOnly=true;diagnostics.dataset.windowGrow='true';diagnostics.className='nd-edit nd-sunken nd-scroll';diagnostics.setAttribute('aria-label',t('debug.diagnostics'));Object.assign(diagnostics.style,{boxSizing:'border-box',width:'100%',height:'170px',marginTop:'10px',font:'12px monospace'});p.body.appendChild(summary);p.body.appendChild(actions);
-   const refresh=async()=>{const state=await debug.status(),text=await debug.diagnosticsText();if(!isActive())return;p.status=state;const label=t(state.ready?(state.running?'debug.running':'debug.paused'):'debug.notReady');summary.textContent=state.runtime?.tick===undefined?label:t('debug.stateTick',{state:label,tick:state.runtime.tick});diagnostics.value=String(text);};
+   const refresh=async()=>{const state=await debug.status(),text=await debug.diagnosticsText();if(!isActive())return;p.status=state;const label=t(state.ready?(state.running?'debug.running':'debug.paused'):'debug.notReady');summary.textContent=state.runtime?.tick===undefined?label:t('debug.stateTick',{state:label,tick:state.runtime.tick});diagnostics.value=String(text);if(geometry)geometry.checked=state.geometry===true;};
    for(const [label,method,gate]of [['debug.pause','pause','canPause'],['debug.resume','resume','canResume'],['debug.step','step','canStep']])actions.appendChild(button(p,t(label),async()=>{await debug[method]();if(isActive())await refresh();},()=>Boolean(p.status?.[gate])));
    actions.appendChild(button(p,t('debug.refresh'),refresh));
    if(typeof debug.testCrash==='function')actions.appendChild(button(p,i18n?.t('debug.testCrash')??'Test crash report',()=>debug.testCrash(),()=>debug.canTestCrash?.()!==false));
@@ -61,6 +61,11 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    // Opens the backup reminder at once, whatever its clock and General Options' Backup reminders say; this panel closes (shared/browser-backup-reminder.js).
    if(typeof debug.backupReminder==='function')actions.appendChild(button(p,t('debug.backupReminder'),()=>debug.backupReminder()));
    if(debug.touchControls){const touch=input(p,i18n?.t('debug.touchControls')??'Show phone controls','checkbox');touch.checked=debug.touchControls.shown();touch.addEventListener('change',()=>{if(isActive()&&!touch.disabled)debug.touchControls.set(touch.checked);});}
+   if(typeof debug.setGeometry==='function'){
+    geometry=input(p,t('debug.geometry'),'checkbox');p.controls.find(control=>control.element===geometry).allowed=()=>Boolean(p.status?.canSetGeometry);
+    geometry.addEventListener('change',()=>{if(!isActive()||geometry.disabled)return;const value=geometry.checked;void run(p,async()=>{try{await debug.setGeometry(value);}finally{if(isActive())await refresh();}});});
+    p.body.appendChild(node('p',t('debug.geometryNote')));
+   }
    p.body.appendChild(diagnostics);
    const resetLabel=node('label',t('debug.resetLabel')),scope=node('select');scope.setAttribute('aria-label',t('debug.resetScope'));scope.className='nd-combo';scope.style.maxWidth='100%';
    for(const [value,text]of [['',t('debug.resetChoose')],['rooms',t('debug.resetRooms')],['all',t('debug.resetAll')]]){const option=node('option',text);option.value=value;scope.appendChild(option);}scope.value='';resetLabel.appendChild(scope);p.body.appendChild(resetLabel);p.controls.push({element:scope,allowed:()=>true});scope.addEventListener('change',()=>enabled(p));

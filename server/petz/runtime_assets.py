@@ -24,6 +24,9 @@ ODDBALLZ_PREFIX = 'oddballz/bundle/'
 ODDBALLZ_MANIFEST = ODDBALLZ_PREFIX + 'manifest.json'
 ODDBALLZ_FILE_LIMIT = 2048
 ODDBALLZ_MANIFEST_LIMIT = 4 * 1024 * 1024
+BACKYARD_ANT_MODEL = 'backyard-ants/model.json'
+BACKYARD_ANT_SOURCE = Path(__file__).resolve().parents[2] / 'resources/shared' / BACKYARD_ANT_MODEL
+BACKYARD_ANT_LIMIT = 1024 * 1024
 
 
 # One JPEG XL supplies the side and floor extensions for each active room background.
@@ -119,6 +122,19 @@ def read_json_bytes(path, maximum):
 
 def read_json(path, maximum=1024*1024):
     return parse_json_bytes(read_json_bytes(path, maximum))
+
+
+def read_backyard_ant_model(path):
+    raw = read_json_bytes(path, BACKYARD_ANT_LIMIT)
+    value = parse_json_bytes(raw)
+    if (not isinstance(value, dict) or value.get('format') != 'reframed-backyard-ant-model'
+            or value.get('version') != 1 or value.get('source') != 'ZOTT/ANT'
+            or not isinstance(value.get('model'), dict)
+            or not isinstance(value.get('frames'), list) or len(value['frames']) != 24
+            or not isinstance(value.get('walk'), list) or len(value['walk']) != 15
+            or not isinstance(value.get('carry'), list) or len(value['carry']) != 9):
+        raise ValueError('Invalid Back Yard ant model packet')
+    return raw
 
 
 def verify_payload(root, name, size, digest, verified):
@@ -287,6 +303,10 @@ class RuntimeAssets:
     def help_packet(self): return self.root / HELP
     @property
     def voice_root(self): return self.root / 'voice'
+    @property
+    def backyard_ant_model(self):
+        return self.root / BACKYARD_ANT_MODEL if any(
+            row['path'] == BACKYARD_ANT_MODEL for row in self.manifest.get('files', [])) else None
 
 
 def load_runtime_assets(root):
@@ -312,6 +332,9 @@ def load_runtime_assets(root):
     names = set(verified)
     voices, voice = voice_inventory(root)
     expected = native_inventory(root, verified) | native_notices(root) | voices | {HELP, VOCABULARY}
+    if BACKYARD_ANT_MODEL in names:
+        read_backyard_ant_model(checked_path(root, BACKYARD_ANT_MODEL))
+        expected.add(BACKYARD_ANT_MODEL)
     if any(name.startswith('widescreen/') for name in names):
         expected.update('widescreen/' + name for name in WIDESCREEN_FILES)
         expected.update(names.intersection('widescreen/' + name for name in OPTIONAL_WIDESCREEN_FILES))
@@ -339,7 +362,7 @@ def load_runtime_assets(root):
     return RuntimeAssets(root, manifest, vocabulary, oddballz, restored_rooms)
 
 
-def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None, widescreen_art=None):
+def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None, widescreen_art=None, ant_model=None):
     """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
@@ -367,6 +390,11 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, rest
     validate_vocabulary(read_json(checked_path(imported_root, VOCABULARY), 3*1024*1024))
     voices, voice = voice_inventory(imported_root); names |= voices
     sources = {name: checked_path(imported_root, name) for name in names}
+    if ant_model is not None:
+        model = Path(ant_model).absolute()
+        source = checked_path(model.parent, model.name)
+        approved_hashes[BACKYARD_ANT_MODEL] = hashlib.sha256(read_backyard_ant_model(source)).hexdigest()
+        sources[BACKYARD_ANT_MODEL] = source
     if widescreen_art is not None:
         for name in WIDESCREEN_FILES | OPTIONAL_WIDESCREEN_FILES:
             source = checked_path(widescreen_art, name)
@@ -413,6 +441,8 @@ if __name__ == '__main__':
     parser.add_argument('--restored-rooms', type=Path, help='Also export this converted Petz 4 room set')
     parser.add_argument('--widescreen-art', type=Path, default=WIDESCREEN_SOURCE if WIDESCREEN_SOURCE.is_dir() else None,
                         help='Folder of widescreen room extensions (default: the project artwork when available)')
+    parser.add_argument('--ant-model', type=Path, default=BACKYARD_ANT_SOURCE,
+                        help='Converted Back Yard ant model packet (default: the project model)')
     args = parser.parse_args()
-    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art)
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art, ant_model=args.ant_model)
     print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

@@ -1,7 +1,7 @@
 import {classicTabs,classicReframedMark} from '../shared/browser-classic-dialog-style.js';
 import {NATIVE_BEHAVIOR_SPECIES,nativeBehaviorGoals,nativeAffinityGoal} from './native-behavior-options.js';
 import {nativeAffinityRulesOf} from './native-affinity-rules.js';
-import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL} from './browser-general-options-extension.js';
+import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_CATS_EAT_FISH_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL} from './browser-general-options-extension.js';
 // Options > Behavior Options (port addition): the controls of the classic port panel made by
 // browser-options-panels.js (its helpers are passed in). One tab for each kind of pet, with the tab row Cheat
 // Options has (classicTabs). A tab lists the Goals a search can choose for that kind (native-behavior-options.js):
@@ -44,7 +44,7 @@ const WINDOW_HEIGHT=690,LIST_LEAST=76,AFFINITY_MOST=118;
 const inLines=(style,property,pixels)=>{style[property]=pixels+'px';style[property]=`calc(${pixels}lh / 13)`;};
 // The switches: [name, its deployment key, its label, the tab whose Goals list has it (null: Extra Options), whether
 // only the port has it]. Every switch is the port's own.
-const SWITCHES=Object.freeze([['catsEatMice',BROWSER_CATS_EAT_MICE_CONTROL,'general.catsEatMice','catz',true],['neglectPutAway',BROWSER_NEGLECT_PUT_AWAY_CONTROL,'general.neglectPutAway',null,true],['neglectOffline',BROWSER_NEGLECT_OFFLINE_CONTROL,'general.neglectOffline',null,true],['growWhileAway',BROWSER_GROW_WHILE_AWAY_CONTROL,'general.growWhileAway',null,true]].map(Object.freeze));
+const SWITCHES=Object.freeze([['catsEatMice',BROWSER_CATS_EAT_MICE_CONTROL,'general.catsEatMice','catz',true],['catsEatFish',BROWSER_CATS_EAT_FISH_CONTROL,'general.catsEatFish','catz',true],['neglectPutAway',BROWSER_NEGLECT_PUT_AWAY_CONTROL,'general.neglectPutAway',null,true],['neglectOffline',BROWSER_NEGLECT_OFFLINE_CONTROL,'general.neglectOffline',null,true],['growWhileAway',BROWSER_GROW_WHILE_AWAY_CONTROL,'general.growWhileAway',null,true]].map(Object.freeze));
 export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,close}){
  const {t}=i18n;let initial=null,edited=false,cancel=false;
  const goals={},switches={},locked=new Set();

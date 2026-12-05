@@ -66,6 +66,18 @@ export function browserPetEditorState(policy){
  const keys=browserPetEditorKeys(),hidden=keys.some(policy.hidden);
  return{hidden,allowed:!hidden&&[...keys,...browserPlayerFileKeys('save')].every(policy.allowed)};
 }
+// Port addition: a Scene menu after Tools on the main window's bar, with the settings of the room the game is in. Like
+// Tools it is the port's own and has no native menu behind it. The game gives it through sceneMenu: rows() answers the
+// room's settings, each {kind, checked, toggle()} with kind one of BROWSER_SCENE_ROWS, and subscribe(listener) tells when
+// that list changes. Every row is a check box that a click turns over. In a room without a setting the menu is greyed
+// out. A game that gives no sceneMenu (Oddballz) has no Scene menu.
+// - mouse-holes, Mouse Holes Closed (command 61220): the original's option, which was a box of General Options; in a
+//   room with mouse holes.
+// - ants, Disable Ants (61221): in the room the ants visit.
+// - cockroaches, Disable Cockroaches (61222): in the room that has cockroaches.
+export const BROWSER_SCENE_MENU='menu.scene';
+export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'}].map(Object.freeze));
+export const browserSceneRowKeys=kind=>{const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);return row?[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id]:[];};
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,menuControlKey(BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.text),'command.'+BROWSER_LOCAL_FILES_COMMAND.id];
 export const browserPlayerFileCaption=(kind,t)=>t('action.'+kind)+(kind==='save'?'':'...');
@@ -115,7 +127,7 @@ const nativeMenuLabels=[
  ['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],
  ['1.3','menu.options',20014,'&Cleanup','command.20014'],
 ];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,backUpNow=null,optionsPanels=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,backUpNow=null,optionsPanels=null,sceneMenu=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -143,6 +155,10 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   const breedRow=typeof optionsPanels?.breed==='function'&&!browserBreedState(policy,uiConfiguration).hidden;
   const editorRow=typeof optionsPanels?.editor==='function'&&!browserPetEditorState(policy).hidden;
   const toolsText=main&&(breedRow||editorRow)?i18n.t('menu.tools.title'):null;
+  // The Scene menu (BROWSER_SCENE_ROWS): on the main bar, where the game gives its rows and a deployment does not hide it.
+  // sceneRows(): the rows of the room the game is in now, without those a deployment hides.
+  const sceneText=main&&typeof sceneMenu?.rows==='function'&&!policy.hidden(BROWSER_SCENE_MENU)?i18n.t('menu.scene.title'):null;
+  const sceneRows=()=>sceneMenu.rows().flatMap(row=>{const known=BROWSER_SCENE_ROWS.find(known=>known.kind===row.kind);return known&&!browserSceneRowKeys(row.kind).some(policy.hidden)?[{...known,checked:row.checked===true,toggle:row.toggle}]:[];});
   owners.set(hwnd,handle);
   presentBrowserMenubar(container);container.style.position||='relative';
   let inMenuLoop=false,disposed=false;
@@ -194,6 +210,17 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!shown||state().hidden)continue;
     const item=button({displayText:i18n.t(caption),id,flags:0},{key:menuControlKey(toolsMenu,text),allowed:state().allowed});item.dataset.portCommand=kind;
     item.addEventListener('click',()=>{if(item.disabled||!state().allowed)return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
+   }
+  }
+  // A Scene row is a check box: its tick stands in the gutter left of its name (the page's rule for a ticked
+  // data-port-command "scene-" row, shared/browser-game-page.js). A click turns over the setting the room has then.
+  function sceneMenuRows(parent,anchor){
+   for(const {kind,id,caption,checked}of sceneRows()){
+    const keys=browserSceneRowKeys(kind),allowed=()=>keys.every(policy.allowed),item=button({displayText:i18n.t(caption),id,flags:0},{key:keys[1],allowed:allowed()});item.dataset.portCommand='scene-'+kind;
+    item.setAttribute('role','menuitemcheckbox');item.setAttribute('aria-checked',String(checked));Object.assign(item.style,{position:'relative',paddingLeft:'22px'});
+    // The tick stands in the gutter left of the name. aria-checked says it, so the mark is no part of the row's name.
+    if(checked){const tick=doc.createElement('span');tick.textContent='\u2713';tick.setAttribute('aria-hidden','true');Object.assign(tick.style,{position:'absolute',left:'7px'});item.appendChild(tick);}
+    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();sceneRows().find(row=>row.kind===kind)?.toggle();});parent.appendChild(item);
    }
   }
   function playerFileRows(parent,path,anchor){
@@ -256,9 +283,6 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    let activateSaver=null,fileExit=null;
    function rows(parent,items,parentPath,sourceMenu){
     let pendingSeparator=false,hasRow=false;
-    if(parentPath==='menu.options'&&uiConfiguration.roomSet==='restored'&&!policy.hidden('menu.options.cleanup')&&!policy.hidden('command.20014')){
-     items=items.flatMap(item=>item.id===20014?[{...item,displayText:'Cleanup Area'},...[[20045,'Cleanup Toy Closet'],[20046,'Cleanup Clothes Closet']].map(([id,text])=>({...item,id,text,displayText:text,flags:item.flags|(!policy.allowed('menu.options.cleanup')||!policy.allowed('command.20014')?1:0)}))]:[item]);
-    }
     for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}
      const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files
@@ -288,7 +312,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
-   if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);organizeOptions(panel,path);
+   if(menu===null)(path===BROWSER_SCENE_MENU?sceneMenuRows:toolsRows)(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);organizeOptions(panel,path);
    for(const item of [activateSaver,fileExit]){
     if(!item)continue;
     if(panel.children.length)separator(panel);
@@ -299,18 +323,25 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const over=panel.offsetLeft+panel.offsetWidth-container.clientWidth;if(over>0)panel.style.left=`${Math.max(0,panel.offsetLeft-over)}px`;
    panel.querySelector('button:not(:disabled)')?.focus();
   }
-  // Tools comes after Options (the resource's menu 1): before the first later menu, or last when there is none.
-  let toolsPlaced=toolsText===null;
+  // Tools, then Scene, come after Options (the resource's menu 1): before the first later menu, or last when there is none.
+  let portPlaced=toolsText===null&&sceneText===null,stopScene=null;
   function toolsHeader(){
-   toolsPlaced=true;const key=BROWSER_BREED_COMMAND.parent,b=button({displayText:toolsText,children:true,flags:0,id:0},{key,allowed:policy.allowed(key)});b.setAttribute('aria-haspopup','menu');
+   const key=BROWSER_BREED_COMMAND.parent,b=button({displayText:toolsText,children:true,flags:0,id:0},{key,allowed:policy.allowed(key)});b.setAttribute('aria-haspopup','menu');
    b.addEventListener('click',()=>{if(!b.disabled)open(null,b,-1,key);});container.appendChild(b);bindings.push(b);
   }
+  // Scene is greyed out while the room has no setting to show; the game tells when its rows change.
+  function sceneHeader(){
+   const key=BROWSER_SCENE_MENU,b=button({displayText:sceneText,children:true,flags:0,id:0},{key,allowed:true}),sync=()=>{b.disabled=!policy.allowed(key)||!sceneRows().length;};b.setAttribute('aria-haspopup','menu');sync();
+   b.addEventListener('click',()=>{if(!b.disabled)open(null,b,-1,key);});container.appendChild(b);bindings.push(b);
+   stopScene=sceneMenu.subscribe?.(sync)??null;
+  }
+  function portHeaders(){portPlaced=true;if(toolsText!==null)toolsHeader();if(sceneText!==null)sceneHeader();}
   for(const {index,item,row,text}of headers){
-   if(index>1&&!toolsPlaced)toolsHeader();
+   if(index>1&&!portPlaced)portHeaders();
    const b=button(item,row);b.textContent=text;b.setAttribute('aria-haspopup','menu');
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
-  if(!toolsPlaced)toolsHeader();
+  if(!portPlaced)portHeaders();
   // The download and save icons (BROWSER_BACK_UP_NOW, BROWSER_SAVE_NOW) on the main window's bar, after its menus and in
   // that order: each made whole, then added. With backUpNow, the download icon alone.
   const fileIcons=!main?[]:typeof playerFiles==='function'?[[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now'),playerFiles],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save'),playerFiles]]
@@ -325,7 +356,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    b.type='button';b.setAttribute('role','menuitem');b.dataset.uiControl=BROWSER_FULL_SCREEN.key;b.dataset.portCommand=BROWSER_FULL_SCREEN.kind;b.disabled=!policy.allowed(BROWSER_FULL_SCREEN.key);glyph.setAttribute('aria-hidden','true');b.appendChild(glyph);sync();
    b.addEventListener('click',()=>{if(b.disabled)return;close();void toggleBrowserFullScreen(doc);});doc.addEventListener('fullscreenchange',sync);stopFullScreen=()=>doc.removeEventListener('fullscreenchange',sync);container.appendChild(b);bindings.push(b);}
   const key=event=>{if(event.key==='Escape'){const owned=nativeMenuLoop&&inMenuLoop;close();bindings.find(b=>!b.disabled)?.focus();event.preventDefault();if(owned)event.stopPropagation();}};container.addEventListener('keydown',key);
-  return{height:22,close,dispose(){disposed=true;stopDismissal();close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);stopFullScreen();for(const b of bindings)b.remove();},resources};
+  return{height:22,close,dispose(){disposed=true;stopDismissal();stopScene?.();close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);stopFullScreen();for(const b of bindings)b.remove();},resources};
  }
  return{attachMenu,allowsCommand};
 }

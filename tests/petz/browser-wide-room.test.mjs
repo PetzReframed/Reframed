@@ -130,6 +130,112 @@ test('Kitchen appliance paint can cross the native edge while transparent pixels
  assert.deepEqual(pixel(448,188),[71,71,71]);
 });
 
+test('restored Beach rope and last-column paint changes only masked native pixels and preserves opaque pack compatibility',()=>{
+ const stride=1920*3,sourceStride=1024*3;
+ const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
+ const art=new Uint8Array(1920*1080*4),expected=center.slice();
+ const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
+ const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
+ paint(1465,128,[73,41,14,255]);paint(1471,130,[61,35,18,255]);paint(1472,130,[61,35,18,255]);
+ expected.set([14,41,73],(767-128)*sourceStride+(1465-448)*3);
+ expected.set([18,35,61],(767-130)*sourceStride+(1471-448)*3);
+ // One pixel of the darker strip of the last column, in the sunlit far dune below the rope.
+ paint(1471,188,[215,160,20,255]);expected.set([20,160,215],(767-188)*sourceStride+(1471-448)*3);
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-beach');
+ for(let y=0;y<768;y++){
+  const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
+  assert.deepEqual(out.subarray(at,at+sourceStride),expected.subarray(src,src+sourceStride));
+ }
+ assert.deepEqual(pixel(1472,130),[18,35,61]);
+ assert.equal(center.every(value=>value===71),true);
+ for(const key of ['beach','p4-clothescloset',null]){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  assert.deepEqual(pixel(1465,128),[71,71,71]);
+ }
+ for(const key of ['p4-beachn','p4-beachr']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  assert.deepEqual(pixel(1465,128),[14,41,73]);assert.deepEqual(pixel(800,400),[0,0,0]);
+ }
+ paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-beach');
+ assert.deepEqual(pixel(1465,128),[71,71,71]);assert.deepEqual(pixel(1471,130),[71,71,71]);assert.deepEqual(pixel(1471,188),[71,71,71]);
+});
+
+test('restored Toy Closet artwork replaces only its marked outer carpet pixels and preserves opaque pack compatibility',()=>{
+ const stride=1920*3,sourceStride=1024*3;
+ const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
+ const art=new Uint8Array(1920*1080*4),expected=center.slice();
+ const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
+ const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
+ // One pixel of each darker edge of the carpet: the left column, the right column and the bottom row.
+ for(const [x,y,rgb] of [[448,500,[42,66,144]],[1471,600,[0,128,128]],[900,767,[30,137,169]]]){
+  paint(x,y,[...rgb,255]);
+  expected.set([rgb[2],rgb[1],rgb[0]],(767-y)*sourceStride+(x-448)*3);
+ }
+ paint(447,500,[25,34,119,255]);
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-toycloset');
+ for(let y=0;y<768;y++){
+  const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
+  assert.deepEqual(out.subarray(at,at+sourceStride),expected.subarray(src,src+sourceStride));
+ }
+ assert.deepEqual(pixel(447,500),[119,34,25]);
+ assert.equal(center.every(value=>value===71),true);
+ // The Clothes Closet keeps its whole native picture.
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-clothescloset');
+ assert.deepEqual(pixel(448,500),[71,71,71]);
+ paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-toycloset');
+ assert.deepEqual(pixel(448,500),[71,71,71]);assert.deepEqual(pixel(900,767),[71,71,71]);
+});
+
+test('restored Back Yard artwork replaces the marked pixels of its last row and first column by day and is whole in other light',()=>{
+ const stride=1920*3,sourceStride=1024*3;
+ const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
+ const art=new Uint8Array(1920*1080*4),expected=center.slice();
+ const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
+ const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
+ // Pixels of the brighter last row, and one of the lawn in the first column.
+ for(const [x,y,rgb] of [[448,767,[16,65,17]],[1000,767,[47,94,43]],[1471,767,[39,98,23]],[448,700,[33,65,43]]]){
+  paint(x,y,[...rgb,255]);
+  expected.set([rgb[2],rgb[1],rgb[0]],(767-y)*sourceStride+(x-448)*3);
+ }
+ paint(700,400,[1,2,3,0]); // An unmarked pixel keeps the native picture whatever its colour.
+ paint(700,768,[33,40,14,255]);
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-backyard');
+ for(let y=0;y<768;y++){
+  const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
+  assert.deepEqual(out.subarray(at,at+sourceStride),expected.subarray(src,src+sourceStride));
+ }
+ assert.deepEqual(pixel(700,768),[14,40,33]);
+ assert.equal(center.every(value=>value===71),true);
+ // The night and overcast pictures are complete paintings.
+ for(const key of ['p4-backyardn','p4-backyardr']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  assert.deepEqual(pixel(700,400),[3,2,1]);assert.deepEqual(pixel(1000,767),[43,94,47]);
+ }
+ paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
+ fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-backyard');
+ assert.deepEqual(pixel(1000,767),[71,71,71]);
+});
+
+test('restored Adoption Center uses its complete painting while other daytime rooms retain native artwork',()=>{
+ const stride=1920*3,sourceStride=1024*3;
+ const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
+ const art=new Uint8Array(1920*1080*4).fill(173);
+ art.set([12,34,56,255],(400*1920+800)*4);
+ const at=(1079-400)*stride+800*3,pixel=()=>[...out.subarray(at,at+3)];
+ for(const key of ['p4-adoptioncenter','p4-adoptioncentern','p4-adoptioncenterr']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  assert.deepEqual(pixel(),[56,34,12]);
+ }
+ for(const key of ['adoptioncenter','p4-backyard']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  assert.deepEqual(pixel(),[71,71,71]);
+ }
+ fillWideRoomPixels(out,stride,center,sourceStride,null,'p4-adoptioncenter');
+ assert.deepEqual(pixel(),[71,71,71]);
+});
+
 test('enabling the layout loads the last stock backdrop without a simulation tick',async()=>{
  const fetched=[];let changed;
  const setting={enabled:false,subscribe(fn){changed=fn;}};
@@ -148,7 +254,9 @@ test('widescreen restores each native center up to its edition-specific repaired
   ['snowscene',1024,766],['snowscenen',1024,766],
   ['southseas',1023,767],['southseasn',1023,767],['southseasr',1023,767],
   ['p4-snowscene',1024,768],['p4-southseas',1024,768],
+  ['p4-backyard',1024,768],
   ['familyroom',1024,768],['p4-familyroom',1023,768],
+  ['kitchen',1024,768],['p4-kitchen',1023,768],
  ]){
   source.fill(23);
   fillWideRoomPixels(wide,stride,source,classicStride,art,key);

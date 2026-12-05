@@ -222,8 +222,8 @@ export function drawOddballzLine(surface,line,index){
  const dy=s16(-(y1-y2)),dx=s16(x1-x2),len=Math.sqrt(dy*dy+dx*dx);
  if(len===0)return;
  // Only the truncated quotient is used. With signed WORD numerator n and
- // 1 <= D = dx² + dy² <= 2^31, an exact integer n/sqrt(D) is representable.
- // Otherwise, for the nearest integer k in magnitude, |n² - D*k²| >= 1.
+ // 1 <= D = dx^2 + dy^2 <= 2^31, an exact integer n/sqrt(D) is representable.
+ // Otherwise, for the nearest integer k in magnitude, |n^2 - D*k^2| >= 1.
  // Hence ||n|/sqrt(D) - k| >= 1/(2*32768*sqrt(D) + D) > 1e-10,
  // while double rounding of the root and quotient changes it by < 2e-11.
  const along=(r,d)=>s16(Math.trunc(s16(r*d)/len));

@@ -227,11 +227,12 @@ function createCreatureCore({model,ballz,header,animations,library,random,stage,
  Object.assign(creature,{model,ballz,header,frames,library,random,sprite,state,drawn,scene,bodyMode,stage:{...stage},pose:null,drawState:createOddballzDrawState(random),updates:0,trace:null});
  if(physicalOwner===null)creature.rect=null;
  // 1030:4e80's cache: four poses, keyed by the first 0x3a words of the BallState only (memcmp 0x74 bytes: the layers'
- // words are not in the key), filled in turn (this+0x121a).
+ // words are not in the key), filled in turn (this+0x121a). The port also checks group geometry so an appearing
+ // question/exclamation marker cannot reuse the hidden group's positions or an undersized active prefix.
  creature.poseOf=words=>{
-  for(const entry of cache)if(entry.key&&sameKey(entry.key,words))return writePoseBounds(words,entry.pose);
-  slot=(slot+1)&3;
   const {frames,ballz,model}=creature;
+  for(const entry of cache)if(entry.key&&entry.groupRevision===ballz.groupRevision&&sameKey(entry.key,words))return writePoseBounds(words,entry.pose);
+  slot=(slot+1)&3;
   let base=frames.frame(words[0]);
   for(let i=0;i<5;i++){const first=words[0x41+i],now=words[0x46+i];if(first>=0&&now>=0&&first!==now)base=blendOddballzFrames(base,frames.frame(first),frames.frame(now),ballz.balls,model);}
   const pose=poseOddballzFrame(base,ballz,model,oddballzPoseState(words));
@@ -241,7 +242,7 @@ function createCreatureCore({model,ballz,header,animations,library,random,stage,
   if(entry.key?.length===KEY&&key.length===KEY&&Object.getPrototypeOf(key)===Int16Array.prototype&&
      key[Symbol.iterator]===Int16Array.prototype.values)entry.key.set(key);
   else entry.key=Int16Array.from(key);
-  entry.pose=pose;
+  entry.pose=pose;entry.groupRevision=ballz.groupRevision;
   return writePoseBounds(words,pose);
  };
  //380d ->296c/0d0f replaces model-dependent geometry before the later library
@@ -380,6 +381,14 @@ function oddballzCreatureBody(c,physical=false){
   setOddballzSpriteRect(c,rect,c.stage);
   const r=c.rect,saved=c.publishedRect;saved.left=r.left;saved.top=r.top;saved.right=r.right;saved.bottom=r.bottom;
  };
+ // Keep the same body origin when added groups change the drawn pose's bounds. Refresh working bounds too:
+ // ordinary alignment skips equal BallState keys, including a stationary creature whose marker is growing.
+ const rebaseGroupBounds=before=>{
+  const after=c.poseOf(c.drawn).bounds,r=c.rect;
+  r.left=s16(r.left+after.left-before.left);r.top=s16(r.top+after.top-before.top);
+  r.right=s16(r.left+after.right-after.left);r.bottom=s16(r.top+after.bottom-after.top);
+  c.poseOf(c.state);return after;
+ };
  // +0x5c: where ball is on the stage for a sprite at rect posed as words.
  const ballAt=(words,rect,ball)=>{const pose=c.poseOf(words);return{x:s16(pose.positions[3*ball]+s16(rect.left-pose.bounds.left)),y:s16(pose.positions[3*ball+1]+s16(rect.top-pose.bounds.top))};};
  // ScriptSprite +a8/+b4 snapshot +2c before Ballz +5c poses the working state.
@@ -448,13 +457,19 @@ function oddballzCreatureBody(c,physical=false){
   frameFlags:frame=>c.frames.frame(frame).word,
   //1068:3b24/3b9d copies inline Sprite state. External geometry caches and
   //diagnostic counters keep the work actually performed by prediction.
-  capturePrediction(){return{bodyMode:c.bodyMode,state:c.state.slice(),drawn:c.drawn.slice(),rect:predictionRect(c.rect),published:predictionRect(c.publishedRect),bounds:predictionRect(c.scriptBounds),
+  capturePrediction(){return{bodyMode:c.bodyMode,groupRevision:c.ballz.groupRevision,state:c.state.slice(),drawn:c.drawn.slice(),rect:predictionRect(c.rect),published:predictionRect(c.publishedRect),bounds:predictionRect(c.scriptBounds),
    middle:c.middle?{owner:c.middle,x:c.middle.x,y:c.middle.y}:null,offStage:[Object.hasOwn(c,'offStage'),c.offStage],clamp:physical?predictionRect(c.clampRect):null};},
   restorePrediction(saved){
    c.bodyMode=saved.bodyMode;c.state.set(saved.state);c.drawn.set(saved.drawn);restorePredictionRect(c,'rect',saved.rect);restorePredictionRect(c,'publishedRect',saved.published);restorePredictionRect(c,'scriptBounds',saved.bounds);
    if(physical)restorePredictionRect(c,'clampRect',saved.clamp);
    if(saved.middle){c.middle=saved.middle.owner;c.middle.x=saved.middle.x;c.middle.y=saved.middle.y;}else delete c.middle;
    if(saved.offStage[0])c.offStage=saved.offStage[1];else delete c.offStage;
+   // Prediction keeps external group geometry. Its changed bounds must match the restored rectangle before
+   // the same tick is drawn, even if the retained group already reached its controller target.
+   if(saved.groupRevision!==c.ballz.groupRevision){
+    const w=saved.drawn,bounds=rebaseGroupBounds({left:w[0x3a],top:w[0x3b]});
+    Object.assign(c.scriptBounds??(c.scriptBounds={}),bounds);publishRect();
+   }
   },
   //813d snapshots +2c before Ballz+5c. -11 is the signed-WORD rect centre;
   //other negative selectors leave native scratch values unwritten.
@@ -490,7 +505,10 @@ function oddballzCreatureBody(c,physical=false){
   // The end of 1070:0052: supplied controllers, glue/bounds, Y then X
   // translation, stage edges, then drawn state and cached dimensions.
   endOfUpdate(glue){
+   const changingGroups=c.bodyMode===2&&c.sprite.fudgers?.some((f,i)=>i>=40&&i<75&&c.ballz.groups[i-39]!==-1&&c.ballz.groups[i-39]!==f.target);
+   const oldGroupBounds=changingGroups?c.poseOf(c.drawn).bounds:null,groupRevision=c.ballz.groupRevision;
    if(c.sprite.fudgers)applyOddballzCreatureFudgers(c);
+   if(oldGroupBounds&&groupRevision!==c.ballz.groupRevision)rebaseGroupBounds(oldGroupBounds);
    if(glue<0||c.ballz.balls<=glue)byBounds(c.rect,c.state,c.drawn);else byBall(c.rect,c.state,c.drawn,glue);
    const r=c.rect,{width,height}=c.stage,shift=(dx,dy)=>{r.left+=dx;r.right+=dx;r.top+=dy;r.bottom+=dy;};
    applyOddballzSpatialAlignment(c.sprite,r);

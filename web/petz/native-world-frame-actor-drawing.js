@@ -18,6 +18,7 @@ import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {createNativeCursorDrawing} from './native-cursor-drawing.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
 import {wideDoorBounds} from './native-wide-kitchen-door.js';
+import {wideBeachWaveBounds} from './native-wide-beach-wave.js';
 import {forWideWeatherCopies,outdoorWeatherField} from './native-wide-weather.js';
 import {createNativeWeatherParticleDrawing} from './native-weather-particle-drawing.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
@@ -97,7 +98,7 @@ export function createNativeWorldFrameActorDrawing(world) {
     const memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual actor backing');
     // state and dirty are read here only: the fresh projections' records,
     // reused while they still match one. bounds is passed on to +74.
-    const state = nativePlainHeapRecord(memory, actor, 0, 0x18c, STATE_POINTERS), bounds = wideDoorBounds(world,actor,record(actor, 0x140, 16)), dirty = nativePlainHeapRecord(memory, actor, 0x17c, 16);
+    const state = nativePlainHeapRecord(memory, actor, 0, 0x18c, STATE_POINTERS), bounds = wideBeachWaveBounds(world,actor,wideDoorBounds(world,actor,record(actor, 0x140, 16))), dirty = wideBeachWaveBounds(world,actor,nativePlainHeapRecord(memory, actor, 0x17c, 16));
     const scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
     if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
     // Both frame rectangles are records over the one fresh frame: one set of
@@ -172,7 +173,7 @@ export function createNativeWorldFrameActorDrawing(world) {
   // 48d230: +70 draws through +74 with the live +140 rectangle as clip and bounds
   // (a Host drawing its children, Sprite_Bask Draw 493ac0).
   function drawChild(actor, destination, flags) {
-    const bounds = wideDoorBounds(world,actor,record(actor, 0x140, 16)), table = record(actor, 0, 4, [0]).field0;
+    const bounds = wideBeachWaveBounds(world,actor,wideDoorBounds(world,actor,record(actor, 0x140, 16))), table = record(actor, 0, 4, [0]).field0;
     return virtual(actor, table, 0x74, bounds, bounds, destination, flags);
   }
   return { draw, drawChild, virtual, hostServices: { drawNativeFramePublicationActor: draw } };

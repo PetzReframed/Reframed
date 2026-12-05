@@ -201,6 +201,8 @@ export function createNativeWorldUpdate(shell, world) {
       // Port addition (load on demand, native-asset-store.js): the pending room's files, before the old room is left.
       const destination = changeRoomSet?.destination ?? pending;
       if (world.nativeAssets) { const wait = world.nativeAssets.sceneGate(destination, isNativeEditorAreaTable(destination.field0)); if (wait) yield wait; }
+      const antWait=world.nativeBackyardAnts?.sceneGate(destination);if(antWait)yield antWait;
+      world.nativeBackyardAnts?.reset();
       changeRoomSet?.leaving?.();
       // Port addition: a scene change closes the Case search (browser-case-search.js).
       if (world.nativeCaseSearch) world.nativeCaseSearch.close();
@@ -262,9 +264,12 @@ export function createNativeWorldUpdate(shell, world) {
 
   function* updateWorldTask() {
     const value = manager();
+    const antWait=world.nativeBackyardAnts?.sceneGate(currentScene(value));if(antWait)yield antWait;
     if (world.collectWorldSpriteOrdinals === undefined) createNativeSceneMembership(world).collectOrdinals(value);
     else call("collectWorldSpriteOrdinals", value);
     for (const slot of [0, 4, 8]) yield* dispatchSceneTask(currentScene(value), slot);
+    world.nativeBackyardAnts?.update(currentScene(value));
+    world.nativeSceneOptions?.refresh(currentScene(value)); // port addition: the Scene menu's rows follow the room
     if (world.updateWorldSceneCollisions === undefined) createNativeWorldSceneOrder(world).sort(currentScene(value), 0);
     else call("updateWorldSceneCollisions", currentScene(value), 0);
     if (world.collectWorldFrameOutput === undefined) createNativeWorldFrameOutput(world).collect(nativeWorldFrameOutputVector(value), 0x10);

@@ -4,6 +4,7 @@ import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {createNativeSpriteSeed,NATIVE_SPRITE_SEED_GROUPS} from '../../web/petz/native-sprite-seed.js';
 import {createNativeSpriteWateringCan} from '../../web/petz/native-sprite-watering-can.js';
+import {createNativeSpriteSpray,NATIVE_SPRITE_SPRAY_MODULES} from '../../web/petz/native-sprite-spray.js';
 import {createNativeSpriteFlowers,isNativeFlowersTable} from '../../web/petz/native-sprite-flowers.js';
 import {createNativeSpriteTreatBox,NATIVE_SPRITE_SEED_BOX_MODULES,NATIVE_SPRITE_TREAT_BOX_MODULES} from '../../web/petz/native-sprite-treat-box.js';
 import {createNativeSpriteBowl} from '../../web/petz/native-sprite-bowl.js';
@@ -67,6 +68,36 @@ test('the Watering Can: adjectives, foley sounds and the pour on toys, mice and 
  const played=[];f.world.playNativeWateringCanSound=(a,out,id,loop)=>{played.push([id,loop]);return out;};f.rolls.splice(0,f.rolls.length,r(1));
  api.foley(can,0,-1);api.foley(can,6,-1);api.foley(can,7,-1);api.foley(can,5,-1);
  assert.deepEqual(played,[[4,0],[7,0],[6,1],[1,0]]);
+});
+test('all native bottle mists contact ants only on their actual frame 2 after the base update',()=>{
+ for(const container of NATIVE_SPRITE_SPRAY_MODULES){
+  const f=fixture(),mist=f.construct(container,true,0x3c84),s=mist.execution,contacts=[];
+  Object.assign(f.world.global66a820,{field114:0,field110:null});s.field3b64=f.world.global66a820;
+  s.field3c24.field114.field90=1;
+  f.world.nativeBackyardAnts={spray(source,contact){contacts.push({source,contact:{...contact}});}};
+  const slots=[],api=createNativeSpriteSpray(f.world,(_a,_t,slot)=>slots.push(slot));
+  let updates=0;
+  const update=frame=>api.mistUpdate(mist,actor=>{
+   assert.ok(actor===mist);updates++;s.field3c24.field112=frame;
+   Object.assign(s,{field140:10,field144:20,field148:110,field14c:80});
+  });
+  for(const frame of [0,1,3])update(frame);
+  assert.equal(contacts.length,0,container);
+  update(2);assert.equal(contacts.length,1,container);assert.ok(contacts[0].source===mist);
+  assert.deepEqual(contacts[0].contact,{field0:10,field4:20,field8:80,fieldc:80});
+  assert.equal(updates,4);assert.deepEqual(slots,[0x1f8,0x1f8,0x1f8,0x1f8]);
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});
+test('a finished mist is moved to Crib before its final contact callback sees its owner',()=>{
+ const f=fixture(),mist=f.construct('Toyz/Water Spray Bottle.toy',true,0x3c84),s=mist.execution,crib={},seen=[];
+ Object.assign(f.world.global66a820,{field114:0,field110:null});s.field3b64=f.world.global66a820;
+ s.field3c24.field112=2;
+ f.world.findNativeArea4ced30=(_manager,name)=>{assert.equal(name,'Crib');return crib;};
+ f.world.moveNativeMistToArea4cdf00=(_manager,actor,area,index)=>{assert.ok(actor===mist);assert.equal(index,-1);s.field3b64=area;};
+ f.world.nativeBackyardAnts={spray(source){seen.push(source.execution.field3b64);}};
+ createNativeSpriteSpray(f.world,()=>{}).mistUpdate(mist,()=>{});
+ assert.deepEqual(seen,[crib]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
 test('Flowers: the flower regrows on its own timers and the butterfly lands on what it finds',()=>{
  const f=fixture([r(100),r(700),r(10)]),flower=f.construct('Toyz/Flowers.toy',false,0x3c9c),s=flower.execution;

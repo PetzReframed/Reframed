@@ -1,0 +1,111 @@
+# The Scene menu
+
+[Documentation](../../README.md) | [Interface](README.md)
+
+The port adds a Scene menu to the game's menu bar. It holds the settings of the room the game is in: Mouse Holes
+Closed in a room with mouse holes, Disable Ants in the room the ants visit and Disable Cockroaches in the room
+that has cockroaches. In a room with none of them the menu is greyed out. This page describes the menu, its three
+rows, where each setting is kept and the deployment keys. What is verified is in
+[Options and window checks](../testing/options-and-windows.md#the-scene-menu).
+
+## The menu
+
+Scene is a port addition. It has no menu behind it in the game's resources and its rows send the game's window
+procedure nothing. It is on the main window's menu bar after Tools (File, Options, Tools, Scene, Web, Help). Without
+a Tools menu it follows Options. Other windows' menu bars do not have it, and Oddballz has no Scene menu: the bar
+shows it only where the game gives it rows.
+
+| Row | Command | Rooms that have it |
+| --- | --- | --- |
+| Mouse Holes Closed | 61220 | The Family Room, the Back Yard, Arabia, the Asian Temple and South Seas. The Editor's room while its playscene has a mouse hole. |
+| Disable Ants | 61221 | The Back Yard. |
+| Disable Cockroaches | 61222 | The Kitchen. |
+
+Every row is a check box. A click turns the setting over and closes the menu, and the row shows a tick while its
+setting is on. A setting holds for the whole game, not for one room: the row is only shown where the setting has an
+effect.
+
+The game decides which rows a room has. Once in every world update it asks the current room
+(`native-scene-options.js`, called from `native-world-update.js`) and tells the menu bar when the list changes, so
+the menu follows the game from room to room and the Editor's room gains the Mouse Holes Closed row when a mouse
+hole is added to its playscene. Only that step reads the room. The menu itself keeps the list, so opening it never
+asks a room that a change of rooms has already destroyed. A menu that is open when the room changes keeps its
+rows until it closes, and a click on a row the new room does not have changes nothing.
+
+The menu is made in `web/shared/browser-application-menu-platform.js` (`BROWSER_SCENE_MENU`,
+`BROWSER_SCENE_ROWS`).
+
+## Mouse Holes Closed
+
+This is the original game's own option. In the original it is a box of General Options (control `0x3fb`), kept in
+the Shell byte `+3ef` and stored as "Cover Mouse Hole". The port moved the box to this menu and changed nothing
+else about it: the row reads the byte for its tick, and a click writes the byte and then makes the one write the
+original's settings save makes for it, under that save's own condition (`saveShellOption` in
+`native-application-settings-save.js`). The window no longer shows the box: its port layout hides control `0x3fb`,
+and the dialog procedure neither applies nor reads back a hidden box
+([General Options](options-windows.md#the-port-of-the-dialog)).
+
+A room has the row when its Area answers `+e8` with true, the same question a Mouse asks before it comes out
+([the rooms' answers](../world/rooms.md)). A dogs-only installation (Shell `+278` is 1) has no row: no Mouse comes
+out there, and the original disables the box.
+
+What the option does is the original's. The game keeps updating while the menu is used, and each reader sees the
+byte at its next update:
+
+- A Mouse that is roaming turns back to its hole and none comes out. A Mouse a pet is holding or touching finishes
+  that first (`native-mouse-state-activation.js`, slots `450` and `44c`).
+- The room's mouse holes are drawn covered. When the byte changes, Area::RunUpdate calls `+2dc` on each Lair of the
+  room ([how the Lairs follow the byte](options-windows.md#the-port-of-the-dialog)).
+
+## Disable Ants
+
+Ants are a port addition of the Back Yard ([Ants](../world/back-yard-and-asian-temple.md#ants-port-addition)).
+While the switch is on, no group of ants comes. Ants that are out when it is turned on put down the food they hold
+and run out of the room, as they do when a bottle's mist touches one. Turned off again, ants come as they come to a
+room the game has just entered: after 101 updates with food on the floor.
+
+## Disable Cockroaches
+
+Cockroaches act only in the Kitchen, and not before the game has run for a while
+([when they come](../original-game/quirks.md#cockroaches-never-leave-their-holes-outside-the-kitchen)). While the switch is on:
+
+- A Cockroach does not come out. Its activity test (Mouse `+4a0`, `52de50`) refuses it as it does in a room
+  without cockroaches (`native-mouse-activity.js`).
+- A Cockroach that is out turns back home and does not set out again. The two Mouse states that read Mouse Holes
+  Closed read this switch the same way for a Cockroach (`native-mouse-state-activation.js`).
+
+Mice are not affected by this switch, and Cockroaches are not affected by Mouse Holes Closed, as in the original.
+
+## Where the settings are kept
+
+| Setting | Kept in | Carried by Back Up | Reset rooms and settings |
+| --- | --- | --- | --- |
+| Mouse Holes Closed | The game's stored options, as "Cover Mouse Hole". | Yes, with the game's options. | Back to open. |
+| Disable Ants | The browser's `petz-port.disable-ants`. | Yes. | Back to off. |
+| Disable Cockroaches | The browser's `petz-port.disable-cockroaches`. | Yes. | Back to off. |
+
+The two switches are entries of the port's gameplay toggles (`BROWSER_GAMEPLAY_TOGGLES` in
+`web/petz/browser-general-options-extension.js`, marked `menu: 'scene'`). They are stored, handed to the game's
+worker and read by the game like the toggles of General Options' Gameplay group, without a row in that group. The
+game reads them live (`world.nativeGameplay.disableAnts`, `world.nativeGameplay.disableCockroaches`), so a click
+applies at once.
+
+## Deployment keys
+
+| Key | Restricts |
+| --- | --- |
+| `menu.scene` | The Scene menu. |
+| `menu.scene.mouse_holes_closed`, `command.61220` | Mouse Holes Closed. |
+| `menu.scene.disable_ants`, `command.61221` | Disable Ants. |
+| `menu.scene.disable_cockroaches`, `command.61222` | Disable Cockroaches. |
+
+A hidden row is left out of the menu, and a room whose only rows are hidden greys the menu out. A disabled row
+shows its tick and cannot be clicked. The General Options keys do not restrict the Mouse Holes Closed row. For
+other menu keys, see [Deployment settings](../../setup/deployment-settings.md#native-game-menus).
+
+## Limits
+
+- The menu has not been seen in a browser yet: the tick, the greyed-out look and the placement on a phone are read
+  in code and covered by component tests only.
+- Hiding a row does not turn its setting off. A deployment that hides Disable Ants leaves a player's stored choice
+  as it is.

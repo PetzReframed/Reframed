@@ -4,6 +4,10 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeLegacyVacuum,NATIVE_LEGACY_VACUUM as D} from '../../web/petz/native-legacy-vacuum.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from '../../web/petz/native-adoption-ball-initialization.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),scratch=[],calls=[],groups=[],world={...h.hostServices,getNativeLegacyVacuumStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;},nextRandom:()=>4,global66a810:{field4:{fieldc:{}}}},a=createNativeActorStorage(h,world.allocateNativePetConstruction(D.size),'alpo'),s=a.execution;let held={};s.field0={module:D};s.field3c24={field114:{field90:0,field98:0},field10:new TextEncoder().encode('GrabbedA\0')};const dispatch=(actor,t,slot,...args)=>{calls.push({actor,t,slot,args});if(world.dispatch)return world.dispatch(actor,t,slot,...args);if(slot===0x21c)return held;if(slot===0x20||slot===0x1c)return 1;if(slot===0x18c)return actor.adjective??31;if(slot===0x28)return actor===a?{field0:0,field4:0,field8:30,fieldc:30}:actor.rect;if(slot===0x34){Object.assign(args[0],{field0:999,field4:999});return actor.point;}};world.selectNativeLegacyVacuumGroup=(film,name)=>groups.push({film,name});world.resetNativeLegacyVacuumFilm=(film,n)=>calls.push({reset:film,n});world.invokeNativeLegacyVacuumChildVirtual=dispatch;const api=createNativeLegacyVacuum(world,dispatch);api.beforePublish(a);api.tail(a);return{h,world,a,s,api,calls,scratch,groups,setHeld:x=>held=x};}
 function rows(f,items){f.world.enumerateNativeLegacyVacuumScene=(_scene,out)=>{f.world.freeNativePetConstruction(out.field0);out.field0=f.world.allocateNativePetConstruction(Math.max(1,items.length*4));out.field4=out.field8=items.length;items.forEach((a,i)=>f.h.writePointer(out.field0,i*4,a));};}
 const child=(adjective=31,x=20,y=20)=>({execution:{field0:{}},adjective,point:{field0:x,field4:y},rect:{field0:0,field4:0,field8:30,fieldc:30}});
@@ -13,6 +17,59 @@ test('Vacuum properties retain captured RNG/root and restore only held sound',()
 test('Vacuum pickup/add/drop preserve base and stop-all ordering and original arguments',()=>{const f=fixture(),seen=[],parent={};f.world.pickupNativeLegacyVacuumBase=(...a)=>seen.push(['pickup',...a]);f.world.addNativeLegacyVacuumBase=(...a)=>seen.push(['added',...a]);f.world.releaseNativeLegacyVacuumBase=(...a)=>seen.push(['release',...a]);f.world.stopNativeLegacyVacuumSounds=()=>seen.push(['stop']);f.api.grabbed(f.a,'held');assert.equal(f.calls.at(-1).slot,0x2a8);f.api.added(f.a,parent);f.api.dropped(f.a,'drop','rest');assert.deepEqual(seen,[['pickup',f.a,'held'],['added',f.a,parent],['stop'],['stop'],['release',f.a,'drop','rest']]);});
 test('Vacuum Foley owns40B, captures pre-random root and preserves looping volume20 motor',()=>{const f=fixture(),old=f.s.field0;f.world.rand2=(lo,hi)=>{assert.deepEqual([lo,hi],[1,4]);f.s.field0={};return 4;};f.api.foley(f.a,1,-1);assert.equal(f.calls.at(-1).t,old);assert.deepEqual(f.calls.at(-1).args.slice(1),[4,0,100,0,0]);f.api.foley(f.a,23,-1);assert.deepEqual(f.calls.at(-1).args.slice(1),[0,1,20,0,0]);assert.deepEqual(f.scratch.map(b=>b.length),[40,40]);balance(f);});
 test('Vacuum suction uses returned draw-point, exclusive edges, exact adjective set and live film after reset',()=>{const f=fixture();f.api.fixRects(f.a);const accepted=[31,3,13,15,46,47,51,53,64,74,33,75].map(x=>child(x)),edge=child(31,55,20),other=child(32);rows(f,[f.a,...accepted,edge,other]);const before=f.s.field3c24,after={};f.world.resetNativeLegacyVacuumFilm=(film,n)=>{assert.equal(film,before);assert.equal(n,0);f.s.field3c24=after;};f.api.runAlways(f.a,()=>{});assert.deepEqual(f.calls.filter(c=>c.slot===0x6c).map(c=>c.actor),accepted);assert.deepEqual(f.groups,[{film:after,name:'Cleaning'}]);assert.deepEqual([f.s.flag3c78,f.s.flag3c79],[1,1]);assert.notEqual(new DataView(f.scratch[1].buffer).getUint32(4,true),0);balance(f);});
+function constructedBall(f,name,x=20,y=20){
+ const owned=new Set(),allocate=f.world.allocateNativePetConstruction,free=f.world.freeNativePetConstruction,kind=name==='Yarn Ball'?'yarn':'star';
+ Object.assign(f.world,{nextUnixTime:()=>123,getNativeNullSprite:()=>null});
+ f.world.allocateNativePetConstruction=n=>{const raw=allocate(n);owned.add(raw);return raw;};
+ f.world.freeNativePetConstruction=raw=>{free(raw);owned.delete(raw);};
+ let actor;
+ try{
+  const module=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>row.container===`Toyz/${name}.toy`);
+  actor=createNativeAdoptionBallConstruction(f.world).construct(f.world.allocateNativePetConstruction(kind==='yarn'?0x3cdc:0x3c7c),kind,module);
+  createNativeAdoptionBallInitialization(f.world).properties(actor,actor.execution.field0,1,0);
+  Object.assign(actor.execution,{field140:x-10,field144:y-10,field148:x+10,field14c:y+10});
+ }finally{f.world.allocateNativePetConstruction=allocate;f.world.freeNativePetConstruction=free;}
+ return{actor,free(){for(const raw of [...owned].reverse())f.world.freeNativePetConstruction(raw);}};
+}
+function vacuumWithCanonicalChildren(f){
+ const vacuumVirtual=f.world.invokeNativeLegacyVacuumChildVirtual,childVirtual=createNativeToyUpdateVirtuals(f.world);
+ delete f.world.invokeNativeLegacyVacuumChildVirtual;
+ return createNativeLegacyVacuum(f.world,(actor,...args)=>actor===f.a?vacuumVirtual(actor,...args):childVirtual(actor,...args));
+}
+test('Vacuum deletes canonical Hair Balls inside its nozzle and keeps neighboring ordinary balls and edge targets',()=>{
+ const f=fixture(),balls=[constructedBall(f,'Hair Ball'),constructedBall(f,'Hair Ball',5,5),
+  constructedBall(f,'Hair Ball',4,20),constructedBall(f,'Hair Ball',20,4),constructedBall(f,'Hair Ball',55,20),constructedBall(f,'Hair Ball',20,55),
+  constructedBall(f,'Tennis Ball'),constructedBall(f,'Rubber Star Ball'),constructedBall(f,'Yarn Ball')];
+ try{
+  const api=vacuumWithCanonicalChildren(f);api.fixRects(f.a);rows(f,balls.map(ball=>ball.actor));
+  assert.deepEqual([2,6,7].map(index=>balls[0].actor.execution['field'+(0x3ac4+index*4).toString(16)]),[1,9,17]);
+  assert.ok(balls.every(ball=>ball.actor.execution.field3acc===1),'Hair Ball and ordinary balls share kind 1');
+  api.runAlways(f.a,()=>{});
+  assert.deepEqual(balls.map(ball=>ball.actor.execution.flag1c8),[1,1,0,0,0,0,0,0,0]);
+  assert.deepEqual(f.groups.map(group=>group.name),['Cleaning']);assert.equal(f.calls.filter(call=>call.reset).length,1);
+  assert.equal(f.calls.filter(call=>call.actor&&call.actor!==f.a).length,0,'children use their canonical virtual routes');
+ }finally{for(const ball of balls)ball.free();balance(f);}
+});
+test('Vacuum takes a real Hair Ball only while held and starts Cleaning on the accepted suction update',()=>{
+ const f=fixture(),hair=constructedBall(f,'Hair Ball');
+ try{
+  const api=vacuumWithCanonicalChildren(f);api.fixRects(f.a);rows(f,[hair.actor]);
+  f.setHeld(null);api.runAlways(f.a,()=>{});
+  assert.equal(hair.actor.execution.flag1c8,0);assert.deepEqual(f.groups,[]);assert.deepEqual([f.s.flag3c78,f.s.flag3c79],[0,0]);
+  f.setHeld({});api.runAlways(f.a,()=>{});
+  assert.equal(hair.actor.execution.flag1c8,1);assert.deepEqual(f.groups.map(group=>group.name),['Cleaning']);
+  f.setHeld(null);api.runAlways(f.a,()=>{});assert.deepEqual([f.s.flag3c78,f.s.flag3c79],[0,1]);
+  assert.equal(f.groups.length,1);
+ }finally{hair.free();balance(f);}
+});
+test('Vacuum does not treat a copied Hair Ball table as the canonical suction exception',()=>{
+ const f=fixture(),hair=constructedBall(f,'Hair Ball');
+ try{
+  const copied=child(1);copied.execution.field0={...hair.actor.execution.field0};
+  f.api.fixRects(f.a);rows(f,[copied]);f.api.runAlways(f.a,()=>{});
+  assert.equal(f.calls.filter(call=>call.slot===0x6c).length,0);assert.deepEqual(f.groups.map(group=>group.name),['GrabbedA']);
+ }finally{hair.free();balance(f);}
+});
 test('Vacuum rejects x before reading y, retains sticky second flag and160B across base yield',()=>{const f=fixture();f.api.fixRects(f.a);const outside=child(31,4,0);Object.defineProperty(outside.point,'field4',{get:()=>assert.fail('x rejected first')});rows(f,[outside]);const task=f.api.runAlwaysTask(f.a,function*(){assert.deepEqual(f.h.stackDiagnostics(),{frames:1,bytes:160});yield 'base';});assert.equal(task.next().value,'base');assert.equal(task.next().done,true);assert.deepEqual(f.groups.map(c=>c.name),['GrabbedA']);f.setHeld(null);f.api.runAlways(f.a,()=>{});assert.deepEqual([f.s.flag3c78,f.s.flag3c79],[0,1]);balance(f);});
 test('Vacuum update snapshots character candidates, strict overlap and44B continuation lifetime',()=>{const f=fixture(),inside=child(),edge=child();edge.rect.field0=30;rows(f,[inside,edge]);const seen=[];f.world.invokeNativeLegacyVacuumCharacterReaction=x=>seen.push(x);const task=f.api.runUpdateTask(f.a,function*(){assert.deepEqual(f.h.stackDiagnostics(),{frames:1,bytes:44});yield 'base';});assert.equal(task.next().value,'base');assert.equal(task.next().done,true);assert.deepEqual(seen,[inside]);assert.deepEqual(f.scratch.map(b=>b.length),[44,16]);assert.notEqual(new DataView(f.scratch[0].buffer).getUint32(0,true),0);balance(f);});
 test('Vacuum vector EH clears real owned pointer while successful inline retirement retains it',()=>{for(const method of['runUpdate','runAlways']){const f=fixture(),error={nativeCode:5};f.world.enumerateNativeLegacyVacuumScene=()=>{throw error;};assert.throws(()=>f.api[method](f.a,()=>{}),x=>x===error);assert.equal(new DataView(f.scratch[0].buffer).getUint32(method==='runUpdate'?0:4,true),0);if(method==='runUpdate')assert.equal(new DataView(f.scratch[1].buffer).getUint32(4,true),0);balance(f);}});

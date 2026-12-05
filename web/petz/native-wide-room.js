@@ -8,23 +8,33 @@ import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wi
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createWideFixtureLighting} from './native-wide-yard-lighting.js';
 import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
+import {createNativeWideRoomRegions} from './native-wide-room-regions.js';
 
 const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map(([name,room])=>[(room.module??room.sourceModule)[0],name]));
 const metrics=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8','field2bc','field2c0'];
 
 // DIB sections store scanlines bottom up. Petz 5 Snow Scene has two black
 // bottom rows. South Seas has a tinted last column and bottom row. The Petz 4
-// Family Room has a dark right edge. The wide artwork supplies those pixels.
+// Family Room has a dark right edge. The Petz 4 Kitchen's last column is greyer than
+// the floor beside it. The wide artwork supplies those pixels.
 export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
  const room=wideRoomArtBase(key);
- const nativeWidth=room==='southseas'||room==='p4-familyroom'?CLASSIC_ROOM_WIDTH-1:CLASSIC_ROOM_WIDTH;
+ const nativeWidth=room==='southseas'||room==='p4-familyroom'||room==='p4-kitchen'?CLASSIC_ROOM_WIDTH-1:CLASSIC_ROOM_WIDTH;
  let nativeHeight=CLASSIC_ROOM_HEIGHT;
  if(room==='snowscene')nativeHeight-=2;
  if(room==='southseas')nativeHeight-=1;
  if(room?.startsWith('p4-')&&key!==room)nativeHeight=0;
- // The two stock Kitchen appliances cross the room edges. Their wide artwork
- // marks untouched native pixels with zero alpha. Older, opaque packs omit the center.
- const kitchenPaint=hasWideKitchenDoor(key)&&art?.[(wing*4)+3]===0;
+ // The restored Adoption Center is one complete painting in every lighting state.
+ if(room==='p4-adoptioncenter'&&art)nativeHeight=0;
+ // The stock Kitchen appliances and restored Beach rope cross the room edges. The restored
+ // Toy Closet's outermost carpet columns and rows are darker than the carpet beside them,
+ // which outlines the classic frame in the wider room, so its artwork replaces them.
+ // The restored Back Yard's last row and the lawn in its first column are brighter than
+ // the lawn beside them and would draw lines in the larger lawn, so its artwork replaces them.
+ // The restored Beach's last column is darker than the sunlit dune beside it from row 173 to
+ // row 203 and would draw a line in the longer dune, so its artwork replaces that strip too.
+ // Their artwork marks untouched native pixels with zero alpha. Older, opaque packs omit the center.
+ const nativePaint=(hasWideKitchenDoor(key)||key==='p4-beach'||key==='p4-toycloset'||key==='p4-backyard')&&art?.[(wing*4)+3]===0;
  function copyArtRow(y,start,end){
   let rgba=(y*width+start)*4,bgr=(height-1-y)*stride+start*3;
   for(let x=start;x<end;x++,rgba+=4,bgr+=3){
@@ -37,7 +47,7 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
   if(art){
    copyArtRow(y,0,wing);
    copyArtRow(y,wing+nativeWidth,width);
-   if(kitchenPaint){
+   if(nativePaint){
     for(let x=wing,rgba=(y*width+wing)*4;x<wing+nativeWidth;x++,rgba+=4){
      if(art[rgba+3]===0)continue;
      const bgr=row+x*3;
@@ -73,7 +83,7 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
 }
 
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true}){
- const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world);
+ const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world),regions=createNativeWideRoomRegions(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
  let fixtureLighting=null,litRoom=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
@@ -93,6 +103,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(world.global663500){world.global663500.fieldc=shell.field2bc;world.global663500.field10=shell.field2c0;}
  }
  function end(recover=true){
+  regions.restore();
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
   fixtureLighting=litRoom=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
   if(!previous)return;
@@ -123,9 +134,9 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   const out=heap.bytes(surface.field94);
   fillWideRoomPixels(out,surface.field1c,heap.bytes(source.field94),source.field1c,art,expected);
   const base=wideRoomArtBase(expected);
-  litRoom=expected!==base&&(base==='p4-backyard'||base==='p4-adoptioncenter')?base:null;
+  litRoom=base==='p4-adoptioncenter'||expected!==base&&base==='p4-backyard'?base:null;
   fixtureLighting=litRoom
-   ?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette())
+   ?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette(),litRoom==='p4-adoptioncenter')
    :null;
   doorActor=doorBacking=null;
   kitchenDoor=hasWideKitchenDoor(expected)?prepareWideKitchenDoor(windowPixels):null;
@@ -141,6 +152,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(background){
    putArt(background,art,expected,fixture,windowPixels);
    if(previous.area!==world.global66a820){previous.area=world.global66a820;restoreWideRoomPositions(world);}
+   regions.apply(world.global66a820,expected);
    loading=false;awaitingFrame=true;
    world.global668e30.flag10=1;
    return true;
@@ -157,19 +169,20 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   try{
    canvas.width=width;canvas.height=height;
    [0,0,width,height,0,0,width,height,wing,0].forEach((v,i)=>{shell[metrics[i]]=v;});
-   resize(true);updateDisplay();restoreWideRoomPositions(world);
+   resize(true);updateDisplay();restoreWideRoomPositions(world);regions.apply(world.global66a820,expected);
   }catch(error){end();throw error;}
   loading=false;awaitingFrame=true;
   return true;
  }
  return {install,end,hostServices:{
+  wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){
    if(!fixtureLighting)return film;
    if(litRoom==='p4-backyard'){
     if(nativeKitchenPropKind(actor.execution.field0)!=='yardprop')return film;
    }else{
     const building=world.global66aacc,door=building?.execution?.field3d1c;
-    if(actor!==building&&actor!==door)return film;
+    if(actor!==door)return film;
    }
    return fixtureLighting(film,index);
   },
@@ -199,6 +212,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    if(key!==next){key=next;loading=enabled();awaitingFrame=false;notify(key,++revision);}
   },
   leaveWideRoom(){
+   regions.restore();
    if(key===null)return;
    transition=enabled();loading=false;awaitingFrame=false;
    source=null;room=null;key=null;notify(null,++revision,transition);

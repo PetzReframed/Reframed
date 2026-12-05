@@ -135,6 +135,38 @@ that produced it.
   path a test expects is taken from the pet it built, never typed again.
 - Do not commit, push or rewrite history unless the maintainer asks for it.
 
+## Artwork generation and visual acceptance
+
+- Use the image generation/editing tool for raster artwork creation and visual
+  repairs. Do not substitute procedural painting, cloned or mirrored strips,
+  repeated tiles, sampled texture patches, or synthetic noise. Code may prepare
+  references, integrate approved artwork, encode assets and verify the result.
+- Inspect fresh decodes of the current assets and the original reference before
+  editing. Old previews and intermediate files are not evidence of current art.
+- Define visual acceptance against the entire requested image or room before
+  editing. Review every reported defect, including unchanged parts. Individual
+  improvements are diagnostic work, not a pass or completion while requested
+  defects remain visible elsewhere in the image. Review the wall, trim, floor
+  and their joins together when the request covers them together.
+- Judge the exact assembled game image, including native-center restoration,
+  alpha overlays, scaling, fixtures and codec round trips. Inspect the whole room
+  and native-resolution crops across every join, including the bottom corners.
+  Inspect each changed daylight, night and weather variant separately.
+- A visible original-size middle rectangle, mismatched grain, palette or scale,
+  abrupt lighting bands, repeated patterns, blurred borders, broken geometry or
+  damaged objects fails visual acceptance. Do not hide such failures by blurring
+  a seam or silently redrawing protected original artwork.
+- Keep rejected drafts separate from runtime assets. Do not install them or
+  report them as fixed, ready or complete. Do not make the player find obvious
+  visual defects. Pixel equality, codec checks and passing tests do not establish
+  visual quality or browser gameplay acceptance.
+- Before another image attempt, identify the observed defect and change the
+  relevant reference, edit scope or prompt. Do not repeat an unsuccessful method
+  blindly. Quality takes precedence over a quick completion claim. Keep local
+  preparation and checks small, sequential and within the workload limits below.
+- If visual acceptance remains unmet, state that the artwork is unfinished and
+  retain the last accepted assets. Never label a known mismatch a finished fix.
+
 ## Deployment and CI
 
 - The game runs in the browser. Docker serves game files and optional bounded
@@ -184,6 +216,7 @@ that produced it.
 
 ## Player changelog
 
+- Do not add changelog entries for room visual changes.
 - Write player-facing notes in `web/content/changelog/YYYY-MM-DD.json`; append
   to the day's changes when needed. Each game combines its own files on request.
   Do not recreate a pending file, version numbers, a tracked combined changelog,

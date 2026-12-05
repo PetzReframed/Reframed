@@ -13,6 +13,25 @@ Close, which must leave no native or platform owner. They force no random number
 that selects a branch says so; a selected branch is evidence for that branch, never for how often it occurs. Checks
 that take `--evidence-prefix` or `--out` write their record to a new folder and refuse an existing one.
 
+## Beach ambience at widescreen edges
+
+[native-beach-wide-ambience.test.mjs](../../../tests/petz/native-beach-wide-ambience.test.mjs)
+uses authored filmstrips and actual native prop storage to exercise cloud and
+plane entry from both sides, movement across the old frame and retirement at
+the expanded edges. It covers stock and restored Beach, Classic placement,
+random draw consumption and the unchanged authored sky region. Restored wave
+placement checks both ends of the expanded horizontal range. These are
+component checks for the [ambient entry defect](../world/bugs/port/beach-ambience-starts-at-old-frame.md),
+not browser gameplay acceptance.
+
+[Wave pixel checks](../../../tests/petz/native-wide-beach-wave-drawing.test.mjs)
+exercise horizontal stretching, all native sprite encodings, transparent and
+partial-coverage pixels, live palettes, frame changes and viewport clipping.
+[Wave geometry checks](../../../tests/petz/native-wide-beach-wave-geometry.test.mjs)
+exercise current and previous footprints, motion capture and clearing after
+a surge leaves the room. Classic and stock Beach retain their native drawing.
+These focused checks do not establish browser gameplay acceptance.
+
 ## Beach temporary-owner refresh
 
 ```powershell

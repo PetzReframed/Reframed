@@ -905,10 +905,12 @@ Closet, 0x2afa Toy Closet, 0x2afb Editor, 0x2b0a Playpen and 0x2b0b Fullscreen, 
 Playpen. Both keep arms 0x2b01 to 0x2b09 (Beach, Back Yard, Kitchen, Family Room, Wild West, Arabia, South Seas, Snow
 Scene, Circus) that no row of menu 122 sends; in the earlier game two of them name rooms it does not have. The earlier Options menu has Cleanup Area (20014), Cleanup Toy
 Closet (20045) and Cleanup Clothes Closet (20046); Petz 5's has one Cleanup (20014).
+The port uses one [Cleanup command](../interface/options-windows.md#options-cleanup)
+in both room sets, combining the restored closet returns with room cleanup.
 
 ### What a restored Go To needs
 
-- The earlier menu 122 as the template, the closet arms 0x2af9 and 0x2afa, and the earlier cleanup rows. The Playpen
+- The earlier menu 122 as the template and the closet arms 0x2af9 and 0x2afa. The Playpen
   room, its arm 0x2b0a and its row exist already: the port inserts the row into Petz 5's template above Desktop
   ([The Playpen](playpen.md#go-to)). The earlier template has that row itself, so the restored menu needs that
   insertion left out.
@@ -1250,3 +1252,7 @@ Evidence: `tests/petz/test_native_restored_family_room_source.py`, `tests/petz/t
 `tests/petz/test_native_restored_clothes_closet_source.py`, `tests/petz/test_native_restored_goto_menu_source.py`,
 `tests/petz/test_native_restored_transition_scenes_source.py`, `tests/petz/test_native_restored_toy_closet_source.py` and
 `tests/petz/test_native_restored_tick_rate_source.py`.
+
+## Bugs
+
+- [Restored Adopt Now lettering was white](bugs/port/restored-adoption-button-caption-color.md)

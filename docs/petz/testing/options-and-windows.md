@@ -3,7 +3,7 @@
 [Documentation](../../README.md) | [Testing](README.md)
 
 What is verified about the Options menu (Cleanup, General Options, Screen Saver Options, Behavior Options, the
-Sound and Hosts panels), Compressed Time, the Help menu and the Licence window, the Intro pages, the classic
+Sound and Hosts panels), the Scene menu, Compressed Time, the Help menu and the Licence window, the Intro pages, the classic
 dialog layout and the Petz Profile. The features are described in [Options windows](../interface/options-windows.md),
 [Menus](../interface/menus.md) and [Help and profile](../interface/help-and-profile.md).
 
@@ -11,6 +11,17 @@ Browser checks run the published page in headless Edge with their own storage an
 folder for `--out` or `--evidence-prefix`.
 
 ## Options: Cleanup
+
+Focused Node checks verify that both room sets expose one localized Cleanup
+row, preserve hidden and disabled policies, and dispatch one confirmation.
+The combined restored cleanup check uses native Toy and Clothes Closets and
+both garment classes. Cancel preserves the items and inventories. OK returns
+loose toys and clothing to their closets, performs room cleanup and leaves
+no duplicate closet IDs after another cleanup. These checks pass in
+`tests/petz/browser-application-menu-platform.test.mjs`,
+`tests/petz/native-case-cleanup.test.mjs` and
+`tests/petz/native-application-menu-command.test.mjs`. The combined restored
+command has not been checked in browser gameplay.
 
 `tests/petz/check_browser_native_cleanup.py` runs Options > Cleanup on the
 production page with real input, in the default worker runtime or with
@@ -164,8 +175,8 @@ The check runs these steps:
    keyboard must start on Cancel (the window has no OK button: its options apply
    as they are changed). The world must keep updating while the dialog is open.
 3. **Change the options.** The Sound Effects check boxes must be hidden (port
-   layout) and still mirror their bytes. With real clicks it toggles Mouse
-   Holes Closed and Weather Effects and chooses Always Night: with the dialog
+   layout) and still mirror their bytes. With real clicks it toggles Show
+   On-screen Tips and Weather Effects and chooses Always Night: with the dialog
    still open the bytes, the mode and the Family Room's day/night controller
    (state 5, Always Night) must follow, and no other byte may move. Cancel must
    put them all back.
@@ -188,8 +199,9 @@ The check runs these steps:
    must be on.
 
 The results below were taken while the window had an OK button, which the
-check pressed; the check as it is now (Escape keeps, the X in step 7) has not
-been run. The earlier runs, before the Weather preference correction, passed in both
+check pressed, and while Mouse Holes Closed was a box of the window, which the
+check clicked where it now clicks Show On-screen Tips; the check as it is now
+(Escape keeps, the X in step 7) has not been run. The earlier runs, before the Weather preference correction, passed in both
 runtimes. Before OK, the options were sound on,
 environment sounds on, tips on, weather on and Compressed Time; the dialog
 showed them, and the preview held 139 colours. After OK, sound was off, mouse
@@ -919,6 +931,31 @@ Each category is assigned a distinct level; reopened controls retain those
 values. Both runtimes also pass the neighboring Debug pause/step/resume checks
 and close with zero tracked native owners.
 
+### Room boundary and hitbox overlay
+
+The component checks in
+[browser-debug-geometry.test.mjs](../../../tests/petz/browser-debug-geometry.test.mjs)
+exercise live region, ledge, shelf-cell and interaction bounds, the widescreen
+coordinate offset, the floor horizon, and the toggle's read-only lifecycle.
+They also cover capturing the displayed surface origin across immediate
+toggles and ignoring unrelated bitmap writes.
+[browser-debug-geometry-surface.test.mjs](../../../tests/petz/browser-debug-geometry-surface.test.mjs)
+compares overlay bounds with pixels written through the actual surface fill,
+screen blit and display hook, including Classic, widescreen and partial copies.
+This covers the [offscreen-margin defect](../interface/bugs/port/debug-room-geometry-offset.md).
+[browser-debug-geometry-frames.test.mjs](../../../tests/petz/browser-debug-geometry-frames.test.mjs)
+checks the separate canvas, frame snapshots, scaling, stale clearing records and
+worker serialization. Its [label-overlap regressions](../interface/bugs/port/debug-room-labels-overlap.md)
+check that nearby rectangle and polygon labels remain separated, avoid the
+legend and viewport edges, and retain connector lines to unchanged geometry.
+They also cover stable placement, scaled text, long-label ellipses and hidden
+label counts in crowded views. An isolated Chromium component inspection uses
+the served overlay renderer with actual canvas text measurement. Shared-corner,
+reduced-size and crowded-view captures show separated labels and a clear legend.
+It loads no game simulation. The existing Debug controller and options-panel checks
+cover toggling while paused, busy-state gating and recovery from a rejected
+change. Browser gameplay acceptance for this overlay has not been run.
+
 ### Sound Options and Debug Options panels
 
 `python -m tests.petz.check_browser_options_panels --runtime main` and `--runtime worker` drive both panels with
@@ -1238,3 +1275,34 @@ The rules' own tests are on [Affinity rules between two pets](pets-together.md#a
 Not established: any run of these; the group in a real browser in either runtime, the window's measured height at a
 1024 by 768 game view and the lists on a phone included; how often the four goals are chosen in play; a whole chase or
 nap of two buddies in play.
+
+## The Scene menu
+
+The menu is described in [The Scene menu](../interface/scene-menu.md).
+
+Component tests (Node), which pass:
+
+- `tests/petz/browser-scene-menu.test.mjs`: the three rows with their commands and keys, the menu's place after Tools
+  and only where the game gives rows, the greyed-out menu in a room without settings and its change from room to
+  room, a row's check box state and tick, a click that changes the setting and closes the menu, a row of a room the
+  game has left, and the deployment keys that hide or disable the menu or one row.
+- `tests/petz/native-scene-options.test.mjs`: which room has which row, built from the rooms' own Area tables (the
+  Family Room, the Back Yard, the Kitchen, the Salon, the base Area, the Editor's room with and without a mouse
+  hole), no Mouse Holes Closed row in a dogs-only installation, the Shell byte and the stored "Cover Mouse Hole"
+  option behind that row, the two switches, and a listener that hears only a change of the rows.
+- `tests/petz/native-backyard-ants.test.mjs`: with Disable Ants no group comes, a group that is out drops its food
+  where it is and runs out, and the ants come again after the switch is turned off.
+- `tests/petz/native-mouse-activity.test.mjs` and `tests/petz/native-mouse-state-activation.test.mjs`: with Disable
+  Cockroaches a Cockroach is refused and a roaming one turns home, and a Mouse is not affected.
+- `tests/petz/browser-gameplay-options.test.mjs` and `tests/petz/browser-general-options-extension.test.mjs`: the two
+  switches are stored, reset, backed up and handed to the game's worker like the Gameplay toggles, General Options
+  has no row for them, and its layout hides Mouse Holes Closed without a gap in the Gameplay group, on a phone too.
+
+Not established: any browser run. The menu's look (the tick, the greyed-out heading, the rows on a phone) has not
+been seen on the page, no Mouse or Cockroach was watched turning back in play, and no ant group was watched leaving.
+The browser checks that closed the mouse holes through General Options
+(`check_browser_jukebox_layout.py`, `check_browser_music_box_two_boxes.py`, `check_browser_enchanted_box_jingle.py`,
+`check_browser_native_marble_vase_flowers.py`) now use the menu in a room with mouse holes, and the checks that
+used the box as their sample (`check_browser_native_options.py`, `check_browser_mobile_general_options.py`,
+`check_browser_native_resource_labels.py`, `check_browser_window_resize.py`) use Show On-screen Tips. None of them
+has been run since. `check_browser_quick_backup.py` expects Scene in the bar and in the Tab order.

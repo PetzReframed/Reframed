@@ -56,7 +56,10 @@ was on the button, 28 pixels below the lid. One detail counts against the infere
 song, and that run's song stayed the same, which needs the draw to land on the same song, a 1-in-19 chance. A
 traced replay of the same presses without a Mouse contact showed no closure and no `+274`.
 
-Checks that need a box to stay open therefore tick Mouse Holes Closed in General Options first.
+Checks that need a box to stay open therefore turn on Mouse Holes Closed first. They do it in the Family Room
+through [the Scene menu](../interface/scene-menu.md), which has the row in a room with mouse holes. The runs
+recorded on this page ticked the box in General Options, where it was then. The checks have not been run since
+they use the menu.
 
 ## Music Box
 
@@ -228,8 +231,8 @@ python -m tests.petz.check_browser_jukebox_layout --runtime worker|main --out <n
 ```
 
 The check places the Music Box with real mouse input as above and asserts on
-the panel the browser laid out. Before going to the Family Room it ticks
-General Options' Mouse Holes Closed (the original's own box, Shell `+3ef`), so
+the panel the browser laid out. In the Family Room it first turns on Scene >
+Mouse Holes Closed (the original's own option, Shell `+3ef`), so
 the room's Mouse stays in: a Mouse that runs into the box uses it one time in
 four (`52e200`), which shuts the lid and picks a random song. The profile has
 no pets and the Family Room no host characters, so nothing but the check can

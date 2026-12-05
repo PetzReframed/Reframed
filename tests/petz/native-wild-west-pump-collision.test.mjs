@@ -30,6 +30,36 @@ function fixture(rect=[50,580,70,600],speed=100,kind='pillow'){
 }
 test('Wild West pump collision: native rolling toy stops at the authored pump base instead of crossing it',()=>{const f=fixture();f.run();assert.ok(f.s.field148<=108,'right edge stops before the lower stones');assert.equal(f.data.getFloat64(0x3bd0,true),0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Wild West pump collision: native rolling toy behind the base ignores overlap of its upper graphic',()=>{const f=fixture([50,450,70,570]);f.run();assert.equal(f.s.field140,150);assert.equal(f.s.field14c,570);});
+test('drinkable troughs preserve scenery collision while ordinary water bowls remain obstacles in both room editions',()=>{
+ const module={container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256},parts=nativeWildWestPumpTables(module);
+ const bowl=nativeFamilyRoomToyTables(NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/White Water Bowl.toy')).root;
+ const pillow=nativeFamilyRoomToyTables(NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/White Pillow.toy')).root;
+ function drop(restored,table=null,category=6,delegate=table){
+  const f=fixture([500,580,520,600],0);f.world.restoredRoomSet={'Wild West':restored};
+  // Foreign tables provide their virtuals through the host; copying an RVA does not register a trough.
+  if(delegate!==table)f.world.isNativeSceneActorUnavailable=()=>0;
+  const original=f.world.invokeNativeAlpoPhysicsVirtual,native=createNativeAlpoPhysics({...f.world,invokeNativeAlpoPhysicsVirtual:undefined});
+  f.world.invokeNativeAlpoPhysicsVirtual=(actor,captured,slot,...args)=>{
+   if(actor!==f.actor)return native.invoke(actor,delegate,slot,...args);
+   if(slot===0x1b4||slot===0x1d4)return 1;
+   return original(actor,captured,slot,...args);
+  };
+  if(table){
+   const target=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x3c84),'alpo'),s=target.execution;
+   s.field0=table;s.field3b64=f.scene;s.field3ac4=category;s.field3acc=5;
+   [s.field140,s.field144,s.field148,s.field14c]=[490,570,550,650];
+   f.scene.field110=f.world.allocateNativePetConstruction(4);f.scene.field114=1;f.heap.writePointer(f.scene.field110,0,target);
+  }
+  f.run();assert.equal(f.heap.stackDiagnostics().frames,0);
+  return {state:f.s.field3c10,rect:[f.s.field140,f.s.field144,f.s.field148,f.s.field14c]};
+ }
+ for(const restored of[false,true]){
+  const clear=drop(restored);assert.equal(clear.state,1);
+  for(const [table,category]of[[parts.trough.root,6],[parts.pump.root,5],[parts.water.root,5],[parts.water.root,4]])assert.deepEqual(drop(restored,table,category),clear);
+  for(const table of[bowl,pillow,parts.pump.root]){const blocked=drop(restored,table);assert.equal(blocked.state,3);assert.notDeepEqual(blocked.rect,clear.rect);}
+  assert.equal(drop(restored,{...parts.trough.root},6,parts.trough.root).state,3);
+ }
+});
 test('Wild West pump collision: bouncy ball reflects the contact normal using live native restitution and friction',()=>{
  const f=fixture([50,580,70,600],100,'ball');f.properties.set(26,90);f.properties.set(10,20);f.run();assert.ok(f.s.field148<=108);assert.ok(Math.abs(f.data.getFloat64(0x3bd0,true)-72)<1e-8,'100 speed × .8 native friction × .9 rebound');assert.ok(Math.cos(f.data.getFloat64(0x3bd8,true))<0,'ball rebounds left');const x=f.s.field140;f.run();assert.ok(f.s.field140<x,'next tick moves away from the base');
 });

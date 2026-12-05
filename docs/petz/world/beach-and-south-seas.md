@@ -93,6 +93,20 @@ the Beach never makes a host.
 **Sprites.** `native-beach-props.js` ports the three classes as scene props
 (kinds `bhcloud`, `bhplane`, `bhwave`):
 
+In widescreen, clouds and planes enter at the expanded room's outer edges.
+Their altitude, speed, direction and launch timers keep the native rules.
+Restored Beach waves also use the expanded left edge when choosing a position.
+Classic keeps the authored sky region and its original placement.
+
+Restored Beach waves remain separate surges across the wider shore. Their
+current frame stretches horizontally by the room width ratio, 1920/1024,
+about its native moving center. Height, frame order and timing remain native.
+[Wave drawing](../../../web/petz/native-wide-beach-wave-drawing.js) preserves
+the sprite's transparency and palette. The shared
+[wave bounds](../../../web/petz/native-wide-beach-wave.js) also cover wet-pet
+events, toy movement and capture, redraw history and removal from the room.
+The geometry debug overlay labels this interaction rectangle **Wave water**.
+
 - **The clouds** (RTTI `Sprite_Clds`, `0x3c74` bytes, constructor `10001b50`,
   root `668c`, Host `6658`): Init `10001c90` (LoadInfo "Clouds",
   `BeachClouds.spr` with the module's Petz 5Filmstrip `69a8`/`6984`, AddAlpo);
@@ -519,6 +533,7 @@ Sprite decoding uses the [native Application palette](../engine/rendering.md#nat
 
 ## Bugs
 
+- [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md) (port): Cloud, plane and restored wave entry positions did not include the widescreen extensions.
 - [The Case takes a Hermit Crab it cannot show, and the game crashes](bugs/original/case-takes-a-hermit-crab-and-crashes.md) (original game): The Case accepts a Hermit Crab it cannot show, and pressing its row crashes the game.
 - [The South Seas ship jumps back while it waits](bugs/original/south-seas-ship-jumps-back-while-it-waits.md) (original game): The waiting ship restarts its turn from the first frame and jumps back.
 - [A doubloon a host or a pet holds is drawn lying flat below it](bugs/original/held-doubloon-drawn-lying-flat.md) (original game): A held doubloon plays its dropped animation and lies flat below its holder.

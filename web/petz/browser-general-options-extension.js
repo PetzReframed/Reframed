@@ -103,6 +103,10 @@ export const createBrowserNeglectOfflineSetting=options=>booleanSetting(BROWSER_
 export const BROWSER_CATS_EAT_MICE_CONTROL='menu.options.behavior_options.cats_eat_mice';
 export const BROWSER_CATS_EAT_MICE_KEY='petz-port.cats-eat-mice';
 export const createBrowserCatsEatMiceSetting=options=>booleanSetting(BROWSER_CATS_EAT_MICE_KEY,options);
+// Cats eat fish from bowls is a separate opt-in rule, stored and applied like the mouse rule.
+export const BROWSER_CATS_EAT_FISH_CONTROL='menu.options.behavior_options.cats_eat_fish';
+export const BROWSER_CATS_EAT_FISH_KEY='petz-port.cats-eat-fish';
+export const createBrowserCatsEatFishSetting=options=>booleanSetting(BROWSER_CATS_EAT_FISH_KEY,options);
 // Petz grow up while game is closed (port addition, deliberate deviation; off by default from
 // PETZ_GROW_WHILE_AWAY): on, a start on a new day gives every pet the original's launch-day growth step once for
 // each calendar day since the last start, not once (native-pet-registry-normalization.js). Kept per browser under
@@ -165,9 +169,18 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 // - hideCertificate, "Don't show the Happy Pet Certificate" (PETZ_HIDE_HAPPY_PET_CERTIFICATE): a pet earns the
 //   certificate exactly as before, but its window (dialog 235) and its music do not come (native-happy-pet-certificate.js,
 //   docs petz/pets/adoption.md).
+// - skipTravelIntros skips panoramic scenes on the way to another room. It is independent of the startup Intro pages.
+// A toggle with menu:'scene' is kept, carried and read like the others, but its check box is a row of the Scene menu
+// (shared/browser-application-menu-platform.js BROWSER_SCENE_ROWS, native-scene-options.js), not of this group:
+// - disableAnts, "Disable Ants": no ants visit (native-backyard-ants.js).
+// - disableCockroaches, "Disable Cockroaches": no cockroach comes out (native-mouse-activity.js).
 export const BROWSER_GAMEPLAY_TOGGLES=Object.freeze([
  Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:false,applies:'now'}),
+ Object.freeze({key:'skipTravelIntros',label:'general.gameplay.skipTravelIntros',help:'general.gameplay.skipTravelIntros.help',storage:'petz-port.skip-travel-intros',control:'menu.options.general_options.skip_travel_intros',fallback:false,applies:'now'}),
+ Object.freeze({key:'disableAnts',label:'menu.scene.disableAnts',storage:'petz-port.disable-ants',control:'menu.scene.disable_ants',fallback:false,applies:'now',menu:'scene'}),
+ Object.freeze({key:'disableCockroaches',label:'menu.scene.disableCockroaches',storage:'petz-port.disable-cockroaches',control:'menu.scene.disable_cockroaches',fallback:false,applies:'now',menu:'scene'}),
 ]);
+const generalToggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>!toggle.menu);
 // The toggles' settings, by key. The page's keep the player's choices in storage, with the deployment default
 // (uiConfiguration[config]) while none is stored. The game's worker gets the page's values (initial) and tells the page
 // each change made there (onChange), and the page stores it.
@@ -207,7 +220,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
   feedback:!browserVoiceFeedbackHidden(policy),autosave:!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),interval:!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL),
   tags:!policy.hidden(BROWSER_NAME_TAGS_CONTROL),skipIntro:!policy.hidden(BROWSER_SKIP_INTRO_CONTROL),locale:!policy.hidden(BROWSER_LANGUAGE_CONTROL),
   reminders:!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),roomBox:Boolean(roomDownloads)&&!policy.hidden(roomBackgroundKey),roomButton:Boolean(roomDownloads)&&!policy.hidden(roomDownloadKey)};
- for(const toggle of BROWSER_GAMEPLAY_TOGGLES)shown['gameplay.'+toggle.key]=!policy.hidden(toggle.control);
+ for(const toggle of generalToggles)shown['gameplay.'+toggle.key]=!policy.hidden(toggle.control);
  const places=new Map(),put=(key,x,y,width,height)=>places.set(key,[x,y,width,height]),high=rows=>13*rows+13;
  shown.widescreen=!policy.hidden(BROWSER_WIDESCREEN_PLAYROOMS_CONTROL);
  shown.roomSet=roomSet==='classic'||roomSet==='restored';
@@ -222,7 +235,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
   }
   return y;
  };
- const gameplayRows=['roomSet','widescreen','speed',0x3fb,'tags',...BROWSER_GAMEPLAY_TOGGLES.map(toggle=>'gameplay.'+toggle.key)];
+ const gameplayRows=['roomSet','widescreen','speed','tags',...generalToggles.map(toggle=>'gameplay.'+toggle.key)];
  const left=column(4,[['gameplay',gameplayRows],['Supply Case',[0x404]],['Help',[0x3fd,'feedback']],['Startup',[0x3ff,0x400]],['Warnings and Confirmations',[0x473]]]);
  const right=column(182,[['display',['fps','overlay','gpu']],[0x527,[0x40b]],[0x528,[0x4f8,0x4f9,0x4fa,0x4fb]],['intro',['skipIntro']],['language',['locale']],['backups',['reminders','autosave','interval']]]);
  const [x,y]=places.get(0x473);put('Turn All Warnings && Confirmations On',x+32,y+3,122,11);
@@ -243,7 +256,9 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   // No OK button: the options apply as they are changed. The control stays, hidden, for the IDOK that the caption's X,
   // Escape and Enter send: the original OK step, which keeps them.
   if(c.id===1)return move(hide(c),plan.places.get(1));
-  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||c.id===0x3f9||c.id===0x406||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);
+  // Mouse Holes Closed (0x3fb) is a row of the Scene menu (BROWSER_SCENE_ROWS). Hidden here, the procedure neither
+  // applies nor reads back its box (native-general-options.js shown).
+  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||c.id===0x3f9||c.id===0x3fb||c.id===0x406||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);
   const at=plan.places.get(c.id===0xffff?c.title:c.id);
   return at?move(c,at):c;
  })};
@@ -260,7 +275,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
   const showLanguage=language&&shown.locale;
   const reminders=backupReminders&&shown.reminders,tags=nameTags&&shown.tags,intro=skipIntro&&shown.skipIntro;
   const roomBox=shown.roomBox,roomButton=shown.roomButton;
-  const toggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
+  const toggles=generalToggles.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
   const widescreen=widescreenPlayrooms&&shown.widescreen;
   if(!widescreen&&!shown.speed&&!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
@@ -280,7 +295,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    if(why){const note=doc.createElement('span');note.id='port-general-options-'+rowKey+'-why';note.textContent=why;Object.assign(note.style,{marginLeft:'0.35em',whiteSpace:'nowrap'});text.appendChild(note);text.title=help;box.title=help;box.setAttribute('aria-describedby',note.id);}
   };
   let commitRoomSet=null;
-  group('gameplay',i18n.t('general.gameplay.title'));
+  if(places.has('gameplay'))group('gameplay',i18n.t('general.gameplay.title')); //no place when the deployment hides every row of it
   if(roomSet){
    const select=doc.createElement('select'),label=i18n.t('general.gameplay.roomSet');
    select.className='nd-combo';select.setAttribute('aria-label',label);

@@ -245,10 +245,14 @@ def prepare(root, out, kind, brotli=None, cache=None):
     elif kind == 'help':
         # The help viewer's packet (/api/native-help), from the asset directory's help/ folder.
         inventory, manifest_hash = {HELP_PACKET: None}, None
+    elif kind == 'ant-model':
+        from server.petz.runtime_assets import read_backyard_ant_model
+        raw = read_backyard_ant_model(checked_path(root, 'model.json'))
+        inventory, manifest_hash = {'model.json': (len(raw), digest(raw))}, None
     elif kind == 'voice':
         inventory, manifest_hash = voice_inventory(root), None
     else:
-        raise ValueError('Compression kind must be engine, bundle, oddballz, help or voice')
+        raise ValueError('Compression kind must be engine, bundle, oddballz, help, voice or ant-model')
     out.mkdir(parents=True, exist_ok=True)
     caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
     entries, observed, representations = [], {}, {}
@@ -307,12 +311,17 @@ def prepare(root, out, kind, brotli=None, cache=None):
     if manifest_hash is not None:
         result['sourceManifestSha256'] = manifest_hash
     atomic_write(out, MANIFEST, (json.dumps(result, sort_keys=True, separators=(',', ':')) + '\n').encode())
+    # The converted model travels with the Petz bundle, independently of the Oddballz game package.
+    if kind == 'bundle' and (root.parent / 'backyard-ants/model.json').is_file():
+        ant_brotli = brotli if brotli in (None, 'node') else Path(brotli) / 'backyard-ants'
+        prepare(root.parent / 'backyard-ants', out / 'backyard-ants', 'ant-model', brotli=ant_brotli,
+                cache=None if cache is None else Path(cache) / 'backyard-ants')
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'help', 'voice'), required=True)
+    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'help', 'voice', 'ant-model'), required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--brotli', default='auto', help='node, none, a directory prepared by tools/shared/http_brotli.mjs, or auto (Node when installed)')

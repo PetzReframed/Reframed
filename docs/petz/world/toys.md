@@ -797,6 +797,15 @@ weights, motion, feeding states and random draws are preserved. Fish Food
 signals the actual FishInterface while held over the Bowl and clears the feeding
 signal when dropped away.
 
+Port addition: pets can drink from the Goldfish Bowl. Its water stays full,
+following the standard water bowls' replenishing supply. New and restored
+bowls offer water while retaining their Goldfish Bowl category, FishInterface
+and existing fish. Drinking uses Plan 24 and the usual bowl docking offset.
+
+The separate [Cats eat fish from bowls](../pets/cats-eat-fish.md) option lets
+eligible hungry cats eat the bowl's fish. The fish stays contained, disappears
+after the meal and returns after a delay. The option defaults off.
+
 Both public browser runtimes pass real Case acquisition, carrying the Bowl and
 Fish, held-food feeding animation, abrupt refresh with the same Bowl/Fish/Food
 identities, another feeding interaction and strict zero-owner Close. The saved
@@ -804,6 +813,12 @@ Fish is restored exactly once. Original cat and dog fixtures also pass Case
 pickup/drop, one hundred ordinary updates and native retirement. Public checks
 use an empty pet roster and do not claim autonomous pet interaction. See
 [the Fish acceptance checks](../testing/earlier-game-toys.md#fish-food-and-goldfish-bowl-acceptance).
+Those browser checks do not establish acceptance of the added drinking behavior.
+The focused [drinking regressions](../../../tests/petz/native-goldfish-bowl-drinking.test.mjs)
+verify creation and restored water properties, Plan 24 selection and docking,
+and repeated State 37 drinking cues without water depletion or changes to the
+contained fish. These checks use controlled pet animation callbacks. Browser
+approach and drinking acceptance remain unrun.
 
 ### Flea Circus
 

@@ -52,6 +52,21 @@ test('empty publication prepares surface with captured global and clears actual 
   assert.equal(f.memory.stackDiagnostics().frames, 0);
 });
 
+test('ant footprints restore the composition buffer and draw before the screen copy even with no native actor dirt',()=>{
+ const f=fixture(),footprint={field0:2,field4:3,field8:8,fieldc:9};
+ f.renderer.record.field8=f.buffer;
+ f.world.nativeBackyardAnts={dirty:add=>add(footprint),beginDraw:(destination,clips)=>{
+  assert.equal(destination,f.screen);assert.deepEqual(clips,[footprint]);
+  return{finish:()=>f.log.push(['ants'])};
+ }};
+ f.api.publish(f.renderer.raw,f.vector);
+ const events=f.log.map(row=>row[0]);
+ assert.ok(events.indexOf('copy')>=0);assert.ok(events.indexOf('copy')<events.indexOf('ants'));
+ assert.ok(events.indexOf('ants')<events.indexOf('blit'));
+ assert.equal(f.regions[2].field4,1);
+ assert.equal(f.memory.stackDiagnostics().frames,0);
+});
+
 test('full redraw preserves buffer ordering and submits identical live source/destination rectangles', () => {
   const f = fixture(); f.renderer.record.field8 = f.buffer; f.renderer.record.flag10 = 1;
   f.shell.field2ac = 0; f.shell.field2b0 = 0; f.shell.field2b4 = 100; f.shell.field2b8 = 80;

@@ -3,7 +3,7 @@
 Production page, empty roster, isolated browser storage; nothing saved is used. Cheat Options "Unlock supported
 toys" gives the Case its Cheese row; a Calico cat is adopted in the Adoption Center; Cheat Options satisfies its
 needs (a hungry cat eats the Cheese) and sets its Intelligence to 100: GoalLureMouse's filter (5425c0) wants more
-than 98, a Cheese in the room, and the mouse holes open (General Options, Shell +3ef clear).
+than 98, a Cheese in the room, and the mouse holes open (Scene > Mouse Holes Closed off, Shell +3ef clear).
 
 In each room (--rooms, default the Kitchen and the Back Yard) a Cheese is taken from the Case and put on the
 floor. The values the filter tests are read and must all pass. The goal is not waited for: in 2,350 updates of a

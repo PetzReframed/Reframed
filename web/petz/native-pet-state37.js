@@ -27,6 +27,7 @@ import {createNativePetInteractionHistory} from './native-pet-interaction-histor
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 import {randomSample} from './goal-selection.js';
+import {createNativeCatFishFood,nativeCatFishBowl,nativeCatFishAvailable} from './native-cat-fish-food.js';
 
 // RTTI type descriptors the eat state casts its +4b1c target to (59430c).
 export const NATIVE_STATE37_CAST_TYPES=Object.freeze({drinkable:0x6462e8,bowl:0x6456f0});
@@ -80,6 +81,12 @@ export function createNativePetState37(world){
   // food sprites stay explicit.
   if(nativeFamilyRoomToyKind(table)==='bowl'&&[0x250,0x254,0x25c,0x2f4,0x2f8].includes(slot))return createNativeSpriteBowl(world).invoke(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)==='seed'&&[0x250,0x254,0x25c].includes(slot))return createNativeSpriteSeed(world).invoke(actor,table,slot,...args); //49e3b0, 4a2540, 4a1e30
+  if(nativeFamilyRoomToyKind(table)==='goldfish'){
+   const fishFood=createNativeCatFishFood(world);
+   if(slot===0x250)return fishFood.amount(actor);
+   if(slot===0x254)return fishFood.consume(actor);
+   if(slot===0x25c)return 1;
+  }
   if(nativeKitchenPropKind(table)==='westtrough'&&slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(isNativeWildWestTroughDrinkableTable(table))return createNativeWildWestPump(world).drinkable(actor,table,slot,...args);
   if(isNativeFamilyRoomToyDrinkableTable(table))return createNativeSpriteHotC(world).invoke(actor,table,slot,...args);
@@ -132,6 +139,13 @@ export function createNativePetState37(world){
  function* executeTask(actor,enter,exit){
   if(!known(actor?.execution?.field0))fail('verified Pet receiver');
   const s=actor.execution;
+  const fishBowl=nativeCatFishBowl(s.field4b1c),fishFood=createNativeCatFishFood(world);
+  if(fishBowl&&!low(exit)){
+   // Another cat may have eaten this fish since this meal was scheduled.
+   // End before the food-effects callback can grant a second meal.
+   if(!nativeCatFishAvailable(s.field4b1c)||(low(enter)&&!fishFood.begin(actor,s.field4b1c))){yield* end(actor,3);return;}
+   fishFood.hold(s.field4b1c);
+  }
   if(low(enter)){
    const target=s.field4b1c;
    s.field4b30=cast(target,NATIVE_STATE37_CAST_TYPES.drinkable)===null&&invoke(target,target.execution.field0,0x18c,7)!==14?0x19c:0x19d;
@@ -160,7 +174,9 @@ export function createNativePetState37(world){
     }
    }
    if(s.field4b30!==0x19d){
-    if(draw()%100<75||invoke(s.field4b1c,s.field4b1c.execution.field0,0x18c,7)===6)child(actor,0x4d8,s.field4b1c);
+    // A whole fish disappears on this one bite, so it always gives food
+    // effects. Preserve the native random draw and other foods' 75% rule.
+    if(draw()%100<75||fishBowl!==null||invoke(s.field4b1c,s.field4b1c.execution.field0,0x18c,7)===6)child(actor,0x4d8,s.field4b1c);
     const food=s.field4b1c;invoke(food,food.execution.field0,0x254);
     const left=invoke(food,food.execution.field0,0x250),full=invoke(food,food.execution.field0,0x25c);
     if(left<=full)child(actor,0x84,0,5);
@@ -176,7 +192,7 @@ export function createNativePetState37(world){
    if(Math.abs((s.field4b70-point.field0)|0)>=3||Math.abs((s.field4b74-point.field4)|0)>=3){yield* end(actor,4);return;}
    s.field4b70=point.field0;s.field4b74=point.field4;
   }
-  const mouth=child(actor,0xf8,{},child(actor,0xe8,3)),rect=child(actor,0x328,{},s.field4b1c);
+  const mouth=child(actor,0xf8,{},child(actor,0xe8,3)),rect=child(actor,0x328,{},fishBowl??s.field4b1c);
   if(((mouth.field4-rect.fieldc)|0)>=0){yield* end(actor,4);return;} //4098f0 diagnostic is a RET
   if(!(status.field0&1))return;
   s.field4b68=(s.field4b68+1)|0;

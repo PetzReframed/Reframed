@@ -1,3 +1,4 @@
+import {isNativeBackyardAntCarried} from './native-backyard-ant-food.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {constrainNativeWildWestPumpToy,isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
@@ -169,6 +170,7 @@ export function createNativeAlpoPhysics(world){
   if(dx||dy)v(0x2c,{field0:(left+dx)|0,field4:(top+dy)|0,field8:(right+dx)|0,fieldc:(bottom+dy)|0});
  }
  function run(actor,force){
+  if(isNativeBackyardAntCarried(actor))return;
   const heap=nativeRuntimeMemoryFor(actor),automatic=call('getNativeAlpoPhysicsStackBytes',actor,0x1f4);if(!(automatic instanceof Uint8Array)||automatic.length!==0x1f4)throw Error('Native Alpo physics requires exact0x1f4 automatic bytes.');
   const raw=heap.registerStackStorage(automatic),views=createNativeHeapRecordViews(heap,raw),rec=(o,n)=>views.record(o-12,n),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),s=actor.execution;
   nativeActorRecordViews(heap,actor).pointers.add(0x367c);
@@ -212,6 +214,8 @@ export function createNativeAlpoPhysics(world){
    if((v(0x18c,0)===4||v(0x18c,0)===5)&&!c.caseMatches(0x190))return;
    for(let i=0;i<candidates.field4;i++){const target=heap.readPointer(candidates.field0,i*4);if(target===actor||target===world.global66a338||!low(v(0x1b4,target,0))||!(peer(target,0x27c)<1))continue;
     if((peer(target,0x18c,0)===4||peer(target,0x18c,0)===5)&&!reference(0x180,selected=>selected===target))continue;if(target===world.global66a094)continue;
+    // The drinkable trough keeps the pump's solid footprint, not a draw-rectangle obstacle.
+    if(nativeKitchenPropKind(target.execution.field0)==='westtrough')continue;
     const first=peer(target,0x30);if(!overlap(v(0x28),first))continue;const r=peer(target,0x30);if(empty(r))continue;if(empty(collision))copy(collision,r);else{collision.field0=Math.min(collision.field0,r.field0);collision.field4=Math.min(collision.field4,r.field4);collision.field8=Math.max(collision.field8,r.field8);collision.fieldc=Math.max(collision.fieldc,r.fieldc);}
    }
   }

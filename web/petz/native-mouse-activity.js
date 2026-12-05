@@ -16,6 +16,7 @@ export function createNativeMouseActivity(world){
  function otherMouse(actor){const refs=world.global66a7c0,heap=nativeRuntimeMemoryFor(refs);if(!heap)throw Error('Native Mouse activity requires shared Mouse references.');const first=heap.readPointer(refs,12);return first===actor?heap.readPointer(refs,28):first;}
  function canActivate(actor){const s=state(actor),heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeMouseActivityStackBytes',actor,4);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==4)throw Error('Native Mouse activity requires shared actor and four automatic bytes.');const raw=heap.registerStackStorage(bytes),flags=heap.bytes(raw);
   let blocked=false;if(s.flag3d5c){const area=world.global66a820;blocked=!low(invoke(area,state(area).field0,0xe4));}flags[2]=Number(blocked);
+  if(s.flag3d5c&&world.nativeGameplay?.disableCockroaches===true)flags[2]=1; //port addition: Scene > Disable Cockroaches, as a room without cockroaches
   blocked=false;if(!s.flag3d5c){const area=world.global66a820;blocked=!low(invoke(area,state(area).field0,0xe8));}flags[1]=Number(blocked);
   flags[0]=!s.flag3d5c&&low(invoke(actor,s.field0,0x43c))?1:0;
   flags[3]=!s.flag3d5c&&shell().field278===1?1:0;

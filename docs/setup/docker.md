@@ -128,8 +128,18 @@ those files and needs no tree or Node beyond the sidecars' brotli. The export is
 records: the bundle, the help, `voice-vocabulary.json` and `notices/bunny-sounds-LICENSE.md` (when the bundle carries
 the bunny recordings) must match their build record, and the game's own files are not needed.
 
-The default target requires that named context, containing `resources/petz/` and
-`http-compression/` (with its `help/` folder). Neither holds the [voice files](#voice-files) a browser keeps:
+The export also includes the independent Back Yard ant
+[model packet](../../resources/shared/backyard-ants/model.json), about 100 KB,
+at `assets/backyard-ants/model.json`. It is required by the production export
+and server, including a Petz-only image without the Oddballz bundle. The
+existing `--kind bundle` compression step automatically prepares its gzip and
+brotli files under `http-compression/backyard-ants/`. The Dockerfile verifies
+those representations alongside the other assets. The stable API address
+`/api/petz/backyard-ants/model.json` uses bounded JSON loading and revalidates
+with an ETag. See the [component evidence and deployment limits](../petz/testing/rooms-back-yard-and-asian-temple.md#back-yard-ants).
+
+The default target requires that named context, containing `assets/` and
+`http-compression/` (with its `help/` and `backyard-ants/` folders). Neither holds the [voice files](#voice-files) a browser keeps:
 the export leaves them out and no stage of the image build reads them. The intermediate `runtime` target is
 asset-free for source CI only and is not the production image.
 

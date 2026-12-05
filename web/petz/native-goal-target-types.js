@@ -21,6 +21,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
+import {nativeCatFishAvailable} from './native-cat-fish-food.js';
 // Alpo+26c420b10 forwards to the target's live+10, preserving its byte return.
 // Native boolean bodies4cfdb0/4b2670 are mapped per verified class slot.
 // The table predicates read only module registries, so they are shared; a
@@ -59,6 +60,8 @@ export function createNativeGoalTargetTypes(world){
    if(slot===0x20)return Number(Boolean(toy(table)));
    if(slot===0x214)return actor.execution.flag3667;
    if(slot===0x260&&nativeFamilyRoomToyKind(table)==='seed')return actor.execution.flag3c70&255; //Sprite_Seed::GetRooted 4a2690
+   if(slot===0x260&&nativeKitchenPropKind(table)==='westtrough')return 1; //Fixed water source uses the rooted-food exception without permitting pickup.
+   if(slot===0x260&&world.nativeCatsEatFish===true&&nativeCatFishAvailable(actor))return 1; //Eat in its Bowl Host without making the fish grabbable.
    if(slot===0x264&&nativeFamilyRoomToyKind(table)==='bfly')return 1; //Flowers 10001330 GetNonGrabbableFlyingSprite
    if(slot===0x264&&nativeAdoptionBallKind(table)==='crab')return 1; //Hermit Crab 10001350
    if(slot===0x260||slot===0x264)return 0;
