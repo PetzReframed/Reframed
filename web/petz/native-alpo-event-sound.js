@@ -72,9 +72,14 @@ export function createNativeAlpoEventSound(world,invokeVirtual){
     const size=scalar(map,0x14);if(size===0)throw Error('Native Alpo event sound division by zero.');const heap=nativeRuntimeMemoryFor(map),pixels=heap.bytes(heap.readPointer(map,8));
     // A widescreen wing takes its materials from the nearest authored column. Where the wing's own
     // floor starts above that column's floor, the added rows take the column's floor material: the
-    // sand under the Beach's widened dune, not the sky the column has at that height.
+    // sand under the Beach's widened dune, not the sky the column has at that height. Where it
+    // starts below that column's floor, the rows above it take the material above the column's
+    // floor: the Arabia room's added wall, not the stone the column has at that height.
     const added=wideRoomSurfaceHorizonAt(map,x);
-    if(added!==undefined&&y>=added)y=Math.max(y,scalar(heap.readPointer(map,0x18),surfaceMapIndex(Math.trunc(x/size),scalar(map,0x10))*4));
+    if(added!==undefined){
+     const authored=scalar(heap.readPointer(map,0x18),surfaceMapIndex(Math.trunc(x/size),scalar(map,0x10))*4);
+     y=y>=added?Math.max(y,authored):Math.min(y,authored-1);
+    }
     return surfaceMapMaterial(pixels,scalar(map,0x10),size,x,y);
    }
   }

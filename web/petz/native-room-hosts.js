@@ -27,7 +27,7 @@ const original={
 };
 original.backYard=pair('backYard','original',['Pig',0x3fc,'pg-FantCasthost.lnz','BEvent_Dog_pg_fantcasthost.txt',0],['Bunny',0x3fd,'bn-FantCasthost.lnz','BEvent_Cat_bn_fantcasthost.txt',0],'Original Pig and Bunny definitions; the existing port makes these Back Yard visitors visible.');
 const futureRooms=new Set(['fantasyCastle','hauntedMansion','asianTemple']);
-const rows=[['adoptionCenter','Adoption Center'],['familyRoom','Family Room'],['nursery','Nursery'],['kitchen','Kitchen'],['backYard','Back Yard'],['beach','Beach'],['southSeas','South Seas'],['arabia','Arabia'],['asianTemple','Asian Temple'],['fantasyCastle','Fantasy Castle'],['circus','Circus'],['wildWest','Wild West'],['snowScene','Snow Scene'],['hauntedMansion','Haunted Mansion'],['salon','Salon']];
+const rows=[['adoptionCenter','Adoption Center'],['familyRoom','Family Room'],['nursery','Nursery'],['kitchen','Kitchen'],['backYard','Back Yard'],['beach','Beach'],['southSeas','South Seas'],['arabia','Arabia'],['asianTemple','Asian Temple'],['fantasyCastle','Fantasy Castle'],['circus','Circus'],['wildWest','Wild West'],['snowScene','Snow'],['hauntedMansion','Haunted Mansion'],['salon','Salon']];
 const empty=Object.freeze([]);
 export const NATIVE_ROOM_HOST_MODES=Object.freeze(['none','original','modded','all']);
 export const NATIVE_ROOM_HOSTS=Object.freeze(rows.map(([key,label])=>Object.freeze({key,label,original:original[key]??empty,modded:empty,supportsHosts:Boolean(original[key])||futureRooms.has(key),futureSupport:futureRooms.has(key)})));

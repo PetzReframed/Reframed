@@ -17,7 +17,7 @@ CLOSETS = ('Clothes Closet', 'Toy Closet')
 HOME = ('Kitchen', 'Back Yard', 'Beach')
 DESTINATIONS = (*CLOSETS, *HOME, *TRAVEL, 'Adoption Center', 'Family Room')
 PETZ_5_ONLY = {'Salon', 'AsianTemple', 'Asian Temple', 'Haunted Mansion', 'Fantasy Castle'}
-ALIASES = {'Circus': 'Gypsy Circus', 'South Seas': 'South Seas Island'}
+ALIASES = {'Circus': 'Gypsy Circus', 'South Seas': 'South Seas Island', 'Snow': 'Snow Scene'}
 
 # Observe the original backdrop setter synchronously inside the native runtime. A short transition can finish
 # between two Playwright calls. Read the actual 24-bit renderer surface after each successful setter.

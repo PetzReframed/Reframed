@@ -77,9 +77,10 @@ def scene_host_clothing_ids(s):
 
 
 # Port presentation change: the original TranslationKit shows the AsianTemple room under its
-# file name. The game shows a room by the kit's second column (Shell 47b0a0) and finds it again
+# file name and the Snow Scene as "Snow Scene". The port shows them as "Asian Temple" and
+# "Snow". The game shows a room by the kit's second column (Shell 47b0a0) and finds it again
 # by that column (47b130), so only the shown name changes; the room keeps its own name.
-PORT_ROOM_NAMES = ((b'AsianTemple', b'Asian Temple'),)
+PORT_ROOM_NAMES = ((b'AsianTemple', b'Asian Temple'), (b'Snow Scene', b'Snow'))
 
 
 def port_translation_kit(data):

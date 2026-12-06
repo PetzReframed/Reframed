@@ -62,7 +62,8 @@ export function createWideBeachWaveDrawing(world){
  return{draw(actor,clip,bounds,destination){
   const original=actor.execution.field3c24;
   if(original===null||original===0)return;
-  const film=original instanceof Uint8Array?createNativeTextureBitmapStorage(original):original;
+  let film=original instanceof Uint8Array?createNativeTextureBitmapStorage(original):original;
+  if(world.shadeWideRoomFixture)film=world.shadeWideRoomFixture(actor,film,film.field112);
   const owner=film.field148,pointer=owner.field84,heap=nativeRuntimeMemoryFor(pointer);
   const shared=heap?{field84:heap.pointerWords(pointer,0,Math.floor(heap.bytes(pointer).length/4)),field88:owner.field88}:owner;
   const frame={},selected=sprites.bounds(shared,frame,film.field112);

@@ -223,7 +223,7 @@ the original Go To menu as a popup inside the game container, with the
 original rows and enabled states; the current scene's row is disabled. One
 deliberate change of order: the Fantasy Castle and the
 Haunted Mansion are shown in the group with the travel scenes
-(Arabia, Asian Temple, Circus, Fantasy Castle, Haunted Mansion, Snow Scene,
+(Arabia, Asian Temple, Circus, Fantasy Castle, Haunted Mansion, Snow,
 South Seas, Wild West) instead of the group with the home scenes
 (Back Yard, Beach, Family Room, Kitchen, Salon), which follows the Adoption
 Center after a separator line. Where a group has no rows, as the travel

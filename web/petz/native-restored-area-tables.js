@@ -31,6 +31,8 @@ export const restoredAreaHead = table => byHead.get(table);
 export function restoredTravelName(name) {
   if (name === 'CircusTrn') return 'Gypsy CircusTrn';
   if (name === 'South SeasTrn') return 'South Seas IslandTrn';
+  // The port shows the Snow Scene as "Snow", so its Go To row asks for "SnowTrn".
+  if (name === 'SnowTrn') return 'Snow SceneTrn';
   return name;
 }
 

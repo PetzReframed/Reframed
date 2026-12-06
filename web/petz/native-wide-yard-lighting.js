@@ -7,13 +7,25 @@ const channel=(color,k)=>(color>>>(k*8))&255;
 // Petz 4's outdoor fixture filmstrips contain opaque pieces of the daytime scene.
 // Match stationary pixels to the current backdrop and moving pixels to the same
 // material nearby. Keep the original run masks, frame coordinates and timing.
-export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,exactBackground=false){
+export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,exactBackground=false,twig=null){
  const groups=new WeakMap(),materials=new WeakMap();
+ const sky=new Set();
+ // This clear patch lies below every frame of the restored rightmost leaves.
+ if(twig)for(let y=44;y<49;y++)for(let x=992;x<1024;x++)sky.add(rgbKey(day,(CLASSIC_ROOM_HEIGHT-1-y)*dayStride+x*3));
+ function twigPixel(x,y){
+  if(!twig)return -1;
+  const col=x+WIDE_ROOM_WING-twig.x,row=y-twig.y;
+  if(col<0||row<0||col>=twig.width||row>=twig.height)return -1;
+  const at=(row*twig.width+col)*4;
+  return twig.rgba[at+3]?at:-1;
+ }
  function region(x,y,width,height){
   const tones=new Map();
   for(let row=0;row<height;row++){
    let b=(WIDE_ROOM_HEIGHT-1-y-row)*litStride+(WIDE_ROOM_WING+x)*3;
    for(let col=0;col<width;col++,b+=3){
+    // The added twig is a separate layer, not a change to the leaf or sky materials.
+    if(twigPixel(x+col,y+row)>=0)continue;
     const key=rgbKey(day,(CLASSIC_ROOM_HEIGHT-1-y-row)*dayStride+(x+col)*3);
     let sample=tones.get(key);
     if(!sample){sample=[0,0,0,0];tones.set(key,sample);}
@@ -82,11 +94,18 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,ex
     const a=(CLASSIC_ROOM_HEIGHT-1-row)*dayStride+3*col;
     const b=(WIDE_ROOM_HEIGHT-1-row)*litStride+3*(WIDE_ROOM_WING+col);
     const color=stream[read++],p=color*4;
+    const added=twigPixel(col,row),skyPixel=added>=0&&sky.has(rgbKey(palette,p));
     const reference=rgbKey(day,a);
     const similar=Math.abs(palette[p]-channel(reference,0))<=12
       &&Math.abs(palette[p+1]-channel(reference,1))<=12&&Math.abs(palette[p+2]-channel(reference,2))<=12;
     for(let k=0;k<3;k++){
-     const value=similar?lit[b+k]+(exactBackground?0:palette[p+k]-day[a+k]):colors[color][k];
+     let value=similar?lit[b+k]+(exactBackground?0:palette[p+k]-day[a+k]):colors[color][k];
+     if(added>=0){
+      value=colors[color][k];
+      // Compose over clean sky when a moving leaf reveals the twig. Sampling the
+      // painted backdrop here would restore the old leaf silhouette behind it.
+      if(skyPixel){const alpha=twig.rgba[added+3]/255;value=twig.rgba[added+2-k]*alpha+value*(1-alpha);}
+     }
      out[write++]=Math.max(0,Math.min(255,Math.round(value)));
     }
    }

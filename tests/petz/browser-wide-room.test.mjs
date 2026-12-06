@@ -249,35 +249,27 @@ test('restored Back Yard artwork replaces the marked pixels of its last row and 
  assert.deepEqual(pixel(1000,767),[71,71,71]);
 });
 
-test('restored Gypsy Circus artwork replaces the marked pixels of its darker first column by day and is whole at night',()=>{
+test('restored Circus uses the complete daytime and nighttime backdrop without altering the original bitmap',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
- const art=new Uint8Array(1920*1080*4),expected=center.slice();
- const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
+ const art=new Uint8Array(1920*1080*4).fill(173);
  const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
- // Pixels of the first column on the tent and on the lit ground under the town.
- for(const [y,rgb] of [[1,[214,165,16]],[178,[49,33,165]],[313,[132,90,66]],[344,[115,82,57]]]){
-  paint(448,y,[...rgb,255]);
-  expected.set([rgb[2],rgb[1],rgb[0]],(767-y)*sourceStride);
+ const points=[[0,0],[447,400],[448,0],[448,178],[700,400],[1471,767],[1472,400],[700,768],[1919,1079]];
+ points.forEach(([x,y],i)=>art.set([i+1,i+21,i+41,255],(y*1920+x)*4));
+ for(const key of ['p4-circus','p4-circusn']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  points.forEach(([x,y],i)=>assert.deepEqual(pixel(x,y),[i+41,i+21,i+1],key+' '+x+','+y));
+  assert.deepEqual(pixel(1000,500),[173,173,173]);
  }
- paint(700,400,[1,2,3,0]); // An unmarked pixel keeps the native picture whatever its colour.
- paint(447,100,[214,165,16,255]);
- fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-circus');
- for(let y=0;y<768;y++){
-  const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
-  assert.deepEqual(out.subarray(at,at+sourceStride),expected.subarray(src,src+sourceStride));
- }
- assert.deepEqual(pixel(447,100),[16,165,214]);
  assert.equal(center.every(value=>value===71),true);
- // The night picture is a complete painting.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-circusn');
- assert.deepEqual(pixel(700,400),[3,2,1]);assert.deepEqual(pixel(448,178),[165,33,49]);
- // The Petz 5 Circus keeps its whole native picture.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'circus');
- assert.deepEqual(pixel(448,178),[71,71,71]);
- paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-circus');
- assert.deepEqual(pixel(448,178),[71,71,71]);
+ // Missing widescreen art and the Petz 5 Circus still use the original center.
+ for(const [key,picture] of [['p4-circus',null],['circus',art]]){
+  fillWideRoomPixels(out,stride,center,sourceStride,picture,key);
+  for(let y=0;y<768;y++){
+   const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
+   assert.deepEqual(out.subarray(at,at+sourceStride),center.subarray(src,src+sourceStride));
+  }
+ }
 });
 
 test('restored Gypsy Circus travel scene artwork replaces the marked pixels of its darker last row and first column',()=>{
@@ -338,35 +330,31 @@ test('restored South Seas Island artwork replaces the marked pixels of its darke
  assert.deepEqual(pixel(448,400),[71,71,71]);assert.deepEqual(pixel(1471,767),[71,71,71]);
 });
 
-test('restored Snow Scene artwork replaces the marked pixels of the darker sky line in its last column by day and is whole at night',()=>{
+test('restored Snow room and intro use complete backdrops while stock Snow keeps its native center and repaired bottom rows',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
- const art=new Uint8Array(1920*1080*4),expected=center.slice();
- const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
+ const art=new Uint8Array(1920*1080*4).fill(173);
  const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
- // The two ends of the line in the last column, painted in the colour of the sky.
- for(const y of [21,50]){
-  paint(1471,y,[22,26,215,255]);
-  expected.set([215,26,22],(767-y)*sourceStride+1023*3);
+ const points=[[0,0],[447,400],[448,0],[700,400],[1471,21],[1471,50],[1471,767],[1472,400],[700,768],[1919,1079]];
+ points.forEach(([x,y],i)=>art.set([i+1,i+21,i+41,255],(y*1920+x)*4));
+ for(const key of ['p4-snowscene','p4-snowscenen','p4-snowscenetrn']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  points.forEach(([x,y],i)=>assert.deepEqual(pixel(x,y),[i+41,i+21,i+1],key+' '+x+','+y));
+  assert.deepEqual(pixel(1000,500),[173,173,173]);
  }
- paint(1471,60,[1,2,3,0]); // An unmarked pixel keeps the native picture whatever its colour.
- paint(1472,30,[22,26,215,255]); // The sky right of the room rectangle is artwork.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-snowscene');
- for(let y=0;y<768;y++){
-  const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
-  assert.deepEqual(out.subarray(at,at+sourceStride),expected.subarray(src,src+sourceStride));
+ for(const key of ['p4-snowscene','p4-snowscenetrn']){
+  fillWideRoomPixels(out,stride,center,sourceStride,null,key);
+  for(let y=0;y<768;y++){
+   const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
+   assert.deepEqual(out.subarray(at,at+sourceStride),center.subarray(src,src+sourceStride));
+  }
  }
- assert.deepEqual(pixel(1472,30),[215,26,22]);
+ for(const key of ['snowscene','snowscenen']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  for(const y of [0,21,50,400,765])assert.deepEqual(pixel(700,y),[71,71,71]);
+  for(const y of [766,767])assert.deepEqual(pixel(700,y),[173,173,173]);
+ }
  assert.equal(center.every(value=>value===71),true);
- // The night picture is a complete painting.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-snowscenen');
- assert.deepEqual(pixel(1471,60),[3,2,1]);assert.deepEqual(pixel(1471,21),[215,26,22]);
- // The Petz 5 Snow Scene keeps its native picture.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'snowscene');
- assert.deepEqual(pixel(1471,21),[71,71,71]);
- paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-snowscene');
- assert.deepEqual(pixel(1471,21),[71,71,71]);assert.deepEqual(pixel(1471,50),[71,71,71]);
 });
 
 test('restored Arabia artwork replaces the marked pixels of its darker last row and first column by day and is whole at night',()=>{
@@ -422,6 +410,46 @@ test('restored Arabia travel scene artwork replaces the marked pixels of its dar
  assert.deepEqual(pixel(448,241),[71,71,71]);assert.deepEqual(pixel(929,767),[71,71,71]);
 });
 
+// Each of these pictures marks the pixels of the original's edge rows and columns that it replaces.
+for(const [name,key,night,marked,below] of [
+ ['restored Wild West artwork replaces the marked pixels of its darker last row and first column by day and is whole at night','p4-wildwest','p4-wildwestn',
+  // Both ends of the last row's replaced stretch, and the first column in the sky and above the last row.
+  [[448,767,[167,108,57]],[1470,767,[153,126,77]],[448,77,[81,150,220]],[448,766,[181,156,116]]],[168,144,105]],
+ ['restored Wild West travel scene artwork replaces the marked pixels of its darker last row and first column','p4-wildwesttrn',null,
+  // Both ends of the last row, and the first and the last replaced pixel of the first column.
+  [[448,767,[124,113,91]],[1471,767,[90,60,49]],[448,55,[88,105,181]],[448,762,[137,100,88]]],[117,89,74]],
+ ['restored South Seas Island travel scene artwork replaces the marked pixels of its last row and of both outer columns','p4-southseastrn',null,
+  // Both ends of the last row, the first column where its darker part begins, and both ends of the last column's replaced stretch.
+  [[448,767,[25,34,119]],[1471,767,[41,68,117]],[448,450,[42,66,144]],[1471,300,[81,150,220]],[1471,549,[41,68,117]]],[17,25,83]],
+])test(name,()=>{
+ const stride=1920*3,sourceStride=1024*3;
+ const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
+ const art=new Uint8Array(1920*1080*4),expected=center.slice();
+ const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
+ const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
+ for(const [x,y,rgb] of marked){
+  paint(x,y,[...rgb,255]);
+  expected.set([rgb[2],rgb[1],rgb[0]],(767-y)*sourceStride+(x-448)*3);
+ }
+ paint(700,400,[1,2,3,0]); // An unmarked pixel keeps the native picture whatever its colour.
+ paint(700,768,[...below,255]); // The rows below the room rectangle are artwork.
+ fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+ for(let y=0;y<768;y++){
+  const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
+  assert.deepEqual(out.subarray(at,at+sourceStride),expected.subarray(src,src+sourceStride));
+ }
+ assert.deepEqual(pixel(700,768),[...below].reverse());
+ assert.equal(center.every(value=>value===71),true);
+ if(night){
+  // The night picture is a complete painting.
+  fillWideRoomPixels(out,stride,center,sourceStride,art,night);
+  assert.deepEqual(pixel(700,400),[3,2,1]);
+ }
+ paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
+ fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+ for(const [x,y] of marked)assert.deepEqual(pixel(x,y),[71,71,71]);
+});
+
 test('restored Adoption Center uses its complete painting while other daytime rooms retain native artwork',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
@@ -455,7 +483,7 @@ test('disabling large rooms from a non-wide destination releases retained suppor
  const setting={enabled:true,subscribe(fn){changed=fn;}};
  const view={fetch:async url=>{fetched.push(url);return {ok:true,blob:async()=>({})};}};
  const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),setting,refresh(){},
-  decode:async()=>({width:1920,height:1080,rgba:[]}),install:(key,pixels,revision)=>{
+  decode:async(_blob,url)=>url.endsWith('-twig.jxl')?{width:32,height:48,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(key,pixels,revision)=>{
    installs.push([key,pixels,revision]);
    if(pixels)retained=true;else if(!setting.enabled)retained=false;
    return Boolean(pixels);
@@ -471,7 +499,7 @@ test('disabling large rooms from a non-wide destination releases retained suppor
  assert.equal(installs.length,3);
  owner.frame({key:'p4-backyard',revision:4});
  assert.equal(owner.active(),false);assert.equal(retained,false);
- assert.deepEqual(fetched,['/content/images/wide-p4-backyard.jxl']);
+ assert.deepEqual(fetched,['/content/images/wide-p4-backyard.jxl','/content/images/wide-p4-backyard-twig.jxl']);
 });
 
 test('widescreen restores each native center up to its edition-specific repaired borders',()=>{
@@ -481,7 +509,7 @@ test('widescreen restores each native center up to its edition-specific repaired
  for(const [key,nativeWidth,nativeHeight] of [
   ['snowscene',1024,766],['snowscenen',1024,766],
   ['southseas',1023,767],['southseasn',1023,767],['southseasr',1023,767],
-  ['p4-snowscene',1024,768],['p4-southseas',1024,768],
+  ['p4-southseas',1024,768],
   ['p4-backyard',1024,768],
   ['familyroom',1024,768],['p4-familyroom',1023,768],
   ['kitchen',1024,768],['p4-kitchen',1023,768],
@@ -575,4 +603,78 @@ test('each wide Kitchen installs its own open fridge sprite, the restored one pe
   if(index<4)assert.equal(installs.at(-1)[3],index<2?door:restoredDoor);
  }
  assert.deepEqual(fetches.filter(url=>url.endsWith('fridge-door.jxl')),['kitchen','kitchen','p4-kitchen','p4-kitchenn'].map(name=>'/content/images/wide-'+name+'-fridge-door.jxl'));
+});
+
+test('restored Snow installs its shared transparent smoke atlas with each lighting backdrop',async()=>{
+ const requests=[],installs=[],backdrop=[],smoke=[];
+ let finishSmoke;
+ const view={fetch:async url=>{
+  requests.push(url);return {ok:true,blob:async()=>url};
+ }};
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),
+  setting:{enabled:true,subscribe(){}},refresh(){},decode:async(_blob,url)=>url.endsWith('-smoke.jxl')?
+   new Promise(resolve=>{finishSmoke=()=>resolve({width:192,height:320,rgba:smoke});}):{width:1920,height:1080,rgba:backdrop},
+  install:(...args)=>{installs.push(args);return true;}});
+ for(const [i,key]of ['p4-snowscene','p4-snowscenen'].entries()){
+  owner.frame({key,revision:i+1});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(installs.length,i,'the backdrop waits for its smoke atlas');
+  finishSmoke();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(installs.at(-1),[key,backdrop,i+1,smoke]);
+ }
+ for(const [i,key]of ['snowscene','snowscenen','p4-snowscenetrn'].entries()){
+  owner.frame({key,revision:i+3});await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(installs.at(-1),[key,backdrop,i+3]);
+ }
+ assert.deepEqual(requests.filter(url=>url.endsWith('-smoke.jxl')),Array(2).fill('/content/images/wide-p4-snowscene-smoke.jxl'));
+});
+
+test('invalid Snow smoke atlas dimensions fall back without installing a partial room',async()=>{
+ const installs=[],workspace=roomWorkspace();
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async()=>({ok:true,blob:async()=>({})})}}},
+  workspace,setting:{enabled:true,subscribe(){}},refresh(){},decode:async(_blob,url)=>url.endsWith('-smoke.jxl')?
+   {width:192,height:319,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(...args)=>{installs.push(args);return false;}});
+ owner.frame({key:'p4-snowscene',revision:4});await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(installs,[['p4-snowscene',null,4]]);assert.equal(owner.active(),false);
+});
+
+test('restored Back Yard waits for the matching twig layer in each lighting state',async()=>{
+ const requests=[],installs=[],backdrop=[],twig=[];let finishTwig;
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async url=>{
+  requests.push(url);return {ok:true,blob:async()=>url};
+ }}}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},
+  decode:async(_blob,url)=>url.endsWith('-twig.jxl')?new Promise(resolve=>{finishTwig=()=>resolve({width:32,height:48,rgba:twig});}):
+   {width:1920,height:1080,rgba:backdrop},install:(...args)=>{installs.push(args);return true;}});
+ for(const [i,key]of ['p4-backyard','p4-backyardn','p4-backyardr'].entries()){
+  owner.frame({key,revision:i+1});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(installs.length,i,'a backdrop cannot install without its twig layer');
+  finishTwig();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(installs.at(-1),[key,backdrop,i+1,twig]);
+ }
+ assert.deepEqual(requests.filter(url=>url.endsWith('-twig.jxl')),['p4-backyard','p4-backyardn','p4-backyardr'].map(key=>'/content/images/wide-'+key+'-twig.jxl'));
+});
+
+test('restored Beach installs night and overcast artwork only with its matching lighting lookup',async()=>{
+ const requests=[],installs=[],backdrop=[],lighting=[];let finishLighting;
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async url=>{
+  requests.push(url);return {ok:true,blob:async()=>url};
+ }}}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},
+  decode:async(_blob,url)=>url.endsWith('-lighting.jxl')?new Promise(resolve=>{finishLighting=()=>resolve({width:256,height:1,rgba:lighting});}):
+   {width:1920,height:1080,rgba:backdrop},install:(...args)=>{installs.push(args);return true;}});
+ for(const [i,key]of ['p4-beachn','p4-beachr'].entries()){
+  owner.frame({key,revision:i+1});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(installs.length,i);finishLighting();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(installs.at(-1),[key,backdrop,i+1,lighting]);
+ }
+ for(const [i,key]of ['p4-beach','beachn','beachr'].entries()){
+  owner.frame({key,revision:i+3});await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(installs.at(-1),[key,backdrop,i+3]);
+ }
+ assert.deepEqual(requests.filter(url=>url.endsWith('-lighting.jxl')),['p4-beachn','p4-beachr'].map(key=>'/content/images/wide-'+key+'-lighting.jxl'));
+});
+
+test('invalid Beach lighting lookup dimensions fall back without installing a partial room',async()=>{
+ const installs=[],owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async()=>({ok:true,blob:async()=>({})})}}},
+  workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},decode:async(_blob,url)=>url.endsWith('-lighting.jxl')?
+   {width:255,height:1,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(...args)=>{installs.push(args);return false;}});
+ owner.frame({key:'p4-beachn',revision:8});await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(installs,[['p4-beachn',null,8]]);assert.equal(owner.active(),false);
 });

@@ -894,7 +894,7 @@ the row's tooltip.
   Catz Plush, Dogz Plush, Parrot Plush, "Music Box, Enchanted Box and Haunted
   Box" (the three share one goal), Sled: Ride On Sled, Dogbed: Ride On Dogbed,
   Skateboard: Ride On Skateboard, Back Yard: Distant Dog Barking (dog kind
-  only: Dogz and Pigz), Family Room: Watch Fire, and Snow Scene: Act Cold,
+  only: Dogz and Pigz), Family Room: Watch Fire, and Snow: Act Cold,
   Watch Snowman, Run And Slide. They are listed whether or not the toy is out
   or the room was ever entered; the tooltip is the module's own goal name.
 - **Started by the game** (heading in the list, explained in the window's Help section;

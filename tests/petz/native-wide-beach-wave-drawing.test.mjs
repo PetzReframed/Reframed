@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWideBeachWaveDrawing} from '../../web/petz/native-wide-beach-wave-drawing.js';
+import {createWideBeachLighting} from '../../web/petz/native-wide-beach-lighting.js';
 import {createNativeTextureSprite} from '../../web/petz/native-texture-sprite.js';
 import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap-storage.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -181,4 +182,19 @@ test('wide Beach mode 5 remains empty with a nonzero rectangle after a visible f
  assert.equal(film.field112,1);
  film.field112=0;f.api.draw(actor,null,rect(1,1,5,2),f.destination);
  expectRows(f,[[color(7),color(7),color(8),color(8)]],1,1);
+});
+
+test('wide Beach waves refresh their stretched colours when installed lighting changes',()=>{
+ const f=surface(),actor=actorFor(sprite([{mode:1,width:2,height:1,payload:[2,7,8]}]));
+ const original=actor.execution.field3c24,night=new Uint8Array(1024),rain=new Uint8Array(1024);
+ night.set([30,40,50,255],7*4);night.set([60,70,80,255],8*4);
+ rain.set([90,100,110,255],7*4);rain.set([120,130,140,255],8*4);
+ let shade=null;
+ f.world.shadeWideRoomFixture=(who,film,index)=>{assert.equal(who,actor);return shade?shade(film,index):film;};
+ const bounds=rect(1,1,5,2),draw=expected=>{f.pixels.fill(9);f.api.draw(actor,bounds,bounds,f.destination);expectRows(f,[expected],1,1);};
+ draw([color(7),color(7),color(8),color(8)]);
+ shade=createWideBeachLighting(night);draw([[50,40,30],[50,40,30],[80,70,60],[80,70,60]]);
+ shade=createWideBeachLighting(rain);draw([[110,100,90],[110,100,90],[140,130,120],[140,130,120]]);
+ shade=null;draw([color(7),color(7),color(8),color(8)]);
+ assert.equal(actor.execution.field3c24,original);assert.equal(original.field112,0);
 });

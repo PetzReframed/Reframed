@@ -43,7 +43,7 @@ from tests.petz.native_application_context import native
 NAMES = ['pg-FantCasthost.lnz', 'bn-FantCasthost.lnz', 'bd-southhost.lnz', 'ta-southhost.lnz', 'mt-arabhost.lnz', 'si-arabhost.lnz',
          'dh-circhost.lnz', 'rb-circhost.lnz', 'ch-westhost.lnz', 'ac-westhost.lnz', 'sd-snowhost.lnz', 'rd-snowhost.lnz']
 LABELS = ['Back Yard: Pig', 'Back Yard: Bunny', 'South Seas: Bulldog', 'South Seas: Tabby', 'Arabia: Mutt', 'Arabia: Siamese',
-          'Circus: Dachshund', 'Circus: Russian Blue', 'Wild West: Chihuahua', 'Wild West: Alley Cat', 'Snow Scene: Sheepdog', 'Snow Scene: Chinchilla Persian']
+          'Circus: Dachshund', 'Circus: Russian Blue', 'Wild West: Chihuahua', 'Wild West: Alley Cat', 'Snow: Sheepdog', 'Snow: Chinchilla Persian']
 MUTT, SIAMESE = 'Arabia: Mutt', 'Arabia: Siamese'
 # Whether the running game has Arabia's Mutt and Siamese switched off.
 OFF = "R=>['mt-arabhost.lnz','si-arabhost.lnz'].map(name=>R.owners.world.nativeContentSwitch?.has('hostz',name)===true)"

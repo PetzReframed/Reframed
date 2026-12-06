@@ -128,7 +128,7 @@ Kitchen, Editor, Custom Scenes (submenu with the disabled "No custom scenes"
 row), Desktop, www.petz.com, Petz Publisher, Exit. Nursery is never listed.
 With the current bundle `408db0` builds the rows Adoption Center, separator,
 Back Yard, Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon,
-separator, Arabia, Asian Temple, Circus, Snow Scene, South Seas, Wild West,
+separator, Arabia, Asian Temple, Circus, Snow, South Seas, Wild West,
 separator, Editor, Custom Scenes,
 separator, Playpen (the port's row from Petz 4), Desktop, separator,
 www.petz.com, Petz Publisher, separator,
@@ -150,6 +150,26 @@ names it "Asian Temple", as the other scenes are written (port presentation chan
 [native_application_resources.py](../../../server/petz/native_application_resources.py)).
 The scene keeps its own name, so only the row's text and its deployment key
 (`goto.asian_temple`) change.
+The same kit shows the Snow Scene as "Snow" (deployment key `goto.snow`), with
+either room set. The About window and the vase's Send list take the name from
+the kit too, and the port's own room lists (Hosts Options, Cheat Options,
+Behavior Options) name the room the same way.
+Two places follow the shown name. A row asks for the Area named
+"<row text>Trn" first (`409900`), so with the Petz 4 rooms the lookup takes
+"SnowTrn" as the room's travel scene, "Snow SceneTrn"
+([native-restored-area-tables.js](../../../web/petz/native-restored-area-tables.js)).
+`409a20` disables the row whose text equals the open room's own name. The port
+compares the rows with the name the open room is shown under
+([native-oberon-pick-area.js](../../../web/petz/native-oberon-pick-area.js)),
+so the row of a room shown under another name is disabled while that room is
+open. `tests/petz/native-oberon-pick-area.test.mjs` and
+`tests/petz/native-area-lookup.test.mjs` check both on the modules. In a
+desktop browser, with the game loaded from the source server and a bundle built
+from the tracked tree, the row read "Snow" with both room sets. With the Petz 4
+rooms it played the travel scene and opened the Snow Scene, and with the Petz 5
+rooms it opened the room directly. In both the row was the only disabled one
+while the room was open. The browser checks that pick Go To rows by their shown
+text use the new name and were not run with it.
 The rows come from the Area catalog (`66a578`), which the startup scan
 (`4bb5e0`, type 4) fills from every `\Resource\Area\*.env` the deployment
 ships; a row with LoadInfo flag `0x40` is a travel scene (command

@@ -19,15 +19,28 @@ of the far tree itself, dark where the tree is in shade at the edge. Each cut le
 ends in a pointed tip, the longest 13 columns long. A tip starts only from rows that
 a leaf covers at the edge in every frame of the animation.
 
-The assembled daytime, night and overcast pictures were reviewed at native
-resolution and enlarged across the edge. In the earlier daytime artwork every leaf
-pixel of the first five added columns equalled its mirror image across the edge, and
-so did 77 of the far tree's 92 pixels in the first four. In the installed picture 17
-of the far tree's 130 pixels in those four columns do. The 60 frames of the leaf
-animation were decoded. In the last column of the original picture rows 0 to 1, 5 to
-17 and 26 to 35 are leaf in each of them, and the tips begin on rows 1, 6 to 17 and
-27 to 34 of the first added column. Every fifth frame was laid over the installed
-daytime picture, and the tips join the moving leaves in each. In a frame where a leaf
-covers more rows at the edge than its tip does, those rows end at the edge. These are
-artwork checks. The room has not been checked in browser gameplay, and the animation
-was not laid over the night or the overcast picture.
+Pointed tips alone left two clusters floating without a supporting branch. A small
+generated twig now joins their stems and enters from above the frame. The
+[day](../../../../../resources/shared/widescreen/wide-p4-backyard-twig.jxl),
+[night](../../../../../resources/shared/widescreen/wide-p4-backyardn-twig.jxl) and
+[overcast](../../../../../resources/shared/widescreen/wide-p4-backyardr-twig.jxl)
+fixtures preserve its transparent edges. Each is 32 by 48 pixels at room position
+1440, 0. The matching background changes only the visible twig pixels in that area.
+
+The rightmost leaf animation contains opaque sky pixels. Drawing those unchanged
+would erase the twig as leaves moved. The
+[fixture compositor](../../../../../web/petz/native-wide-yard-lighting.js)
+identifies sky colours from a clear strip of the original picture, then blends the
+twig over clean sky where its alpha is nonzero. Moving leaves remain in front.
+Sampling clean sky avoids restoring an old leaf silhouette when a leaf moves away.
+The [room renderer](../../../../../web/petz/native-wide-room.js) applies this layer
+only to the restored rightmost leaf actor. Classic retains its original sprite.
+
+All 60 frames were rendered through the native sprite drawing path in each of the
+three lighting states. The complete backgrounds, frame sheets and enlarged joins
+were visually inspected. JPEG XL round trips preserve every RGBA value, and pixels
+outside the small background repair are unchanged. The
+[shader regression](../../../../../tests/petz/native-wide-yard-lighting.test.mjs)
+checks sky revealed by moving leaves, foreground occlusion, transparent edges and
+absence of old leaf silhouettes in all three palettes. Browser gameplay
+verification remains pending.

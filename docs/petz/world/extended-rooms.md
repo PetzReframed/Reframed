@@ -10,7 +10,7 @@ A desktop window that fits the original room shows it pixel for pixel. As the wi
 
 ## Artwork and lighting
 
-The game selects the [widescreen artwork](../../../resources/shared/widescreen) for the current room set and lighting. In Petz 5 rooms and most daytime Petz 4 rooms, the original room rectangle comes from the native bitmap. The Petz 4 Adoption Center uses one complete painting across the whole widescreen view, including its center, so its wall and grass remain continuous. Classic retains the original bitmap. Two Petz 5 rooms have visible frame edges inside the expanded view. Widescreen replaces the two black rows at the bottom of the Snow Scene and the discolored last row and rightmost column of South Seas Island. If the selected artwork is unavailable, the game uses Classic.
+The game selects the [widescreen artwork](../../../resources/shared/widescreen) for the current room set and lighting. In Petz 5 rooms and most daytime Petz 4 rooms, the original room rectangle comes from the native bitmap. The Petz 4 Adoption Center, Circus, Snow Scene and Snow travel scene use complete paintings across the whole widescreen view, including their centers, so their surfaces remain continuous. Classic retains the original bitmap. Two Petz 5 rooms have visible frame edges inside the expanded view. Widescreen replaces the two black rows at the bottom of the Snow Scene and the discolored last row and rightmost column of South Seas Island. If the selected artwork is unavailable, the game uses Classic.
 
 The ten Petz 4 rooms with Petz 5 counterparts can use a relit widescreen picture at night. General Options controls the clock in both editions. Adoption Center, Back Yard, Beach, Family Room and South Seas Island can also use an overcast picture during daytime rain or snow. Precipitation continues over the night picture after dark. Each relit picture includes the original room rectangle in its new lighting. Fixtures, pets and precipitation are drawn over it. The two closets and five travel scenes use daytime artwork. Turning widescreen off restores the original Petz 4 daytime picture.
 
@@ -56,7 +56,9 @@ off, its copy goes on down behind the wing's picket tops, so no strip of sky is 
 between them. At the old right edge the far tree ends in a round crown, dark where
 the tree is in shade at the edge. The leaves that the edge cuts end in pointed tips.
 The game animates these leaves inside the original picture only, so each tip starts
-from rows that a leaf covers at the edge in every frame of the animation. The soil
+from rows that a leaf covers at the edge in every frame of the animation. A small
+painted twig supports the two outer clusters. Matching transparent fixtures keep
+it behind the moving leaves in daylight, at night and in overcast weather. The soil
 plot's lower edge runs straight on with its fringe of grass. Soil and lawn are laid
 from large pieces of the original ground. A piece comes from a place about as bright
 as the ground should be where it goes, so the sunlit grass right of the tree
@@ -123,18 +125,12 @@ Every pixel around the middle takes the colour that its original colour has in t
 relit middle at the nearest edge. Their sky continues the relit sky, and at night
 each side has about as many stars for its area of sky as the middle.
 
-The restored Gypsy Circus is extended from its own original picture as well. The
-tent's blue and yellow stripes run on across both wings from the places and slopes
-their boundaries have at the old edges. On the left the opening continues to the edge
-of the view with its night sky, a longer row of town buildings and the rope. On the
-right the wagon's shaft, which the old edge cuts, ends in a tip with a shadow on the
-ground. The ground continues with the grain of the original, its pool of light at the
-right and its darker floor at the left. The daytime picture uses only colours of the
-original picture. The artwork also replaces the darker pixels of the original
-picture's first column on the tent and on the lit ground under the town, which would
-otherwise outline the old frame. The night picture keeps the middle of the relit
-picture apart from those first-column pixels, and the wings and the added floor are
-relit to match it.
+The restored Gypsy Circus uses a complete widescreen backdrop in both daytime and
+nighttime lighting. The tent and ground use the prepared image throughout, including
+the original room rectangle. The compositor does not paste the native bitmap over
+its center or apply a first-column repair mask. Native fixtures remain separate
+sprites with their existing positions and interactions. Classic uses the original
+bitmap. The Circus travel scene retains its separate artwork and restoration rules.
 
 The restored Gypsy Circus travel scene is extended from its own original picture as
 well. Its night sky continues the original sky at each old edge and gives way, within
@@ -166,19 +162,27 @@ column and last row, which would otherwise outline the old frame. The night and
 overcast pictures keep the middle of the relit picture apart from that column and row,
 and the added parts are relit to match it.
 
-The restored Snow Scene is extended from its own original picture as well. On each side
-the mountain range and the slopes below it continue as a stretch of the original's own
-range, mirrored and set a few rows lower, so the peaks beside each old edge are not the
-ones just inside it. The lake keeps its rows, and four small trees of its near shore
-stand again on each side. The flank of the big mountain, which the old right edge cuts,
-runs on to its foot, where the ridge behind it comes into view. The two trees that the
-old edges cut are completed. The snow
-field is laid from pieces of the original snow of about the same depth and brightness.
-The daytime picture uses only colours of the original picture. The artwork also replaces
-a short darker line in the sky in the original picture's last column, which would
-otherwise mark the old right edge. The night picture keeps the middle of the relit
-picture apart from that line and the sky beside it, and the added parts are relit to
-match it.
+The restored South Seas Island travel scene is extended from its own original picture
+as well. Its sky carries the colour that the original sky has at each old edge outwards
+along the rows, with the haze over the horizon and a few clouds in the sides. The
+horizon runs on from each old edge. Each side's sea grows outwards from the old edge in
+pieces of the original sea. A piece comes from about the same distance below the
+horizon as its place, so the wave streaks stay thin near the horizon and grow larger
+towards the bottom, and the streaks that an old edge cuts run on across it. Below the
+original the sea is laid from the original's lowest sea rows. The island, the pirate
+ship and its reflection are not copied. The picture uses only colours of the original
+picture. The artwork also replaces the original picture's darker last row, the darker
+lower part of its first column and the part of its last column whose pixels break the
+wave streaks, which would otherwise outline the old frame.
+
+The restored Snow Scene uses complete daytime and nighttime backdrops. Its travel
+intro also uses one complete image. The compositor draws each prepared 1920 by 1080
+picture throughout the center, side extensions and added foreground. The room no
+longer uses a last-column sky repair mask, and the intro no longer restores its
+original center over the prepared scene. Classic keeps both original bitmaps. The
+Petz 5 Snow Scene retains its separate rule that replaces only the two black bottom
+rows of its native center. See the [Snow artwork repair](bugs/port/widescreen-snow-artwork.md)
+for the defects and verification limits.
 
 The restored Arabia room is extended from its own original picture as well. Its floor
 continues the original floor in the same perspective. The slabs' joints run on across
@@ -205,6 +209,34 @@ original bushes and tufts, and original pebbles, tufts, bushes and cracks are se
 on the added ground. The artwork also replaces the darker part of the original
 picture's last row and darker stretches of its first column, which would otherwise
 outline the old frame. The picture uses only colours of the original picture.
+
+The restored Wild West is extended from its own original picture as well. On the left
+the sky and the level horizon run on, and the corral fence runs on and comes nearer.
+Two more posts stand where posts fall in perspective, and the rails are drawn from the
+original rails. The flat stone under the lower rail and the big rock that the old left
+edge cuts end in rounded ends. On the right the building front goes on bay after bay,
+with two more window bays. Below the windows the walls are boards nailed across, laid
+in rows from boards of the original's lower walls with their ends staggered from row to
+row. The wagon wheel that the old right edge cuts is completed, and the wall behind it
+shows between its spokes. The crate, the stone under it, and the plank and the board on
+the ground run on past the old edge and end there. The ground is built from the
+original's broad colour, its light and shade and its grain, and is reduced to the
+ground's own colours by error diffusion. The daytime picture uses only colours of the
+original picture. The artwork also replaces the original picture's darker last row and
+the darker pixels of its first column, which would otherwise outline the old frame. The
+night picture keeps the middle of the relit picture apart from those pixels, and the
+added parts are relit to match it.
+
+The restored Wild West travel scene is extended from its own original picture in the
+same way. On the left the sky and the far plain along the horizon run on at their own
+rows, so the horizon stays level. The red-brown slab runs on with a level top, and the
+foreground ledge runs on under the slab and along the whole bottom of the view. On the
+right the cliff runs on to the edge of the picture as one shaded face, laid from the
+shaded lower face of the original cliff. The leaves that the old left edge cuts end in
+tips, and the agave at the old bottom edge closes on its base below the original
+picture. The picture uses only colours of the original picture. The artwork also
+replaces the original's darker last row and the darker pixels of its first column,
+which would otherwise outline the old frame.
 
 The Petz 5 Family Room extends the original wall molding's bevels, highlights and
 fine grain along both sides. Each side uses its adjacent native rail pixels in
@@ -264,22 +296,27 @@ room set, and `--originals` supplies the native 1024 by 768 PNGs used for restor
 The packer checks all selected inputs and dimensions before encoding. It preserves
 prepared pixels through native-center masking and lossless JPEG XL checks, without
 generating texture, blending seams, registering geometry or deriving lighting and
-window states. For both Kitchens and the restored Beach, Toy Closet, Back Yard, Gypsy Circus,
-Gypsy Circus travel scene, South Seas Island, Snow Scene, Arabia and Arabia travel scene
+window states. The restored Adoption Center, Gypsy Circus, Snow Scene and Snow
+travel scene are packed whole, without a native-center input or mask. For both
+Kitchens and the restored Beach, Toy Closet, Back Yard, Gypsy Circus travel scene,
+South Seas Island, South Seas Island travel scene, Arabia, Arabia travel scene, Wild
+West and Wild West travel scene
 it keeps the prepared pixels that differ from the original picture and marks them with
 alpha. The restored Kitchen allows appliance edits only at native columns 0 to 36,
 rows 143 to 351. The Toy Closet may differ only in its darker outer carpet columns and rows,
 the Back Yard only in its last row and in the lawn of its first column, and the
 Beach only where the rope crosses the old right edge (columns 992 to 1023 from row
 110 to row 144, and columns 986 to 1023 from row 145 to row 167) and in its last
-column from row 173 to row 203. The Gypsy Circus may differ only in its first column,
-from row 1 to row 178 and from row 313 to row 344. The Gypsy Circus travel scene may
+column from row 173 to row 203. The Gypsy Circus travel scene may
 differ only in its last row and in its first column from row 190 to row 640. The South
-Seas Island may differ only in its last row and in its first column from row 64 down. The
-Snow Scene may differ only in its last column from row 21 to row 50. The Arabia room may
+Seas Island may differ only in its last row and in its first column from row 64 down. The Arabia room may
 differ only in its last row and in its first column from row 488 down. The Arabia travel
 scene may differ only in its last row from column 480 on and in its first column from
-row 240 down. Output
+row 240 down. The Wild West may differ only in its last row and in its first column
+from row 77 down. The Wild West travel scene may differ only in its last row and in its
+first column from row 55 to row 762. The South Seas Island travel scene may differ only
+in its last row, in its first column from row 450 down and in its last column from row
+300 to row 549. Output
 defaults to the `packed` subdirectory of `--work`. Inspect
 fresh decodes in the final composition, including every changed state and boundary,
 before installing staged files. Codec and component checks do not establish
@@ -336,7 +373,7 @@ use the same extended data.
 | Circus | `0`, `8`, `10` | Added floor. |
 | Snow Scene | `4`, `8`; sky region `6` | Added floor and sky. Snowball placement also uses the extended snow ground. |
 | South Seas Island | `0`, `4`, `8`; sky region `6` | Side extensions preserve the shoreline's vertical limits. The water below the original room is excluded from floor activities. Sky extends to the sides. |
-| Wild West | `0`, `8`; sky region `6` | Added floor follows the fence feet, wall base and fixtures crossing the original edges. Sky extends separately. |
+| Wild West | `0`, `8`; sky region `6` | One rectangle in each side extension, from the lowest floor line of that side down, and one below the original room. Sky extends separately. |
 
 Region `3` describes wall and mounting surfaces. It extends in Family Room,
 Kitchen, Arabia, Back Yard, Wild West, Clothes Closet and Toy Closet. Normally,
@@ -356,15 +393,43 @@ region `0` does not restrict planting.
 
 Kitchen mounting covers the added wallpaper while excluding the dishwasher,
 stove and trim. Its floor horizon follows the exposed tiles and retains the
-appliance footprints. Wild West adds one continuous native ledge along each of
-the two left fence beams, leaving the intervening post outside both supports.
-Each flat ledge uses its rail's midpoint height. Its floor horizon and floor
-activity regions share the same ground
-profile. Gameplay and the debug horizon read the same
+appliance footprints. The restored Kitchen's dishwasher stands across the old
+left edge, and the wide picture shows its whole top. The top has a ledge on the
+rows of the counter ledges, `[-148, 150, 5, 165]`, inside the top's slanted ends
+at every row. The stove keeps no ledge, as the authored counter ledge ends at
+its left side. Wild West adds one native ledge along the top rail of each of
+the three fence spans of its left extension, `[-448, 169, -326, 171]`,
+`[-288, 166, -142, 168]` and `[-108, 164, 0, 166]`, leaving both posts outside
+the supports. Each flat ledge ends on the first row of its rail's top edge, so
+a toy rests with its lower edge on the rail. Its floor horizon follows the
+fence feet, wall base and fixtures crossing the original edges in stepped
+bands. On the left it climbs from row 296 at the picture's edge to row 272
+below the fence, four to eight rows below the posts' feet, and drops to row 328
+for the last 32 columns, where the rock that crosses the old edge ends. On the
+right it keeps row 376 for 24 columns, under the crate and its stone, and runs
+along the building's foot at row 304 from there. Its floor activity regions do
+not take one strip for each band. Each
+side extension adds one rectangle from the lowest floor line of its bands down
+(row 328 on the left, row 376 on the right), so no fence, rock or wall lies
+inside it. The ground between the stepped feet and that line can be walked on
+and stays outside the activity regions, as the ground beside the authored
+rectangles does. Gameplay and the debug horizon read the same
 [surface-map extension](../../../web/petz/native-wide-room-surface-map.js).
 The Kitchen profile also joins the restored fridge's base across its original
 left edge. Stored floor columns and material data remain unchanged, and Classic
 uses the original heights.
+
+The Wild West's ledges and floor bands were measured on a fresh decode of the
+installed daytime picture and drawn over the daytime and night pictures, which
+show the fence, the rock and the building's foot in the same places. The checks
+in [native-wide-room-wild-west.test.mjs](../../../tests/petz/native-wide-room-wild-west.test.mjs)
+pass in an asset-free source fixture. In a desktop browser, with the game loaded
+from the source server and the restored rooms shown in widescreen, the Room
+geometry overlay drew the three ledges along the rail tops and the floor horizon
+below the posts' feet, beside the rock and along the building's foot. A ball from
+the Case released just above each rail came to rest with its lower edge on that
+ledge's last row, on rows 171, 168 and 166, and a seed packet rested on the right
+span the same way. A pet walking or perching there was not tried.
 
 The Beach's first floor columns stand under the umbrella, where the floor
 begins at the foot of the pole (row 264). Its left extension shows open sand
@@ -376,6 +441,18 @@ floor of the copied edge column, the
 [surface lookup](../../../web/petz/native-alpo-event-sound.js) answers with
 that column's floor material, so footsteps and footprints treat the added sand
 as sand. The bounce lookup reads the copied column at the point's own row.
+
+The restored Arabia room has no floor map of its own and uses the Arabia
+module's map, whose first columns start the floor at row 488 and whose last at
+row 448. In the wide picture the left wall runs towards the viewer, so its foot
+drops one row every four columns outwards from the old left edge, to row 600 at
+the picture's edge. The back wall's foot drops about one row every twenty
+columns outwards from the old right edge, to row 470. The floor horizon follows
+both in steps of four rows, sixteen columns to a step on the left and eighty on
+the right. Each step starts at the lowest row the wall foot reaches in it, so
+no row of a wall is floor. Where an added floor line lies below the floor of the
+copied edge column, the surface lookup gives the rows between them the material
+that column has above its floor, so an added wall does not answer as floor.
 
 The Toy Closet's plant covers its original right edge, so the added right wall
 has an explicit mounting area above the trim. The small leaf overhang into
@@ -398,10 +475,13 @@ the larger backdrop loads.
 
 ## Bugs
 
+- [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md)
 - [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
 - [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md)
 - [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
 - [The widescreen Beach's left floor began at the umbrella's foot](bugs/port/widescreen-beach-left-floor.md)
+- [The floor ran up the walls in the widescreen Arabia room's added sides](bugs/port/widescreen-arabia-wall-floor.md)
+- [The dishwasher's top was not a ledge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-dishwasher-top-no-ledge.md)
 - [Texture bands around widescreen room frames](bugs/port/widescreen-texture-bands.md)
 - [Darker carpet edges outlined the old frame in the widescreen Toy Closet](bugs/port/widescreen-toy-closet-frame-outline.md)
 - [A brighter last row and first lawn column outlined the old frame in the widescreen Back Yard](bugs/port/widescreen-back-yard-frame-outline.md)
@@ -416,14 +496,20 @@ the larger backdrop loads.
 - [A greyer last column outlined the old frame in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-frame-outline.md)
 - [The open fridge door ended at the old left edge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-door-cut.md)
 - [The open fridge kept its daytime colours at night in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-daylight-at-night.md)
+- [The open fridge door rose above the cabinet in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-top-profile.md)
 - [A darker strip of the last column marked the old right edge in the widescreen Beach](bugs/port/widescreen-beach-frame-outline.md)
 - [A darker first column outlined the old frame in the widescreen restored Gypsy Circus](bugs/port/widescreen-circus-frame-outline.md)
+- [Seams and repeated buildings in the widescreen Circus interior](bugs/port/widescreen-circus-interior-artwork.md)
 - [The widescreen Gypsy Circus travel scene's sky was streaked and stepped at the old edges](bugs/port/widescreen-circus-travel-scene-sky.md)
 - [A band below the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-bottom-band.md)
 - [A darker last row and first column outlined the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-frame-outline.md)
 - [A darker first column and last row outlined the old frame in the widescreen South Seas Island](bugs/port/widescreen-south-seas-frame-outline.md)
+- [The original's last row and outer columns outlined the old frame in the widescreen South Seas Island travel scene](bugs/port/widescreen-south-seas-travel-scene-frame-outline.md)
 - [A darker line in the sky marked the old right edge of the widescreen Snow Scene](bugs/port/widescreen-snow-scene-sky-line.md)
+- [Seams and repeated terrain in the widescreen Snow room and intro](bugs/port/widescreen-snow-artwork.md)
 - [A darker last row and first column outlined the old frame in the widescreen Arabia room](bugs/port/widescreen-arabia-frame-outline.md)
 - [A darker last row and first column outlined the old frame in the widescreen Arabia travel scene](bugs/port/widescreen-arabia-travel-scene-frame-outline.md)
+- [A darker last row and first column outlined the old frame in the widescreen Wild West](bugs/port/widescreen-wild-west-frame-outline.md)
+- [A darker last row and first column outlined the old frame in the widescreen Wild West travel scene](bugs/port/widescreen-wild-west-travel-scene-frame-outline.md)
 - [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
 - [Mixed lighting and a Classic-size flash during widescreen room changes](bugs/port/widescreen-room-transitions.md)

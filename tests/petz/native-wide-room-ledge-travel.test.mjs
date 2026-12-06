@@ -28,7 +28,7 @@ function fixture(){
   global663500:{},global66a820:null,restoredRoomSet:{'Back Yard':{}},nextRandom:()=>0,
   initializeNativeScreenSurface464790(){},getNativeAreaConstructionScratch:()=>new Uint8Array(52),
   getNativeBackYardInitializationStackBytes:(_area,n)=>new Uint8Array(n),getNativeRegionAddStackBytes:n=>new Uint8Array(n),
-  getNativeAreaLedgeStackBytes:n=>new Uint8Array(n),readNativeAreaHelpOption:(_registry,_key,out)=>{out[0]=0;}};
+  getNativeAreaLedgeStackBytes:n=>new Uint8Array(n),readNativeAreaHelpOption:(_registry,_key,out)=>{out[0]=0;},getNativeBitmapDibPalette:()=>new Uint8Array(1024)};
  world.global668e30=constructNativeWorldRenderer(world.allocateNativePetConstruction(0xbc),world);
  const module={container:'Area/Back Yard.env',sha256:NATIVE_BACK_YARD_MODULE_SHA256};
  const area=createNativeBackYardConstruction(world).construct(world.allocateNativePetConstruction(0xd00),module);
@@ -48,7 +48,7 @@ function fixture(){
  Object.assign(world,wide.hostServices);world.global66a820=area;
  world.rememberRoomBitmap(bitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\BackYard\\BackYard.bmp\0'),module.container);
  const select=()=>world.selectRoomBitmap(bitmap,source);
- const install=()=>{assert.equal(wide.install('p4-backyard',art),true);world.wideRoomFrameComposed();};
+ const install=()=>{assert.equal(wide.install('p4-backyard',art,undefined,new Uint8Array(32*48*4)),true);world.wideRoomFrameComposed();};
  const added=()=>heap.readPointer(area.field658,4);
  function ball(ledge,x){
   const module=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/Rubber Star Ball.toy');

@@ -43,6 +43,18 @@
     {
       "type": "fix",
       "message": "Items resting on added ledges now stay supported when you leave and return to a room."
+    },
+    {
+      "type": "tweak",
+      "message": "The Snow Scene is now simply called Snow in Go To and in the game's other room lists, with both the Petz 4 and the Petz 5 rooms."
+    },
+    {
+      "type": "fix",
+      "message": "In the widescreen Petz 4 Arabia room, pets and toys no longer stand on the walls of the added sides. The floor now ends where the walls begin."
+    },
+    {
+      "type": "fix",
+      "message": "The top of the dishwasher in the widescreen Petz 4 Kitchen is now a ledge, like the counters, so toys can be put on it."
     }
   ]
 }

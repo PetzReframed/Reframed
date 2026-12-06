@@ -89,7 +89,7 @@ function travelScene(name,canonical=name){
 test('skip travel intros follows all five restored aliases and reads the toggle on each queued request',()=>{
  for(const [requested,canonical,destinationName]of[
   ['ArabiaTrn','ArabiaTrn','Arabia'],['CircusTrn','Gypsy CircusTrn','Circus'],
-  ['Snow SceneTrn','Snow SceneTrn','Snow Scene'],['South SeasTrn','South Seas IslandTrn','South Seas'],
+  ['SnowTrn','Snow SceneTrn','Snow Scene'],['South SeasTrn','South Seas IslandTrn','South Seas'],
   ['Wild WestTrn','Wild WestTrn','Wild West'],
  ]){
   const f=fixture(),intro=travelScene(canonical),destination=travelScene(destinationName),seen=[];

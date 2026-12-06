@@ -5,14 +5,15 @@ import {createNativeOberonPickArea,NATIVE_DESKTOP_COMMAND} from '../../web/petz/
 import {createNativeWinMenuEvents} from '../../web/petz/native-winmenu-events.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>Buffer.from(b).toString().split('\0')[0];
 const original={skip:!process.env.PETZ_GAME_DIR};
-// The Go To menu is built by the original-resource 408db0 path with one home scene.
-async function fixture(area='Family Room'){
+// The Go To menu is built by the original-resource 408db0 path with one home scene, and one travel
+// scene for each room of `shown`, which gives the name the TranslationKit shows that room under.
+async function fixture(area='Family Room',shown={}){
  const run=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json;from pathlib import Path;from server.petz.assets import AssetStore;from server.petz.native_application_ui_resources import native_application_ui_sources;print(json.dumps(native_application_ui_sources(AssetStore(Path(os.environ['PETZ_GAME_DIR'])))))"],{encoding:'utf8',maxBuffer:1<<24});assert.equal(run.status,0,run.stderr);
  const module={},ui=await createNativeApplicationUiResources({module,payload:JSON.parse(run.stdout)}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xcc)}),log=[],shell={field518:module,field2a8:950,field2a0:0,field378:0,field540:'main',field504:0,field508:0,flag50c:1};
  const stack=n=>new Uint8Array(n).fill(0xa5);
  const world={...heap.hostServices,...ui.hostServices,getNativeGotoMenuStackBytes:stack,getNativeOberonAreaLoadingStackBytes:n=>new Uint8Array(n).fill(0x55),getNativeGotoMenuEnableStackBytes:stack,getNativePickAreaStackBytes:stack,getNativeGotoAreaSelectionStackBytes:stack,getNativeApplicationCommandStackBytes:stack,getShlGlobals:()=>shell,
-  global66a578:[{field102:ansi('Family Room'),field314:0}],global66a57c:1,global66a368:0,global66a810:{manager:true},global6587e0:{commands:true},global66a820:{field32a:ansi(area)},
-  translateNativeOberonAreaName:()=>{},translateNativeGotoShellLabel:()=>{},loadNativeShellString441950:(_m,id,out)=>out.set(ansi(id===0x1c08?'More ':'No custom scenes')),findNativeArea4ced30:()=>({hidden:0}),getNativeGotoAreaHidden:a=>a.hidden,getNativeOberonMenuBitmap4ce6c0:()=>({icon:true}),deleteObject:()=>{},
+  global66a578:[{field102:ansi('Family Room'),field314:0},...Object.keys(shown).map(name=>({field102:ansi(name),field314:0x40}))],global66a57c:1+Object.keys(shown).length,global66a368:0,global66a810:{manager:true},global6587e0:{commands:true},global66a820:{field32a:ansi(area)},
+  translateNativeOberonAreaName:()=>{},translateNativeGotoShellLabel:(_shell,label)=>{const to=shown[text(label)];if(to)label.set(ansi(to));},loadNativeShellString441950:(_m,id,out)=>out.set(ansi(id===0x1c08?'More ':'No custom scenes')),findNativeArea4ced30:()=>({hidden:0}),getNativeGotoAreaHidden:a=>a.hidden,getNativeOberonMenuBitmap4ce6c0:()=>({icon:true}),deleteObject:()=>{},
   clientToScreen:(hwnd,point)=>{log.push(['clientToScreen',hwnd]);const d=new DataView(point.buffer,point.byteOffset,8);d.setInt32(0,d.getInt32(0,true)+100,true);d.setInt32(4,d.getInt32(4,true)+50,true);return 1;},
   queueNativeAreaNotice:(vector,record)=>{const d=new DataView(record.buffer,record.byteOffset,20);log.push(['queue',vector,d.getInt32(0,true),heap.readPointer(record,4)]);},
   requestNativeOberonArea4ceb10:(manager,name)=>{log.push(['area',manager,text(name)]);return null;},postMessageA:(...a)=>log.push(['post',...a])};
@@ -48,6 +49,16 @@ test('409900 copies the row string, prefers a Trn Area and queues the scene',ori
  f.api.select(f.menu,id);assert.deepEqual(looked,['Family RoomTrn']);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,'Family Room']);
  f.world.findNativeArea4ced30=()=>({area:true});f.api.select(f.menu,id);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,'Family RoomTrn']);
  const listed=[];f.world.showNativeGotoSceneList410f00=n=>listed.push(n);for(const n of[0x2cea,0x2ede,0x36ae])f.api.select(f.menu,n);assert.deepEqual(listed,[0x2cea,0x2ede,0x36ae]);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+// Port presentation change: the TranslationKit of the port shows the Snow Scene as "Snow".
+test('a room shown under another name has its row disabled while it is open and asks for its travel scene by the shown name',original,async()=>{
+ const f=await fixture('Snow Scene',{'Snow Scene':'Snow'}),row=()=>f.ui.menuItems(f.menu.field5c).find(r=>r.text==='Snow');
+ assert.equal(f.ui.menuItems(f.menu.field5c).some(r=>r.text==='Snow Scene'),false,'the row carries the shown name');
+ f.api.enable(f.menu);assert.equal(row().state,3,'the open room');assert.equal(states(f)['Family Room'],0);
+ f.world.global66a820={field32a:ansi('Family Room')};f.api.enable(f.menu);assert.equal(row().state,0);assert.equal(states(f)['Family Room'],3);
+ const looked=[];f.world.findNativeArea4ced30=(_m,p)=>{looked.push(text(p));return null;};
+ f.api.select(f.menu,row().id);assert.deepEqual(looked,['SnowTrn']);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,'Snow']);
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('4046b0 Go To arms: fixed scenes, the row range, Exit and unknown commands',original,async()=>{

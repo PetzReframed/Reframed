@@ -21,9 +21,8 @@ colour of the sky beside them, so the column has the sky's brightness and grain.
 of the neighbouring column would show there as a line of paired pixels. On the fence and
 the trees each pixel takes the colour of the pixel beside it. The
 [room compositor](../../../../../web/petz/native-wide-room.js) draws marked pixels over
-the original picture for this scene, as it does for
-[the restored Gypsy Circus](widescreen-circus-frame-outline.md), and keeps every unmarked
-pixel of the original. The first pixel of the room rectangle stays unmarked. The
+the original picture for this scene and keeps every unmarked pixel of the original.
+The first pixel of the room rectangle stays unmarked. The
 [packer](../../../../../tools/petz/pack_widescreen_art.py) refuses a travel scene picture
 that differs from the original anywhere but in its last row and in column 0 from row 190
 to row 640. Classic keeps the original picture.

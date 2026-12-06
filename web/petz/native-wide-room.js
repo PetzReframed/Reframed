@@ -4,9 +4,11 @@ import {wideRoomArtBase,wideRoomOffered} from './wide-room-art.js';
 import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forgetWideRoomLanding} from './native-wide-room-recovery.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
-import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,wideSnowSmoke,wideYardTwig,wideBeachLighting,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createWideFixtureLighting} from './native-wide-yard-lighting.js';
+import {createWideBeachLighting} from './native-wide-beach-lighting.js';
+import {createWideSnowFixtureBackdrop,createWideSnowSmoke} from './native-wide-snow-fixtures.js';
 import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
 import {createNativeWideRoomRegions} from './native-wide-room-regions.js';
 import {createNativeWideRoomLairs} from './native-wide-room-lairs.js';
@@ -25,34 +27,37 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
  if(room==='snowscene')nativeHeight-=2;
  if(room==='southseas')nativeHeight-=1;
  if(room?.startsWith('p4-')&&key!==room)nativeHeight=0;
- // The restored Adoption Center is one complete painting in every lighting state.
- if(room==='p4-adoptioncenter'&&art)nativeHeight=0;
+ // These restored rooms and the Snow travel scene use complete paintings, including their centers.
+ if((room==='p4-adoptioncenter'||room==='p4-circus'||room==='p4-snowscene'||room==='p4-snowscenetrn')&&art)nativeHeight=0;
  // Kitchen appliances in both room sets and the restored Beach rope cross the room edges. The restored
  // Toy Closet's outermost carpet columns and rows are darker than the carpet beside them,
  // which outlines the classic frame in the wider room, so its artwork replaces them.
  // The restored Back Yard's last row and the lawn in its first column are brighter than
  // the lawn beside them and would draw lines in the larger lawn, so its artwork replaces them.
+ // A small patch also supplies the twig supporting the two leaves near its upper-right edge.
  // The restored Beach's last column is darker than the sunlit dune beside it from row 173 to
  // row 203 and would draw a line in the longer dune, so its artwork replaces that strip too.
- // The restored Gypsy Circus's first column is darker than the tent beside it down to row 178 and
- // than the lit ground from row 313 to row 344, and would draw a line down the wider tent, so its
- // artwork replaces those pixels below the first row.
  // The restored Gypsy Circus travel scene's last row is darker than the rows above it, and its first
  // column is darker than the sky and the fence beside it from row 190 to row 640. Both would outline
  // the classic frame in the wider scene, so its artwork replaces them.
  // The restored South Seas Island's first column is darker than the sea, the sand and the water beside
  // it from row 64 down, and its last row is darker than the rows above it. Both would outline the
  // classic frame in the wider room, so its artwork replaces them.
- // The restored Snow Scene's last column holds a darker blue line in the open sky from row 21 to
- // row 50. It would mark the classic frame's right edge in the wider sky, so its artwork replaces it.
  // The restored Arabia room's last row is darker than the floor above it, and its first column is
  // darker than the floor beside it from row 488 down. Both would outline the classic frame in the
  // wider floor, so its artwork replaces them.
  // The restored Arabia travel scene's last row is darker and greyer than the ground above it from
  // column 480 on, and its first column is darker than the ground beside it in stretches from row 240
  // down. Both would outline the classic frame in the wider desert, so its artwork replaces them.
+ // The restored Wild West's last row is darker than the ground above it, and its first column is
+ // darker than the sky, the fence and the ground beside it in stretches from row 77 down. Its travel
+ // scene has the same darker last row, and a first column that is darker in stretches from row 55 to
+ // row 762. Both would outline the classic frame in the wider pictures, so their artwork replaces them.
+ // The restored South Seas Island travel scene's last row and its first column from row 450 down are
+ // darker than the sea beside them, and its last column breaks the wave streaks from row 300 to
+ // row 549. All three would outline the classic frame in the wider sea, so its artwork replaces them.
  // Their artwork marks untouched native pixels with zero alpha. Older, opaque packs omit the center.
- const nativePaint=(key==='kitchen'||key==='kitchenn'||key==='p4-kitchen'||key==='p4-beach'||key==='p4-toycloset'||key==='p4-backyard'||key==='p4-circus'||key==='p4-circustrn'||key==='p4-southseas'||key==='p4-snowscene'||key==='p4-arabia'||key==='p4-arabiatrn')&&art?.[(wing*4)+3]===0;
+ const nativePaint=(key==='kitchen'||key==='kitchenn'||key==='p4-kitchen'||key==='p4-beach'||key==='p4-toycloset'||key==='p4-backyard'||key==='p4-circustrn'||key==='p4-southseas'||key==='p4-arabia'||key==='p4-arabiatrn'||key==='p4-wildwest'||key==='p4-wildwesttrn'||key==='p4-southseastrn')&&art?.[(wing*4)+3]===0;
  function copyArtRow(y,start,end){
   let rgba=(y*width+start)*4,bgr=(height-1-y)*stride+start*3;
   for(let x=start;x<end;x++,rgba+=4,bgr+=3){
@@ -104,7 +109,7 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true,offered=wideRoomOffered}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world),regions=createNativeWideRoomRegions(world),lairs=createNativeWideRoomLairs(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
- let fixtureLighting=null,litRoom=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
+ let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,snowFixtures=null,snowSmoke=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
   if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
   restoredClock??=createNativeAreaAnimation(world).presentationClock();
@@ -125,7 +130,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(enabled()){regions.end();regions.restoreArea(area);}else regions.restore();
   lairs.restore();
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
-  fixtureLighting=litRoom=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
+  fixtureLighting=litRoom=yardLeafLighting=beachLighting=snowFixtures=snowSmoke=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
   if(!previous)return;
   const saved=previous,shell=world.getShlGlobals();
   if(recover&&saved.area===world.global66a820)recoverWideRoomPositions(world,saved.classicRect);
@@ -154,10 +159,15 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   const out=heap.bytes(surface.field94);
   fillWideRoomPixels(out,surface.field1c,heap.bytes(source.field94),source.field1c,art,expected);
   const base=wideRoomArtBase(expected);
+  beachLighting=wideBeachLighting(expected)?createWideBeachLighting(windowPixels):null;
+  snowFixtures=base==='p4-snowscene'?createWideSnowFixtureBackdrop(out,surface.field1c):null;
+  snowSmoke=base==='p4-snowscene'?createWideSnowSmoke(out,surface.field1c,windowPixels):null;
   litRoom=base==='p4-adoptioncenter'||expected!==base&&base==='p4-backyard'?base:null;
   fixtureLighting=litRoom
    ?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette(),litRoom==='p4-adoptioncenter')
    :null;
+  const twig=wideYardTwig(expected);
+  yardLeafLighting=twig?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette(),false,{...twig,rgba:windowPixels}):null;
   doorActor=doorBacking=null;
   const door=wideKitchenDoor(expected);kitchenDoor=door?prepareWideKitchenDoor(windowPixels,door):null;
   familyWindow=fixture?prepareWideFamilyWindow(out,surface.field1c,windowPixels,fixture):null;
@@ -166,8 +176,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  function install(expected,art,expectedRevision,windowPixels){
   if(expectedRevision!==undefined&&expectedRevision!==revision)return false;
   if(!art){if(expected===key||expected===null)end();return false;}
-  const fixture=wideFamilyWindow(expected),door=wideKitchenDoor(expected);
-  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:door?door.width*door.height*4:0;
+  const fixture=wideFamilyWindow(expected),door=wideKitchenDoor(expected),smoke=wideSnowSmoke(expected),twig=wideYardTwig(expected),light=wideBeachLighting(expected);
+  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:door?door.width*door.height*4:smoke?smoke.width*smoke.height*4:twig?twig.width*twig.height*4:light?light.width*light.height*4:0;
   if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4||(windowPixels?.length??0)!==fixtureBytes)return false;
   if(background){
    putArt(background,art,expected,fixture,windowPixels);
@@ -201,6 +211,11 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   keepWideRoomLedgePosition:actor=>Boolean(enabled()&&(loading||transition||world.global66a138)&&regions.mounted(actor)),
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){
+   if(beachLighting&&['bhcloud','bhplane','bhwave'].includes(nativeKitchenPropKind(actor.execution?.field0)))return beachLighting(film,index);
+   if(snowFixtures&&nativeKitchenPropKind(actor.execution?.field0)==='snowtree')return snowFixtures(actor,film,index);
+   if(snowSmoke&&nativeKitchenPropKind(actor.execution?.field0)==='snowsmoke')return snowSmoke(actor,film,index);
+   // Only the rightmost leaf film crosses the restored twig. Other yard props keep their normal lighting.
+   if(yardLeafLighting&&nativeKitchenPropKind(actor.execution?.field0)==='yardprop'&&actor.execution===world.global66a820?.fieldc78?.execution)return yardLeafLighting(film,index);
    if(!fixtureLighting)return film;
    if(litRoom==='p4-backyard'){
     if(nativeKitchenPropKind(actor.execution.field0)!=='yardprop')return film;

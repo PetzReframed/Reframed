@@ -70,7 +70,7 @@ test('names are the program\'s own, made readable: the class prefix off and a sp
   [20111,'catPlushToy_behavior','Catz Plush',4],[20112,'dogPlushToy_behavior','Dogz Plush',4],[20117,'parrotPlushToy_behavior','Parrot Plush',4],[20115,'MusicBox_behavior','Music Box, Enchanted Box And Haunted Box',4],
   [20125,'sled_rideOnSled','Sled: Ride On Sled',4],[20127,'dogbed_rideOnDogbed','Dogbed: Ride On Dogbed',4],[28673,'skateboard_rideOnSkateboard','Skateboard: Ride On Skateboard',4],
   [20113,'backyard_distantDogBarking','Back Yard: Distant Dog Barking',2],[20114,'familyRoom_watchFire','Family Room: Watch Fire',4],
-  [20122,'snowscene_actCold','Snow Scene: Act Cold',4],[20123,'snowscene_watchSnowman','Snow Scene: Watch Snowman',4],[20124,'snowscene_runAndSlide','Snow Scene: Run And Slide',4]]);
+  [20122,'snowscene_actCold','Snow: Act Cold',4],[20123,'snowscene_watchSnowman','Snow: Watch Snowman',4],[20124,'snowscene_runAndSlide','Snow: Run And Slide',4]]);
  assert.deepEqual(NATIVE_BEHAVIOR_GOALS.find(goal=>goal.id===20113).species,['dogz','pigz'],'the Back Yard goal\'s Filter takes the dog kind only');
 });
 test('a choice is made valid: unknown, locked and other-species ids are dropped, and nothing cleared is null',()=>{

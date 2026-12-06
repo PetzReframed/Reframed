@@ -13,6 +13,16 @@ const familyWindow=Object.freeze({x:1303,y:0,width:409,height:264,states:2});
 const kitchenDoor=Object.freeze({width:261,height:366,left:25,file:'kitchen-fridge-door'});
 const restoredKitchenDoor=Object.freeze({width:236,height:397,left:14,file:'p4-kitchen-fridge-door'});
 const restoredKitchenNightDoor=Object.freeze({...restoredKitchenDoor,file:'p4-kitchenn-fridge-door'});
+const snowSmoke=Object.freeze({width:192,height:320,columns:6,frameWidth:32,frameHeight:80,frames:24,file:'p4-snowscene-smoke'});
+const yardTwigs=Object.freeze(Object.fromEntries(['p4-backyard','p4-backyardn','p4-backyardr'].map(key=>
+ [key,Object.freeze({x:1440,y:0,width:32,height:48,file:key+'-twig'})])));
+export function wideYardTwig(key){return yardTwigs[key]??null;}
+const beachLighting=Object.freeze(Object.fromEntries(['p4-beachn','p4-beachr'].map(key=>
+ [key,Object.freeze({width:256,height:1,file:key+'-lighting'})])));
+export function wideBeachLighting(key){return beachLighting[key]??null;}
+export function wideSnowSmoke(key){
+ return key==='p4-snowscene'||key==='p4-snowscenen'?snowSmoke:null;
+}
 export function wideKitchenDoor(key){
  if(key==='kitchen'||key==='kitchenn')return kitchenDoor;
  if(key==='p4-kitchen')return restoredKitchenDoor;

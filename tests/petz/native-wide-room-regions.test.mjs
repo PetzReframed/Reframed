@@ -565,6 +565,27 @@ test('native Kitchen mounting and floor queries follow added wallpaper and appli
  assert.deepEqual(f.heap.diagnostics(),baseline);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+// The dishwasher stands across the old left edge. The Petz 4 picture shows a sliver of it, and the
+// wide picture the whole top, from the wall behind it (row 145) to its front edge (row 167).
+test('the widescreen Petz 4 Kitchen has a ledge on the dishwasher top, level with the counter ledges',()=>{
+ const f=fixture(),area=f.makeArea('kitchen');
+ f.world.initializeNativeKitchenDownloadArea=()=>{};f.shell.field278=1;
+ createNativeKitchenInitialization(f.world).initialize(area);
+ const ledges=()=>Array.from({length:area.field65c},(_,i)=>{const ledge=f.heap.readPointer(area.field658,i*4);return [ledge.fieldc,ledge.field10,ledge.field14,ledge.field18,ledge.flag28,ledge.flag29];});
+ const authored=ledges(),counter=authored.find(row=>row[0]===275),baseline=f.heap.diagnostics();
+ assert.deepEqual(authored.map(row=>row.slice(0,4)),[[728,88,891,93],[275,150,425,165],[620,150,930,165]]);
+ assert.equal(f.api.apply(area,'p4-kitchen'),true);
+ // Inside the top's slanted ends at every row, and with the counter ledge's own flags.
+ assert.deepEqual(ledges(),[...authored,[-148,150,5,165,counter[4],counter[5]]]);
+ const added=f.heap.readPointer(area.field658,12);
+ for(const key of['p4-kitchenn','p4-kitchen']){assert.equal(f.api.apply(area,key),true);assert.ok(f.heap.readPointer(area.field658,12)===added,'day and night keep one ledge');assert.equal(area.field65c,4);}
+ // Leaving the room keeps the ledge for the things resting on it, and coming back takes it up again.
+ f.api.leave();assert.equal(area.field65c,4);assert.equal(f.api.apply(area,'p4-kitchen'),true);assert.ok(f.heap.readPointer(area.field658,12)===added);assert.equal(area.field65c,4);
+ f.api.restore();assert.deepEqual(ledges(),authored,'Classic removes it');assert.deepEqual(f.heap.diagnostics(),baseline);
+ assert.equal(f.api.apply(area,'kitchen'),false);assert.deepEqual(ledges(),authored,'the Petz 5 Kitchen has no added ledge');
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 test('Kitchen floor profiles restore on room and edition changes without changing native surface storage',()=>{
  const f=fixture(),first=f.makeArea('kitchen'),second=f.makeArea('kitchen'),beforeFirst=f.saved(first),beforeSecond=f.saved(second),baseline=f.heap.diagnostics();
  const admission=createNativePetRestoredAdmission(f.world),floor=(area,x)=>admission.floor(area,area.field0,{field0:x,field4:500});

@@ -534,6 +534,7 @@ Sprite decoding uses the [native Application palette](../engine/rendering.md#nat
 ## Bugs
 
 - [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md) (port): Cloud, plane and restored wave entry positions did not include the widescreen extensions.
+- [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md) (port): Moving clouds, planes and waves did not follow the widescreen backdrop's night and overcast lighting.
 - [The Case takes a Hermit Crab it cannot show, and the game crashes](bugs/original/case-takes-a-hermit-crab-and-crashes.md) (original game): The Case accepts a Hermit Crab it cannot show, and pressing its row crashes the game.
 - [The South Seas ship jumps back while it waits](bugs/original/south-seas-ship-jumps-back-while-it-waits.md) (original game): The waiting ship restarts its turn from the first frame and jumps back.
 - [A doubloon a host or a pet holds is drawn lying flat below it](bugs/original/held-doubloon-drawn-lying-flat.md) (original game): A held doubloon plays its dropped animation and lies flat below its holder.

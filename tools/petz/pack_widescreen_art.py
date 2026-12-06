@@ -55,7 +55,7 @@ def prepared_inputs(args):
             if name not in files:
                 continue
             if args.restored:
-                original = args.originals / (room + '.png') if not suffix and room != 'ADOPTIONCENTER' else None
+                original = args.originals / (room + '.png') if not suffix and room not in ('ADOPTIONCENTER', 'CIRCUS', 'SNOWSCENE', 'SNOWSCENETRN') else None
             else:
                 original = args.originals / (key + '.png')
             add(args.outpaints / (key + '.png'), original, name)
@@ -94,9 +94,11 @@ def publish(pic, original, name, args):
         shipping[:height,448:448+width] = 0
     native_paint = original is not None and name in ('wide-kitchen.jxl', 'wide-kitchenn.jxl', 'wide-p4-kitchen.jxl', 'wide-p4-beach.jxl',
                                                       'wide-p4-toycloset.jxl', 'wide-p4-backyard.jxl',
-                                                      'wide-p4-circus.jxl', 'wide-p4-circustrn.jxl',
-                                                      'wide-p4-southseas.jxl', 'wide-p4-snowscene.jxl',
-                                                      'wide-p4-arabia.jxl', 'wide-p4-arabiatrn.jxl')
+                                                      'wide-p4-circustrn.jxl',
+                                                      'wide-p4-southseas.jxl',
+                                                      'wide-p4-arabia.jxl', 'wide-p4-arabiatrn.jxl',
+                                                      'wide-p4-wildwest.jxl', 'wide-p4-wildwesttrn.jxl',
+                                                      'wide-p4-southseastrn.jxl')
     if native_paint:
         # The Kitchen appliances and restored Beach rope cross the classic frame.
         # Keep a mask of just the painted pixels so the installed room supplies the rest.
@@ -128,14 +130,6 @@ def publish(pic, original, name, args):
                        + np.count_nonzero(changed[173:204, 1023]))
             if np.count_nonzero(changed) != allowed:
                 raise ValueError(f'{name} may change native pixels only within x992..1023, y110..144 or x986..1023, y145..167 at the rope joins, and at x1023, y173..203')
-        if name == 'wide-p4-circus.jxl':
-            # The first column of the restored Gypsy Circus is darker than the tent beside it and
-            # than the lit ground under the town. Nothing else of its native picture is repainted.
-            # Its first pixel stays unmarked: the renderer reads the pack's kind from that pixel.
-            outer = np.zeros_like(changed)
-            outer[1:179, 0] = outer[313:345, 0] = True
-            if np.any(changed & ~outer):
-                raise ValueError(f'{name} may change native pixels only at x0, y1..178 and y313..344')
         if name == 'wide-p4-circustrn.jxl':
             # The last row of the restored Gypsy Circus travel scene is darker than the rows above
             # it, and its first column is darker than the sky and the fence beside it from row 190
@@ -152,13 +146,6 @@ def publish(pic, original, name, args):
             outer[767, :] = outer[64:, 0] = True
             if np.any(changed & ~outer):
                 raise ValueError(f'{name} may change native pixels only in the last row, y767, and at x0 from y64')
-        if name == 'wide-p4-snowscene.jxl':
-            # The last column of the restored Snow Scene holds a darker blue line in the open sky
-            # from row 21 to row 50. Nothing else of its native picture is repainted.
-            outer = np.zeros_like(changed)
-            outer[21:51, 1023] = True
-            if np.any(changed & ~outer):
-                raise ValueError(f'{name} may change native pixels only at x1023, y21..50')
         if name == 'wide-p4-arabia.jxl':
             # The last row of the restored Arabia room is darker than the floor above it, and its
             # first column is darker than the floor beside it from row 488 down, where the wall
@@ -175,6 +162,30 @@ def publish(pic, original, name, args):
             outer[767, 480:] = outer[240:, 0] = True
             if np.any(changed & ~outer):
                 raise ValueError(f'{name} may change native pixels only in the last row, y767, from x480 and at x0 from y240')
+        if name == 'wide-p4-wildwest.jxl':
+            # The last row of the restored Wild West is darker than the ground above it, and its
+            # first column is darker than the sky, the fence and the ground beside it in stretches
+            # from row 77 down. Nothing else of its native picture is repainted.
+            outer = np.zeros_like(changed)
+            outer[767, :] = outer[77:, 0] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only in the last row, y767, and at x0 from y77')
+        if name == 'wide-p4-wildwesttrn.jxl':
+            # The last row of the restored Wild West travel scene is darker than the rows above it,
+            # and its first column is darker than the columns beside it in stretches from row 55 to
+            # row 762. Nothing else of its native picture is repainted.
+            outer = np.zeros_like(changed)
+            outer[767, :] = outer[55:763, 0] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only in the last row, y767, and at x0, y55..762')
+        if name == 'wide-p4-southseastrn.jxl':
+            # The last row of the restored South Seas Island travel scene and its first column from
+            # row 450 down are darker than the sea beside them, and its last column breaks the wave
+            # streaks from row 300 to row 549. Nothing else of its native picture is repainted.
+            outer = np.zeros_like(changed)
+            outer[767, :] = outer[450:, 0] = outer[300:550, 1023] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only in the last row, y767, at x0 from y450 and at x1023, y300..549')
         shipping[:height, 448:448+width][changed] = paint[changed]
         alpha = np.full(pic.shape[:2], 255, dtype=np.uint8)
         alpha[:height, 448:448+width] = changed * 255
