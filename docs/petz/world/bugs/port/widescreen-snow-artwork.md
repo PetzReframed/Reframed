@@ -22,6 +22,13 @@ unchanged. Classic retains the original room and intro. The stock Petz 5 Snow Sc
 still restores its native center through row 765 and uses the artwork for the two
 black bottom rows.
 
+The intro retains two separate foreground vehicle paths. The narrower right-hand
+path has closely spaced wheel grooves following its existing bend and diagonal.
+An authored transparent groove layer supplies the companion shadow without moving
+the broad left path or repainting the surrounding snow. Visual checks cover the
+full scene, the bend and the foreground edge. Lossless codec and native-compositor
+checks preserve the prepared pixels, including every pixel outside the layer.
+
 The broad fir tree beside the snowman's left arm had disconnected branch sections
 painted into both complete backdrops. A local artwork repair gives it continuous
 snow-covered branches in daylight and at night. The repair is confined to the

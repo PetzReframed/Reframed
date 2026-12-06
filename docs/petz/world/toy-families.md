@@ -664,6 +664,11 @@ A hit reaction retains its automatic frame while goal insertion suspends and
 resumes; refresh runs only after that continuation completes. The downloaded
 script patch preserves each pet's cooldown and retained module ownership.
 
+Right-clicking an unheld snowball breaks it (port addition). It plays the
+existing small or large splat animation and impact sound, stops moving, and
+retires through the normal removal path when the animation finishes. Further
+right-clicks during that animation do not restart it.
+
 The starter resource packet includes the verified Snowballz module and assets:
 44 modules, 514 resources and 10,301,990 data bytes across that packet.
 Original-resource cat and dog runs each cover native construction, Case
@@ -681,6 +686,9 @@ Tests:
 `tests/petz/native-snowball.test.mjs`, `tests/petz/native-snowball-goal.test.mjs` and
 `tests/petz/native-snowball-goal-routing.test.mjs`, with original-binary checks in
 `tests/petz/test_native_snowball.py` and `tests/petz/test_native_snowball_goal.py`.
+`tests/petz/native-snowball-right-click.test.mjs` covers the input edge, both
+snowball sizes, repeated clicks and splat retirement. Browser acceptance of
+the right-click action remains pending.
 
 ### Salon Sponge and Towel
 

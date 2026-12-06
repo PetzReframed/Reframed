@@ -42,4 +42,8 @@ last row has a mean brightness of 54.9, like the three rows above it. From row 4
 row 766 the first column has 65.4 against 64.9 in the three columns beside it. From row
 300 to row 549 the last column's pixels differ from those of the column inside it by
 6.8 levels on average, and from those of the artwork's column beside the old edge by
-5.9. These are component checks. The scene has not been checked in browser gameplay.
+5.9. These are component checks.
+
+In a desktop browser, with the game loaded from the source server and the restored
+rooms shown in widescreen, the scene shown on the way to the South Seas had the same
+1,220 replaced pixels and no other changed pixel of the original picture.

@@ -12,7 +12,7 @@ from server.petz.native_application_ui_resources import native_application_ui_so
 FIXTURE=Path(__file__).with_name('browser-mobile-paint-popup-fixture.mjs')
 def child(a):
  original=a.game_dir/'Petz 5.exe';raw=PeFile(original).get('BMP','PALETTE');palette=list(raw[54:1078]);assert len(palette)==1024
- data=json.dumps({'ui':native_application_ui_sources(AssetStore(a.game_dir)),'palette':palette}).encode();expected=[[[palette[(color*10+10+shade)*4+2],palette[(color*10+10+shade)*4+1],palette[(color*10+10+shade)*4]]for shade in range(10)]for color in range(14)]
+ data=json.dumps({'ui':native_application_ui_sources(AssetStore(a.game_dir)),'palette':palette}).encode();expected=[[[palette[(color*10+10+shade)*4+2],palette[(color*10+10+shade)*4+1],palette[(color*10+10+shade)*4]]for shade in range(10)]for color in range(18)]
  served=(ROOT/'web/petz/browser-native-popup-look.js').read_bytes()
  paths=[*ROOT.joinpath('web').rglob('*.js'),FIXTURE,Path(__file__),original];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};result={'status':'running','scope':__doc__,'paletteSha256':hashlib.sha256(bytes(palette)).hexdigest(),'expectedColors':expected,'views':[]}
  (a.out/'served-popup-look.js').write_bytes(served)
@@ -38,8 +38,8 @@ def child(a):
     page.evaluate("async()=>{window.k=await(await import('/tests/petz/browser-mobile-paint-popup-fixture.mjs')).createCase();k.open();}")
     for name,w,h in [('portrait',390,844),('landscape',844,390),('desktop',1200,900),('portraitAgain',390,844)]:
      page.set_viewport_size({'width':w,'height':h});page.wait_for_timeout(150);s=page.evaluate('k.state()');result['views'].append({'label':name,**s});save();page.screenshot(path=str(a.out/f'{name}.png'))
-     assert s['same']and len(s['rows'])==14 and not s['posted'],s
-     assert [r['id']for r in s['rows']]==list(range(100,114));assert [r['colors']for r in s['rows']]==[[rgb for color in band for rgb in [color,color]]for band in expected],s
+     assert s['same']and len(s['rows'])==18 and not s['posted'],s
+     assert [r['id']for r in s['rows']]==list(range(100,118));assert [r['colors']for r in s['rows']]==[[rgb for color in band for rgb in [color,color]]for band in expected],s
      assert all(abs(r['swatch']['height']-16)<.1 and abs(r['swatch']['width']-102)<.1 for r in s['rows']),s
      if name=='desktop':assert all(abs(r['height']-18)<.1 and r['font']==11 for r in s['rows']),s
     page.set_viewport_size({'width':844,'height':390});page.wait_for_timeout(150)
@@ -53,7 +53,7 @@ def child(a):
     after=page.evaluate('k.state()');result['scroll']={'before':before,'after':after};save()
     assert after['open']and not after['posted']and after['panel']['max']-after['panel']['scroll']<=2,after
     last=after['rows'][-1];tap(last['x']+last['width']/2,last['y']+last['height']/2)
-    chosen=page.evaluate('k.state()');result['chosen']=chosen;save();assert chosen['posted']==[['window',0x111,113,0]]and not chosen['open']and chosen['hold']==0,chosen
+    chosen=page.evaluate('k.state()');result['chosen']=chosen;save();assert chosen['posted']==[['window',0x111,117,0]]and not chosen['open']and chosen['hold']==0,chosen
     page.evaluate('k.open()');page.wait_for_timeout(120);tap(830,370);cancel=page.evaluate('k.state()');result['cancel']=cancel;assert not cancel['open']and cancel['posted']==chosen['posted']and cancel['hold']==0,cancel
     result['disposed']=page.evaluate('k.dispose()');assert result['disposed']=={'open':False,'panels':0,'menus':0};assert not errors,errors
     result['functionalPassed']=True;result['readabilityFailures']=[v['label']for v in result['views']if v['label']!='desktop'and any(r['font']<15.9 or r['height']<43.9 or any(f<15.9 for f in r['labelFonts'])for r in v['rows'])];save();assert not result['readabilityFailures'],result['readabilityFailures'];result['status']='passed'

@@ -37,12 +37,12 @@ test('negative coordinates and a container narrower than the menu minimum remain
  assert.deepEqual(f.events,[['window',0x861,0x84a50000,0]]);
 });
 
-test('Paint popup displays all fourteen original ten-shade BGR bands and selects the exact command',()=>{
+test('Paint popup displays all eighteen ten-shade BGR bands and selects the exact command',()=>{
  const f=fixture();f.world.global662cd8=Uint8Array.from({length:1024},(_,i)=>i%251);
- f.rows.splice(0,f.rows.length,...Array.from({length:14},(_,i)=>({id:100+i,text:`Colour ${i+1}`,type:0x100,state:0,children:null,paintColor:i})));
- f.api.hostServices.showNativeBrowserPopup407cc0({},'paint',0,980,710,0,'window',0);const panel=f.container.children[0];assert.equal(panel.children.length,14);
- for(let i=0;i<14;i++){const button=panel.children[i],swatch=button.children[0],palette=f.world.global662cd8,at=(i*10+10)*4;assert.equal(button.textContent,`Colour ${i+1}`);assert.equal(button.dataset.paintColor,String(i));assert.equal((swatch.style.background.match(/rgb\(/g)||[]).length,10);assert.ok(swatch.style.background.includes(`rgb(${palette[at+2]}, ${palette[at+1]}, ${palette[at]}) 0% 10%`));assert.ok(swatch.style.background.endsWith('90% 100%)'));}
- panel.children[13].events.click();assert.deepEqual(f.events,[['window',0x111,113,0]]);assert.equal(f.api.diagnostics().open,false);
+ f.rows.splice(0,f.rows.length,...Array.from({length:18},(_,i)=>({id:100+i,text:`Colour ${i+1}`,type:0x100,state:0,children:null,paintColor:i})));
+ f.api.hostServices.showNativeBrowserPopup407cc0({},'paint',0,980,710,0,'window',0);const panel=f.container.children[0];assert.equal(panel.children.length,18);
+ for(let i=0;i<18;i++){const button=panel.children[i],swatch=button.children[0],palette=f.world.global662cd8,at=(i*10+10)*4;assert.equal(button.textContent,`Colour ${i+1}`);assert.equal(button.dataset.paintColor,String(i));assert.equal((swatch.style.background.match(/rgb\(/g)||[]).length,10);assert.ok(swatch.style.background.includes(`rgb(${palette[at+2]}, ${palette[at+1]}, ${palette[at]}) 0% 10%`));assert.ok(swatch.style.background.endsWith('90% 100%)'));}
+ panel.children[17].events.click();assert.deepEqual(f.events,[['window',0x111,117,0]]);assert.equal(f.api.diagnostics().open,false);
 });
 
 // Go To as 408db0 builds it from menu resource 122 and the catalog Beach (here a travel scene), Family Room, Kitchen:

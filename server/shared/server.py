@@ -597,6 +597,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-ballz-color.js": ("petz/native-ballz-color.js", "text/javascript; charset=utf-8"),
           "/petz/native-filmstrip-color-remap.js": ("petz/native-filmstrip-color-remap.js", "text/javascript; charset=utf-8"),
           "/petz/native-paint-can.js": ("petz/native-paint-can.js", "text/javascript; charset=utf-8"),
+          "/petz/native-toy-color-menu.js": ("petz/native-toy-color-menu.js", "text/javascript; charset=utf-8"),
           "/petz/native-paint-brush.js": ("petz/native-paint-brush.js", "text/javascript; charset=utf-8"),
           "/petz/native-paint-lifecycle.js": ("petz/native-paint-lifecycle.js", "text/javascript; charset=utf-8"),
           "/petz/native-legacy-feeder.js": ("petz/native-legacy-feeder.js", "text/javascript; charset=utf-8"),

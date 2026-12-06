@@ -63,6 +63,18 @@
     {
       "type": "tweak",
       "message": "The Welcome screen can hide both Next and Previous while keeping its remaining buttons centred."
+    },
+    {
+      "type": "add",
+      "message": "Right-click a snowball to break it."
+    },
+    {
+      "type": "add",
+      "message": "The Paint Can now offers 18 colours. Right-click the Coal Bag to choose the same colours for its coal. Colour choices are saved."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash when drawing coloured coal. The coal shown inside the Coal Bag now follows its selected colour too."
     }
   ]
 }

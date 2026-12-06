@@ -886,9 +886,35 @@ Paint Can and its selector-1 Brush are published, with recovered construction,
 resource, colour, contact and containment components. Public Kitchen checks
 cover nested Can/Brush persistence in both runtimes; selected saved-ID collision
 checks also cover restoration and a subsequent checkpoint and refresh. The
-Can's fourteen choices display all ten original palette
-shades for each colour. Selection dispatches the original command to the live
+Can's eighteen choices display ten palette shades for each colour. The original
+fourteen choices keep their identities. The additional bands are light blue,
+yellow, icy blue-white and salmon. Selection dispatches the command to the live
 Can and propagates its colour to contained brushes.
+
+The extra bands retain their source shade variation. Like other native colours
+above palette index 149, they do not receive the original depth-shading and coat
+texture tint applied to the lower bands.
+
+### Coal Bag colours
+
+Right-click the Coal Bag to choose from the same eighteen colours as the Paint
+Can. The choice changes the coal inside the bag and newly dispensed pieces.
+Pieces already taken out keep their own colours. Coal starts black, and changing
+its colour preserves the original shape, edge pixels and size variants.
+
+The visible coal in the bag follows the selection in its resting, carried,
+dropped and put-away animation frames. Only coal pixels are recoloured. The
+sack and its folds retain their original colours, even where they share dark
+palette entries with the coal. Each bag keeps private sprite pixels so another
+bag can retain a different selection.
+
+The bag's selection and each saved coal decoration's colour persist through room
+changes and game saves. Old saves without a colour use the original black.
+The implementation shares the [toy colour menu](../../../web/petz/native-toy-color-menu.js)
+and uses the existing [Coal](../../../web/petz/native-coal.js) and
+[Coal Bag](../../../web/petz/native-coal-bag.js) lifecycle and option storage.
+
+### Paint Brush containment and appearance
 
 A Brush placed in a Wicker Basket keeps its paint colour. Its Added callback
 uses the Basket's inherited deleted-byte and adjective getters; the restored
@@ -933,6 +959,8 @@ open. These older painting checks are distinct from the published containment
 and restoration checks described above.
 
 ## Bugs
+
+- [Drawing recolored coal stopped the game](bugs/port/colored-coal-drawing-stopped-the-game.md): The private sprite list did not expose the pointer array required by frame selection.
 
 - [Xmas Tree decorations lose recent changes during Cabinet retirement](bugs/original/xmas-tree-decorations-lost-on-cabinet-retirement.md) (original game): A Tree retired by a Kitchen cabinet loses its recent decoration changes.
 - [The Unicorn can enter a room without visible or clickable geometry](bugs/original/unicorn-enters-a-room-without-geometry.md) (original game): The Unicorn can enter the Fantasy Castle with a zero-size rectangle, invisible and unclickable.

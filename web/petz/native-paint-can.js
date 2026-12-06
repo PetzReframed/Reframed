@@ -14,7 +14,7 @@ import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativePetStartupWorldReferences,castNativePetUpdateAttachment} from './native-pet-startup-world-references.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {resolveNativeTaskResultTask,runNativeSynchronousTask} from './native-runtime-continuation.js';
-import {createNativeApplicationNotice} from './native-application-notice.js';
+import {openNativeToyColorMenu} from './native-toy-color-menu.js';
 import {createNativePaintContact} from './native-paint-contact.js';
 // Sprite_PCan49e1f0 family. Kept out of the factory until all actor methods
 // and their actual input/resource acceptance are complete.
@@ -32,15 +32,7 @@ export function createNativePaintCan(world,virtual){
    v(a,0x4c,1);const allocation=vector.field0,result=s.field3c7c;stage=-1;if(!nil(allocation))call('freeNativePetConstruction',allocation);return result;
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(stage===1)output.destroyPredicate(predicate);if(stage>=0&&!nil(vector.field0)){call('freeNativePetConstruction',vector.field0);vector.field0=null;}}throw e;}
  });}
- function clicked(a){return frame(a,76,(h,raw,views)=>{
-  h.writePointer(raw,0,a); //405ce0 is the original bare RET.
-  const owner=call('getShlGlobals'),old=owner.field75c;if(!nil(old))call('destroyMenu',old);const menu=call('createPopupMenu');owner.field75c=menu;
-  const row=h.bytes(raw,32,44),d=new DataView(row.buffer,row.byteOffset,row.length);row.fill(0);const insert=world.insertMenuItemA;if(typeof insert!=='function')fail('insertMenuItemA');
-  for(let i=0;i<14;i++){for(const[o,n]of[[0,44],[4,0x13],[8,0x100],[12,0],[16,100+i],[20,0],[24,0],[28,0],[32,0],[36,0],[40,0]])d.setUint32(o,n,true);insert.call(world,menu,i,1,row);}
-  const actor=h.readPointer(raw,0),point=views.record(4,8);point.field0=(v(actor,0x28).field8-3)|0;const bottomRect=v(actor,0x28),topRect=v(actor,0x28),bottom=bottomRect.fieldc,top=topRect.field4;point.field4=Math.trunc(((bottom+top)|0)/2);
-  call('clientToScreen',call('getShlGlobals').field540,h.bytes(raw,4,8));const x=point.field0,y=point.field4;views.record(12,4).field0=9;const position=call('getShlGlobals');position.field504=x;position.field508=y;call('getShlGlobals').flag50c=0;call('getShlGlobals').field510=actor;h.writePointer(raw,16,call('getShlGlobals').field75c);
-  return use('queueNativeAreaNotice',(app,r)=>createNativeApplicationNotice(world).queue(app,r),world.global6587e0,h.bytes(raw,12,20));
- });}
+ function clicked(a){return frame(a,76,(h,raw,views)=>openNativeToyColorMenu(world,a,virtual,h,raw,views));}
  function initializeHost(a){return createNativeHostInitialization(a,world).init(a.execution.field3430,2,0,0);}
  function fill(a,_mode,restoring){if(restoring&255)return;const child=v(a,0x2f8);if(nil(child))return;v(child,0x2d8,1,0);const host=a.execution.field3430;return virtual(host,host.field0,0x14,child,0);}
  function moveInside(a,child,from){return frame(a,8,(_h,_raw,views)=>{const s=a.execution,right=s.field3c70,left=s.field3c68,x=Math.trunc(((right+left)|0)/2),top=s.field3c6c,bottom=s.field3c74,y=Math.trunc(((bottom+top)|0)/2);v(child,0x38,views.record(0,8),x,y);const mouth=createNativeHeapRecordViews(nativeRuntimeMemoryFor(a),a).record(0x3c68,16);v(child,0x22c,mouth);if(!nil(from))v(a,0x2a8,5,-1);return use('moveNativePaintCanChild',(actor,item)=>{createNativeSceneMembership(world).moveToArea(world.global66a810,item,actor.execution.field3430,-1);return 1;},a,child,from);});}

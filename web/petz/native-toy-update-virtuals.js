@@ -299,7 +299,7 @@ export function createNativeToyUpdateVirtuals(world){
     // Starter and ball modules import these EXE bodies like the Family Room toys.
     if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)]; //4206c0
     if(slot===0x180)return s.field366c; //4206a0
-    if(slot===0x194)return; //405ce0 RET
+    if(slot===0x194&&nativeAdoptionBallKind(table)!=='snwb')return; //405ce0 RET; Snowball uses its port right-click action below.
     if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip(); //4a83a0
    }
    if(slot===0x2a4&&(isNativeLegacyFeederTable(table)||isNativeCatnipPlantTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||['legacyglobe','vacuum','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','spra','bask','danc','ppom','shel'].includes(nativeFamilyRoomToyKind(table))))return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args); //4a8c90; the bottle's module +2a8 plays through it, as every gem and shell module's PlayFoleySound (ordinal 5675)

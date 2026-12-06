@@ -221,22 +221,28 @@ row. The wagon wheel that the old right edge cuts is completed, and the wall beh
 shows between its spokes. The crate, the stone under it, and the plank and the board on
 the ground run on past the old edge and end there. The ground is built from the
 original's broad colour, its light and shade and its grain, and is reduced to the
-ground's own colours by error diffusion. The daytime picture uses only colours of the
+ground's own colours by error diffusion. Around the old lower right corner, where the
+original's ground is smoothest, the added ground is laid instead from pieces of the
+original's ground and of the added ground elsewhere, each chosen to continue the light
+and dark pattern around its place. The daytime picture uses only colours of the
 original picture. The artwork also replaces the original picture's darker last row and
 the darker pixels of its first column, which would otherwise outline the old frame. The
 night picture keeps the middle of the relit picture apart from those pixels, and the
-added parts are relit to match it.
+added parts are relit to match it. From row 512 down the added parts have their daytime
+colours at night, as the original's ground does.
 
-The restored Wild West travel scene is extended from its own original picture in the
-same way. On the left the sky and the far plain along the horizon run on at their own
-rows, so the horizon stays level. The red-brown slab runs on with a level top, and the
-foreground ledge runs on under the slab and along the whole bottom of the view. On the
-right the cliff runs on to the edge of the picture as one shaded face, laid from the
-shaded lower face of the original cliff. The leaves that the old left edge cuts end in
-tips, and the agave at the old bottom edge closes on its base below the original
-picture. The picture uses only colours of the original picture. The artwork also
-replaces the original's darker last row and the darker pixels of its first column,
-which would otherwise outline the old frame.
+The restored Wild West travel scene shows open desert with boulders, a far plain and
+clouds around the original picture. Beside the old frame the artwork runs on from the
+original's own surfaces. Left of the old left edge the small butte, the far plain and
+the slab continue at their own rows, and below the old bottom edge the foreground
+ledge continues to an irregular front. Each of these meets the wider desert along an
+irregular line away from the frame. The cliff goes on for about 100 columns past the
+old right edge and about 70 rows below the old bottom edge, inside a drawn outline with
+a rounded base. The agave at the old bottom edge closes on its base below the original
+picture. The sky of both sides has the original sky's colour at each height. The
+picture uses only colours of the original picture. The artwork also replaces the
+original's darker last row and the darker pixels of its first column, which would
+otherwise outline the old frame.
 
 The Petz 5 Family Room extends the original wall molding's bevels, highlights and
 fine grain along both sides. Each side uses its adjacent native rail pixels in
@@ -321,6 +327,20 @@ defaults to the `packed` subdirectory of `--work`. Inspect
 fresh decodes in the final composition, including every changed state and boundary,
 before installing staged files. Codec and component checks do not establish
 browser gameplay acceptance.
+
+In a desktop browser, with the game loaded from the source server and the restored
+rooms shown in widescreen, these rooms and scenes were each opened once and the window
+was compared with the installed artwork drawn over the original picture. They are
+Arabia, the Back Yard, the Beach, the South Seas and the Wild West by day and at night,
+the Toy Closet, the Clothes Closet, and the travel scenes to Arabia, the South Seas and
+the Wild West. The window shows the first 1,058 rows of a picture. The three travel
+scenes equalled their pictures in every pixel shown. In the rooms every differing pixel
+lay in the Case, in a toy or another sprite of the room such as the Back Yard's moving
+leaves, in the closets' shelves and their controls, or in the top of a line of the
+page's text in the last two rows. The overcast pictures of the Back Yard and the South
+Seas were not compared, nor were the Family Room, the Kitchen, the Circus and the Snow
+Scene. No pet was out and nothing was played, so this does not establish browser
+gameplay acceptance.
 
 ## Pets and toys
 
@@ -497,6 +517,7 @@ the larger backdrop loads.
 - [The open fridge door ended at the old left edge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-door-cut.md)
 - [The open fridge kept its daytime colours at night in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-daylight-at-night.md)
 - [The open fridge door rose above the cabinet in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-top-profile.md)
+- [Small corner joins in the widescreen restored Kitchen fridge](bugs/port/widescreen-kitchen-fridge-corner-joins.md)
 - [A darker strip of the last column marked the old right edge in the widescreen Beach](bugs/port/widescreen-beach-frame-outline.md)
 - [A darker first column outlined the old frame in the widescreen restored Gypsy Circus](bugs/port/widescreen-circus-frame-outline.md)
 - [Seams and repeated buildings in the widescreen Circus interior](bugs/port/widescreen-circus-interior-artwork.md)
@@ -512,6 +533,7 @@ the larger backdrop loads.
 - [A darker last row and first column outlined the old frame in the widescreen Wild West](bugs/port/widescreen-wild-west-frame-outline.md)
 - [A darker last row and first column outlined the old frame in the widescreen Wild West travel scene](bugs/port/widescreen-wild-west-travel-scene-frame-outline.md)
 - [The sky region covered the building front in the widescreen restored Wild West](bugs/port/widescreen-wild-west-sky-region-on-building.md)
+- [Lavender patches in the added ground of the widescreen Wild West at night](bugs/port/widescreen-wild-west-night-ground-patches.md)
 - [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
 - [Bright block beside the nighttime Family Room window latch](bugs/port/widescreen-family-room-night-window-glare.md)
 - [Mixed lighting and a Classic-size flash during widescreen room changes](bugs/port/widescreen-room-transitions.md)

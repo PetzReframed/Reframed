@@ -37,5 +37,8 @@ pixels differ, 931 in the last row and 305 in the first column from row 55 to ro
 The last row has a mean brightness of 86.9 against 86.8 in the three rows above it. In
 stretches of 64 columns it stays within 1.2 of them. From row 55 to row 762 the first
 column has 99.8 against 99.9 in the three columns beside it. In stretches of 48 rows it
-lies between 3.6 darker and 6.5 brighter than them. These are component checks. The
-scene has not been checked in browser gameplay.
+lies between 3.6 darker and 6.5 brighter than them. These are component checks.
+
+In a desktop browser, with the game loaded from the source server and the restored
+rooms shown in widescreen, the scene shown on the way to the Wild West had the same
+1,236 replaced pixels and no other changed pixel of the original picture.

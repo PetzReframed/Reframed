@@ -39,6 +39,11 @@ first column from row 77 to row 766. The last row has a mean brightness of 134.0
 against 133.8 in the three rows above it. In stretches of 64 columns it stays within
 4.0 of them. From row 77 to row 766 the first column has 138.5 against 138.6 in the
 three columns beside it. In stretches of 48 rows it stays within 2.5 of them. These are
-component checks. In a desktop browser the room was opened in daylight with the Room
-geometry overlay on, whose lines cover both old edges, so the picture's joins were not
-judged there. The night picture was not opened in a browser.
+component checks.
+
+In a desktop browser, with the game loaded from the source server and the restored
+rooms shown in widescreen, the daytime room had the same 1,394 replaced pixels and no
+other changed pixel of the original picture outside the Case, the pump, the poster and
+the saloon doors. The page on
+[widescreen playrooms](../../extended-rooms.md#preparing-artwork) gives the comparison
+of the whole room by day and at night.

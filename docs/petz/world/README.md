@@ -133,6 +133,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [The open fridge door ended at the old left edge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-door-cut.md)
 - [The open fridge kept its daytime colours at night in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-daylight-at-night.md)
 - [The open fridge door rose above the cabinet in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-top-profile.md)
+- [Small corner joins in the widescreen restored Kitchen fridge](bugs/port/widescreen-kitchen-fridge-corner-joins.md)
 - [A darker strip of the last column marked the old right edge in the widescreen Beach](bugs/port/widescreen-beach-frame-outline.md)
 - [A darker first column outlined the old frame in the widescreen restored Gypsy Circus](bugs/port/widescreen-circus-frame-outline.md)
 - [Seams and repeated buildings in the widescreen Circus interior](bugs/port/widescreen-circus-interior-artwork.md)
@@ -148,6 +149,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [A darker last row and first column outlined the old frame in the widescreen Wild West](bugs/port/widescreen-wild-west-frame-outline.md)
 - [A darker last row and first column outlined the old frame in the widescreen Wild West travel scene](bugs/port/widescreen-wild-west-travel-scene-frame-outline.md)
 - [The sky region covered the building front in the widescreen restored Wild West](bugs/port/widescreen-wild-west-sky-region-on-building.md)
+- [Lavender patches in the added ground of the widescreen Wild West at night](bugs/port/widescreen-wild-west-night-ground-patches.md)
 - [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
 - [Bright block beside the nighttime Family Room window latch](bugs/port/widescreen-family-room-night-window-glare.md)
 - [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md)
@@ -182,6 +184,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A toy put into the fridge by hand stopped the game](bugs/port/fridge-drop-sound-stopped-the-game.md) | The fridge's drop sound got a stand-in for its sound handle. |
 | [A Paint Brush released over a Paint Can stopped the game](bugs/port/paint-brush-over-a-paint-can-stopped-the-game.md) | The shared toy route lacked the +150 slot. |
 | [A Coal Bag taken back out of a cabinet stopped the game](bugs/port/coal-bag-out-of-a-cabinet-stopped-the-game.md) | The shared toy route lacked the cabinet's FixRects. |
+| [Drawing recolored coal stopped the game](bugs/port/colored-coal-drawing-stopped-the-game.md) | Private recolored filmstrips did not expose the sprite pointer array required by drawing. |
 | [A thrown Mouse stopped the game](bugs/port/a-thrown-mouse-stopped-the-game.md) | A falling Mouse's physics slot had no route. |
 | [A pet taking a Mouse from the hand stopped the game](bugs/port/a-pet-taking-a-mouse-from-the-hand-stopped-the-game.md) | Scene membership did not run the Mouse's Removed and Added bodies. |
 | [A Mouse asked whether it is a cat stopped the game](bugs/port/a-mouse-asked-whether-it-is-a-cat-stopped-the-game.md) | The goal filters had no IsCat or IsDog answer for a MouseSprite. |

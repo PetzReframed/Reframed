@@ -39,4 +39,8 @@ the three rows above it. In stretches of 64 columns from column 448 on it stays 
 1.9 of them. From row 240 to row 766 the first column has 102.5 against 102.1 in the
 three columns beside it. In stretches of 48 rows it stays within 3.9 of them, except
 from row 288 to row 383, where the dark bush that the edge cuts stands beside the
-column. These are component checks. The scene has not been checked in browser gameplay.
+column. These are component checks.
+
+In a desktop browser, with the game loaded from the source server and the restored
+rooms shown in widescreen, the scene shown on the way to Arabia had the same 884
+replaced pixels and no other changed pixel of the original picture.
