@@ -29,6 +29,6 @@ room keeps them.
 The [compositor test](../../../../../tests/petz/browser-wide-room.test.mjs) checks
 that the restored Kitchen keeps 1023 original columns and takes the last one from the
 artwork, while the Petz 5 Kitchen keeps all 1024. The compositor was also run on the
-installed artwork and the original picture. In the resulting room 669 original pixels
+installed artwork and the original picture. In the resulting room 670 original pixels
 differ, all in the last column. These are component checks. The room has not been
 checked in browser gameplay.

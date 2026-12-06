@@ -3,6 +3,30 @@
     {
       "type": "fix",
       "message": "The Petz 4 Adoption Center now has usable ledges along both exposed walls in widescreen."
+    },
+    {
+      "type": "fix",
+      "message": "Hidden creature entrances now stay outside widescreen room edges instead of falling inside the added space."
+    },
+    {
+      "type": "tweak",
+      "message": "Widescreen playrooms are for the Petz 4 rooms only for now. Petz 5 rooms are shown at their original size."
+    },
+    {
+      "type": "fix",
+      "message": "Pictures can now be mounted on the added right wall in the Petz 4 Toy Closet."
+    },
+    {
+      "type": "tweak",
+      "message": "Spraying ants keeps new visitors away for about a minute, including after room travel or resizing."
+    },
+    {
+      "type": "fix",
+      "message": "Petz 4 widescreen rooms now use fence panels and ledges in the Back Yard, exposed walls and floor in the Kitchen, and added fence ledges and ground in the Wild West. Beach sunbathing stays on the rug."
+    },
+    {
+      "type": "fix",
+      "message": "On the left side of the widescreen Petz 4 Beach, pets and toys can now use the sand all the way up to the dune."
     }
   ]
 }

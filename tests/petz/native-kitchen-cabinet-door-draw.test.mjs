@@ -12,6 +12,7 @@ import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-c
 import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
 import {createNativePictureFrameBitmap} from '../../web/petz/native-picture-frame-bitmap.js';
 import {wideDoorBounds,prepareWideKitchenDoor} from '../../web/petz/native-wide-kitchen-door.js';
+import {wideKitchenDoor} from '../../web/petz/wide-room-geometry.js';
 import {gameFile} from './game-files.mjs';
 // Original-game fix (petz/world/bugs/original/cabinet-item-drawn-over-the-open-door.md): Sprite_Cabn::Draw 4e05b0 paints the open
 // cabinet's DoorA frame (interior and open door in one picture), then each
@@ -96,17 +97,18 @@ for(const [name,label,letter,index,cell,doorLeft] of CASES){
  });
 }
 
-test('the wide open refrigerator replaces DoorA at cabinet depth and repaints a wing-only clip',()=>{
- const f=fixture(),c=cabinet(f,'A',0),out=surface(f),rgba=new Uint8Array(261*366*4);
- const original={field0:0,field4:0,field8:236,fieldc:366};
+// The stock picture is 261 x 366 over a 236-column DoorA, the restored one 236 x 397 over a 222-column DoorA.
+for(const [key,width,height,left] of [['kitchen',261,366,25],['p4-kitchen',236,397,14]])test(`the wide open refrigerator replaces DoorA at cabinet depth and repaints a wing-only clip (${key})`,()=>{
+ const f=fixture(),c=cabinet(f,'A',0),out=surface(f),rgba=new Uint8Array(width*height*4);
+ const original={field0:0,field4:0,field8:width-left,fieldc:height};
  // The native client origin is offset on a wide surface. The opaque test pixels straddle world x=0.
  new DataView(f.heap.bytes(out.port).buffer,f.heap.bytes(out.port).byteOffset).setInt32(12,30,true);
- const offset=(4*261+24)*4;
+ const offset=(4*width+left-1)*4;
  rgba.set([90,60,30,85, 0,0,0,255, 12,34,56,255],offset);
- const replacement=prepareWideKitchenDoor(rgba);
+ const replacement=prepareWideKitchenDoor(rgba,wideKitchenDoor(key));
  f.world.wideKitchenDoorFor=actor=>actor===c.actor?replacement:null;
  const bounds=wideDoorBounds(f.world,c.actor,original),paper=0x151515;
- assert.deepEqual(bounds,{field0:-25,field4:0,field8:236,fieldc:366});
+ assert.deepEqual(bounds,{field0:-left,field4:0,field8:width-left,fieldc:height});
  assert.equal(original.field0,0);
  assert.equal(wideDoorBounds(f.world,{},original),original);
  out.pixels().fill(21);

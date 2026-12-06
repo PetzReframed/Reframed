@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {createBackyardAntGroup} from '../../web/petz/backyard-ant-group.js';
+import {createBackyardAntGroup,BACKYARD_ANT_SPRAY_DETERRENCE_TICKS} from '../../web/petz/backyard-ant-group.js';
 import {createBackyardAntModel} from '../../web/shared/backyard-ant-model.js';
 
 function fixture({width=240,height=180,mouthFor=null}={}){
@@ -228,6 +228,42 @@ test('a frightened plate group puts down only its two-pixel lift before running 
  assert.equal(f.claims.size,0);assert.equal(f.moves.length,count+1);
  f.until(()=>f.group.ants.length===0);assert.equal(f.moves.length,count+1);
  assert.equal(f.departures.length,0);assert.notEqual(actor.removed,true);
+});
+
+test('a spray hit keeps food untouched for one minute after the same four ants retreat, then restarts the food delay',()=>{
+ for(const kind of ['small','plate']){
+  const f=fixture(),actor=f.add(kind,110,100,kind==='plate'?70:12,kind==='plate'?36:8);
+  f.until(()=>f.moves.length>0);const visitors=f.group.ants.slice(),sprayedAt=f.state.tick;
+  assert.equal(f.group.spray(),true);assert.equal(f.claims.size,0);
+  const position={x:actor.x,y:actor.y},moveCount=f.moves.length;
+  assert.ok(f.group.ants.every((ant,index)=>ant===visitors[index]&&ant.mode==='exit'));
+  f.until(()=>f.group.ants.length===0);
+  f.step(BACKYARD_ANT_SPRAY_DETERRENCE_TICKS-(f.state.tick-sprayedAt));
+  assert.equal(f.group.ants.length,0);assert.equal(f.claims.size,0);assert.equal(f.departures.length,0);
+  assert.equal(f.moves.length,moveCount);assert.deepEqual({x:actor.x,y:actor.y},position);
+  f.step(100);assert.equal(f.group.ants.length,0);f.step();assert.equal(f.group.ants.length,4);
+  assert.ok(f.group.ants.every(ant=>ant.mode==='enter'&&!visitors.includes(ant)));f.group.reset();
+ }
+});
+
+test('further spray hits renew deterrence during retreat but spraying an absent group does not delay a visit',()=>{
+ const f=fixture();f.add('plate',110,100,70,36);
+ assert.equal(f.group.spray(),false);f.step(101);assert.equal(f.group.ants.length,4);f.step(20);
+ assert.equal(f.group.spray(),true);f.step(3);assert.equal(f.group.spray(),true);
+ const renewedAt=f.state.tick;f.until(()=>f.group.ants.length===0);
+ assert.equal(f.group.spray(),false);
+ f.step(BACKYARD_ANT_SPRAY_DETERRENCE_TICKS-(f.state.tick-renewedAt)+100);
+ assert.equal(f.group.ants.length,0);assert.equal(f.moves.length,0);assert.equal(f.departures.length,0);
+ f.step();assert.equal(f.group.ants.length,4);f.group.reset();
+});
+
+test('spray deterrence survives group resets and resizing while native updates outside the yard count toward expiry',()=>{
+ const f=fixture();f.add('plate',110,100,70,36);f.step(101);f.step(20);assert.equal(f.group.spray(),true);
+ f.group.reset();f.state.area=null;f.step(400);f.group.reset();
+ f.state.area={};f.state.room={...f.state.room,right:420};
+ f.step(BACKYARD_ANT_SPRAY_DETERRENCE_TICKS-400+100);
+ assert.equal(f.group.ants.length,0);assert.equal(f.claims.size,0);assert.equal(f.moves.length,0);
+ f.step();assert.equal(f.group.ants.length,4);f.group.reset();
 });
 
 test('fright reverses an entering single file toward its original edge without lifting food',()=>{

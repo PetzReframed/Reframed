@@ -42,13 +42,13 @@ export function createNativeBackyardAnts(world,{surface,loadModel=async()=>{
  }
  function reset(){group.reset();food.dispose();area=null;rows=[];}
  function update(current){
-  if(!isBackYard(current)){if(area)reset();return;}
+  if(!isBackYard(current)){if(area)reset();group.update(null);return;}
   if(!model)return;
   if(area&&area!==current)reset();
   // Scene > Disable Ants (world.nativeGameplay.disableAnts): ants that are out let go of what they hold and run out of
   // the room, and none come while it is on.
   if(world.nativeGameplay?.disableAnts===true){
-   if(!group.ants.length){if(area)reset();return;}
+   if(!group.ants.length){if(area)reset();group.update(null);return;}
    group.flee();
   }
   area=current;
@@ -70,7 +70,7 @@ export function createNativeBackyardAnts(world,{surface,loadModel=async()=>{
    if(!overlaps(r,contact))continue;
    for(let y=Math.max(r.field4,contact.field4);y<Math.min(r.fieldc,contact.fieldc);y++){
     for(let x=Math.max(r.field0,contact.field0);x<Math.min(r.field8,contact.field8);x++){
-     if(image.rgba[((y-r.field4)*image.width+x-r.field0)*4+3]){group.flee();return true;}
+     if(image.rgba[((y-r.field4)*image.width+x-r.field0)*4+3])return group.spray();
     }
    }
   }

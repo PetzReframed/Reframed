@@ -10,6 +10,7 @@ from tests.petz.check_browser_native_goto import AREA, PETS_AT, ROWS
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
 from tests.petz.check_browser_widescreen_rooms import CENTER
 from tests.petz.check_browser_wide_precipitation import check_wide_precipitation
+from tests.petz.check_browser_wide_kitchen_fridge import check_wide_kitchen_fridge
 
 TRAVEL = ('Arabia', 'Gypsy Circus', 'Snow Scene', 'South Seas Island', 'Wild West')
 CLOSETS = ('Clothes Closet', 'Toy Closet')
@@ -427,6 +428,8 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 check_wide_precipitation(page, healthy)
             if destination == 'Kitchen':
                 check_wide_kitchen(page, healthy)
+                check_wide_kitchen_fridge(page, lambda count: poll(
+                    "t=>entryModule.applicationSession.snapshot().application.tick>=t", checked_tick()+count), restored=True)
             if destination in CLOSETS:
                 toys = destination == 'Toy Closet'
                 field = page.get_by_role('textbox', name='Find a toy in the closet' if toys else 'Find clothes in the closet')

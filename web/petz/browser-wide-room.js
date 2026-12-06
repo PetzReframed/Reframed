@@ -1,6 +1,6 @@
 import {decodeIntroPicture} from './browser-intro-pages.js';
 import {wideRoomArtBase} from './wide-room-art.js';
-import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,hasWideKitchenDoor,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
 
 export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,phone=false){
  const artHeight=Math.max(1,availableHeight-menuHeight);
@@ -42,11 +42,11 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
     if(image.width!==w||image.height!==h)throw Error('Invalid room art dimensions');
     return image.rgba;
    }
-   const window=wideFamilyWindow(key);
+   const window=wideFamilyWindow(key),door=wideKitchenDoor(key);
    const [backdrop,fixture]=await Promise.all([
     picture(key,width,height),
     window?picture(key+'-window',window.width,window.height*window.states):
-     hasWideKitchenDoor(key)?picture(wideKitchenDoor.file,wideKitchenDoor.width,wideKitchenDoor.height):null,
+     door?picture(door.file,door.width,door.height):null,
    ]);
    if(controller.signal.aborted)return;
    installing=true;

@@ -108,7 +108,9 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 ### Port
 
+- [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md)
 - [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
+- [The widescreen Beach's left floor began at the umbrella's foot](bugs/port/widescreen-beach-left-floor.md)
 - [Ants disappeared when their entry target was picked up](bugs/port/back-yard-ants-disappear-during-entry.md)
 - [Loading the Back Yard ant model stopped the game](bugs/port/back-yard-ant-loading-task.md)
 - [Taking a toy from the Toy Closet stopped the game](bugs/port/toy-closet-pickup-stops-runtime.md)
@@ -118,6 +120,8 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [A brighter last row and first lawn column outlined the old frame in the widescreen Back Yard](bugs/port/widescreen-back-yard-frame-outline.md)
 - [The widescreen Back Yard's fence dropped at the old right edge](bugs/port/widescreen-back-yard-fence-step.md)
 - [A greyer last column outlined the old frame in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-frame-outline.md)
+- [The open fridge door ended at the old left edge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-door-cut.md)
+- [The open fridge kept its daytime colours at night in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-daylight-at-night.md)
 - [A darker strip of the last column marked the old right edge in the widescreen Beach](bugs/port/widescreen-beach-frame-outline.md)
 - [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
 - [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md)

@@ -1,5 +1,6 @@
 const SPEED=2,RUN_SPEED=4,SPAWN_TICKS=101,EXIT_MARGIN=24,FORAGE_TICKS=120;
 const ENTRY_SPACING=16,ENTRY_MARGIN=16;
+export const BACKYARD_ANT_SPRAY_DETERRENCE_TICKS=1200;
 const clamp=(value,low,high)=>Math.max(low,Math.min(high,value));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const outside=(rect,room)=>rect.right<room.left||rect.left>room.right;
@@ -9,6 +10,7 @@ const plateHeading=id=>id%2===0?0:Math.PI;
 // to the group, while each small item has exactly one carrier.
 export function createBackyardAntGroup({food,bounds,ground,mouth}){
  let ants=[],jobs=[],plate=null,entry=null,panicking=false,area=null,room=null,spawnTicks=0,age=0,limit=0;
+ let sprayTicks=0;
  function releasePlate(){
   if(!plate)return;
   // A native floor position is a screen-space resting point. Put the brief
@@ -53,6 +55,11 @@ export function createBackyardAntGroup({food,bounds,ground,mouth}){
   entry=null;panicking=true;
   for(const ant of ants){ant.mode='exit';ant.direction=dir;ant.heading=dir<0?Math.PI:0;ant.walking=false;}
   return true;
+ }
+ function spray(){
+  if(!ants.length)return false;
+  sprayTicks=BACKYARD_ANT_SPRAY_DETERRENCE_TICKS;spawnTicks=0;
+  flee();return true;
  }
  function abandonPlate(){
   releasePlate();
@@ -193,11 +200,15 @@ export function createBackyardAntGroup({food,bounds,ground,mouth}){
   return true;
  }
  function update(nextArea){
+  // Deterrence follows native updates, including ticks spent in other rooms.
+  // Group retirement, travel and resizing must not erase the last spray hit.
+  const repelled=sprayTicks>0;if(repelled)sprayTicks--;
+  if(!nextArea){reset();return;}
   const next=bounds();
   if(!next||![next.left,next.top,next.right,next.bottom].every(Number.isFinite)||next.right<=next.left||next.bottom<=next.top){reset();return;}
   if(area!==nextArea||room&&['left','top','right','bottom'].some(key=>room[key]!==next[key]))reset();
   area=nextArea;room={...next};
-  if(!area)return;
+  if(!ants.length&&repelled){spawnTicks=0;return;}
   const rows=food.candidates(area);
   if(!ants.length){
    spawnTicks=rows.length?spawnTicks+1:0;
@@ -216,5 +227,5 @@ export function createBackyardAntGroup({food,bounds,ground,mouth}){
    reset();
   }
  }
- return {update,reset,flee,get ants(){return ants;}};
+ return {update,reset,flee,spray,get ants(){return ants;}};
 }

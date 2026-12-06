@@ -4,9 +4,15 @@ import {wideRoomArtBase} from './wide-room-art.js';
 import {CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT,WIDE_ROOM_HEIGHT,WIDE_ROOM_WING,wideFamilyWindow} from './wide-room-geometry.js';
 import {createNativeSpriteBoundary} from './native-sprite-boundary.js';
 import {createNativeAreaLedgeRegistration} from './native-area-ledge-registration.js';
+import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
+import {createNativePetState} from './native-pet-state.js';
+import {createNativePettingCleanup} from './native-petting-cleanup.js';
+import {setWideRoomSurfaceHorizons,clearWideRoomSurfaceHorizons} from './native-wide-room-surface-map.js';
 
 const floorRegions=new Map([
- ['p4-adoptioncenter',[0,2,8]],['p4-backyard',[2,4,8]],['p4-beach',[0,4,7,8]],
+ ['p4-adoptioncenter',[0,2,8]],['p4-backyard',[2,4,8]],['p4-beach',[0,4,8]],
  ['p4-circus',[0,8,10]],['p4-snowscene',[4,8]],['p4-southseas',[0,4,8]],['p4-wildwest',[0,8]],
 ]);
 const skyRooms=new Set(['p4-beach','p4-snowscene','p4-southseas','p4-wildwest']);
@@ -16,6 +22,24 @@ const savedFields=['field0','field4','field8','fieldc','field10','field14','fiel
 const groundFields=['field140','field144','field148','field14c'];
 const valid=r=>r[0]<r[2]&&r[1]<r[3];
 
+// Heights follow the exposed ground and the fixtures that cross the classic
+// joins. These same bands drive native floor queries and activity selection.
+function floorProfile(base,{horizonRight}){
+ if(base==='p4-kitchen')return [[left,-176,280],[-176,128,352],
+  [1024,1184,horizonRight],[1184,right,274]];
+ if(base==='p4-wildwest')return [[left,-400,296],[-400,-336,292],[-336,-272,288],
+  [-272,-216,284],[-216,-184,280],[-184,-112,276],[-112,-104,272],
+  [-104,-64,328],[-64,-8,336],[-8,0,328],[1024,1056,376],
+  [1056,1064,328],[1064,1096,312],[1096,1320,296],[1320,right,304]];
+ // The Beach's first authored column stands under the umbrella, where the floor
+ // begins at the pole's foot. Its left wing is open sand: the floor climbs from
+ // that column at the slope the map has on the umbrella's other side, then
+ // follows the dune crest. The right wing keeps the authored edge height.
+ if(base==='p4-beach')return [[left,-360,192],[-360,-72,184],
+  ...Array.from({length:9},(_,step)=>[-72+step*8,-64+step*8,192+step*8])];
+ return [];
+}
+
 function withoutRectangle(rect,mask){
  const x0=Math.max(rect[0],mask[0]),y0=Math.max(rect[1],mask[1]),x1=Math.min(rect[2],mask[2]),y1=Math.min(rect[3],mask[3]);
  if(x0>=x1||y0>=y1)return [rect];
@@ -23,6 +47,14 @@ function withoutRectangle(rect,mask){
   [rect[0],y0,x0,y1],[x1,y0,rect[2],y1]].filter(valid);
 }
 function wallAdditions(base,rows,horizonLeft,horizonRight){
+ // Fence mounting belongs to panels, with the structural posts left clear.
+ // The final native panel stops at a post before the exposed right-hand wall.
+ if(base==='p4-backyard')return [[left,163,-274,280],[-248,163,-24,280],
+  [984,134,1210,250],[1228,134,1456,250]];
+ // Added wallpaper surrounds the appliance silhouettes. Neither appliance
+ // fronts nor the floor below the trim are picture-mounting surfaces.
+ if(base==='p4-kitchen')return [[left,0,-176,268],[-176,0,0,152],
+  [1024,0,1120,74],[1120,0,1184,146],[1184,0,right,263]];
  const additions=[];
  for(const [x0,x1,horizon,touches]of [[left,0,horizonLeft,r=>r[0]<=0],
   [CLASSIC_ROOM_WIDTH,right,horizonRight,r=>r[2]>=CLASSIC_ROOM_WIDTH-1]]){
@@ -30,6 +62,13 @@ function wallAdditions(base,rows,horizonLeft,horizonRight){
    .filter(r=>r[0]<r[1]).sort((a,b)=>a[0]-b[0]),merged=[];
   for(const band of bands){const previous=merged.at(-1);if(previous&&band[0]<=previous[1])previous[1]=Math.max(previous[1],band[1]);else merged.push([...band]);}
   for(const [top,bottom]of merged)additions.push([x0,top,x1,bottom]);
+ }
+ // The Toy Closet's plant blocks the original right edge, so its authored
+ // mounting bands never reach it. The added wallpaper is usable above the
+ // trim, except for the leaves completed just beyond that edge.
+ if(base==='p4-toycloset'){
+  const bottom=horizonRight>0?Math.min(327,horizonRight):327;
+  additions.push(...withoutRectangle([CLASSIC_ROOM_WIDTH,0,right,bottom],[CLASSIC_ROOM_WIDTH,16,1040,312]));
  }
  // The relocated Family Room window occupies part of the right extension.
  // Its curtain and frame do not become a wall mounting surface.
@@ -39,13 +78,15 @@ function wallAdditions(base,rows,horizonLeft,horizonRight){
  return additions.flatMap(rect=>withoutRectangle(rect,mask));
 }
 
-// Add only new-room pixels. Authored rectangles, gaps and object targets in
-// the original center retain their exact coordinates and eligibility.
+// Authored rectangles and object targets retain their coordinates. The Back
+// Yard's missing right fence panel also completes its short native-edge gap.
 export function wideRoomRegionAdditions(key,index,rows,{horizonLeft=0,horizonRight=0}={},maskRows=[]){
  if(!rows.length)return [];
  const base=wideRoomArtBase(key),floor=floorRegions.get(base)?.includes(index),sky=index===6&&skyRooms.has(base),soil=base==='p4-backyard'&&index===0;
  if(index===3&&wallRooms.has(base))return wallAdditions(base,rows,horizonLeft,horizonRight);
  if(!floor&&!sky&&!soil)return [];
+ if(base==='p4-wildwest'&&floor)return [...floorProfile(base,{horizonLeft,horizonRight})
+  .map(([x0,x1,y])=>[x0,y,x1,WIDE_ROOM_HEIGHT]),[0,CLASSIC_ROOM_HEIGHT,CLASSIC_ROOM_WIDTH,WIDE_ROOM_HEIGHT]];
  const minimum=Math.min(...rows.map(r=>r[0])),maximum=Math.max(...rows.map(r=>r[2]));
  const atLeft=rows.filter(r=>r[0]===minimum),atRight=rows.filter(r=>r[2]===maximum);
  if(sky||soil||base==='p4-southseas'){
@@ -83,15 +124,63 @@ function horizon(area){
 export function createNativeWideRoomRegions(world){
  const boundaries=createNativeSpriteBoundary(world),ledges=createNativeAreaLedgeRegistration(world);
  let active=null;
+ function releaseLedgeOccupants(area,ledge,retained=null){
+  const heap=nativeRuntimeMemoryFor(area),physics=createNativeAlpoPhysicsArea(world);
+  for(let i=0;i<area.field114;i++){
+   const actor=heap.readPointer(area.field110,i*4),s=actor?.execution,table=s?.field0;
+   if(!isNativeBreedVtable(table)&&![0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
+    if(!isNativeAlpoSpriteTable(table))continue;
+    const bytes=heap.bytes(actor);
+    if(bytes.length<0x3c60||s?.field367c!==ledge)continue;
+    const x=(s.field140+s.field148)/2;
+    if(retained&&x>=retained.field0&&x<retained.field8)continue;
+    // Toy physics keeps a raw mount pointer, outside Boundary's reference
+    // list. Use its displaced-mount fall state before freeing the support.
+    Object.assign(s,{field367c:null,field3680:0,field3684:0,field3688:0,field368c:0,field3c10:0,flag3c14:1});
+    const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    data.setFloat64(0x3bd0,0,true);data.setFloat64(0x3bd8,(world.global66a078??Math.PI)*0.5,true);
+    continue;
+   }
+   const x=(s.field140+s.field148)/2;
+   if(retained&&s.field367c===ledge&&x>=retained.field0&&x<retained.field8)continue;
+   const manager=s.field3d50,affected=[];
+   for(let index=0;index<10;index++){
+    const goal=manager.field14[index];
+    if(goal.field4!==-1&&goal.field40.fieldcc===ledge)affected.push(index);
+   }
+   // Exit OnLedge while its occupancy pointer still names a live Boundary.
+   const selected=s.field4968===ledge||s.field4bbc===ledge;
+   if(s.field367c===ledge||affected.includes(0)||(selected&&[29,43,44,45,46,47,48,49].includes(actor.stateMachine.field4)))createNativePetState(actor,world).newState(0);
+   // Native goal copying leaves embedded ledge references in their slots.
+   for(const index of affected)physics.assign(manager.field14[index].field40.fieldc0,null);
+   const cleanup=createNativePettingCleanup(actor,world);
+   for(const index of affected.reverse())cleanup.deleteGoal(manager,index,0);
+   if(s.field4968===ledge)physics.assign(s.field495c,null);
+   if(s.field4bbc===ledge)physics.assign(s.field4bb0,null);
+  }
+ }
  function restore(){
   const previous=active;if(!previous)return;
   active=null;
+  if(previous.surface)clearWideRoomSurfaceHorizons(previous.surface);
   for(const {record,saved}of previous.records)for(const field of savedFields)record[field]=saved[field];
   if(previous.wall){
    const wall=previous.wall;
    if(wall.registered)ledges.remove(previous.area,wall.added);
+   releaseLedgeOccupants(previous.area,wall.added);
    boundaries.destroy(wall.added,1);
+   releaseLedgeOccupants(previous.area,wall.original,wall.saved);
    boundaries.setRectangle(wall.original,wall.saved);
+  }
+  for(const entry of previous.ledges){
+   if(entry.added){
+    if(entry.registered)ledges.remove(previous.area,entry.ledge);
+    releaseLedgeOccupants(previous.area,entry.ledge);
+    boundaries.destroy(entry.ledge,1);
+   }else{
+    releaseLedgeOccupants(previous.area,entry.ledge,entry.saved);
+    boundaries.setRectangle(entry.ledge,entry.saved);
+   }
   }
   // Snow's temporary ground can be destroyed before the Area exit callback.
   if(previous.ground&&previous.area.fieldae4===previous.ground.actor){
@@ -116,7 +205,7 @@ export function createNativeWideRoomRegions(world){
    const bytes=heap.bytes(record.field0,0,record.field4*16),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
    return Array.from({length:record.field4},(_,index)=>[0,4,8,12].map(n=>data.getInt32(index*16+n,true)));
   };
-  const edge=horizon(area),maskRows=rowsOf(records[2]),pending={area,storage,key:base,records:[],allocations:[],ground:null,wall:null};
+  const edge=horizon(area),maskRows=rowsOf(records[2]),pending={area,storage,key:base,records:[],allocations:[],ground:null,wall:null,ledges:[],surface:null};
   function allocate(size){
    const value=world.allocateNativePetConstruction(size);
    if(!value)throw Error('Wide room regions require allocated native vectors.');
@@ -143,6 +232,10 @@ export function createNativeWideRoomRegions(world){
   }catch(error){for(const allocation of pending.allocations)world.freeNativePetConstruction(allocation);throw error;}
   active=pending;
   try{
+   const profile=floorProfile(base,edge);
+   if(profile.length&&nativeRuntimeMemoryFor(area.fieldc28)){
+    pending.surface=area.fieldc28;setWideRoomSurfaceHorizons(pending.surface,profile);
+   }
    for(const {record,replacement}of pending.records)Object.assign(record,replacement);
    if(pending.ground)Object.assign(pending.ground.actor.execution,{field140:left,field148:right,field14c:WIDE_ROOM_HEIGHT});
    if(base==='p4-adoptioncenter')for(let i=0;i<area.field65c;i++){
@@ -156,6 +249,27 @@ export function createNativeWideRoomRegions(world){
      saved:{field0:original.fieldc,field4:original.field10,field8:original.field14,fieldc:original.field18}};
     boundaries.setRectangle(original,{...wall.saved,field8:right});
     ledges.add(area,added);wall.registered=true;break;
+   }
+   if(base==='p4-backyard'||base==='p4-wildwest')for(let i=0;i<area.field65c;i++){
+    const original=heap.readPointer(area.field658,i*4),yard=base==='p4-backyard';
+    const match=yard?[40,147,480,152]:[42,158,151,160];
+    if([original.fieldc,original.field10,original.field14,original.field18].some((v,n)=>v!==match[n]))continue;
+    if(yard){
+     const saved={field0:original.fieldc,field4:original.field10,field8:original.field14,fieldc:original.field18};
+     pending.ledges.push({ledge:original,saved,added:false});
+     boundaries.setRectangle(original,{...saved,field0:left});
+    }
+    const rows=yard?[[984,120,right,125]]:
+     [[-400,178,-336,180],[-336,175,-272,177],[-272,172,-210,174],
+      [-181,168,-121,170],[-121,165,-61,167],[-61,162,0,164]];
+    for(const [x0,y0,x1,y1]of rows){
+     const raw=world.allocateNativePetConstruction(48);let ledge;
+     try{ledge=boundaries.construct(raw,{field0:x0,field4:y0,field8:x1,fieldc:y1},original.flag28,original.flag29);}
+     catch(error){world.freeNativePetConstruction(raw);throw error;}
+     const entry={ledge,added:true,registered:false};pending.ledges.push(entry);
+     ledges.add(area,ledge);entry.registered=true;
+    }
+    break;
    }
   }catch(error){restore();throw error;}
   return true;

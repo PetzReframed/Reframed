@@ -334,15 +334,17 @@ test('Family Room fetches the two sash states and the backdrop together and inst
  assert.strictEqual(installs[0][1],room);assert.equal(installs[0][2],9);assert.strictEqual(installs[0][3],sashes);
 });
 
-test('only the stock wide Kitchen installs the open fridge sprite, in both lighting states',async()=>{
- const fetches=[],installs=[],backdrop=[],door=[];
+test('each wide Kitchen installs its own open fridge sprite, the restored one per lighting state',async()=>{
+ const fetches=[],installs=[],backdrop=[],door=[],restoredDoor=[];
  const view={fetch:async url=>{fetches.push(url);return {ok:true,blob:async()=>({})};}};
  const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},
-  decode:async(_blob,url)=>url.endsWith('fridge-door.jxl')?{width:261,height:366,rgba:door}:{width:1920,height:1080,rgba:backdrop},
+  decode:async(_blob,url)=>url.endsWith('/wide-kitchen-fridge-door.jxl')?{width:261,height:366,rgba:door}:
+   url.endsWith('fridge-door.jxl')?{width:236,height:397,rgba:restoredDoor}:{width:1920,height:1080,rgba:backdrop},
   install:(...args)=>{installs.push(args);return true;}});
- for(const [index,key] of ['kitchen','kitchenn','p4-kitchen','p4-kitchenn'].entries()){
+ for(const [index,key] of ['kitchen','kitchenn','p4-kitchen','p4-kitchenn','salon'].entries()){
   owner.frame({key,revision:index+1});await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(installs.at(-1),index<2?[key,backdrop,index+1,door]:[key,backdrop,index+1]);
+  assert.deepEqual(installs.at(-1),index<4?[key,backdrop,index+1,index<2?door:restoredDoor]:[key,backdrop,index+1]);
+  if(index<4)assert.equal(installs.at(-1)[3],index<2?door:restoredDoor);
  }
- assert.equal(fetches.filter(url=>url.endsWith('wide-kitchen-fridge-door.jxl')).length,2);
+ assert.deepEqual(fetches.filter(url=>url.endsWith('fridge-door.jxl')),['kitchen','kitchen','p4-kitchen','p4-kitchenn'].map(name=>'/content/images/wide-'+name+'-fridge-door.jxl'));
 });

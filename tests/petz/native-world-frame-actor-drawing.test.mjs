@@ -177,7 +177,7 @@ test('native and host draw failures skip completion; only native unwind retires 
 test('wing-only damage reaches the wide fridge at its existing scene slot',()=>{
   const f=fixture([[-20,6,-18,9]]);
   f.put(f.bounds,[0,0,236,366]);
-  f.world.wideKitchenDoorFor=actor=>actor===f.actor.raw;
+  f.world.wideKitchenDoorFor=actor=>actor===f.actor.raw?{left:25}:null;
   const painted=[];
   f.world.invokeNativeFramePublicationVirtual=(_actor,_table,slot,...args)=>{
     if(slot===0x74)painted.push([f.coords(args[0]),f.coords(args[1])]);
@@ -187,4 +187,17 @@ test('wing-only damage reaches the wide fridge at its existing scene slot',()=>{
   assert.deepEqual(f.coords(f.bounds),[0,0,236,366]);
   f.world.wideKitchenDoorFor=()=>null;
   f.draw();assert.equal(painted.length,1);
+});
+
+test('the restored fridge repaints only the 14 wing columns its own door reaches',()=>{
+  const f=fixture([[-20,6,-18,9],[-12,6,-10,9]]);
+  f.put(f.bounds,[0,0,222,397]);
+  f.world.wideKitchenDoorFor=actor=>actor===f.actor.raw?{left:14}:null;
+  const painted=[];
+  f.world.invokeNativeFramePublicationVirtual=(_actor,_table,slot,...args)=>{
+    if(slot===0x74)painted.push([f.coords(args[0]),f.coords(args[1])]);
+  };
+  f.draw();
+  assert.deepEqual(painted,[[[-12,6,-10,9],[-14,0,222,397]]]);
+  assert.deepEqual(f.coords(f.bounds),[0,0,222,397]);
 });

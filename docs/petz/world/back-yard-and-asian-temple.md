@@ -229,11 +229,16 @@ choose another target during that retreat.
 A bottle's mist touching any ant makes the whole group put down its food and
 run toward one room edge at twice walking speed. An entering line reverses
 toward its entry edge. The fleeing group does not collect more food.
+The hit also deters new visitors for 1,200 native updates, about a minute at
+the original update rate. Another hit renews that delay. Room travel and
+resizing retain it, and updates spent in another room still count. After it
+expires, food must attract a new group for the usual 101 updates.
 
 Scene > Disable Ants keeps the ants away ([the Scene menu](../interface/scene-menu.md#disable-ants)).
 While it is on no group comes, and a group that is out leaves the same way it
 leaves the mist. The switch is read in every update of the room, so it applies
-at once. Turned off, the 101 updates are counted from the start.
+at once. Turned off, the 101 updates are counted from the start after any
+remaining spray delay.
 
 An ant can carry one small food item whose body fits within 32 by 32 native
 pixels. A larger whole Cheese, a nonempty Plate of Leftovers, a standard food

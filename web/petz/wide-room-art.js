@@ -13,3 +13,9 @@ export function wideRoomArtBase(key){
  const match=stock.exec(key);
  return match?match[1]??match[2]??match[3]:null;
 }
+
+// For now only the restored rooms open the wider view. The stock rooms keep their wide
+// artwork and the code that draws it, and show the classic room.
+export function wideRoomOffered(key){
+ return Boolean(wideRoomArtBase(key)?.startsWith('p4-'));
+}

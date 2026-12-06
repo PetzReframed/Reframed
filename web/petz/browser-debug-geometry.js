@@ -3,6 +3,8 @@ import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {wideBeachWaveBounds} from './native-wide-beach-wave.js';
+import {surfaceMapHorizonAt} from './native-area-surface-map.js';
+import {wideRoomSurfaceHorizonSegments} from './native-wide-room-surface-map.js';
 
 // Presentation-only snapshots of live native geometry. Never invoke a region
 // modifier or hit test: Editor modifiers can change native state and draw RNG.
@@ -62,8 +64,8 @@ function collect(world,target,ox,oy){
  }
  // GetLedgeList borrows these Boundary owners. Their rectangle is at +c.
  pointerRows(area.field658,area.field65c,(ledge,i)=>add('shelf','Ledge '+(i+1),nativeRect(ledge,12)));
- // DownloadArea::GetHorizonAt clamps to the nearest authored column. Preserve
- // its step function rather than drawing a slope between column heights.
+ // Show the same authored and added columns used by floor physics. Preserve
+ // their step function rather than drawing a slope across an obstacle.
  const areaHeap=nativeRuntimeMemoryFor(area),areaBytes=bytes(area);
  const surface=areaBytes?(areaBytes.length>=0xc2c?areaHeap.readPointer(area,0xc28):null):area.fieldc28;
  const surfaceHeap=nativeRuntimeMemoryFor(surface),surfaceData=view(surface);
@@ -72,11 +74,13 @@ function collect(world,target,ox,oy){
   const columns=horizon?count(surfaceData.getInt32(16,true),horizon.byteLength/4):0;
   if(columns>0&&cell>0){
    const left=-ox,right=target.width-ox;
-   const height=x=>horizon.getInt32(Math.max(0,Math.min(Math.trunc(x/cell),columns-1))*4,true)+oy;
+   const height=x=>surfaceMapHorizonAt(surface,x)+oy;
    const points=[[0,height(left)]];
-   for(let i=1;i<columns;i++){
-    const x=i*cell;if(x<=left||x>=right)continue;
-    points.push([x+ox,horizon.getInt32((i-1)*4,true)+oy],[x+ox,horizon.getInt32(i*4,true)+oy]);
+   const breaks=new Set();for(let i=1;i<columns;i++)breaks.add(i*cell);
+   for(const [start,end]of wideRoomSurfaceHorizonSegments(surface)){breaks.add(start);breaks.add(end);}
+   for(const x of [...breaks].sort((a,b)=>a-b)){
+    if(x<=left||x>=right)continue;
+    points.push([x+ox,height(x-1)],[x+ox,height(x)]);
    }
    points.push([target.width,height(right-1)]);
    geometry.polygons.push({kind:'room',label:'Floor horizon',closed:false,points});

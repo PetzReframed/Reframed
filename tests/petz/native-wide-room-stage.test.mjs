@@ -7,6 +7,9 @@ import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer
 import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 import {createNativeWideRoom} from '../../web/petz/native-wide-room.js';
 import {wideFamilyWindow} from '../../web/petz/wide-room-geometry.js';
+import {wideRoomArtBase} from '../../web/petz/wide-room-art.js';
+import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair.js';
 
 test('a ready stock backdrop expands the native drawing surfaces and restores classic dimensions',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
@@ -22,8 +25,15 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  const source=surfaces.constructSurface(world.allocateNativePetConstruction(0xac));
  surfaces.initializeSurface(source,{field0:0,field4:0,field8:1024,fieldc:768},24,0,1,0);
  const notices=[];
- const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>changes.push(enable),notify:(...event)=>notices.push(event)});
+ // The game offers only the restored rooms for now. Offering every room with artwork keeps the stock rooms checked.
+ const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>changes.push(enable),notify:(...event)=>notices.push(event),offered:wideRoomArtBase});
  Object.assign(world,wide.hostServices);
+ const roomArea=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xc8c),'familyRoom');roomArea.field0=NATIVE_AREA_TABLES.root;
+ const hidden=createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c));
+ Object.assign(hidden.execution,{field140:1100,field144:275,field148:1101,field14c:276,field3b64:roomArea});
+ roomArea.field680=world.allocateNativePetConstruction(4);roomArea.field684=1;roomArea.field688=1;
+ heap.writePointer(roomArea.field680,0,hidden);world.global66a820=roomArea;
+ const entrance=()=>[hidden.execution.field140,hidden.execution.field148];
  assert.equal(world.wideWeatherClassicSize(),null);
  assert.equal(world.wideAdoptionFacadeActive(),false);
  Object.assign(shell.field2ac,{left:0,top:0,right:900,bottom:700});
@@ -34,7 +44,9 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  const stockWindowPixels=new Uint8Array(width*height*states*4);
  assert.equal(wide.install('backyard',art),false);
  assert.equal(wide.install('familyroom',art),false);
+ assert.deepEqual(entrance(),[1100,1101]);
  assert.equal(wide.install('familyroom',art,undefined,stockWindowPixels),true);
+ assert.deepEqual(entrance(),[1548,1549]);
  assert.equal(world.wideRoomActive(),true);
  assert.deepEqual(world.wideWeatherClassicSize(),{width:900,height:700});
  assert.deepEqual([shell.field2bc,canvas.width,renderer.field8.field14,renderer.field8.fieldc],[448,1920,1920,448]);
@@ -56,6 +68,7 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(wide.install('familyroomn',art),false);
  assert.equal(world.holdWideRoomFrame(),true);
  assert.equal(wide.install('familyroomn',art,undefined,stockWindowPixels),true);
+ assert.deepEqual(entrance(),[1548,1549]);
  assert.equal(world.holdWideRoomFrame(),false);
  world.wideRoomFrameComposed();
  assert.deepEqual(notices.at(-1),['familyroomn',2,false,true]);
@@ -68,6 +81,7 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(renderer.flag10,1);
  assert.deepEqual(changes,[true]);
  world.leaveWideRoom();
+ assert.deepEqual(entrance(),[1100,1101]);
  assert.equal(world.holdWideRoomFrame(),true);
  assert.deepEqual(notices.at(-1),[null,3,true]);
  world.enteringWideRoom({field0:{module:{container:'Area/Family Room.env'}}});
@@ -76,11 +90,14 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(wide.install('familyroomn',null,2),false);
  assert.equal(wide.install(null,null,3),false);
  assert.equal(wide.install('familyroomn',art,2),false);
+ assert.deepEqual(entrance(),[1100,1101]);
  assert.equal(world.holdWideRoomFrame(),true);
  assert.equal(world.wideRoomBackground(),oldBackground);
  assert.deepEqual(changes,[true]);
  assert.equal(wide.install('familyroomn',art,4,stockWindowPixels),true);
+ assert.deepEqual(entrance(),[1548,1549]);
  world.leaveWideRoom();
+ assert.deepEqual(entrance(),[1100,1101]);
  world.enteringWideRoom({field0:{}});
  assert.equal(world.wideRoomActive(),false);assert.equal(world.wideRoomBackground(),null);
  assert.equal(world.wideWeatherClassicSize(),null);
@@ -122,8 +139,20 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.equal(wide.install('kitchen',art,undefined,new Uint8Array(261*366*4)),true);
  assert.equal(world.wideKitchenDoorFor(cabinet),null);
  world.global66a820.fieldc6c=cabinet;
- assert.ok(world.wideKitchenDoorFor(cabinet));
+ assert.equal(world.wideKitchenDoorFor(cabinet).left,25);
  assert.equal(world.wideKitchenDoorFor(world.allocateNativePetConstruction(16)),null);
+ wide.end();
+ assert.equal(world.wideKitchenDoorFor(cabinet),null);
+ // The restored Kitchen's open fridge has its own size and reach in both lighting states.
+ world.restoredRoomSet={Kitchen:{}};
+ world.rememberRoomBitmap(kitchen,new TextEncoder().encode('\\Art\\Sprites\\Area\\Kitchen\\Kitchen.bmp\0'),'Area/Kitchen.env');
+ world.selectRoomBitmap(kitchen,source);
+ assert.equal(wide.install('p4-kitchenn',art,undefined,new Uint8Array(261*366*4)),false);
+ assert.equal(wide.install('p4-kitchenn',art,undefined,new Uint8Array(236*397*4)),true);
+ assert.equal(world.wideKitchenDoorFor(cabinet).left,14);
+ shell.field4fc=0;world.updateRestoredWideRoomLighting(world.global66a820);
+ assert.equal(wide.install('p4-kitchen',art,undefined,new Uint8Array(236*397*4)),true);
+ assert.equal(world.wideKitchenDoorFor(cabinet).left,14);
  wide.end();
  assert.equal(world.wideKitchenDoorFor(cabinet),null);
 
@@ -190,7 +219,7 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
 });
 
 test('restored backdrops retain their edition across live switches, including renamed rooms',()=>{
- const world={},frames=[],wide=createNativeWideRoom({world,notify:key=>frames.push(key)});
+ const world={},frames=[],wide=createNativeWideRoom({world,notify:key=>frames.push(key),offered:wideRoomArtBase});
  const {rememberRoomBitmap,selectRoomBitmap}=wide.hostServices;
  const source={field14:1024,field18:768},path=new TextEncoder().encode('\\Art\\Sprites\\Area\\Circus\\Circus.bmp\0');
  const original={},restored={};
@@ -215,4 +244,23 @@ test('restored backdrops retain their edition across live switches, including re
  assert.equal(frames.at(-1),'p4-southseastrn');
 
 
+});
+
+test('by default a stock room stays classic and its restored counterpart opens the wider view',()=>{
+ const world={},frames=[],wide=createNativeWideRoom({world,notify:key=>frames.push(key)});
+ const {rememberRoomBitmap,selectRoomBitmap}=wide.hostServices;
+ const source={field14:1024,field18:768},path=new TextEncoder().encode('\\Art\\Sprites\\Area\\Kitchen\\Kitchen.bmp\0');
+ const stock={},restored={};
+ rememberRoomBitmap(stock,path,'Area/Kitchen.env');
+ world.restoredRoomSet={Kitchen:{}};
+ rememberRoomBitmap(restored,path,'Area/Kitchen.env');
+ selectRoomBitmap(stock,source);
+ assert.deepEqual(frames,[null]);
+ // The stock room's own artwork is refused, so the classic room stays.
+ assert.equal(wide.install('kitchen',new Uint8Array(1920*1080*4),undefined,new Uint8Array(261*366*4)),false);
+ assert.equal(wide.hostServices.wideRoomActive(),false);
+ selectRoomBitmap(restored,source);
+ assert.equal(frames.at(-1),'p4-kitchen');
+ selectRoomBitmap(stock,source);
+ assert.equal(frames.at(-1),null);
 });

@@ -8,6 +8,7 @@ import {nativeBackYardTables,NATIVE_BACK_YARD_MODULE_SHA256} from '../../web/pet
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {isNativeBackyardAntCarried} from '../../web/petz/native-backyard-ant-food.js';
 import {createNativeBackyardAnts} from '../../web/petz/native-backyard-ants.js';
+import {BACKYARD_ANT_SPRAY_DETERRENCE_TICKS} from '../../web/petz/backyard-ant-group.js';
 
 const copyRect=r=>({field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc});
 const fullClip={field0:-1000,field4:-1000,field8:1000,fieldc:1000};
@@ -189,6 +190,21 @@ test('spraying a carrier releases the real food and the escaping group cannot ta
  assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],before);
  f.until(()=>f.api.ants.length===0);assert.equal(s.flag1c8,0);assert.ok(s.field3b64===f.area);
  assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],before);f.api.dispose();
+});
+
+test('an opaque spray hit deters new visitors across travel and resizing while native updates expire the timer',async()=>{
+ const f=fixture();await f.api.resolveAssetWait(f.api.sceneGate(f.area));f.step(101);f.until(()=>f.api.ants[0].x>=8);
+ const r=f.dirty()[0],source={execution:{field3b64:f.area}},contact={field0:r.field0,field4:r.field4,field8:r.field0+1,fieldc:r.field4+1};
+ assert.equal(f.api.spray(source,contact),true);assert.ok(f.api.ants.every(ant=>ant.mode==='exit'));
+ const position=[f.actor.execution.field140,f.actor.execution.field144,f.actor.execution.field148,f.actor.execution.field14c];
+ const elsewhere={field0:NATIVE_AREA_TABLES.root};f.world.global66a820=elsewhere;
+ for(let tick=0;tick<400;tick++)f.api.update(elsewhere);
+ assert.equal(f.api.ants.length,0);assert.ok(f.head.field4===f.head);
+ f.api.reset();f.shell.field2ac.right=400;f.world.global66a820=f.area;
+ f.step(BACKYARD_ANT_SPRAY_DETERRENCE_TICKS-400+100);
+ assert.equal(f.api.ants.length,0);assert.equal(f.actor.execution.flag1c8,0);
+ assert.deepEqual([f.actor.execution.field140,f.actor.execution.field144,f.actor.execution.field148,f.actor.execution.field14c],position);
+ f.step();assert.equal(f.api.ants.length,4);assert.ok(f.api.ants.every(ant=>ant.mode==='enter'));f.api.dispose();
 });
 
 // Port addition: Scene > Disable Ants (world.nativeGameplay.disableAnts).

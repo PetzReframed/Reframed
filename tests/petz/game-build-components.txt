@@ -1,5 +1,10 @@
 tests/petz/native-editor-save.test.mjs
 tests/petz/native-wide-room-regions.test.mjs
+tests/petz/native-wide-room-backyard.test.mjs
+tests/petz/native-wide-room-wild-west.test.mjs
+tests/petz/native-wide-room-surface-map.test.mjs
+tests/petz/native-wide-room-lairs.test.mjs
+tests/petz/native-wide-room-beach-floor.test.mjs
 tests/petz/browser-native-draw-stack-registration.test.mjs
 tests/petz/native-ballz-draw-order.test.mjs
 tests/petz/native-ballz-paint.test.mjs

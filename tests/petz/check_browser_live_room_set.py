@@ -301,14 +301,20 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
         from tests.petz.check_browser_restored_room_tour import check_family_window, set_widescreen
         from tests.petz.check_browser_wide_kitchen_fridge import check_wide_kitchen_fridge
         previous = set_widescreen(page, True)
-        page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
-        check_family_window(page, False, wait_ticks)
-        set_widescreen(page, False)
-        go('Kitchen')
-        set_widescreen(page, True)
-        check_wide_kitchen_fridge(page, wait_ticks)
-        set_widescreen(page, False)
-        go('Family Room')
+        # Only the rooms the game offers open the wider view. A stock room that is not offered stays classic.
+        if page.evaluate("async()=>(await import('/petz/wide-room-art.js')).wideRoomOffered('familyroom')"):
+            page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
+            check_family_window(page, False, wait_ticks)
+            set_widescreen(page, False)
+            go('Kitchen')
+            set_widescreen(page, True)
+            check_wide_kitchen_fridge(page, wait_ticks)
+            set_widescreen(page, False)
+            go('Family Room')
+        else:
+            wait_ticks(20)
+            assert page.locator('[data-wide-room=true]').count() == 0, 'A stock room opened the wider view'
+            set_widescreen(page, False)
         if previous:
             set_widescreen(page, True)
     assert native(page,CAT_ID,pet_name)==pet_id

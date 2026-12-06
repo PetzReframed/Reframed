@@ -497,6 +497,8 @@ door's inner edge outward are kept across the item's draw. The edge comes from
 the original cabinet art, per `ToyzA` row. Cell placement and item rectangles
 are unchanged, and no stock item reaches a door edge. See
 [An item in a Kitchen cabinet is drawn over the open door](bugs/original/cabinet-item-drawn-over-the-open-door.md).
+In widescreen the fridge draws a wider picture of the whole open fridge instead, see
+[Widescreen playrooms](extended-rooms.md#artwork-and-lighting).
 
 ## Salon: exact inventory
 

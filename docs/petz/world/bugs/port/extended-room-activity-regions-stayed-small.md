@@ -18,9 +18,29 @@ water from floor activities. Sky and Snow Scene snowball areas are extended
 separately from floor regions.
 
 Wall region `3` also extends in Family Room, Kitchen, Arabia, Back Yard, Wild
-West, Clothes Closet and Toy Closet. Only source bands that reach an original
+West, Clothes Closet and Toy Closet. Normally, source bands that reach an original
 edge continue into that side extension. Their height is capped by the floor
 horizon, and Family Room's widescreen window stays outside the mounting area.
+Toy Closet needs an explicit right-wing wall because its plant keeps every
+authored mounting band away from the original edge. The added wall reaches
+from native x = 1024 to 1472 and stops above the trim at y = 327, with the
+completed leaf overhang excluded. Its original center and outlet remain
+unchanged.
+
+Back Yard fence additions use separate panels with gaps for structural posts
+and include the missing right panel at the native edge. Kitchen's explicit
+wall rectangles exclude its appliances and stop above the trim. Beach
+sunbathing region `7` keeps its original rug rectangle rather than extending
+with the surrounding sand.
+
+Kitchen and Wild West also need distinct floor heights in their added wings.
+Repeating the original edge columns excluded exposed ground. The
+[surface-map extension](../../../../../web/petz/native-wide-room-surface-map.js)
+supplies the same floor profile to native point, span and average queries and
+the debug overlay. Wild West floor activity regions follow that profile.
+Kitchen's profile also replaces the deeper inherited fridge footprint at the
+original left edge. Stored surface columns and material bytes remain unchanged,
+and Classic restores their original behavior.
 
 The helper updates the actual native rectangle vectors, selection weights and
 aggregate bounds. The [widescreen room integration](../../../../../web/petz/native-wide-room.js)
@@ -32,15 +52,32 @@ at `[-448, 191, 40, 193]`. The gap keeps the building and bushes outside the
 usable ledges. Classic restores the original right ledge and removes the
 added left ledge.
 
+Back Yard extends its left fence ledge and adds a separate right rail. Wild
+West adds supports along the two new left fence beams, keeping the posts
+outside those supports. These changes use native ledges and the same removal
+and retained-reference cleanup as the Adoption Center walls.
+
 Fixed regions `5`, `9`, `11`, `12` and `13`, other ledges and shelves, actor hitboxes,
 empty regions and dynamically generated regions retain their original behavior.
 
-The 25 component checks in
+Component checks in
 [native-wide-room-regions.test.mjs](../../../../../tests/petz/native-wide-room-regions.test.mjs),
+[native-wide-room-backyard.test.mjs](../../../../../tests/petz/native-wide-room-backyard.test.mjs),
+[native-wide-room-wild-west.test.mjs](../../../../../tests/petz/native-wide-room-wild-west.test.mjs),
+[native-wide-room-surface-map.test.mjs](../../../../../tests/petz/native-wide-room-surface-map.test.mjs),
 [native-wide-room-stage.test.mjs](../../../../../tests/petz/native-wide-room-stage.test.mjs)
 and [browser-debug-geometry.test.mjs](../../../../../tests/petz/browser-debug-geometry.test.mjs)
 pass in an asset-free source fixture. They include native seed planting,
-picture-frame mounting with the extended window excluded, Snow ground dragging,
-debug alignment and exact Classic restoration. The source-server import-route
-check also passes. Focused checks for the Adoption Center ledge extension
-and browser gameplay acceptance remain pending.
+picture-frame mounting with the extended window and Toy Closet plant excluded,
+Toy Closet mounting across adjacent wall rectangles, Snow ground dragging,
+debug alignment and exact Classic restoration. Native ledge queries cover both
+Adoption Center walls and keep the building gap. Restoration checks exercise
+the real on-ledge state exit before freeing the added wall, cancel dependent
+plans and preserve a pet perched within the original right ledge. Back Yard
+checks exercise all nine seed families and reject picture frames crossing
+fence posts. Kitchen checks use native frame drops and floor queries. Wild
+West checks preserve unrelated dynamic ledges and release ordinary toy mount
+pointers before added supports are freed. Point, span, average and debug
+horizon queries share the active profile, and Classic restores stored values.
+The source-server import-route check also passes. Browser gameplay acceptance
+remains pending.
