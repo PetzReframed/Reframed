@@ -21,24 +21,21 @@ picture. The [room compositor](../../../../../web/petz/native-wide-room.js) draw
 pixels over the original picture for this room and keeps every unmarked pixel of the
 original. The first pixel of the room rectangle stays unmarked. The
 [packer](../../../../../tools/petz/pack_widescreen_art.py) refuses a South Seas Island
-picture that differs from the original anywhere but in its last row and in its first
-column from row 64 down. The night and overcast pictures are complete paintings, and
-their own first column and last row are replaced in the same way. Classic keeps the
-original picture.
+picture that changes pixels outside those border ranges and the narrow
+[stone and palm join repairs](widescreen-south-seas-clipped-rocks-and-palms.md).
+Those additional ranges occupy at most two native columns at either side.
+The night and overcast pictures are complete paintings, and their own first column
+and last row are replaced in the same way. Classic keeps the original picture.
 
 The [compositor test](../../../../../tests/petz/browser-wide-room.test.mjs) checks that
 marked pixels of the first column and of the last row replace the original, that an
 unmarked pixel keeps it, that the rows below the room rectangle come from the artwork,
 that the night and overcast pictures are used whole, and that a file without marks
-changes nothing. The packer was run on the installed pictures. It refused a daytime
-picture with one other original pixel changed, one with the first pixel changed and one
-with the first column changed one row above the allowed stretch. The compositor was also
-run on the installed artwork and the original picture. In the resulting daytime room
-1,246 original pixels differ, 713 in the last row and 533 in the first column above it,
-from row 68 down. From row 64 to row 766 the first column has a mean brightness of
-146.6 against 146.7 in the three columns beside it, and the last row has 163.9 like the
-three rows above it. Taken separately for the haze, the far sea, the sand and the water,
-the column stays within 1.6 of the columns beside it. At night the column has 96.8
-against 96.6 and the row 153.4 against 153.7. In overcast weather they have 145.0
-against 145.1 and 163.3 against 163.3. These are component checks. The room has not been
-checked in browser gameplay.
+changes nothing. It also covers the separate stone and foliage repairs and adjacent
+unmarked pixels. The border repair was checked with the packer and compositor against
+the original picture. The packer rejected changes to an unrelated native pixel,
+the first pixel, and the first column one row above its permitted stretch. Border
+measurements established that the darker column and row were removed without a
+replacement brightness step. Those measurements describe the border repair rather
+than the total changed pixels in later artwork. Verification of the additional joins
+is recorded separately. These are component checks, not browser gameplay acceptance.

@@ -52,6 +52,30 @@ test('empty publication prepares surface with captured global and clears actual 
   assert.equal(f.memory.stackDiagnostics().frames, 0);
 });
 
+test('animated room backgrounds redraw and publish without dirty actors and update once per publication',()=>{
+ const f=fixture(),wash={field0:-448,field4:600,field8:1472,fieldc:1080};
+ f.renderer.record.field4={};f.renderer.record.field8=f.buffer;
+ let updates=0,changed=true;
+ f.world.updateWideRoomAnimation=dirty=>{updates++;f.log.push(['animation']);if(changed)dirty(wash);};
+ f.world.drawNativeFramePublicationBackground=(renderer,destination,rect)=>{
+  assert.equal(renderer,f.renderer.raw);assert.equal(destination,f.buffer);
+  f.log.push(['background',rect.field0,rect.field4,rect.field8,rect.fieldc]);
+ };
+ f.api.publish(f.renderer.raw,f.vector);
+ assert.equal(updates,1);assert.equal(f.vector.field4,0);
+ assert.deepEqual(f.log.filter(row=>row[0]==='background'),[['background',-448,600,1472,1080]]);
+ const events=f.log.map(row=>row[0]);
+ assert.ok(events.indexOf('animation')<events.indexOf('background'));
+ assert.ok(events.indexOf('background')<events.indexOf('copy'));
+ assert.ok(events.indexOf('copy')<events.indexOf('blit'));
+ assert.equal(events.filter(event=>event==='copy').length,1);
+ const blits=f.log.filter(row=>row[0]==='blit');assert.equal(blits.length,1);
+ assert.deepEqual([blits[0][3].field0,blits[0][3].field4,blits[0][3].field8,blits[0][3].fieldc],[-448,600,1472,1080]);
+ changed=false;f.log.length=0;f.api.publish(f.renderer.raw,f.vector);
+ assert.equal(updates,2);assert.deepEqual(f.log.map(row=>row[0]),['screen','animation']);
+ assert.equal(f.memory.stackDiagnostics().frames,0);
+});
+
 test('ant footprints restore the composition buffer and draw before the screen copy even with no native actor dirt',()=>{
  const f=fixture(),footprint={field0:2,field4:3,field8:8,fieldc:9};
  f.renderer.record.field8=f.buffer;

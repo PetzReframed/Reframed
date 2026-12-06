@@ -297,18 +297,23 @@ test('restored Gypsy Circus travel scene artwork replaces the marked pixels of i
  assert.deepEqual(pixel(448,190),[71,71,71]);assert.deepEqual(pixel(612,767),[71,71,71]);
 });
 
-test('restored South Seas Island artwork replaces the marked pixels of its darker first column and last row by day and is whole in other light',()=>{
+test('restored South Seas Island artwork replaces marked border and stone or foliage join pixels by day and is whole in other light',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
  const art=new Uint8Array(1920*1080*4),expected=center.slice();
  const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
  const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
- // Pixels of the first column in the far sea and on the sand, and of the last row at its two ends.
- for(const [x,y,rgb] of [[448,158,[66,107,132]],[448,400,[181,156,116]],[448,767,[144,132,107]],[1471,767,[215,118,110]]]){
+ // The darker outer edges and the narrow native strips where stones and foliage cross the frame.
+ for(const [x,y,rgb] of [
+  [448,158,[66,107,132]],[448,400,[181,156,116]],[448,767,[144,132,107]],[1471,767,[215,118,110]],
+  [449,324,[173,167,125]],[1470,484,[72,83,68]],[1471,484,[111,134,104]],
+  [1471,18,[48,86,39]],[1471,156,[49,79,26]],
+ ]){
   paint(x,y,[...rgb,255]);
   expected.set([rgb[2],rgb[1],rgb[0]],(767-y)*sourceStride+(x-448)*3);
  }
- paint(700,400,[1,2,3,0]); // An unmarked pixel keeps the native picture whatever its colour.
+ // Unmarked pixels beside the repairs and in the center retain the native picture.
+ for(const [x,y] of [[700,400],[450,324],[1470,100],[1471,157]])paint(x,y,[1,2,3,0]);
  paint(700,768,[175,177,119,255]); // The rows below the room rectangle are artwork.
  fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-southseas');
  for(let y=0;y<768;y++){
@@ -412,12 +417,6 @@ test('restored Arabia travel scene artwork replaces the marked pixels of its dar
 
 // Each of these pictures marks the pixels of the original's edge rows and columns that it replaces.
 for(const [name,key,night,marked,below] of [
- ['restored Wild West artwork replaces the marked pixels of its darker last row and first column by day and is whole at night','p4-wildwest','p4-wildwestn',
-  // Both ends of the last row's replaced stretch, and the first column in the sky and above the last row.
-  [[448,767,[167,108,57]],[1470,767,[153,126,77]],[448,77,[81,150,220]],[448,766,[181,156,116]]],[168,144,105]],
- ['restored Wild West travel scene artwork replaces the marked pixels of its darker last row and first column','p4-wildwesttrn',null,
-  // Both ends of the last row, and the first and the last replaced pixel of the first column.
-  [[448,767,[124,113,91]],[1471,767,[90,60,49]],[448,55,[88,105,181]],[448,762,[137,100,88]]],[117,89,74]],
  ['restored South Seas Island travel scene artwork replaces the marked pixels of its last row and of both outer columns','p4-southseastrn',null,
   // Both ends of the last row, the first column where its darker part begins, and both ends of the last column's replaced stretch.
   [[448,767,[25,34,119]],[1471,767,[41,68,117]],[448,450,[42,66,144]],[1471,300,[81,150,220]],[1471,549,[41,68,117]]],[17,25,83]],

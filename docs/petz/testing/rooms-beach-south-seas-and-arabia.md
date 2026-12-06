@@ -32,6 +32,38 @@ exercise current and previous footprints, motion capture and clearing after
 a surge leaves the room. Classic and stock Beach retain their native drawing.
 These focused checks do not establish browser gameplay acceptance.
 
+## Restored South Seas shore wash
+
+The [widescreen shore wash](../world/beach-and-south-seas.md#restored-widescreen-shore-wash)
+has focused component coverage using constructed RGBA fixtures and native room
+surfaces:
+
+- [Water pixel checks](../../../tests/petz/native-wide-south-seas-water.test.mjs)
+  exercise the curved shore, advance and retreat, the fixed bottom edge, restoration
+  of exposed dry sand, repeated ticks, partial alpha coverage, lighting colors and
+  stationary stone pixels. They check that retreat never reveals the cleared area
+  beneath the original water and that malformed fixture storage is rejected.
+- [Loader checks](../../../tests/petz/browser-wide-south-seas-water.test.mjs)
+  exercise the two-page fixture dimensions, each matching lighting state, atomic
+  backdrop installation, missing or invalid fixtures and obsolete asynchronous
+  decodes. Missing water must select Classic without displaying the cut-out
+  foreground.
+- [Room integration checks](../../../tests/petz/native-wide-south-seas-water-integration.test.mjs)
+  exercise installation into native room surfaces, the protected dry center,
+  lighting replacement, freezing during pending loads and room transitions,
+  dirty-region publication and teardown back to Classic.
+- [Frame publication checks](../../../tests/petz/native-world-frame-publication.test.mjs)
+  exercise animated background publication without dirty actors and one animation
+  update per publication. [Runtime export checks](../../../tests/petz/test_runtime_assets.py)
+  include the three optional water fixtures in
+  `RuntimeAssetsTests.test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes`.
+
+These component checks do not establish the appearance of the decoded runtime
+artwork or browser gameplay acceptance. Full-room and shoreline review in all
+three lighting states, with the moving water and fixed stone assembled, remains
+separate from synthetic pixel checks. Browser acceptance of this effect is not
+established by the Beach wave checks below.
+
 ## Beach temporary-owner refresh
 
 ```powershell

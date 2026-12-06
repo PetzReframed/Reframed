@@ -134,6 +134,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [The open fridge kept its daytime colours at night in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-daylight-at-night.md)
 - [The open fridge door rose above the cabinet in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-top-profile.md)
 - [Small corner joins in the widescreen restored Kitchen fridge](bugs/port/widescreen-kitchen-fridge-corner-joins.md)
+- [Daytime patches around the nighttime Kitchen taps](bugs/port/widescreen-kitchen-moving-fixture-lighting.md)
 - [A darker strip of the last column marked the old right edge in the widescreen Beach](bugs/port/widescreen-beach-frame-outline.md)
 - [A darker first column outlined the old frame in the widescreen restored Gypsy Circus](bugs/port/widescreen-circus-frame-outline.md)
 - [Seams and repeated buildings in the widescreen Circus interior](bugs/port/widescreen-circus-interior-artwork.md)
@@ -141,15 +142,12 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [A band below the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-bottom-band.md)
 - [A darker last row and first column outlined the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-frame-outline.md)
 - [A darker first column and last row outlined the old frame in the widescreen South Seas Island](bugs/port/widescreen-south-seas-frame-outline.md)
+- [Clipped stones and a palm seam in the widescreen South Seas Island](bugs/port/widescreen-south-seas-clipped-rocks-and-palms.md)
 - [The original's last row and outer columns outlined the old frame in the widescreen South Seas Island travel scene](bugs/port/widescreen-south-seas-travel-scene-frame-outline.md)
 - [A darker line in the sky marked the old right edge of the widescreen Snow Scene](bugs/port/widescreen-snow-scene-sky-line.md)
 - [Seams and repeated terrain in the widescreen Snow room and intro](bugs/port/widescreen-snow-artwork.md)
 - [A darker last row and first column outlined the old frame in the widescreen Arabia room](bugs/port/widescreen-arabia-frame-outline.md)
 - [A darker last row and first column outlined the old frame in the widescreen Arabia travel scene](bugs/port/widescreen-arabia-travel-scene-frame-outline.md)
-- [A darker last row and first column outlined the old frame in the widescreen Wild West](bugs/port/widescreen-wild-west-frame-outline.md)
-- [A darker last row and first column outlined the old frame in the widescreen Wild West travel scene](bugs/port/widescreen-wild-west-travel-scene-frame-outline.md)
-- [The sky region covered the building front in the widescreen restored Wild West](bugs/port/widescreen-wild-west-sky-region-on-building.md)
-- [Lavender patches in the added ground of the widescreen Wild West at night](bugs/port/widescreen-wild-west-night-ground-patches.md)
 - [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
 - [Bright block beside the nighttime Family Room window latch](bugs/port/widescreen-family-room-night-window-glare.md)
 - [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md)
@@ -185,6 +183,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A Paint Brush released over a Paint Can stopped the game](bugs/port/paint-brush-over-a-paint-can-stopped-the-game.md) | The shared toy route lacked the +150 slot. |
 | [A Coal Bag taken back out of a cabinet stopped the game](bugs/port/coal-bag-out-of-a-cabinet-stopped-the-game.md) | The shared toy route lacked the cabinet's FixRects. |
 | [Drawing recolored coal stopped the game](bugs/port/colored-coal-drawing-stopped-the-game.md) | Private recolored filmstrips did not expose the sprite pointer array required by drawing. |
+| [Restoring colored coal stopped initialization](bugs/port/colored-coal-save-initialization.md) | The initialization dispatcher omitted the inherited dirty callback used after restoring a color. |
 | [A thrown Mouse stopped the game](bugs/port/a-thrown-mouse-stopped-the-game.md) | A falling Mouse's physics slot had no route. |
 | [A pet taking a Mouse from the hand stopped the game](bugs/port/a-pet-taking-a-mouse-from-the-hand-stopped-the-game.md) | Scene membership did not run the Mouse's Removed and Added bodies. |
 | [A Mouse asked whether it is a cat stopped the game](bugs/port/a-mouse-asked-whether-it-is-a-cat-stopped-the-game.md) | The goal filters had no IsCat or IsDog answer for a MouseSprite. |

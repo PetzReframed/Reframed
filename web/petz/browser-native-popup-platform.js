@@ -98,7 +98,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
    //407408..407507 draws all ten original palette shades, not one flat RGB.
    const palette=world.global662cd8;if(!(palette instanceof Uint8Array)||palette.length<1024)throw Error('Browser paint popup requires the original palette.');
    const stops=[];for(let shade=0;shade<10;shade++){const at=(row.paintColor*10+10+shade)*4;stops.push(`rgb(${palette[at+2]}, ${palette[at+1]}, ${palette[at]}) ${shade*10}% ${(shade+1)*10}%`);}
-   const swatch=doc.createElement('span');swatch.setAttribute('aria-hidden','true');Object.assign(swatch.style,{display:'inline-block',width:'100px',height:'14px',marginLeft:'10px',verticalAlign:'middle',border:'1px solid ButtonShadow',background:`linear-gradient(to right, ${stops.join(', ')})`});button.appendChild(swatch);button.dataset.paintColor=String(row.paintColor);button.setAttribute('aria-label',row.text);
+   const swatch=doc.createElement('span');swatch.setAttribute('aria-hidden','true');Object.assign(swatch.style,{display:'inline-block',flexShrink:'0',width:'100px',height:'14px',marginLeft:'10px',verticalAlign:'middle',border:'1px solid ButtonShadow',background:`linear-gradient(to right, ${stops.join(', ')})`});button.appendChild(swatch);button.dataset.paintColor=String(row.paintColor);button.setAttribute('aria-label',row.text);
   }
   return button;
  }

@@ -74,7 +74,11 @@
     },
     {
       "type": "fix",
-      "message": "Fixed a crash when drawing coloured coal. The coal shown inside the Coal Bag now follows its selected colour too."
+      "message": "Fixed crashes when drawing coloured coal or loading a room with saved coloured coal. The coal shown inside the Coal Bag now follows its selected colour too."
+    },
+    {
+      "type": "fix",
+      "message": "Colour swatches in the Paint Can and Coal Bag menus now line up across all eighteen choices."
     }
   ]
 }

@@ -20,12 +20,10 @@ import {createNativeAdoptionAreaInitialization} from '../../web/petz/native-adop
 
 const contains=(rows,x,y)=>rows.some(([left,top,right,bottom])=>x>=left&&x<right&&y>=top&&y<bottom);
 const originalLedges=[[42,158,151,160],[175,158,265,162],[438,251,540,262],[541,251,818,270],[827,280,834,282],[198,237,256,245]];
-// The top rails of the three fence spans of the left wing, each between two posts.
-const addedLedges=[[-448,169,-326,171],[-288,166,-142,168],[-108,164,0,166]];
+const addedLedges=[[-400,175,-210,177],[-181,165,0,167]];
 const floorBands=[[-448,-400,296],[-400,-336,292],[-336,-272,288],[-272,-216,284],[-216,-184,280],
- [-184,-112,276],[-112,-32,272],[-32,0,328],[1024,1048,376],[1048,1472,304]];
-// One rectangle for each wing, from the lowest floor line of its bands down, and one below the original.
-const wingRegions=[[-448,328,0,1080],[1024,376,1472,1080],[0,768,1024,1080]];
+ [-184,-112,276],[-112,-104,272],[-104,-64,328],[-64,-8,336],[-8,0,328],
+ [1024,1056,376],[1056,1064,328],[1064,1096,312],[1096,1320,296],[1320,1472,304]];
 const ledgeRectangle=ledge=>[ledge.fieldc,ledge.field10,ledge.field14,ledge.field18];
 
 function fixture(restored=true){
@@ -77,26 +75,20 @@ function queryLedges(f){
  return {rows,close(){for(const row of rows)api.destroy(row);f.world.freeNativePetConstruction(vector.field0);f.world.freeNativePetConstruction(raw);}};
 }
 
-test('restored Wild West floor queries follow the added fence and building footprints and each wing has one activity rectangle below them',()=>{
- const f=fixture(),before=f.snapshot(),original=new Map([0,6,8].map(index=>[index,f.rows(index)]));
+test('restored Wild West floor queries and activities follow the added fence and building footprints',()=>{
+ const f=fixture(),before=f.snapshot(),original=new Map([0,8].map(index=>[index,f.rows(index)]));
  assert.equal(f.floorAt(-200),328);assert.equal(f.floorAt(1200),376);
  assert.equal(f.api.apply(f.area,'p4-wildwest'),true);
  assert.deepEqual(wideRoomSurfaceHorizonSegments(f.map),floorBands);
- // The building fills the right wing up to the picture's top, so the sky continues to the left only.
- assert.deepEqual(f.rows(6).slice(original.get(6).length),[[-448,0,0,109]],'the sky region adds the left wing only');
- assert.deepEqual(f.rows(6).slice(0,original.get(6).length),original.get(6));
  for(const [left,right,height]of floorBands)for(const x of[left,Math.floor((left+right)/2),right-1]){
   assert.equal(f.floorAt(x),height,`native floor at ${x} follows the added ground`);
  }
  for(let x=0;x<1024;x+=8)assert.equal(f.floorAt(x),x===1016?376:328,'authored floor columns stay intact');
  for(const index of[0,8]){
   const rows=f.rows(index),record=f.region(index),weights=f.data(record.fieldc);
-  assert.deepEqual(rows.slice(original.get(index).length),wingRegions,`region ${index} adds one rectangle for each wing and one below the original`);
   for(const [left,right,height]of floorBands)for(const x of[left,Math.floor((left+right)/2),right-1]){
-   const top=x<0?328:376;
-   assert.ok(height<=top,`no fence, rock or wall stands inside the rectangle at ${x}`);
-   assert.equal(contains(rows,x,top),true,`region ${index} starts at ${x},${top}`);
-   assert.equal(contains(rows,x,top-1),false,`region ${index} leaves out the ground above ${x},${top}`);
+   assert.equal(contains(rows,x,height),true,`region ${index} starts at floor ${x},${height}`);
+   assert.equal(contains(rows,x,height-1),false,`region ${index} excludes the fence or wall at ${x},${height-1}`);
   }
   for(const [x,y]of[[-200,350],[1200,400],[-200,1079],[1200,1079],[500,900]]){
    assert.equal(contains(rows,x,y),true,`region ${index} includes walkable added street at ${x},${y}`);
@@ -135,8 +127,8 @@ test('Wild West native ledge queries expose one continuous support per added fen
  const f=fixture(),initial=queryLedges(f),original=initial.rows.map(row=>row.fieldc);
  assert.deepEqual(original.map(ledgeRectangle),originalLedges);initial.close();
  f.api.apply(f.area,'p4-wildwest');const held=queryLedges(f),added=held.rows.slice(original.length).map(row=>row.fieldc),rectangles=added.map(ledgeRectangle);
- assert.equal(held.rows.length,9);assert.deepEqual(rectangles,addedLedges);
- for(const [index,xs,y]of [[0,[-448,-400,-399,-336,-335,-327],169],[1,[-288,-216,-215,-184,-183,-143],166],[2,[-108,-62,-61,-33,-32,-1],164]]){
+ assert.equal(held.rows.length,8);assert.deepEqual(rectangles,addedLedges);
+ for(const [index,xs,y]of [[0,[-400,-337,-336,-273,-272,-211],175],[1,[-181,-122,-121,-62,-61,-1],165]]){
   for(const x of xs){
    const supports=added.filter(ledge=>contains([ledgeRectangle(ledge)],x,y));
    assert.deepEqual(supports,[added[index]],'both sides of each former segment join use the same native support');
@@ -152,7 +144,7 @@ test('Wild West native ledge queries expose one continuous support per added fen
   assert.equal(contains(rectangles,Math.floor((left+right)/2),top),true);
   assert.equal(contains(rectangles,Math.floor((left+right)/2),bottom),false);
  }
- for(const x of[-326,-308,-289,-142,-125,-109,0,20]){
+ for(const x of[-448,-420,-209,-200,-182,0,20]){
   assert.equal(rectangles.some(([left,,right])=>x>=left&&x<right),false,'posts and the original center are not added fence supports');
  }
  const allocated=f.heap.diagnostics();f.api.apply(f.area,'p4-wildwestn');assert.deepEqual(f.heap.diagnostics(),allocated);
@@ -173,7 +165,7 @@ test('Wild West Classic restoration disposes only added supports and retains lat
  for(const ref of held.rows.slice(6))assert.equal(ref.fieldc,null,'retired fence boundaries invalidate native query references');
  held.close();const baseline=f.heap.diagnostics();
  for(let i=0;i<3;i++){
-  f.api.apply(f.area,'p4-wildwest');assert.equal(f.area.field65c,10);f.api.restore();f.api.restore();
+  f.api.apply(f.area,'p4-wildwest');assert.equal(f.area.field65c,9);f.api.restore();f.api.restore();
   assert.equal(f.area.field65c,7);assert.ok(f.heap.readPointer(f.area.field658,24)===dynamic);assert.deepEqual(f.heap.diagnostics(),baseline);
  }
  const remaining=queryLedges(f);assert.deepEqual(remaining.rows.map(row=>ledgeRectangle(row.fieldc)),[...originalLedges,[600,500,660,504]]);remaining.close();
@@ -229,7 +221,7 @@ test('removing Wild West fence supports releases ordinary toy mounts before free
   if(actor){assertDetachedBall(f,actor);retired.add(owner);}
   free(raw);
  };
- f.api.restore();assert.equal(retired.size,3);
+ f.api.restore();assert.equal(retired.size,2);
  for(const actor of mounted)assertDetachedBall(f,actor);
  for(const [i,actor]of[center,unrelated,small].entries())assert.deepEqual(Uint8Array.from(f.heap.bytes(actor)),untouched[i]);
  for(const reference of held.rows.slice(6))assert.equal(reference.fieldc,null);
@@ -311,7 +303,7 @@ test('Back Yard travel retains both fence supports and mounted toys while a move
  held.close();assert.equal(yard.heap.stackDiagnostics().frames,0);
 });
 
-test('Wild West repeat travel reuses its added ledges and Classic releases mounts in active and dormant rooms',()=>{
+test('Wild West repeat travel reuses both added ledges and Classic releases mounts in active and dormant rooms',()=>{
  const west=fixture(),yard=backYard(west),before=west.snapshot();
  west.api.apply(west.area,'p4-wildwest');const westHeld=queryLedges(west),added=westHeld.rows.slice(6).map(row=>row.fieldc);
  const westToys=added.map(ledge=>mountedBall(west,ledge,Math.floor((ledge.fieldc+ledge.field14)/2)));
@@ -322,7 +314,7 @@ test('Wild West repeat travel reuses its added ledges and Classic releases mount
  const yardBytes=actorBytes(yard,yardToys);yard.api.leave();const stable=west.heap.diagnostics();
  for(let visit=0;visit<4;visit++){
   west.api.apply(west.area,visit%2?'p4-wildwestn':'p4-wildwest');
-  assert.equal(west.area.field65c,9);assert.deepEqual(supports(west).slice(6),added);
+  assert.equal(west.area.field65c,8);assert.deepEqual(supports(west).slice(6),added);
   assert.deepEqual(actorBytes(west,westToys),westBytes);west.api.leave();west.unchanged(before);
   yard.api.apply(yard.area,'p4-backyard');assert.deepEqual(actorBytes(yard,yardToys),yardBytes);yard.api.leave();
   assert.deepEqual(west.heap.diagnostics(),stable,'leaving both rooms frees temporary geometry without replacing their supports');
@@ -335,7 +327,7 @@ test('Wild West repeat travel reuses its added ledges and Classic releases mount
   if(mounted){assertDetachedBall(...mounted);retired.add(owner);}
   free(raw);
  };
- west.api.restore();assert.equal(retired.size,4,'Classic cleans retained Wild West supports as well as the active Back Yard');
+ west.api.restore();assert.equal(retired.size,3,'Classic cleans retained Wild West supports as well as the active Back Yard');
  for(const toy of westToys)assertDetachedBall(west,toy);for(const toy of yardToys)assertDetachedBall(yard,toy);
  assert.equal(west.area.field65c,6);assert.equal(yard.area.field65c,2);west.unchanged(before);
  for(const row of westHeld.rows.slice(6))assert.equal(row.fieldc,null);assert.equal(yardHeld.rows[2].fieldc,null);
@@ -345,7 +337,7 @@ test('Wild West repeat travel reuses its added ledges and Classic releases mount
 
 test('restoring one dormant Area leaves the other room supports and toy mounts intact',()=>{
  const west=fixture(),yard=backYard(west);
- west.api.apply(west.area,'p4-wildwest');const westHeld=queryLedges(west),westToy=mountedBall(west,westHeld.rows[6].fieldc,-400);
+ west.api.apply(west.area,'p4-wildwest');const westHeld=queryLedges(west),westToy=mountedBall(west,westHeld.rows[6].fieldc,-300);
  addSceneActors(west,[westToy]);west.api.leave();
  yard.api.apply(yard.area,'p4-backyard');const yardHeld=queryLedges(yard),right=yardHeld.rows[2].fieldc,yardToy=mountedBall(yard,right,1200);
  addSceneActors(yard,[yardToy]);const kept=actorBytes(yard,[yardToy]);yard.api.leave();

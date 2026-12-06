@@ -364,7 +364,10 @@ actual Can and Brush sprite remapping, contained Brush propagation, native optio
 save/readback, saved-ID reassignment and contact that writes Ballz colour storage.
 `tests/petz/native-coal-colors.test.mjs` covers the shared right-click menu,
 Coal Bag command routing, refill colour inheritance and native bag/decoration
-option round trips. The checkpoint regressions cover nested decoration order and
+option round trips. Saved coal is restored through the initialization dispatcher
+with the inherited dirty callback and its actual flag writes. This covers the
+[initialization failure](../world/bugs/port/colored-coal-save-initialization.md)
+that a stubbed callback did not reproduce. The checkpoint regressions cover nested decoration order and
 stale colour key removal. `tests/petz/native-filmstrip-isolated-colors.test.mjs` checks that coal pieces retain
 different colours, selects and draws both frame ranges through the native indexed
 blitter after repeated choices, and checks that reset, destruction and failed

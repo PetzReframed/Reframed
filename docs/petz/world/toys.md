@@ -961,6 +961,7 @@ and restoration checks described above.
 ## Bugs
 
 - [Drawing recolored coal stopped the game](bugs/port/colored-coal-drawing-stopped-the-game.md): The private sprite list did not expose the pointer array required by frame selection.
+- [Restoring colored coal stopped initialization](bugs/port/colored-coal-save-initialization.md): The initialization dispatcher omitted the redraw callback used by saved-color restoration.
 
 - [Xmas Tree decorations lose recent changes during Cabinet retirement](bugs/original/xmas-tree-decorations-lost-on-cabinet-retirement.md) (original game): A Tree retired by a Kitchen cabinet loses its recent decoration changes.
 - [The Unicorn can enter a room without visible or clickable geometry](bugs/original/unicorn-enters-a-room-without-geometry.md) (original game): The Unicorn can enter the Fantasy Castle with a zero-size rectangle, invisible and unclickable.

@@ -47,6 +47,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 ### Port
 
+- [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md)
 - [Options panels outside the visible game area](bugs/port/options-panels-outside-visible-area.md)
 - [Debug room outlines were offset from the displayed scene](bugs/port/debug-room-geometry-offset.md)
 - [Debug room labels overlapped](bugs/port/debug-room-labels-overlap.md)

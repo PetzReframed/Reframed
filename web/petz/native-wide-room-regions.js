@@ -27,13 +27,10 @@ const valid=r=>r[0]<r[2]&&r[1]<r[3];
 function floorProfile(base,{horizonRight}){
  if(base==='p4-kitchen')return [[left,-176,280],[-176,128,352],
   [1024,1184,horizonRight],[1184,right,274]];
- // The restored Wild West's left wing is open ground in front of a fence, whose feet climb towards
- // the old left edge. The rock that crosses that edge ends 32 columns into the wing. In the right
- // wing the crate and the stone under it cross the old edge for 24 columns, and the building's
- // foot runs level from there to the picture's edge.
  if(base==='p4-wildwest')return [[left,-400,296],[-400,-336,292],[-336,-272,288],
-  [-272,-216,284],[-216,-184,280],[-184,-112,276],[-112,-32,272],
-  [-32,0,328],[1024,1048,376],[1048,right,304]];
+  [-272,-216,284],[-216,-184,280],[-184,-112,276],[-112,-104,272],
+  [-104,-64,328],[-64,-8,336],[-8,0,328],[1024,1056,376],
+  [1056,1064,328],[1064,1096,312],[1096,1320,296],[1320,right,304]];
  // The Beach's first authored column stands under the umbrella, where the floor
  // begins at the pole's foot. Its left wing is open sand: the floor climbs from
  // that column at the slope the map has on the umbrella's other side, then
@@ -99,22 +96,13 @@ export function wideRoomRegionAdditions(key,index,rows,{horizonLeft=0,horizonRig
  const base=wideRoomArtBase(key),floor=floorRegions.get(base)?.includes(index),sky=index===6&&skyRooms.has(base),soil=base==='p4-backyard'&&index===0;
  if(index===3&&wallRooms.has(base))return wallAdditions(base,rows,horizonLeft,horizonRight);
  if(!floor&&!sky&&!soil)return [];
- // Each Wild West wing takes one rectangle, from the lowest floor line of its bands down, so no
- // fence, rock or wall lies inside it. The ground between the stepped feet and that line stays
- // outside the activity regions, as the ground beside the authored rectangles does.
- if(base==='p4-wildwest'&&floor){
-  const bands=floorProfile(base,{horizonLeft,horizonRight}),lowest=wing=>Math.max(...bands.filter(wing).map(band=>band[2]));
-  return [[left,lowest(band=>band[0]<0),0,WIDE_ROOM_HEIGHT],
-   [CLASSIC_ROOM_WIDTH,lowest(band=>band[0]>=CLASSIC_ROOM_WIDTH),right,WIDE_ROOM_HEIGHT],
-   [0,CLASSIC_ROOM_HEIGHT,CLASSIC_ROOM_WIDTH,WIDE_ROOM_HEIGHT]];
- }
+ if(base==='p4-wildwest'&&floor)return [...floorProfile(base,{horizonLeft,horizonRight})
+  .map(([x0,x1,y])=>[x0,y,x1,WIDE_ROOM_HEIGHT]),[0,CLASSIC_ROOM_HEIGHT,CLASSIC_ROOM_WIDTH,WIDE_ROOM_HEIGHT]];
  const minimum=Math.min(...rows.map(r=>r[0])),maximum=Math.max(...rows.map(r=>r[2]));
  const atLeft=rows.filter(r=>r[0]===minimum),atRight=rows.filter(r=>r[2]===maximum);
  if(sky||soil||base==='p4-southseas'){
   const additions=atLeft.map(r=>[left,sky?r[1]:Math.max(horizonLeft,r[1]),0,r[3]]);
-  // The Wild West's building fills its right wing up to the picture's top, so its sky continues
-  // to the left only.
-  if(!soil&&!(sky&&base==='p4-wildwest'))additions.push(...atRight.map(r=>[CLASSIC_ROOM_WIDTH,sky?r[1]:Math.max(horizonRight,r[1]),right,r[3]]));
+  if(!soil)additions.push(...atRight.map(r=>[CLASSIC_ROOM_WIDTH,sky?r[1]:Math.max(horizonRight,r[1]),right,r[3]]));
   return additions.filter(valid);
  }
  const additions=[[left,Math.max(horizonLeft,Math.min(...atLeft.map(r=>r[1]))),0,WIDE_ROOM_HEIGHT],
@@ -313,13 +301,10 @@ export function createNativeWideRoomRegions(world){
      pending.ledges.push({ledge:original,saved,added:false});
      boundaries.setRectangle(original,{...saved,field0:left});
     }
-    // Native ledges are flat, so each added rail takes one level support. Each of the three rail
-    // spans of the Wild West's left fence takes one that ends on the first row of the rail's top
-    // edge, and both posts stay outside the supports.
     // The Kitchen's dishwasher stands across the old left edge, and the wide picture shows its whole
     // top. The top takes a ledge like the counter's, on the counter ledges' rows and inside the top's
     // slanted ends at every row.
-    const rows=yard?[[984,120,right,125]]:kitchen?[[-148,150,5,165]]:[[left,169,-326,171],[-288,166,-142,168],[-108,164,0,166]];
+    const rows=yard?[[984,120,right,125]]:kitchen?[[-148,150,5,165]]:[[-400,175,-210,177],[-181,165,0,167]];
     for(const [x0,y0,x1,y1]of rows){
      const raw=world.allocateNativePetConstruction(48);let ledge;
      try{ledge=boundaries.construct(raw,{field0:x0,field4:y0,field8:x1,fieldc:y1},original.flag28,original.flag29);}

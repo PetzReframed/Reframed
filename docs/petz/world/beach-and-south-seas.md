@@ -277,6 +277,27 @@ screen.
 
 ## South Seas
 
+### Restored widescreen shore wash
+
+The restored South Seas Island animates its foreground shallow water across the
+full widescreen shore. The original water texture advances along its curved edge
+by up to 72 pixels and then returns to the original shoreline. A cycle takes 160
+game ticks, with 48 ticks advancing and 112 receding. The lower water edge stays
+attached to the bottom of the room, and the shore stone stays in place while water
+moves beneath it. Each lighting state uses its own water colors.
+
+The dry beach pixels remain intact. The wash covers them during its advance and
+reveals them again on retreat. This is a visual background effect. Pet and toy
+interactions and the room's digging, running and rolling regions keep their
+existing rules. Classic and the travel scene keep their original water.
+
+[native-wide-south-seas-water.js](../../../web/petz/native-wide-south-seas-water.js)
+updates the background at the game tick rate. [Asset layout and loading](extended-rooms.md)
+describe the separate water and stone layers. [Focused checks and limits](../testing/rooms-beach-south-seas-and-arabia.md#restored-south-seas-shore-wash)
+distinguish component coverage from browser gameplay acceptance.
+
+### Native room behavior
+
 Live browser checkpoints follow KillTemp `100020d0` for the exact `+c90`
 linked theme: its Host must cast to this Area and must not cast to AlpoSprite.
 InitTemp `10001b00` creates the next visit's theme. The checkpoint leaves live

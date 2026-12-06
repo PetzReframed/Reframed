@@ -59,6 +59,8 @@ OPTIONAL_WIDESCREEN_FILES = RESTORED_WIDESCREEN_FILES | {'wide-kitchen-fridge-do
     f'wide-p4-backyard{suffix}-twig.jxl' for suffix in ('', 'n', 'r')
 } | {
     f'wide-p4-beach{suffix}-lighting.jxl' for suffix in ('n', 'r')
+} | {
+    f'wide-p4-southseas{suffix}-water.jxl' for suffix in ('', 'n', 'r')
 }
 
 

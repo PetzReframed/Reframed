@@ -4,7 +4,7 @@ import {wideRoomArtBase,wideRoomOffered} from './wide-room-art.js';
 import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forgetWideRoomLanding} from './native-wide-room-recovery.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
-import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,wideSnowSmoke,wideYardTwig,wideBeachLighting,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,wideSnowSmoke,wideYardTwig,wideBeachLighting,wideSouthSeasWater,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createWideFixtureLighting} from './native-wide-yard-lighting.js';
 import {createWideBeachLighting} from './native-wide-beach-lighting.js';
@@ -12,6 +12,7 @@ import {createWideSnowFixtureBackdrop,createWideSnowSmoke} from './native-wide-s
 import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
 import {createNativeWideRoomRegions} from './native-wide-room-regions.js';
 import {createNativeWideRoomLairs} from './native-wide-room-lairs.js';
+import {createWideSouthSeasWater} from './native-wide-south-seas-water.js';
 
 const restoredRoomsByContainer=new Map(Object.entries(restoredRoomInventory).map(([name,room])=>[(room.module??room.sourceModule)[0],name]));
 const metrics=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8','field2bc','field2c0'];
@@ -49,15 +50,11 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
  // The restored Arabia travel scene's last row is darker and greyer than the ground above it from
  // column 480 on, and its first column is darker than the ground beside it in stretches from row 240
  // down. Both would outline the classic frame in the wider desert, so its artwork replaces them.
- // The restored Wild West's last row is darker than the ground above it, and its first column is
- // darker than the sky, the fence and the ground beside it in stretches from row 77 down. Its travel
- // scene has the same darker last row, and a first column that is darker in stretches from row 55 to
- // row 762. Both would outline the classic frame in the wider pictures, so their artwork replaces them.
  // The restored South Seas Island travel scene's last row and its first column from row 450 down are
  // darker than the sea beside them, and its last column breaks the wave streaks from row 300 to
  // row 549. All three would outline the classic frame in the wider sea, so its artwork replaces them.
  // Their artwork marks untouched native pixels with zero alpha. Older, opaque packs omit the center.
- const nativePaint=(key==='kitchen'||key==='kitchenn'||key==='p4-kitchen'||key==='p4-beach'||key==='p4-toycloset'||key==='p4-backyard'||key==='p4-circustrn'||key==='p4-southseas'||key==='p4-arabia'||key==='p4-arabiatrn'||key==='p4-wildwest'||key==='p4-wildwesttrn'||key==='p4-southseastrn')&&art?.[(wing*4)+3]===0;
+ const nativePaint=(key==='kitchen'||key==='kitchenn'||key==='p4-kitchen'||key==='p4-beach'||key==='p4-toycloset'||key==='p4-backyard'||key==='p4-circustrn'||key==='p4-southseas'||key==='p4-arabia'||key==='p4-arabiatrn'||key==='p4-southseastrn')&&art?.[(wing*4)+3]===0;
  function copyArtRow(y,start,end){
   let rgba=(y*width+start)*4,bgr=(height-1-y)*stride+start*3;
   for(let x=start;x<end;x++,rgba+=4,bgr+=3){
@@ -109,7 +106,7 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true,offered=wideRoomOffered}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world),regions=createNativeWideRoomRegions(world),lairs=createNativeWideRoomLairs(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
- let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,snowFixtures=null,snowSmoke=null,snowGeeseLighting=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
+ let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,snowFixtures=null,snowSmoke=null,snowGeeseLighting=null,southSeasWater=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
   if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
   restoredClock??=createNativeAreaAnimation(world).presentationClock();
@@ -130,7 +127,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(enabled()){regions.end();regions.restoreArea(area);}else regions.restore();
   lairs.restore();
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
-  fixtureLighting=litRoom=yardLeafLighting=beachLighting=snowFixtures=snowSmoke=snowGeeseLighting=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
+  fixtureLighting=litRoom=yardLeafLighting=beachLighting=snowFixtures=snowSmoke=snowGeeseLighting=southSeasWater=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
   if(!previous)return;
   const saved=previous,shell=world.getShlGlobals();
   if(recover&&saved.area===world.global66a820)recoverWideRoomPositions(world,saved.classicRect);
@@ -159,14 +156,18 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   const out=heap.bytes(surface.field94);
   fillWideRoomPixels(out,surface.field1c,heap.bytes(source.field94),source.field1c,art,expected);
   const base=wideRoomArtBase(expected);
+  southSeasWater=wideSouthSeasWater(expected)?createWideSouthSeasWater(out,surface.field1c,windowPixels):null;
+  // Photo capture can read the background before the next simulation frame.
+  southSeasWater?.update(world.getShlGlobals().field368);
   beachLighting=wideBeachLighting(expected)?createWideBeachLighting(windowPixels):null;
   snowFixtures=base==='p4-snowscene'?createWideSnowFixtureBackdrop(out,surface.field1c):null;
   snowSmoke=base==='p4-snowscene'?createWideSnowSmoke(out,surface.field1c,windowPixels):null;
   const snow=wideSnowSmoke(expected);
   snowGeeseLighting=expected==='p4-snowscenen'?createWideBeachLighting(windowPixels.subarray(snow.lightingOffset,snow.lightingOffset+256*4)):null;
-  litRoom=base==='p4-adoptioncenter'||expected!==base&&base==='p4-backyard'?base:null;
+  // Kitchen knob and window frames include opaque pieces of the daytime surroundings.
+  litRoom=base==='p4-adoptioncenter'||expected!==base&&base==='p4-backyard'?base:expected==='p4-kitchenn'?'p4-kitchen':null;
   fixtureLighting=litRoom
-   ?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette(),litRoom==='p4-adoptioncenter')
+   ?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette(),litRoom==='p4-adoptioncenter'||litRoom==='p4-kitchen')
    :null;
   const twig=wideYardTwig(expected);
   yardLeafLighting=twig?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette(),false,{...twig,rgba:windowPixels}):null;
@@ -178,8 +179,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  function install(expected,art,expectedRevision,windowPixels){
   if(expectedRevision!==undefined&&expectedRevision!==revision)return false;
   if(!art){if(expected===key||expected===null)end();return false;}
-  const fixture=wideFamilyWindow(expected),door=wideKitchenDoor(expected),smoke=wideSnowSmoke(expected),twig=wideYardTwig(expected),light=wideBeachLighting(expected);
-  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:door?door.width*door.height*4:smoke?smoke.width*smoke.height*4:twig?twig.width*twig.height*4:light?light.width*light.height*4:0;
+  const fixture=wideFamilyWindow(expected),door=wideKitchenDoor(expected),smoke=wideSnowSmoke(expected),twig=wideYardTwig(expected),light=wideBeachLighting(expected),water=wideSouthSeasWater(expected);
+  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:door?door.width*door.height*4:smoke?smoke.width*smoke.height*4:twig?twig.width*twig.height*4:light?light.width*light.height*4:water?water.width*water.height*water.states*4:0;
   if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4||(windowPixels?.length??0)!==fixtureBytes)return false;
   if(background){
    putArt(background,art,expected,fixture,windowPixels);
@@ -222,6 +223,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    if(!fixtureLighting)return film;
    if(litRoom==='p4-backyard'){
     if(nativeKitchenPropKind(actor.execution.field0)!=='yardprop')return film;
+   }else if(litRoom==='p4-kitchen'){
+    if(!['sink','window'].includes(nativeKitchenPropKind(actor.execution.field0)))return film;
    }else{
     const building=world.global66aacc,door=building?.execution?.field3d1c;
     if(actor!==door)return film;
@@ -244,6 +247,11 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    return {width:w>0?w:CLASSIC_ROOM_WIDTH,height:h>0?h:CLASSIC_ROOM_HEIGHT};
   },
   holdWideRoomFrame:()=>loading||transition,
+  updateWideRoomAnimation(dirty){
+   if(!southSeasWater||!background||loading||transition||!enabled()||previous?.area!==world.global66a820)return;
+   if(southSeasWater.update(world.getShlGlobals().field368))
+    dirty({field0:-wing,field4:560,field8:width-wing,fieldc:height});
+  },
   wideRoomFrameComposed(){
    if(awaitingFrame){awaitingFrame=false;notify(key,revision,false,true);}
   },

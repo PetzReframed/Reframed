@@ -58,8 +58,8 @@ usable ledges. Classic restores the original right ledge and removes the
 added left ledge.
 
 Back Yard extends its left fence ledge and adds a separate right rail. Wild
-West adds supports along the top rails of the three fence spans of its left
-extension, keeping the posts outside those supports. These changes use native ledges and the same removal
+West adds supports along the two new left fence beams, keeping the posts
+outside those supports. These changes use native ledges and the same removal
 and retained-reference cleanup as the Adoption Center walls.
 
 Fixed regions `5`, `9`, `11`, `12` and `13`, other ledges and shelves, actor hitboxes,

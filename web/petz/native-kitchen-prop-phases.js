@@ -241,7 +241,8 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
    if(world.restoredRoomSet?.Kitchen&&kind==='sink'){
     const {v,release}=automatic(actor,32);try{
      for(const [name,flag,key] of taps){if(!s[flag])continue;const frame=frames.find(strip,name)+Number(!nil(s[key]) && Boolean(handleActive(s[key]))),rect=knobRect(actor,v,name);
-      createNativeTextureDrawing(world).draw(strip,frame,args[2],rect,rect,253);}
+      const lit=world.shadeWideRoomFixture?.(actor,strip,frame)??strip;
+      createNativeTextureDrawing(world).draw(lit,frame,args[2],rect,rect,253);}
      if(!hiddenDrip&&current!==frames.find(strip,'SinkA')){const rect=frames.rectangle(strip,v.record(0,16),current);drawing.drawAlpo(actor,rect,rect,args[2],args[3]);}
     }finally{release();}return;
    }if(hiddenDrip||current===((frames.find(strip,'SinkA')<<16)>>16))return;

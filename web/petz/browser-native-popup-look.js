@@ -206,6 +206,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
    // 406db0: the inverted stamp ANDed black, then ORed with red (BkColor 0xff), leaves its set bits red.
    if(stamp){const w=Math.min(stamp.width,W),h=Math.min(stamp.height,H);bitmapPart(r,'stamp','menuRunaway',`${w}:${h}`,()=>{const data=new Uint8ClampedArray(w*h*4),[cr,cg,cb]=rgb(C.runaway);for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(stamp.data[(y*stamp.width+x)*4]===255)data.set([cr,cg,cb,255],(y*w+x)*4);}return{width:w,height:h,data};},0,0);}else hidePart(r,'stamp');
   }else if(r.kind==='paint'){
+   css(r.el,{display:'flex',alignItems:'center',justifyContent:'space-between'});
    r.el.style.background=selected?C.highlight:C.menu;r.el.style.color=selected?C.highlightText:C.menuText;r.el.style.padding='0 6px';r.el.style.lineHeight=`${H}px`;
   }else{
    r.el.style.background=selected?C.highlight:C.menu;

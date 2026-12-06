@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {createNativeCoalBag} from '../../web/petz/native-coal-bag.js';
 import {createNativeCoal,nativeCoalColor} from '../../web/petz/native-coal.js';
@@ -55,9 +56,11 @@ test('Coal Bag colors persist through native options and restore using the saved
  for(const f of[first,second,third])assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-test('Coal decoration color survives actual native sequential save and restoration',()=>{
+test('Coal decoration color restores through the initialization dispatcher and marks its sprite dirty',()=>{
  const first=fixture(),s=first.coal.execution;first.coalApi().setColor(first.coal,16);s.flag366a=1;s.flag3669=0;s.field3c68=2;first.coalApi().saveDecoration(first.coal);
- const second=fixture(first.stored);second.coal.execution.field140=20;second.coalApi().properties(second.coal,0);
+ const second=fixture(first.stored),restored=second.coal.execution;restored.field140=20;restored.flag137=0;restored.flag13c=0;
+ createNativeFamilyRoomToyInitialization(second.world).invoke(second.coal,restored.field0,0x2e4,0);
  assert.equal(nativeCoalColor(second.coal),16);assert.equal(second.coal.execution.field3c68,2);assert.equal(second.coal.execution.flag3669,0);assert.equal(second.coal.execution.flag366a,1);
+ assert.equal(restored.flag137,1);assert.equal(restored.flag13c,1);assert.deepEqual(second.dirty,[],'restoration uses the inherited dirty method rather than the fixture callback');
  assert.equal(first.heap.stackDiagnostics().frames,0);assert.equal(second.heap.stackDiagnostics().frames,0);
 });

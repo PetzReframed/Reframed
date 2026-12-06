@@ -143,6 +143,7 @@ export function createNativeWorldFramePublication(world) {
           }
         }
       }
+      world.updateWideRoomAnimation?.(rect=>{add(current,rect);add(background,rect);});
       if (count(current) !== 0 && !nil(state.field8)) {
         for (let i = 0; i < count(background); i++) {
           const rect = at(background, i);

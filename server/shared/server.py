@@ -835,6 +835,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-wide-kitchen-door.js": ("petz/native-wide-kitchen-door.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-beach-wave-drawing.js": ("petz/native-wide-beach-wave-drawing.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-beach-wave.js": ("petz/native-wide-beach-wave.js", "text/javascript; charset=utf-8"),
+          "/petz/native-wide-south-seas-water.js": ("petz/native-wide-south-seas-water.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-yard-lighting.js": ("petz/native-wide-yard-lighting.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-beach-lighting.js": ("petz/native-wide-beach-lighting.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-snow-fixtures.js": ("petz/native-wide-snow-fixtures.js", "text/javascript; charset=utf-8"),
