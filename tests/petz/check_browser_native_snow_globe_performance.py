@@ -22,7 +22,7 @@ def disable_autosave_public(page):
  opening=autosave_snapshot(page)
  assert opening is not None,'Runtime autosave diagnostics unavailable'
  open_general(page)
- checkbox=page.locator('[data-port-general-options]').get_by_label('Automatically save active pets',exact=True)
+ checkbox=page.locator('[data-port-general-options]').get_by_label('Automatically Save Active Pets',exact=True)
  checkbox.wait_for(state='visible')
  until=time.monotonic()+15
  while not checkbox.is_enabled() or checkbox.is_checked()!=opening['enabled']:

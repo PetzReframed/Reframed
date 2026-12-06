@@ -280,7 +280,7 @@ class Game:
     def time_of_day(self, mode):
         """Cheat Options > Rooms > Time of day, then the end of the room's fade; the brightness levels the strip had."""
         page = self.page; menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible'); self.poll(BUSY)
-        panel.get_by_role('tab', name='Rooms', exact=True).click(); panel.get_by_label('Time of day', exact=True).select_option(mode); self.poll(BUSY)
+        panel.get_by_role('tab', name='Rooms', exact=True).click(); panel.get_by_label('Time Of Day', exact=True).select_option(mode); self.poll(BUSY)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click(); panel.wait_for(state='detached'); page.mouse.move(5, 5)
         until, levels = time.monotonic() + 120, set()
         while True:

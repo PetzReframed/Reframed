@@ -17,18 +17,14 @@ Family Room and its dark right edge. The
 supplies the last column, drawn like the rest of the
 [added room](../../extended-rooms.md#artwork-and-lighting). The
 [packer](../../../../../tools/petz/pack_widescreen_art.py) keeps that column of a
-prepared Kitchen picture and requires the other 1023 to equal the original. The night
+prepared Kitchen picture. Within the other 1023 columns, only the dishwasher patch
+at native columns 0 to 36 and rows 143 to 351 may differ from the original. The night
 picture is a complete painting and replaces the same column. Classic keeps the
 original picture.
 
-Sixteen pixels of the original's first column and four of its last row lack the grey
-transition that the floor's tile edges and the dishwasher's lines have beside them.
-They are single pixels on thin lines and do not form a line of their own. The daytime
-room keeps them.
-
 The [compositor test](../../../../../tests/petz/browser-wide-room.test.mjs) checks
-that the restored Kitchen keeps 1023 original columns and takes the last one from the
-artwork, while the Petz 5 Kitchen keeps all 1024. The compositor was also run on the
-installed artwork and the original picture. In the resulting room 670 original pixels
-differ, all in the last column. These are component checks. The room has not been
+that the restored Kitchen takes the last column from the artwork and restores all
+unmarked pixels in the other 1023 columns. A separate check covers the narrow
+appliance overlay and compatibility with older opaque packs. These are component
+checks. The room has not been
 checked in browser gameplay.

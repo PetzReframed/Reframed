@@ -88,11 +88,11 @@ def run(browser, origin, runtime):
         menu(page, '^Cheat Options'); panel.wait_for(state='visible', timeout=60000); settled()
         select = panel.get_by_label('Pet', exact=True)
         select.select_option(next(o['value'] for o in select.evaluate("e=>[...e.options].map(o=>({value:o.value,text:o.textContent}))") if o['text'] == first))
-        panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need value (0–100)', exact=True).fill(str(first_state['limit']))
+        panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need Value (0–100)', exact=True).fill(str(first_state['limit']))
         # The button follows the panel's last snapshot (the game ready, the chosen pet out in the room) and the typed
         # value (enabled in browser-options-panels.js, run on a change, an input and around an action). Nothing
         # enables it later, so a click that times out reports what the panel holds instead of waiting longer.
-        try: panel.get_by_role('button', name='Set need', exact=True).click()
+        try: panel.get_by_role('button', name='Set Need', exact=True).click()
         except Exception as error: raise AssertionError({'setNeed': panel.evaluate(CONTROLS), 'pet': first_state}) from error
         settled()
         assert panel.locator('[role=alert]').inner_text() == ''

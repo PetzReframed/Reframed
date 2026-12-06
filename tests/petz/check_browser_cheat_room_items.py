@@ -47,14 +47,14 @@ KEY = 'menu.options.cheat_options.room_item'
 GEMS = ['Ruby', 'Diamond', 'Emerald', 'Sapphire']
 # room: (the game side's room id, the drop-down's list in order, the items to bring)
 ROOMS = {
-    'South Seas': ('southSeas', [g + ' (a host brings it)' for g in GEMS + ['DoubloonA', 'DoubloonB', 'DoubloonC']] + ['Purple Feather', 'Red Feather', 'Blue Feather', 'Coconut', 'Pirate Flag', 'Pirate Skull', 'Parrot Plush', 'Treasure Chest', 'Mosquito', 'Beetle', 'Blue Butterfly', 'Red Butterfly', 'Green Message Bottle', 'Clear Message Bottle', 'Brown Message Bottle'],
+    'South Seas': ('southSeas', [g + ' (A Host Brings It)' for g in GEMS + ['DoubloonA', 'DoubloonB', 'DoubloonC']] + ['Purple Feather', 'Red Feather', 'Blue Feather', 'Coconut', 'Pirate Flag', 'Pirate Skull', 'Parrot Plush', 'Treasure Chest', 'Mosquito', 'Beetle', 'Blue Butterfly', 'Red Butterfly', 'Green Message Bottle', 'Clear Message Bottle', 'Brown Message Bottle'],
                    ['DoubloonA', 'Purple Feather', 'Red Feather', 'Blue Feather', 'Coconut', 'Pirate Flag', 'Pirate Skull', 'Parrot Plush', 'Treasure Chest', 'Mosquito', 'Beetle', 'Blue Butterfly', 'Red Butterfly', 'Green Message Bottle', 'Clear Message Bottle', 'Brown Message Bottle']),
     'Wild West': ('wildWest', ['Longhorn Skull', 'Arrowhead', 'Fossil', 'Rattlesnake Tail', 'Desert Tortoise', 'Tumbleweedz'], ['Longhorn Skull', 'Arrowhead', 'Fossil', 'Rattlesnake Tail', 'Desert Tortoise', 'Tumbleweedz']),
-    'Arabia': ('arabia', ['Olive Treat Dish', 'Blue Tasselled Pillow', 'Genie Lamp', 'Snake Basket', 'Nest Bed'] + [g + ' (a host brings it)' for g in GEMS + ['ScarabA', 'ScarabB']], ['ScarabA', 'Olive Treat Dish', 'Blue Tasselled Pillow', 'Genie Lamp', 'Snake Basket', 'Nest Bed']),
+    'Arabia': ('arabia', ['Olive Treat Dish', 'Blue Tasselled Pillow', 'Genie Lamp', 'Snake Basket', 'Nest Bed'] + [g + ' (A Host Brings It)' for g in GEMS + ['ScarabA', 'ScarabB']], ['ScarabA', 'Olive Treat Dish', 'Blue Tasselled Pillow', 'Genie Lamp', 'Snake Basket', 'Nest Bed']),
     'Beach': ('beach', ['Beach Ball', 'Fish Bone', 'Stick', 'Green Shell', 'Purple Shell', 'Red Shell', 'White Shell', 'Hermit Crab'], ['Beach Ball', 'Fish Bone', 'Stick', 'Green Shell', 'Purple Shell', 'Red Shell', 'White Shell', 'Hermit Crab']),
     'Fantasy Castle': ('fantasyCastle', ['Cat Night Light', 'Unicorn'], ['Cat Night Light', 'Unicorn']),
     'Snow Scene': ('snowScene', ['Carrot'], ['Carrot Seeds']),
-    'Circus': ('circus', ['Striped Circus Ball (a host brings it)', 'Red And Yellow Circus Ball (a host brings it)'], ['Striped Circus Ball']),
+    'Circus': ('circus', ['Striped Circus Ball (A Host Brings It)', 'Red And Yellow Circus Ball (A Host Brings It)'], ['Striped Circus Ball']),
     'Back Yard': ('backYard', ['Butterfly'], []),
 }
 FINDS = ['Longhorn Skull', 'Arrowhead', 'Fossil', 'Rattlesnake Tail']; SHELLS = ['Green Shell', 'Purple Shell', 'Red Shell', 'White Shell']
@@ -69,7 +69,7 @@ BRANCHES = {
     'Snow Scene': [(['Carrot Seeds'], None)],
 }
 REPEAT = {'Wild West': 'Tumbleweedz', 'Snow Scene': 'Carrot Seeds'}
-NO_ITEMS = {'options': [['', 'This room brings no items of its own']], 'selectDisabled': True, 'bringDisabled': True, 'why': 'This room brings no items of its own.'}
+NO_ITEMS = {'options': [['', 'This Room Brings No Items Of Its Own']], 'selectDisabled': True, 'bringDisabled': True, 'why': 'This room brings no items of its own.'}
 GIFTS = {'DoubloonA', 'ScarabA', 'ScarabB', 'Striped Circus Ball', *GEMS}
 FILES = {'Carrot Seeds': ('Carrot Seeds', 1), 'Butterfly': ('Flowers', 1)}  # item id: its toy file and selector, where they differ
 ONE_AT_A_TIME = {'Desert Tortoise', 'Hermit Crab'}
@@ -105,7 +105,7 @@ class Panel:
     """The Cheat Options panel's Rooms tab and its Room items group."""
     def __init__(self, page, poll, tick):
         self.page, self.poll, self.tick = page, poll, tick; self.panel = page.locator(PANEL)
-        self.group = self.panel.locator('fieldset').filter(has=page.locator('legend', has_text='Room items'))
+        self.group = self.panel.locator('fieldset').filter(has=page.locator('legend', has_text='Room Items'))
         self.hosts = self.panel.locator('fieldset').filter(has=page.locator('legend', has_text='Hosts'))
         self.select = self.group.get_by_label('Item', exact=True); self.bring = self.group.get_by_role('button', name='Bring', exact=True)
     def settled(self): self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
@@ -175,7 +175,7 @@ def refused(page, panel, item, sentence, record):
 
 def send_host_back(page, panel, result):
     """A host that came by itself is sent back (Hosts > Send back, pressed again if the walk stops short) and awaited."""
-    line = panel.hosts.locator('p[role=status]'); send = panel.hosts.get_by_role('button', name='Send back', exact=True); presses = 0; until = time.monotonic() + 300
+    line = panel.hosts.locator('p[role=status]'); send = panel.hosts.get_by_role('button', name='Send Back', exact=True); presses = 0; until = time.monotonic() + 300
     while line.inner_text() != 'No host is here.':
         assert time.monotonic() < until, ('the host did not leave', line.inner_text())
         if send.is_enabled() and line.inner_text().endswith(' is here.') and presses < 5: send.click(); panel.settled(); presses += 1
@@ -205,7 +205,7 @@ def visit(page, poll, tick, panel, room, out, result):
     dismiss(page, rows, 4); panel.open()
     listed = panel.options(); game = native(page, SNAPSHOT); rows['list'] = listed; rows['state'] = panel.state()
     assert game['room'] == key and [o[0] for o in listed] == [i['id'] for i in game['items']], (listed, game)
-    assert [o[1] for o in listed] == [i['name'] + (' (a host brings it)' if i['gift'] else '') for i in game['items']], (listed, game)
+    assert [o[1] for o in listed] == [i['name'] + (' (A Host Brings It)' if i['gift'] else '') for i in game['items']], (listed, game)
     assert [o[1] for o in listed] == expected, listed
     assert not rows['state']['selectDisabled'] and not rows['state']['bringDisabled'] and rows['state']['why'] == '', rows['state']
     # Bring replaces: per entry branch, the tokens of the toys it made before (the room's own of this visit, then each Bring's).

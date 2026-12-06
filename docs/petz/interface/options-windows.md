@@ -6,6 +6,12 @@ The rows of the Options menu that open a window or act at once: the original's G
 Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options and Keybind
 Options; and how the keyboard, the wheel and the middle button reach the game.
 
+English settings labels, section titles, buttons and choices capitalize each word.
+Acronyms, product names, keyboard mnemonics and substituted names retain their
+spelling. Explanations and status messages use sentence case. The
+[English catalog](../../../web/content/ui-en.json) supplies both the visible and
+accessible captions without changing native option names or saved values.
+
 ## Options: General Options
 
 **General Options** (`0x4e2a`) opens the original dialog 128. Its check

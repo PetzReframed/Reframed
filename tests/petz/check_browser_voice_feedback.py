@@ -40,7 +40,7 @@ export class Transcriber{static async loadFromUrls(_urls,{onProgress}={}){onProg
  transcribe(){const i=n++;return{lines:[{text:i<script.length?script[i]:i<script.length+5?'':tail[(i-script.length-5)%%tail.length]}]};}}
 """ % (json.dumps(SCRIPT), json.dumps(TAIL))
 EXTENSION = DIALOG + ' [data-port-general-options]'
-SWITCH = 'Show voice command feedback'
+SWITCH = 'Show Voice Command Feedback'
 # Page-side log of feedback lines: when one is shown (added, or its text replaced) and removed.
 WATCH = """()=>{window.feedbackLog=[];const is=n=>n?.dataset?.voiceFeedback==='true';new MutationObserver(records=>{for(const r of records){
  for(const n of r.addedNodes)if(is(n))feedbackLog.push(['shown',performance.now()]);if(is(r.target))feedbackLog.push(['shown',performance.now()]);
@@ -89,7 +89,7 @@ def run(browser, origin, runtime, out):
         menu(page, '^Voice Commands')
         panel = page.locator('[data-browser-options="voice"]')
         panel.wait_for(state='visible', timeout=60000)
-        panel.get_by_label('Enable voice commands').check()
+        panel.get_by_label('Enable Voice Commands').check()
         poll("()=>[...document.querySelectorAll('[data-browser-options=voice] button')].find(b=>b.textContent==='Mic On')?.disabled===false", timeout=180)
         assert page.evaluate(FEEDBACK) is None, 'no overlay before anything is heard'
         panel.get_by_role('button', name='Mic On', exact=True).click()
@@ -163,7 +163,7 @@ def run(browser, origin, runtime, out):
         panel.wait_for(state='visible', timeout=60000)
         panel.get_by_role('button', name='Mic Off', exact=True).click()
         poll("()=>/Microphone off/.test(document.querySelector('[data-browser-options=voice]').textContent)")
-        panel.get_by_label('Enable voice commands').uncheck()
+        panel.get_by_label('Enable Voice Commands').uncheck()
         poll("()=>/Voice commands are off/.test(document.querySelector('[data-browser-options=voice]').textContent)")
         assert not errors, errors
         print(json.dumps({'stage': 'voice-feedback-accepted', 'result': result}), flush=True)

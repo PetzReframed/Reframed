@@ -43,7 +43,7 @@ const MODULE={20110:'GoalRooting',20120:'GoalNaughtyMakeAMess',20119:'GoalPigRol
 // Skateboard's id is the port's (its original 20127 is the Dogbed's). Not listed: the Snowball's
 // snowball_hitBySnowball 20126 (its Filter answers 0: the toy starts it) and the Bunny module's never-chosen goal.
 const TOYZ=[[20111,'catPlushToy_behavior','Catz Plush'],[20112,'dogPlushToy_behavior','Dogz Plush'],[20117,'parrotPlushToy_behavior','Parrot Plush'],
- [20115,'MusicBox_behavior','Music Box, Enchanted Box and Haunted Box'],[20125,'sled_rideOnSled','Sled'],[20127,'dogbed_rideOnDogbed','Dogbed'],[28673,'skateboard_rideOnSkateboard','Skateboard'],
+ [20115,'MusicBox_behavior','Music Box, Enchanted Box And Haunted Box'],[20125,'sled_rideOnSled','Sled'],[20127,'dogbed_rideOnDogbed','Dogbed'],[28673,'skateboard_rideOnSkateboard','Skateboard'],
  [20113,'backyard_distantDogBarking','Back Yard'],[20114,'familyRoom_watchFire','Family Room'],
  [20122,'snowscene_actCold','Snow Scene'],[20123,'snowscene_watchSnowman','Snow Scene'],[20124,'snowscene_runAndSlide','Snow Scene']];
 // Started by the game and safe to refuse: each starter builds the goal, hands it to AddGoal (which answers nothing)

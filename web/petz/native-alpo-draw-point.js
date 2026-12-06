@@ -190,6 +190,9 @@ export function createNativeAlpoDrawPoint(actor, world) {
     if ((Number(enabled) & 255) === 0) return;
     const attachment = s.field3b64;
     if (nil(attachment) || nil(castNativeStartupArea(attachment, world))) return;
+    // Entry may still have an intro's narrow viewport while wider artwork
+    // loads. Retained ledge mounts already belong to the destination room.
+    if (world.keepWideRoomLedgePosition?.(actor)) return;
     // Port design (docs petz/world/playpen.md#leaving-the-playpen): the WM_SIZE that puts the room's window back as the
     // Playpen is left (browser-native-stage.js) leaves the Playpen's sprites where they are, kept for the next visit.
     // The next room's entry holds the Case to its own client, as every entry does.

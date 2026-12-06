@@ -29,7 +29,7 @@ def run(browser,origin,runtime,out):
   def panel():
    menu(page,'^Cheat Options');p=page.locator('[data-browser-options="cheat"]');p.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");p.get_by_role('tab',name='Rooms',exact=True).click();return p
   def set_mode(kind,mode):
-   p=panel();p.get_by_label('Weather' if kind=='weather' else 'Time of day',exact=True).select_option(mode)
+   p=panel();p.get_by_label('Weather' if kind=='weather' else 'Time Of Day',exact=True).select_option(mode)
    poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
    assert p.locator('[role=alert]').inner_text()==''
    value=observe();assert value['cheats']['room'][kind]['mode']==mode,value

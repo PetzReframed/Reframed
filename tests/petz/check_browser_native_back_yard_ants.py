@@ -116,7 +116,7 @@ def run(browser, origin, args, out):
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Back Yard')
         if args.room == 'extended':
             open_general(page)
-            page.locator(DIALOG).get_by_role('checkbox', name='Widescreen playrooms', exact=True).set_checked(True)
+            page.locator(DIALOG).get_by_role('checkbox', name='Widescreen Playrooms', exact=True).set_checked(True)
             close_general(page)
             page.locator(DIALOG).wait_for(state='hidden')
         poll("wide=>!!document.querySelector('[data-wide-room=true]')===wide", args.room == 'extended')

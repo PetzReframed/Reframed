@@ -64,7 +64,8 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   if(next===requested&&!force)return;
   clearPresented();request?.abort();request=null;installing=false;
   if(!next){
-   if((active||requested)&&install)void Promise.resolve(install(null,null,setting.enabled&&revision?revision:undefined)).catch(()=>{});
+   // Classic also releases supports retained in rooms that are not current.
+   if((active||requested||!setting.enabled)&&install)void Promise.resolve(install(null,null,setting.enabled&&revision?revision:undefined)).catch(()=>{});
    requested=null;painted=false;cover(false);show(false);return;
   }
   // The native presenter keeps the last complete wide frame while the next one loads.
@@ -75,7 +76,7 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   const controller=new AbortController();request=controller;
   void load(next,revision,controller).finally(()=>{if(request===controller)request=null;});
  }
- setting.subscribe(()=>sync());
+ setting.subscribe(()=>sync(!setting.enabled));
  return {frame({key,revision:next=0,transition=false,presented=false},canInstall=true){
   if(presented){
    if(installing&&active&&requested===key&&next===revision){

@@ -45,7 +45,7 @@ from tests.petz.built_pets import names
 ROOT = Path(__file__).parents[2]
 KEY = 'petz-port.cats-eat-mice'
 CONTROL = 'menu.options.behavior_options.cats_eat_mice'
-LABEL = 'Cats hunt and eat mice'
+LABEL = 'Cats Hunt And Eat Mice'
 EXTENSION = DIALOG + ' [data-port-general-options]'
 PANEL = '[data-browser-options="behavior"]'
 FLAG = 'R=>R.owners.world.nativeCatsEatMice'

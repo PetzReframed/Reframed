@@ -192,6 +192,7 @@ export function createNativeRoomSetSwitch({world,heap,setResourceProfile,registe
     const source=graphs.get(active),target=graphs.get(mode);
     const destination=nativeRoomSwitchDestination(name,mode,current,target.rooms);
     function activate() {
+      world.restoreWideRoomAreas?.();
       moveSharedObjects(source,target);
       detach(source.rooms.values());
       attach(target.rooms.values());

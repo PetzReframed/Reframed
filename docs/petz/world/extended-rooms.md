@@ -39,22 +39,35 @@ old edge. No pixel of this room's original picture is replaced.
 
 The restored Back Yard is extended from its own original picture as well. Its main
 fence repeats from post to post, so the left wing is that fence a whole number of
-sections away, with the lean and height the fence has there. Right of the tree the
-original fence climbs for one section and is level again at the old right edge. The
-right wing continues that higher, level fence with its more pointed picket tops and
-the warmer tone of its sunlit boards. Behind the fence stand sky of the same rows,
-copies of two original trees at the far left and the continued crown of the big
-tree. The soil plot's lower edge runs straight on with its fringe of grass. Soil and
-lawn are laid from large pieces of the original ground. A piece comes from a place
-about as bright as the ground should be where it goes, so the sunlit grass right of
-the tree continues as sunlit grass. The broad brightness of the new ground is then
-set to the original's, carried smoothly outwards, and the result is reduced to the
-ground's own colours by error diffusion. Daisies stand on the new lawn about as
-densely as on the original. The artwork also replaces the original picture's brighter
-last row and the brighter lawn pixels of its first column, which would otherwise
-outline the old frame. The night and overcast pictures keep the middle of the relit
-picture. Every pixel around it takes the colour that its original colour has in the
-relit middle at the nearest edge.
+sections away, at the original fence's height. The camera looks down on the fence a
+little, so its lines lean, more the further they stand from the middle of the
+picture. Each post edge and gap line of the wings is drawn row by row from original
+lines, each row from a row of an original line whose dark centre lies at the same
+place inside its pixel, so the line moves sideways gradually rather than in
+whole-pixel jumps. Right of the tree the original fence climbs for one section and
+is level again at the old right edge. The right wing continues that higher, level
+fence in the warmer tone of its sunlit boards. Its picket tops are the main fence's,
+mirrored and raised to that height. Picket tops that stand against the sky have the
+dark outline that the original draws there. Behind the fence stand sky of the same
+rows, copies of two original trees at the far left and the continued crown of the
+big tree. The crown's continuation is laid from the crown's columns at the edge,
+with the sky that shows between their leaves. Where the original shows a tree cut
+off, its copy goes on down behind the wing's picket tops, so no strip of sky is left
+between them. At the old right edge the far tree ends in a round crown, dark where
+the tree is in shade at the edge. The leaves that the edge cuts end in pointed tips.
+The game animates these leaves inside the original picture only, so each tip starts
+from rows that a leaf covers at the edge in every frame of the animation. The soil
+plot's lower edge runs straight on with its fringe of grass. Soil and lawn are laid
+from large pieces of the original ground. A piece comes from a place about as bright
+as the ground should be where it goes, so the sunlit grass right of the tree
+continues as sunlit grass. The broad brightness of the new ground is then set to the
+original's, carried smoothly outwards, and the result is reduced to the ground's own
+colours by error diffusion. Daisies stand on the new lawn about as densely as on the
+original. The artwork also replaces the original picture's brighter last row and the
+brighter lawn pixels of its first column, which would otherwise outline the old
+frame. The night and overcast pictures keep the middle of the relit picture. Every
+pixel around it takes the colour that its original colour has in the relit middle at
+the nearest edge, and a fence pixel the colour it has on the original fence.
 
 The restored Kitchen is extended from its own original picture too. Its black and
 white floor is a checkerboard in perspective. A projective map fitted to the original
@@ -110,7 +123,88 @@ Every pixel around the middle takes the colour that its original colour has in t
 relit middle at the nearest edge. Their sky continues the relit sky, and at night
 each side has about as many stars for its area of sky as the middle.
 
-The Circus travel scene uses native sky dither around its original frame.
+The restored Gypsy Circus is extended from its own original picture as well. The
+tent's blue and yellow stripes run on across both wings from the places and slopes
+their boundaries have at the old edges. On the left the opening continues to the edge
+of the view with its night sky, a longer row of town buildings and the rope. On the
+right the wagon's shaft, which the old edge cuts, ends in a tip with a shadow on the
+ground. The ground continues with the grain of the original, its pool of light at the
+right and its darker floor at the left. The daytime picture uses only colours of the
+original picture. The artwork also replaces the darker pixels of the original
+picture's first column on the tent and on the lit ground under the town, which would
+otherwise outline the old frame. The night picture keeps the middle of the relit
+picture apart from those first-column pixels, and the wings and the added floor are
+relit to match it.
+
+The restored Gypsy Circus travel scene is extended from its own original picture as
+well. Its night sky continues the original sky at each old edge and gives way, within
+120 pixels, to the colour the sky has at the original's left edge in the same row, so
+the glow of the right lamp fades out into the right side. The sky is made of the four
+colours of the original sky's dither and of the original's own star pixels. The fence
+and the trees continue on the left, and the big tent with its lights and ropes on the
+right. The green flag on the right gate post, which the old edge cuts, ends in two
+pointed tails, and the rod of the banner on that post ends just past the banner's top
+corner. Below the original the canvas of the tents and the booth runs on stripe by
+stripe, laid from the original's own canvas above the old edge, and darkens gradually
+towards its base. The artwork also replaces the original picture's darker last row and
+the darker part of its first column, which would otherwise outline the old frame. The
+picture uses only colours of the original picture.
+
+The restored South Seas Island is extended from its own original picture as well. The
+sky, the haze over the horizon and the far sea's wave streaks run on to the left at
+their own rows, and the far beach's edge continues to the left. The water's edge is
+continued as a smooth curve: it levels out to the left and keeps descending to the
+right below the original picture. On the right the palm grove goes on for a short way
+and ends where the dune comes down to the horizon. Its added palms are the original
+grove's own, and its far end is the grove's left end mirrored. The sand and the shallow
+water are built from the original's own sand and water, with the original's broad
+brightness carried outwards. The water below the old bottom edge has the plain, sandy
+grain of the original water, and the light patch that the original's bottom edge cuts
+fades out a short way below it. The daytime picture uses only colours of the original
+picture. The artwork also replaces the darker pixels of the original picture's first
+column and last row, which would otherwise outline the old frame. The night and
+overcast pictures keep the middle of the relit picture apart from that column and row,
+and the added parts are relit to match it.
+
+The restored Snow Scene is extended from its own original picture as well. On each side
+the mountain range and the slopes below it continue as a stretch of the original's own
+range, mirrored and set a few rows lower, so the peaks beside each old edge are not the
+ones just inside it. The lake keeps its rows, and four small trees of its near shore
+stand again on each side. The flank of the big mountain, which the old right edge cuts,
+runs on to its foot, where the ridge behind it comes into view. The two trees that the
+old edges cut are completed. The snow
+field is laid from pieces of the original snow of about the same depth and brightness.
+The daytime picture uses only colours of the original picture. The artwork also replaces
+a short darker line in the sky in the original picture's last column, which would
+otherwise mark the old right edge. The night picture keeps the middle of the relit
+picture apart from that line and the sky beside it, and the added parts are relit to
+match it.
+
+The restored Arabia room is extended from its own original picture as well. Its floor
+continues the original floor in the same perspective. The slabs' joints run on across
+the old edges, the narrow red bricks recur between the slabs, and the two rows of
+patterned stones go on to both sides. The left wall continues as shadowed plaster with
+its two red bands, which widen towards the viewer, and the back wall as light plaster
+with its bands at the heights they have at the old edge. The bright, rough patch of
+plaster that the old right edge cuts near the top of the back wall goes on into the
+right side and closes there. The daytime picture uses only colours of the original
+picture. The artwork also replaces the original picture's darker last row and the darker
+floor part of its first column, which would otherwise outline the old frame. The night
+picture keeps the middle of the relit picture apart from that row and column, and the
+added parts are relit to match it.
+
+The restored Arabia travel scene is extended from its own original picture as well. Its
+sky continues the original sky's colour row by row out of each old edge, with whole
+clouds of the original set into it at the rows they come from. The mountains continue
+as stretches of the original's own range from beside the city. The desert has the
+original ground's colour for its depth, with the colour just inside each old edge
+carried outwards, and over it the original ground's own ripple of short dark dashes and
+light flecks. The two light trails run on out of the side edges along their slant and
+fade out. The bushes and tufts that the old edges cut go on with parts of other
+original bushes and tufts, and original pebbles, tufts, bushes and cracks are set out
+on the added ground. The artwork also replaces the darker part of the original
+picture's last row and darker stretches of its first column, which would otherwise
+outline the old frame. The picture uses only colours of the original picture.
 
 The Petz 5 Family Room extends the original wall molding's bevels, highlights and
 fine grain along both sides. Each side uses its adjacent native rail pixels in
@@ -132,6 +226,11 @@ The yellow stove has four electric coils. These appliance pixels use the existin
 native-frame alpha overlay in both lighting versions. Other room pixels retain their
 current artwork.
 
+The restored Kitchen's dishwasher shows a deeper top and shaded right side. Its
+daytime painting crosses the native left edge through a small alpha-marked patch.
+The rest of the original center remains unchanged apart from its repaired last
+column. The night painting uses the same appliance geometry in its cooler palette.
+
 In both Kitchens the fridge stands at the left edge of the original room, and its
 door swings open toward the left wing. An open cabinet draws one picture that holds
 its interior and its open door
@@ -144,13 +243,11 @@ area keep their original rectangles. The
 [room geometry](../../../web/petz/wide-room-geometry.js) gives each Kitchen its own
 door picture. The Petz 5 Kitchen's door reaches 25 columns into the left wing. One
 picture serves both of its lighting states, because its night picture hardly changes
-around the fridge. The restored Kitchen's door reaches 14 columns. Its free edge runs
-on toward the room's vertical vanishing point up to the top of the room, and the
-part that the original picture cuts off is made of the door's own visible pixels.
-The picture is transparent wherever the original picture of the open fridge shows
-the room unchanged. The restored night picture is darker around the fridge, most
-toward the ceiling, so this door has a night picture as well: the daytime picture in
-the light that the night room has at each height. Classic draws the original picture.
+around the fridge. The restored Kitchen's door reaches 14 columns. Its generated
+door leaf ends beside the cabinet base, with transparent padding below it inside
+the unchanged 236 by 397 sprite canvas. The cabinet interior keeps its existing
+pixels and shelf positions. A separate night sprite matches the room's cooler
+lighting. Classic draws the original picture.
 
 ## Preparing artwork
 
@@ -167,13 +264,23 @@ room set, and `--originals` supplies the native 1024 by 768 PNGs used for restor
 The packer checks all selected inputs and dimensions before encoding. It preserves
 prepared pixels through native-center masking and lossless JPEG XL checks, without
 generating texture, blending seams, registering geometry or deriving lighting and
-window states. For the Kitchen and the restored Beach, Toy Closet and Back Yard it
-keeps the prepared pixels that differ from the original picture and marks them with
-alpha. The Toy Closet may differ only in its darker outer carpet columns and rows,
+window states. For both Kitchens and the restored Beach, Toy Closet, Back Yard, Gypsy Circus,
+Gypsy Circus travel scene, South Seas Island, Snow Scene, Arabia and Arabia travel scene
+it keeps the prepared pixels that differ from the original picture and marks them with
+alpha. The restored Kitchen allows appliance edits only at native columns 0 to 36,
+rows 143 to 351. The Toy Closet may differ only in its darker outer carpet columns and rows,
 the Back Yard only in its last row and in the lawn of its first column, and the
 Beach only where the rope crosses the old right edge (columns 992 to 1023 from row
 110 to row 144, and columns 986 to 1023 from row 145 to row 167) and in its last
-column from row 173 to row 203. Output defaults to the `packed` subdirectory of `--work`. Inspect
+column from row 173 to row 203. The Gypsy Circus may differ only in its first column,
+from row 1 to row 178 and from row 313 to row 344. The Gypsy Circus travel scene may
+differ only in its last row and in its first column from row 190 to row 640. The South
+Seas Island may differ only in its last row and in its first column from row 64 down. The
+Snow Scene may differ only in its last column from row 21 to row 50. The Arabia room may
+differ only in its last row and in its first column from row 488 down. The Arabia travel
+scene may differ only in its last row from column 480 on and in its first column from
+row 240 down. Output
+defaults to the `packed` subdirectory of `--work`. Inspect
 fresh decodes in the final composition, including every changed state and boundary,
 before installing staged files. Codec and component checks do not establish
 browser gameplay acceptance.
@@ -235,7 +342,11 @@ Region `3` describes wall and mounting surfaces. It extends in Family Room,
 Kitchen, Arabia, Back Yard, Wild West, Clothes Closet and Toy Closet. Normally,
 a source band that reaches an original room edge continues into that side
 extension, and the floor horizon limits its height. The Family Room's
-widescreen window is excluded from the mounting area.
+widescreen window is excluded from the mounting area. Its added right wall
+is usable from the ceiling to the trim at native y = 289. The window sheet
+includes bare wallpaper, so only its visible frame overhang at
+`[1024, 0, 1040, 233]` is excluded from that extension. Clocks and picture
+frames use the same wall regions, with the frame's usual lower clearance.
 
 Back Yard mounting follows individual fence panels and excludes the structural
 posts on both sides. Its original fence ledge extends left, and the exposed
@@ -245,8 +356,10 @@ region `0` does not restrict planting.
 
 Kitchen mounting covers the added wallpaper while excluding the dishwasher,
 stove and trim. Its floor horizon follows the exposed tiles and retains the
-appliance footprints. Wild West adds usable supports along the two left fence
-beams. Its floor horizon and floor activity regions share the same ground
+appliance footprints. Wild West adds one continuous native ledge along each of
+the two left fence beams, leaving the intervening post outside both supports.
+Each flat ledge uses its rail's midpoint height. Its floor horizon and floor
+activity regions share the same ground
 profile. Gameplay and the debug horizon read the same
 [surface-map extension](../../../web/petz/native-wide-room-surface-map.js).
 The Kitchen profile also joins the restored fridge's base across its original
@@ -276,8 +389,16 @@ Classic or leaving a room restores its original region data. Lighting
 changes reuse the extension without appending duplicate rectangles or
 increasing their selection weights.
 
+Added and extended ledges remain attached to their room during travel, so
+items resting on them stay supported when the room is revisited. Temporary
+activity vectors, floor profiles and Snow ground bounds still reset on exit.
+Turning widescreen off, changing room sets or closing the game releases the
+retained supports. During entry, mounted items keep their positions while
+the larger backdrop loads.
+
 ## Bugs
 
+- [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
 - [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md)
 - [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
 - [The widescreen Beach's left floor began at the umbrella's foot](bugs/port/widescreen-beach-left-floor.md)
@@ -285,9 +406,24 @@ increasing their selection weights.
 - [Darker carpet edges outlined the old frame in the widescreen Toy Closet](bugs/port/widescreen-toy-closet-frame-outline.md)
 - [A brighter last row and first lawn column outlined the old frame in the widescreen Back Yard](bugs/port/widescreen-back-yard-frame-outline.md)
 - [The widescreen Back Yard's fence dropped at the old right edge](bugs/port/widescreen-back-yard-fence-step.md)
+- [The widescreen Back Yard's posts and gap lines ran in steps](bugs/port/widescreen-back-yard-stepped-fence-lines.md)
+- [The far tree and the cut leaves ended in pasted shapes at the widescreen Back Yard's old right edge](bugs/port/widescreen-back-yard-right-edge-ends.md)
+- [Sky showed between trees and picket tops in the widescreen Back Yard](bugs/port/widescreen-back-yard-sky-behind-picket-tops.md)
+- [The first picket stepped at the widescreen Back Yard's old left edge](bugs/port/widescreen-back-yard-first-picket-step.md)
+- [The big tree's crown changed tone at the widescreen Back Yard's old left edge](bugs/port/widescreen-back-yard-crown-tone.md)
+- [The widescreen Back Yard's right wing repeated one picket top](bugs/port/widescreen-back-yard-repeated-picket-top.md)
+- [The picket tops' outline had gaps in the widescreen Back Yard's wings](bugs/port/widescreen-back-yard-picket-top-outlines.md)
 - [A greyer last column outlined the old frame in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-frame-outline.md)
 - [The open fridge door ended at the old left edge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-door-cut.md)
 - [The open fridge kept its daytime colours at night in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-daylight-at-night.md)
 - [A darker strip of the last column marked the old right edge in the widescreen Beach](bugs/port/widescreen-beach-frame-outline.md)
+- [A darker first column outlined the old frame in the widescreen restored Gypsy Circus](bugs/port/widescreen-circus-frame-outline.md)
+- [The widescreen Gypsy Circus travel scene's sky was streaked and stepped at the old edges](bugs/port/widescreen-circus-travel-scene-sky.md)
+- [A band below the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-bottom-band.md)
+- [A darker last row and first column outlined the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-frame-outline.md)
+- [A darker first column and last row outlined the old frame in the widescreen South Seas Island](bugs/port/widescreen-south-seas-frame-outline.md)
+- [A darker line in the sky marked the old right edge of the widescreen Snow Scene](bugs/port/widescreen-snow-scene-sky-line.md)
+- [A darker last row and first column outlined the old frame in the widescreen Arabia room](bugs/port/widescreen-arabia-frame-outline.md)
+- [A darker last row and first column outlined the old frame in the widescreen Arabia travel scene](bugs/port/widescreen-arabia-travel-scene-frame-outline.md)
 - [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
 - [Mixed lighting and a Classic-size flash during widescreen room changes](bugs/port/widescreen-room-transitions.md)

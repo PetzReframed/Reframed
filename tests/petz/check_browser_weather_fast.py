@@ -7,7 +7,7 @@ from tests.petz.check_browser_native_options import start, open_general, control
 from tests.petz.native_application_context import application_worker, native
 
 EXTENSION = DIALOG + ' [data-port-general-options]'
-LABEL = 'Fast weather'
+LABEL = 'Fast Weather'
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 # Particles in the current Area (Rain 5bcc40, Snow 5bcf94), idle ones, and the parked count.
 STATE = """R=>{const {world,heap}=R.owners,area=world.global66a820,d=world.nativeWeatherDormancy;let all=0,idle=0;

@@ -16,6 +16,8 @@ import {createNativeFamilyRoomConstruction,NATIVE_FAMILY_ROOM_MODULE_SHA256} fro
 import {createNativeFamilyRoomInitialization} from '../../web/petz/native-family-room-initialization.js';
 import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES} from '../../web/petz/native-family-room-picture-frame.js';
 import {createNativePictureFrameInteractions} from '../../web/petz/native-picture-frame-interactions.js';
+import {createNativeSimpleClock} from '../../web/petz/native-simple-clock.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeAlpoPhysicsArea,NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/petz/native-alpo-physics-area.js';
 import {createNativeAreaLedgeRegistration} from '../../web/petz/native-area-ledge-registration.js';
@@ -184,6 +186,30 @@ test('native Adoption ledge queries reach both wall wings without crossing the b
   assert.equal(area.field65c,2);assert.ok(f.heap.readPointer(area.field658,4)===other);assert.deepEqual(f.heap.diagnostics(),stable);
  }
  const remaining=queryLedges(f,area);assert.deepEqual(remaining.rows.map(row=>ledgeRectangle(row.fieldc)),[bounds,[500,450,550,452]]);remaining.close();
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('Adoption travel retains and reuses both native wall supports until Classic restoration',()=>{
+ const f=fixture(),area=f.makeArea(),other=f.makeArea('family'),original=adoptionWall(f,area);
+ const before=f.saved(area),otherBefore=f.saved(other),bounds=ledgeRectangle(original);
+ f.api.apply(area,'p4-adoptioncenter');const held=queryLedges(f,area),added=held.rows[1].fieldc;
+ const retained=()=>{
+  assert.equal(area.field65c,2);assert.ok(f.heap.readPointer(area.field658,0)===original);assert.ok(f.heap.readPointer(area.field658,4)===added);
+  assert.ok(held.rows[0].fieldc===original);assert.ok(held.rows[1].fieldc===added);
+  assert.deepEqual(ledgeRectangle(original),[720,191,1472,193]);assert.deepEqual(ledgeRectangle(added),[-448,191,40,193]);
+ };
+ retained();f.api.leave();f.unchanged(area,before);retained();
+ f.api.apply(other,'p4-familyroom');f.api.leave();f.unchanged(other,otherBefore);retained();
+ const stable=f.heap.diagnostics();
+ for(const key of['p4-adoptioncentern','p4-adoptioncenterr','p4-adoptioncenter']){
+  assert.equal(f.api.apply(area,key),true);retained();assert.equal(f.plantable(area,-200,500),1);
+  f.api.leave();f.unchanged(area,before);retained();assert.equal(f.plantable(area,-200,500),0);
+  assert.deepEqual(f.heap.diagnostics(),stable,'travel reuses the wall objects and releases temporary region buffers');
+ }
+ f.api.restore();f.unchanged(area,before);f.unchanged(other,otherBefore);
+ assert.equal(area.field65c,1);assert.ok(f.heap.readPointer(area.field658,0)===original);assert.deepEqual(ledgeRectangle(original),bounds);
+ assert.ok(held.rows[0].fieldc===original);assert.equal(held.rows[1].fieldc,null,'Classic invalidates the retired wall reference');
+ held.close();const restored=f.heap.diagnostics();f.api.restore();assert.deepEqual(f.heap.diagnostics(),restored);
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
@@ -358,7 +384,7 @@ test('debug geometry publishes the actual expanded native regions with the wides
 
 test('restored wall additions preserve fixture gaps and stay above each side horizon',()=>{
  const cases=[
-  ['p4-familyroom',[[0,0,243,140],[0,140,111,224],[0,224,82,289],[813,233,1024,289]],[-200,100],[1300,240],[1200,240]],
+  ['p4-familyroom',[[0,0,243,140],[0,140,111,224],[0,224,82,289],[813,233,1024,289]],[-200,100],[1200,100],[1030,100]],
   ['p4-kitchen',[[241,0,356,64],[925,0,1024,75]],[-200,100],[1200,100],[-150,200]],
   ['p4-arabia',[[493,53,547,163],[1008,0,1023,315]],null,[1200,200],[-200,100]],
   ['p4-backyard',[[0,163,221,280],[881,147,964,255]],[-200,200],[1200,200],[1218,200]],
@@ -394,34 +420,60 @@ test('overlapping wall edge bands are an exact disjoint union without extra moun
  assert.equal(contains(extra,1200,50),false,'interior patches do not create a right wall');
 });
 
-test('a native picture frame mounts on added Family Room walls while the extended window remains unmountable',()=>{
+test('native clocks and picture frames mount above the Family Room right strip without covering the relocated window or trim',()=>{
  const f=fixture(),area=f.makeArea('family'),picture=createNativeFamilyRoomPictureFrame(f.world),container='Toyz/Yellow Picture Frame.toy';
- const actor=picture.construct(f.world.allocateNativePetConstruction(0x402c),{container,sha256:NATIVE_PICTURE_FRAME_MODULES[container].sha256}),s=actor.execution;
- s.field3b64=area;f.world.global66a820=area;
- const releases=[];Object.assign(f.world,{getNativePictureFrameStackBytes:(_a,n)=>new Uint8Array(n),
-  releaseNativePictureFrame:(_actor,first,second)=>releases.push([first,second]),
-  invokeNativePictureFrameInteractionVirtual:(target,_table,slot,...args)=>{
-   assert.ok(target===actor);
+ const actor=picture.construct(f.world.allocateNativePetConstruction(0x402c),{container,sha256:NATIVE_PICTURE_FRAME_MODULES[container].sha256}),actors=[actor],releases=[];
+ const virtual=(target,_table,slot,...args)=>{
+   assert.ok(actors.includes(target));const s=target.execution;
    if(slot===0x28)return{field0:s.field140,field4:s.field144,field8:s.field148,fieldc:s.field14c};
    if(slot===0x174){s.flag3669=args[0];return;}
    if(slot===0x2a8)return;
-   assert.fail(`Unexpected picture interaction slot ${slot}`);
-  },
- });
- const interactions=createNativePictureFrameInteractions(f.world),before=f.saved(area),nativeRows=f.rows(area,3),baseline=f.heap.diagnostics();
- const drop=(left,top,right,bottom,mounted)=>{
-  Object.assign(s,{field140:left,field144:top,field148:right,field14c:bottom});
-  interactions.dropped(actor,'DroppedA','RestingA');
-  assert.equal(s.flag3669,Number(!mounted));assert.deepEqual(releases.at(-1),mounted?['MountedA','HangingA']:['DroppedA','RestingA']);
+   assert.fail(`Unexpected mounting interaction slot ${slot}`);
  };
- drop(-200,100,-180,120,false);assert.equal(f.api.apply(area,'p4-familyroom'),true);
- drop(-200,100,-180,120,true);drop(1200,240,1220,250,false);drop(1300,240,1320,250,true);
- drop(1200,270,1220,280,true);drop(1255,240,1275,250,false);drop(1200,270,1220,290,false);
+ Object.assign(f.world,{getNativePictureFrameStackBytes:(_a,n)=>new Uint8Array(n),getNativeSimpleClockStackBytes:(_a,n)=>new Uint8Array(n),
+  releaseNativePictureFrame:(target,first,second)=>releases.push([target,first,second]),
+  releaseNativeSimpleClock:(target,first,second)=>releases.push([target,first,second]),invokeNativePictureFrameInteractionVirtual:virtual,
+ });
+ const clocks=createNativeSimpleClock(f.world,virtual),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/School Clock.toy');
+ const clock=clocks.construct(f.world.allocateNativePetConstruction(0x3c8c),module);actors.push(clock);
+ for(const target of actors)target.execution.field3b64=area;f.world.global66a820=area;
+ const interactions=createNativePictureFrameInteractions(f.world),before=f.saved(area),nativeRows=f.rows(area,3),baseline=f.heap.diagnostics();
+ const drop=(target,bounds,mounted)=>{
+  const s=target.execution;[s.field140,s.field144,s.field148,s.field14c]=bounds;
+  (target===actor?interactions:clocks).dropped(target,'DroppedA','RestingA');
+  assert.equal(s.flag3669,Number(!mounted),`mounting ${bounds}`);assert.ok(releases.at(-1)[0]===target);
+  assert.deepEqual(releases.at(-1).slice(1),mounted?['MountedA','HangingA']:['DroppedA','RestingA']);
+ };
+ for(const target of actors){drop(target,[-200,100,-180,120],false);drop(target,[1300,100,1320,120],false);drop(target,[900,100,920,120],false);}
+ assert.equal(f.api.apply(area,'p4-familyroom'),true);
+ const active=f.saved(area),allocated=f.heap.diagnostics();
+ for(const key of['p4-familyroom','p4-familyroomn','p4-familyroomr']){
+  assert.equal(f.api.apply(area,key),true);
+  for(const target of actors){
+   for(const bounds of[[-200,100,-180,120],[1040,0,1060,20],[1100,50,1120,70],[1200,100,1220,120],[1300,100,1320,120],[1452,210,1472,230],[1024,233,1044,253],[1200,240,1220,250],[1255,100,1275,120],[1200,270,1220,280],[780,100,800,120]])drop(target,bounds,true);
+   for(const bounds of[[1024,100,1036,120],[1028,100,1050,120],[1039,100,1059,120],[1024,225,1036,240],[1300,-1,1320,19],[1453,100,1473,120],[1300,289,1320,309],[1200,270,1220,290],[900,100,920,120]])drop(target,bounds,false);
+  }
+  // Pictures reserve seven pixels for their hanging clearance, while clocks
+  // test their exact rectangle against the same native mounting region.
+  drop(actor,[1300,283,1320,289],false);drop(clock,[1300,283,1320,289],true);
+  f.unchanged(area,active);assert.deepEqual(f.heap.diagnostics(),allocated);
+ }
  const expanded=f.rows(area,3),region=f.region(area,3),weights=f.data(region.fieldc);
+ assert.deepEqual(expanded.slice(0,nativeRows.length),nativeRows);
+ assert.deepEqual(Uint8Array.from(f.heap.bytes(before[3].rects)),before[3].rectBytes);
+ assert.deepEqual(Uint8Array.from(f.heap.bytes(before[3].weights)),before[3].weightBytes);
  for(let y=0;y<768;y+=17)for(let x=0;x<1024;x+=17)assert.equal(contains(expanded,x,y),contains(nativeRows,x,y));
  for(const [index,[left,top,right,bottom]]of expanded.entries())assert.equal(weights.getInt32(index*4,true),(right-left)*(bottom-top));
+ const additions=expanded.slice(nativeRows.length);
+ for(const [left,,right]of additions)assert.ok(right<=0||left>=1024);
+ assert.deepEqual(additions.filter(row=>row[0]>=1024),[[1024,233,1472,289],[1040,0,1472,233]],'only the completed window and its shadow exclude the added right wall');
+ for(let i=0;i<additions.length;i++)for(let j=i+1;j<additions.length;j++){
+  const a=additions[i],b=additions[j];assert.equal(Math.max(a[0],b[0])<Math.min(a[2],b[2])&&Math.max(a[1],b[1])<Math.min(a[3],b[3]),false,'added coverage cannot be counted twice by native mounting');
+ }
  for(let index=0;index<area.field66c;index++)if(index!==3)assert.deepEqual(Uint8Array.from(f.heap.bytes(area.field668,index*52,52)),before[index].record);
- f.api.restore();f.unchanged(area,before);drop(-200,100,-180,120,false);assert.deepEqual(f.heap.diagnostics(),baseline);
+ f.api.restore();f.unchanged(area,before);
+ for(const target of actors){drop(target,[-200,100,-180,120],false);drop(target,[1300,100,1320,120],false);drop(target,[780,100,800,120],true);drop(target,[900,100,920,120],false);}
+ assert.deepEqual(f.heap.diagnostics(),baseline);
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 

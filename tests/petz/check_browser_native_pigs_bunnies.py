@@ -206,7 +206,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         mother = next(n for n in named if rows[n]['female']); father = next(n for n in named if not rows[n]['female'])
         cheat = panel()
         for n in named:
-            choose(cheat, 'Pet', ids[n]); choose(cheat, 'Grow up to', 30); act(cheat, 'Grow up')
+            choose(cheat, 'Pet', ids[n]); choose(cheat, 'Grow Up To', 30); act(cheat, 'Grow Up')
         # Love and Make pregnant have no button in the window; the cheat service takes them (pair_cheat) while the
         # window is open, and Refresh shows the window what changed.
         choose(cheat, 'Pet', ids[mother]); assert 'in love' in pair_cheat(page, 'love', ids[mother], ids[father]); act(cheat, 'Refresh')
@@ -238,7 +238,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
             choose(cheat, 'Pet', ids[mother]); message = pair_cheat(page, 'make-pregnant', ids[mother], ids[father], litter); act(cheat, 'Refresh')
             assert 'now pregnant' in message, message
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == mother)['offspringCount']
-        choose(cheat, 'Pet', ids[mother]); act(cheat, 'Finish current pregnancy'); dismiss(cheat)
+        choose(cheat, 'Pet', ids[mother]); act(cheat, 'Finish Current Pregnancy'); dismiss(cheat)
         answered = []
         def respond():
             nodes = page.locator('[role=dialog][data-native-dialog-id]')
@@ -305,7 +305,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         # Grow-up: a dependent kit, and the rest of its litter with it, grows to its young stage ([Little one]); the
         # whole litter of age, the family's Case round trip follows at once.
         kit = kits[0]['name']; cheat = panel()
-        choose(cheat, 'Pet', next(p['id'] for p in cheats()['pets'] if p['name'] == kit)); choose(cheat, 'Grow up to', 12); act(cheat, 'Grow up'); dismiss(cheat)
+        choose(cheat, 'Pet', next(p['id'] for p in cheats()['pets'] if p['name'] == kit)); choose(cheat, 'Grow Up To', 12); act(cheat, 'Grow Up'); dismiss(cheat)
         def notice():
             # The kit can now leave the Nursery: the "Growing Up" notice, answered with OK.
             node = page.locator('[role=dialog][data-native-dialog-id]')

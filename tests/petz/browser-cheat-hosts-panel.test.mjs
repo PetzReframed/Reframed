@@ -36,18 +36,18 @@ test('the Rooms tab shows the room\'s host now, names the hosts in the drop-down
  const f=fixture(arabia());await f.api.open('cheat');f.rooms();
  assert.ok(f.hasHosts(),'a Hosts group on the Rooms tab');assert.equal(f.host().parentElement.dataset.cheatPanel,'rooms');
  assert.deepEqual(f.field('Host').children.map(o=>[o.value,o.textContent]),[['arabia-dog','Jones (Mutt)'],['arabia-cat','Pharoah (Siamese)']]);
- assert.equal(f.texts()[0],'No host is here.');assert.equal(f.button('Call').disabled,false);assert.equal(f.button('Send back').disabled,true);
- assert.ok(f.texts().includes('No host is here.'),'Send back says why');assert.equal(f.button('Send back').getAttribute('aria-describedby'),'cheat-host-send-reason');
+ assert.equal(f.texts()[0],'No host is here.');assert.equal(f.button('Call').disabled,false);assert.equal(f.button('Send Back').disabled,true);
+ assert.ok(f.texts().includes('No host is here.'),'Send back says why');assert.equal(f.button('Send Back').getAttribute('aria-describedby'),'cheat-host-send-reason');
  for(const [state,line,reason]of [['arriving','Pharoah (Siamese) is arriving.','Pharoah (Siamese) is still arriving.'],['present','Pharoah (Siamese) is here.',null],['leaving','Pharoah (Siamese) is leaving.','Pharoah (Siamese) is already leaving.']]){
   f.set({ready:true,pets:[],inventory:{},room:arabia({id:'arabia-cat',state,held:false})});await f.button('Refresh').fire('click');await settle();
   assert.equal(f.texts()[0],line);assert.equal(f.button('Call').disabled,true);assert.ok(f.texts().includes('One host visits at a time (Most hosts at once is 1 in Hosts Options).'));
-  assert.equal(f.button('Send back').disabled,reason!==null);if(reason)assert.ok(f.texts().includes(reason),reason);
+  assert.equal(f.button('Send Back').disabled,reason!==null);if(reason)assert.ok(f.texts().includes(reason),reason);
  }
  f.set({ready:true,pets:[],inventory:{},room:arabia(null,{choices:[],...buttons('noHosts','noHosts')})});await f.button('Refresh').fire('click');await settle();
- assert.deepEqual(f.field('Host').children.map(o=>o.textContent),['No hosts visit this room']);assert.equal(f.field('Host').disabled,true);assert.ok(f.texts().includes('No hosts visit this room.'));
+ assert.deepEqual(f.field('Host').children.map(o=>o.textContent),['No Hosts Visit This Room']);assert.equal(f.field('Host').disabled,true);assert.ok(f.texts().includes('No hosts visit this room.'));
  f.set({ready:true,pets:[],inventory:{},room:arabia(null,buttons('policy','none'))});await f.button('Refresh').fire('click');await settle();assert.ok(f.texts().includes('Hosts Options is set to No hosts for this room.'));assert.equal(f.button('Call').disabled,true);
  f.set({ready:true,pets:[],inventory:{},room:null});await f.button('Refresh').fire('click');await settle();
- assert.equal(f.texts()[0],'Hosts do not visit the Editor or a custom playscene.');assert.equal(f.button('Call').disabled,true);assert.equal(f.button('Send back').disabled,true);
+ assert.equal(f.texts()[0],'Hosts do not visit the Editor or a custom playscene.');assert.equal(f.button('Call').disabled,true);assert.equal(f.button('Send Back').disabled,true);
  assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
@@ -57,8 +57,8 @@ test('Call sends the chosen host of the current room; Send back sends the room; 
  assert.deepEqual(f.calls,[{action:'call-host',roomId:'arabia',hostId:'arabia-cat'}]);assert.equal(f.texts().length>0,true);
  const summary=f.container.querySelectorAll('p').find(e=>e.getAttribute('role')==='status');assert.equal(summary.textContent,'Pharoah (Siamese) is on the way.');
  f.set({ready:true,pets:[],inventory:{},room:arabia({id:'arabia-cat',state:'present',held:false})});await f.button('Refresh').fire('click');await settle();
- await f.button('Send back').fire('click');await settle();assert.deepEqual(f.calls.at(-1),{action:'send-host',roomId:'arabia'});assert.equal(summary.textContent,'Pharoah (Siamese) is leaving.');
- f.cheats.apply=async()=>{throw Error('arriving');};await f.button('Send back').fire('click');await settle();
+ await f.button('Send Back').fire('click');await settle();assert.deepEqual(f.calls.at(-1),{action:'send-host',roomId:'arabia'});assert.equal(summary.textContent,'Pharoah (Siamese) is leaving.');
+ f.cheats.apply=async()=>{throw Error('arriving');};await f.button('Send Back').fire('click');await settle();
  const alert=f.container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert');assert.equal(alert.textContent,'Pharoah (Siamese) is still arriving.');
  f.cheats.apply=async()=>{throw Error('noArrival');};f.set({ready:true,pets:[],inventory:{},room:arabia()});await f.button('Refresh').fire('click');await settle();await f.button('Call').fire('click');await settle();assert.equal(alert.textContent,'The host could not come.');
  // A refusal of the cheat service itself is said by its record (browser-cheat-options.js).
@@ -69,29 +69,29 @@ test('Call sends the chosen host of the current room; Send back sends the room; 
 test('host_call and host_send hide or disable their controls; both hidden leave no Hosts group, which has no host settings',async()=>{
  const all=[key('host_call'),key('host_send')];
  const none=fixture(arabia(),{hidden:all});await none.api.open('cheat');assert.equal(none.hasHosts(),false);none.api.dispose();
- const hiddenCall=fixture(arabia(),{hidden:[key('host_call')]});await hiddenCall.api.open('cheat');assert.equal(hiddenCall.button('Call'),undefined);assert.equal(hiddenCall.field('Host'),undefined);assert.ok(hiddenCall.button('Send back'));hiddenCall.api.dispose();
+ const hiddenCall=fixture(arabia(),{hidden:[key('host_call')]});await hiddenCall.api.open('cheat');assert.equal(hiddenCall.button('Call'),undefined);assert.equal(hiddenCall.field('Host'),undefined);assert.ok(hiddenCall.button('Send Back'));hiddenCall.api.dispose();
  const disabled=fixture(arabia({id:'arabia-dog',state:'present',held:false},buttons('present',null)),{disabled:all});await disabled.api.open('cheat');disabled.rooms();
- for(const name of ['Call','Send back']){assert.equal(disabled.button(name).disabled,true);disabled.button(name).fire('click');}await settle();
+ for(const name of ['Call','Send Back']){assert.equal(disabled.button(name).disabled,true);disabled.button(name).fire('click');}await settle();
  assert.equal(disabled.texts().filter(text=>text==='Disabled for this game.').length,2);assert.deepEqual(disabled.calls,[]);
  // Most hosts at once and Hosts visit even with many pets out are in Hosts Options; the explanation says so in the
  // Help page of Cheat Options (web/content/help/cheat-options.md), not in the window.
- for(const name of ['Most hosts at once','Hosts visit even with many pets out'])assert.equal(disabled.field(name),undefined,name);
+ for(const name of ['Most Hosts At Once','Hosts Visit Even With Many Pets Out'])assert.equal(disabled.field(name),undefined,name);
  assert.ok(!disabled.texts().some(text=>text.startsWith('Call brings the chosen host now')));disabled.api.dispose();
 });
 
 test('at Most hosts at once 2 (Hosts Options) Visiting host shows; with two hosts here Send back sends the chosen one',async()=>{
  const two=(extra={})=>arabia(null,{choices:[],hosts:[own({id:'arabia-dog',state:'present',held:false}),own({id:'arabia-cat',state:'arriving',held:false})],current:own({id:'arabia-dog',state:'present',held:false}),visits:{mostAtOnce:2,withManyPets:false},call:{allowed:false,reason:'full'},send:{allowed:true,reason:null},...extra});
  const f=fixture(arabia());await f.api.open('cheat');f.rooms();
- assert.equal(f.field('Visiting host').parentElement.hidden,true,'one host at a time: no host to choose');
+ assert.equal(f.field('Visiting Host').parentElement.hidden,true,'one host at a time: no host to choose');
  f.set({ready:true,pets:[],inventory:{},room:arabia(null,{visits:{mostAtOnce:2,withManyPets:false}})});await f.button('Refresh').fire('click');await settle();
- assert.equal(f.field('Visiting host').parentElement.hidden,false,'two may be here');assert.deepEqual(f.field('Visiting host').children.map(o=>[o.value,o.textContent]),[['','No host is here']]);
+ assert.equal(f.field('Visiting Host').parentElement.hidden,false,'two may be here');assert.deepEqual(f.field('Visiting Host').children.map(o=>[o.value,o.textContent]),[['','No Host Is Here']]);
  f.set({ready:true,pets:[],inventory:{},room:two()});await f.button('Refresh').fire('click');await settle();
  assert.equal(f.texts()[0],'Jones (Mutt) is here. Pharoah (Siamese) is arriving.');
- assert.equal(f.button('Call').disabled,true);assert.ok(f.texts().includes('As many hosts as Most hosts at once in Hosts Options allows are here.'));assert.deepEqual(f.field('Host').children.map(o=>[o.value,o.textContent]),[['','Every host of this room is here']]);
- assert.equal(f.field('Visiting host').parentElement.hidden,false);assert.deepEqual(f.field('Visiting host').children.map(o=>[o.value,o.textContent]),[['arabia-dog','Jones (Mutt)'],['arabia-cat','Pharoah (Siamese)']]);
- assert.equal(f.button('Send back').disabled,false);
- f.field('Visiting host').value='arabia-cat';f.field('Visiting host').fire('change');assert.equal(f.button('Send back').disabled,true);assert.ok(f.texts().includes('Pharoah (Siamese) is still arriving.'));
- f.field('Visiting host').value='arabia-dog';f.field('Visiting host').fire('change');await f.button('Send back').fire('click');await settle();
+ assert.equal(f.button('Call').disabled,true);assert.ok(f.texts().includes('As many hosts as Most hosts at once in Hosts Options allows are here.'));assert.deepEqual(f.field('Host').children.map(o=>[o.value,o.textContent]),[['','Every Host Of This Room Is Here']]);
+ assert.equal(f.field('Visiting Host').parentElement.hidden,false);assert.deepEqual(f.field('Visiting Host').children.map(o=>[o.value,o.textContent]),[['arabia-dog','Jones (Mutt)'],['arabia-cat','Pharoah (Siamese)']]);
+ assert.equal(f.button('Send Back').disabled,false);
+ f.field('Visiting Host').value='arabia-cat';f.field('Visiting Host').fire('change');assert.equal(f.button('Send Back').disabled,true);assert.ok(f.texts().includes('Pharoah (Siamese) is still arriving.'));
+ f.field('Visiting Host').value='arabia-dog';f.field('Visiting Host').fire('change');await f.button('Send Back').fire('click');await settle();
  assert.deepEqual(f.calls,[{action:'send-host',roomId:'arabia',hostId:'arabia-dog'}]);
  f.set({ready:true,pets:[],inventory:{},room:arabia(null,buttons('pets','none'))});await f.button('Refresh').fire('click');await settle();
  assert.ok(f.texts().includes('Hosts do not come while more than two pets are here (Hosts visit even with many pets out is off in Hosts Options).'));f.api.dispose();
@@ -102,9 +102,9 @@ test('the live line follows the game twice a second on the Rooms tab only, and a
  try{
   const f=fixture(arabia({id:'arabia-dog',state:'arriving',held:false}),{live:true});await f.api.open('cheat');
   mock.timers.tick(500);await settle();assert.equal(f.polls.length,0,'not while the Pets tab shows');
-  f.rooms();assert.equal(f.texts()[0],'Jones (Mutt) is arriving.');assert.equal(f.button('Send back').disabled,true);
+  f.rooms();assert.equal(f.texts()[0],'Jones (Mutt) is arriving.');assert.equal(f.button('Send Back').disabled,true);
   f.set({...f.state(),room:arabia({id:'arabia-dog',state:'present',held:false})});mock.timers.tick(500);await settle();await settle();
-  assert.equal(f.polls.length,1);assert.equal(f.texts()[0],'Jones (Mutt) is here.');assert.equal(f.button('Send back').disabled,false);assert.equal(f.snapshots.length,1,'no full snapshot');
+  assert.equal(f.polls.length,1);assert.equal(f.texts()[0],'Jones (Mutt) is here.');assert.equal(f.button('Send Back').disabled,false);assert.equal(f.snapshots.length,1,'no full snapshot');
   f.set({...f.state(),room:{...arabia(),id:'wildWest',name:'Wild West',hosts:{...arabia().hosts,choices:[{id:'wildWest-cat',species:'cat'}]}}});mock.timers.tick(500);await settle();await settle();await settle();
   assert.equal(f.snapshots.length,2,'a new room refreshes the whole panel');assert.deepEqual(f.field('Host').children.map(o=>o.textContent),['Wyatt (Alley Cat)']);
   f.api.dispose();mock.timers.tick(500);await settle();const after=f.polls.length;mock.timers.tick(1000);await settle();assert.equal(f.polls.length,after,'closing stops the line');

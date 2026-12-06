@@ -8,6 +8,8 @@ New games start with the **Petz 4** room set. In **Options â†’ General Options â
 
 The Petz 4 Go To menu includes both closets. Each closet displays five shelves with up to seven items per shelf. Search the Toy Closet by toy name or filter the Clothes Closet by name and clothing category. Both closets have a working outlet for the Cat and Paw Night Lights. A light plugged into the Petz 5 Kitchen or Family Room stays there when you switch room sets.
 
+Go To lists the Circus and the South Seas under the same names in both room sets. Petz 4 called these two rooms Gypsy Circus and South Seas Island, and the comparisons below use those names for the earlier rooms. See [room names in the restored Go To](#room-names-in-the-restored-go-to).
+
 Each Back Yard keeps its own planted flowers and vegetables. Loose toys and seed packets travel between room sets with the rest of the household.
 
 Five restored outdoor playscenes use Petz 5 precipitation. The Family Room shows rain and snow outside its window. Classic uses the original Petz 4 daytime picture. Widescreen can show a relit backdrop while preserving fixture positions. See [weather in the Petz 4 room set](weather.md#weather-in-the-petz-4-room-set) and [widescreen artwork and lighting](extended-rooms.md#artwork-and-lighting).
@@ -437,8 +439,10 @@ groups and frame counts with other bounds ([prop table](../../data/rooms/restore
   the host (with Petz 5's goal number 0x2a), RealInitArea, RealExitArea, InitTempAlpo, KillTempAlpo, the first fill,
   the surface map, the sounds and the host LnZs, all with Petz 5's tick counts.
 - **A variant:** SetAdjRegion with the earlier regions 0, 8 and 10; the machine's dials and handle at depth -50000 and
-  the handle's point (266,267), with the earlier art; the constructor without `+694`; the room's name Gypsy Circus
-  (LoadInfo and string table); banner and About texts read as text.
+  the handle's point (266,267), with the earlier art; the constructor without `+694`; banner and About texts read as
+  text.
+- **Petz 5's name:** Go To lists the room as Circus, not by the name Gypsy Circus of the earlier LoadInfo and string
+  table ([room names in the restored Go To](#room-names-in-the-restored-go-to)).
 - **Off:** the night picture.
 - No blocker was found. No code of Petz 5's Circus reads the day and night controller: RunUpdate leaves it to
   `Area::RunUpdate`, which runs the day and night step only with `+694` and a controller
@@ -501,8 +505,9 @@ groups (OnscreenA of 51 frames, WaitA of 10, OffscreenA of 40) and first-frame b
   RealExitArea, the ambient sounds, the surface map, the sounds and the host LnZs, all with Petz 5's tick counts.
 - **A variant:** RunUpdate without the ship and surf step; SetAdjRegion with the earlier regions 0, 4, 6 and 8;
   InitTempAlpo with the earlier sixteen themed toys; RealFillOnce with the earlier four toys at their points; the
-  constructor without `+694` and `+6a9`; the room's name South Seas Island; banner and About texts
-  read as text.
+  constructor without `+694` and `+6a9`; banner and About texts read as text.
+- **Petz 5's name:** Go To lists the room as South Seas, not by the earlier name South Seas Island
+  ([room names in the restored Go To](#room-names-in-the-restored-go-to)).
 - **Off:** the night, dusk and rain pictures, the ship's start and the surf of RunUpdate.
 - No blocker was found: no code of Petz 5's South Seas reads the day and night controller. **Open for stage 4:** with
   the earlier region 0, MaybeMakeHole digs, a path Petz 5 never reaches; one of its five buried toys is named without
@@ -921,6 +926,23 @@ in both room sets, combining the restored closet returns with room cleanup.
   separator is row 3, the same code puts them after the separator that follows the Toy Closet, from 0x2b60, as above,
   so the restored menu needs no change of the builder for its groups. See
   [Go To put the home scenes above their separator](../interface/bugs/port/go-to-put-the-home-scenes-above-their-separator.md).
+
+### Room names in the restored Go To
+
+The earlier game calls two of its travel rooms Gypsy Circus and South Seas Island. The port lists them as Circus and
+South Seas in both room sets, in the menu and in More Travel Scenes. A room then has one name and one row whichever
+set is in use, and choosing a row asks for the room by the name the row shows. In the restored set the lookup of
+CircusTrn and South SeasTrn answers with the earlier Gypsy CircusTrn and South Seas IslandTrn scenes
+([`native-restored-area-tables.js`](../../../web/petz/native-restored-area-tables.js)), so each row still plays
+its earlier [transition scene](#the-transition-scenes).
+
+The banner and About texts of the two rooms are the earlier game's own. One banner line of the South Seas still says
+South Seas Island.
+
+[The menu test](../../../tests/petz/native-goto-menu-order.test.mjs) and
+[the More Travel Scenes test](../../../tests/petz/native-goto-scene-list.test.mjs) check the listed names and the
+room each chosen row asks for, in both room sets. These are component tests. The menu was not opened in a browser for
+them.
 
 ## The transition scenes
 

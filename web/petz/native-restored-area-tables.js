@@ -34,12 +34,6 @@ export function restoredTravelName(name) {
   return name;
 }
 
-export function restoredTravelLabel(name) {
-  if (name === 'Circus') return 'Gypsy Circus';
-  if (name === 'South Seas') return 'South Seas Island';
-  return name;
-}
-
 export function nativeTravelLabel(name) {
   if (name === 'Gypsy Circus') return 'Circus';
   if (name === 'South Seas Island') return 'South Seas';

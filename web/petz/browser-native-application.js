@@ -594,7 +594,7 @@ function closeReady(request=null){
    const confirmed=await runBrowserNativeCloseConfirmation({world,application:app,request,resolveMessageBox:errorDialog.messageBox,runContinuation:callback=>messages.runCloseContinuation(request,callback)});
    if(!confirmed){state='initialized';return false;}
    world.nativeBackyardAnts.dispose();
-   wideRoom?.end(false);
+   wideRoom?.dispose();
    petAutosaveController?.dispose();world.nativeNeglectProtection.close();for(const unsubscribe of neglectSubscriptions)unsubscribe();
    await optionCheckpoint.transactionAsync(async()=>{
    const threads=['global6597e4','global6597e8','global6597ec','global6597f0','global6597f4','global6597f8'].map(name=>world[name]?.field18).filter(h=>h!==null&&h!==undefined&&h!==0);

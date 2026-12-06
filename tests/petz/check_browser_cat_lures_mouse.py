@@ -73,9 +73,9 @@ def run(browser,origin,runtime,out,rooms,limit):
   menu(page,'^Cheat Options');cheat=page.locator('[data-browser-options="cheat"]');cheat.wait_for(state='visible')
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'";g.poll(busy)
   cheat.get_by_label('Pet',exact=True).select_option(label=NAME);g.poll(busy)
-  cheat.get_by_role('button',name='Satisfy needs',exact=True).click();g.poll(busy)
-  cheat.get_by_label('Personality trait',exact=True).select_option(label='Intelligence');cheat.get_by_label('Trait value (0–100)',exact=True).fill('100')
-  cheat.get_by_role('button',name='Set trait',exact=True).click();g.poll(busy);assert cheat.locator('[role=alert]').inner_text()=='',cheat.locator('[role=alert]').inner_text()
+  cheat.get_by_role('button',name='Satisfy Needs',exact=True).click();g.poll(busy)
+  cheat.get_by_label('Personality Trait',exact=True).select_option(label='Intelligence');cheat.get_by_label('Trait Value (0–100)',exact=True).fill('100')
+  cheat.get_by_role('button',name='Set Trait',exact=True).click();g.poll(busy);assert cheat.locator('[role=alert]').inner_text()=='',cheat.locator('[role=alert]').inner_text()
   cheat.get_by_role('button',name='Close window',exact=True).click();g.wait(5)
   for room in rooms:
    g.go(room);g.wait(30);g.clear_case();first=native(page,LURE);l,t,r,b=g.state()['client']

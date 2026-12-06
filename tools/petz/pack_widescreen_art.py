@@ -92,14 +92,22 @@ def publish(pic, original, name, args):
     shipping = pic.copy()
     if original is not None:
         shipping[:height,448:448+width] = 0
-    native_paint = original is not None and name in ('wide-kitchen.jxl', 'wide-kitchenn.jxl', 'wide-p4-beach.jxl',
-                                                      'wide-p4-toycloset.jxl', 'wide-p4-backyard.jxl')
+    native_paint = original is not None and name in ('wide-kitchen.jxl', 'wide-kitchenn.jxl', 'wide-p4-kitchen.jxl', 'wide-p4-beach.jxl',
+                                                      'wide-p4-toycloset.jxl', 'wide-p4-backyard.jxl',
+                                                      'wide-p4-circus.jxl', 'wide-p4-circustrn.jxl',
+                                                      'wide-p4-southseas.jxl', 'wide-p4-snowscene.jxl',
+                                                      'wide-p4-arabia.jxl', 'wide-p4-arabiatrn.jxl')
     if native_paint:
         # The Kitchen appliances and restored Beach rope cross the classic frame.
         # Keep a mask of just the painted pixels so the installed room supplies the rest.
         native = original[:height, :width]
         paint = pic[:height, 448:448+width]
         changed = np.any(paint != native, axis=2)
+        if name == 'wide-p4-kitchen.jxl':
+            # The dishwasher side enters only this narrow strip. The
+            # discolored last column is already outside the restored center.
+            if np.count_nonzero(changed) != np.count_nonzero(changed[143:352, :37]):
+                raise ValueError(f'{name} may change native pixels only at x0..36, y143..351')
         if name == 'wide-p4-toycloset.jxl':
             # The outermost carpet columns and rows of the restored Toy Closet are darker
             # than the carpet beside them. Nothing else of its native picture is repainted.
@@ -120,6 +128,53 @@ def publish(pic, original, name, args):
                        + np.count_nonzero(changed[173:204, 1023]))
             if np.count_nonzero(changed) != allowed:
                 raise ValueError(f'{name} may change native pixels only within x992..1023, y110..144 or x986..1023, y145..167 at the rope joins, and at x1023, y173..203')
+        if name == 'wide-p4-circus.jxl':
+            # The first column of the restored Gypsy Circus is darker than the tent beside it and
+            # than the lit ground under the town. Nothing else of its native picture is repainted.
+            # Its first pixel stays unmarked: the renderer reads the pack's kind from that pixel.
+            outer = np.zeros_like(changed)
+            outer[1:179, 0] = outer[313:345, 0] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only at x0, y1..178 and y313..344')
+        if name == 'wide-p4-circustrn.jxl':
+            # The last row of the restored Gypsy Circus travel scene is darker than the rows above
+            # it, and its first column is darker than the sky and the fence beside it from row 190
+            # to row 640. Nothing else of its native picture is repainted.
+            outer = np.zeros_like(changed)
+            outer[767, :] = outer[190:641, 0] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only in the last row, y767, and at x0, y190..640')
+        if name == 'wide-p4-southseas.jxl':
+            # The first column of the restored South Seas Island is darker than the sea, the sand
+            # and the water beside it from row 64 down, and its last row is darker than the rows
+            # above it. Nothing else of its native picture is repainted.
+            outer = np.zeros_like(changed)
+            outer[767, :] = outer[64:, 0] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only in the last row, y767, and at x0 from y64')
+        if name == 'wide-p4-snowscene.jxl':
+            # The last column of the restored Snow Scene holds a darker blue line in the open sky
+            # from row 21 to row 50. Nothing else of its native picture is repainted.
+            outer = np.zeros_like(changed)
+            outer[21:51, 1023] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only at x1023, y21..50')
+        if name == 'wide-p4-arabia.jxl':
+            # The last row of the restored Arabia room is darker than the floor above it, and its
+            # first column is darker than the floor beside it from row 488 down, where the wall
+            # ends. Nothing else of its native picture is repainted.
+            outer = np.zeros_like(changed)
+            outer[767, :] = outer[488:, 0] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only in the last row, y767, and at x0 from y488')
+        if name == 'wide-p4-arabiatrn.jxl':
+            # The last row of the restored Arabia travel scene is darker and greyer than the ground
+            # above it from column 480 on, and its first column is darker than the ground beside it
+            # in stretches from row 240 down. Nothing else of its native picture is repainted.
+            outer = np.zeros_like(changed)
+            outer[767, 480:] = outer[240:, 0] = True
+            if np.any(changed & ~outer):
+                raise ValueError(f'{name} may change native pixels only in the last row, y767, from x480 and at x0 from y240')
         shipping[:height, 448:448+width][changed] = paint[changed]
         alpha = np.full(pic.shape[:2], 255, dtype=np.uint8)
         alpha[:height, 448:448+width] = changed * 255

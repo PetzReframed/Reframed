@@ -27,6 +27,22 @@
     {
       "type": "fix",
       "message": "On the left side of the widescreen Petz 4 Beach, pets and toys can now use the sand all the way up to the dune."
+    },
+    {
+      "type": "fix",
+      "message": "Clocks and pictures can now hang on the full exposed right wall in the widescreen Petz 4 Family Room."
+    },
+    {
+      "type": "tweak",
+      "message": "With the Petz 4 rooms, Go To now lists Circus and South Seas, the same names as with the Petz 5 rooms, instead of Gypsy Circus and South Seas Island."
+    },
+    {
+      "type": "tweak",
+      "message": "Settings menus now use consistent capitalization for labels and choices."
+    },
+    {
+      "type": "fix",
+      "message": "Items resting on added ledges now stay supported when you leave and return to a room."
     }
   ]
 }

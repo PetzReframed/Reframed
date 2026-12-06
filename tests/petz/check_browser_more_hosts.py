@@ -144,10 +144,10 @@ def run(browser, origin, runtime, out):
     def close_panel():
         if panel().count(): panel().get_by_role('button', name='Close window', exact=True).last.click(); panel().wait_for(state='detached')
     def panel_state():
-        visiting = field('Visiting host')
-        return {'line': line().inner_text(), 'reasons': reasons(), 'call': button('Call').is_enabled(), 'send': button('Send back').is_enabled(), 'choices': options('Host'),
-                'settings': field('Most hosts at once').count() + field('Hosts visit even with many pets out').count(),
-                'visiting': options('Visiting host') if visiting.is_visible() else None}
+        visiting = field('Visiting Host')
+        return {'line': line().inner_text(), 'reasons': reasons(), 'call': button('Call').is_enabled(), 'send': button('Send Back').is_enabled(), 'choices': options('Host'),
+                'settings': field('Most Hosts At Once').count() + field('Hosts Visit Even With Many Pets Out').count(),
+                'visiting': options('Visiting Host') if visiting.is_visible() else None}
     def record(name, value, shot=True):
         result['checks'][name] = value
         if shot: page.screenshot(path=str(out / (name + '.png')))
@@ -180,14 +180,14 @@ def run(browser, origin, runtime, out):
         page.wait_for_function("()=>{const s=document.querySelector('[data-browser-options=hosts] [data-host-room=arabia]');return s&&!s.disabled}")
         return hosts_panel()
     def visit_settings():
-        most = hosts_panel().get_by_label('Most hosts at once', exact=True)
-        return {'most': most.input_value(), 'mostChoices': most.evaluate("e=>[...e.options].map(o=>[o.value,o.textContent])"), 'manyPets': hosts_panel().get_by_label('Hosts visit even with many pets out', exact=True).is_checked()}
+        most = hosts_panel().get_by_label('Most Hosts At Once', exact=True)
+        return {'most': most.input_value(), 'mostChoices': most.evaluate("e=>[...e.options].map(o=>[o.value,o.textContent])"), 'manyPets': hosts_panel().get_by_label('Hosts Visit Even With Many Pets Out', exact=True).is_checked()}
     def set_visits(most=None, many=None):
         # Hosts Options' two settings: the game has them at once, and Close keeps them. The Rooms tab opens again if it
         # was open.
         was_open = bool(panel().count()); p = open_hosts_options()
-        if most is not None: p.get_by_label('Most hosts at once', exact=True).select_option(str(most))
-        if many is not None: p.get_by_label('Hosts visit even with many pets out', exact=True).set_checked(many)
+        if most is not None: p.get_by_label('Most Hosts At Once', exact=True).select_option(str(most))
+        if many is not None: p.get_by_label('Hosts Visit Even With Many Pets Out', exact=True).set_checked(many)
         p.get_by_role('button', name='Close', exact=True).click(); p.wait_for(state='detached')
         if most is not None: wait_native(page, f"R=>R.owners.world.nativeHostLimit==={most}")
         if many is not None: wait_native(page, f"R=>R.owners.world.nativeHostsWithManyPets==={'true' if many else 'false'}")
@@ -268,10 +268,10 @@ def run(browser, origin, runtime, out):
         record('defaults', defaults)
         assert defaults['game'] == {'limit': 1, 'manyPets': False} and defaults['hostsOptions'] == {'most': '1', 'mostChoices': [['1', '1'], ['2', '2']], 'manyPets': False}, defaults
         assert cheat['settings'] == 0 and cheat['visiting'] is None and cheat['reasons'] == {'call': 'No hosts visit this room.', 'send': 'No hosts visit this room.'}, defaults
-        hosts_panel().get_by_label('Most hosts at once', exact=True).select_option('2'); hosts_panel().get_by_label('Hosts visit even with many pets out', exact=True).set_checked(True)
+        hosts_panel().get_by_label('Most Hosts At Once', exact=True).select_option('2'); hosts_panel().get_by_label('Hosts Visit Even With Many Pets Out', exact=True).set_checked(True)
         wait_native(page, "R=>R.owners.world.nativeHostLimit===2&&R.owners.world.nativeHostsWithManyPets===true")
         # Set back to the defaults the window opened with, the two are not stored as a choice.
-        hosts_panel().get_by_label('Most hosts at once', exact=True).select_option('1'); hosts_panel().get_by_label('Hosts visit even with many pets out', exact=True).set_checked(False)
+        hosts_panel().get_by_label('Most Hosts At Once', exact=True).select_option('1'); hosts_panel().get_by_label('Hosts Visit Even With Many Pets Out', exact=True).set_checked(False)
         wait_native(page, "R=>R.owners.world.nativeHostLimit===1&&R.owners.world.nativeHostsWithManyPets===false")
         hosts_panel().get_by_role('button', name='Close', exact=True).click(); hosts_panel().wait_for(state='detached'); page.wait_for_timeout(1000)
         set_back = {'stored': page.evaluate(STORED), 'game': native(page, SETTINGS)}; record('setBack', set_back, shot=False)
@@ -283,7 +283,7 @@ def run(browser, origin, runtime, out):
         open_rooms(); cheat = panel_state(); open_hosts_options()
         kept = {'hostsOptions': visit_settings(), 'game': native(page, SETTINGS), 'stored': stored, 'cheat': cheat}
         record('kept', kept)
-        assert kept['game'] == {'limit': 2, 'manyPets': True} and kept['hostsOptions']['most'] == '2' and kept['hostsOptions']['manyPets'] is True and kept['cheat']['visiting'] == [['', 'No host is here']], kept
+        assert kept['game'] == {'limit': 2, 'manyPets': True} and kept['hostsOptions']['most'] == '2' and kept['hostsOptions']['manyPets'] is True and kept['cheat']['visiting'] == [['', 'No Host Is Here']], kept
         hosts_panel().get_by_role('button', name='Close', exact=True).click(); hosts_panel().wait_for(state='detached')
         set_visits(many=False)
 
@@ -302,7 +302,7 @@ def run(browser, origin, runtime, out):
         assert [h['kind'] for h in one['game']['hosts']] == ['cat'] and one['game']['hosts'][0]['linked'] != one['game']['parked'], one
         call('arabia-dog')
         two = {'panel': panel_state(), 'game': native(page, HOSTS)}; record('two-called', two)
-        assert not two['panel']['call'] and two['panel']['reasons']['call'] == 'As many hosts as Most hosts at once in Hosts Options allows are here.' and two['panel']['choices'] == [['', 'Every host of this room is here']], two
+        assert not two['panel']['call'] and two['panel']['reasons']['call'] == 'As many hosts as Most hosts at once in Hosts Options allows are here.' and two['panel']['choices'] == [['', 'Every Host Of This Room Is Here']], two
         assert sorted(h['kind'] for h in two['game']['hosts']) == ['cat', 'dog'] and two['game']['link'] == next(h['id'] for h in two['game']['hosts'] if h['kind'] == 'dog') and two['game']['parked'] and two['game']['visit'] == 1, two
         assert two['panel']['visiting'] == [['arabia-cat', 'Pharoah (Siamese)'], ['arabia-dog', 'Jones (Mutt)']] and two['panel']['line'].startswith('Pharoah (Siamese) is ') and ' Jones (Mutt) is ' in two['panel']['line'], two
         records = native(page, RECORDS); result['checks']['records'] = records
@@ -318,13 +318,13 @@ def run(browser, origin, runtime, out):
         on_screen = lambda b, width, height: b['height'] >= 43.5 and b['x'] >= 0 and b['x'] + b['width'] <= width + 0.5 and b['y'] >= 0 and b['y'] + b['height'] <= height + 0.5
         for width, height in ((390, 844), (844, 390)):
             page.set_viewport_size({'width': width, 'height': height}); page.wait_for_timeout(500)
-            element = field('Visiting host'); element.scroll_into_view_if_needed(); page.wait_for_timeout(100); boxes = {'Visiting host': element.bounding_box()}
+            element = field('Visiting Host'); element.scroll_into_view_if_needed(); page.wait_for_timeout(100); boxes = {'Visiting Host': element.bounding_box()}
             page.screenshot(path=str(out / f'phone-{width}x{height}.png')); phone[f'{width}x{height}'] = boxes
-            assert on_screen(boxes['Visiting host'], width, height), (width, height, boxes)
+            assert on_screen(boxes['Visiting Host'], width, height), (width, height, boxes)
         page.set_viewport_size({'width': 1200, 'height': 900}); page.wait_for_timeout(300); p = open_hosts_options()
         for width, height in ((390, 844), (844, 390)):
             page.set_viewport_size({'width': width, 'height': height}); page.wait_for_timeout(500); boxes = {}
-            for name, element in (('Most hosts at once', p.get_by_label('Most hosts at once', exact=True)), ('Hosts visit even with many pets out', p.get_by_label('Hosts visit even with many pets out', exact=True).locator('xpath=..'))):
+            for name, element in (('Most Hosts At Once', p.get_by_label('Most Hosts At Once', exact=True)), ('Hosts Visit Even With Many Pets Out', p.get_by_label('Hosts Visit Even With Many Pets Out', exact=True).locator('xpath=..'))):
                 element.scroll_into_view_if_needed(); page.wait_for_timeout(100); boxes[name] = element.bounding_box()
             page.screenshot(path=str(out / f'phone-hosts-options-{width}x{height}.png'))
             window = p.locator('[role=dialog]').bounding_box(); body = p.locator('[role=dialog] > .nd-scroll').evaluate("e=>({client:e.clientHeight,scroll:e.scrollHeight,overflowY:getComputedStyle(e).overflowY,top:e.scrollTop})")
@@ -379,7 +379,7 @@ def run(browser, origin, runtime, out):
         record('banners-in-one-go', both_banners(records, 'second visit'), shot=False)
         ensure_both('second visit')
         wait_for(lambda: line().inner_text() == here_line(native(page, HOSTS)), 15, 'the line names both as here again')
-        field('Visiting host').select_option('arabia-dog'); button('Send back').click(); settled(); assert alert() == '', alert()
+        field('Visiting Host').select_option('arabia-dog'); button('Send Back').click(); settled(); assert alert() == '', alert()
         sent = {'summary': summary(), 'panel': panel_state(), 'game': native(page, HOSTS)}; record('send-jones', sent)
         assert sent['summary'] == 'Jones (Mutt) is leaving.' and sent['panel']['line'] == here_line(sent['game'], leaving=('dog',)), sent
         assert {h['kind']: (h['flag4b8a'], h['goal34']) for h in sent['game']['hosts']} == {'cat': (0, False), 'dog': (1, True)}, sent
@@ -422,7 +422,7 @@ def hosts_options_values(page):
     """Opens Hosts Options and reads its two visit settings (the panel stays open)."""
     menu(page, r'^Hosts Options'); hosts = page.locator(HOSTS_PANEL); hosts.wait_for()
     page.wait_for_function("()=>{const s=document.querySelector('[data-browser-options=hosts] [data-host-room=arabia]');return s&&!s.disabled}")
-    return hosts, {'most': hosts.get_by_label('Most hosts at once', exact=True).input_value(), 'manyPets': hosts.get_by_label('Hosts visit even with many pets out', exact=True).is_checked()}
+    return hosts, {'most': hosts.get_by_label('Most Hosts At Once', exact=True).input_value(), 'manyPets': hosts.get_by_label('Hosts Visit Even With Many Pets Out', exact=True).is_checked()}
 
 
 def run_deployment(browser, origin, runtime, out):
@@ -435,7 +435,7 @@ def run_deployment(browser, origin, runtime, out):
         menu(page, '^Cheat Options'); panel = page.locator(PANEL); panel.wait_for(state='visible', timeout=60000); poll(BUSY)
         panel.get_by_role('tab', name='Rooms', exact=True).click()
         group = panel.locator('fieldset').filter(has=page.locator('legend', has_text='Hosts')); group.wait_for(state='visible')
-        result['cheat'] = {'visiting': group.get_by_label('Visiting host', exact=True).is_visible(), 'settings': group.get_by_label('Most hosts at once', exact=True).count() + group.get_by_label('Hosts visit even with many pets out', exact=True).count()}
+        result['cheat'] = {'visiting': group.get_by_label('Visiting Host', exact=True).is_visible(), 'settings': group.get_by_label('Most Hosts At Once', exact=True).count() + group.get_by_label('Hosts Visit Even With Many Pets Out', exact=True).count()}
         page.screenshot(path=str(out / 'deployment-panel.png'))
         panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
         hosts, result['hostsOptions'] = hosts_options_values(page); page.screenshot(path=str(out / 'deployment-hosts-options.png'))

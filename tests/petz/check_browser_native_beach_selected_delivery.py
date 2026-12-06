@@ -111,7 +111,7 @@ def basket_acceptance(page,poll,tick,toy,out,save):
     menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
     poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
     panel.get_by_role('tab',name='Toys',exact=True).click()
-    panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+    panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click()
     poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
     assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
     if native(page,CASE)['size']!=1:

@@ -21,6 +21,11 @@ Wall region `3` also extends in Family Room, Kitchen, Arabia, Back Yard, Wild
 West, Clothes Closet and Toy Closet. Normally, source bands that reach an original
 edge continue into that side extension. Their height is capped by the floor
 horizon, and Family Room's widescreen window stays outside the mounting area.
+Family Room needs its entire exposed right wall, not only the original
+under-window band. Its window sheet also contains bare wallpaper, so excluding
+the sheet's full dimensions incorrectly rejected clocks and frames beside the
+curtains. The added wall reaches y = 289 and excludes only the visible frame's
+small overhang, `[1024, 0, 1040, 233]`.
 Toy Closet needs an explicit right-wing wall because its plant keeps every
 authored mounting band away from the original edge. The added wall reaches
 from native x = 1024 to 1472 and stops above the trim at y = 327, with the
@@ -69,6 +74,7 @@ Component checks in
 and [browser-debug-geometry.test.mjs](../../../../../tests/petz/browser-debug-geometry.test.mjs)
 pass in an asset-free source fixture. They include native seed planting,
 picture-frame mounting with the extended window and Toy Closet plant excluded,
+School Clock mounting on the full Family Room right wall,
 Toy Closet mounting across adjacent wall rectangles, Snow ground dragging,
 debug alignment and exact Classic restoration. Native ledge queries cover both
 Adoption Center walls and keep the building gap. Restoration checks exercise

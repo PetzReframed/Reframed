@@ -18,9 +18,9 @@ from tests.petz.check_browser_native_snow_decoration import close_observed
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'fps-settings'
 OVERLAY = '[data-rate-overlay]'
-FEEDBACK = 'Show voice command feedback'
-PUT_AWAY = 'Prevent neglect while put away'
-OFFLINE = 'Prevent neglect while game is closed'
+FEEDBACK = 'Show Voice Command Feedback'
+PUT_AWAY = 'Prevent Neglect While Put Away'
+OFFLINE = 'Prevent Neglect While Game Is Closed'
 NEGLECT_STATE = 'R=>[R.owners.world.nativeNeglectPutAway,R.owners.world.nativeNeglectOffline]'
 
 def neglect_state(page, expected):
@@ -103,7 +103,7 @@ def run(browser, origin, hidden_origin, runtime):
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") is None
         fps.select_option('60')
         poll("()=>localStorage.getItem('petz-port.frame-rate')==='60'")
-        overlay_box = extension.get_by_label('Show FPS / TPS overlay', exact=True)
+        overlay_box = extension.get_by_label('Show FPS / TPS Overlay', exact=True)
         assert not overlay_box.is_checked() and page.locator(OVERLAY).count() == 0
         overlay_box.check()
         poll("()=>localStorage.getItem('petz-port.fps-overlay')==='true'")
@@ -111,11 +111,11 @@ def run(browser, origin, hidden_origin, runtime):
         assert feedback.is_checked() and page.evaluate("()=>localStorage.getItem('petz-port.voice-feedback')") is None   # on by default
         feedback.uncheck(); poll("()=>localStorage.getItem('petz-port.voice-feedback')==='false'")
         poll("s=>document.querySelector(s)!==null", OVERLAY)
-        weather = extension.get_by_label('Fast weather', exact=True)
+        weather = extension.get_by_label('Fast Weather', exact=True)
         # Adoptable pigs and bunnies is the box of File > Local Files' Breeds: Pigz and Bunnyz now, not a General Options control.
         assert weather.count() == 0 and extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True).count() == 0
         # The port's pet rules are Behavior Options' now (the Catz Goals list and Extra Options), not General Options controls.
-        for moved in (PUT_AWAY, OFFLINE, 'Cats hunt and eat mice', 'Petz grow up while game is closed'):
+        for moved in (PUT_AWAY, OFFLINE, 'Cats Hunt And Eat Mice', 'Petz Grow Up While Game Is Closed'):
             assert extension.get_by_label(moved, exact=True).count() == 0, moved
         assert extension.locator('[data-options-group="pets"]').count() == 0
         neglect_state(page, [False, False])
@@ -125,9 +125,9 @@ def run(browser, origin, hidden_origin, runtime):
         extension = page.locator(EXTENSION)
         poll("s=>document.querySelector(s+' select')!==null", EXTENSION)
         assert extension.get_by_label('Presentation FPS', exact=True).input_value() == '40'
-        assert not extension.get_by_label('Show FPS / TPS overlay', exact=True).is_checked()
+        assert not extension.get_by_label('Show FPS / TPS Overlay', exact=True).is_checked()
         assert extension.get_by_label(FEEDBACK, exact=True).is_checked()
-        assert extension.get_by_label('Fast weather', exact=True).count() == 0
+        assert extension.get_by_label('Fast Weather', exact=True).count() == 0
         # Escape and the titlebar X keep a change (the window has no OK button); only the Cancel button puts it back.
         for dismissal, keep in [('escape', False), ('caption', True)]:
             box = extension.get_by_label(FEEDBACK, exact=True)
@@ -143,7 +143,7 @@ def run(browser, origin, hidden_origin, runtime):
             poll("s=>document.querySelector(s+' select')!==null", EXTENSION)
             assert extension.get_by_label(FEEDBACK, exact=True).is_checked() == keep, dismissal
         extension.get_by_label('Presentation FPS', exact=True).select_option('60')
-        extension.get_by_label('Show FPS / TPS overlay', exact=True).check()
+        extension.get_by_label('Show FPS / TPS Overlay', exact=True).check()
         extension.get_by_label(FEEDBACK, exact=True).uncheck()
         close_general(page)
         dialog.wait_for(state='detached', timeout=60000)
@@ -189,7 +189,7 @@ def run(browser, origin, hidden_origin, runtime):
         poll("s=>document.querySelector(s)!==null", OVERLAY)
         open_general(page); extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
         assert extension.get_by_label('Presentation FPS', exact=True).input_value() == '60'
-        overlay_box = extension.get_by_label('Show FPS / TPS overlay', exact=True); assert overlay_box.is_checked()
+        overlay_box = extension.get_by_label('Show FPS / TPS Overlay', exact=True); assert overlay_box.is_checked()
         feedback = extension.get_by_label(FEEDBACK, exact=True); assert not feedback.is_checked()
         neglect_state(page, [True, True])
         assert page.evaluate("()=>['petz-port.neglect-put-away','petz-port.neglect-offline'].map(k=>localStorage.getItem(k))") == ['true','true']

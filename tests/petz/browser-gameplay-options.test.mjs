@@ -21,9 +21,9 @@ const doc={createElement:tag=>({tag,style:{},dataset:{},attributes:{},children:[
 const all=node=>node.children.flatMap(c=>[c,...all(c)]);
 const find=(node,label)=>all(node).find(c=>c.getAttribute?.('aria-label')===label);
 const rowOf=(node,box)=>all(node).find(c=>c.children.includes(box));
-const t=createBrowserI18n().t,LABEL="Don't show the Happy Pet Certificate";
+const t=createBrowserI18n().t,LABEL="Don't Show The Happy Pet Certificate";
 const KEY='petz-port.hide-happy-pet-certificate',CONTROL='menu.options.general_options.hide_happy_pet_certificate';
-const TRAVEL_KEY='petz-port.skip-travel-intros',TRAVEL_CONTROL='menu.options.general_options.skip_travel_intros',TRAVEL_LABEL='Skip travel intros';
+const TRAVEL_KEY='petz-port.skip-travel-intros',TRAVEL_CONTROL='menu.options.general_options.skip_travel_intros',TRAVEL_LABEL='Skip Travel Intros';
 const ANTS_KEY='petz-port.disable-ants',COCKROACHES_KEY='petz-port.disable-cockroaches';
 
 test('the Gameplay group is one descriptor a toggle; the certificate toggle has its keys, its default and plain words',()=>{
@@ -158,7 +158,7 @@ test('on a phone Gameplay opens the scrolling column with Room set and the three
  try{
   const group=extension.children.find(el=>el.className==='nd-group');
   const rows=extension.children.filter(el=>el.tagName==='LABEL');
-  assert.deepEqual(rows.map(row=>row.children[1].textContent),['Room set','Draw name tags on petz',LABEL,TRAVEL_LABEL]);
+  assert.deepEqual(rows.map(row=>row.children[1].textContent),['Room Set','Draw Name Tags On Petz',LABEL,TRAVEL_LABEL]);
   assert.equal(client.style.overflow,'auto','one scrolling column');
   assert.deepEqual([group.style.left,group.style.top,group.style.height],['2px','4px','218px']);
   for(const [i,row] of rows.entries()){

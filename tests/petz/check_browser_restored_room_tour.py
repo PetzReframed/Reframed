@@ -89,7 +89,7 @@ WILD_WEST_PUMP = """async R=>{
 def set_widescreen(page, enabled):
     open_general(page)
     dialog = page.locator(DIALOG)
-    checkbox = dialog.get_by_role('checkbox', name='Widescreen playrooms', exact=True)
+    checkbox = dialog.get_by_role('checkbox', name='Widescreen Playrooms', exact=True)
     previous = checkbox.is_checked()
     checkbox.set_checked(enabled)
     close_general(page)

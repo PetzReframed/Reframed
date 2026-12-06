@@ -157,7 +157,7 @@ def run(browser, origin, runtime, out, pet, compare=False):
 
         def toggle(enabled):
             open_general(page)
-            checkbox = page.locator(DIALOG).get_by_role('checkbox', name='Widescreen playrooms', exact=True)
+            checkbox = page.locator(DIALOG).get_by_role('checkbox', name='Widescreen Playrooms', exact=True)
             assert checkbox.is_checked() != enabled
             checkbox.click()
             control(page, 1).click()

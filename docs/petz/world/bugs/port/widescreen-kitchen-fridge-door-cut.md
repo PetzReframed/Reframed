@@ -15,13 +15,10 @@ is the edge of the view. In the wider room the wall continues left of it, and th
 showed.
 
 The [restored Kitchen's door picture](../../../../../resources/shared/widescreen/wide-p4-kitchen-fridge-door.jxl)
-holds the whole open fridge, 236 by 397 pixels. The door's free edge runs on along
-the line through the room's vertical vanishing point, which fits its visible part
-within 0.34 pixels, and at the top of the room it lies 14 columns left of the old
-edge. The 1647 added pixels are taken from the door's own visible pixels at the same
-distance from the edge and of the same tone, so the door's dither continues across
-the old edge. The picture is transparent wherever the original picture of the open
-fridge equals the room under it. The
+holds the whole open fridge, 236 by 397 pixels. The generated door leaf fits within
+the 14-column extension and ends beside the cabinet base. Transparent padding below
+the shortened leaf keeps the sprite canvas and its placement unchanged. The cabinet
+interior retains its existing pixels and shelf positions. The
 [room geometry](../../../../../web/petz/wide-room-geometry.js) gives the restored
 Kitchen this picture, and the
 [Kitchen door module](../../../../../web/petz/native-wide-kitchen-door.js) draws it
@@ -29,11 +26,11 @@ in place of the original picture and widens the fridge's drawn area by its 14
 columns, as it does by 25 columns for the Petz 5 Kitchen. The fridge's shelves, cells
 and click area keep their original rectangles. Classic keeps the original picture.
 
-Drawn over the daytime room as the game draws it, the door picture gives the
-original open fridge pixel for pixel right of the old edge. It differs from it only
-in the 1647 added pixels left of that edge, 1471 over the wall and 176 over the
-dishwasher's upper part. The closed fridge is the room picture's own and unchanged.
-These are artwork checks.
+The encoded daytime and night sprites were drawn through the native compositor
+and inspected with their complete room and native-resolution appliance crops.
+Drawing either sprite changes no pixels outside its configured rectangle. The
+closed fridge remains part of the background. These are artwork and component
+checks, not browser gameplay acceptance.
 
 The [draw test](../../../../../tests/petz/native-kitchen-cabinet-door-draw.test.mjs)
 draws an item behind the open door at every cell offset for both door sizes. The

@@ -61,7 +61,7 @@ class TowelObserver(unittest.TestCase):
         towel.select_toys_tab(Container())
         self.assertEqual(calls,['Start game','Toys'])
         source=inspect.getsource(towel.run)
-        self.assertLess(source.index('select_toys_tab(panel)'),source.index("name='Unlock supported toys'"))
+        self.assertLess(source.index('select_toys_tab(panel)'),source.index("name='Unlock Supported Toys'"))
 
     def test_failure_cleanup_preserves_primary_and_continues(self):
         calls=[]

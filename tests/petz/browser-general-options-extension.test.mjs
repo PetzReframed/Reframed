@@ -15,7 +15,7 @@ test('Gameplay stages the room set until the General Options window is accepted'
  const requests=[];
  function open({roomSet='classic',disabled=[]}={}){
   const node=createBrowserGeneralOptionsExtension({uiConfiguration:{roomSet,disabled},onOptionsRequest:value=>requests.push(value)})(doc);
-  return {node,select:find(node,'Room set')};
+  return {node,select:find(node,'Room Set')};
  }
  for(const [commandId,error] of [[2,null],[1,Error('Dialog failed')],[null,null]]){
   const {node,select}=open();
@@ -70,7 +70,7 @@ function roomDialog(uiConfiguration={}){
   downloadAll(){attempts++;return new Promise(resolve=>{done=resolve;});}};
  const node=createBrowserGeneralOptionsExtension({roomDownloads,uiConfiguration})(doc);
  return{node,state,writes,refresh,listeners,roomDownloads,get attempts(){return attempts;},done:()=>done(),
-  box:node&&find(node,'Download rooms in the background'),button:node&&find(node,'Download remaining rooms')};
+  box:node&&find(node,'Download Rooms In The Background'),button:node&&find(node,'Download Remaining Rooms')};
 }
 test('room downloads preview the preference, restore edits on Cancel, store it on a close that keeps and respect deployment policy',()=>{
  const f=roomDialog();assert.equal(f.box.checked,false);f.box.checked=true;f.box.fire('change');
@@ -113,13 +113,13 @@ test('Backup reminders apply and are kept at once, Cancel restores the opening c
  const open=(uiConfiguration={})=>createBrowserGeneralOptionsExtension({backupReminders,uiConfiguration})(doc);
  assert.equal(backupReminders.enabled,true);
  for(const commandId of [2,1]){
-  const dialog=open(),box=find(dialog,'Backup reminders');
+  const dialog=open(),box=find(dialog,'Backup Reminders');
   assert.equal(box.checked,true);box.checked=false;box.fire('change');
   assert.equal(backupReminders.enabled,false);assert.equal(createBrowserBackupReminderSetting({storage}).enabled,false,'stored with the change');dialog.finish(0,null,{commandId});
   assert.equal(createBrowserBackupReminderSetting({storage}).enabled,commandId===2);
  }
  assert.equal(open({hidden:[BROWSER_BACKUP_REMINDERS_CONTROL]}),null);
- const box=find(open({disabled:[BROWSER_BACKUP_REMINDERS_CONTROL]}),'Backup reminders');
+ const box=find(open({disabled:[BROWSER_BACKUP_REMINDERS_CONTROL]}),'Backup Reminders');
  assert.equal(box.disabled,true);box.checked=true;box.fire('change');assert.equal(backupReminders.enabled,false);
 });
 // The backup reminder's "Don't show this again" (shared/browser-backup-reminder.js) turns this setting off from outside the dialog.
@@ -127,11 +127,11 @@ test('Backup reminders turned off by the reminder shows unticked in General Opti
  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},backupReminders=createBrowserBackupReminderSetting({storage});
  const open=()=>createBrowserGeneralOptionsExtension({backupReminders})(doc);
  backupReminders.set(false);assert.equal(values.get(BROWSER_BACKUP_REMINDERS_KEY),'false');
- const dialog=open(),box=find(dialog,'Backup reminders');assert.equal(box.checked,false);
+ const dialog=open(),box=find(dialog,'Backup Reminders');assert.equal(box.checked,false);
  box.checked=true;box.fire('change');dialog.finish(0,null,{commandId:1});
  assert.equal(backupReminders.enabled,true);assert.equal(createBrowserBackupReminderSetting({storage}).enabled,true);
  // Turned off while the dialog is open: the box follows, and closing the dialog by its X keeps it.
- const shown=open(),live=find(shown,'Backup reminders');assert.equal(live.checked,true);backupReminders.set(false);assert.equal(live.checked,false);
+ const shown=open(),live=find(shown,'Backup Reminders');assert.equal(live.checked,true);backupReminders.set(false);assert.equal(live.checked,false);
  shown.finish(0,null,{commandId:1});assert.equal(backupReminders.enabled,false);
  // The time until the next reminder has a key of its own, beside it.
  assert.equal(BROWSER_BACKUP_REMINDERS_KEY,'petz-port.backup-reminders');assert.equal(BROWSER_BACKUP_REMINDER_INTERVAL_KEY,'petz-port.backup-reminder-interval');
@@ -139,7 +139,7 @@ test('Backup reminders turned off by the reminder shows unticked in General Opti
 function fixture(uiConfiguration={},{fps=20,overlay=false,withOverlay=true,feedback=true,withFeedback=false}={}){
  const calls=[],frameRate={fps,set:n=>{calls.push(['fps',n]);frameRate.fps=n;}},rateOverlay={enabled:overlay,set:v=>{calls.push(['overlay',v]);rateOverlay.enabled=v;}},voiceFeedback={enabled:feedback,set:v=>{calls.push(['feedback',v]);voiceFeedback.enabled=v;}};
  const node=createBrowserGeneralOptionsExtension({uiConfiguration,frameRate,rateOverlay:withOverlay?rateOverlay:null,voiceFeedback:withFeedback?voiceFeedback:null})(doc);
- return{node,calls,frameRate,rateOverlay,voiceFeedback,fps:node&&find(node,'Presentation FPS'),box:node&&find(node,'Show FPS / TPS overlay'),feedback:node&&find(node,'Show voice command feedback')};
+ return{node,calls,frameRate,rateOverlay,voiceFeedback,fps:node&&find(node,'Presentation FPS'),box:node&&find(node,'Show FPS / TPS Overlay'),feedback:node&&find(node,'Show Voice Command Feedback')};
 }
 
 test('General Options puts Display controls inside the native dialog',()=>{
@@ -169,7 +169,7 @@ test('the overlay switch has its own key, and with nothing to show there is no e
 test('the voice command feedback switch (default on) has its own key and storage, and follows Voice Commands',()=>{
  assert.equal(BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.general_options.voice_feedback');
  const f=fixture({},{withFeedback:true});assert.equal(f.feedback.type,'checkbox');assert.equal(f.feedback.checked,true);
- assert.deepEqual(all(f.node).filter(c=>c.tag==='span'&&c.textContent&&!['Gameplay','Display'].includes(c.textContent)).map(c=>c.textContent),['Presentation FPS','Show FPS / TPS overlay','Show voice command feedback']);
+ assert.deepEqual(all(f.node).filter(c=>c.tag==='span'&&c.textContent&&!['Gameplay','Display'].includes(c.textContent)).map(c=>c.textContent),['Presentation FPS','Show FPS / TPS Overlay','Show Voice Command Feedback']);
  f.feedback.checked=false;f.feedback.fire('change');assert.deepEqual(f.calls,[['feedback',false]]);assert.equal(f.voiceFeedback.enabled,false);
  assert.equal(fixture({},{withFeedback:true,feedback:false}).feedback.checked,false);
  for(const key of [BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.voice_commands','command.61203'])assert.equal(fixture({hidden:[key]},{withFeedback:true}).feedback,undefined,key);
@@ -262,9 +262,9 @@ test('General Options stands every group on one grid, 4 units apart, and Cancel 
   for(let i=1;i<list.length;i++)assert.equal(list[i].rect[1],list[i-1].rect[1]+list[i-1].rect[3]+4,String(list[i].name));
  }
  const groupRows=group=>rows.filter(row=>inside(row.rect,group.rect)).sort((a,b)=>a.rect[1]-b.rect[1]).map(row=>row.name);
- assert.deepEqual(groupRows(left[0]),['Room set','Widescreen playrooms','Draw name tags on petz',"Don't show the Happy Pet Certificate",'Skip travel intros'],'the Scene menu has Mouse Holes Closed, Disable Ants and Disable Cockroaches');
- assert.deepEqual(new Set(groupRows(right.at(-1))),new Set(['Backup reminders','Automatically save active pets','Save every']));
- assert.equal(boxes.node.focusable()[0],find(boxes.node,'Room set'));
+ assert.deepEqual(groupRows(left[0]),['Room Set','Widescreen Playrooms','Draw Name Tags On Petz',"Don't Show The Happy Pet Certificate",'Skip Travel Intros'],'the Scene menu has Mouse Holes Closed, Disable Ants and Disable Cockroaches');
+ assert.deepEqual(new Set(groupRows(right.at(-1))),new Set(['Backup Reminders','Automatically Save Active Pets','Save Every']));
+ assert.equal(boxes.node.focusable()[0],find(boxes.node,'Room Set'));
  const end=list=>list.at(-1).rect[1]+list.at(-1).rect[3],bottom=Math.max(end(left),end(right))+4;
  assert.deepEqual(footer.map(c=>c.y),[bottom,bottom]);assert.equal(out.height,bottom+15+8);
  const reset=out.controls.find(c=>c.id===0x473),text=out.controls.find(c=>c.title==='Turn All Warnings && Confirmations On');
@@ -354,23 +354,23 @@ test('the pet rules are not in General Options: no Pets group and no neglect box
  const neglect={enabled:false,set(v){this.enabled=v;}},offline={enabled:false,set(v){this.enabled=v;}};
  assert.equal(createBrowserGeneralOptionsExtension({neglectPutAway:neglect,neglectOffline:offline})(doc,{units:{x:n=>n*2,y:n=>n*3}}),null,'their services alone give no extension');
  const node=createBrowserGeneralOptionsExtension({neglectPutAway:neglect,neglectOffline:offline,rateOverlay:{enabled:false,set(v){this.enabled=v;}}})(doc,{units:{x:n=>n*2,y:n=>n*3}});
- for(const label of ['Prevent neglect while put away','Prevent neglect while game is closed','Cats hunt and eat mice','Petz grow up while game is closed','Adoptable pigs and bunnies (on reload)'])assert.equal(find(node,label),undefined,label);
+ for(const label of ['Prevent Neglect While Put Away','Prevent Neglect While Game Is Closed','Cats Hunt And Eat Mice','Petz Grow Up While Game Is Closed','Adoptable pigs and bunnies (on reload)'])assert.equal(find(node,label),undefined,label);
  assert.equal(node.children.some(c=>c.dataset.optionsGroup==='pets'),false);
  neglect.enabled=true;node.finish(2);assert.equal(neglect.enabled,true,'closing General Options does not touch them');
 });
 
 test('pet autosave controls preview both fields and Cancel restores one complete preference',async()=>{
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
- const s=createBrowserPetAutosaveSettings(),node=createBrowserGeneralOptionsExtension({petAutosave:s})(doc),box=find(node,'Automatically save active pets'),select=find(node,'Save every');
- assert.equal(box.checked,true);assert.equal(select.value,'60');assert.deepEqual(select.children.map(o=>[o.value,o.textContent]),[['30','30 seconds'],['60','1 minute'],['120','2 minutes'],['300','5 minutes']]);
+ const s=createBrowserPetAutosaveSettings(),node=createBrowserGeneralOptionsExtension({petAutosave:s})(doc),box=find(node,'Automatically Save Active Pets'),select=find(node,'Save Every');
+ assert.equal(box.checked,true);assert.equal(select.value,'60');assert.deepEqual(select.children.map(o=>[o.value,o.textContent]),[['30','30 Seconds'],['60','1 Minute'],['120','2 Minutes'],['300','5 Minutes']]);
  select.value='120';select.fire('change');box.checked=false;box.fire('change');assert.deepEqual(s.snapshot(),{enabled:false,intervalSeconds:120});assert.equal(select.disabled,true);select.value='300';select.fire('change');assert.equal(s.snapshot().intervalSeconds,120);
  node.finish(2);assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:60});node.finish(0,null,{commandId:1});assert.equal(s.snapshot().intervalSeconds,60);
- const ok=createBrowserGeneralOptionsExtension({petAutosave:s})(doc);find(ok,'Save every').value='300';find(ok,'Save every').fire('change');ok.finish(0,null,{commandId:1});assert.equal(s.snapshot().intervalSeconds,300);
- const failure=createBrowserGeneralOptionsExtension({petAutosave:s})(doc);find(failure,'Automatically save active pets').checked=false;find(failure,'Automatically save active pets').fire('change');failure.finish(0,Error('closed'),{commandId:1});assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:300});
+ const ok=createBrowserGeneralOptionsExtension({petAutosave:s})(doc);find(ok,'Save Every').value='300';find(ok,'Save Every').fire('change');ok.finish(0,null,{commandId:1});assert.equal(s.snapshot().intervalSeconds,300);
+ const failure=createBrowserGeneralOptionsExtension({petAutosave:s})(doc);find(failure,'Automatically Save Active Pets').checked=false;find(failure,'Automatically Save Active Pets').fire('change');failure.finish(0,Error('closed'),{commandId:1});assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:300});
 });
 test('autosave policy and subscription preserve stable native control identity',async()=>{
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');const s=createBrowserPetAutosaveSettings(),keys=['menu.options.general_options.pet_autosave','menu.options.general_options.pet_autosave_interval'];assert.equal(createBrowserGeneralOptionsExtension({petAutosave:s,uiConfiguration:{hidden:keys}})(doc),null);
- const node=createBrowserGeneralOptionsExtension({petAutosave:s,uiConfiguration:{disabled:keys}})(doc),box=find(node,'Automatically save active pets'),select=find(node,'Save every');assert.ok(box.disabled&&select.disabled);box.checked=false;box.fire('change');select.value='30';select.fire('change');assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:60});s.update({enabled:false,intervalSeconds:120});assert.equal(box.checked,false);assert.equal(select.value,'120');node.finish(0,null,{commandId:1});s.update({enabled:true});assert.equal(box.checked,false,'subscription removed on close');
+ const node=createBrowserGeneralOptionsExtension({petAutosave:s,uiConfiguration:{disabled:keys}})(doc),box=find(node,'Automatically Save Active Pets'),select=find(node,'Save Every');assert.ok(box.disabled&&select.disabled);box.checked=false;box.fire('change');select.value='30';select.fire('change');assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:60});s.update({enabled:false,intervalSeconds:120});assert.equal(box.checked,false);assert.equal(select.value,'120');node.finish(0,null,{commandId:1});s.update({enabled:true});assert.equal(box.checked,false,'subscription removed on close');
 });
 
 test('General translated Display labels retain rate values, numeric writes, rollback and stable group',()=>{
@@ -407,7 +407,7 @@ test('General translated existing group titles preserve English dataset identiti
  const i18n=createBrowserI18n({messages:{'general.language.title':'Locale choices','general.backups.title':'Backup settings','general.display.title':'Screen'}}),language={locale:'en',set(){}};
  const node=createBrowserGeneralOptionsExtension({i18n,language,petAutosave:createBrowserPetAutosaveSettings(),frameRate:{fps:20,set(){}}})(doc);
  const groups=node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,c.getAttribute('aria-label')]);assert.deepEqual(Object.fromEntries(groups),{gameplay:'Gameplay',display:'Screen',language:'Locale choices',backups:'Backup settings'});
- assert.ok(find(node,'Presentation FPS'));assert.ok(find(node,'Language'));assert.ok(find(node,'Automatically save active pets'));node.finish(0,null,{commandId:1});
+ assert.ok(find(node,'Presentation FPS'));assert.ok(find(node,'Language'));assert.ok(find(node,'Automatically Save Active Pets'));node.finish(0,null,{commandId:1});
 });
 
 test('Widescreen playrooms defaults to the device and remembers a General Options choice',()=>{
@@ -421,10 +421,10 @@ test('Widescreen playrooms defaults to the device and remembers a General Option
  assert.equal(setting({navigator:phone,desktopBuild:true}).enabled,true);
  assert.equal(values.size,0);
  const widescreenPlayrooms=setting({navigator:phone}),open=()=>createBrowserGeneralOptionsExtension({widescreenPlayrooms})(doc);
- const node=open(),box=find(node,'Widescreen playrooms');assert.equal(box.checked,false);
+ const node=open(),box=find(node,'Widescreen Playrooms');assert.equal(box.checked,false);
  box.checked=true;box.fire('change');assert.equal(widescreenPlayrooms.enabled,true);
  node.finish(2);assert.equal(widescreenPlayrooms.enabled,false);
- const next=open(),choice=find(next,'Widescreen playrooms');choice.checked=true;choice.fire('change');next.finish(0,null,{commandId:1});
+ const next=open(),choice=find(next,'Widescreen Playrooms');choice.checked=true;choice.fire('change');next.finish(0,null,{commandId:1});
  assert.equal(values.get(BROWSER_WIDESCREEN_PLAYROOMS_KEY),'true');assert.equal(setting({navigator:phone}).enabled,true);
  assert.equal(createBrowserGeneralOptionsExtension({widescreenPlayrooms,uiConfiguration:{hidden:[BROWSER_WIDESCREEN_PLAYROOMS_CONTROL]}})(doc),null);
 });

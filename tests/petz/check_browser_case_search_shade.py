@@ -92,7 +92,7 @@ def run(browser, origin, runtime):
         # window is open, as their buttons did, and Refresh shows the window the pregnancy.
         cheat = panel(); choose(cheat, 'Pet', ids[(names()['femaleCat'])])
         for action in ('love', 'make-pregnant'): pair_cheat(page, action, ids[(names()['femaleCat'])], ids[(names()['maleCat'])])
-        act(cheat, 'Refresh'); act(cheat, 'Finish current pregnancy'); dismiss(cheat); debug('Resume')
+        act(cheat, 'Refresh'); act(cheat, 'Finish Current Pregnancy'); dismiss(cheat); debug('Resume')
         certificate = page.locator('[role=dialog][data-native-dialog-id="188"]')
         # The Nursery fade keeps running while the certificate is up, as in the original (its DialogBox
         # modal loop still dispatches WM_TIMER and 4129f0 runs outside 402f30), so the check stops the

@@ -27,15 +27,32 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
  if(room?.startsWith('p4-')&&key!==room)nativeHeight=0;
  // The restored Adoption Center is one complete painting in every lighting state.
  if(room==='p4-adoptioncenter'&&art)nativeHeight=0;
- // The stock Kitchen appliances and restored Beach rope cross the room edges. The restored
+ // Kitchen appliances in both room sets and the restored Beach rope cross the room edges. The restored
  // Toy Closet's outermost carpet columns and rows are darker than the carpet beside them,
  // which outlines the classic frame in the wider room, so its artwork replaces them.
  // The restored Back Yard's last row and the lawn in its first column are brighter than
  // the lawn beside them and would draw lines in the larger lawn, so its artwork replaces them.
  // The restored Beach's last column is darker than the sunlit dune beside it from row 173 to
  // row 203 and would draw a line in the longer dune, so its artwork replaces that strip too.
+ // The restored Gypsy Circus's first column is darker than the tent beside it down to row 178 and
+ // than the lit ground from row 313 to row 344, and would draw a line down the wider tent, so its
+ // artwork replaces those pixels below the first row.
+ // The restored Gypsy Circus travel scene's last row is darker than the rows above it, and its first
+ // column is darker than the sky and the fence beside it from row 190 to row 640. Both would outline
+ // the classic frame in the wider scene, so its artwork replaces them.
+ // The restored South Seas Island's first column is darker than the sea, the sand and the water beside
+ // it from row 64 down, and its last row is darker than the rows above it. Both would outline the
+ // classic frame in the wider room, so its artwork replaces them.
+ // The restored Snow Scene's last column holds a darker blue line in the open sky from row 21 to
+ // row 50. It would mark the classic frame's right edge in the wider sky, so its artwork replaces it.
+ // The restored Arabia room's last row is darker than the floor above it, and its first column is
+ // darker than the floor beside it from row 488 down. Both would outline the classic frame in the
+ // wider floor, so its artwork replaces them.
+ // The restored Arabia travel scene's last row is darker and greyer than the ground above it from
+ // column 480 on, and its first column is darker than the ground beside it in stretches from row 240
+ // down. Both would outline the classic frame in the wider desert, so its artwork replaces them.
  // Their artwork marks untouched native pixels with zero alpha. Older, opaque packs omit the center.
- const nativePaint=(key==='kitchen'||key==='kitchenn'||key==='p4-beach'||key==='p4-toycloset'||key==='p4-backyard')&&art?.[(wing*4)+3]===0;
+ const nativePaint=(key==='kitchen'||key==='kitchenn'||key==='p4-kitchen'||key==='p4-beach'||key==='p4-toycloset'||key==='p4-backyard'||key==='p4-circus'||key==='p4-circustrn'||key==='p4-southseas'||key==='p4-snowscene'||key==='p4-arabia'||key==='p4-arabiatrn')&&art?.[(wing*4)+3]===0;
  function copyArtRow(y,start,end){
   let rgba=(y*width+start)*4,bgr=(height-1-y)*stride+start*3;
   for(let x=start;x<end;x++,rgba+=4,bgr+=3){
@@ -104,8 +121,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   surfaces.initialize(renderer,!shell.flag2a,true);
   if(world.global663500){world.global663500.fieldc=shell.field2bc;world.global663500.field10=shell.field2c0;}
  }
- function end(recover=true){
-  regions.restore();
+ function end(recover=true,area=world.global66a820){
+  if(enabled()){regions.end();regions.restoreArea(area);}else regions.restore();
   lairs.restore();
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
   fixtureLighting=litRoom=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
@@ -179,7 +196,9 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   loading=false;awaitingFrame=true;
   return true;
  }
- return {install,end,hostServices:{
+ return {install,end,dispose(){regions.restore();end(false);},hostServices:{
+  restoreWideRoomAreas:regions.restore,
+  keepWideRoomLedgePosition:actor=>Boolean(enabled()&&(loading||transition||world.global66a138)&&regions.mounted(actor)),
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){
    if(!fixtureLighting)return film;
@@ -217,7 +236,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    if(key!==next){key=next;loading=enabled();awaitingFrame=false;notify(key,++revision);}
   },
   leaveWideRoom(){
-   regions.restore();
+   regions.leave();
    lairs.restore();
    if(key===null)return;
    transition=enabled();loading=false;awaitingFrame=false;
@@ -228,7 +247,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    const container=area.field0?.module?.container,restored=restoredRoomsByContainer.get(container);
    const name=container?.match(/^Area\/(.+)\.env$/i)?.[1].replaceAll(' ','').toLowerCase();
    if(offered(name)||(restored&&world.restoredRoomSet?.[restored]))return;
-   end(false);notify(null,++revision);
+   end(false,area);notify(null,++revision);
   },
   noteWideRoomMove(actor,oldX,oldY,x,y){if(background)noteWideRoomMove(world,actor,oldX,oldY,x,y);},
   rememberRoomBitmap(bitmap,bytes,container){

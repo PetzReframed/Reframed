@@ -102,7 +102,7 @@ def unlock_supported_toys(panel, **click):
     the Toys tab, so that tab is chosen first and must be the selected one; `click` goes to the button's click."""
     tab = panel.get_by_role('tab', name='Toys', exact=True)
     tab.click(); assert tab.get_attribute('aria-selected') == 'true', tab.get_attribute('aria-selected')
-    panel.get_by_role('button', name='Unlock supported toys', exact=True).click(**click)
+    panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(**click)
 
 
 def open_general(page):

@@ -90,8 +90,8 @@ test('the option is a box of General Options, not a row of the Options menu, and
  assert.equal(rows(ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows).some(row=>row[0]===61609||row[2]==='oddballz-name-tags'),false);
  const html=fs.readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
  assert.doesNotMatch(html,/id="oddballz-name-tags"/,'no command button for a menu row');
- assert.match(html,/<label id="odd-general-name-tags-row"><input type="checkbox" id="odd-general-name-tags"> <span data-i18n="oddballz\.nameTags">Draw name tags on Oddballz<\/span><\/label>/);
- const t=createBrowserI18n().t;assert.equal(t('oddballz.nameTags'),'Draw name tags on Oddballz');
+ assert.match(html,/<label id="odd-general-name-tags-row"><input type="checkbox" id="odd-general-name-tags"> <span data-i18n="oddballz\.nameTags">Draw Name Tags On Oddballz<\/span><\/label>/);
+ const t=createBrowserI18n().t;assert.equal(t('oddballz.nameTags'),'Draw Name Tags On Oddballz');
  // One setting for a page, kept in Oddballz's preferences under the key it always had.
  const doc={};assert.equal(oddballzNameTagsOf(doc,null),oddballzNameTagsOf(doc,null));assert.equal(ODDBALLZ_NAME_TAGS_KEY,'name-tags');
 });

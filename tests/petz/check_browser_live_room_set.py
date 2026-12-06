@@ -164,7 +164,7 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     def select(before, after, cancel=False):
         print(f"General Options {before} -> {after} (cancel={cancel})",flush=True)
         open_general(page)
-        choice = page.locator(DIALOG).get_by_role('combobox', name='Room set', exact=True)
+        choice = page.locator(DIALOG).get_by_role('combobox', name='Room Set', exact=True)
         assert choice.input_value() == before
         choice.select_option(after)
         page.evaluate("""()=>{
@@ -260,8 +260,33 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
 
     for before,after in [('classic','restored'),('restored','classic')]:
         count=native(page,'(R,C,G)=>G.closePetUpdates.snapshot().count')
-        select(before,after)
-        expect(after,after)
+        native(page,"""(R,C,G,id)=>{
+            const {world,manager,heap}=R.owners;
+            const post=manager.actors.slice(0,manager.actorCount).find(a=>a?.execution.field3694===id &&
+                a.execution.field0?.module?.container==='Toyz/Wool Scratching Post.toy');
+            if(!post)throw Error('Missing transferred scratching post');
+            const area=post.execution.field3b64,restored=Boolean(world.restoredRoomSet);
+            const original=world.restoreWideRoomAreas,state={calls:0,original};
+            G.roomGeometryRestore=state;
+            world.restoreWideRoomAreas=function(){
+                if(post.execution.field3b64!==area||Boolean(world.restoredRoomSet)!==restored ||
+                    !Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)).includes(post))
+                    throw Error('Wide supports restored after the toy left its outgoing Area');
+                state.calls++;
+                return original?.call(world);
+            };
+        }""",room['postId'])
+        try:
+            select(before,after)
+            expect(after,after)
+        finally:
+            restores=native(page,"""(R,C,G)=>{
+                const state=G.roomGeometryRestore;
+                R.owners.world.restoreWideRoomAreas=state.original;
+                delete G.roomGeometryRestore;
+                return state.calls;
+            }""")
+        assert restores==1, {'wideSupportRestores':restores,'before':before,'after':after}
         check_family(after=='restored')
         wait_ticks(3)
         check_cat()

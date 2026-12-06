@@ -1,7 +1,7 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {wideRoomArtBase} from './wide-room-art.js';
-import {CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT,WIDE_ROOM_HEIGHT,WIDE_ROOM_WING,wideFamilyWindow} from './wide-room-geometry.js';
+import {CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT,WIDE_ROOM_HEIGHT,WIDE_ROOM_WING} from './wide-room-geometry.js';
 import {createNativeSpriteBoundary} from './native-sprite-boundary.js';
 import {createNativeAreaLedgeRegistration} from './native-area-ledge-registration.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
@@ -70,12 +70,16 @@ function wallAdditions(base,rows,horizonLeft,horizonRight){
   const bottom=horizonRight>0?Math.min(327,horizonRight):327;
   additions.push(...withoutRectangle([CLASSIC_ROOM_WIDTH,0,right,bottom],[CLASSIC_ROOM_WIDTH,16,1040,312]));
  }
- // The relocated Family Room window occupies part of the right extension.
- // Its curtain and frame do not become a wall mounting surface.
- const fixture=base==='p4-familyroom'?wideFamilyWindow(base):null;
- if(!fixture)return additions;
- const mask=[fixture.x-WIDE_ROOM_WING,fixture.y,fixture.x-WIDE_ROOM_WING+fixture.width,fixture.y+fixture.height];
- return additions.flatMap(rect=>withoutRectangle(rect,mask));
+ // The Family Room window sheet includes bare wallpaper to the right of its
+ // curtains. Only the visible frame overhang blocks the added wall, not the
+ // whole sheet. The original edge band below the window cannot describe the
+ // full height of this exposed wallpaper.
+ if(base==='p4-familyroom'){
+  const bottom=horizonRight>0?Math.min(289,horizonRight):289;
+  return [...additions.filter(rect=>rect[0]<0),
+   ...withoutRectangle([CLASSIC_ROOM_WIDTH,0,right,bottom],[CLASSIC_ROOM_WIDTH,0,1040,233])];
+ }
+ return additions;
 }
 
 // Authored rectangles and object targets retain their coordinates. The Back
@@ -123,6 +127,7 @@ function horizon(area){
 
 export function createNativeWideRoomRegions(world){
  const boundaries=createNativeSpriteBoundary(world),ledges=createNativeAreaLedgeRegistration(world);
+ const retainedLedges=new Map();
  let active=null;
  function releaseLedgeOccupants(area,ledge,retained=null){
   const heap=nativeRuntimeMemoryFor(area),physics=createNativeAlpoPhysicsArea(world);
@@ -159,11 +164,7 @@ export function createNativeWideRoomRegions(world){
    if(s.field4bbc===ledge)physics.assign(s.field4bb0,null);
   }
  }
- function restore(){
-  const previous=active;if(!previous)return;
-  active=null;
-  if(previous.surface)clearWideRoomSurfaceHorizons(previous.surface);
-  for(const {record,saved}of previous.records)for(const field of savedFields)record[field]=saved[field];
+ function restoreLedges(previous){
   if(previous.wall){
    const wall=previous.wall;
    if(wall.registered)ledges.remove(previous.area,wall.added);
@@ -182,18 +183,46 @@ export function createNativeWideRoomRegions(world){
     boundaries.setRectangle(entry.ledge,entry.saved);
    }
   }
+ }
+ function restoreActive(travel=false){
+  const previous=active;if(!previous)return;
+  active=null;
+  if(previous.surface)clearWideRoomSurfaceHorizons(previous.surface);
+  for(const {record,saved}of previous.records)for(const field of savedFields)record[field]=saved[field];
+  // Loose toys survive room travel and keep raw pointers to their supports.
+  // Keep those supports registered until Classic or an edition change, rather
+  // than briefly enabling fall physics while the next backdrop loads.
+  if(travel&&(previous.wall||previous.ledges.length))retainedLedges.set(previous.area,
+   {area:previous.area,storage:previous.storage,key:previous.key,wall:previous.wall,ledges:previous.ledges});
+  else restoreLedges(previous);
   // Snow's temporary ground can be destroyed before the Area exit callback.
   if(previous.ground&&previous.area.fieldae4===previous.ground.actor){
    for(const field of groundFields)previous.ground.actor.execution[field]=previous.ground.saved[field];
   }
   for(const allocation of previous.allocations)world.freeNativePetConstruction(allocation);
  }
+ function restoreArea(area){
+  if(active?.area===area)restoreActive();
+  const previous=retainedLedges.get(area);
+  if(previous){retainedLedges.delete(area);restoreLedges(previous);}
+ }
+ function restore(){
+  restoreActive();
+  for(const area of retainedLedges.keys())restoreArea(area);
+ }
+ function mounted(actor){
+  const s=actor?.execution,area=s?.field3b64,ledge=s?.field367c;
+  if(!ledge||s.field3c38)return false;
+  const installation=active?.area===area?active:retainedLedges.get(area);
+  return Boolean(installation&&(installation.wall?.original===ledge||installation.wall?.added===ledge||
+   installation.ledges.some(entry=>entry.ledge===ledge)));
+ }
  function apply(area,key){
   const base=wideRoomArtBase(key),storage=area?.field668;
   if(active&&active.area===area&&active.storage===storage&&active.key===base)return true;
-  restore();
+  restoreActive();
   const heap=nativeRuntimeMemoryFor(storage);
-  if((!floorRegions.has(base)&&!wallRooms.has(base))||!heap||!(area.field66c>0))return false;
+  if((!floorRegions.has(base)&&!wallRooms.has(base))||!heap||!(area.field66c>0)){restoreArea(area);return false;}
   const owner=heap.owner(storage),offset=heap.bytes(storage).byteOffset-heap.bytes(owner).byteOffset,views=createNativeHeapRecordViews(heap,owner);
   const records=[];
   for(let index=0;index<area.field66c;index++){
@@ -206,6 +235,12 @@ export function createNativeWideRoomRegions(world){
    return Array.from({length:record.field4},(_,index)=>[0,4,8,12].map(n=>data.getInt32(index*16+n,true)));
   };
   const edge=horizon(area),maskRows=rowsOf(records[2]),pending={area,storage,key:base,records:[],allocations:[],ground:null,wall:null,ledges:[],surface:null};
+  const retained=retainedLedges.get(area);
+  if(retained){
+   retainedLedges.delete(area);
+   if(retained.storage===storage&&retained.key===base){pending.wall=retained.wall;pending.ledges=retained.ledges;}
+   else restoreLedges(retained);
+  }
   function allocate(size){
    const value=world.allocateNativePetConstruction(size);
    if(!value)throw Error('Wide room regions require allocated native vectors.');
@@ -229,7 +264,7 @@ export function createNativeWideRoomRegions(world){
    }
    const ground=base==='p4-snowscene'?area.fieldae4:null;
    if(ground?.execution)pending.ground={actor:ground,saved:Object.fromEntries(groundFields.map(field=>[field,ground.execution[field]]))};
-  }catch(error){for(const allocation of pending.allocations)world.freeNativePetConstruction(allocation);throw error;}
+  }catch(error){restoreLedges(pending);for(const allocation of pending.allocations)world.freeNativePetConstruction(allocation);throw error;}
   active=pending;
   try{
    const profile=floorProfile(base,edge);
@@ -238,7 +273,7 @@ export function createNativeWideRoomRegions(world){
    }
    for(const {record,replacement}of pending.records)Object.assign(record,replacement);
    if(pending.ground)Object.assign(pending.ground.actor.execution,{field140:left,field148:right,field14c:WIDE_ROOM_HEIGHT});
-   if(base==='p4-adoptioncenter')for(let i=0;i<area.field65c;i++){
+   if(base==='p4-adoptioncenter'&&!pending.wall)for(let i=0;i<area.field65c;i++){
     const original=heap.readPointer(area.field658,i*4);
     if(original.fieldc!==720||original.field10!==191||original.field14!==975||original.field18!==193)continue;
     // Two exposed wall tops, with a gap for the facade and its bushes.
@@ -250,7 +285,7 @@ export function createNativeWideRoomRegions(world){
     boundaries.setRectangle(original,{...wall.saved,field8:right});
     ledges.add(area,added);wall.registered=true;break;
    }
-   if(base==='p4-backyard'||base==='p4-wildwest')for(let i=0;i<area.field65c;i++){
+   if(!pending.ledges.length&&(base==='p4-backyard'||base==='p4-wildwest'))for(let i=0;i<area.field65c;i++){
     const original=heap.readPointer(area.field658,i*4),yard=base==='p4-backyard';
     const match=yard?[40,147,480,152]:[42,158,151,160];
     if([original.fieldc,original.field10,original.field14,original.field18].some((v,n)=>v!==match[n]))continue;
@@ -259,9 +294,8 @@ export function createNativeWideRoomRegions(world){
      pending.ledges.push({ledge:original,saved,added:false});
      boundaries.setRectangle(original,{...saved,field0:left});
     }
-    const rows=yard?[[984,120,right,125]]:
-     [[-400,178,-336,180],[-336,175,-272,177],[-272,172,-210,174],
-      [-181,168,-121,170],[-121,165,-61,167],[-61,162,0,164]];
+    // Native ledges are flat. Use one support at each rail's midpoint height, keeping the post gap.
+    const rows=yard?[[984,120,right,125]]:[[-400,175,-210,177],[-181,165,0,167]];
     for(const [x0,y0,x1,y1]of rows){
      const raw=world.allocateNativePetConstruction(48);let ledge;
      try{ledge=boundaries.construct(raw,{field0:x0,field4:y0,field8:x1,fieldc:y1},original.flag28,original.flag29);}
@@ -271,8 +305,8 @@ export function createNativeWideRoomRegions(world){
     }
     break;
    }
-  }catch(error){restore();throw error;}
+  }catch(error){restoreActive();throw error;}
   return true;
  }
- return {apply,restore};
+ return {apply,restore,restoreArea,mounted,leave:()=>restoreActive(true),end:()=>restoreActive()};
 }

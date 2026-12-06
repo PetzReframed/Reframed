@@ -45,7 +45,7 @@ def run(browser, origin, runtime, out):
         page, errors, poll, tick = start(context, origin, runtime); assert ('worker' if application_worker(page) else 'main') == runtime
         session = Session.__new__(Session); session.page = page; session.context = context; session.errors = errors; session.notices = []; session.dialogs = []; session.log = print; session.limited = True; session.runtime = runtime
         menu(page, '^Cheat Options'); cheats = page.locator('[data-browser-options="cheat"]'); cheats.wait_for(state='visible'); poll(BUSY); cheats.get_by_role('tab', name='Toys', exact=True).click()
-        cheats.get_by_role('button', name='Unlock supported toys', exact=True).click(); poll(BUSY); assert cheats.locator('[role=alert]').inner_text() == ''; cheats.get_by_role('button', name='Close window', exact=True).click(); cheats.wait_for(state='detached')
+        cheats.get_by_role('button', name='Unlock Supported Toys', exact=True).click(); poll(BUSY); assert cheats.locator('[role=alert]').inner_text() == ''; cheats.get_by_role('button', name='Close window', exact=True).click(); cheats.wait_for(state='detached')
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         if not native(page, HOLES): scene(page, 'Mouse Holes Closed'); wait_native(page, HOLES)  # the Scene menu has the row in a room with mouse holes
 
