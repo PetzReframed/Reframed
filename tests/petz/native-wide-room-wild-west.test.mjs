@@ -78,10 +78,13 @@ function queryLedges(f){
 }
 
 test('restored Wild West floor queries follow the added fence and building footprints and each wing has one activity rectangle below them',()=>{
- const f=fixture(),before=f.snapshot(),original=new Map([0,8].map(index=>[index,f.rows(index)]));
+ const f=fixture(),before=f.snapshot(),original=new Map([0,6,8].map(index=>[index,f.rows(index)]));
  assert.equal(f.floorAt(-200),328);assert.equal(f.floorAt(1200),376);
  assert.equal(f.api.apply(f.area,'p4-wildwest'),true);
  assert.deepEqual(wideRoomSurfaceHorizonSegments(f.map),floorBands);
+ // The building fills the right wing up to the picture's top, so the sky continues to the left only.
+ assert.deepEqual(f.rows(6).slice(original.get(6).length),[[-448,0,0,109]],'the sky region adds the left wing only');
+ assert.deepEqual(f.rows(6).slice(0,original.get(6).length),original.get(6));
  for(const [left,right,height]of floorBands)for(const x of[left,Math.floor((left+right)/2),right-1]){
   assert.equal(f.floorAt(x),height,`native floor at ${x} follows the added ground`);
  }

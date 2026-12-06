@@ -28,7 +28,9 @@ text lines, which never show. No Intro page has a Help button, and Done reads
 Play (`intro.play` in `web/content/ui-en.json`): the port's choices, for every
 page and without a setting. The page's How to Order button can be hidden or
 disabled with the `intro.how_to_order` key, and its Next button with
-`intro.next`, which makes the Welcome page the only startup page.
+`intro.next`, which makes the Welcome page the only startup page. The Previous
+button uses `intro.previous`. Hiding both navigation buttons keeps Play and the
+remaining actions centred in the bottom row.
 
 The Welcome page's changelog reader, its port layout (the larger page, the Help
 button's place, the smaller logo) and its panel (the box, Discord, Files, Games) are

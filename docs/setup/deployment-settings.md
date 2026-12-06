@@ -273,13 +273,14 @@ port additions and default off:
 
 | Setting | Deployment default | Browser preference | UI availability key |
 | --- | --- | --- | --- |
-| Cats hunt and eat mice | `PETZ_CATS_EAT_MICE=false` | `petz-port.cats-eat-mice` | `menu.options.behavior_options.cats_eat_mice` (earlier `menu.options.general_options.cats_eat_mice`) |
+| Cats hunt and eat mice | None, starts off | `petz-port.cats-eat-mice` | `menu.options.behavior_options.cats_eat_mice` (earlier `menu.options.general_options.cats_eat_mice`) |
 | Cats eat fish from bowls | `PETZ_CATS_EAT_FISH=false` | `petz-port.cats-eat-fish` | `menu.options.behavior_options.cats_eat_fish` |
 
-Both variables must be `true` or `false`. Anything else stops the server at
-startup. They reach the page as `catsEatMice` and `catsEatFish` in
-`/api/runtime-config`. A stored browser choice overrides its deployment default,
-and a change applies at once. Hidden, a row is left out and its configured
+Mouse hunting is controlled by the player's choice and has no environment
+override. `PETZ_CATS_EAT_FISH` must be `true` or `false`. Anything else stops the
+server at startup. It reaches the page as `catsEatFish` in `/api/runtime-config`,
+and a stored browser choice overrides that default. Changes to either setting
+apply at once. Hidden, a row is left out and its configured
 choice (the stored one, or the default) stays in effect. Disabled, the row shows
 that choice without allowing a change. Reset Game removes both stored choices
 and Back Up carries them. See [Cats eat mice](../petz/pets/cats-eat-mice.md) and
@@ -418,6 +419,7 @@ the room a start returns to.
 The Intro pages' How to Order button is `intro.how_to_order`
 (`command.2000`); see [How to Order on the Intro pages](#how-to-order-on-the-intro-pages).
 Their Next button is `intro.next`; see [Next on the Intro pages](#next-on-the-intro-pages).
+Their Previous button is `intro.previous`.
 
 The search button of the open Case inventory (a port addition) is
 `case.search`, with `case` as its container. Hidden or disabled, the button
@@ -962,6 +964,12 @@ PETZ_UI_DISABLED=intro.next
 Without the key the pages keep the original order and buttons. With
 `PETZ_SKIP_PREGAME=true` no Intro page opens at startup.
 
+The Previous button (control 10000) uses `intro.previous`. Add it to
+`PETZ_UI_HIDDEN` to remove the button, or `PETZ_UI_DISABLED` to leave it visible
+but unavailable. To hide both navigation buttons, append `intro.next,intro.previous`
+to the existing `PETZ_UI_HIDDEN` list. Play stays the default action and the
+remaining Welcome actions are centred without empty button spaces.
+
 ### Help, Play, Files and Discord on the Intro pages
 
 The port's choices for every Intro page, without a setting: Help (control 9)
@@ -1437,6 +1445,7 @@ hides and never shows one of them.
 | Scene > Mouse Holes Closed | `menu.scene.mouse_holes_closed` | `command.61220` |
 | Scene > Disable Ants | `menu.scene.disable_ants` | `command.61221` |
 | Scene > Disable Cockroaches | `menu.scene.disable_cockroaches` | `command.61222` |
+| Scene > Leaking Faucet | `menu.scene.leaking_faucet` | `command.61223` |
 
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 

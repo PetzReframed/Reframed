@@ -97,12 +97,12 @@ function booleanSetting(key,{storage=null,fallback=false}={}){
 }
 export const createBrowserNeglectPutAwaySetting=options=>booleanSetting(BROWSER_NEGLECT_PUT_AWAY_KEY,options);
 export const createBrowserNeglectOfflineSetting=options=>booleanSetting(BROWSER_NEGLECT_OFFLINE_KEY,options);
-// Cats hunt and eat mice (port addition, deliberate deviation; off by default from PETZ_CATS_EAT_MICE): on, a
+// Cats hunt and eat mice (port addition, deliberate deviation; off by default): on, a
 // hungry cat whose Liveliness is 90 or more may hunt a Mouse for food (native-cat-mouse-food.js). Kept per
 // browser under its own key; a change applies at once.
 export const BROWSER_CATS_EAT_MICE_CONTROL='menu.options.behavior_options.cats_eat_mice';
 export const BROWSER_CATS_EAT_MICE_KEY='petz-port.cats-eat-mice';
-export const createBrowserCatsEatMiceSetting=options=>booleanSetting(BROWSER_CATS_EAT_MICE_KEY,options);
+export const createBrowserCatsEatMiceSetting=({storage=null}={})=>booleanSetting(BROWSER_CATS_EAT_MICE_KEY,{storage});
 // Cats eat fish from bowls is a separate opt-in rule, stored and applied like the mouse rule.
 export const BROWSER_CATS_EAT_FISH_CONTROL='menu.options.behavior_options.cats_eat_fish';
 export const BROWSER_CATS_EAT_FISH_KEY='petz-port.cats-eat-fish';
@@ -174,11 +174,13 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 // (shared/browser-application-menu-platform.js BROWSER_SCENE_ROWS, native-scene-options.js), not of this group:
 // - disableAnts, "Disable Ants": no ants visit (native-backyard-ants.js).
 // - disableCockroaches, "Disable Cockroaches": no cockroach comes out (native-mouse-activity.js).
+// - leakingFaucet, "Leaking Faucet": the Kitchen's idle water drips and their sounds.
 export const BROWSER_GAMEPLAY_TOGGLES=Object.freeze([
  Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:false,applies:'now'}),
  Object.freeze({key:'skipTravelIntros',label:'general.gameplay.skipTravelIntros',help:'general.gameplay.skipTravelIntros.help',storage:'petz-port.skip-travel-intros',control:'menu.options.general_options.skip_travel_intros',fallback:false,applies:'now'}),
  Object.freeze({key:'disableAnts',label:'menu.scene.disableAnts',storage:'petz-port.disable-ants',control:'menu.scene.disable_ants',fallback:false,applies:'now',menu:'scene'}),
  Object.freeze({key:'disableCockroaches',label:'menu.scene.disableCockroaches',storage:'petz-port.disable-cockroaches',control:'menu.scene.disable_cockroaches',fallback:false,applies:'now',menu:'scene'}),
+ Object.freeze({key:'leakingFaucet',label:'menu.scene.leakingFaucet',storage:'petz-port.leaking-faucet',control:'menu.scene.leaking_faucet',fallback:true,applies:'now',menu:'scene'}),
 ]);
 const generalToggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>!toggle.menu);
 // The toggles' settings, by key. The page's keep the player's choices in storage, with the deployment default
@@ -188,21 +190,21 @@ export function createBrowserGameplaySettings({storage=null,uiConfiguration={},i
  const settings={};
  for(const toggle of BROWSER_GAMEPLAY_TOGGLES){
   const fallback=typeof uiConfiguration?.[toggle.config]==='boolean'?uiConfiguration[toggle.config]:toggle.fallback;
-  const setting=booleanSetting(toggle.storage,{storage:initial?{getItem:()=>String(initial[toggle.key]===true),setItem(){}}:storage,fallback});
+  const setting=booleanSetting(toggle.storage,{storage:initial?{getItem:()=>typeof initial[toggle.key]==='boolean'?String(initial[toggle.key]):null,setItem(){}}:storage,fallback});
   if(onChange)setting.subscribe(value=>onChange(toggle.key,value));
   settings[toggle.key]=setting;
  }
  return Object.freeze(settings);
 }
-export const browserGameplayValues=gameplay=>Object.fromEntries(BROWSER_GAMEPLAY_TOGGLES.map(toggle=>[toggle.key,gameplay?.[toggle.key]?.enabled===true]));
+export const browserGameplayValues=gameplay=>Object.fromEntries(BROWSER_GAMEPLAY_TOGGLES.map(toggle=>[toggle.key,(gameplay?.[toggle.key]?.enabled??toggle.fallback)===true]));
 // What the game reads (world.nativeGameplay): a toggle that applies at once is read live, one that applies at the next
 // start as it was when the game started.
 export function browserGameplayWorldFlags(gameplay){
  const flags={};
  for(const toggle of BROWSER_GAMEPLAY_TOGGLES){
   const setting=gameplay?.[toggle.key];
-  if(toggle.applies==='now')Object.defineProperty(flags,toggle.key,{enumerable:true,get:()=>setting?.enabled===true});
-  else flags[toggle.key]=setting?.enabled===true;
+  if(toggle.applies==='now')Object.defineProperty(flags,toggle.key,{enumerable:true,get:()=>(setting?.enabled??toggle.fallback)===true});
+  else flags[toggle.key]=(setting?.enabled??toggle.fallback)===true;
  }
  return Object.freeze(flags);
 }

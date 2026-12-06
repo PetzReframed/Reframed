@@ -11,6 +11,10 @@ the Family Room, Adoption Center, Editor and Nursery. Go To lists it as a home
 scene and travels there and back with real input in both runtimes, with the
 Family Room's pets coming along.
 
+[Scene > Leaking Faucet](../interface/scene-menu.md#leaking-faucet) controls idle
+drip animation and sound in both room sets. It starts on and keeps the player's
+choice between visits. Manually opening the taps still runs the water.
+
 **Bundle and catalog.** The bundle carries `Area/Kitchen.env` in its files
 and its data resources in packet `kitchen` (`native_kitchen_resource_packet`,
 63 resources, no executable bytes). The startup catalog scan loads it through

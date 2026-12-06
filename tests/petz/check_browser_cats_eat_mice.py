@@ -3,8 +3,8 @@
 The box: Options > Behavior Options > Catz > Goals lists "Cats hunt and eat mice" among the cats' goals, marked
 "(Reframed)", off (General Options must no longer show it, nor a Pets group). Ticking it applies at once
 (world.nativeCatsEatMice) and stores petz-port.cats-eat-mice, unticking it does the same at once, the window has no
-OK, Cancel restores, the caption X and Escape keep, a reload keeps it. A deployment with catsEatMice true starts ticked with
-nothing stored; one that hides
+OK, Cancel restores, the caption X and Escape keep, a reload keeps it. A browser with its saved choice on starts
+ticked and can turn it off across a reload. A deployment that hides
 menu.options.behavior_options.cats_eat_mice shows no such line in the Catz Goals list; one that disables it shows a
 box that cannot be changed.
 
@@ -78,7 +78,9 @@ def set_option(page, on):
 
 def box_checks(browser, origins, runtime, out_dir):
     out = {}
-    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    context = browser.new_context(viewport={'width': 1200, 'height': 900}, storage_state={
+        'cookies': [], 'origins': [{'origin': origins['stored_on'], 'localStorage': [{'name': KEY, 'value': 'true'}]}],
+    })
     try:
         page, errors, poll, tick = start(context, origins['plain'], runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
@@ -121,15 +123,16 @@ def box_checks(browser, origins, runtime, out_dir):
         out['plain'] = 'off by default; on the Catz tab only; live both ways; Cancel restores; the caption X, Escape and a reload keep it'
         page.close()
 
-        page, errors, poll, tick = start(context, origins['default_on'], runtime)
-        assert page.evaluate(STORED) is None and native(page, FLAG) is True, 'the deployment default applies without a stored choice'
+        page, errors, poll, tick = start(context, origins['stored_on'], runtime)
+        assert page.evaluate(STORED) == 'true' and native(page, FLAG) is True, 'the saved player choice applies at startup'
         panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True); assert box.is_checked()
         box.uncheck(); flag(page, False)
         close_behavior(panel, 'Close window')
-        assert page.evaluate(STORED) == 'false', 'a stored choice overrides the deployment default'
-        page.close(); page, errors, poll, tick = start(context, origins['default_on'], runtime)
-        assert native(page, FLAG) is False and not errors, errors
-        out['default_on'] = 'ticked from PETZ_CATS_EAT_MICE=true; the stored choice wins after a reload'
+        assert page.evaluate(STORED) == 'false', 'unticking stores the player choice'
+        assert not errors, errors
+        page.close(); page, errors, poll, tick = start(context, origins['stored_on'], runtime)
+        assert page.evaluate(STORED) == 'false' and native(page, FLAG) is False and not errors, errors
+        out['stored_on'] = 'ticked from the saved player choice; unticking stays off after a reload'
         page.close()
 
         page, errors, poll, tick = start(context, origins['hidden'], runtime)
@@ -333,7 +336,7 @@ def main():
     args = parser.parse_args()
     out_dir = Path(args.out); out_dir.mkdir(parents=True, exist_ok=True)
     assets = load_project_assets()
-    configs = {'plain': {}, 'default_on': {'catsEatMice': True}, 'hidden': {'hidden': [CONTROL]}, 'disabled': {'disabled': [CONTROL]}}
+    configs = {'plain': {}, 'stored_on': {}, 'hidden': {'hidden': [CONTROL]}, 'disabled': {'disabled': [CONTROL]}}
     servers = {name: serve(assets, config) for name, config in configs.items()}
     try:
         with sync_playwright() as p:

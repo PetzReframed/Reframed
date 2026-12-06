@@ -103,6 +103,9 @@ test('Snow fixture stage hook follows installed lighting and restores original f
  const module={container:'Area/Snow Scene.env',sha256:'3648acbad9c0cf02f4ebc93ca745dd267264668358a227c9cf9988a8210d0d63'};
  const tables=nativeSnowScenePropTables(module),tree={execution:{field0:tables.tree.root,field140:41,field144:1}},sourceFilm=film();
  const smoke={execution:{field0:tables.smoke.root,field140:583,field144:0}},atlas=new Uint8Array(192*320*4);atlas.set([90,100,110,128]);
+ const geese=[tables.geeseNS.root,tables.geeseEW.root].map(field0=>({execution:{field0,field140:-450,field144:-3}}));
+ const nightAtlas=new Uint8Array(192*322*4);nightAtlas.set(atlas);
+ for(let i=0;i<256;i++)nightAtlas.set([i,21,43,255],atlas.length+i*4);
  const bitmap={},art=new Uint8Array(1920*1080*4).fill(173),paint=rgb=>{
   art.set([...rgb,255],(1920+448+41)*4);art.set([...rgb,255],(448+583)*4);
  };
@@ -121,15 +124,50 @@ test('Snow fixture stage hook follows installed lighting and restores original f
  shell.field4fc=3;world.updateRestoredWideRoomLighting(world.global66a820);assert.equal(world.holdWideRoomFrame(),true);
  assert.equal(world.shadeWideRoomFixture(tree,sourceFilm,0),day,'pending art keeps the previous matching tree pixels');
  assert.equal(world.shadeWideRoomFixture(smoke,sourceFilm,0),smokeDay);
- paint([31,41,51]);assert.equal(wide.install('p4-snowscenen',art,-1,atlas),false);
+ paint([31,41,51]);assert.equal(wide.install('p4-snowscenen',art,-1,nightAtlas),false);
  assert.equal(world.shadeWideRoomFixture(tree,sourceFilm,0),day);
- assert.equal(wide.install('p4-snowscenen',art,undefined,atlas),true);
+ assert.equal(wide.install('p4-snowscenen',art),false);
+ assert.equal(wide.install('p4-snowscenen',art,undefined,atlas),false,'the old smoke-only sheet cannot supply night goose colours');
+ assert.equal(wide.install('p4-snowscenen',art,undefined,nightAtlas.subarray(0,-1)),false);
+ for(const goose of geese)assert.equal(world.shadeWideRoomFixture(goose,sourceFilm,0),sourceFilm);
+ assert.equal(wide.install('p4-snowscenen',art,undefined,nightAtlas),true);
  const night=world.shadeWideRoomFixture(tree,sourceFilm,0);assert.notEqual(night,day);assert.deepEqual(sampled(night),[51,41,31]);
  const smokeNight=world.shadeWideRoomFixture(smoke,sourceFilm,0);assert.notEqual(smokeNight,smokeDay);assert.deepEqual(sampled(smokeNight),[80,70,60]);
+ const entry=sourceFilm.field148.field84[0],nativeBytes=entry.field8.slice(),nativeDescriptors=entry.field18.slice(),nightGeese=[];
+ const pixels=new Uint8Array(8*6*3),target={},draw=createNativeTextureSpritePixels({},{lock:()=>pixels,unlock(){},stride:()=>24,bitDepth:()=>24,
+  origin:(_surface,out)=>Object.assign(out,{field0:0,field4:0}),
+  rectangle:(_surface,out)=>Object.assign(out,{field0:0,field4:0,field8:8,fieldc:6}),palette:()=>assert.fail('night geese use authored true colour')});
+ for(const goose of geese){
+  const mapped=world.shadeWideRoomFixture(goose,sourceFilm,0),frame=mapped.field148.field84[0];nightGeese.push(mapped);
+  assert.notEqual(mapped,sourceFilm);assert.deepEqual(sampled(mapped),[43,21,250]);
+  assert.deepEqual(frame.field18.subarray(0,12),nativeDescriptors.subarray(0,12),'frame origins and extents remain native even offscreen');
+  pixels.fill(9);assert.equal(draw.blit(frame,0,target,{field0:2,field4:1,field8:6,fieldc:3},{field0:0,field4:0}),true);
+  const expected=new Uint8Array(pixels.length).fill(9);
+  for(const [row,col,index]of [[0,0,250],[0,2,3],[0,3,4],[1,2,5],[1,3,253]])expected.set([43,21,index],(5-1-row)*24+(2+col)*3);
+  assert.deepEqual(pixels,expected,'night tint retains every opaque and transparent native run');
+ }
+ assert.deepEqual(entry.field8,nativeBytes);assert.deepEqual(entry.field18,nativeDescriptors);
+ for(const table of [tables.lights.root,{...tables.geeseNS.root},{...tables.geeseEW.root}]){
+  assert.equal(world.shadeWideRoomFixture({execution:{field0:table}},sourceFilm,0),sourceFilm);
+ }
+ shell.field4fc=0;world.updateRestoredWideRoomLighting(world.global66a820);
+ for(const [index,goose]of geese.entries())assert.equal(world.shadeWideRoomFixture(goose,sourceFilm,0),nightGeese[index],'pending day keeps the complete previous night state');
+ assert.equal(wide.install('p4-snowscene',art,undefined,atlas),true);
+ for(const goose of geese)assert.equal(world.shadeWideRoomFixture(goose,sourceFilm,0),sourceFilm,'day clears the night palette');
+ shell.field4fc=3;world.updateRestoredWideRoomLighting(world.global66a820);
+ assert.equal(wide.install('p4-snowscenen',art,undefined,nightAtlas),true);
  wide.end();assert.equal(world.shadeWideRoomFixture(tree,sourceFilm,0),sourceFilm);
  assert.equal(world.shadeWideRoomFixture(smoke,sourceFilm,0),sourceFilm);
+ for(const goose of geese)assert.equal(world.shadeWideRoomFixture(goose,sourceFilm,0),sourceFilm,'Classic clears the night palette');
  const intro={};world.rememberRoomBitmap(intro,new TextEncoder().encode('\\Art\\Sprites\\Area\\SnowScene\\SnowSceneTrn.bmp\0'),'Area/Snow SceneTrn.env');
  world.selectRoomBitmap(intro,source);assert.equal(wide.install('p4-snowscenetrn',art),true);
- assert.equal(world.shadeWideRoomFixture(tree,sourceFilm,0),sourceFilm);assert.equal(world.shadeWideRoomFixture(smoke,sourceFilm,0),sourceFilm);wide.dispose();
+ assert.equal(world.shadeWideRoomFixture(tree,sourceFilm,0),sourceFilm);assert.equal(world.shadeWideRoomFixture(smoke,sourceFilm,0),sourceFilm);
+ for(const goose of geese)assert.equal(world.shadeWideRoomFixture(goose,sourceFilm,0),sourceFilm);
+ const stock={};delete world.restoredRoomSet;
+ world.rememberRoomBitmap(stock,new TextEncoder().encode('\\Art\\Sprites\\Area\\SnowScene\\SnowSceneN.bmp\0'),module.container);
+ world.selectRoomBitmap(stock,source);assert.equal(wide.install('snowscenen',art),false,'stock rooms keep their Classic presentation');
+ assert.equal(world.wideRoomActive(),false);
+ for(const goose of geese)assert.equal(world.shadeWideRoomFixture(goose,sourceFilm,0),sourceFilm,'stock Snow does not use the restored palette');
+ wide.dispose();
  assert.equal(heap.stackDiagnostics().frames,0);
 });

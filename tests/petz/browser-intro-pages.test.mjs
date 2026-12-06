@@ -146,6 +146,33 @@ test('intro.next disables or hides the Next button and makes Done the default, a
  assert.deepEqual(introPageLayout(template,policy({hidden:['intro.how_to_order']})).controls.map(c=>c.style),[0x50010001,0x50010000,0x50010000,0x48010000,0x50020000]);
  assert.deepEqual(introPageLayout(template,policy({disabled:['intro.next']})).controls.map(c=>c.style),[0x58010000,0x50010000,0x50010001,0x50010000,0x50020000]);
 });
+test('intro.previous independently hides or disables Previous without changing forward navigation',()=>{
+ const push=(id,title,style)=>Object.freeze({id,className:{ordinal:128},style,title}),next=push(10001,'Next',0x50010001),previous=push(10000,'Previous',0x50010000),done=push(10002,'Done',0x50010000);
+ const template=Object.freeze({controls:Object.freeze([next,previous,done])}),policy=config=>createUiAvailability({hidden:[],disabled:[],...config});
+ assert.equal(introPageLayout(template,policy({})),null);
+ for(const [config,style] of [[{hidden:['intro.previous']},0x48010000],[{disabled:['intro.previous']},0x58010000],[{hidden:['intro.previous'],disabled:['intro.previous']},0x48010000]]){
+  const changed=introPageLayout(template,policy(config));assert.equal(changed.controls[1].style,style);assert.equal(changed.controls[0],next);assert.equal(changed.controls[2],done);
+ }
+ for(const key of ['hidden','disabled']){
+  const changed=introPageLayout(template,policy({[key]:['intro']}));
+  assert.equal(changed.controls[1].style,key==='hidden'?0x48010000:0x58010000);
+ }
+ assert.deepEqual(introPageLayout(template,policy({hidden:['intro.next','intro.previous']})).controls.map(c=>c.style),[0x48010000,0x48010000,0x50010001]);
+ assert.equal(previous.style,0x50010000);
+ assert.equal(introPageLayout({controls:[push(1,'OK',0x50010001)]},policy({hidden:['intro.previous']})),null);
+});
+
+test('hidden intro navigation leaves Play, Files and Discord centered in the welcome row',()=>{
+ const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],appendChild(child){this.children.push(child);return child;},addEventListener(){}})};
+ const controls=[10001,10000,10002,9,2000].map((id,index)=>({id,className:{ordinal:128},style:id===10001?0x50010001:0x50010000,x:36+index*90}));
+ const template=introPageLayout({controls},createUiAvailability({hidden:['intro.next','intro.previous','intro.how_to_order'],disabled:[]}));
+ const nodes=new Map(template.controls.map(control=>[control.id,{style:{left:`${control.x}px`,top:'374px',width:'75px',height:'23px',display:control.style&0x10000000?'':'none'}}]));
+ const panel=createIntroWelcomeExtension(doc,{files:{hidden:false,allowed:()=>true,open(){}}});panel.mount({width:708,control:id=>nodes.get(id)??null});
+ assert.deepEqual([nodes.get(10001).style.display,nodes.get(10000).style.display],['none','none']);
+ assert.deepEqual([nodes.get(10002),...panel.children].map(node=>node.style.left),['227px','317px','407px']);
+ assert.equal(template.controls.find(control=>control.id===10002).style&15,1,'Play stays the default button');
+});
+
 test('no Intro page has a Help button; Done reads Play',()=>{
  const push=(id,title,style)=>({id,className:{ordinal:128},style,title}),help=push(9,'Help',0x50010000),done=push(10002,'Exit',0x50010000),ok=push(1,'OK',0x50010001),text={id:65535,className:{ordinal:130},style:0x50020000,title:'A'};
  const policy=createUiAvailability({hidden:[],disabled:[]}),welcome=Object.freeze({title:'Welcome to Petz 5',controls:Object.freeze([done,help,text])}),order=Object.freeze({title:'How To Order',controls:Object.freeze([ok,help,text])});

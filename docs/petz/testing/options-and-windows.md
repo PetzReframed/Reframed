@@ -1282,21 +1282,27 @@ The menu is described in [The Scene menu](../interface/scene-menu.md).
 
 Component tests (Node), which pass:
 
-- `tests/petz/browser-scene-menu.test.mjs`: the three rows with their commands and keys, the menu's place after Tools
+- `tests/petz/browser-scene-menu.test.mjs`: the four rows with their commands and keys, the menu's place after Tools
   and only where the game gives rows, the greyed-out menu in a room without settings and its change from room to
   room, a row's check box state and tick, a click that changes the setting and closes the menu, a row of a room the
   game has left, and the deployment keys that hide or disable the menu or one row.
 - `tests/petz/native-scene-options.test.mjs`: which room has which row, built from the rooms' own Area tables (the
   Family Room, the Back Yard, the Kitchen, the Salon, the base Area, the Editor's room with and without a mouse
   hole), no Mouse Holes Closed row in a dogs-only installation, the Shell byte and the stored "Cover Mouse Hole"
-  option behind that row, the two switches, and a listener that hears only a change of the rows.
+  option behind that row, the browser settings, the faucet row in both Kitchen room sets, and a listener that hears
+  only a change of the rows.
 - `tests/petz/native-backyard-ants.test.mjs`: with Disable Ants no group comes, a group that is out drops its food
   where it is and runs out, and the ants come again after the switch is turned off.
 - `tests/petz/native-mouse-activity.test.mjs` and `tests/petz/native-mouse-state-activation.test.mjs`: with Disable
   Cockroaches a Cockroach is refused and a roaming one turns home, and a Mouse is not affected.
-- `tests/petz/browser-gameplay-options.test.mjs` and `tests/petz/browser-general-options-extension.test.mjs`: the two
+- `tests/petz/native-kitchen-faucet-setting.test.mjs`: disabling the idle leak in both Kitchens clears queued drip
+  frames, hides an in-progress drip and stops its sound handle. Re-enabling resumes dripping. Manual pouring,
+  its sound loop and the restored tap knobs remain functional.
+- `tests/petz/browser-gameplay-options.test.mjs` and `tests/petz/browser-general-options-extension.test.mjs`: the Scene
   switches are stored, reset, backed up and handed to the game's worker like the Gameplay toggles, General Options
   has no row for them, and its layout hides Mouse Holes Closed without a gap in the Gameplay group, on a phone too.
+  The faucet defaults to on, restores a saved off choice, retains its default when worker input omits it, and
+  returns to on after Reset rooms and settings.
 
 Not established: any browser run. The menu's look (the tick, the greyed-out heading, the rows on a phone) has not
 been seen on the page, no Mouse or Cockroach was watched turning back in play, and no ant group was watched leaving.

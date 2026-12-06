@@ -9,7 +9,7 @@ const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
 // The game's side: the settings a room has, by kind, each with its state. show(...) changes the room.
 function rooms(kinds){
- const state={'mouse-holes':false,ants:false,cockroaches:false},listeners=new Set(),toggled=[];let here=kinds;
+ const state={'mouse-holes':false,ants:false,cockroaches:false,'leaking-faucet':true},listeners=new Set(),toggled=[];let here=kinds;
  return{state,toggled,listeners,rows:()=>here.map(kind=>({kind,checked:state[kind],toggle(){toggled.push(kind);state[kind]=!state[kind];}})),
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},show(...next){here=next;for(const listener of [...listeners])listener();}};
 }
@@ -25,13 +25,14 @@ function bar(scene,uiConfiguration={},{tools=['breed'],main=true}={}){
 }
 const shown=rows=>rows.map(row=>[row.textContent,row.attributes['aria-checked'],row.disabled]);
 
-test('the Scene menu has three rows, each with its command and its deployment keys',()=>{
+test('the Scene menu rows have their commands and deployment keys',()=>{
  assert.equal(BROWSER_SCENE_MENU,'menu.scene');
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches']]);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet']]);
  assert.ok(Object.isFrozen(BROWSER_SCENE_ROWS)&&BROWSER_SCENE_ROWS.every(row=>Object.isFrozen(row)));
  assert.deepEqual(browserSceneRowKeys('mouse-holes'),['menu.scene','menu.scene.mouse_holes_closed','command.61220']);
  assert.deepEqual(browserSceneRowKeys('ants'),['menu.scene','menu.scene.disable_ants','command.61221']);
  assert.deepEqual(browserSceneRowKeys('cockroaches'),['menu.scene','menu.scene.disable_cockroaches','command.61222']);
+ assert.deepEqual(browserSceneRowKeys('leaking-faucet'),['menu.scene','menu.scene.leaking_faucet','command.61223']);
  assert.deepEqual(browserSceneRowKeys('weather'),[]);
 });
 
@@ -78,6 +79,20 @@ test('a ticked row has its tick in the gutter left of its name, outside the name
  assert.deepEqual(plain.children,[]);
  assert.deepEqual(ticked.children.map(mark=>[mark.tag,mark.textContent,mark.attributes['aria-hidden'],mark.style.position,mark.style.left]),[['span','\u2713','true','absolute','7px']]);
  assert.equal(ticked.textContent,'Disable Ants');
+});
+
+test('Leaking Faucet is a positive checkbox and respects its row and command policy keys',()=>{
+ const scene=rooms(['cockroaches','leaking-faucet']),f=bar(scene);
+ const rows=f.open();assert.deepEqual(shown(rows),[['Disable Cockroaches','false',false],['Leaking Faucet','true',false]]);
+ assert.deepEqual([rows[1].dataset.uiControl,rows[1].dataset.uiCommand,rows[1].attributes.role],['menu.scene.leaking_faucet','61223','menuitemcheckbox']);
+ rows[1].fire('click');assert.equal(scene.state['leaking-faucet'],false);assert.equal(f.panel(),undefined);
+ assert.deepEqual(shown(f.open()),[['Disable Cockroaches','false',false],['Leaking Faucet','false',false]]);
+ f.panel().children[1].fire('click');assert.equal(scene.state['leaking-faucet'],true);assert.deepEqual(f.sent,[]);
+ for(const key of ['menu.scene.leaking_faucet','command.61223']){
+  assert.deepEqual(shown(bar(rooms(['cockroaches','leaking-faucet']),{hidden:[key]}).open()),[['Disable Cockroaches','false',false]],key);
+  const lockedScene=rooms(['leaking-faucet']),locked=bar(lockedScene,{disabled:[key]}).open();
+  assert.deepEqual(shown(locked),[['Leaking Faucet','true',true]],key);locked[0].fire('click');assert.deepEqual(lockedScene.toggled,[]);
+ }
 });
 
 test('the deployment hides or disables the menu, a row by its key or its command',()=>{

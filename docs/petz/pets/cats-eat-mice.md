@@ -16,8 +16,8 @@ off is the exact original.
 eat mice**, a line among the cats' goals marked "(Reframed)"
 ([Behavior Options](../interface/options-windows.md#behavior-options); earlier builds had
 it in General Options' Pets group).
-`PETZ_CATS_EAT_MICE` (default `false`) is the deployment default, a stored
-browser choice (`petz-port.cats-eat-mice`) overrides it, and
+The setting starts off and keeps the player's browser choice in
+`petz-port.cats-eat-mice`. It has no environment override. The availability key
 `menu.options.behavior_options.cats_eat_mice` (earlier
 `menu.options.general_options.cats_eat_mice`, still accepted) hides or disables the box
 ([deployment settings](../../setup/deployment-settings.md)). The world reads
@@ -166,5 +166,5 @@ time), `tests/petz/native-cat-mouse-off-original.test.mjs` (off, absent and a st
 that gives the original answers: every update's frames, random draws and the
 final actor bytes are equal), `tests/petz/test_native_cat_mouse_food.py` (the
 original bytes each hook stands on) and `tests/petz/check_browser_cats_eat_mice.py`
-(the box, and the hunt to the meal in the page), which passes in both runtimes.
+(the box, and the hunt to the meal in the page).
 See [the checks](../testing/pets-together.md#cats-eat-mice).

@@ -109,7 +109,7 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true,offered=wideRoomOffered}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world),regions=createNativeWideRoomRegions(world),lairs=createNativeWideRoomLairs(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
- let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,snowFixtures=null,snowSmoke=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
+ let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,snowFixtures=null,snowSmoke=null,snowGeeseLighting=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
   if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
   restoredClock??=createNativeAreaAnimation(world).presentationClock();
@@ -130,7 +130,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(enabled()){regions.end();regions.restoreArea(area);}else regions.restore();
   lairs.restore();
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
-  fixtureLighting=litRoom=yardLeafLighting=beachLighting=snowFixtures=snowSmoke=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
+  fixtureLighting=litRoom=yardLeafLighting=beachLighting=snowFixtures=snowSmoke=snowGeeseLighting=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
   if(!previous)return;
   const saved=previous,shell=world.getShlGlobals();
   if(recover&&saved.area===world.global66a820)recoverWideRoomPositions(world,saved.classicRect);
@@ -162,6 +162,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   beachLighting=wideBeachLighting(expected)?createWideBeachLighting(windowPixels):null;
   snowFixtures=base==='p4-snowscene'?createWideSnowFixtureBackdrop(out,surface.field1c):null;
   snowSmoke=base==='p4-snowscene'?createWideSnowSmoke(out,surface.field1c,windowPixels):null;
+  const snow=wideSnowSmoke(expected);
+  snowGeeseLighting=expected==='p4-snowscenen'?createWideBeachLighting(windowPixels.subarray(snow.lightingOffset,snow.lightingOffset+256*4)):null;
   litRoom=base==='p4-adoptioncenter'||expected!==base&&base==='p4-backyard'?base:null;
   fixtureLighting=litRoom
    ?createWideFixtureLighting(heap.bytes(source.field94),source.field1c,out,surface.field1c,world.getNativeBitmapDibPalette(),litRoom==='p4-adoptioncenter')
@@ -212,6 +214,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){
    if(beachLighting&&['bhcloud','bhplane','bhwave'].includes(nativeKitchenPropKind(actor.execution?.field0)))return beachLighting(film,index);
+   if(snowGeeseLighting&&['snowgeesens','snowgeeseew'].includes(nativeKitchenPropKind(actor.execution?.field0)))return snowGeeseLighting(film,index);
    if(snowFixtures&&nativeKitchenPropKind(actor.execution?.field0)==='snowtree')return snowFixtures(actor,film,index);
    if(snowSmoke&&nativeKitchenPropKind(actor.execution?.field0)==='snowsmoke')return snowSmoke(actor,film,index);
    // Only the rightmost leaf film crosses the restored twig. Other yard props keep their normal lighting.

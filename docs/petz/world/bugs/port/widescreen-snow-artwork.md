@@ -22,6 +22,13 @@ unchanged. Classic retains the original room and intro. The stock Petz 5 Snow Sc
 still restores its native center through row 765 and uses the artwork for the two
 black bottom rows.
 
+The broad fir tree beside the snowman's left arm had disconnected branch sections
+painted into both complete backdrops. A local artwork repair gives it continuous
+snow-covered branches in daylight and at night. The repair is confined to the
+tree's footprint and retains the foreground arm. Codec and compositor checks
+preserve every prepared pixel, and visual inspection covers the silhouette,
+branch structure, arm crossing and ground join in both lighting states.
+
 The [fixture adapter](../../../../../web/petz/native-wide-snow-fixtures.js) retains
 the four stationary tree masks and their draw depth ahead of flying geese. It
 samples the installed backdrop at each actor's actual position, so these masks
@@ -31,11 +38,21 @@ sprite files and Classic drawing remain unchanged.
 The restored smoke also contained opaque sky pixels. A shared 24-frame transparent
 [JPEG XL sheet](../../../../../resources/shared/widescreen/wide-p4-snowscene-smoke.jxl)
 replaces its visible pixels in both widescreen lighting states.
-The [browser loader](../../../../../web/petz/browser-wide-room.js) installs this
-192 by 320 sheet atomically with the room. Native frame dimensions, chimney
+The [browser loader](../../../../../web/petz/browser-wide-room.js) installs the
+192 by 320 daytime sheet atomically with the room. Native frame dimensions, chimney
 position and animation timing remain intact. Partially transparent pixels blend
 with the installed backdrop, and fully transparent pixels leave earlier sprites
 visible. The sheet does not apply to the travel intro or stock Snow Scene.
+
+The geese have no native night sequences and previously kept their bright daytime
+colours over the restored night sky. The 192 by 322
+[night fixture sheet](../../../../../resources/shared/widescreen/wide-p4-snowscenen-fixtures.jxl)
+contains the same smoke pixels followed by an authored 256-colour goose palette.
+The room and this sheet install together. The existing
+[indexed fixture converter](../../../../../web/petz/native-wide-beach-lighting.js)
+applies those colours to both goose flight directions only in restored widescreen
+night. Native frame geometry, transparent runs and playback remain unchanged.
+Daylight, Classic and stock Snow keep their native goose colours.
 
 The [compositor regression](../../../../../tests/petz/browser-wide-room.test.mjs)
 covers all three complete backdrops, missing-art fallback, the unchanged source
@@ -44,7 +61,10 @@ bitmap and stock Snow's bottom-row rule. The
 input selection for the three restored states and both stock Snow lighting states.
 The [fixture regressions](../../../../../tests/petz/native-wide-snow-fixtures.test.mjs)
 exercise the native pixel blitter, all 24 smoke cells, tree coverage, lighting
-changes and Classic fallback without changing the source sprite data.
+changes, both goose directions and Classic fallback without changing the source
+sprite data. Actual-file native drawing checks cover all 172 goose frames in
+daylight and at night, including unchanged frame data and the byte-exact smoke
+prefix in the night fixture sheet.
 The focused compositor, packer, fixture, browser-loading and runtime-export checks
 pass. Browser-codec round trips preserve every RGBA channel of the three backdrops
 and smoke sheet. The assembled backgrounds also match their prepared pixels
@@ -53,4 +73,7 @@ bottom corners, the four native tree patches and all 24 smoke frames in both
 lighting states. Separate checks load the actual native sprite files and draw
 through the native pixel blitter, confirming unchanged backdrop pixels under the
 tree masks, exact smoke alpha composition and no visible alpha outside native
-frame bounds. Browser gameplay acceptance remains pending.
+frame bounds. The registered Snow actor draw route also reaches the backdrop
+sampler for all four actual tree frames in daylight and at night, with zero
+changed backdrop pixels when no bird is behind them. Browser gameplay acceptance
+remains pending.

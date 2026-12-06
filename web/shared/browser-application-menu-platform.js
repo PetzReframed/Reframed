@@ -75,8 +75,9 @@ export function browserPetEditorState(policy){
 //   room with mouse holes.
 // - ants, Disable Ants (61221): in the room the ants visit.
 // - cockroaches, Disable Cockroaches (61222): in the room that has cockroaches.
+// - leaking-faucet, Leaking Faucet (61223): in either room set's Kitchen.
 export const BROWSER_SCENE_MENU='menu.scene';
-export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'}].map(Object.freeze));
+export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'}].map(Object.freeze));
 export const browserSceneRowKeys=kind=>{const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);return row?[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id]:[];};
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,menuControlKey(BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.text),'command.'+BROWSER_LOCAL_FILES_COMMAND.id];

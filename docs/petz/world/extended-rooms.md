@@ -373,7 +373,7 @@ use the same extended data.
 | Circus | `0`, `8`, `10` | Added floor. |
 | Snow Scene | `4`, `8`; sky region `6` | Added floor and sky. Snowball placement also uses the extended snow ground. |
 | South Seas Island | `0`, `4`, `8`; sky region `6` | Side extensions preserve the shoreline's vertical limits. The water below the original room is excluded from floor activities. Sky extends to the sides. |
-| Wild West | `0`, `8`; sky region `6` | One rectangle in each side extension, from the lowest floor line of that side down, and one below the original room. Sky extends separately. |
+| Wild West | `0`, `8`; sky region `6` | One rectangle in each side extension, from the lowest floor line of that side down, and one below the original room. Sky extends to the left side only, because the building fills the right side. |
 
 Region `3` describes wall and mounting surfaces. It extends in Family Room,
 Kitchen, Arabia, Back Yard, Wild West, Clothes Closet and Toy Closet. Normally,
@@ -511,5 +511,7 @@ the larger backdrop loads.
 - [A darker last row and first column outlined the old frame in the widescreen Arabia travel scene](bugs/port/widescreen-arabia-travel-scene-frame-outline.md)
 - [A darker last row and first column outlined the old frame in the widescreen Wild West](bugs/port/widescreen-wild-west-frame-outline.md)
 - [A darker last row and first column outlined the old frame in the widescreen Wild West travel scene](bugs/port/widescreen-wild-west-travel-scene-frame-outline.md)
+- [The sky region covered the building front in the widescreen restored Wild West](bugs/port/widescreen-wild-west-sky-region-on-building.md)
 - [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
+- [Bright block beside the nighttime Family Room window latch](bugs/port/widescreen-family-room-night-window-glare.md)
 - [Mixed lighting and a Classic-size flash during widescreen room changes](bugs/port/widescreen-room-transitions.md)

@@ -605,27 +605,28 @@ test('each wide Kitchen installs its own open fridge sprite, the restored one pe
  assert.deepEqual(fetches.filter(url=>url.endsWith('fridge-door.jxl')),['kitchen','kitchen','p4-kitchen','p4-kitchenn'].map(name=>'/content/images/wide-'+name+'-fridge-door.jxl'));
 });
 
-test('restored Snow installs its shared transparent smoke atlas with each lighting backdrop',async()=>{
- const requests=[],installs=[],backdrop=[],smoke=[];
- let finishSmoke;
+test('restored Snow installs smoke and night goose colours atomically with their matching backdrop',async()=>{
+ const requests=[],installs=[],backdrop=[],smoke=[],night=[];
+ let finishFixture;
  const view={fetch:async url=>{
   requests.push(url);return {ok:true,blob:async()=>url};
  }};
  const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),
-  setting:{enabled:true,subscribe(){}},refresh(){},decode:async(_blob,url)=>url.endsWith('-smoke.jxl')?
-   new Promise(resolve=>{finishSmoke=()=>resolve({width:192,height:320,rgba:smoke});}):{width:1920,height:1080,rgba:backdrop},
+  setting:{enabled:true,subscribe(){}},refresh(){},decode:async(_blob,url)=>url.endsWith('-smoke.jxl')||url.endsWith('-fixtures.jxl')?
+   new Promise(resolve=>{finishFixture=()=>resolve({width:192,height:url.endsWith('-fixtures.jxl')?322:320,rgba:url.endsWith('-fixtures.jxl')?night:smoke});}):{width:1920,height:1080,rgba:backdrop},
   install:(...args)=>{installs.push(args);return true;}});
  for(const [i,key]of ['p4-snowscene','p4-snowscenen'].entries()){
   owner.frame({key,revision:i+1});await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(installs.length,i,'the backdrop waits for its smoke atlas');
-  finishSmoke();await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(installs.at(-1),[key,backdrop,i+1,smoke]);
+  assert.equal(installs.length,i,'the backdrop waits for its complete matching fixture sheet');
+  finishFixture();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(installs.at(-1),[key,backdrop,i+1,i?night:smoke]);
  }
  for(const [i,key]of ['snowscene','snowscenen','p4-snowscenetrn'].entries()){
   owner.frame({key,revision:i+3});await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(installs.at(-1),[key,backdrop,i+3]);
  }
- assert.deepEqual(requests.filter(url=>url.endsWith('-smoke.jxl')),Array(2).fill('/content/images/wide-p4-snowscene-smoke.jxl'));
+ assert.deepEqual(requests.filter(url=>url.endsWith('-smoke.jxl')||url.endsWith('-fixtures.jxl')),
+  ['/content/images/wide-p4-snowscene-smoke.jxl','/content/images/wide-p4-snowscenen-fixtures.jxl']);
 });
 
 test('invalid Snow smoke atlas dimensions fall back without installing a partial room',async()=>{
@@ -635,6 +636,17 @@ test('invalid Snow smoke atlas dimensions fall back without installing a partial
    {width:192,height:319,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(...args)=>{installs.push(args);return false;}});
  owner.frame({key:'p4-snowscene',revision:4});await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(installs,[['p4-snowscene',null,4]]);assert.equal(owner.active(),false);
+});
+
+test('missing or truncated night Snow fixtures do not install a partial lighting state',async()=>{
+ for(const missing of [true,false]){
+  const installs=[],workspace=roomWorkspace();
+  const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async url=>({ok:!(missing&&url.endsWith('-fixtures.jxl')),blob:async()=>({})})}}},
+   workspace,setting:{enabled:true,subscribe(){}},refresh(){},decode:async(_blob,url)=>url.endsWith('-fixtures.jxl')?
+    {width:192,height:320,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(...args)=>{installs.push(args);return false;}});
+  owner.frame({key:'p4-snowscenen',revision:7});await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(installs,[['p4-snowscenen',null,7]]);assert.equal(owner.active(),false);
+ }
 });
 
 test('restored Back Yard waits for the matching twig layer in each lighting state',async()=>{

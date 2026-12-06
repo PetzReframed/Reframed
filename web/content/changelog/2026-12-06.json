@@ -55,6 +55,14 @@
     {
       "type": "fix",
       "message": "The top of the dishwasher in the widescreen Petz 4 Kitchen is now a ledge, like the counters, so toys can be put on it."
+    },
+    {
+      "type": "add",
+      "message": "Both Kitchens now have a Leaking Faucet toggle in the Scene menu to turn idle water drips and their sound off. The choice is remembered between visits and game restarts."
+    },
+    {
+      "type": "tweak",
+      "message": "The Welcome screen can hide both Next and Previous while keeping its remaining buttons centred."
     }
   ]
 }

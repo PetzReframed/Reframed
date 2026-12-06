@@ -42,24 +42,24 @@ function fixture({species=2,live=1,ants=true}={}){
  return{heap,shell,world,gameplay,options,stored,area,kinds,covered:()=>heap.bytes(shell,0x3ef,1)[0]};
 }
 
-test('a room has the rows of the creatures that live in it',()=>{
+test('a room has only the Scene settings that apply there',()=>{
  const f=fixture();
  assert.deepEqual(f.options.rows(),[],'no row before the first world update');
  assert.deepEqual(f.kinds(f.area('familyRoom')),['mouse-holes']);
  assert.deepEqual(f.kinds(f.area('backYard')),['mouse-holes','ants']);
- assert.deepEqual(f.kinds(f.area('kitchen')),['cockroaches']);
+ assert.deepEqual(f.kinds(f.area('kitchen')),['cockroaches','leaking-faucet']);
  assert.deepEqual(f.kinds(f.area('salon')),[]);
  assert.deepEqual(f.kinds(f.area(NATIVE_AREA_TABLES.root)),[],'the base Area answers both with false');
  assert.deepEqual(f.kinds(f.area({})),[],'a class without answers of its own');
  assert.deepEqual(f.kinds(f.area('editor')),[],'a playscene without a mouse hole');
  assert.deepEqual(f.kinds(f.area('editor',{hole:2})),['mouse-holes']);
  // Every kind is a row the menu knows, in the menu's order.
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>row.kind),['mouse-holes','ants','cockroaches']);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>row.kind),['mouse-holes','ants','cockroaches','leaking-faucet']);
 });
 
 test('a dogs-only installation has no Mouse Holes Closed row, and a game without ants no Disable Ants row',()=>{
  const dogs=fixture({species:1});
- assert.deepEqual(dogs.kinds(dogs.area('familyRoom')),[]);assert.deepEqual(dogs.kinds(dogs.area('backYard')),['ants']);assert.deepEqual(dogs.kinds(dogs.area('kitchen')),['cockroaches']);
+ assert.deepEqual(dogs.kinds(dogs.area('familyRoom')),[]);assert.deepEqual(dogs.kinds(dogs.area('backYard')),['ants']);assert.deepEqual(dogs.kinds(dogs.area('kitchen')),['cockroaches','leaking-faucet']);
  const cats=fixture({species:0});assert.deepEqual(cats.kinds(cats.area('familyRoom')),['mouse-holes']);
  const plain=fixture({ants:false});assert.deepEqual(plain.kinds(plain.area('backYard')),['mouse-holes']);
 });
@@ -89,6 +89,21 @@ test('Disable Ants and Disable Cockroaches are the port\'s own switches, read li
  assert.deepEqual([f.gameplay.disableCockroaches.enabled,f.world.nativeGameplay.disableCockroaches,cockroaches().checked],[true,true,true]);
  cockroaches().toggle();assert.equal(f.gameplay.disableCockroaches.enabled,false);
  assert.deepEqual([f.covered(),f.stored,f.gameplay.disableAnts.enabled],[0,[],false],'neither touches the other settings');
+});
+
+test('Leaking Faucet follows both Kitchen room sets and retains its live choice across room travel',()=>{
+ for(const restored of [false,true]){
+  const f=fixture();f.world.restoredRoomSet=restored?{Kitchen:{}}:{};
+  const kitchen={execution:{field0:TABLES.kitchen}};
+  f.options.refresh(kitchen);
+  const faucet=()=>f.options.rows().find(row=>row.kind==='leaking-faucet');
+  assert.equal(faucet().checked,true);faucet().toggle();
+  assert.deepEqual([faucet().checked,f.gameplay.leakingFaucet.enabled,f.world.nativeGameplay.leakingFaucet],[false,false,false]);
+  f.options.refresh(f.area('salon'));assert.deepEqual(f.options.rows(),[]);
+  f.options.refresh(kitchen);assert.equal(faucet().checked,false,'returning to Kitchen keeps the disabled leak');
+  faucet().toggle();assert.equal(f.world.nativeGameplay.leakingFaucet,true);
+  assert.deepEqual([f.covered(),f.stored,f.gameplay.disableCockroaches.enabled],[0,[],false],'the faucet changes no other Scene setting');
+ }
 });
 
 test('a listener hears when the rows change, and only then',()=>{

@@ -21,6 +21,10 @@ pixel without native-center masking. Native fixtures retain their positions and
 interactions. Classic retains the original bitmap, and the Circus travel scene
 keeps its separate artwork and restoration rules.
 
+A small artwork repair removes the notch in the lower yellow fabric hem above
+the city. It preserves the hem's diagonal angle and the separate thin rope below
+it. Only the damaged edge changes, with matching repairs in both lighting states.
+
 Both final JPEG XL files were decoded and compared with their prepared images,
 with zero differing RGB pixels. Drawing each decoded image through the actual
 compositor also produced zero differing pixels. Static visual inspection covered

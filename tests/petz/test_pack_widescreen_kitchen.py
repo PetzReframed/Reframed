@@ -42,7 +42,7 @@ class KitchenPackingTests(unittest.TestCase):
             self.assertTrue(check)
             self.assertIn('--num_threads=1', command)
             if command[0] == 'cjxl':
-                self.assertEqual(command[3:7], ['-d', '0', '-e', '3'])
+                self.assertEqual(command[3:7], ['-d', '0', '-e', '7'])
                 shipping.append(cv.imread(command[1], cv.IMREAD_UNCHANGED))
             else:
                 self.assertEqual(command[0], 'djxl')

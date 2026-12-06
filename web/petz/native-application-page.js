@@ -378,7 +378,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const pigsBunniesSetting=createBrowserPigsBunniesSetting({storage:optionStorage,fallback:uiConfiguration.pigsBunnies===true}); //Adoptable pigs and bunnies (port setting, a choice per animal: File > Local Files' Pigz and Bunnyz boxes; read at load)
  const neglectOfflineSetting=createBrowserNeglectOfflineSetting({storage:optionStorage,fallback:uiConfiguration.preventOfflineNeglect===true});
  const neglectPutAwaySetting=createBrowserNeglectPutAwaySetting({storage:optionStorage,fallback:uiConfiguration.preventPutAwayNeglect===true});
- const catsEatMiceSetting=createBrowserCatsEatMiceSetting({storage:optionStorage,fallback:uiConfiguration.catsEatMice===true}); //Cats hunt and eat mice (port setting, Behavior Options; off by default)
+ const catsEatMiceSetting=createBrowserCatsEatMiceSetting({storage:optionStorage}); //Cats hunt and eat mice (port setting, Behavior Options; off by default)
  const catsEatFishSetting=createBrowserCatsEatFishSetting({storage:optionStorage,fallback:uiConfiguration.catsEatFish===true});
  const growWhileAwaySetting=createBrowserGrowWhileAwaySetting({storage:optionStorage,fallback:uiConfiguration.growWhileAway===true}); //Petz grow up while game is closed (port setting, Behavior Options; off by default; read when the game starts)
  const nameTagsSetting=createBrowserNameTagsSetting({storage:optionStorage,fallback:uiConfiguration.nameTags===true}); //Draw name tags on petz (port setting, General Options; off by default)

@@ -194,7 +194,7 @@ def publish(pic, original, name, args):
     temp = args.work/name
     checked = args.work/(name+'.decoded.png')
     cv.imwrite(str(source),shipping,[cv.IMWRITE_PNG_COMPRESSION,1])
-    subprocess.run([str(args.cjxl),str(source),str(temp),'-d','0','-e','3','--num_threads=1','--quiet'],check=True)
+    subprocess.run([str(args.cjxl),str(source),str(temp),'-d','0','-e','7','--num_threads=1','--quiet'],check=True)
     subprocess.run([str(args.djxl),str(temp),str(checked),'--num_threads=1','--quiet'],check=True)
     decoded = cv.imread(str(checked), cv.IMREAD_UNCHANGED) if native_paint else image(checked)
     if not np.array_equal(decoded,shipping):
