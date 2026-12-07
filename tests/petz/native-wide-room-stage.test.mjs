@@ -144,6 +144,8 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  wide.end();
  assert.equal(world.wideKitchenDoorFor(cabinet),null);
  // The restored Kitchen's open fridge has its own size and reach in both lighting states.
+ // Its night picture lights the knob and window sprites, which reads the game palette.
+ world.getNativeBitmapDibPalette=()=>new Uint8Array(1024);
  world.restoredRoomSet={Kitchen:{}};
  world.rememberRoomBitmap(kitchen,new TextEncoder().encode('\\Art\\Sprites\\Area\\Kitchen\\Kitchen.bmp\0'),'Area/Kitchen.env');
  world.selectRoomBitmap(kitchen,source);
@@ -169,7 +171,6 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  const classicRegions=regionBytes.slice();
  const adoptionArea={field668:adoptionRegions,field66c:31};world.global66a820=adoptionArea;
  world.global66aacc=building;
- world.getNativeBitmapDibPalette=()=>new Uint8Array(1024);
  world.rememberRoomBitmap(adoptionBitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\AdoptionCenter\\AdoptionCenter.bmp\0'),'Area/Adoption Center.env');
  world.selectRoomBitmap(adoptionBitmap,source);
  const descriptor=new Uint8Array(24),d=new DataView(descriptor.buffer);
