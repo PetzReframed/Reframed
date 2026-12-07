@@ -101,13 +101,15 @@ export function createNativeSouthSeasProps(world){
   if(!world.restoredRoomSet?.['South Seas Island'])return;
   const s=actor.execution,t=restoredTravel(actor),clock=travelClocks.get(actor),tick=call('getShlGlobals').field368;
   let x=t.place(t.own);
-  // Move whole frames every game tick while their crossing step is held. Inside
-  // the crossing, the odd tick before an advance runs on along the step, so the
+  // Move the added widescreen offset every tick while a crossing step is held.
+  // The native frame's own movement stays in its bitmap sequence. Interpolating
+  // that movement too makes the widening departure frames snap backward.
+  // During the crossing, the odd tick before an advance runs along the step, so the
   // speed stays even. At the dock and at the frame nearest the edge it stops.
   if(t.crossing&&clock&&clock.film===t.film&&clock.phase===t.phase&&clock.left===t.left&&tick>=clock.tick){
    let progress=(clock.credit+Math.min(1,tick-clock.tick)*t.span/2)/t.distance;
    if(t.next.field0<=t.edge||t.next.field0>=t.dock)progress=Math.min(1,progress);
-   x=Math.round(x+(t.place(t.next)-x)*progress);
+   x=Math.round(x+(t.place(t.next)-t.next.field0-(x-t.own.field0))*progress);
   }
   const dx=x-s.field140;
   if(dx)invoke(actor,s.field0,0x2c,{field0:x,field4:s.field144,field8:s.field148+dx,fieldc:s.field14c});

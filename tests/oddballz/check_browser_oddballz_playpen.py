@@ -2676,7 +2676,10 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                 seen_from, pickup_states = len(history), []
                 if day == 19:
                     move(sx + jar_middle[0], sy + jar_middle[1]); page.clock.run_for(80)
-                    before_jar = page.evaluate(DATA)
+                    # A returning creature can still be finishing an earlier food response.
+                    # Observe it settle before attributing a new response to the Jar.
+                    before_jar = until(lambda d: d['states'].split(',')[0] not in ('14', '41'),
+                                       'Walret ready for a new Grub offer')
                     assert before_jar['cursor'] != '1004' and before_jar['states'].split(',')[0] not in ('14', '41'), (
                         'a Grub response or holding hand was already active before pressing the Jar', before_jar)
                     pressed_at = int(before_jar['updates'])

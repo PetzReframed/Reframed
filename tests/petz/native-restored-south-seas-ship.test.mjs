@@ -161,6 +161,24 @@ test('a room-size change reanchors the current ship frame without advancing its 
  assert.deepEqual(f.step(9),moving);
 });
 
+test('the widening departure frames never move the stern backward as the ship sails left',()=>{
+ // Consecutive OffscreenA rectangles from the native PirateShip strip. The bow
+ // travels farther left while the stern barely moves, widening the bitmap.
+ const departure=[[212,24,278,145],[201,23,277,145],[189,22,275,145],
+  [175,21,272,145],[162,21,271,145],[148,19,268,145],[134,19,264,145],
+  [119,18,258,145],[104,18,251,145],[88,16,241,145],[71,16,231,145],
+  [53,15,219,145],[35,14,205,145],[15,13,190,145],[0,10,173,146],[0,0,0,0]];
+ const strip=[...groups.slice(0,2),['OffscreenA',departure]];
+ const rows=voyage(motionFixture(true,-448,false,strip)).filter(row=>row.state===2&&row.frame>=7);
+ for(let index=1;index<rows.length;index++){
+  const before=rows[index-1],after=rows[index];
+  assert.ok(after.rect.field0<=before.rect.field0,'the bow keeps moving toward the exit');
+  assert.ok(after.rect.field8<=before.rect.field8,
+   `the stern must not snap right when frame ${before.frame} advances to ${after.frame}`);
+ }
+ assert.equal(rows.at(-1).rect.field8,-448,'the departure ends outside the extended edge');
+});
+
 test('switching room sizes resets travel credit without retaining a slower Classic cadence or advancing twice',()=>{
  const f=motionFixture(true,-448);for(let tick=0;tick<=8;tick++)f.step(tick);
  assert.equal(f.step(9).frame,3,'the wide crossing step is held');
@@ -195,12 +213,15 @@ test('the wide ship enters and leaves at the edge at native speed and crosses th
   const crossing=wide.filter(row=>frames.includes(row.frame)),direction=Math.sign(to-from);
   const ratio=(209-edge+448)/(209-edge);
   assert.ok(Math.abs(crossing.length-2*steps*ratio)<2,'the crossing takes longer by the added distance');
-  const path=[...crossing,wide[wide.indexOf(crossing.at(-1))+1]].map(row=>row.rect.field0);
+  const travel=[...crossing,wide[wide.indexOf(crossing.at(-1))+1]],path=travel.map(row=>row.rect.field0);
   assert.equal(path[0],from);assert.equal(path.at(-1),to);
   for(let index=1;index<path.length;index++){
    const moved=direction*(path[index]-path[index-1]);
    assert.ok(moved>0||path[index]===to,`the ship moves on every tick until it reaches ${to}: ${path.join(',')}`);
-   assert.ok(moved<=fastest/2+3,`no tick moves faster than the fastest native step: ${path.join(',')}`);
+   // A new bitmap includes its native displacement. Only the added widescreen
+   // offset is interpolated, otherwise the changing silhouette moves twice.
+   const nativeStep=travel[index].frame===travel[index-1].frame?0:fastest;
+   assert.ok(moved<=nativeStep+fastest/2+3,`movement is bounded by the native frame step and added offset: ${path.join(',')}`);
   }
  }
 });

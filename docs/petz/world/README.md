@@ -164,6 +164,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A crab's first walk stopped the game](bugs/port/crabs-first-walk-stopped-the-game.md) | The crab compared its Match table by object identity instead of by address. |
 | [The Beach props were missing from the drop-target routing](bugs/port/beach-props-missing-from-the-drop-target-routing.md) | The Beach clouds, plane and wave had no drop-target route. |
 | [Dropping the Treasure Chest stopped the game](bugs/port/dropping-the-treasure-chest-stopped-the-game.md) | The ship's +1bc was not routed for the drop-target search. |
+| [The widescreen ship jittered while leaving South Seas](bugs/port/widescreen-ship-departure-jitter.md) | Widescreen placement interpolated motion already contained in the changing native frames. |
 | [A narrow window stopped the game every hour in the Haunted Mansion](bugs/port/narrow-window-stopped-the-haunted-mansion-every-hour.md) | The mansion props' +34 was not routed for AlpoSprite physics. |
 | [A press on the Haunted Mansion's clock stopped the game](bugs/port/press-on-the-mansion-clock-stopped-the-game.md) | The mansion props' grab slots were not routed. |
 | [Kitchen cabinet and window sounds used wrong output records](bugs/port/kitchen-sound-calls-used-wrong-records.md) | Two Kitchen sound calls got output records of the wrong place or size. |

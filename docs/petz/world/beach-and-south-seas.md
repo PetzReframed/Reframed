@@ -620,6 +620,7 @@ Sprite decoding uses the [native Application palette](../engine/rendering.md#nat
 
 ## Bugs
 
+- [The widescreen ship jittered while leaving South Seas](bugs/port/widescreen-ship-departure-jitter.md) (port): Widescreen placement interpolated motion already contained in the changing native frames.
 - [South Seas fell back to Classic when loading its wave](bugs/port/widescreen-south-seas-wave-resource-fallback.md) (port): The wave lookup missed the loaded Beach area module.
 - [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md) (port): Cloud, plane and restored wave entry positions did not include the widescreen extensions.
 - [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md) (port): Moving clouds, planes and waves did not follow the widescreen backdrop's night and overcast lighting.
