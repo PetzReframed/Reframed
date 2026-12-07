@@ -9,16 +9,13 @@ import re
 import subprocess
 
 if __package__:
-    from .desktop_updates import LABELS, PACKAGES, PETZ_UPDATE_LABEL, installer_name, valid_version, write_feeds
+    from .desktop_updates import LABELS, PACKAGES, installer_name, valid_version, write_feeds
 else:
-    from desktop_updates import LABELS, PACKAGES, PETZ_UPDATE_LABEL, installer_name, valid_version, write_feeds
+    from desktop_updates import LABELS, PACKAGES, installer_name, valid_version, write_feeds
 
 
 REPOSITORY = 'PetzReframed/Reframed'
 ASSETS = tuple(installer_name(game, platform) for game in LABELS for platform in PACKAGES)
-# Keep previously published download URLs, including the manual macOS DMG.
-ALIASES = {f'{PETZ_UPDATE_LABEL}-{platform}{extension}': installer_name('petz', platform)
-           for platform, (_, extension) in PACKAGES.items()}
 
 
 def release_tag(env, event):
@@ -40,19 +37,15 @@ def release_tag(env, event):
 
 def asset_digests(directory, extras=()):
     names = (*ASSETS, *sorted(extras))
-    if {p.name for p in directory.iterdir()} - ALIASES.keys() != set(names):
+    if {p.name for p in directory.iterdir()} != set(names):
         raise ValueError('Expected exactly six desktop installers: ' + ', '.join(ASSETS))
     digests = {}
-    for name in (*names, *ALIASES):
+    for name in names:
         path = directory / name
-        if name in ALIASES and not path.exists() and not path.is_symlink():
-            path.hardlink_to(directory / ALIASES[name])
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
             raise ValueError('Invalid desktop installer: ' + name)
         with path.open('rb') as source:
             digests[name] = 'sha256:' + hashlib.file_digest(source, 'sha256').hexdigest()
-        if name in ALIASES and digests[name] != digests[ALIASES[name]]:
-            raise ValueError('Installer alias differs from the checked file: ' + name)
     return digests
 
 

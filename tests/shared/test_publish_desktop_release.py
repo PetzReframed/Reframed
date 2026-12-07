@@ -11,7 +11,7 @@ from tests.shared.test_desktop_updates import signing_fields
 
 SHA = 'b' * 40
 TAG = 'desktop-' + SHA
-PUBLISHED_INSTALLERS = (*publisher.ASSETS, *publisher.ALIASES)
+PUBLISHED_INSTALLERS = publisher.ASSETS
 
 
 class DesktopReleaseTests(unittest.TestCase):
@@ -79,16 +79,16 @@ class DesktopReleaseTests(unittest.TestCase):
         self.assertEqual(self.uploads, list(PUBLISHED_INSTALLERS))
         self.assertIn('manual.pdf', self.assets)
 
-    def test_legacy_manual_downloads_are_identical_on_unsigned_releases(self):
+    def test_only_current_game_names_are_published(self):
         publisher.publish(self.directory, TAG, SHA)
-        for suffix in ('windows-x64.exe', 'macos-universal.dmg', 'linux-x64.deb'):
-            self.assertEqual(self.assets['Petz-5-Reframed-' + suffix]['digest'],
-                             self.assets['Petz-Reframed-' + suffix]['digest'])
+        self.assertEqual(set(self.assets), {
+            f'{game}-Reframed-{suffix}' for game in ('Petz', 'Oddballz')
+            for suffix in ('windows-x64.exe', 'macos-universal.dmg', 'linux-x64.deb')})
+        self.assertEqual({path.name for path in self.directory.iterdir()}, set(self.assets))
 
-    def test_mismatched_local_alias_blocks_publication(self):
-        alias = next(iter(publisher.ALIASES))
-        (self.directory / alias).write_bytes(b'different')
-        with self.assertRaisesRegex(ValueError, 'Installer alias differs'):
+    def test_legacy_named_extra_installer_blocks_publication(self):
+        (self.directory / 'Petz-5-Reframed-windows-x64.exe').write_bytes(b'old installer')
+        with self.assertRaisesRegex(ValueError, 'exactly six'):
             publisher.publish(self.directory, TAG, SHA)
         self.assertFalse(self.uploads)
 
@@ -112,6 +112,7 @@ class DesktopReleaseTests(unittest.TestCase):
             self.assertFalse(self.release['draft'])
             self.assertEqual(set(self.assets), expected)
             self.assertEqual(len(self.uploads), len(expected))
+            self.assertFalse(any(name.startswith('Petz-5-') for name in self.assets))
 
     def test_missing_installers_share_one_upload_and_only_draft_replacements_use_clobber(self):
         publisher.publish(self.directory, TAG, SHA)
