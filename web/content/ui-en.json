@@ -1228,6 +1228,7 @@
   "menu.scene.disableCockroaches": "Disable Cockroaches",
   "menu.scene.leakingFaucet": "Disable Leaking Faucet",
   "menu.scene.disableMosquito": "Disable Mosquito",
+  "menu.scene.disableShip": "Disable Ship",
   "keybinds.menu": "Keybind Options...",
   "keybinds.title": "Keybind Options",
   "keybinds.note": "Choose a single key for each control.",

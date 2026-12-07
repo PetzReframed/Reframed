@@ -4,7 +4,7 @@
 
 The port adds a Scene menu to the game's menu bar. It holds the settings of the room the game is in: Mouse Holes
 Closed in a room with mouse holes, Disable Ants in the room the ants visit, Disable Cockroaches and Leaking
-Faucet in the Kitchen, and Disable Mosquito in South Seas. In a room with none of them the menu is greyed out. This page describes the menu, its
+Faucet in the Kitchen, and Disable Mosquito and Disable Ship in South Seas. In a room with none of them the menu is greyed out. This page describes the menu, its
 rows, where each setting is kept and the deployment keys. What is verified is in
 [Options and window checks](../testing/options-and-windows.md#the-scene-menu).
 
@@ -22,6 +22,7 @@ shows it only where the game gives it rows.
 | Disable Cockroaches | 61222 | The Kitchen. |
 | Disable Leaking Faucet | 61223 | The Kitchen in both room sets. |
 | Disable Mosquito | 61224 | South Seas in both room sets. |
+| Disable Ship | 61225 | South Seas in both room sets. |
 
 Every row is a check box. A click turns the setting over and closes the menu, and the row shows a tick while its
 setting is on. A setting holds for the whole game, not for one room: the row is only shown where the setting has an
@@ -100,6 +101,20 @@ the switch is on:
 
 A Mosquito asked for through Cheat Options > Rooms > Room items goes the same way while the switch is on.
 
+## Disable Ship
+
+South Seas asks its pirate ship to start on every update, and the ship sails in from the left edge whenever it is
+not already in the room ([the ship](../world/beach-and-south-seas.md#native-room-behavior)). The restored room of the
+Petz 4 set uses the same ship ([restored room pirate ship](../world/beach-and-south-seas.md#restored-room-pirate-ship)).
+While the switch is on:
+
+- The ship's Start does nothing, so no voyage begins. The room's random draws and the Petz 5 room's ocean sound
+  stay as they are.
+- A ship that is out when the switch is turned on goes to the Crib at its next update, as it does at the end of a
+  voyage.
+
+Turned off again, the room's next update starts a fresh voyage from the left edge.
+
 ## Where the settings are kept
 
 | Setting | Kept in | Carried by Back Up | Reset rooms and settings |
@@ -109,12 +124,14 @@ A Mosquito asked for through Cheat Options > Rooms > Room items goes the same wa
 | Disable Cockroaches | The browser's `petz-port.disable-cockroaches`. | Yes. | Back to off. |
 | Disable Leaking Faucet | The browser's `petz-port.leaking-faucet`, with the inverse checkbox value. | Yes. | Unchecked, allowing leaks. |
 | Disable Mosquito | The browser's `petz-port.disable-mosquito`. | Yes. | Back to off. |
+| Disable Ship | The browser's `petz-port.disable-ship`. | Yes. | Back to off. |
 
-The four browser settings are entries of the port's gameplay toggles (`BROWSER_GAMEPLAY_TOGGLES` in
+The five browser settings are entries of the port's gameplay toggles (`BROWSER_GAMEPLAY_TOGGLES` in
 `web/petz/browser-general-options-extension.js`, marked `menu: 'scene'`). They are stored, handed to the game's
 worker and read by the game like the toggles of General Options' Gameplay group, without a row in that group. The
 game reads them live (`world.nativeGameplay.disableAnts`, `world.nativeGameplay.disableCockroaches`,
-`world.nativeGameplay.leakingFaucet` and `world.nativeGameplay.disableMosquito`), so a click
+`world.nativeGameplay.leakingFaucet`, `world.nativeGameplay.disableMosquito` and
+`world.nativeGameplay.disableShip`), so a click
 applies at once.
 
 The stored `leakingFaucet` value and `petz-port.leaking-faucet` retain their
@@ -132,6 +149,7 @@ checkbox is inverted, preserving existing saved choices. The default remains
 | `menu.scene.disable_cockroaches`, `command.61222` | Disable Cockroaches. |
 | `menu.scene.leaking_faucet`, `command.61223` | Disable Leaking Faucet. |
 | `menu.scene.disable_mosquito`, `command.61224` | Disable Mosquito. |
+| `menu.scene.disable_ship`, `command.61225` | Disable Ship. |
 
 A hidden row is left out of the menu, and a room whose only rows are hidden greys the menu out. A disabled row
 shows its tick and cannot be clicked. The General Options keys do not restrict the Mouse Holes Closed row. For

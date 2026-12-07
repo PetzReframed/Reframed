@@ -328,12 +328,18 @@ and widescreen. It enters from the visible left edge, follows the native arrival
 waiting and departure sequences, and returns on later cycles. Its native frame
 sizes, vertical positions, dock position and 15% departure choice are retained,
 including the smooth waiting turnaround. The restored room keeps its existing
-ambience.
+ambience. Scene > Disable Ship keeps the ship away, as in the Petz 5 room
+([the Scene menu](../interface/scene-menu.md#disable-ship)).
 
-Widescreen travel takes proportionally longer to cross the added distance,
-preserving the original average sailing speed. Full frames move between animation
-advances at the game update rate. Cropped edge frames stay anchored at the edge.
-The waiting turn and Classic room keep their native frame cadence.
+In widescreen the ship keeps its original screen speed over the added distance.
+The film's first and last visible frames are cut at the original left edge. They
+stay on the visible left edge and keep the original cadence of one frame every
+two updates, as does the turn beyond the dock. The whole frame nearest the edge
+keeps its original distance from it, 4 pixels on arrival and 15 on departure in
+the Petz 5 film. Between that frame and the dock, each step of the film is held
+for as many updates as the added distance needs, and the ship moves on every
+update while it is held. The waiting turn and the Classic room keep their native
+frame cadence.
 
 In widescreen, the ship uses the coastal night and rain palettes to match the
 installed backdrop. Its original frame shapes and transparency remain intact.
@@ -341,7 +347,8 @@ Classic keeps the original daytime room and ship colors.
 
 The [ship placement](../../../web/petz/native-south-seas-props.js) reads the
 current viewport on every update. Frames cropped at native x = 0 start at the
-current left edge, then converge to the original dock. Changing room size during
+current left edge. Whole frames converge from their native distance to that edge
+on the original dock. Changing room size during
 a cycle does not accumulate offsets or resize the sprite. The travel intro's
 painted ship is separate and remains static.
 
@@ -488,6 +495,10 @@ turn. The port's `waitTurn` queues `59 58 57 56 55 56 57 58 59 60` for each
 repeat instead: as many frames, ending on frame 60, so the play-out, the draws
 and the states fall on the same updates; see
 [bug fixes](bugs/original/south-seas-ship-jumps-back-while-it-waits.md).
+
+Scene > Disable Ship (port addition) keeps the ship out of the room. While it is
+on, Start does nothing and a ship that is out goes to the Crib at its next
+update. See [the Scene menu](../interface/scene-menu.md#disable-ship).
 
 **Themed toys built so far (9 of 18).** The Parrot Plush was already built.
 DoubloonA..C, the Coconut and the Pirate Skull are `Sprite_Shel` modules in the

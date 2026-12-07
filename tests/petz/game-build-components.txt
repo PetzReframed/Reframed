@@ -478,6 +478,7 @@ tests/petz/native-circus-machine-entry.test.mjs
 tests/petz/native-circus-cannon-input.test.mjs
 tests/petz/native-haunted-clock-input.test.mjs
 tests/petz/native-south-seas-chest-input.test.mjs
+tests/petz/native-south-seas-ship-disable.test.mjs
 tests/petz/native-flute-input.test.mjs
 tests/petz/native-balloon-pump-original.test.mjs
 tests/petz/browser-frame-motion.test.mjs

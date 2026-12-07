@@ -16,6 +16,8 @@ import {isNativeSouthSeasAreaTable} from './native-south-seas-construction.js';
 // - leaking-faucet, "Disable Leaking Faucet": either Kitchen. The stored leakingFaucet flag stays positive.
 // - mosquito, "Disable Mosquito" (gameplay.disableMosquito): the South Seas of either room set, the room whose themed
 //   toy can be the Mosquito (native-south-seas-lifecycle.js).
+// - ship, "Disable Ship" (gameplay.disableShip): the South Seas of either room set, the room the pirate ship sails
+//   into (native-south-seas-props.js).
 // refresh(area) takes the current scene once in every world update (native-world-update.js). Only it reads the Area, so
 // the menu never asks an Area that a change of rooms has already destroyed. A subscriber hears when the rows change.
 export function createNativeSceneOptions(world,{gameplay}){
@@ -30,6 +32,7 @@ export function createNativeSceneOptions(world,{gameplay}){
   cockroaches:{here:area=>answers(area,0xe4),...switched(gameplay.disableCockroaches)},
   'leaking-faucet':{here:area=>isNativeKitchenAreaTable((area.execution??area).field0),...switched(gameplay.leakingFaucet),checked:()=>gameplay.leakingFaucet.enabled===false},
   mosquito:{here:area=>isNativeSouthSeasAreaTable((area.execution??area).field0),...switched(gameplay.disableMosquito)},
+  ship:{here:area=>isNativeSouthSeasAreaTable((area.execution??area).field0),...switched(gameplay.disableShip)},
  };
  let kinds=[];
  const rows=()=>kinds.map(kind=>({kind,checked:settings[kind].checked(),toggle:settings[kind].toggle}));

@@ -45,12 +45,12 @@ const groups=[
  ['WaitA',[[214,20,310,145],[215,20,311,145]]],
  ['OffscreenA',[[215,20,311,145],[104,20,251,145],[0,20,93,145],[0,95,16,141],[0,0,0,0]]],
 ];
-function motionFixture(restored,left,freshOwner=false){
+function motionFixture(restored,left,freshOwner=false,strip=groups){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
  const allocate=world.allocateNativePetConstruction,film=createNativeTextureBitmapStorage(allocate(0x150)),stack=nativeStackStorage(allocate(0xa4));
  stack.words=allocate(0x400);film.field114=stack;film.field112=-1;film.fieldc=1;
- const shared={field84:allocate(groups.length*4),field88:groups.length};let first=0;
- const entries=groups.map(([name,bounds])=>{
+ const shared={field84:allocate(strip.length*4),field88:strip.length};let first=0;
+ const entries=strip.map(([name,bounds])=>{
   const views=createNativeHeapRecordViews(heap,allocate(32));views.pointers.add(16);const row=views.record(0,32);
   row.field10=heap.registerStaticStorage(new TextEncoder().encode(name+'\0'));row.field14=first;row.field1c=bounds.length;
   const bytes=allocate(bounds.length*24),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
@@ -76,13 +76,13 @@ function motionFixture(restored,left,freshOwner=false){
  const props=createNativeSouthSeasProps(world);
  function reset(){s.field3c60=0;answers.length=0;asked.length=0;advanced.length=0;answers.push(0,1);playback.reset(film,0);frames.select(film,0);playback.selectNamed(film,'OnscreenA');}
  function step(tick){shell.field368=tick;(freshOwner?createNativeSouthSeasProps(world):props).shipAfterUpdate(actor);return{tick,frame:film.field112,state:s.field3c60,queued:stack.field90-stack.field98,rect:read()};}
- reset();return{shell,step,reset,asked,advanced};
+ reset();return{shell,step,reset,asked,advanced,last:first-1};
 }
 
 function voyage(fixture,start=0){
  const rows=[];for(let tick=start;tick<start+200;tick++){
   const row=fixture.step(tick);rows.push(row);
-  if(row.frame===11&&row.queued===0)return rows;
+  if(row.frame===fixture.last&&row.queued===0)return rows;
  }
  assert.fail('the ship did not complete its queued departure');
 }
@@ -109,13 +109,15 @@ test('the restored ship keeps its native frames and dock while the wider voyage 
  assert.deepEqual(repeated,extended,'a repeated voyage resets travel time and does not accumulate a horizontal offset');
 });
 
-test('widescreen arrival and departure retain average screen speed without slowing the waiting turn',()=>{
+test('widescreen edge frames, the dock and the waiting turn keep native time while crossing steps take longer by the added distance',()=>{
  const classic=motionFixture(true,0),wide=motionFixture(true,-448),normal=voyage(classic),extended=voyage(wide);
- const at=(rows,frame)=>rows.find(row=>row.frame===frame).tick;
- const travelRatio=(209+448)/209;
- for(const [first,last]of [[0,4],[7,11]]){
-  const nativeDuration=at(normal,last)-at(normal,first),wideDuration=at(extended,last)-at(extended,first);
-  assert.ok(Math.abs(wideDuration-nativeDuration*travelRatio)<2,'extra travel time matches the added distance within one native frame tick');
+ const shown=(rows,frame)=>rows.filter(row=>row.frame===frame).length;
+ for(const frame of [0,1,2,4,5,6,8,9,10,11])assert.equal(shown(extended,frame),shown(normal,frame),`frame ${frame} keeps its native time`);
+ // Frame 3 steps from the arrival's whole frame nearest the edge (x 110) to the
+ // dock, frame 7 from beyond the dock to the departure's (x 104).
+ for(const [frame,edge]of [[3,110],[7,104]]){
+  const ratio=(209-edge+448)/(209-edge);
+  assert.ok(Math.abs(shown(extended,frame)-shown(normal,frame)*ratio)<2,'the crossing step takes longer by the added distance within one native frame tick');
  }
  const waiting=rows=>rows.filter(row=>row.state===1).map(row=>[row.frame,row.queued]);
  assert.deepEqual(waiting(extended),waiting(normal),'WaitA advances and turns on the original tick cadence');
@@ -126,7 +128,7 @@ test('widescreen arrival and departure retain average screen speed without slowi
 
 test('full ship frames move between animation advances while edge crops and native frame sizes stay intact',()=>{
  const f=motionFixture(true,-448,true),rows=voyage(f);
- for(const [frame,direction,nativeDistance]of [[3,1,209-110],[8,-1,104]]){
+ for(const [frame,direction,nativeDistance]of [[3,1,209-110],[7,-1,215-104]]){
   const moving=rows.filter(row=>row.frame===frame);
   assert.ok(moving.length>=4,'the animation frame is held across several game ticks');
   for(let index=1;index<moving.length;index++){
@@ -136,28 +138,69 @@ test('full ship frames move between animation advances while edge crops and nati
   }
  }
  for(const row of rows.filter(row=>[1,2,9,10].includes(row.frame)))assert.equal(row.rect.field0,-448,'cropped source frames never float away from the edge');
+ for(const [frame,x]of [[3,110],[8,104]])assert.equal(rows.find(row=>row.frame===frame).rect.field0,x-448,'the whole frame nearest the edge keeps its native distance from it');
  const arrival=rows.find(row=>row.frame===4);assert.equal(arrival.rect.field0,209,'interpolation ends at the exact dock');
- const repeated=motionFixture(true,-448);for(let tick=0;tick<=22;tick++)repeated.step(tick);
- const odd=repeated.step(23);assert.deepEqual(repeated.step(23),odd,'repeated odd-tick placement does not accumulate movement');
- const even=repeated.step(24);assert.deepEqual(repeated.step(24),even,'repeated even-tick placement does not advance the frame or position again');
+ const repeated=motionFixture(true,-448);for(let tick=0;tick<=8;tick++)repeated.step(tick);
+ const odd=repeated.step(9);assert.equal(odd.frame,3);assert.deepEqual(repeated.step(9),odd,'repeated odd-tick placement does not accumulate movement');
+ const even=repeated.step(10);assert.deepEqual(repeated.step(10),even,'repeated even-tick placement does not advance the frame or position again');
 });
 
 test('a room-size change reanchors the current ship frame without advancing its animation',()=>{
- const f=motionFixture(true,-448);for(let tick=0;tick<=14;tick++)f.step(tick);
- const wide=f.step(15);assert.equal(wide.rect.field0,-448);
+ const f=motionFixture(true,-448);for(let tick=0;tick<=2;tick++)f.step(tick);
+ const wide=f.step(3);assert.equal(wide.rect.field0,-448);
  f.shell.field2ac.field0=0;f.shell.field2ac.field8=1024;
- const normal=f.step(15);assert.equal(normal.frame,wide.frame);assert.equal(normal.rect.field0,0);
+ const normal=f.step(3);assert.equal(normal.frame,wide.frame);assert.equal(normal.rect.field0,0);
  f.shell.field2ac.field0=-448;f.shell.field2ac.field8=1472;
- assert.deepEqual(f.step(15),wide);
+ assert.deepEqual(f.step(3),wide);
+ // A whole frame part way through its crossing step returns to the same point.
+ for(let tick=4;tick<=8;tick++)f.step(tick);
+ const moving=f.step(9);assert.equal(moving.frame,3);assert.ok(moving.rect.field0>110-448&&moving.rect.field0<209);
+ f.shell.field2ac.field0=0;f.shell.field2ac.field8=1024;
+ assert.equal(f.step(9).rect.field0,110,'Classic shows the native position');
+ f.shell.field2ac.field0=-448;f.shell.field2ac.field8=1472;
+ assert.deepEqual(f.step(9),moving);
 });
 
 test('switching room sizes resets travel credit without retaining a slower Classic cadence or advancing twice',()=>{
  const f=motionFixture(true,-448);for(let tick=0;tick<=8;tick++)f.step(tick);
- assert.equal(f.step(9).frame,1);
+ assert.equal(f.step(9).frame,3,'the wide crossing step is held');
  f.shell.field2ac.field0=0;f.shell.field2ac.field8=1024;f.step(9);
- assert.equal(f.step(10).frame,2,'Classic resumes native frame stepping');
- f.shell.field2ac.field0=-448;f.shell.field2ac.field8=1472;f.step(11);
- const first=f.step(12);assert.equal(first.frame,3);assert.deepEqual(f.step(12),first);
- for(let tick=13;tick<=18;tick++)assert.equal(f.step(tick).frame,3,'the wider trip does not retain Classic travel credit');
- assert.equal(f.step(20).frame,4);
+ assert.equal(f.step(10).frame,4,'Classic resumes native frame stepping');
+ const g=motionFixture(true,0);for(let tick=0;tick<=6;tick++)g.step(tick);
+ g.shell.field2ac.field0=-448;g.shell.field2ac.field8=1472;g.step(7);
+ const first=g.step(8);assert.equal(first.frame,3);assert.equal(first.rect.field0,110-448,'the crossing starts from the frame\'s wide position');
+ assert.deepEqual(g.step(8),first);
+ for(let tick=9;tick<=19;tick++)assert.equal(g.step(tick).frame,3,'the wider step does not retain Classic travel credit');
+ assert.equal(g.step(20).frame,4);
+});
+
+// A finer strip shaped like the native one: cropped frames on both sides, the
+// whole frames nearest the edge at x 4 and x 15, several whole frames between
+// them and the dock, and a turn beyond the dock.
+const fine=[
+ ['OnscreenA',[[0,0,0,0],[0,100,25,170],[0,40,67,142],[4,40,78,143],[50,35,124,140],[100,30,174,140],[150,25,224,145],[190,22,264,145],[209,20,308,145]]],
+ ['WaitA',[[214,20,310,145],[215,20,311,145]]],
+ ['OffscreenA',[[215,20,311,145],[231,20,330,145],[212,20,300,145],[150,15,280,170],[80,13,230,175],[15,13,190,175],[0,10,173,183],[0,5,136,146],[0,0,0,0]]],
+];
+test('the wide ship enters and leaves at the edge at native speed and crosses the added wing without stalling',()=>{
+ const native=voyage(motionFixture(true,0,false,fine)),wide=voyage(motionFixture(true,-448,false,fine));
+ const rows=(list,frame)=>list.filter(row=>row.frame===frame);
+ for(const frame of [0,1,2,8,11,12,16,17,18,19])assert.equal(rows(wide,frame).length,rows(native,frame).length,`frame ${frame} keeps its native time`);
+ for(const frame of [1,2,17,18])for(const row of rows(wide,frame))assert.equal(row.rect.field0,-448,'cropped frames stay on the visible edge');
+ assert.equal(rows(wide,3)[0].rect.field0,4-448,'the arriving ship appears at its native distance from the edge');
+ for(const row of rows(wide,16))assert.equal(row.rect.field0,15-448,'the leaving ship reaches the edge at its native distance from it');
+ // Each crossing lists its frames, its ends, the native x nearest the edge,
+ // its native step count and its fastest native step.
+ for(const [frames,from,to,edge,steps,fastest]of [[[3,4,5,6,7],4-448,209,4,5,50],[[13,14,15],212,15-448,15,3,70]]){
+  const crossing=wide.filter(row=>frames.includes(row.frame)),direction=Math.sign(to-from);
+  const ratio=(209-edge+448)/(209-edge);
+  assert.ok(Math.abs(crossing.length-2*steps*ratio)<2,'the crossing takes longer by the added distance');
+  const path=[...crossing,wide[wide.indexOf(crossing.at(-1))+1]].map(row=>row.rect.field0);
+  assert.equal(path[0],from);assert.equal(path.at(-1),to);
+  for(let index=1;index<path.length;index++){
+   const moved=direction*(path[index]-path[index-1]);
+   assert.ok(moved>0||path[index]===to,`the ship moves on every tick until it reaches ${to}: ${path.join(',')}`);
+   assert.ok(moved<=fastest/2+3,`no tick moves faster than the fastest native step: ${path.join(',')}`);
+  }
+ }
 });

@@ -50,14 +50,14 @@ test('a room has only the Scene settings that apply there',()=>{
  assert.deepEqual(f.kinds(f.area('familyRoom')),['mouse-holes']);
  assert.deepEqual(f.kinds(f.area('backYard')),['mouse-holes','ants']);
  assert.deepEqual(f.kinds(f.area('kitchen')),['cockroaches','leaking-faucet']);
- assert.deepEqual(f.kinds(f.area('southSeas')),['mouse-holes','mosquito']);
+ assert.deepEqual(f.kinds(f.area('southSeas')),['mouse-holes','mosquito','ship']);
  assert.deepEqual(f.kinds(f.area('salon')),[]);
  assert.deepEqual(f.kinds(f.area(NATIVE_AREA_TABLES.root)),[],'the base Area answers both with false');
  assert.deepEqual(f.kinds(f.area({})),[],'a class without answers of its own');
  assert.deepEqual(f.kinds(f.area('editor')),[],'a playscene without a mouse hole');
  assert.deepEqual(f.kinds(f.area('editor',{hole:2})),['mouse-holes']);
  // Every kind is a row the menu knows, in the menu's order.
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>row.kind),['mouse-holes','ants','cockroaches','leaking-faucet','mosquito']);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>row.kind),['mouse-holes','ants','cockroaches','leaking-faucet','mosquito','ship']);
 });
 
 test('a dogs-only installation has no Mouse Holes Closed row, and a game without ants no Disable Ants row',()=>{
@@ -118,6 +118,17 @@ test('Disable Mosquito is a switch of the South Seas in both room sets, read liv
   assert.deepEqual([f.gameplay.disableMosquito.enabled,f.world.nativeGameplay.disableMosquito,mosquito().checked],[true,true,true]);
   mosquito().toggle();assert.deepEqual([f.world.nativeGameplay.disableMosquito,mosquito().checked],[false,false]);
   assert.deepEqual([f.covered(),f.stored,f.gameplay.disableAnts.enabled],[0,[],false],'it touches no other setting');
+ }
+});
+
+test('Disable Ship is a switch of the South Seas in both room sets, read live by the game',()=>{
+ for(const restored of [false,true]){
+  const f=fixture();f.world.restoredRoomSet=restored?{'South Seas Island':{}}:{};f.options.refresh(f.area('southSeas'));
+  const ship=()=>f.options.rows().find(row=>row.kind==='ship');
+  assert.equal(ship().checked,false);ship().toggle();
+  assert.deepEqual([f.gameplay.disableShip.enabled,f.world.nativeGameplay.disableShip,ship().checked],[true,true,true]);
+  ship().toggle();assert.deepEqual([f.world.nativeGameplay.disableShip,ship().checked],[false,false]);
+  assert.deepEqual([f.covered(),f.stored,f.gameplay.disableMosquito.enabled],[0,[],false],'it touches no other setting');
  }
 });
 

@@ -1301,6 +1301,10 @@ Component tests (Node), which pass:
 - `tests/petz/native-south-seas-area.test.mjs`: with Disable Mosquito an entry whose draw is the Mosquito loads no
   themed toy and makes the same draws, every other toy comes as before, and the room's Mosquito that is out is
   deleted at the next update while a Beetle is not. The toys are stand-ins, so no Mosquito was built.
+- `tests/petz/native-south-seas-ship-disable.test.mjs`: with Disable Ship, in a South Seas room built with a real Crib
+  and a ship on an authored three-group strip, the ship's Start leaves it where it is and makes no draw, a ship in
+  the room goes to the Crib at its next update, and with the switch off again Start brings it into the room on its
+  first frame. The strip is authored, so the Petz 5 ship's own frames were not used.
 - `tests/petz/browser-gameplay-options.test.mjs` and `tests/petz/browser-general-options-extension.test.mjs`: the Scene
   switches are stored, reset, backed up and handed to the game's worker like the Gameplay toggles, General Options
   has no row for them, and its layout hides Mouse Holes Closed without a gap in the Gameplay group, on a phone too.

@@ -127,9 +127,13 @@ export function createNativeSouthSeasProps(world){
   if(clock.credit<t.distance)return false;
   clock.credit-=t.distance;return true;
  }
+ // Port addition: Scene > Disable Ship (world.nativeGameplay.disableShip). While it is on,
+ // Start does nothing and a ship that is out goes to the Crib at its next update, as at the
+ // end of a voyage. The room's draws and its ocean sound stay the same.
+ const shipDisabled=()=>world.nativeGameplay?.disableShip===true;
  // Start 10001490: unless already in the current Area, state 0, +3b78 set, the strip reset,
  // "OnscreenA" (jump-cut when the strip has it, then pushed) and MoveAlpoToHere.
- function start(actor){actor=view(actor);const s=actor.execution;if(inCurrent(actor))return;
+ function start(actor){actor=view(actor);const s=actor.execution;if(inCurrent(actor)||shipDisabled())return;
   travelClocks.delete(actor);s.field3c60=0;s.flag3b78=1;playback.reset(s.field3c24,0);jumpPush(s.field3c24,GROUPS[s.field3c60]);positionRestoredShip(actor);here(actor);}
  // Host RunUpdate 10001350 after AlpoSprite::RunUpdate 4a7670. Once the strip has played out:
  // state 0 goes to 1 with "WaitA"; state 1 stays on "WaitA" unless a 15% draw (+2b8) moves it to
@@ -143,7 +147,7 @@ export function createNativeSouthSeasProps(world){
  // the same ticks, with the same draws, and "OffscreenA" still follows the frame it continues.
  function waitTurn(film){const first=frames.find(film,GROUPS[1]);if(first<0)return;const n=frames.count(film,first),stack=nativeStackStorage(film.field114);compressNativeStack(stack);
   for(let k=0;k<n;k++){stack.words[stack.field90]=(first+n-1-Math.min(k+1,n-1-k))|0;stack.field90=(stack.field90+1)|0;}}
- function shipAfterUpdate(actor){actor=view(actor);const s=actor.execution,stack=s.field3c24.field114;
+ function shipAfterUpdate(actor){actor=view(actor);if(shipDisabled()){toCrib(actor);return;}const s=actor.execution,stack=s.field3c24.field114;
   if((stack.field90|0)<=(stack.field98|0)){
    const state=s.field3c60|0;
    if(state===0){s.field3c60=1;playback.selectNamed(s.field3c24,GROUPS[1]);}

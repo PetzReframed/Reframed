@@ -5,6 +5,10 @@
       "message": "The Scene menu has Disable Mosquito in South Seas, to keep the Mosquito away."
     },
     {
+      "type": "add",
+      "message": "The Scene menu has Disable Ship in South Seas, to keep the pirate ship away."
+    },
+    {
       "type": "tweak",
       "message": "Room geometry debug now combines connected boxes of the same activity into one outline, keeping gaps and obstacles visible."
     },
