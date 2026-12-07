@@ -323,8 +323,9 @@ including the smooth waiting turnaround. The restored room keeps its existing
 ambience.
 
 Widescreen travel takes proportionally longer to cross the added distance,
-preserving the original average sailing speed. The waiting turn and Classic
-room keep their native frame cadence.
+preserving the original average sailing speed. Full frames move between animation
+advances at the game update rate. Cropped edge frames stay anchored at the edge.
+The waiting turn and Classic room keep their native frame cadence.
 
 In widescreen, the ship uses the coastal night and rain palettes to match the
 installed backdrop. Its original frame shapes and transparency remain intact.

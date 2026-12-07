@@ -95,12 +95,12 @@ A separate bounded diagnostic inspected the actual 101-frame Petz 5 ship and
 rendered it through the native pixel blitter. Frames 16 through 93 contain visible
 pixels. The [movement regression](../../../tests/petz/native-restored-south-seas-ship.test.mjs)
 covers restored-room scheduling, native Classic cadence, widescreen travel time
-proportional to distance, unchanged waiting turns, repeated voyages and viewport
-changes without advancing the frame. Existing
+proportional to distance, movement between animation advances, unchanged waiting
+turns, repeated voyages and viewport changes without advancing the frame. Existing
 [area checks](../../../tests/petz/native-south-seas-area.test.mjs) and
 [waiting-loop checks](../../../tests/petz/native-south-seas-ship-wait.test.mjs)
 cover the Petz 5 behavior. The focused movement, area and waiting-loop group
-passed 15 checks. Its optional original-installation waiting-strip case was
+passed 17 checks. Its optional original-installation waiting-strip case was
 skipped because `PETZ_GAME_DIR` was unset. The separate actual-sprite diagnostic
 establishes the source frame and pixel-blitter evidence described above.
 The [backdrop loader](../../../tests/petz/browser-wide-south-seas-water.test.mjs),
