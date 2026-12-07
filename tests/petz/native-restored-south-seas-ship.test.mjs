@@ -11,11 +11,12 @@ import {createNativeSouthSeasLifecycle} from '../../web/petz/native-south-seas-l
 import {createNativeSouthSeasProps} from '../../web/petz/native-south-seas-props.js';
 
 test('restored South Seas starts its native ship without adding per-tick ocean sounds or random draws',()=>{
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),calls=[];
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),calls=[],timing=[];
  const shell=createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(0x800))).record(0,0x800);
  shell.field368=21;heap.bytes(shell,1,1)[0]=1;
  const world={...heap.hostServices,restoredRoomSet:{'South Seas Island':{}},getShlGlobals:()=>shell,
   getScriptCallbackGlobals:()=>({field4fc:3}),getNativeAreaConstructionScratch:()=>new Uint8Array(52),
+  updateWideSouthSeasWaveTiming:area=>timing.push([area,calls.length]),
   getNativeSouthSeasLifecycleStackBytes:(_area,n)=>new Uint8Array(n),runNativeSouthSeasBaseAreaUpdateTask(){},
   invokeNativeSouthSeasPropVirtual:(actor,table,slot)=>calls.push(slot),
   nextRandom:()=>assert.fail('restored ship start does not add an ambient draw')};
@@ -25,6 +26,7 @@ test('restored South Seas starts its native ship without adding per-tick ocean s
  const life=createNativeSouthSeasLifecycle(world);
  life.runUpdate(area,()=>{});life.runUpdate(area,()=>{});
  assert.deepEqual(calls,[0x2dc,0x2dc]);
+ assert.deepEqual(timing,[[area,0],[area,1]],'wave timing runs during simulation before the ship update');
  assert.equal(heap.bytes(shell,1,1)[0],1,'the restored room retains its shell behavior');
  area.fieldc88=2;life.runUpdate(area,()=>{});
  assert.equal(area.fieldc88,1);assert.deepEqual(calls,[0x2dc,0x2dc]);

@@ -169,6 +169,42 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+test('South Seas dry pauses survive relighting and only simulation updates schedule the next wave',()=>{
+ const f=fixture();
+ assert.equal(f.wide.install('p4-southseas',f.art),true);f.startWave();
+ assert.equal(f.state.randomDraws,3);
+ f.shell.field368=151;f.update();
+ for(let tick=152;tick<340;tick++){
+  f.shell.field368=tick;f.world.updateWideSouthSeasWaveTiming(f.world.global66a820);
+  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);
+  assert.deepEqual(f.update(),[],'the entire pause stays dry without repainting');
+  if(tick===200){
+   f.shell.field4fc=3;f.world.updateRestoredWideRoomLighting(f.world.global66a820);
+   assert.equal(f.wide.install('p4-southseasn',f.art,undefined,f.night),true);
+  }
+ }
+ assert.equal(f.state.randomDraws,3,'lighting and dry ticks do not redraw the delay');
+ assert.deepEqual(f.pixel(735,1000),[110,100,90]);
+ f.shell.field368=340;
+ assert.equal(f.world.wideSouthSeasWaveGeometry(),null);
+ assert.deepEqual(f.update(),[],'rendering at the deadline cannot start a wave');
+ assert.equal(f.state.randomDraws,3);
+ f.world.updateWideSouthSeasWaveTiming(f.world.global66a820);
+ f.world.updateWideSouthSeasWaveTiming(f.world.global66a820);
+ assert.equal(f.state.randomDraws,5,'only the first simulation update draws the next delay');
+ f.shell.field368=341;assert.ok(f.world.wideSouthSeasWaveGeometry());f.update();
+ assert.notDeepEqual(f.pixel(735,1000),[110,100,90]);
+ f.world.leaveWideRoom();f.select();
+ assert.equal(f.wide.install('p4-southseas',f.art),true);
+ assert.equal(f.world.wideSouthSeasWaveGeometry(),null,'returning starts with dry sand and a new countdown');
+ f.shell.field368=400;f.world.updateWideSouthSeasWaveTiming(f.world.global66a820);
+ assert.equal(f.state.randomDraws,6);
+ f.state.enabled=false;f.shell.field368=600;
+ f.world.updateWideSouthSeasWaveTiming(f.world.global66a820);
+ assert.equal(f.state.randomDraws,6,'Classic mode cannot schedule a widescreen wave');
+ f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 test('South Seas ship colours follow the installed backdrop while preserving native masks and daytime art',()=>{
  const f=fixture(),field18=new Uint8Array(24),descriptor=new DataView(field18.buffer);
  descriptor.setInt16(0,209,true);descriptor.setInt16(2,20,true);
