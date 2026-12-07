@@ -992,6 +992,30 @@ test('v2 byte files load on a bounded number of connections and within the in-fl
  assert.equal(peak,4);assert.equal(payload.breeds.length,23);payload.breeds.forEach((row,i)=>assert.deepEqual(row.encoded,new Uint8Array(files['m'+i].subarray(1))));
  assert.equal(f.requests.filter(url=>names.has(url)).length,23);
 });
+for(const form of [false,true])test(`v2 byte admission budgets live packet and reconstructed buffers: ${form?'JPEG XL':'plain'}`,async()=>{
+ const f=setupV2({first:Buffer.from([1]),second:Buffer.from([2])}),owner=new AbortController(),started=[];
+ // Advertise large files without allocating them: the transport remains pending until cancellation.
+ for(const part of f.manifest.bytes.files){
+  part.size=20*1024*1024;
+  if(form){part.jxl={file:part.file,sha256:part.sha256,size:16*1024*1024};delete part.file;}
+ }
+ f.manifest.bytes.size=40*1024*1024;
+ f.replace(f.entries[0],f.manifest.bytes.files.map(part=>({encoded:{$nativeBytes:[part.name,0,1]}})));
+ const fetch=f.options.fetchImpl;
+ f.options.signal=owner.signal;f.options.cacheStorage=null;
+ f.options.fetchImpl=(url,options)=>{
+  if(!url.endsWith('.bin'))return fetch(url,options);
+  started.push(url);
+  return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));
+ };
+ const bundle=await openNativeApplicationBundle(f.options),reason=Error('stop pending byte admission');
+ const pending=bundle.loadModules(),failure=assert.rejects(pending,error=>error===reason);
+ try{
+  await turn();await turn();
+  assert.equal(started.length,form?1:2,'two reconstructed files fit, but their compressed packets exceed the 48 MiB budget');
+ }finally{owner.abort(reason);await failure;await turn();}
+});
+
 test('the v2 cache replaces the v1 cache: old cache deleted, files marked, a second visit hashes nothing and asks the network for nothing',async()=>{
  const body=Buffer.from(Array.from({length:500},(_,i)=>i%7)),f=setupV2({'Area/Room.env':body}),c=packetCacheFixture();f.options.cacheStorage=c.storage;
  f.replace(f.entries[0],{encoded:{$nativeBytes:['Area/Room.env',0,500]}});

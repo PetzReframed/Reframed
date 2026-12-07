@@ -51,6 +51,8 @@ tests/petz/native-wild-west-hummingbird-original.test.mjs
 tests/petz/native-circus-host-gift-control.test.mjs
 tests/petz/native-toy-update-set-used-routes.test.mjs
 tests/petz/native-toy-closet-inventory.test.mjs
+tests/petz/native-case-initialization.test.mjs
+tests/petz/native-case-skin-loading.test.mjs
 tests/petz/native-paint-brush-hosts-added.test.mjs
 tests/petz/browser-application-client-input-page-press.test.mjs
 tests/petz/native-pet-action-bat-away-routes.test.mjs

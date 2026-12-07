@@ -143,3 +143,7 @@ hour. What the numbering means for exact changes is in
 
 **Not changed.** Building facade rows on first read cut early heap growth in Node from 58 to 47 MB over 1,000
 updates, but it changes the reflection that the raw-frame storage differential test pins.
+
+## Bugs
+
+- [Compressed packets were missing from the transfer memory budget](bugs/port/compressed-packet-memory-budget.md)

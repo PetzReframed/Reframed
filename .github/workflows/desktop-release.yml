@@ -225,6 +225,10 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             rustup target add aarch64-apple-darwin x86_64-apple-darwin
             target=(--target universal-apple-darwin)
+            # The pinned DMG bundler retries detach, but its create can also
+            # encounter EBUSY. Retry only that OS operation, not compilation.
+            python3 ../tools/shared/retry_hdiutil.py --install "$RUNNER_TEMP/dmg-tools"
+            export PATH="$RUNNER_TEMP/dmg-tools:$PATH"
           fi
           npx --yes --package=@tauri-apps/cli@2.12.6 -- tauri build --config "$GAME.conf.json" --bundles "$BUNDLE" "${target[@]}" -- --locked
           unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
