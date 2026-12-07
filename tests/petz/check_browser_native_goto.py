@@ -185,7 +185,7 @@ PETS_AT = """async(R,C,G,[x,y])=>{const {isNativeBreedVtable}=await import('/pet
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
 
 
-def travel(page, poll, tick, global_name, offset, destination, avoid=None, before_select=None, overflow=None):
+def travel(page, poll, tick, global_name, offset, destination, avoid=None, before_select=None):
     """Go To through the button at `offset` of the sprite `global_name`, then the menu row `destination`. A pet standing
     in front of the button takes the press, as it would a player's (a walk-in stray in the Adoption Center): only while
     a pet's bounds cover the pressed point is the press repeated (eight times at most). A press that no pet could have
@@ -209,16 +209,7 @@ def travel(page, poll, tick, global_name, offset, destination, avoid=None, befor
     frozen = tick(); page.wait_for_timeout(500); frozen_after = tick()
     if before_select is not None:
         before_select()
-    row = page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(destination)}")')
-    if overflow is not None and row.count() == 0:
-        # Short clients move excess rooms into the native More Scenes dialog.
-        choices = [r['text'] for r in rows if not r['disabled'] and r['text'].rstrip('.…') == overflow]
-        assert len(choices) == 1, {'destination': destination, 'rows': rows}
-        page.locator('[data-native-track-popup=true]').get_by_role('menuitem', name=choices[0], exact=True).click()
-        listing = page.locator('[data-native-dialog-id="215"] [data-native-control-id="1256"]')
-        listing.get_by_role('option', name=goto_row(destination), exact=True).dblclick()
-    else:
-        row.click()
+    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(destination)}")').click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
     arrive(page, poll, tick, "Fullscreen" if destination == "Desktop" else destination)
     return {'rows': rows, 'groups': groups, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,

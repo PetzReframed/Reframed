@@ -173,7 +173,7 @@ def check_room_crop(page, wait_ticks, go):
         assert all(abs(a-b) <= 1 for a,b in zip(after['bounds'], expected)), (after, expected)
         assert after['bounds'][2]-after['bounds'][0] < before['bounds'][2]-before['bounds'][0], (before, after)
         assert after['bounds'][3] < before['bounds'][3], (before, after)
-        go('Toy Closet')
+        go('Kitchen')
         wait_ticks(5)
     finally:
         page.set_viewport_size(viewport)
@@ -211,7 +211,7 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
         current = native(page, AREA)
         button = ('global66aacc', 0x3c90) if current == 'Adoption Center' else ('global66ab54', 0x3ca4)
         if current != destination:
-            travel(page,poll,tick,*button,destination,overflow='Home Scenes' if destination == 'Toy Closet' else None)
+            travel(page,poll,tick,*button,destination)
 
     def select(before, after, cancel=False):
         print(f"General Options {before} -> {after} (cancel={cancel})",flush=True)

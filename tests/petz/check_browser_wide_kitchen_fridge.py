@@ -77,12 +77,12 @@ CLOSED_EDGE = """(R,C,G,points)=>{
   return points.map(([y])=>{const i=(1079-y)*s.field1c+448*3;return data[i+2]<<16|data[i+1]<<8|data[i];});
 }"""
 
-DISPLAYED = """([samples,open,capture,closedEdge])=>{
+DISPLAYED = """([samples,open,capture,closedEdge,diagnostic=false])=>{
   const workspace=document.querySelector('[data-wide-room-presented-key]:not([data-wide-room-loading])');
   const rows=samples.wings[workspace?.dataset.wideRoomPresentedKey];
-  if(!rows)return false;
+  if(!rows)return diagnostic?{presented:workspace?.dataset.wideRoomPresentedKey??null}:false;
   const canvas=workspace?.querySelector('[data-petz-main-window] [data-desktop-client] canvas');
-  if(!canvas||canvas.width!==1920||canvas.height!==1080)return false;
+  if(!canvas||canvas.width!==1920||canvas.height!==1080)return diagnostic?{canvas:canvas?[canvas.width,canvas.height]:null}:false;
   const w=samples.left+1,h=samples.height,sample=new OffscreenCanvas(w,h),ctx=sample.getContext('2d');
   ctx.drawImage(canvas,448-samples.left,0,w,h,0,0,w,h);
   const data=ctx.getImageData(0,0,w,h).data;
@@ -90,12 +90,12 @@ DISPLAYED = """([samples,open,capture,closedEdge])=>{
     const i=(y*w+x)*4;
     return (data[i]<<16|data[i+1]<<8|data[i+2])===(open?opened:closed);
   }).length;
-  if(matching<rows.length*.9)return false;
+  if(matching<rows.length*.9)return diagnostic?{part:'wing',matching,total:rows.length,key:workspace.dataset.wideRoomPresentedKey}:false;
   const edgeMatches=samples.edge.filter(([y,opened],k)=>{
     const i=(y*w+samples.left)*4;
     return (data[i]<<16|data[i+1]<<8|data[i+2])===(open?opened:closedEdge[k]);
   }).length;
-  if(edgeMatches<samples.edge.length*.9)return false;
+  if(edgeMatches<samples.edge.length*.9)return diagnostic?{part:'edge',matching:edgeMatches,total:samples.edge.length}:false;
   const range=samples.range[workspace.dataset.wideRoomPresentedKey]??[];
   const patch=new OffscreenCanvas(36,57),rangeCtx=patch.getContext('2d');
   rangeCtx.drawImage(canvas,1436,134,36,57,0,0,36,57);
@@ -149,7 +149,13 @@ def check_wide_kitchen_fridge(page, wait_ticks, restored=False):
             result = page.evaluate(DISPLAYED, [samples, desired, capture, closed_edge]) if closed_edge is not None else False
             if result:
                 break
-            assert time.monotonic() < deadline, {'publishedFridgePixels': 'open' if desired else 'closed'}
+            if time.monotonic() >= deadline:
+                if screenshots:
+                    out = Path(screenshots)
+                    out.mkdir(parents=True, exist_ok=True)
+                    page.screenshot(path=out / f'{name} fridge failed.png')
+                raise AssertionError({'publishedFridgePixels': 'open' if desired else 'closed',
+                                      'details': page.evaluate(DISPLAYED, [samples, desired, False, closed_edge, True])})
             page.wait_for_timeout(100)
         if capture:
             out = Path(screenshots)

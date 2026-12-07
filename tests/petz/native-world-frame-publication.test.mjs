@@ -74,7 +74,8 @@ for(const wide of [false,true])test(`expanding a cropped ${wide?'wide':'classic'
  };
  stage.clientRectangle(full);stage.apply();publish();
  assert.ok(pixels.get(f.world.global663500).every(pixel=>pixel===1));
- shown={left:200,top:0,right:width-200,bottom:500,wide};stage.changed();stage.apply();publish();
+ shown={left:200,top:0,right:width-200,bottom:500,wide};stage.changed();stage.apply();
+ assert.equal(f.renderer.record.flag10,0,'shrinking does not expose pixels or require a full redraw');publish();
  // Enter a different room while small. Its full buffer is ready, but only
  // the cropped client is copied to the displayed surface.
  color=2;f.world.global66a820={};f.renderer.record.flag10=1;stage.clientRectangle(full);stage.apply();publish();
