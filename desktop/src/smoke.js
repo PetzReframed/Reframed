@@ -42,7 +42,7 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
       let initialTick;
       for (;;) {
         const tick = sample();
-        if (tick > 0) {
+        if (tick > 0 && (!petz || !document.querySelector('[data-wide-room-loading="true"]'))) {
           if (initialTick !== undefined && tick > initialTick) break;
           initialTick = tick;
         }
@@ -50,11 +50,21 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
       }
       if (petz) {
         const bounds = document.querySelector('[data-game-view]')?.getBoundingClientRect();
-        const scale = Math.min(innerWidth / 1024, innerHeight / 742);
-        if (!bounds || Math.abs(bounds.width - 1024 * scale) > 1 || Math.abs(bounds.height - 742 * scale) > 1
+        const wide = document.querySelector('[data-wide-room="true"]');
+        const menuHeight = wide?.querySelector('[data-desktop-menu]')?.offsetHeight ?? 22;
+        // Widescreen uses the available wings and floor at native size before
+        // shrinking the Classic center. Classic scales its entire framed view.
+        const scale = wide ? Math.min(1, innerWidth / 1024, (innerHeight - menuHeight) / 768)
+          : Math.min(innerWidth / 1024, innerHeight / 742);
+        const width = wide ? Math.min(innerWidth, 1920 * scale) : 1024 * scale;
+        const height = wide ? Math.min(innerHeight - menuHeight, 1080 * scale) + menuHeight : 742 * scale;
+        if (!bounds || Math.abs(bounds.width - width) > 1 || Math.abs(bounds.height - height) > 1
             || Math.abs(bounds.left - (innerWidth - bounds.width) / 2) > 1
             || Math.abs(bounds.top - (innerHeight - bounds.height) / 2) > 1) {
-          throw Error('Petz frame does not fit the packaged desktop window');
+          throw Error('Petz frame does not fit the packaged desktop window: ' + JSON.stringify({
+            layout: wide ? 'wide' : 'classic', viewport: [innerWidth, innerHeight], expected: [width, height],
+            actual: bounds && [bounds.left, bounds.top, bounds.width, bounds.height],
+          }));
         }
       }
       if (document.querySelector('button.run-icon:not([hidden]):not(:disabled)')) throw Error('Desktop still requires Run');

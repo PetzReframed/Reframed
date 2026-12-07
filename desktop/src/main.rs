@@ -86,7 +86,7 @@ fn main() {
             }
         }
         let (port, entry, game, label) = match app.config().identifier.as_str() {
-            "org.reframed.petz" => (47551, "/petz/", "petz", "Petz-5-Reframed"),
+            "org.reframed.petz" => (47551, "/petz/", "petz", "Petz-Reframed"),
             "org.reframed.oddballz" => (47552, "/oddballz/", "oddballz", "Oddballz-Reframed"),
             other => return Err(io::Error::other(format!("Unknown game identifier {other}")).into()),
         };

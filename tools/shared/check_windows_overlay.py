@@ -29,6 +29,14 @@ def client_origin(window, to_screen):
     return point
 
 
+def fit_probe_bounds(bounds, work):
+    left, top, right, bottom = bounds
+    x0, y0, x1, y1 = work
+    width, height = min(right - left, x1 - x0), min(bottom - top, y1 - y0)
+    x, y = max(x0, min(left, x1 - width)), max(y0, min(top, y1 - height))
+    return x, y, x + width, y + height
+
+
 def verify(executable, name_tag_region_only=False):
     from playwright.sync_api import sync_playwright
 
@@ -137,6 +145,18 @@ def verify(executable, name_tag_region_only=False):
                 raise RuntimeError(f'Expected one visible Petz window, found {visible_windows}')
             game = handles[0]
             original = style(game, -20)
+            # The isolated overlay page does not enter a widescreen room, which
+            # normally fits the window to the work area. Fit this fixture first
+            # so menu hiding measures only the menu strip, not monitor clipping.
+            room_monitor = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
+            if not monitor_info(monitor_of(game, 2), ctypes.byref(room_monitor)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            work = room_monitor.work
+            fitted = fit_probe_bounds(bounds_of(game), (work.left, work.top, work.right, work.bottom))
+            x0, y0, x1, y1 = fitted
+            if not position(game, None, x0, y0, x1 - x0, y1 - y0, 0x14):  # NOZORDER | NOACTIVATE
+                raise ctypes.WinError(ctypes.get_last_error())
+            wait_for(lambda: bounds_of(game) == fitted, 'the room fixture fitting the monitor work area')
             original_bounds = bounds_of(game)
             with sync_playwright() as playwright:
                 browser = playwright.chromium.connect_over_cdp(endpoint, timeout=10000)
@@ -167,7 +187,11 @@ def verify(executable, name_tag_region_only=False):
 
                 if not name_tag_region_only:
                     menu(False)
-                    wait_for(room_is_shorter, 'a room client shorter by the menu height')
+                    try:
+                        wait_for(room_is_shorter, 'a room client shorter by the menu height')
+                    except RuntimeError as exc:
+                        raise RuntimeError(f'{exc}: original={original_client}, current={client_size()}, '
+                                           f'menu={strip}, bounds={bounds_of(game)}') from exc
                     hidden_bounds, hidden_client = bounds_of(game), client_size()
                     assert hidden_bounds[:3] == original_bounds[:3], (original_bounds, hidden_bounds)
                     assert original_bounds[3] - hidden_bounds[3] == original_client[1] - hidden_client[1]

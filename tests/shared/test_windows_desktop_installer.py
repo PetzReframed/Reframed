@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from tools.shared.check_desktop_installer import check_uninstall_controls, verify
 from tools.shared.desktop_updates import installer_name
-from tools.shared.check_windows_overlay import client_origin
+from tools.shared.check_windows_overlay import client_origin, fit_probe_bounds
 
 
 EXPANDED_SCRIPT = """
@@ -48,6 +48,16 @@ SectionEnd
 
 
 class WindowsDesktopInstallerTests(TestCase):
+    def test_overlay_fixture_fits_work_area_before_measuring_menu_changes(self):
+        for bounds, work, expected in [
+            ((100, 100, 1140, 881), (0, 0, 1280, 680), (100, 0, 1140, 680)),
+            ((100, 100, 1140, 881), (0, 0, 800, 600), (0, 0, 800, 600)),
+            ((100, 100, 1140, 881), (0, 0, 1920, 1040), (100, 100, 1140, 881)),
+            ((-1900, 100, -340, 1272), (-1920, 0, 0, 1040), (-1900, 0, -340, 1040)),
+        ]:
+            with self.subTest(bounds=bounds, work=work):
+                self.assertEqual(fit_probe_bounds(bounds, work), expected)
+
     def test_fullscreen_origin_after_windowed_poll(self):
         # Win32 adds the current window offset to the caller's input point.
         for fullscreen in [(0, 0), (-1920, 120)]:

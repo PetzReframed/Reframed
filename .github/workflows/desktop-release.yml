@@ -73,7 +73,7 @@ jobs:
           from tools.shared.desktop_updates import package_version
           print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_RUN_NUMBER"]))
           PY
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !inputs.publish_release }}
         with:
           node-version: '26'
@@ -178,7 +178,7 @@ jobs:
         with:
           name: desktop-game-data-${{ matrix.game }}
           path: desktop/payload
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Install Linux WebView and packaging dependencies

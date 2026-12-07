@@ -263,13 +263,14 @@ mod tests {
     #[test]
     fn desktop_update_custom_feeds_pin_game_filename() {
         let mirror = "https://mirror.example/releases";
-        let file = "Petz-5-Reframed-linux-x64.deb";
+        let file = "Petz-Reframed-linux-x64.deb";
         let tag = "v1.2.3";
         let package = |url| package_matches(mirror, &Url::parse(url).unwrap(), tag, file).unwrap();
-        assert!(package("https://mirror.example/releases/1.2.3/Petz-5-Reframed-linux-x64.deb"));
-        assert!(!package("https://other.example/releases/Petz-5-Reframed-linux-x64.deb"));
+        assert!(package("https://mirror.example/releases/1.2.3/Petz-Reframed-linux-x64.deb"));
+        assert!(!package("https://other.example/releases/Petz-Reframed-linux-x64.deb"));
+        assert!(!package("https://mirror.example/releases/1.2.3/Petz-5-Reframed-linux-x64.deb"));
         assert!(!package("https://mirror.example/releases/Oddballz-Reframed-linux-x64.deb"));
-        assert!(!package("https://user@mirror.example/releases/Petz-5-Reframed-linux-x64.deb"));
+        assert!(!package("https://user@mirror.example/releases/Petz-Reframed-linux-x64.deb"));
         assert!(package_matches(DEFAULT_SERVER,&Url::parse(&format!("{RELEASES}/download/{tag}/{file}")).unwrap(),tag,file).unwrap());
     }
 }

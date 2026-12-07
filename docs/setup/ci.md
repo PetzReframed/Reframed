@@ -69,6 +69,8 @@ Each native runner opens the packaged application before publication. The releas
 and verifies their uploaded SHA-256 digests. A version-tag build uses the corresponding GitHub release. A main
 build uses `desktop-<commit SHA>`. The workflow uses the repository's Actions token. The packages have no Windows
 publisher signature or Apple Developer ID notarization. [Download desktop releases](https://github.com/PetzReframed/Reframed/releases)
+Petz installers and update archives use the `Petz-Reframed` filename prefix. New releases do not publish
+duplicate files under the former `Petz-5-Reframed` name.
 
 ### Desktop updates
 
@@ -78,6 +80,7 @@ package, waits for the game to save the session, then installs the update and re
 Windows runs the NSIS installer in quiet mode. macOS installs the universal application from the
 update archive. Debian and Ubuntu use the Debian package installer. Approve an operating-system permission prompt
 if one appears. Players on an older build that offers **Open release** must install the newer build manually once.
+Older Petz builds that require the former package filename also need one manual installation of the current release.
 The application's identifier and save origin stay the same after installation. Versions are compared as SemVer.
 A tagged 1.x installation, for example, waits for a newer release than 1.x when main is publishing 0.x builds.
 Desktop preparation validates the version before downloading game data and passes it to all six packaging jobs.
@@ -680,11 +683,12 @@ reads the stored streams through their asset records.
 
 ## Petz desktop window
 
-The installed Petz app opens with a 1024 × 742 client area. The menu and room occupy the visible portion of the original
-1024 × 768 frame. Resizing or maximizing the window scales that frame uniformly and centers it. A different window
-aspect ratio leaves dark space on two sides. Touch controls use the touch layout while displayed.
-The installer smoke check measures the initial game frame against the webview. The layout regression also covers
-widescreen and narrow window sizes. Native packaging and visual acceptance run on the platform runners.
+The installed Petz app starts with a 1024 × 742 client area and expands for widescreen rooms within the monitor's
+available work area. Classic mode scales and centers the original framed view. Widescreen mode reveals more of
+the room before shrinking its center to fit smaller windows. Touch controls use the touch layout while displayed.
+The installer smoke check waits for advancing gameplay and the complete wide backdrop, then verifies the frame's
+size and centering against the active layout. Its regression checks cover Classic scaling, cropped and scaled wide
+rooms, and rejection of misplaced or oversized frames. Native packaging and visual acceptance run on the platform runners.
 
 ## Dependency versions
 

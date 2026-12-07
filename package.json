@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "acorn": "8.19.0",
-    "assemblyscript": "^0.28.20",
+    "assemblyscript": "^0.28.21",
     "esbuild": "0.28.2",
     "fflate": "0.8.3"
   }
