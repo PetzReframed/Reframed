@@ -15,6 +15,7 @@ The Babyz tools prepare the Nursery, the Kitchen and the house's other five room
 - [Voice recognition and the ViaVoice controls](voice-recognition.md) traces what the game needs from IBM ViaVoice, the microphone button, the Voice Rec menu, the words it listens for and how a heard word reaches the baby.
 - [Photos and the Baby Book](photos-and-baby-book.md) traces the camera button, what a photo shows, the photo dialog, Auto Save, the Baby Book's file and pages and how a photo gets into a book.
 - [Songs and the Record Player](songs.md) traces how the game lists the songs and colours their records, how the Record Player plays them, how the baby hears them and what the browser would need to play them.
+- [Clothing](clothing.md) traces how the hand puts clothes and diapers on the baby and takes them off, what the baby does when it is dressed, how the changing table and the bath change what it wears, how a new baby gets its clothes and what the game saves.
 
 The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tracks the remaining [Babyz issues](https://github.com/PetzReframed/Reframed/issues?q=is%3Aissue+is%3Aopen+Babyz+in%3Atitle).
 
@@ -101,6 +102,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [An offered big noisy toy never starts the music goal](bugs/original/an-offered-big-noisy-toy-never-starts-the-music-goal.md) | The offer test reads a big toy's nice noisy adjective and drops the value, so it always picks goal 23 and never goal 22. |
 | [A Floor Piano lifted by a key ignores the next press](bugs/original/a-floor-piano-lifted-by-a-key-ignores-the-next-press.md) | A press on its top edge plays the key under it and lifts it, and nothing stops the key, so after the drop the next press on that key plays nothing. |
 | [The photo limit warning names one photo too many](bugs/original/the-photo-limit-warning-names-one-photo-too-many.md) | Auto Save keeps 256 photos by default, and its warning says that no more than 257 can be saved. |
+| [The Red Sunglasses' sound list has the Black Sunglasses' name](bugs/original/the-red-sunglasses-sound-list-has-the-black-sunglasses-name.md) | The garment asks for `Sounds_Clot_GlassesSun_Red.txt`, but its module holds the list as `SOUNDS_CLOT_GLASSESSUN_BLACK`, so the game finds no sound list for it. |
 
 ### Port
 

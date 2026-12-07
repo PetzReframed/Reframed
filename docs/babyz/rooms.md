@@ -13,7 +13,7 @@ Set `BABYZ_GAME_DIR` to the installation directory and run `python -m tools.baby
 
 `python -m tools.babyz.room_inventory --content` lists every module of `Resource/Toyz`, `Resource/ToyChestz` and `Resource/Clothes` with its fingerprint, link time, catalogue and the room modules that name it, plus every host and container record and the saved closet names. The Nursery inventory shares the resource reader, sound list resolver and closet name reader with this tool, and its output is unchanged.
 
-The [authored room test](../../tests/babyz/test_room_inventory.py) builds a Kitchen module with a COFF symbol table, an own routine, an import thunk, a Host vtable and string literals, plus toys with and without a catalogue and saved host and container records. It checks the host slots, the routine filter, the named toys, the closet catalogue test with a blocked toy and a clothing module, the saved-record matching and the reported errors. Run it with `python -m unittest tests.babyz.test_room_inventory`. With `BABYZ_GAME_DIR` set, the [installation comparison](../../tests/babyz/test_installed_rooms.py) pins the module fingerprints and decodes the instructions cited on this page and the Kitchen page: every first-fill point, the entry-time toys, the high chairs, the Kitchen Magnets, each closet's parameters in `Babyz.exe`, the host tables and the reference saved records. Run it with `python -m unittest tests.babyz.test_installed_rooms`. Neither check opens a browser.
+The [authored room test](../../tests/babyz/test_room_inventory.py) builds a Kitchen module with a COFF symbol table, an own routine, an import thunk, a Host vtable and string literals, plus toys with and without a catalogue and saved host and container records. It checks the host slots, the routine filter, the named toys, the closet catalogue test with a blocked toy and a clothing module, the saved-record matching and the reported errors. Run it with `python -m unittest tests.babyz.test_room_inventory`. With `BABYZ_GAME_DIR` set, the [installation comparison](../../tests/babyz/test_installed_rooms.py) pins the module fingerprints and decodes the instructions cited on this page and the Kitchen page: every first-fill point, the entry-time toys, the high chairs, the Kitchen Magnets, the ledges and the routines of `Babyz.exe` that read them, each closet's parameters in `Babyz.exe`, the host tables and the reference saved records. Run it with `python -m unittest tests.babyz.test_installed_rooms`. Neither check opens a browser.
 
 ## How a room module is built
 
@@ -108,7 +108,7 @@ Two rooms also place a toy on every entry while their own field is empty, so it 
 
 **Record closet mask.** `Record_Closet_Mask::RunClicks` (RVA `0x1660`) reads `g_family_room_record_closet` before calling the shared click routine. The mask frame lies at (378, 0)–(401, 183), over the closet's right edge.
 
-**Clothes Closet props.** The mirror frame lies at (936, 66)–(1006, 371). `DiaperGenie::GetDropTest` (RVA `0x16a0`) accepts a dropped sprite when its point lies inside the genie rectangle widened by 5 pixels on each side and extended 90 pixels down, the genie's host is an Area, the sprite's slot `+0x348` answers true and its byte `0x45d8` is set. `MoveAlpoInside` (RVA `0x1770`) then shows the `Closed` group. `RunClicks` (RVA `0x1ab0`) alternates the `Genie_State1` and `Closed` groups. The medicine cabinet doors carry `CabClosed`, `EntireArea` and `MedCab_State1` frames at (37, 249)–(290, 327). Their click routine (RVA `0x1e50`) reads both the medicine cabinet and the bottom clothes closet.
+**Clothes Closet props.** The mirror frame lies at (936, 66)–(1006, 371). `DiaperGenie::GetDropTest` (RVA `0x16a0`) accepts a dropped sprite when its point lies inside the genie rectangle widened by 5 pixels on each side and extended 90 pixels down, the genie's host is an Area, the sprite's `is_diaper`, slot `+0x348`, answers true and its dirty flag, byte `0x45d8`, is set ([the dirty diaper](clothing.md#the-diaper)). `MoveAlpoInside` (RVA `0x1770`) then shows the `Closed` group. `RunClicks` (RVA `0x1ab0`) alternates the `Genie_State1` and `Closed` groups. The medicine cabinet doors carry `CabClosed`, `EntireArea` and `MedCab_State1` frames at (37, 249)–(290, 327). Their click routine (RVA `0x1e50`) reads both the medicine cabinet and the bottom clothes closet.
 
 **Back Yard bunny.** Back Yard's `RunUpdate` (RVA `0x1420`) works on updates where the shell counter at offset `0x67c` is a multiple of 14. On multiples of 140, with no bunny present, it calls `CreateBunnySprite` with probability `(rand() >> 2) % 100 < 5` (RVA `0x144e–0x1482`). That routine loads `\Resource\Toyz\Bunny.toy` with `XDownload::DLLNew`, initializes it with `InitToy(true, null)`, moves it into the yard and keeps it at Area field `0xa98` (RVA `0x23e0`). The rest of `RunUpdate` plays the outdoor recordings at random. The module also defines a `GoalDistantDogBarking` class with the literals `backyard_distantDogBarking` and `DistantDog`. The Dino frame lies at (123, 184)–(342, 461).
 
@@ -156,14 +156,28 @@ The misc closet's arrays are set at Clothes Closet RVAs `0x33a7–0x35a3`. Its t
 
 ## Ledges and adjacency regions
 
-`RealInitArea` calls `DownloadArea::RealInitArea`, then appends 64-byte `Ledge` objects to the Area's ledge list at offset `0x784`. Each ledge stores a rectangle (left, top, right, bottom) at `0x20` and three flag bytes at `0x3c–0x3e`. Short ledges set the first byte, (1, 0, 0), and tall ones the second, (0, 1, 0). Their meaning is not established. The Playroom has no `RealInitArea` override and no ledges.
+`RealInitArea` calls `DownloadArea::RealInitArea` and then builds 64-byte `Ledge` objects. Each stores a rectangle (left, top, right, bottom) at `0x20` and three flag bytes at `0x3c–0x3e`, which `Babyz.exe` reads with `Ledge::GetLean`, `Ledge::GetPetsAllowed` and `Ledge::GetOccupied` (VA `0x412bb0`, `0x412bd0`, `0x412d10`). The third byte marks a ledge that a baby has taken and starts clear. A room builds two kinds of ledge:
 
-| Room | Ledges |
+- **Short ledges**, 20 pixels high, have the flags (1, 0, 0). The room appends them to the Area's ledge list at offset `0x784`, which `Area::GetLedgeList` (VA `0x6866e9`) reads (VA `0x68677b`).
+- **Tall ledges** have the flags (0, 1, 0). The room appends them to the table and couch list at offset `0x790`, which `Area::GetTableCouchList` (VA `0x68695f`) reads (VA `0x6869aa`). It also gives each one a sit point at `0xc` and `0x10`, a turn at `0x14`, an action at `0x18` and a goal at `0x1c`. A baby that the hand lets go over a free tall ledge glides to its sit point while it plays the action and then takes the ledge's goal at priority 100, as [putting the baby to bed](sleep.md#putting-the-baby-to-bed) traces for the crib.
+
+How the game uses the ledge list and the first two flags is not established. The Playroom has no `RealInitArea` override and no ledges. The Kitchen's three short ledges are listed under [room routines](kitchen.md#room-routines), and the Nursery's ledges under [putting the baby to bed](sleep.md#putting-the-baby-to-bed).
+
+| Room | Short ledges, in the ledge list |
 | --- | --- |
-| Attic (RVA `0x1300`) | (158, 90, 313, 110), (433, 161, 580, 181), (818, 225, 867, 245), all (1, 0, 0) |
-| Back Yard (RVA `0x1d40`) | (150, 100, 325, 225), (0, 1, 0) |
-| Clothes Closet (RVA `0x26a0`) | (0, 0, 265, 235), (0, 1, 0) |
-| Family Room (RVA `0x1c90`) | (100, 120, 290, 300), (0, 135, 200, 315) and (0, 170, 140, 350) with (0, 1, 0), then (444, 246, 634, 266), (637, 254, 827, 274), (146, 266, 251, 286), (81, 279, 188, 299) and (26, 300, 126, 320) with (1, 0, 0) |
+| Attic (RVA `0x1300`) | (158, 90, 313, 110), (433, 161, 580, 181), (818, 225, 867, 245) |
+| Clothes Closet (RVA `0x26a0`) | (56, 203, 218, 223) |
+| Family Room (RVA `0x1c90`) | (444, 246, 634, 266), (637, 254, 827, 274), (146, 266, 251, 286), (81, 279, 188, 299), (26, 300, 126, 320), (0, 323, 62, 343) |
+
+| Room | Tall ledge, in the table and couch list | Sit point | Turn | Action | Goal |
+| --- | --- | --- | --- | --- | --- |
+| Back Yard (RVA `0x1d40`) | (150, 100, 325, 225) | (250, 220) | −26 | 20 | 33, `BabyGoalSlideDownSlide` |
+| Clothes Closet (RVA `0x26a0`) | (0, 0, 265, 235), [the changing table](clothing.md#the-changing-table) | (80, 187) | 60 | 431 | 3, `BabyGoalChangingTable` |
+| Family Room (RVA `0x1c90`) | (100, 120, 290, 300) | (195, 275) | −26 | 20 | 31, `BabyGoalSitOnCouch` |
+| Family Room | (0, 135, 200, 315) | (105, 290) | −32 | 20 | 31, `BabyGoalSitOnCouch` |
+| Family Room | (0, 170, 140, 350) | (50, 325) | −36 | 20 | 31, `BabyGoalSitOnCouch` |
+
+A goal is the goal's index in the registry ([the registered goals](autonomous-play.md#the-registered-goals)).
 
 `SetAdjRegion` appends rectangles to rows of the Area's region table, whose pointer is at offset `0x79c`. A row is 0x2c bytes, and `Area::SeeAdjRegion` (`0x686b8e`) outlines every rectangle of rows 0–32 on the screen. The rows each room fills are listed below. What each row means to the baby's planner is not established. The Petz 5 row meanings recorded for its playscene editor are not assumed.
 
@@ -243,6 +257,7 @@ The [authored room test](../../tests/babyz/test_room_scenes.py) builds the rooms
 
 - **Every room.** The closets' contents: each category module's `AwayA` frame in its slot and the `NewLabel` marks, which `SpriteCloset::Draw` draws after `EntireArea`. Their order, `SpriteCloset::toy_can_be_instantiated` and the slot geometry are not established (see [Closets](#closets)). The room sounds other than the baby's. Carrying the toys, apart from the Playroom's Rubber Star Ball, Rattle, Firetruck, Floor Piano and Drum ([Toys](toys.md#the-hand-and-a-toy)).
 - **Attic.** The storage closet's eleven items.
+- **Back Yard, Clothes Closet and Family Room.** Their tall ledges. A baby let go over one takes the ordinary drop ([pickup and landing](poses-and-saves.md#pickup-and-landing)).
 - **Back Yard.** The bunny, which `RunUpdate` can create after the room is entered (see [Back Yard bunny](#props-built-on-entry)), and the outdoor recordings.
 - **Clothes Closet.** The clothes, diapers, socks and medicine cabinet items of its closets. The reflection of the baby, which the page draws above the room, and of anything that moves.
 - **Family Room.** The clock's face, which `Sprite_Cloc::DrawFace` draws from the time of day after the frame (VA `0x6983ae`), and the `TimeA` frame that the clock module's `Draw` adds from a counter at field `0x453c` (Cuckoo Clock RVA `0x1690–0x16c2`). The records of the record cabinet, which depend on the installed songs (`SpriteRecordCloset::Draw`). The lit fire. The sofa filmstrip, whose user is not established.
@@ -254,11 +269,12 @@ None of the room modules constructs a door, navigation or travel sprite, and non
 
 ## Not established
 
-- The baby-facing meaning of each adjacency region row, of the ledge flag bytes and of the `WindowFrameAndSill` records.
+- The baby-facing meaning of each adjacency region row, of the ledge list, of the first two ledge flags and of the `WindowFrameAndSill` records.
+- What goals 31 and 33 do after a drop onto their ledges, and what a tall ledge's turn changes outside the crib.
 - Whether closet slot rectangles are relative to the closet frame, how the shared closet uses each slot's top edge, and the visible effect of the misc closet's top array.
 - Which closet saved the shared `Toy Closet's NameInfo` names and whether all closets share that key.
-- The user of the Family Room's sofa filmstrip, the diaper genie's slot `+0x348` predicate and byte `0x45d8`, and what `GoalDistantDogBarking` and Back Yard's `PatchDownloadedScripts` change.
+- The user of the Family Room's sofa filmstrip, and what `GoalDistantDogBarking` and Back Yard's `PatchDownloadedScripts` change.
 - The schedule of Back Yard's ambient recordings beyond the bunny gate, and where the Clothes Closet's and Playroom's missing bird recordings come from.
 - Which of the two installed executables is the stock one.
-- The ledges, region rows and closet slot arrays were read with a research decoder. The installation comparison pins the module fingerprints but does not decode these values.
+- The region rows and closet slot arrays were read with a research decoder. The installation comparison pins the module fingerprints but does not decode these values.
 - For the prepared rooms: what they leave out, listed under [What the prepared rooms leave out](#what-the-prepared-rooms-leave-out), and why the saved dolls are taller than their computed resting frames.

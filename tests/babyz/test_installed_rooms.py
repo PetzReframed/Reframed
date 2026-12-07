@@ -144,6 +144,64 @@ KITCHEN_CABINETS = [(0x651b, 0x64f2, r"\Art\Sprites\Area\Kitchen\Kitchen_Freezer
                     (0x67a8, 0x678f, r"\Art\Sprites\Area\Kitchen\Kitchen_Fridge_Cabinet.flm"),
                     (0x68af, 0x6896, r"\Art\Sprites\Area\Kitchen\Kitchen_L_Cabinet.flm"),
                     (0x69b7, 0x699e, r"\Art\Sprites\Area\Kitchen\Kitchen_M_Cabinet.flm")]
+# RealInitArea appends a ledge with the flags (1, 0, 0) to the Area's ledge list at 0x784 and a ledge with the flags
+# (0, 1, 0) to its table and couch list at 0x790, which also keeps a sit point, a turn, an action and a goal.
+LEDGE_LIST, TABLE_COUCH_LIST = 0x784, 0x790
+# The ledges in the order each room appends them: the list, the bounds (left, top, right, bottom) and, for the table
+# and couch list, the sit point, turn, action and goal.
+LEDGES = {
+    "Attic": [(LEDGE_LIST, (158, 90, 313, 110)), (LEDGE_LIST, (433, 161, 580, 181)),
+              (LEDGE_LIST, (818, 225, 867, 245))],
+    "Back Yard": [(TABLE_COUCH_LIST, (150, 100, 325, 225), (250, 220), -26, 20, 33)],
+    "Clothes Closet": [(TABLE_COUCH_LIST, (0, 0, 265, 235), (80, 187), 60, 431, 3), (LEDGE_LIST, (56, 203, 218, 223))],
+    "Family Room": [(TABLE_COUCH_LIST, (100, 120, 290, 300), (195, 275), -26, 20, 31),
+                    (TABLE_COUCH_LIST, (0, 135, 200, 315), (105, 290), -32, 20, 31),
+                    (TABLE_COUCH_LIST, (0, 170, 140, 350), (50, 325), -36, 20, 31),
+                    (LEDGE_LIST, (444, 246, 634, 266)), (LEDGE_LIST, (637, 254, 827, 274)),
+                    (LEDGE_LIST, (146, 266, 251, 286)), (LEDGE_LIST, (81, 279, 188, 299)),
+                    (LEDGE_LIST, (26, 300, 126, 320)), (LEDGE_LIST, (0, 323, 62, 343))],
+    "Kitchen": [(LEDGE_LIST, (712, 54, 832, 74)), (LEDGE_LIST, (641, 164, 704, 184)),
+                (LEDGE_LIST, (295, 170, 437, 190))],
+}
+# Where each room's RealInitArea names the lists: the RVA of the add or lea that takes the list's offset. A ledge goes
+# to the list that the last of these before its append names.
+LIST_NAMES = {"Attic": {0x139a: LEDGE_LIST}, "Back Yard": {0x1de7: TABLE_COUCH_LIST},
+              "Clothes Closet": {0x2730: TABLE_COUCH_LIST, 0x280b: LEDGE_LIST},
+              "Family Room": {0x1d40: TABLE_COUCH_LIST, 0x1f88: LEDGE_LIST}, "Kitchen": {0x4d4a: LEDGE_LIST}}
+# The xor ebx, ebx of each routine: the flag stores and some bounds take their zero from ebx or bl.
+CLEARED_EBX = {"Attic": 0x1339, "Back Yard": 0x1d5b, "Clothes Closet": 0x26db, "Family Room": 0x1cc9, "Kitchen": 0x4ce9}
+# Each ledge's code: the call that appends it to a pfvector of Ledge pointers, the sources of its four bounds (an
+# immediate, or the xor that cleared the register the routine stores or pushes), the first of its three flag stores
+# and, for the table and couch list, the stores of the sit point, turn, action and goal.
+LEDGE_CODE = {
+    "Attic": [(0x13ae, (0x1345, 0x134a, 0x135f, 0x1372), 0x1386), (0x1432, (0x13d4, 0x13ed, 0x13fc, 0x1404), 0x1414),
+              (0x14ba, (0x1458, 0x145d, 0x1476, 0x1488), 0x149c)],
+    "Back Yard": [(0x1df7, (0x1d8f, 0x1d8d, 0x1d88, 0x1d83), 0x1dd1, (0x1e02, 0x1e0c, 0x1e17, 0x1e22, 0x1e33))],
+    "Clothes Closet": [(0x2740, (0x26db, 0x26f7, 0x2704, 0x270c), 0x271c, (0x274d, 0x2757, 0x2762, 0x276d, 0x2778)),
+                       (0x2840, (0x27aa, 0x27af, 0x27b4, 0x27c6), 0x27e5)],
+    "Family Room": [(0x1d48, (0x1cdf, 0x1cdd, 0x1cd8, 0x1cd3), 0x1d1e, (0x1d55, 0x1d5f, 0x1d6a, 0x1d75, 0x1d80)),
+                    (0x1e09, (0x1cc9, 0x1da8, 0x1da3, 0x1d9e), 0x1deb, (0x1e17, 0x1e21, 0x1e2d, 0x1e39, 0x1e45)),
+                    (0x1ece, (0x1cc9, 0x1e6d, 0x1e68, 0x1e63), 0x1eb0, (0x1edc, 0x1ee6, 0x1ef2, 0x1efe, 0x1f0a)),
+                    (0x1f90, (0x1f2a, 0x1f40, 0x1f53, 0x1f5b), 0x1f68),
+                    (0x2006, (0x1fbb, 0x1fc8, 0x1fd0, 0x1fd8), 0x1fe8),
+                    (0x2095, (0x2035, 0x2030, 0x202b, 0x2026), 0x2077),
+                    (0x2121, (0x20c4, 0x20bf, 0x20ba, 0x20b5), 0x2103),
+                    (0x2197, (0x214c, 0x2157, 0x2164, 0x216c), 0x2179),
+                    (0x2228, (0x1cc9, 0x21be, 0x21bc, 0x21b7), 0x2201)],
+    "Kitchen": [(0x4d5e, (0x4cf5, 0x4cfa, 0x4d0f, 0x4d22), 0x4d36), (0x4de2, (0x4d84, 0x4d9d, 0x4dac, 0x4db4), 0x4dc4),
+                (0x4e6a, (0x4e08, 0x4e0d, 0x4e26, 0x4e38), 0x4e4c)],
+}
+# Babyz.exe's readers of the ledge flags and of the two lists: export VA, then the instruction that reads the byte or
+# the list.
+LEDGE_READERS = {
+    "?GetLean@Ledge@@QBE_NXZ": (0x412bb0, 0x412bba, "8a403c"),
+    "?GetPetsAllowed@Ledge@@QBE_NXZ": (0x412bd0, 0x412bda, "8a403d"),
+    "?GetOccupied@Ledge@@QAE_NXZ": (0x412d10, 0x412d1a, "8a403e"),
+    "?GetLedgeList@Area@@UBEXAAV?$pfvector@V?$XTSmartPtr@PAVLedge@@@@PBD@@_N1@Z":
+        (0x6866e9, 0x68677b, "8b8284070000"),
+    "?GetTableCouchList@Area@@UBEXAAV?$pfvector@V?$XTSmartPtr@PAVLedge@@@@PBD@@@Z":
+        (0x68695f, 0x6869aa, "8b9190070000"),
+}
 
 
 def immediate(code: bytes, offset: int) -> int:
@@ -180,6 +238,29 @@ class InstalledRoomTests(unittest.TestCase):
         module = self.modules[room]
         offset = module.rva_offset(target, 1)
         return module.data[offset:module.data.index(b"\0", offset)].decode("cp1252")
+
+    def source(self, room: str, rva: int) -> int:
+        """The immediate at the RVA, or 0 for an xor that clears a register."""
+        code = self.code(room, rva, 2)
+        if code[0] == 0x33 and code[1] >> 6 == 3 and (code[1] >> 3) & 7 == code[1] & 7:
+            return 0
+        return self.value(room, rva)
+
+    def flags(self, room: str, rva: int) -> tuple:
+        """The bytes that the three stores from the RVA give a ledge's offsets 0x3c, 0x3d and 0x3e: an immediate, or
+        bl, which the routine cleared."""
+        values = []
+        for offset in (0x3c, 0x3d, 0x3e):
+            code = self.code(room, rva, 4)
+            self.assertEqual((code[0] in (0x88, 0xc6), code[1] >> 6, code[2]), (True, 1, offset), f"{rva:#x}")
+            if code[0] == 0xc6:
+                values.append(code[3])
+                rva += 4
+            else:
+                self.assertEqual((code[1] >> 3) & 7, 3, f"{rva:#x}")
+                values.append(0)
+                rva += 3
+        return tuple(values)
 
     def test_reference_builds(self):
         for name, digest in FINGERPRINTS.items():
@@ -256,6 +337,47 @@ class InstalledRoomTests(unittest.TestCase):
             self.assertEqual(self.pushed_text("Kitchen", film), path)
         food = self.code("Kitchen", 0x6391, 6)
         self.assertTrue(imports[struct.unpack_from("<I", food, 2)[0]].startswith("??0SpriteKitchenFoodCloset@@QAE"))
+
+    def test_rooms_append_their_ledges_to_the_ledge_list_or_the_table_and_couch_list(self):
+        for room, expected in LEDGES.items():
+            with self.subTest(room=room):
+                self.assertEqual(self.code(room, CLEARED_EBX[room], 2).hex(), "33db")
+                names = LIST_NAMES[room]
+                for rva, offset in names.items():
+                    code = self.code(room, rva, 6)
+                    self.assertEqual((code[0] in (0x81, 0x8d), struct.unpack_from("<I", code, 2)[0]), (True, offset))
+                appenders = {s["rva"] for s in coff_symbols(self.modules[room]) if "PAVLedge@@" in s["name"]}
+                found = []
+                for append, bounds, flags, *extras in LEDGE_CODE[room]:
+                    call = self.code(room, append, 5)
+                    self.assertEqual(call[0], 0xe8, f"{append:#x}")
+                    self.assertIn(append + 5 + struct.unpack_from("<i", call, 1)[0], appenders)
+                    listed = names[max(rva for rva in names if rva < append)]
+                    self.assertEqual(self.flags(room, flags), (1, 0, 0) if listed == LEDGE_LIST else (0, 1, 0))
+                    row = (listed, tuple(self.source(room, rva) for rva in bounds))
+                    if extras:
+                        stores = extras[0]
+                        # Each is a mov dword with an 8-bit displacement. The sit point's y goes to +0x10 through
+                        # the pointer that the add before it moved to +0xc.
+                        self.assertEqual([tuple(self.code(room, rva, 3)[i] for i in (0, 2)) for rva in stores],
+                                         [(0xc7, 0xc), (0xc7, 4), (0xc7, 0x14), (0xc7, 0x18), (0xc7, 0x1c)])
+                        self.assertEqual({self.code(room, rva, 2)[1] >> 6 for rva in stores}, {1})
+                        self.assertEqual(self.code(room, stores[1] - 3, 3).hex(), "83c00c")
+                        x, y, turn, action, goal = (self.source(room, rva) for rva in stores)
+                        row += ((x, y), turn, action, goal)
+                    found.append(row)
+                self.assertEqual(found, expected)
+
+    def test_the_executable_reads_the_ledge_flags_and_both_lists(self):
+        exe = pefile.PE(str(GAME / "Babyz.exe"), fast_load=True)
+        exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for name, (routine, read, expected) in LEDGE_READERS.items():
+            with self.subTest(routine=name):
+                self.assertEqual(exports[name], routine)
+                self.assertEqual(exe.get_data(read - base, len(expected) // 2).hex(), expected)
 
     def test_saved_rooms_hold_the_larger_first_fill(self):
         for room, rows in FIRST_FILL.items():

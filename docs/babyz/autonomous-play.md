@@ -43,7 +43,7 @@ The [entry playback test](../../tests/babyz/nursery-entry-playback.test.mjs) che
 | 0 | `BabyGoalBabble` | `0x542d00` | 3 (`0x542d82`) | 200 at priority 75 for a baby that is not crying, is awake and lies inside the inset (`0x543179`, `0x54317f`) |
 | 1 | `BabyGoalBathtub` | `0x543297` | none | 0 |
 | 2 | `BabyGoalBringSpriteToSprite` | `0x543337` | none | 0 |
-| 3 | `BabyGoalChangingTable` | `0x54374f` | none | 0 |
+| 3 | `BabyGoalChangingTable` | `0x54374f` | none | 0, added by the drop onto the changing table instead ([clothing](clothing.md#the-changing-table)) |
 | 4 | `BabyGoalChaseSprite` | `0x5437ef` | 0 (`0x54386e`) | 0 |
 | 5 | `BabyGoalCry` | `0x543dee` | 3, other contexts at drama urgency 100 (`0x543f2c`) | 500 at priority 99 for a crying baby after a chance draw (`0x543e73`, `0x5442ae`), 0 otherwise |
 | 6 | `BabyGoalDropSprite` | `0x544412` | none | 0 |
@@ -65,7 +65,7 @@ The [entry playback test](../../tests/babyz/nursery-entry-playback.test.mjs) che
 | 22 | `BabyGoalPlayMusic` | `0x549254` | 0 and 3 (`0x5492e0`, `0x5492e6`) | 0, because the filter refuses an empty first sprite (`0x5494dd`) |
 | 23 | `BabyGoalPlayWithSprite` | `0x549e65` | 0 and 3 (`0x549ef1`, `0x549ef7`) | attitude matches at priority 75 for a toy that `FindPlayToy` finds (`0x54a2a5`) |
 | 24 | `BabyGoalPoop` | `0x54bafc` | every context | 500 at priority 99 once the poop countdown has run out (`0x54bb8d`, `0x54bf0a`, `0x54bf10`) |
-| 25 | `BabyGoalReactToClothing` | `0x54c02f` | none | 0 |
+| 25 | `BabyGoalReactToClothing` | `0x54c02f` | none | 0, added by `EventClothed` instead ([clothing](clothing.md#what-the-baby-does)) |
 | 26 | `BabyGoalReactToCursorHeldSprite` | `0x54c0bb` | none | 0, added by the offer test instead ([toys](toys.md#offering-a-toy-to-the-baby)) |
 | 27 | `BabyGoalReactToMusic` | `0x54c61d` | 0 (`0x54c69c`) | 0 |
 | 28 | `BabyGoalReactToNo` | `0x54cafc` | none | 0 |

@@ -245,6 +245,7 @@ Commands in these guides run from the root of the repository.
 - [Voice recognition and the ViaVoice controls](babyz/voice-recognition.md)
 - [Photos and the Baby Book](babyz/photos-and-baby-book.md)
 - [Songs and the Record Player](babyz/songs.md)
+- [Clothing](babyz/clothing.md)
 - [Bugs](babyz/README.md#bugs)
 
 ### Project-wide

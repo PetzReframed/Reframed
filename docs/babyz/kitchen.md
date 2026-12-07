@@ -172,7 +172,7 @@ The three windows are two-state windows like the Nursery's, with frames at (906,
 | `RealExitArea` | `0x70d0` | Copies the shell offsets at `0x5d8` and `0x5dc` to Area fields `0x244` and `0x248`, clears them, then continues in `DownloadArea::RealExitArea`. |
 | `AwfulSetDirtyHack` | `0x7120` | Added slot `+0x134`. Marks each of the four cabinets dirty twice through slot `+0x58`. Its caller is not established. |
 
-`RealInitArea` (RVA `0x4cb0`) adds three short ledges, (712, 54, 832, 74), (641, 164, 704, 184) and (295, 170, 437, 190), each with flag bytes (1, 0, 0). `SetAdjRegion` (RVA `0x5310`) fills region row 11 with (16, 423, 1011, 753), (297, 395, 991, 423) and (679, 370, 921, 395), and row 10 with (303, 228, 400, 360), (443, 228, 545, 347), (594, 223, 762, 336), (810, 215, 887, 331), (924, 210, 1012, 343), (96, 15, 238, 362), (239, 205, 274, 364), (747, 92, 806, 160), (296, 0, 497, 127), (545, 0, 674, 124) and (856, 0, 1023, 126). The meanings of these rows are not established.
+`RealInitArea` (RVA `0x4cb0`) adds three short ledges, (712, 54, 832, 74), (641, 164, 704, 184) and (295, 170, 437, 190), to the area's ledge list, each with the flags (1, 0, 0) ([ledges](rooms.md#ledges-and-adjacency-regions)). `SetAdjRegion` (RVA `0x5310`) fills region row 11 with (16, 423, 1011, 753), (297, 395, 991, 423) and (679, 370, 921, 395), and row 10 with (303, 228, 400, 360), (443, 228, 545, 347), (594, 223, 762, 336), (810, 215, 887, 331), (924, 210, 1012, 343), (96, 15, 238, 362), (239, 205, 274, 364), (747, 92, 806, 160), (296, 0, 497, 127), (545, 0, 674, 124) and (856, 0, 1023, 126). The meanings of these rows are not established.
 
 ## Saved records
 
