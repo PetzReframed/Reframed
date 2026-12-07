@@ -80,30 +80,33 @@ export function createNativeSouthSeasProps(world){
   film.field0=t.film;film.field8=t.filmTexture;s.field3c24=film;films.load(film,Uint8Array.from('\\Art\\Sprites\\Area\\SouthSeas\\PirateShip.spr\0',c=>c.charCodeAt(0)));register(actor);});}
  const jumpPush=(film,name)=>{const index=(frames.find(film,name)<<16)>>16;if(index>=0)frames.select(film,frames.find(film,name));playback.selectNamed(film,name);}; //GetCommentIndex 435010, JumpCut 434fe0, PushGroup 4351a0
  // The first and last visible frames are already cropped at the native left
- // edge. Keep those crops at the visible edge, then converge on the authored
- // docking position without stretching the ship. Only a step from a whole
- // frame into the native crossing covers added distance, so only that step
- // takes longer. Cropped edge frames and the turn beyond the dock do not move
- // with the width and keep the original cadence.
+ // edge. Keep those crops at the visible edge, and keep the whole frame nearest
+ // them at its native distance from that edge, so the ship enters and leaves
+ // as in the original. Between that frame and the authored dock, whole frames
+ // spread over the added wing without stretching the ship. Only a step there
+ // covers added distance, so only that step takes longer. Cropped frames and
+ // the turn beyond the dock keep the original cadence.
  function restoredTravel(actor){
   const s=actor.execution,film=s.field3c24,phase=s.field3c60|0,first=frames.find(film,GROUPS[0]);
   const dock=frames.rectangle(film,{},first+frames.count(film,first)-1).field0,left=shellRect()[0];
-  const place=frame=>frame.field0+Math.round(left*Math.max(0,Math.min(1,1-frame.field0/dock)));
+  const group=frames.find(film,GROUPS[phase]),count=frames.count(film,group);let edge=dock;
+  for(let index=group;index<group+count;index++){const x=frames.rectangle(film,{},index).field0;if(x>0&&x<edge)edge=x;}
+  const place=frame=>{const x=frame.field0;return x>=dock?x:x<=edge?x+left:x+Math.round(left*(dock-x)/(dock-edge));};
   const own=frames.rectangle(film,{},film.field112),stack=nativeStackStorage(film.field114);let next=null;
-  if(stack.field98<stack.field90){
-   const index=stack.words[stack.field98],group=frames.find(film,GROUPS[phase]);
-   if(index>=group&&index<group+frames.count(film,group))next=frames.rectangle(film,{},index);
-  }
-  const crossing=left<0&&own.field0>0&&next!==null&&Math.min(own.field0,next.field0)<dock;
-  return {film,phase,dock,left,own,next,place,crossing};
+  if(stack.field98<stack.field90){const index=stack.words[stack.field98];if(index>=group&&index<group+count)next=frames.rectangle(film,{},index);}
+  const crossing=left<0&&next!==null&&Math.max(own.field0,next.field0)>edge&&Math.min(own.field0,next.field0)<dock;
+  return {film,phase,dock,edge,left,own,next,place,crossing,span:dock-edge,distance:dock-edge-left};
  }
  function positionRestoredShip(actor){
   if(!world.restoredRoomSet?.['South Seas Island'])return;
   const s=actor.execution,t=restoredTravel(actor),clock=travelClocks.get(actor),tick=call('getShlGlobals').field368;
   let x=t.place(t.own);
-  // Move whole frames every game tick while their crossing step is held.
+  // Move whole frames every game tick while their crossing step is held. Inside
+  // the crossing, the odd tick before an advance runs on along the step, so the
+  // speed stays even. At the dock and at the frame nearest the edge it stops.
   if(t.crossing&&clock&&clock.film===t.film&&clock.phase===t.phase&&clock.left===t.left&&tick>=clock.tick){
-   const progress=Math.min(1,(clock.credit+(tick-clock.tick)*t.dock/2)/(t.dock-t.left));
+   let progress=(clock.credit+Math.min(1,tick-clock.tick)*t.span/2)/t.distance;
+   if(t.next.field0<=t.edge||t.next.field0>=t.dock)progress=Math.min(1,progress);
    x=Math.round(x+(t.place(t.next)-x)*progress);
   }
   const dx=x-s.field140;
@@ -116,13 +119,13 @@ export function createNativeSouthSeasProps(world){
  function advanceRestoredTravel(actor,tick){
   const phase=actor.execution.field3c60|0;
   if(!world.restoredRoomSet?.['South Seas Island']||phase===1||shellRect()[0]>=0){travelClocks.delete(actor);return true;}
-  const t=restoredTravel(actor),clock=travelClocks.get(actor),distance=t.dock-t.left;
+  const t=restoredTravel(actor),clock=travelClocks.get(actor);
   const valid=clock&&clock.film===t.film&&clock.phase===phase&&clock.left===t.left&&tick>=clock.tick;
   if(valid&&clock.tick===tick)return false;
   if(!t.crossing||!valid){travelClocks.set(actor,{film:t.film,phase,left:t.left,tick,credit:0});return !t.crossing;}
-  clock.tick=tick;clock.credit+=t.dock;
-  if(clock.credit<distance)return false;
-  clock.credit-=distance;return true;
+  clock.tick=tick;clock.credit+=t.span;
+  if(clock.credit<t.distance)return false;
+  clock.credit-=t.distance;return true;
  }
  // Start 10001490: unless already in the current Area, state 0, +3b78 set, the strip reset,
  // "OnscreenA" (jump-cut when the strip has it, then pushed) and MoveAlpoToHere.
