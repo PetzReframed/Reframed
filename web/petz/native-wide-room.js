@@ -121,7 +121,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   surfaces.initialize(renderer,!shell.flag2a,true);
   if(world.global663500){world.global663500.fieldc=shell.field2bc;world.global663500.field10=shell.field2c0;}
  }
- function end(recover=true,area=world.global66a820){
+ function end(recover=true,area=world.global66a820,redraw=true){
   waveContact.retire();southSeasResource=null;waterClock=null;
   if(enabled()){regions.end();regions.restoreArea(area);}else regions.restore();
   lairs.restore();
@@ -135,7 +135,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(old)createNativeSurfaceDestruction(world).invoke(old,old.field0,0,1);
   canvas.width=saved.canvasWidth;canvas.height=saved.canvasHeight;
   saved.metrics.forEach((v,i)=>{shell[metrics[i]]=v;});
-  resize(false);updateDisplay();
+  if(redraw){resize(false);updateDisplay();}
  }
  function select(bitmap,nativeSurface){
   const entry=bitmaps.get(bitmap),valid=nativeSurface?.field14===CLASSIC_ROOM_WIDTH&&nativeSurface.field18===CLASSIC_ROOM_HEIGHT;
@@ -230,7 +230,9 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   loading=false;awaitingFrame=true;
   return true;
  }
- return {install,end,dispose(){regions.restore();end(false);},hostServices:{
+ // Confirmed native Close has already destroyed the main window. Release the
+ // wide backdrop and restore native geometry without rebuilding its display.
+ return {install,end,dispose(){regions.restore();end(false,world.global66a820,false);},hostServices:{
   restoreWideRoomAreas:regions.restore,
   keepWideRoomLedgePosition:actor=>Boolean(enabled()&&(loading||transition||world.global66a138)&&regions.mounted(actor)),
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),

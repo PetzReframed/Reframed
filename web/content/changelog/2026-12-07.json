@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Fixed an error when exiting the game with Widescreen Playrooms enabled."
+    },
+    {
       "type": "add",
       "message": "The Scene menu has Disable Mosquito in South Seas, to keep the Mosquito away."
     },

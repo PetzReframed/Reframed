@@ -24,9 +24,9 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  const surfaces=createNativeWorldRendererSurfaces(world),bitmap={},canvas={width:1024,height:768},changes=[];
  const source=surfaces.constructSurface(world.allocateNativePetConstruction(0xac));
  surfaces.initializeSurface(source,{field0:0,field4:0,field8:1024,fieldc:768},24,0,1,0);
- const notices=[];
+ const notices=[];let windowAlive=true;
  // The game offers only the restored rooms for now. Offering every room with artwork keeps the stock rooms checked.
- const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>changes.push(enable),notify:(...event)=>notices.push(event),offered:wideRoomArtBase});
+ const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>{assert.ok(windowAlive,'a retired window cannot be resized');changes.push(enable);},notify:(...event)=>notices.push(event),offered:wideRoomArtBase});
  Object.assign(world,wide.hostServices);
  const roomArea=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xc8c),'familyRoom');roomArea.field0=NATIVE_AREA_TABLES.root;
  const hidden=createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c));
@@ -217,6 +217,21 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.deepEqual(regionBytes,classicRegions,'Classic restores the exact original region record');
  assert.equal(world.wideAdoptionFacadeActive(),false);
  assert.equal(world.shadeWideRoomFixture(building,film,0),film);
+ // Confirmed native Close retires the window before the wide-room owner.
+ // Its display surfaces stay owned by the subsequent native cleanup.
+ assert.equal(wide.install(notices.at(-1)[0],art),true);
+ const front=renderer.field8,back=renderer.fieldc,displayChanges=changes.length;
+ const beforeDispose=heap.diagnostics().heapAllocations;
+ windowAlive=false;
+ world.initializeNativeScreenSurface464790=()=>assert.fail('Close cannot rebuild a retired display');
+ wide.dispose();
+ assert.equal(world.wideRoomActive(),false);
+ assert.deepEqual(regionBytes,classicRegions,'Close restores region storage before native cleanup');
+ assert.equal(changes.length,displayChanges,'Close does not resize the retired window');
+ assert.equal(renderer.field8,front);assert.equal(renderer.fieldc,back);
+ assert.ok(heap.diagnostics().heapAllocations<beforeDispose,'the wide backdrop and region allocations are released');
+ assert.deepEqual([canvas.width,canvas.height],[1024,768]);
+ const disposed=heap.diagnostics();wide.dispose();assert.deepEqual(heap.diagnostics(),disposed);
 });
 
 test('restored backdrops retain their edition across live switches, including renamed rooms',()=>{
