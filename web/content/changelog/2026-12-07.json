@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Rooms now crop their sides and bottom to fit smaller browser and desktop windows. The room boundaries follow the visible area, and resizing brings pets and loose toys back into view."
+    },
+    {
+      "type": "fix",
       "message": "The game falls back to the default supply-case skin if a previously selected skin file is missing, allowing startup without resetting your saved data."
     },
     {

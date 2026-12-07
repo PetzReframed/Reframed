@@ -14,3 +14,12 @@ test('the wide client includes a negative left world coordinate while the displa
  f.world.wideRoomActive=()=>false;d.setInt32(8,1024,true);d.setInt32(12,768,true);setNativeApplicationClientRectangle(f.world,f.shell,input);
  assert.deepEqual({...f.shell.field2ac},{left:0,top:0,right:1024,bottom:768});
 });
+
+test('cropping the live room bounds preserves the full canvas stride and coordinate origin',()=>{
+ const f=setup(2),input=f.heap.registerStaticStorage(new Uint8Array(16)),d=new DataView(input.buffer);
+ d.setInt32(8,1920,true);d.setInt32(12,1080,true);f.world.global663500={field8:24};f.world.wideRoomActive=()=>true;
+ f.world.nativeRoomClientRectangle=rect=>{assert.deepEqual(rect,{left:-448,top:0,right:1472,bottom:1080});return{left:-128,top:0,right:1152,bottom:650};};
+ setNativeApplicationClientRectangle(f.world,f.shell,input);
+ assert.deepEqual({...f.shell.field2ac},{left:-128,top:0,right:1152,bottom:650});
+ assert.deepEqual(f.world.global663500,{field8:24,field14:1920,field18:1080,field1c:5760,field20:6220800});
+});

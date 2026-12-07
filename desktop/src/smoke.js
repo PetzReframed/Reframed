@@ -51,13 +51,16 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
       if (petz) {
         const bounds = document.querySelector('[data-game-view]')?.getBoundingClientRect();
         const wide = document.querySelector('[data-wide-room="true"]');
-        const menuHeight = wide?.querySelector('[data-desktop-menu]')?.offsetHeight ?? 22;
-        // Widescreen uses the available wings and floor at native size before
-        // shrinking the Classic center. Classic scales its entire framed view.
-        const scale = wide ? Math.min(1, innerWidth / 1024, (innerHeight - menuHeight) / 768)
+        const client = document.querySelector('[data-petz-main-window] [data-desktop-client]');
+        const menuHeight = client?.parentElement.querySelector('[data-desktop-menu]')?.offsetHeight ?? 22;
+        const roomWidth = wide ? 1920 : client?.clientWidth;
+        const roomHeight = wide ? 1080 : client?.clientHeight;
+        const cropped = wide || roomWidth > innerWidth || roomHeight + menuHeight > innerHeight;
+        // Rooms crop at native size down to the Playpen's minimum client.
+        const scale = cropped ? Math.min(1, innerWidth / 556, (innerHeight - menuHeight) / 390)
           : Math.min(innerWidth / 1024, innerHeight / 742);
-        const width = wide ? Math.min(innerWidth, 1920 * scale) : 1024 * scale;
-        const height = wide ? Math.min(innerHeight - menuHeight, 1080 * scale) + menuHeight : 742 * scale;
+        const width = cropped ? Math.min(innerWidth, roomWidth * scale) : 1024 * scale;
+        const height = cropped ? Math.min(innerHeight - menuHeight, roomHeight * scale) + menuHeight : 742 * scale;
         if (!bounds || Math.abs(bounds.width - width) > 1 || Math.abs(bounds.height - height) > 1
             || Math.abs(bounds.left - (innerWidth - bounds.width) / 2) > 1
             || Math.abs(bounds.top - (innerHeight - bounds.height) / 2) > 1) {

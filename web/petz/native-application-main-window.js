@@ -7,6 +7,10 @@ export function setNativeApplicationClientRectangle(world,shell,input){
  const heap=nativeRuntimeMemoryFor(shell);if(!heap||nativeRuntimeMemoryFor(input)!==heap)throw Error('Native application client rectangle requires shared storage.');const b=heap.bytes(shell),d=new DataView(b.buffer,b.byteOffset,b.length),r=heap.bytes(input,0,16),s=new DataView(r.buffer,r.byteOffset,16);
  for(const at of[0,8,4,12])d.setInt32(0x2ac+at,s.getInt32(at,true),true);const width=(d.getInt32(0x2b4,true)-d.getInt32(0x2ac,true))|0,height=(d.getInt32(0x2b8,true)-d.getInt32(0x2b0,true))|0;d.setInt32(0x2b4,width,true);d.setInt32(0x2ac,0,true);d.setInt32(0x2b8,height,true);d.setInt32(0x2b0,0,true);
  if(world.wideRoomActive?.()){d.setInt32(0x2ac,-WIDE_ROOM_WING,true);d.setInt32(0x2b4,width-WIDE_ROOM_WING,true);}
+ if(world.nativeRoomClientRectangle){
+  const rect=world.nativeRoomClientRectangle({left:d.getInt32(0x2ac,true),top:0,right:d.getInt32(0x2b4,true),bottom:height});
+  [rect.left,rect.top,rect.right,rect.bottom].forEach((value,i)=>d.setInt32(0x2ac+i*4,value,true));
+ }
  if(world.global663500===undefined)throw Error('Native application client rectangle requires global663500.');const surface=world.global663500;if(surface!==null&&surface!==0){surface.field14=width;surface.field18=height;surface.field1c=(Math.imul(Math.trunc(surface.field8/8),width)+3)&-4;surface.field20=Math.imul(surface.field18,surface.field1c);}return heap.bytes(shell,0x2ac,16);
 }
 //405ff0..406138. The initial visible-window style is itself hidden; later

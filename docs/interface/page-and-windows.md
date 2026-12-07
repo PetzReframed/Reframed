@@ -359,7 +359,10 @@ Port design. The logical desktop the game runs on has one owner in the browser a
 [browser-native-stage.js](../../web/petz/browser-native-stage.js), for every mode, and the page arranges itself by the
 size it reports:
 
-- **Rooms** keep the fixed 1024 by 768 desktop.
+- **Rooms** retain their full drawing desktop, 1024 by 768 for Classic or 1920 by 1080 for widescreen.
+  When the available window is smaller, the page crops both sides equally and the bottom. The logical
+  client follows the visible crop at the next game update, bringing pets and loose toys back into view.
+  Drawing coordinates remain unchanged. Below the Playpen's minimum client size, the view also scales down.
 - **Desktop mode and the screen saver's showcase** take the whole monitor, or the window, once as their Area is
   entered (`resizeFullscreenStage`). The game window loses its border and menu bar there.
 - **The Playpen** takes the space the page has for the game and follows it
@@ -763,6 +766,8 @@ it, without the window looking unavailable.
 See [the check](../petz/testing/mobile-layout.md#port-windows-under-the-games-dialogs).
 
 ## Bugs
+
+- [Cropped rooms kept boundaries outside the visible window](../petz/interface/bugs/port/cropped-rooms-kept-hidden-boundaries.md) (port): The game used hidden room edges after the page cropped its presentation.
 
 - [A minimized game stayed hidden until the page was reloaded](../petz/interface/bugs/port/minimized-game-stayed-hidden.md) (port): A minimized window had no way back.
 - [A browser too old for the game's scripts showed the loading line for ever](bugs/port/old-browser-showed-the-loading-line-for-ever.md) (port): No message replaced the loading line in a browser too old for the scripts.

@@ -451,7 +451,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    hostMenuHidden=roomMenuHidden;
    view.location.assign('/__desktop/menu/'+(roomMenuHidden?'hidden':'visible'));
   }
-  if(!playpen&&extendedRoom?.active()){
+  if(!playpen&&extendedRoom){
    restore();
    const fit=extendedRoom.arrange({width,height,phone,style});
    if(fit){geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);state=fit;return state;}

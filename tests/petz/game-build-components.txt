@@ -802,3 +802,6 @@ tests/petz/native-backyard-ant-food.test.mjs
 tests/petz/native-backyard-ants.test.mjs
 tests/shared/backyard-ant-model.test.mjs
 tests/petz/browser-backyard-ant-asset-wait.test.mjs
+tests/petz/browser-wide-room.test.mjs
+tests/petz/native-application-main-window.test.mjs
+tests/petz/native-wide-room-input.test.mjs

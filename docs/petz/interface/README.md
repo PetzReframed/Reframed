@@ -49,6 +49,9 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 ### Port
 
+[Cropped rooms kept boundaries outside the visible window](bugs/port/cropped-rooms-kept-hidden-boundaries.md)
+describes how room cropping follows the available browser or desktop window.
+
 - [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md)
 - [Options panels outside the visible game area](bugs/port/options-panels-outside-visible-area.md)
 - [Debug room outlines were offset from the displayed scene](bugs/port/debug-room-geometry-offset.md)
