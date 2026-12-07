@@ -75,7 +75,7 @@ export function browserPetEditorState(policy){
 //   room with mouse holes.
 // - ants, Disable Ants (61221): in the room the ants visit.
 // - cockroaches, Disable Cockroaches (61222): in the room that has cockroaches.
-// - leaking-faucet, Leaking Faucet (61223): in either room set's Kitchen.
+// - leaking-faucet, Disable Leaking Faucet (61223): in either Kitchen. Keep its text key stable for deployment rules.
 export const BROWSER_SCENE_MENU='menu.scene';
 export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'}].map(Object.freeze));
 export const browserSceneRowKeys=kind=>{const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);return row?[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id]:[];};

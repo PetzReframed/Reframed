@@ -1,43 +1,41 @@
-# A darker last row and first column outlined the old frame in the widescreen Gypsy Circus travel scene
+# Visible frame edges in the widescreen Gypsy Circus travel scene
 
-The widescreen Gypsy Circus travel scene showed a thin darker line along the bottom edge
-of the original room rectangle and a fainter one down its left edge, in the sky and
-behind the fence. This page gives the cause, the fix and its checks.
+The restored Gypsy Circus travel scene showed the edges of its original 1024 by
+768 picture inside the wider view. Its extensions also had uneven fence heights,
+malformed ring and rail joins, and a disconnected continuation of the main tent.
+This page describes the complete backdrop composition and its verification limits.
 
-The last row of the original 1024 by 768 picture is darker than the row above it across
-its whole width, with a mean brightness of 54 against 67. The first column is darker than
-the column beside it from row 190 to row 640, 46 against 49. Above and below that stretch
-the two columns differ by about one level. At the edge of the Classic view this goes
-unnoticed. In the wider scene the row and the column lie inside the picture, so they
-drew the old frame whatever artwork surrounded them.
+The original's darker last row and first column drew lines inside the expanded
+scene. Replacing those outer pixels could remove the thin outline but could not
+repair the geometry or the differences in texture across the restored center at
+canvas columns 448 through 1471 and rows 0 through 767.
 
 The [widescreen artwork](../../../../../resources/shared/widescreen/wide-p4-circustrn.jxl)
-carries replacements for those pixels and marks them with alpha. Where the last row
-crosses the canvas of the tents and the booth it is part of the canvas laid below the old
-edge ([the band below the old frame](widescreen-circus-travel-scene-bottom-band.md)).
-Elsewhere each of its pixels takes the colour of the pixel above it. In the sky the first
-column's pixels are chosen anew from the four colours of the sky's dither, aiming at the
-colour of the sky beside them, so the column has the sky's brightness and grain. A copy
-of the neighbouring column would show there as a line of paired pixels. On the fence and
-the trees each pixel takes the colour of the pixel beside it. The
-[room compositor](../../../../../web/petz/native-wide-room.js) draws marked pixels over
-the original picture for this scene and keeps every unmarked pixel of the original.
-The first pixel of the room rectangle stays unmarked. The
-[packer](../../../../../tools/petz/pack_widescreen_art.py) refuses a travel scene picture
-that differs from the original anywhere but in its last row and in column 0 from row 190
-to row 640. Classic keeps the original picture.
+is one complete 1920 by 1080 painting. Matching iron fences connect to both gate
+posts and continue to the frame edges, with intact rings and rails and consistent
+height along each run. The blue and yellow tent has one continuous roof and wall.
+The gate, lamps, ticket booth, flags and tent retain the recognizable composition
+of the original scene.
 
-The [compositor test](../../../../../tests/petz/browser-wide-room.test.mjs) checks that
-marked pixels of the last row and of the first column replace the original, that an
-unmarked pixel keeps it, that the rows below the room rectangle come from the artwork,
-and that a file without marks changes nothing. The packer was run on the installed
-picture. It refused a copy with one other original pixel changed, a copy with the first
-pixel changed and a copy with the first column changed one row above the allowed stretch.
-The compositor was also run on the installed artwork and the original picture. In the
-resulting scene 1,206 original pixels differ, 857 in the last row and 349 in the first
-column from row 190 to row 640. The last row has a mean brightness of 67.4, as the rows
-below it, against 66.5 in the row above it. The first column has 49.4 from row 190 to row
-640, between the 49.9 and 49.2 of the columns beside it. In the sky a pixel of it equals
-its left neighbour in one row in ten, where the columns around it have between one in ten
-and one in five. These are component checks. The scene has not been checked in browser
-gameplay.
+The [room compositor](../../../../../web/petz/native-wide-room.js) uses the
+painting throughout the image, including its center. The
+[packer](../../../../../tools/petz/pack_widescreen_art.py) preserves it without
+a native-center input or repair mask. Classic keeps the original bitmap.
+
+The intro has one night-looking picture, with no separate day, night or weather
+variant. Its scenery and lights are baked into that static backdrop. There are
+no room-specific sprite fixtures to align with the new painting. The
+[travel lifecycle](../../../../../web/petz/native-restored-area-lifecycle.js)
+plays ambience and advances to the Circus room.
+
+The lossless JPEG XL round trip and decoded native-compositor output preserve
+every prepared color channel. Visual inspection covered the complete composite
+at 1440 by 810 and native-resolution crops of both fences, the tent, the former
+side boundaries, the bottom edge and both bottom corners. No visible frame seam
+or disconnected geometry remained in those views. The
+[compositor test](../../../../../tests/petz/browser-wide-room.test.mjs) covers
+complete-center replacement and the original-picture fallback. The
+[focused packing checks](../../../../../tests/petz/test_pack_widescreen_circus.py)
+passed for whole-image packing without a native-center mask. These are artwork,
+codec and component checks. Browser gameplay acceptance has not been run for
+the complete painting.

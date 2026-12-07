@@ -10,21 +10,14 @@ changes came back with every copy and showed as streaks. At each old edge the co
 sky had the brightness of that strip and not of the sky it joined, a step of about one
 level between the eight columns on each side of the edge.
 
-The [installed artwork](../../../../../resources/shared/widescreen/wide-p4-circustrn.jxl)
-paints the side skies anew. Next to each old edge the sky takes, row by row, the colour
-that the original sky has at that edge. Within 120 pixels it gives way to the colour of
-the original's left edge in the same row, which lies farthest from the lamps, so the
-glow of the right lamp fades out into the right side. This smooth picture is reduced to
-the four colours of the original sky's dither by error diffusion, and its stars are the
-original's own star pixels. The
+The [widescreen artwork](../../../../../resources/shared/widescreen/wide-p4-circustrn.jxl)
+uses one complete painting with a continuous night sky behind the gate, fences and
+tent. The compositor does not restore a differently textured native rectangle over
+that painting or reconstruct the side skies from copied strips. Classic keeps the
+original bitmap. The
 [widescreen artwork notes](../../extended-rooms.md#artwork-and-lighting) describe the
-scene's other extensions.
+scene's composition.
 
-The room compositor was run on the installed artwork and the original picture. In its
-output the repeat is gone. On both sides 30 percent of the sky pixels equal the pixel 64
-columns away, the same share as at neighbouring distances, where the earlier artwork had
-every pixel equal. The four dither colours make up more than 99.8 percent of each side
-sky, and the rest are stars. In the eight columns on each side of the old left edge the
-sky's mean brightness is 48.3 against 48.2, and at the old right edge 49.4 against 49.2.
-The assembled picture was reviewed at native resolution and enlarged across both joins.
-These are artwork checks. The scene has not been checked in browser gameplay.
+The [frame-outline page](widescreen-circus-travel-scene-frame-outline.md) describes
+the complete-image composition and its artwork and component checks. Those checks
+do not establish browser gameplay acceptance.

@@ -102,7 +102,9 @@ export function wideRoomRegionAdditions(key,index,rows,{horizonLeft=0,horizonRig
  const atLeft=rows.filter(r=>r[0]===minimum),atRight=rows.filter(r=>r[2]===maximum);
  if(sky||soil||base==='p4-southseas'){
   const additions=atLeft.map(r=>[left,sky?r[1]:Math.max(horizonLeft,r[1]),0,r[3]]);
-  if(!soil)additions.push(...atRight.map(r=>[CLASSIC_ROOM_WIDTH,sky?r[1]:Math.max(horizonRight,r[1]),right,r[3]]));
+  // Wild West's sky ends at the building inside the original room. Its right
+  // wing continues the wooden wall, whose mounting band is extended separately.
+  if(!soil&&!(sky&&base==='p4-wildwest'))additions.push(...atRight.map(r=>[CLASSIC_ROOM_WIDTH,sky?r[1]:Math.max(horizonRight,r[1]),right,r[3]]));
   return additions.filter(valid);
  }
  const additions=[[left,Math.max(horizonLeft,Math.min(...atLeft.map(r=>r[1]))),0,WIDE_ROOM_HEIGHT],

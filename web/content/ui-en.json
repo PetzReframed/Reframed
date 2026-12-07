@@ -1226,7 +1226,7 @@
   "menu.scene.mouseHoles": "Mouse Holes Closed",
   "menu.scene.disableAnts": "Disable Ants",
   "menu.scene.disableCockroaches": "Disable Cockroaches",
-  "menu.scene.leakingFaucet": "Leaking Faucet",
+  "menu.scene.leakingFaucet": "Disable Leaking Faucet",
   "keybinds.menu": "Keybind Options...",
   "keybinds.title": "Keybind Options",
   "keybinds.note": "Choose a single key for each control.",

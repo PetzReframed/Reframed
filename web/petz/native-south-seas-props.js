@@ -79,10 +79,20 @@ export function createNativeSouthSeasProps(world){
   const allocation=allocate(0x150);let film;try{film=use('constructNativePetz5Filmstrip',(r,l)=>films.construct(r,l),allocation,s.field4);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',allocation);throw e;}
   film.field0=t.film;film.field8=t.filmTexture;s.field3c24=film;films.load(film,Uint8Array.from('\\Art\\Sprites\\Area\\SouthSeas\\PirateShip.spr\0',c=>c.charCodeAt(0)));register(actor);});}
  const jumpPush=(film,name)=>{const index=(frames.find(film,name)<<16)>>16;if(index>=0)frames.select(film,frames.find(film,name));playback.selectNamed(film,name);}; //GetCommentIndex 435010, JumpCut 434fe0, PushGroup 4351a0
+ // The first and last visible frames are already cropped at the native left
+ // edge. Keep those crops at the visible edge, then converge on the authored
+ // docking position without stretching the ship or changing its frame timing.
+ function positionRestoredShip(actor){
+  if(!world.restoredRoomSet?.['South Seas Island'])return;
+  const s=actor.execution,film=s.field3c24,first=frames.find(film,GROUPS[0]);
+  const dock=frames.rectangle(film,{},first+frames.count(film,first)-1),own=frames.rectangle(film,{},film.field112);
+  const x=own.field0+Math.round(shellRect()[0]*Math.max(0,Math.min(1,1-own.field0/dock.field0))),dx=x-s.field140;
+  if(dx)invoke(actor,s.field0,0x2c,{field0:x,field4:s.field144,field8:s.field148+dx,fieldc:s.field14c});
+ }
  // Start 10001490: unless already in the current Area, state 0, +3b78 set, the strip reset,
  // "OnscreenA" (jump-cut when the strip has it, then pushed) and MoveAlpoToHere.
  function start(actor){actor=view(actor);const s=actor.execution;if(inCurrent(actor))return;
-  s.field3c60=0;s.flag3b78=1;playback.reset(s.field3c24,0);jumpPush(s.field3c24,GROUPS[s.field3c60]);here(actor);}
+  s.field3c60=0;s.flag3b78=1;playback.reset(s.field3c24,0);jumpPush(s.field3c24,GROUPS[s.field3c60]);positionRestoredShip(actor);here(actor);}
  // Host RunUpdate 10001350 after AlpoSprite::RunUpdate 4a7670. Once the strip has played out:
  // state 0 goes to 1 with "WaitA"; state 1 stays on "WaitA" unless a 15% draw (+2b8) moves it to
  // 2 with "OffscreenA"; in state 2 the ship goes to the Crib once its rectangle has left the
@@ -101,7 +111,8 @@ export function createNativeSouthSeasProps(world){
    if(state===0){s.field3c60=1;playback.selectNamed(s.field3c24,GROUPS[1]);}
    else if(state===1){if(Number(invoke(actor,s.field0,0x2b8,15))&255){s.field3c60=2;playback.selectNamed(s.field3c24,GROUPS[2]);}else waitTurn(s.field3c24);}
    else if(state===2&&!overlaps(actor))toCrib(actor);}
-  if((call('getShlGlobals').field368%2)===0)invoke(actor,s.field0,0x1f8);}
+  if((call('getShlGlobals').field368%2)===0)invoke(actor,s.field0,0x1f8);
+  positionRestoredShip(actor);}
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeSouthSeasPropVirtual!==undefined)return call('invokeNativeSouthSeasPropVirtual',actor,table,slot,...args);
   if(nativeKitchenPropKind(table)!=='ssship')return call('invokeUnknownNativeSouthSeasPropVirtual',actor,table,slot,...args);

@@ -89,7 +89,7 @@ test('Gameplay stands at the upper left, with the certificate toggle below the o
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  assert.equal(box.title,t('general.gameplay.hideCertificate.help'));assert.equal(row.children[1].title,box.title,'its help is the row\'s tooltip');
  assert.deepEqual(node.focusable(),[box,find(node,TRAVEL_LABEL)]);
- for(const name of ['Disable Ants','Disable Cockroaches','Leaking Faucet'])assert.equal(find(node,name),undefined,name+' is a row of the Scene menu');
+ for(const name of ['Disable Ants','Disable Cockroaches','Disable Leaking Faucet'])assert.equal(find(node,name),undefined,name+' is a row of the Scene menu');
 });
 
 test('the two Scene switches are off by default, kept under their keys and read live by the game',()=>{

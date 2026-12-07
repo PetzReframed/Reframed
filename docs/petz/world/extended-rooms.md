@@ -10,7 +10,7 @@ A desktop window that fits the original room shows it pixel for pixel. As the wi
 
 ## Artwork and lighting
 
-The game selects the [widescreen artwork](../../../resources/shared/widescreen) for the current room set and lighting. In Petz 5 rooms and most daytime Petz 4 rooms, the original room rectangle comes from the native bitmap. The Petz 4 Adoption Center, Circus, Snow Scene and Snow travel scene use complete paintings across the whole widescreen view, including their centers, so their surfaces remain continuous. Classic retains the original bitmap. Two Petz 5 rooms have visible frame edges inside the expanded view. Widescreen replaces the two black rows at the bottom of the Snow Scene and the discolored last row and rightmost column of South Seas Island. If the selected artwork is unavailable, the game uses Classic.
+The game selects the [widescreen artwork](../../../resources/shared/widescreen) for the current room set and lighting. In Petz 5 rooms and most daytime Petz 4 rooms, the original room rectangle comes from the native bitmap. The Petz 4 Adoption Center, Circus, Snow Scene and Wild West, together with the Circus, Snow, Wild West and South Seas travel scenes, use complete paintings across the whole widescreen view, including their centers, so their surfaces remain continuous. Classic retains the original bitmap. Two Petz 5 rooms have visible frame edges inside the expanded view. Widescreen replaces the two black rows at the bottom of the Snow Scene and the discolored last row and rightmost column of South Seas Island. If the selected artwork is unavailable, the game uses Classic.
 
 The ten Petz 4 rooms with Petz 5 counterparts can use a relit widescreen picture at night. General Options controls the clock in both editions. Adoption Center, Back Yard, Beach, Family Room and South Seas Island can also use an overcast picture during daytime rain or snow. Precipitation continues over the night picture after dark. Each relit picture includes the original room rectangle in its new lighting. Fixtures, pets and precipitation are drawn over it. The two closets and five travel scenes use daytime artwork. Turning widescreen off restores the original Petz 4 daytime picture.
 
@@ -130,64 +130,62 @@ nighttime lighting. The tent and ground use the prepared image throughout, inclu
 the original room rectangle. The compositor does not paste the native bitmap over
 its center or apply a first-column repair mask. Native fixtures remain separate
 sprites with their existing positions and interactions. Classic uses the original
-bitmap. The Circus travel scene retains its separate artwork and restoration rules.
+bitmap. The Circus travel scene uses its own separate painting.
 
-The restored Gypsy Circus travel scene is extended from its own original picture as
-well. Its night sky continues the original sky at each old edge and gives way, within
-120 pixels, to the colour the sky has at the original's left edge in the same row, so
-the glow of the right lamp fades out into the right side. The sky is made of the four
-colours of the original sky's dither and of the original's own star pixels. The fence
-and the trees continue on the left, and the big tent with its lights and ropes on the
-right. The green flag on the right gate post, which the old edge cuts, ends in two
-pointed tails, and the rod of the banner on that post ends just past the banner's top
-corner. Below the original the canvas of the tents and the booth runs on stripe by
-stripe, laid from the original's own canvas above the old edge, and darkens gradually
-towards its base. The artwork also replaces the original picture's darker last row and
-the darker part of its first column, which would otherwise outline the old frame. The
-picture uses only colours of the original picture.
+The restored Gypsy Circus travel scene uses one complete 1920 by 1080 painting,
+including its center. Iron fences connect to both gate posts and continue to the
+frame edges with consistent heights, intact rings and connected rails. The blue
+and yellow tent has one continuous roof and wall behind the right fence. The
+gateway, lamps, flags and ticket booth keep the recognizable original composition.
+Sky and ground continue across the whole scene without a restored native rectangle.
+This intro has one night-looking image, with no separate lighting variants or
+room-specific sprite fixtures. The scenery and lights are part of the static
+backdrop. Its ambience and transition to the Circus room are unchanged, and Classic
+keeps the original bitmap.
 
 The restored South Seas Island extends the sky, far sea and beach to the left,
 with the palm grove continuing to the right until the dune reaches the horizon.
-The shoreline levels out on the left and descends on the right into the added
-foreground. Sand and shallow water retain the original picture's scale and broad
-lighting. The daytime compositor restores the original center except for marked
-repairs at its edges and the separated foreground water. The edge repairs cover
-the darker first column and last row, plus narrow strips where two stones and the
-palm foliage continue into the wider picture. Small generated edits complete those
-three joins while preserving the remaining artwork. Night and overcast use complete
-relit pictures with the same
-local repair areas. Classic keeps the original picture. The checks and their limits
-are described in the [stone and palm join record](bugs/port/widescreen-south-seas-clipped-rocks-and-palms.md).
+The dry ground, including its small plants and stones, is a continuous generated
+painting beneath the animated foreground water. The sky, distant sea and upper
+palm canopy retain the existing artwork in each lighting state. The daytime
+compositor restores the original center above the permitted ground footprint,
+apart from the narrow border and foliage repairs. Night and overcast use complete
+relit pictures. Classic keeps the native room bitmap. The travel scene has its own
+static painting.
 
-The foreground water is removed from each widescreen backdrop and stored in
-`wide-p4-southseas-water.jxl`, `wide-p4-southseasn-water.jxl` and
-`wide-p4-southseasr-water.jxl`. Each RGBA fixture is 1920 by 1040 pixels, with two
-stacked 1920 by 520 pages. Both pages map to room coordinates starting at `(0, 560)`.
-The first holds the moving water and its curved alpha shoreline. The second holds
-the stationary stone cutout, drawn over the water. Each lighting state retains its
-existing water colors, with a small generated fill where the stone was removed
-from the moving layer. The dry beach remains unchanged.
+The wave reuses the existing Petz 5 `BeachWaves.spr` animation. Its 31 frames
+share a fixed 1024 by 144 source canvas projected across the 1920-pixel room,
+with a 436-pixel depth and translation along the curved shoreline. Transparent
+native runs and premultiplied frame blending retain the foam detail while the
+sand remains visible through the wash. The water recedes completely to expose
+the dry ground. Only the current and adjacent frames are decoded, rather than
+keeping a full animation atlas in memory.
 
-[The loader](../../../web/petz/browser-wide-room.js) installs the backdrop and its
-matching fixture together. A missing or invalid fixture falls back to Classic
-before the cut-out backdrop is displayed. The geometry and export contract are in
+[Room delivery](../../../web/petz/native-asset-store.js) loads the existing Beach
+packet before entering South Seas, including when it is the saved starting room.
+The native compositor verifies the Beach resource and its module before installing
+the dry backdrop. A missing or invalid wave leaves the previous surface intact
+and permits Classic fallback. No separate water images are downloaded. The
+geometry and export contract are in
 [wide-room-geometry.js](../../../web/petz/wide-room-geometry.js) and
 [runtime_assets.py](../../../server/petz/runtime_assets.py). The [shore wash](beach-and-south-seas.md#restored-widescreen-shore-wash)
-keeps the lower edge anchored and returns only as far as the original shoreline,
-so it never exposes the cleared area beneath the water.
+describes the cycle and pet contact. Its
+[verification record](../testing/rooms-beach-south-seas-and-arabia.md#restored-south-seas-shore-wash)
+distinguishes component coverage from visual and browser acceptance.
 
-The restored South Seas Island travel scene is extended from its own original picture
-as well. Its sky carries the colour that the original sky has at each old edge outwards
-along the rows, with the haze over the horizon and a few clouds in the sides. The
-horizon runs on from each old edge. Each side's sea grows outwards from the old edge in
-pieces of the original sea. A piece comes from about the same distance below the
-horizon as its place, so the wave streaks stay thin near the horizon and grow larger
-towards the bottom, and the streaks that an old edge cuts run on across it. Below the
-original the sea is laid from the original's lowest sea rows. The island, the pirate
-ship and its reflection are not copied. The picture uses only colours of the original
-picture. The artwork also replaces the original picture's darker last row, the darker
-lower part of its first column and the part of its last column whose pixels break the
-wave streaks, which would otherwise outline the old frame.
+The restored room's [pirate ship](beach-and-south-seas.md#restored-room-pirate-ship)
+enters at the visible left edge in Classic and widescreen, keeping the native
+animation and dock position. It remains a separate sprite over the backdrop.
+
+The restored South Seas Island travel scene uses one complete 1920 by 1080 daytime
+painting. Its horizon, sky and ocean continue across the former center and both
+extensions, with consistent wave scale and palette. The island, pirate ship and
+reflection are part of the static image. No separate ship or water sprite is drawn
+over it, and the room's animated shore wash does not run during travel. Classic
+keeps the native travel bitmap. The
+[composition checks](bugs/port/widescreen-south-seas-travel-scene-frame-outline.md)
+cover the full decoded image and the former native boundaries without claiming
+browser gameplay acceptance.
 
 The restored Snow Scene uses complete daytime and nighttime backdrops. Its travel
 intro also uses one complete image. The compositor draws each prepared 1920 by 1080
@@ -282,30 +280,30 @@ room set, and `--originals` supplies the native 1024 by 768 PNGs used for restor
 The packer checks all selected inputs and dimensions before encoding. It preserves
 prepared pixels through native-center masking and lossless JPEG XL checks, without
 generating texture, blending seams, registering geometry or deriving lighting and
-window states. The restored Adoption Center, Gypsy Circus, Snow Scene and Snow
-travel scene are packed whole, without a native-center input or mask. For both
-Kitchens and the restored Beach, Toy Closet, Back Yard, Gypsy Circus travel scene,
-South Seas Island, South Seas Island travel scene, Arabia and Arabia travel scene
+window states. The restored Adoption Center, Gypsy Circus and its travel scene,
+Snow Scene and its travel scene, Wild West and its travel scene, and the South Seas Island travel scene
+are packed whole, without a native-center input or mask. For both
+Kitchens and the restored Beach, Toy Closet, Back Yard,
+South Seas Island, Arabia and Arabia travel scene
 it keeps the prepared pixels that differ from the original picture and marks them with
 alpha. The restored Kitchen allows appliance edits only at native columns 0 to 36,
 rows 143 to 351. The Toy Closet may differ only in its darker outer carpet columns and rows,
 the Back Yard only in its last row and in the lawn of its first column, and the
 Beach only where the rope crosses the old right edge (columns 992 to 1023 from row
 110 to row 144, and columns 986 to 1023 from row 145 to row 167) and in its last
-column from row 173 to row 203. The Gypsy Circus travel scene may
-differ only in its last row and in its first column from row 190 to row 640. South
-Seas Island allows its last row, its first column from row 64 down, column 1 at
+column from row 173 to row 203. South Seas Island allows its last row, its first
+column from row 64 down, column 1 at
 rows 321 to 327, columns 1022 to 1023 at rows 480 to 488, and column 1023 at
 rows 18 to 156. The narrow extra strips join the stones and palm foliage to the
-extension. It also allows removal of the foreground water at and below a shoreline
-interpolated through canvas points `(448, 652)`, `(640, 666)`, `(832, 692)`,
-`(1024, 718)`, `(1216, 745)` and `(1472, 785)`, rounded to the nearest row. The dry
-beach above that line remains protected. The Arabia room may
+extension. It also permits the generated ground, including small plants and
+stones, at and below the boundary interpolated through canvas points
+`(448, 176)`, `(620, 179)`, `(700, 177)`, `(820, 160)`, `(980, 138)`,
+`(1090, 125)`, `(1170, 119)`, `(1300, 116)` and `(1500, 124)`, rounded down
+to the nearest row. The sky, distant sea and upper palm canopy above that line
+remain protected apart from the specified narrow repairs. The Arabia room may
 differ only in its last row and in its first column from row 488 down. The Arabia travel
 scene may differ only in its last row from column 480 on and in its first column from
-row 240 down. The South Seas Island travel scene may differ only
-in its last row, in its first column from row 450 down and in its last column from row
-300 to row 549. Output
+row 240 down. Output
 defaults to the `packed` subdirectory of `--work`. Inspect
 fresh decodes in the final composition, including every changed state and boundary,
 before installing staged files. Codec and component checks do not establish
@@ -315,15 +313,16 @@ In a desktop browser, with the game loaded from the source server and the restor
 rooms shown in widescreen, these rooms and scenes were each opened once and the window
 was compared with the installed artwork drawn over the original picture. They are
 Arabia, the Back Yard, the Beach and the South Seas by day and at night,
-the Toy Closet, the Clothes Closet, and the travel scenes to Arabia and the South Seas.
-The window shows the first 1,058 rows of a picture. The two travel
-scenes equalled their pictures in every pixel shown. In the rooms every differing pixel
+the Toy Closet, the Clothes Closet, and the travel scene to Arabia.
+The window shows the first 1,058 rows of a picture. The Arabia travel
+scene equalled its picture in every pixel shown. In the rooms every differing pixel
 lay in the Case, in a toy or another sprite of the room such as the Back Yard's moving
 leaves, in the closets' shelves and their controls, or in the top of a line of the
 page's text in the last two rows. The overcast pictures of the Back Yard and the South
 Seas were not compared, nor were the Family Room, the Kitchen, the Circus and the Snow
 Scene. No pet was out and nothing was played, so this does not establish browser
-gameplay acceptance.
+gameplay acceptance. The complete Circus and South Seas Island travel paintings
+have no current browser acceptance result.
 
 ## Pets and toys
 
@@ -368,6 +367,11 @@ the original edge. It updates the native rectangle vectors, selection weights
 and aggregate bounds together. Gameplay and the debug region overlay therefore
 use the same extended data.
 
+The debug overlay joins touching or overlapping boxes of the same activity into
+one outline per connected area. It keeps gaps, obstacle holes and different
+activity purposes separate. This removes internal divisions caused by small
+floor steps without changing the native boxes or how pets select destinations.
+
 | Restored room | Expanded regions | Added terrain |
 | --- | --- | --- |
 | Adoption Center | `0`, `2`, `8` | Grass on both sides and below the original room. The central path is excluded only between the original bottom and native y = 820; grass below that is available. |
@@ -376,7 +380,7 @@ use the same extended data.
 | Circus | `0`, `8`, `10` | Added floor. |
 | Snow Scene | `4`, `8`; sky region `6` | Added floor and sky. Snowball placement also uses the extended snow ground. |
 | South Seas Island | `0`, `4`, `8`; sky region `6` | Side extensions preserve the shoreline's vertical limits. The water below the original room is excluded from floor activities. Sky extends to the sides. |
-| Wild West | `0`, `8`; sky region `6` | Added floor follows the fence feet, wall base and fixtures crossing the original edges. Sky extends separately. |
+| Wild West | `0`, `8`; sky region `6` | Added floor follows the fence feet, wall base and fixtures crossing the original edges. Sky extends only into the open left wing. |
 
 Region `3` describes wall and mounting surfaces. It extends in Family Room,
 Kitchen, Arabia, Back Yard, Wild West, Clothes Closet and Toy Closet. Normally,
@@ -387,6 +391,10 @@ is usable from the ceiling to the trim at native y = 289. The window sheet
 includes bare wallpaper, so only its visible frame overhang at
 `[1024, 0, 1040, 233]` is excluded from that extension. Clocks and picture
 frames use the same wall regions, with the frame's usual lower clearance.
+
+Wild West's added right wing is wooden wall. It retains mounting region `3` at
+`[1024, 0, 1472, 152]` and has no added sky region there. Sky region `6` keeps
+its original rectangles and adds only `[-448, 0, 0, 109]` on the left.
 
 Back Yard mounting follows individual fence panels and excludes the structural
 posts on both sides. Its original fence ledge extends left, and the exposed
@@ -483,10 +491,11 @@ the larger backdrop loads.
 - [Seams and repeated buildings in the widescreen Circus interior](bugs/port/widescreen-circus-interior-artwork.md)
 - [The widescreen Gypsy Circus travel scene's sky was streaked and stepped at the old edges](bugs/port/widescreen-circus-travel-scene-sky.md)
 - [A band below the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-bottom-band.md)
-- [A darker last row and first column outlined the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-frame-outline.md)
+- [Visible frame edges in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-frame-outline.md)
 - [A darker first column and last row outlined the old frame in the widescreen South Seas Island](bugs/port/widescreen-south-seas-frame-outline.md)
 - [Clipped stones and a palm seam in the widescreen South Seas Island](bugs/port/widescreen-south-seas-clipped-rocks-and-palms.md)
-- [The original's last row and outer columns outlined the old frame in the widescreen South Seas Island travel scene](bugs/port/widescreen-south-seas-travel-scene-frame-outline.md)
+- [South Seas fell back to Classic when loading its wave](bugs/port/widescreen-south-seas-wave-resource-fallback.md)
+- [The original frame remained visible in the widescreen South Seas Island travel scene](bugs/port/widescreen-south-seas-travel-scene-frame-outline.md)
 - [A darker line in the sky marked the old right edge of the widescreen Snow Scene](bugs/port/widescreen-snow-scene-sky-line.md)
 - [Seams and repeated terrain in the widescreen Snow room and intro](bugs/port/widescreen-snow-artwork.md)
 - [A darker last row and first column outlined the old frame in the widescreen Arabia room](bugs/port/widescreen-arabia-frame-outline.md)

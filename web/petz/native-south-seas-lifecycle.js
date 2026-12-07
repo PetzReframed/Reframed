@@ -29,6 +29,7 @@ import {createNativeFrameConstraints} from './native-frame-constraints.js';
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeBeachProps} from './native-beach-props.js';
+import {createWideSouthSeasWaveContact} from './native-wide-south-seas-wave-contact.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
@@ -127,6 +128,7 @@ export function createNativeSouthSeasLifecycle(world){
  // KillTempAlpo 100020d0: the ship through slot 0; then the toy link's toy, only while the
  // South Seas itself hosts it (its Host casts to this Area and not to an AlpoSprite).
  function killTemp(area){
+  createWideSouthSeasWaveContact(world).retire(area);
   if(!nil(area.fieldc8c)){ship(area.fieldc8c,0,1);area.fieldc8c=null;}
   killThemedToy(area);}
  // KillTempAlpo's themed-toy step. Cheat Options > Rooms > Room items (browser-cheat-room-items.js) asks for it too,
@@ -151,8 +153,12 @@ export function createNativeSouthSeasLifecycle(world){
  // every twentieth tick past 50 with no host, MakeHostCharacter; last the ambient sounds.
  function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.['South Seas Island'])nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;
   if(world.runNativeSouthSeasBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSouthSeasBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  if(!world.restoredRoomSet?.['South Seas Island']){if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);
-  else if(rand()%100<100){ship(area.fieldc8c,0x2dc);frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));}}
+  createWideSouthSeasWaveContact(world).update(area);
+  if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);
+  // The restored room reuses the ship without adding the later room's
+  // per-tick ocean playback to its existing ambient sound schedule.
+  else if(world.restoredRoomSet?.['South Seas Island'])ship(area.fieldc8c,0x2dc);
+  else if(rand()%100<100){ship(area.fieldc8c,0x2dc);frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));}
   if(tick()%20===0&&createNativeRoomHostList(world).vacancy(area,area.fieldc6c)&&tick()>50)invoke(area,area.field0,0x138);
   ambience(area);}
  // MakeHostCharacter 100021c0: after a host this visit, 80% nothing; CreateHostCharacter with the
@@ -202,7 +208,7 @@ export function createNativeSouthSeasLifecycle(world){
    if(slot===0x90)return killTemp(area);
    if(slot===0x1c)return fillOnce(area,...args);
    if(slot===0x78)return createNativeFamilyRoomLifecycle(world).enter(area); //100021a0: jmp Area::RealGoToArea 4aefd0
-   if(slot===0x7c){invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);} //10001ae0: KillHostCharacter, DownloadArea::RealExitArea 4b0d50
+   if(slot===0x7c){createWideSouthSeasWaveContact(world).retire(area);invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);} //10001ae0: KillHostCharacter, DownloadArea::RealExitArea 4b0d50
    if(slot===0x70)return invoke(area,area.field0,0x78);
    if(slot===0x74)return invoke(area,area.field0,0x7c);
    if(slot===0xcc)return 0; //10001650

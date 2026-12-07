@@ -55,7 +55,7 @@ def prepared_inputs(args):
             if name not in files:
                 continue
             if args.restored:
-                original = args.originals / (room + '.png') if not suffix and room not in ('ADOPTIONCENTER', 'CIRCUS', 'SNOWSCENE', 'SNOWSCENETRN') else None
+                original = args.originals / (room + '.png') if not suffix and room not in ('ADOPTIONCENTER', 'CIRCUS', 'CIRCUSTRN', 'SNOWSCENE', 'SNOWSCENETRN', 'WILDWEST', 'WILDWESTTRN', 'SOUTHSEASTRN') else None
             else:
                 original = args.originals / (key + '.png')
             add(args.outpaints / (key + '.png'), original, name)
@@ -94,10 +94,8 @@ def publish(pic, original, name, args):
         shipping[:height,448:448+width] = 0
     native_paint = original is not None and name in ('wide-kitchen.jxl', 'wide-kitchenn.jxl', 'wide-p4-kitchen.jxl', 'wide-p4-beach.jxl',
                                                       'wide-p4-toycloset.jxl', 'wide-p4-backyard.jxl',
-                                                      'wide-p4-circustrn.jxl',
                                                       'wide-p4-southseas.jxl',
-                                                      'wide-p4-arabia.jxl', 'wide-p4-arabiatrn.jxl',
-                                                      'wide-p4-southseastrn.jxl')
+                                                      'wide-p4-arabia.jxl', 'wide-p4-arabiatrn.jxl')
     if native_paint:
         # The Kitchen appliances and restored Beach rope cross the classic frame.
         # Keep a mask of just the painted pixels so the installed room supplies the rest.
@@ -129,14 +127,6 @@ def publish(pic, original, name, args):
                        + np.count_nonzero(changed[173:204, 1023]))
             if np.count_nonzero(changed) != allowed:
                 raise ValueError(f'{name} may change native pixels only within x992..1023, y110..144 or x986..1023, y145..167 at the rope joins, and at x1023, y173..203')
-        if name == 'wide-p4-circustrn.jxl':
-            # The last row of the restored Gypsy Circus travel scene is darker than the rows above
-            # it, and its first column is darker than the sky and the fence beside it from row 190
-            # to row 640. Nothing else of its native picture is repainted.
-            outer = np.zeros_like(changed)
-            outer[767, :] = outer[190:641, 0] = True
-            if np.any(changed & ~outer):
-                raise ValueError(f'{name} may change native pixels only in the last row, y767, and at x0, y190..640')
         if name == 'wide-p4-southseas.jxl':
             # The first column of the restored South Seas Island is darker than the sea, the sand
             # and the water beside it from row 64 down, and its last row is darker than the rows
@@ -147,14 +137,15 @@ def publish(pic, original, name, args):
             outer[321:328, 1] = True
             outer[480:489, 1022:1024] = True
             outer[18:157, 1023] = True
-            # Foreground water is a separate animated layer. Its curved footprint
-            # may be cut out of the backdrop without repainting the dry beach.
-            shoreline = np.rint(np.interp(np.arange(width) + 448,
-                                         [448, 640, 832, 1024, 1216, 1472],
-                                         [652, 666, 692, 718, 745, 785])).astype(int)
-            outer |= np.arange(height)[:, None] >= shoreline[None, :]
+            # The wave retreats offscreen over a continuous dry ground painting.
+            # Its ground plants and stones belong to that painting, while the sky,
+            # distant sea and upper palm canopy retain the installed picture.
+            ground = np.floor(np.interp(np.arange(width) + 448,
+                                       [448, 620, 700, 820, 980, 1090, 1170, 1300, 1500],
+                                       [176, 179, 177, 160, 138, 125, 119, 116, 124])).astype(int)
+            outer |= np.arange(height)[:, None] >= ground[None, :]
             if np.any(changed & ~outer):
-                raise ValueError(f'{name} may change native pixels only in the foreground water footprint or the narrow border, stone and foliage repairs')
+                raise ValueError(f'{name} may change native pixels only in the ground painting or the narrow border, stone and foliage repairs')
         if name == 'wide-p4-arabia.jxl':
             # The last row of the restored Arabia room is darker than the floor above it, and its
             # first column is darker than the floor beside it from row 488 down, where the wall
@@ -171,14 +162,6 @@ def publish(pic, original, name, args):
             outer[767, 480:] = outer[240:, 0] = True
             if np.any(changed & ~outer):
                 raise ValueError(f'{name} may change native pixels only in the last row, y767, from x480 and at x0 from y240')
-        if name == 'wide-p4-southseastrn.jxl':
-            # The last row of the restored South Seas Island travel scene and its first column from
-            # row 450 down are darker than the sea beside them, and its last column breaks the wave
-            # streaks from row 300 to row 549. Nothing else of its native picture is repainted.
-            outer = np.zeros_like(changed)
-            outer[767, :] = outer[450:, 0] = outer[300:550, 1023] = True
-            if np.any(changed & ~outer):
-                raise ValueError(f'{name} may change native pixels only in the last row, y767, at x0 from y450 and at x1023, y300..549')
         shipping[:height, 448:448+width][changed] = paint[changed]
         alpha = np.full(pic.shape[:2], 255, dtype=np.uint8)
         alpha[:height, 448:448+width] = changed * 255

@@ -152,6 +152,29 @@ test('each disjoint region block names its purpose while unknown regions retain 
  assert.deepEqual([regions[3].x,regions[3].y,regions[3].width,regions[3].height],[1280,315,1,1]);
 });
 
+test('connected activity boxes share an exact debug outline without changing native selection data',()=>{
+ const f=fixture(),area=createNativeAreaConstruction(f.world).construct(f.alloc(0xaf4),1);
+ const permissions=createNativeAreaPermissions(f.world),add=createNativeRegionAdd(f.world).add;
+ const shape=[[-448,300,-400,1080],[-400,296,-336,1080],[-336,292,0,1080]];
+ for(const index of [0,8])for(const row of shape)add(permissions.invoke(area,area.field0,0xb0,index),bounds(...row));
+ const snapshot=()=>[0,8].map(index=>{
+  const r=permissions.invoke(area,area.field0,0xb0,index);
+  return [f.heap.bytes(area.field668,index*52,52).slice(),f.heap.bytes(r.field0).slice(),f.heap.bytes(r.fieldc).slice()];
+ });
+ const before=snapshot(),diagnostics=f.heap.diagnostics();f.world.global66a820=area;
+ f.show({x:0,y:0,sourceX:0,sourceY:0});f.api.set(true);
+ const g=f.records.at(-1).geometry;
+ assert.equal(g.rects.filter(r=>r.kind==='region').length,0,'the tall internal divisions are absent');
+ assert.deepEqual(g.polygons.map(p=>p.label),['Region 0: Digging and burying','Region 8: Rolling']);
+ for(const outline of g.polygons){
+  assert.equal(outline.closed,true);
+  assert.deepEqual(outline.points,[[112,292],[448,292],[448,1080],[0,1080],[0,300],[48,300],[48,296],[112,296]]);
+ }
+ f.show({x:0,y:0,sourceX:0,sourceY:0});
+ assert.deepEqual(snapshot(),before,'all rectangles, selection weights and native records remain byte-exact');
+ assert.deepEqual(f.heap.diagnostics(),diagnostics);
+});
+
 test('custom region outlines retain their authored points without calling Contains or a modifier',()=>{
  const f=fixture(),module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
  const table=nativeEditorOutlineTables(module).below.root,points=f.words([10,20,30,20,20,40,10,20]);

@@ -65,8 +65,10 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,ex
   const d=new DataView(bytes.buffer,bytes.byteOffset,24);
   const x=d.getInt16(0,true),y=d.getInt16(2,true),h=d.getUint16(8,true),w=d.getUint16(10,true);
   if(d.getUint32(20,true)!==1||!w||!h||x<0||y<0||(x+w)*3>dayStride||y+h>CLASSIC_ROOM_HEIGHT)return film;
-  const shape=[x,y,w,h].join(',');
-  if(exactBackground&&!materials.has(shared)){
+  // Repaired frame views reuse the original material sample instead of sampling
+  // a backdrop that may already contain another fixture's overlay.
+  const shape=[x,y,w,h].join(','),materialSource=shared.fixtureMaterialSource??shared;
+  if(exactBackground&&!materials.has(materialSource)){
    // Door and lock share materials. Sampling the tiny lock against the open
    // doorway alone would tint its wooden backing like the interior floor.
    let left=x,top=y,right=x+w,bottom=y+h;
@@ -76,10 +78,10 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,ex
     if(view.getUint32(20,true)!==1||!fw||!fh||fx<0||fy<0||(fx+fw)*3>dayStride||fy+fh>CLASSIC_ROOM_HEIGHT)continue;
     left=Math.min(left,fx);top=Math.min(top,fy);right=Math.max(right,fx+fw);bottom=Math.max(bottom,fy+fh);
    }
-   materials.set(shared,region(left,top,right-left,bottom-top));
+   materials.set(materialSource,region(left,top,right-left,bottom-top));
   }
   if(!exactBackground&&!group.regions.has(shape))group.regions.set(shape,region(x,y,w,h));
-  const colors=exactBackground?materials.get(shared):group.regions.get(shape),stream=sprite.field8;
+  const colors=exactBackground?materials.get(materialSource):group.regions.get(shape),stream=sprite.field8;
   let read=d.getUint32(12,true);
   const size=new DataView(stream.buffer,stream.byteOffset+read,4).getUint32(0,true);
   const end=read+size,out=new Uint8Array(4+4*w*h);

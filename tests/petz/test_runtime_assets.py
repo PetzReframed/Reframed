@@ -102,13 +102,12 @@ class RuntimeAssetsTests(unittest.TestCase):
                                                      'wide-p4-snowscenen-fixtures.jxl',
                                                      'wide-p4-backyard-twig.jxl', 'wide-p4-backyardn-twig.jxl',
                                                      'wide-p4-backyardr-twig.jxl', 'wide-p4-beachn-lighting.jxl',
-                                                     'wide-p4-beachr-lighting.jxl',
-                                                     'wide-p4-southseas-water.jxl', 'wide-p4-southseasn-water.jxl',
-                                                     'wide-p4-southseasr-water.jxl'}
+                                                     'wide-p4-beachr-lighting.jxl'}
             for name in art_files:
                 (art / name).write_bytes(name.encode())
             (art / 'unrelated.jxl').write_bytes(b'unlisted')
-            for unused in ('wide-fantasycastlen.jxl', 'wide-oldadoptioncenter.jxl', 'wide-p4-circusr.jxl'):
+            for unused in ('wide-fantasycastlen.jxl', 'wide-oldadoptioncenter.jxl', 'wide-p4-circusr.jxl',
+                           'wide-p4-southseas-wave.jxl', 'wide-p4-southseasn-wave.jxl', 'wide-p4-southseasr-wave.jxl'):
                 (art / unused).write_bytes(b'unused room picture')
             runtime.export_runtime_assets(source, output, widescreen_art=art)
             folder = output / 'widescreen'

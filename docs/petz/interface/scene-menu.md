@@ -20,7 +20,7 @@ shows it only where the game gives it rows.
 | Mouse Holes Closed | 61220 | The Family Room, the Back Yard, Arabia, the Asian Temple and South Seas. The Editor's room while its playscene has a mouse hole. |
 | Disable Ants | 61221 | The Back Yard. |
 | Disable Cockroaches | 61222 | The Kitchen. |
-| Leaking Faucet | 61223 | The Kitchen in both room sets. |
+| Disable Leaking Faucet | 61223 | The Kitchen in both room sets. |
 
 Every row is a check box. A click turns the setting over and closes the menu, and the row shows a tick while its
 setting is on. A setting holds for the whole game, not for one room: the row is only shown where the setting has an
@@ -77,11 +77,12 @@ Cockroaches act only in the Kitchen, and not before the game has run for a while
 
 Mice are not affected by this switch, and Cockroaches are not affected by Mouse Holes Closed, as in the original.
 
-## Leaking Faucet
+## Disable Leaking Faucet
 
-This setting starts on. Unticking it disables the Kitchen's idle water drips and
-their sounds. The choice applies in both room sets and is retained across room
-travel and game restarts. Ticking it again allows the idle leak to resume.
+This setting starts unchecked, allowing the Kitchen's idle water drips and their
+sounds. Checking it disables the idle leak. Unchecking it allows the leak to
+resume. The choice applies in both room sets and is retained across room travel
+and game restarts.
 Opening either tap manually still pours water and plays the running-water sound.
 
 ## Where the settings are kept
@@ -91,7 +92,7 @@ Opening either tap manually still pours water and plays the running-water sound.
 | Mouse Holes Closed | The game's stored options, as "Cover Mouse Hole". | Yes, with the game's options. | Back to open. |
 | Disable Ants | The browser's `petz-port.disable-ants`. | Yes. | Back to off. |
 | Disable Cockroaches | The browser's `petz-port.disable-cockroaches`. | Yes. | Back to off. |
-| Leaking Faucet | The browser's `petz-port.leaking-faucet`. | Yes. | Back to on. |
+| Disable Leaking Faucet | The browser's `petz-port.leaking-faucet`, with the inverse checkbox value. | Yes. | Unchecked, allowing leaks. |
 
 The three browser settings are entries of the port's gameplay toggles (`BROWSER_GAMEPLAY_TOGGLES` in
 `web/petz/browser-general-options-extension.js`, marked `menu: 'scene'`). They are stored, handed to the game's
@@ -99,6 +100,11 @@ worker and read by the game like the toggles of General Options' Gameplay group,
 game reads them live (`world.nativeGameplay.disableAnts`, `world.nativeGameplay.disableCockroaches` and
 `world.nativeGameplay.leakingFaucet`), so a click
 applies at once.
+
+The stored `leakingFaucet` value and `petz-port.leaking-faucet` retain their
+positive meaning: `true` allows leaks and `false` disables them. Only the menu
+checkbox is inverted, preserving existing saved choices. The default remains
+`true`, shown as unchecked.
 
 ## Deployment keys
 
@@ -108,7 +114,7 @@ applies at once.
 | `menu.scene.mouse_holes_closed`, `command.61220` | Mouse Holes Closed. |
 | `menu.scene.disable_ants`, `command.61221` | Disable Ants. |
 | `menu.scene.disable_cockroaches`, `command.61222` | Disable Cockroaches. |
-| `menu.scene.leaking_faucet`, `command.61223` | Leaking Faucet. |
+| `menu.scene.leaking_faucet`, `command.61223` | Disable Leaking Faucet. |
 
 A hidden row is left out of the menu, and a room whose only rows are hidden greys the menu out. A disabled row
 shows its tick and cannot be clicked. The General Options keys do not restrict the Mouse Holes Closed row. For

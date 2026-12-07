@@ -9,7 +9,7 @@ const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
 // The game's side: the settings a room has, by kind, each with its state. show(...) changes the room.
 function rooms(kinds){
- const state={'mouse-holes':false,ants:false,cockroaches:false,'leaking-faucet':true},listeners=new Set(),toggled=[];let here=kinds;
+ const state={'mouse-holes':false,ants:false,cockroaches:false,'leaking-faucet':false},listeners=new Set(),toggled=[];let here=kinds;
  return{state,toggled,listeners,rows:()=>here.map(kind=>({kind,checked:state[kind],toggle(){toggled.push(kind);state[kind]=!state[kind];}})),
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},show(...next){here=next;for(const listener of [...listeners])listener();}};
 }
@@ -81,17 +81,17 @@ test('a ticked row has its tick in the gutter left of its name, outside the name
  assert.equal(ticked.textContent,'Disable Ants');
 });
 
-test('Leaking Faucet is a positive checkbox and respects its row and command policy keys',()=>{
+test('Disable Leaking Faucet shows the disabled state and retains its row and command policy keys',()=>{
  const scene=rooms(['cockroaches','leaking-faucet']),f=bar(scene);
- const rows=f.open();assert.deepEqual(shown(rows),[['Disable Cockroaches','false',false],['Leaking Faucet','true',false]]);
+ const rows=f.open();assert.deepEqual(shown(rows),[['Disable Cockroaches','false',false],['Disable Leaking Faucet','false',false]]);
  assert.deepEqual([rows[1].dataset.uiControl,rows[1].dataset.uiCommand,rows[1].attributes.role],['menu.scene.leaking_faucet','61223','menuitemcheckbox']);
- rows[1].fire('click');assert.equal(scene.state['leaking-faucet'],false);assert.equal(f.panel(),undefined);
- assert.deepEqual(shown(f.open()),[['Disable Cockroaches','false',false],['Leaking Faucet','false',false]]);
- f.panel().children[1].fire('click');assert.equal(scene.state['leaking-faucet'],true);assert.deepEqual(f.sent,[]);
+ rows[1].fire('click');assert.equal(scene.state['leaking-faucet'],true);assert.equal(f.panel(),undefined);
+ assert.deepEqual(shown(f.open()),[['Disable Cockroaches','false',false],['Disable Leaking Faucet','true',false]]);
+ f.panel().children[1].fire('click');assert.equal(scene.state['leaking-faucet'],false);assert.deepEqual(f.sent,[]);
  for(const key of ['menu.scene.leaking_faucet','command.61223']){
   assert.deepEqual(shown(bar(rooms(['cockroaches','leaking-faucet']),{hidden:[key]}).open()),[['Disable Cockroaches','false',false]],key);
   const lockedScene=rooms(['leaking-faucet']),locked=bar(lockedScene,{disabled:[key]}).open();
-  assert.deepEqual(shown(locked),[['Leaking Faucet','true',true]],key);locked[0].fire('click');assert.deepEqual(lockedScene.toggled,[]);
+  assert.deepEqual(shown(locked),[['Disable Leaking Faucet','false',true]],key);locked[0].fire('click');assert.deepEqual(lockedScene.toggled,[]);
  }
 });
 

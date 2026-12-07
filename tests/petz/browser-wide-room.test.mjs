@@ -249,21 +249,21 @@ test('restored Back Yard artwork replaces the marked pixels of its last row and 
  assert.deepEqual(pixel(1000,767),[71,71,71]);
 });
 
-test('restored Circus uses the complete daytime and nighttime backdrop without altering the original bitmap',()=>{
+test('restored Circus uses complete interior and intro paintings without altering the original bitmap',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
  const art=new Uint8Array(1920*1080*4).fill(173);
  const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
  const points=[[0,0],[447,400],[448,0],[448,178],[700,400],[1471,767],[1472,400],[700,768],[1919,1079]];
  points.forEach(([x,y],i)=>art.set([i+1,i+21,i+41,255],(y*1920+x)*4));
- for(const key of ['p4-circus','p4-circusn']){
+ for(const key of ['p4-circus','p4-circusn','p4-circustrn']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   points.forEach(([x,y],i)=>assert.deepEqual(pixel(x,y),[i+41,i+21,i+1],key+' '+x+','+y));
   assert.deepEqual(pixel(1000,500),[173,173,173]);
  }
  assert.equal(center.every(value=>value===71),true);
  // Missing widescreen art and the Petz 5 Circus still use the original center.
- for(const [key,picture] of [['p4-circus',null],['circus',art]]){
+ for(const [key,picture] of [['p4-circus',null],['p4-circustrn',null],['circus',art]]){
   fillWideRoomPixels(out,stride,center,sourceStride,picture,key);
   for(let y=0;y<768;y++){
    const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
@@ -272,29 +272,27 @@ test('restored Circus uses the complete daytime and nighttime backdrop without a
  }
 });
 
-test('restored Gypsy Circus travel scene artwork replaces the marked pixels of its darker last row and first column',()=>{
+test('restored Wild West and South Seas intro draw complete paintings while Classic retains the original bitmap',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
- const art=new Uint8Array(1920*1080*4),expected=center.slice();
- const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
- const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
- // Pixels of the last row under the booth and under a tent, and of the first column in the sky and behind the fence.
- for(const [x,y,rgb] of [[612,767,[90,60,49]],[1046,767,[25,34,119]],[448,190,[58,62,74]],[448,640,[54,56,67]]]){
-  paint(x,y,[...rgb,255]);
-  expected.set([rgb[2],rgb[1],rgb[0]],(767-y)*sourceStride+(x-448)*3);
+ const art=new Uint8Array(1920*1080*4).fill(173);
+ const pixel=(x,y)=>Array.from(out.subarray((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
+ const points=[[0,0],[447,140],[448,0],[700,140],[1000,400],[1471,767],[1472,400],[448,768],[1919,1079]];
+ points.forEach(([x,y],i)=>art.set([i+1,i+21,i+41,255],(y*1920+x)*4));
+ for(const key of ['p4-wildwest','p4-wildwestn','p4-wildwesttrn','p4-southseastrn']){
+  fillWideRoomPixels(out,stride,center,sourceStride,art,key);
+  points.forEach(([x,y],i)=>assert.deepEqual(pixel(x,y),[i+41,i+21,i+1],key+' '+x+','+y));
+  assert.equal(out.includes(71),false,'no original center pixels are pasted over the complete painting');
  }
- paint(700,400,[1,2,3,0]); // An unmarked pixel keeps the native picture whatever its colour.
- paint(700,768,[195,195,52,255]); // The rows below the room rectangle are artwork.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-circustrn');
- for(let y=0;y<768;y++){
-  const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
-  assert.deepEqual(out.subarray(at,at+sourceStride),expected.subarray(src,src+sourceStride));
+ assert.equal(center.every(value=>value===71),true,'the original bitmap remains unchanged');
+ for(const [key,picture] of [['p4-wildwest',null],['p4-wildwesttrn',null],['p4-southseastrn',null],['wildwest',art]]){
+  fillWideRoomPixels(out,stride,center,sourceStride,picture,key);
+  for(let y=0;y<768;y++){
+   const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
+   assert.deepEqual(out.subarray(at,at+sourceStride),center.subarray(src,src+sourceStride));
+  }
  }
- assert.deepEqual(pixel(700,768),[52,195,195]);
  assert.equal(center.every(value=>value===71),true);
- paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
- fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-circustrn');
- assert.deepEqual(pixel(448,190),[71,71,71]);assert.deepEqual(pixel(612,767),[71,71,71]);
 });
 
 test('restored South Seas Island artwork replaces marked border and stone or foliage join pixels by day and is whole in other light',()=>{
@@ -413,40 +411,6 @@ test('restored Arabia travel scene artwork replaces the marked pixels of its dar
  paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
  fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-arabiatrn');
  assert.deepEqual(pixel(448,241),[71,71,71]);assert.deepEqual(pixel(929,767),[71,71,71]);
-});
-
-// Each of these pictures marks the pixels of the original's edge rows and columns that it replaces.
-for(const [name,key,night,marked,below] of [
- ['restored South Seas Island travel scene artwork replaces the marked pixels of its last row and of both outer columns','p4-southseastrn',null,
-  // Both ends of the last row, the first column where its darker part begins, and both ends of the last column's replaced stretch.
-  [[448,767,[25,34,119]],[1471,767,[41,68,117]],[448,450,[42,66,144]],[1471,300,[81,150,220]],[1471,549,[41,68,117]]],[17,25,83]],
-])test(name,()=>{
- const stride=1920*3,sourceStride=1024*3;
- const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
- const art=new Uint8Array(1920*1080*4),expected=center.slice();
- const paint=(x,y,rgba)=>art.set(rgba,(y*1920+x)*4);
- const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
- for(const [x,y,rgb] of marked){
-  paint(x,y,[...rgb,255]);
-  expected.set([rgb[2],rgb[1],rgb[0]],(767-y)*sourceStride+(x-448)*3);
- }
- paint(700,400,[1,2,3,0]); // An unmarked pixel keeps the native picture whatever its colour.
- paint(700,768,[...below,255]); // The rows below the room rectangle are artwork.
- fillWideRoomPixels(out,stride,center,sourceStride,art,key);
- for(let y=0;y<768;y++){
-  const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
-  assert.deepEqual(out.subarray(at,at+sourceStride),expected.subarray(src,src+sourceStride));
- }
- assert.deepEqual(pixel(700,768),[...below].reverse());
- assert.equal(center.every(value=>value===71),true);
- if(night){
-  // The night picture is a complete painting.
-  fillWideRoomPixels(out,stride,center,sourceStride,art,night);
-  assert.deepEqual(pixel(700,400),[3,2,1]);
- }
- paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
- fillWideRoomPixels(out,stride,center,sourceStride,art,key);
- for(const [x,y] of marked)assert.deepEqual(pixel(x,y),[71,71,71]);
 });
 
 test('restored Adoption Center uses its complete painting while other daytime rooms retain native artwork',()=>{

@@ -174,7 +174,7 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 // (shared/browser-application-menu-platform.js BROWSER_SCENE_ROWS, native-scene-options.js), not of this group:
 // - disableAnts, "Disable Ants": no ants visit (native-backyard-ants.js).
 // - disableCockroaches, "Disable Cockroaches": no cockroach comes out (native-mouse-activity.js).
-// - leakingFaucet, "Leaking Faucet": the Kitchen's idle water drips and their sounds.
+// - leakingFaucet: the Kitchen's idle water drips and sounds. "Disable Leaking Faucet" shows its inverse.
 export const BROWSER_GAMEPLAY_TOGGLES=Object.freeze([
  Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:false,applies:'now'}),
  Object.freeze({key:'skipTravelIntros',label:'general.gameplay.skipTravelIntros',help:'general.gameplay.skipTravelIntros.help',storage:'petz-port.skip-travel-intros',control:'menu.options.general_options.skip_travel_intros',fallback:false,applies:'now'}),

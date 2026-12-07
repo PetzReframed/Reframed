@@ -279,22 +279,53 @@ screen.
 
 ### Restored widescreen shore wash
 
-The restored South Seas Island animates its foreground shallow water across the
-full widescreen shore. The original water texture advances along its curved edge
-by up to 72 pixels and then returns to the original shoreline. A cycle takes 160
-game ticks, with 48 ticks advancing and 112 receding. The lower water edge stays
-attached to the bottom of the room, and the shore stone stays in place while water
-moves beneath it. Each lighting state uses its own water colors.
+The restored South Seas Island reuses the Petz 5 Beach's 31-frame `PropA` wave
+across its full widescreen shore. The sequence spans 124 game ticks, followed by
+40 dry ticks. Adjacent frames blend over four ticks with premultiplied alpha.
+Their native bounds share one fixed projection, preserving the advancing crest,
+breaking foam and retreat instead of fitting each frame separately. Native
+fractional coverage is retained, with translucent wash and denser foam. Night
+and overcast tint the water while preserving its coverage.
 
-The dry beach pixels remain intact. The wash covers them during its advance and
-reveals them again on retreat. This is a visual background effect. Pet and toy
-interactions and the room's digging, running and rolling regions keep their
-existing rules. Classic and the travel scene keep their original water.
+The wave enters from below the room and approaches the curved shoreline. Its
+placement leaves space for the finer foam edge without clipping it against that
+boundary. Retreat reveals the regenerated dry ground, including its small plants
+and stones. The sky, distant sea and upper palms retain their existing artwork.
+Every twentieth simulation tick, overlapping pets receive the native wave
+event from a reference-owned Ocean Wave source with the water reaction trait.
+This reaches the wet-pet reaction and its `GoalPainted` response. The contact area uses
+the same projected frame coverage as drawing, including transparent gaps and
+retreat. Geometry debug shows its **Wave water** bounds and crest. The source
+is retired on room exit or when widescreen ends, clearing pending references.
+The wave does not collect or delete toys. The room's digging, running and rolling
+regions, Classic mode and the travel scene retain their existing behavior.
 
 [native-wide-south-seas-water.js](../../../web/petz/native-wide-south-seas-water.js)
-updates the background at the game tick rate. [Asset layout and loading](extended-rooms.md)
-describe the separate water and stone layers. [Focused checks and limits](../testing/rooms-beach-south-seas-and-arabia.md#restored-south-seas-shore-wash)
+updates the background at the game tick rate. [Contact handling](../../../web/petz/native-wide-south-seas-wave-contact.js)
+runs during room simulation. [Asset layout and loading](extended-rooms.md)
+describe the shared native animation and backdrops. [Focused checks and limits](../testing/rooms-beach-south-seas-and-arabia.md#restored-south-seas-shore-wash)
 distinguish component coverage from browser gameplay acceptance.
+
+### Restored room pirate ship
+
+The restored Petz 4 South Seas Island uses the Petz 5 pirate ship in both Classic
+and widescreen. It enters from the visible left edge, follows the native arrival,
+waiting and departure sequences, and returns on later cycles. Its native frame
+sizes, vertical positions, dock position and 15% departure choice are retained,
+including the smooth waiting turnaround. The restored room keeps its existing
+ambience.
+
+The [ship placement](../../../web/petz/native-south-seas-props.js) reads the
+current viewport on every update. Frames cropped at native x = 0 start at the
+current left edge, then converge to the original dock. Changing room size during
+a cycle does not accumulate offsets or resize the sprite. The travel intro's
+painted ship is separate and remains static.
+
+The [resource registry](../../../web/petz/native-texture-resources.js) validates
+the full imported restored room set before omitting only its `PIRATESHIP` sprite
+override. The canonical Petz 5 sprite then supplies the animation, while the
+restored backdrop, frame metadata and other resources remain in place. See the
+[focused checks and limits](../testing/rooms-beach-south-seas-and-arabia.md#restored-south-seas-pirate-ship).
 
 ### Native room behavior
 
@@ -554,6 +585,7 @@ Sprite decoding uses the [native Application palette](../engine/rendering.md#nat
 
 ## Bugs
 
+- [South Seas fell back to Classic when loading its wave](bugs/port/widescreen-south-seas-wave-resource-fallback.md) (port): The wave lookup missed the loaded Beach area module.
 - [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md) (port): Cloud, plane and restored wave entry positions did not include the widescreen extensions.
 - [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md) (port): Moving clouds, planes and waves did not follow the widescreen backdrop's night and overcast lighting.
 - [The Case takes a Hermit Crab it cannot show, and the game crashes](bugs/original/case-takes-a-hermit-crab-and-crashes.md) (original game): The Case accepts a Hermit Crab it cannot show, and pressing its row crashes the game.

@@ -91,17 +91,18 @@ test('Disable Ants and Disable Cockroaches are the port\'s own switches, read li
  assert.deepEqual([f.covered(),f.stored,f.gameplay.disableAnts.enabled],[0,[],false],'neither touches the other settings');
 });
 
-test('Leaking Faucet follows both Kitchen room sets and retains its live choice across room travel',()=>{
+test('Disable Leaking Faucet checks the inverse saved choice in both Kitchens and across room travel',()=>{
  for(const restored of [false,true]){
   const f=fixture();f.world.restoredRoomSet=restored?{Kitchen:{}}:{};
   const kitchen={execution:{field0:TABLES.kitchen}};
   f.options.refresh(kitchen);
   const faucet=()=>f.options.rows().find(row=>row.kind==='leaking-faucet');
-  assert.equal(faucet().checked,true);faucet().toggle();
-  assert.deepEqual([faucet().checked,f.gameplay.leakingFaucet.enabled,f.world.nativeGameplay.leakingFaucet],[false,false,false]);
+  assert.equal(faucet().checked,false);faucet().toggle();
+  assert.deepEqual([faucet().checked,f.gameplay.leakingFaucet.enabled,f.world.nativeGameplay.leakingFaucet],[true,false,false]);
   f.options.refresh(f.area('salon'));assert.deepEqual(f.options.rows(),[]);
-  f.options.refresh(kitchen);assert.equal(faucet().checked,false,'returning to Kitchen keeps the disabled leak');
-  faucet().toggle();assert.equal(f.world.nativeGameplay.leakingFaucet,true);
+  f.options.refresh(kitchen);assert.equal(faucet().checked,true,'returning to Kitchen keeps the disabled leak');
+  faucet().toggle();assert.equal(f.world.nativeGameplay.leakingFaucet,true);assert.equal(faucet().checked,false);
+  f.gameplay.leakingFaucet.set(false);assert.equal(faucet().checked,true,'a saved disabled leak appears checked');
   assert.deepEqual([f.covered(),f.stored,f.gameplay.disableCockroaches.enabled],[0,[],false],'the faucet changes no other Scene setting');
  }
 });

@@ -34,7 +34,7 @@ class CircusPackingTests(unittest.TestCase):
         self.picture[:768, 448:1472] = [13, 53, 101]
         self.picture[400, 900] = [21, 43, 65]
 
-    def test_only_the_restored_interior_omits_native_center_inputs(self):
+    def test_restored_interior_and_intro_omit_native_center_inputs(self):
         def image(path):
             if path.parent == self.args.outpaints:
                 return self.picture
@@ -43,7 +43,7 @@ class CircusPackingTests(unittest.TestCase):
 
         cases = [(True, 'CIRCUS', [('CIRCUS', None), ('CIRCUSN', None)]),
                  (False, 'CIRCUS', [('CIRCUS', 'CIRCUS'), ('CIRCUSN', 'CIRCUSN')]),
-                 (True, 'CIRCUSTRN', [('CIRCUSTRN', 'CIRCUSTRN')])]
+                 (True, 'CIRCUSTRN', [('CIRCUSTRN', None)])]
         for restored, room, expected in cases:
             with self.subTest(restored=restored, room=room):
                 self.args.restored = restored
@@ -56,7 +56,8 @@ class CircusPackingTests(unittest.TestCase):
                                             prefix+key.lower()+'.jxl') for key, original in expected])
                 self.assertEqual(read.call_count, sum(1+bool(original) for _, original in expected))
 
-    def test_day_and_night_pack_every_prepared_pixel_without_center_masking(self):
+    def test_interior_and_intro_pack_every_prepared_pixel_without_center_masking(self):
+        self.args.rooms = ['CIRCUS', 'CIRCUSTRN']
         read_image = self.packer.image
         before = self.picture.copy()
         encoded = []
@@ -86,8 +87,8 @@ class CircusPackingTests(unittest.TestCase):
             with patch.object(self.packer.subprocess, 'run', side_effect=codec) as run:
                 with redirect_stdout(io.StringIO()):
                     self.packer.pack(self.args)
-        self.assertEqual(run.call_count, 4)
-        self.assertEqual(encoded, ['wide-p4-circus.jxl', 'wide-p4-circusn.jxl'])
+        self.assertEqual(run.call_count, 6)
+        self.assertEqual(encoded, ['wide-p4-circus.jxl', 'wide-p4-circusn.jxl', 'wide-p4-circustrn.jxl'])
         self.assertEqual(sorted(path.name for path in self.args.output.iterdir()), encoded)
         self.assertEqual(list(self.args.work.iterdir()), [])
         np.testing.assert_array_equal(self.picture, before)

@@ -35,34 +35,60 @@ These focused checks do not establish browser gameplay acceptance.
 ## Restored South Seas shore wash
 
 The [widescreen shore wash](../world/beach-and-south-seas.md#restored-widescreen-shore-wash)
-has focused component coverage using constructed RGBA fixtures and native room
-surfaces:
+has focused component checks using constructed native Beach filmstrips and
+native room surfaces:
 
 - [Water pixel checks](../../../tests/petz/native-wide-south-seas-water.test.mjs)
-  exercise the curved shore, advance and retreat, the fixed bottom edge, restoration
-  of exposed dry sand, repeated ticks, partial alpha coverage, lighting colors and
-  stationary stone pixels. They check that retreat never reveals the cleared area
-  beneath the original water and that malformed fixture storage is rejected.
+  exercise fixed frame placement, entry, retreat, exact dry-ground restoration,
+  native fractional coverage, premultiplied blending and lighting. They check
+  coverage-based contact including transparent holes and reject malformed runs
+  before drawing.
 - [Loader checks](../../../tests/petz/browser-wide-south-seas-water.test.mjs)
-  exercise the two-page fixture dimensions, each matching lighting state, atomic
-  backdrop installation, missing or invalid fixtures and obsolete asynchronous
-  decodes. Missing water must select Classic without displaying the cut-out
-  foreground.
+  exercise backdrop-only requests, missing pictures and obsolete asynchronous decodes.
+- [Room delivery checks](../../../tests/petz/native-asset-store-south-seas-beach.test.mjs)
+  verify that the South Seas gate loads and registers its Beach dependency.
 - [Room integration checks](../../../tests/petz/native-wide-south-seas-water-integration.test.mjs)
-  exercise installation into native room surfaces, the protected dry center,
-  lighting replacement, freezing during pending loads and room transitions,
-  dirty-region publication and teardown back to Classic.
+  exercise native resource and module validation before background changes,
+  resource lease release, immediate drawing for photos, lighting replacement,
+  repeated cycles, stale-room guards and teardown.
+- [Contact checks](../../../tests/petz/native-wide-south-seas-wave-contact.test.mjs)
+  exercise native twentieth-tick cadence, eligible pets, exact water coverage,
+  sender retention, reference cleanup and event processing into the wet byte
+  and GoalPainted. [Debug checks](../../../tests/petz/browser-debug-south-seas-wave.test.mjs)
+  follow the shared water bounds and crest through advance and retreat.
 - [Frame publication checks](../../../tests/petz/native-world-frame-publication.test.mjs)
   exercise animated background publication without dirty actors and one animation
   update per publication. [Runtime export checks](../../../tests/petz/test_runtime_assets.py)
-  include the three optional water fixtures in
+  exclude obsolete water atlases in
   `RuntimeAssetsTests.test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes`.
 
-These component checks do not establish the appearance of the decoded runtime
-artwork or browser gameplay acceptance. Full-room and shoreline review in all
-three lighting states, with the moving water and fixed stone assembled, remains
-separate from synthetic pixel checks. Browser acceptance of this effect is not
+These checks target the 164-tick cycle and native resource contract. Their execution does
+not establish the appearance of decoded artwork or browser gameplay acceptance.
+Full-room review, native-resolution boundary crops and complete 20 Hz motion
+review in all three lighting states remain separate from synthetic pixel checks.
+Browser gameplay acceptance has not been run for this effect and is not
 established by the Beach wave checks below.
+
+## Restored South Seas pirate ship
+
+The [restored room ship](../world/beach-and-south-seas.md#restored-room-pirate-ship)
+has separate resource and movement coverage. The
+[resource regression](../../../tests/petz/restored-south-seas-native-ship.test.mjs)
+passed with the actual converted restored room set and an authored canonical
+resource payload. It checks rejection of a corrupt archived ship before
+installation, deferred loading, retained backdrop and frame metadata, profile
+switches, source-byte ownership and released resource leases. That fixture does
+not establish rendering of the actual Petz 5 ship.
+
+A separate bounded diagnostic inspected the actual 101-frame Petz 5 ship and
+rendered it through the native pixel blitter. Frames 16 through 93 contain visible
+pixels. The [movement regression](../../../tests/petz/native-restored-south-seas-ship.test.mjs)
+covers restored-room scheduling, Classic and widescreen cadence, repeated voyages
+and viewport changes without advancing the frame. Existing
+[area checks](../../../tests/petz/native-south-seas-area.test.mjs) and
+[waiting-loop checks](../../../tests/petz/native-south-seas-ship-wait.test.mjs)
+cover the Petz 5 behavior. Movement-check execution and browser gameplay acceptance
+have not yet been completed for the restored ship.
 
 ## Beach temporary-owner refresh
 

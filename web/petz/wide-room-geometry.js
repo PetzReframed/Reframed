@@ -23,7 +23,7 @@ const beachLighting=Object.freeze(Object.fromEntries(['p4-beachn','p4-beachr'].m
  [key,Object.freeze({width:256,height:1,file:key+'-lighting'})])));
 export function wideBeachLighting(key){return beachLighting[key]??null;}
 const southSeasWater=Object.freeze(Object.fromEntries(['p4-southseas','p4-southseasn','p4-southseasr'].map(key=>
- [key,Object.freeze({x:0,y:560,width:1920,height:520,states:2,file:key+'-water'})])));
+ [key,Object.freeze({x:0,y:560,source:'beach'})])));
 export function wideSouthSeasWater(key){return southSeasWater[key]??null;}
 export function wideSnowSmoke(key){
  return key==='p4-snowscene'?snowSmoke:key==='p4-snowscenen'?snowNightFixtures:null;

@@ -22,6 +22,52 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 const KNIGHT_CHILDREN=['knightarm','knightarmhead','knighthead','knightblue','knightrock','knightpaper','knightscissor','knightred','knightscoreboard'];
 // Keep only the last one-shot drip handle, separately from the native pour loop.
 const sinkDripSounds=new WeakMap();
+// Each restored open-window knob frame contains one detached opaque pixel.
+// The left window repeats that pixel behind its knob, so its repair supplies
+// the surrounding garden color. Keep all frame bounds for fixture lighting.
+const restoredKitchenFrames=new WeakMap();
+const restoredKitchenRepairs={KnobA:[1,2,452,121,48,18,45,6,null],KnobB:[1,2,542,120,50,21,3,4,null],OpenA:[0,1,366,0,155,133,131,127,137]};
+function restoredKitchenFrame(film,index,name){
+ if(film.fieldc!==1)return film;
+ const shared=film.field148,vector=shared.field84,memory=nativeRuntimeMemoryFor(vector);
+ const [relative,frames,x,y,width,height,col,row,color]=restoredKitchenRepairs[name];
+ let sprite,selected;
+ for(let i=0;i<shared.field88;i++){
+  const entry=memory?memory.readPointer(vector,i*4):vector[i];
+  if(index>=entry.field14&&index<entry.field14+entry.field1c){sprite=entry;selected=i;break;}
+ }
+ if(!sprite||sprite.field1c!==frames||index!==sprite.field14+relative)return film;
+ const cached=restoredKitchenFrames.get(sprite);if(cached)return cached;
+ const descriptor=sprite.field18.subarray(relative*24,(relative+1)*24),view=new DataView(descriptor.buffer,descriptor.byteOffset,24);
+ if(view.getInt16(0,true)!==x||view.getInt16(2,true)!==y||view.getUint16(10,true)!==width||view.getUint16(8,true)!==height||view.getUint32(20,true)!==1)return film;
+ const source=sprite.field8,start=view.getUint32(12,true),length=new DataView(source.buffer,source.byteOffset+start,4).getUint32(0,true),end=start+length,target=row*width+col;
+ let read=start+4,pixel=0;
+ while(read<end){
+  const control=source[read++],count=(control&127)||128;
+  if(!(control&128)&&target>=pixel&&target<pixel+count){
+   let out;
+   if(color!==null){out=source.slice(start,end);out[read-start+target-pixel]=color;}
+   else{
+    const before=target-pixel,after=count-before-1,stream=new Uint8Array(length+2);
+    let write=read-start-1;stream.set(source.subarray(start+4,read-1),4);
+    if(before){stream[write++]=before;stream.set(source.subarray(read,read+before),write);write+=before;}
+    stream[write++]=129;
+    if(after){stream[write++]=after;stream.set(source.subarray(read+before+1,read+count),write);write+=after;}
+    stream.set(source.subarray(read+count,end),write);write+=end-read-count;
+    new DataView(stream.buffer).setUint32(0,write,true);out=stream.subarray(0,write);
+   }
+   const bytes=sprite.field18.slice(),payload=new Uint8Array(source.length+out.length);
+   payload.set(source);payload.set(out,source.length);new DataView(bytes.buffer).setUint32(relative*24+12,source.length,true);
+   const entries=Array.from({length:shared.field88},(_,i)=>memory?memory.readPointer(vector,i*4):vector[i]);
+   entries[selected]={field0:sprite.field0,field4:payload.length,field8:payload,fieldc:sprite.fieldc,
+    field10:sprite.field10,field14:sprite.field14,field18:bytes,field1c:sprite.field1c,field20:sprite.field20,field24:sprite.field24};
+   const result={fieldc:1,field112:index,field148:{field84:entries,field88:shared.field88,fixtureMaterialSource:shared.fixtureMaterialSource??shared}};
+   restoredKitchenFrames.set(sprite,result);return result;
+  }
+  pixel+=count;if(!(control&128))read+=count;
+ }
+ return film;
+}
 export function createNativeKitchenPropPhases(world,updateScenePhase){
  const call=(name,...args)=>{const fn=world[name];if(typeof fn!=='function')throw Error(`Native Kitchen prop phases require ${name}.`);const result=fn.call(world,...args);if(result?.then)throw Error(`Native Kitchen prop phases require synchronous ${name}.`);return result;};
  const frames=createNativeFilmstripFrames(world),playback=createNativeFilmstripPlayback(world),nil=x=>x===null||x===0;
@@ -222,7 +268,11 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===0x74&&kind==='snowground')return; //4cfdc0 RET16: invisible ground
   if(slot===0x74&&(kind==='circusprop'||kind==='circusart'))return drawing.drawAlpo(actor,...args); //Circus props inherit4ac7e0
   if(slot===0x74&&(kind==='circuspump'||kind==='circuswagon'))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
-  if(slot===0x74&&kind==='window'&&world.restoredRoomSet?.Kitchen&&!actor.execution.flag3c60)return;
+  if(slot===0x74&&kind==='window'&&world.restoredRoomSet?.Kitchen){
+   const s=actor.execution,original=s.field3c24;if(!s.flag3c60||nil(original))return;
+   s.field3c24=restoredKitchenFrame(original,original.field112,'OpenA');
+   try{return drawing.drawAlpo(actor,...args);}finally{s.field3c24=original;}
+  }
   if(slot===0x74&&(kind==='window'||kind==='yardleaf'||kind==='yardprop'))return drawing.drawAlpo(actor,...args); //Back Yard 10001740 and Sprite_Prop: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&kind==='atcloudy')return drawing.drawAlpo(actor,...args); //AsianTemple 10001da0: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&(kind==='bhcloud'||kind==='bhplane'||kind==='bhwave'))return drawing.drawAlpo(actor,...args); //Beach: AlpoSprite::Draw 4ac7e0
@@ -241,7 +291,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
    if(world.restoredRoomSet?.Kitchen&&kind==='sink'){
     const {v,release}=automatic(actor,32);try{
      for(const [name,flag,key] of taps){if(!s[flag])continue;const frame=frames.find(strip,name)+Number(!nil(s[key]) && Boolean(handleActive(s[key]))),rect=knobRect(actor,v,name);
-      const lit=world.shadeWideRoomFixture?.(actor,strip,frame)??strip;
+      const cleaned=restoredKitchenFrame(strip,frame,name),lit=world.shadeWideRoomFixture?.(actor,cleaned,frame)??cleaned;
       createNativeTextureDrawing(world).draw(lit,frame,args[2],rect,rect,253);}
      if(!hiddenDrip&&current!==frames.find(strip,'SinkA')){const rect=frames.rectangle(strip,v.record(0,16),current);drawing.drawAlpo(actor,rect,rect,args[2],args[3]);}
     }finally{release();}return;

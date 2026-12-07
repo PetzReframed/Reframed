@@ -5,6 +5,7 @@ import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {wideBeachWaveBounds} from './native-wide-beach-wave.js';
 import {surfaceMapHorizonAt} from './native-area-surface-map.js';
 import {wideRoomSurfaceHorizonSegments} from './native-wide-room-surface-map.js';
+import {regionOutlines} from './browser-debug-region-outlines.js';
 
 // Presentation-only snapshots of live native geometry. Never invoke a region
 // modifier or hit test: Editor modifiers can change native state and draw RNG.
@@ -53,6 +54,22 @@ function collect(world,target,ox,oy){
   const d=view(raw);if(!d)return;
   for(let i=0,end=count(n,d.byteLength/16);i<end;i++)add(kind,i===0||kind==='region'?label:'',[0,4,8,12].map(o=>d.getInt32(i*16+o,true)));
  };
+ const region=(raw,n,label)=>{
+  const d=view(raw);if(!d)return;
+  const rows=Array.from({length:count(n,d.byteLength/16)},(_,i)=>[0,4,8,12].map(o=>d.getInt32(i*16+o,true)));
+  // Native activity selection uses the stored boxes individually. Merge only
+  // their displayed outline so small floor steps do not divide the whole room.
+  const outlines=regionOutlines(rows);
+  if(outlines===null){rectangles(raw,n,'region',label);return;}
+  for(const {points,hole}of outlines){
+   const text=hole?'':label;
+   if(points.length===4){
+    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+    add('region',text,[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]);
+   }else if(geometry.polygons.length<LIMIT)geometry.polygons.push({kind:'region',label:text,closed:true,
+    points:points.map(([x,y])=>[x+ox,y+oy])});
+  }
+ };
  geometry.rects.push({kind:'room',label:'Room viewport',x:0,y:0,width:target.width,height:target.height});
  const area=world.global66a820;if(!area)return geometry;
  // Area::GetAdjRegion: 31 XRegion records, with a live rectangle vector each.
@@ -60,7 +77,7 @@ function collect(world,target,ox,oy){
  const regions=area.field668,regionsHeap=nativeRuntimeMemoryFor(regions),regionsData=view(regions);
  if(regionsData)for(let i=0,n=count(area.field66c,regionsData.byteLength/52);i<n;i++){
   if(regionsHeap.readPointer(regions,i*52+44))continue;
-  rectangles(regionsHeap.readPointer(regions,i*52),regionsData.getInt32(i*52+4,true),'region',regionLabel(i));
+  region(regionsHeap.readPointer(regions,i*52),regionsData.getInt32(i*52+4,true),regionLabel(i));
  }
  // GetLedgeList borrows these Boundary owners. Their rectangle is at +c.
  pointerRows(area.field658,area.field65c,(ledge,i)=>add('shelf','Ledge '+(i+1),nativeRect(ledge,12)));
@@ -124,6 +141,12 @@ function collect(world,target,ox,oy){
   if(nested?.flag8&&nested.field10c===3)pointerRows(nested.field110,nested.field114,actorGeometry);
  }
  pointerRows(area.field110,area.field114,actorGeometry);
+ const wave=world.wideSouthSeasWaveGeometry?.();
+ if(wave){
+  const r=wave.bounds;
+  add('region','Wave water',[r.field0,r.field4,r.field8,r.fieldc]);
+  geometry.polygons.push({kind:'region',label:'',closed:false,points:wave.crest.map(p=>[p.x+ox,p.y+oy])});
+ }
  return geometry;
 }
 

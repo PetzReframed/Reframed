@@ -143,6 +143,17 @@ that produced it.
   references, integrate approved artwork, encode assets and verify the result.
 - Inspect fresh decodes of the current assets and the original reference before
   editing. Old previews and intermediate files are not evidence of current art.
+- Full-room regeneration, including the original center, is allowed for room
+  artwork repairs when it produces a coherent, visually improved scene. Changes
+  to grain, rendering texture and small incidental details are acceptable across
+  the complete image. Keep the room recognizable and preserve its layout,
+  functional objects and interaction positions. Do not reject a good complete
+  painting solely because its center is not pixel-exact, or ask repeatedly for
+  center-replacement approval. A later explicit instruction to protect particular
+  pixels or content takes precedence.
+- When using a complete painting, update native-center restoration, masks and
+  lighting variants so the game displays that painting intact. Do not paste an
+  older center over it and recreate the rectangular join.
 - Define visual acceptance against the entire requested image or room before
   editing. Review every reported defect, including unchanged parts. Individual
   improvements are diagnostic work, not a pass or completion while requested
@@ -152,10 +163,11 @@ that produced it.
   alpha overlays, scaling, fixtures and codec round trips. Inspect the whole room
   and native-resolution crops across every join, including the bottom corners.
   Inspect each changed daylight, night and weather variant separately.
-- A visible original-size middle rectangle, mismatched grain, palette or scale,
-  abrupt lighting bands, repeated patterns, blurred borders, broken geometry or
-  damaged objects fails visual acceptance. Do not hide such failures by blurring
-  a seam or silently redrawing protected original artwork.
+- A visible original-size middle rectangle, mismatched grain, palette or scale
+  within the final composition, abrupt lighting bands, repeated patterns,
+  blurred borders, broken geometry or damaged objects fails visual acceptance.
+  Do not hide such failures by blurring
+  a seam or silently redrawing explicitly protected original artwork.
 - Keep rejected drafts separate from runtime assets. Do not install them or
   report them as fixed, ready or complete. Do not make the player find obvious
   visual defects. Pixel equality, codec checks and passing tests do not establish

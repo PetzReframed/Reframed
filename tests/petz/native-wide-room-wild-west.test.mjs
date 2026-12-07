@@ -108,6 +108,25 @@ test('restored Wild West floor queries and activities follow the added fence and
  assert.equal(f.floorAt(-200),328);assert.equal(f.floorAt(1200),376);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+test('Wild West keeps the extended wooden facade available for mounting without sky watching over it',()=>{
+ const f=fixture(),before=f.snapshot(),walls=f.rows(3);
+ assert.deepEqual(f.rows(6),[[0,0,279,109]]);
+ for(const key of['p4-wildwest','p4-wildwestn']){
+  assert.equal(f.api.apply(f.area,key),true);
+  assert.deepEqual(f.rows(6),[[0,0,279,109],[-448,0,0,109]],'only the open left wing extends the authored sky');
+  assert.deepEqual(f.rows(3),[...walls,[1024,0,1472,152]],'the right wing retains the authored upper wall height');
+  for(const x of[1024,1200,1471])for(const y of[0,108,151]){
+   assert.equal(contains(f.rows(6),x,y),false,'wooden facade is not sky');
+   assert.equal(contains(f.rows(3),x,y),true,'the upper facade remains a mounting surface');
+  }
+  assert.equal(contains(f.rows(3),1200,152),false,'mounting does not expand into the lower fixtures');
+  for(const [index,original]of before.entries())if(![0,3,6,8].includes(index)){
+   assert.deepEqual(Uint8Array.from(f.heap.bytes(f.area.field668,index*52,52)),original.record,'other activity and object regions stay intact');
+  }
+ }
+ f.api.restore();f.unchanged(before);
+});
+
 test('Wild West lighting reuse and Classic or edition changes preserve and restore the original region storage',()=>{
  const f=fixture(),before=f.snapshot(),columns=Uint8Array.from(f.heap.bytes(f.columns));
  // Native vector capacity remains reusable after its first expansion.

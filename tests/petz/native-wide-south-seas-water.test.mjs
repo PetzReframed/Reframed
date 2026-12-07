@@ -1,105 +1,125 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createWideSouthSeasWater} from '../../web/petz/native-wide-south-seas-water.js';
+import {createWideSouthSeasWater,validateWideSouthSeasWave} from '../../web/petz/native-wide-south-seas-water.js';
+import {authoredNativeFilmstrip} from './authored-native-filmstrip.js';
 
-const width=1920,height=1080,top=560,waterHeight=height-top;
-const shoreAt=x=>90+Math.floor(x*170/(width-1));
-function fixture(color=[65,110,145],alpha=255,{blankUnderWater=false,emptyColumns=[],stones=[]}={}){
- const stride=width*3+8,out=new Uint8Array(stride*height).fill(31),water=new Uint8Array(width*waterHeight*4*2);
- for(let x=0;x<width;x++){
-  if(emptyColumns.includes(x))continue;
-  const shore=shoreAt(x);
-  for(let y=shore;y<waterHeight;y++){
-   const at=(y*width+x)*4;water[at]=color[0];water[at+1]=color[1];water[at+2]=color[2];water[at+3]=alpha;
-   if(blankUnderWater)out.fill(0,(waterHeight-1-y)*stride+x*3,(waterHeight-1-y)*stride+x*3+3);
-  }
+const width=1920,height=1080,wing=448,baseColor=31;
+const empty=()=>({left:0,top:0,width:0,height:0,encoding:5});
+function frame({left=0,top=624,width=8,height=144,bgr=[180,120,60],coverage=3,pixel=null}={}){
+ const stream=new Uint8Array(width*height*4);let at=0;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const color=pixel?.(x,y)??[...bgr,coverage],opacity=color[3];
+  stream[at++]=(opacity<<6)|1;
+  if(opacity){stream.set(color.slice(0,3),at);at+=3;}
  }
- for(const [x,y,...rgba] of stones)water.set(rgba,(width*waterHeight+y*width+x)*4);
- const effect=createWideSouthSeasWater(out,stride,water);
- const pixel=(x,y)=>Array.from(out.subarray((height-1-y)*stride+x*3,(height-1-y)*stride+x*3+3));
- const firstWet=x=>{for(let y=top;y<height;y++)if(pixel(x,y).some(c=>c!==31))return y;return height;};
- return{stride,out,water,effect,pixel,firstWet};
+ return{left,top,width,height,encoding:3,stream:stream.subarray(0,at)};
 }
+function sprite(entries={}){
+ const frames=Array.from({length:31},empty);
+ for(const [index,value] of Object.entries(entries))frames[index]=value;
+ return authoredNativeFilmstrip('PropA',{bits:32,frames});
+}
+function fixture(source=sprite({14:frame({width:1024}),15:frame({width:1024})}),lighting='day'){
+ const stride=width*3+8,out=new Uint8Array(stride*height).fill(baseColor);
+ const effect=createWideSouthSeasWater(out,stride,source,lighting);
+ const pixel=(x,y)=>[...out.subarray((height-1-y)*stride+x*3,(height-1-y)*stride+x*3+3)];
+ return{stride,out,source,effect,pixel};
+}
+const composite=(bgr,alpha)=>bgr.map(value=>Math.round((value*alpha+baseColor*(255-alpha))/255));
+const rect=(x,y,w=1,h=1)=>({field0:x-wing,field4:y,field8:x-wing+w,fieldc:y+h});
 
-test('South Seas water advances along its curved shore, recedes and leaves no lower gap',()=>{
- const f=fixture(),wet=[];
- for(const tick of [0,48,160]){
-  assert.equal(f.effect.update(tick),true);
-  wet.push([f.firstWet(0),f.firstWet(960),f.firstWet(1919)]);
-  for(const x of [0,960,1919]){
-   assert.deepEqual(f.pixel(x,1079),[145,110,65],'the sea remains attached to the bottom');
-   assert.deepEqual(f.pixel(x,top-1),[31,31,31],'the region above the effect stays intact');
-  }
+test('South Seas native wave enters at the bottom and reaches the diagonal shore on one fixed canvas',()=>{
+ const f=fixture(sprite({6:frame({top:760,width:32,height:8}),14:frame({width:1024})}));
+ f.effect.update(0);assert.ok(f.out.every(value=>value===baseColor));assert.equal(f.effect.geometry(0),null);
+ f.effect.update(24);
+ assert.notDeepEqual(f.pixel(0,1079),[31,31,31]);
+ assert.deepEqual(f.pixel(1000,1079),[31,31,31],'a small entering native frame is not refitted to the full width');
+ f.effect.update(56);
+ for(const [x,y] of [[0,644],[128,644],[256,646],[448,652],[640,666],[832,692],[1024,718],[1216,745],[1472,785],[1664,812],[1919,844]]){
+  assert.deepEqual(f.pixel(x,y-1),[31,31,31]);
+  assert.deepEqual(f.pixel(x,y),composite([180,120,60],140));
+  assert.deepEqual(f.pixel(x,1079),composite([180,120,60],140));
  }
- for(let i=0;i<3;i++)assert.ok(wet[1][i]<wet[0][i]-60,'the crest moves upshore instead of only changing opacity');
- assert.deepEqual(wet[0],wet[2],'a full surge and retreat restores the original animation phase');
- for(const row of wet)assert.ok(row[0]<row[1]&&row[1]<row[2],'the shore keeps its left-to-right curve');
- for(let y=0;y<height;y++)assert.equal(f.out.subarray(y*f.stride+width*3,(y+1)*f.stride).every(v=>v===31),true,'row padding is untouched');
+ for(let y=0;y<height;y++)assert.ok(f.out.subarray(y*f.stride+width*3,(y+1)*f.stride).every(value=>value===31));
+ assert.deepEqual(f.pixel(0,559),[31,31,31]);
 });
 
-test('South Seas water restores exposed dry sand and stays unchanged within one game tick',()=>{
- const f=fixture();f.effect.update(48);
- const crest=f.firstWet(0);assert.notDeepEqual(f.pixel(0,crest),[31,31,31]);
- const pixels=f.out.slice(),source=f.water.slice();
- assert.equal(f.effect.update(48),false);assert.deepEqual(f.out,pixels);
- f.effect.update(160);assert.deepEqual(f.pixel(0,crest),[31,31,31],'receding water reveals the retained dry underlay');
- assert.deepEqual(f.water,source,'animation never rewrites the authored water');
+test('South Seas blends adjacent authored frames premultiplied at every original simulation tick',()=>{
+ const a=frame({bgr:[180,120,60]}),b=frame({bgr:[60,100,180]});
+ const f=fixture(sprite({10:a,11:b}));
+ f.effect.update(40);assert.deepEqual(f.pixel(0,650),composite([180,120,60],140));
+ f.effect.update(41);
+ assert.deepEqual(f.pixel(0,650),composite([150,115,90],140));
+ f.effect.update(42);
+ assert.deepEqual(f.pixel(0,650),composite([120,110,120],140));
+ assert.equal(f.effect.update(42),false);
+ f.effect.update(44);assert.deepEqual(f.pixel(0,650),composite([60,100,180],140));
+ const entering=fixture(sprite({11:b}));entering.effect.update(42);
+ assert.deepEqual(entering.pixel(0,650),composite([60,100,180],70),'an empty preceding frame contributes no RGB');
 });
 
-test('South Seas retreat never exposes the cleared area beneath the original water',()=>{
- const f=fixture(undefined,255,{blankUnderWater:true});
- for(const tick of [0,24,48,88,136,159,160]){
-  f.effect.update(tick);
-  for(const x of [0,317,960,1500,1919]){
-   assert.ok(f.firstWet(x)<=top+shoreAt(x),'the edge never retreats below the original shoreline');
-   for(let y=top+shoreAt(x);y<height;y++)assert.deepEqual(f.pixel(x,y),[145,110,65],'opaque water always covers the cleared underlay');
-  }
- }
-});
-
-test('South Seas stationary stone pixels stay fixed above the moving water without a rectangular patch',()=>{
- const f=fixture(undefined,255,{blankUnderWater:true,stones:[[700,250,240,180,70,255],[701,250,240,180,70,128]]});
- for(const tick of [0,48,160]){
-  f.effect.update(tick);
-  assert.deepEqual(f.pixel(700,top+250),[70,180,240]);
-  assert.deepEqual(f.pixel(701,top+250),[70,180,240].map((c,i)=>Math.round((c*128+[145,110,65][i]*127)/255)),'partial stone coverage blends over the current water');
-  assert.deepEqual(f.pixel(699,top+250),[145,110,65]);
-  assert.deepEqual(f.pixel(702,top+250),[145,110,65]);
-  for(let y=top;y<height;y++)if(y!==top+250)assert.notEqual(f.pixel(700,y)[2],240,'the stone leaves no moving duplicate');
- }
-});
-
-test('South Seas empty water columns stay untouched while stationary details still draw there',()=>{
- const f=fixture(undefined,255,{emptyColumns:[0,1919],stones:[[1919,300,240,180,70,255]]});
- for(const tick of [0,48,160]){
-  f.effect.update(tick);
-  for(let y=top;y<height;y++){
-   assert.deepEqual(f.pixel(0,y),[31,31,31]);
-   assert.deepEqual(f.pixel(1919,y),y===top+300?[70,180,240]:[31,31,31]);
-  }
+test('South Seas preserves fractional native coverage while keeping foam denser than the wash',()=>{
+ const f=fixture(sprite({14:frame({width:4,pixel:x=>x===3?[245,245,245,3]:[180,120,60,x+1]})}));
+ f.effect.update(56);
+ for(const [sourceX,alpha] of [[0,47],[1,94],[2,140],[3,235]]){
+  const x=Math.ceil(sourceX*1920/1024),bgr=sourceX===3?[245,245,245]:[180,120,60];
+  assert.deepEqual(f.pixel(x,650),composite(bgr,alpha));
  }
 });
 
-test('South Seas water uses each authored lighting variant and retains partial coverage',()=>{
- for(const color of [[65,110,145],[12,23,38],[61,78,90]]){
-  const f=fixture(color,128);f.effect.update(0);
-  const expected=[...color].reverse().map(c=>Math.round((c*128+31*127)/255));
-  assert.deepEqual(f.pixel(700,1079),expected);
+test('South Seas completely restores exposed sand during empty frames and the following dry pause',()=>{
+ const f=fixture();f.effect.update(56);const wet=f.out.slice();
+ f.effect.update(112);assert.ok(f.out.every(value=>value===baseColor));assert.equal(f.effect.geometry(112),null);
+ assert.equal(f.effect.update(124),false);assert.equal(f.effect.update(163),false);
+ f.effect.update(220);assert.deepEqual(f.out,wet,'the next native cycle has the same frame and projection');
+});
+
+test('South Seas hit geometry follows actual visible coverage, including transparent holes and withdrawal',()=>{
+ const source=sprite({14:frame({width:32,pixel:(x,y)=>y>=20&&y<30?[255,0,255,0]:[180,120,60,3]})});
+ const f=fixture(source),before=f.out.slice(),geometry=f.effect.geometry(56);
+ assert.deepEqual(f.out,before,'geometry queries never paint the background');
+ assert.equal(geometry.bounds.field0,-448);
+ assert.ok(geometry.crest.every((point,index)=>index===0||point.x>geometry.crest[index-1].x));
+ assert.equal(geometry.intersects(rect(0,643)),false,'above the visible crest is dry');
+ assert.equal(geometry.intersects(rect(0,650)),true);
+ assert.equal(geometry.intersects(rect(0,714)),false,'transparent foam holes do not wet pets');
+ assert.equal(geometry.intersects(rect(0,714,1,40)),true,'a rectangle that also touches visible wash intersects');
+ assert.equal(geometry.intersects(rect(1000,900)),false,'the rest of the room is outside the native frame');
+ assert.equal(f.effect.geometry(112),null);
+ f.effect.update(56);assert.deepEqual(f.pixel(0,714),[31,31,31]);assert.notDeepEqual(f.pixel(0,650),[31,31,31]);
+});
+
+test('South Seas frame crops retain horizontal positions when adjacent frame bounds differ',()=>{
+ const narrow=frame({left:100,width:1}),wide=frame({left:50,width:100,
+  pixel:x=>x===50?[180,120,60,3]:[255,0,255,0]});
+ const f=fixture(sprite({10:narrow,11:wide}));
+ for(const tick of [40,42,44]){
+  f.effect.update(tick);assert.deepEqual(f.pixel(187,650),composite([180,120,60],140));
+  assert.deepEqual(f.pixel(190,650),[31,31,31]);
  }
 });
 
-test('South Seas water moves its texture with the wash while keeping the bottom anchored',()=>{
- const f=fixture();
- for(let y=0;y<waterHeight;y++)for(let x=0;x<width;x++){
-  const at=(y*width+x)*4;if(f.water[at+3])f.water[at]=Math.floor(y/4);
- }
- f.effect.update(0);const before=f.pixel(0,900),bottom=f.pixel(0,1079);
- f.effect.update(48);assert.notDeepEqual(f.pixel(0,900),before,'water texture flows through the band');
- assert.deepEqual(f.pixel(0,1079),bottom,'the bottom samples the same water in every phase');
+test('South Seas lighting changes RGB only, retaining the same translucent wave footprint',()=>{
+ const source=sprite({14:frame()}),day=fixture(source),night=fixture(source,'night'),rain=fixture(source,'rain');
+ for(const f of [day,night,rain])f.effect.update(56);
+ assert.deepEqual(day.pixel(0,650),composite([180,120,60],140));
+ assert.deepEqual(night.pixel(0,650),composite([158,98,44],140));
+ assert.deepEqual(rain.pixel(0,650),composite([169,109,52],140));
+ assert.deepEqual(day.effect.geometry(56).bounds,night.effect.geometry(56).bounds);
+ assert.deepEqual(day.effect.geometry(56).bounds,rain.effect.geometry(56).bounds);
 });
 
-test('South Seas water rejects incomplete fixture or destination storage',()=>{
- assert.throws(()=>createWideSouthSeasWater(new Uint8Array(width*height*3),width*3,new Uint8Array(4)),/complete foreground/);
- assert.throws(()=>createWideSouthSeasWater(new Uint8Array(width*height*3),width*3,new Uint8Array(width*waterHeight*4)),/complete foreground/);
- assert.throws(()=>createWideSouthSeasWater(new Uint8Array(4),width*3,new Uint8Array(width*waterHeight*4*2)),/complete foreground/);
+test('South Seas validates every native frame before changing the destination',()=>{
+ const source=sprite({14:frame({width:1,height:1})}),f=fixture(source),before=f.out.slice(),copy=source.slice();
+ const malformed=source.slice(),descriptor=validateWideSouthSeasWave(malformed)[14];
+ malformed[descriptor.start+4]=255;
+ for(const bad of [null,new Uint8Array(4),source.subarray(0,source.length-1),malformed,
+  sprite({14:frame({left:1024,width:1,height:1})})]){
+  assert.throws(()=>createWideSouthSeasWater(f.out,f.stride,bad),/complete native Beach wave sprite/);
+  assert.deepEqual(f.out,before);
+ }
+ assert.throws(()=>createWideSouthSeasWater(new Uint8Array(4),f.stride,source),/complete room surface/);
+ assert.throws(()=>createWideSouthSeasWater(f.out,width*3-1,source),/complete room surface/);
+ assert.throws(()=>createWideSouthSeasWater(f.out,f.stride,source,'invalid'),/lighting state/);
+ f.effect.update(56);assert.deepEqual(source,copy,'the native SPR is never rewritten');
 });

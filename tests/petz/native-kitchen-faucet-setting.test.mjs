@@ -21,7 +21,10 @@ function fixture(restored){
  const sprites=groups.map(([name,count,[x,y,width,height]])=>{
   const descriptor=new Uint8Array(count*24),view=new DataView(descriptor.buffer);
   for(let i=0;i<count;i++){view.setInt16(i*24,x,true);view.setInt16(i*24+2,y,true);view.setUint16(i*24+8,height,true);view.setUint16(i*24+10,width,true);view.setUint32(i*24+20,1,true);}
-  const sprite={field10:new TextEncoder().encode(name+'\0'),field14:first,field1c:count,field18:descriptor};first+=count;return sprite;
+  // The restored knob draw also reads encoded pixels to repair its coverage.
+  const stream=[0,0,0,0];for(let left=width*height;left>0;left-=128){const run=Math.min(128,left);stream.push(run&127,...Array(run).fill(7));}
+  const pixels=Uint8Array.from(stream);new DataView(pixels.buffer).setUint32(0,pixels.length,true);
+  const sprite={field10:new TextEncoder().encode(name+'\0'),field14:first,field1c:count,field18:descriptor,field8:pixels};first+=count;return sprite;
  });
  const strip={fieldc:1,field112:0,field114:{field90:0,field98:0,words:Array(32).fill(0)},field148:{field84:sprites,field88:sprites.length}};
  const s=actor.execution,warm={execution:{field0:{},flag3c60:0}},cold={execution:{field0:{},flag3c60:0}};

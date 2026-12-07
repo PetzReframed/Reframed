@@ -1,0 +1,24 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Room geometry debug now combines connected boxes of the same activity into one outline, keeping gaps and obstacles visible."
+    },
+    {
+      "type": "tweak",
+      "message": "Scene > Disable Leaking Faucet is now checked when idle drips and their sound are disabled."
+    },
+    {
+      "type": "fix",
+      "message": "Petz 4 Wild West keeps sky-watching areas off the extended wooden wall while preserving wall mounting."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed Petz 4 South Seas falling back to Classic size when widescreen rooms are enabled."
+    },
+    {
+      "type": "add",
+      "message": "The Petz 5 pirate ship now visits Petz 4 South Seas, entering from the left edge in Classic and widescreen."
+    }
+  ]
+}

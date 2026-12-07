@@ -11,9 +11,10 @@ the Family Room, Adoption Center, Editor and Nursery. Go To lists it as a home
 scene and travels there and back with real input in both runtimes, with the
 Family Room's pets coming along.
 
-[Scene > Leaking Faucet](../interface/scene-menu.md#leaking-faucet) controls idle
-drip animation and sound in both room sets. It starts on and keeps the player's
-choice between visits. Manually opening the taps still runs the water.
+[Scene > Disable Leaking Faucet](../interface/scene-menu.md#disable-leaking-faucet)
+disables idle drip animation and sound in both room sets when checked. It starts
+unchecked, allowing leaks, and keeps the player's choice between visits. Manually
+opening the taps still runs the water.
 
 **Bundle and catalog.** The bundle carries `Area/Kitchen.env` in its files
 and its data resources in packet `kitchen` (`native_kitchen_resource_packet`,
@@ -321,6 +322,7 @@ The Family Room's goal `familyRoom_watchFire` (class `0x4e92`, table RVA `6d04`)
 - [An item in a Kitchen cabinet is drawn over the open door](bugs/original/cabinet-item-drawn-over-the-open-door.md) (original game): An item stored beside a cabinet's open door is drawn over the door's edge.
 - [Kitchen windows leak their auxiliary handle filmstrips](bugs/original/kitchen-windows-leak-handle-filmstrips.md) (original game): Kitchen windows and tap handles leak two handle filmstrips at every visit.
 - [Kitchen cabinet and window sounds used wrong output records](bugs/port/kitchen-sound-calls-used-wrong-records.md) (port): Two Kitchen sound calls got output records of the wrong place or size.
+- [Detached pixels beside the restored Kitchen's open tap handles](bugs/port/restored-kitchen-tap-handle-specks.md) (port): The open-window handle variants included isolated gold pixels.
 - [A toy entering a container inside another container stopped the game](bugs/port/toy-in-a-nested-container-stopped-the-game.md) (port): The parent FixRects call was routed only for a few classes.
 - [Leaving the room while the Bird Feeder hangs stopped the game](bugs/port/leaving-the-room-while-the-feeder-hangs-stopped-the-game.md) (port): Area exit did not answer the slots it asks of the feeder's birds.
 - [Snow decorations lost their metadata on a refresh](bugs/port/snow-decorations-lost-their-metadata.md) (port): Decoration metadata was not kept across a refresh.

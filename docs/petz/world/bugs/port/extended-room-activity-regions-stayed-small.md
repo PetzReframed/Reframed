@@ -17,6 +17,11 @@ band. South Seas Island retains its shoreline limits and excludes the bottom
 water from floor activities. Sky and Snow Scene snowball areas are extended
 separately from floor regions.
 
+Wild West's generic sky extension also covered the wooden facade on the right.
+Its sky region `6` now adds only the exposed left sky at `[-448, 0, 0, 109]`.
+The right wall retains mounting region `3` at `[1024, 0, 1472, 152]`, without
+the overlapping sky rectangle. Original regions and fixtures are unchanged.
+
 Wall region `3` also extends in Family Room, Kitchen, Arabia, Back Yard, Wild
 West, Clothes Closet and Toy Closet. Normally, source bands that reach an original
 edge continue into that side extension. Their height is capped by the floor
@@ -83,7 +88,9 @@ plans and preserve a pet perched within the original right ledge. Back Yard
 checks exercise all nine seed families and reject picture frames crossing
 fence posts. Kitchen checks use native frame drops and floor queries. Wild
 West checks preserve unrelated dynamic ledges and release ordinary toy mount
-pointers before added supports are freed. Point, span, average and debug
+pointers before added supports are freed. They also verify both lighting states
+keep sky watching off the right facade while preserving wall mounting, unrelated
+regions and exact Classic restoration. Point, span, average and debug
 horizon queries share the active profile, and Classic restores stored values.
 The source-server import-route check also passes. Browser gameplay acceptance
 remains pending.

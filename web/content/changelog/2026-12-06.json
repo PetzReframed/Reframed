@@ -79,6 +79,10 @@
     {
       "type": "fix",
       "message": "Colour swatches in the Paint Can and Coal Bag menus now line up across all eighteen choices."
+    },
+    {
+      "type": "add",
+      "message": "In the widescreen Petz 4 South Seas room, waves can now wet pets inside the moving water area."
     }
   ]
 }
