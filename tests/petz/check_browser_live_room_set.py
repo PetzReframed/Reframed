@@ -189,7 +189,8 @@ def check_room_crop(page, wait_ticks, go):
     wait_ticks(5)
     assert native(page, sample) == restored_pixels, 'Expanding the room left stale pixels until a forced redraw'
     go('Family Room')
-    print('Room crop stays stable and restores the current room pixels after travel and resize.', flush=True)
+    layout = 'widescreen' if before['origin'] else 'Classic'
+    print(f'{layout} room crop stays stable and restores the current room pixels after travel and resize.', flush=True)
 
 
 def check_live_room_set(page, cat_name, errors, poll, worker, tour):
@@ -367,8 +368,13 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     check_family(True)
     check_cat()
     if tour:
-        from tests.petz.check_browser_restored_room_tour import check_restored_room_tour
+        from tests.petz.check_browser_restored_room_tour import check_restored_room_tour, set_widescreen
         check_restored_room_tour(page,pet_name,pet_id,errors,poll,tick,worker)
+        previous_wide = set_widescreen(page, True)
+        page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
+        wait_ticks(5)
+        check_room_crop(page, wait_ticks, go)
+        set_widescreen(page, previous_wide)
     check_family(True)
     go('Toy Closet')
     select('restored','classic')
