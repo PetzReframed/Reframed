@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "The game falls back to the default supply-case skin if a previously selected skin file is missing, allowing startup without resetting your saved data."
+    },
+    {
+      "type": "fix",
       "message": "Fixed an error when exiting the game with Widescreen Playrooms enabled."
     },
     {
