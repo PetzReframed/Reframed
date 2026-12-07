@@ -211,7 +211,7 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
         current = native(page, AREA)
         button = ('global66aacc', 0x3c90) if current == 'Adoption Center' else ('global66ab54', 0x3ca4)
         if current != destination:
-            travel(page,poll,tick,*button,destination)
+            travel(page,poll,tick,*button,destination,overflow='Home Scenes' if destination == 'Toy Closet' else None)
 
     def select(before, after, cancel=False):
         print(f"General Options {before} -> {after} (cancel={cancel})",flush=True)
