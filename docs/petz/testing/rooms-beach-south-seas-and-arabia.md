@@ -116,9 +116,12 @@ covers the Scene switch. The focused movement, area, waiting-loop and Disable
 Ship group passed 20 checks with `PETZ_GAME_DIR` set, including the waiting-strip
 case that reads the original ship. A separate diagnostic ran the 101 frame
 rectangles of the Petz 5 ship through the placement update by update. In
-widescreen each cropped frame showed for two updates as in Classic, the whole
-ship moved 4 to 10 pixels on every update of a crossing, and a voyage that waits
-three times took 444 updates against 262 in Classic. The separate actual-sprite
+widescreen each cropped frame showed for two updates as in Classic. In a
+crossing the whole ship moved 2 to 5 pixels on every update while arriving,
+slowing towards the dock as the original does, and 4 to 10 while leaving. It
+stopped only on reaching the dock or the frame nearest the edge. A voyage whose
+first three departure draws failed took 444 updates against 262 in Classic.
+The separate actual-sprite
 diagnostic establishes the source frame and pixel-blitter evidence described
 above.
 The [backdrop loader](../../../tests/petz/browser-wide-south-seas-water.test.mjs),
