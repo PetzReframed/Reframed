@@ -8,6 +8,8 @@ import {createNativeShellStorage} from '../../web/petz/native-shell-construction
 import {createNativeWideRoom} from '../../web/petz/native-wide-room.js';
 import {NATIVE_BEACH_MODULE_SHA256} from '../../web/petz/native-beach-construction.js';
 import {createNativeMemoryLoading} from '../../web/petz/native-memory-loading.js';
+import {nativeSouthSeasPropTables} from '../../web/petz/native-south-seas-props.js';
+import {NATIVE_SOUTH_SEAS_MODULE_SHA256} from '../../web/petz/native-south-seas-construction.js';
 import {authoredNativeFilmstripGroups} from './authored-native-filmstrip.js';
 
 function waveBytes(){
@@ -55,6 +57,8 @@ function fixture(){
  }
  select();
  const art=new Uint8Array(1920*1080*4),dry=Uint8Array.of(90,100,110,255);
+ const night=new Uint8Array(1024),rain=new Uint8Array(1024);
+ for(let at=0;at<1024;at+=4){night.set([15,35,65,255],at);rain.set([45,65,75,255],at);}
  for(let at=0;at<art.length;at+=4)art.set(dry,at);
  for(let y=0;y<600;y++)for(let x=448;x<1472;x++)art[(y*1920+x)*4+3]=0;
  function pixel(x,y){
@@ -62,7 +66,7 @@ function fixture(){
   return [...heap.bytes(surface.field94).subarray(at,at+3)];
  }
  function update(){const dirty=[];world.updateWideRoomAnimation(rect=>dirty.push(rect));return dirty;}
- return{heap,world,shell,wide,canvas,notifications,art,pixel,update,select,state,beach,leases,finds};
+ return{heap,world,shell,wide,canvas,notifications,art,night,rain,pixel,update,select,state,beach,leases,finds};
 }
 
 test('South Seas finds Beach waves in their area module outside the shell resource DLL list',()=>{
@@ -120,7 +124,7 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  assert.deepEqual(f.pixel(735,1000),heldWave,'pending lighting leaves the installed wave frozen');
  f.shell.field368=56;
  f.world.global668e30.flag10=0;
- assert.equal(f.wide.install('p4-southseasn',f.art),true);
+ assert.equal(f.wide.install('p4-southseasn',f.art,undefined,f.night),true);
  assert.equal(f.world.holdWideRoomFrame(),false);assert.equal(f.world.global668e30.flag10,1);
  const night=f.pixel(735,1000);
  assert.notDeepEqual(night,day,'night relighting is composed before installation returns');
@@ -129,7 +133,7 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  f.heap.bytes(f.world.global66a820.field9b8)[12]=1;f.world.updateRestoredWideRoomLighting(f.world.global66a820);
  assert.equal(f.notifications.at(-1)[0],'p4-southseasr');assert.deepEqual(f.update(),[]);
  f.world.global668e30.flag10=0;
- assert.equal(f.wide.install('p4-southseasr',f.art),true);
+ assert.equal(f.wide.install('p4-southseasr',f.art,undefined,f.rain),true);
  const rain=f.pixel(735,1000);assert.notDeepEqual(rain,night,'rain replaces the previous lighting at the same tick');
  assert.equal(f.world.global668e30.flag10,1);assert.deepEqual(f.update(),[]);
  assert.deepEqual(f.leases.map(({locks,frees})=>[locks,frees]),[[1,1]],'lighting reuses the acquired native source without a live resource lease');
@@ -153,5 +157,38 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  assert.equal(f.world.holdWideRoomFrame(),false);
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);
  assert.deepEqual(f.leases.map(({locks,frees})=>[locks,frees]),[[1,1]],'teardown does not release a resource twice');
+ f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('South Seas ship colours follow the installed backdrop while preserving native masks and daytime art',()=>{
+ const f=fixture(),field18=new Uint8Array(24),descriptor=new DataView(field18.buffer);
+ descriptor.setInt16(0,209,true);descriptor.setInt16(2,20,true);
+ descriptor.setUint16(8,1,true);descriptor.setUint16(10,3,true);descriptor.setUint32(20,1,true);
+ const field8=Uint8Array.of(8,0,0,0,129,2,7,8),source=field8.slice(),bounds=field18.slice();
+ const film={fieldc:1,field112:50,field148:{field84:[{field14:50,field1c:1,field18,field8}],field88:1}};
+ const table=nativeSouthSeasPropTables({container:'Area/South Seas.env',sha256:NATIVE_SOUTH_SEAS_MODULE_SHA256}).ship;
+ const actor={execution:{field0:table}},shade=()=>f.world.shadeWideRoomFixture(actor,film,50);
+ assert.equal(f.wide.install('p4-southseas',f.art),true);assert.equal(shade(),film);
+ f.shell.field4fc=3;f.world.updateRestoredWideRoomLighting(f.world.global66a820);
+ assert.equal(f.wide.install('p4-southseasn',f.art),false,'night installation requires the matching palette');
+ assert.equal(shade(),film,'pending lighting retains the installed daytime colours');
+ for(const [key,palette,color]of[['p4-southseasn',f.night,[65,35,15]],['p4-southseasr',f.rain,[75,65,45]]]){
+  if(key.endsWith('r')){
+   f.shell.field4fc=0;f.world.global66a820.field9b8=f.heap.registerStaticStorage(new Uint8Array(14));
+   f.heap.bytes(f.world.global66a820.field9b8)[12]=1;f.world.updateRestoredWideRoomLighting(f.world.global66a820);
+  }
+  assert.equal(f.wide.install(key,f.art,undefined,palette),true);
+  const shaded=shade(),frame=shaded.field148.field84[0];
+  assert.deepEqual(frame.field8,Uint8Array.of(12,0,0,0,129,2,...color,...color));
+  assert.deepEqual(frame.field18.subarray(0,12),bounds.subarray(0,12));
+  assert.equal(shade(),shaded,'repeated draws reuse the current shaded frame');
+  assert.equal(f.world.shadeWideRoomFixture({execution:{field0:{}}},film,50),film,'unrelated sprites are unchanged');
+ }
+ assert.deepEqual(field8,source);assert.deepEqual(field18,bounds);assert.equal(film.field112,50);
+ f.wide.end();assert.equal(shade(),film,'normal restored mode keeps its actual daytime backdrop and ship');
+ f.world.restoredRoomSet={};f.select();
+ assert.equal(f.notifications.at(-1)[0],null,'stock rooms are not offered a widescreen backdrop');
+ assert.equal(f.world.wideRoomActive(),false);assert.deepEqual(f.canvas,{width:1024,height:768});
+ assert.equal(shade(),film,'the Petz 5 room keeps its original ship colours');
  f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
 });

@@ -87,8 +87,17 @@ covers restored-room scheduling, Classic and widescreen cadence, repeated voyage
 and viewport changes without advancing the frame. Existing
 [area checks](../../../tests/petz/native-south-seas-area.test.mjs) and
 [waiting-loop checks](../../../tests/petz/native-south-seas-ship-wait.test.mjs)
-cover the Petz 5 behavior. Movement-check execution and browser gameplay acceptance
-have not yet been completed for the restored ship.
+cover the Petz 5 behavior. The focused movement, area and waiting-loop group
+passed 13 checks. Its optional original-installation waiting-strip case was
+skipped because `PETZ_GAME_DIR` was unset. The separate actual-sprite diagnostic
+establishes the source frame and pixel-blitter evidence described above.
+The [backdrop loader](../../../tests/petz/browser-wide-south-seas-water.test.mjs),
+[palette checks](../../../tests/petz/native-wide-beach-lighting.test.mjs) and
+[native integration](../../../tests/petz/native-wide-south-seas-water-integration.test.mjs)
+passed 11 focused checks for lighting installation and native ship masks. Fresh
+composites of the actual ship in night and rain were visually inspected for
+muted colors and intact edges. Browser gameplay acceptance has not been run for
+the restored ship.
 
 ## Beach temporary-owner refresh
 

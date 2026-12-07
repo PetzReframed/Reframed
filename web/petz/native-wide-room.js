@@ -234,6 +234,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){
    if(beachLighting&&['bhcloud','bhplane','bhwave'].includes(nativeKitchenPropKind(actor.execution?.field0)))return beachLighting(film,index);
+   if(beachLighting&&room==='p4-southseas'&&nativeKitchenPropKind(actor.execution?.field0)==='ssship')return beachLighting(film,index);
    if(snowGeeseLighting&&['snowgeesens','snowgeeseew'].includes(nativeKitchenPropKind(actor.execution?.field0)))return snowGeeseLighting(film,index);
    if(snowFixtures&&nativeKitchenPropKind(actor.execution?.field0)==='snowtree')return snowFixtures(actor,film,index);
    if(snowSmoke&&nativeKitchenPropKind(actor.execution?.field0)==='snowsmoke')return snowSmoke(actor,film,index);

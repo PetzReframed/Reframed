@@ -315,6 +315,10 @@ sizes, vertical positions, dock position and 15% departure choice are retained,
 including the smooth waiting turnaround. The restored room keeps its existing
 ambience.
 
+In widescreen, the ship uses the coastal night and rain palettes to match the
+installed backdrop. Its original frame shapes and transparency remain intact.
+Classic keeps the original daytime room and ship colors.
+
 The [ship placement](../../../web/petz/native-south-seas-props.js) reads the
 current viewport on every update. Frames cropped at native x = 0 start at the
 current left edge, then converge to the original dock. Changing room size during

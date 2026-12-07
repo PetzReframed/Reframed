@@ -21,7 +21,11 @@ const yardTwigs=Object.freeze(Object.fromEntries(['p4-backyard','p4-backyardn','
 export function wideYardTwig(key){return yardTwigs[key]??null;}
 const beachLighting=Object.freeze(Object.fromEntries(['p4-beachn','p4-beachr'].map(key=>
  [key,Object.freeze({width:256,height:1,file:key+'-lighting'})])));
-export function wideBeachLighting(key){return beachLighting[key]??null;}
+// Both coastlines share the native palette for their moving outdoor fixtures.
+export function wideBeachLighting(key){
+ const source=key==='p4-southseasn'?'p4-beachn':key==='p4-southseasr'?'p4-beachr':key;
+ return beachLighting[source]??null;
+}
 const southSeasWater=Object.freeze(Object.fromEntries(['p4-southseas','p4-southseasn','p4-southseasr'].map(key=>
  [key,Object.freeze({x:0,y:560,source:'beach'})])));
 export function wideSouthSeasWater(key){return southSeasWater[key]??null;}
