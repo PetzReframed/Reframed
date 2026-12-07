@@ -81,46 +81,46 @@ export function createNativeSouthSeasProps(world){
  const jumpPush=(film,name)=>{const index=(frames.find(film,name)<<16)>>16;if(index>=0)frames.select(film,frames.find(film,name));playback.selectNamed(film,name);}; //GetCommentIndex 435010, JumpCut 434fe0, PushGroup 4351a0
  // The first and last visible frames are already cropped at the native left
  // edge. Keep those crops at the visible edge, then converge on the authored
- // docking position without stretching the ship. The travel clock below keeps
- // the longer crossing at the original average screen speed.
+ // docking position without stretching the ship. Only a step from a whole
+ // frame into the native crossing covers added distance, so only that step
+ // takes longer. Cropped edge frames and the turn beyond the dock do not move
+ // with the width and keep the original cadence.
+ function restoredTravel(actor){
+  const s=actor.execution,film=s.field3c24,phase=s.field3c60|0,first=frames.find(film,GROUPS[0]);
+  const dock=frames.rectangle(film,{},first+frames.count(film,first)-1).field0,left=shellRect()[0];
+  const place=frame=>frame.field0+Math.round(left*Math.max(0,Math.min(1,1-frame.field0/dock)));
+  const own=frames.rectangle(film,{},film.field112),stack=nativeStackStorage(film.field114);let next=null;
+  if(stack.field98<stack.field90){
+   const index=stack.words[stack.field98],group=frames.find(film,GROUPS[phase]);
+   if(index>=group&&index<group+frames.count(film,group))next=frames.rectangle(film,{},index);
+  }
+  const crossing=left<0&&own.field0>0&&next!==null&&Math.min(own.field0,next.field0)<dock;
+  return {film,phase,dock,left,own,next,place,crossing};
+ }
  function positionRestoredShip(actor){
   if(!world.restoredRoomSet?.['South Seas Island'])return;
-  const s=actor.execution,film=s.field3c24,first=frames.find(film,GROUPS[0]);
-  const dock=frames.rectangle(film,{},first+frames.count(film,first)-1),own=frames.rectangle(film,{},film.field112);
-  const left=shellRect()[0],place=frame=>frame.field0+Math.round(left*Math.max(0,Math.min(1,1-frame.field0/dock.field0)));
-  let x=place(own);
-  const clock=travelClocks.get(actor),tick=call('getShlGlobals').field368;
-  // Move full frames every game tick while their travel animation is held.
-  // Frames clipped by the original left edge must stay at the new left edge.
-  if(own.field0>0&&clock&&clock.film===film&&clock.phase===(s.field3c60|0)&&clock.left===left&&tick>=clock.tick){
-   const stack=nativeStackStorage(film.field114);
-   if(stack.field98<stack.field90){
-    const nextIndex=stack.words[stack.field98],group=frames.find(film,GROUPS[clock.phase]);
-    if(nextIndex>=group&&nextIndex<group+frames.count(film,group)){
-     const next=frames.rectangle(film,{},nextIndex);
-     const progress=Math.min(1,(clock.credit+(tick-clock.tick)*dock.field0/2)/(dock.field0-left));
-     x=Math.round(x+(place(next)-x)*progress);
-    }
-   }
+  const s=actor.execution,t=restoredTravel(actor),clock=travelClocks.get(actor),tick=call('getShlGlobals').field368;
+  let x=t.place(t.own);
+  // Move whole frames every game tick while their crossing step is held.
+  if(t.crossing&&clock&&clock.film===t.film&&clock.phase===t.phase&&clock.left===t.left&&tick>=clock.tick){
+   const progress=Math.min(1,(clock.credit+(tick-clock.tick)*t.dock/2)/(t.dock-t.left));
+   x=Math.round(x+(t.place(t.next)-x)*progress);
   }
   const dx=x-s.field140;
   if(dx)invoke(actor,s.field0,0x2c,{field0:x,field4:s.field144,field8:s.field148+dx,fieldc:s.field14c});
  }
- // Only arrival and departure cover the added wing. Accumulate native travel
- // distance on the original even-tick cadence, leaving WaitA's turn and draws
- // unchanged. The clock belongs to the actor because prop owners are transient.
+ // A crossing step accumulates native travel distance on the original even-tick
+ // cadence, so the ship keeps the original screen speed over the added wing.
+ // Every other step, WaitA's turn and its draws stay unchanged. The clock
+ // belongs to the actor because prop owners are transient.
  function advanceRestoredTravel(actor,tick){
-  const s=actor.execution,phase=s.field3c60|0;
-  if(!world.restoredRoomSet?.['South Seas Island']||phase===1){travelClocks.delete(actor);return true;}
-  const left=shellRect()[0];if(left>=0){travelClocks.delete(actor);return true;}
-  const film=s.field3c24,first=frames.find(film,GROUPS[0]);
-  const dock=frames.rectangle(film,{},first+frames.count(film,first)-1).field0,distance=dock-left;
-  let clock=travelClocks.get(actor);
-  if(!clock||clock.film!==film||clock.phase!==phase||clock.left!==left||tick<clock.tick){
-   clock={film,phase,left,tick:-1,credit:distance-dock};travelClocks.set(actor,clock);
-  }
-  if(clock.tick===tick)return false;
-  clock.tick=tick;clock.credit+=dock;
+  const phase=actor.execution.field3c60|0;
+  if(!world.restoredRoomSet?.['South Seas Island']||phase===1||shellRect()[0]>=0){travelClocks.delete(actor);return true;}
+  const t=restoredTravel(actor),clock=travelClocks.get(actor),distance=t.dock-t.left;
+  const valid=clock&&clock.film===t.film&&clock.phase===phase&&clock.left===t.left&&tick>=clock.tick;
+  if(valid&&clock.tick===tick)return false;
+  if(!t.crossing||!valid){travelClocks.set(actor,{film:t.film,phase,left:t.left,tick,credit:0});return !t.crossing;}
+  clock.tick=tick;clock.credit+=t.dock;
   if(clock.credit<distance)return false;
   clock.credit-=distance;return true;
  }

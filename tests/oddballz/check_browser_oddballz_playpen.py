@@ -1917,7 +1917,7 @@ def dynaroo_album_photo(page, folder, out):
     gallery = dialog.locator('[data-photo-control="gallery"]')
     boxes = dialog.evaluate("""d=>['background','toys','transparent','nameTags'].map(name=>{const label=d.querySelector(`[data-photo-control="${name}"]`),
       box=label.querySelector('input'),r=label.getBoundingClientRect();return [label.textContent,box.checked,box.disabled,Math.round(r.left),Math.round(r.top),r.width>0&&r.height>0];})""")
-    assert [row[:3] for row in boxes] == [['Background', False, False], ['Toyz', True, False], ['Transparent', False, False], ['Name tags', False, False]], boxes
+    assert [row[:3] for row in boxes] == [['Background', False, False], ['Toyz', True, False], ['Transparent', False, False], ['Name Tags', False, False]], boxes
     assert all(row[5] for row in boxes) and gallery.is_visible(), boxes
     assert boxes[0][3] == boxes[2][3] < boxes[1][3] == boxes[3][3] and boxes[0][4] == boxes[1][4] < boxes[2][4] == boxes[3][4], ('two rows of two boxes', boxes)
     # Every control stands at its place in the layout Petz 5's window has (shared/browser-photo-options.js), in the
