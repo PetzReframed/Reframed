@@ -1,12 +1,25 @@
 import {WIDE_ROOM_WIDTH as WIDTH,WIDE_ROOM_HEIGHT as HEIGHT,WIDE_ROOM_WING as WING} from './wide-room-geometry.js';
 
 const TOP=560,SOURCE_WIDTH=1024,SOURCE_TOP=624,SOURCE_HEIGHT=144,DEPTH=436;
-const FRAMES=31,TICKS_PER_FRAME=1,PERIOD=FRAMES*TICKS_PER_FRAME+20;
+const FRAMES=31,TICKS_PER_FRAME=1;
 const SHORE_X=[0,128,256,448,640,832,1024,1216,1472,1664,1919];
 const SHORE_Y=[644,644,646,652,666,692,718,745,785,812,844];
 const TINTS={day:[1,1,1],night:[0.88,0.82,0.74],rain:[0.94,0.91,0.87]}; // BGR
 const bytes=value=>value instanceof Uint8Array||value instanceof Uint8ClampedArray;
 const fail=()=>{throw Error('South Seas water requires the complete native Beach wave sprite.');};
+
+// Match Beach::RealGoToArea 10002cd0 and RunUpdate 10002810. Only simulation
+// updates draw random values. Rendering, contacts and relighting read the phase.
+export function createWideSouthSeasWaveClock(){
+ let due=null,start=null;
+ return {update(tick,nextRandom){
+  if(due===null)due=tick+20*(5+(nextRandom()>>2)%10);
+  if(tick%20!==0||tick<=due)return;
+  start=tick;
+  const short=(nextRandom()>>2)%100<25,offset=(nextRandom()>>2)%20;
+  due=tick+20*((short?10:20)+offset);
+ },phase(tick){return start===null?FRAMES:Math.max(0,tick-start);}};
+}
 
 // Stock Beach's PropA uses RGB runs with zero, third, two-thirds and full
 // coverage. Validate every run before replacing any installed background.
@@ -83,7 +96,7 @@ export function createWideSouthSeasWater(out,stride,source,lighting='day'){
   // simulation's integer tick without changing the last painted phase.
   if(tick===selectedTick)return selected;
   selectedTick=tick;
-  const phase=((tick%PERIOD)+PERIOD)%PERIOD,frame=phase<FRAMES*TICKS_PER_FRAME?Math.floor(phase/TICKS_PER_FRAME):FRAMES-1;
+  const phase=Math.max(0,tick),frame=phase<FRAMES*TICKS_PER_FRAME?Math.floor(phase/TICKS_PER_FRAME):FRAMES-1;
   const blend=phase<FRAMES*TICKS_PER_FRAME?(phase%TICKS_PER_FRAME)/TICKS_PER_FRAME:0,next=Math.min(frame+1,FRAMES-1);
   for(const key of cache.keys())if(key!==frame&&key!==next)cache.delete(key);
   const a=decode(frame),b=blend?decode(next):null;

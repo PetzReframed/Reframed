@@ -12,7 +12,7 @@ import {createWideSnowFixtureBackdrop,createWideSnowSmoke} from './native-wide-s
 import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
 import {createNativeWideRoomRegions} from './native-wide-room-regions.js';
 import {createNativeWideRoomLairs} from './native-wide-room-lairs.js';
-import {createWideSouthSeasWater,validateWideSouthSeasWave} from './native-wide-south-seas-water.js';
+import {createWideSouthSeasWater,createWideSouthSeasWaveClock,validateWideSouthSeasWave} from './native-wide-south-seas-water.js';
 import {createWideSouthSeasWaveContact} from './native-wide-south-seas-wave-contact.js';
 import {NATIVE_BEACH_MODULE_SHA256} from './native-beach-construction.js';
 
@@ -102,7 +102,7 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true,offered=wideRoomOffered}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world),regions=createNativeWideRoomRegions(world),lairs=createNativeWideRoomLairs(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
- let southSeasResource=null,waterPresentationTick=null;
+ let southSeasResource=null,waterPresentationTick=null,waterClock=null;
  const waveContact=createWideSouthSeasWaveContact(world);
  let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,snowFixtures=null,snowSmoke=null,snowGeeseLighting=null,southSeasWater=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
@@ -122,7 +122,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(world.global663500){world.global663500.fieldc=shell.field2bc;world.global663500.field10=shell.field2c0;}
  }
  function end(recover=true,area=world.global66a820){
-  waveContact.retire();southSeasResource=null;
+  waveContact.retire();southSeasResource=null;waterClock=null;
   if(enabled()){regions.end();regions.restoreArea(area);}else regions.restore();
   lairs.restore();
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
@@ -174,9 +174,10 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   const base=wideRoomArtBase(expected);
   southSeasWater=wideSouthSeasWater(expected)?createWideSouthSeasWater(out,surface.field1c,southSeasResource.bytes,
    expected.endsWith('n')?'night':expected.endsWith('r')?'rain':'day'):null;
+  if(southSeasWater)waterClock??=createWideSouthSeasWaveClock();else waterClock=null;
   // Photo capture can read the background before the next simulation frame.
   waterPresentationTick=null;
-  southSeasWater?.update(world.getShlGlobals().field368);
+  southSeasWater?.update(waterClock.phase(world.getShlGlobals().field368));
   beachLighting=wideBeachLighting(expected)?createWideBeachLighting(windowPixels):null;
   snowFixtures=base==='p4-snowscene'?createWideSnowFixtureBackdrop(out,surface.field1c):null;
   snowSmoke=base==='p4-snowscene'?createWideSnowSmoke(out,surface.field1c,windowPixels):null;
@@ -268,7 +269,10 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    return {width:w>0?w:CLASSIC_ROOM_WIDTH,height:h>0?h:CLASSIC_ROOM_HEIGHT};
   },
   holdWideRoomFrame:()=>loading||transition,
-  wideSouthSeasWaveGeometry:()=>currentWater()?southSeasWater.geometry(world.getShlGlobals().field368):null,
+  updateWideSouthSeasWaveTiming(area){
+   if(area===world.global66a820&&currentWater())waterClock.update(world.getShlGlobals().field368,()=>world.nextRandom());
+  },
+  wideSouthSeasWaveGeometry:()=>currentWater()?southSeasWater.geometry(waterClock.phase(world.getShlGlobals().field368)):null,
   wideSouthSeasWaveModule:()=>currentWater()?southSeasResource.module:null,
   updateWideRoomAnimation(dirty,destination){
    if(!currentWater())return;
@@ -285,7 +289,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
     return copy;
    };
    let before=null;
-   const changed=southSeasWater.update(tick,capture?()=>{before=pixels();}:undefined);
+   const changed=southSeasWater.update(waterClock.phase(tick),capture?()=>{before=pixels();}:undefined);
    if(changed){
     dirty(rect);
     if(capture)capture(destination,rect,before,pixels());
@@ -301,7 +305,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    if(key!==next){key=next;loading=enabled();awaitingFrame=false;notify(key,++revision);}
   },
   leaveWideRoom(){
-   waveContact.retire();
+   waveContact.retire();waterClock=null;
    regions.leave();
    lairs.restore();
    if(key===null)return;
