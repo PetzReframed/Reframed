@@ -93,9 +93,9 @@ test('Draw name tags on Oddballz and Backup reminders are boxes of General Optio
  assert.doesNotMatch(html,/id="oddballz-name-tags"|id="oddballz-backup-reminders"/);
  // In the window: each in a group of its own, with the catalogue's words (Petz 5's General Options groups for them).
  const general=/<dialog id="odd-general-dialog"[^>]*>([\s\S]*?)<\/dialog>/.exec(html)[1];
- assert.match(general,/<fieldset id="odd-general-name-tags-group" hidden>\s*<legend data-i18n="general\.nameTags\.title">Name Tags<\/legend>\s*<label id="odd-general-name-tags-row"><input type="checkbox" id="odd-general-name-tags"> <span data-i18n="oddballz\.nameTags">Draw name tags on Oddballz<\/span><\/label>\s*<\/fieldset>/);
- assert.match(general,/<fieldset id="odd-general-backups-group" hidden>\s*<legend data-i18n="general\.backups\.title">Backups<\/legend>\s*<label id="odd-general-backup-reminders-row"><input type="checkbox" id="odd-general-backup-reminders"> <span data-i18n="general\.backupReminders">Backup reminders<\/span><\/label>\s*<\/fieldset>/);
- assert.deepEqual([t('general.nameTags.title'),t('oddballz.nameTags'),t('general.backups.title'),t('general.backupReminders')],['Name Tags','Draw name tags on Oddballz','Backups','Backup reminders']);
+ assert.match(general,/<fieldset id="odd-general-name-tags-group" hidden>\s*<legend data-i18n="general\.nameTags\.title">Name Tags<\/legend>\s*<label id="odd-general-name-tags-row"><input type="checkbox" id="odd-general-name-tags"> <span data-i18n="oddballz\.nameTags">Draw Name Tags On Oddballz<\/span><\/label>\s*<\/fieldset>/);
+ assert.match(general,/<fieldset id="odd-general-backups-group" hidden>\s*<legend data-i18n="general\.backups\.title">Backups<\/legend>\s*<label id="odd-general-backup-reminders-row"><input type="checkbox" id="odd-general-backup-reminders"> <span data-i18n="general\.backupReminders">Backup Reminders<\/span><\/label>\s*<\/fieldset>/);
+ assert.deepEqual([t('general.nameTags.title'),t('oddballz.nameTags'),t('general.backups.title'),t('general.backupReminders')],['Name Tags','Draw Name Tags On Oddballz','Backups','Backup Reminders']);
  // Their settings' storage keys; Oddballz has no deployment keys for them.
  assert.deepEqual([ODDBALLZ_NAME_TAGS_KEY,ODDBALLZ_BACKUP_REMINDERS_KEY],['name-tags','backup-reminders']);
  const page={};assert.equal(oddballzNameTagsOf(page,null),oddballzNameTagsOf(page,null),'one name tags setting for a page');assert.equal(oddballzBackupRemindersOf(page),null,'none before File > Back Up... is bound');
@@ -123,8 +123,8 @@ test('Draw name tags on Oddballz and Backup reminders are boxes of General Optio
 // changed (the playpen's readout follows it: oddballz-menubar.test.mjs), put back by Cancel, and no profile row.
 test('Show FPS / TPS overlay is a box of General Options in a Display group, applied at once and kept',()=>{
  const general=/<dialog id="odd-general-dialog"[^>]*>([\s\S]*?)<\/dialog>/.exec(html)[1];
- assert.match(general,/<fieldset id="odd-general-display-group" hidden>\s*<legend data-i18n="general\.display\.title">Display<\/legend>\s*<label id="odd-general-fps-overlay-row"><input type="checkbox" id="odd-general-fps-overlay"> <span data-i18n="general\.fpsOverlay">Show FPS \/ TPS overlay<\/span><\/label>\s*<\/fieldset>/);
- assert.deepEqual([t('general.display.title'),t('general.fpsOverlay')],['Display','Show FPS / TPS overlay']);
+ assert.match(general,/<fieldset id="odd-general-display-group" hidden>\s*<legend data-i18n="general\.display\.title">Display<\/legend>\s*<label id="odd-general-fps-overlay-row"><input type="checkbox" id="odd-general-fps-overlay"> <span data-i18n="general\.fpsOverlay">Show FPS \/ TPS Overlay<\/span><\/label>\s*<\/fieldset>/);
+ assert.deepEqual([t('general.display.title'),t('general.fpsOverlay')],['Display','Show FPS / TPS Overlay']);
  const flat=rows=>rows.flatMap(row=>Array.isArray(row)?[row]:flat(row.rows));
  assert.equal(flat(ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows).some(row=>row[0]===61615),false,'no row of the Options menu');
  assert.equal(BROWSER_RATE_OVERLAY_KEY,'petz-port.fps-overlay');

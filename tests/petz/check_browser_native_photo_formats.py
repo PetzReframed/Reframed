@@ -343,7 +343,7 @@ def child(a):
     files=stored_photos(page,['petz0.jxl']);jxl=files['petz0.jxl'];assert given==[],'a photo taken is not handed to the computer by itself'
     e['jxl']={'size':len(jxl),'sha256':hashlib.sha256(jxl).hexdigest(),**check_jxl(page,jxl,dib)};(out/'petz0.jxl').write_bytes(jxl);in_folder(page,'petz0.jxl',jxl)
     shown=boxes(page);e['boxes']=shown;background=shown['background'][1]=='true'
-    assert shown['autoSave']==shown['save']==shown['cancel']=='none' and shown['background'][0]=='Background' and shown['toys']==['Toyz',True,False] and shown['transparent'][:2]==['Transparent',False] and shown['transparent'][2]==background and shown['nameTags']==['Name tags',False,False] and shown['gallery']==['BUTTON','Gallery',False],shown
+    assert shown['autoSave']==shown['save']==shown['cancel']=='none' and shown['background'][0]=='Background' and shown['toys']==['Toyz',True,False] and shown['transparent'][:2]==['Transparent',False] and shown['transparent'][2]==background and shown['nameTags']==['Name Tags',False,False] and shown['gallery']==['BUTTON','Gallery',False],shown
     assert photo.size_line(page)==KEPT,photo.size_line(page);page.wait_for_timeout(300);page.locator(photo.DIALOG).screenshot(path=str(out/'dialog-desktop.png'))
     # The background box is stored as it is marked, with no button; closing the dialog keeps the photo and hands nothing over.
     own=photo.control(page,0x41f);was=native(page,SHELL,[0x3e5,None]);assert was==int(background);own.click();wait_native(page,"(R,C,G,v)=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3e5,1)[0]===v",1-was);own.click();wait_native(page,"(R,C,G,v)=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3e5,1)[0]===v",was)

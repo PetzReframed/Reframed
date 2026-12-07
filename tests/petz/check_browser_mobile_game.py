@@ -40,7 +40,7 @@ def run(browser,origin,runtime,out):
      if width==844:assert abs(r['width']-480)<1,metrics
      service='soundOptions' if kind=='sound' else 'hostOptions';initial=native(page,'R=>R.'+service+'.snapshot()')
      if kind=='sound':
-      slider=panel.get_by_label('Master volume',exact=True);slider.scroll_into_view_if_needed();track=slider.bounding_box();assert track['height']>=43.9,track;tap_point(track['x']+track['width']*.25,track['y']+track['height']/2)
+      slider=panel.get_by_label('Master Volume',exact=True);slider.scroll_into_view_if_needed();track=slider.bounding_box();assert track['height']>=43.9,track;tap_point(track['x']+track['width']*.25,track['y']+track['height']/2)
       changed=lambda:native(page,'R=>R.soundOptions.snapshot()')['volume']!=initial['volume']
      else:
       panel.locator('[data-host-room=backYard]').select_option('none' if initial['backYard']!='none' else 'original')

@@ -170,6 +170,8 @@ export function createNativeSpriteSpray(world,invokeVirtual){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),own=drawRect(actor);
   // Contact rectangle: the mist draw rectangle with only its right edge pulled in by 30.
   const contact={field0:own.field0,field4:own.field4,field8:(own.field8-30)|0,fieldc:own.fieldc};
+  // Port addition: ant poses share the mist's real contact frame and rectangle.
+  world.nativeBackyardAnts?.spray(actor,contact);
   output.constructPredicate(predicate,0);constructed();
   const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const v=Reflect.get(o,k,o);return typeof v==='function'?v.bind(o):v;}});
   createNativeSceneCandidateQuery(adapter).query(world.global66a820,vector,predicate,0,0);

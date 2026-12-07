@@ -43,9 +43,9 @@ export function createNativeRoomDownloads(assets,options){
 // replaced the bundle and the copies kept for running sessions (deploy/bundle_retention.py) are gone too.
 const gone=error=>[404,410,422].includes(error?.status);
 const HEADS='C:/Petz/Resource/@heads/',PACKET_CACHE='petz-native-application-packets-v2',VERIFIED='X-Petz-Verified-Sha256';
-// Packet key of each room and the packets whose Petz 5 Rez.dll segments its mini-game reads (Scarab Crunch also
-// reads SCARBSMOKE of the shared miniGames packet, so every mini-game room takes that segment).
-const ROOM_PACKETS=Object.freeze({family:[],adoption:[],nursery:[],kitchen:[],arabia:['scarabCrunch','miniGames'],backYard:[],asianTemple:['obstacleCourse','miniGames'],fantasyCastle:['mrKnight','miniGames'],beach:[],salon:[],hauntedMansion:['mrBonez','miniGames'],southSeas:[],snowScene:[],circus:[],wildWest:['miniGames'],editor:[]});
+// Packet key of each room and the packets its props or mini-game read. South Seas reuses the Beach wave.
+// Scarab Crunch also reads SCARBSMOKE of the shared miniGames packet, so every mini-game room takes that segment.
+const ROOM_PACKETS=Object.freeze({family:[],adoption:[],nursery:[],kitchen:[],arabia:['scarabCrunch','miniGames'],backYard:[],asianTemple:['obstacleCourse','miniGames'],fantasyCastle:['mrKnight','miniGames'],beach:[],salon:[],hauntedMansion:['mrBonez','miniGames'],southSeas:['beach'],snowScene:[],circus:[],wildWest:['miniGames'],editor:[]});
 const ROOM_FILE=/^Area\/([^/]+)\.env$/,SEGMENT_FILE=/^Petz 5 Rez\.dll#(?!core$)/;
 const deferrable=name=>ROOM_FILE.test(name)||SEGMENT_FILE.test(name);
 // {rooms: lower-case room name -> {key,name,container,files}, deferred: the files some room owns, start: the rest}.

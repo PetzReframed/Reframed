@@ -190,6 +190,9 @@ export function createNativeAlpoDrawPoint(actor, world) {
     if ((Number(enabled) & 255) === 0) return;
     const attachment = s.field3b64;
     if (nil(attachment) || nil(castNativeStartupArea(attachment, world))) return;
+    // Entry may still have an intro's narrow viewport while wider artwork
+    // loads. Retained ledge mounts already belong to the destination room.
+    if (world.keepWideRoomLedgePosition?.(actor)) return;
     // Port design (docs petz/world/playpen.md#leaving-the-playpen): the WM_SIZE that puts the room's window back as the
     // Playpen is left (browser-native-stage.js) leaves the Playpen's sprites where they are, kept for the next visit.
     // The next room's entry holds the Case to its own client, as every entry does.
@@ -246,6 +249,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
     virtual(0x4c, 1); virtual(0x208);
     const endRight = integer(s.field148), endLeft = integer(s.field140), endTop = integer(s.field144);
     const resultX = midpoint(endRight, endLeft), resultY = midpoint(s.field14c, endTop);
+    world.noteWideRoomMove?.(actor,mx,my,resultX,resultY);
     output.field0 = resultX; output.field4 = resultY;
     return output;
   }
@@ -253,8 +257,12 @@ export function createNativeAlpoDrawPoint(actor, world) {
     //4a8040: clear auxiliary bounds before reading the potentially aliased input.
     s.flag3bcc = 1;
     s.field3bb0 = 0; s.field3bb4 = 0; s.field3bb8 = 0; s.field3bbc = 0;
+    const track=world.wideRoomActive?.()===true;
+    const previousX=track?midpoint(s.field148,s.field140):0;
+    const previousY=track?midpoint(s.field14c,s.field144):0;
     write(rectangle(0x140), object(source));
     virtual(0x4c, 1); virtual(0x208);
+    if(track)world.noteWideRoomMove(actor,previousX,previousY,midpoint(s.field148,s.field140),midpoint(s.field14c,s.field144));
     return rectangle(0x140);
   }
   return { setDrawPoint, setDrawRect, dirty, clip, forwardDirty, castParent };

@@ -53,7 +53,7 @@ LISTED = sorted('/voice/' + name for name in kept_files())
 SIZE = f"{sum(size for size, _ in kept_files().values()) / 1048576:.1f} MB"
 
 
-ENGINE_LABELS = {'vosk': 'Vosk (game words only)', 'moonshine': 'Moonshine (any speech)'}
+ENGINE_LABELS = {'vosk': 'Vosk (Game Words Only)', 'moonshine': 'Moonshine (Any Speech)'}
 
 
 def voice_requests(since=0):
@@ -165,7 +165,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         assert page.evaluate('window.__voiceMic') == 0, 'opening the panel must not open the microphone'
         assert voice_requests() == [], 'opening the panel fetches no engine file'
         panel.get_by_label(ENGINE_LABELS[engine]).check()
-        panel.get_by_label('Enable voice commands').check()
+        panel.get_by_label('Enable Voice Commands').check()
         panel.get_by_role('button', name='Mic On', exact=True).wait_for(timeout=10000)
         ready(poll)
         assert page.evaluate('window.__voiceMic') == 0, 'enabling must not open the microphone'
@@ -187,7 +187,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
             shot(page, 'heard')
         mic_off(panel, poll)
         if engine != 'vosk':
-            panel.get_by_label('Enable voice commands').uncheck()
+            panel.get_by_label('Enable Voice Commands').uncheck()
             poll("()=>/Voice commands are off/.test(document.querySelector('[data-browser-options=voice]').textContent)")
             assert native(page, VOICE)['installed'] is False
             assert json.loads(page.evaluate("localStorage.getItem('petz-port.voice')")) == {'version': 1, 'enabled': False, 'engine': engine}
@@ -255,7 +255,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         result['offAfterDelete'] = 'nothing fetched, no store'
         # Turned on again: downloaded again. Delete from the game's File menu, with voice commands on, turns them off.
         panel = open_voice(page)
-        panel.get_by_label('Enable voice commands').check()
+        panel.get_by_label('Enable Voice Commands').check()
         ready(poll)
         assert voice_requests(before) == LISTED and native(page, VOICE)['installed'] is True, voice_requests(before)
         panel.get_by_role('button', name='Close window', exact=True).click()
@@ -267,7 +267,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         window.wait_for(state='hidden', timeout=30000)
         panel = open_voice(page)
         poll("()=>/Voice commands are off/.test(document.querySelector('[data-browser-options=voice]').textContent)")
-        assert not panel.get_by_label('Enable voice commands').is_checked()
+        assert not panel.get_by_label('Enable Voice Commands').is_checked()
         result['gameDelete'] = {'fetchedAgain': len(LISTED), 'store': None, 'voice': 'off'}
         assert not errors, errors
         print(json.dumps({'stage': 'voice-commands-accepted', 'result': result}), flush=True)

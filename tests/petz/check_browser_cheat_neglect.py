@@ -139,8 +139,8 @@ def run(browser, origin, runtime):
         assert native(page, ROSTER) == [third] and not any(second.lower() in f.lower() for f in files(page)), files(page)
 
         open_panel()
-        assert texts('Pet') == ['Choose a pet', third], texts('Pet')
-        assert texts('Pet that left') == [f'{first} (returned)'], texts('Pet that left')
+        assert texts('Pet') == ['Choose A Pet', third], texts('Pet')
+        assert texts('Pet That Left') == [f'{first} (Returned)'], texts('Pet That Left')
         assert panel.get_by_role('button', name='Delete pet...').count() == 0 and panel.get_by_role('button', name='Neglect...').is_disabled()
         choose('Pet', third)
         page.screenshot(path=str(OUT / f'desktop-{runtime}-panel.png'))
@@ -167,7 +167,7 @@ def run(browser, origin, runtime):
         assert native(page, ROSTER) == [] and third_state['id'] not in where['scene'] and third_state['id'] not in where['slots'], where
         assert files(page) == [f'C:\\Petz\\Returned Petz\\{first}.pet'], files(page)
         open_panel()
-        assert texts('Pet') == ['No pets available'] and texts('Pet that left') == [f'{first} (returned)'], 'neither the deleted nor the rehomed cat is offered'
+        assert texts('Pet') == ['No Pets Available'] and texts('Pet That Left') == [f'{first} (Returned)'], 'neither the deleted nor the rehomed cat is offered'
         result['deleted'] = {'slots': where['slots'], 'files': files(page), 'message': deleted}
         page.screenshot(path=str(OUT / f'desktop-{runtime}-left-returned.png'))
 
@@ -176,7 +176,7 @@ def run(browser, origin, runtime):
         back = native(page, PET, first)
         assert native(page, ROSTER) == [first] and files(page) == [f'C:\\Petz\\Adopted Petz\\{first}.pet'], files(page)
         assert back['neglect'] == 0 and all(abs(c - back['now']) <= 5 for c in back['care']) and back['stamp'] == [0] * 16 and back['limit'] == first_state['limit'], (back, first_state)
-        assert texts('Pet that left') == ['No pet has run away or been returned'] and panel.get_by_label('Pet that left', exact=True).is_disabled()
+        assert texts('Pet That Left') == ['No Pet Has Run Away Or Been Returned'] and panel.get_by_label('Pet That Left', exact=True).is_disabled()
         result['restoredReturned'] = back
         close_panel(); take_out(back)
 
@@ -190,7 +190,7 @@ def run(browser, origin, runtime):
         runaway.locator('[data-native-control-id="1"]').click(); settled()
         assert native(page, ROSTER) == [] and back['id'] not in native(page, WHERE)['scene']
         assert files(page) == [f'C:\\Petz\\RunAway Petz\\{first}.pet'], files(page)
-        assert texts('Pet that left') == [f'{first} (ran away)']
+        assert texts('Pet That Left') == [f'{first} (Ran Away)']
         page.screenshot(path=str(OUT / f'desktop-{runtime}-left-ran-away.png'))
         result['neglected'] = {'files': files(page), 'message': panel.locator('[role=status]').first.inner_text()}
 
@@ -204,9 +204,9 @@ def run(browser, origin, runtime):
 
         # Reset neglect after Set need takes neglect to one below the limit.
         open_panel(); choose('Pet', first)
-        panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need value (0\u2013100)', exact=True).fill(str(back['limit'] - 1)); press('Set need'); settled()
+        panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need Value (0\u2013100)', exact=True).fill(str(back['limit'] - 1)); press('Set Need'); settled()
         near = native(page, PET, first); assert near['neglect'] == back['limit'] - 1, near
-        press('Reset neglect'); settled()
+        press('Reset Neglect'); settled()
         reset = native(page, PET, first); assert reset['neglect'] == 0 and all(abs(c - reset['now']) <= 5 for c in reset['care']), reset
         assert page.locator(CONFIRM).count() == 0, 'Reset neglect asks nothing'
         result['reset'] = {'near': near['neglect'], 'after': reset['neglect']}
@@ -215,7 +215,7 @@ def run(browser, origin, runtime):
         page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(500)
         panel.get_by_role('button', name='Neglect...').scroll_into_view_if_needed()
         page.screenshot(path=str(OUT / f'phone-{runtime}-panel.png'))
-        sizes = {name: panel.get_by_role('button', name=name, exact=True).bounding_box() for name in ['Neglect...', 'Reset neglect', 'Restore']}
+        sizes = {name: panel.get_by_role('button', name=name, exact=True).bounding_box() for name in ['Neglect...', 'Reset Neglect', 'Restore']}
         assert all(b['height'] >= 43.5 and b['x'] >= 0 and b['x'] + b['width'] <= 390 for b in sizes.values()), sizes
         box = ask('Neglect...', first); page.screenshot(path=str(OUT / f'phone-{runtime}-confirm.png'))
         frame = box.bounding_box(); buttons = {n: box.get_by_role('button', name=n).bounding_box() for n in ['Yes', 'No']}

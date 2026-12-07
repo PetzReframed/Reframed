@@ -190,7 +190,7 @@ for(const mode of ['main','worker'])test(mode+' Gameplay selects a complete room
  function select(value,commandId=1){
   const {uiConfiguration,onOptionsRequest}=session.runtime.owners;
   const node=createBrowserGeneralOptionsExtension({uiConfiguration,onOptionsRequest})(doc);
-  const menu=node.focusable().find(control=>control['aria-label']==='Room set');
+  const menu=node.focusable().find(control=>control['aria-label']==='Room Set');
   assert.equal(menu.value,session.snapshot().roomSet);menu.value=value;node.finish(1,null,{commandId});
  }
  const settle=async predicate=>{for(let i=0;i<150&&!predicate();i++)await new Promise(resolve=>setImmediate(resolve));assert.ok(predicate());};

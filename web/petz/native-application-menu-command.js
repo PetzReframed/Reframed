@@ -10,6 +10,8 @@ import {createNativeAboutDialogs} from './native-about-dialogs.js';
 import {createNativeApplicationHelp} from './native-application-help.js';
 import {createNativeApplicationIntroSequence} from './native-application-intro-sequence.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeCoalBag,isNativeCoalBagTable} from './native-coal-bag.js';
+import {NATIVE_TOY_COLOR_COUNT} from './native-toy-color-menu.js';
 import {createNativeImportAnyPetz,NATIVE_IMPORT_PETZ_4_COMMAND} from './native-import-any-petz.js';
 import {createNativeImportSkin} from './native-import-skin.js';
 import {createNativeShellLaunchCommands} from './native-shell-launch-commands.js';
@@ -43,9 +45,10 @@ export function createNativeApplicationMenuCommand(world){
   }
   if(command>27999&&command<29000){yield* createNativePetzProfile(world).runTask(command-28000);return 1;} //4046cd..4046ff: DoPetProfileDialog 415650, roster index (not a pet ID).
   if(command>0x2b5b&&command<14000){yield* resolveNativeTaskResultTask(use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command));return 1;}
-  if(command>99&&command<0x72){ //404733..40477a: Paint Can, captured root +2f0.
+  if(command>=100&&command<100+NATIVE_TOY_COLOR_COUNT){ //404733..40477a, extended palette shared by Paint Can and Coal Bag.
    const actor=call('getShlGlobals').field510,table=actor.execution.field0;
-   use('invokeNativeApplicationPaintColorVirtual',(a,t,slot,color)=>createNativeToyUpdateVirtuals(world)(a,t,slot,color),actor,table,0x2f0,command-100);
+   if(isNativeCoalBagTable(table))createNativeCoalBag(world).setColor(actor,command-100);
+   else use('invokeNativeApplicationPaintColorVirtual',(a,t,slot,color)=>createNativeToyUpdateVirtuals(world)(a,t,slot,color),actor,table,0x2f0,command-100);
    call('getShlGlobals').field510=null;return 1;
   }
   if(command===0x4e23||command===0x2b0d){call('postMessageA',call('getShlGlobals').field540,0x10,0,0);return 1;}

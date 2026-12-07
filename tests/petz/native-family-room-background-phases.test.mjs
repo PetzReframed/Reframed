@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeFamilyRoomBackground} from '../../web/petz/native-family-room-background.js';
 import {createNativeFamilyRoomBackgroundPhases} from '../../web/petz/native-family-room-background-phases.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
@@ -19,6 +20,35 @@ test('Fire draws base first then reloads enabled flag and strip around frame loo
 });
 test('Weather paint and RunUpdate honor the real enable byte without touching disabled resources',()=>{
  const {actor,api,heap}=fixture('weather');api.invoke(actor,actor.execution.field0,0x74);api.invokeHost(actor,actor.execution.field3430.field0,8);assert.equal(heap.stackDiagnostics().frames,0);
+});
+test('restored Family Room weather draws only inside the current sash and the dirty rectangle',()=>{
+ const {world,actor,api}=fixture('weather'),s=actor.execution,frames=new Uint8Array(24),descriptor=new DataView(frames.buffer);
+ descriptor.setInt16(0,859,true);descriptor.setInt16(2,58,true);
+ descriptor.setUint16(8,138,true);descriptor.setUint16(10,165,true);
+ const strip={field112:0,fieldc:1,field148:{field88:1,field84:[{field14:0,field1c:1,field18:frames}]}};
+ const sash={flag3c60:0},draws=[];
+ world.global66a820={fieldc70:{execution:sash}};world.restoredFamilyRoom=true;
+ s.flag3c60=1;s.field3c24=strip;
+ world.drawNativeBitmap=(_strip,_frame,_port,placed,clip)=>draws.push([placed.field4,clip.field0,clip.field4,clip.field8,clip.fieldc]);
+ const paint=clip=>api.invoke(actor,s.field0,0x74,clip,clip,{},0);
+ paint({field0:840,field4:0,field8:1050,fieldc:240});
+ assert.deepEqual(draws,[[57,890,57,1024,122],[70,890,143,1024,208]]);
+ sash.flag3c60=1;draws.length=0;
+ paint({field0:935,field4:108,field8:1001,fieldc:224});
+ assert.deepEqual(draws,[[65,935,108,1001,128],[78,935,145,1001,216]]);
+ draws.length=0;
+ paint({field0:935,field4:130,field8:1001,fieldc:140});
+ assert.deepEqual(draws,[]);
+ s.flag3690=1;
+ const originalFrame={field0:859,field4:58,field8:1024,fieldc:196};
+ let nextBounds;
+ world.invokeNativeToySceneVirtual=(_actor,_table,slot,rect)=>{
+  if(slot===0x28)return originalFrame;
+  if(slot===0x2c)nextBounds=rect;
+ };
+ world.stepNativeToyFilmstrip435da0=(_film,rect)=>{Object.assign(rect,originalFrame);return 1;};
+ createNativeToySceneMembership(world).refresh(actor);
+ assert.deepEqual(nextBounds,{field0:890,field4:57,field8:1024,fieldc:216});
 });
 test('Weather restart reloads strip, retains formatted name, then base update precedes refresh',()=>{
  const {heap,world,actor,api}=fixture('weather'),s=actor.execution,events=[],first={field114:{field90:3,field98:3}},next={};s.flag3c60=1;s.flag3c81=1;s.field3c24=first;heap.bytes(actor,0x3c61,5).set([83,110,111,119,0]);

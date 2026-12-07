@@ -348,11 +348,11 @@ Component tests (`node --test`, each file run alone):
   where the original refuses; the finickiness answer, and the original body for
   other food; an eaten MouseSprite goes home through the event dispatcher, and
   any other eaten sprite keeps the original deletion.
-- `tests/petz/browser-cats-eat-mice-setting.test.mjs` (6): off by default, a stored
-  choice overrides the deployment default and reading never writes; the third
-  row of General Options > Pets, with Cancel and OK; the two-row layout without
-  it; the policy key hides or disables it; the deployment default must be a
-  boolean; Reset Game removes the choice and Back Up carries it.
+- `tests/petz/browser-cats-eat-mice-setting.test.mjs`: off by default, a stored
+  browser choice controls it and reading never writes. General Options has no
+  mouse-hunting checkbox or Pets group. Reset Game removes the choice and
+  Back Up carries it. `tests/petz/browser-behavior-panel.test.mjs` covers the
+  checkbox on the Catz tab, live changes, Cancel and availability controls.
 - `tests/petz/native-goal-candidate-filters.test.mjs` (13) includes the Mouse's
   IsCat and IsDog answers (see
   [A Mouse asked whether it is a cat](../world/bugs/port/a-mouse-asked-whether-it-is-a-cat-stopped-the-game.md)).
@@ -400,13 +400,12 @@ limit on private memory.
 `python -m tests.petz.check_browser_cats_eat_mice --runtime main|worker --part
 box|hunt|all` (headless Edge, GPU off, its own servers):
 
-- `box`: General Options > Pets shows the box, off; ticking applies at once and
-  stores the choice; Cancel restores; OK and a reload keep it; the rows and
-  Pet autosave stay inside the dialog and what each row shows (its box and
-  text) stays clear of the next row (the row boxes are 14 dialog units high and
-  the three Pets rows 13 apart); `PETZ_CATS_EAT_MICE` true starts ticked
-  with nothing stored, and a stored choice wins after a reload; the hidden key
-  leaves the two-row layout; the disabled key shows a box that cannot change.
+- `box`: Behavior Options > Catz > Goals shows the box, off. General Options
+  has neither the box nor a Pets group. Ticking applies at once and stores the
+  choice. Cancel restores it, while the caption X, Escape and a reload keep
+  it. A browser with the saved choice on starts ticked, and unticking it stays
+  off after a reload. The hidden key omits its row from the Catz Goals list,
+  and the disabled key shows a box that cannot change.
 - `hunt`: adopts a Persian and a Maine Coon through Pick A Pet, ticks the box,
   sets Liveliness 85 and 95 and Fullness 5 with Cheat Options and teaches each
   cat the two Mice. At Game Speed 3x, each watch starts once a Mouse is out of
@@ -433,7 +432,8 @@ Recorded results:
   fear 100. Catches made while the other Mouse was out (four in one run) were each let go 3 to 8 updates into
   State 24, when the eat goal toward the other Mouse took over. The cat below the threshold was asked 26 times and
   refused every time.
-- `--part box`: passed on both runtimes; the contents of the Pets rows are 8 pixels apart.
+- Earlier `--part box` checks passed in both runtimes. The saved-choice startup
+  scenario remains pending browser acceptance.
 - `--part hunt`, worker: the Persian was asked 70 times and refused; the Maine Coon was asked 104 times, accepted
   every time, and caught and ate a Mouse by itself about 65 updates after one came out (the Mouse went into its
   Lair), so no catch was constructed. Unticked, its eat goal ended after 831 updates; then it was asked 40 times

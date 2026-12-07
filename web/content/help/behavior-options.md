@@ -33,7 +33,9 @@ A grey box keeps its tick but does nothing until the box it needs is ticked. Cli
 
 ## Lines marked (Reframed)
 
-A line marked (Reframed) is something only the browser version has, such as Cats hunt and eat mice among the Catz goals and every line of Affinity Goals. Enable all and Disable all leave these lines as they are.
+A line marked (Reframed) is something only the browser version has, such as Cats hunt and eat mice and Cats eat fish from bowls among the Catz goals, and every line of Affinity Goals. Enable all and Disable all leave these lines as they are.
+
+Cats eat fish from bowls is off by default. When enabled, hungry, very lively cats may eat the fish in a Goldfish Bowl. The fish returns after a while.
 
 Extra Options, below the tabs, has the browser version's rules for every kind of Petz. Click on the ? at the end of a line to see what it does.
 

@@ -13,10 +13,10 @@ const CAT=TEST_PETS.maleCat.name,DOG=TEST_PETS.femaleDog.name;
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 test('Keybind Options previews changes, rejects duplicates, restores defaults, Cancel restores its opening snapshot, and the caption X and Escape keep the change',async()=>{
- const f=fixture();await f.api.open('keybind');const photo=()=>f.input('Take a photo / open camera');
+ const f=fixture();await f.api.open('keybind');const photo=()=>f.input('Take A Photo / Open Camera');
  assert.equal(photo().value,'Space');assert.equal(f.button('Apply'),undefined);
  photo().value='KeyP';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');
- const up=f.input('Drive toy forward');up.value='KeyP';up.fire('change');assert.equal(up.value,'ArrowUp');assert.equal(f.keybinds.snapshot().up,'ArrowUp');
+ const up=f.input('Drive Toy Forward');up.value='KeyP';up.fire('change');assert.equal(up.value,'ArrowUp');assert.equal(f.keybinds.snapshot().up,'ArrowUp');
  const alerts=[];const visit=n=>{if(n.getAttribute('role')==='alert')alerts.push(n);for(const child of n.children)visit(child);};visit(f.overlay());assert.match(alerts[0].textContent,/P is already assigned/);
  // No Close button: the caption's X keeps the chosen keys and closes, as Escape does.
  assert.equal(f.button('Close'),undefined);f.x().fire('click');await settle();assert.equal(f.overlay(),undefined);
@@ -28,7 +28,7 @@ test('Keybind Options previews changes, rejects duplicates, restores defaults, C
 
 test('Keybind Options reassigns the menu shortcut, rejects conflicts and resets M',async()=>{
  const f=fixture();await f.api.open('keybind');
- const menu=f.input('Show or hide the menu bar');
+ const menu=f.input('Show Or Hide The Menu Bar');
  assert.equal(menu.value,'KeyM');
  menu.value='Space';menu.fire('change');assert.equal(menu.value,'KeyM');
  menu.value='KeyG';menu.fire('change');await settle();assert.equal(f.keybinds.snapshot().menu,'KeyG');
@@ -39,21 +39,21 @@ test('Keybind Options reassigns the menu shortcut, rejects conflicts and resets 
 // X and Escape keep changes. Only Cancel puts the opening values back.
 test('Keybind Escape and the caption X keep the change, and wait for a pending preview',async()=>{
  const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
- await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
+ await f.api.open('keybind');const photo=f.input('Take A Photo / Open Camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.ok(f.overlay(),'not while the write is under way');assert.equal(pending.length,1,'no rollback is queued');
  pending.shift()();await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(f.keybinds.snapshot().photo,'KeyP');
- await f.api.open('keybind');const again=f.input('Take a photo / open camera');again.value='KeyZ';again.fire('change');await settle();pending.shift()();await settle();
+ await f.api.open('keybind');const again=f.input('Take A Photo / Open Camera');again.value='KeyZ';again.fire('change');await settle();pending.shift()();await settle();
  f.all().find(e=>e.className==='nd-close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(f.keybinds.snapshot().photo,'KeyZ');f.api.dispose();await settle();
 });
 
 for(const dismissal of ['Cancel'])test(`Keybind ${dismissal} drains a pending preview before restoring its snapshot`,async()=>{
  const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
- await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
+ await f.api.open('keybind');const photo=f.input('Take A Photo / Open Camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
  f.button('Cancel').fire('click');
  const reopening=f.api.open('keybind');pending.shift()();await settle();assert.equal(pending.length,1,'rollback follows the preview');assert.equal(photo.disabled,true);
  photo.value='KeyZ';photo.fire('change');assert.equal(pending.length,1,'dismissal blocks additional changes');
- pending.shift()();await reopening;assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);assert.equal(f.input('Take a photo / open camera').value,'Space');f.api.dispose();await settle();
+ pending.shift()();await reopening;assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);assert.equal(f.input('Take A Photo / Open Camera').value,'Space');f.api.dispose();await settle();
 });
 
 test('Keybind Options uses localized labels and keeps the panel usable after storage failure',async()=>{
@@ -80,16 +80,16 @@ test('Sound translated chrome preserves all stable numeric channel keys and Canc
 
 test('Sound partial catalog fallback, wheel format and the translated caption X keep exact edits',async()=>{
  const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Keep audio','soundOptions.percent':'Level {value}'}})});await f.api.open('sound');
- const control=f.input('Master volume'),output=control.parentElement.children.find(e=>e.tag==='output');assert.equal(output.textContent,'Level 72');assert.ok(f.input('Pets volume'));assert.ok(f.button('Cancel'));
+ const control=f.input('Master Volume'),output=control.parentElement.children.find(e=>e.tag==='output');assert.equal(output.textContent,'Level 72');assert.ok(f.input('Pets Volume'));assert.ok(f.button('Cancel'));
  control.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});await settle();assert.equal(output.textContent,`Level ${control.value}`);const edited=Number(control.value);assert.notEqual(edited,72);
- assert.equal(f.button('Close'),undefined);f.input('Keep audio').fire('click');await settle();await f.api.open('sound');assert.equal(f.input('Master volume').value,String(edited));f.api.dispose();await settle();
+ assert.equal(f.button('Close'),undefined);f.input('Keep audio').fire('click');await settle();await f.api.open('sound');assert.equal(f.input('Master Volume').value,String(edited));f.api.dispose();await settle();
 });
 
 test('Sound translated background mute rolls back and backend errors remain literal',async()=>{
  const messages={'soundOptions.backgroundMute':'Silence background','soundOptions.cancel':'Restore audio'};
  const f=fixture({i18n:createBrowserI18n({messages})});let muted=false;const writes=[];f.sound.backgroundMute={enabled:()=>muted,set:value=>{muted=value;writes.push(value);},allowed:()=>true};
  await f.api.open('sound');const box=f.input('Silence background');box.checked=true;box.fire('change');assert.equal(muted,true);f.button('Restore audio').fire('click');await settle();assert.deepEqual(writes,[true,false]);
- f.sound.apply=async()=>{throw Error('literal {value} <device>');};await f.api.open('sound');f.input('Master volume').value='11';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['error','literal {value} <device>']);
+ f.sound.apply=async()=>{throw Error('literal {value} <device>');};await f.api.open('sound');f.input('Master Volume').value='11';f.input('Master Volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['error','literal {value} <device>']);
  f.api.dispose();await settle();
 });
 function dom(){
@@ -118,11 +118,11 @@ function fixture({i18n,help=null,editor}={}){
 test('Sound changes take effect immediately; Cancel restores the opening values, and the caption X and Escape keep edits',async()=>{
  const f=fixture();await f.api.open('sound');assert.equal(f.button('Apply'),undefined);
  const initial={volume:72,...categoryDefaults,muted:false};
- f.input('Master volume').value='33';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:33}]);
+ f.input('Master Volume').value='33';f.input('Master Volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:33}]);
  f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();assert.deepEqual(f.calls.at(-1),['apply',{muted:true}],'Mute alone');assert.equal((await f.sound.snapshot()).muted,true);
  f.button('Cancel').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:72,muted:false}],'Cancel puts back what was changed here, nothing else');assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
- await f.api.open('sound');f.input('Master volume').value='48';f.input('Master volume').fire('input');assert.equal(f.button('Close'),undefined);f.x().fire('click');await settle();
- await f.api.open('sound');assert.equal(f.input('Master volume').value,'48');f.input('Master volume').value='12';f.input('Master volume').fire('input');await settle();
+ await f.api.open('sound');f.input('Master Volume').value='48';f.input('Master Volume').fire('input');assert.equal(f.button('Close'),undefined);f.x().fire('click');await settle();
+ await f.api.open('sound');assert.equal(f.input('Master Volume').value,'48');f.input('Master Volume').value='12';f.input('Master Volume').fire('input');await settle();
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal((await f.sound.snapshot()).volume,12,'Escape keeps the edit, as the caption X does');assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
@@ -134,7 +134,7 @@ test('every category has immediate independent feedback and a matching sound gai
 
 
 test('wheel input previews only its slider and Cancel reverses the preview',async()=>{
- const f=fixture();await f.api.open('sound');const master=f.input('Master volume'),pets=f.input(BROWSER_SOUND_CHANNELS[0].label),level=e=>e.parentElement.children.at(-1).textContent;
+ const f=fixture();await f.api.open('sound');const master=f.input('Master Volume'),pets=f.input(BROWSER_SOUND_CHANNELS[0].label),level=e=>e.parentElement.children.at(-1).textContent;
  const away=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(away.prevented,true);assert.equal(master.value,'71');assert.equal(level(master),'71%');await settle();assert.equal((await f.sound.snapshot()).volume,71);
  master.fire('wheel',{wheelDeltaY:-240,deltaY:200,deltaMode:0});assert.equal(master.value,'73');
  master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'73');master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'74');
@@ -146,35 +146,58 @@ test('wheel input previews only its slider and Cancel reverses the preview',asyn
 
 
 test('a disabled volume slider ignores the wheel',async()=>{
- const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound'),master=f.input('Master volume');master.value='50';await settle();
+ const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound'),master=f.input('Master Volume');master.value='50';await settle();
  const event=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'50');assert.equal(event.prevented,undefined);finish({volume:72,...categoryDefaults,muted:false});await opening;f.api.dispose();
 });
 
 test('Debug uses service gates and real actions without resuming on close; presentation FPS is in General Options',async()=>{
- const f=fixture();await f.api.open('debug');assert.equal(f.button('Pause').disabled,false);assert.equal(f.button('Resume').disabled,true);assert.equal(f.button('Step one tick').disabled,true);
- f.button('Pause').fire('click');await settle();assert.equal(f.button('Pause').disabled,true);assert.equal(f.button('Step one tick').disabled,false);
- f.button('Step one tick').fire('click');await settle();assert.match(f.input('Diagnostics').value,/"tick":6/);
+ const f=fixture();await f.api.open('debug');assert.equal(f.button('Pause').disabled,false);assert.equal(f.button('Resume').disabled,true);assert.equal(f.button('Step One Tick').disabled,true);
+ f.button('Pause').fire('click');await settle();assert.equal(f.button('Pause').disabled,true);assert.equal(f.button('Step One Tick').disabled,false);
+ f.button('Step One Tick').fire('click');await settle();assert.match(f.input('Diagnostics').value,/"tick":6/);
  assert.equal(f.input('Presentation FPS'),undefined);f.api.close();assert.deepEqual(f.calls,['pause','step']);
- await f.api.open('debug');f.button('Resume').fire('click');await settle();assert.equal(f.button('Step one tick').disabled,true);assert.equal(f.calls.at(-1),'resume');f.api.dispose();
+ await f.api.open('debug');f.button('Resume').fire('click');await settle();assert.equal(f.button('Step One Tick').disabled,true);assert.equal(f.calls.at(-1),'resume');f.api.dispose();
+});
+
+test('Debug room geometry checkbox waits for its command and keeps visibility when closed while paused',async()=>{
+ const plain=fixture();await plain.api.open('debug');assert.equal(plain.input('Show Room Boundaries And Hitboxes'),undefined);plain.api.dispose();
+ const f=fixture({i18n:createBrowserI18n({messages:{'debug.geometry':'Outline interactions'}})}),status=f.debug.status;let shown=false,finish;
+ f.debug.status=async()=>({...await status(),geometry:shown,canSetGeometry:true});
+ f.debug.setGeometry=value=>new Promise(resolve=>{f.calls.push(['geometry',value]);finish=()=>{shown=value;resolve();};});
+ await f.api.open('debug');const box=f.input('Outline interactions');assert.equal(box.checked,false);assert.equal(box.disabled,false);
+ f.button('Pause').fire('click');await settle();box.checked=true;box.fire('change');assert.equal(box.disabled,true);assert.equal(f.button('Resume').disabled,true);
+ box.fire('change');assert.deepEqual(f.calls,['pause',['geometry',true]]);finish();await settle();assert.equal(box.checked,true);assert.equal(box.disabled,false);
+ f.x().fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.calls,['pause',['geometry',true]]);
+ await f.api.open('debug');assert.equal(f.input('Outline interactions').checked,true);assert.equal(f.button('Resume').disabled,false);
+ f.input('Outline interactions').checked=false;f.input('Outline interactions').fire('change');finish();await settle();assert.equal(f.input('Outline interactions').checked,false);f.api.dispose();
+});
+
+test('Debug room geometry checkbox respects runtime gates and restores state after a failed command',async()=>{
+ const f=fixture(),status=f.debug.status;let allowed=false;
+ f.debug.status=async()=>({...await status(),geometry:true,canSetGeometry:allowed});
+ f.debug.setGeometry=async value=>{f.calls.push(['geometry',value]);throw Error('geometry write failed');};
+ await f.api.open('debug');const box=f.input('Show Room Boundaries And Hitboxes');assert.equal(box.checked,true);assert.equal(box.disabled,true);
+ box.checked=false;box.fire('change');assert.deepEqual(f.calls,[]);
+ allowed=true;f.button('Refresh Diagnostics').fire('click');await settle();assert.equal(box.disabled,false);assert.equal(box.checked,true);
+ box.checked=false;box.fire('change');await settle();assert.equal(box.checked,true);assert.equal(box.disabled,false);assert.deepEqual(f.calls,[['geometry',false],['error','geometry write failed']]);f.api.dispose();
 });
 
 test('Reset requires an explicit impact choice and forwards exactly that scope',async()=>{
- const f=fixture();await f.api.open('debug');const reset=f.button('Reset game');assert.equal(reset.disabled,true);reset.fire('click');assert.deepEqual(f.calls,[]);
- f.input('Reset scope').value='rooms';f.input('Reset scope').fire('change');assert.equal(reset.disabled,false);reset.fire('click');await settle();assert.deepEqual(f.calls,[['reset','rooms']]);
- f.api.close();await f.api.open('debug');assert.equal(f.input('Reset scope').value,'');assert.equal(f.button('Reset game').disabled,true);assert.deepEqual(f.input('Reset scope').children.map(e=>e.value),['','rooms','all']);f.input('Reset scope').value='invalid';f.input('Reset scope').fire('change');assert.equal(f.button('Reset game').disabled,true);f.button('Reset game').fire('click');await settle();assert.deepEqual(f.calls,[['reset','rooms']]);f.input('Reset scope').value='all';f.input('Reset scope').fire('change');assert.equal(f.button('Reset game').disabled,false);f.button('Reset game').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['reset','all']);f.api.dispose();
+ const f=fixture();await f.api.open('debug');const reset=f.button('Reset Game');assert.equal(reset.disabled,true);reset.fire('click');assert.deepEqual(f.calls,[]);
+ f.input('Reset Scope').value='rooms';f.input('Reset Scope').fire('change');assert.equal(reset.disabled,false);reset.fire('click');await settle();assert.deepEqual(f.calls,[['reset','rooms']]);
+ f.api.close();await f.api.open('debug');assert.equal(f.input('Reset Scope').value,'');assert.equal(f.button('Reset Game').disabled,true);assert.deepEqual(f.input('Reset Scope').children.map(e=>e.value),['','rooms','all']);f.input('Reset Scope').value='invalid';f.input('Reset Scope').fire('change');assert.equal(f.button('Reset Game').disabled,true);f.button('Reset Game').fire('click');await settle();assert.deepEqual(f.calls,[['reset','rooms']]);f.input('Reset Scope').value='all';f.input('Reset Scope').fire('change');assert.equal(f.button('Reset Game').disabled,false);f.button('Reset Game').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['reset','all']);f.api.dispose();
 });
 
 test('Pending reads disable actions; closed and replaced panels ignore stale completion',async()=>{
- const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master volume').disabled,true);await settle();
+ const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master Volume').disabled,true);await settle();
  for(const {label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).disabled,true);
  f.x().fire('click');await f.api.open('debug');const current=f.overlay();finish({volume:9,muted:true,soundEffects:false,areaSounds:false,onlyWhenActive:true});await opening;assert.equal(f.overlay(),current);assert.equal(current.dataset.browserOptions,'debug');
  let complete;f.debug.pause=()=>new Promise(resolve=>{complete=resolve;});f.button('Pause').fire('click');assert.equal(f.button('Pause').disabled,true);f.button('Pause').fire('click');f.api.dispose();complete();await settle();assert.equal(f.overlay(),undefined);await f.api.open('sound');assert.equal(f.overlay(),undefined);
 });
 
 test('Failures stay local, failed Sound read cannot Apply, and denied clipboard selects diagnostics',async()=>{
- const f=fixture();f.sound.snapshot=async()=>{throw Error('Worker unavailable');};await f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master volume').disabled,true);const body=f.overlay().children.find(e=>e.getAttribute('role')==='dialog').children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Worker unavailable');
- await f.api.open('debug');f.doc.defaultView.navigator.clipboard.writeText=async()=>{throw Error('Denied');};f.button('Copy diagnostics').fire('click');await settle();assert.equal(f.input('Diagnostics').selected,true);assert.equal(f.doc.activeElement,f.input('Diagnostics'));assert.ok(f.input('Diagnostics').value.includes('"tick":5'));
- let copied;f.doc.defaultView.navigator.clipboard.writeText=async text=>{copied=text;};f.button('Copy diagnostics').fire('click');await settle();assert.equal(copied,f.input('Diagnostics').value);f.api.dispose();
+ const f=fixture();f.sound.snapshot=async()=>{throw Error('Worker unavailable');};await f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master Volume').disabled,true);const body=f.overlay().children.find(e=>e.getAttribute('role')==='dialog').children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Worker unavailable');
+ await f.api.open('debug');f.doc.defaultView.navigator.clipboard.writeText=async()=>{throw Error('Denied');};f.button('Copy Diagnostics').fire('click');await settle();assert.equal(f.input('Diagnostics').selected,true);assert.equal(f.doc.activeElement,f.input('Diagnostics'));assert.ok(f.input('Diagnostics').value.includes('"tick":5'));
+ let copied;f.doc.defaultView.navigator.clipboard.writeText=async text=>{copied=text;};f.button('Copy Diagnostics').fire('click');await settle();assert.equal(copied,f.input('Diagnostics').value);f.api.dispose();
 });
 
 test('Escape restores focus and Tab is contained without sending gameplay events',async()=>{
@@ -185,7 +208,7 @@ test('Escape restores focus and Tab is contained without sending gameplay events
 
 test('Cheat Options reads availability and uses explicit stable pet selection',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:false,reason:'Wait for the current action to finish.',pets:[],inventory:{}});await f.api.open('cheat');
- assert.equal(f.overlay().dataset.browserOptions,'cheat');assert.equal(f.overlay().children[0].getAttribute('aria-label'),'Cheat Options');assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Pet').children[0].textContent,'No pets available');
+ assert.equal(f.overlay().dataset.browserOptions,'cheat');assert.equal(f.overlay().children[0].getAttribute('aria-label'),'Cheat Options');assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Pet').children[0].textContent,'No Pets Available');
  f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:CAT},{id:'two',name:DOG}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.equal(f.input('Pet').disabled,false);
  f.input('Pet').value='two';f.input('Pet').fire('change');f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'two');
  f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:CAT}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.deepEqual(f.calls,[]);f.api.dispose();
@@ -201,37 +224,37 @@ test('Cheat snapshot failures stay visible and late completion cannot replace a 
 test('Cheat unlock actions use exact requests, disable during apply and show returned availability',async()=>{
  const f=fixture();let finish;f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30},rooms:{available:3,total:17}}});
  f.cheats.apply=value=>{f.calls.push(['cheat',value]);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');
- f.button('Unlock supported toys').fire('click');assert.equal(f.button('Unlock supported toys').disabled,true);assert.equal(f.button('Unlock travel rooms').disabled,true);f.button('Unlock travel rooms').fire('click');assert.deepEqual(f.calls,[['cheat',{action:'unlock-toys'}]]);
- finish({ready:true,pets:[],inventory:{toys:{available:30,total:30},rooms:{available:3,total:17}},message:'Supported toys unlocked.'});await settle();assert.equal(f.button('Unlock travel rooms').disabled,false);
- f.button('Unlock travel rooms').fire('click');assert.deepEqual(f.calls.at(-1),['cheat',{action:'unlock-rooms'}]);finish({ready:false,reason:'Wait for this action.',pets:[],inventory:{}});await settle();assert.equal(f.button('Unlock supported toys').disabled,true);assert.equal(f.button('Unlock travel rooms').disabled,true);f.api.dispose();
+ f.button('Unlock Supported Toys').fire('click');assert.equal(f.button('Unlock Supported Toys').disabled,true);assert.equal(f.button('Unlock Travel Rooms').disabled,true);f.button('Unlock Travel Rooms').fire('click');assert.deepEqual(f.calls,[['cheat',{action:'unlock-toys'}]]);
+ finish({ready:true,pets:[],inventory:{toys:{available:30,total:30},rooms:{available:3,total:17}},message:'Supported toys unlocked.'});await settle();assert.equal(f.button('Unlock Travel Rooms').disabled,false);
+ f.button('Unlock Travel Rooms').fire('click');assert.deepEqual(f.calls.at(-1),['cheat',{action:'unlock-rooms'}]);finish({ready:false,reason:'Wait for this action.',pets:[],inventory:{}});await settle();assert.equal(f.button('Unlock Supported Toys').disabled,true);assert.equal(f.button('Unlock Travel Rooms').disabled,true);f.api.dispose();
 });
 
 
 test('Pet cheats require selection, send exact IDs and values, and respect age and pregnancy eligibility',async()=>{
  const f=fixture(),rows=[{id:'a',name:CAT,age:12,dependent:false,pregnant:false,canSetAge:true,canFinishPregnancy:false},{id:'b',name:DOG,age:3,dependent:true,pregnant:true,canSetAge:false,canFinishPregnancy:true}];
- f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('cheat');for(const label of ['Satisfy needs','Heal pet','Set age','Finish current pregnancy'])assert.equal(f.button(label).disabled,true);
- f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / growth (0\u2013100)').value,'12');assert.equal(f.button('Finish current pregnancy').disabled,true);
- f.button('Satisfy needs').fire('click');await settle();f.button('Heal pet').fire('click');await settle();assert.deepEqual(f.calls,[['cheat',{action:'satisfy-needs',petId:'a'}],['cheat',{action:'heal',petId:'a'}]]);
- for(const invalid of ['', '-1', '1.5', '101', 'NaN', 'Infinity']){f.input('Age / growth (0\u2013100)').value=invalid;f.input('Age / growth (0\u2013100)').fire('input');assert.equal(f.button('Set age').disabled,true);}
- f.input('Age / growth (0\u2013100)').value='21';f.input('Age / growth (0\u2013100)').fire('input');f.button('Set age').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'set-age',petId:'a',value:21}]);
- f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.input('Age / growth (0\u2013100)').disabled,true);assert.equal(f.button('Set age').disabled,true);assert.equal(f.button('Finish current pregnancy').disabled,false);f.button('Finish current pregnancy').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'finish-pregnancy',petId:'b'}]);f.api.dispose();
+ f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('cheat');for(const label of ['Satisfy Needs','Heal Pet','Set Age','Finish Current Pregnancy'])assert.equal(f.button(label).disabled,true);
+ f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').value,'12');assert.equal(f.button('Finish Current Pregnancy').disabled,true);
+ f.button('Satisfy Needs').fire('click');await settle();f.button('Heal Pet').fire('click');await settle();assert.deepEqual(f.calls,[['cheat',{action:'satisfy-needs',petId:'a'}],['cheat',{action:'heal',petId:'a'}]]);
+ for(const invalid of ['', '-1', '1.5', '101', 'NaN', 'Infinity']){f.input('Age / Growth (0\u2013100)').value=invalid;f.input('Age / Growth (0\u2013100)').fire('input');assert.equal(f.button('Set Age').disabled,true);}
+ f.input('Age / Growth (0\u2013100)').value='21';f.input('Age / Growth (0\u2013100)').fire('input');f.button('Set Age').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'set-age',petId:'a',value:21}]);
+ f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').disabled,true);assert.equal(f.button('Set Age').disabled,true);assert.equal(f.button('Finish Current Pregnancy').disabled,false);f.button('Finish Current Pregnancy').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'finish-pregnancy',petId:'b'}]);f.api.dispose();
 });
 
 test('Pending pet changes retain their requested identity and closed panels ignore their completion',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:CAT,age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal pet').fire('click');
- assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / growth (0\u2013100)').disabled,true);assert.equal(f.button('Satisfy needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.input('Close window').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:CAT,age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal Pet').fire('click');
+ assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / Growth (0\u2013100)').disabled,true);assert.equal(f.button('Satisfy Needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.input('Close window').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
 });
 
 
 test('Cheat travel unlock is disabled when every supported room is already available',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock travel rooms').disabled,true);assert.equal(f.button('Unlock supported toys').disabled,false);f.button('Unlock travel rooms').fire('click');assert.deepEqual(f.calls,[]);
- const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Room access'));assert.ok(inventory.children.some(e=>e.textContent.includes('All supported travel rooms are already available.')));f.api.dispose();
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock Travel Rooms').disabled,true);assert.equal(f.button('Unlock Supported Toys').disabled,false);f.button('Unlock Travel Rooms').fire('click');assert.deepEqual(f.calls,[]);
+ const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Room Access'));assert.ok(inventory.children.some(e=>e.textContent.includes('All supported travel rooms are already available.')));f.api.dispose();
 });
 
 
 test('Cheat inventory readiness disables unlock controls and explains the unavailable native Case',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock supported toys').disabled,true);assert.equal(f.button('Unlock travel rooms').disabled,true);
- const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Toy Case'));assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock supported toys').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock Supported Toys').disabled,true);assert.equal(f.button('Unlock Travel Rooms').disabled,true);
+ const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Toy Case'));assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock Supported Toys').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
 test('every panel is a classic dialog like General Options: frame, caption with close button, dialog font and classic controls',async()=>{
@@ -251,44 +274,44 @@ test('every panel is a classic dialog like General Options: frame, caption with 
 
 test('background mute previews immediately; Cancel restores its opening state, Escape and the caption X keep it; policy is retained',async()=>{
  const f=fixture();let enabled=false,allowed=true;const sets=[];f.sound.backgroundMute={enabled:()=>enabled,set:v=>{sets.push(v);enabled=v;},allowed:()=>allowed};
- await f.api.open('sound');const box=f.input('Mute when the game is in the background');assert.equal(box.checked,false);box.checked=true;box.fire('change');assert.equal(enabled,true);f.button('Cancel').fire('click');await settle();assert.deepEqual(sets,[true,false]);
- await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.x().fire('click');await settle();assert.equal(enabled,true);
- await f.api.open('sound');f.input('Mute when the game is in the background').checked=false;f.input('Mute when the game is in the background').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(enabled,false,'Escape keeps');
- await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.all().find(e=>e.className==='nd-close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(enabled,true,'the caption X keeps');
+ await f.api.open('sound');const box=f.input('Mute When The Game Is In The Background');assert.equal(box.checked,false);box.checked=true;box.fire('change');assert.equal(enabled,true);f.button('Cancel').fire('click');await settle();assert.deepEqual(sets,[true,false]);
+ await f.api.open('sound');f.input('Mute When The Game Is In The Background').checked=true;f.input('Mute When The Game Is In The Background').fire('change');f.x().fire('click');await settle();assert.equal(enabled,true);
+ await f.api.open('sound');f.input('Mute When The Game Is In The Background').checked=false;f.input('Mute When The Game Is In The Background').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(enabled,false,'Escape keeps');
+ await f.api.open('sound');f.input('Mute When The Game Is In The Background').checked=true;f.input('Mute When The Game Is In The Background').fire('change');f.all().find(e=>e.className==='nd-close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(enabled,true,'the caption X keeps');
  assert.deepEqual(sets,[true,false,true,false,true],'nothing was put back after the Cancel');
- allowed=false;await f.api.open('sound');const locked=f.input('Mute when the game is in the background');assert.equal(locked.disabled,true);locked.checked=false;locked.fire('change');assert.equal(enabled,true);f.api.dispose();
+ allowed=false;await f.api.open('sound');const locked=f.input('Mute When The Game Is In The Background');assert.equal(locked.disabled,true);locked.checked=false;locked.fire('change');assert.equal(enabled,true);f.api.dispose();
 });
 
 test('rapid input coalesces behind a pending write and Cancel waits before restoring',async()=>{
- const f=fixture();let finish;const writes=[];f.sound.apply=value=>{writes.push({...value});return new Promise(resolve=>{finish=()=>resolve(value);});};await f.api.open('sound');const slider=f.input('Master volume');
+ const f=fixture();let finish;const writes=[];f.sound.apply=value=>{writes.push({...value});return new Promise(resolve=>{finish=()=>resolve(value);});};await f.api.open('sound');const slider=f.input('Master Volume');
  slider.value='20';slider.fire('input');await settle();assert.equal(writes.length,1);assert.equal(slider.disabled,false);
  slider.value='30';slider.fire('input');slider.value='40';slider.fire('input');assert.equal(writes.length,1);assert.equal(slider.value,'40');
  f.button('Cancel').fire('click');assert.equal(slider.disabled,true);finish();await settle();assert.equal(writes[1].volume,40);assert.ok(f.overlay());finish();await settle();assert.equal(writes[2].volume,72);assert.ok(f.overlay());finish();await settle();assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
 test('a failed preview remains visible and Cancel can restore after the failure',async()=>{
- const f=fixture();await f.api.open('sound');const apply=f.sound.apply;f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master volume').value='9';f.input('Master volume').fire('input');await settle();
- const body=f.overlay().children[0].children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Write failed');assert.equal(f.input('Master volume').disabled,false);
+ const f=fixture();await f.api.open('sound');const apply=f.sound.apply;f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master Volume').value='9';f.input('Master Volume').fire('input');await settle();
+ const body=f.overlay().children[0].children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Write failed');assert.equal(f.input('Master Volume').disabled,false);
  f.sound.apply=apply;f.button('Cancel').fire('click');await settle();assert.equal((await f.sound.snapshot()).volume,72);assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
 test('reopening waits for a previous live write before taking its cancellation baseline',async()=>{
- const f=fixture();const apply=f.sound.apply;let finish;f.sound.apply=value=>new Promise(resolve=>{finish=async()=>resolve(await apply(value));});await f.api.open('sound');f.input('Master volume').value='60';f.input('Master volume').fire('input');await settle();
- f.api.close();const opening=f.api.open('sound');assert.equal(f.input('Master volume').disabled,true);finish();await opening;assert.equal(f.input('Master volume').value,'60');f.api.dispose();
+ const f=fixture();const apply=f.sound.apply;let finish;f.sound.apply=value=>new Promise(resolve=>{finish=async()=>resolve(await apply(value));});await f.api.open('sound');f.input('Master Volume').value='60';f.input('Master Volume').fire('input');await settle();
+ f.api.close();const opening=f.api.open('sound');assert.equal(f.input('Master Volume').disabled,true);finish();await opening;assert.equal(f.input('Master Volume').value,'60');f.api.dispose();
 });
 
 test('the caption X retries a failed preview and keeps the displayed settings only after a successful write',async()=>{
  const f=fixture(),apply=f.sound.apply;await f.api.open('sound');
- f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master volume').value='9';f.input('Master volume').fire('input');await settle();
+ f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master Volume').value='9';f.input('Master Volume').fire('input');await settle();
  f.x().fire('click');await settle();assert.ok(f.overlay(),'a failed retry keeps the panel open');assert.equal((await f.sound.snapshot()).volume,72);
  f.sound.apply=apply;f.x().fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal((await f.sound.snapshot()).volume,9);
- await f.api.open('sound');assert.equal(f.input('Master volume').value,'9');f.api.dispose();
+ await f.api.open('sound');assert.equal(f.input('Master Volume').value,'9');f.api.dispose();
 });
 
 test('the caption X recovers the latest coalesced values after an earlier preview rejects',async()=>{
  const f=fixture(),apply=f.sound.apply,writes=[];let reject;
  f.sound.apply=value=>{writes.push({...value});return new Promise((_resolve,fail)=>{reject=fail;});};await f.api.open('sound');
- const master=f.input('Master volume');master.value='20';master.fire('input');await settle();
+ const master=f.input('Master Volume');master.value='20';master.fire('input');await settle();
  master.value='30';master.fire('input');master.value='40';master.fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');
  assert.equal(writes.length,1);reject(Error('First preview failed'));await settle();
  f.sound.apply=async value=>{writes.push({...value});return apply(value);};f.x().fire('click');await settle();
@@ -299,11 +322,11 @@ test('the caption X recovers the latest coalesced values after an earlier previe
 test('Cancel rollback completes before a concurrent reopen captures its baseline',async()=>{
  const f=fixture(),apply=f.sound.apply,finish=[];
  f.sound.apply=value=>new Promise(resolve=>finish.push(async()=>resolve(await apply(value))));
- await f.api.open('sound');f.input('Master volume').value='60';f.input('Master volume').fire('input');await settle();
+ await f.api.open('sound');f.input('Master Volume').value='60';f.input('Master Volume').fire('input');await settle();
  f.button('Cancel').fire('click');const opening=f.api.open('sound');
  await finish.shift()();await settle();
- assert.equal(f.input('Master volume').disabled,true,'new panel must still await rollback');
- await finish.shift()();await opening;assert.equal(f.input('Master volume').value,'72');f.api.dispose();
+ assert.equal(f.input('Master Volume').disabled,true,'new panel must still await rollback');
+ await finish.shift()();await opening;assert.equal(f.input('Master Volume').value,'72');f.api.dispose();
 });
 
 
@@ -383,23 +406,23 @@ test('empty visible rooms expose only No hosts and omit explanatory rows',async(
 });
 
 test('Hosts global disable follows Sound mute placement and applies at once without replacing room choices',async()=>{
- const f=fixture();await f.api.open('hosts');const box=f.input('Disable all hosts'),room=f.input('Wild West');assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.parentElement.style.margin,'6px 0');assert.equal(box.parentElement.previousElementSibling?.className??box.parentElement.parentElement.children[1].className,'nd-scroll');
+ const f=fixture();await f.api.open('hosts');const box=f.input('Disable All Hosts'),room=f.input('Wild West');assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.parentElement.style.margin,'6px 0');assert.equal(box.parentElement.previousElementSibling?.className??box.parentElement.parentElement.children[1].className,'nd-scroll');
  room.value='all';room.fire('change');await settle();box.checked=true;box.fire('change');await settle();assert.equal(f.hosts.snapshot().wildWest,'all');assert.equal(f.hosts.get('wildWest'),'none');assert.equal(room.value,'all');assert.equal(f.hosts.snapshot().disableAll,true);
- f.button('Close').fire('click');await settle();await f.api.open('hosts');assert.equal(f.input('Disable all hosts').checked,true);assert.equal(f.input('Wild West').value,'all');
- f.input('Disable all hosts').checked=false;f.input('Disable all hosts').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all','cleared: the room choice applies again');f.api.dispose();await settle();
+ f.button('Close').fire('click');await settle();await f.api.open('hosts');assert.equal(f.input('Disable All Hosts').checked,true);assert.equal(f.input('Wild West').value,'all');
+ f.input('Disable All Hosts').checked=false;f.input('Disable All Hosts').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all','cleared: the room choice applies again');f.api.dispose();await settle();
 });
 
 test('Debug test-crash control exists only for supplied callback and respects its availability',async()=>{
- const f=fixture();await f.api.open('debug');assert.equal(f.button('Test crash report'),undefined);f.api.close();let enabled=false;f.debug.testCrash=async()=>f.calls.push('intentional-crash');f.debug.canTestCrash=()=>enabled;await f.api.open('debug');assert.equal(f.button('Test crash report').disabled,true);enabled=true;f.button('Refresh diagnostics').fire('click');await settle();assert.equal(f.button('Test crash report').disabled,false);f.button('Test crash report').fire('click');await settle();assert.ok(f.calls.includes('intentional-crash'));f.api.dispose();
+ const f=fixture();await f.api.open('debug');assert.equal(f.button('Test Crash Report'),undefined);f.api.close();let enabled=false;f.debug.testCrash=async()=>f.calls.push('intentional-crash');f.debug.canTestCrash=()=>enabled;await f.api.open('debug');assert.equal(f.button('Test Crash Report').disabled,true);enabled=true;f.button('Refresh Diagnostics').fire('click');await settle();assert.equal(f.button('Test Crash Report').disabled,false);f.button('Test Crash Report').fire('click');await settle();assert.ok(f.calls.includes('intentional-crash'));f.api.dispose();
 });
 // Show backup reminder now (shared/browser-backup-reminder.js): the page's callback closes this panel and opens the reminder.
 test('Debug shows the backup reminder button only for a supplied callback, and a press calls it once',async()=>{
- const f=fixture();await f.api.open('debug');assert.equal(f.button('Show backup reminder now'),undefined);f.api.close();
+ const f=fixture();await f.api.open('debug');assert.equal(f.button('Show Backup Reminder Now'),undefined);f.api.close();
  f.debug.backupReminder=async()=>{f.calls.push('reminder');f.api.close();};await f.api.open('debug');
- const button=f.button('Show backup reminder now');assert.deepEqual([button.tag,button.className,button.disabled],['button','nd-push',false]);
+ const button=f.button('Show Backup Reminder Now');assert.deepEqual([button.tag,button.className,button.disabled],['button','nd-push',false]);
  // Beside the other actions, before the diagnostics. The panel has no Close button (its caption's X closes it): its
  // last button is Reset game.
- assert.equal(button.parentElement,f.button('Copy diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Reset game');assert.equal(f.button('Close'),undefined);
+ assert.equal(button.parentElement,f.button('Copy Diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Reset Game');assert.equal(f.button('Close'),undefined);
  button.fire('click');await settle();assert.deepEqual(f.calls,['reminder']);assert.equal(f.overlay(),undefined,'the callback closed the panel');f.api.dispose();
 });
 
@@ -423,14 +446,14 @@ test('Debug translated copy feedback preserves raw bytes, fallback selection and
  const f=fixture({i18n:createBrowserI18n({messages})}),literal='<raw> {tick}\n{"locale":"en","status":"running"}';f.debug.diagnosticsText=async()=>literal;f.debug.status=async()=>({ready:false});await f.api.open('debug');const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),body=dialog.children[1],summary=body.children[0];assert.equal(summary.textContent,'Unavailable');
  let copied;f.doc.defaultView.navigator.clipboard.writeText=async text=>{copied=text;};f.button('Copy report').fire('click');await settle();assert.equal(copied,literal);assert.equal(summary.textContent,'Copied report');
  f.doc.defaultView.navigator.clipboard.writeText=async()=>{throw Error('denied');};f.button('Copy report').fire('click');await settle();assert.equal(f.input('Diagnostics').value,literal);assert.equal(f.input('Diagnostics').selected,true);assert.equal(summary.textContent,'Select report to copy');
- f.debug.status=async()=>{throw Error('backend <literal> {tick}');};f.button('Refresh diagnostics').fire('click');await settle();assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'backend <literal> {tick}');assert.deepEqual(f.calls.at(-1),['error','backend <literal> {tick}']);f.api.dispose();
+ f.debug.status=async()=>{throw Error('backend <literal> {tick}');};f.button('Refresh Diagnostics').fire('click');await settle();assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'backend <literal> {tick}');assert.deepEqual(f.calls.at(-1),['error','backend <literal> {tick}']);f.api.dispose();
 });
 
 test('caption label translates for each Options panel, and the caption X keeps a change as Close does',async()=>{
  for(const kind of ['sound','debug','cheat','hosts']){
   const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Dismiss <window>'}})});await f.api.open(kind);
   const close=f.all().find(e=>e.className==='nd-close');assert.equal(close.getAttribute('aria-label'),'Dismiss <window>');
-  let original;if(kind==='sound'){original=f.sound.snapshot();f.input('Master volume').value='11';f.input('Master volume').fire('input');await settle();}
+  let original;if(kind==='sound'){original=f.sound.snapshot();f.input('Master Volume').value='11';f.input('Master Volume').fire('input');await settle();}
   close.fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
   if(kind==='sound'){const actual=await f.sound.snapshot(),expected=await original;assert.equal(actual.volume,11,'kept');for(const key of [...Object.keys(categoryDefaults),'muted'])assert.equal(actual[key],expected[key]);}f.api.dispose();
  }
@@ -441,35 +464,35 @@ test('Cheat caption follows the same service catalog precedence as its panel',as
  assert.equal(f.all().find(e=>e.className==='nd-close').getAttribute('aria-label'),'Cheat close');f.api.dispose();
 });
 test('Debug shows the phone controls check box only when the page offers it, and it follows and sets the bar',async()=>{
- const plain=fixture();await plain.api.open('debug');assert.equal(plain.input('Show phone controls'),undefined);plain.api.dispose();
- const f=fixture();let shown=true;f.debug.touchControls={shown:()=>shown,set:value=>{shown=value;f.calls.push(['touch',value]);}};await f.api.open('debug');const box=f.input('Show phone controls');
+ const plain=fixture();await plain.api.open('debug');assert.equal(plain.input('Show Phone Controls'),undefined);plain.api.dispose();
+ const f=fixture();let shown=true;f.debug.touchControls={shown:()=>shown,set:value=>{shown=value;f.calls.push(['touch',value]);}};await f.api.open('debug');const box=f.input('Show Phone Controls');
  assert.equal(box.type,'checkbox');assert.equal(box.checked,true);box.checked=false;box.fire('change');assert.deepEqual(f.calls,[['touch',false]]);
- f.api.close();await f.api.open('debug');assert.equal(f.input('Show phone controls').checked,false);f.api.dispose();
+ f.api.close();await f.api.open('debug');assert.equal(f.input('Show Phone Controls').checked,false);f.api.dispose();
 });
 // Most hosts at once and Hosts visit even with many pets out (moved here from Cheat Options > Rooms > Hosts).
 const memoryStorage=()=>{const values=new Map();return{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
 test('Hosts: Most hosts at once and Hosts visit even with many pets out sit below Disable all hosts and apply at once; set back to what the window opened with, they are not chosen',async()=>{
  const f=fixture(),storage=memoryStorage();Object.assign(f.hosts,createBrowserHostSettings({storage,defaultVisits:{mostAtOnce:2,withManyPets:false}}));
- await f.api.open('hosts');const most=f.input('Most hosts at once'),many=f.input('Hosts visit even with many pets out'),box=f.input('Disable all hosts'),lines=box.parentElement.parentElement.children,at=e=>lines.indexOf(e.parentElement);
+ await f.api.open('hosts');const most=f.input('Most Hosts At Once'),many=f.input('Hosts Visit Even With Many Pets Out'),box=f.input('Disable All Hosts'),lines=box.parentElement.parentElement.children,at=e=>lines.indexOf(e.parentElement);
  assert.equal(most.tag,'select');assert.deepEqual(most.children.map(o=>[o.value,o.textContent]),[['1','1'],['2','2']]);assert.equal(most.value,'2','the deployment default');assert.equal(many.type,'checkbox');assert.equal(many.checked,false);assert.equal(most.disabled||many.disabled,false);
  assert.deepEqual([at(most),at(many)],[at(box)+1,at(box)+2],'a line each, right below Disable all hosts');
  for(const e of [most,many])assert.deepEqual([e.parentElement.tag,e.parentElement.style.display,e.parentElement.style.alignItems,e.parentElement.style.margin],['label','flex','center','6px 0'],'the label beside the control, as Disable all hosts');
- assert.equal(most.parentElement.children[0].textContent,'Most hosts at once');assert.equal(many.parentElement.children[1].textContent,'Hosts visit even with many pets out');
+ assert.equal(most.parentElement.children[0].textContent,'Most Hosts At Once');assert.equal(many.parentElement.children[1].textContent,'Hosts Visit Even With Many Pets Out');
  assert.ok(!lines.some(e=>/1 is the original game|lifts the original rule/.test(e.textContent??'')),'no explanation line under the two settings');
  most.value='1';most.fire('change');many.checked=true;many.fire('change');await settle();assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().withManyPets],[1,true],'applied at once');
  assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:1,withManyPets:true});const stored=JSON.parse(storage.getItem('petz-port.host-options'));assert.deepEqual([stored.mostAtOnce,stored.withManyPets],[1,true],'stored with the room choices');
  most.value='2';most.fire('change');many.checked=false;many.fire('change');await settle();assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen],[2,{mostAtOnce:null,withManyPets:null}],'set back to the defaults the window opened with: not chosen');
  most.value='1';most.fire('change');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen.mostAtOnce],[1,1],'Escape keeps');
- await f.api.open('hosts');assert.deepEqual([f.input('Most hosts at once').value,f.input('Hosts visit even with many pets out').checked],['1',false],'reopened as kept');f.input('Most hosts at once').value='2';f.input('Most hosts at once').fire('change');await f.api.open('debug');assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen.mostAtOnce],[2,2],'another window opened over it keeps too: a change from a chosen 1 is a choice');f.api.dispose();await settle();
+ await f.api.open('hosts');assert.deepEqual([f.input('Most Hosts At Once').value,f.input('Hosts Visit Even With Many Pets Out').checked],['1',false],'reopened as kept');f.input('Most Hosts At Once').value='2';f.input('Most Hosts At Once').fire('change');await f.api.open('debug');assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen.mostAtOnce],[2,2],'another window opened over it keeps too: a change from a chosen 1 is a choice');f.api.dispose();await settle();
 });
 test('Hosts: a deployment hides or disables Most hosts at once and Hosts visit even with many pets out by their keys',async()=>{
  const f=fixture(),asked=[];f.hosts.control=key=>{asked.push(key);return{hidden:key==='menu.options.hosts_options.most_hosts',allowed:false};};
- await f.api.open('hosts');assert.deepEqual(asked,['menu.options.hosts_options.most_hosts','menu.options.hosts_options.many_pets']);assert.equal(f.input('Most hosts at once'),undefined,'hidden');
- const many=f.input('Hosts visit even with many pets out'),lines=many.parentElement.parentElement.children;assert.equal(many.disabled,true,'disabled');assert.equal(f.input('Wild West').disabled,false,'the rooms are not');
+ await f.api.open('hosts');assert.deepEqual(asked,['menu.options.hosts_options.most_hosts','menu.options.hosts_options.many_pets']);assert.equal(f.input('Most Hosts At Once'),undefined,'hidden');
+ const many=f.input('Hosts Visit Even With Many Pets Out'),lines=many.parentElement.parentElement.children;assert.equal(many.disabled,true,'disabled');assert.equal(f.input('Wild West').disabled,false,'the rooms are not');
  assert.ok(!lines.some(e=>/lifts the original rule/.test(e.textContent??'')),'no explanation line');
  f.button('Close').fire('click');await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null});f.api.dispose();await settle();
- const g=fixture();g.hosts.control=()=>({hidden:true,allowed:true});await g.api.open('hosts');assert.equal(g.input('Most hosts at once'),undefined);assert.equal(g.input('Hosts visit even with many pets out'),undefined);
- const body=g.input('Disable all hosts').parentElement.parentElement;assert.equal(body.children.some(e=>String(e.textContent).includes('more than two pets')),false,'no explanation without them');g.api.dispose();await settle();
+ const g=fixture();g.hosts.control=()=>({hidden:true,allowed:true});await g.api.open('hosts');assert.equal(g.input('Most Hosts At Once'),undefined);assert.equal(g.input('Hosts Visit Even With Many Pets Out'),undefined);
+ const body=g.input('Disable All Hosts').parentElement.parentElement;assert.equal(body.children.some(e=>String(e.textContent).includes('more than two pets')),false,'no explanation without them');g.api.dispose();await settle();
 });
 
 test('Keybind Options and the Editor chooser keep one line and have a Help button, on a row they have, that opens their Help page; Debug has neither Close nor Help',async()=>{
@@ -516,29 +539,29 @@ test('Online Options applies each change at once and has no OK: a box as it is c
  const seen=[];rehome.subscribe(value=>seen.push(['enabled',value]));rehome.subscribeServer(value=>seen.push(['server',value]));
  await panels.open('online');
  assert.deepEqual([button('OK'),button('Cancel'),button('Close')?.className],[undefined,undefined,'nd-push']);
- assert.equal(input('Enable Rehome').checked,true);assert.equal(input('Rehome server').value,options.defaultServer);
+ assert.equal(input('Enable Rehome').checked,true);assert.equal(input('Rehome Server').value,options.defaultServer);
  input('Enable Rehome').checked=false;input('Enable Rehome').fire('change');assert.equal(rehome.enabled,false,'a box applies as it is clicked');assert.equal(rows.get('petz-port.rehome-enabled'),'false');
  // A server applies when its field is committed, not while it is typed; Enter and the change that follows are one commit.
- input('Rehome server').value='https://pool.example/';assert.equal(rehome.serverUrl,options.defaultServer,'not while it is typed');
- input('Rehome server').fire('keydown',{key:'Enter'});input('Rehome server').fire('change');assert.equal(rehome.serverUrl,'https://pool.example');assert.equal(rehome.usesCustomServer,true);
+ input('Rehome Server').value='https://pool.example/';assert.equal(rehome.serverUrl,options.defaultServer,'not while it is typed');
+ input('Rehome Server').fire('keydown',{key:'Enter'});input('Rehome Server').fire('change');assert.equal(rehome.serverUrl,'https://pool.example');assert.equal(rehome.usesCustomServer,true);
  assert.deepEqual(seen,[['enabled',false],['server','https://pool.example']],'one notice a change: the rehoming window and the worker are told once');
  // The installed game's update settings are written whole as each part changes.
  const reset=all().filter(e=>e.textContent==='Reset');reset[1].fire('click');await settle();
  assert.deepEqual(writes,[{autoUpdate:false,server:'https://github.com/PetzReframed/Reframed/releases/latest/download'}],'Reset applies at once');
- input('Check for updates automatically').checked=true;input('Check for updates automatically').fire('change');await settle();
+ input('Check For Updates Automatically').checked=true;input('Check For Updates Automatically').fire('change');await settle();
  assert.deepEqual(writes.at(-1),{autoUpdate:true,server:'https://github.com/PetzReframed/Reframed/releases/latest/download'});
  // A server typed and not committed is not applied: Escape only closes.
- input('Rehome server').value='https://typed.example';container.children.find(e=>e.dataset.browserOptions).fire('keydown',{key:'Escape'});assert.equal(input('Enable Rehome'),undefined,'Escape closes the window');
+ input('Rehome Server').value='https://typed.example';container.children.find(e=>e.dataset.browserOptions).fire('keydown',{key:'Escape'});assert.equal(input('Enable Rehome'),undefined,'Escape closes the window');
  assert.equal(rehome.serverUrl,'https://pool.example');assert.deepEqual(requests,['GET','PUT','PUT']);
  const reopened=createBrowserRehomeSetting(options);assert.equal(reopened.enabled,false);assert.equal(reopened.serverUrl,'https://pool.example');assert.equal(reopened.usesCustomServer,true);
- await panels.open('online');assert.deepEqual([input('Enable Rehome').checked,input('Rehome server').value,input('Check for updates automatically').checked],[false,'https://pool.example',true],'reopened as applied');
+ await panels.open('online');assert.deepEqual([input('Enable Rehome').checked,input('Rehome Server').value,input('Check For Updates Automatically').checked],[false,'https://pool.example',true],'reopened as applied');
  button('Reset').fire('click');await settle();assert.equal(rehome.serverUrl,options.defaultServer);assert.equal(rehome.usesCustomServer,false);assert.equal(rows.has('petz-port.rehome-server'),false,'the default server is not stored');
  button('Close').fire('click');assert.equal(input('Enable Rehome'),undefined,'Close closes the window');assert.equal(rehome.serverUrl,options.defaultServer,'and puts nothing back');
  for(const invalid of ['https://user@site.example','http://site.example','https://site.example/path','https://site.example/?','https://site.example/#'])assert.throws(()=>rehome.setServerUrl(invalid));
  const browser=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome});
- await browser.open('online');assert.equal(input('Update server'),undefined);browser.close();
+ await browser.open('online');assert.equal(input('Update Server'),undefined);browser.close();
  const desktop=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),desktopFetch});
- await desktop.open('online');assert.equal(input('Enable Rehome'),undefined);assert.ok(input('Update server'));desktop.close();
+ await desktop.open('online');assert.equal(input('Enable Rehome'),undefined);assert.ok(input('Update Server'));desktop.close();
 });
 
 test('Online Options says why a Rehome server is refused in the page catalog, applies nothing and keeps the typed text',async()=>{
@@ -548,11 +571,11 @@ test('Online Options says why a Rehome server is refused in the page catalog, ap
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),alert=()=>container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert');
  await panels.open('online');
  for(const [server,said]of [['https://site.example/path','Origin test'],['https://user@site.example','Origin test'],['http://site.example','Compatible test']]){
-  input('Rehome server').value=server;input('Rehome server').fire('change');
-  assert.equal(alert().textContent,said);assert.equal(input('Rehome server').value,server,'the typed server stays as typed');
+  input('Rehome Server').value=server;input('Rehome Server').fire('change');
+  assert.equal(alert().textContent,said);assert.equal(input('Rehome Server').value,server,'the typed server stays as typed');
   assert.equal(rehome.serverUrl,'https://game.example');assert.equal(rows.size,0);
  }
- input('Rehome server').value='https://pool.example';input('Rehome server').fire('keydown',{key:'Enter'});
+ input('Rehome Server').value='https://pool.example';input('Rehome Server').fire('keydown',{key:'Enter'});
  assert.equal(alert().textContent,'','a server that applies clears the reason');assert.equal(rehome.serverUrl,'https://pool.example');
  panels.close();
  // Without the page's catalog the setting answers in the English catalog's words.
@@ -571,26 +594,26 @@ test('Online Options\' Disable online check box, left of Close, turns every onli
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
  const toggle=(e,value)=>{e.checked=value;e.fire('change');};
  await panels.open('online');
- const off=input('Disable online'),slot=off.parentElement.parentElement,row=slot.parentElement;
+ const off=input('Disable Online'),slot=off.parentElement.parentElement,row=slot.parentElement;
  assert.equal(off.type,'checkbox');assert.equal(off.checked,false,'clear while a switch is on');
  assert.equal(row.dataset.windowFooter,'true');assert.equal(row.children[0],slot);assert.equal(slot.style.marginRight,'auto','at the row\'s left end');
  assert.deepEqual(row.children.slice(1).map(e=>e.textContent),['Close']);
  // Ticked: every switch off at once; the servers stay.
- toggle(input('Allow sending reports'),false);assert.equal(off.checked,false,'one switch is still on');assert.equal(reports.enabled,false,'a switch applies at once');
- toggle(off,true);assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[false,false]);
- assert.deepEqual([input('Rehome server').value,input('Report server').value],['https://game.example','https://game.example'],'the servers stay');
+ toggle(input('Allow Sending Reports'),false);assert.equal(off.checked,false,'one switch is still on');assert.equal(reports.enabled,false,'a switch applies at once');
+ toggle(off,true);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[false,false]);
+ assert.deepEqual([input('Rehome Server').value,input('Report Server').value],['https://game.example','https://game.example'],'the servers stay');
  assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);assert.deepEqual(Object.fromEntries(rows),{'petz-port.rehome-enabled':'false',[REPORTS_KEY]:'false'});
  // Cleared: the switches as they were before it was ticked (Rehome on, reports off), at once.
- toggle(off,false);assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[true,false]);assert.deepEqual([rehome.enabled,reports.enabled],[true,false]);
+ toggle(off,false);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[true,false]);assert.deepEqual([rehome.enabled,reports.enabled],[true,false]);
  // Every switch turned off by hand ticks it; one turned on again clears it.
  toggle(input('Enable Rehome'),false);assert.equal(off.checked,true);toggle(input('Enable Rehome'),true);assert.equal(off.checked,false);
  button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[true,false],'Close puts nothing back');
  // Reopened with every switch off, the box shows ticked; cleared with nothing to put back, it turns every switch on.
- await panels.open('online');toggle(input('Disable online'),true);button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);
- await panels.open('online');assert.equal(input('Disable online').checked,true);toggle(input('Disable online'),false);
- assert.deepEqual([input('Enable Rehome').checked,input('Allow sending reports').checked],[true,true]);assert.deepEqual([rehome.enabled,reports.enabled],[true,true]);panels.close();
+ await panels.open('online');toggle(input('Disable Online'),true);button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);
+ await panels.open('online');assert.equal(input('Disable Online').checked,true);toggle(input('Disable Online'),false);
+ assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[true,true]);assert.deepEqual([rehome.enabled,reports.enabled],[true,true]);panels.close();
  // A window with no online switch (no Rehome, no reports, no desktop updates) has no such box.
- const none=createBrowserOnlineOptions({container,i18n:createBrowserI18n()});await none.open('online');assert.equal(input('Disable online'),undefined);none.close();
+ const none=createBrowserOnlineOptions({container,i18n:createBrowserI18n()});await none.open('online');assert.equal(input('Disable Online'),undefined);none.close();
 });
 
 test('Online Options keeps the report switch and server as Rehome\'s, under keys of their own',async()=>{
@@ -602,18 +625,18 @@ test('Online Options keeps the report switch and server as Rehome\'s, under keys
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label);
  const resets=()=>all().filter(e=>e.textContent==='Reset'),alert=()=>container.querySelectorAll('p').find(e=>e.getAttribute('role')==='alert'),toggle=(e,value)=>{e.checked=value;e.fire('change');};
  await panels.open('online');
- assert.equal(input('Allow sending reports').checked,true);assert.equal(input('Report server').value,'https://game.example');assert.equal(resets().length,2,'Rehome\'s and the reports\'');
- toggle(input('Allow sending reports'),false);input('Report server').value='https://reports.example/';input('Report server').fire('change');
+ assert.equal(input('Allow Sending Reports').checked,true);assert.equal(input('Report Server').value,'https://game.example');assert.equal(resets().length,2,'Rehome\'s and the reports\'');
+ toggle(input('Allow Sending Reports'),false);input('Report Server').value='https://reports.example/';input('Report Server').fire('change');
  assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'false',[REPORTS_SERVER_KEY]:'https://reports.example'},'each applied at once');
  assert.deepEqual([rehome.enabled,rehome.serverUrl],[true,'https://game.example'],'Rehome keeps its own');
  const reopened=createBrowserReportSetting(options);assert.deepEqual([reopened.enabled,reopened.serverUrl,reopened.usesCustomServer],[false,'https://reports.example',true]);
  // Reset puts the default server back at once, which forgets the stored server.
- toggle(input('Allow sending reports'),true);resets()[1].fire('click');await settle();assert.equal(input('Report server').value,'https://game.example');
+ toggle(input('Allow Sending Reports'),true);resets()[1].fire('click');await settle();assert.equal(input('Report Server').value,'https://game.example');
  assert.deepEqual([reports.enabled,reports.serverUrl,reports.usesCustomServer],[true,'https://game.example',false]);assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'true'});
  // A refused report server says why and changes nothing, Rehome's included.
  for(const [server,said]of [['https://user@reports.example','Enter an HTTP or HTTPS server origin.'],['https://reports.example/send','Enter an HTTP or HTTPS server origin.'],['http://reports.example','Enter a compatible server origin without credentials.']]){
-  input('Report server').value=server;input('Report server').fire('change');
-  assert.equal(alert().textContent,said);assert.equal(input('Report server').value,server);assert.equal(rehome.enabled,true);assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'true'});
+  input('Report Server').value=server;input('Report Server').fire('change');
+  assert.equal(alert().textContent,said);assert.equal(input('Report Server').value,server);assert.equal(rehome.enabled,true);assert.deepEqual(Object.fromEntries(rows),{[REPORTS_KEY]:'true'});
  }
  panels.close();
  // Each setting reads its own keys only; the desktop game may name a plain HTTP server.
@@ -621,7 +644,7 @@ test('Online Options keeps the report switch and server as Rehome\'s, under keys
  const apart=createBrowserReportSetting({storage:{getItem:k=>theirs.get(k)??null},defaultServer:'https://game.example'});assert.deepEqual([apart.enabled,apart.serverUrl],[true,'https://game.example']);
  assert.equal(createBrowserReportSetting({defaultServer:'https://reframed.petzonline.party',desktop:true}).normalize('http://127.0.0.1:8000/'),'http://127.0.0.1:8000');
  // Without a report setting the window has no such section.
- const other=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome});await other.open('online');assert.equal(input('Allow sending reports'),undefined);assert.equal(resets().length,1);other.close();
+ const other=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome});await other.open('online');assert.equal(input('Allow Sending Reports'),undefined);assert.equal(resets().length,1);other.close();
 });
 
 // The installed game's update settings go to its own server (desktop/src/update_settings.rs): a slower write than the
@@ -631,12 +654,12 @@ test('Online Options writes the installed game\'s update settings one at a time,
  const desktopFetch=(path,opts)=>{if(opts.method==='GET')return Promise.resolve(Response.json(stored));bodies.push(JSON.parse(opts.body));return new Promise(resolve=>finish.push(()=>{stored=JSON.parse(opts.body);resolve(Response.json(stored));}));};
  const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),desktopFetch});
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label),toggle=(e,value)=>{e.checked=value;e.fire('change');};
- await panels.open('online');const box=input('Check for updates automatically');assert.equal(box.checked,true);
+ await panels.open('online');const box=input('Check For Updates Automatically');assert.equal(box.checked,true);
  toggle(box,false);await settle();assert.equal(bodies.length,1);
- toggle(box,true);toggle(box,false);input('Update server').value='https://other.example/releases';input('Update server').fire('change');await settle();
+ toggle(box,true);toggle(box,false);input('Update Server').value='https://other.example/releases';input('Update Server').fire('change');await settle();
  assert.equal(bodies.length,1,'the later changes wait for the write under way');
  finish.shift()();await settle();assert.deepEqual(bodies,[{autoUpdate:false,server:'https://mirror.example/releases'},{autoUpdate:false,server:'https://other.example/releases'}],'then one write, with the newest');
- button('Close').fire('click');assert.equal(input('Update server'),undefined,'Close does not wait for it');
- const opening=panels.open('online');await settle();assert.equal(input('Update server').value,'','the new window reads after the write under way');
- finish.shift()();await opening;assert.deepEqual([input('Check for updates automatically').checked,input('Update server').value],[false,'https://other.example/releases']);panels.close();
+ button('Close').fire('click');assert.equal(input('Update Server'),undefined,'Close does not wait for it');
+ const opening=panels.open('online');await settle();assert.equal(input('Update Server').value,'','the new window reads after the write under way');
+ finish.shift()();await opening;assert.deepEqual([input('Check For Updates Automatically').checked,input('Update Server').value],[false,'https://other.example/releases']);panels.close();
 });

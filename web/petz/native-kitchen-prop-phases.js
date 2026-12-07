@@ -20,6 +20,54 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 // 10001ed0; +4 is AlpoSprite::RunAlways 4a7500 for both. Root +74: window
 // 100019f0 forwards to AlpoSprite::Draw 4ac7e0; sink Draw 100022a0.
 const KNIGHT_CHILDREN=['knightarm','knightarmhead','knighthead','knightblue','knightrock','knightpaper','knightscissor','knightred','knightscoreboard'];
+// Keep only the last one-shot drip handle, separately from the native pour loop.
+const sinkDripSounds=new WeakMap();
+// Each restored open-window knob frame contains one detached opaque pixel.
+// The left window repeats that pixel behind its knob, so its repair supplies
+// the surrounding garden color. Keep all frame bounds for fixture lighting.
+const restoredKitchenFrames=new WeakMap();
+const restoredKitchenRepairs={KnobA:[1,2,452,121,48,18,45,6,null],KnobB:[1,2,542,120,50,21,3,4,null],OpenA:[0,1,366,0,155,133,131,127,137]};
+function restoredKitchenFrame(film,index,name){
+ if(film.fieldc!==1)return film;
+ const shared=film.field148,vector=shared.field84,memory=nativeRuntimeMemoryFor(vector);
+ const [relative,frames,x,y,width,height,col,row,color]=restoredKitchenRepairs[name];
+ let sprite,selected;
+ for(let i=0;i<shared.field88;i++){
+  const entry=memory?memory.readPointer(vector,i*4):vector[i];
+  if(index>=entry.field14&&index<entry.field14+entry.field1c){sprite=entry;selected=i;break;}
+ }
+ if(!sprite||sprite.field1c!==frames||index!==sprite.field14+relative)return film;
+ const cached=restoredKitchenFrames.get(sprite);if(cached)return cached;
+ const descriptor=sprite.field18.subarray(relative*24,(relative+1)*24),view=new DataView(descriptor.buffer,descriptor.byteOffset,24);
+ if(view.getInt16(0,true)!==x||view.getInt16(2,true)!==y||view.getUint16(10,true)!==width||view.getUint16(8,true)!==height||view.getUint32(20,true)!==1)return film;
+ const source=sprite.field8,start=view.getUint32(12,true),length=new DataView(source.buffer,source.byteOffset+start,4).getUint32(0,true),end=start+length,target=row*width+col;
+ let read=start+4,pixel=0;
+ while(read<end){
+  const control=source[read++],count=(control&127)||128;
+  if(!(control&128)&&target>=pixel&&target<pixel+count){
+   let out;
+   if(color!==null){out=source.slice(start,end);out[read-start+target-pixel]=color;}
+   else{
+    const before=target-pixel,after=count-before-1,stream=new Uint8Array(length+2);
+    let write=read-start-1;stream.set(source.subarray(start+4,read-1),4);
+    if(before){stream[write++]=before;stream.set(source.subarray(read,read+before),write);write+=before;}
+    stream[write++]=129;
+    if(after){stream[write++]=after;stream.set(source.subarray(read+before+1,read+count),write);write+=after;}
+    stream.set(source.subarray(read+count,end),write);write+=end-read-count;
+    new DataView(stream.buffer).setUint32(0,write,true);out=stream.subarray(0,write);
+   }
+   const bytes=sprite.field18.slice(),payload=new Uint8Array(source.length+out.length);
+   payload.set(source);payload.set(out,source.length);new DataView(bytes.buffer).setUint32(relative*24+12,source.length,true);
+   const entries=Array.from({length:shared.field88},(_,i)=>memory?memory.readPointer(vector,i*4):vector[i]);
+   entries[selected]={field0:sprite.field0,field4:payload.length,field8:payload,fieldc:sprite.fieldc,
+    field10:sprite.field10,field14:sprite.field14,field18:bytes,field1c:sprite.field1c,field20:sprite.field20,field24:sprite.field24};
+   const result={fieldc:1,field112:index,field148:{field84:entries,field88:shared.field88,fixtureMaterialSource:shared.fixtureMaterialSource??shared}};
+   restoredKitchenFrames.set(sprite,result);return result;
+  }
+  pixel+=count;if(!(control&128))read+=count;
+ }
+ return film;
+}
 export function createNativeKitchenPropPhases(world,updateScenePhase){
  const call=(name,...args)=>{const fn=world[name];if(typeof fn!=='function')throw Error(`Native Kitchen prop phases require ${name}.`);const result=fn.call(world,...args);if(result?.then)throw Error(`Native Kitchen prop phases require synchronous ${name}.`);return result;};
  const frames=createNativeFilmstripFrames(world),playback=createNativeFilmstripPlayback(world),nil=x=>x===null||x===0;
@@ -96,6 +144,16 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   }}finally{release();}
  }
  const handleActive=handle=>{const h=owner(handle,'window');return Number(virtual(h,h.execution.field0,0x1e4))&255;};
+ function idleSink(actor,rect){
+  const s=actor.execution,strip=s.field3c24,idle=frames.find(strip,'SinkA');
+  if(strip.field112!==idle){
+   frames.rectangle(strip,rect,strip.field112);
+   const dx=s.field140-rect.field0,dy=s.field144-rect.field4;
+   frames.namedRectangle(strip,rect,'SinkA');
+   rect.field0+=dx;rect.field8+=dx;rect.field4+=dy;rect.fieldc+=dy;
+   frames.select(strip,idle);child(actor,0x2c,rect);
+  }else frames.select(strip,idle);
+ }
  // 10001ed0: follow both handles, start/stop the pour loop, then step the strip.
  function* sinkUpdateTask(actor){const {v,release,h}=automatic(actor,20),s=actor.execution,out=v.record(0,20),sound=(index,loop=0)=>child(actor,0x2a4,out,index,loop,100,0,0);
   try{yield* base(actor);
@@ -104,6 +162,18 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
     if(previous!==0)sound(((random()>>2)&1)+2);else sound(0);
     s[flag]=handleActive(s[handle]);
    }
+   const leaking=world.nativeGameplay?.leakingFaucet!==false;
+   if(!leaking){
+    const drip=sinkDripSounds.get(actor);
+    if(drip){
+     h.bytes(out,0,20).set(drip);const fr=createNativeFamilyRoomBackgroundPhases(world,updateScenePhase);
+     if(Number(world.isNativeKitchenSoundHandleValid===undefined?fr.valid(actor,out):call('isNativeKitchenSoundHandleValid',actor,out))&255){if(world.stopNativeKitchenSound===undefined)fr.stop(actor,out);else call('stopNativeKitchenSound',actor,out);}
+     sinkDripSounds.delete(actor);
+    }
+    s.field3c88=-1;
+    // Remove a queued idle drip before a newly opened tap appends PourA.
+    if(s.flag3c62===0)idleSink(actor,out);
+   }
    if(s.flag3c62!==0){
     if(s.flag3c60===0&&s.flag3c61===0){
      s.flag3c62=0;s.flag3c63=0;const loop=createNativeHeapRecordViews(h,h.owner(actor.execution)).record(0x3c74,20),fr=createNativeFamilyRoomBackgroundPhases(world,updateScenePhase);
@@ -111,7 +181,11 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
      notify(0x12,actor);
     }else{const time=s.field3c70;if((time|0)<(shell().field368|0)&&(time|0)!==-1){s.field3c70=-1;const returned=child(actor,0x2a4,out,1,1,100,0,0);h.bytes(actor,0x3c74,20).set(h.bytes(returned,0,20));}} //rep movsd: 20-byte handle
    }else if(s.flag3c60!==0||s.flag3c61!==0){s.flag3c62=1;playback.selectNamed(s.field3c24,'PourA');s.field3c70=(shell().field368+2)|0;notify(0x11,actor);}
-   if(s.field3c88===shell().field368)sound(((random()>>2)&1)+4);
+   if(!leaking&&s.flag3c62===0){
+    s.flag3c63=1;idleSink(actor,out);
+    child(actor,0x1f8);release();return;
+   }
+   if(leaking&&s.field3c88===shell().field368){const handle=sound(((random()>>2)&1)+4);sinkDripSounds.set(actor,h.bytes(handle,0,20).slice());}
    const stack=s.field3c24.field114;
    if((stack.field90|0)<=(stack.field98|0)){
     if(s.flag3c62!==0)playback.selectNamed(s.field3c24,'PourB');
@@ -194,7 +268,11 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===0x74&&kind==='snowground')return; //4cfdc0 RET16: invisible ground
   if(slot===0x74&&(kind==='circusprop'||kind==='circusart'))return drawing.drawAlpo(actor,...args); //Circus props inherit4ac7e0
   if(slot===0x74&&(kind==='circuspump'||kind==='circuswagon'))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
-  if(slot===0x74&&kind==='window'&&world.restoredRoomSet?.Kitchen&&!actor.execution.flag3c60)return;
+  if(slot===0x74&&kind==='window'&&world.restoredRoomSet?.Kitchen){
+   const s=actor.execution,original=s.field3c24;if(!s.flag3c60||nil(original))return;
+   s.field3c24=restoredKitchenFrame(original,original.field112,'OpenA');
+   try{return drawing.drawAlpo(actor,...args);}finally{s.field3c24=original;}
+  }
   if(slot===0x74&&(kind==='window'||kind==='yardleaf'||kind==='yardprop'))return drawing.drawAlpo(actor,...args); //Back Yard 10001740 and Sprite_Prop: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&kind==='atcloudy')return drawing.drawAlpo(actor,...args); //AsianTemple 10001da0: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&(kind==='bhcloud'||kind==='bhplane'||kind==='bhwave'))return drawing.drawAlpo(actor,...args); //Beach: AlpoSprite::Draw 4ac7e0
@@ -207,13 +285,17 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===0x74&&['salondoor','saloncloudy','salontub','salonhandle','salonbubbles','salonsuds','salonhead'].includes(kind))return drawing.drawAlpo(actor,...args); //10001b70 and 10001e90: AlpoSprite::Draw 4ac7e0 //Fantasy Castle Sprite_SpellBook: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&kind==='fcarmor')return; //Sprite_Armor 10001e10: ret 0x10
   if(slot===0x74&&(kind==='vaselid'||kind==='atmonkey'||kind==='atweather'||kind==='fcarm'||kind==='fcknight')){const s=actor.execution;if(nil(s.field3c24)||!(s.flag3c60&255))return;return drawing.drawAlpo(actor,...args);} //58b570
-  if(slot===0x74){const s=actor.execution,strip=s.field3c24,current=(strip.field112<<16)>>16;if(world.restoredRoomSet?.Kitchen&&kind==='sink'){
+  if(slot===0x74){const s=actor.execution,strip=s.field3c24,current=(strip.field112<<16)>>16;
+   const drip=kind==='sink'&&world.nativeGameplay?.leakingFaucet===false?frames.find(strip,'DripA'):-1;
+   const hiddenDrip=drip>=0&&current>=drip&&current<drip+frames.count(strip,drip);
+   if(world.restoredRoomSet?.Kitchen&&kind==='sink'){
     const {v,release}=automatic(actor,32);try{
      for(const [name,flag,key] of taps){if(!s[flag])continue;const frame=frames.find(strip,name)+Number(!nil(s[key]) && Boolean(handleActive(s[key]))),rect=knobRect(actor,v,name);
-      createNativeTextureDrawing(world).draw(strip,frame,args[2],rect,rect,253);}
-     if(current!==frames.find(strip,'SinkA')){const rect=frames.rectangle(strip,v.record(0,16),current);drawing.drawAlpo(actor,rect,rect,args[2],args[3]);}
+      const cleaned=restoredKitchenFrame(strip,frame,name),lit=world.shadeWideRoomFixture?.(actor,cleaned,frame)??cleaned;
+      createNativeTextureDrawing(world).draw(lit,frame,args[2],rect,rect,253);}
+     if(!hiddenDrip&&current!==frames.find(strip,'SinkA')){const rect=frames.rectangle(strip,v.record(0,16),current);drawing.drawAlpo(actor,rect,rect,args[2],args[3]);}
     }finally{release();}return;
-   }if(current===((frames.find(strip,'SinkA')<<16)>>16))return;
+   }if(hiddenDrip||current===((frames.find(strip,'SinkA')<<16)>>16))return;
    const {v,release}=automatic(actor,0x10);try{const rect=frames.rectangle(strip,v.record(0,16),current);const result=drawing.drawAlpo(actor,rect,rect,args[2],args[3]);release();return result;}catch(error){if(Number.isInteger(error?.nativeCode))release();throw error;}}
   return drawing.invoke(actor,table,slot,...args);
  }

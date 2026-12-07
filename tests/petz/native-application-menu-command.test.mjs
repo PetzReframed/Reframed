@@ -52,14 +52,14 @@ test('More Scenes failure unwinds native command storage without inventing dialo
 test('Exit posts close to live Shell HWND, ignores command sender and failed PostMessage result',()=>{const f=fixture(),seen=[];f.world.postMessageA=(...args)=>{seen.push(args);assert.equal(f.heap.stackDiagnostics().frames,1);return 0;};assert.equal(f.api.dispatch(f.app,{sender:true},0x4e23,99),1);assert.deepEqual(seen,[[f.target,16,0,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Exit resolves PostMessage import after Shell getter and captures target before callback',()=>{const f=fixture(),target={new:true};f.world.postMessageA=()=>assert.fail('old import');f.world.getShlGlobals=()=>{f.world.postMessageA=(h)=>{assert.equal(h,target);f.world.getShlGlobals=()=>assert.fail('extra Shell read');};return{field540:target};};assert.equal(f.api.dispatch(f.app,null,0x4e23,0),1);});
 
-test('Paint menu maps all fourteen commands to captured Can SetColor and clears the freshly read Shell target',()=>{
- for(let color=0;color<14;color++){
+test('Paint menu maps all eighteen commands to captured Can SetColor and clears the freshly read Shell target',()=>{
+ for(let color=0;color<18;color++){
   const f=fixture(),table={},actor={execution:{field0:table}},first={field510:actor},second={field510:{replacement:true}},seen=[];let reads=0;
   f.world.getShlGlobals=()=>++reads===1?first:second;
   f.world.invokeNativeApplicationPaintColorVirtual=(a,t,slot,value)=>{assert.equal(f.heap.stackDiagnostics().frames,1);seen.push([a,t,slot,value]);actor.execution.field0={changed:true};};
   assert.equal(f.api.dispatch(f.app,null,100+color,0),1);assert.deepEqual(seen,[[actor,table,0x2f0,color]]);assert.equal(reads,2);assert.equal(second.field510,null);assert.equal(first.field510,actor);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
- for(const id of[99,114]){const f=fixture();f.world.getShlGlobals=()=>assert.fail('out-of-range paint command');assert.equal(f.api.dispatch(f.app,null,id,0),0);assert.equal(f.heap.stackDiagnostics().frames,0);}
+ for(const id of[99,118]){const f=fixture();f.world.getShlGlobals=()=>assert.fail('out-of-range paint command');assert.equal(f.api.dispatch(f.app,null,id,0),0);assert.equal(f.heap.stackDiagnostics().frames,0);}
 });
 test('failed Paint selection retains pending Can and native failures release the command frame',()=>{
  for(const native of[false,true]){const f=fixture(),actor={execution:{field0:{}}},shell={field510:actor},error=Object.assign(Error('color'),native?{nativeCode:7}:{});let reads=0;

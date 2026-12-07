@@ -70,6 +70,7 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
     const video = pointer(area, 0x9b8);
     if (!nil(video) && (data.getUint8(0x9bc) || data.getUint8(0x9bd)))
       call('updateNativeAreaVideo', video); //4f1b80
+    world.updateRestoredWideRoomLighting?.(area);
     const linked = pointer(area, 0x9d4);
     if (!nil(linked) && data.getUint8(0x9d8)) {
       const target = pointer(linked, 4);

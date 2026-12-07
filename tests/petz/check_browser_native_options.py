@@ -18,7 +18,7 @@ With Startup in Desktop Mode then stored as 1 (the dialog keeps that box
 disabled: Desktop mode is not available in the browser port), a second page in
 the same browser context must still start in the normal scene, with the saved options
 (including Weather Effects through the original-bug startup correction)
-and show them in the dialog; there Help and Reset are pressed, Mouse Holes Closed is
+and show them in the dialog; there Help and Reset are pressed, Show On-screen Tips is
 clicked and the title-bar Close button (WM_CLOSE; IDOK for this dialog in the port) ends
 the dialog and keeps the change.
 The page runs in its default worker runtime; --runtime main pins the
@@ -89,12 +89,20 @@ def menu(page, item):
     page.get_by_role('menuitem', name=re.compile(item, re.I)).click()
 
 
+def scene(page, item):
+    """Click a row of the Scene menu, by the name the menu shows (Mouse Holes Closed, Disable Ants, Disable
+    Cockroaches). The menu has a row only in a room where its creatures live and is greyed out in a room with none, so
+    the game must be in such a room. The click on the menu waits until it is enabled."""
+    page.get_by_role('menubar').get_by_role('menuitem', name='Scene', exact=True).click()
+    page.get_by_role('menuitemcheckbox', name=item, exact=True).click()
+
+
 def unlock_supported_toys(panel, **click):
     """Cheat Options' "Unlock supported toys" on an open panel. The panel opens on its Pets tab and the button is on
     the Toys tab, so that tab is chosen first and must be the selected one; `click` goes to the button's click."""
     tab = panel.get_by_role('tab', name='Toys', exact=True)
     tab.click(); assert tab.get_attribute('aria-selected') == 'true', tab.get_attribute('aria-selected')
-    panel.get_by_role('button', name='Unlock supported toys', exact=True).click(**click)
+    panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(**click)
 
 
 def open_general(page):
@@ -161,14 +169,14 @@ def run(browser, origin, runtime):
         # here, still set from the bytes, so OK leaves +3ec/+3ed/+3ee as they are.
         out['soundHidden'] = [control(page, i).is_visible() for i in (0x3F8, 0x401, 0x403)]
         assert out['soundHidden'] == [False, False, False], out
-        # Real clicks: Mouse Holes, Weather, Always Night.
-        control(page, 0x3FB).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
+        # Real clicks: Show On-screen Tips, Weather, Always Night.
+        control(page, 0x3FD).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
         # Port addition: they apply on the click, with the dialog still open; the room's
         # day/night controller follows from the next Area update, without a room change.
         wait_ticks(10)
         live = native(page, OPTIONS); out['live'] = live
-        assert live['bytes']['3ef'] == 1 - before['bytes']['3ef'] and live['bytes']['4f8'] == 1 - before['bytes']['4f8'] and live['mode'] == 3 and live['modal'] == 1, out
-        assert all(live['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3ef', '4f8')), out
+        assert live['bytes']['3f1'] == 1 - before['bytes']['3f1'] and live['bytes']['4f8'] == 1 - before['bytes']['4f8'] and live['mode'] == 3 and live['modal'] == 1, out
+        assert all(live['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3f1', '4f8')), out
         if live['controller'] is not None: assert live['controller'] == 5, out
         # The Cancel button puts all three back.
         control(page, 2).click()
@@ -181,7 +189,7 @@ def run(browser, origin, runtime):
         open_general(page)
         out['mirroredAfterCancel'] = mirrored(page, cancelled)
         assert all(out['mirroredAfterCancel'].values()), out
-        control(page, 0x3FB).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
+        control(page, 0x3FD).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
         out['radiosChosen'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
         assert out['radiosChosen'] == {'0x4f8': False, '0x4f9': False, '0x4fa': True, '0x4fb': False}, out
         page.keyboard.press('Escape')
@@ -189,8 +197,8 @@ def run(browser, origin, runtime):
         wait_ticks(10)
         after = native(page, OPTIONS); out['after'] = after
         flipped = lambda o: after['bytes'][o] == 1 - before['bytes'][o]
-        assert flipped('3ef') and flipped('4f8') and after['mode'] == 3 and after['modal'] == 0, out
-        assert all(after['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3ef', '4f8')), out
+        assert flipped('3f1') and flipped('4f8') and after['mode'] == 3 and after['modal'] == 0, out
+        assert all(after['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3f1', '4f8')), out
         out['stored'] = page.evaluate(STORED)
         if after['controller'] is not None: assert after['controller'] == 5, out
 
@@ -223,12 +231,12 @@ def run(browser, origin, runtime):
         assert all(out['reloadedMirrored'].values()) and checked(page, 0x4FA) and checked(page, 0x400) and control(page, 0x400).is_disabled(), out
         control(page, 9).click()  # Help: DoHelpThing(0); the browser has no WinHelp viewer
         control(page, 0x473).click()  # Reset: warnings and confirmations back on
-        control(page, 0x3FB).click()
+        control(page, 0x3FD).click()
         page.locator(DIALOG).get_by_label('Close window', exact=True).click()  # WM_CLOSE: for this dialog the port sends IDOK, so X keeps the change; only the Cancel button puts it back
         page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 10)
         final = native(page, OPTIONS); out['afterClose'] = final
-        assert final['bytes'] == {**reloaded['bytes'], '3ef': 1 - reloaded['bytes']['3ef']} and final['mode'] == reloaded['mode'] and final['warnings'] == [1, 1, final['warnings'][2], final['warnings'][3], final['warnings'][4], 1, 1, 1, 1, 1, 1], out
+        assert final['bytes'] == {**reloaded['bytes'], '3f1': 1 - reloaded['bytes']['3f1']} and final['mode'] == reloaded['mode'] and final['warnings'] == [1, 1, final['warnings'][2], final['warnings'][3], final['warnings'][4], 1, 1, 1, 1, 1, 1], out
         assert not errors and not page.evaluate(SNAPSHOT)['error'], errors
         return out
     finally:

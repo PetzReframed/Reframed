@@ -15,12 +15,12 @@ from tests.petz.check_browser_native_options import open_general,DIALOG,control
 from tests.petz.check_browser_native_goto import travel
 from tests.petz.native_application_context import native,application_worker
 HERE=Path(__file__).resolve().parent
-LABELS={'native.main.dialog.128.title':'Options pilot','native.main.dialog.128.control.1':'Apply pilot','native.main.dialog.128.control.2':'Discard pilot','native.main.dialog.128.control.9':'Guide pilot','native.main.dialog.128.control.1019':'&Burrows closed','native.main.dialog.128.control.1139':'&Clear','native.main.dialog.128.label.supplyCase':'Case pilot','native.main.dialog.128.label.help':'Help pilot'}
+LABELS={'native.main.dialog.128.title':'Options pilot','native.main.dialog.128.control.1':'Apply pilot','native.main.dialog.128.control.2':'Discard pilot','native.main.dialog.128.control.9':'Guide pilot','native.main.dialog.128.control.1021':'&Hints shown','native.main.dialog.128.control.1139':'&Clear','native.main.dialog.128.label.supplyCase':'Case pilot','native.main.dialog.128.label.help':'Help pilot'}
 DYNAMIC={1319:'Weather Effects',1320:'Day-Night Effects',1272:'Compressed Time',1273:'Real Time',1274:'Always Night',1275:'Off'}
 LABELS.update({f'native.main.dialog.128.control.{id}':text for id,text in [(1319,'Weather pilot'),(1320,'Day/night pilot'),(1272,'Fast day'),(1273,'Clock time'),(1274,'Night pilot'),(1275,'Off pilot')]})
 MODE='R=>{const b=R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x4fc,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}'
 RADIOS={1:1272,2:1273,3:1274,0:1275}
-BYTE='R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]'
+BYTE='R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3f1,1)[0]'
 PROBE='/native-label-handle-observer.mjs'
 def pins():
  paths=[p for p in (ROOT/'web').rglob('*')if p.suffix in ('.js','.json','.wasm')]+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[Path(__file__),HERE/'browser-native-resource-label-observer.mjs']
@@ -59,10 +59,10 @@ def run(a):
      dialog=page.locator(DIALOG);assert dialog.get_attribute('aria-label')==LABELS['native.main.dialog.128.title']
      for id in (1,2,9):assert control(page,id).inner_text()==LABELS[f'native.main.dialog.128.control.{id}']
      rows=native(page,'(R,C,G)=>G.generalLabelProbe.read()');assert rows==[{'id':id,'length':len(text),'bytes':list(text.encode())+[0]}for id,text in [(1,'OK'),(2,'Cancel'),(9,'Help')]],rows
-     assert control(page,1019).inner_text()=='Burrows closed';assert control(page,1139).inner_text()=='Clear'
+     assert control(page,1021).inner_text()=='Hints shown';assert control(page,1139).inner_text()=='Clear'
      assert dialog.get_by_role('group',name='Case pilot',exact=True).is_visible();assert dialog.get_by_role('group',name='Help pilot',exact=True).is_visible()
-     static=native(page,'(R,C,G)=>G.generalLabelProbe.read([1019,1139,1022])')
-     for row,text in zip(static[:2],['&Mouse Holes Closed','&Reset']):assert row=={'id':row['id'],'length':len(text),'bytes':list(text.encode())+[0]},row
+     static=native(page,'(R,C,G)=>G.generalLabelProbe.read([1021,1139,1022])')
+     for row,text in zip(static[:2],['Show &On-screen Tips','&Reset']):assert row=={'id':row['id'],'length':len(text),'bytes':list(text.encode())+[0]},row
      filename=bytes(static[2]['bytes'][:-1]).decode('latin1');assert control(page,1022).text_content()==filename,static
      initialized=native(page,'(R,C,G)=>G.generalLabelProbe.read([1319,1320,1272,1273,1274,1275])')
      assert initialized==[{'id':id,'length':len(text),'bytes':list(text.encode())+[0]}for id,text in DYNAMIC.items()],initialized
@@ -71,7 +71,7 @@ def run(a):
       if id in (1319,1320):assert node.get_attribute('aria-label')==LABELS[f'native.main.dialog.128.control.{id}']
      return{'handleCapture':captured,'nativeText':rows,'staticNativeText':static,'initializedNativeText':initialized}
     def toggle():
-     box=control(page,0x3fb);assert box.is_enabled();box.click()
+     box=control(page,0x3fd);assert box.is_enabled();box.click()
     def endkey(key,id=None):
      if key=='X':page.locator(DIALOG).get_by_label('Close window',exact=True).click()
      elif id is None:page.locator('[data-port-general-options] select[aria-label=Language]').focus();page.keyboard.press(key)
@@ -98,10 +98,10 @@ def run(a):
     assert native(page,MODE)==initial_mode
     row={'name':'native-text-precedence','before':native(page,BYTE),**opened()};e['episodes'].append(row)
     native(page,"(R,C,G)=>G.generalLabelProbe.setCheckboxText('Later && {literal}')")
-    assert control(page,1019).inner_text()=='Later & {literal}'
-    row['laterNativeText']=native(page,'(R,C,G)=>G.generalLabelProbe.read([1019])')
-    literal='Later && {literal}';assert row['laterNativeText']==[{'id':1019,'length':len(literal),'bytes':list(literal.encode())+[0]}]
-    control(page,1019).focus();page.keyboard.press('Space');assert control(page,1019).inner_text()=='Later & {literal}'
+    assert control(page,1021).inner_text()=='Later & {literal}'
+    row['laterNativeText']=native(page,'(R,C,G)=>G.generalLabelProbe.read([1021])')
+    literal='Later && {literal}';assert row['laterNativeText']==[{'id':1021,'length':len(literal),'bytes':list(literal.encode())+[0]}]
+    control(page,1021).focus();page.keyboard.press('Space');assert control(page,1021).inner_text()=='Later & {literal}'
     endkey('Escape');row['after']=native(page,BYTE);assert row['after']==1-row['before'];record('native-text-precedence-accepted')  # Escape keeps the Space toggle
     row={'name':'reset-space',**opened()};e['episodes'].append(row);control(page,1139).focus();page.keyboard.press('Space')
     row['warnings']=native(page,'R=>{const w=R.owners.world,h=R.owners.heap;return{screenSaver:h.bytes(w.getNativeShellGlobalStorage().global668a84,0x11,1)[0],dialog:[0x166,0x167,0x16b,0x16c,0x16d,0x16e,0x16f,0x170].map(o=>h.bytes(w.getNativeApplicationGlobals(),o,1)[0])};}')

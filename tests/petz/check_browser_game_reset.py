@@ -94,9 +94,9 @@ def run(browser,origin,runtime):
             assert native(page,SOUND)==changed
             assert page.evaluate('()=>localStorage.getItem("petz-port.frame-rate")')==chosen_fps
 
-        sound=panel('sound');volume=sound.get_by_label('Master volume',exact=True);volume.focus();volume.press('Home')
+        sound=panel('sound');volume=sound.get_by_label('Master Volume',exact=True);volume.focus();volume.press('Home')
         for _ in range(37):volume.press('ArrowRight')
-        sound.get_by_label('Mute',exact=True).check();sound.get_by_label('Mute when the game is in the background',exact=True).check()
+        sound.get_by_label('Mute',exact=True).check();sound.get_by_label('Mute When The Game Is In The Background',exact=True).check()
         # Sound Options has no Apply button: every change is live at once (in the worker the write follows a moment
         # later) and the title-bar X keeps them, as Escape does, where Cancel would restore the opening values. The window
         # has no Close button.
@@ -113,7 +113,7 @@ def run(browser,origin,runtime):
         debug=panel('debug')
         debug.get_by_role('button',name='Pause',exact=True).click();settled('debug');paused=native(page,DEBUG)
         assert paused['paused'] and paused['canResume'];page.wait_for_timeout(500);assert native(page,DEBUG)['runtime']['tick']==paused['runtime']['tick']
-        reset=debug.get_by_role('button',name='Reset game',exact=True);assert reset.is_disabled();debug.get_by_label('Reset scope',exact=True).select_option('rooms')
+        reset=debug.get_by_role('button',name='Reset Game',exact=True);assert reset.is_disabled();debug.get_by_label('Reset Scope',exact=True).select_option('rooms')
         confirmations=[]
         def confirmation(dialog,accept,all_pets=False):
             confirmations.append(dialog.message)
@@ -130,7 +130,7 @@ def run(browser,origin,runtime):
         debug.get_by_role('button',name='Pause',exact=True).click();settled('debug');assert native(page,DEBUG)['paused']
         print(json.dumps({'stage':'reset-native-close-cancelled','runtime':runtime,'continuedTick':tick()}),flush=True)
 
-        debug.get_by_label('Reset scope',exact=True).select_option('rooms');page.once('dialog',lambda d:confirmation(d,True));debug.get_by_role('button',name='Reset game',exact=True).click()
+        debug.get_by_label('Reset Scope',exact=True).select_option('rooms');page.once('dialog',lambda d:confirmation(d,True));debug.get_by_role('button',name='Reset Game',exact=True).click()
         alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000)
         confirm_close_reload(alert)
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
@@ -146,10 +146,10 @@ def run(browser,origin,runtime):
         # User-authorized destructive scope is selected separately; no default
         # choice or room-only reset can reach pet deletion.
         debug=panel('debug');debug.get_by_role('button',name='Pause',exact=True).click();settled('debug')
-        scope=debug.get_by_label('Reset scope',exact=True);assert scope.input_value()=='';assert debug.get_by_role('button',name='Reset game',exact=True).is_disabled();scope.select_option('all')
-        page.once('dialog',lambda d:confirmation(d,False,True));debug.get_by_role('button',name='Reset game',exact=True).click();settled('debug');assert page.evaluate(PETS,retained['importedId'])==pet_before
+        scope=debug.get_by_label('Reset Scope',exact=True);assert scope.input_value()=='';assert debug.get_by_role('button',name='Reset Game',exact=True).is_disabled();scope.select_option('all')
+        page.once('dialog',lambda d:confirmation(d,False,True));debug.get_by_role('button',name='Reset Game',exact=True).click();settled('debug');assert page.evaluate(PETS,retained['importedId'])==pet_before
         print(json.dumps({'stage':'all-reset-confirmation-cancelled','runtime':runtime,'paused':native(page,DEBUG)['paused']}),flush=True)
-        page.once('dialog',lambda d:confirmation(d,True,True));debug.get_by_role('button',name='Reset game',exact=True).click()
+        page.once('dialog',lambda d:confirmation(d,True,True));debug.get_by_role('button',name='Reset Game',exact=True).click()
         alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000)
         confirm_close_reload(alert)
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")

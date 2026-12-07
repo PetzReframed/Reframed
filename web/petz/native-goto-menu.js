@@ -1,4 +1,4 @@
-import {restoredTravelLabel,omitRestoredMenuRow} from './native-restored-area-tables.js';
+import {omitRestoredMenuRow} from './native-restored-area-tables.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeMenuStrings} from './native-menu-strings.js';
@@ -63,7 +63,7 @@ export function createNativeGotoMenu(world){
    if(home<=halfHome){if(travel>available-home){travel=available-home;overflowTravel=true;}}
    else if(travel<=halfTravel){if(home>available-travel){home=available-travel;overflowHome=true;}}
    else{home=halfHome;travel=halfTravel;overflowHome=true;overflowTravel=true;}
-   for(let i=0;i<world.global66a57c;i++){const row=rowAt(i);if(!selected(row,true))continue;write(display,text(row.field102));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),display);if(world.restoredRoomSet&&(row.field314&0x40))write(display,restoredTravelLabel(text(display)));const index=clone(display);itemInfo(0,row.field102,index);
+   for(let i=0;i<world.global66a57c;i++){const row=rowAt(i);if(!selected(row,true))continue;write(display,text(row.field102));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),display);const index=clone(display);itemInfo(0,row.field102,index);
     if(row.field314&0x40){if(travel!==0){m.set(16,insertTravel+0x2cec);call('insertMenuItemA',menu.field5c,insertTravel,1,m.b);travel--;insertTravel++;}else{const icon=heap.readPointer(m.b,24);if(!nil(icon))call('deleteObject',icon);}}
     else if(home!==0){m.set(16,insertHome+0x2b5c);call('insertMenuItemA',menu.field5c,insertHome,1,m.b);home--;insertHome++;insertTravel++;}
     else{const icon=heap.readPointer(m.b,24);if(!nil(icon))call('deleteObject',icon);}

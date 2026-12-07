@@ -860,6 +860,7 @@ export function bindOddballzStartupScreens(doc,t,loadBook,policy,urls=globalThis
     if(!b.hidden)b.textContent=n===10021&&actions.get(n)===book.exit?book.done:actions.get(n);
    }
    if(!next.hidden)policy.apply(next,'intro.next');
+   if(!prev.hidden)policy.apply(prev,'intro.previous');
    if(!order.hidden){order.hidden=policy.hidden(menuOrder)||policy.hidden(introOrder);order.disabled=!allowOrder;}
    help.hidden=help.hidden||doc.getElementById('oddballz-help-topics').hidden;
    busy=false;dialog.scrollTop=0;
@@ -876,7 +877,7 @@ export function bindOddballzStartupScreens(doc,t,loadBook,policy,urls=globalThis
  }
  menu.addEventListener('click',()=>{if(dialog.open||menu.hidden||menu.disabled)return;index=0;nested=false;dialog.show();void showPage();});
  next.addEventListener('click',()=>{if(!busy&&!next.hidden&&!next.disabled)advance();});
- prev.addEventListener('click',()=>{if(!busy&&!prev.hidden&&index>0){index--;void showPage();}});
+ prev.addEventListener('click',()=>{if(!busy&&!prev.hidden&&!prev.disabled&&index>0){index--;void showPage();}});
  done.addEventListener('click',()=>{if(nested){nested=false;void showPage(order);}else dialog.close();});
  order.addEventListener('click',()=>{if(!busy&&!order.hidden&&allowOrder){nested=true;void showPage();}});
  dialog.addEventListener('keydown',event=>{

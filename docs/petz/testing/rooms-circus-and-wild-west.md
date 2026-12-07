@@ -192,12 +192,21 @@ delivery, pick-up by the player, export through the Case, every host species.
   are `0x1`). Tortoise hide operations keep the original difference between a captured Reset import and the import
   reloaded after speed and random callbacks.
 - **Drinking from the trough.** Pet State 37 recognises the trough's original `SpriteDrinkable` interface at
-  `+0x3c60` without treating it as a bowl. A fixture with a male cat and the original trough selects the sip event
-  after the real script-pop call, runs the real handlers and queues 21 `LowerA` frames; the water-level field is
-  unchanged, as in the source. This is integration of a selected state. In a worker run on the page a completed
-  press of the handle changed the pump counter from 2 to 0 and refilled the trough from level 1 to 2, but no pet
-  asked for the trough in the 15 seconds that followed: drinking under Plan 24 and State 37 has not been seen in
-  the browser.
+  `+0x3c60` without treating it as a `Sprite_Bowl`. Finite water consumption is an intentional port behavior,
+  described in [room contents](../world/room-contents.md#wild-west-resource-inventory-and-gameplay-boundary).
+  [Authored supply fixtures](../../../tests/petz/native-wild-west-trough-supply.test.mjs) exercise both room sets:
+  three levels consumed through completed lowering films, busy and empty sip rejection, three manual pump
+  strokes per refill, the level-three cap, ambient drops that leave an empty trough empty, and immediate option
+  writes followed by reinitialization. [Targeting fixtures](../../../tests/petz/native-wild-west-trough-targeting.test.mjs)
+  exercise the actual trough initializer, heap-backed scene candidate selection, supplied-target Eat filtering,
+  empty/refilled eligibility and Plan 24's canonical `+0x258` docking route at five headings. They isolate pet
+  temperament and motion endpoints and do not establish naturally selected browser drinking. The
+  [missing docking dispatch](../world/bugs/port/wild-west-trough-drinking-dock.md) has its own defect record.
+  The separate [original-asset fixture](../../../tests/petz/native-wild-west-trough-drinking-original.test.mjs)
+  selects a sip event for a male cat after a real script-pop call and exercises the original trough film.
+  Original-asset checks have not been rerun for finite consumption. The earlier bounded WORKER handle check
+  observed counter 2 to 0 and water level 1 to 2, but no qualifying trough request in the following observation
+  window. Natural Plan 24 and State 37 drinking remains unverified in the browser.
 
 ## Wild West candidate browser acceptance
 

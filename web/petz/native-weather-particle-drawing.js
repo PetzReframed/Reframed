@@ -50,7 +50,10 @@ export function createNativeWeatherParticleDrawing(world){
  function invoke(value,table,slot,...args){
   if(!nativeWeatherParticleKind(table))return unknown(value,table,slot,...args);
   const heap=nativeRuntimeMemoryFor(value),actor=value.execution?value:createNativeActorStorage(heap,heap.owner(value),'alpo');
-  if(slot===0x74)return drawNativeAlpoSprite(world,actor,...args);
+  if(slot===0x74){
+   if(world.wideRoomActive?.()&&!actor.execution.flag3c75)return;
+   return drawNativeAlpoSprite(world,actor,...args);
+  }
   if(slot===0x50&&world.nativeWeatherDormancy?.enabled&&fastAfterDraw(heap,actor))return;
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState((Number(args[0])&255)!==0);

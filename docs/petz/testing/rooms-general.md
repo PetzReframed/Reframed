@@ -100,7 +100,7 @@ Both runs require the exact unsorted lists, with no initial selection:
 
 - Home: Back Yard, Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen,
   Salon.
-- Travel: Arabia, AsianTemple, Circus, Snow Scene, South Seas, Wild West.
+- Travel: Arabia, Asian Temple, Circus, Snow, South Seas, Wild West.
 
 The test presses the actual Go To and overflow rows, uses keyboard End/Home,
 cancels without changing rooms, reopens, then uses End plus OK to reach Salon

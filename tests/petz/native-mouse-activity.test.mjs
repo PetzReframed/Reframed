@@ -14,3 +14,13 @@ test('the Editor Area answers +e4 with the imported false (4b2670) and +e8 with 
  delete f.world.invokeNativeMouseActivityVirtual;const area=f.world.allocateNativePetConstruction(0x102c),d=new DataView(f.heap.bytes(area).buffer,f.heap.bytes(area).byteOffset,0x102c);
  assert.equal(f.api.invoke(area,table,0xe4),0);assert.equal(f.api.invoke(area,table,0xe8),0);d.setInt32(0xd04,2,true);assert.equal(f.api.invoke(area,table,0xe8),1);assert.equal(f.api.invoke(area,table,0xe4),0);
 });
+// Port addition: Scene > Disable Cockroaches (world.nativeGameplay.disableCockroaches).
+test('Disable Cockroaches keeps a cockroach in like a room without cockroaches, and leaves a mouse alone',()=>{
+ for(const special of[0,1]){
+  const f=fixture(),gameplay={disableCockroaches:false};f.world.nativeGameplay=gameplay;f.actor.execution.flag3d5c=special;
+  assert.equal(f.api.canActivate(f.actor),1);
+  gameplay.disableCockroaches=true;assert.equal(f.api.canActivate(f.actor),1-special,'read live');
+  gameplay.disableCockroaches=false;assert.equal(f.api.canActivate(f.actor),1);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

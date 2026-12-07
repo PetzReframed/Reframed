@@ -9,7 +9,7 @@ class Source(unittest.TestCase):
   self.assertEqual(tuple(names),source.GIFTS)
   out=source.lifecycle(original);self.assertEqual(out.count('const goalRoll=rand()%100'),1);self.assertEqual(out.count('const giftRoll=rand()%100'),1)
   self.assertIn('goalRoll<50',out);self.assertIn('giftRoll<10',out);self.assertIn('const draw=rand()>>>0;toy=giveGift(host,GIFTS[giftChoice(world,draw,draw%7)])',out)
-  self.assertIn('if(slot===0x7c)return giftExit(world,area,()=>{invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);});',out)
+  self.assertIn('if(slot===0x7c)return giftExit(world,area,()=>{createWideSouthSeasWaveContact(world).retire(area);invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);});',out)
   self.assertNotIn('goal.field8,first,second]',out)
   with self.assertRaises(AssertionError):source.lifecycle(original.replace('function makeHost(area)','function changed(area)'))
  def test_seven_selected_names_reject_wrong_module_and_thresholds(self):

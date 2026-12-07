@@ -323,12 +323,12 @@ test('the page\'s stores are the game\'s own and none is made for the asking',as
 // The backup reminder: Petz 5's window (web/shared/browser-backup-reminder.js, whose own tests are
 // tests/shared/browser-backup-reminder.test.mjs) on this page, and Oddballz's box for it in General Options (its
 // binding: tests/oddballz/oddballz-general-options.test.mjs).
-test('Backup reminders is a kept option, on by default: a box of General Options, not a row of the Options menu',()=>{
+test('Backup Reminders is a kept option, on by default: a box of General Options, not a row of the Options menu',()=>{
  const options=ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows,rows=list=>list.flatMap(row=>Array.isArray(row)?[row]:rows(row.rows));
  assert.equal(rows(options).some(row=>row[0]===61610||row[2]==='oddballz-backup-reminders'),false);
  assert.doesNotMatch(read('index.html'),/id="oddballz-backup-reminders"/,'no command button for a menu row');
- assert.match(read('index.html'),/<label id="odd-general-backup-reminders-row"><input type="checkbox" id="odd-general-backup-reminders"> <span data-i18n="general\.backupReminders">Backup reminders<\/span><\/label>/);
- assert.equal(english['general.backupReminders'],'Backup reminders','the words of Petz 5\'s General Options box');
+ assert.match(read('index.html'),/<label id="odd-general-backup-reminders-row"><input type="checkbox" id="odd-general-backup-reminders"> <span data-i18n="general\.backupReminders">Backup Reminders<\/span><\/label>/);
+ assert.equal(english['general.backupReminders'],'Backup Reminders','the words of Petz 5\'s General Options box');
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
  const setting=createOddballzBackupRemindersSetting(storage),heard=[];setting.subscribe(value=>heard.push(value));
  assert.equal(setting.enabled,true);setting.set(true);assert.deepEqual([heard,values.size],[[],0],'the default is not written');
@@ -340,12 +340,12 @@ test('Backup reminders is a kept option, on by default: a box of General Options
  for(const key of ['oddballz.backup.reminder','backup.reminder.title','backup.reminder.again','backup.reminder.never'])assert.equal(typeof english[key],'string',key);
 });
 
-test('while a playpen is up the page asks the reminder every five seconds: it opens beside the game with Oddballz\'s sentence, its Download is this page\'s backup, and its box turns Backup reminders off',async context=>{
+test('while a playpen is up the page asks the reminder every five seconds: it opens beside the game with Oddballz\'s sentence, its Download is this page\'s backup, and its box turns Backup Reminders off',async context=>{
  // The countdown reads the time of day (Date.now), which the test gives.
  const START=1800000000000;let now=START;context.mock.method(Date,'now',()=>now);
  const HOUR=3600000,f=page(),p=parts({made:MADE}),said=[],values=new Map(),preferences={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))};
  const bound=bindOddballzBackup(f.doc,t,{...p,notice:noted(said),preferences});
- // The page's setting, which General Options' Backup reminders box shows and sets.
+ // The page's setting, which General Options' Backup Reminders box shows and sets.
  const setting=oddballzBackupRemindersOf(f.doc),shown=()=>f.all().find(node=>node.dataset.browserOptions==='backup-reminder'),tick=()=>f.ticks.at(-1).run();
  const part=text=>f.all().find(node=>node.textContent===text);
  // Before the start: the reminders are on, and nothing is asked.
@@ -368,7 +368,7 @@ test('while a playpen is up the page asks the reminder every five seconds: it op
  now+=HOUR-1;tick();assert.equal(shown(),undefined);await bound.backUp();now+=1;tick();assert.equal(shown(),undefined);now+=HOUR-1;tick();assert.ok(shown());
  // The chosen time is kept the moment it is chosen, in Oddballz's preferences.
  const select=f.all().find(node=>node.tag==='select');select.value='15';select.fire('change');assert.equal(values.get('backup-reminder-interval'),'15');
- // "Don't show this again" and X: Backup reminders is off, kept, and no reminder comes.
+ // "Don't show this again" and X: Backup Reminders is off, kept, and no reminder comes.
  f.all().find(node=>node.tag==='input').checked=true;f.all().find(node=>node.className==='nd-close').click();
  assert.deepEqual([shown(),setting.enabled,values.get('backup-reminders')],[undefined,false,'false']);
  now+=10*HOUR;tick();assert.equal(shown(),undefined);

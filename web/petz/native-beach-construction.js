@@ -43,7 +43,8 @@ export function createNativeBeachConstruction(world){
   // +9bc cleared. (The two cloud slots +c94/+c98 are left to InitTempAlpo.)
   const draw=(call('nextRandom')>>2)%100;
   area.fieldc80=0;area.fieldc84=0;area.flagc88=0;area.fieldc8c=0;area.fieldc90=0;area.fieldc9c=null;area.fieldca0=null;area.fieldca4=null;
-  if(!world.restoredRoomSet?.['Beach']){area.flag694=1;area.flag6a9=1;area.flag9bc=0;area.flag9bd=1;}area.flagc7c=Number(draw<25);
+  if(!world.restoredRoomSet?.Beach){area.flag694=1;area.flag6a9=1;}
+  area.flag9bc=0;area.flag9bd=1;area.flagc7c=Number(draw<25);
   return area;
  }
  return{construct};

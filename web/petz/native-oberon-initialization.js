@@ -1,7 +1,8 @@
 import {registerRestoredAreas} from './native-restored-areas.js';
-import {restoredTravelName} from './native-restored-area-tables.js';
+import {restoredTravelName,nativeTravelLabel} from './native-restored-area-tables.js';
 import {isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
-import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable} from './native-scene-area-tables.js';
+import {createNativeAreaLookup} from './native-area-lookup.js';
 import {isNativeCircusAreaTable} from './native-circus-area-construction.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
@@ -123,6 +124,13 @@ export function createNativeOberonInitialization(world){
    if(world.restoredRoomSet)copyName(buffer,restoredTravelName(ansi(buffer)));
    const count=manager.field38|0;let chosen=null;
    if(count>0){const rows=nativeOberonSceneReferences(manager.field34);for(let i=0;i<count;i++){const scene=rows[i].fieldc;if(!nil(scene)&&ansi(buffer)===ansi(scene.field32a)){chosen=nativeOberonSceneReferences(manager.field34)[i].fieldc;break;}}}
+   // Skip only registered travel panoramas. Queue the destination through the
+   // normal loading/activation path so room exit and pet transfer still run.
+   const transition=world.nativeGameplay?.skipTravelIntros===true?nativeSceneOfAreaTable(chosen?.field0):null;
+   if(transition?.endsWith('Trn')){
+    const destination=createNativeAreaLookup(world).find(manager,nativeTravelLabel(transition.slice(0,-3)));
+    if(!nil(destination))chosen=destination;
+   }
    assign(manager.field14,chosen);const result=manager.field14.fieldc;heap.releaseStackStorage(frame);
    // Clear departing name tags before the next timer builds the requested scene.
    world.nativePetNameTags?.sceneRequested?.(result);

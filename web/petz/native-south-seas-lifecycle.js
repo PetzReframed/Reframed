@@ -29,6 +29,7 @@ import {createNativeFrameConstraints} from './native-frame-constraints.js';
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeBeachProps} from './native-beach-props.js';
+import {createWideSouthSeasWaveContact} from './native-wide-south-seas-wave-contact.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
@@ -50,6 +51,10 @@ const FOLDER='\\Art\\Sprites\\Area\\SouthSeas\\';
 const HOST=[FOLDER,0x3f2,'bd-southhost.lnz','BEvent_Dog_bd_southhost.txt','SouthSeas DogHostInfo Key',0,0x3ee,'ta-southhost.lnz','BEvent_Cat_Ta_southhost.txt','SouthSeas CatHostInfo Key',0];
 const cstring=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 export const NATIVE_SOUTH_SEAS_THEMED_TOYS=Object.freeze(TOYS);
+// Port addition: Scene > Disable Mosquito (world.nativeGameplay.disableMosquito). While it is on the room makes no
+// Mosquito: a visit whose draw is the Mosquito has no themed toy, and the room's Mosquito that is out is taken away at
+// the room's next update, as it goes on leaving. The entry's draw is made as before.
+const MOSQUITO=TOYZ+'Mosquito.toy';
 export const NATIVE_SOUTH_SEAS_HOLE_TOYS=Object.freeze(HOLE_TOYS);
 export const NATIVE_SOUTH_SEAS_HOST_GIFTS=Object.freeze(GIFTS);
 export const NATIVE_SOUTH_SEAS_HOST_ARGUMENTS=Object.freeze(HOST);
@@ -86,7 +91,8 @@ export function createNativeSouthSeasLifecycle(world){
   const box=fillBox(area,v),restored=world.restoredRoomSet?.['South Seas Island'];
   if(restored)rand(); // The earlier module rolls a 100% chance before selecting a toy.
   const toys=restored?TOYS.filter(path=>!path.endsWith('Pirate Flag.toy')&&!path.endsWith('Parrot Plush.toy')):TOYS,drawn=toys[(rand()>>>0)%toys.length],forced=world.forceNativeSouthSeasThemedToy;
-  themedToy(area,h,v,box,forced===undefined?drawn:TOYZ+forced+'.toy');});
+  const path=forced===undefined?drawn:TOYZ+forced+'.toy';
+  if(path!==MOSQUITO||world.nativeGameplay?.disableMosquito!==true)themedToy(area,h,v,box,path);});
   maybeMakeHole(area);}
  // InitTempAlpo's themed-toy steps for the drawn path, or for a chosen path of the table when Cheat Options > Rooms >
  // Room items (browser-cheat-room-items.js) asks for one now (makeThemedToy). Null when the toy cannot be loaded.
@@ -127,6 +133,7 @@ export function createNativeSouthSeasLifecycle(world){
  // KillTempAlpo 100020d0: the ship through slot 0; then the toy link's toy, only while the
  // South Seas itself hosts it (its Host casts to this Area and not to an AlpoSprite).
  function killTemp(area){
+  createWideSouthSeasWaveContact(world).retire(area);
   if(!nil(area.fieldc8c)){ship(area.fieldc8c,0,1);area.fieldc8c=null;}
   killThemedToy(area);}
  // KillTempAlpo's themed-toy step. Cheat Options > Rooms > Room items (browser-cheat-room-items.js) asks for it too,
@@ -151,8 +158,14 @@ export function createNativeSouthSeasLifecycle(world){
  // every twentieth tick past 50 with no host, MakeHostCharacter; last the ambient sounds.
  function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.['South Seas Island'])nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;
   if(world.runNativeSouthSeasBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSouthSeasBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  if(!world.restoredRoomSet?.['South Seas Island']){if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);
-  else if(rand()%100<100){ship(area.fieldc8c,0x2dc);frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));}}
+  world.updateWideSouthSeasWaveTiming?.(area);
+  createWideSouthSeasWaveContact(world).update(area);
+  if(world.nativeGameplay?.disableMosquito===true&&area.fieldc90.fieldc?.execution.field0.module?.container==='Toyz/Mosquito.toy')killThemedToy(area); //port addition: Scene > Disable Mosquito
+  if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);
+  // The restored room reuses the ship without adding the later room's
+  // per-tick ocean playback to its existing ambient sound schedule.
+  else if(world.restoredRoomSet?.['South Seas Island'])ship(area.fieldc8c,0x2dc);
+  else if(rand()%100<100){ship(area.fieldc8c,0x2dc);frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));}
   if(tick()%20===0&&createNativeRoomHostList(world).vacancy(area,area.fieldc6c)&&tick()>50)invoke(area,area.field0,0x138);
   ambience(area);}
  // MakeHostCharacter 100021c0: after a host this visit, 80% nothing; CreateHostCharacter with the
@@ -202,7 +215,7 @@ export function createNativeSouthSeasLifecycle(world){
    if(slot===0x90)return killTemp(area);
    if(slot===0x1c)return fillOnce(area,...args);
    if(slot===0x78)return createNativeFamilyRoomLifecycle(world).enter(area); //100021a0: jmp Area::RealGoToArea 4aefd0
-   if(slot===0x7c){invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);} //10001ae0: KillHostCharacter, DownloadArea::RealExitArea 4b0d50
+   if(slot===0x7c){createWideSouthSeasWaveContact(world).retire(area);invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);} //10001ae0: KillHostCharacter, DownloadArea::RealExitArea 4b0d50
    if(slot===0x70)return invoke(area,area.field0,0x78);
    if(slot===0x74)return invoke(area,area.field0,0x7c);
    if(slot===0xcc)return 0; //10001650

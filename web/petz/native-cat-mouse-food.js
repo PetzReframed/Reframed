@@ -5,8 +5,8 @@ import {createNativeMouseTarget} from './native-mouse-target.js';
 import {createNativeLairPhases} from './native-lair-phases.js';
 import {NATIVE_LAIR_TABLES,isNativeLairTable} from './native-family-room-lair.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-// Cats eat mice (port addition, deliberate deviation, off by default; General
-// Options > Pets, PETZ_CATS_EAT_MICE). The original never lets a pet eat a
+// Cats eat mice (port addition, deliberate deviation, off by default;
+// Behavior Options > Catz). The original never lets a pet eat a
 // Mouse: GoalEat::Filter 53c040 refuses it as food (adjective 12 at most 50,
 // 53c1ad) and MeetFoodFinickinessRequirement 4fea20 has no rule for it. With
 // the option on, those two tests accept a Mouse for a lively cat, and the

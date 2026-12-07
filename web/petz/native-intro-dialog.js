@@ -34,7 +34,11 @@ export function createNativeIntroDialog(world,heap){
    }
    if(msg===0x110){
     call('setCursor',call('loadCursorA',null,32512));call('getWindowRect',hwnd,rect);const offset=capture('offsetRect');offset(rect,-rect.field0,-rect.field4);
-    const first=shell(),second=shell();offset(rect,half(((second.field2a4-second.field29c)|0)-rect.field8|0),half(((first.field2a8-first.field2a0)|0)-rect.fieldc|0));
+    // The browser's startup viewport can already be larger than the shell's
+    // original work area. Center Intro in the space the player actually sees.
+    const work=world.getNativeIntroWorkArea?.();
+    if(work)offset(rect,work.left+half((work.right-work.left-rect.field8)|0),work.top+half((work.bottom-work.top-rect.fieldc)|0));
+    else{const first=shell(),second=shell();offset(rect,half(((second.field2a4-second.field29c)|0)-rect.field8|0),half(((first.field2a8-first.field2a0)|0)-rect.fieldc|0));}
     call('moveWindow',hwnd,rect.field0,rect.field4,(rect.field8-rect.field0)|0,(rect.fieldc-rect.field4)|0,0);
     const load=capture('loadStringA');
     if(lParam&4){const id=shell().field278===0?1052:1051;load(options().field5c,id,buffer,256);call('setWindowTextA',hwnd,buffer);}

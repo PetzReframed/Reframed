@@ -175,7 +175,7 @@ test('retail walkthrough navigates real startup templates, returns from nested o
  const {bindOddballzStartupScreens}=await import('../../web/oddballz/app.js'),{createUiAvailability}=await import('../../web/shared/ui-availability.js');
  const folder=new URL('../../resources/oddballz/startup/retail/',import.meta.url),source=JSON.parse(readFileSync(new URL('module.json',folder)));
  const templates=new Map(source.entries.filter(e=>e.type===5).map(e=>[e.name,JSON.parse(readFileSync(new URL(e.file,folder)))]));
- for(const mode of ['full','hidden order','disabled next','hidden startup','disabled startup']){
+ for(const mode of ['full','hidden order','disabled next','hidden previous','disabled previous','hidden startup','disabled startup']){
   const nodes=new Map();
   function element(){return Object.assign(new EventTarget(),{hidden:true,dataset:{},children:[],focus(){doc.activeElement=this;},
    append(n){this.children.push(n);},replaceChildren(...children){this.children=children;}});}
@@ -191,6 +191,7 @@ test('retail walkthrough navigates real startup templates, returns from nested o
    return {template,pictures:new Map(template.controls.filter(c=>c.id===6000||c.id===6001).map(c=>[c.id,new Uint8Array([c.id])]))};
   }};};
   const settings={full:{hidden:[]},'hidden order':{hidden:['menu.help.how_to_order']},'disabled next':{disabled:['intro.next']},
+   'hidden previous':{hidden:['menu.help.how_to_order','intro.previous']},'disabled previous':{hidden:['menu.help.how_to_order'],disabled:['intro.previous']},
    'hidden startup':{hidden:['menu.help.startup_screens']},'disabled startup':{disabled:['menu.help.startup_screens']}};
   bindOddballzStartupScreens(doc,k=>k,load,createUiAvailability(settings[mode]),{
    createObjectURL(){const url='blob:test-'+created.length;created.push(url);return url;},revokeObjectURL(url){revoked.push(url);}});
@@ -205,6 +206,10 @@ test('retail walkthrough navigates real startup templates, returns from nested o
   if(mode==='disabled next'){assert.ok(node('-next').disabled);dialog.dispatchEvent(new Event('cancel',{cancelable:true}));
    assert.equal(dialog.open,false);assert.deepEqual(visits,[2001]);continue;}
   click('-next');await settle();assert.equal(node('-title').textContent,'Oddballz Characters');
+  if(mode.endsWith('previous')){
+   assert.equal(node('-prev').hidden,mode==='hidden previous');assert.equal(node('-prev').disabled,true);
+   click('-prev');await settle();assert.equal(body.dataset.page,2002,'restricted Previous cannot navigate back');
+  }
   if(mode==='full'){
    click('-order');await settle();assert.equal(node('-title').textContent,'How To Order');assert.equal(node('-done').textContent,'OK');
    click('-done');await settle();assert.equal(body.dataset.page,2002);assert.equal(doc.activeElement,node('-order'));

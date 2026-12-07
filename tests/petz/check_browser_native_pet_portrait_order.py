@@ -93,7 +93,7 @@ def main():
     native(page,INSTALL)
     print(json.dumps({'stage':'paused-capture-actors','runtime':args.runtime}),flush=True)
     try:
-     menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');panel.get_by_role('button',name='Retake all pictures',exact=True).click()
+     menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');panel.get_by_role('button',name='Retake All Pictures',exact=True).click()
      session.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'",timeout=60)
      assert panel.locator('[role=alert]').inner_text()==''
      result['refreshStatus']=panel.locator('[role=status]').first.inner_text();panel.get_by_role('button',name='Close window',exact=True).click()

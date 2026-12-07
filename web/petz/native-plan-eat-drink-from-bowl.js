@@ -11,6 +11,9 @@ import {randomSample} from './goal-selection.js';
 import {nativeSpriteBowlEatOffset} from './native-sprite-bowl.js';
 import {nativeSpriteHotCEatOffset} from './native-sprite-hotc.js';
 import {createNativeSpriteFlowers,isNativeFlowersTable} from './native-sprite-flowers.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {createNativeWildWestPump} from './native-wild-west-pump.js';
+import {createNativeCatFishFood,nativeCatFishBowl} from './native-cat-fish-food.js';
 // Plan24 eatDrinkFromBowl/table5beaa8. Complete558da0..55933f; fifteen targets
 // 559340 and byte map55937c for phases0..72. The saved plan ID is the first
 // local; the +374 heading of phase4 is cached for the -999 facing sentinel.
@@ -23,8 +26,10 @@ export function createNativePlanEatDrinkFromBowl(world){
  const draw=()=>randomSample(()=>call('nextRandom'))>>2;
  function* eatTask(a,target){const s=a.execution;createNativeReferenceLink(world).assign(s.field4b10,nil(target)?null:target);owner(a,s.field0,0x84,0,5);yield* resolveNativeTaskResultTask(createNativePetState(a,world).newStateTask(37));}
  function* routeTask(a,t,slot,args){
+  if(slot===0x258&&nativeKitchenPropKind(t)==='westtrough')return{value:createNativeWildWestPump(world).invoke(a,t,slot,...args)};
   if(slot===0x258&&isNativeFlowersTable(t))return{value:createNativeSpriteFlowers(world).eatOffset(a,...args)}; //Flowers 10002c70
-  if(slot===0x258&&(nativeFamilyRoomToyKind(t)==='bowl'||nativeFamilyRoomToyKind(t)==='seed'))return{value:nativeSpriteBowlEatOffset(...args)}; //4a2630
+  if(slot===0x258&&nativeFamilyRoomToyKind(t)==='goldfish')return{value:createNativeCatFishFood(world).eatOffset(a,...args)};
+  if(slot===0x258&&['bowl','seed','goldfishbowl'].includes(nativeFamilyRoomToyKind(t)))return{value:nativeSpriteBowlEatOffset(...args)}; //4a2630, also used by the replenishing Goldfish Bowl.
   if(slot===0x258&&nativeFamilyRoomToyKind(t)==='hotc')return{value:nativeSpriteHotCEatOffset(...args)};
   if(slot===0x258&&(known(t)||toy(t))){const out=args[0];out.field0=0;out.field4=0;return{value:out};}
   if(!known(t))return null;
@@ -37,6 +42,9 @@ export function createNativePlanEatDrinkFromBowl(world){
   const actor=known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),s=actor.execution,saved=plan.field4;
   const v=(slot,...args)=>owner(actor,s.field0,slot,...args),vt=(slot,...args)=>ownerTask(actor,s.field0,slot,...args),m=(slot,...args)=>{const receiver=s.field3d50,t=receiver.field0;return resolveNativeTaskResultTask(world.invokeNativeEatDrinkFromBowlPlanManagerVirtual===undefined?managers.managerVirtualTask(actor,receiver,t,slot,...args):call('invokeNativeEatDrinkFromBowlPlanManagerVirtual',receiver,t,slot,...args));};
   const sprite=(target,slot,...args)=>owner(target,target.execution.field0,slot,...args);
+  if(nativeCatFishBowl(plan.field14)){
+   if(!createNativeCatFishFood(world).hold(plan.field14)){yield* m(0x58);return;}
+  }
   if(plan.field34===0){plan.field34=1;plan.flag6c=0;}
   const phase=plan.field38;
   switch(phase>>>0<=72?phase:-1){
@@ -45,7 +53,7 @@ export function createNativePlanEatDrinkFromBowl(world){
     // dock, or after eating) with this plan's bowl order still set, so the pet
     // walking up in front of the bowl shoves it. Clear only that order and
     // mark the pet for re-sorting, as SetHolder 4a87c6..4a87f7 releases one.
-    if(!nil(plan.field14)&&s.field3b7c.fieldc===plan.field14){s.flag3b78=1;createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;}
+    if(!nil(plan.field14)&&s.field3b7c.fieldc===(nativeCatFishBowl(plan.field14)??plan.field14)){s.flag3b78=1;createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;}
     if(low(v(0x36c,plan.field14)))v(0x3a0,-1,666);v(0x740);const roll=draw()%100;s.field3da4=1;s.field3d68=64;s.flag3d70=Number(roll<10);s.flag3d74=plan.flag6c;yield* vt(0x6b8,plan.field14);break;}
    case 1:
     // Bug fix (petz/pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md): the walk up to the bowl that phase 0 starts. The
@@ -73,7 +81,9 @@ export function createNativePlanEatDrinkFromBowl(world){
    case 7:plan.flag6c=1;yield* m(0x68,plan,0);return;
    case 8:{
     // Bug fix (petz/pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md): phase 4's original order, applied once docked.
-    {const bowl=plan.field14;createNativeReferenceLink(world).assign(s.field3b7c,nil(bowl)?null:bowl);s.field3b8c=nil(bowl)?-1:sprite(bowl,0x18c,7)===6?3:1;}
+    // A contained fish is not in the scene's direct drawing list. Order the
+    // pet against its visible bowl while retaining the fish as the meal target.
+    {const bowl=nativeCatFishBowl(plan.field14)??plan.field14;createNativeReferenceLink(world).assign(s.field3b7c,nil(bowl)?null:bowl);s.field3b8c=nil(bowl)?-1:sprite(bowl,0x18c,7)===6?3:1;}
     plan.field4c=0;v(0x680,plan.field14);const info=s.field4b64,value=v(0x72c,actor,2);if(world.recordNativePetInteractionHistory4ee5a0===undefined)createNativePetInteractionHistory(world).record(info.field5bb78,0x42464544,value,60);else call('recordNativePetInteractionHistory4ee5a0',info.field5bb78,0x42464544,value,60);break;}
    case 10:{const chance=v(0x410,0,25,90);if(draw()%100<chance){yield* m(0x68,plan,72);return;}break;}
    case 12:{plan.field4c=72;const target=plan.field14,pointer=cursor(),level=v(0x72c,actor,1);yield* vt(0x6e0,level<=95?414:512,1,target,pointer,1);break;}

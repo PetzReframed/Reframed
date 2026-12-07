@@ -57,6 +57,15 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
    kit.write_bytes(b'AsianTemple\tAsiatischer Tempel\r\n')
    files={row['path']:base64.b64decode(row['encoded']) for row in resources.application_startup_payload(store,fonts={})['files']}
    self.assertEqual(files['C:/Petz/Resource/TranslationKit.txt'],b'AsianTemple\tAsiatischer Tempel\r\n')
+ def test_translation_kit_shows_the_snow_scene_as_snow(self):
+  with TemporaryDirectory() as directory,ExitStack() as stack:
+   store=self.fixture(directory,stack);kit=Path(directory)/'TranslationKit.txt'
+   shown=lambda:{row['path']:base64.b64decode(row['encoded']) for row in resources.application_startup_payload(store,fonts={})['files']}['C:/Petz/Resource/TranslationKit.txt']
+   kit.write_bytes(b'Salon\tSalon\r\nSnow Scene\tSnow Scene\r\nAsianTemple\tAsianTemple\r\n')
+   self.assertEqual(shown(),b'Salon\tSalon\r\nSnow Scene\tSnow\r\nAsianTemple\tAsian Temple\r\n')
+   # A kit that already names the room otherwise (another language) keeps its own row.
+   kit.write_bytes(b'Snow Scene\tSchneelandschaft\r\n')
+   self.assertEqual(shown(),b'Snow Scene\tSchneelandschaft\r\n')
  def test_every_wallpaper_bitmap_joins_the_files_for_the_playpen(self):
   # General Options lists every \Resource\Wallpaper\*.bmp for the Playpen (docs petz/world/playpen.md); Logo.bmp is there once.
   with TemporaryDirectory() as directory,ExitStack() as stack:

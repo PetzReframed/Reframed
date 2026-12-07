@@ -20,3 +20,14 @@ test('locale-sensitive comparison remains explicit and caller ANSI buffer is unc
  const name=new Uint8Array([0xe9,0]),world={getShlGlobals:()=>({field378:1,field380:['E'],field374:['Crib']})};
  assert.throws(()=>createNativeAreaLookup(world).find({field38:0},name),/CRT ANSI locale/);assert.deepEqual([...name],[0xe9,0]);
 });
+// The port's TranslationKit shows the Snow Scene as "Snow" (port_translation_kit), so its Go To row asks for "SnowTrn".
+test('with the Petz 4 rooms the Snow row finds the Snow Scene travel scene and the room keeps both names',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(32),rows=nativeOberonSceneReferences(raw);
+ const travel={field32a:'Snow SceneTrn'},room={field32a:'Snow Scene'};rows[0].fieldc=travel;rows[1].fieldc=room;
+ const shell={field378:1,field380:['Snow'],field374:['Snow Scene']},world={getShlGlobals:()=>shell,restoredRoomSet:{}},manager={field34:raw,field38:2};
+ const api=createNativeAreaLookup(world);
+ assert.equal(api.find(manager,'SnowTrn'),travel);assert.equal(api.find(manager,'Snow SceneTrn'),travel);
+ assert.equal(api.find(manager,'Snow'),room);assert.equal(api.find(manager,'Snow Scene'),room);
+ // The Petz 5 rooms have no travel scenes, so the row falls back to the room itself (409900).
+ delete world.restoredRoomSet;assert.equal(api.find(manager,'SnowTrn'),null);assert.equal(api.find(manager,'Snow'),room);
+});

@@ -12,8 +12,9 @@ RUNTIME_STOPPED="()=>entryModule.applicationSession.snapshot().application?.loop
 
 def goto_row(area):
     """The Go To row of a room: its TranslationKit name, which for the AsianTemple room is the port's
-    'Asian Temple' (server/petz/native_application_resources.py PORT_ROOM_NAMES)."""
-    return {'AsianTemple':'Asian Temple'}.get(area,area)
+    'Asian Temple' and for the Snow Scene the port's 'Snow'
+    (server/petz/native_application_resources.py PORT_ROOM_NAMES)."""
+    return {'AsianTemple':'Asian Temple','Snow Scene':'Snow'}.get(area,area)
 
 def application_worker(page):
     return next((w for w in page.workers if w.url.split('?')[0].endswith('/'+WORKER_SCRIPT)),None)

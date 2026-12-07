@@ -23,6 +23,7 @@
 // nothing hidden every original separator stays (Go To draws a run of them as one).
 import {createUiAvailability,menuControlKey} from '../shared/ui-availability.js';
 import {createBrowserNativePopupLook} from './browser-native-popup-look.js';
+import {NATIVE_TOY_COLOR_COUNT} from './native-toy-color-menu.js';
 // WinMenu::EndMenu 407ee0 ends with SendMessageA(owner,WM_COMMAND row) or (861,
 // 84a50000) and returns, so nothing follows it: sendFinalMessage (default
 // sendMessage) may let a dialog owner finish that message after a modal step.
@@ -93,11 +94,11 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  // the browser is taller, and long lists scroll without compressing their rows.
  function fit(panel,x,y){const left=Math.max(0,Math.min(x,container.clientWidth-panel.offsetWidth)),top=Math.max(0,Math.min(y,container.clientHeight-panel.offsetHeight));panel.style.left=`${left}px`;panel.style.top=`${top}px`;look.moved(panel,left,top);}
  function rowButton(row){const button=look.row(row,label(row.text));
-  if(Number.isInteger(row.paintColor)&&row.paintColor>=0&&row.paintColor<14){
+  if(Number.isInteger(row.paintColor)&&row.paintColor>=0&&row.paintColor<NATIVE_TOY_COLOR_COUNT){
    //407408..407507 draws all ten original palette shades, not one flat RGB.
    const palette=world.global662cd8;if(!(palette instanceof Uint8Array)||palette.length<1024)throw Error('Browser paint popup requires the original palette.');
    const stops=[];for(let shade=0;shade<10;shade++){const at=(row.paintColor*10+10+shade)*4;stops.push(`rgb(${palette[at+2]}, ${palette[at+1]}, ${palette[at]}) ${shade*10}% ${(shade+1)*10}%`);}
-   const swatch=doc.createElement('span');swatch.setAttribute('aria-hidden','true');Object.assign(swatch.style,{display:'inline-block',width:'100px',height:'14px',marginLeft:'10px',verticalAlign:'middle',border:'1px solid ButtonShadow',background:`linear-gradient(to right, ${stops.join(', ')})`});button.appendChild(swatch);button.dataset.paintColor=String(row.paintColor);button.setAttribute('aria-label',row.text);
+   const swatch=doc.createElement('span');swatch.setAttribute('aria-hidden','true');Object.assign(swatch.style,{display:'inline-block',flexShrink:'0',width:'100px',height:'14px',marginLeft:'10px',verticalAlign:'middle',border:'1px solid ButtonShadow',background:`linear-gradient(to right, ${stops.join(', ')})`});button.appendChild(swatch);button.dataset.paintColor=String(row.paintColor);button.setAttribute('aria-label',row.text);
   }
   return button;
  }

@@ -1,4 +1,10 @@
 tests/petz/native-editor-save.test.mjs
+tests/petz/native-wide-room-regions.test.mjs
+tests/petz/native-wide-room-backyard.test.mjs
+tests/petz/native-wide-room-wild-west.test.mjs
+tests/petz/native-wide-room-surface-map.test.mjs
+tests/petz/native-wide-room-lairs.test.mjs
+tests/petz/native-wide-room-beach-floor.test.mjs
 tests/petz/browser-native-draw-stack-registration.test.mjs
 tests/petz/native-ballz-draw-order.test.mjs
 tests/petz/native-ballz-paint.test.mjs
@@ -44,6 +50,7 @@ tests/petz/native-wild-west-gopher-original.test.mjs
 tests/petz/native-wild-west-hummingbird-original.test.mjs
 tests/petz/native-circus-host-gift-control.test.mjs
 tests/petz/native-toy-update-set-used-routes.test.mjs
+tests/petz/native-toy-closet-inventory.test.mjs
 tests/petz/native-paint-brush-hosts-added.test.mjs
 tests/petz/browser-application-client-input-page-press.test.mjs
 tests/petz/native-pet-action-bat-away-routes.test.mjs
@@ -92,6 +99,7 @@ tests/petz/native-playscene-files.test.mjs
 tests/petz/native-room-host-list.test.mjs
 tests/petz/native-vase-send.test.mjs
 tests/petz/browser-cats-eat-mice-setting.test.mjs
+tests/petz/browser-cats-eat-fish-setting.test.mjs
 tests/petz/browser-grow-while-away.test.mjs
 tests/petz/native-behavior-options.test.mjs
 tests/petz/native-behavior-options-started.test.mjs
@@ -292,6 +300,8 @@ tests/petz/native-goal-adoption-kit-faceoff.test.mjs
 tests/petz/native-goal-history-query.test.mjs
 tests/petz/native-goal-naughty-execution.test.mjs
 tests/petz/native-goldfish-interface.test.mjs
+tests/petz/native-goldfish-bowl-drinking.test.mjs
+tests/petz/native-cat-fish-food.test.mjs
 tests/petz/native-haunted-hourly-moved-observer.test.mjs
 tests/petz/native-heap-frame-geometry.test.mjs
 tests/petz/native-host-save-id-collision-observer.test.mjs
@@ -338,12 +348,17 @@ tests/petz/native-persistent-retirement.test.mjs
 tests/petz/native-salon-container-retirement.test.mjs
 tests/petz/native-beach-container-retirement.test.mjs
 tests/petz/native-beach-prop-lifecycle.test.mjs
+tests/petz/native-beach-wide-ambience.test.mjs
+tests/petz/native-wide-beach-wave-drawing.test.mjs
+tests/petz/native-wide-beach-wave-geometry.test.mjs
 tests/petz/native-kitchen-first-fill.test.mjs
 tests/petz/native-kitchen-cabinet-stock.test.mjs
 tests/petz/native-kitchen-paint-stack-persistence.test.mjs
 tests/petz/native-kitchen-sink-input.test.mjs
 tests/petz/native-fantasy-castle-unicorn-entry.test.mjs
 tests/petz/native-wild-west-pump-input.test.mjs
+tests/petz/native-wild-west-trough-supply.test.mjs
+tests/petz/native-wild-west-trough-targeting.test.mjs
 tests/petz/native-personality-pair-writing.test.mjs
 tests/petz/native-pet-drama-startup.test.mjs
 tests/petz/native-pet-identity-info.test.mjs
@@ -449,6 +464,9 @@ tests/petz/browser-cheat-room-time.test.mjs
 tests/petz/browser-cheat-room-weather.test.mjs
 tests/petz/browser-cheat-rooms.test.mjs
 tests/petz/browser-debug-options.test.mjs
+tests/petz/browser-debug-geometry.test.mjs
+tests/petz/browser-debug-geometry-frames.test.mjs
+tests/petz/browser-debug-geometry-surface.test.mjs
 tests/petz/browser-font-platform-fast.test.mjs
 tests/petz/browser-frame-motion-origin.test.mjs
 tests/petz/browser-frame-motion-sprite.test.mjs
@@ -460,6 +478,7 @@ tests/petz/native-circus-machine-entry.test.mjs
 tests/petz/native-circus-cannon-input.test.mjs
 tests/petz/native-haunted-clock-input.test.mjs
 tests/petz/native-south-seas-chest-input.test.mjs
+tests/petz/native-south-seas-ship-disable.test.mjs
 tests/petz/native-flute-input.test.mjs
 tests/petz/native-balloon-pump-original.test.mjs
 tests/petz/browser-frame-motion.test.mjs
@@ -576,6 +595,7 @@ tests/oddballz/oddballz-state-emotions.test.mjs
 tests/oddballz/oddballz-pointer-hit-snapshot.test.mjs
 tests/oddballz/oddballz-pointer-dispatch.test.mjs
 tests/oddballz/oddballz-added-groups.test.mjs
+tests/oddballz/oddballz-indicator-pose.test.mjs
 tests/oddballz/oddballz-creature-bounds.test.mjs
 tests/oddballz/oddballz-creature-fudgers.test.mjs
 tests/oddballz/oddballz-body-mode.test.mjs
@@ -668,6 +688,7 @@ tests/oddballz/oddballz-local-files.test.mjs
 tests/oddballz/oddballz-local-files-migration.test.mjs
 tests/shared/browser-local-files-window.test.mjs
 tests/shared/browser-window-resize.test.mjs
+tests/shared/browser-options-panel-bounds.test.mjs
 tests/oddballz/oddballz-local-files-window.test.mjs
 tests/oddballz/oddballz-palettes.test.mjs
 tests/oddballz/oddballz-shelf-toy-pictures.test.mjs
@@ -774,3 +795,8 @@ tests/petz/browser-native-stage.test.mjs
 tests/petz/browser-playpen-page.test.mjs
 tests/petz/native-goto-menu-order.test.mjs
 tests/petz/native-application-menu-command.test.mjs
+tests/petz/backyard-ant-group.test.mjs
+tests/petz/native-backyard-ant-food.test.mjs
+tests/petz/native-backyard-ants.test.mjs
+tests/shared/backyard-ant-model.test.mjs
+tests/petz/browser-backyard-ant-asset-wait.test.mjs

@@ -116,7 +116,7 @@ def engine(browser,origin,runtime,out,result):
 
 def debug_box(page):
  page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click();page.get_by_role('menuitem',name='Debug Options...',exact=True).click()
- box=page.get_by_role('checkbox',name='Show phone controls',exact=True);box.wait_for();return box
+ box=page.get_by_role('checkbox',name='Show Phone Controls',exact=True);box.wait_for();return box
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path);parser.add_argument('--idle-only',action='store_true')

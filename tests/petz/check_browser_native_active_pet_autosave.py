@@ -54,8 +54,8 @@ class Session(soak.Session):
   raise AssertionError('Startup deadline')
 def public_autosave(s,enabled):
  open_general(s.page);panel=s.page.locator('[data-port-general-options]')
- assert panel.get_by_label('Save every',exact=True).input_value()=='60'
- box=panel.get_by_label('Automatically save active pets',exact=True)
+ assert panel.get_by_label('Save Every',exact=True).input_value()=='60'
+ box=panel.get_by_label('Automatically Save Active Pets',exact=True)
  box.check() if enabled else box.uncheck()
  s.page.locator(DIALOG).get_by_label('Close window',exact=True).click();s.page.locator(DIALOG).wait_for(state='detached')
  end=time.monotonic()+10

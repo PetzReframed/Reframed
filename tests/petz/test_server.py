@@ -11,7 +11,7 @@ import struct
 import threading
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from tests.petz.built_pets import pet_files
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -274,6 +274,20 @@ class ServerTests(unittest.TestCase):
             return urlopen(request, timeout=5)
         except HTTPError as response:
             return response
+
+    def test_cancelled_background_response_closes_the_connection(self):
+        handler_type = self.server.RequestHandlerClass
+        for error in (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            with self.subTest(error=error):
+                handler = Mock(spec=handler_type)
+                handler.command = 'GET'
+                handler.response_cache.return_value = ('no-store', None)
+                handler.shared_cache.return_value = None
+                handler.wfile = Mock()
+                handler.wfile.write.side_effect = error()
+                handler_type.send_data(handler, 200, b'wing pixels', 'image/jxl')
+                handler.wfile.write.assert_called_once_with(b'wing pixels')
+                self.assertIs(handler.close_connection, True)
 
     def test_editable_help_content_routes(self):
         with self.fetch("/content/help-menu.json") as response:

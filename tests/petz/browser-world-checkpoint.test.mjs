@@ -29,7 +29,8 @@ import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-fil
 import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
 import {NATIVE_PLAYPEN_AREA_TABLES} from '../../web/petz/native-playpen-area-tables.js';
 import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
-import {createNativeCoal} from '../../web/petz/native-coal.js';
+import {createNativeCoal,nativeCoalColor,rememberNativeCoalColor} from '../../web/petz/native-coal.js';
+import {createNativeCoalBag} from '../../web/petz/native-coal-bag.js';
 import {createNativeCarrotSeed} from '../../web/petz/native-carrot-seed.js';
 import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 import {createNativeAreaActivation} from '../../web/petz/native-area-activation.js';
@@ -71,6 +72,25 @@ test('Snow decoration checkpoint writes original sidecars in Host replay order r
  assert.deepEqual(f.read("Carrot 0's Location",8),point);
  assert.equal(f.carrot.execution.flag3c70,0);
  assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('Snow decoration color checkpoints follow nested replay order and remove stale colors',()=>{
+ const f=decorationFixture();f.coal.forEach((actor,i)=>rememberNativeCoalColor(actor,[15,3,17][i]));
+ f.api.capture();f.api.accept();for(const [i,color]of[15,3,17].entries())assert.deepEqual(f.read(`Coal ${i}'s Color`,4),decorationWord(color));
+ rememberNativeCoalColor(f.coal[0],8);f.coal[1].execution.flag366a=0;f.api.capture();f.api.accept();
+ assert.deepEqual(f.read("Coal 0's Color",4),decorationWord(8));assert.deepEqual(f.read("Coal 1's Color",4),decorationWord(17));assert.equal(f.read("Coal 2's Color",4),null);
+ f.api.prepareConfirmedClose();assert.equal(f.read("Coal 0's Color",4),null);assert.equal(f.read("Coal 1's Color",4),null);
+ assert.equal(nativeCoalColor(f.coal[0]),8);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('Coal Bag chosen color checkpoints restore independently of decoration sidecars',()=>{
+ const f=fixture({checkpoint:true}),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/Coal Bag.toy'),bag=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c84),module),s=bag.execution;
+ s.field3696.fill(0);s.field3696.set(ansi('Coal Bag'));s.field3896.fill(0);s.field3896.set(ansi('\\Resource\\Toyz\\Coal Bag.toy'));s.field3694=300;s.field399c=0;s.field39a8=0;
+ const host=s.field3430;host.flag8=1;host.flag109=0;host.field9.fill(0);host.field9.set(ansi('Coal Bag 300'));host.field110=null;host.field114=0;
+ const rows=[f.parent,f.extra,f.last,bag],list=f.world.allocateNativePetConstruction(rows.length*4);rows.forEach((actor,i)=>f.heap.writePointer(list,i*4,actor));f.area.field110=list;f.area.field114=rows.length;
+ const actors=[...rows,f.nested],registry=f.world.allocateNativePetConstruction(actors.length*4);actors.forEach((actor,i)=>f.heap.writePointer(registry,i*4,actor));f.world.global66a85c=registry;f.world.global66a860=actors.length;
+ rememberNativeCoalColor(bag,17);f.api.capture();f.api.accept();assert.deepEqual(f.read("Coal Bag 300's Coal Color",4),decorationWord(17));
+ rememberNativeCoalColor(bag,2);createNativeCoalBag(f.world).properties(bag,0);assert.equal(nativeCoalColor(bag),17);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('checkpoint sidecars drive unchanged native Coal sequential and Carrot location readers without growing the carrot',()=>{
  const f=decorationFixture();f.api.capture();f.api.accept();

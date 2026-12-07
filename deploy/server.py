@@ -33,7 +33,7 @@ from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 # that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
 GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                       '/api/crash-reports', '/api/restored-family-room-art'))
+                       '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json'))
 
 
 def allowed_get(path):
@@ -255,6 +255,9 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 return self.send_entry_page(path, raw)
             return self.send_prepared_file(path, raw, content_type)
 
+        def send_backyard_ant_model(self, path, body):
+            return self.send_prepared_file(path, body, 'application/json')
+
         def negotiate(self, path):
             index = next((index for index in compression if index.codings(path)), None)
             codings = index.codings(path) if index is not None else ()
@@ -335,7 +338,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                     r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)|/api/oddballz/bundle/[a-f0-9]{64}\.bin', parsed.path)):
                 return 'public, max-age=31536000, immutable', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # The help packet changes only with the assets: kept by the browser, revalidated by its hash.
-            if not parsed.query and (parsed.path in ('/api/native-help', '/api/oddballz/bundle/manifest.json') or parsed.path in REVALIDATED):
+            if not parsed.query and (parsed.path in ('/api/native-help', '/api/oddballz/bundle/manifest.json',
+                                                    '/api/petz/backyard-ants/model.json') or parsed.path in REVALIDATED):
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
@@ -513,6 +517,8 @@ def main():
         prepared = None
         if (args.assets_dir / 'runtime-manifest.json').is_file():
             prepared = load_runtime_assets(args.assets_dir)
+            if prepared.backyard_ant_model is None:
+                raise ValueError('Prepared runtime requires the Back Yard ant model packet')
             store = None
         else:
             store = load_project_assets(args.assets_dir)
@@ -530,6 +536,9 @@ def main():
             compression.append(CompressionIndex(args.assets_dir / 'native-application', args.asset_compression_dir, 'bundle'))
             if (args.asset_compression_dir / 'help' / 'http-compression.json').is_file():
                 compression.append(CompressionIndex(args.assets_dir / 'help', args.asset_compression_dir / 'help', 'help'))
+            ant_sidecars = args.asset_compression_dir / 'backyard-ants'
+            if (ant_sidecars / 'http-compression.json').is_file():
+                compression.append(CompressionIndex(args.assets_dir / 'backyard-ants', ant_sidecars, 'ant-model'))
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))

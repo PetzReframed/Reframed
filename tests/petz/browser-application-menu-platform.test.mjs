@@ -124,6 +124,23 @@ test('native MENU120 display labels preserve readbacks, policies, command IDs an
  root.children[3].fire('click');assert.equal(f.panel().children[0].textContent,'Authored Help <literal>');f.panel().children[0].fire('click');assert.equal(requests.length,1);
  binding.dispose();h.destroyMenu(handle);assert.deepEqual(api.diagnostics(),{menus:0});
 });
+test('both room sets show one localized Cleanup command with shared visibility and availability',{concurrency:false},async t=>{
+ const {api,handle}=await menuResourceFixture(t);
+ for(const roomSet of [undefined,'restored'])for(const policy of [{},{disabled:['menu.options.cleanup']},{disabled:['command.20014']},{hidden:['menu.options.cleanup']},{hidden:['command.20014']}]){
+  const f=fixture(),sent=[];f.binding.dispose();
+  const platform=createBrowserApplicationMenuPlatform(api,{i18n:createBrowserI18n({messages:menuMessages}),uiConfiguration:{roomSet,...policy},sendMessage:(...args)=>sent.push(args)}),binding=platform.attachMenu(handle,f.root,{});
+  f.root.children.find(node=>node.dataset.uiControl==='menu.options').fire('click');
+  const rows=f.panel().children.filter(node=>['20014','20045','20046'].includes(node.dataset.uiCommand));
+  assert.equal(rows.length,policy.hidden?0:1);
+  if(rows.length){
+   assert.equal(rows[0].dataset.uiCommand,'20014');assert.equal(rows[0].dataset.uiControl,'menu.options.cleanup');
+   assert.equal(rows[0].textContent,'Tidy up');assert.equal(rows[0].disabled,!!policy.disabled);
+   rows[0].fire('click');assert.deepEqual(sent.filter(([,message])=>message===0x111).map(row=>row.slice(1)),policy.disabled?[]:[[0x111,20014,0]]);
+  }
+  binding.dispose();
+ }
+ api.hostServices.destroyMenu(handle);
+});
 // The installed game's window, of either game, has __REFRAMED_DESKTOP__ (desktop/src/main.rs), whose navigation handler
 // hands these three addresses to the system browser.
 test('Petz Web opens the three community sites in the browser or desktop handler',async t=>{

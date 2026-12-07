@@ -27,13 +27,13 @@ def main():
       assert all(c['height']>=43.9 for c in m['controls']),m
       assert all(c['font']>=15.9 for c in m['controls'] if c['label']!='Close window'),m
       if width==844:assert abs(r['width']-480)<1,m
-      if kind=='sound':assert page.get_by_label('Master volume',exact=True).evaluate('e=>e.parentElement.querySelector("span").getBoundingClientRect().bottom<=e.getBoundingClientRect().top+1')
+      if kind=='sound':assert page.get_by_label('Master Volume',exact=True).evaluate('e=>e.parentElement.querySelector("span").getBoundingClientRect().bottom<=e.getBoundingClientRect().top+1')
       if kind=='hosts':assert page.locator('[data-host-room]').first.evaluate('e=>e.parentElement.querySelector("span").getBoundingClientRect().bottom<=e.getBoundingClientRect().top+1')
       page.screenshot(path=str(out/f'{kind}-{width}x{height}.png'));results.append({'kind':kind,'width':width,'height':height,**m})
      page.set_viewport_size({'width':1200,'height':900});page.wait_for_timeout(150);restored=page.evaluate(METRICS);assert restored['font']==desktop['font'] and restored['controls']==desktop['controls'],{'desktop':desktop,'restored':restored};page.evaluate('fixture.panels.close()')
     # Touch input reaches real native range behavior and the real output gain service;
     # Cancel must roll back the live preview, not just the displayed value.
-    page.set_viewport_size({'width':390,'height':844});page.evaluate("fixture.panels.open('sound')");page.wait_for_timeout(150);initial=page.evaluate('fixture.output.snapshot()');slider=page.get_by_label('Master volume',exact=True);slider.scroll_into_view_if_needed();r=slider.bounding_box();cdp=context.new_cdp_session(page)
+    page.set_viewport_size({'width':390,'height':844});page.evaluate("fixture.panels.open('sound')");page.wait_for_timeout(150);initial=page.evaluate('fixture.output.snapshot()');slider=page.get_by_label('Master Volume',exact=True);slider.scroll_into_view_if_needed();r=slider.bounding_box();cdp=context.new_cdp_session(page)
     for event,x in [('touchStart',.25),('touchMove',.65),('touchEnd',.65)]:
      cdp.send('Input.dispatchTouchEvent',{'type':event,'touchPoints':[] if event=='touchEnd' else [{'x':r['x']+r['width']*x,'y':r['y']+r['height']/2,'id':1}]});page.wait_for_timeout(50)
     page.wait_for_function('before=>fixture.output.snapshot().volume!==before',arg=initial['volume']);preview=page.evaluate('fixture.output.snapshot()');cancel=page.get_by_role('button',name='Cancel',exact=True);cancel.scroll_into_view_if_needed();r=cancel.bounding_box();page.touchscreen.tap(r['x']+r['width']/2,r['y']+r['height']/2);page.locator('[data-browser-options]').wait_for(state='detached');assert page.evaluate('fixture.output.snapshot()')==initial;results.append({'soundTouchPreview':preview,'cancelRestored':initial})

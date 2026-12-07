@@ -1,3 +1,4 @@
+import {readWideRoomMarkers,restoreWideRoomSavedToy,wideRoomSaveHost} from './native-wide-room-recovery.js';
 import {treePayloadForRow,withTreeRestore} from './native-tree-host-payload.js';
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {readBlob,treeHostKey} from './native-tree-host-options.js';
@@ -71,7 +72,7 @@ export function createNativeHostSavedObjects(world){
    if(host.flag8){cell.field0=0;const name=format('ListSize');if(world.readNativeHostOption!==undefined)call('readNativeHostOption',host,text(name),cell,4,3,0);else read(name,heap.bytes(raw,16,4),4);
     const count=cell.field0;if(count>0){reserve(vector,count,heap);if(count>vector.field4)heap.bytes(vector.field0,Math.imul(vector.field4,0x2b4),Math.imul(count-vector.field4,0x2b4)).fill(0);vector.field4=count;
      if(read(format('AlpoInfo'),vector.field0,Math.imul(cell.field0,0x2b4))){
-      let treePayload,treePayloadRead=false;
+      let treePayload,treePayloadRead=false,wideMarkers;
       for(let i=0,offset=0;i<vector.field4;i++,offset+=0x2b4){const row=heap.bytes(vector.field0,offset,0x2b4),d=new DataView(row.buffer,row.byteOffset,row.length);
        if(world.nativeSwitchLoadRoomRow && !world.nativeSwitchLoadRoomRow(host,privateName,row))continue;
        if(partition&&isFrozenRoomRow(world,hostName(),partition,row))continue;
@@ -93,6 +94,10 @@ export function createNativeHostSavedObjects(world){
         if(nativeFamilyRoomToyKind(actor.execution.field0)==='easterbasket')createNativeLegacyEasterBasket(world).restoreRestingFrame(actor);
         if(nativeSpriteShelRolls(actor.execution.field0))createNativeSpriteShel(world).standRestored(actor,rect=>toy(actor,0x2c,rect)); //port: a Skull saved lying on a roll frame
         const nested=actor.execution.field3430;use('loadNativeHostNestedObjects',h=>{const table=h.field0;if(nativeFamilyRoomToyHostKind(table)==='danc')return;/*Sprite_Danc LoadToyz 4098f0 RET: InitToyHostStuff makes a fresh Pom-Pom*/if(!inheritedHost(table))return call('invokeNativeHostLoadNestedVirtual',h,table,0xc);return load(h);},nested);}));parent(receiver,actor);
+        if(world.wideRoomActive&&wideRoomSaveHost(receiver)){
+         wideMarkers??=readWideRoomMarkers(world,text(host.field9));
+         restoreWideRoomSavedToy(world,receiver,actor,wideMarkers.get(i),savedRow);
+        }
        }else{
         const first=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);if(nil(first))continue;
         const live=heap.bytes(vector.field0,offset,0x2b4),ld=new DataView(live.buffer,live.byteOffset,live.length),y=Math.trunc(((ld.getInt32(0x21c,true)+ld.getInt32(0x214,true))|0)/2),x=Math.trunc(((ld.getInt32(0x218,true)+ld.getInt32(0x210,true))|0)/2);point.field0=x;point.field4=y;

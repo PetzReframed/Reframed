@@ -91,3 +91,22 @@ test('a client wider and taller than the authored map samples its edge material 
  assert.equal(f.api.bounceAt(f.map,{field0:40,field4:0},100),0);
  assert.equal(f.api.bounceAt(f.map,{field0:1280,field4:720},100),1);
 });
+
+test('both wings and the extended floor retain the adjoining native horizon and material',()=>{
+ const f=physicsMap([1,0,0,3,8,0,0,2],[15,37,22,49]);
+ f.world.getShlGlobals=()=>({field2ac:{left:-448,top:0,right:488,bottom:332}});
+ for(const x of [-448,-50,-1,0]){
+  assert.equal(f.api.lowestHorizon(f.map,x,x),15);
+  assert.equal(f.api.bounceAt(f.map,{field0:x,field4:3},100),0.5);
+  assert.equal(f.api.bounceAt(f.map,{field0:x,field4:13},100),1);
+ }
+ for(const x of [39,40,110,487]){
+  assert.equal(f.api.lowestHorizon(f.map,x,x),49);
+  assert.equal(f.api.bounceAt(f.map,{field0:x,field4:3},100),1);
+  assert.equal(f.api.bounceAt(f.map,{field0:x,field4:13},100),0.5);
+ }
+ for(const [x,amount] of [[-448,1],[0,1],[39,0.5],[487,0.5]]){
+  assert.equal(f.api.bounceAt(f.map,{field0:x,field4:331},100),amount);
+ }
+ assert.equal(f.api.lowestHorizon(f.map,-120,109),49);
+});

@@ -8,7 +8,7 @@ the media-player row is Previous, one Play/Pause toggle that follows the game, N
 (no Stop); panel playback outlasts the box's own play time; Repeat all (default) starts the list
 again after the last track without the lid's sound, Repeat one keeps a track past its end, Repeat
 off stops at the end of the list; a song started from the lid keeps its original play time; the
-room's Mouse is kept in its holes (General Options, Mouse Holes Closed) so that only the check shuts the box; the
+room's Mouse is kept in its holes (Scene > Mouse Holes Closed) so that only the check shuts the box; the
 mode survives a reload and an old Loop value migrates; the volume trackbar takes the wheel, and at 390x844 and 844x390 with touch the panel fits the screen with reachable
 44-pixel controls. Run once per runtime:
   .venv\\Scripts\\python.exe -X utf8 tests/petz/check_browser_jukebox_layout.py --runtime worker --out local/jukebox-ui/check-worker
@@ -26,7 +26,7 @@ from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.native_application_context import native, application_worker, wait_native
-from tests.petz.check_browser_native_options import open_general, DIALOG
+from tests.petz.check_browser_native_options import scene
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_music_box_tracks import STATE
 COUNTDOWN=r"""async(R,C,G,left)=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{manager:m}=R.owners;const a=m.actors.slice(0,m.actorCount).find(a=>a&&nativeFamilyRoomToyKind(a.execution?.field0)==='musicbox');a.execution.field3cac=left;return true;}"""
@@ -67,13 +67,12 @@ def child():
     session=Session.__new__(Session);session.page=page;session.context=context;session.errors=errors;session.notices=[];session.dialogs=[];session.log=print;session.limited=True;session.runtime=args.runtime
     def prepare():
      # The room's Mouse bumps the toys it runs into and uses one in four of them (MouseSprite::BumpAnyToys 52e200); for the Music Box
-     # that shuts the lid and picks a random song, which ended this check's playback steps in some runs. General Options' Mouse Holes
-     # Closed (the original's own box, Shell +3ef) keeps the Mouse in; the choice is saved with the profile, so it holds after the
+     # that shuts the lid and picks a random song, which ended this check's playback steps in some runs. Scene > Mouse Holes
+     # Closed (the original's own option, Shell +3ef) keeps the Mouse in; the choice is saved with the profile, so it holds after the
      # reload too. Nothing else here can use the box: the profile has no pets and the Family Room has no host characters.
-     if not native(page,HOLES):
-      open_general(page);box=page.locator(DIALOG+' [data-native-control-id="1019"]');box.wait_for(state='visible');box.click()
-      page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached');wait_native(page,HOLES)
+     # The Scene menu has the row in a room with mouse holes, so it is clicked in the Family Room.
      travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+     if not native(page,HOLES):scene(page,'Mouse Holes Closed');wait_native(page,HOLES)
      if (native(page,STATE) or {}).get('inArea'):return
      row=native(page,CASE_ROW,'Music Box.toy')
      for _ in range(4):

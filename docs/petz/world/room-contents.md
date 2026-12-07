@@ -497,6 +497,8 @@ door's inner edge outward are kept across the item's draw. The edge comes from
 the original cabinet art, per `ToyzA` row. Cell placement and item rectangles
 are unchanged, and no stock item reaches a door edge. See
 [An item in a Kitchen cabinet is drawn over the open door](bugs/original/cabinet-item-drawn-over-the-open-door.md).
+In widescreen the fridge draws a wider picture of the whole open fridge instead, see
+[Widescreen playrooms](extended-rooms.md#artwork-and-lighting).
 
 ## Salon: exact inventory
 
@@ -1267,16 +1269,34 @@ signed filename byte with `0x2f30`, so even an empty filename takes the write
 branch. No replacement behavior is inferred from that unreachable comparison.
 
 The pump assembly constructs its handle, trough and water as separate actors
-with the original parent links. Checks load all four original films, exercise
-handle input and water-level changes, and release the complete assembly and
-film cache. Pet State 37 also reaches the original trough Drinkable interface
-in a selected-sip original-pet fixture; autonomous drinking remains unverified.
-A bounded WORKER room check additionally
-verifies a real third handle press (observed counter 2 to 0), water level 1 to 2
-and idle completion, followed by zero-owner Close.
-Its 15-second window observed no qualifying native trough request,
-so no Eat filter or selected drinking goal was reached; full-room drinking
-remains open. See [pump and drinking checks](../testing/rooms-circus-and-wild-west.md#wild-west-staged-room-components).
+with the original parent links. In both the stock and restored Wild West,
+the port makes the trough a finite water source through its existing
+`SpriteDrinkable` interface. Each accepted drinking animation consumes one
+of its three water levels. An empty trough offers no further water, and
+repeated sip events during an active lowering animation consume nothing more.
+Three manual pump strokes add one level, capped at three. Ambient water drops
+never refill it. Drinking and manual refill write the level and timestamp
+through the existing option storage immediately, rather than waiting for
+room destruction. The original elapsed-time evaporation on load remains.
+
+Initialization gives the trough the usable-object category and water-bowl
+properties without changing its native class. Its food eligibility is zero
+while empty and restored when water is added. The canonical trough reports
+itself as rooted, so the existing fixed-food exception permits drinking
+without making it grabbable. Generic bowl collision handling also preserves
+its fixed position and native pump links. Plan 24 uses the trough's own
+`+0x258` mouth offset before State 37 drinks through `SpriteDrinkable` at
+`+0x3c60`. The native lowering handler only queued animation without consuming
+its level, so finite consumption is an intentional port behavior. The
+[docking dispatch correction](bugs/port/wild-west-trough-drinking-dock.md)
+is separate from that gameplay change.
+
+Authored component fixtures cover supply, persistence, target eligibility and
+docking in both room sets. Original-film and selected-sip pet checks are
+separate and have not been rerun for finite consumption. A bounded WORKER
+room check observed a third handle press and refill, but no qualifying trough
+request in its observation window. Natural browser drinking remains
+unverified. See [pump and drinking checks](../testing/rooms-circus-and-wild-west.md#wild-west-staged-room-components).
 
 The room HummingBird retains its entry-owned actor while inactive. Its original launch and
 update bodies pass flights in both directions with the original artwork;
@@ -1439,6 +1459,8 @@ Findings of the survey about single modules:
 - [Turning on a Petz 4 Kitchen tap drew a second handle](bugs/port/restored-kitchen-tap-placement.md)
 
 - [Pets could appear between parts of the Petz 4 Wild West pump](bugs/port/restored-wild-west-pump-draw-order.md)
+
+- [Plan 24 had no docking route for the Wild West trough](bugs/port/wild-west-trough-drinking-dock.md)
 
 - [WatchSnowman rejects both coal and carrots](bugs/original/watchsnowman-rejects-coal-and-carrots.md) (original game): The Snow Scene's WatchSnowman goal requires a target that is coal and carrot at once.
 - [Snow Scene selects an unrelated animation instead of sliding](bugs/original/snow-slide-plays-an-unrelated-animation.md) (original game): RunAndSlide passes a generic action as a species action, so the pet does not slide.

@@ -68,7 +68,7 @@ def debug(browser,out,runtime,trigger='debug'):
    posts=[];page.on('request',lambda req:posts.append(req.post_data) if req.method=='POST' and req.url.endswith('/api/crash-reports') else None)
    if trigger=='debug':
     page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click();page.get_by_role('menuitem',name='Debug Options...',exact=True).click()
-    test=page.get_by_role('button',name='Test crash report',exact=True);test.wait_for();page.once('dialog',lambda d:d.dismiss());test.click();assert page.evaluate('entryModule.applicationSession.snapshot().phase')=='playing';assert test.is_visible()
+    test=page.get_by_role('button',name='Test Crash Report',exact=True);test.wait_for();page.once('dialog',lambda d:d.dismiss());test.click();assert page.evaluate('entryModule.applicationSession.snapshot().phase')=='playing';assert test.is_visible()
     page.once('dialog',lambda d:d.accept());test.click()
    else:
     runtime_context=application_worker(page) if runtime=='worker' else page

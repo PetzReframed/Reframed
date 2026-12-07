@@ -151,7 +151,8 @@ once for a Cockroach when the current Area's `+e4` is false, and for a Mouse
 when `+e8` is false. Only the Kitchen's `+e4` (`10002430`) is true; the Family
 Room's is the EXE's false `4b2670` (its `+e8`, `100034e0`, is true). Mouse
 `+4a0` (`52de50`) also refuses a Cockroach before Shell tick 24,000 or within 7
-days of Shell `+24`. In a 1,500-update Family Room run the world's three
+days of Shell `+24`. The port's Scene > Disable Cockroaches refuses it there
+too ([the Scene menu](../interface/scene-menu.md#disable-cockroaches)). In a 1,500-update Family Room run the world's three
 Cockroaches stayed in their holes and the saved test male cat took no goal
 toward them (`tests/petz/test_native_mouse_activity.py`).
 
@@ -208,6 +209,74 @@ Remaining for the Back Yard:
   has not been seen on the page.
 - The blinds, the leaf animations and the distant-dog event have not been
   observed on the page.
+
+### Ants (port addition)
+
+Food left on the Back Yard floor attracts one group of four ants after 101
+consecutive eligible updates. Attraction uses the Kitchen's edible adjective
+threshold (`12 >= 2`), restricted to the canonical food classes. It has no
+24,000-tick or seven-day age gate. Water, Milk, Fish Food, seed boxes and empty
+food containers do not attract ants. The group is separate from the world's
+two Mice and three Cockroaches.
+
+All four enter in single file, following the leader's trail at a fixed
+distance. They remain in line until the last ant is inside the room, then
+spread out to individual food items or the four shared grips. If their target
+is picked up or disappears during entry, they turn back through their entry
+edge. The same four ants remain visible until they leave, and they do not
+choose another target during that retreat.
+
+A bottle's mist touching any ant makes the whole group put down its food and
+run toward one room edge at twice walking speed. An entering line reverses
+toward its entry edge. The fleeing group does not collect more food.
+The hit also deters new visitors for 1,200 native updates, about a minute at
+the original update rate. Another hit renews that delay. Room travel and
+resizing retain it, and updates spent in another room still count. After it
+expires, food must attract a new group for the usual 101 updates.
+
+Scene > Disable Ants keeps the ants away ([the Scene menu](../interface/scene-menu.md#disable-ants)).
+While it is on no group comes, and a group that is out leaves the same way it
+leaves the mist. The switch is read in every update of the room, so it applies
+at once. Turned off, the 101 updates are counted from the start after any
+remaining spray delay.
+
+An ant can carry one small food item whose body fits within 32 by 32 native
+pixels. A larger whole Cheese, a nonempty Plate of Leftovers, a standard food
+bowl or a stocked food container requires all four ants to reach their grips
+before they lift it two pixels and carry it together. The supported bowls
+are the Green and Red Cat Food Bowls and the Blue and Gray Dog Food Bowls.
+Bowl grips follow opaque side edges in the canonical resting frame for the
+current food level and scale with the body.
+
+All eleven food containers are supported: the Olive Treat Dish, Candy
+Hearts, Beef Treat Box, Bone Treat Box, Chicken Treat Box, Fish Treat Box,
+Healthy Treat Box, Cotton Candy Treat Box, Popcorn Treat Box, Bacon Treat Box
+and Spider Snacks Box. A container attracts ants only while it holds a live
+edible treat. That treat moves with its container and remains inside it.
+
+The carriers move the actual toy and retain its contents, rather than
+replacing it with a picture or consuming its remaining portions. Entry and
+departure follow the current room edges and floor horizon in both the
+original and extended layouts.
+
+The ants use the original Zott `ANT` anatomy and authored walking and carrying
+frames, painted black at a reference length of 18 native pixels. The
+[model adapter](../../../web/shared/backyard-ant-model.js) reuses the Oddballz
+renderer without starting another simulation. Its
+[converted packet](../../../resources/shared/backyard-ants/model.json) is made
+by [the model converter](../../../tools/petz/convert_backyard_ant_model.mjs).
+
+The [group controller](../../../web/petz/backyard-ant-group.js) runs once per
+native update, after room physics and before frame publication. It adds no
+clock and does not advance the game's 20 Hz clock itself. The
+[native food bridge](../../../web/petz/native-backyard-ant-food.js) retains one
+native reference per claimed item and yields when a player or pet takes it.
+Room changes and resizing release the claims and put down remaining loads.
+Ants are transient. The real food remains in the native room and uses its
+normal saved rectangle and properties. The
+[runtime adapter](../../../web/petz/native-backyard-ants.js) adds dirty bounds
+and draws into the native surface before lighting, with the existing motion
+observer. See [the focused checks and their limits](../testing/rooms-back-yard-and-asian-temple.md#back-yard-ants).
 
 ## AsianTemple
 
@@ -334,6 +403,8 @@ Close; an unassisted or MAIN full-course win remains unverified
 
 ## Bugs
 
+- [Ants disappeared when their entry target was picked up](bugs/port/back-yard-ants-disappear-during-entry.md) (port): Losing the target reset the visible group instead of sending it back out.
+- [Loading the Back Yard ant model stopped the game](bugs/port/back-yard-ant-loading-task.md) (port): The room task yielded a raw Promise instead of a typed asset intent.
 - [The first butterfly in the Back Yard stopped the game](bugs/port/first-butterfly-stopped-the-game.md) (port): The butterfly and flower checks went to a router without the Back Yard leaves.
 - [A butterfly at the end of its life was deleted at once](bugs/port/butterfly-deleted-at-once.md) (port): The butterfly read the Shell's screen rectangle as a number.
 - [A dog looking for something to bury stopped the game](../pets/bugs/port/dog-looking-for-something-to-bury-stopped-the-game.md) (port): FindBuryToy was not ported.

@@ -85,7 +85,7 @@ export function createNativeFamilyRoomToyInitialization(world){
    if(kind==='coalbag'&&NATIVE_COAL_BAG_SLOTS.includes(slot))return createNativeCoalBag(world).invoke(actor,table,slot,...args);
    if(kind==='coal'&&slot===0x2e0)return createNativeCoal(world).resources(actor);
    if(['plane','wwfind','flute','tumbleweed','tortoise'].includes(kind)&&slot===0x2b8)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
-   if(kind==='coal'&&[0x34,0x38,0x17c].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+   if(kind==='coal'&&[0x34,0x38,0x4c,0x17c].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
    if(slot===4)return createNativeAdoptionStarterToyInitialization(world).download(actor,...args);
    if(slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).initialize(actor,...args);
    if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);

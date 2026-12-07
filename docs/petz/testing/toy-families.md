@@ -354,10 +354,33 @@ $env:PETZ_GAME_DIR='<Petz 5 installation>'
 python -m unittest tests.petz.test_native_ballz_color tests.petz.test_native_application_menu_command
 ```
 
-Paint menu regressions cover all fourteen command IDs, the captured Can virtual
+Paint menu regressions cover all eighteen command IDs, the captured Can virtual
 call and fresh Shell read, failure cleanup, actual Shell pointer storage,
 owner-drawn resource rows and ten-shade BGR swatches. The original command branch
 and complete owner-draw body are pinned in the source checks.
+
+`tests/petz/native-paint-extra-colors.test.mjs` covers the additional bands through
+actual Can and Brush sprite remapping, contained Brush propagation, native option
+save/readback, saved-ID reassignment and contact that writes Ballz colour storage.
+`tests/petz/native-coal-colors.test.mjs` covers the shared right-click menu,
+Coal Bag command routing, refill colour inheritance and native bag/decoration
+option round trips. Saved coal is restored through the initialization dispatcher
+with the inherited dirty callback and its actual flag writes. This covers the
+[initialization failure](../world/bugs/port/colored-coal-save-initialization.md)
+that a stubbed callback did not reproduce. The checkpoint regressions cover nested decoration order and
+stale colour key removal. `tests/petz/native-filmstrip-isolated-colors.test.mjs` checks that coal pieces retain
+different colours, selects and draws both frame ranges through the native indexed
+blitter after repeated choices, and checks that reset, destruction and failed
+allocation release their private data. These are component checks. Browser gameplay and the expanded
+mobile chooser remain pending.
+
+`tests/petz/native-coal-bag-sprite-colors.test.mjs` loads the converted bag sprites
+and checks all sixteen main and away frames, repeated selections, restoration to
+black, unchanged cached peers and saved-colour restoration before host setup.
+Native indexed-blitter previews of those frames were also inspected with the
+original black and four contrasting selections. The coal and airborne pieces
+change colour while the sack, rim, ties and embedded away-frame UI retain their
+original pixels. This is sprite-render verification, not browser gameplay.
 
 `tests/petz/check_browser_native_paint.py --runtime worker|main` covers browser
 acceptance over the candidate from `python -m tests.petz.prepare_native_paint_candidate`,

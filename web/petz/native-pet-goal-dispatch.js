@@ -1,4 +1,6 @@
 import {nativeSpecialBreedBehavior} from './native-special-breed-initialization.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeCatFishAvailable} from './native-cat-fish-food.js';
 import {createNativeSpecialBreedBehavior} from './native-special-breed-behavior.js';
 import {isNativeAffinityGoalTable,nativeAffinityGoalName,executeNativeRootTogetherTask} from './native-affinity-goals.js';
 import {nativeAffinityAfterGoal} from './native-affinity-rules.js';
@@ -232,6 +234,8 @@ export function createNativePetGoalDispatch(world) {
       if(slot===0x334)return createNativePlanPlayFetch(world).ownerVirtual(owner,table,slot,...args); //4b5750 pair check (trainTricks status3)
       if(slot===0x900){ //57e500: target kind5, or kind31 whose own +260 holds
         const target=args[0],kind=()=>createNativePetSocialObjects(world).actorVirtual(target,target.execution.field0,0x18c,2);
+        if(nativeFamilyRoomToyKind(target.execution.field0)==='goldfishbowl')return 1; //Drink from the bowl while retaining kind52 for Fish Food.
+        if(world.nativeCatsEatFish===true&&nativeCatFishAvailable(target))return 1;
         if(kind()===5)return 1;return kind()===31&&(Number(ownerVirtual(target,target.execution.field0,0x260))&255)!==0?1:0;
       }
       if(slot===0x984)return createNativePetBiorhythmPosition(world).invoke(owner,table,slot,...args); //5817b0

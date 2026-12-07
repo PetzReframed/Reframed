@@ -4,10 +4,10 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, open_general, control, DIALOG
-from tests.petz.native_application_context import application_worker, native
+from tests.petz.native_application_context import application_worker, native, goto_row
 
 EXTENSION = DIALOG + ' [data-port-general-options]'
-LABEL = 'Fast weather'
+LABEL = 'Fast Weather'
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 # Particles in the current Area (Rain 5bcc40, Snow 5bcf94), idle ones, and the parked count.
 STATE = """R=>{const {world,heap}=R.owners,area=world.global66a820,d=world.nativeWeatherDormancy;let all=0,idle=0;
@@ -53,7 +53,7 @@ def go(page, tick, dest):
             page.wait_for_function("()=>document.querySelector('[data-native-track-popup=true]')!==null", timeout=20000); break
         except Exception:
             dismiss(page)
-    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{dest}")').click()
+    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{goto_row(dest)}")').click()
     u = time.monotonic() + 240
     while native(page, AREA) != dest:
         assert time.monotonic() < u, ('no arrival', dest); dismiss(page); page.wait_for_timeout(100)

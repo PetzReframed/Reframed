@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "The Menorah lights one more candle each evening of Hanukkah, plus the shamash, using your device’s date without an internet connection. Candles change at 6 p.m. local time and stay unlit outside the holiday."
+    },
+    {
+      "type": "fix",
+      "message": "The Welcome page opens centered in the visible game window on larger screens."
+    },
+    {
       "type": "fix",
       "message": "Desktop updates now wait for the game to finish loading or saving before installing."
     },

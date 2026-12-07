@@ -5,6 +5,14 @@ on:
     paths:
       - '.github/workflows/verify-restored-family-room.yml'
       - 'resources/restored-rooms/**'
+      - 'resources/shared/widescreen/wide-p4-*.jxl'
+      - 'resources/shared/widescreen/wide-kitchen*.jxl'
+      - 'web/petz/native-kitchen-cabinet.js'
+      - 'web/petz/native-wide-kitchen-door.js'
+      - 'tests/petz/native-kitchen-cabinet-door-draw.test.mjs'
+      - 'web/petz/*wide-room*.js'
+      - 'web/petz/native-wide-weather.js'
+      - 'web/petz/native-weather-*.js'
       - 'web/petz/*restored-room*.js'
       - 'web/petz/browser-general-options-extension.js'
       - 'web/petz/*restored-family-room*.js'
@@ -18,6 +26,8 @@ on:
       - 'tests/petz/*restored*.mjs'
       - 'tests/petz/check_browser_native_worker_import.py'
       - 'tests/petz/check_browser_restored_room_tour.py'
+      - 'tests/petz/check_browser_wide_precipitation.py'
+      - 'tests/petz/check_browser_wide_kitchen_fridge.py'
       - 'tests/petz/check_browser_live_room_set.py'
       - 'tests/petz/browser-room-session-restart.test.mjs'
       - 'tests/petz/check_browser_native_application_close.py'
@@ -77,6 +87,17 @@ jobs:
             tests/petz/native-room-set-switch.test.mjs \
             tests/petz/native-filmstrip-loading.test.mjs \
             tests/petz/restored-room-set.test.mjs \
+            tests/petz/restored-room-weather.test.mjs \
+            tests/petz/browser-wide-room.test.mjs \
+            tests/petz/native-kitchen-cabinet-door-draw.test.mjs \
+            tests/petz/browser-frame-presenter.test.mjs \
+            tests/petz/browser-worker-canvas.test.mjs \
+            tests/petz/native-world-frame-publication.test.mjs \
+            tests/petz/native-world-frame-actor-drawing.test.mjs \
+            tests/petz/native-weather-particles.test.mjs \
+            tests/petz/native-wide-room-stage.test.mjs \
+            tests/petz/native-area-animation.test.mjs \
+            tests/petz/browser-cheat-room-time.test.mjs \
             tests/petz/native-restored-area-lifecycle.test.mjs \
             tests/petz/native-restored-counterpart-runtime.test.mjs \
             tests/petz/native-restored-counterpart-text.test.mjs \
@@ -117,6 +138,7 @@ jobs:
             tests/petz/browser-mod-boot.test.mjs \
             tests/petz/browser-game-controls.test.mjs
           python -m unittest \
+            tests.petz.test_runtime_assets.RuntimeAssetsTests.test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes \
             tests.petz.test_runtime_assets.RuntimeAssetsTests.test_restored_rooms_export_and_reopen_only_indexed_art \
             tests.petz.test_native_application_close_heap \
             tests.petz.test_legacy_filmstrip_conversion \
@@ -149,3 +171,6 @@ jobs:
           path: ${{ runner.temp }}/petz4-room-screenshots/*.png
           if-no-files-found: ignore
           retention-days: 7
+      - name: Compare classic rain and snow with the original update path
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: timeout --kill-after=5s 5m node --test --test-concurrency=1 tests/petz/native-weather-dormancy-original.test.mjs

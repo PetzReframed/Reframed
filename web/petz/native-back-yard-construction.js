@@ -35,7 +35,9 @@ export function createNativeBackYardConstruction(world){
   // XTSmartPtr host link at +cb8 (pointer +cc4), then the derived tables.
   const link=area.fieldcb8;link.field8=link;link.field4=link;link.fieldc=null;link.field0=t.hostLink;
   const vb=area.field4;area.field0=t.root;area.fieldae8.field0=t.download;area.fieldc18.field0=t.banner;area['field'+(vb.field4+4).toString(16)].field0=t.head;
-  if(!world.restoredRoomSet?.['Back Yard']){area.flag694=1;area.flag6a9=1;area.flag9bc=1;area.flag9bd=1;}area.fieldc6c=null;area.fieldc70=null;area.fieldc74=null;area.fieldc78=null;
+  if(!world.restoredRoomSet?.['Back Yard']){area.flag694=1;area.flag6a9=1;}
+  area.flag9bc=1;area.flag9bd=1;
+  area.fieldc6c=null;area.fieldc70=null;area.fieldc74=null;area.fieldc78=null;
   return area;
  }
  return{construct};

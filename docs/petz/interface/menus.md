@@ -14,9 +14,11 @@ another menu heading switches menus; submenu items remain selectable.
 Moving keyboard focus outside the menus or switching away from the browser
 window dismisses them as well.
 
-The main window's bar is File, Options, Tools, Web, Help. Tools is a port menu
+The main window's bar is File, Options, Tools, Scene, Web, Help. Tools is a port menu
 after Options with one row, Breed...; it has no menu of the game's resources
-behind it. See [the Tools menu and the Breed window](tools-menu.md).
+behind it. See [the Tools menu and the Breed window](tools-menu.md). Scene is a
+port menu after Tools with the settings of the room the game is in, greyed out
+in a room that has none. See [the Scene menu](scene-menu.md).
 
 **Oddballz uses this bar.** The Oddballz page's menu bar is this
 same code (`createBrowserApplicationMenuPlatform().attachMenu` with `main: true`
@@ -221,7 +223,7 @@ the original Go To menu as a popup inside the game container, with the
 original rows and enabled states; the current scene's row is disabled. One
 deliberate change of order: the Fantasy Castle and the
 Haunted Mansion are shown in the group with the travel scenes
-(Arabia, Asian Temple, Circus, Fantasy Castle, Haunted Mansion, Snow Scene,
+(Arabia, Asian Temple, Circus, Fantasy Castle, Haunted Mansion, Snow,
 South Seas, Wild West) instead of the group with the home scenes
 (Back Yard, Beach, Family Room, Kitchen, Salon), which follows the Adoption
 Center after a separator line. Where a group has no rows, as the travel
@@ -1130,8 +1132,8 @@ windows (pet pictures; rows of 18 and 19 pixels with 11-pixel text) retain
 their dimensions. See the
 [isolated touch-menu checks](../testing/mobile-layout.md#mobile-native-plain-command-menus) and
 [the frame check](../testing/touch-input.md#dialogs-and-panels-inside-the-game-frame-in-phone-mode).
-The Paint Can's colour-only chooser also uses 16-pixel text and 44-pixel rows
-on small screens, with scrolling to reach all fourteen colours. Each swatch
+The Paint Can and Coal Bag colour-only chooser also uses 16-pixel text and 44-pixel rows
+on small screens, with scrolling to reach all eighteen colours. Each swatch
 keeps its ten original palette shades and original command identity; desktop
 sizing restores 11-pixel text and 18-pixel rows. See
 [paint chooser checks](../testing/mobile-layout.md#mobile-paint-can-colour-chooser) for the
@@ -1304,6 +1306,7 @@ unchanged, and a press in the game still goes to the game. See
 
 ## Bugs
 
+- [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md) (port): Two-digit colour labels moved their swatches out of alignment.
 - [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) (original game): The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths.
 - [Go To put the home scenes above their separator](bugs/port/go-to-put-the-home-scenes-above-their-separator.md) (port): The scene rows were inserted at fixed places instead of after the first separator.
 - [Every toy word made a pet fetch a shell (Petz 4 voice commands)](bugs/original/every-toy-word-fetches-a-shell.md) (original game): Petz 4 answers every toy word with a search for a shell.

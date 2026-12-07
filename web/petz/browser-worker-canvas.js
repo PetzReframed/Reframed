@@ -80,10 +80,12 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
   state.canvas=canvas;return canvas;
  }
  function presenter(options={}){
-  const pending=new WeakMap(),delivered=new WeakMap(),bound=new WeakMap();
+  const pending=new WeakMap(),delivered=new WeakMap(),bound=new WeakMap(),roomFrames=new WeakMap();
+  let latestSnapshot=0;
   function canDeliver(backing,current,frame){return current()&&frame>=(delivered.get(backing)??-1);}
   const producer=createBrowserFrameProducer({...options,canvasFor:backing=>backing[WORKER_CANVAS].offscreen,
    snapshot(backing,visible,motion,frame,overlays,current,expectsPoses){
+    latestSnapshot=frame;
     // Carry unshown style changes before this frame's latest position/styles.
     const records=carryBrowserFrameOverlays(pending.get(backing)?.records,overlays);
     const token=records?{records}:null;
@@ -92,12 +94,18 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
      if(!canDeliver(backing,current,frame)){image.close();return;}
      delivered.set(backing,frame);if(token&&pending.get(backing)===token)pending.delete(backing);
      send(visible,image,motion,frame,records,expectsPoses);
+     const room=roomFrames.get(backing);
+     if(room&&frame>room.after){roomFrames.delete(backing);room.complete();}
     },error=>{
      // A retired or superseded frame can no longer affect this window.
      if(canDeliver(backing,current,frame))throw error;
     });
    },sendPoses,sendPose,transferLocalPoses:true});
-  return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);bound.set(backing,visible);},unbind(backing){const visible=bound.get(backing);pending.delete(backing);delivered.delete(backing);bound.delete(backing);producer.unbind(backing);if(visible)sendRetire(visible);}});
+  return Object.freeze({...producer,
+   afterRoomFrame(backing,complete){roomFrames.set(backing,{after:latestSnapshot,complete});},
+   bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);bound.set(backing,visible);},
+   unbind(backing){const visible=bound.get(backing);roomFrames.delete(backing);pending.delete(backing);delivered.delete(backing);bound.delete(backing);producer.unbind(backing);if(visible)sendRetire(visible);}
+  });
  }
 
  return {wrap,presenter};

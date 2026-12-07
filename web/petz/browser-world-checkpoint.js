@@ -23,6 +23,7 @@ import {isBackYardRoot} from './native-carrot-seed.js';
 import {isSavedGardenPlant} from './native-restored-host-rows.js';
 import {isNativeSnowSceneAreaTable} from './native-snow-scene-construction.js';
 import {createNativeWorldControllerDestruction} from './native-world-controller-destruction.js';
+import {nativeCoalColor} from './native-coal.js';
 
 // Browser refresh has no native shutdown. Capture the existing Host::Save
 // format at a completed application task boundary, without destroying actors.
@@ -130,7 +131,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   const cursor=world.global66a338,cs=cursor?.execution;
   // A popup opened by a press can leave the native flag set after release (403e2c); only a held button blocks.
   if((shell.flag2da&&buttonDown(1))||(shell.flag2d0&&buttonDown(2))||!nil(held)||(cs&&cs.field3430.field114>0))return{captured:false,reason:'pointer-capture'};
-  const targets=[],pictures=[],nurseryWindows=[],clocks=[],carpets=[],lights=[],paints=[],seen=new Map(),temporary=new Set(),roots=[],unloaded=[];let areas=0,actors=0,snowLoaded=false,liveDecoration=false;
+  const targets=[],pictures=[],nurseryWindows=[],clocks=[],carpets=[],lights=[],paints=[],coalColors=[],seen=new Map(),temporary=new Set(),roots=[],unloaded=[];let areas=0,actors=0,snowLoaded=false,liveDecoration=false;
   const trusted=world.invokeNativeHostSaveVirtual===undefined&&world.invokeNativeSceneCandidateActorVirtual===undefined&&world.invokeUnknownNativeGoalTargetTypes===undefined;
   const last=trusted&&clean&&accepted?.cast===world.castNativeHost?accepted:null,next={cast:world.castNativeHost,areas:new Map(),actors:new Map(),hosts:new Map()};
   // place: an actor's reuse record, which keeps its Host's fixed owner and offset.
@@ -240,6 +241,10 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
     nurseryWindows.push({key,bytes:heap.bytes(actor,0x3c60,1).slice()});
    }
    const kind=nativeFamilyRoomToyKind(table);
+   if(kind==='coalbag'&&s.flag366a&&!(s.field39a8&0x200)){
+    const name=heap.bytes(actor,0x3696,256),end=name.indexOf(0);if(end<0)fail('terminated Coal Bag name');
+    const key=String.fromCharCode(...name.subarray(0,end))+' '+((s.field3694<<16)>>16)+"'s Coal Color",bytes=new Uint8Array(4);new DataView(bytes.buffer).setInt32(0,nativeCoalColor(actor),true);coalColors.push({key,bytes});
+   }
    if(s.flag366a&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&table.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669&&!isBackYardRoot(s))))liveDecoration=true;
    if(kind==='clock'&&s.flag366a&&!(s.field39a8&0x200)){
     const name=heap.bytes(actor,0x3696,256),end=name.indexOf(0);if(end<0)fail('terminated clock name');
@@ -367,12 +372,13 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    for(const prefix of ['Coal','Carrot']){
     const list=rows[prefix],total=readWord(prefix+' IDTotal Key'),current=readWord(prefix+' IDCurrent Key');
     if(!list.length&&total===null&&current===null)continue;
-    const fields=prefix==='Coal'?['Physical','Size']:['Physical','Orientation','Location'];
+    const fields=prefix==='Coal'?['Physical','Size','Color']:['Physical','Orientation','Location'];
     const old=Math.max(total??0,current??0,accepted?.decorationCounts?.[prefix]??0,0);
     for(let i=list.length;i<old;i++)for(const field of fields)remove(world.global6658d0,`${prefix} ${i}'s ${field}`);
     list.forEach((actor,i)=>{const s=actor.execution,key=field=>`${prefix} ${i}'s ${field}`;
      options.write(world.global6658d0,key('Physical'),heap.bytes(actor,0x3669,1),1,3);
      options.write(world.global6658d0,key(prefix==='Coal'?'Size':'Orientation'),heap.bytes(actor,prefix==='Coal'?0x3c68:0x3c90,4),4,3);
+     if(prefix==='Coal')options.write(world.global6658d0,key('Color'),word(nativeCoalColor(actor)),4,3);
      if(prefix==='Carrot'){const point=new Uint8Array(8),d=new DataView(point.buffer);d.setInt32(0,Math.trunc(((s.field140+s.field148)|0)/2),true);d.setInt32(4,Math.trunc(((s.field144+s.field14c)|0)/2),true);options.write(world.global6658d0,key('Location'),point,8,3);}
     });
     options.write(world.global6658d0,prefix+' IDCurrent Key',word(0),4,3);
@@ -385,6 +391,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   for(const clock of clocks)options.write(world.global6658d0,clock.key,clock.bytes,1,3);
   for(const carpet of carpets)options.write(world.global6658d0,carpet.key,carpet.bytes,4,3);
   for(const paint of paints)options.write(world.global6658d0,paint.key,paint.bytes,4,3);
+  for(const coal of coalColors)options.write(world.global6658d0,coal.key,coal.bytes,4,3);
   for(const light of lights)options.write(world.global6658d0,light.key,light.bytes,light.bytes.length,3);
   proposed=next;
   return{captured:true,areas,actors};
@@ -405,7 +412,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   }
   const options=createNativeOptionWriting(world),remove=createNativeCaseOptions(world).removeOption;
   const word=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,n,true);return b;};
-  for(const prefix of prefixes){for(let i=0;i<(accepted.decorationCounts[prefix]??0);i++)for(const field of prefix==='Coal'?['Physical','Size']:['Physical','Orientation','Location'])remove(world.global6658d0,`${prefix} ${i}'s ${field}`);
+  for(const prefix of prefixes){for(let i=0;i<(accepted.decorationCounts[prefix]??0);i++)for(const field of prefix==='Coal'?['Physical','Size','Color']:['Physical','Orientation','Location'])remove(world.global6658d0,`${prefix} ${i}'s ${field}`);
    options.write(world.global6658d0,prefix+' IDCurrent Key',word(0),4,3);options.write(world.global6658d0,prefix+' IDTotal Key',word(-1),4,3);
   }
  }

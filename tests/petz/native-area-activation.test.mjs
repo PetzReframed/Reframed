@@ -11,6 +11,8 @@ import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/pe
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeAreaActivation} from '../../web/petz/native-area-activation.js';
+import {updateNativeAreaMediaState} from '../../web/petz/native-area-media-state.js';
+import {createNativeWideRoom} from '../../web/petz/native-wide-room.js';
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeFootprint} from '../../web/petz/native-footprint.js';
@@ -90,6 +92,34 @@ test('DownloadArea bitmap ownership uses actual constructors, live conditional f
  f.world.loadNativeAreaBitmap4361b0=(bitmap,path,a,b,c)=>{assert.deepEqual([a,b,c],[0,1,1]);assert.equal(bitmap.fieldc,0);events.push([bitmap,path.byteOffset-f.heap.bytes(f.area).byteOffset,bitmap.field4]);if(events.length===1){assert.equal(f.heap.readPointer(f.area,0x69c),bitmap);f.byte(0x6a9,1);f.area.fieldaec=second;}};
  f.world.setNativeAreaMediaBackdrop48df40=(renderer,bitmap)=>{assert.equal(bitmap,f.heap.readPointer(f.area,0x698));events.push('backdrop');};
  f.api.loadBitmaps(f.area);assert.deepEqual(events.slice(0,3).map(x=>x[1]),[0x7ae,0x8b2,0x6aa]);assert.deepEqual(events.slice(0,3).map(x=>x[2]),[library,second,second]);assert.equal(events[3],'backdrop');
+});
+test('restored Back Yard keeps its native day bitmap while widescreen follows precipitation and time',()=>{
+ const f=fixture(),loads=[],wideKeys=[];
+ f.world.restoredRoomSet={'Back Yard':{}};
+ f.world.global66a820=f.area;
+ f.world.readNativeAreaHelpOption=(_registry,_key,out)=>{out[0]=0;};
+ f.area.field0={module:{container:'Area/Back Yard.env'}};
+ f.heap.bytes(f.area,0x6aa,260).set(new TextEncoder().encode('\\Art\\Sprites\\Area\\BackYard\\BackYard.bmp\0'));
+ f.area.flag9bc=1;f.area.flag9bd=1;
+ const wide=createNativeWideRoom({world:f.world,heap:f.heap,notify:key=>wideKeys.push(key)});
+ f.world.rememberRoomBitmap=wide.hostServices.rememberRoomBitmap;
+ f.world.loadNativeAreaBitmap4361b0=(_bitmap,path)=>loads.push(path.byteOffset-f.heap.bytes(f.area).byteOffset);
+ f.world.setNativeAreaMediaBackdrop48df40=(_renderer,bitmap)=>wide.hostServices.selectRoomBitmap(bitmap,{field14:1024,field18:768});
+ f.api.loadBitmaps(f.area);
+ assert.deepEqual(loads,[0x6aa]);
+ assert.deepEqual(wideKeys,['p4-backyard']);
+ const weather=f.alloc(0x44);weather.fill(0);f.area.field9b8=weather;
+ for(const [rain,snow] of [[1,0],[0,1],[0,0]]){
+  weather[0xc]=rain;weather[0xd]=snow;
+  updateNativeAreaMediaState(f.area);
+  wide.hostServices.updateRestoredWideRoomLighting(f.area);
+  assert.equal(f.area.field9c4,0);
+  assert.equal(f.area.field6a4,0);
+ }
+ f.shell.field4fc=3;
+ weather[0xc]=1;
+ wide.hostServices.updateRestoredWideRoomLighting(f.area);
+ assert.deepEqual(wideKeys,['p4-backyard','p4-backyardr','p4-backyard','p4-backyardn']);
 });
 test('DownloadArea bitmap load failure retains published constructor and does not load later owners',()=>{
  const f=fixture();f.byte(0x694,1);f.area.fieldaec=null;let loaded;f.world.loadNativeAreaBitmap4361b0=bitmap=>{loaded=bitmap;throw Object.assign(new Error('resource'),{nativeCode:4});};

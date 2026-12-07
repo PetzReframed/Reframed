@@ -48,7 +48,7 @@ from tests.petz.native_application_context import native, application_worker
 ARGS = ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 SOFTWARE = re.compile('swiftshader', re.I)
 EXTENSION = DIALOG + ' [data-port-general-options]'
-LABEL = 'Use GPU drawing'
+LABEL = 'Use GPU Drawing'
 KEY = 'petz-port.gpu-drawing'
 PROBE = """()=>{const c=document.createElement('canvas');c.width=c.height=1;const gl=c.getContext('webgl2');if(!gl)return null;
  const info=gl.getExtension('WEBGL_debug_renderer_info'),out={renderer:String(gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER)),loseContext:!!gl.getExtension('WEBGL_lose_context')};
@@ -310,7 +310,7 @@ def game(context, origin, runtime, out, cycles, detected=True):
         """stored: what the key must hold afterwards, when that is not the choice just made (None: no key)."""
         open_general(page); extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
         box = extension.get_by_label(LABEL, exact=True); box.wait_for(state='visible')
-        if overlay is not None: extension.get_by_label('Show FPS / TPS overlay', exact=True).set_checked(overlay)
+        if overlay is not None: extension.get_by_label('Show FPS / TPS Overlay', exact=True).set_checked(overlay)
         box.set_checked(on)
         if shot: page.screenshot(path=str(out / shot))
         finish()
@@ -340,7 +340,7 @@ def game(context, origin, runtime, out, cycles, detected=True):
             assert len(s['probes']) == 1 and (s['probes'][0]['fake'], s['probes'][0]['size'], s['probes'][0]['released']) == (False, [1, 1], True), s
             extension, box = option_box(False, True); page.screenshot(path=str(out / f'general-options-{label}-{runtime}.png'))
             # Why it is greyed: said beside the name on its one line inside the Display group, and as the box's description and tooltip.
-            why = extension.locator('#' + box.get_attribute('aria-describedby')); expect(why).to_have_text('(no GPU detected)'); assert 'graphics card' in box.get_attribute('title'), box.get_attribute('title')
+            why = extension.locator('#' + box.get_attribute('aria-describedby')); expect(why).to_have_text('(No GPU Detected)'); assert 'graphics card' in box.get_attribute('title'), box.get_attribute('title')
             group, text, at = extension.locator('[data-options-group=display][role=group]').bounding_box(), why.locator('xpath=..').bounding_box(), why.bounding_box()
             assert at['x'] + at['width'] <= group['x'] + group['width'] - 2 and group['y'] <= at['y'] and at['y'] + at['height'] <= group['y'] + group['height'] and text['height'] < 1.6 * at['height'], ('the reason fits its line in the group', group, text, at)
             box.click(force=True); page.wait_for_timeout(500); expect(box).not_to_be_checked(); finish()

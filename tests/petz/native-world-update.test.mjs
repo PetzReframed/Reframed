@@ -112,6 +112,18 @@ test("one global tick and cursor pump precede all three reverse actor phases and
     "collisions", "collect", "publish", "resolve"]);
 });
 
+test('ant visitors advance once after native actor phases and before ordering and drawing',()=>{
+ const f=fixture(1);
+ f.world.nativeBackyardAnts={sceneGate:scene=>{assert.equal(scene,f.scene);return null;},update:scene=>{assert.equal(scene,f.scene);f.events.push('ants');}};
+ f.runtime.update();
+ assert.equal(f.events.filter(event=>event==='ants').length,1);
+ assert.ok(f.events.indexOf('ants')>f.events.findIndex(event=>Array.isArray(event)&&event[1]===8));
+ assert.ok(f.events.indexOf('ants')<f.events.indexOf('collisions'));
+ assert.ok(!f.events.includes('random'));
+ f.shell.flag29=1;f.events.length=0;f.runtime.update();
+ assert.ok(!f.events.includes('ants'));
+});
+
 // Port addition: WM_MOUSEWHEEL keeps its delta for Case input (native-case-phases.js wheel).
 // A delta no Case input took (or kept as a partial notch) is dropped at the end of the update.
 test("a wheel delta no Case input keeps is dropped at the end of the update", () => {
@@ -345,6 +357,17 @@ test("scene transition performs exit, resolve, references, entry, resolve and co
   f.runtime.update();
   assert.deepEqual(f.events, ["position", 0x74, "resolve", "previous", "current", 0x70, "resolve"]);
   assert.equal(f.shell.field368, 0);
+});
+
+test('scene travel releases ant food references before native scene exit retires its actors',()=>{
+ const f=fixture(0),next={};f.manager.field14.fieldc=next;
+ f.world.nativeBackyardAnts={sceneGate:area=>{assert.equal(area,next);f.events.push('ant-assets');return null;},reset:()=>f.events.push('ant-release')};
+ f.world.dispatchWorldSceneLifecycle=(_area,slot)=>f.events.push(slot);
+ f.world.assignWorldSceneReference=(reference,area)=>{reference.fieldc=area;};
+ f.runtime.update();
+ assert.ok(f.events.indexOf('ant-assets')<f.events.indexOf('ant-release'));
+ assert.ok(f.events.indexOf('ant-release')<f.events.indexOf(0x74));
+ assert.equal(f.shell.field368,0);
 });
 
 test("transition assignment failure retains previous-reference ownership and stops before entry", () => {

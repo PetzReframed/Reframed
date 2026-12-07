@@ -31,7 +31,7 @@ function setup(mode='async'){
  const track={session:1,available:true,tracks:['Song'],index:0,state:'stopped'};
  const panel=createBrowserMusicBoxJukebox({container:f.container,i18n,runtime:()=>({snapshot:async()=>track,command:async()=>track}),sound:()=>sound});
  const layer=name=>f.container.children.find(node=>name in node.dataset),find=(name,test)=>layer(name)?.querySelectorAll('button,input').find(test);
- const bar=(name,label='Music volume')=>find(name,node=>node.type==='range'&&node.attributes['aria-label']===label),text=node=>node.parentElement.children.at(-1).textContent;
+ const bar=(name,label='Music Volume')=>find(name,node=>node.type==='range'&&node.attributes['aria-label']===label),text=node=>node.parentElement.children.at(-1).textContent;
  const move=(node,value)=>{node.value=String(value);node.fire('input');};
  return{...f,levels,writes,replies,live,options,panel,track,layer,text,move,optionsBar:label=>bar('browserOptions',label),panelBar:()=>bar('jukebox'),mute:()=>find('browserOptions',node=>node.type==='checkbox'&&node.attributes['aria-label']==='Mute'),button:label=>find('browserOptions',node=>node.tag==='button'&&node.textContent===label),
   async openBoth(){await options.open('sound');panel.open(track);await settle();}};
@@ -41,8 +41,8 @@ test('the Music volume of the Music Box / Pop Box panel is Sound Options\' own l
  const f=setup();await f.openBoth();const look=bar=>{const row=bar.parentElement;return{row:[row.tag,{...row.style,marginTop:undefined}],parts:row.children.map(part=>[part.tag,{...part.style}]),name:bar.attributes['aria-label'],range:[bar.type,bar.min,bar.max,bar.step],value:bar.value,texts:[row.children[0].textContent,f.text(bar)]};};
  assert.deepEqual(look(f.panelBar()),look(f.optionsBar()));
  assert.deepEqual(look(f.optionsBar()),{row:['label',{display:'grid',gridTemplateColumns:'minmax(0, 1.2fr) minmax(0, 1fr) 40px',alignItems:'center',gap:'4px',margin:'6px 0',marginTop:undefined}],
-  parts:[['span',{}],['input',{font:'inherit',width:'100%'}],['output',{textAlign:'right',fontVariantNumeric:'tabular-nums'}]],name:'Music volume',range:['range','0','100','1'],value:'71',texts:['Music volume','71%']});
- const moved=[],made=soundLevelRow(f.doc,'Music volume',value=>value+'%',value=>moved.push(value));made.show(71);assert.deepEqual(look(made.control),look(f.optionsBar()),'the builder\'s row');assert.deepEqual(moved,[],'show tells nobody');
+  parts:[['span',{}],['input',{font:'inherit',width:'100%'}],['output',{textAlign:'right',fontVariantNumeric:'tabular-nums'}]],name:'Music Volume',range:['range','0','100','1'],value:'71',texts:['Music Volume','71%']});
+ const moved=[],made=soundLevelRow(f.doc,'Music Volume',value=>value+'%',value=>moved.push(value));made.show(71);assert.deepEqual(look(made.control),look(f.optionsBar()),'the builder\'s row');assert.deepEqual(moved,[],'show tells nobody');
  // Neither window builds a trackbar of its own.
  for(const name of ['browser-options-panels.js','browser-music-box-jukebox.js']){const source=readFileSync(new URL('../../web/shared/'+name,import.meta.url),'utf8');assert.match(source,/soundLevelRow\(doc,/,name);assert.doesNotMatch(source,/'range'|trackbarWheelLines|browserWheelDelta/,name);}
  f.panel.close();f.options.dispose();
@@ -53,7 +53,7 @@ for(const mode of ['async','sync'])test(`with both windows open each Music volum
  f.move(inPanel,23);await settle();assert.deepEqual([inOptions.value,f.text(inOptions)],['23','23%'],'Sound Options follows the panel');assert.deepEqual(f.writes,[{musicVolume:23}]);
  f.move(inOptions,55);await settle();assert.deepEqual([inPanel.value,f.text(inPanel)],['55','55%'],'the panel follows Sound Options');assert.deepEqual(f.writes.slice(1),[{musicVolume:55}],'the moved level alone');
  assert.equal(inPanel.fire('wheel',{wheelDeltaY:120}).prevented,true);await settle();assert.deepEqual([inPanel.value,inOptions.value,f.text(inOptions)],['54','54','54%'],'the wheel too');assert.equal(f.writes.length,3);
- f.move(f.optionsBar('Master volume'),40);await settle();assert.deepEqual([inPanel.value,f.writes.length],['54',4],'another level leaves the Music volume');assert.deepEqual(f.writes[3],{volume:40});
+ f.move(f.optionsBar('Master Volume'),40);await settle();assert.deepEqual([inPanel.value,f.writes.length],['54',4],'another level leaves the Music volume');assert.deepEqual(f.writes[3],{volume:40});
  f.button('Cancel').fire('click');await settle();assert.equal(f.layer('browserOptions'),undefined);
  assert.deepEqual(f.writes.slice(4),[{volume:72,musicVolume:71}],'Cancel puts back the levels changed in Sound Options, the Music volume too although the panel moved it after');assert.deepEqual([inPanel.value,f.text(inPanel)],['71','71%'],'and the panel follows');
  assert.equal(f.writes.length,5,'no write answers a write');f.panel.close();
@@ -78,7 +78,7 @@ test('no way out of either window leaves a listener behind',async()=>{
 });
 
 test('a bar being dragged is not moved by the answers to its own earlier writes',async()=>{
- const f=setup('deferred');await f.openBoth();const inPanel=f.panelBar(),inOptions=f.optionsBar(),master=f.optionsBar('Master volume'),answer=async()=>{f.replies.shift()();await settle();};
+ const f=setup('deferred');await f.openBoth();const inPanel=f.panelBar(),inOptions=f.optionsBar(),master=f.optionsBar('Master Volume'),answer=async()=>{f.replies.shift()();await settle();};
  f.move(inPanel,10);f.move(inPanel,20);f.move(inPanel,30);assert.deepEqual(f.writes,[{musicVolume:10}]);
  await answer();assert.deepEqual([inPanel.value,f.text(inPanel)],['30','30%'],'the answer for 10 leaves the bar at 30');assert.equal(inOptions.value,'10','Sound Options shows what is kept so far');assert.deepEqual(f.writes.slice(1),[{musicVolume:30}]);
  await answer();assert.deepEqual([inPanel.value,inOptions.value],['30','30']);assert.equal(f.replies.length,0);
@@ -91,7 +91,7 @@ test('a bar being dragged is not moved by the answers to its own earlier writes'
 // Sound Options writes only the level that was moved, so it cannot write over one it
 // did not touch, whatever the order of the answers.
 test('Sound Options never writes over a Music volume the panel wrote while its own writes wait',async()=>{
- const f=setup('deferred');await f.options.open('sound');const master=f.optionsBar('Master volume'),music=f.optionsBar(),answer=async()=>{f.replies.shift()();await settle();};
+ const f=setup('deferred');await f.options.open('sound');const master=f.optionsBar('Master Volume'),music=f.optionsBar(),answer=async()=>{f.replies.shift()();await settle();};
  f.move(master,20);await settle();f.move(master,30);void f.levels.apply({musicVolume:5});assert.deepEqual(f.writes,[{volume:20},{musicVolume:5}]);
  await answer();assert.deepEqual(f.writes.slice(2),[{volume:30}]);f.move(master,40);
  await answer();assert.deepEqual([music.value,f.text(music),master.value],['5','5%','40'],'the panel\'s level shows; the dragged bar stays');
@@ -100,7 +100,7 @@ test('Sound Options never writes over a Music volume the panel wrote while its o
 });
 
 test('two different sliders moved while a write is under way both land, in one write',async()=>{
- const f=setup('deferred');await f.options.open('sound');const master=f.optionsBar('Master volume'),music=f.optionsBar(),answer=async()=>{f.replies.shift()();await settle();};
+ const f=setup('deferred');await f.options.open('sound');const master=f.optionsBar('Master Volume'),music=f.optionsBar(),answer=async()=>{f.replies.shift()();await settle();};
  f.move(master,20);await settle();f.move(music,30);f.move(master,40);f.move(music,35);assert.deepEqual(f.writes,[{volume:20}]);
  await answer();assert.deepEqual(f.writes.slice(1),[{musicVolume:35,volume:40}],'the newest value of each');assert.deepEqual([master.value,music.value],['40','35']);
  await answer();assert.deepEqual(await f.levels.snapshot(),{volume:40,musicVolume:35,muted:false});assert.equal(f.replies.length,0);
@@ -112,7 +112,7 @@ for(const mode of ['async','sync'])test(`Cancel puts back only what was changed 
  // Only the panel moved a level: Cancel writes nothing.
  f.move(inPanel,23);await settle();f.button('Cancel').fire('click');await settle();assert.equal(f.layer('browserOptions'),undefined);assert.deepEqual(f.writes,[{musicVolume:23}]);assert.equal(inPanel.value,'23');
  // Another level and Mute changed here, the Music volume in the panel: Cancel puts those two back and leaves the Music volume.
- await f.options.open('sound');f.move(f.optionsBar('Master volume'),40);await settle();f.mute().checked=true;f.mute().fire('change');await settle();assert.deepEqual(f.writes.slice(1),[{volume:40},{muted:true}],'Mute alone');
+ await f.options.open('sound');f.move(f.optionsBar('Master Volume'),40);await settle();f.mute().checked=true;f.mute().fire('change');await settle();assert.deepEqual(f.writes.slice(1),[{volume:40},{muted:true}],'Mute alone');
  f.move(inPanel,9);await settle();assert.equal(f.optionsBar().value,'9');f.button('Cancel').fire('click');await settle();
  assert.deepEqual(f.writes.slice(4),[{volume:72,muted:false}]);assert.deepEqual(await f.levels.snapshot(),{volume:72,musicVolume:9,muted:false});assert.deepEqual([inPanel.value,f.text(inPanel)],['9','9%']);
  // The same level changed here and then in the panel: it was changed here, so Cancel puts it back and the panel follows.

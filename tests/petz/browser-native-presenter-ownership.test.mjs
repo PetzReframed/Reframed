@@ -13,9 +13,9 @@ const closeBody=applicationSource.slice(applicationSource.indexOf('function clos
 function closeFixture(ownsPresenter,{cleanupError=null,poseCapture=false,motionCapture=false}={}){
  let confirmed=false,unsubscribed=0,disposed=0;const events=[],owner=name=>({dispose:()=>events.push(name)});
  const dependencies={
-  ownsPresenter,presenter:{dispose(){disposed++;events.push('presenter');}},unsubscribeFrameRate:()=>{unsubscribed++;events.push('unsubscribe');},
+  ownsPresenter,wideRoom:owner('wide-room'),debugGeometry:owner('geometry'),presenter:{dispose(){disposed++;events.push('presenter');}},unsubscribeFrameRate:()=>{unsubscribed++;events.push('unsubscribe');},
   messages:{pendingCloseContinuation:()=>null,dispose:()=>events.push('messages')},persistence:{save:async()=>events.push('saved')},
-  saveBoundary:{run:body=>body()},runBrowserNativeCloseConfirmation:async()=>confirmed,world:{nativeNeglectProtection:{close:()=>events.push('neglect')}},app:{},errorDialog:{},
+  saveBoundary:{run:body=>body()},runBrowserNativeCloseConfirmation:async()=>confirmed,world:{nativeBackyardAnts:owner('ants'),nativeNeglectProtection:{close:()=>events.push('neglect')}},app:{},errorDialog:{},
   petAutosaveController:null,neglectSubscriptions:[],optionCheckpoint:{transactionAsync:body=>body(),commit:()=>events.push('committed')},
   watchPlatform:owner('watch'),worldCheckpoint:{duringConfirmedClose:body=>body()},createNativeApplicationCleanup:()=>({cleanup(){events.push('native');if(cleanupError)throw cleanupError;return{};}}),
   exits:[],pictures:null,photos:null,uploadsKept:null,hostAbout:owner('about'),clientInput:owner('client'),input:owner('input'),loop:owner('loop'),soundOutput:owner('sound'),jukebox:owner('jukebox'),icons:owner('icons'),cursorUrls:[],URL:{revokeObjectURL(){assert.fail('no URLs in fixture');}},

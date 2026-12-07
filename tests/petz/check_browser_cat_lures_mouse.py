@@ -3,7 +3,7 @@
 Production page, empty roster, isolated browser storage; nothing saved is used. Cheat Options "Unlock supported
 toys" gives the Case its Cheese row; a Calico cat is adopted in the Adoption Center; Cheat Options satisfies its
 needs (a hungry cat eats the Cheese) and sets its Intelligence to 100: GoalLureMouse's filter (5425c0) wants more
-than 98, a Cheese in the room, and the mouse holes open (General Options, Shell +3ef clear).
+than 98, a Cheese in the room, and the mouse holes open (Scene > Mouse Holes Closed off, Shell +3ef clear).
 
 In each room (--rooms, default the Kitchen and the Back Yard) a Cheese is taken from the Case and put on the
 floor. The values the filter tests are read and must all pass. The goal is not waited for: in 2,350 updates of a
@@ -73,9 +73,9 @@ def run(browser,origin,runtime,out,rooms,limit):
   menu(page,'^Cheat Options');cheat=page.locator('[data-browser-options="cheat"]');cheat.wait_for(state='visible')
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'";g.poll(busy)
   cheat.get_by_label('Pet',exact=True).select_option(label=NAME);g.poll(busy)
-  cheat.get_by_role('button',name='Satisfy needs',exact=True).click();g.poll(busy)
-  cheat.get_by_label('Personality trait',exact=True).select_option(label='Intelligence');cheat.get_by_label('Trait value (0–100)',exact=True).fill('100')
-  cheat.get_by_role('button',name='Set trait',exact=True).click();g.poll(busy);assert cheat.locator('[role=alert]').inner_text()=='',cheat.locator('[role=alert]').inner_text()
+  cheat.get_by_role('button',name='Satisfy Needs',exact=True).click();g.poll(busy)
+  cheat.get_by_label('Personality Trait',exact=True).select_option(label='Intelligence');cheat.get_by_label('Trait Value (0–100)',exact=True).fill('100')
+  cheat.get_by_role('button',name='Set Trait',exact=True).click();g.poll(busy);assert cheat.locator('[role=alert]').inner_text()=='',cheat.locator('[role=alert]').inner_text()
   cheat.get_by_role('button',name='Close window',exact=True).click();g.wait(5)
   for room in rooms:
    g.go(room);g.wait(30);g.clear_case();first=native(page,LURE);l,t,r,b=g.state()['client']

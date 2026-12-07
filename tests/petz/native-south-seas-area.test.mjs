@@ -87,3 +87,30 @@ test('The ship: Start sails in once, the strip moves it to WaitA, a 15% draw sai
  assert.equal(s.field0,t.ship);assert.equal(s.field3430.field0,t.shipHost);assert.equal(s.field364c.field0,t.shipMember);assert.equal(s.field3c68.field0,t.shipHead);assert.equal(s.field3c60,0);
  assert.equal(props.invoke(ship,s.field0,0x188),0xd1);assert.equal(props.invoke(ship,s.field0,0x2e0),1);
 });
+test('Scene > Disable Mosquito: an entry whose draw is the Mosquito makes no themed toy, and the room\'s Mosquito that is out goes at the next update',()=>{
+ const index=NATIVE_SOUTH_SEAS_THEMED_TOYS.findIndex(path=>path.endsWith('\Mosquito.toy'));assert.equal(index,11);
+ const name=path=>new TextDecoder().decode(path.subarray(0,path.indexOf(0)));
+ function entry(disableMosquito,draw){
+  const f=fixture(),area=f.construct(),loaded=[];
+  const shell=createNativeHeapRecordViews(f.heap,f.world.allocateNativePetConstruction(0x800)).record(0,0x800);shell.field2ac={field0:0,field4:0,field8:1024,fieldc:768};
+  Object.assign(f.world,{getShlGlobals:()=>shell,nativeGameplay:{disableMosquito},mapNativeLoadInfoId:id=>id,global66a820:area,
+   invokeNativeSouthSeasPropVirtual(){},loadNativeSouthSeasToy:(type,path)=>{loaded.push(name(path));return null;}});
+  const plain=createNativeSouthSeasLifecycle(f.world);
+  const life=createNativeSouthSeasLifecycle(new Proxy(f.world,{get(o,k){if(k==='invokeNativeSouthSeasLifecycleVirtual')return(a,t,slot,...args)=>slot===0xbc?400:plain.invoke(a,t,slot,...args);return o[k];}}));
+  // The themed-toy draw, then MaybeMakeHole's three draws (its 25% chance fails at 25).
+  f.world.nextRandom=draws([draw,25,0,0]);life.initTemp(area);assert.throws(()=>f.world.nextRandom(),/unexpected rand/);
+  return loaded;
+ }
+ assert.deepEqual(entry(false,index),[NATIVE_SOUTH_SEAS_THEMED_TOYS[index]]);
+ assert.deepEqual(entry(true,index),[],'the draw is made and no toy is loaded');
+ assert.deepEqual(entry(true,index+1),[NATIVE_SOUTH_SEAS_THEMED_TOYS[index+1]],'every other toy comes as before');
+ // A Mosquito that the room made is out when the switch is turned on.
+ for(const [disableMosquito,container,gone] of [[false,'Toyz/Mosquito.toy',false],[true,'Toyz/Beetle.toy',false],[true,'Toyz/Mosquito.toy',true]]){
+  const f=fixture(),area=f.construct(),deleted=[],toy={execution:{field0:{module:{container}},field3b64:area}};area.fieldc90.fieldc=toy;area.fieldc88=1;
+  const shell=createNativeHeapRecordViews(f.heap,f.world.allocateNativePetConstruction(0x800)).record(0,0x800);shell.field368=1;
+  Object.assign(f.world,{getShlGlobals:()=>shell,nativeGameplay:{disableMosquito},runNativeSouthSeasBaseAreaUpdateTask:()=>undefined,castNativeHost:()=>null,
+   invokeNativeSouthSeasToyVirtual:(actor,table,slot,...args)=>{deleted.push([actor===toy,slot,...args]);}});
+  createNativeSouthSeasLifecycle(f.world).runUpdate(area,()=>{});
+  assert.deepEqual([deleted,area.fieldc90.fieldc===null],gone?[[[true,0x6c,1]],true]:[[],false],container+' '+disableMosquito);
+ }
+});

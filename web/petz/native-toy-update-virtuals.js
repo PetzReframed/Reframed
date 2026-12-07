@@ -299,7 +299,7 @@ export function createNativeToyUpdateVirtuals(world){
     // Starter and ball modules import these EXE bodies like the Family Room toys.
     if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)]; //4206c0
     if(slot===0x180)return s.field366c; //4206a0
-    if(slot===0x194)return; //405ce0 RET
+    if(slot===0x194&&nativeAdoptionBallKind(table)!=='snwb')return; //405ce0 RET; Snowball uses its port right-click action below.
     if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip(); //4a83a0
    }
    if(slot===0x2a4&&(isNativeLegacyFeederTable(table)||isNativeCatnipPlantTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||['legacyglobe','vacuum','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','spra','bask','danc','ppom','shel'].includes(nativeFamilyRoomToyKind(table))))return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args); //4a8c90; the bottle's module +2a8 plays through it, as every gem and shell module's PlayFoleySound (ordinal 5675)
@@ -353,7 +353,14 @@ export function setNativeAlpoHolder(actor,world,holderArg,pendingArg){
      const cursor=world.global66a338,previous=s.field3c38,globalRef=world.global66a088,bytes=nativeRuntimeMemoryFor(actor).bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
      if(cursor===undefined||globalRef===undefined)throw Error('Native toy holder requires live cursor and owning interaction reference.');
      const clear=ref=>{if(ref.field4!==ref)links.detach(ref);ref.fieldc=null;};
+     // SetHoldPoint moves some carried sprites without passing through SetDrawPt.
+     // Record the cursor placement before its holder reference is released.
+     if(cursor&&previous===cursor&&holder!==cursor&&world.wideRoomActive?.()){
+      const x=Math.trunc((s.field140+s.field148)/2),y=Math.trunc((s.field144+s.field14c)/2);
+      world.noteWideRoomMove(actor,x,y,x,y);
+     }
      if(previous===cursor&&!nil(globalRef.fieldc))clear(globalRef);
+     if(holder!==null&&holder!==previous)world.forgetWideRoomLanding?.(actor);
      if(holder===world.global66a338){
       if(globalRef.fieldc!==actor)links.assign(globalRef,actor);
       const old=s.field3b6c;data.setUint8(0x3bc0,0);s.field3b70=old;s.field3b6c=10000;data.setUint8(0x3b78,1);

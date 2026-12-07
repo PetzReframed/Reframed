@@ -291,7 +291,7 @@ def run(browser, origin, runtime):
         assert formats.select(page).count() == 0 and native(page, formats.FORMAT) == 'jxl' and formats.kept(page) == 'petz0.jxl', out
         out['line'] = size_line(page); assert out['line'] == formats.KEPT, out
         shown = formats.boxes(page); out['boxes'] = shown; ticked = shown['background'][1] == 'true'
-        assert shown['autoSave'] == shown['save'] == shown['cancel'] == 'none' and shown['background'][0] == 'Background' and shown['toys'] == ['Toyz', True, False] and shown['transparent'][:3] == ['Transparent', False, ticked] and shown['nameTags'] == ['Name tags', False, False] and shown['gallery'] == ['BUTTON', 'Gallery', False], out
+        assert shown['autoSave'] == shown['save'] == shown['cancel'] == 'none' and shown['background'][0] == 'Background' and shown['toys'] == ['Toyz', True, False] and shown['transparent'][:3] == ['Transparent', False, ticked] and shown['nameTags'] == ['Name Tags', False, False] and shown['gallery'] == ['BUTTON', 'Gallery', False], out
         out['buttons'] = {hex(i): control(page, i).is_enabled() for i in (0x41c, 0x41d, 0x41e, 0x4f3)}
         # Two pets: Take Other/Both enabled; Postcards (dialog 225) is enabled.
         assert out['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True, '0x4f3': True}, out

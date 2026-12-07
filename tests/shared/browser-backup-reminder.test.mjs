@@ -296,7 +296,7 @@ test('both games show this one window, the hourly notice is gone, and the module
  assert.match(source('web/shared/browser-game-page.js'),/function show\(text,role='status',\{duration=0\}=\{\}\)\{/);
  // Its texts, and each game's own sentence.
  for(const key of ['backup.reminder','backup.reminder.title','backup.reminder.again','backup.reminder.never','oddballz.backup.reminder','debug.backupReminder','general.backupReminders'])assert.equal(typeof english[key],'string',key);
- assert.deepEqual([english['backup.reminder.title'],english['backup.reminder.never'],english['debug.backupReminder']],['Backup reminder','Don\'t show this again','Show backup reminder now']);
+ assert.deepEqual([english['backup.reminder.title'],english['backup.reminder.never'],english['debug.backupReminder']],['Backup reminder','Don\'t show this again','Show Backup Reminder Now']);
  assert.notEqual(english['oddballz.backup.reminder'],english['backup.reminder']);assert.match(english['oddballz.backup.reminder'],/Download/);
  // Served by the source server.
  assert.match(source('server/shared/server.py'),/"\/shared\/browser-backup-reminder\.js": \("shared\/browser-backup-reminder\.js", "text\/javascript; charset=utf-8"\),/);

@@ -93,6 +93,20 @@ the Beach never makes a host.
 **Sprites.** `native-beach-props.js` ports the three classes as scene props
 (kinds `bhcloud`, `bhplane`, `bhwave`):
 
+In widescreen, clouds and planes enter at the expanded room's outer edges.
+Their altitude, speed, direction and launch timers keep the native rules.
+Restored Beach waves also use the expanded left edge when choosing a position.
+Classic keeps the authored sky region and its original placement.
+
+Restored Beach waves remain separate surges across the wider shore. Their
+current frame stretches horizontally by the room width ratio, 1920/1024,
+about its native moving center. Height, frame order and timing remain native.
+[Wave drawing](../../../web/petz/native-wide-beach-wave-drawing.js) preserves
+the sprite's transparency and palette. The shared
+[wave bounds](../../../web/petz/native-wide-beach-wave.js) also cover wet-pet
+events, toy movement and capture, redraw history and removal from the room.
+The geometry debug overlay labels this interaction rectangle **Wave water**.
+
 - **The clouds** (RTTI `Sprite_Clds`, `0x3c74` bytes, constructor `10001b50`,
   root `668c`, Host `6658`): Init `10001c90` (LoadInfo "Clouds",
   `BeachClouds.spr` with the module's Petz 5Filmstrip `69a8`/`6984`, AddAlpo);
@@ -263,6 +277,89 @@ screen.
 
 ## South Seas
 
+### Restored widescreen shore wash
+
+The restored South Seas Island reuses the Petz 5 Beach's 31-frame `PropA` wave
+across its full widescreen shore. Like the original Beach, the sequence advances
+one source frame per game tick, spanning 31 ticks (1.55 seconds at normal game
+speed). At 40 or 60 presentation FPS, adjacent frames
+blend between updates without slowing the sequence or advancing the simulation.
+Their native bounds share one fixed projection, preserving the advancing crest,
+breaking foam and retreat instead of fitting each frame separately. Native
+fractional coverage is retained, with translucent wash and denser foam. Night
+and overcast tint the water while preserving its coverage.
+
+Pauses use the restored Beach's scheduling rule. The first deadline is 5–14
+seconds after entry. Each wave start schedules the next deadline 10–29 seconds
+later on a 25% draw, otherwise 20–39 seconds later. Polling once per second and
+requiring the deadline to have passed makes subsequent start intervals 11–30
+or 21–40 seconds. The shore stays dry between animations. Simulation updates
+alone draw these delays. Lighting changes preserve the countdown, while leaving
+the room resets it. Rendering, photos and geometry queries cannot start a wave.
+
+The wave enters from below the room and approaches the curved shoreline. Its
+placement leaves space for the finer foam edge without clipping it against that
+boundary. Retreat reveals the regenerated dry ground, including its small plants
+and stones. The sky, distant sea and upper palms retain their existing artwork.
+Every twentieth simulation tick, overlapping pets receive the native wave
+event from a reference-owned Ocean Wave source with the water reaction trait.
+This reaches the wet-pet reaction and its `GoalPainted` response. The contact area uses
+the same projected frame coverage as drawing, including transparent gaps and
+retreat. Geometry debug shows its **Wave water** bounds and crest. The source
+is retired on room exit or when widescreen ends, clearing pending references.
+The wave does not collect or delete toys. The room's digging, running and rolling
+regions, Classic mode and the travel scene retain their existing behavior.
+
+[native-wide-south-seas-water.js](../../../web/petz/native-wide-south-seas-water.js)
+updates the background at the game tick rate. The presentation compositor blends
+private consecutive background snapshots behind stationary objects, moving toys
+and pet poses. Its CPU path also handles these frames when GPU drawing is enabled.
+At 20 FPS, or across a skipped update, room change or lighting replacement, the
+game displays native endpoints without retaining interpolation snapshots.
+[Contact handling](../../../web/petz/native-wide-south-seas-wave-contact.js)
+runs during room simulation. [Asset layout and loading](extended-rooms.md)
+describe the shared native animation and backdrops. [Focused checks and limits](../testing/rooms-beach-south-seas-and-arabia.md#restored-south-seas-shore-wash)
+distinguish component coverage from browser gameplay acceptance.
+
+### Restored room pirate ship
+
+The restored Petz 4 South Seas Island uses the Petz 5 pirate ship in both Classic
+and widescreen. It enters from the visible left edge, follows the native arrival,
+waiting and departure sequences, and returns on later cycles. Its native frame
+sizes, vertical positions, dock position and 15% departure choice are retained,
+including the smooth waiting turnaround. The restored room keeps its existing
+ambience. Scene > Disable Ship keeps the ship away, as in the Petz 5 room
+([the Scene menu](../interface/scene-menu.md#disable-ship)).
+
+In widescreen the ship keeps its original screen speed over the added distance.
+The film's first and last visible frames are cut at the original left edge. They
+stay on the visible left edge and keep the original cadence of one frame every
+two updates, as does the turn beyond the dock. The whole frame nearest the edge
+keeps its original distance from it, 4 pixels on arrival and 15 on departure in
+the Petz 5 film. Between that frame and the dock, each step of the film is held
+for as many updates as the added distance needs, and the ship moves on every
+update while it is held. The waiting turn and the Classic room keep their native
+frame cadence.
+
+In widescreen, the ship uses the coastal night and rain palettes to match the
+installed backdrop. Its original frame shapes and transparency remain intact.
+Classic keeps the original daytime room and ship colors.
+
+The [ship placement](../../../web/petz/native-south-seas-props.js) reads the
+current viewport on every update. Frames cropped at native x = 0 start at the
+current left edge. Whole frames converge from their native distance to that edge
+on the original dock. Changing room size during
+a cycle does not accumulate offsets or resize the sprite. The travel intro's
+painted ship is separate and remains static.
+
+The [resource registry](../../../web/petz/native-texture-resources.js) validates
+the full imported restored room set before omitting only its `PIRATESHIP` sprite
+override. The canonical Petz 5 sprite then supplies the animation, while the
+restored backdrop, frame metadata and other resources remain in place. See the
+[focused checks and limits](../testing/rooms-beach-south-seas-and-arabia.md#restored-south-seas-pirate-ship).
+
+### Native room behavior
+
 Live browser checkpoints follow KillTemp `100020d0` for the exact `+c90`
 linked theme: its Host must cast to this Area and must not cast to AlpoSprite.
 InitTemp `10001b00` creates the next visit's theme. The checkpoint leaves live
@@ -399,6 +496,10 @@ repeat instead: as many frames, ending on frame 60, so the play-out, the draws
 and the states fall on the same updates; see
 [bug fixes](bugs/original/south-seas-ship-jumps-back-while-it-waits.md).
 
+Scene > Disable Ship (port addition) keeps the ship out of the room. While it is
+on, Start does nothing and a ship that is out goes to the Crib at its next
+update. See [the Scene menu](../interface/scene-menu.md#disable-ship).
+
 **Themed toys built so far (9 of 18).** The Parrot Plush was already built.
 DoubloonA..C, the Coconut and the Pirate Skull are `Sprite_Shel` modules in the
 Family Room toy packet (see [Arabia](arabia.md#arabia-1) for the class):
@@ -519,6 +620,10 @@ Sprite decoding uses the [native Application palette](../engine/rendering.md#nat
 
 ## Bugs
 
+- [The widescreen ship jittered while leaving South Seas](bugs/port/widescreen-ship-departure-jitter.md) (port): Widescreen placement interpolated motion already contained in the changing native frames.
+- [South Seas fell back to Classic when loading its wave](bugs/port/widescreen-south-seas-wave-resource-fallback.md) (port): The wave lookup missed the loaded Beach area module.
+- [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md) (port): Cloud, plane and restored wave entry positions did not include the widescreen extensions.
+- [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md) (port): Moving clouds, planes and waves did not follow the widescreen backdrop's night and overcast lighting.
 - [The Case takes a Hermit Crab it cannot show, and the game crashes](bugs/original/case-takes-a-hermit-crab-and-crashes.md) (original game): The Case accepts a Hermit Crab it cannot show, and pressing its row crashes the game.
 - [The South Seas ship jumps back while it waits](bugs/original/south-seas-ship-jumps-back-while-it-waits.md) (original game): The waiting ship restarts its turn from the first frame and jumps back.
 - [A doubloon a host or a pet holds is drawn lying flat below it](bugs/original/held-doubloon-drawn-lying-flat.md) (original game): A held doubloon plays its dropped animation and lies flat below its holder.

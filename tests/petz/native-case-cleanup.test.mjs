@@ -7,6 +7,9 @@ import {createNativeApplicationMenuCommand} from '../../web/petz/native-applicat
 import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
 import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 import {createNativeClothesCloset} from '../../web/petz/native-clothes-closet.js';
+import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
 // Options > Cleanup: CleanUpPlaypen 4e2f70, NukeClot 4e6c20, DestroyAllToys 4e31a0
 // and the 4046b0 arm. Toys use a registered EXE toy table (Sprite_Hole's kind),
 // so the cleanup slots run their real AlpoSprite bodies.
@@ -94,6 +97,41 @@ test('confirmed Toy Closet cleanup returns the eligible room toy to the closet, 
  }
  const ids=closet.execution.field3d18;assert.equal(ids.field4,1);
  const bytes=f.heap.bytes(ids.field0);assert.equal(new DataView(bytes.buffer,bytes.byteOffset).getInt16(0,true),31);
+});
+
+test('one confirmed restored Cleanup returns toys and both garment classes before room cleanup, while Cancel preserves them',()=>{
+ for(const garmentName of ['Red Sweater','Pink Bow']){
+  const f=fixture(),w=f.world,closets=createNativeClothesCloset(w),queued=[];
+  Object.assign(w,{restoredRoomSet:{},nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null,
+   getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>({field540:{}}),
+   getNativeApplicationCommandStackBytes:n=>new Uint8Array(n),queueNativeApplicationTask:task=>queued.push(task)});
+  const toyCloset=closets.construct(closets.allocate(0x3d34),1,'Toy Closet'),clothesCloset=closets.construct(closets.allocate(0x3d34),1,'Clothes Closet');
+  w.restoredClosets=new Map([['Toy Closet',toyCloset],['Clothes Closet',clothesCloset]]);
+  const factory=createNativeGarmentFactory(w,f.heap),module=NATIVE_GARMENT_RESOURCE_INVENTORY.find(row=>row.container===`Clothes/${garmentName}.clo`);
+  const info=nativeLoadInfoStorage(w.allocateNativePetConstruction(0x430));info.field308=0;info.field0=15001;
+  const garment=factory.invokeExport(module,factory.getProcAddress(module,'GetSprite'),info,null);
+  Object.assign(garment.execution,{field3b64:f.area,flag3b68:0,field3694:info.field0});
+  const loose=f.toy('loose toy',{caseable:0}),room=f.toy('room toy'),stored=f.toy('stored toy',{holder:f.caseHost});
+  loose.execution.field3694=31;loose.execution.field3ad4=-1;room.execution.field3ad4=0;
+  f.set(f.area,[loose,garment,room]);f.set(f.caseHost,[stored]);
+  const app=createNativeApplicationStorage(f.heap.registerStaticStorage(new Uint8Array(0x48)));
+  for(const answer of [2,1]){
+   assert.equal(createNativeApplicationMenuCommand(w).dispatch(app,null,20014,0),1);
+   assert.equal(queued.length,1);const task=claimNativeTaskContinuation(queued.shift()),intent=task.next().value;
+   assert.equal(intent.kind,'message-box');assert.equal(intent.flags,0x121);
+   assert.deepEqual([loose.execution.flag1c8,garment.execution.flag1c8,stored.execution.flag1c8],[0,0,0]);
+   assert.deepEqual(task.next(answer),{done:true,value:1});
+   if(answer!==1){assert.equal(f.log.length,0);assert.equal(toyCloset.execution.field3d18.field4,0);assert.equal(clothesCloset.execution.field3d18.field4,0);}
+  }
+  assert.deepEqual([loose.execution.flag1c8,garment.execution.flag1c8,stored.execution.flag1c8],[1,1,1]);
+  assert.deepEqual(f.log,[['inside','room toy',0],['size',1]]);
+  for(const [closet,id]of[[toyCloset,loose.execution.field3694],[clothesCloset,garment.execution.field3694]]){
+   const ids=closet.execution.field3d18;assert.equal(ids.field4,1);
+   const bytes=f.heap.bytes(ids.field0);assert.equal(new DataView(bytes.buffer,bytes.byteOffset).getInt16(0,true),id);
+  }
+  f.api.command();assert.equal(toyCloset.execution.field3d18.field4,1);assert.equal(clothesCloset.execution.field3d18.field4,1);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
 });
 test('the 0x4e2e arm runs CleanUpPlaypen(1), NukeClot and DestroyAllToys through two Case references',()=>{
  const f=fixture(),room=f.toy('room'),stored=f.toy('stored',{holder:f.caseHost,saveable:0});f.set(f.area,[room]);f.set(f.caseHost,[stored]);

@@ -443,8 +443,8 @@ menus. Not covered: a native Music Box, playback by touch, horizontal scrolling 
 ## Mobile Paint Can colour chooser
 
 The paint-only popup has its own responsive eligibility flag and shares the phone style of the native popup. It
-does not enlarge mixed menus, pet pictures or area icons. The original colour table, native command branch and
-swatch generation are unchanged.
+does not enlarge mixed menus, pet pictures or area icons. The original colour table and ten-shade swatch
+rendering are retained, with the shared chooser extended to eighteen colours.
 
 ```powershell
 node --test tests/petz/browser-native-popup-look.test.mjs tests/petz/browser-native-popup-platform.test.mjs tests/petz/browser-native-popup-keys.test.mjs
@@ -452,18 +452,22 @@ node --test --test-name-pattern='Paint owner-drawn' tests/petz/native-applicatio
 python -m tests.petz.check_browser_mobile_paint_popup --game-dir <Petz 5 installation> --out <new folder>
 ```
 
-The fixture check uses the production popup platform, phone layout and UI resource owner. It builds the fourteen
-owner-drawn `MENUITEMINFO` rows of the original Paint Can and reads the `PALETTE` bitmap of the original program.
-IDs 100 to 113, colours 0 to 13 and all 140 RGB shades (palette indices 10 to 149, ten per swatch) match
-independently decoded source bytes through every resize; these indices are not affected by the runtime's
+The fixture check uses the production popup platform, phone layout and UI resource owner. It builds the eighteen
+owner-drawn `MENUITEMINFO` rows shared by the Paint Can and Coal Bag and reads the original program's `PALETTE` bitmap.
+The prepared check compares IDs 100 to 117, colours 0 to 17 and all 180 RGB shades (palette indices 10 to 189,
+ten per swatch) against independently decoded source bytes through every resize. These indices are not affected by the runtime's
 system-colour substitutions. Swatches stay 100 by 14 pixels plus their one-pixel border. The oracle checks both
 end points of every shade, because Chromium serialises a two-position gradient stop as two equal RGB end points;
 a tolerance of 0.1 pixel allows for fractional CSS coordinates.
 
-Both phone sizes use 16-pixel text and 44-pixel rows, 1200 by 900 restores 11 and 18, and returning to portrait
+The earlier fourteen-colour browser check established that both phone sizes use 16-pixel text and 44-pixel rows,
+1200 by 900 restores 11 and 18, and returning to portrait
 keeps the same open menu DOM. Touch scrolling reaches the last row without choosing a colour; a tap on it sends
-exactly `WM_COMMAND 113` once; a tap outside cancels a reopened menu without a command. Disposal leaves no open
+exactly one command. The expanded fixture expects `WM_COMMAND 117`; a tap outside cancels a reopened menu without a command. Disposal leaves no open
 popup, panel or owned menu.
+
+Browser execution of the eighteen-colour fixture is pending. Component tests cover
+its expanded row identities, swatches and command dispatch.
 
 Not covered: a native Paint Can, painting by touch, persistence of a pet's appearance.
 

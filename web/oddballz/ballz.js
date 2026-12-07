@@ -91,7 +91,7 @@ function initializeBallzModel(ballz,header,model){
  });
  const shown=new Int16Array(Math.max(1,rows.length));rows.forEach((row,j)=>{shown[j]=groups[row.group];});
  let last=0;shown.forEach((value,j)=>{if(value>0&&last<j)last=j;});
- Object.assign(ballz,{balls,offsets,limbs,shown,added:last+1,fresh:true});
+ Object.assign(ballz,{balls,offsets,limbs,shown,added:last+1,fresh:true,groupRevision:(ballz.groupRevision??0)+1});
 }
 //296c/2154 retain the Ballz owner and shading history. Model-derived sizes,
 //materials and groups are rebuilt, then forced group0 compares the new mask
@@ -262,7 +262,7 @@ export function restoreOddballzPaint(ballz,text,model,scene){
 // 1030:2ac7 (virtual +28): percentage is stored as a signed visibility WORD, but the scaling factor zero-extends
 // it before /100.0 and stores a double; each signed source field is then multiplied in extended precision and cut.
 // Only a changed positive-group mask requests a full sort, repairing the existing order's active prefix first.
-// This setter does not invalidate the original four-pose cache. Its group masks are sorting state, not cache keys.
+// The port also versions group geometry: the original BallState-only pose cache can retain a hidden or smaller marker.
 export function setOddballzAddedGroup(ballz,model,drawState,group,percentage,force=false){
  group=s16(group);percentage=s16(percentage);
  if(group<0||group>=256)fail(`Added-ball group ${group} is outside the native group table.`);
@@ -284,6 +284,7 @@ export function setOddballzAddedGroup(ballz,model,drawState,group,percentage,for
   for(let i=0;i<total;i++)if(order[i]>=total)for(let j=total;j<end;j++)if(order[j]<total){const old=order[i];order[i]=order[j];order[j]=old;break;}
  }
  ballz.groupMask[0]=low;ballz.groupMask[1]=high;
+ ballz.groupRevision=(ballz.groupRevision??0)+1;
 }
 // A layered animation on a frame, 1030:4b02 (the ballz's +0x98, called by the pose for each layer of the BallState
 // whose first frame and frame are both set and differ): the base frame's header, and each ball's position plus (frame -

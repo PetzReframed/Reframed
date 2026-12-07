@@ -4,3 +4,13 @@ test('all species create original styled window, publish aliases and caption hid
 test('native NULL creation still publishes failure and performs later original stores',()=>{const f=setup(2);f.world.createWindowExA=()=>null;f.world.setWindowLongA=h=>assert.equal(h,null);f.world.setWindowTextA=()=>{};f.api.initialize(f.app);assert.equal(f.shell.field544,null);assert.equal(f.shell.field540,null);assert.equal(f.shell.field2ac.right,800);});
 test('native post-creation failure retains published HWND and unwinds scratch',()=>{const f=setup(2),h={},failure=Object.assign(Error('userdata'),{nativeCode:9});f.world.createWindowExA=()=>h;f.world.setWindowLongA=()=>{throw failure;};assert.throws(()=>f.api.initialize(f.app),e=>e===failure);assert.equal(f.shell.field544,h);assert.equal(f.shell.field540,h);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('client rectangle updates existing surface width, stride and byte length from real signed depth',()=>{const f=setup(2),input=f.heap.registerStaticStorage(new Uint8Array(16)),d=new DataView(input.buffer);[7,9,12,12].forEach((n,i)=>d.setInt32(i*4,n,true));f.world.global663500={field8:24};const out=setNativeApplicationClientRectangle(f.world,f.shell,input);assert.deepEqual([...new Int32Array(out.buffer,out.byteOffset,4)],[0,0,5,3]);assert.deepEqual(f.world.global663500,{field8:24,field14:5,field18:3,field1c:16,field20:48});});
+
+test('the wide client includes a negative left world coordinate while the display uses its full width',()=>{
+ const f=setup(2),input=f.heap.registerStaticStorage(new Uint8Array(16)),d=new DataView(input.buffer);
+ d.setInt32(8,1920,true);d.setInt32(12,1080,true);f.world.global663500={field8:24};f.world.wideRoomActive=()=>true;
+ setNativeApplicationClientRectangle(f.world,f.shell,input);
+ assert.deepEqual({...f.shell.field2ac},{left:-448,top:0,right:1472,bottom:1080});
+ assert.equal(f.world.global663500.field14,1920);
+ f.world.wideRoomActive=()=>false;d.setInt32(8,1024,true);d.setInt32(12,768,true);setNativeApplicationClientRectangle(f.world,f.shell,input);
+ assert.deepEqual({...f.shell.field2ac},{left:0,top:0,right:1024,bottom:768});
+});

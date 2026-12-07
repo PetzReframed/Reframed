@@ -20,7 +20,7 @@ import {createNativePetRestoredAdmission} from './native-pet-restored-admission.
 
 // Snowballz.toy Sprite_SnwB_B1: growth while held, flight, collisions and splat.
 // Goal descriptor/token/script bodies are supplied by native-snowball-goal.js.
-export const NATIVE_SNOWBALL_SLOTS=Object.freeze([0x198,0x19c,0x1ec,0x200,0x2a8,0x2e0,0x2e4,0x2ec]);
+export const NATIVE_SNOWBALL_SLOTS=Object.freeze([0x194,0x198,0x19c,0x1ec,0x200,0x2a8,0x2e0,0x2e4,0x2ec]);
 const filmTables=new WeakMap(),nil=x=>x===null||x===0;
 export function nativeSnowballFilmstripTables(module){if(module?.container!=='Toyz/Snowballz.toy')throw Error('Native Snowball requires original module.');if(!filmTables.has(module))filmTables.set(module,Object.freeze({root:Object.freeze({module,rva:0x485c}),texture:Object.freeze({module,rva:0x4838})}));return filmTables.get(module);}
 export const isNativeSnowballFilmstripTable=table=>!!table?.module&&filmTables.get(table.module)?.root===table;
@@ -91,6 +91,11 @@ export function createNativeSnowball(world,dispatch,goalBodies){
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(stage===1)output.destroyPredicate(predicate);if(stage>=0&&!nil(vector.field0)){call('freeNativePetConstruction',vector.field0);vector.field0=null;}}throw e;}
  });}
  function splat(actor,push,handle){const s=actor.execution;reset(s.field3c24);const cos=Math.cos(direction(actor));setSpeed(actor,0);s.field3c98=5;push(s.field3c24,less(cos,0)?group(s,'SplatLeftA','SplatLeftB'):group(s,'SplatRightA','SplatRightB'));const table=s.field0,index=random()%4+2;virtual(actor,table,0x2a4,handle,index,0,100,0,0);}
+ // Port addition: right-click breaks an unheld snowball through its existing splat and retirement path.
+ function rightClicked(actor){
+  if(actor.execution.field3c98===5||!nil(v(actor,0x21c)))return;
+  return frame(actor,20,(_heap,_raw,views)=>{splat(actor,captureSelection(),views.record(0,20));v(actor,0x1f8);});
+ }
  function* runUpdateTask(actor,runToy){return yield* frameTask(actor,0x2c,function*(_h,_raw,views){const s=actor.execution,push=captureSelection(),handle=views.record(0x18,20);
   if(s.field3c98===0){reset(s.field3c24);push(s.field3c24,'GrowingA');const table=s.field0,index=random()%4+6;virtual(actor,table,0x2a4,handle,index,0,100,0,0);s.field3c98=1;}
   yield* resolveNativeTaskResultTask(runToy(actor));if(nil(v(actor,0x21c))){if(s.field3c98===2){const hit=collision(actor);let grounded=Boolean(Number(v(actor,0x1d8))&255);if(!grounded){const p=views.record(0x10,8),lower=floor(actor,p);if(less(speed(actor),1)&&lower>(p.field4??p.y)){s.field3c98=3;grounded=true;}}
@@ -102,6 +107,6 @@ export function createNativeSnowball(world,dispatch,goalBodies){
  });}
  function runUpdate(actor,runToy){return runNativeSynchronousTask(runUpdateTask(actor,runToy));}
  function* invokeTask(actor,table,slot,...args){if(slot===0x2ec){if(!goalBodies)fail('complete Snowball goal reaction');return yield* resolveNativeTaskResultTask(goalBodies.reactTask?goalBodies.reactTask(actor,...args):goalBodies.react(actor,...args));}return invoke(actor,table,slot,...args);}
- function invoke(actor,table,slot,...args){if(slot===0x198)return grabbed(actor);if(slot===0x19c)return dropped(actor,...args);if(slot===0x200)return removed(actor,args[0]);if(slot===0x2a8)return foley(actor,...args);if(slot===0x2e0)return resources(actor,table.module);if(slot===0x2e4)return properties(actor,args[0],table.module);if(slot===0x2ec)return runNativeTask(invokeTask(actor,table,slot,...args));if(slot===0x1ec){if(!goalBodies)fail('complete Snowball downloaded-script patch');return goalBodies.patch(actor,...args);}fail(`slot0x${slot.toString(16)}`);}
- return{properties,resources,foley,grabbed,dropped,removed,runClicks,collision,runUpdate,runUpdateTask,invoke,invokeTask};
+ function invoke(actor,table,slot,...args){if(slot===0x194)return rightClicked(actor);if(slot===0x198)return grabbed(actor);if(slot===0x19c)return dropped(actor,...args);if(slot===0x200)return removed(actor,args[0]);if(slot===0x2a8)return foley(actor,...args);if(slot===0x2e0)return resources(actor,table.module);if(slot===0x2e4)return properties(actor,args[0],table.module);if(slot===0x2ec)return runNativeTask(invokeTask(actor,table,slot,...args));if(slot===0x1ec){if(!goalBodies)fail('complete Snowball downloaded-script patch');return goalBodies.patch(actor,...args);}fail(`slot0x${slot.toString(16)}`);}
+ return{properties,resources,foley,grabbed,dropped,removed,rightClicked,runClicks,collision,runUpdate,runUpdateTask,invoke,invokeTask};
 }
