@@ -151,7 +151,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   if(left>=right||top>=bottom)return;
   const p={actor,destination,handle,left,top,right,bottom,copy:null,epoch};
   const state=surfaces.get(handle),background=state?.background;
-  if(background){
+  if(background&&left<background.left+background.width&&right>background.left&&top<background.top+background.height&&bottom>background.top){
    const width=right-left,height=bottom-top,mask=new Uint8Array(width*height);
    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const px=left+x,py=top+y,bx=px-background.left,by=py-background.top;

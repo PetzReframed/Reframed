@@ -192,3 +192,30 @@ test('South Seas ship colours follow the installed backdrop while preserving nat
  assert.equal(shade(),film,'the Petz 5 room keeps its original ship colours');
  f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+test('wave presentation receives private consecutive background endpoints without advancing contact time',()=>{
+ const f=fixture(),destination={},packets=[];
+ f.world.nativeFrameMotion={background:(...args)=>packets.push(args)};
+ assert.equal(f.wide.install('p4-southseas',f.art),true);
+ const old=f.pixel(735,1000),at=((1000-560)*1920+735)*3;
+ f.shell.field368=15;
+ f.world.updateWideRoomAnimation(()=>{},destination);
+ assert.equal(packets.length,1);
+ const [surface,rect,previous,current]=packets[0];
+ assert.equal(surface,destination);
+ assert.deepEqual(rect,{field0:-448,field4:560,field8:1472,fieldc:1080});
+ assert.equal(previous.length,1920*520*3);assert.equal(current.length,previous.length);
+ assert.deepEqual([...previous.subarray(at,at+3)],old);
+ assert.deepEqual([...current.subarray(at,at+3)],f.pixel(735,1000));
+ assert.equal(f.shell.field368,15,'sampling adds no simulation updates');
+ const saved=current.slice(at,at+3);
+ f.shell.field368=16;f.world.updateWideRoomAnimation(()=>{},destination);
+ assert.equal(packets.length,2);assert.deepEqual(current.subarray(at,at+3),saved,'later paints cannot mutate a published endpoint');
+ previous.fill(0);assert.notDeepEqual(f.pixel(735,1000),[0,0,0],'presentation copies never alias the native surface');
+ f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'duplicate publication has no new animation');
+ f.shell.field368=20;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'skipped ticks do not interpolate across a discontinuity');
+ f.shell.field368=21;f.world.updateWideRoomAnimation(()=>{},null);assert.equal(packets.length,2,'a fade or unavailable final surface uses the native endpoint');
+ f.world.nativeFrameMotion.background=null;
+ f.shell.field368=22;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'20 FPS needs no presentation copies');
+ f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
+});

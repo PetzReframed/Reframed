@@ -72,9 +72,11 @@ test('South Seas preserves fractional native coverage while keeping foam denser 
 });
 
 test('South Seas completely restores exposed sand during empty frames and the following dry pause',()=>{
- const f=fixture();f.effect.update(14);const wet=f.out.slice();
+ const f=fixture();let captures=0;
+ f.effect.update(14,()=>{captures++;assert.ok(f.out.every(value=>value===baseColor));});const wet=f.out.slice();
+ assert.equal(f.effect.update(14,()=>captures++),false);assert.equal(captures,1,'unchanged phases need no endpoint capture');
  f.effect.update(28);assert.ok(f.out.every(value=>value===baseColor));assert.equal(f.effect.geometry(28),null);
- assert.equal(f.effect.update(31),false);assert.equal(f.effect.update(50.5),false);
+ assert.equal(f.effect.update(31,()=>captures++),false);assert.equal(f.effect.update(50.5,()=>captures++),false);assert.equal(captures,1);
  f.effect.update(65);assert.deepEqual(f.out,wet,'the 31-frame animation and 20-tick pause repeat after 51 ticks');
 });
 
