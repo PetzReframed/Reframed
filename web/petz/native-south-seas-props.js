@@ -30,7 +30,7 @@ import {nativeSouthSeasTables} from './native-south-seas-construction.js';
 // sailing in, 1 waiting, 2 sailing out), an index into the group table 10006144: "OnscreenA",
 // "WaitA", "OffscreenA".
 const SIZE=0x3c74,HEAD=0x3c68,GROUPS=['OnscreenA','WaitA','OffscreenA'];
-const cache=new WeakMap(),projected=new WeakSet();
+const cache=new WeakMap(),projected=new WeakSet(),travelClocks=new WeakMap();
 function tables(module){if(!cache.has(module)){const t=nativeSouthSeasTables(module);registerNativeScenePropTables('ssship',t.ship,t.shipHost);registerNativeSceneFilmTable(t.film);cache.set(module,t);}return cache.get(module);}
 export const nativeSouthSeasPropTables=tables;
 export const NATIVE_SOUTH_SEAS_SHIP_GROUPS=Object.freeze(GROUPS);
@@ -81,7 +81,8 @@ export function createNativeSouthSeasProps(world){
  const jumpPush=(film,name)=>{const index=(frames.find(film,name)<<16)>>16;if(index>=0)frames.select(film,frames.find(film,name));playback.selectNamed(film,name);}; //GetCommentIndex 435010, JumpCut 434fe0, PushGroup 4351a0
  // The first and last visible frames are already cropped at the native left
  // edge. Keep those crops at the visible edge, then converge on the authored
- // docking position without stretching the ship or changing its frame timing.
+ // docking position without stretching the ship. The travel clock below keeps
+ // the longer crossing at the original average screen speed.
  function positionRestoredShip(actor){
   if(!world.restoredRoomSet?.['South Seas Island'])return;
   const s=actor.execution,film=s.field3c24,first=frames.find(film,GROUPS[0]);
@@ -89,10 +90,28 @@ export function createNativeSouthSeasProps(world){
   const x=own.field0+Math.round(shellRect()[0]*Math.max(0,Math.min(1,1-own.field0/dock.field0))),dx=x-s.field140;
   if(dx)invoke(actor,s.field0,0x2c,{field0:x,field4:s.field144,field8:s.field148+dx,fieldc:s.field14c});
  }
+ // Only arrival and departure cover the added wing. Accumulate native travel
+ // distance on the original even-tick cadence, leaving WaitA's turn and draws
+ // unchanged. The clock belongs to the actor because prop owners are transient.
+ function advanceRestoredTravel(actor,tick){
+  const s=actor.execution,phase=s.field3c60|0;
+  if(!world.restoredRoomSet?.['South Seas Island']||phase===1){travelClocks.delete(actor);return true;}
+  const left=shellRect()[0];if(left>=0){travelClocks.delete(actor);return true;}
+  const film=s.field3c24,first=frames.find(film,GROUPS[0]);
+  const dock=frames.rectangle(film,{},first+frames.count(film,first)-1).field0,distance=dock-left;
+  let clock=travelClocks.get(actor);
+  if(!clock||clock.film!==film||clock.phase!==phase||clock.left!==left||tick<clock.tick){
+   clock={film,phase,left,tick:-1,credit:distance-dock};travelClocks.set(actor,clock);
+  }
+  if(clock.tick===tick)return false;
+  clock.tick=tick;clock.credit+=dock;
+  if(clock.credit<distance)return false;
+  clock.credit-=distance;return true;
+ }
  // Start 10001490: unless already in the current Area, state 0, +3b78 set, the strip reset,
  // "OnscreenA" (jump-cut when the strip has it, then pushed) and MoveAlpoToHere.
  function start(actor){actor=view(actor);const s=actor.execution;if(inCurrent(actor))return;
-  s.field3c60=0;s.flag3b78=1;playback.reset(s.field3c24,0);jumpPush(s.field3c24,GROUPS[s.field3c60]);positionRestoredShip(actor);here(actor);}
+  travelClocks.delete(actor);s.field3c60=0;s.flag3b78=1;playback.reset(s.field3c24,0);jumpPush(s.field3c24,GROUPS[s.field3c60]);positionRestoredShip(actor);here(actor);}
  // Host RunUpdate 10001350 after AlpoSprite::RunUpdate 4a7670. Once the strip has played out:
  // state 0 goes to 1 with "WaitA"; state 1 stays on "WaitA" unless a 15% draw (+2b8) moves it to
  // 2 with "OffscreenA"; in state 2 the ship goes to the Crib once its rectangle has left the
@@ -111,7 +130,8 @@ export function createNativeSouthSeasProps(world){
    if(state===0){s.field3c60=1;playback.selectNamed(s.field3c24,GROUPS[1]);}
    else if(state===1){if(Number(invoke(actor,s.field0,0x2b8,15))&255){s.field3c60=2;playback.selectNamed(s.field3c24,GROUPS[2]);}else waitTurn(s.field3c24);}
    else if(state===2&&!overlaps(actor))toCrib(actor);}
-  if((call('getShlGlobals').field368%2)===0)invoke(actor,s.field0,0x1f8);
+  const tick=call('getShlGlobals').field368;
+  if(tick%2===0&&advanceRestoredTravel(actor,tick))invoke(actor,s.field0,0x1f8);
   positionRestoredShip(actor);}
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeSouthSeasPropVirtual!==undefined)return call('invokeNativeSouthSeasPropVirtual',actor,table,slot,...args);
@@ -139,6 +159,7 @@ export function createNativeSouthSeasProps(world){
  }
  // 10001210: the class tables, ~AlpoSprite 4a6bf0, ~XSmartObject on the head, bit 0 frees.
  function deleteActor(actor,flags=1){if(nativeKitchenPropKind((actor.execution??actor).field0)!=='ssship')fail('its own destructor table');actor=view(actor);const s=actor.execution;
+  travelClocks.delete(actor);
   createNativeAlpoDestruction(localWorld()).destroy(actor);
   createNativeReferenceHeadDestruction(world).destroy(s['field'+HEAD.toString(16)]);if(Number(flags)&1)call('freeNativePetConstruction',actor);return actor;
  }

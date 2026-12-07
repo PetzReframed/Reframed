@@ -43,7 +43,7 @@ const groups=[
  ['WaitA',[[214,20,310,145],[215,20,311,145]]],
  ['OffscreenA',[[215,20,311,145],[104,20,251,145],[0,20,93,145],[0,95,16,141],[0,0,0,0]]],
 ];
-function motionFixture(restored,left){
+function motionFixture(restored,left,freshOwner=false){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
  const allocate=world.allocateNativePetConstruction,film=createNativeTextureBitmapStorage(allocate(0x150)),stack=nativeStackStorage(allocate(0xa4));
  stack.words=allocate(0x400);film.field114=stack;film.field112=-1;film.fieldc=1;
@@ -59,7 +59,7 @@ function motionFixture(restored,left){
   row.field18=bytes;first+=bounds.length;return row;
  });
  heap.pointerWords(shared.field84).forEach((_,index,rows)=>{rows[index]=entries[index];});film.field148=shared;
- const shell={field368:0,field2ac:{field0:left,field4:0,field8:1024-left,fieldc:1080}},answers=[];
+ const shell={field368:0,field2ac:{field0:left,field4:0,field8:1024-left,fieldc:1080}},answers=[],asked=[],advanced=[];
  if(restored)world.restoredRoomSet={'South Seas Island':{}};
  world.getShlGlobals=()=>shell;
  const actor={execution:{field0:{},field3c24:film,field3c60:0,field140:0,field144:0,field148:0,field14c:0}},s=actor.execution;
@@ -67,23 +67,33 @@ function motionFixture(restored,left){
  const read=()=>({field0:s.field140,field4:s.field144,field8:s.field148,fieldc:s.field14c});
  const write=rect=>{s.field140=rect.field0;s.field144=rect.field4;s.field148=rect.field8;s.field14c=rect.fieldc;};
  world.invokeNativeSouthSeasPropVirtual=(_actor,_table,slot,...args)=>{
-  if(slot===0x1f8){const rect=read();if(playback.step(film,rect))write(rect);return;}
+  if(slot===0x1f8){const rect=read();if(playback.step(film,rect)){write(rect);advanced.push({tick:shell.field368,frame:film.field112});}return;}
   if(slot===0x2c){write(args[0]);return;}
-  assert.equal(slot,0x2b8);assert.deepEqual(args,[15]);assert.ok(answers.length);return answers.shift();
+  assert.equal(slot,0x2b8);assert.deepEqual(args,[15]);assert.ok(answers.length);asked.push(shell.field368);return answers.shift();
  };
  const props=createNativeSouthSeasProps(world);
- function reset(){s.field3c60=0;answers.push(0,1);playback.reset(film,0);frames.select(film,0);playback.selectNamed(film,'OnscreenA');}
- function step(tick){shell.field368=tick;props.shipAfterUpdate(actor);return{frame:film.field112,state:s.field3c60,rect:read()};}
- reset();return{shell,step,reset};
+ function reset(){s.field3c60=0;answers.length=0;asked.length=0;advanced.length=0;answers.push(0,1);playback.reset(film,0);frames.select(film,0);playback.selectNamed(film,'OnscreenA');}
+ function step(tick){shell.field368=tick;(freshOwner?createNativeSouthSeasProps(world):props).shipAfterUpdate(actor);return{tick,frame:film.field112,state:s.field3c60,queued:stack.field90-stack.field98,rect:read()};}
+ reset();return{shell,step,reset,asked,advanced};
 }
 
-test('the restored ship enters and leaves at the actual edge while retaining native docking, size and animation cadence',()=>{
- const original=motionFixture(false,0),normal=motionFixture(true,0),wide=motionFixture(true,-448);
- const native=[],classic=[],extended=[];
- for(let tick=0;tick<=26;tick++){native.push(original.step(tick));classic.push(normal.step(tick));extended.push(wide.step(tick));}
+function voyage(fixture,start=0){
+ const rows=[];for(let tick=start;tick<start+200;tick++){
+  const row=fixture.step(tick);rows.push(row);
+  if(row.frame===11&&row.queued===0)return rows;
+ }
+ assert.fail('the ship did not complete its queued departure');
+}
+
+test('the restored ship keeps its native frames and dock while the wider voyage takes longer',()=>{
+ const original=motionFixture(false,0),normal=motionFixture(true,0),wide=motionFixture(true,-448,true);
+ const native=voyage(original),classic=voyage(normal),extended=voyage(wide);
  assert.deepEqual(classic,native,'normal restored placement and native playback remain identical');
- for(const [index,row]of extended.entries()){
-  const old=native[index];assert.deepEqual([row.frame,row.state],[old.frame,old.state]);
+ assert.deepEqual(voyage(motionFixture(false,-448)),native,'Petz 5 cadence does not change with the shell width');
+ assert.deepEqual(wide.advanced.map(row=>row.frame),original.advanced.map(row=>row.frame),'every native frame remains in the same sequence');
+ const byFrame=new Map(native.map(row=>[row.frame,row]));
+ for(const row of extended){
+  const old=byFrame.get(row.frame);
   assert.deepEqual([row.rect.field4,row.rect.fieldc,row.rect.field8-row.rect.field0],
    [old.rect.field4,old.rect.fieldc,old.rect.field8-old.rect.field0],'translation does not scale the ship or change its height');
   if([1,2,9,10].includes(row.frame))assert.equal(row.rect.field0,-448,'already cropped edge frames stay on the visible edge');
@@ -91,15 +101,42 @@ test('the restored ship enters and leaves at the actual edge while retaining nat
  }
  assert.ok(extended.find(row=>row.frame===3).rect.field0<0,'the complete ship crosses the added left wing');
  assert.equal(extended.at(-1).rect.field8,extended.at(-1).rect.field0,'the final frame is empty');
- wide.reset();const repeated=[];for(let tick=0;tick<=26;tick++)repeated.push(wide.step(tick));
- assert.deepEqual(repeated,extended,'a repeated voyage does not accumulate a horizontal offset');
+ wide.reset();const start=extended.at(-1).tick+40;
+ const repeated=voyage(wide,start).map(row=>({...row,tick:row.tick-start}));
+ assert.deepEqual(repeated,extended,'a repeated voyage resets travel time and does not accumulate a horizontal offset');
+});
+
+test('widescreen arrival and departure retain average screen speed without slowing the waiting turn',()=>{
+ const classic=motionFixture(true,0),wide=motionFixture(true,-448),normal=voyage(classic),extended=voyage(wide);
+ const at=(rows,frame)=>rows.find(row=>row.frame===frame).tick;
+ const travelRatio=(209+448)/209;
+ for(const [first,last]of [[0,4],[7,11]]){
+  const nativeDuration=at(normal,last)-at(normal,first),wideDuration=at(extended,last)-at(extended,first);
+  assert.ok(Math.abs(wideDuration-nativeDuration*travelRatio)<2,'extra travel time matches the added distance within one native frame tick');
+ }
+ const waiting=rows=>rows.filter(row=>row.state===1).map(row=>[row.frame,row.queued]);
+ assert.deepEqual(waiting(extended),waiting(normal),'WaitA advances and turns on the original tick cadence');
+ const starts=rows=>rows.find(row=>row.state===1).tick;
+ assert.deepEqual(wide.asked.map(tick=>tick-starts(extended)),classic.asked.map(tick=>tick-starts(normal)),
+  'the same departure draws occur at the same offsets in the waiting sequence');
 });
 
 test('a room-size change reanchors the current ship frame without advancing its animation',()=>{
- const f=motionFixture(true,-448);for(let tick=0;tick<=4;tick++)f.step(tick);
- const wide=f.step(5);assert.equal(wide.rect.field0,-448);
+ const f=motionFixture(true,-448);for(let tick=0;tick<=14;tick++)f.step(tick);
+ const wide=f.step(15);assert.equal(wide.rect.field0,-448);
  f.shell.field2ac.field0=0;f.shell.field2ac.field8=1024;
- const normal=f.step(5);assert.equal(normal.frame,wide.frame);assert.equal(normal.rect.field0,0);
+ const normal=f.step(15);assert.equal(normal.frame,wide.frame);assert.equal(normal.rect.field0,0);
  f.shell.field2ac.field0=-448;f.shell.field2ac.field8=1472;
- assert.deepEqual(f.step(5),wide);
+ assert.deepEqual(f.step(15),wide);
+});
+
+test('switching room sizes resets travel credit without retaining a slower Classic cadence or advancing twice',()=>{
+ const f=motionFixture(true,-448);for(let tick=0;tick<=8;tick++)f.step(tick);
+ assert.equal(f.step(9).frame,1);
+ f.shell.field2ac.field0=0;f.shell.field2ac.field8=1024;f.step(9);
+ assert.equal(f.step(10).frame,2,'Classic resumes native frame stepping');
+ f.shell.field2ac.field0=-448;f.shell.field2ac.field8=1472;f.step(11);
+ const first=f.step(12);assert.equal(first.frame,3);assert.deepEqual(f.step(12),first);
+ for(let tick=13;tick<=18;tick++)assert.equal(f.step(tick).frame,3,'the wider trip does not retain Classic travel credit');
+ assert.equal(f.step(20).frame,4);
 });
