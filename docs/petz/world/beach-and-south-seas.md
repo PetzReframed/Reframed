@@ -282,12 +282,20 @@ screen.
 The restored South Seas Island reuses the Petz 5 Beach's 31-frame `PropA` wave
 across its full widescreen shore. Like the original Beach, the sequence advances
 one source frame per game tick, spanning 31 ticks (1.55 seconds at normal game
-speed), followed by 20 dry ticks. At 40 or 60 presentation FPS, adjacent frames
+speed). At 40 or 60 presentation FPS, adjacent frames
 blend between updates without slowing the sequence or advancing the simulation.
 Their native bounds share one fixed projection, preserving the advancing crest,
 breaking foam and retreat instead of fitting each frame separately. Native
 fractional coverage is retained, with translucent wash and denser foam. Night
 and overcast tint the water while preserving its coverage.
+
+Pauses use the restored Beach's scheduling rule. The first deadline is 5–14
+seconds after entry. Each wave start schedules the next deadline 10–29 seconds
+later on a 25% draw, otherwise 20–39 seconds later. Polling once per second and
+requiring the deadline to have passed makes subsequent start intervals 11–30
+or 21–40 seconds. The shore stays dry between animations. Simulation updates
+alone draw these delays. Lighting changes preserve the countdown, while leaving
+the room resets it. Rendering, photos and geometry queries cannot start a wave.
 
 The wave enters from below the room and approaches the curved shoreline. Its
 placement leaves space for the finer foam edge without clipping it against that

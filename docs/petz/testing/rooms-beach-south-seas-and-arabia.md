@@ -44,6 +44,10 @@ native room surfaces:
   coverage-based contact including transparent holes and reject malformed runs
   before drawing. Fractional presentation samples do not change integer contact
   queries or the original Beach's one-frame-per-tick timing.
+- [Wave clock checks](../../../tests/petz/native-wide-south-seas-wave-clock.test.mjs)
+  cover Beach's initial and repeated randomized delays, strict twentieth-tick
+  polling, deadlines measured from wave starts, duplicate updates and long gaps.
+  Fractional presentation reads cannot advance the clock or consume random draws.
 - [Loader checks](../../../tests/petz/browser-wide-south-seas-water.test.mjs)
   exercise backdrop-only requests, missing pictures and obsolete asynchronous decodes.
 - [Room delivery checks](../../../tests/petz/native-asset-store-south-seas-beach.test.mjs)
@@ -51,7 +55,8 @@ native room surfaces:
 - [Room integration checks](../../../tests/petz/native-wide-south-seas-water-integration.test.mjs)
   exercise native resource and module validation before background changes,
   resource lease release, immediate drawing for photos, lighting replacement,
-  repeated cycles, stale-room guards and teardown. Consecutive presentation
+  repeated cycles, dry pauses across lighting changes, simulation-only scheduling,
+  stale-room guards and teardown. Consecutive presentation
   snapshots own their pixels and skip duplicate ticks, discontinuities and fades.
 - [Background composition checks](../../../tests/petz/browser-frame-background.test.mjs)
   exercise background-only publications, stationary and moving foreground
@@ -69,8 +74,10 @@ native room surfaces:
   exclude obsolete water atlases in
   `RuntimeAssetsTests.test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes`.
 
-These checks target the 51-tick cycle and native resource contract. Their execution does
-not establish the appearance of decoded artwork or browser gameplay acceptance.
+The focused water, clock, room integration, contact and restored ship group passed
+31 checks. These cover the 31-tick animation, randomized pauses and native resource
+contract. Their execution does not establish the appearance of decoded artwork
+or browser gameplay acceptance.
 A separate bounded diagnostic decoded the installed day, night and rain backdrops
 and rendered the actual Beach wave and Beach Ball sprites through the native
 blitter and presentation compositor. Full scenes and crest crops at the midpoint
