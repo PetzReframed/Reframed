@@ -37,7 +37,9 @@ SAMPLES = """async ([doors,width,height,left,stock])=>{
   function samples(bg,door){
     if(bg.width!==1920||bg.height!==1080)throw Error('Unexpected Kitchen artwork dimensions');
     const rows=[],rgb=(a,k)=>a[k]<<16|a[k+1]<<8|a[k+2];
-    for(let y=12;y<153;y+=7)for(let x=448-left;x<448;x+=2){
+    // The restored rounded door has only a narrow opaque edge in the wing.
+    // Sample its full height at native resolution rather than only its top.
+    for(let y=12;y<(stock?153:height-12);y+=stock?7:1)for(let x=448-left;x<448;x+=stock?2:1){
       const i=(y*bg.width+x)*4,j=(y*door.width+x-448+left)*4;
       if(door.rgba[j+3]!==255)continue;
       if(Math.max(...[0,1,2].map(c=>Math.abs(bg.rgba[i+c]-door.rgba[j+c])))<30)continue;
@@ -62,7 +64,7 @@ SAMPLES = """async ([doors,width,height,left,stock])=>{
     return points;
   }
   // Only the stock pictures paint half of the stove over the classic room.
-  return {left,wings:{[keys[0]]:samples(day,dayDoor),[keys[1]]:samples(night,nightDoor)},edge,
+  return {left,height,wings:{[keys[0]]:samples(day,dayDoor),[keys[1]]:samples(night,nightDoor)},edge,
     range:stock?{[keys[0]]:rangeFace(day),[keys[1]]:rangeFace(night)}:{}};
 }"""
 
@@ -81,9 +83,9 @@ DISPLAYED = """([samples,open,capture,closedEdge])=>{
   if(!rows)return false;
   const canvas=workspace?.querySelector('[data-petz-main-window] [data-desktop-client] canvas');
   if(!canvas||canvas.width!==1920||canvas.height!==1080)return false;
-  const w=samples.left+1,sample=new OffscreenCanvas(w,153),ctx=sample.getContext('2d');
-  ctx.drawImage(canvas,448-samples.left,0,w,153,0,0,w,153);
-  const data=ctx.getImageData(0,0,w,153).data;
+  const w=samples.left+1,h=samples.height,sample=new OffscreenCanvas(w,h),ctx=sample.getContext('2d');
+  ctx.drawImage(canvas,448-samples.left,0,w,h,0,0,w,h);
+  const data=ctx.getImageData(0,0,w,h).data;
   const matching=rows.filter(([x,y,closed,opened])=>{
     const i=(y*w+x)*4;
     return (data[i]<<16|data[i+1]<<8|data[i+2])===(open?opened:closed);
