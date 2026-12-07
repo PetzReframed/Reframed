@@ -368,13 +368,8 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     check_family(True)
     check_cat()
     if tour:
-        from tests.petz.check_browser_restored_room_tour import check_restored_room_tour, set_widescreen
+        from tests.petz.check_browser_restored_room_tour import check_restored_room_tour
         check_restored_room_tour(page,pet_name,pet_id,errors,poll,tick,worker)
-        previous_wide = set_widescreen(page, True)
-        page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
-        wait_ticks(5)
-        check_room_crop(page, wait_ticks, go)
-        set_widescreen(page, previous_wide)
     check_family(True)
     go('Toy Closet')
     select('restored','classic')
@@ -402,6 +397,17 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
             set_widescreen(page, False)
         if previous:
             set_widescreen(page, True)
+        # Resizing deliberately moves loose toys. Exercise it after the room-set
+        # preservation assertions, which require the original scratching-post position.
+        select('classic', 'restored')
+        expect('restored', 'restored')
+        previous_wide = set_widescreen(page, True)
+        page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
+        wait_ticks(5)
+        check_room_crop(page, wait_ticks, go)
+        set_widescreen(page, previous_wide)
+        select('restored', 'classic')
+        expect('classic', 'classic')
     assert native(page,CAT_ID,pet_name)==pet_id
     # Closing now must release the parked edition as well as the active room.
     native(page,"""R=>{
