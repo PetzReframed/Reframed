@@ -680,11 +680,12 @@ reads the stored streams through their asset records.
 
 ## Petz desktop window
 
-The installed Petz app opens with a 1024 × 742 client area. The menu and room occupy the visible portion of the original
-1024 × 768 frame. Resizing or maximizing the window scales that frame uniformly and centers it. A different window
-aspect ratio leaves dark space on two sides. Touch controls use the touch layout while displayed.
-The installer smoke check measures the initial game frame against the webview. The layout regression also covers
-widescreen and narrow window sizes. Native packaging and visual acceptance run on the platform runners.
+The installed Petz app starts with a 1024 × 742 client area and expands for widescreen rooms within the monitor's
+available work area. Classic mode scales and centers the original framed view. Widescreen mode reveals more of
+the room before shrinking its center to fit smaller windows. Touch controls use the touch layout while displayed.
+The installer smoke check waits for advancing gameplay and the complete wide backdrop, then verifies the frame's
+size and centering against the active layout. Its regression checks cover Classic scaling, cropped and scaled wide
+rooms, and rejection of misplaced or oversized frames. Native packaging and visual acceptance run on the platform runners.
 
 ## Dependency versions
 
