@@ -4,7 +4,7 @@ Original defect fixed (web/petz/native-music-box.js playSong): the sound cache r
 effects and file name whichever sprite's mixer made it (CDxSound::PlayCachedSound 42f520), while a box stops only the
 rows its own mixer made (StopMySounds 4315a0). With the original's owner word 0 a box that played a song another Music
 Box had loaded, or a box since put away, could not stop it: the song looped on with the lid shut and with the box back
-in the Case. Real input on the production page, an empty profile, no pets; General Options' Mouse Holes Closed keeps
+in the Case. Real input on the production page, an empty profile, no pets; Scene > Mouse Holes Closed keeps
 the room's Mouse (which shuts boxes it runs into) away. Two boxes are taken from the Case into the Family Room. "The
 mixer is silent" below means that no sound of Resource\\Songz in the game's sound cache is playing on the page.
 - A plays Rock and is shut: silent. B picks Rock in the Jukebox, is shut, and opened again from its lid, which loops
@@ -31,7 +31,7 @@ from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.native_application_context import native, application_worker, wait_native
-from tests.petz.check_browser_native_options import open_general, DIALOG
+from tests.petz.check_browser_native_options import scene
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 
 HOLES = "R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"
@@ -48,10 +48,8 @@ def run(browser, origin, runtime, out):
     try:
         page, errors, poll, tick = start(context, origin, runtime); assert ('worker' if application_worker(page) else 'main') == runtime
         session = Session.__new__(Session); session.page = page; session.context = context; session.errors = errors; session.notices = []; session.dialogs = []; session.log = print; session.limited = True; session.runtime = runtime
-        if not native(page, HOLES):
-            open_general(page); box = page.locator(DIALOG + ' [data-native-control-id="1019"]'); box.wait_for(state='visible'); box.click()
-            page.locator(DIALOG).get_by_label('Close window', exact=True).click(); page.locator(DIALOG).wait_for(state='detached'); wait_native(page, HOLES)
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if not native(page, HOLES): scene(page, 'Mouse Holes Closed'); wait_native(page, HOLES)  # the Scene menu has the row in a room with mouse holes
         panel = page.locator('[data-jukebox]'); status = lambda: panel.locator('[role=status]').inner_text()
 
         def case_row():

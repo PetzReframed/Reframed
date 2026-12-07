@@ -61,7 +61,7 @@ def child():
     transport('Play','Playing');page.wait_for_timeout(200);resumed=next(r for r in audio() if r['handle']==handle);assert resumed['playing'] and resumed['position']>first['position'],resumed;result['resume']=resumed
     transport('Next','Playing');wait_native(lambda value:value['index']==(selected+1)%len(labels) and value['playing'])
     transport('Previous','Playing');wait_native(lambda value:value['index']==selected and value['playing'])
-    slider=panel.get_by_role('slider',name='Music volume',exact=True);slider.focus();page.keyboard.press('Home');page.keyboard.press('ArrowRight');page.wait_for_timeout(300)
+    slider=panel.get_by_role('slider',name='Music Volume',exact=True);slider.focus();page.keyboard.press('Home');page.keyboard.press('ArrowRight');page.wait_for_timeout(300)
     settings=native(page,'R=>R.soundOptions.snapshot()');assert settings['musicVolume']==1,settings;result['volume']=settings
     slider.focus();page.keyboard.press('End');page.wait_for_timeout(250)
     page.screenshot(path=str(args.out/'jukebox.png'))

@@ -155,28 +155,28 @@ test('Sound Options is the panel of Petz 5 in the game area with the levels of O
  assert.equal(f.overlay().dataset.browserOptions,'sound');assert.equal(f.overlay().style.inset,'26px 0 0');
  assert.equal(f.overlay().children[0].getAttribute('aria-label'),'Sound Options');
  assert.deepEqual(f.all().filter(node=>node.tag==='input').map(node=>[node.type,node.getAttribute('aria-label')]),
-  [['range','Master volume'],['range','Oddballz volume'],['range','Toys and effects volume'],['range','Music volume'],['checkbox','Mute'],['checkbox','Mute when the game is in the background']]);
+  [['range','Master Volume'],['range','Oddballz Volume'],['range','Toys And Effects Volume'],['range','Music Volume'],['checkbox','Mute'],['checkbox','Mute When The Game Is In The Background']]);
  const [master,pets,,music]=a.contexts[0].gains;
- f.input('Oddballz volume').value='25';f.input('Oddballz volume').fire('input');await settle();assert.equal(pets.gain.value,.25);
- f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');assert.equal(mute.enabled,true);
+ f.input('Oddballz Volume').value='25';f.input('Oddballz Volume').fire('input');await settle();assert.equal(pets.gain.value,.25);
+ f.input('Mute When The Game Is In The Background').checked=true;f.input('Mute When The Game Is In The Background').fire('change');assert.equal(mute.enabled,true);
  f.button('Cancel').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.equal(pets.gain.value,1);assert.equal(mute.enabled,false);assert.deepEqual(output.soundOptions.snapshot(),defaults);
  f.control.fire('click');await settle();
- // The Pop Box panel's Music volume writes the same levels: the open Sound Options shows it at once (the page test
+ // The Pop Box panel's Music Volume writes the same levels: the open Sound Options shows it at once (the page test
  // of both windows is tests/petz/browser-music-volume-sync.test.mjs).
- assert.equal(output.soundOptions.apply({musicVolume:35}).musicVolume,35);assert.equal(f.input('Music volume').value,'35');assert.equal(music.gain.value,.35);
- f.input('Music volume').value='60';f.input('Music volume').fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();
+ assert.equal(output.soundOptions.apply({musicVolume:35}).musicVolume,35);assert.equal(f.input('Music Volume').value,'35');assert.equal(music.gain.value,.35);
+ f.input('Music Volume').value='60';f.input('Music Volume').fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();
  assert.deepEqual([master.gain.value,music.gain.value],[0,.6]);
  // No Close button: the caption's X keeps the levels and closes.
  assert.equal(f.button('Close'),undefined);f.all().find(node=>node.className==='nd-close').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual(JSON.parse(kept.rows.get('sound-output')),{version:2,...defaults,musicVolume:60,muted:true});
  // A write carries only the level that was moved, and Cancel puts back only what was changed in the panel:
- // a level another window set meanwhile (the Pop Box panel's Music volume) is kept.
+ // a level another window set meanwhile (the Pop Box panel's Music Volume) is kept.
  const written=[];
  f.control.fire('click');await settle();
- output.soundOptions.apply({musicVolume:45});assert.equal(f.input('Music volume').value,'45');
+ output.soundOptions.apply({musicVolume:45});assert.equal(f.input('Music Volume').value,'45');
  kept.setItem=(key,value)=>{written.push(JSON.parse(value));kept.rows.set(key,value);};
- f.input('Master volume').value='80';f.input('Master volume').fire('input');await settle();
+ f.input('Master Volume').value='80';f.input('Master Volume').fire('input');await settle();
  f.input('Mute').checked=false;f.input('Mute').fire('change');await settle();
  assert.deepEqual(written,[{version:2,...defaults,volume:80,musicVolume:45,muted:true},{version:2,...defaults,volume:80,musicVolume:45,muted:false}],'each alone, kept with the rest as it stands');
  assert.equal(master.gain.value,.8);
@@ -188,7 +188,7 @@ test('Sound Options is the panel of Petz 5 in the game area with the levels of O
  output.dispose();
 });
 
-test('Mute when the game is in the background: the shared stage silences both Oddballz outputs while the page is hidden or its window is not in front, and the choice is kept',()=>{
+test('Mute When The Game Is In The Background: the shared stage silences both Oddballz outputs while the page is hidden or its window is not in front, and the choice is kept',()=>{
  const rows=new Map(),win=Object.assign(new EventTarget(),{localStorage:{getItem:key=>rows.get(key)??null,setItem:(key,value)=>rows.set(key,value)}});
  let focused=true;const doc=Object.assign(new EventTarget(),{visibilityState:'visible',hasFocus:()=>focused});
  const a=audio();Object.assign(win,{AudioContext:a.win.AudioContext});
@@ -226,7 +226,7 @@ test('Play Sound Effects is no box of Sound Options: the Shell word stays set, a
  const inputs=f.all().filter(node=>node.tag==='input').map(node=>[node.type,node.getAttribute('aria-label')]);
  assert.equal(f.input('Play Sound Effects'),undefined);assert.equal(inputs[0][0],'range');assert.equal(inputs.filter(([type])=>type==='range').length,4);
  assert.deepEqual(inputs.filter(([type])=>type==='checkbox').map(([,label])=>label)[0],'Mute');
- // A game's own check boxes come through the panel's checks (Oddballz: "Mute Oddballz in their eggs", below); Petz 5 gives none.
+ // A game's own check boxes come through the panel's checks (Oddballz: "Mute Oddballz In Their Eggs", below); Petz 5 gives none.
  assert.doesNotMatch(source('petz/browser-options-panels.js'),/checks/);
  f.button('Cancel').fire('click');await settle();
  // A player who had Play Sound Effects off: read once, the choice is Mute in the kept levels, and the row is on again.
@@ -250,7 +250,7 @@ test('Play Sound Effects is no box of Sound Options: the Shell word stays set, a
  assert.match(source('oddballz/input.js'),/field432:1/);
 });
 
-test('Mute Oddballz in their eggs: only an Oddball sound that starts while the creature is in its egg is silenced; the shelf, the toys, the tunes and a creature that is out are heard',()=>{
+test('Mute Oddballz In Their Eggs: only an Oddball sound that starts while the creature is in its egg is silenced; the shelf, the toys, the tunes and a creature that is out are heard',()=>{
  const rows=new Map(),win={localStorage:{getItem:key=>rows.get(key)??null,setItem:(key,value)=>rows.set(key,value)}};
  const cat={sm:{state:ODDBALLZ_STATE.inEgg}};let made=null,started=0;
  const eggVoices=createOddballzNoCreatureMute(oddballzPreferenceStorage(win),()=>made);
@@ -291,7 +291,7 @@ test('Mute Oddballz in their eggs: only an Oddball sound that starts while the c
  assert.doesNotMatch(source('shared/browser-sound-output.js'),/createBrowserSoundGate/);
 });
 
-test('Mute Oddballz in their eggs on the single Wave slot: an Oddball sound that would start in the egg is not sounded, every other file is',()=>{
+test('Mute Oddballz In Their Eggs on the single Wave slot: an Oddball sound that would start in the egg is not sounded, every other file is',()=>{
  const kept=storage(),cat={sm:{state:ODDBALLZ_STATE.inEgg}},eggVoices=createOddballzNoCreatureMute(kept,()=>({cat}));
  const a=audio(),output=createOddballzPlaypenWaveOutput(a.win,{storage:kept,eggVoices});a.press();
  const [context]=a.contexts,[master]=context.gains,sounded=()=>context.sources.length;
@@ -317,7 +317,7 @@ test('Mute Oddballz in their eggs on the single Wave slot: an Oddball sound that
  assert.deepEqual(played,[[144,7,'effects'],[144,7,'pets'],[144,7,'music'],[null,0,undefined]]);
 });
 
-test('Mute Oddballz in their eggs with several creatures: the ones that are out are heard while another, the first one too, is back in its egg',()=>{
+test('Mute Oddballz In Their Eggs with several creatures: the ones that are out are heard while another, the first one too, is back in its egg',()=>{
  // The case: with the box ticked, the first creature back in its egg while others are out. The box asked the first
  // creature alone, so every creature's voice was silent until the first was out again.
  const kept=storage(),inEgg=()=>({sm:{state:ODDBALLZ_STATE.inEgg}}),first=inEgg(),second=inEgg(),third=inEgg();
@@ -357,15 +357,15 @@ test('Mute Oddballz in their eggs with several creatures: the ones that are out 
  output.dispose();
 });
 
-test('Mute Oddballz in their eggs is the third check box of Sound Options, after the background mute: set at once, put back by Cancel, kept by Close, Escape and the caption X',async()=>{
+test('Mute Oddballz In Their Eggs is the third check box of Sound Options, after the background mute: set at once, put back by Cancel, kept by Close, Escape and the caption X',async()=>{
  const f=page(),kept=storage(),a=audio(),cat={sm:{state:ODDBALLZ_STATE.inEgg}};
  const eggVoices=createOddballzNoCreatureMute(kept,()=>({cat})),output=createOddballzPlaypenWaveOutput(a.win,{storage:kept,eggVoices});a.press();
  const background=(()=>{let on=false;return{get enabled(){return on;},set(value){on=value;}};})(),{t}=createBrowserI18n(),[master,,,,inEgg]=a.contexts[0].gains;
  assert.ok(bindOddballzSoundOptions(f.doc,t,output.soundOptions,background,null,eggVoices));
  f.control.fire('click');await settle();
  assert.deepEqual(f.all().filter(node=>node.tag==='input'&&node.type==='checkbox').map(node=>node.getAttribute('aria-label')),
-  ['Mute','Mute when the game is in the background','Mute Oddballz in their eggs']);
- const box=()=>f.input('Mute Oddballz in their eggs');
+  ['Mute','Mute When The Game Is In The Background','Mute Oddballz In Their Eggs']);
+ const box=()=>f.input('Mute Oddballz In Their Eggs');
  assert.deepEqual([box().checked,box().disabled,eggVoices.enabled,inEgg.gain.value],[false,false,false,1],'off by default');
  // Ticked: at once. Cancel puts back what the panel opened with.
  box().checked=true;box().fire('change');assert.deepEqual([eggVoices.enabled,inEgg.gain.value,master.gain.value,kept.rows.get('sound-no-creature-mute')],[true,0,1,'true']);
@@ -389,6 +389,6 @@ test('Mute Oddballz in their eggs is the third check box of Sound Options, after
  // Without it (a caller that gives none) the panel has Petz 5's two boxes alone.
  const plain=page(),c=audio(),other=createOddballzPlaypenWaveOutput(c.win,{storage:storage()});c.press();
  assert.ok(bindOddballzSoundOptions(plain.doc,t,other.soundOptions,background));plain.control.fire('click');await settle();
- assert.deepEqual(plain.all().filter(node=>node.tag==='input'&&node.type==='checkbox').map(node=>node.getAttribute('aria-label')),['Mute','Mute when the game is in the background']);
+ assert.deepEqual(plain.all().filter(node=>node.tag==='input'&&node.type==='checkbox').map(node=>node.getAttribute('aria-label')),['Mute','Mute When The Game Is In The Background']);
  other.dispose();
 });

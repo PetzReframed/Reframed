@@ -2,13 +2,9 @@
 
 [Documentation](../README.md) | [Set-up and deployment](README.md)
 
-The game server reads `.env` in the code repository root when it starts.
-For a fresh checkout, copy `.env.example` to `.env`. The local `.env` is
-ignored by Git; `.env.example` contains the default settings.
-Restart the server and reload open game pages after changing settings.
-Process environment variables override the file, including empty values.
-A container can supply the same variables through Docker Compose `env_file`
-or its environment; the browser receives the resolved settings from the server.
+Copy `.env.example` to `.env` in the repository root. After editing it, restart the local server or recreate the Compose container with `docker compose up -d`, then reload the game page. Values in the process environment take precedence, even when empty.
+
+For menu and button names, see [Toolbar and window controls](#toolbar-and-window-controls) and [Native game menus](#native-game-menus). For container paths, permissions and proxy setup, see [Docker deployment](docker.md).
 
 The process environment variable `PETZ_ENV_FILE` names another settings file to
 read in place of that `.env`; set to an empty value, no file is read and only
@@ -168,18 +164,15 @@ the storage directory nor internal filesystem errors. The runtime configuration
 exposes enablement, attachment switches and size limits, and the build identifier.
 `GET /api/crash-reports` gives the same for a game elsewhere.
 
-**Options → Debug Options → Test crash report** confirms, safely pauses the
-running game, and invokes the same page failure handler and report popup used
-for runtime errors. It tests reporting and attachment UI; it does not recreate
-a particular native-engine fault or its damaged state. Add
-`menu.options.debug_options.test_crash` to the existing comma-separated
-`PETZ_UI_HIDDEN` or `PETZ_UI_DISABLED` setting to hide or disable that action.
+Set `PETZ_TEST_CRASH=true` to show **Options → Debug Options → Test crash report**. It is off by default. After confirmation, the game pauses and opens the same report window used for runtime errors. The button also respects `menu.options.debug_options.test_crash` in `PETZ_UI_HIDDEN` and `PETZ_UI_DISABLED`.
 
 The storage design follows [OWASP's file-upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
 on generated names, bounded sizes and storage outside served directories.
 Python's [HTTP server documentation](https://docs.python.org/3/library/http.server.html)
 describes the base development server's deployment limits. Tests and their scope
 are recorded in [Testing](../testing/crash-and-bug-reports.md#crash-report-storage-and-upload).
+
+## Game controls and player defaults
 
 Petz’s **Web** menu opens Reframed, GitHub and Discord in a new browser tab or, in the installed desktop game, the system browser. Oddballz’s menu bar has the same Web menu, which takes no deployment keys: `menu.web` does not hide it ([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)). The Carrying Case’s **Go To** menu keeps **www.petz.com** and **Petz Publisher** disabled in both builds. Deployments can still hide those rows using `goto.www_petz_com` and `goto.petz_publisher`.
 
@@ -192,7 +185,7 @@ PETZ_FRAME_INTERPOLATION=translation
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `PETZ_UI_HIDDEN` | Empty | Comma-separated controls to hide and prevent from activating. |
+| `PETZ_UI_HIDDEN` | `menu.help.how_to_order,intro.how_to_order` | Comma-separated controls to hide. Add keys to the existing list to keep How to Order hidden. |
 | `PETZ_UI_DISABLED` | Empty | Comma-separated controls to keep visible but prevent from activating. |
 | `PETZ_SKIP_PREGAME` | `false` | Testing aid. Start the game when the page loads and answer the opening Intro pages automatically. |
 | `PETZ_INTRO_ALWAYS` | `false` | Testing aid. Show the opening Intro pages at every start, not only on the first run (the original shows them while its First Time Run setting is on, which the first save of the settings turns off). Only the Intro pages: the rest of a first run, such as starting in the Adoption Center, does not happen. `PETZ_SKIP_PREGAME=true` still answers them. A player who ticked General Options > Skip the intro (port addition, `menu.options.general_options.skip_intro`) sees none, on a first run too ([Options windows](../petz/interface/options-windows.md)). |
@@ -275,21 +268,23 @@ Reset rooms/settings preserves existing timing credits while resetting future
 protection preferences; deleting all pets removes the timing ledger too.
 See [runtime semantics](../petz/pets/neglect-and-growing-up.md#independent-neglect-protection).
 
-The Cats hunt and eat mice switch on Behavior Options' Catz tab (port
-addition, a deliberate deviation) defaults off, the exact original:
+The two optional feeding rules on Behavior Options' Catz tab are independent
+port additions and default off:
 
 | Setting | Deployment default | Browser preference | UI availability key |
 | --- | --- | --- | --- |
-| Cats hunt and eat mice | `PETZ_CATS_EAT_MICE=false` | `petz-port.cats-eat-mice` | `menu.options.behavior_options.cats_eat_mice` (earlier `menu.options.general_options.cats_eat_mice`) |
+| Cats hunt and eat mice | None, starts off | `petz-port.cats-eat-mice` | `menu.options.behavior_options.cats_eat_mice` (earlier `menu.options.general_options.cats_eat_mice`) |
+| Cats eat fish from bowls | `PETZ_CATS_EAT_FISH=false` | `petz-port.cats-eat-fish` | `menu.options.behavior_options.cats_eat_fish` |
 
-`PETZ_CATS_EAT_MICE` must be `true` or `false`; anything else stops the server
-at startup. It reaches the page as `catsEatMice` in `/api/runtime-config`. A
-stored browser choice overrides the deployment default, and a change applies
-at once. Hidden, the row is left out and the configured choice (the stored
-one, or the default) stays in effect; disabled, the row shows it without
-allowing a change. A deployment that wants the original for everyone keeps the
-default `false` and hides the key. See
-[Cats eat mice](../petz/pets/cats-eat-mice.md#cats-eat-mice-port-addition-deliberate-deviation-off-by-default).
+Mouse hunting is controlled by the player's choice and has no environment
+override. `PETZ_CATS_EAT_FISH` must be `true` or `false`. Anything else stops the
+server at startup. It reaches the page as `catsEatFish` in `/api/runtime-config`,
+and a stored browser choice overrides that default. Changes to either setting
+apply at once. Hidden, a row is left out and its configured
+choice (the stored one, or the default) stays in effect. Disabled, the row shows
+that choice without allowing a change. Reset Game removes both stored choices
+and Back Up carries them. See [Cats eat mice](../petz/pets/cats-eat-mice.md) and
+[Cats eat fish from bowls](../petz/pets/cats-eat-fish.md).
 
 The Petz grow up while game is closed switch in Behavior Options' Extra
 Options group (port addition, a deliberate deviation)
@@ -424,6 +419,7 @@ the room a start returns to.
 The Intro pages' How to Order button is `intro.how_to_order`
 (`command.2000`); see [How to Order on the Intro pages](#how-to-order-on-the-intro-pages).
 Their Next button is `intro.next`; see [Next on the Intro pages](#next-on-the-intro-pages).
+Their Previous button is `intro.previous`.
 
 The search button of the open Case inventory (a port addition) is
 `case.search`, with `case` as its container. Hidden or disabled, the button
@@ -760,6 +756,7 @@ reload open game pages after changing these settings.
 | `PETZ_MODS_CATALOG_URL` | empty | The generated catalog index the page may read: a `/path` on the game's own origin (a static mirror served by your proxy) or an address on one of `PETZ_MODS_ALLOWED_ORIGINS`. It must end in `.json` and carry no query, fragment or credentials. Empty: Browse and Updates say there is no catalog; Installed and Import Package still work. Players cannot enter a catalog address. |
 | `PETZ_MODS_ALLOWED_ORIGINS` | empty | Comma-separated origins, at most 16, the page may fetch the catalog and packages from: `https://host[:port]` (plain `http` only for `127.0.0.1` and `localhost`). While the feature is on they are added to the policy as `connect-src 'self' <origins>`. No wildcard, path or other scheme is accepted. |
 | `PETZ_MODS_ALLOW_LOCAL_IMPORT` | `false` | Show Import Package... in the Installed view. A local package is checked exactly like a download but was reviewed by no catalog. |
+| `PETZ_MODS_BREEDS_ENABLED` | `false` | Allow new Cat and Dog breed packs. Importing a package from disk also requires `PETZ_MODS_ENABLED` and `PETZ_MODS_ALLOW_LOCAL_IMPORT`. Turning off new breed packs keeps previously selected breeds available. |
 | `PETZ_MODS_MAX_DOWNLOAD_BYTES` | `67108864` | Largest package file (64 MiB); allowed range 65536–135266304. |
 | `PETZ_MODS_MAX_EXPANDED_BYTES` | `67108864` | Largest unpacked pack (64 MiB); allowed range 65536–134217728. |
 | `PETZ_MODS_MAX_FILES` | `64` | Most files in one pack; allowed range 1–64. |
@@ -966,6 +963,12 @@ PETZ_UI_DISABLED=intro.next
 
 Without the key the pages keep the original order and buttons. With
 `PETZ_SKIP_PREGAME=true` no Intro page opens at startup.
+
+The Previous button (control 10000) uses `intro.previous`. Add it to
+`PETZ_UI_HIDDEN` to remove the button, or `PETZ_UI_DISABLED` to leave it visible
+but unavailable. To hide both navigation buttons, append `intro.next,intro.previous`
+to the existing `PETZ_UI_HIDDEN` list. Play stays the default action and the
+remaining Welcome actions are centred without empty button spaces.
 
 ### Help, Play, Files and Discord on the Intro pages
 
@@ -1310,7 +1313,7 @@ or window buttons.
 ## Native game menus
 
 Use `menu` for all menus, or `menu.file`, `menu.options`, `menu.tools`,
-`menu.web` and `menu.help` for individual top menus. A submenu key also covers
+`menu.scene`, `menu.web` and `menu.help` for individual top menus. A submenu key also covers
 its children.
 Every command can use either its label path or `command.<decimal ID>`.
 Command IDs remain stable when the game changes a label at runtime.
@@ -1340,6 +1343,10 @@ for inspecting a runtime-generated option.
 | Options > Keybind Options... | `menu.options.keybind_options` | `command.61206` |
 | Petz Photo dialog: Toyz, Transparent, Gallery | `photo.toys`, `photo.transparent`, `photo.gallery` | — |
 | Options > General Options: FPS / TPS overlay switch | `menu.options.general_options.fps_overlay` | — |
+| Options > General Options > Gameplay > Widescreen playrooms | `menu.options.general_options.widescreen_playrooms` | — |
+| General Options > Backup reminders | `menu.options.general_options.backup_reminders` | Hiding this control also suppresses the reminder popup. |
+| General Options > Background room downloads | `menu.options.general_options.room_background_downloads`, `menu.options.general_options.download_remaining_rooms` | Preference and download button, respectively. |
+| File > Import From > Auto Search | `menu.file.import_from.auto_search` | Includes the network-drive checkbox. Manual Search stays available. |
 | Options > General Options: Use GPU drawing switch | `menu.options.general_options.gpu_drawing` | — |
 | Options > General Options > Gameplay: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
 | Options > General Options: Skip the intro switch | `menu.options.general_options.skip_intro` | — |
@@ -1416,10 +1423,12 @@ hides and never shows one of them.
 | Options > Debug Options | `menu.options.debug_options` | `command.61201` |
 | Options > Cheat Options | `menu.options.cheat_options` | `command.61202` |
 | Options > Cheat Options > each action | `menu.options.cheat_options.<action>` | (none) |
+| Options > Cheat Options > Maximum pets out | `menu.options.cheat_options.max_pets` | — |
 | Options > Hosts Options... | `menu.options.hosts_options` | `command.61204` |
 | Options > Hosts Options: Most hosts at once, Hosts visit even with many pets out | `menu.options.hosts_options.most_hosts`, `menu.options.hosts_options.many_pets` (earlier `menu.options.cheat_options.max_hosts`, `menu.options.cheat_options.hosts_many_pets`) | — |
 | Options > Behavior Options... | `menu.options.behavior_options` | `command.61207` |
 | Options > Behavior Options > Goals: Cats hunt and eat mice (Catz tab); Extra Options: Prevent neglect while put away, Prevent neglect while game is closed, Petz grow up while game is closed | `menu.options.behavior_options.cats_eat_mice`, `.neglect_put_away`, `.neglect_offline`, `.grow_while_away` (earlier `menu.options.general_options.<same name>`) | — |
+| Options > Behavior Options > Catz > Goals: Cats eat fish from bowls | `menu.options.behavior_options.cats_eat_fish` | — |
 | Options > Voice Commands Options... | `menu.options.voice_commands` | `command.61203` |
 | Options > Mods... (only with `PETZ_MODS_ENABLED=true`) | `menu.options.mods` | `command.61205` |
 | Options > General Options: Presentation FPS | `menu.options.frame_rate` | `command.61020`, `command.61040`, `command.61060` (20, 40, 60) |
@@ -1432,6 +1441,13 @@ hides and never shows one of them.
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
 | Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
+| Scene (a port menu after Tools; see [the Scene menu](../petz/interface/scene-menu.md)) | `menu.scene` | Container |
+| Scene > Mouse Holes Closed | `menu.scene.mouse_holes_closed` | `command.61220` |
+| Scene > Disable Ants | `menu.scene.disable_ants` | `command.61221` |
+| Scene > Disable Cockroaches | `menu.scene.disable_cockroaches` | `command.61222` |
+| Scene > Disable Leaking Faucet | `menu.scene.leaking_faucet` | `command.61223` |
+| Scene > Disable Mosquito | `menu.scene.disable_mosquito` | `command.61224` |
+| Scene > Disable Ship | `menu.scene.disable_ship` | `command.61225` |
 
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
@@ -1469,6 +1485,12 @@ both rows hidden the menu is not shown. Editor... is also shown but unavailable
 while File > Save Petz is hidden or disabled (`menu.file`, `menu.file.save_petz`,
 `toolbar.save_pets`, `command.61402`): the editor opens on that save. See
 [the pet editor](../petz/interface/pet-editor.md#deployment-keys).
+
+`menu.scene` restricts the Scene menu and each row has its own key. The menu
+shows a row only in a room where its setting has an effect, and it is greyed
+out in a room whose rows are all hidden. Mouse Holes Closed was a box of
+General Options in the original. The General Options keys do not restrict its
+row. See [the Scene menu](../petz/interface/scene-menu.md#deployment-keys).
 `menu.options.cheat_options.love` and `menu.options.cheat_options.make_pregnant`,
 the keys of the two Cheat Options buttons the Breed window replaced, restrict
 Breed... too, in the hidden list or in the disabled list. Only the two exact

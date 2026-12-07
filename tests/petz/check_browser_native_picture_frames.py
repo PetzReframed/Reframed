@@ -137,7 +137,7 @@ def run(browser,origin,runtime):
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   if panel.locator('[data-cheat-tab="toys"]').count():panel.locator('[data-cheat-tab="toys"]').click() # the panel's Toys tab, where it has tabs
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
+  panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0

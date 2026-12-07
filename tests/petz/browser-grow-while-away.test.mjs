@@ -104,7 +104,7 @@ const all=node=>node.children.flatMap(c=>[c,...all(c)]);
 const find=(node,label)=>all(node).find(c=>c.getAttribute?.('aria-label')===label);
 const rowOf=(node,box)=>all(node).find(c=>c.children.includes(box));
 const service=(enabled=false)=>{const listeners=new Set();return{enabled,set(v){this.enabled=v;for(const f of listeners)f(v);},subscribe(f){listeners.add(f);return()=>listeners.delete(f);}};};
-const LABEL='Petz grow up while game is closed',NEIGHBOURS=['Prevent neglect while put away','Prevent neglect while game is closed','Cats hunt and eat mice'];
+const LABEL='Petz Grow Up While Game Is Closed',NEIGHBOURS=['Prevent Neglect While Put Away','Prevent Neglect While Game Is Closed','Cats Hunt And Eat Mice'];
 
 test('the setting is off by default; a stored choice overrides the deployment default; reading never writes',()=>{
  assert.equal(BROWSER_GROW_WHILE_AWAY_KEY,'petz-port.grow-while-away');assert.equal(BROWSER_GROW_WHILE_AWAY_CONTROL,'menu.options.behavior_options.grow_while_away');
@@ -129,7 +129,7 @@ test('General Options omits the Behavior Options rules and reserves no space for
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
  const node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:service(),growWhileAway:grow,petAutosave:createBrowserPetAutosaveSettings()})(doc);
  for(const label of [...NEIGHBOURS,LABEL])assert.equal(find(node,label),undefined,label);
- for(const label of ['Automatically save active pets','Save every'])assert.equal(rowOf(node,find(node,label)).dataset.optionsGroup,'backups');
+ for(const label of ['Automatically Save Active Pets','Save Every'])assert.equal(rowOf(node,find(node,label)).dataset.optionsGroup,'backups');
  grow.set(true);node.finish(2);assert.equal(grow.enabled,true,'closing the dialog does not touch the setting');
  const template={controls:[{id:1},{id:2},{id:9}]},footer=options=>{const out=browserGeneralOptionsLayout(template,options);return[out.height,...out.controls.map(c=>c.y)];};
  const baseline=footer();

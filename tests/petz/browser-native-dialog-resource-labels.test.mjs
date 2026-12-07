@@ -97,7 +97,8 @@ test('authored label scope requires exact original tuple; initialization-only co
 test('real General layout override retains visible authored matches without showing hidden sound controls',async()=>{
  const {browserGeneralOptionsLayout}=await import('../../web/petz/browser-general-options-extension.js');
  const f=fixture({templateOverride:({template})=>browserGeneralOptionsLayout(template),resourceLabelFactory:mainModule=>createBrowserNativeResourceLabels({mainModule,i18n:createBrowserI18n({messages:expandedMessages})})});
- assert.equal(f.node(1019).children.find(n=>n.className==='nd-text').textContent,'Burrows closed');
+ // Mouse Holes Closed (1019) is hidden by the layout (it is a row of the Scene menu) and keeps its native text.
+ assert.equal(f.node(1019).style.display,'none');assert.equal(f.node(1019).children.find(n=>n.className==='nd-text').textContent,'Mouse Holes Closed');
  assert.equal(f.node(1139).textContent,'Reset translated');
  const walk=n=>[n,...n.children.flatMap(walk)],groups=walk(f.dialog).filter(n=>n.getAttribute('role')==='group');
  assert.equal(groups[0].getAttribute('aria-label'),'Case translated');assert.notEqual(groups[0].style.display,'none');

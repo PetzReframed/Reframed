@@ -24,7 +24,10 @@ export function createNativeAdoptionSpriteDrawing(world){
   const raw=heap.registerStackStorage(call('getNativeAdoptionSpriteDrawingStackBytes',actor,0x1a4)),views=createNativeHeapRecordViews(heap,raw),textBounds=views.record(0,16),placement=views.record(16,16),indexWord=views.record(0x20,4),text=heap.bytes(raw,0xa4,256);
   const virtual=(target,slot,...args)=>{const table=target.execution?.field0??heap.readPointer(target,0);if(world.invokeNativeAdoptionDrawingVirtual===undefined&&slot===0x478)return createNativeAdoptionPetIcons(world).get(target,table);if(world.invokeNativeAdoptionDrawingVirtual===undefined&&table===NATIVE_DOOR_TABLES.root)return createNativeAdoptionDoorDrawing(world).invoke(target,table,slot,...args);return call('invokeNativeAdoptionDrawingVirtual',target,table,slot,...args);};
   let retire=true;try{
-   if(world.drawNativeAlpoSprite4ac7e0===undefined)createNativeToyDrawing(world).drawAlpo(actor,clip,bounds,destination,flags);else call('drawNativeAlpoSprite4ac7e0',actor,clip,bounds,destination,flags);
+   // The complete widescreen painting already contains the static facade and sign.
+   if(!world.wideAdoptionFacadeActive?.()){
+    if(world.drawNativeAlpoSprite4ac7e0===undefined)createNativeToyDrawing(world).drawAlpo(actor,clip,bounds,destination,flags);else call('drawNativeAlpoSprite4ac7e0',actor,clip,bounds,destination,flags);
+   }
    indexWord.field0=0;
    while((indexWord.field0|0)<4){const i=indexWord.field0|0;if(i<0||i>3){indexWord.field0=(i+1)|0;continue;}
     const button=viewsForActor().record(0x3c60+i*16,16),pressed=readU16(actor,0x3cb0+i*4);
@@ -51,7 +54,8 @@ export function createNativeAdoptionSpriteDrawing(world){
     if(textBounds.field0<placement.field0)shift(textBounds,(placement.field0-textBounds.field0)|0,0);
     if(i===2)shift(textBounds,10,0);
     const width=(placement.field8-placement.field0-(i<2?15:0))|0;
-    call('drawNativeAdoptionText440040',destination,text,textBounds,245,-1,1,1,width);
+    // The restored Adopt Now artwork uses yellow lettering, including its pressed frame.
+    call('drawNativeAdoptionText440040',destination,text,textBounds,captioned&&i===2?251:245,-1,1,1,width);
     indexWord.field0=(indexWord.field0+1)|0;
    }
    world.nativeAdoptionRehome?.draw(drawing,s.field3c24,destination,s); //port addition: Rehome a Pet

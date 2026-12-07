@@ -56,8 +56,8 @@ def main():
                 # The switch is in Options > Behavior Options' Extra Options group (it was General Options' until 2026-11-22).
                 from tests.petz.check_browser_native_options import menu
                 menu(page,'^Behavior Options');panel=page.locator('[data-browser-options=behavior]');panel.locator('[data-behavior-switch="neglectPutAway"]:not([disabled])').wait_for(state='visible',timeout=60000)
-                panel.get_by_label('Prevent neglect while put away',exact=True).check()
-                assert not panel.get_by_label('Prevent neglect while game is closed',exact=True).is_checked()
+                panel.get_by_label('Prevent Neglect While Put Away',exact=True).check()
+                assert not panel.get_by_label('Prevent Neglect While Game Is Closed',exact=True).is_checked()
                 panel.get_by_role('button',name='Close window',exact=True).click();panel.wait_for(state='detached')
                 session.poll("()=>localStorage.getItem('petz-port.neglect-put-away')==='true'",timeout=30)
                 native(page,'R=>R.owners.world.nativeNeglectProtection.checkpoint()')

@@ -11,6 +11,7 @@ import {createNativePetFoodPreference} from './native-pet-food-preference.js';
 import {nativePetTokenArray} from './native-pet-manager-storage.js';
 import {createNativePetGoalTargetPredicate} from './native-pet-goal-target-predicate.js';
 import {createNativeCatMouseFood} from './native-cat-mouse-food.js';
+import {createNativeCatFishFood} from './native-cat-fish-food.js';
 
 // Eat descriptor+c53c040..53c5eb, including its priority switch table.
 // The supplied-food branch scores affinity; automatic selection leaves that
@@ -48,11 +49,15 @@ export function createNativeGoalEatFilter(world){
    if(mode!==0&&mode!==1&&mode!==3)return finish(0);
    if(nil(call('getShell').field30))return finish(0);
    if(!nil(first.fieldc)){if(child(first.fieldc,0x18c,0)===4)return finish(0);if(child(first.fieldc,0x18c,0)===5)return finish(0);}
-   const hunger=child(actor,0x72c,actor,1),supplied=first.fieldc;let relationship=0;
+   const hunger=child(actor,0x72c,actor,1),fishFood=createNativeCatFishFood(world);
+   // Social awareness supplies the bowl. The food goal must retain its live
+   // fish child, while the same bowl remains a water source for other pets.
+   if(hunger<20){const fish=fishFood.targetFor(actor,first.fieldc);if(fish)links.assign(first,fish);}
+   const supplied=first.fieldc;let relationship=0;
    if(!nil(supplied)&&supplied!==nullSprite()){
     if(low(child(actor,0x35c,supplied))&&!low(child(first.fieldc,0x260)))return finish(0);
     const target=first.fieldc;if(target===cursor())return finish(0);
-    if(child(target,0x18c,12)<=50&&!mouseFood(actor,target))return finish(0); //53c1ad; cats eat mice (port addition, off by default): a Mouse is food for a lively cat
+    if(child(target,0x18c,12)<=50&&!mouseFood(actor,target)&&!fishFood.isFishFoodFor(actor,target))return finish(0); //Port food options leave original adjectives intact.
     if(!low(child(actor,0x7f0,first.fieldc)))return finish(0);
     if(hunger>10){const holder=child(actor,0x33c,first.fieldc);if(holder!==cursor()&&low(child(actor,0x7f4,first.fieldc)))return finish(0);}
     const empty=ref(32,nullSprite()),selected=first.fieldc;

@@ -1846,14 +1846,14 @@ def sound_options(page):
     panel.wait_for(state='visible', timeout=10000)
     controls = panel.locator('input').evaluate_all("list=>list.map(i=>[i.type,i.getAttribute('aria-label')])")
     assert page.locator('#odd-general-sound, #odd-general-sound-row').count() == 0  # Play Sound Effects is no box of the port
-    assert controls == [['range', 'Master volume'], ['range', 'Oddballz volume'], ['range', 'Toys and effects volume'], ['range', 'Music volume'],
-                        ['checkbox', 'Mute'], ['checkbox', 'Mute when the game is in the background'],
-                        ['checkbox', 'Mute Oddballz in their eggs']], (controls, page_state(page))
+    assert controls == [['range', 'Master Volume'], ['range', 'Oddballz Volume'], ['range', 'Toys And Effects Volume'], ['range', 'Music Volume'],
+                        ['checkbox', 'Mute'], ['checkbox', 'Mute When The Game Is In The Background'],
+                        ['checkbox', 'Mute Oddballz In Their Eggs']], (controls, page_state(page))
     # Oddballz's own box (off by default): it is not ticked here, so every sound of the checks below is as before.
-    assert not panel.get_by_label('Mute Oddballz in their eggs').is_checked(), page_state(page)
+    assert not panel.get_by_label('Mute Oddballz In Their Eggs').is_checked(), page_state(page)
     kept = "()=>JSON.parse(localStorage.getItem('oddballz.sound-output'))"
     for value in ('40', '100'):
-        panel.get_by_label('Music volume').fill(value)
+        panel.get_by_label('Music Volume').fill(value)
         deadline = time.monotonic() + 10
         while (saved := page.evaluate(kept)) != {'version': 2, 'volume': 100, 'muted': False, 'petsVolume': 100, 'effectsVolume': 100, 'musicVolume': int(value)}:
             assert time.monotonic() < deadline, ('the sound level was not kept', value, saved, panel.locator('[role=alert]').all_inner_texts())
@@ -1917,7 +1917,7 @@ def dynaroo_album_photo(page, folder, out):
     gallery = dialog.locator('[data-photo-control="gallery"]')
     boxes = dialog.evaluate("""d=>['background','toys','transparent','nameTags'].map(name=>{const label=d.querySelector(`[data-photo-control="${name}"]`),
       box=label.querySelector('input'),r=label.getBoundingClientRect();return [label.textContent,box.checked,box.disabled,Math.round(r.left),Math.round(r.top),r.width>0&&r.height>0];})""")
-    assert [row[:3] for row in boxes] == [['Background', False, False], ['Toyz', True, False], ['Transparent', False, False], ['Name tags', False, False]], boxes
+    assert [row[:3] for row in boxes] == [['Background', False, False], ['Toyz', True, False], ['Transparent', False, False], ['Name Tags', False, False]], boxes
     assert all(row[5] for row in boxes) and gallery.is_visible(), boxes
     assert boxes[0][3] == boxes[2][3] < boxes[1][3] == boxes[3][3] and boxes[0][4] == boxes[1][4] < boxes[2][4] == boxes[3][4], ('two rows of two boxes', boxes)
     # Every control stands at its place in the layout Petz 5's window has (shared/browser-photo-options.js), in the
@@ -2676,7 +2676,10 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                 seen_from, pickup_states = len(history), []
                 if day == 19:
                     move(sx + jar_middle[0], sy + jar_middle[1]); page.clock.run_for(80)
-                    before_jar = page.evaluate(DATA)
+                    # A returning creature can still be finishing an earlier food response.
+                    # Observe it settle before attributing a new response to the Jar.
+                    before_jar = until(lambda d: d['states'].split(',')[0] not in ('14', '41'),
+                                       'Walret ready for a new Grub offer')
                     assert before_jar['cursor'] != '1004' and before_jar['states'].split(',')[0] not in ('14', '41'), (
                         'a Grub response or holding hand was already active before pressing the Jar', before_jar)
                     pressed_at = int(before_jar['updates'])
@@ -3067,7 +3070,7 @@ def local_files_backup(browser, origin, out):
         page.keyboard.press('Escape'); assert not menu_open(page)
         enter(page); page.wait_for_function(DRAWN, timeout=120000)
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1'], 'a start makes the game database alone'
-        # General Options' Backup reminders (backup-page.js oddballzBackupRemindersOf), a box of that window once the
+        # General Options' Backup Reminders (backup-page.js oddballzBackupRemindersOf), a box of that window once the
         # playpen is up and no row of the Options menu: ticked (the reminders are on by default); unticking it turns
         # them off at once, kept under oddballz.backup-reminders, and ticking it again turns them on. No reminder window
         # is open at a start: the first is an hour of play away, and Oddballz has no debug window to ask for one (the

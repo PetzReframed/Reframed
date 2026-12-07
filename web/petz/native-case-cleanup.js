@@ -182,6 +182,12 @@ export function createNativeCaseCleanup(world){
  }
  // 4046b0 0x4e2e arm (404a2d..404aec).
  function command(){
+  if(world.restoredRoomSet){
+   // Return closet items before the room pass retires unsaveable garments.
+   const clothes=world.restoredClosets?.get('Clothes Closet'),toys=world.restoredClosets?.get('Toy Closet');
+   if(clothes)nukeClot(clothes);
+   if(toys)nukeClot(toys,true);
+  }
   const references=createNativePetStartupWorldReferences(world);
   let local=references.caseReference();
   try{caseVirtual(local.fieldc,0x2ec,1,true);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}

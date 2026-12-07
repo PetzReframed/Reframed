@@ -9,6 +9,7 @@ import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {createNativeAdjectivePredicate,NATIVE_ADJECTIVE_PREDICATE_TABLE} from './native-adjective-predicate.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeCatMouseFood} from './native-cat-mouse-food.js';
+import {createNativeCatFishFood} from './native-cat-fish-food.js';
 // Pet+4dc4fea20..4fef78, including spatial acquisition41b990.
 export function createNativePetFoodPreference(world){
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),low=x=>(Number(x)&255)!==0;
@@ -63,6 +64,6 @@ export function createNativePetFoodPreference(world){
  // Pig.dog's own +4dc (10002be0): any food satisfies a pig (test eax,eax; setne al; ret 4).
  // Cats eat mice (port addition, off by default): a lively cat accepts a Mouse (native-cat-mouse-food.js).
  const mouseFood=(actor,target)=>world.isNativeCatMouseFood===undefined?createNativeCatMouseFood(world).isMouseFoodFor(actor,target):low(call('isNativeCatMouseFood',actor,target));
- function invoke(actor,table,slot,...args){if(known(table)&&slot===0x4dc)return mouseFood(actor,args[0])?true:getNativeBreedVtableEvidence(table)?.name==='Pig.dog'?Number(args[0]!==null&&args[0]!==0&&args[0]!==undefined):accepts(actor,...args);return call('invokeUnknownNativeFoodPreferenceVirtual',actor,table,slot,...args);}
+ function invoke(actor,table,slot,...args){if(known(table)&&slot===0x4dc)return mouseFood(actor,args[0])||createNativeCatFishFood(world).isFishFoodFor(actor,args[0])?true:getNativeBreedVtableEvidence(table)?.name==='Pig.dog'?Number(args[0]!==null&&args[0]!==0&&args[0]!==undefined):accepts(actor,...args);return call('invokeUnknownNativeFoodPreferenceVirtual',actor,table,slot,...args);}
  return{invoke,accepts};
 }

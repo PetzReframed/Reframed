@@ -16,7 +16,7 @@ const doc={createElement:tag=>({tag,style:{},dataset:{},attributes:{},children:[
 const all=node=>node.children.flatMap(c=>[c,...all(c)]);
 const find=(node,label)=>all(node).find(c=>c.getAttribute?.('aria-label')===label);
 const rowOf=(node,box)=>all(node).find(c=>c.children.includes(box));
-const LABEL='Skip the intro';
+const LABEL='Skip The Intro';
 
 test('the setting is off by default, kept under its own key and told to its listeners',()=>{
  assert.equal(BROWSER_SKIP_INTRO_KEY,'petz-port.skip-intro');assert.equal(BROWSER_SKIP_INTRO_CONTROL,'menu.options.general_options.skip_intro');

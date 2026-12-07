@@ -109,7 +109,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   select_toys_tab(panel)
   save('toys-tab-selected')
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click()
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   save('acquiring-paint-can')
@@ -190,7 +190,7 @@ def select_toys_tab(panel):
     tab = panel.get_by_role('tab', name='Toys', exact=True)
     tab.click()
     assert tab.get_attribute('aria-selected') == 'true'
-    assert panel.get_by_role('button', name='Unlock supported toys', exact=True).is_visible()
+    assert panel.get_by_role('button', name='Unlock Supported Toys', exact=True).is_visible()
 
 def parking_x(case, towel, width=1024):
     size = case[2]-case[0]

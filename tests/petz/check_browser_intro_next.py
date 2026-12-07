@@ -210,12 +210,12 @@ def run(browser,runtime,out):
   # The logo two thirds as large (85 of 127 dialog units high), and the changelog box from just below it to above the buttons.
   assert row['logo'] and abs(row['logo'][3]-138)<=2 and row['notes']['local'][1]==row['logo'][1]+row['logo'][3]+8 and row['notes']['box'][1]+row['notes']['box'][3]<=play[1],row
   assert row['version'] and row['version']['text'][:10] == read_changelog()[0]['date'] and row['notes']['overflowY']=='scroll' and row['notes']['bar']>=12 and row['notes']['entries'],row
-  # The page larger than its template (512 by 434) by about 200 by 180 pixels, centred on the game's client (1024 by 768,
-  # its top 26 rows not shown) and inside the game area; the box 16 pixels in from the client's sides, 8 above the row;
+  # The page larger than its template (512 by 434) by about 200 by 180 pixels, centred in the visible game view,
+  # which already excludes the native caption's top 26 rows; the box 16 pixels in from the client's sides, 8 above the row;
   # the row centred, evenly apart.
   d,c,v,n=row['dialog'],row['client'],row['view'],row['notes']['box']
   assert abs(d[2]-714)<=2 and abs(d[3]-617)<=2 and v[0]<=d[0] and d[0]+d[2]<=v[0]+v[2] and v[1]<=d[1] and d[1]+d[3]<=v[1]+v[3],(d,v)
-  assert abs(d[0]+d[2]/2-(v[0]+v[2]/2))<=1 and abs(d[1]+d[3]/2-(v[1]-26+384))<=1,(d,v)
+  assert abs(d[0]+d[2]/2-(v[0]+v[2]/2))<=1 and abs(d[1]+d[3]/2-(v[1]+v[3]/2))<=1,(d,v)
   assert abs(n[0]-c[0]-16)<=1 and abs(c[0]+c[2]-n[0]-n[2]-16)<=1 and abs(play[1]-n[1]-n[3]-8)<=1,(n,c,play)
   shown=sorted([b['box'] for b in row['buttons'].values() if b['shown']]+[row['files']['box'],link['box']]+extra);gaps=[b[0]-a[0]-a[2] for a,b in zip(shown,shown[1:])]
   assert len(shown)==6+len(extra) and max(gaps)-min(gaps)<=1 and abs(shown[0][0]-c[0]-(c[0]+c[2]-shown[-1][0]-shown[-1][2]))<=2,(shown,c)
@@ -223,6 +223,13 @@ def run(browser,runtime,out):
   result['files']=files_flow(page,dialog,out,'desktop',seeded=True)
   dialog.get_by_role('button',name='Play',exact=True).click();dialog.wait_for(state='detached',timeout=60000)
   assert page.locator(PAGE%2007).count()==0 and not errors,errors;context.close()
+  context,page,dialog,errors=welcome(browser,f'http://127.0.0.1:{server.server_port}',runtime,viewport={'width':2552,'height':1274})
+  row=dialog.evaluate(READ);result['largeViewport']=row;d,v=row['dialog'],row['view']
+  assert v[0]<=d[0] and d[0]+d[2]<=v[0]+v[2] and v[1]<=d[1] and d[1]+d[3]<=v[1]+v[3],(d,v)
+  assert abs(d[0]+d[2]/2-(v[0]+v[2]/2))<=1 and abs(d[1]+d[3]/2-(v[1]+v[3]/2))<=1,(d,v)
+  page.screenshot(path=str(out/'welcome-large-viewport.png'))
+  dialog.get_by_role('button',name='Play',exact=True).click();dialog.wait_for(state='detached',timeout=60000)
+  assert not errors,errors;context.close()
   # A phone: the link opens by touch.
   context,page,dialog,errors=welcome(browser,f'http://127.0.0.1:{server.server_port}',runtime,seed=True,viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
   result['phone']={}

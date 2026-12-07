@@ -24,6 +24,9 @@ class PreparedRuntimeServerTests(unittest.TestCase):
             (root/'native-application'/name).write_bytes(packet)
             (root/'native-application/manifest.json').write_bytes(b'{"format":"fixture"}')
             (root/'help/petz5-help.json').write_bytes(b'{"help":"prepared"}')
+            (root/'widescreen').mkdir()
+            (root/'widescreen/wide-kitchenn.jxl').write_bytes(b'room backdrop')
+            (root/'widescreen/wide-p4-kitchen.jxl').write_bytes(b'restored room backdrop')
             vocabulary=[{'module':'Petz 5 Rez.dll','resource':'VOICEREC_GLOBAL','bytes':base64.b64encode(b'voice').decode()}]
             assets=RuntimeAssets(root,{},vocabulary)
             for library in ['ScriptLibrary','SoundLibrary','TextureLibrary','ToolboxAssets','CursorAssets','native_voice_resources']:
@@ -33,7 +36,9 @@ class PreparedRuntimeServerTests(unittest.TestCase):
             server=PetzHTTPServer(('127.0.0.1',0),base);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             origin=f'http://127.0.0.1:{server.server_port}'
             try:
-                for endpoint,expected in [('/api/native-application/'+name,packet),('/api/native-help',b'{"help":"prepared"}')]:
+                for endpoint,expected in [('/api/native-application/'+name,packet),('/api/native-help',b'{"help":"prepared"}'),
+                                          ('/content/images/wide-kitchenn.jxl',b'room backdrop'),
+                                          ('/content/images/wide-p4-kitchen.jxl',b'restored room backdrop')]:
                     with urlopen(origin+endpoint,timeout=5) as response:
                         self.assertEqual(response.read(),expected)
                         self.assertEqual(response.headers['Cross-Origin-Embedder-Policy'],'require-corp')

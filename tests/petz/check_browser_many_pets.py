@@ -333,9 +333,9 @@ class Game:
     def cheat_limit(self, value, cap):
         menu(self.page, '^Cheat Options'); p = self.page.locator('[data-browser-options=cheat]'); p.wait_for(state='visible')
         self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        select = p.get_by_label(f'Maximum pets out (2–{cap})', exact=True)
+        select = p.get_by_label(f'Maximum Pets Out (2–{cap})', exact=True)
         offered = select.evaluate("e=>[...e.options].map(o=>Number(o.value))"); assert offered == list(range(2, cap + 1)), offered
-        select.select_option(str(value)); p.get_by_role('button', name='Save pet limit', exact=True).click()
+        select.select_option(str(value)); p.get_by_role('button', name='Save Pet Limit', exact=True).click()
         self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         text = next((line for line in p.inner_text().splitlines() if line.startswith('Current game:')), None)
         assert text and f'Next game: {value}.' in text, p.inner_text()

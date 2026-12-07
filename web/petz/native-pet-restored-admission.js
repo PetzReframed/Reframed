@@ -1,3 +1,5 @@
+import {surfaceMapIndex} from './native-area-surface-map.js';
+import {wideRoomSurfaceHorizonAt} from './native-wide-room-surface-map.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeScriptSpriteScreensaver} from './native-script-sprite-screensaver.js';
@@ -38,7 +40,7 @@ export function createNativePetRestoredAdmission(world){
   const h=nativeRuntimeMemoryFor(map);if(!h)fail('shared SurfaceMap');const values=h.readPointer(map,0x18),column=divide(x,scalar(map,0x14));
   // Fullscreen coordinates can extend beyond the authored horizon columns.
   const columns=h.bytes(values).byteLength/4;
-  return scalar(values,Math.imul(Math.min(Math.max(column,0),columns-1),4));
+  return wideRoomSurfaceHorizonAt(map,x)??scalar(values,Math.imul(surfaceMapIndex(column,columns),4));
  }
  function child(actor,table,slot,...args){
   if(world.invokeNativePetRestoredAdmissionVirtual!==undefined)return call('invokeNativePetRestoredAdmissionVirtual',actor,table,slot,...args);

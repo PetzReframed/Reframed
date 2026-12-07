@@ -1,0 +1,64 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Taking certain toys from the Toy Closet no longer stops the game."
+    },
+    {
+      "type": "add",
+      "message": "Debug Options can show room boundaries, shelf areas and interaction hitboxes as colored outlines, with region numbers and their known purposes. Labels stay separated and use connector lines when moved."
+    },
+    {
+      "type": "add",
+      "message": "Pets can drink from both Wild West troughs. Drinking uses their stored water, which you refill with the pump."
+    },
+    {
+      "type": "add",
+      "message": "General Options now has a Skip travel intros checkbox to go straight to your destination room."
+    },
+    {
+      "type": "add",
+      "message": "The Vacuum can now suck up hairballs."
+    },
+    {
+      "type": "fix",
+      "message": "Behavior Options and Cheat Options stay within the visible game area when their contents grow or the window size changes."
+    },
+    {
+      "type": "add",
+      "message": "Pets can drink from the Goldfish Bowl, which automatically stays filled with water."
+    },
+    {
+      "type": "add",
+      "message": "An optional Catz behavior lets hungry, very lively cats eat fish from Goldfish Bowls. The fish returns after a while."
+    },
+    {
+      "type": "add",
+      "message": "Food left in the Back Yard attracts four ants that enter in a line. They carry small food away individually and work together to carry food bowls, a Plate of Leftovers, stocked food containers or whole Cheese out of the room. Spraying one makes the whole group drop its food and run away."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash when entering the Back Yard while the ant model loads."
+    },
+    {
+      "type": "fix",
+      "message": "Petz 4 rooms now use one Cleanup command to put away loose toys and clothing and clean the room."
+    },
+    {
+      "type": "fix",
+      "message": "Picking up food while ants enter the Back Yard now makes them turn back and leave instead of disappearing."
+    },
+    {
+      "type": "fix",
+      "message": "Petz 4 widescreen rooms now extend supported activity and hanging areas into the added space, allowing digging, planting and rolling on suitable terrain and hanging items on extended walls."
+    },
+    {
+      "type": "add",
+      "message": "A new Scene menu on the menu bar has the settings of the room you are in, and is greyed out in a room that has none. Mouse Holes Closed moved there from General Options and shows in rooms with mouse holes."
+    },
+    {
+      "type": "add",
+      "message": "The Scene menu has Disable Ants in the Back Yard and Disable Cockroaches in the Kitchen, to keep them away."
+    }
+  ]
+}

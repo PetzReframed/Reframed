@@ -1,0 +1,88 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "The Petz 4 Adoption Center now has usable ledges along both exposed walls in widescreen."
+    },
+    {
+      "type": "fix",
+      "message": "Hidden creature entrances now stay outside widescreen room edges instead of falling inside the added space."
+    },
+    {
+      "type": "tweak",
+      "message": "Widescreen playrooms are for the Petz 4 rooms only for now. Petz 5 rooms are shown at their original size."
+    },
+    {
+      "type": "fix",
+      "message": "Pictures can now be mounted on the added right wall in the Petz 4 Toy Closet."
+    },
+    {
+      "type": "tweak",
+      "message": "Spraying ants keeps new visitors away for about a minute, including after room travel or resizing."
+    },
+    {
+      "type": "fix",
+      "message": "Petz 4 widescreen rooms now use fence panels and ledges in the Back Yard, exposed walls and floor in the Kitchen, and added fence ledges and ground in the Wild West. Beach sunbathing stays on the rug."
+    },
+    {
+      "type": "fix",
+      "message": "On the left side of the widescreen Petz 4 Beach, pets and toys can now use the sand all the way up to the dune."
+    },
+    {
+      "type": "fix",
+      "message": "Clocks and pictures can now hang on the full exposed right wall in the widescreen Petz 4 Family Room."
+    },
+    {
+      "type": "tweak",
+      "message": "With the Petz 4 rooms, Go To now lists Circus and South Seas, the same names as with the Petz 5 rooms, instead of Gypsy Circus and South Seas Island."
+    },
+    {
+      "type": "tweak",
+      "message": "Settings menus now use consistent capitalization for labels and choices."
+    },
+    {
+      "type": "fix",
+      "message": "Items resting on added ledges now stay supported when you leave and return to a room."
+    },
+    {
+      "type": "tweak",
+      "message": "The Snow Scene is now simply called Snow in Go To and in the game's other room lists, with both the Petz 4 and the Petz 5 rooms."
+    },
+    {
+      "type": "fix",
+      "message": "In the widescreen Petz 4 Arabia room, pets and toys no longer stand on the walls of the added sides. The floor now ends where the walls begin."
+    },
+    {
+      "type": "fix",
+      "message": "The top of the dishwasher in the widescreen Petz 4 Kitchen is now a ledge, like the counters, so toys can be put on it."
+    },
+    {
+      "type": "add",
+      "message": "Both Kitchens now have a Leaking Faucet toggle in the Scene menu to turn idle water drips and their sound off. The choice is remembered between visits and game restarts."
+    },
+    {
+      "type": "tweak",
+      "message": "The Welcome screen can hide both Next and Previous while keeping its remaining buttons centred."
+    },
+    {
+      "type": "add",
+      "message": "Right-click a snowball to break it."
+    },
+    {
+      "type": "add",
+      "message": "The Paint Can now offers 18 colours. Right-click the Coal Bag to choose the same colours for its coal. Colour choices are saved."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed crashes when drawing coloured coal or loading a room with saved coloured coal. The coal shown inside the Coal Bag now follows its selected colour too."
+    },
+    {
+      "type": "fix",
+      "message": "Colour swatches in the Paint Can and Coal Bag menus now line up across all eighteen choices."
+    },
+    {
+      "type": "add",
+      "message": "In the widescreen Petz 4 South Seas room, waves can now wet pets inside the moving water area."
+    }
+  ]
+}

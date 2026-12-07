@@ -13,6 +13,125 @@ Close, which must leave no native or platform owner. They force no random number
 that selects a branch says so; a selected branch is evidence for that branch, never for how often it occurs. Checks
 that take `--evidence-prefix` or `--out` write their record to a new folder and refuse an existing one.
 
+## Beach ambience at widescreen edges
+
+[native-beach-wide-ambience.test.mjs](../../../tests/petz/native-beach-wide-ambience.test.mjs)
+uses authored filmstrips and actual native prop storage to exercise cloud and
+plane entry from both sides, movement across the old frame and retirement at
+the expanded edges. It covers stock and restored Beach, Classic placement,
+random draw consumption and the unchanged authored sky region. Restored wave
+placement checks both ends of the expanded horizontal range. These are
+component checks for the [ambient entry defect](../world/bugs/port/beach-ambience-starts-at-old-frame.md),
+not browser gameplay acceptance.
+
+[Wave pixel checks](../../../tests/petz/native-wide-beach-wave-drawing.test.mjs)
+exercise horizontal stretching, all native sprite encodings, transparent and
+partial-coverage pixels, live palettes, frame changes and viewport clipping.
+[Wave geometry checks](../../../tests/petz/native-wide-beach-wave-geometry.test.mjs)
+exercise current and previous footprints, motion capture and clearing after
+a surge leaves the room. Classic and stock Beach retain their native drawing.
+These focused checks do not establish browser gameplay acceptance.
+
+## Restored South Seas shore wash
+
+The [widescreen shore wash](../world/beach-and-south-seas.md#restored-widescreen-shore-wash)
+has focused component checks using constructed native Beach filmstrips and
+native room surfaces:
+
+- [Water pixel checks](../../../tests/petz/native-wide-south-seas-water.test.mjs)
+  exercise fixed frame placement, entry, retreat, exact dry-ground restoration,
+  native fractional coverage, premultiplied blending and lighting. They check
+  coverage-based contact including transparent holes and reject malformed runs
+  before drawing. Fractional presentation samples do not change integer contact
+  queries or the original Beach's one-frame-per-tick timing.
+- [Wave clock checks](../../../tests/petz/native-wide-south-seas-wave-clock.test.mjs)
+  cover Beach's initial and repeated randomized delays, strict twentieth-tick
+  polling, deadlines measured from wave starts, duplicate updates and long gaps.
+  Fractional presentation reads cannot advance the clock or consume random draws.
+- [Loader checks](../../../tests/petz/browser-wide-south-seas-water.test.mjs)
+  exercise backdrop-only requests, missing pictures and obsolete asynchronous decodes.
+- [Room delivery checks](../../../tests/petz/native-asset-store-south-seas-beach.test.mjs)
+  verify that the South Seas gate loads and registers its Beach dependency.
+- [Room integration checks](../../../tests/petz/native-wide-south-seas-water-integration.test.mjs)
+  exercise native resource and module validation before background changes,
+  resource lease release, immediate drawing for photos, lighting replacement,
+  repeated cycles, dry pauses across lighting changes, simulation-only scheduling,
+  stale-room guards and teardown. Consecutive presentation
+  snapshots own their pixels and skip duplicate ticks, discontinuities and fades.
+- [Background composition checks](../../../tests/petz/browser-frame-background.test.mjs)
+  exercise background-only publications, stationary and moving foreground
+  occlusion, pet underlays, viewport offsets and worker transfers.
+  [Display checks](../../../tests/petz/browser-frame-background-display.test.mjs)
+  cover 40/60 FPS phases, delayed pose headers and retirement of old wave frames.
+- [Contact checks](../../../tests/petz/native-wide-south-seas-wave-contact.test.mjs)
+  exercise native twentieth-tick cadence, eligible pets, exact water coverage,
+  sender retention, reference cleanup and event processing into the wet byte
+  and GoalPainted. [Debug checks](../../../tests/petz/browser-debug-south-seas-wave.test.mjs)
+  follow the shared water bounds and crest through advance and retreat.
+- [Frame publication checks](../../../tests/petz/native-world-frame-publication.test.mjs)
+  exercise animated background publication without dirty actors and one animation
+  update per publication. [Runtime export checks](../../../tests/petz/test_runtime_assets.py)
+  exclude obsolete water atlases in
+  `RuntimeAssetsTests.test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes`.
+
+The focused water, clock, room integration, contact and restored ship group passed
+31 checks. These cover the 31-tick animation, randomized pauses and native resource
+contract. Their execution does not establish the appearance of decoded artwork
+or browser gameplay acceptance.
+A separate bounded diagnostic decoded the installed day, night and rain backdrops
+and rendered the actual Beach wave and Beach Ball sprites through the native
+blitter and presentation compositor. Full scenes and crest crops at the midpoint
+between frames 13 and 14 were visually reviewed. The stationary sprite's pixels
+and final native endpoint remained exact. This is selected-frame evidence, not
+an observation of a complete live wave cycle.
+Browser gameplay acceptance has not been run for this effect and is not
+established by the Beach wave checks below.
+
+## Restored South Seas pirate ship
+
+The [restored room ship](../world/beach-and-south-seas.md#restored-room-pirate-ship)
+has separate resource and movement coverage. The
+[resource regression](../../../tests/petz/restored-south-seas-native-ship.test.mjs)
+passed with the actual converted restored room set and an authored canonical
+resource payload. It checks rejection of a corrupt archived ship before
+installation, deferred loading, retained backdrop and frame metadata, profile
+switches, source-byte ownership and released resource leases. That fixture does
+not establish rendering of the actual Petz 5 ship.
+
+A separate bounded diagnostic inspected the actual 101-frame Petz 5 ship and
+rendered it through the native pixel blitter. Frames 16 through 93 contain visible
+pixels. The [movement regression](../../../tests/petz/native-restored-south-seas-ship.test.mjs)
+covers restored-room scheduling and native Classic cadence. In widescreen it
+covers the native cadence of the cropped edge frames, the dock and the turn
+beyond it, the whole frame nearest the edge at its native distance from it,
+crossing steps held longer in proportion to the added distance, movement on
+every update with no stall or step back inside a crossing, unchanged waiting
+turns, repeated voyages and viewport changes without advancing the frame. Its
+strips are authored, the finest with nine arrival and nine departure frames.
+Existing [area checks](../../../tests/petz/native-south-seas-area.test.mjs) and
+[waiting-loop checks](../../../tests/petz/native-south-seas-ship-wait.test.mjs)
+cover the Petz 5 behavior, and the
+[Disable Ship check](../../../tests/petz/native-south-seas-ship-disable.test.mjs)
+covers the Scene switch. The focused movement, area, waiting-loop and Disable
+Ship group passed 20 checks with `PETZ_GAME_DIR` set, including the waiting-strip
+case that reads the original ship. A separate diagnostic ran the 101 frame
+rectangles of the Petz 5 ship through the placement update by update. In
+widescreen each cropped frame showed for two updates as in Classic. In a
+crossing the whole ship moved 2 to 5 pixels on every update while arriving,
+slowing towards the dock as the original does, and 4 to 10 while leaving. It
+stopped only on reaching the dock or the frame nearest the edge. A voyage whose
+first three departure draws failed took 444 updates against 262 in Classic.
+The separate actual-sprite
+diagnostic establishes the source frame and pixel-blitter evidence described
+above.
+The [backdrop loader](../../../tests/petz/browser-wide-south-seas-water.test.mjs),
+[palette checks](../../../tests/petz/native-wide-beach-lighting.test.mjs) and
+[native integration](../../../tests/petz/native-wide-south-seas-water-integration.test.mjs)
+passed 11 focused checks for lighting installation and native ship masks. Fresh
+composites of the actual ship in night and rain were visually inspected for
+muted colors and intact edges. Browser gameplay acceptance has not been run for
+the restored ship.
+
 ## Beach temporary-owner refresh
 
 ```powershell

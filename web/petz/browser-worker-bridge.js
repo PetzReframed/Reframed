@@ -21,7 +21,8 @@ export function browserFrameTransfers(bitmap,motion){
   seen?.add(buffer);
   transfers.push(buffer);
  };
- add(motion.base);add(motion.patch?.owner);for(const layer of motion.patch?.layers??[]){add(layer.mask);add(layer.color);add(layer.under);}
+ add(motion.base);add(motion.patch?.owner);add(motion.patch?.background?.previous);add(motion.patch?.background?.current);
+ for(const layer of motion.patch?.layers??[]){add(layer.mask);add(layer.color);add(layer.under);add(layer.underBackground);}
  return transfers;
 }
 
@@ -84,6 +85,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   const styles=o.styles;
   if(styles.length)record.styles=styles.map(([e,k,v])=>[objects.handleOf(e),k,v]);
   if(o.tags)record.tags=o.tags; // Draw name tags on petz (browser-pet-name-tags.js): plain data, drawn by the page
+  if(o.geometry!==undefined)record.geometry=o.geometry; // Debug outlines travel with their native frame, without changing its pixels.
   return record;
  }
  // Erase planes are retained by native capture. For a rectangle wholly

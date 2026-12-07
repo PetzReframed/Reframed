@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-LINES="""()=>{const p=document.querySelector('[data-browser-options=hosts]'),box=p.querySelector('input[aria-label="Disable all hosts"]'),most=p.querySelector('select[aria-label="Most hosts at once"]'),many=p.querySelector('input[aria-label="Hosts visit even with many pets out"]');
+LINES="""()=>{const p=document.querySelector('[data-browser-options=hosts]'),box=p.querySelector('input[aria-label="Disable All Hosts"]'),most=p.querySelector('select[aria-label="Most Hosts At Once"]'),many=p.querySelector('input[aria-label="Hosts Visit Even With Many Pets Out"]');
  const line=e=>e.closest('label'),r=e=>e.getBoundingClientRect(),text=e=>line(e).querySelector('span'),level=(a,b)=>Math.max(r(a).top,r(b).top)<Math.min(r(a).bottom,r(b).bottom);
  return{order:[line(box).nextElementSibling===line(most),line(most).nextElementSibling===line(many)],mostBeside:level(text(most),most)&&r(text(most)).right<=r(most).left,manyBeside:level(text(many),many)&&r(many).right<=r(text(many)).left,manyVisible:r(many).top>=0&&r(many).bottom<=innerHeight};}"""
 
@@ -39,7 +39,7 @@ def main():
                     assert page.locator('[data-host-room=hauntedMansion]').input_value()=='none'
                     assert page.locator('[data-host-room=hauntedMansion] option:disabled').count()==3
                     assert page.evaluate("settings.get('hauntedMansion')")=='none'
-                    for name in ['Disable all hosts','Most hosts at once','Hosts visit even with many pets out']:
+                    for name in ['Disable All Hosts','Most Hosts At Once','Hosts Visit Even With Many Pets Out']:
                         page.keyboard.press('Tab');assert page.get_by_label(name,exact=True).evaluate('e=>e===document.activeElement'),name
                     lines=page.evaluate(LINES);assert lines=={'order':[True,True],'mostBeside':True,'manyBeside':True,'manyVisible':True},lines
                     page.screenshot(path=str(out/f'hosts-visits-{width}x{height}.png'));metrics['visitLines']=lines

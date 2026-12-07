@@ -976,43 +976,43 @@ test('the check box is ticked by default with a GPU and unticked and disabled wi
  const all=node=>node.children.flatMap(c=>[c,...all(c)]),find=(node,label)=>all(node).find(c=>c.getAttribute?.('aria-label')===label),row=(node,label)=>node.children.find(c=>c.children.includes(find(node,label)));
  const i18n=createBrowserI18n({messages:JSON.parse(read('web/content/ui-en.json'))}),rateOverlay={enabled:false,set(v){this.enabled=v;}},units={x:n=>n,y:n=>n};
  const build=(uiConfiguration,gpuDrawing)=>createBrowserGeneralOptionsExtension({uiConfiguration,rateOverlay,gpuDrawing,i18n})(doc,{units});
- const option=setting(false),node=build({},option),box=find(node,'Use GPU drawing');
+ const option=setting(false),node=build({},option),box=find(node,'Use GPU Drawing');
  assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.disabled,false);
- assert.deepEqual([row(node,'Show FPS / TPS overlay').style.top,row(node,'Use GPU drawing').style.top,row(node,'Use GPU drawing').dataset.optionsGroup],['27px','40px','display']);
+ assert.deepEqual([row(node,'Show FPS / TPS Overlay').style.top,row(node,'Use GPU Drawing').style.top,row(node,'Use GPU Drawing').dataset.optionsGroup],['27px','40px','display']);
  const group=node.children.find(c=>c.dataset.optionsGroup==='display'&&c.getAttribute('role')==='group');assert.deepEqual([group.style.top,group.style.height],['4px','52px'],'three rows in the Display group');
  box.checked=true;box.fire('change');assert.equal(option.enabled,true);node.finish(2);assert.equal(option.enabled,false,'Cancel restores the choice');
- const kept=build({},option),keptBox=find(kept,'Use GPU drawing');keptBox.checked=true;keptBox.fire('change');kept.finish(0,null,{commandId:1});assert.equal(option.enabled,true,'OK keeps it');
- assert.equal(row(build({},null),'Show FPS / TPS overlay').style.top,'27px','without the service the overlay row keeps its place');
- assert.equal(find(build({hidden:[BROWSER_GPU_DRAWING_CONTROL]},option),'Use GPU drawing'),undefined);
+ const kept=build({},option),keptBox=find(kept,'Use GPU Drawing');keptBox.checked=true;keptBox.fire('change');kept.finish(0,null,{commandId:1});assert.equal(option.enabled,true,'OK keeps it');
+ assert.equal(row(build({},null),'Show FPS / TPS Overlay').style.top,'27px','without the service the overlay row keeps its place');
+ assert.equal(find(build({hidden:[BROWSER_GPU_DRAWING_CONTROL]},option),'Use GPU Drawing'),undefined);
  assert.equal(build({hidden:[BROWSER_GPU_DRAWING_CONTROL,'menu.options.general_options.fps_overlay']},option),null);assert.ok(createBrowserGeneralOptionsExtension({gpuDrawing:option,i18n})(doc,{units}),'the option alone shows the Display group');
- const disabled=setting(false),lockedDialog=build({disabled:[BROWSER_GPU_DRAWING_CONTROL]},disabled),locked=find(lockedDialog,'Use GPU drawing');assert.equal(locked.disabled,true);assert.equal(row(lockedDialog,'Use GPU drawing').children[1].children.length,0,'a deployment that disables the option gives no graphics-card reason');locked.checked=true;locked.fire('change');assert.equal(disabled.enabled,false);assert.equal(locked.checked,false);
+ const disabled=setting(false),lockedDialog=build({disabled:[BROWSER_GPU_DRAWING_CONTROL]},disabled),locked=find(lockedDialog,'Use GPU Drawing');assert.equal(locked.disabled,true);assert.equal(row(lockedDialog,'Use GPU Drawing').children[1].children.length,0,'a deployment that disables the option gives no graphics-card reason');locked.checked=true;locked.fire('change');assert.equal(disabled.enabled,false);assert.equal(locked.checked,false);
  // The real setting. A GPU, never chosen: ticked; unticking applies at once, Cancel returns to never chosen, OK keeps the choice.
  const store=memory(),real=createBrowserGpuDrawingSetting({storage:store,detect:()=>true}),applied=[];real.subscribe(v=>applied.push(v));
- let dialog=build({},real),tick=find(dialog,'Use GPU drawing');assert.deepEqual([tick.checked,tick.disabled,row(dialog,'Use GPU drawing').children[1].className],[true,false,undefined]);assert.deepEqual([row(dialog,'Use GPU drawing').children[1].children.length,tick.getAttribute('aria-describedby'),tick.title],[0,undefined,undefined],'with a GPU: no reason');assert.ok(dialog.focusable().includes(tick));
+ let dialog=build({},real),tick=find(dialog,'Use GPU Drawing');assert.deepEqual([tick.checked,tick.disabled,row(dialog,'Use GPU Drawing').children[1].className],[true,false,undefined]);assert.deepEqual([row(dialog,'Use GPU Drawing').children[1].children.length,tick.getAttribute('aria-describedby'),tick.title],[0,undefined,undefined],'with a GPU: no reason');assert.ok(dialog.focusable().includes(tick));
  tick.checked=false;tick.fire('change');assert.deepEqual([real.enabled,[...store.values],applied],[false,[['petz-port.gpu-drawing','false']],[false]]);
  dialog.finish(2);assert.deepEqual([real.enabled,real.chosen,store.values.size,applied],[true,null,0,[false,true]],'Cancel: never chosen again, nothing stored');
  dialog=build({},real);dialog.finish(0,null,{commandId:1});assert.equal(store.values.size,0,'OK without a change stores nothing');
- dialog=build({},real);tick=find(dialog,'Use GPU drawing');tick.checked=false;tick.fire('change');dialog.finish(0,null,{commandId:1});assert.deepEqual([real.enabled,[...store.values]],[false,[['petz-port.gpu-drawing','false']]]);
- dialog=build({},real);tick=find(dialog,'Use GPU drawing');assert.equal(tick.checked,false);tick.checked=true;tick.fire('change');dialog.finish(2);assert.deepEqual([real.enabled,[...store.values]],[false,[['petz-port.gpu-drawing','false']]],'Cancel returns to the stored off');
+ dialog=build({},real);tick=find(dialog,'Use GPU Drawing');tick.checked=false;tick.fire('change');dialog.finish(0,null,{commandId:1});assert.deepEqual([real.enabled,[...store.values]],[false,[['petz-port.gpu-drawing','false']]]);
+ dialog=build({},real);tick=find(dialog,'Use GPU Drawing');assert.equal(tick.checked,false);tick.checked=true;tick.fire('change');dialog.finish(2);assert.deepEqual([real.enabled,[...store.values]],[false,[['petz-port.gpu-drawing','false']]],'Cancel returns to the stored off');
  // No GPU: unticked and disabled, also with a stored on, which stays stored.
  for(const entries of [[],[['petz-port.gpu-drawing','true']],[['petz-port.gpu-drawing','false']]]){
-  const held=memory(entries),absent=createBrowserGpuDrawingSetting({storage:held,detect:()=>false}),shown=build({},absent),grey=find(shown,'Use GPU drawing');
-  assert.deepEqual([grey.checked,grey.disabled,shown.focusable().includes(grey),row(shown,'Use GPU drawing').children[1].className],[false,true,false,'nd-disabled'],'greyed like a native disabled control');
-  const text=row(shown,'Use GPU drawing').children[1],why=text.children[0];assert.equal(text.textContent,'Use GPU drawing');assert.equal(why.textContent,'(no GPU detected)','the reason is shown beside the name');assert.equal(why.style.whiteSpace,'nowrap');
-  assert.ok(why.id);assert.deepEqual([grey.getAttribute('aria-describedby'),grey.getAttribute('aria-label'),text.title,grey.title],[why.id,'Use GPU drawing','No graphics card (GPU) was detected, so GPU drawing cannot be used.','No graphics card (GPU) was detected, so GPU drawing cannot be used.'],'the name stays the name; the reason is its description, the longer text its tooltip');
-  assert.deepEqual([row(shown,'Use GPU drawing').style.top,row(shown,'Use GPU drawing').style.height],['40px','12px'],'on its row of the Display group, under the overlay switch');grey.checked=true;grey.fire('change');assert.deepEqual([grey.checked,absent.enabled,[...held.values]],[false,false,entries]);
+  const held=memory(entries),absent=createBrowserGpuDrawingSetting({storage:held,detect:()=>false}),shown=build({},absent),grey=find(shown,'Use GPU Drawing');
+  assert.deepEqual([grey.checked,grey.disabled,shown.focusable().includes(grey),row(shown,'Use GPU Drawing').children[1].className],[false,true,false,'nd-disabled'],'greyed like a native disabled control');
+  const text=row(shown,'Use GPU Drawing').children[1],why=text.children[0];assert.equal(text.textContent,'Use GPU Drawing');assert.equal(why.textContent,'(No GPU Detected)','the reason is shown beside the name');assert.equal(why.style.whiteSpace,'nowrap');
+  assert.ok(why.id);assert.deepEqual([grey.getAttribute('aria-describedby'),grey.getAttribute('aria-label'),text.title,grey.title],[why.id,'Use GPU Drawing','No graphics card (GPU) was detected, so GPU drawing cannot be used.','No graphics card (GPU) was detected, so GPU drawing cannot be used.'],'the name stays the name; the reason is its description, the longer text its tooltip');
+  assert.deepEqual([row(shown,'Use GPU Drawing').style.top,row(shown,'Use GPU Drawing').style.height],['40px','12px'],'on its row of the Display group, under the overlay switch');grey.checked=true;grey.fire('change');assert.deepEqual([grey.checked,absent.enabled,[...held.values]],[false,false,entries]);
   shown.finish(2);assert.deepEqual([...held.values],entries);
  }
  // The deployment's keys with the real setting: disabled shows the default or the stored choice and cannot change it.
- const lockedOn=createBrowserGpuDrawingSetting({storage:memory(),detect:()=>true}),lockedBox=find(build({disabled:[BROWSER_GPU_DRAWING_CONTROL]},lockedOn),'Use GPU drawing');
+ const lockedOn=createBrowserGpuDrawingSetting({storage:memory(),detect:()=>true}),lockedBox=find(build({disabled:[BROWSER_GPU_DRAWING_CONTROL]},lockedOn),'Use GPU Drawing');
  assert.deepEqual([lockedBox.checked,lockedBox.disabled],[true,true]);lockedBox.checked=false;lockedBox.fire('change');assert.deepEqual([lockedOn.enabled,lockedBox.checked],[true,true]);
- assert.equal(find(build({disabled:[BROWSER_GPU_DRAWING_CONTROL]},createBrowserGpuDrawingSetting({storage:memory([['petz-port.gpu-drawing','false']]),detect:()=>true})),'Use GPU drawing').checked,false);
- assert.equal(find(build({hidden:[BROWSER_GPU_DRAWING_CONTROL]},real),'Use GPU drawing'),undefined);
+ assert.equal(find(build({disabled:[BROWSER_GPU_DRAWING_CONTROL]},createBrowserGpuDrawingSetting({storage:memory([['petz-port.gpu-drawing','false']]),detect:()=>true})),'Use GPU Drawing').checked,false);
+ assert.equal(find(build({hidden:[BROWSER_GPU_DRAWING_CONTROL]},real),'Use GPU Drawing'),undefined);
  // The worker runtime: General Options runs on a copy made from what the page sends; each new stored state goes back to the page's setting.
  const pageStore=memory(),pageSetting=createBrowserGpuDrawingSetting({storage:pageStore,detect:()=>true}),presented=[];pageSetting.subscribe(v=>presented.push(v));
  const sent={available:pageSetting.available===true,chosen:pageSetting.chosen??null},posted=[],post=message=>{posted.push(message);pageSetting.choose(message.v);};
  const copy=createBrowserGpuDrawingSetting({detect:()=>sent?.available===true,storage:{getItem:()=>typeof sent?.chosen==='boolean'?String(sent.chosen):null,setItem:(_key,value)=>post({k:'gpuDrawing',v:value==='true'}),removeItem:()=>post({k:'gpuDrawing',v:null})}});
- dialog=build({},copy);tick=find(dialog,'Use GPU drawing');assert.deepEqual([tick.checked,tick.disabled,posted.length],[true,false,0]);
+ dialog=build({},copy);tick=find(dialog,'Use GPU Drawing');assert.deepEqual([tick.checked,tick.disabled,posted.length],[true,false,0]);
  tick.checked=false;tick.fire('change');assert.deepEqual([posted,pageSetting.enabled,[...pageStore.values],presented],[[{k:'gpuDrawing',v:false}],false,[['petz-port.gpu-drawing','false']],[false]]);
  dialog.finish(2);assert.deepEqual([posted.at(-1),pageSetting.enabled,pageSetting.chosen,pageStore.values.size,presented],[{k:'gpuDrawing',v:null},true,null,0,[false,true]]);
  const kept2=new Map([['petz-port.gpu-drawing','true'],['unrelated','keep']]);
@@ -1026,7 +1026,7 @@ test('the overlay names the backend only when the counters carry a note; both ru
  counters={frames:30,ticks:10};now=500;timers[0]();assert.equal(text(),'FPS 60  TPS 20');
  counters={frames:60,ticks:20,note:'GPU on'};now=1000;timers[0]();assert.equal(text(),'FPS 60  TPS 20  GPU on');
  const messages=JSON.parse(read('web/content/ui-en.json'));
- assert.deepEqual(['general.gpuDrawing','overlay.gpuOn','overlay.gpuSoftware','overlay.gpuOff',...['unavailable','lost','check','error'].map(r=>'overlay.gpuReason.'+r)].map(k=>messages[k]),['Use GPU drawing','GPU on','GPU on (software renderer)','GPU off: {reason}','no WebGL2','context lost','picture check failed','WebGL error']);
+ assert.deepEqual(['general.gpuDrawing','overlay.gpuOn','overlay.gpuSoftware','overlay.gpuOff',...['unavailable','lost','check','error'].map(r=>'overlay.gpuReason.'+r)].map(k=>messages[k]),['Use GPU Drawing','GPU on','GPU on (software renderer)','GPU off: {reason}','no WebGL2','context lost','picture check failed','WebGL error']);
  const page=read('web/petz/native-application-page.js'),host=read('web/petz/browser-native-application-host.js'),worker=read('web/petz/browser-native-application-worker.js'),application=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'latin1');
  assert.ok(page.includes("availability.hidden(BROWSER_GPU_DRAWING_CONTROL)?null:createBrowserGpuDrawingSetting({storage:optionStorage,detect:()=>detectBrowserGpu(view)})")&&page.includes('gpuDrawing:gpuDrawingSetting,'),'hidden: the setting is never created and nothing is detected');
  assert.ok(host.includes('createBrowserFrameDisplay(view,{gpuDrawing})')&&host.includes("case 'gpuDrawing':gpuDrawing?.choose(data.v);break;")&&host.includes('gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,')&&host.includes('drawing:bridge.presenter.drawing()'));

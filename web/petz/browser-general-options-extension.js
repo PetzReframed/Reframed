@@ -2,6 +2,7 @@
 // in the same client area. Every option applies as it is changed and the window has no OK button: the caption's X,
 // Escape and Enter keep the changes (this dialog gets X and Escape as IDOK, the dialog platform's closeCommand, and
 // Enter presses the hidden default OK), and the Cancel button puts back what the dialog opened with.
+import {browserMobileDevice} from '../shared/browser-picture-codec-slots.js';
 import {BROWSER_GAME_SPEED_STEPS,browserGameSpeedLabel} from '../shared/browser-game-speed-slider.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {BROWSER_LOCALES,createBrowserI18n} from '../shared/browser-i18n.js';
@@ -96,12 +97,16 @@ function booleanSetting(key,{storage=null,fallback=false}={}){
 }
 export const createBrowserNeglectPutAwaySetting=options=>booleanSetting(BROWSER_NEGLECT_PUT_AWAY_KEY,options);
 export const createBrowserNeglectOfflineSetting=options=>booleanSetting(BROWSER_NEGLECT_OFFLINE_KEY,options);
-// Cats hunt and eat mice (port addition, deliberate deviation; off by default from PETZ_CATS_EAT_MICE): on, a
+// Cats hunt and eat mice (port addition, deliberate deviation; off by default): on, a
 // hungry cat whose Liveliness is 90 or more may hunt a Mouse for food (native-cat-mouse-food.js). Kept per
 // browser under its own key; a change applies at once.
 export const BROWSER_CATS_EAT_MICE_CONTROL='menu.options.behavior_options.cats_eat_mice';
 export const BROWSER_CATS_EAT_MICE_KEY='petz-port.cats-eat-mice';
-export const createBrowserCatsEatMiceSetting=options=>booleanSetting(BROWSER_CATS_EAT_MICE_KEY,options);
+export const createBrowserCatsEatMiceSetting=({storage=null}={})=>booleanSetting(BROWSER_CATS_EAT_MICE_KEY,{storage});
+// Cats eat fish from bowls is a separate opt-in rule, stored and applied like the mouse rule.
+export const BROWSER_CATS_EAT_FISH_CONTROL='menu.options.behavior_options.cats_eat_fish';
+export const BROWSER_CATS_EAT_FISH_KEY='petz-port.cats-eat-fish';
+export const createBrowserCatsEatFishSetting=options=>booleanSetting(BROWSER_CATS_EAT_FISH_KEY,options);
 // Petz grow up while game is closed (port addition, deliberate deviation; off by default from
 // PETZ_GROW_WHILE_AWAY): on, a start on a new day gives every pet the original's launch-day growth step once for
 // each calendar day since the last start, not once (native-pet-registry-normalization.js). Kept per browser under
@@ -148,6 +153,11 @@ export const createBrowserNameTagsSetting=options=>booleanSetting(BROWSER_NAME_T
 export const BROWSER_SKIP_INTRO_CONTROL='menu.options.general_options.skip_intro';
 export const BROWSER_SKIP_INTRO_KEY='petz-port.skip-intro';
 export const createBrowserSkipIntroSetting=options=>booleanSetting(BROWSER_SKIP_INTRO_KEY,options);
+export const BROWSER_WIDESCREEN_PLAYROOMS_CONTROL='menu.options.general_options.widescreen_playrooms';
+export const BROWSER_WIDESCREEN_PLAYROOMS_KEY='petz-port.widescreen-playrooms';
+export function createBrowserWidescreenPlayroomsSetting({storage=null,navigator=null,desktopBuild=false,fallback=desktopBuild||!browserMobileDevice(navigator)}={}){
+ return booleanSetting(BROWSER_WIDESCREEN_PLAYROOMS_KEY,{storage,fallback});
+}
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 // General Options > Gameplay (port addition): the group's toggles, one entry each, so that a toggle is added here and
@@ -159,9 +169,24 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 // - hideCertificate, "Don't show the Happy Pet Certificate" (PETZ_HIDE_HAPPY_PET_CERTIFICATE): a pet earns the
 //   certificate exactly as before, but its window (dialog 235) and its music do not come (native-happy-pet-certificate.js,
 //   docs petz/pets/adoption.md).
+// - skipTravelIntros skips panoramic scenes on the way to another room. It is independent of the startup Intro pages.
+// A toggle with menu:'scene' is kept, carried and read like the others, but its check box is a row of the Scene menu
+// (shared/browser-application-menu-platform.js BROWSER_SCENE_ROWS, native-scene-options.js), not of this group:
+// - disableAnts, "Disable Ants": no ants visit (native-backyard-ants.js).
+// - disableCockroaches, "Disable Cockroaches": no cockroach comes out (native-mouse-activity.js).
+// - leakingFaucet: the Kitchen's idle water drips and sounds. "Disable Leaking Faucet" shows its inverse.
+// - disableMosquito, "Disable Mosquito": the South Seas makes no Mosquito (native-south-seas-lifecycle.js).
+// - disableShip, "Disable Ship": the pirate ship does not sail into the South Seas (native-south-seas-props.js).
 export const BROWSER_GAMEPLAY_TOGGLES=Object.freeze([
  Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:false,applies:'now'}),
+ Object.freeze({key:'skipTravelIntros',label:'general.gameplay.skipTravelIntros',help:'general.gameplay.skipTravelIntros.help',storage:'petz-port.skip-travel-intros',control:'menu.options.general_options.skip_travel_intros',fallback:false,applies:'now'}),
+ Object.freeze({key:'disableAnts',label:'menu.scene.disableAnts',storage:'petz-port.disable-ants',control:'menu.scene.disable_ants',fallback:false,applies:'now',menu:'scene'}),
+ Object.freeze({key:'disableCockroaches',label:'menu.scene.disableCockroaches',storage:'petz-port.disable-cockroaches',control:'menu.scene.disable_cockroaches',fallback:false,applies:'now',menu:'scene'}),
+ Object.freeze({key:'leakingFaucet',label:'menu.scene.leakingFaucet',storage:'petz-port.leaking-faucet',control:'menu.scene.leaking_faucet',fallback:true,applies:'now',menu:'scene'}),
+ Object.freeze({key:'disableMosquito',label:'menu.scene.disableMosquito',storage:'petz-port.disable-mosquito',control:'menu.scene.disable_mosquito',fallback:false,applies:'now',menu:'scene'}),
+ Object.freeze({key:'disableShip',label:'menu.scene.disableShip',storage:'petz-port.disable-ship',control:'menu.scene.disable_ship',fallback:false,applies:'now',menu:'scene'}),
 ]);
+const generalToggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>!toggle.menu);
 // The toggles' settings, by key. The page's keep the player's choices in storage, with the deployment default
 // (uiConfiguration[config]) while none is stored. The game's worker gets the page's values (initial) and tells the page
 // each change made there (onChange), and the page stores it.
@@ -169,21 +194,21 @@ export function createBrowserGameplaySettings({storage=null,uiConfiguration={},i
  const settings={};
  for(const toggle of BROWSER_GAMEPLAY_TOGGLES){
   const fallback=typeof uiConfiguration?.[toggle.config]==='boolean'?uiConfiguration[toggle.config]:toggle.fallback;
-  const setting=booleanSetting(toggle.storage,{storage:initial?{getItem:()=>String(initial[toggle.key]===true),setItem(){}}:storage,fallback});
+  const setting=booleanSetting(toggle.storage,{storage:initial?{getItem:()=>typeof initial[toggle.key]==='boolean'?String(initial[toggle.key]):null,setItem(){}}:storage,fallback});
   if(onChange)setting.subscribe(value=>onChange(toggle.key,value));
   settings[toggle.key]=setting;
  }
  return Object.freeze(settings);
 }
-export const browserGameplayValues=gameplay=>Object.fromEntries(BROWSER_GAMEPLAY_TOGGLES.map(toggle=>[toggle.key,gameplay?.[toggle.key]?.enabled===true]));
+export const browserGameplayValues=gameplay=>Object.fromEntries(BROWSER_GAMEPLAY_TOGGLES.map(toggle=>[toggle.key,(gameplay?.[toggle.key]?.enabled??toggle.fallback)===true]));
 // What the game reads (world.nativeGameplay): a toggle that applies at once is read live, one that applies at the next
 // start as it was when the game started.
 export function browserGameplayWorldFlags(gameplay){
  const flags={};
  for(const toggle of BROWSER_GAMEPLAY_TOGGLES){
   const setting=gameplay?.[toggle.key];
-  if(toggle.applies==='now')Object.defineProperty(flags,toggle.key,{enumerable:true,get:()=>setting?.enabled===true});
-  else flags[toggle.key]=setting?.enabled===true;
+  if(toggle.applies==='now')Object.defineProperty(flags,toggle.key,{enumerable:true,get:()=>(setting?.enabled??toggle.fallback)===true});
+  else flags[toggle.key]=(setting?.enabled??toggle.fallback)===true;
  }
  return Object.freeze(flags);
 }
@@ -201,8 +226,9 @@ function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
   feedback:!browserVoiceFeedbackHidden(policy),autosave:!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),interval:!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL),
   tags:!policy.hidden(BROWSER_NAME_TAGS_CONTROL),skipIntro:!policy.hidden(BROWSER_SKIP_INTRO_CONTROL),locale:!policy.hidden(BROWSER_LANGUAGE_CONTROL),
   reminders:!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),roomBox:Boolean(roomDownloads)&&!policy.hidden(roomBackgroundKey),roomButton:Boolean(roomDownloads)&&!policy.hidden(roomDownloadKey)};
- for(const toggle of BROWSER_GAMEPLAY_TOGGLES)shown['gameplay.'+toggle.key]=!policy.hidden(toggle.control);
+ for(const toggle of generalToggles)shown['gameplay.'+toggle.key]=!policy.hidden(toggle.control);
  const places=new Map(),put=(key,x,y,width,height)=>places.set(key,[x,y,width,height]),high=rows=>13*rows+13;
+ shown.widescreen=!policy.hidden(BROWSER_WIDESCREEN_PLAYROOMS_CONTROL);
  shown.roomSet=roomSet==='classic'||roomSet==='restored';
  shown.speed=Boolean(gameSpeed)&&!policy.hidden(speedKey)&&!policy.hidden(oldSpeedKey)&&BROWSER_GAME_SPEED_STEPS.some(rate=>!speedKeys(rate).some(policy.hidden));
  const column=(x,groups)=>{
@@ -215,7 +241,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
   }
   return y;
  };
- const gameplayRows=['roomSet','speed',0x3fb,'tags',...BROWSER_GAMEPLAY_TOGGLES.map(toggle=>'gameplay.'+toggle.key)];
+ const gameplayRows=['roomSet','widescreen','speed','tags',...generalToggles.map(toggle=>'gameplay.'+toggle.key)];
  const left=column(4,[['gameplay',gameplayRows],['Supply Case',[0x404]],['Help',[0x3fd,'feedback']],['Startup',[0x3ff,0x400]],['Warnings and Confirmations',[0x473]]]);
  const right=column(182,[['display',['fps','overlay','gpu']],[0x527,[0x40b]],[0x528,[0x4f8,0x4f9,0x4fa,0x4fb]],['intro',['skipIntro']],['language',['locale']],['backups',['reminders','autosave','interval']]]);
  const [x,y]=places.get(0x473);put('Turn All Warnings && Confirmations On',x+32,y+3,122,11);
@@ -236,12 +262,14 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   // No OK button: the options apply as they are changed. The control stays, hidden, for the IDOK that the caption's X,
   // Escape and Enter send: the original OK step, which keeps them.
   if(c.id===1)return move(hide(c),plan.places.get(1));
-  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||c.id===0x3f9||c.id===0x406||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);
+  // Mouse Holes Closed (0x3fb) is a row of the Scene menu (BROWSER_SCENE_ROWS). Hidden here, the procedure neither
+  // applies nor reads back its box (native-general-options.js shown).
+  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||c.id===0x3f9||c.id===0x3fb||c.id===0x406||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);
   const at=plan.places.get(c.id===0xffff?c.title:c.id);
   return at?move(c,at):c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,gameSpeed=null,frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,gameSpeed=null,frameRate=null,rateOverlay=null,gpuDrawing=null,widescreenPlayrooms=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   // The places come from the deployment's keys alone, as the native controls' do (generalOptionsPlan): a service not
@@ -253,8 +281,9 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
   const showLanguage=language&&shown.locale;
   const reminders=backupReminders&&shown.reminders,tags=nameTags&&shown.tags,intro=skipIntro&&shown.skipIntro;
   const roomBox=shown.roomBox,roomButton=shown.roomButton;
-  const toggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
-  if(!shown.speed&&!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
+  const toggles=generalToggles.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
+  const widescreen=widescreenPlayrooms&&shown.widescreen;
+  if(!widescreen&&!shown.speed&&!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -272,7 +301,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    if(why){const note=doc.createElement('span');note.id='port-general-options-'+rowKey+'-why';note.textContent=why;Object.assign(note.style,{marginLeft:'0.35em',whiteSpace:'nowrap'});text.appendChild(note);text.title=help;box.title=help;box.setAttribute('aria-describedby',note.id);}
   };
   let commitRoomSet=null;
-  group('gameplay',i18n.t('general.gameplay.title'));
+  if(places.has('gameplay'))group('gameplay',i18n.t('general.gameplay.title')); //no place when the deployment hides every row of it
   if(roomSet){
    const select=doc.createElement('select'),label=i18n.t('general.gameplay.roomSet');
    select.className='nd-combo';select.setAttribute('aria-label',label);
@@ -283,6 +312,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    select.title=i18n.t('general.gameplay.roomSet.help');row(select,label,'gameplay','roomSet').title=select.title;
    commitRoomSet=()=>{const value=select.value;if(!select.disabled&&value!==uiConfiguration.roomSet&&['classic','restored'].includes(value))onOptionsRequest({roomSet:value});};
   }
+  if(widescreen)check(widescreenPlayrooms,BROWSER_WIDESCREEN_PLAYROOMS_CONTROL,i18n.t('general.widescreenPlayrooms'),'gameplay','widescreen');
   let commitSpeed=null;
   if(shown.speed){
    const state=gameSpeed.state(),opening=state.paused?0:state.rate;

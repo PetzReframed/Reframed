@@ -1,4 +1,3 @@
-import {nativeTravelLabel} from './native-restored-area-tables.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeMenuStrings} from './native-menu-strings.js';
@@ -6,6 +5,7 @@ import {createNativeApplicationNotice} from './native-application-notice.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {createNativeGotoSceneList} from './native-goto-scene-list.js';
+import {translateNativeShellLabel} from './native-shell-labels.js';
 import {runNativeTask} from './native-runtime-continuation.js';
 // Go To: Oberon::PickArea 4cec20..4ceca9, WinMenu::SetGotoMenuEnableState
 // 409a20..409bcb and WinMenu::SetAreaByMenuText 409900..409a12.
@@ -34,13 +34,17 @@ export function createNativeOberonPickArea(world){
    const area=global('global66a820');
    heap.writePointer(raw,0xc,menu);heap.writePointer(raw,0x10,menu.field5c);heap.writePointer(raw,0x14,menu.field64);
    const live=area.field32a,current=()=>ansi(live);
-   let name=current;if(current()===ADDRESS_STRINGS[0x63ac30]||current()===ADDRESS_STRINGS[0x63b2c4])name=()=>ADDRESS_STRINGS[0x63b2bc];
+   // Port presentation change: 409a20 compares each row with the open room's own name. The port's
+   // TranslationKit shows two rooms under another name (port_translation_kit), and a row holds the
+   // shown name (408db0), so the rows are compared with the name the open room is shown under.
+   const shown=()=>{const label=new Uint8Array(256),own=current();for(let i=0;i<own.length&&i<255;i++)label[i]=own.charCodeAt(i);use('translateNativeGotoShellLabel',(o,p)=>translateNativeShellLabel(o,p,world),shell(),label);return ansi(label);};
+   let name=shown;if(current()===ADDRESS_STRINGS[0x63ac30]||current()===ADDRESS_STRINGS[0x63b2c4])name=()=>ADDRESS_STRINGS[0x63b2bc];
    d.setInt32(8,2,true);m.fill(0);
    for(let slot=0;slot<2;slot++){
     const handle=heap.readPointer(raw,0x10+slot*4);let item=0;
     const get=()=>{d.setUint32(0x1c,0x23,true);d.setUint32(0x18,0x2c,true);return call('getMenuItemInfoA',handle,item,1,m);};
     for(let found=get();found;item++,found=get()){
-     const state=d.getUint32(0x24,true),id=d.getUint32(0x28,true),label=rowText(menu,d.getUint32(0x38,true)),same=(world.restoredRoomSet&&slot===0?nativeTravelLabel(label):label)===name(),off=same||(id===NATIVE_DESKTOP_COMMAND&&world.desktopSceneAvailable!==true);
+     const state=d.getUint32(0x24,true),id=d.getUint32(0x28,true),same=rowText(menu,d.getUint32(0x38,true))===name(),off=same||(id===NATIVE_DESKTOP_COMMAND&&world.desktopSceneAvailable!==true);
      if(off||((state&3)!==0&&id!==0x4e94)){d.setUint32(0x1c,1,true);d.setUint32(0x18,0x2c,true);d.setUint32(0x24,off?3:0,true);call('setMenuItemInfoA',handle,item,1,m);}
     }
     d.setInt32(8,(d.getInt32(8,true)-1)|0,true);
@@ -69,7 +73,7 @@ export function createNativeOberonPickArea(world){
   try{
    d.setUint32(4,0x22,true);d.setUint32(0,0x2c,true);
    call('getMenuItemInfoA',command>=0x2ee0&&command<=0x36af?menu.field64:menu.field5c,command,0,b.subarray(0,44));
-   const display=rowText(menu,d.getUint32(0x20,true)),name=world.restoredRoomSet&&command<0x2ee0?nativeTravelLabel(display):display,suffix=ADDRESS_STRINGS[0x63b2b8];
+   const name=rowText(menu,d.getUint32(0x20,true)),suffix=ADDRESS_STRINGS[0x63b2b8];
    if(name.length+suffix.length>=buffer.length)fail('bounded 256-byte Area name');
    for(let i=0;i<name.length;i++)buffer[i]=name.charCodeAt(i);
    for(let i=0;i<=suffix.length;i++)buffer[name.length+i]=i<suffix.length?suffix.charCodeAt(i):0;

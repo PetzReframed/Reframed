@@ -16,6 +16,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 | [Petz Photo, postcards and pictures](petz-photo.md) | The Case camera and the Petz Photo dialog, postcards, and how pet pictures are rendered and stored. |
 | [The pet picture renderer](pet-picture-renderer.md) | The still and animations the rehoming bot posts of a waiting pet, drawn by the editor's preview outside the game: the pose, the choice of animations, the limits, the folder the bot reads, the service and what the pictures leave out. |
 | [Rehoming and sharing between players](rehoming-and-sharing.md) | Rehoming a pet to another player, the suitcase of toys that travels with it, and sending a Vase of flowers to another room. |
+| [The Scene menu](scene-menu.md) | The port's Scene menu with the settings of the room the game is in: Mouse Holes Closed, Disable Ants and Disable Cockroaches. |
 | [The Tools menu and the Breed window](tools-menu.md) | The port's Tools menu and its Breed window, which makes kids of two pets at once through the game's own breeding routines. |
 | [Touch input and phone layout](touch-and-phone.md) | How touch input is turned into the game's mouse input, and the layout used on a phone. |
 | [File > Import From](import-from.md) | The original's import of pets from earlier Petz games and the port of ImportAnyPetz. |
@@ -45,6 +46,12 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A right-click menu leaves the right button "down"](bugs/original/right-click-menu-leaves-the-button-down.md) | The right button stays recorded as held after a right-click menu. |
 
 ### Port
+
+- [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md)
+- [Options panels outside the visible game area](bugs/port/options-panels-outside-visible-area.md)
+- [Debug room outlines were offset from the displayed scene](bugs/port/debug-room-geometry-offset.md)
+- [Debug room labels overlapped](bugs/port/debug-room-labels-overlap.md)
+- [Intro centered in a stale work area](bugs/port/intro-centered-in-stale-work-area.md)
 
 | Bug | Summary |
 | --- | --- |

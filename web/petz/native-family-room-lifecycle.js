@@ -20,12 +20,11 @@ export function createNativeFamilyRoomLifecycle(world){
   const restored=world.restoredFamilyRoom===true;
   if(!restored)byte(call('getShlGlobals'),1,1);
   if(world.runNativeFamilyRoomBaseAreaUpdateTask!==undefined)yield* resolveNativeTaskResultTask(call('runNativeFamilyRoomBaseAreaUpdateTask',area));else if(world.runNativeFamilyRoomBaseAreaUpdate===undefined)yield* createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);else yield* resolveNativeTaskResultTask(call('runNativeFamilyRoomBaseAreaUpdate',area));
-  if(restored)return;
   const captured=world.resetNativeFamilyRoomFilmstrip,reset=film=>captured===undefined?createNativeFilmstripPlayback(world).reset(film,0):captured.call(world,film,0),state=a=>a.execution??a;
   for(const offset of ['fieldc78','fieldc74']){
-   const night=Number(byte(area.field690,0x14)===0),actor=area[offset],s=state(actor);if(night!==byte(actor,0x3c81)){byte(actor,0x3c81,night);reset(s.field3c24);}
+   const day=restored?Number(!world.wideFamilyWindowNight?.()):Number(byte(area.field690,0x14)===0),actor=area[offset],s=state(actor);if(day!==byte(actor,0x3c81)){byte(actor,0x3c81,day);reset(s.field3c24);}
   }
-  const mode=area.field9c0>>>0;
+  const mode=restored?0:area.field9c0>>>0;
   if(mode===1){createNativeFilmstripPlayback(world).selectNamed(state(area.fieldc7c).field3c24,'DayToCloudyanim');area.field9c0=3;return;}
   if(mode===2){if(world.reverseNativeFamilyRoomFilmstrip4353a0===undefined)createNativeFilmstripPlayback(world).selectReverse(state(area.fieldc7c).field3c24,'DayToCloudyanim');else call('reverseNativeFamilyRoomFilmstrip4353a0',state(area.fieldc7c).field3c24,'DayToCloudyanim');area.field9c0=3;for(const offset of ['fieldc78','fieldc74']){const actor=area[offset];if(byte(actor,0x3c60)){byte(actor,0x3c60,0);reset(state(actor).field3c24);}}return;}
   if(mode===3){const stack=state(area.fieldc7c).field3c24.field114;if((stack.field90|0)<=(stack.field98|0))area.field9c0=4;return;}

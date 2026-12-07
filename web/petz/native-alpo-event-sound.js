@@ -1,4 +1,5 @@
-import {surfaceMapMaterial} from './native-area-surface-map.js';
+import {surfaceMapIndex,surfaceMapMaterial} from './native-area-surface-map.js';
+import {wideRoomSurfaceHorizonAt} from './native-wide-room-surface-map.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -69,6 +70,16 @@ export function createNativeAlpoEventSound(world,invokeVirtual){
    if(slot===0xb4){const map=area.fieldc28,y0=point.field4,x0=point.field0,first=call('getShlGlobals');let x=x0<=scalar(first,0x2ac)?scalar(first,0x2ac):x0;x=x>=scalar(first,0x2b4)?scalar(first,0x2b4):x;let y=y0<=scalar(first,0x2b0)?scalar(first,0x2b0):y0;y=y>=scalar(first,0x2b8)?scalar(first,0x2b8):y;
     if(x===scalar(call('getShlGlobals'),0x2b4))x=(x-1)|0;if(y===scalar(call('getShlGlobals'),0x2b8))y=(y-1)|0;
     const size=scalar(map,0x14);if(size===0)throw Error('Native Alpo event sound division by zero.');const heap=nativeRuntimeMemoryFor(map),pixels=heap.bytes(heap.readPointer(map,8));
+    // A widescreen wing takes its materials from the nearest authored column. Where the wing's own
+    // floor starts above that column's floor, the added rows take the column's floor material: the
+    // sand under the Beach's widened dune, not the sky the column has at that height. Where it
+    // starts below that column's floor, the rows above it take the material above the column's
+    // floor: the Arabia room's added wall, not the stone the column has at that height.
+    const added=wideRoomSurfaceHorizonAt(map,x);
+    if(added!==undefined){
+     const authored=scalar(heap.readPointer(map,0x18),surfaceMapIndex(Math.trunc(x/size),scalar(map,0x10))*4);
+     y=y>=added?Math.max(y,authored):Math.min(y,authored-1);
+    }
     return surfaceMapMaterial(pixels,scalar(map,0x10),size,x,y);
    }
   }

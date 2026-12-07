@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Testing](README.md)
 
-What is verified in the Back Yard (inventory, installation upgrades, leaves, blinds, the room's butterfly, holes a
+What is verified in the Back Yard (inventory, installation upgrades, leaves, blinds, ants, the room's butterfly, holes a
 pet digs) and in the AsianTemple (inventory, day and night, precipitation), and the scene behaviours checked in the
 Node fixture. The rooms are described in [Back Yard and AsianTemple](../world/back-yard-and-asian-temple.md).
 
@@ -183,6 +183,89 @@ tests show that a session that had already failed, or fails during Close, is rep
 
 Not established: a pet choosing to dig, a Hole found and dug wholly through play, restoration of the saved depth,
 other terrain and negative coordinates.
+
+## Back Yard ants
+
+The [ant behavior](../world/back-yard-and-asian-temple.md#ants-port-addition)
+has focused component checks, separate from the earlier room gameplay checks.
+The [native adapter tests](../../../tests/petz/native-backyard-ants.test.mjs)
+use a real native Cheese crumb, intrusive references and a
+heap-backed SurfaceMap, with a small synthetic RGBA frame and native-format
+surface. They cover the shared loading gate and retry, four visitors after
+101 updates, no native clock mutation, old and new dirty bounds, stable motion
+identities, BGR alpha composition, clipping and surface origins, both bitmap
+row directions, depth insertion, interruption, and departure beyond an
+expanded room edge. An unrelated foreground actor does not flush ants ahead
+of a later overlapping background actor when native order is not monotone
+in depth.
+
+The [group tests](../../../tests/petz/backyard-ant-group.test.mjs) cover
+single-file entry from either edge, delaying food movement until the whole
+group is inside, individual loads, all four dish grips, the two-pixel lift,
+putting a dish down, claim release and mouth contact through the converted
+carrying frames. Losing a target during entry preserves all four actor
+identities while they retreat through their original edge. Both entry edges,
+held and removed targets, and new food appearing during retreat are covered.
+See [the entry disappearance fix](../world/bugs/port/back-yard-ants-disappear-during-entry.md).
+They also cover group flight, a shared exit, faster movement, putting down
+carried food and reversing an entering line. The adapter checks actual ant
+alpha pixels against the mist contact rectangle and rejects another room's
+mist. [Native mist checks](../../../tests/petz/native-garden-toys.test.mjs)
+cover all four bottle types, their frame-2 contact geometry and an expired
+mist's transfer to the Crib.
+The [food bridge tests](../../../tests/petz/native-backyard-ant-food.test.mjs)
+exercise canonical native toys, including edible thresholds, small-item
+bounds, excluded water and held food, all four standard food bowls and the
+Plate of Leftovers, preservation of portions and refill settings, intrusive
+reference cleanup and native removal. A real Green Cat Food Bowl is carried
+from natural single-file entry through approach and departure beyond an
+extended room edge, using the converted ant model without repositioning the
+ants. Canonical bowl sprites verify that all four contacts sit on opaque
+side edges in every nonempty resting frame, including translated and scaled
+bodies. All eleven food containers use real edible treats inside native
+Hosts. Natural entry, pickup and complete departure checks preserve those
+children and their properties while moving their body and grab rectangles
+with the container in the same update. Empty containers and seed boxes are
+excluded. Larger whole Cheese uses four carriers. Canonical sprites verify
+opaque contact edges for every container and whole Cheese at native and
+translated scales. The 57 group, food bridge, native adapter and treat-box
+checks pass in Node. Component renders of every container and whole Cheese
+were inspected through entry, approach, lift and carrying. These are not
+browser gameplay captures.
+The ordinary Host save
+writer reads the moved body rectangle, and its reader restores that same
+rectangle. These checks do not establish a browser refresh during a carry.
+
+The seven [asset delivery tests](../../../tests/petz/test_backyard_ant_assets.py)
+pass in Python with synthetic assets and loopback HTTP. They cover exact
+export inventory and hashes, malformed and oversized packets, changed bytes,
+source and prepared routes, renderer imports with the game chooser disabled,
+absence without a fallback to the source tree, automatic compression, gzip
+delivery and ETag revalidation. Source fixtures require no original
+installation or full Oddballz bundle.
+
+Full browser gameplay with ants has not been checked in either runtime.
+These results do not establish final room appearance, lighting and overlap
+acceptance, browser persistence during a carry, or a built or hosted Docker
+image. The [Docker packaging](../../setup/docker.md#optional-local-image-build)
+includes the packet and its sidecar validation, but those deployment checks
+remain separate from the component results above.
+
+The prepared [browser scenario](../../../tests/petz/check_browser_native_back_yard_ants.py)
+has passed Python and embedded JavaScript syntax checks only. Run one case per
+invocation on an approved gameplay test machine:
+
+```powershell
+python -m tests.petz.check_browser_native_back_yard_ants --runtime worker --room normal --scenario plate --out local/ant-browser-worker-normal-plate
+```
+
+Select `plate`, `small` or `spray`, `main` or `worker`, and `normal` or
+`extended` independently. Each case owns fresh browser storage and records
+screenshots and JSON evidence. Go To uses real UI input. Food placement uses
+native toy initialization. The spray case releases a real native bottle in
+code and waits for its animated mist contact, so it does not establish mouse
+aiming. The observer does not create or advance ants. Screenshots still need
+visual inspection, and a mechanical result alone does not establish it.
 
 ## AsianTemple inventory and refresh
 

@@ -96,7 +96,7 @@ def run(browser,origin,runtime,out,pets):
         s.admit_all(2);s.rest();capacity(2);debug(s,'Pause')
         result['eyeSetup']=native(s.page,'(R,C,G,names)=>C.editParentEyePairs(R,G,names)',names,fixtures=EYES)
         assert result['eyeSetup']['done'] and all(p['genomeUnchanged'] for p in result['eyeSetup']['parents'])
-        p=panel();p.get_by_label('Maximum pets out (2–10)',exact=True).select_option('4');apply(p,'Save pet limit');capacity(2)
+        p=panel();p.get_by_label('Maximum Pets Out (2–10)',exact=True).select_option('4');apply(p,'Save Pet Limit');capacity(2)
         result['pendingFour']=p.inner_text();dismiss(p)
         save_pets();result['parentSavedEyes']=accept_eyes(eyes(),names)
         # Add the third pet through ordinary import; the next application scans it.
@@ -109,7 +109,7 @@ def run(browser,origin,runtime,out,pets):
         debug(s,'Pause');p=panel();status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert len(parents)==2
         for name,row in parents.items():
             if not row['adult']:
-                p.get_by_label('Pet',exact=True).select_option(row['id']);p.get_by_label('Age / growth (0–100)',exact=True).fill('100');apply(p,'Set age')
+                p.get_by_label('Pet',exact=True).select_option(row['id']);p.get_by_label('Age / Growth (0–100)',exact=True).fill('100');apply(p,'Set Age')
         status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert all(r['adult'] for r in parents.values())
         p.get_by_label('Pet',exact=True).select_option(parents[MALE]['id'])
         assert 'now pregnant' in pair_cheat(s.page,'make-pregnant',parents[MALE]['id'],parents[FEMALE]['id'],4)
@@ -129,7 +129,7 @@ def run(browser,origin,runtime,out,pets):
         before=slots();assert len([x for x in before['slots'] if x is not None])>=3
         debug(s,'Pause');p=panel();current={r['name']:r for r in inspect()['pets']}
         p.get_by_label('Pet',exact=True).select_option(current[MALE]['id']);refused(current[MALE]['id'],current[FEMALE]['id'])
-        p.get_by_label('Maximum pets out (2–10)',exact=True).select_option('2');apply(p,'Save pet limit');capacity(4)
+        p.get_by_label('Maximum Pets Out (2–10)',exact=True).select_option('2');apply(p,'Save Pet Limit');capacity(4)
         assert slots()['slots']==before['slots'];dismiss(p);save_pets();close();reload();capacity(2)
         result['lowered']=slots();assert sorted(result['lowered']['roster'])==sorted(before['roster'])
         result['finalDurable']=native(s.page,'(R,C)=>C.durableCheats(R)',fixtures=CHEATS)

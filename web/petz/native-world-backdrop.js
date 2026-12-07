@@ -58,8 +58,8 @@ export function createNativeWorldBackdrop(world){
    if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='172';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native backdrop allocation failed.'),{nativeCode:e.code});}
    heap.bytes(allocation).fill(0);constructing=true;const surfaces=createNativeWorldRendererSurfaces(world),surface=surfaces.constructSurface(allocation);constructing=false;
    r.field4=surface;surfaces.initializeSurface(surface,rect,24,0,1,0);
-   copy(bitmap,r.field4);r.flag10=1;heap.releaseStackStorage(frame);
+   copy(bitmap,r.field4);world.selectRoomBitmap?.(bitmap,r.field4);r.flag10=1;heap.releaseStackStorage(frame);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(constructing)call('freeNativePetConstruction',allocation);heap.releaseStackStorage(frame);}throw error;}
  }
- return{set,clear,copy,hostServices:{setNativeAreaMediaBackdrop48df40:set}};
+ return{set,clear(value){world.selectRoomBitmap?.(null,null);clear(value);},copy,hostServices:{setNativeAreaMediaBackdrop48df40:set}};
 }

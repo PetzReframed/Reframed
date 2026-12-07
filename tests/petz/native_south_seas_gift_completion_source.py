@@ -12,7 +12,7 @@ def lifecycle(text):
  change('  if(rand()%100<10)toy=giveGift(host,GIFTS[(rand()>>>0)%7]);',"  const giftRoll=rand()%100;if(giftGate(world,'gift',giftRoll,giftRoll<10)){const draw=rand()>>>0;toy=giveGift(host,GIFTS[giftChoice(world,draw,draw%7)]);}")
  change('createNativeGoalInsertion(host,world).addGoal(manager,goal); //GoalManager +10',"giftGoal(world,goal,toy);createNativeGoalInsertion(host,world).addGoal(manager,goal); //GoalManager +10")
  change('createNativeToyUpdateVirtuals(world)(toy,toy.execution.field0,0x274,host);return toy;',"createNativeToyUpdateVirtuals(world)(toy,toy.execution.field0,0x274,host);giftAttachment(world,host,toy,ball);return toy;")
- change('if(slot===0x7c){invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);}', 'if(slot===0x7c)return giftExit(world,area,()=>{invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);});')
+ change('if(slot===0x7c){createWideSouthSeasWaveContact(world).retire(area);invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);}', 'if(slot===0x7c)return giftExit(world,area,()=>{createWideSouthSeasWaveContact(world).retire(area);invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);});')
  return "import {observe as giftObserve,gate as giftGate,choice as giftChoice,goal as giftGoal,attachment as giftAttachment,exit as giftExit} from '/__arabiaGift/control.mjs';\n"+text
 
 def sources():

@@ -25,6 +25,7 @@ import {isNativeEditorIconsTable} from './native-editor-area-construction.js';
 import {isNativeAdoptionBackgroundFilmTable} from './native-adoption-background-initialization.js';
 import {isNativeFamilyRoomFireFilmTable} from './native-family-room-background.js';
 import {createNativeSpriteLoading} from './native-sprite-loading.js';
+import {releaseNativeFilmstripColorRemap} from './native-filmstrip-color-remap.js';
 import {createNativeStackDestruction} from './native-stack-destruction.js';
 import {nativeStackStorage,NATIVE_STACK_VTABLE} from './native-stack-storage.js';
 import { createNativeRawMemory } from "./native-raw-memory.js";
@@ -110,6 +111,7 @@ export function createNativeTextureBitmap(world) {
     bitmap.field118 = 0;
   }
   function releaseSprites(bitmap) {
+    releaseNativeFilmstripColorRemap(world,bitmap);
     const shared = pointer(bitmap.field148);
     if (nil(shared)) return;
     shared.field0 = (signed(record(shared).field0) - 1) | 0;

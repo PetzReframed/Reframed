@@ -1,3 +1,4 @@
+import {WIDE_ROOM_WING} from './wide-room-geometry.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -56,12 +57,15 @@ export function createNativeWorldRendererSurfaces(world){
  function initialize(renderer,bufferEnabled,screenEnabled){
   const shell=call('getShell'),bytes=nativeRuntimeMemoryFor(shell).bytes(shell),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
   const rect={field0:data.getInt32(0x288,true),field8:data.getInt32(0x290,true),field4:data.getInt32(0x28c,true),fieldc:data.getInt32(0x294,true)};
+  // The Ballz rasterizer indexes rows in whole BGR triples. Pad the offscreen
+  // room surfaces to four pixels so their DWORD-aligned stride has no partial triple.
+  if(world.wideRoomActive?.())rect.field8=rect.field0+Math.ceil((rect.field8-rect.field0)/4)*4;
   function release(field){const prior=renderer[field];if(!nil(prior)){call('invokeNativeRendererSurfaceVirtual',prior,prior.field0,0,1);renderer[field]=null;}}
   release('field8');
   if(Number(bufferEnabled)&255){
    let depth=24,b=1,c=1;
    if(call('getShell').field274===3||call('getShell').field274===5){depth=call('getShell').field298;c=0;b=Number(call('getShell').field274!==5);}
-   const surface=newSurface();renderer.field8=surface;initializeSurface(surface,rect,depth,0,b,c);
+   const surface=newSurface();renderer.field8=surface;initializeSurface(surface,rect,depth,0,b,c);if(world.wideRoomActive?.())surface.fieldc=WIDE_ROOM_WING;
   }
   release('fieldc');
   if(Number(screenEnabled)&255){

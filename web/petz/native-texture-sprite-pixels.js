@@ -52,9 +52,9 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     const table = fixedSpriteDataView(descriptors);
     const descriptor = table ?? new DataView(descriptors.buffer, descriptors.byteOffset + descriptorOffset, 24);
     const at = table ? descriptorOffset : 0;
-    // Restored cabinet sprites can meet a shelf post or the edge of the viewport.
-    // Only those draws use the clipped span supplied by native-texture-drawing.js.
-    const crop=clipPixels&&(area.field8-area.field0<descriptor.getUint16(at+10,true)||
+    // Explicitly clipped draws may meet the viewport exactly as well as cross it.
+    // Keep the native edge rejection only for callers using native sprite bounds.
+    let crop=clipPixels&&(area.field8-area.field0<descriptor.getUint16(at+10,true)||
       area.fieldc-area.field4<descriptor.getUint16(at+8,true));
     let sourceOffset = descriptor.getUint32(at + 12, true);
     const destination = views.lock(surface), stride = signed(views.stride(surface));
@@ -65,6 +65,8 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     if (!nil(pointer(sourcePoint))) {
       x = sub(x, signed(sourcePoint.field0)); y = add(y, signed(sourcePoint.field4));
     }
+    if(clipPixels&&!crop)crop=x<0||x+descriptor.getUint16(at+10,true)>=bounds.field8-bounds.field0||
+      y>=bounds.fieldc-bounds.field4||y-descriptor.getUint16(at+8,true)<0;
     const boundsOut = {};
     let checked = views.rectangle(surface, boundsOut);
     if (!crop && x >= sub(signed(checked.field8), signed(checked.field0))) return false;

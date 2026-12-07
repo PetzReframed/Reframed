@@ -166,8 +166,9 @@ test('authored Wild West pump accepts three fresh handle presses and animates a 
   ]);
   assert.deepEqual(draws, []);
 
-  api.deleteActor(pump);
   assert.deepEqual(levels, [["Trough 1002's Level", 2, 1000]]);
+  api.deleteActor(pump);
+  assert.deepEqual(levels, [["Trough 1002's Level", 2, 1000], ["Trough 1002's Level", 2, 1000]]);
   assert.equal(manager.field50, 0);
   for (const owner of [...actors, ...films]) assert.throws(() => heap.bytes(owner), /has not been freed/);
   assert.deepEqual(heap.stackDiagnostics(), {frames: 0, bytes: 0});

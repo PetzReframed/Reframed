@@ -191,9 +191,13 @@ part of this test.
   arithmetic and animated radius overrides. Cached animation frames and persistent ball sizes are unchanged.
 - **Added groups and body application** (`oddballz-added-groups.test.mjs`, `oddballz-creature-fudgers.test.mjs`):
   group mutation keeps the unsigned percentage conversion, the stored-double and x87 products, signed visibility,
-  the two-word mask aliases and the original repair of draw order; the setter adds no pose-cache invalidation
-  that the source lacks. Controller application keeps the two updates of bank 30, the asymmetric eye mapping,
+  the two-word mask aliases and the original repair of draw order. The pose cache separately requires current
+  group geometry, a port correction described in [added-ball groups and cached poses](../bugs/original/added-ball-groups-reuse-stale-poses.md).
+  Controller application keeps the two updates of bank 30, the asymmetric eye mapping,
   model-relative scales, signed narrowing in AX and Y-before-X translation before publication.
+- **Indicator poses** (`oddballz-indicator-pose.test.mjs`): controller-driven group changes must produce current
+  marker geometry and bounds while preserving the body's stage anchor. The focused results and their limits are
+  recorded in [the cache bug page](../bugs/original/added-ball-groups-reuse-stale-poses.md#verification-limits).
 - **The 76-controller bank** (`oddballz-full-fudgers.test.mjs`, `oddballz-fudger-swing.test.mjs`): the factory
   preserves every recovered configured setting, including the original overwrite sequence of bank 9. For fields
   the original never initialises the port uses zero; that is a deterministic choice of the port, not evidence

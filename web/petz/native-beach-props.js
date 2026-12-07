@@ -34,6 +34,7 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {wideBeachWaveBounds} from './native-wide-beach-wave.js';
 // Beach.env's three AlpoSprite classes, in the shared scene prop registry.
 //
 // 'bhcloud': the drifting clouds (the module's RTTI calls the class Sprite_Clds; 0x3c74 bytes,
@@ -114,6 +115,7 @@ export function createNativeBeachProps(world){
  const clone=library=>nil(library)?null:createNativeResourceLibrary(world).clone(library);
  const shellRect=()=>{const r=call('getShlGlobals').field2ac;return[r.field0??r.left,r.field4??r.top,r.field8??r.right,r.fieldc??r.bottom].map(x=>x|0);};
  const rect=actor=>{const s=actor.execution;return[s.field140|0,s.field144|0,s.field148|0,s.field14c|0];};
+ const waterRect=(actor,r=rect(actor))=>{const b=wideBeachWaveBounds(world,actor,{field0:r[0],field4:r[1],field8:r[2],fieldc:r[3]});return[b.field0,b.field4,b.field8,b.fieldc];};
  const data=actor=>{const b=nativeRuntimeMemoryFor(actor).bytes(actor);return new DataView(b.buffer,b.byteOffset,b.length);};
  const inCurrent=actor=>{const host=actor.execution.field3b64;return !nil(host)&&castNativeStartupArea(host,world)===world.global66a820;}; //__RTDynamicCast(Host -> Area) == g_Oberon+10
  const toCrib=actor=>{const crib=createNativeAreaLookup(world).find(world.global66a810,'Crib');return createNativeSceneMembership(world).moveToArea(world.global66a810,actor,crib,-1);}; //GetArea("Crib") 4ced30, MoveAlpoToHost 4cdf00
@@ -155,8 +157,12 @@ export function createNativeBeachProps(world){
  // A random rectangle of the current Area's region 6 (its predicate +2c: +8 count, +10 rectangle).
  function regionRect(){const region=createNativeAreaPermissions(world).invoke(world.global66a820,world.global66a820.field0,0xb0,6);
   const count=nil(region.field2c)?region.field4|0:call('invokeNativeBeachRegionPredicate',region.field2c,8,region.field30)|0;if(count===0)fail('integer divide by zero (an empty region 6)');const i=rand()%count;
-  if(!nil(region.field2c))return call('invokeNativeBeachRegionPredicate',region.field2c,0x10,region.field30,i);
-  const h=nativeRuntimeMemoryFor(region.field0),b=h.bytes(region.field0,i*16,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(o=>d.getInt32(o,true));}
+  let bounds;
+  if(!nil(region.field2c))bounds=call('invokeNativeBeachRegionPredicate',region.field2c,0x10,region.field30,i);
+  else{const h=nativeRuntimeMemoryFor(region.field0),b=h.bytes(region.field0,i*16,16),d=new DataView(b.buffer,b.byteOffset,16);bounds=[0,4,8,12].map(o=>d.getInt32(o,true));}
+  // Ambient sprites enter at the expanded edges without changing the sky region pets read.
+  if(world.wideRoomActive?.()){const[left,,right]=shellRect();return[left,bounds[1],right,bounds[3]];}
+  return bounds;}
  const jumpPush=(film,name)=>{const index=(frames.find(film,name)<<16)>>16;if(index>=0)frames.select(film,frames.find(film,name));playback.selectNamed(film,name);}; //GetCommentIndex, JumpCut 434fe0, PushGroup
  // Cloud Start 10001e80(rightward): unless already in the current Area, a random type (odd draw),
  // layer -50000 less 1000/2000, its group, placed just off region 6's left (rightward) or right
@@ -191,7 +197,7 @@ export function createNativeBeachProps(world){
  function startWave(actor,count){actor=view(actor,'bhwave');const s=actor.execution;prop().start(actor,count);
   const frame=(s.field3c24.field112<<16)>>16,n=frames.count(s.field3c24,frame);s.field3ca8=(frame+(((n-(n>>31))|0)>>1))|0;
   const link=s.field3cac;if(!nil(link.fieldc)){if(link.field4!==link)links.detach(link);link.fieldc=null;}
-  scratch(actor,8,(h,raw,v)=>{let x=0,y=0;if(world.restoredRoomSet?.Beach){const [left,,right,bottom]=shellRect();x=rand()%(right-left);const span=rand()%100<25?50:25;y=Math.max(bottom,500)+rand()%span;}return createNativeAlpoDrawPoint(actor,world).setDrawPoint(v.record(0,8),x,y);});s.flag13d=1;invoke(actor,s.field0,0x1f8);}
+  scratch(actor,8,(h,raw,v)=>{let x=0,y=0;if(world.restoredRoomSet?.Beach){const [left,,right,bottom]=shellRect();x=left+rand()%(right-left);const span=rand()%100<25?50:25;y=Math.max(bottom,500)+rand()%span;}return createNativeAlpoDrawPoint(actor,world).setDrawPoint(v.record(0,8),x,y);});s.flag13d=1;invoke(actor,s.field0,0x1f8);}
  // The toys the wave touches: InitToy +2d8, SetDrawPoint +38, delete +6c, and the toy classes' virtuals.
  function toyVirtual(toy,slot,...args){const t=toy.execution.field0;if(world.invokeNativeBeachToyVirtual!==undefined)return call('invokeNativeBeachToyVirtual',toy,t,slot,...args);
   if(slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).invoke(toy,t,slot,...args);if(slot===0x6c)return createNativeActorRemoval(world).invoke(toy,t,slot,...args);
@@ -233,7 +239,7 @@ export function createNativeBeachProps(world){
  function waveAfterUpdate(actor){actor=view(actor,'bhwave');const s=actor.execution,shell=call('getShlGlobals');
   return scratch(actor,0x80,(h,raw,views)=>{
    if(shell.field368%20===0){const base=createNativeSceneCandidateQuery(world);const pets=areaList(h,views,0x20,{field0:ANY,fieldc:0},(f,t,slot,a)=>{if(t!==ANY)return call('invokeNativeSceneCandidatePredicate',f,t,slot,a);if(slot===0x14)return 1;if(nil(a)||(Number(base.invokeActor(a,0x68))&255))return null;return a;});
-    for(const p of pets){if(!(Number(createNativeGoalTargetTypes(world).invoke(p,p.execution.field0,0x10))&255))continue;if(!overlap(rect(actor),rect(p)))continue;
+    for(const p of pets){if(!(Number(createNativeGoalTargetTypes(world).invoke(p,p.execution.field0,0x10))&255))continue;if(!overlap(waterRect(actor),rect(p)))continue;
      createNativePetEventInsertion(world).invoke(p,p.execution.field0,0x790,14,actor,empty());}}
    const point=invoke(actor,s.field0,0x34,views.record(0,8)),px=point.field0,py=point.field4;
    if(((s.field3c24.field112<<16)>>16)===(s.field3ca8|0)){
@@ -245,7 +251,7 @@ export function createNativeBeachProps(world){
     const count=list.length,c=n=>Number(invoke(actor,s.field0,0x2b8,n))&255;
     if((count<=5&&c(4))||(count<=10&&c(2))){const toy=loadToy(h,washedUp(actor));
      if(!nil(toy)){toyVirtual(toy,0x2d8,1,0);toyVirtual(toy,0x38,views.record(8,8),px,py);here(toy);toyVirtual(toy,0x298,views.record(0x60,16),rand2(-5,5),-30);toyVirtual(toy,0x274,actor);}}
-    else{const r=rect(actor),zone=[(px-60)|0,r[1],(px+60)|0,Math.min((r[1]+30)|0,(r[3]-1)|0)];let dx=rand2(-5,5),dy=rand2(-5,5);const link=s.field3cac;
+    else{const r=waterRect(actor),zone=waterRect(actor,[(px-60)|0,r[1],(px+60)|0,Math.min((r[1]+30)|0,(r[3]-1)|0)]);let dx=rand2(-5,5),dy=rand2(-5,5);const link=s.field3cac;
      for(const p of list){if(nil(p))continue;
       if(nil(link.fieldc)&&within(zone,rect(p))&&adjective(p,8)<=50&&adjective(p,4)!==100){
        if(link.field4!==link)links.detach(link);link.fieldc=p;const ps=p.execution;links.link(link,ps['field'+((ps.field130.field4+0x130)|0).toString(16)]); //XTSmartPtr::operator= 10003bd0

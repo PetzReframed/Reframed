@@ -39,7 +39,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker,wait_native
-from tests.petz.check_browser_native_options import start,menu,open_general,DIALOG
+from tests.petz.check_browser_native_options import start,menu,scene
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 ROOT=Path(__file__).parents[2]
 OUT=ROOT/'local/vase-flowers'
@@ -170,20 +170,19 @@ def run(browser,origin,runtime,phase):
     if row['inside']or attempt==again or not after['inArea']:return row
     progress('flower-released-again',**row);pickup(token)
   def quiet_yard():
-   # The Back Yard's host pet, a pig, walks over what this check presses and takes presses meant for the toys under it,
-   # and a Mouse that runs into the Vase pushes it away. Hosts Options keeps hosts out of the Back Yard and General
-   # Options closes the mouse holes (the original's own box, Shell +3ef); both choices are saved with the profile.
+   # The Back Yard's host pet, a pig, walks over what this check presses and takes presses meant for the toys under it.
+   # Hosts Options keeps hosts out of the Back Yard. The choice is saved with the profile.
    menu(page,'^Hosts Options');panel=page.locator('[data-browser-options="hosts"]');panel.wait_for(state='visible')
    page.wait_for_function("()=>{const s=document.querySelector('[data-host-room=backYard]');return s&&!s.disabled}")
    panel.locator('[data-host-room="backYard"]').select_option('none');panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
    wait_native(page,"R=>R.owners.world.nativeHostOptions.get('backYard')==='none'")
-   holes="R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"
-   if not native(page,holes):
-    open_general(page);box=page.locator(DIALOG+' [data-native-control-id="1019"]');box.wait_for(state='visible');box.click()
-    page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached');wait_native(page,holes)
   def back_yard():
    if native(page,AREA)!='Back Yard':
     current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
+   # A Mouse that runs into the Vase pushes it away. Scene > Mouse Holes Closed (the original's own option, Shell +3ef)
+   # keeps the mice in. The Scene menu has the row in a room with mouse holes, and the choice is saved with the profile.
+   holes="R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"
+   if not native(page,holes):scene(page,'Mouse Holes Closed');wait_native(page,holes)
   def reload():
    page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}",timeout=600)
    back_yard();clear_case()
@@ -191,7 +190,7 @@ def run(browser,origin,runtime,phase):
   if phase=='plant':
    menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
    busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-   poll(busy);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll(busy)
+   poll(busy);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();poll(busy)
    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
    quiet_yard();back_yard();assert state()['roster']==0 and not state()['pets'],state();clear_case()
    planted=[]

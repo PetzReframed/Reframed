@@ -3,14 +3,28 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
+import {clearWideRoomSurfaceHorizons,wideRoomSurfaceHorizonAt,wideRoomSurfaceHorizonSegments} from './native-wide-room-surface-map.js';
 export const NATIVE_AREA_SURFACE_MAP_TABLE=Object.freeze({address:0x5bc124});
 
-// Extended display coordinates sample the closest cell in the original room artwork.
+// Positions outside the native map use its nearest column or row. Material
+// lookup remains independent of temporary floor-height corrections.
+export function surfaceMapIndex(index,count){
+ return Math.min(Math.max(index,0),count-1);
+}
 export function surfaceMapMaterial(pixels,columns,cellSize,x,y){
  const rows=Math.trunc(pixels.length/columns);
- const column=Math.min(Math.max(Math.trunc(x/cellSize),0),columns-1);
- const row=Math.min(Math.max(Math.trunc(y/cellSize),0),rows-1);
+ const column=surfaceMapIndex(Math.trunc(x/cellSize),columns);
+ const row=surfaceMapIndex(Math.trunc(y/cellSize),rows);
  return new DataView(pixels.buffer,pixels.byteOffset,pixels.byteLength).getUint8(row*columns+column);
+}
+
+// Shared by gameplay and the debug horizon. Temporary floor corrections do not
+// rewrite the original map or its cached Classic values.
+export function surfaceMapHorizonAt(map,x){
+ const extra=wideRoomSurfaceHorizonAt(map,x);if(extra!==undefined)return extra;
+ const heap=nativeRuntimeMemoryFor(map),bytes=heap.bytes(map,0,32),data=new DataView(bytes.buffer,bytes.byteOffset,32);
+ const values=heap.bytes(heap.readPointer(map,24)),rows=new DataView(values.buffer,values.byteOffset,values.byteLength);
+ return rows.getInt32(surfaceMapIndex(Math.trunc(x/data.getInt32(20,true)),Math.min(data.getInt32(16,true),values.byteLength/4))*4,true);
 }
 
 //SurfaceMap4eaff0 binary constructor, XMemory fread4914c0 and4eae90 deletion.
@@ -63,14 +77,23 @@ export function createNativeAreaSurfaceMap(world){
   }catch(e){if(Number.isInteger(e?.nativeCode))destruction.destroy(memory);throw e;}
   destruction.destroy(memory);return result;
  }
- function destroy(value,flags=0){const s=storage(value);const first=s.field8;s.field0=NATIVE_AREA_SURFACE_MAP_TABLE;free(first);free(s.field18);free(s.field1c);if(flags&1)free(nativeRuntimeMemoryFor(value).owner(value));return value;}
+ function destroy(value,flags=0){const s=storage(value);const first=s.field8;clearWideRoomSurfaceHorizons(value);s.field0=NATIVE_AREA_SURFACE_MAP_TABLE;free(first);free(s.field18);free(s.field1c);if(flags&1)free(nativeRuntimeMemoryFor(value).owner(value));return value;}
  // SurfaceMap::GetLowestHorizonAt4eb590..4eb60f scans inclusive columns.
  function lowestHorizon(value,left,right){
   const s=storage(value),r=call('getShlGlobals').field2ac;
   const clamp=x=>Math.min(Math.max(x|0,r.field0??r.left),(r.field8??r.right)-1);
   const divisor=s.field14;if(divisor===0)fail('nonzero native signed DIV divisor');
-  const column=x=>Math.max(0,Math.min(Math.trunc(clamp(x)/divisor),s.field10-1));
+  const column=x=>surfaceMapIndex(Math.trunc(clamp(x)/divisor),s.field10);
   const first=column(left),last=column(right),rows=view(s.field18);let result=-1;
+  const extra=wideRoomSurfaceHorizonSegments(value);
+  if(extra.length){
+   if(first>last)return result;
+   const from=clamp(left),to=clamp(right);result=surfaceMapHorizonAt(value,from);
+   const sample=x=>{if(x>from&&x<=to)result=Math.max(result,surfaceMapHorizonAt(value,x));};
+   for(let i=first;i<=last;i++)sample(i*divisor);
+   for(const [start,end]of extra){sample(start);sample(end);}
+   return result;
+  }
   for(let i=first;i<=last;i++)result=Math.max(result,rows.getInt32(i*4,true));
   return result;
  }
@@ -78,6 +101,16 @@ export function createNativeAreaSurfaceMap(world){
  // field10 column horizons divided (unsigned) by their count.
  function averageHorizon(value){
   const s=storage(value);
+  const extra=wideRoomSurfaceHorizonSegments(value);
+  if(extra.length){
+   const count=s.field10,cell=s.field14,width=count*cell,bounds=call('getShlGlobals').field2ac;
+   const left=Math.min(0,bounds.field0??bounds.left),right=Math.max(width,bounds.field8??bounds.right),edges=new Set([left,right]);
+   for(let i=0;i<=count;i++)edges.add(i*cell);
+   for(const [start,end]of extra){if(start>left&&start<right)edges.add(start);if(end>left&&end<right)edges.add(end);}
+   const ordered=[...edges].sort((a,b)=>a-b);let total=0;
+   for(let i=1;i<ordered.length;i++)total+=(surfaceMapHorizonAt(value,ordered[i-1])>>>0)*(ordered[i]-ordered[i-1]);
+   return Math.floor(total/(right-left))|0;
+  }
   if(s.field4===-1){const count=s.field10>>>0,rows=view(s.field18);let total=0;for(let i=0;i<count;i++)total=(total+rows.getUint32(i*4,true))>>>0;if(count===0)fail('nonzero native unsigned DIV divisor');s.field4=Math.floor(total/count)|0;}
   return s.field4;
  }

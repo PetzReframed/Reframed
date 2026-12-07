@@ -45,7 +45,9 @@ function build(scenes,height=768,restored=false,inspect=null){
  if(inspect)inspect(world,menu);
  return host.rows(menu.field5c).map(row=>row.type&0x800?'-':[goto.text(menu,row.data),row.id]);
 }
-test('original travel labels select their native rooms with the same dynamic command',async()=>{
+// The earlier game calls two of these rooms Gypsy Circus and South Seas Island. Both room sets list them under the
+// installed names, which are also the names a chosen row asks for.
+test('the Circus and the South Seas keep their installed names in both room sets and select their rooms',async()=>{
  const {createNativeOberonPickArea}=await import('../../web/petz/native-oberon-pick-area.js');
  for(const restored of [false,true]){
   const requests=[],rows=build([['Circus',65],['South Seas',65]],768,restored,(world,menu)=>{
@@ -56,8 +58,7 @@ test('original travel labels select their native rooms with the same dynamic com
    picker.select(menu,first);picker.select(menu,first+1);
   });
   const first=0x2cef+(restored?2:0);
-  assert.deepEqual(rows.filter(row=>row[1]===first||row[1]===first+1),
-    [[restored?'Gypsy Circus':'Circus',first],[restored?'South Seas Island':'South Seas',first+1]]);
+  assert.deepEqual(rows.filter(row=>row[1]===first||row[1]===first+1),[['Circus',first],['South Seas',first+1]]);
   assert.deepEqual(requests,['Circus','South Seas']);
  }
 });
@@ -71,7 +72,8 @@ test('the restored closets are distinct fixed commands ahead of the first separa
 test('restored Go To excludes the four Petz 5 rooms before counting menu places',()=>{
  const rows=build(INSTALLED,768,true).filter(Array.isArray).map(([label])=>label);
  for(const name of ['Salon','AsianTemple','Haunted Mansion','Fantasy Castle'])assert.ok(!rows.includes(name),name);
- for(const name of ['Back Yard','Beach','Gypsy Circus','Wild West','Clothes Closet','Toy Closet'])assert.ok(rows.includes(name),name);
+ for(const name of ['Back Yard','Beach','Circus','South Seas','Wild West','Clothes Closet','Toy Closet'])assert.ok(rows.includes(name),name);
+ for(const name of ['Gypsy Circus','South Seas Island'])assert.ok(!rows.includes(name),name);
 });
 test('Go To has the home scenes after the first separator and the travel scenes after the second',()=>{
  assert.deepEqual(build(INSTALLED),[['Adoption Center',11000],'-',

@@ -193,7 +193,7 @@ def run(browser, origin, runtime):
         cheat = panel(); choose(cheat, 'Pet', ids[female])
         assert 'now pregnant' in pair_cheat(page, 'make-pregnant', ids[female], ids[male]); act(cheat, 'Refresh')
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == female)['offspringCount']
-        act(cheat, 'Finish current pregnancy'); dismiss(cheat); debug('Resume')
+        act(cheat, 'Finish Current Pregnancy'); dismiss(cheat); debug('Resume')
         wait("(R,C,G,[name,n])=>{const s=C.inspectCheats(R),m=s.rows.find(p=>p.name===name);return m&&!m.pregnant&&m.children===n&&s.scene==='Nursery';}", [female, count])
         # The birth certificate (188) follows the birth; wait() may already have answered it.
         settle = time.monotonic() + 180

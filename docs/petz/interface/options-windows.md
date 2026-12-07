@@ -6,6 +6,12 @@ The rows of the Options menu that open a window or act at once: the original's G
 Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options and Keybind
 Options; and how the keyboard, the wheel and the middle button reach the game.
 
+English settings labels, section titles, buttons and choices capitalize each word.
+Acronyms, product names, keyboard mnemonics and substituted names retain their
+spelling. Explanations and status messages use sentence case. The
+[English catalog](../../../web/content/ui-en.json) supplies both the visible and
+accessible captions without changing native option names or saved values.
+
 ## Options: General Options
 
 **General Options** (`0x4e2a`) opens the original dialog 128. Its check
@@ -43,14 +49,15 @@ Desktop Mode, where a host enables it, is stored at once and read at the next st
 Read in the code, not yet seen in a browser: a Day-Night change shows in the
 room that is open, with the room's own change of picture, from the next
 update (no room change is needed; Compressed Time continues from the picture
-that is showing); with Mouse Holes Closed a Mouse that is roaming turns back
-to its hole at its next update and none comes out, while a Mouse a pet is
-holding or touching finishes that first.
+that is showing).
 
 **Gameplay** is the first group in General Options. Its first control, **Room set**,
 starts at **Petz 4** unless you have saved another choice. Choose **Petz 5**
-and close General Options to switch rooms. Gameplay also contains **Game Speed**, **Mouse Holes
-Closed**, **Draw name tags on petz** and **Don't show the Happy Pet Certificate**.
+and close General Options to switch rooms. Gameplay also contains **Game Speed**,
+**Draw name tags on petz**, **Don't show the Happy Pet Certificate**
+and **Skip travel intros**.
+The original's **Mouse Holes Closed** box is not in this window. It is a row of
+[the Scene menu](scene-menu.md#mouse-holes-closed), shown in the rooms that have mouse holes.
 See [switching room sets](../world/restored-rooms.md) for what happens to pets
 and room contents when you switch.
 
@@ -216,6 +223,18 @@ The adoption catalog switch takes effect on the next game load.
   box, its key, Reset Game and Back Up, the page-to-worker way and the start's
   decision for each combination (`tests/petz/browser-skip-intro-setting.test.mjs`);
   no browser run is recorded.
+- **Skip travel intros** is a Gameplay option, off by default. Turn it on to go
+  straight to the destination instead of showing its panoramic travel scene.
+  It applies to the next trip and is separate from **Skip the intro**, which
+  controls the startup pages. The choice is saved under `petz-port.skip-travel-intros`,
+  included in backups and cleared by Reset rooms and settings. Cancel restores
+  the choice from when the window opened. Both runtimes use the same live setting.
+  The destination follows the normal asset-loading, room-exit and room-entry path.
+  Focused Node tests cover all five travel scenes, aliases, live changes, missing
+  destinations, custom scene names, settings persistence and worker forwarding
+  (`tests/petz/native-oberon-initialization.test.mjs` and
+  `tests/petz/browser-gameplay-options.test.mjs`). Browser travel acceptance is
+  not recorded.
 - **Don't show the Happy Pet Certificate** is a Gameplay option (off by default, from
   `PETZ_HIDE_HAPPY_PET_CERTIFICATE`). Ticked, a pet earns the certificate as
   before, but its window and its music do not come
@@ -265,8 +284,8 @@ step to its WM_COMMAND handling, marked as a port addition in
 `native-general-options.js`: a click makes, for its control, the writes IDOK
 makes for it, in IDOK's order and through the same routines, without closing
 the dialog.
-- A check box of the table below that the port shows (Mouse Holes Closed
-  `0x3fb`, Show On-screen Tips `0x3fd`, Petz Door Locked `0x404`, Startup in
+- A check box of the table below that the port shows (Show On-screen Tips
+  `0x3fd`, Petz Door Locked `0x404`, Startup in
   Desktop Mode `0x400`) writes its ShlGlobals byte from the box, then the one
   write SaveGlobals makes for that byte, under SaveGlobals' own condition (a
   live retail Shell with `+2c` set; `saveShellOption` in
@@ -276,6 +295,8 @@ the dialog.
 - A Day-Night radio button writes `+4fc`, then "Day-Night Mode", which a room
   entered later reads from storage (`4ace60`).
 - A box the port layout hides is not applied, as IDOK does not read it back.
+  Mouse Holes Closed (`0x3fb`) is one of them: its row in
+  [the Scene menu](scene-menu.md#mouse-holes-closed) makes the same two writes.
 - A scroll of the Playpen Wallpaper scroll bar that changes the row writes the
   row's name into `+3f4`, then "Playpen Wallpaper", and reloads the Playpen's
   background when the game is there, as IDOK's `+fc` and `+9c` do. Cancel puts
@@ -303,8 +324,8 @@ gives the keyboard to the first visible, enabled WS_TABSTOP control when
 WM_INITDIALOG answers TRUE, as the Windows dialog manager does: Cancel here.
 
 Why this is enough, read in the port's code that follows the original:
-the game keeps updating behind this dialog (below), and each of the five is
-read where it is used. Mouse Holes Closed: the Mouse's roaming state reads
+the game keeps updating behind this dialog (below), and each option is
+read where it is used. Mouse Holes Closed, which the Scene menu now changes: the Mouse's roaming state reads
 `+3ef` every update and returns the Mouse to its hole state, and the hole
 state does not release it while the byte is set
 (`native-mouse-state-activation.js`, slots `450` and `44c`); a Mouse in a
@@ -359,7 +380,8 @@ timer or particle lifecycle; see the
    - **Disabled controls.**
      - In the demo build (Shell `+30` zero) the scroll bar `0x3fc` is disabled.
      - In a dogs-only install (`+278` 1) the "Play Scenes" group `0x406` and
-       Mouse Holes Closed are disabled.
+       Mouse Holes Closed are disabled. (In the port the Scene menu has no
+       Mouse Holes Closed row there.)
      - When `+3ec` is clear, the two dependent sound options are disabled.
    - **Wallpaper rows.**
      - `FindFirstFileA` counts the files matching
@@ -562,6 +584,40 @@ the X, Escape and Enter sending IDOK and Cancel IDCANCEL.
 `tests/petz/check_browser_native_options.py` runs both items on the production
 page (see [testing](../testing/options-and-windows.md#options-general-options-and-screen-saver-options)).
 
+## Options: Debug Options
+
+**Show room boundaries and hitboxes** adds colored outlines over the current
+room. Cyan marks the viewport and floor horizon, yellow marks room regions,
+green marks ledges and shelf cells, and magenta marks pointer and grab bounds.
+The Toy Closet, Clothes Closet and open Toy Case show their inventory cells.
+The legend identifies each kind of line. Each yellow region block shows its
+number and known purpose, such as digging and burying, planting seeds, rolling,
+or a claw-sharpening target. Regions with no confirmed purpose retain their
+number without an inferred description.
+
+Labels use nearby free space to stay separated from each other and the legend.
+Colored connector lines link moved labels to their original boundaries. Long
+labels use an ellipsis. If a crowded view cannot fit every label, the legend
+reports the hidden count while all outlines remain visible.
+
+Close Debug Options to inspect the room. The toggle also works while paused
+without advancing the simulation. It starts off for each session and does not
+change collisions, pointer input, room artwork or saved photos.
+
+These are the live simulation's bounds, so they stay at the native update
+positions when presentation interpolates a moving pet. Transparent sprite pixels
+can still reject a click inside a bounding rectangle. Stored region rectangles
+with dynamic predicate callbacks are omitted because evaluating those callbacks
+can change game state. Custom Editor outlines use their stored points.
+
+The [geometry collector](../../../web/petz/browser-debug-geometry.js) publishes
+read-only frame snapshots. Coordinates use the displayed front surface's origin
+and its final screen-copy offset, including the renderer's offscreen margin.
+The transform is retained with that frame for immediate toggles. The
+[overlay renderer](../../../web/petz/browser-debug-geometry-frames.js) draws on a
+separate canvas in both runtime modes. Verification is described in
+[Options checks](../testing/options-and-windows.md#room-boundary-and-hitbox-overlay).
+
 ## Options: Screen Saver Options
 
 **Screen Saver Options** (`0x4e2c`) runs the original steps. Every step is a
@@ -637,6 +693,11 @@ toys that are not saved, as the original does. In the Salon it also removes
 extra unheld Sponge/Towel copies directly in the room, keeping the Salon's
 own pair and nested/carried tools. It is disabled in the Adoption Center.
 See [Salon duplicate-tool Cleanup](../testing/salon-and-clothing.md#salon-duplicate-tool-cleanup).
+
+Both room sets show one Cleanup entry and use the same confirmation. With
+restored rooms, it first returns clothing and eligible loose toys to their
+respective closets, then runs the normal room cleanup. Clothing reaches its
+closet before the room pass removes unsaveable sprites.
 
 Options > Cleanup (command `0x4e2e`) puts the room's toys back into the Case.
 `native-case-cleanup.js` ports the `4046b0` arm and the three bodies it runs;
@@ -813,16 +874,16 @@ the row's tooltip.
   rows, the lines marked "(Reframed)", the other tabs, Affinity Goals and Extra Options are not touched. Their
   description (the buttons' tooltip, which assistive technology reads) says so: "Lines marked (Reframed) keep their
   tick."
-- **Rows per tab:** the Goals list has Dogz 86, Catz 86, Pigz 89 and Bunnyz 77
-  lines, counting its two headings. Its check boxes are Dogz 84, Catz 84 (83
-  goals and the line of Cats hunt and eat mice), Pigz 87 and Bunnyz 75. The
+- **Rows per tab:** the Goals list has Dogz 86, Catz 87, Pigz 89 and Bunnyz 77
+  lines, counting its two headings. Its check boxes are Dogz 84, Catz 85 (83
+  goals and the two optional feeding rules), Pigz 87 and Bunnyz 75. The
   goal boxes, 84, 83, 87 and 75, are what `tests/petz/native-behavior-options.test.mjs`
   and `tests/petz/browser-behavior-panel.test.mjs` assert. Affinity Goals is
   counted apart: 21 boxes on every tab (the tab's goal for two buddies and its
   20 rules) under four headings. So is Extra Options, once below the tabs, with
   three boxes. The Goals list is
   in three parts. First the goals a pet chooses (Dogz 67,
-  Catz 67 and the line of Cats hunt and eat mice, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
+  Catz 67 and the two optional feeding rules, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
   does not refuse that kind of pet; see
   [Behavior Options: the goal veto](../pets/goals.md#behavior-options-the-goal-veto)
   for the rules and how they were read. The four goals of the Pig's own module
@@ -833,7 +894,7 @@ the row's tooltip.
   Catz Plush, Dogz Plush, Parrot Plush, "Music Box, Enchanted Box and Haunted
   Box" (the three share one goal), Sled: Ride On Sled, Dogbed: Ride On Dogbed,
   Skateboard: Ride On Skateboard, Back Yard: Distant Dog Barking (dog kind
-  only: Dogz and Pigz), Family Room: Watch Fire, and Snow Scene: Act Cold,
+  only: Dogz and Pigz), Family Room: Watch Fire, and Snow: Act Cold,
   Watch Snowman, Run And Slide. They are listed whether or not the toy is out
   or the room was ever entered; the tooltip is the module's own goal name.
 - **Started by the game** (heading in the list, explained in the window's Help section;
@@ -864,7 +925,7 @@ the row's tooltip.
   its box is shown); it works while the boxes wait for the stored choice. The box has the ToolTip colours (black on
   Windows 2000's ToolTip yellow, a black edge) of the port's other notes, Local Files' and Mods' banners. For a goal it
   holds the kinds of pet whose tab lists it ("This goal is for Catz and Bunnyz.") and what the port's goal data and
-  docs establish about when a pet starts it. For a switch (Cats hunt and eat mice, the rules of Extra Options) it
+  docs establish about when a pet starts it. For a switch (the Catz feeding rules or the rules of Extra Options) it
   holds what the rule does. The list is one line a goal.
 - **"(Reframed)"** (port addition) marks every line only this port has: the switches and every line of Affinity
   Goals. It stands right before the line's "?", in small grey text (10 pixels, `#808080`, the line's own line height,
@@ -900,13 +961,12 @@ the row's tooltip.
   half on this pet. Refusing that half was not built: the starter's plan waits
   for its partner.
 
-The port's own pet rules are in two places. Their stored
-choices, their deployment defaults and what they do are unchanged.
+The port's own pet rules are in two places.
 
 - A rule for one kind of pet is a line of that tab's Goals list, among the goals a pet chooses, where its label falls
   in their alphabetical order (compared as `localeCompare` in English, ignoring case), before the headed parts. That
-  is **Cats hunt and eat mice** on the Catz tab. Enable all and Disable all leave it as it is: it is off to begin
-  with and is not a goal, so ticking every goal does not turn it on and unticking them does not turn it off. A box a
+  includes **Cats hunt and eat mice** and **Cats eat fish from bowls** on the Catz tab. Enable all and Disable all leave
+  these switches unchanged: both default off and modify the existing eating goal rather than registering new goals. A box a
   deployment has disabled is greyed.
 - **Extra Options** is shown once, below the tabs, and holds the three rules
   that are for every kind. It has no buttons.
@@ -921,6 +981,11 @@ Both apply at once like the goal boxes, and each line has its "?" with what the 
   of its pounces miss. Dogs, pigs, bunnies and other cats are unchanged. A
   change applies at once. Kept under `petz-port.cats-eat-mice`. See
   [Cats eat mice](../pets/cats-eat-mice.md#cats-eat-mice-port-addition-deliberate-deviation-off-by-default).
+- **Cats eat fish from bowls** (off by default). Hungry cats meeting the same
+  maturity and Liveliness requirements can eat the fish at a Goldfish Bowl.
+  The fish stays contained and returns after a delay. This choice is independent
+  of the mouse rule, applies immediately and is kept under
+  `petz-port.cats-eat-fish`. See [Cats eat fish from bowls](../pets/cats-eat-fish.md).
 - **Prevent neglect while put away** and **Prevent neglect while game is
   closed** are independent switches, both off by default. They exclude only
   their corresponding inactive intervals from neglect calculations. They do
@@ -1071,6 +1136,9 @@ for comparison. See [wheel checks](../testing/interface-controls.md#trackbar-mou
 
 ## Bugs
 
+- [Options panels outside the visible game area](bugs/port/options-panels-outside-visible-area.md)
+- [Debug room outlines were offset from the displayed scene](bugs/port/debug-room-geometry-offset.md)
+- [Debug room labels overlapped](bugs/port/debug-room-labels-overlap.md)
 - [Screen saver activation failed on Windows](bugs/port/screen-saver-activation-failed-on-windows.md)
 - [Name tag on the empty Case door](bugs/port/name-tag-on-the-empty-case-door.md)
 

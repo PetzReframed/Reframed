@@ -4,12 +4,12 @@ import {createBrowserSoundOutput as createSoundOutput,validateBrowserSoundSettin
 
 const FLAGS=Object.freeze({soundEffects:[0x3ec,'Play Sound Effects'],areaSounds:[0x3ed,'Play Area Sounds'],onlyWhenActive:[0x3ee,'Only Sound in Front']});
 export const BROWSER_SOUND_CHANNELS=Object.freeze([
- {id:'pets',key:'petsVolume',label:'Pets volume'},
- {id:'effects',key:'effectsVolume',label:'Toys and effects volume'},
- {id:'ambience',key:'ambienceVolume',label:'Ambience volume'},
- {id:'music',key:'musicVolume',label:'Music volume'},
- {id:'interface',key:'interfaceVolume',label:'Interface volume'},
- {id:'miniGames',key:'miniGamesVolume',label:'Mini-games volume'},
+ {id:'pets',key:'petsVolume',label:'Pets Volume'},
+ {id:'effects',key:'effectsVolume',label:'Toys And Effects Volume'},
+ {id:'ambience',key:'ambienceVolume',label:'Ambience Volume'},
+ {id:'music',key:'musicVolume',label:'Music Volume'},
+ {id:'interface',key:'interfaceVolume',label:'Interface Volume'},
+ {id:'miniGames',key:'miniGamesVolume',label:'Mini-Games Volume'},
 ].map(Object.freeze));
 const LEVELS=['volume',...BROWSER_SOUND_CHANNELS.map(c=>c.key)],OUTPUT_KEYS=[...LEVELS,'muted'];
 

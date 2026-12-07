@@ -84,7 +84,7 @@ test('every Affinity Goals line, the four goals and every rule, is marked (Refra
 test('the window opens 690 pixels tall and never past its room, on every tab; only the two lists stretch, each scrolling inside itself and at least four lines tall, the Affinity list at most six; the other parts keep their height and the Cancel and Help row stays at the bottom',async()=>{
  const f=fixture();await f.api.open('behavior');
  const dialog=f.dialog(),body=dialog.children[1],flex=e=>[e.style.display,e.style.flexDirection,e.style.flex];
- assert.deepEqual([dialog.style.height,dialog.style.maxHeight],['calc(690lh / 13)','100%']);assert.deepEqual([body.style.display,body.style.flexDirection],['flex','column']);
+ assert.deepEqual([dialog.style.height,dialog.style.maxHeight],['calc(690lh / 13)','min(100%, var(--nd-options-height, 100%))']);assert.deepEqual([body.style.display,body.style.flexDirection],['flex','column']);
  // The parts that keep their height: the note, the tab row (the note's margin is the gap above it), the place below
  // the tabs with Extra Options, the error line and the Cancel and Help row (11 pixels below Extra Options, as before).
  const [note,tabs]=body.children,below=f.every().find(e=>e.dataset.behaviorReframed==='all').parentElement,error=f.every().find(e=>e.getAttribute('role')==='alert'),row=f.button('Cancel').parentElement;
@@ -142,12 +142,12 @@ test('unticked, a goal for two buddies is its tab\'s cleared goal and the game\'
  f.flip(f.friend('dogz'),true);f.flip(f.friend('bunnyz'),true);await settle();assert.deepEqual([f.settings.snapshot().off.dogz,f.settings.snapshot().off.bunnyz],[[],[]]);
  // The Goals pair sets the Goals list only.
  const clearable=nativeBehaviorGoals('catz').filter(goal=>!goal.locked).map(goal=>goal.id).sort((a,b)=>a-b);
- f.press(f.goals('catz').parentElement,'Disable all');await settle();assert.equal(f.friend('catz').checked,false);assert.deepEqual(f.settings.snapshot().off.catz,[...clearable,0x7101]);
+ f.press(f.goals('catz').parentElement,'Disable All');await settle();assert.equal(f.friend('catz').checked,false);assert.deepEqual(f.settings.snapshot().off.catz,[...clearable,0x7101]);
  f.flip(f.friend('catz'),true);await settle();assert.deepEqual(f.settings.snapshot().off.catz,clearable);
- f.press(f.goals('catz').parentElement,'Enable all');await settle();assert.deepEqual(f.settings.snapshot().off.catz,[]);assert.equal(f.friend('catz').checked,true);
- f.press(f.goals('pigz').parentElement,'Enable all');await settle();assert.deepEqual(f.settings.snapshot().off.pigz,[0x7102],'Root Together stays cleared');assert.equal(f.friend('pigz').checked,false);
+ f.press(f.goals('catz').parentElement,'Enable All');await settle();assert.deepEqual(f.settings.snapshot().off.catz,[]);assert.equal(f.friend('catz').checked,true);
+ f.press(f.goals('pigz').parentElement,'Enable All');await settle();assert.deepEqual(f.settings.snapshot().off.pigz,[0x7102],'Root Together stays cleared');assert.equal(f.friend('pigz').checked,false);
  // Cats hunt and eat mice, a line of the Catz Goals list that is off to begin with, keeps its tick too.
- f.flip(f.friend('catz'),false);await settle();f.press(f.goals('catz').parentElement,'Enable all');await settle();
+ f.flip(f.friend('catz'),false);await settle();f.press(f.goals('catz').parentElement,'Enable All');await settle();
  assert.equal(f.services.catsEatMice.enabled,false);assert.equal(f.friend('catz').checked,false);assert.deepEqual(f.settings.snapshot().off.catz,[0x7101]);
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);await f.api.open('behavior');
  assert.deepEqual([f.friend('catz').checked,f.friend('pigz').checked],[false,false]);
@@ -175,10 +175,10 @@ test('every tab lists its rules under their headings, off to begin with; a ticke
   assert.deepEqual(boxes.filter(box=>box.disabled).map(box=>box.dataset.behaviorAffinityRule),GREYED[species],species+': greyed while the rule each needs is off');
   // Each heading stands right before the first rule of its group.
   const heads=list.children.filter(e=>e.dataset.behaviorAffinityGroup);
-  assert.deepEqual(heads.map(e=>[e.dataset.behaviorAffinityGroup,e.tag,e.textContent,e.style.fontWeight]),[['sameSex','div','Same-sex pairs','bold'],['acrossKinds','div','Different kinds','bold'],['ageFamily','div','Parents','bold'],['overTime','div','Relationships over time','bold']],species);
+  assert.deepEqual(heads.map(e=>[e.dataset.behaviorAffinityGroup,e.tag,e.textContent,e.style.fontWeight]),[['sameSex','div','Same-Sex Pairs','bold'],['acrossKinds','div','Different Kinds','bold'],['ageFamily','div','Parents','bold'],['overTime','div','Relationships Over Time','bold']],species);
   for(const head of heads)assert.equal(list.children[list.children.indexOf(head)+1],boxes.find(box=>rows.find(rule=>rule.name===box.dataset.behaviorAffinityRule).group===head.dataset.behaviorAffinityGroup).parentElement,species+' '+head.dataset.behaviorAffinityGroup);
  }
- assert.equal(f.rule('dogz','femaleCourtship').parentElement.children[1].textContent,'Female + female courtship');assert.equal(f.rule('pigz','pigzBunnyzCourtship').parentElement.children[1].textContent,'Pigz with Bunnyz courtship');
+ assert.equal(f.rule('dogz','femaleCourtship').parentElement.children[1].textContent,'Female + Female Courtship');assert.equal(f.rule('pigz','pigzBunnyzCourtship').parentElement.children[1].textContent,'Pigz With Bunnyz Courtship');
  f.flip(f.rule('catz','courtshipLasts'),true);await settle();
  assert.deepEqual(f.settings.affinity(),{...NONE,catz:['courtshipLasts']});assert.deepEqual([...nativeAffinityRules(f.settings.affinity()).kinds.catz],['courtshipLasts']);
  assert.equal(f.rule('dogz','courtshipLasts').checked,false,'a rule of one kind is that kind\'s own');assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:[],bunnyz:[]},'no goal moved');
@@ -282,7 +282,7 @@ test('a rule\'s "?" says what it does in the words of its tab, then what it need
  assert.ok(f.every().filter(e=>e.dataset.behaviorAbout).every(box=>box.children.every(line=>!/[{}]/.test(line.textContent))),'no text is left with a name to fill');
  // Each its own box, shown and hidden by its button, never touching the rule.
  const ids=f.every().filter(e=>e.dataset.behaviorAbout).map(e=>e.id);assert.equal(new Set(ids).size,ids.length);
- const box=f.rule('catz','courtshipLasts'),button=box.parentElement.children.at(-1);assert.deepEqual([button.textContent,button.getAttribute('aria-label')],['?','About Courtship does not fade']);
+ const box=f.rule('catz','courtshipLasts'),button=box.parentElement.children.at(-1);assert.deepEqual([button.textContent,button.getAttribute('aria-label')],['?','About Courtship Does Not Fade']);
  assert.equal(button.fire('click').prevented,true);assert.equal(button.getAttribute('aria-expanded'),'true');assert.equal(box.checked,false);assert.deepEqual(f.applied,[]);f.api.dispose();
 });
 

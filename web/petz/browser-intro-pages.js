@@ -5,7 +5,7 @@ import {loadIntroChangelog,introHelpLayout,introLogoLayout,introWelcomeSizeLayou
 // and exported from here as before: the control numbers that module takes by default are this game's.
 export {INTRO_CHANGELOG_FILE,INTRO_CHANGE_TYPES,INTRO_CHANGE_MARKS,parseIntroChangelog,loadIntroChangelog,introDateLine,introHelpLayout,INTRO_WELCOME_LOGO_SCALE,introLogoLayout,INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,introWelcomeSizeLayout,INTRO_DISCORD_URL,INTRO_GAMES_URL,introGamesAddress,createIntroWelcomeExtension} from '../shared/browser-intro-welcome.js';
 // Port addition: editable Intro pages, deployment keys for their How to Order
-// and Next buttons, no Help button, Play for Done, and the Welcome page's Discord button and changelog
+// and navigation buttons, no Help button, Play for Done, and the Welcome page's Discord button and changelog
 // (combined from web/content/changelog/). web/content/intro-page-<n>.md is Intro page n in the Startup
 // Screens order (Intro string 1013, "2006 2007 2000"): 1 Welcome to Petz 5,
 // 2 the gift page, 3 How To Order. A file may start with front matter ("---",
@@ -121,18 +121,24 @@ export function introHowToOrderLayout(template,policy){
 // the original's last page does (419240, WM_INITDIALOG with lParam&1): Next is disabled and an ordinary push
 // button, and Done (10002) is the default button. The page after it is not reached from this page.
 export const INTRO_NEXT_KEY='intro.next';
-const NEXT=10001,DONE=10002;
+const PREVIOUS=10000,NEXT=10001,DONE=10002;
 export function introNextLayout(template,policy){
  const hidden=policy.hidden(INTRO_NEXT_KEY),disabled=!hidden&&!policy.allowed(INTRO_NEXT_KEY),button=c=>c.className?.ordinal===128;
  if(!hidden&&!disabled||!template.controls.some(c=>c.id===NEXT&&button(c)))return null;
  return{...template,controls:template.controls.map(c=>!button(c)?c:c.id===NEXT?{...c,style:(((hidden?c.style&~WS_VISIBLE:c.style)&~15)|WS_DISABLED)>>>0}:c.id===DONE?{...c,style:((c.style&~15)|1)>>>0}:c)};
 }
+// Previous can be hidden or disabled independently without changing the forward/default button.
+function introPreviousLayout(template,policy){
+ const hidden=policy.hidden('intro.previous'),disabled=!hidden&&!policy.allowed('intro.previous'),previous=c=>c.id===PREVIOUS&&c.className?.ordinal===128;
+ if(!hidden&&!disabled||!template.controls.some(previous))return null;
+ return{...template,controls:template.controls.map(c=>previous(c)?{...c,style:((hidden?c.style&~WS_VISIBLE:c.style)|WS_DISABLED)>>>0}:c)};
+}
 // Help removed, the Welcome page's size and logo (with a page that names its own: {id, page} of loadIntroPages) and
-// both keys on one Intro page template; null keeps the original template.
+// deployment controls on one Intro page template; null keeps the original template.
 export function introPageLayout(template,policy,{id=null,page=null}={}){
  const help=introHelpLayout(template)??template,welcome=id===INTRO_PAGES[1],logo=welcome&&page?.pictures?.length?introLogoLayout(help)??help:help,size=welcome?introWelcomeSizeLayout(logo)??logo:logo;
- const order=introHowToOrderLayout(size,policy)??size,next=introNextLayout(order,policy)??order;
- return next===template?null:next;
+ const order=introHowToOrderLayout(size,policy)??size,next=introNextLayout(order,policy)??order,previous=introPreviousLayout(next,policy)??next;
+ return previous===template?null:previous;
 }
 // Port change: the Intro pages' Done button (control 10002: its template says Exit and the page sets Done
 // or Exit while it starts) reads Play, from the browser catalog (intro.play). It changes what is shown only: the

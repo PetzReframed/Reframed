@@ -79,13 +79,13 @@ def run(browser, origin, runtime, out):
         # A room without hosts says so; nothing is offered.
         assert native(page, AREA) == 'Adoption Center'
         open_rooms()
-        record('no-hosts', {'line': line.inner_text(), 'reasons': reasons(), 'callDisabled': button('Call').is_disabled(), 'sendDisabled': button('Send back').is_disabled(),
+        record('no-hosts', {'line': line.inner_text(), 'reasons': reasons(), 'callDisabled': button('Call').is_disabled(), 'sendDisabled': button('Send Back').is_disabled(),
                             'choices': group.get_by_label('Host', exact=True).evaluate("e=>[...e.options].map(o=>o.textContent)")})
         assert result['checks']['no-hosts']['reasons'] == {'call': 'No hosts visit this room.', 'send': 'No hosts visit this room.'}, result
-        assert result['checks']['no-hosts']['callDisabled'] and result['checks']['no-hosts']['sendDisabled'] and result['checks']['no-hosts']['choices'] == ['No hosts visit this room']
+        assert result['checks']['no-hosts']['callDisabled'] and result['checks']['no-hosts']['sendDisabled'] and result['checks']['no-hosts']['choices'] == ['No Hosts Visit This Room']
         # The two host settings are Hosts Options' now.
-        settings = {name: group.get_by_label(name, exact=True).count() for name in ('Most hosts at once', 'Hosts visit even with many pets out')}; result['checks']['no-hosts']['settings'] = settings
-        assert settings == {'Most hosts at once': 0, 'Hosts visit even with many pets out': 0}, settings
+        settings = {name: group.get_by_label(name, exact=True).count() for name in ('Most Hosts At Once', 'Hosts Visit Even With Many Pets Out')}; result['checks']['no-hosts']['settings'] = settings
+        assert settings == {'Most Hosts At Once': 0, 'Hosts Visit Even With Many Pets Out': 0}, settings
         close_panel()
 
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Arabia')
@@ -110,7 +110,7 @@ def run(browser, origin, runtime, out):
                     if may_leave and not presses and native(page, HOST)['host'] in (None, 'freed'): return [{'leftByItself': True, 'tick': tick(), 'refusals': refusals}]
                     assert time.monotonic() < until, {'line': line.inner_text(), 'expected': label + ' is here.', 'native': native(page, HOST)}
                     page.wait_for_timeout(100)
-                button('Send back').click(); settled()
+                button('Send Back').click(); settled()
                 refused = panel.locator('[role=alert]').inner_text()
                 if refused:
                     assert refused in (label + ' is still arriving.', label + ' is already leaving.') and refusals < 5, (refused, refusals)
@@ -138,12 +138,12 @@ def run(browser, origin, runtime, out):
         if (first.get('hosts') or {}).get('current'):
             result['naturalBeforeCall'] = send_until_gone(re.sub(r' is (arriving|here|leaving)\.$', '', line.inner_text()))
         assert [o for o in group.get_by_label('Host', exact=True).evaluate("e=>[...e.options].map(o=>[o.value,o.textContent])")] == [['arabia-dog', 'Jones (Mutt)'], ['arabia-cat', 'Pharoah (Siamese)']]
-        assert button('Call').is_enabled() and button('Send back').is_disabled() and reasons() == {'call': '', 'send': 'No host is here.'}, reasons()
+        assert button('Call').is_enabled() and button('Send Back').is_disabled() and reasons() == {'call': '', 'send': 'No host is here.'}, reasons()
 
         # Call: the host comes through Arabia's MakeHostCharacter and is arriving.
         group.get_by_label('Host', exact=True).select_option('arabia-cat'); button('Call').click(); settled()
         assert panel.locator('[role=alert]').inner_text() == '', panel.locator('[role=alert]').inner_text()
-        called = {'summary': panel.locator('p[role=status]').first.inner_text(), 'line': line.inner_text(), 'reasons': reasons(), 'callDisabled': button('Call').is_disabled(), 'sendDisabled': button('Send back').is_disabled(), 'native': native(page, HOST), 'tick': tick()}
+        called = {'summary': panel.locator('p[role=status]').first.inner_text(), 'line': line.inner_text(), 'reasons': reasons(), 'callDisabled': button('Call').is_disabled(), 'sendDisabled': button('Send Back').is_disabled(), 'native': native(page, HOST), 'tick': tick()}
         record('called-arriving', called)
         assert called['summary'] == 'Pharoah (Siamese) is on the way.' and called['line'] == 'Pharoah (Siamese) is arriving.', called
         assert called['callDisabled'] and called['sendDisabled'] and called['reasons'] == {'call': 'One host visits at a time (Most hosts at once is 1 in Hosts Options).', 'send': 'Pharoah (Siamese) is still arriving.'}, called
@@ -157,7 +157,7 @@ def run(browser, origin, runtime, out):
         until = time.monotonic() + 10
         while True:
             wait_line('Pharoah (Siamese) is here.')
-            here = {'reasons': reasons(), 'sendEnabled': button('Send back').is_enabled(), 'native': native(page, HOST), 'tick': tick()}
+            here = {'reasons': reasons(), 'sendEnabled': button('Send Back').is_enabled(), 'native': native(page, HOST), 'tick': tick()}
             if agree(here) or time.monotonic() > until: break
             page.wait_for_timeout(100)
         record('called-here', here)
@@ -194,7 +194,7 @@ def run(browser, origin, runtime, out):
         for width, height in ((390, 844), (844, 390)):
             page.set_viewport_size({'width': width, 'height': height}); page.wait_for_timeout(500)
             boxes = {}
-            for name, element in (('Host', group.get_by_label('Host', exact=True)), ('Call', button('Call')), ('Send back', button('Send back'))):
+            for name, element in (('Host', group.get_by_label('Host', exact=True)), ('Call', button('Call')), ('Send Back', button('Send Back'))):
                 element.scroll_into_view_if_needed(); page.wait_for_timeout(100); boxes[name] = element.bounding_box()
             page.screenshot(path=str(out / f'phone-{width}x{height}.png'))
             phone[f'{width}x{height}'] = boxes
@@ -223,7 +223,7 @@ def run_policy(browser, origin, runtime, out):
         panel.get_by_role('tab', name='Rooms', exact=True).click()
         group = panel.locator('fieldset').filter(has=page.locator('legend', has_text='Hosts')); group.wait_for(state='visible')
         result['panel'] = {'call': group.get_by_role('button', name='Call', exact=True).count(), 'host': group.get_by_label('Host', exact=True).count(),
-                           'sendDisabled': group.get_by_role('button', name='Send back', exact=True).is_disabled(), 'sendReason': page.locator('#cheat-host-send-reason').inner_text()}
+                           'sendDisabled': group.get_by_role('button', name='Send Back', exact=True).is_disabled(), 'sendReason': page.locator('#cheat-host-send-reason').inner_text()}
         page.screenshot(path=str(out / 'policy-panel.png'))
         refuse = "async(R,C,G,request)=>{try{await R.cheatOptions.apply(request);return null;}catch(e){return String(e.message);}}"
         result['refusals'] = {'call': native(page, refuse, {'action': 'call-host', 'roomId': 'adoptionCenter', 'hostId': 'arabia-cat'}), 'send': native(page, refuse, {'action': 'send-host', 'roomId': 'adoptionCenter'})}
@@ -232,8 +232,8 @@ def run_policy(browser, origin, runtime, out):
         panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
         menu(page, r'^Hosts Options'); hosts = page.locator('[data-browser-options="hosts"]'); hosts.wait_for()
         page.wait_for_function("()=>{const s=document.querySelector('[data-browser-options=hosts] [data-host-room=arabia]');return s&&!s.disabled}")
-        result['hostsOptions'] = {'most': hosts.get_by_label('Most hosts at once', exact=True).count(), 'manyPets': hosts.get_by_label('Hosts visit even with many pets out', exact=True).count(),
-                                  'manyPetsDisabled': hosts.get_by_label('Hosts visit even with many pets out', exact=True).is_disabled()}
+        result['hostsOptions'] = {'most': hosts.get_by_label('Most Hosts At Once', exact=True).count(), 'manyPets': hosts.get_by_label('Hosts Visit Even With Many Pets Out', exact=True).count(),
+                                  'manyPetsDisabled': hosts.get_by_label('Hosts Visit Even With Many Pets Out', exact=True).is_disabled()}
         page.screenshot(path=str(out / 'policy-hosts-options.png'))
         assert result['hostsOptions'] == {'most': 0, 'manyPets': 1, 'manyPetsDisabled': True}, result
         hosts.get_by_role('button', name='Close', exact=True).click(); hosts.wait_for(state='detached')

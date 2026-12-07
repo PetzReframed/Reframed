@@ -18,7 +18,7 @@ const doc={createElement:tag=>({tag,style:{},dataset:{},attributes:{},children:[
 const all=node=>node.children.flatMap(c=>[c,...all(c)]);
 const find=(node,label)=>all(node).find(c=>c.getAttribute?.('aria-label')===label);
 const rowOf=(node,box)=>all(node).find(c=>c.children.includes(box));
-const LABEL='Draw name tags on petz';
+const LABEL='Draw Name Tags On Petz';
 
 test('the setting is off by default; a stored choice overrides the deployment default; reading never writes',()=>{
  assert.equal(BROWSER_NAME_TAGS_KEY,'petz-port.name-tags');assert.equal(BROWSER_NAME_TAGS_CONTROL,'menu.options.general_options.name_tags');
@@ -41,7 +41,8 @@ test('General Options has the box in Gameplay; ticking applies at once and Cance
  const node=createBrowserGeneralOptionsExtension({nameTags:setting})(doc),box=find(node,LABEL);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  const group=node.children.find(c=>c.dataset.optionsGroup==='gameplay'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','52px']);
+ // Gameplay reserves its widescreen, name-tag, certificate and travel-intro rows even without their services.
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','65px']);
  assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['gameplay','12px','27px','154px',LABEL]);
  assert.deepEqual(node.focusable(),[box]);
  box.checked=true;box.fire('change');assert.equal(setting.enabled,true);assert.deepEqual(heard,[true],'applies at once');
@@ -90,7 +91,7 @@ test('the page makes the setting from its storage and the deployment default and
   assert.equal(inWorker.enabled,start);inWorker.set(!start);
   assert.deepEqual(posts,[{k:'nameTags',v:!start}]);assert.equal(pageSetting.enabled,!start);
  }
- assert.ok(worker.includes('catsEatMice,growWhileAway,nameTags,framePresenter:'),'the game in the worker gets the setting');
+ assert.ok(worker.includes('catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:'),'the game in the worker gets the setting');
  // The game's General Options gets the setting, and the game shows or hides the tags when it changes.
  const game=read('browser-native-application.js');
  assert.match(game,/generalOptionsExtension=createBrowserGeneralOptionsExtension\(\{[^}]*\bnameTags\b/);

@@ -79,7 +79,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  }catch(error){try{dispose();}catch{}throw error;}
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onRecoveredError=null,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,growWhileAway=null,nameTags=null,skipIntro=null,gameplay=null,rehome=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onRecoveredError=null,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,catsEatFish=null,growWhileAway=null,nameTags=null,skipIntro=null,widescreenPlayrooms=null,gameplay=null,rehome=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
@@ -116,15 +116,20 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'neglectOffline':neglectOffline?.set(data.v);break;
    case 'neglectPutAway':neglectPutAway?.set(data.v);break;
    case 'catsEatMice':catsEatMice?.set(data.v);break;
+   case 'catsEatFish':catsEatFish?.set(data.v);break;
    case 'growWhileAway':growWhileAway?.set(data.v);break;
    case 'nameTags':nameTags?.set(data.v);break;
+   case 'widescreenPlayrooms':widescreenPlayrooms?.set(data.v);break;
    case 'skipIntro':skipIntro?.set(data.v);break;
    case 'gameplay':gameplay?.[data.v?.key]?.set(data.v.value===true);break; // General Options > Gameplay: a toggle the game's window changed
    case 'petAutosave':petAutosave?.update(data.v);break;
    case 'autosaveStatus':onAutosaveStatus(data.v);break;
    case 'progress':onProgress(data.v);break;
    case 'assetStatus':onAssetStatus(data.v);break;
-   case 'sceneLoad':onSceneLoad(data.v);break;
+   case 'sceneLoad':
+    if(data.v.roomFrame?.presented)bridge.presenter.afterPresent(()=>{if(!terminated)onSceneLoad(data.v);});
+    else onSceneLoad(data.v);
+    break;
    case 'importPet':onImportRequest?.();break;
    case 'playerFiles':onPlayerFilesRequest?.(data.v);break;
    case 'pictureRequest':{void Promise.resolve().then(()=>terminated?null:onPictureRequest(data.v)).then(bytes=>{if(!terminated)worker.postMessage({k:'pictureResult',i:data.i,v:bytes});},reason=>{if(!terminated)worker.postMessage({k:'pictureResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}});});break;}
@@ -145,13 +150,14 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  // told, so its box shows it. A change that came from the worker is not sent back.
  unsubscribeReminders=backupReminders?.subscribe(value=>{if(!remindersFromWorker&&!terminated)void command('setBackupReminders',value).catch(fail);})??null;
  worker.onerror=event=>{event.preventDefault();fail(event.error??Error(event.message||'Worker Application failed to load.'));};
- function command(name,...args){
+ function postCommand(name,args,transfer){
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
-  const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
+  const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args},transfer);});
  }
+ const command=(name,...args)=>postCommand(name,args);
  let workerHasRooms=Boolean(uiConfiguration?.restoredRoomSet);
  const pictureSlots=view.navigator?browserPictureKeepSlots(view.navigator):undefined;
- await command('create',{pictureSlots,saveData:view.navigator?.connection?.saveData===true,buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,backupReminders:backupReminders?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true,growWhileAway:growWhileAway?growWhileAway.enabled===true:uiConfiguration.growWhileAway===true,skipIntro:skipIntro?.enabled===true,rehomeEnabled:rehome?.enabled!==false,rehomeDefault:rehome?.defaultServer,rehomeServer:rehome?.serverUrl,nameTags:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true,gameplay:gameplay?browserGameplayValues(gameplay):null});
+ await command('create',{pictureSlots,saveData:view.navigator?.connection?.saveData===true,buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,backupReminders:backupReminders?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?.enabled===true,catsEatFish:catsEatFish?catsEatFish.enabled===true:uiConfiguration.catsEatFish===true,growWhileAway:growWhileAway?growWhileAway.enabled===true:uiConfiguration.growWhileAway===true,skipIntro:skipIntro?.enabled===true,widescreenPlayrooms:widescreenPlayrooms?.enabled!==false,rehomeEnabled:rehome?.enabled!==false,rehomeDefault:rehome?.defaultServer,rehomeServer:rehome?.serverUrl,nameTags:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true,gameplay:gameplay?browserGameplayValues(gameplay):null});
  unsubscribeRehome=rehome?.subscribe(value=>{if(!terminated)void command('setRehomeEnabled',value).catch(fail);});
  unsubscribeRehomeServer=rehome?.subscribeServer(value=>{if(!terminated)void command('setRehomeServer',value).catch(fail);});
  if(rehome){await command('setRehomeEnabled',rehome.enabled);await command('setRehomeServer',rehome.serverUrl);}
@@ -163,6 +169,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   savePets:()=>command('savePets'),
   // Leave save: the page was hidden (true) or is shown again (false). Nothing waits for the answer; a worker that has ended is not asked.
   saveOnLeave:(hidden=true)=>{if(!terminated)void command('saveOnLeave',hidden===true).catch(()=>{});},
+  setWideRoom:(key,rgba,revision,windowPixels)=>postCommand('setWideRoom',[key,rgba,revision,windowPixels],
+   windowPixels?[rgba.buffer,windowPixels.buffer]:rgba?[rgba.buffer]:[]),
   setTouchArrow:(code,held)=>command('setTouchArrow',code,held),
   // The page's space for the Playpen may have changed: the worker's game applies it at its next update. Nothing waits.
   async switchRoomSet(mode,data){
@@ -185,7 +193,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   localFiles:{snapshot:()=>command('localFilesSnapshot'),sync:entry=>command('localFilesSync',entry),skin:request=>command('localFilesSkin',request),switch:request=>command('localFilesSwitch',request),
    playscene:(action,request)=>command('localFilesPlayscene',action,request),pets:(action,request)=>command('localFilesPets',action,request)},
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
-  debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>command('debug',name)])),
+  debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText','setGeometry'].map(name=>[name,(...args)=>command('debug',name,...args)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
   currentTick:()=>!terminated&&latest?.state==='initialized'?(latest.tick??null):null,
   redToyCarOut:()=>!terminated&&latest?.state==='initialized'&&latest.redToyCar===true,

@@ -21,7 +21,7 @@ test('selected original male cat sip reaches actual Trough Drinkable and origina
   while(t.field3c24.field114.field98<t.field3c24.field114.field90)play.step(t.field3c24,{});
   links.assign(s.field4b10,trough);s.field4b30=0x19d;s.field3068=1<<17;const state=createNativePetState37(world),point=state.invoke(pet,s.field0,0x318,{},trough);s.field4b70=point.field0;s.field4b74=point.field4;
   world.getShlGlobals().field368++;let realPop=false;const selected=createNativePetState37({...world,invokeNativeState37Virtual(a,t,slot,...args){const result=state.invoke(a,t,slot,...args);if(a===pet&&slot===0x4a0&&!result){realPop=true;s.field3068=1<<17;}return result;}});selected.execute(pet,0,0);assert.equal(realPop,true);context.diagnostic(JSON.stringify({selectedState:true,event:s.field3068,drinking:t.flag3c70,level:t.field3c68,queue:t.field3c24.field114.field90}));
-  assert.equal(t.flag3c70,1);assert.equal(t.field3c24.field114.words[0],frames.find(t.field3c24,'LowerA'));assert.equal(t.field3c68,1);
+  assert.equal(t.flag3c70,1);assert.equal(t.field3c24.field114.words[0],frames.find(t.field3c24,'LowerA'));assert.equal(t.field3c68,0);
   let n=0;while(t.field3c24.field114.field98<t.field3c24.field114.field90){assert.ok(n++<200);play.step(t.field3c24,{});}assert.ok(n>1);
   links.assign(s.field4b10,saved.target);s.field4b30=saved.action;s.field3068=saved.event;s.field4b70=saved.x;s.field4b74=saved.y;api.deleteActor(trough);assert.throws(()=>heap.bytes(trough));assert.deepEqual(heap.stackDiagnostics(),stackBefore);Object.assign(world,{findResource:priorFind,sizeofResource:priorSize,loadResource:priorLoad,lockResource:priorLock,freeResource:priorFree});
  }});

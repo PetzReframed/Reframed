@@ -63,7 +63,7 @@ function browserOptions(overlay,width,height,menuRow,scale,style){
  style(overlay,{transformOrigin:'0 0',transform:`scale(${1/scale})`,top:BROWSER_GAME_TOP+menuRow/scale+'px',width:width+'px',height:height+'px',right:'auto',bottom:'auto',padding:'8px'});
  const dialog=overlay.querySelector('[role=dialog]');if(!dialog)return;
  const body=dialog.querySelector(':scope > .nd-scroll'),caption=dialog.querySelector('.nd-caption');
- style(dialog,{width:Math.min(480,width-16)+'px',maxHeight:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px'});
+ style(dialog,{width:Math.min(480,width-16)+'px',maxHeight:`min(${Math.max(80,height-16)}px, var(--nd-options-height, 100%))`,fontSize:'16px',lineHeight:'22px'});
  if(caption)style(caption,{height:'48px',lineHeight:'48px',fontSize:'16px',paddingRight:'50px'});
  const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
  if(!body)return;
@@ -301,7 +301,7 @@ function photoDialog(dialog,width,height,menuRow,scale,style){
 // be magnified and whether it is.
 const MAIN_CLIENT='[data-native-window-class] > [role=menubar] + div',EDGE=28,EDGE_STEP=8;
 // onStage (the Petz Playpen): the space the page has for the stage may now ask for another stage than the game's.
-export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null,onStage=null}){
+export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null,onStage=null,extendedRoom=null}){
  const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let gameTop=BROWSER_GAME_TOP,hostMenuHidden=false,desktopScene=null,disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
  // The Playpen's stage as the game applied it (the whole logical desktop), and a phone's space for the game as the last
  // phone arrangement measured it (width, and height below the viewport's top).
@@ -450,6 +450,11 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
      view.__REFRAMED_PETZ_SAVER_WINDOW__!==true&&roomMenuHidden!==hostMenuHidden&&!playpen){
    hostMenuHidden=roomMenuHidden;
    view.location.assign('/__desktop/menu/'+(roomMenuHidden?'hidden':'visible'));
+  }
+  if(!playpen&&extendedRoom?.active()){
+   restore();
+   const fit=extendedRoom.arrange({width,height,phone,style});
+   if(fit){geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);state=fit;return state;}
   }
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
    // Scale the workspace, keeping the page overlays in viewport coordinates.

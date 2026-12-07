@@ -1,3 +1,4 @@
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,6 +6,8 @@ import {MessageChannel,receiveMessageOnPort} from 'node:worker_threads';
 import {mirrorBrowserAudioState} from '../../web/petz/browser-remote-audio.js';
 import {createBrowserFrameRateSetting} from '../../web/petz/browser-frame-rate-setting.js';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserDebugOptions} from '../../web/petz/browser-debug-options.js';
+import {createBrowserDebugGeometry} from '../../web/petz/browser-debug-geometry.js';
 import {TEST_PETS} from './test-pets.js';
 
 // Exercise the production page-side factory with inert transport/presenter
@@ -61,6 +64,47 @@ test('Local Files worker transfers only the downloaded '+method+' bytes and pres
   assert.deepEqual(backing,Uint8Array.of(91,...expected,92));assert.equal(transfer.length,1);
   assert.deepEqual(await request('list'),{ok:false,number:null});assert.deepEqual(transfer,[]);
  }finally{await app.close();}
+});
+
+test('Debug geometry worker controls preserve boolean arguments, status and rejected commands',async()=>{
+ const f=fixture({heldCommand:'debug'}),app=await f.factory(f.options),writes=[];let shown=false;
+ const application={debugOptions:createBrowserDebugOptions({snapshot:()=>({state:'initialized',tick:17,loop:{running:false}}),start:()=>assert.fail('geometry must not resume'),stop:()=>assert.fail('geometry must not pause'),geometry:{shown:()=>shown,set:value=>{writes.push(value);shown=value;}}})};
+ const workerSource=readFileSync(new URL('../../web/petz/browser-native-application-worker.js',import.meta.url),'utf8');
+ const handler=workerSource.slice(workerSource.indexOf('const commands='),workerSource.indexOf("self.addEventListener('error'"));
+ const receive=new Function('application','post','const create=()=>{},bridge=null,self={},publishSnapshot=()=>{},failure=e=>({m:e.message});'+handler+';return self.onmessage;')(application,message=>f.receive(structuredClone(message)));
+ try{
+  for(const value of [true,false]){
+   const pending=app.debugOptions.setGeometry(value),message=f.messages.at(-1);
+   assert.equal(message.name,'debug');assert.deepEqual(message.args,['setGeometry',value]);
+   await receive({data:message});const result=await pending;
+   assert.equal(result.geometry,value);assert.equal(result.paused,true);assert.equal(result.runtime.tick,17);
+  }
+  const pending=app.debugOptions.status(),message=f.messages.at(-1);assert.deepEqual(message.args,['status']);
+  await receive({data:message});assert.equal((await pending).geometry,false);
+  const unsupported=app.debugOptions.status(),rejection=assert.rejects(unsupported,/Unknown debug operation/);
+  await receive({data:{...f.messages.at(-1),args:['unknownGeometryOperation']}});await rejection;
+  const invalid=app.debugOptions.setGeometry('true'),invalidRejection=assert.rejects(invalid,/boolean/);
+  await receive({data:f.messages.at(-1)});await invalidRejection;
+  assert.deepEqual(writes,[true,false]);assert.deepEqual(f.reported,[]);
+ }finally{await app.close();}
+});
+
+test('Debug geometry disposal tolerates the main window and shell already being retired',()=>{
+ const applicationSource=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
+ const at=applicationSource.indexOf('const debugGeometry=createBrowserDebugGeometry('),end=applicationSource.indexOf('\nworld.nativeDebugGeometry=',at);assert.ok(at>=0&&end>at);
+ const construct=new Function('createBrowserDebugGeometry','world','windows','presenter',applicationSource.slice(at,end)+';return debugGeometry;');
+ for(const retired of ['window','shell']){
+  let shell={field540:{},field2bc:0,field2c0:0},windowAlive=true;const records=[],painted=[],nodes=[],backing={width:1024,height:768};
+  const client={ownerDocument:{createElement(){const node={dataset:{},style:{},setAttribute(){},remove(){this.removed=true;}};nodes.push(node);return node;}},appendChild(node){node.parentNode=this;}};
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),renderer=heap.registerStaticStorage(new Uint8Array(16)),front=heap.registerStaticStorage(new Uint8Array(0xa0)),bitmap={};
+  heap.writePointer(renderer,12,front);heap.writePointer(front,0x9c,bitmap);
+  const world={getShlGlobals:()=>shell,global66a820:null,global668e30:renderer},windows={clientElement:()=>client,canvas:()=>{assert.ok(shell,'a cleared shell cannot supply a canvas');return windowAlive?backing:null;}};
+  const api=construct(createBrowserDebugGeometry,world,windows,{overlay:(target,record)=>records.push([target,record]),invalidate:target=>painted.push(target)});
+  api.display(backing,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});api.set(true);assert.equal(records.length,1);assert.deepEqual(painted,[backing]);
+  if(retired==='shell')shell=null;else windowAlive=false;
+  assert.doesNotThrow(()=>api.dispose());assert.equal(api.shown(),false);assert.equal(nodes[0].removed,true);
+  assert.equal(records.length,1,'retired native owners receive no new overlay record');assert.deepEqual(painted,[backing]);
+ }
 });
 
 test('Apple touch desktop UA shares the page picture codec limit with the game worker before asset startup',async()=>{

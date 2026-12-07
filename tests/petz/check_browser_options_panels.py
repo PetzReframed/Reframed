@@ -24,7 +24,7 @@ from tests.petz.check_browser_native_snow_decoration import close_observed
 
 ROOT=Path(__file__).parents[2]
 SOUND="""R=>{const {world,heap,soundOutput}=R.owners,s=world.getShlGlobals();return{settings:R.soundOptions.snapshot(),gain:soundOutput.context.destination.gain.value,channels:Object.fromEntries(['pets','effects','ambience','music','interface','miniGames'].map(id=>[id,soundOutput.destinationFor(id).gain.value])),flags:[0x3ec,0x3ed,0x3ee].map(o=>heap.bytes(s,o,1)[0]),runtime:R.snapshot()};}"""
-CHANNELS=[('pets','petsVolume','Pets volume',11),('effects','effectsVolume','Toys and effects volume',22),('ambience','ambienceVolume','Ambience volume',33),('music','musicVolume','Music volume',44),('interface','interfaceVolume','Interface volume',55),('miniGames','miniGamesVolume','Mini-games volume',66)]
+CHANNELS=[('pets','petsVolume','Pets Volume',11),('effects','effectsVolume','Toys And Effects Volume',22),('ambience','ambienceVolume','Ambience Volume',33),('music','musicVolume','Music Volume',44),('interface','interfaceVolume','Interface Volume',55),('miniGames','miniGamesVolume','Mini-Games Volume',66)]
 DEBUG='R=>R.debugOptions.status()'
 PORT=DIALOG+' [data-port-general-options]'
 
@@ -70,7 +70,7 @@ def run(browser,origin,runtime):
             assert sound.get_by_label(label,exact=True).input_value()=='100' and result['initial']['settings'][key]==100
         assert sound.get_by_role('button',name='Apply',exact=True).count()==0
         # Changes affect live output before dismissal; Cancel restores the opening values.
-        sound.get_by_label('Mini-games volume',exact=True).press('Home');settled('sound')
+        sound.get_by_label('Mini-Games Volume',exact=True).press('Home');settled('sound')
         preview=sound_state({'miniGamesVolume':0});result['cancelPreview']=preview
         assert preview['settings']['miniGamesVolume']==0 and preview['channels']['miniGames']==0,preview
         sound.get_by_role('button',name='Cancel',exact=True).click();sound.wait_for(state='detached')
@@ -78,7 +78,7 @@ def run(browser,origin,runtime):
         assert {k:restored[k] for k in ('settings','gain','channels','flags')}=={k:result['initial'][k] for k in ('settings','gain','channels','flags')},restored
         # Wheel and checkbox changes are live too; Escape keeps all of them, as the title-bar X does
         # (X and Escape keep changes). Only Cancel puts the opening values back.
-        sound=panel('sound');volume=sound.get_by_label('Master volume',exact=True)
+        sound=panel('sound');volume=sound.get_by_label('Master Volume',exact=True)
         volume.hover();page.mouse.wheel(0,-100)
         poll("()=>document.querySelector('[data-browser-options=sound] input[type=range]').value==='99'");settled('sound')
         wheel=sound_state({'volume':99});result['wheelPreview']=wheel
@@ -87,20 +87,20 @@ def run(browser,origin,runtime):
         assert all(wheel['settings'][key]==100 for _,key,_,_ in CHANNELS),wheel
         sound.get_by_label('Mute',exact=True).check();settled('sound')
         assert sound_state({'muted':True})['gain']==0
-        sound.get_by_label('Mute when the game is in the background',exact=True).check();settled('sound')
+        sound.get_by_label('Mute When The Game Is In The Background',exact=True).check();settled('sound')
         poll("()=>entryModule.applicationSession.backgroundMute.enabled===true")
         page.keyboard.press('Escape');sound.wait_for(state='detached')
         kept=sound_state({'volume':99,'muted':True});result['escapeKept']=kept
         assert kept['settings']['volume']==99 and kept['settings']['muted'] is True and kept['gain']==0,kept
         assert page.evaluate("()=>entryModule.applicationSession.backgroundMute.enabled") is True
         # The next steps start from an unmuted game: untick by hand what Escape kept.
-        sound=panel('sound');assert sound.get_by_label('Master volume',exact=True).input_value()=='99'
-        assert sound.get_by_label('Mute',exact=True).is_checked() and sound.get_by_label('Mute when the game is in the background',exact=True).is_checked()
+        sound=panel('sound');assert sound.get_by_label('Master Volume',exact=True).input_value()=='99'
+        assert sound.get_by_label('Mute',exact=True).is_checked() and sound.get_by_label('Mute When The Game Is In The Background',exact=True).is_checked()
         sound.get_by_label('Mute',exact=True).uncheck();settled('sound');sound_state({'muted':False})
-        sound.get_by_label('Mute when the game is in the background',exact=True).uncheck()
+        sound.get_by_label('Mute When The Game Is In The Background',exact=True).uncheck()
         poll("()=>entryModule.applicationSession.backgroundMute.enabled===false")
-        assert sound.get_by_label('Mini-games volume',exact=True).input_value()=='100'
-        volume=sound.get_by_label('Master volume',exact=True);volume.focus();volume.press('Home')
+        assert sound.get_by_label('Mini-Games Volume',exact=True).input_value()=='100'
+        volume=sound.get_by_label('Master Volume',exact=True);volume.focus();volume.press('Home')
         for _ in range(37):volume.press('ArrowRight')
         assert volume.input_value()=='37'
         levels={}
@@ -132,7 +132,7 @@ def run(browser,origin,runtime):
         page.evaluate("()=>dispatchEvent(new Event('blur'))");off=page.evaluate(BG)
         assert off['enabled'] is False and off['gain']==1,off
         page.evaluate("()=>dispatchEvent(new Event('focus'))")
-        sound=panel('sound');box=sound.get_by_label('Mute when the game is in the background',exact=True)
+        sound=panel('sound');box=sound.get_by_label('Mute When The Game Is In The Background',exact=True)
         assert not box.is_checked();box.check();settled('sound')
         poll("()=>entryModule.applicationSession.backgroundMute.enabled===true")
         close(sound)
@@ -159,8 +159,8 @@ def run(browser,origin,runtime):
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+10)
         result['afterGeneralOk']=native(page,SOUND)['flags'];assert result['afterGeneralOk']==flags,result['afterGeneralOk']
         sound=panel('sound')
-        assert sound.get_by_label('Mute when the game is in the background',exact=True).is_checked()
-        assert sound.get_by_label('Master volume',exact=True).input_value()=='37' and sound.get_by_label('Mute',exact=True).is_checked()
+        assert sound.get_by_label('Mute When The Game Is In The Background',exact=True).is_checked()
+        assert sound.get_by_label('Master Volume',exact=True).input_value()=='37' and sound.get_by_label('Mute',exact=True).is_checked()
         for _,_,label,value in CHANNELS:assert sound.get_by_label(label,exact=True).input_value()==str(value)
         sound.get_by_label('Mute',exact=True).uncheck();settled('sound')
         changed=sound_state({'volume':37,**levels,'muted':False});result['afterGeneral']=changed
@@ -172,12 +172,12 @@ def run(browser,origin,runtime):
         paused=native(page,DEBUG);assert paused['paused'] and paused['canStep'] and not paused['running'],paused
         page.wait_for_timeout(1000);stable=native(page,DEBUG)
         assert stable['runtime']['tick']==paused['runtime']['tick'],(paused,stable)
-        debug.get_by_role('button',name='Step one tick',exact=True).click();settled('debug');stepped=native(page,DEBUG)
+        debug.get_by_role('button',name='Step One Tick',exact=True).click();settled('debug');stepped=native(page,DEBUG)
         assert stepped['paused'] and stepped['runtime']['tick']==paused['runtime']['tick']+1,(paused,stepped)
         page.wait_for_timeout(500);assert native(page,DEBUG)['runtime']['tick']==stepped['runtime']['tick']
         assert debug.get_by_label('Presentation FPS',exact=True).count()==0   # it is in General Options now
         debug_image=ROOT/f'local/options-panels-{runtime}-debug.png';page.screenshot(path=str(debug_image));result['debugScreenshot']=str(debug_image)
-        debug.get_by_role('button',name='Copy diagnostics',exact=True).click();settled('debug')
+        debug.get_by_role('button',name='Copy Diagnostics',exact=True).click();settled('debug')
         assert 'Press Ctrl+C to copy' in debug.inner_text()
         diagnostics=debug.get_by_label('Diagnostics',exact=True)
         report=json.loads(diagnostics.input_value());assert report['paused'] and report['runtime']['tick']==stepped['runtime']['tick'],report
@@ -225,7 +225,7 @@ def run(browser,origin,runtime):
         sound=panel('sound')
         for _,_,label,value in CHANNELS:assert sound.get_by_label(label,exact=True).input_value()==str(value)
         # The background mute choice survives the reload and still applies.
-        assert sound.get_by_label('Mute when the game is in the background',exact=True).is_checked()
+        assert sound.get_by_label('Mute When The Game Is In The Background',exact=True).is_checked()
         page.evaluate("()=>dispatchEvent(new Event('focus'))");page.evaluate("()=>dispatchEvent(new Event('blur'))")
         result['reloaded']['backgroundMute']=page.evaluate("()=>entryModule.applicationSession.backgroundMute");page.evaluate("()=>dispatchEvent(new Event('focus'))")
         assert result['reloaded']['backgroundMute']['enabled'] and result['reloaded']['backgroundMute']['gain']==0,result['reloaded']

@@ -80,7 +80,7 @@ factory, inventory and gameplay checks.
 | `Exotic Seeds I.toy` | 10185 | Nest Bed |
 | `Exotic Seeds II.toy` | 10187 | None recorded |
 | `Feeder.toy` | 10189 | None recorded |
-| `Menorah.toy` | 11002 | None recorded |
+| `Menorah.toy` | 11002 | Offline Hanukkah candle lighting |
 | `Roach Motel.toy` | 11000 | Shared internal class with Bug Barn; distinct variant |
 | `Skateboard.toy` | 10178 | Surprise |
 | `Snow Globe.toy` | 10177 | Surprise |
@@ -245,7 +245,13 @@ compatible `0x3c8c` owner (head `+3c80`) adapts the original `0x3c94`/`+3c88`
 allocation.
 - **Suction:** while held, it removes eligible toys whose draw point falls in a
   50-pixel square at its lower-right corner, and switches from `GrabbedA` to
-  `Cleaning`.
+  `Cleaning`. As a port addition, Hair Balls are eligible too. They share the
+  ball category with ordinary balls, so only the registered Hair Ball module
+  gets this extra eligibility. Other balls remain in the room. Hair Balls use
+  the same deferred removal path as other vacuumed toys.
+  `tests/petz/native-legacy-vacuum.test.mjs` covers constructed Hair Balls,
+  nozzle boundaries, held-only suction, ordinary-ball exclusion and the
+  canonical deletion request. Browser Hair Ball suction is not recorded.
 - **Mice:** each update it also checks overlapping mice (`+1c`,
   `GetIsMice`). Any mouse not in state 1 drops what it holds
   (`DetachSprites(-1, 666)`), and its second biorhythm is set to 100
@@ -326,6 +332,21 @@ SPR resources under the unchanged original module identity. See
 [legacy conversion tests](../testing/earlier-game-toys.md#legacy-toy-conversion-and-source-preservation).
 
 ### Menorah compatibility adapter
+
+Port addition. [Calendar lighting](../../../web/petz/native-menorah-calendar.js)
+uses the browser's Hebrew calendar and the device's local date, without network
+or location access. The first night lights the rightmost candle and the central
+shamash. Each following night adds a candle toward the left, through eight nights.
+All flames are hidden outside Hanukkah. The evening changes at 6 p.m. local time,
+a fixed game convention rather than an estimate of sunset.
+
+Hanukkah starts on 25 Kislev and lasts eight days
+([Hebcal](https://www.hebcal.com/holidays/chanukah)). The calculation accounts for
+both lengths of Kislev when the holiday continues into Tevet. It uses the
+[ECMA-402 calendar formatter](https://tc39.es/ecma402/#sec-intl-datetimeformat-constructor).
+Only the two original yellow flame palette entries are masked in each unlit
+candle's column. The wax, holder, animation queue and frame origins are unchanged.
+The focused verification is described in [earlier-game toy testing](../testing/earlier-game-toys.md#legacy-toy-conversion-and-source-preservation).
 
 Menorah is available in the published catalog using the preserved Petz 3 module
 and converted original artwork. Its 0x3c74-byte runtime owner and head at 0x3c68
@@ -643,6 +664,11 @@ A hit reaction retains its automatic frame while goal insertion suspends and
 resumes; refresh runs only after that continuation completes. The downloaded
 script patch preserves each pet's cooldown and retained module ownership.
 
+Right-clicking an unheld snowball breaks it (port addition). It plays the
+existing small or large splat animation and impact sound, stops moving, and
+retires through the normal removal path when the animation finishes. Further
+right-clicks during that animation do not restart it.
+
 The starter resource packet includes the verified Snowballz module and assets:
 44 modules, 514 resources and 10,301,990 data bytes across that packet.
 Original-resource cat and dog runs each cover native construction, Case
@@ -660,6 +686,9 @@ Tests:
 `tests/petz/native-snowball.test.mjs`, `tests/petz/native-snowball-goal.test.mjs` and
 `tests/petz/native-snowball-goal-routing.test.mjs`, with original-binary checks in
 `tests/petz/test_native_snowball.py` and `tests/petz/test_native_snowball_goal.py`.
+`tests/petz/native-snowball-right-click.test.mjs` covers the input edge, both
+snowball sizes, repeated clicks and splat retirement. Browser acceptance of
+the right-click action remains pending.
 
 ### Salon Sponge and Towel
 

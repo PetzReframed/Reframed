@@ -671,6 +671,7 @@ some of these sounds. The animations were not examined.
 
 ## Bugs
 
+- [Taking a toy from the Toy Closet stopped the game](bugs/port/toy-closet-pickup-stops-runtime.md) (port): The inventory dispatcher omitted the toy's grab-cursor getter.
 - [Outer Salon clothing thumbnails are visible but cannot be picked up](bugs/original/outer-closet-thumbnails-cannot-be-picked-up.md) (original game): The outer column's garments cannot be picked up at their visible centres.
 - [The clothes closet scrolls into empty shelves](bugs/original/clothes-closet-scrolls-into-empty-shelves.md) (original game): The closet scrolls past its garments into bare shelves.
 - [A hat off the pet always wears its dog version](bugs/original/hat-off-the-pet-shows-its-dog-version.md) (original game): A loose More garment always shows its dog version.

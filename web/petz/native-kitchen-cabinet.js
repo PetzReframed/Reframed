@@ -250,7 +250,9 @@ export function createNativeKitchenCabinet(world){
  // Draw 4e05b0: an open cabinet draws itself, then each stored toy's away frame.
  function draw(actor,clip,bounds,destination,flags){actor=view(actor);const s=actor.execution;return withVector(actor,vector=>{
   if(s.field353c!==2)return;
-  use('drawNativeKitchenCabinetAlpo4ac7e0',(...a)=>createNativeToyDrawing(world).drawAlpo(...a),actor,clip,bounds,destination,flags); //AlpoSprite::Draw 4ac7e0
+  const door=s.field3cc0===0&&world.wideKitchenDoorFor?.(actor);
+  if(door)door.draw(world,destination,bounds,clip);
+  else use('drawNativeKitchenCabinetAlpo4ac7e0',(...a)=>createNativeToyDrawing(world).drawAlpo(...a),actor,clip,bounds,destination,flags); //AlpoSprite::Draw 4ac7e0
   list(actor,TOYZ_MATCH,vector,rows=>{for(let i=0;i<s.field3c98;i++){const toy=rows(i);if(nil(toy))continue;const spans=doorSpans(actor,toy);if(spans)drawBehindDoor(spans,destination,()=>child(toy,0x2d4,destination));else child(toy,0x2d4,destination);}});
  });}
  // Original-game fix: the y,x0,x1 spans of a stored toy's draw rect on the door side of DOOR_EDGES, or null.

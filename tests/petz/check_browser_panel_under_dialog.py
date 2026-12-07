@@ -87,7 +87,7 @@ def panels(page):
     def settle_local():
         page.wait_for_function("()=>{const l=document.querySelector('[data-browser-options=local-files] [data-local-files-list]');return l&&!l.textContent.includes('Reading');}", timeout=60000); busy('local-files')
     def act_debug(node):
-        before = node.locator('textarea').input_value(); node.get_by_role('button', name='Refresh diagnostics', exact=True).click(); busy('debug')
+        before = node.locator('textarea').input_value(); node.get_by_role('button', name='Refresh Diagnostics', exact=True).click(); busy('debug')
         return {'refreshed': node.locator('[role=dialog] > div > p').first.inner_text(), 'diagnostics': len(before) > 0}
     def act_cheat(node):
         tab = node.get_by_role('tab', name='Toys', exact=True); tab.click(); assert tab.get_attribute('aria-selected') == 'true'; return {'tab': 'Toys'}

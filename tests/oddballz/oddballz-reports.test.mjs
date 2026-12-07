@@ -137,15 +137,15 @@ test('Help > Report a Bug... while the playpen runs: the shared dialog with Oddb
  reports.fail(Error('The playpen stopped'),'The playpen stopped.');await settle();assert.equal(dialog.removed,true);
 });
 
-test('Options > Online Options...: the Crash and bug reports section and Disable online without Rehome, kept in Oddballz\'s preferences',async()=>{
+test('Options > Online Options...: the Crash and bug reports section and Disable Online without Rehome, kept in Oddballz\'s preferences',async()=>{
  const origin=memoryOrigin(),storage=oddballzPreferenceStorage({localStorage:origin.storage});
  const f=page(),reports=createOddballzReports(f.doc,{t,win:f.view,storage,area:f.area,phase:()=>'playing'});
  reports.openOnline();const panel=await until(()=>options(f));
- assert.equal(field(panel,'Allow sending reports').checked,true);assert.equal(field(panel,'Report server').value,'https://game.example','the page\'s own origin by default');
- assert.equal(field(panel,'Enable Rehome'),undefined,'Oddballz has no rehoming');assert.equal(field(panel,'Update server'),undefined,'no update settings in a browser');
- {const off=field(panel,'Disable online');assert.equal(off.type,'checkbox');off.checked=true;await change(off);}await settle();assert.equal(field(panel,'Allow sending reports').checked,false);
- assert.deepEqual(origin.snapshot().keys,[['oddballz.petz-port.reports-enabled','false']],'Disable online applies at once');
- field(panel,'Report server').value='https://reports.example/';await change(field(panel,'Report server'));await settle();
+ assert.equal(field(panel,'Allow Sending Reports').checked,true);assert.equal(field(panel,'Report Server').value,'https://game.example','the page\'s own origin by default');
+ assert.equal(field(panel,'Enable Rehome'),undefined,'Oddballz has no rehoming');assert.equal(field(panel,'Update Server'),undefined,'no update settings in a browser');
+ {const off=field(panel,'Disable Online');assert.equal(off.type,'checkbox');off.checked=true;await change(off);}await settle();assert.equal(field(panel,'Allow Sending Reports').checked,false);
+ assert.deepEqual(origin.snapshot().keys,[['oddballz.petz-port.reports-enabled','false']],'Disable Online applies at once');
+ field(panel,'Report Server').value='https://reports.example/';await change(field(panel,'Report Server'));await settle();
  assert.equal(find(panel,'button','OK'),undefined,'no OK: each change applies as it is made');await press(find(panel,'button','Close'));await settle();
  assert.equal(options(f),undefined,'Close closes the window');
  assert.deepEqual(origin.snapshot().keys,[['oddballz.petz-port.reports-enabled','false'],['oddballz.petz-port.reports-server','https://reports.example']]);
@@ -162,11 +162,11 @@ test('Options > Online Options...: the Crash and bug reports section and Disable
 
 test('the installed game: Online Options adds its update settings, and Send report reaches the public site through the forwarder',async()=>{
  const f=page({desktop:true}),reports=createOddballzReports(f.doc,{t,win:f.view,storage:memoryStorage(),area:f.area,phase:()=>'playing',now:()=>1000});
- reports.openOnline();const panel=await until(()=>options(f)&&field(options(f),'Update server')&&options(f));
- await until(()=>field(panel,'Update server').value);
- assert.deepEqual([field(panel,'Check for updates automatically').checked,field(panel,'Update server').value],[true,'https://updates.example']);
- assert.equal(field(panel,'Report server').value,PUBLIC_REHOME_ORIGIN,'the public site by default');assert.equal(field(panel,'Enable Rehome'),undefined);
- assert.equal(field(panel,'Disable online').type,'checkbox');await press(find(panel,'button','Close'));
+ reports.openOnline();const panel=await until(()=>options(f)&&field(options(f),'Update Server')&&options(f));
+ await until(()=>field(panel,'Update Server').value);
+ assert.deepEqual([field(panel,'Check For Updates Automatically').checked,field(panel,'Update Server').value],[true,'https://updates.example']);
+ assert.equal(field(panel,'Report Server').value,PUBLIC_REHOME_ORIGIN,'the public site by default');assert.equal(field(panel,'Enable Rehome'),undefined);
+ assert.equal(field(panel,'Disable Online').type,'checkbox');await press(find(panel,'button','Close'));
  const popup=reports.fail(Error('The playpen stopped'),'The playpen stopped.');
  assert.equal(popup.status.textContent,t('error.reportServerAsking',{server:PUBLIC_REHOME_ORIGIN}));assert.equal(popup.send.hidden,true);
  await until(()=>!popup.send.hidden);assert.equal(popup.status.textContent,'');

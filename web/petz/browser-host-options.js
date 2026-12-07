@@ -1,7 +1,7 @@
 import {NATIVE_ROOM_HOSTS,isPetz5OnlyRoom} from './native-room-hosts.js';
 // Per-room host policy, shared by page controls and the native worker.
 export const BROWSER_HOST_OPTIONS_KEY='petz-port.host-options';
-export const BROWSER_HOST_MODES=Object.freeze([['none','No hosts'],['original','Original hosts only'],['modded','Modded hosts only'],['all','All hosts']].map(Object.freeze));
+export const BROWSER_HOST_MODES=Object.freeze([['none','No Hosts'],['original','Original Hosts Only'],['modded','Modded Hosts Only'],['all','All Hosts']].map(Object.freeze));
 export const BROWSER_HOST_ROOMS=Object.freeze(NATIVE_ROOM_HOSTS.filter(({key})=>!['adoptionCenter','familyRoom','nursery','kitchen','salon'].includes(key)).map(({key,label,original,modded})=>Object.freeze({key,label,hasHosts:original.length+modded.length>0})));
 const restoredHostRooms=Object.freeze(BROWSER_HOST_ROOMS.filter(room=>!isPetz5OnlyRoom(room.label)));
 export const browserHostRooms=restored=>restored?restoredHostRooms:BROWSER_HOST_ROOMS;
@@ -57,7 +57,7 @@ export async function buildBrowserHostPanel(p,{node,hosts,isActive,i18n}){
   select.disabled=true;fields.set(key,select);title.appendChild(select);title.style.display='contents';rows.appendChild(title);p.controls.push({element:select,allowed:()=>initial!==null});
   select.addEventListener('change',()=>changed(select));
  }
- const line=node('label');disable=node('input');disable.type='checkbox';disable.style.font='inherit';disable.disabled=true;disable.setAttribute('aria-label',t('hosts.disableAll','Disable all hosts'));Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});line.appendChild(disable);line.appendChild(node('span',t('hosts.disableAll','Disable all hosts')));p.body.appendChild(line);p.controls.push({element:disable,allowed:()=>initial!==null});
+ const line=node('label');disable=node('input');disable.type='checkbox';disable.style.font='inherit';disable.disabled=true;disable.setAttribute('aria-label',t('hosts.disableAll','Disable All Hosts'));Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});line.appendChild(disable);line.appendChild(node('span',t('hosts.disableAll','Disable All Hosts')));p.body.appendChild(line);p.controls.push({element:disable,allowed:()=>initial!==null});
  disable.addEventListener('change',()=>changed(disable));
  // Most hosts at once and Hosts visit even with many pets out, each on a line of its own below Disable all hosts with
  // its label beside it, applied like the rooms; a deployment hides or disables each by its key (hosts.control).
@@ -65,8 +65,8 @@ export async function buildBrowserHostPanel(p,{node,hosts,isActive,i18n}){
  function visitLine(element,label,allowed){const row=node('label'),text=node('span',label);Object.assign(row.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});element.disabled=true;element.setAttribute('aria-label',label);
   if(element.type==='checkbox'){row.appendChild(element);row.appendChild(text);}else{row.appendChild(text);row.appendChild(element);}p.body.appendChild(row);p.controls.push({element,allowed:()=>initial!==null&&allowed});
   element.addEventListener('change',()=>changed(element));}
- if(!mostGate.hidden){most=node('select');most.className='nd-combo';for(let n=1;n<=BROWSER_HOST_MOST;n++){const option=node('option',String(n));option.value=String(n);most.appendChild(option);}visitLine(most,t('hosts.mostAtOnce','Most hosts at once'),mostGate.allowed);}
- if(!manyGate.hidden){many=node('input');many.type='checkbox';many.style.font='inherit';visitLine(many,t('hosts.manyPets','Hosts visit even with many pets out'),manyGate.allowed);}
+ if(!mostGate.hidden){most=node('select');most.className='nd-combo';for(let n=1;n<=BROWSER_HOST_MOST;n++){const option=node('option',String(n));option.value=String(n);most.appendChild(option);}visitLine(most,t('hosts.mostAtOnce','Most Hosts At Once'),mostGate.allowed);}
+ if(!manyGate.hidden){many=node('input');many.type='checkbox';many.style.font='inherit';visitLine(many,t('hosts.manyPets','Hosts Visit Even With Many Pets Out'),manyGate.allowed);}
  const visitsOn=on=>{for(const [element,allowed]of [[most,mostGate.allowed],[many,manyGate.allowed]])if(element)element.disabled=!on||!allowed;};
  // Closing (Close, X, Escape, another window opened) waits for the writes under way with the controls disabled, so
  // the last change is kept when the window is gone; it never fails.

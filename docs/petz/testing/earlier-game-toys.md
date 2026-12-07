@@ -70,6 +70,12 @@ covers `RestingA` frames 17 to 25 and `GrabbedA` frames 0 to 9. The start-up che
 (`python -m tests.petz.check_native_application_bundle_browser --updates 20`) verifies that the Menorah descriptor
 keeps original ID 11002.
 
+The port's holiday lighting has separate component coverage in
+[native-menorah-calendar.test.mjs](../../../tests/petz/native-menorah-calendar.test.mjs).
+It checks short and long Kislev years, the local evening boundary, the shamash,
+unchanged candle-body pixels, cached frame invalidation and the toy drawing hook.
+These focused checks do not establish browser gameplay acceptance of the holiday overlay.
+
 ### Legacy mini-game prizes
 
 ```powershell
@@ -597,8 +603,9 @@ geometry, ownership, admission of a canonical saved Host and shared hold points.
 The flowers check depends on growth timers, on where the seeds settle and on what walks about in the Back Yard.
 It therefore fixes five things:
 
-- **No host pet and no mice.** Both phases set Hosts Options to "No hosts" for the Back Yard and tick Mouse Holes
-  Closed in General Options (the original's own box, Shell `+3ef`); both are saved with the profile, and the vase
+- **No host pet and no mice.** Both phases set Hosts Options to "No hosts" for the Back Yard and, in the Back Yard,
+  turn on Scene > Mouse Holes Closed (the original's own option, Shell `+3ef`; the recorded runs ticked it in General
+  Options, where it was then, and the check has not been run since it uses the menu); both are saved with the profile, and the vase
   phase requires that no pet or Mouse is in the Back Yard. Presses and drops go to the sprite on top: drop
   candidates are asked from the top, and the shared drop test (`4a7890`) answers 1 for a sprite whose rectangle
   holds the dropped toy's centre or the mouse point, which ends the search before the Vase is asked. With a host

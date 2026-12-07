@@ -249,7 +249,12 @@ class RouteTableTests(unittest.TestCase):
         for route in ('/oddballz/content/help/../index.html', '/oddballz/content/help/sub/page.md', '/oddballz/content/help/Page.md',
                       '/oddballz/content/help/page.json', '/oddballz/content/page.md'):
             self.assertFalse(ODDBALLZ_HELP_PAGE.fullmatch(route) or allowed_get(route), route)
-        self.assertEqual({str(name) for name, _ in CHOOSER_STATIC.values()}, files - notes - pages)
+        # Petz 5 draws its Back Yard ants with Oddballz's ball drawing modules (web/shared/backyard-ant-model.js), so those
+        # are in the main table and are answered with the chooser off as well.
+        drawing = {f'oddballz/{name}.js' for name in ('art', 'ballz', 'draw', 'lnz', 'raster', 'shape', 'texture')}
+        for name in drawing:
+            self.assertEqual(str(STATIC['/' + name][0]), name)
+        self.assertEqual({str(name) for name, _ in CHOOSER_STATIC.values()}, files - notes - pages - drawing)
         self.assertNotIn(GAME_ROUTES['oddballz'], STATIC)
         self.assertTrue(allowed_get(GAME_ROUTES['oddballz']))
         self.assertEqual((CHOOSER_STATIC[GAMES_PAGE][0], CHOOSER_STATIC[ODDBALLZ_PAGE][0]), ('games/index.html', 'oddballz/index.html'))

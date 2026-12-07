@@ -108,6 +108,54 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 ### Port
 
+- [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md)
+- [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
+- [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
+- [The widescreen Beach's left floor began at the umbrella's foot](bugs/port/widescreen-beach-left-floor.md)
+- [The floor ran up the walls in the widescreen Arabia room's added sides](bugs/port/widescreen-arabia-wall-floor.md)
+- [The dishwasher's top was not a ledge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-dishwasher-top-no-ledge.md)
+- [Ants disappeared when their entry target was picked up](bugs/port/back-yard-ants-disappear-during-entry.md)
+- [Loading the Back Yard ant model stopped the game](bugs/port/back-yard-ant-loading-task.md)
+- [Taking a toy from the Toy Closet stopped the game](bugs/port/toy-closet-pickup-stops-runtime.md)
+- [Mixed lighting during widescreen room changes](bugs/port/widescreen-room-transitions.md)
+- [Texture bands around widescreen room frames](bugs/port/widescreen-texture-bands.md)
+- [Darker carpet edges outlined the old frame in the widescreen Toy Closet](bugs/port/widescreen-toy-closet-frame-outline.md)
+- [A brighter last row and first lawn column outlined the old frame in the widescreen Back Yard](bugs/port/widescreen-back-yard-frame-outline.md)
+- [The widescreen Back Yard's fence dropped at the old right edge](bugs/port/widescreen-back-yard-fence-step.md)
+- [The widescreen Back Yard's posts and gap lines ran in steps](bugs/port/widescreen-back-yard-stepped-fence-lines.md)
+- [The far tree and the cut leaves ended in pasted shapes at the widescreen Back Yard's old right edge](bugs/port/widescreen-back-yard-right-edge-ends.md)
+- [Sky showed between trees and picket tops in the widescreen Back Yard](bugs/port/widescreen-back-yard-sky-behind-picket-tops.md)
+- [The first picket stepped at the widescreen Back Yard's old left edge](bugs/port/widescreen-back-yard-first-picket-step.md)
+- [The big tree's crown changed tone at the widescreen Back Yard's old left edge](bugs/port/widescreen-back-yard-crown-tone.md)
+- [The widescreen Back Yard's right wing repeated one picket top](bugs/port/widescreen-back-yard-repeated-picket-top.md)
+- [The picket tops' outline had gaps in the widescreen Back Yard's wings](bugs/port/widescreen-back-yard-picket-top-outlines.md)
+- [A greyer last column outlined the old frame in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-frame-outline.md)
+- [The open fridge door ended at the old left edge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-door-cut.md)
+- [The open fridge kept its daytime colours at night in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-daylight-at-night.md)
+- [The open fridge door rose above the cabinet in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-fridge-top-profile.md)
+- [Small corner joins in the widescreen restored Kitchen fridge](bugs/port/widescreen-kitchen-fridge-corner-joins.md)
+- [Daytime patches around the nighttime Kitchen taps](bugs/port/widescreen-kitchen-moving-fixture-lighting.md)
+- [Detached pixels beside the restored Kitchen's open tap handles](bugs/port/restored-kitchen-tap-handle-specks.md)
+- [A darker strip of the last column marked the old right edge in the widescreen Beach](bugs/port/widescreen-beach-frame-outline.md)
+- [A darker first column outlined the old frame in the widescreen restored Gypsy Circus](bugs/port/widescreen-circus-frame-outline.md)
+- [Seams and repeated buildings in the widescreen Circus interior](bugs/port/widescreen-circus-interior-artwork.md)
+- [The widescreen Gypsy Circus travel scene's sky was streaked and stepped at the old edges](bugs/port/widescreen-circus-travel-scene-sky.md)
+- [A band below the old frame in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-bottom-band.md)
+- [Visible frame edges in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-frame-outline.md)
+- [A darker first column and last row outlined the old frame in the widescreen South Seas Island](bugs/port/widescreen-south-seas-frame-outline.md)
+- [Clipped stones and a palm seam in the widescreen South Seas Island](bugs/port/widescreen-south-seas-clipped-rocks-and-palms.md)
+- [South Seas fell back to Classic when loading its wave](bugs/port/widescreen-south-seas-wave-resource-fallback.md)
+- [The original's last row and outer columns outlined the old frame in the widescreen South Seas Island travel scene](bugs/port/widescreen-south-seas-travel-scene-frame-outline.md)
+- [A darker line in the sky marked the old right edge of the widescreen Snow Scene](bugs/port/widescreen-snow-scene-sky-line.md)
+- [Seams and repeated terrain in the widescreen Snow room and intro](bugs/port/widescreen-snow-artwork.md)
+- [A darker last row and first column outlined the old frame in the widescreen Arabia room](bugs/port/widescreen-arabia-frame-outline.md)
+- [A darker last row and first column outlined the old frame in the widescreen Arabia travel scene](bugs/port/widescreen-arabia-travel-scene-frame-outline.md)
+- [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
+- [Bright block beside the nighttime Family Room window latch](bugs/port/widescreen-family-room-night-window-glare.md)
+- [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md)
+- [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md)
+- [Plan 24 had no docking route for the Wild West trough](bugs/port/wild-west-trough-drinking-dock.md)
+
 | Bug | Summary |
 | --- | --- |
 | [Pet missing after Case admission and Temple travel](bugs/port/pet-missing-after-case-admission-and-temple-travel.md) | Travel sent the pet back into the Case because the admission check counted a pet still waiting at the closed door. |
@@ -116,6 +164,8 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A crab's first walk stopped the game](bugs/port/crabs-first-walk-stopped-the-game.md) | The crab compared its Match table by object identity instead of by address. |
 | [The Beach props were missing from the drop-target routing](bugs/port/beach-props-missing-from-the-drop-target-routing.md) | The Beach clouds, plane and wave had no drop-target route. |
 | [Dropping the Treasure Chest stopped the game](bugs/port/dropping-the-treasure-chest-stopped-the-game.md) | The ship's +1bc was not routed for the drop-target search. |
+| [The widescreen ship jittered while leaving South Seas](bugs/port/widescreen-ship-departure-jitter.md) | Widescreen placement interpolated motion already contained in the changing native frames. |
+| [Exiting a widescreen room tried to resize a destroyed window](bugs/port/widescreen-close-retired-window.md) | Widescreen disposal rebuilt the display after confirmed Exit had retired its window. |
 | [A narrow window stopped the game every hour in the Haunted Mansion](bugs/port/narrow-window-stopped-the-haunted-mansion-every-hour.md) | The mansion props' +34 was not routed for AlpoSprite physics. |
 | [A press on the Haunted Mansion's clock stopped the game](bugs/port/press-on-the-mansion-clock-stopped-the-game.md) | The mansion props' grab slots were not routed. |
 | [Kitchen cabinet and window sounds used wrong output records](bugs/port/kitchen-sound-calls-used-wrong-records.md) | Two Kitchen sound calls got output records of the wrong place or size. |
@@ -136,6 +186,8 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A toy put into the fridge by hand stopped the game](bugs/port/fridge-drop-sound-stopped-the-game.md) | The fridge's drop sound got a stand-in for its sound handle. |
 | [A Paint Brush released over a Paint Can stopped the game](bugs/port/paint-brush-over-a-paint-can-stopped-the-game.md) | The shared toy route lacked the +150 slot. |
 | [A Coal Bag taken back out of a cabinet stopped the game](bugs/port/coal-bag-out-of-a-cabinet-stopped-the-game.md) | The shared toy route lacked the cabinet's FixRects. |
+| [Drawing recolored coal stopped the game](bugs/port/colored-coal-drawing-stopped-the-game.md) | Private recolored filmstrips did not expose the sprite pointer array required by drawing. |
+| [Restoring colored coal stopped initialization](bugs/port/colored-coal-save-initialization.md) | The initialization dispatcher omitted the inherited dirty callback used after restoring a color. |
 | [A thrown Mouse stopped the game](bugs/port/a-thrown-mouse-stopped-the-game.md) | A falling Mouse's physics slot had no route. |
 | [A pet taking a Mouse from the hand stopped the game](bugs/port/a-pet-taking-a-mouse-from-the-hand-stopped-the-game.md) | Scene membership did not run the Mouse's Removed and Added bodies. |
 | [A Mouse asked whether it is a cat stopped the game](bugs/port/a-mouse-asked-whether-it-is-a-cat-stopped-the-game.md) | The goal filters had no IsCat or IsDog answer for a MouseSprite. |
@@ -149,6 +201,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A pet's footsteps in the Editor stopped the game](bugs/port/pet-footsteps-in-the-editor-stopped-the-game.md) | The Editor's footprint letters were missing. |
 | [A toy dropped while the obstacle course runs stopped the game](bugs/port/toy-dropped-during-the-obstacle-course-stopped-the-game.md) | The obstacle course did not answer the drop tests. |
 | [The Adoption Center's butterfly could stop the game](bugs/port/adoption-center-butterfly-could-stop-the-game.md) | The butterfly's cast asked for a missing host service. |
+| [Restored Adopt Now lettering was white](bugs/port/restored-adoption-button-caption-color.md) | The translated caption did not retain the original yellow lettering. |
 | [The Back Yard's arriving butterfly could stop the game](bugs/port/back-yard-butterfly-arrival-could-stop-the-game.md) | The butterfly's cast asked for a missing host service. |
 | [Cleanup with a Mouse holding a toy stopped the game](bugs/port/cleanup-with-a-mouse-holding-a-toy-stopped-the-game.md) | The removed sprite's +1c and +20 were answered only for live tables. |
 | [A Paint Brush dropped on an empty cabinet cell stopped the game](bugs/port/paint-brush-on-an-empty-cabinet-cell-stopped-the-game.md) | The toy update dispatcher lacked the Hosts' +68. |

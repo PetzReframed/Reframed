@@ -26,6 +26,7 @@ For test coverage, see the [game chooser and page](testing/page-and-chooser.md),
 | Bug | Summary |
 | --- | --- |
 | [A failed sound start writes past the sound cache](bugs/original/failed-sound-start-writes-past-the-cache.md) | A failed sample start writes the retirement flag past the cache. |
+| [Added-ball groups can reuse stale poses](bugs/original/added-ball-groups-reuse-stale-poses.md) | The native pose-cache key omits group geometry. The port refreshes changed marker geometry and bounds together. |
 
 ### Port
 

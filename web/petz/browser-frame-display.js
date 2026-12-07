@@ -46,6 +46,7 @@
 // handed, with the frame's phase, to browser-name-tag-frames.js, which draws the tags on a canvas of its own.
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
 import {createBrowserNameTagFrames} from './browser-name-tag-frames.js';
+import {createBrowserDebugGeometryFrames} from './browser-debug-geometry-frames.js';
 import {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 import {createBrowserFrameGpu} from './browser-frame-gpu.js';
 import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
@@ -67,7 +68,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
  const poseCounts={joined:0,dropped:0,phases:0},counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlaid=new WeakMap();
- let overlays=[],spareOverlays=null,nameTags=null;
+ let overlays=[],spareOverlays=null,nameTags=null,debugGeometry=null;
  const drainingOverlays=[];
  const intervalLimit=4096;
  let oldestInterval=0;
@@ -130,6 +131,11 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   if(!marked.size)queueMicrotask(clearPublishedMarks);
   marked.add(key);counts.published++;if(unshown)counts.skipped++;
  }
+ const roomFrames=new WeakMap();
+ function finishRoomFrame(key){
+  const complete=roomFrames.get(key);
+  if(complete){roomFrames.delete(key);complete();}
+ }
  function shown(key,time){
   counts.presented++;const last=shownAt.get(key);shownAt.set(key,time);
   if(last===undefined)return;
@@ -153,6 +159,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   const s=o.element.style,left=`${o.x+Math.round((o.dx??0)*(1-phase))}px`,top=`${o.y+Math.round((o.dy??0)*(1-phase))}px`;
   if(s.left!==left)s.left=left;if(s.top!==top)s.top=top;if(o.element.hidden!==o.hidden)o.element.hidden=o.hidden;
   if(o.tags)(nameTags??=createBrowserNameTagFrames(view))(o,phase,visible,frame);
+  if(o.geometry!==undefined)(debugGeometry??=createBrowserDebugGeometryFrames(view)).show(o,visible);
  }
  function hasPoseAt(header,phase){return header.pets.some(pet=>pet.poses.some(p=>Math.abs(p.t-phase)<1e-9));}
  function disjoint(a,b,canvas){
@@ -197,11 +204,12 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  function presentBacking(backing,time){
   if(!pending.delete(backing))return;
   draw(visibles.get(backing),backing);shown(backing,time);
+  finishRoomFrame(backing);finishRoomFrame(visibles.get(backing));
  }
  function presentBitmap(visible,time){
   const source=submitted.get(visible);if(!source)return;
   submitted.delete(visible);
-  try{draw(visible,source);shown(visible,time);}
+  try{draw(visible,source);shown(visible,time);finishRoomFrame(visible);}
   finally{if(submitted.get(visible)!==source)source.close?.();}
  }
  function putMotionPhase(context,m,phase,desktop){
@@ -254,7 +262,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   const scratch=ArrayBuffer.isView(base)&&Object.getPrototypeOf(base)===Uint8ClampedArray.prototype&&
    !Object.hasOwn(base,'length')&&!Object.hasOwn(base,'buffer')&&base.buffer instanceof ArrayBuffer&&
    !base.buffer.resizable&&previous.data.length===base.length?previous.data:undefined;
-  const pixels=composeBrowserFramePoses(p,phase,scratch,desktop);
+  const pixels=composeBrowserFramePoses(p,phase,scratch,desktop,m.motion?.patch);
   const Image=view.ImageData,width=p.width,height=p.height;
   const image=scratch&&Image===imageDataConstructor&&previous.width===width&&previous.height===height?previous:new Image(pixels,width,height);
   const put=context.putImageData;
@@ -305,7 +313,10 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     const inactiveGpu=gpu&&!gpu.ready?gpu:null;
     const desktop=!!visible.closest?.('[data-petz-desktop-layer] [data-petz-main-window]');
     if(phaseScratchCounts&&drawMotion&&phase<1)phaseScratchCounts.intermediate++;
-    if(drawMotion&&!gpu?.motion(context,m.motion,phase,desktop))putMotionPhase(context,m,phase,desktop);
+    // Animated background phases use the CPU compositor for this publication,
+    // including pose underlays. The GPU path handles ordinary frames unchanged.
+    const animatedBackground=Boolean(m.motion?.patch.background);
+    if(drawMotion&&(animatedBackground||!gpu?.motion(context,m.motion,phase,desktop)))putMotionPhase(context,m,phase,desktop);
     const header=m.poses;
     if(header){
      const resident=m.poseBaseShown,residentBase=m.poseBasePixels;
@@ -313,16 +324,16 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
      m.poseBaseShown=null;
      const hasPose=phase<1&&hasPoseAt(header,phase);
      if(hasPose)poseCounts.phases++;
-     const cpuOnly=!gpu;
+     const cpuOnly=!gpu||animatedBackground;
      // Only the presenter owns the visible frame. Direct GPU callers can
      // supply a freshly cleared target on every call, even for the same header.
      const previous=m.gpuBase;m.gpuBase=null;
-     if(previous?.header===header&&previous.gpu===gpu&&!hasPose&&m.poses===header&&!drawMotion&&previous.context===context&&
+     if(!animatedBackground&&previous?.header===header&&previous.gpu===gpu&&!hasPose&&m.poses===header&&!drawMotion&&previous.context===context&&
         gpu?.retainsEmptyPose(header,m.posePublication)&&waitingGpuHeader(header)&&
         previous.width===visible.width&&previous.height===visible.height&&
         previous.x===header.x&&previous.y===header.y&&previous.w===header.width&&previous.h===header.height){
       m.gpuBase=previous;
-     }else if(m.poses&&gpu?.poses(context,m.poses,phase,m.posePublication,m.ownedPosePlanes&&m.poses===m.posePublication,desktop)){
+     }else if(!animatedBackground&&m.poses&&gpu?.poses(context,m.poses,phase,m.posePublication,m.ownedPosePlanes&&m.poses===m.posePublication,desktop)){
       if(!hasPose&&m.poses===header&&gpu?.retainsEmptyPose(header,m.posePublication)&&waitingGpuHeader(header)){
        watchCanvas(visible);
        m.gpuBase={header,context,gpu,width:visible.width,height:visible.height,x:header.x,y:header.y,w:header.width,h:header.height};
@@ -330,7 +341,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
      }else if(m.poses){
       const p=m.poses;
       // The GPU attempt can deliver a pose. Recheck an unmatched header before borrowing its pixels.
-      const unchanged=phase>=1||(p===header&&!hasPose&&(cpuOnly||!hasPoseAt(p,phase)));
+      const unchanged=phase>=1||(!animatedBackground&&p===header&&!hasPose&&(cpuOnly||!hasPoseAt(p,phase)));
       const base=unchanged?p.base:null;
       const borrowed=base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer;
       // A resident base needs restoring only where this phase's toy blit
@@ -482,6 +493,8 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     snapshots.set(backing,token);
     return view.createImageBitmap(backing).then(image=>{
      if(!releaseSnapshot(backing,token)||!current()){image.close();return;}
+     const complete=roomFrames.get(backing);
+     if(complete){roomFrames.delete(backing);roomFrames.set(visible,complete);}
      submit(visible,image,motion,id,records,false,expectsPoses,stockProducer);
     },error=>{
      if(releaseSnapshot(backing,token)&&current())throw error;
@@ -510,6 +523,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  }
  function retireVisible(visible){
   clearPhasePool();
+  debugGeometry?.retire(visible);
   if(watchedCanvases.delete(visible))visible.removeEventListener('contextrestored',restoredCanvas);
   if(visible){
    const source=submitted.get(visible);
@@ -532,6 +546,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    for(const collection of [visibles,pending,submitted,motions,arrivals,snapshots,snapshotRecords,shownAt,marked,early,waiting])collection.clear();
    waiters.length=overlays.length=0;spareOverlays=null;
    gpu?.dispose();gpu=null;
+   debugGeometry?.dispose();debugGeometry=null;
   }
  }
  const api=Object.freeze({
@@ -541,6 +556,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   bind(backing,visible){if(disposed)return;if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);producer?.bind(backing,visible);invalidate(backing);},
   unbind(backing){const visible=visibles.get(backing);producer?.unbind(backing);snapshots.delete(backing);snapshotRecords.delete(backing);discardDirectRecords(backing);visibles.delete(backing);pending.delete(backing);shownAt.delete(backing);retireVisible(visible);},
   invalidate,
+  afterRoomFrame(backing,complete){roomFrames.delete(visibles.get(backing));roomFrames.set(backing,complete);},
   motion(surface){if(!disposed&&makeProducer)return production().motion(surface);},
   poses(owners){if(!disposed&&makeProducer)return production().poses(owners);},
   submit(visible,source,motion=null,frame=0,records=null,expectsPoses,owned=false){submit(visible,source,motion,frame,records,true,expectsPoses,owned);},

@@ -41,6 +41,34 @@ test('diagnostics are detached serializable observations and unsupported steppin
  const source={state:'initialized',tick:120,scene:'Kitchen',actors:42,stack:{frames:0},loop:{running:false}},debug=createBrowserDebugOptions({snapshot:()=>source,start:()=>{},stop:()=>{}}),status=debug.status();status.runtime.stack.frames=9;assert.equal(source.stack.frames,0);assert.equal(status.canStep,false);await assert.rejects(debug.step(),/unavailable/);const text=JSON.parse(debug.diagnosticsText());assert.equal(text.runtime.tick,120);assert.equal(text.runtime.stack.frames,0);assert.equal(text.runtime.scene,'Kitchen');
 });
 
+test('room geometry visibility is live and can change while running or paused without a timer step',async()=>{
+ let shown=false,running=true,tick=17;const writes=[],debug=createBrowserDebugOptions({snapshot:()=>({state:'initialized',tick,loop:{running}}),start:()=>running=true,stop:()=>running=false,step:()=>tick++,geometry:{shown:()=>shown,set:value=>{shown=value;writes.push(value);}}});
+ assert.equal(debug.status().geometry,false);assert.equal(debug.status().canSetGeometry,true);
+ assert.equal((await debug.setGeometry(true)).geometry,true);assert.equal(running,true);assert.equal(tick,17);
+ await debug.pause();assert.equal((await debug.setGeometry(false)).geometry,false);assert.equal(running,false);assert.equal(tick,17);
+ shown=true;assert.equal(JSON.parse(debug.diagnosticsText()).geometry,true,'diagnostics read current presentation state');assert.deepEqual(writes,[true,false]);
+});
+
+test('a pending geometry change excludes pause and step, then releases its lock after failure',async()=>{
+ let rejectChange,busy=false;const failure=Error('overlay unavailable'),debug=createBrowserDebugOptions({snapshot:()=>({state:'initialized',loop:{running:false}}),start(){},stop(){},step(){},isBusy:()=>busy,geometry:{shown:()=>false,set:()=>new Promise((_resolve,reject)=>{rejectChange=reject;})}});
+ const changing=debug.setGeometry(true);assert.equal(debug.status().pending,'geometry');assert.equal(debug.status().canSetGeometry,false);
+ await assert.rejects(debug.setGeometry(false),/busy/);await assert.rejects(debug.step(),/busy/);await assert.rejects(debug.resume(),/busy/);
+ rejectChange(failure);await assert.rejects(changing,error=>error===failure);assert.equal(debug.status().pending,null);assert.equal(debug.status().geometry,false);assert.equal(debug.status().canSetGeometry,true);
+ busy=true;await assert.rejects(debug.setGeometry(true),/busy/);
+});
+
+test('geometry control rejects unavailable, invalid and uninitialized requests before writing',async()=>{
+ const base={snapshot:()=>({state:'initialized',loop:{running:true}}),start(){},stop(){}},unavailable=createBrowserDebugOptions(base);
+ assert.equal(unavailable.status().geometry,null);assert.equal(unavailable.status().canSetGeometry,false);await assert.rejects(unavailable.setGeometry(true),/unavailable/);
+ let writes=0;const geometry={shown:()=>false,set:()=>writes++},debug=createBrowserDebugOptions({...base,geometry});
+ for(const value of [1,'true',null,undefined])await assert.rejects(debug.setGeometry(value),/boolean/);
+ for(const state of ['prepared','initializing','failed','closing','closed']){
+  const notReady=createBrowserDebugOptions({...base,snapshot:()=>({state}),geometry});assert.equal(notReady.status().canSetGeometry,false);await assert.rejects(notReady.setGeometry(true),/initialized/);
+ }
+ assert.equal(writes,0);assert.throws(()=>createBrowserDebugOptions({...base,geometry:{shown:()=>false}}),/shown and set/);
+ assert.throws(()=>createBrowserDebugOptions({...base,geometry:{shown:()=>null,set(){}}}).status(),/boolean visibility/);
+});
+
 test('persistent pause retains synthesized timer and releases ownership around save then reacquires',async()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),jobs=new Map();let now=0,id=0,delivered=0,inputHeld=false,commit;
  const messages=createBrowserMessagePlatform(heap,{now:()=>now,schedule:fn=>{jobs.set(++id,fn);return id;},cancel:id=>jobs.delete(id),getCursorPosition:()=>({x:0,y:0})}),hwnd=messages.createWindow(()=>delivered++),input={suspend(){assert.equal(inputHeld,false);inputHeld=true;return()=>{inputHeld=false;};}},start=()=>messages.hostServices.setTimer(hwnd,1003,50,null),stop=()=>messages.hostServices.killTimer(hwnd,1003),boundary=createBrowserDebugPauseBoundary({messages,input,start,stop});

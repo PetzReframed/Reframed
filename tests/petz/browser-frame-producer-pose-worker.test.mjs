@@ -115,7 +115,7 @@ test('empty actor publications skip pose planning arrays with and without the po
    assert.equal(f.poses.capturing,true);assert.equal(f.sent.length,1);
    assert.deepEqual(f.headers,[]);assert.deepEqual(f.calls,[]);
    f.publish();await turn();
-   assert.equal(drains,2);assert.equal(offsetReads,1);assert.equal(f.sent.length,2);assert.equal(f.headers.length,1);
+   assert.equal(drains,2);assert.equal(offsetReads,2,'pose planning and background capture each read the offset');assert.equal(f.sent.length,2);assert.equal(f.headers.length,1);
    assert.deepEqual(f.calls,[[f.actor,1/3],[f.actor,2/3]]);
   }finally{f.producer.unbind(f.backing);}
  }

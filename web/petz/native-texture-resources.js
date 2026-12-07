@@ -182,6 +182,9 @@ export async function prepareRestoredRoomSet(registry, roomSet) {
     import('./native-restored-room-inventory.js'), import('./native-restored-room-set.js')
   ]);
   const verified = await verifyRestoredRoomSet(roomSet), pending = new Map(), names = new Map(), originals = [];
+  // The restored island uses the native ship animation. Verify its archived
+  // sprite above, then let SPR lookup retain the canonical room resource.
+  verified.get('South Seas Island').delete('SPR:PIRATESHIP');
   for (const [name, pin] of Object.entries(restoredRoomInventory)) {
     const [container,size,digest] = pin.module ?? pin.sourceModule, key = container.toLowerCase(), module = state.modules.get(key);
     names.set(name,key);

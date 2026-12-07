@@ -22,6 +22,7 @@ resources/shared/branding/** -text
 resources/shared/photo/** -text
 resources/shared/photo/** -whitespace
 web/content/images/** -text
+resources/shared/widescreen/** -text
 
 # Reference FLAC streams and the sample hashes recorded for them.
 tests/shared/fixtures/flac/** -text

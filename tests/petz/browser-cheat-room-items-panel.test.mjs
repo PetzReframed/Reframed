@@ -24,7 +24,7 @@ function fixture(room,{hidden=[],disabled=[]}={}){
  const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},cheats,reset:async()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea,span,p,legend')??[];
  const button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),field=name=>all().find(e=>e.getAttribute?.('aria-label')===name);
- const group=()=>all().find(e=>e.tag==='legend'&&e.textContent==='Room items')?.parentElement??null,why=()=>group().querySelectorAll('span').find(e=>e.id==='cheat-room-item-reason').textContent;
+ const group=()=>all().find(e=>e.tag==='legend'&&e.textContent==='Room Items')?.parentElement??null,why=()=>group().querySelectorAll('span').find(e=>e.id==='cheat-room-item-reason').textContent;
  const rooms=()=>f.container.querySelectorAll('button').find(n=>n.dataset.cheatTab==='rooms').fire('click');
  const refresh=async value=>{state=value;await button('Refresh').fire('click');await settle();};
  const said=role=>f.container.querySelectorAll('p').find(e=>e.getAttribute('role')===role).textContent;
@@ -53,7 +53,7 @@ test('the Rooms tab lists the room\'s items and Bring sends the chosen one of th
 test('a gift says a host brings it; the game shows its own name for a toy; every reason has its sentence',async()=>{
  const arabia=reason=>place('arabia','Arabia',[item('Genie Lamp'),item('ScarabA',{gift:true,allowed:!reason,reason:reason??null})]);
  const f=fixture(arabia());await f.api.open('cheat');f.rooms();
- assert.deepEqual(f.field('Item').children.map(o=>o.textContent),['Genie Lamp','ScarabA (a host brings it)']);
+ assert.deepEqual(f.field('Item').children.map(o=>o.textContent),['Genie Lamp','ScarabA (A Host Brings It)']);
  f.choose('ScarabA');await f.button('Bring').fire('click');await settle();assert.deepEqual(f.calls,[{action:'bring-room-item',roomId:'arabia',itemId:'ScarabA'}]);assert.equal(f.said('status'),'A host is on the way with ScarabA.');
  for(const [reason,text]of [['host.policy','A host brings this item. Hosts Options is set to No hosts for this room.'],['host.allOff','A host brings this item. Disable all hosts is on in Hosts Options.'],
    ['host.localFiles','A host brings this item. This room\'s other hosts are switched off in File > Local Files (the Hosts folder).'],['host.noHosts','A host brings this item. No hosts visit this room.']]){
@@ -69,7 +69,7 @@ test('a gift says a host brings it; the game shows its own name for a toy; every
 
 test('a room without items, the Editor and a game that is not running offer nothing and say so',async()=>{
  const f=fixture(place('kitchen','Kitchen',[]));await f.api.open('cheat');f.rooms();
- assert.deepEqual(f.field('Item').children.map(o=>[o.value,o.textContent]),[['','This room brings no items of its own']]);assert.equal(f.field('Item').disabled,true);assert.equal(f.button('Bring').disabled,true);assert.equal(f.why(),'This room brings no items of its own.');
+ assert.deepEqual(f.field('Item').children.map(o=>[o.value,o.textContent]),[['','This Room Brings No Items Of Its Own']]);assert.equal(f.field('Item').disabled,true);assert.equal(f.button('Bring').disabled,true);assert.equal(f.why(),'This room brings no items of its own.');
  await f.refresh({ready:true,pets:[],inventory:{},room:null});assert.equal(f.field('Item').disabled,true);assert.equal(f.button('Bring').disabled,true);assert.equal(f.why(),'The Editor and custom playscenes bring no items of their own.');
  await f.refresh({ready:false,reason:'Start the game before using cheats.',pets:[],inventory:null,room:null});assert.equal(f.button('Bring').disabled,true);assert.equal(f.why(),'');
  // A room change refills the list.
