@@ -143,7 +143,8 @@ export function createNativeWorldFramePublication(world) {
           }
         }
       }
-      world.updateWideRoomAnimation?.(rect=>{add(current,rect);add(background,rect);});
+      world.updateWideRoomAnimation?.(rect=>{add(current,rect);add(background,rect);},
+        (state.fieldb8>>>0)===0x3f800000?state.fieldc:null);
       if (count(current) !== 0 && !nil(state.field8)) {
         for (let i = 0; i < count(background); i++) {
           const rect = at(background, i);

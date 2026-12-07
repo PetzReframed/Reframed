@@ -102,7 +102,7 @@ function prepareWideFamilyWindow(out,stride,rgba,fixture){
 export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enabled=()=>true,offered=wideRoomOffered}){
  const bitmaps=new WeakMap(),surfaces=createNativeWorldRendererSurfaces(world),regions=createNativeWideRoomRegions(world),lairs=createNativeWideRoomLairs(world);
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
- let southSeasResource=null;
+ let southSeasResource=null,waterTick=null;
  const waveContact=createWideSouthSeasWaveContact(world);
  let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,snowFixtures=null,snowSmoke=null,snowGeeseLighting=null,southSeasWater=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
@@ -175,7 +175,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   southSeasWater=wideSouthSeasWater(expected)?createWideSouthSeasWater(out,surface.field1c,southSeasResource.bytes,
    expected.endsWith('n')?'night':expected.endsWith('r')?'rain':'day'):null;
   // Photo capture can read the background before the next simulation frame.
-  southSeasWater?.update(world.getShlGlobals().field368);
+  waterTick=world.getShlGlobals().field368;
+  southSeasWater?.update(waterTick);
   beachLighting=wideBeachLighting(expected)?createWideBeachLighting(windowPixels):null;
   snowFixtures=base==='p4-snowscene'?createWideSnowFixtureBackdrop(out,surface.field1c):null;
   snowSmoke=base==='p4-snowscene'?createWideSnowSmoke(out,surface.field1c,windowPixels):null;
@@ -269,10 +270,24 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   holdWideRoomFrame:()=>loading||transition,
   wideSouthSeasWaveGeometry:()=>currentWater()?southSeasWater.geometry(world.getShlGlobals().field368):null,
   wideSouthSeasWaveModule:()=>currentWater()?southSeasResource.module:null,
-  updateWideRoomAnimation(dirty){
+  updateWideRoomAnimation(dirty,destination){
    if(!currentWater())return;
-   if(southSeasWater.update(world.getShlGlobals().field368))
-    dirty({field0:-wing,field4:560,field8:width-wing,fieldc:height});
+   const tick=world.getShlGlobals().field368,rect={field0:-wing,field4:560,field8:width-wing,fieldc:height};
+   const capture=destination&&tick===waterTick+1?world.nativeFrameMotion?.background:null;
+   // Presentation owns its copies. Never retain a mutable native bitmap or
+   // interpolate across a skipped update, room replacement or lighting change.
+   const pixels=()=>{
+    const from=heap.bytes(background.field94),stride=background.field1c,rowSize=width*3;
+    const copy=new Uint8Array(rowSize*(height-rect.field4));
+    for(let y=rect.field4;y<height;y++)copy.set(from.subarray((height-1-y)*stride,(height-1-y)*stride+rowSize),(y-rect.field4)*rowSize);
+    return copy;
+   };
+   const before=capture?pixels():null;
+   const changed=southSeasWater.update(tick);waterTick=tick;
+   if(changed){
+    dirty(rect);
+    if(capture)capture(destination,rect,before,pixels());
+   }
   },
   wideRoomFrameComposed(){
    if(awaitingFrame){awaitingFrame=false;notify(key,revision,false,true);}

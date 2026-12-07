@@ -29,7 +29,7 @@ function waveBytes(){
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),gdi=createBrowserSurfacePlatform(heap);
  const shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));
- Object.assign(shell,{field298:24,field290:1024,field294:768,field2a4:1024,field2a8:768,field2b4:1024,field2b8:768,field368:56});
+ Object.assign(shell,{field298:24,field290:1024,field294:768,field2a4:1024,field2a8:768,field2b4:1024,field2b8:768,field368:28});
  const core={},rez={container:'Petz 5 Rez.dll'},beach={container:'Area/Beach.env',sha256:NATIVE_BEACH_MODULE_SHA256},resource={bytes:waveBytes()},leases=[],finds=[];
  const state={failure:null,enabled:true};
  shell.field518=core;shell.field51c=heap.registerStaticStorage(new Uint8Array(4));heap.writePointer(shell.field51c,0,rez);shell.field520=1;
@@ -113,16 +113,16 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  assert.equal(f.world.wideSouthSeasWaveModule(),f.beach);assert.ok(f.world.wideSouthSeasWaveGeometry());
  assert.equal(f.world.global668e30.flag10,1);
  assert.deepEqual(f.update(),[],'installation has already painted the current tick');
- f.shell.field368=57;assert.deepEqual(f.update(),[wash],'adjacent authored frames interpolate at the original update rate');
- f.shell.field368=60;assert.deepEqual(f.update(),[wash]);
+ f.shell.field368=29;assert.deepEqual(f.update(),[wash],'adjacent authored frames interpolate at the original update rate');
+ f.shell.field368=30;assert.deepEqual(f.update(),[wash]);
  assert.deepEqual(f.update(),[],'a second presentation of the same tick adds no damage');
  const heldWave=f.pixel(735,1000);
  f.shell.field4fc=3;f.world.updateRestoredWideRoomLighting(f.world.global66a820);
  assert.equal(f.notifications.at(-1)[0],'p4-southseasn');assert.equal(f.world.holdWideRoomFrame(),true);
- f.shell.field368=124;assert.deepEqual(f.update(),[]);
+ f.shell.field368=62;assert.deepEqual(f.update(),[]);
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);
  assert.deepEqual(f.pixel(735,1000),heldWave,'pending lighting leaves the installed wave frozen');
- f.shell.field368=56;
+ f.shell.field368=28;
  f.world.global668e30.flag10=0;
  assert.equal(f.wide.install('p4-southseasn',f.art,undefined,f.night),true);
  assert.equal(f.world.holdWideRoomFrame(),false);assert.equal(f.world.global668e30.flag10,1);
@@ -137,11 +137,11 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  const rain=f.pixel(735,1000);assert.notDeepEqual(rain,night,'rain replaces the previous lighting at the same tick');
  assert.equal(f.world.global668e30.flag10,1);assert.deepEqual(f.update(),[]);
  assert.deepEqual(f.leases.map(({locks,frees})=>[locks,frees]),[[1,1]],'lighting reuses the acquired native source without a live resource lease');
- f.shell.field368=124;assert.deepEqual(f.update(),[wash]);assert.deepEqual(f.update(),[]);
+ f.shell.field368=62;assert.deepEqual(f.update(),[wash]);assert.deepEqual(f.update(),[]);
  assert.deepEqual(f.pixel(735,1000),[110,100,90],'the complete wave exit restores dry shore');
  assert.deepEqual(f.pixel(700,650),[110,100,90],'the authored dry underlay replaces the native image');
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);
- f.shell.field368=220;assert.deepEqual(f.update(),[wash]);
+ f.shell.field368=110;assert.deepEqual(f.update(),[wash]);
  assert.deepEqual(f.pixel(735,1000),rain,'the next native cycle reaches the shore again');
  const area=f.world.global66a820;f.world.global66a820={};
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);assert.deepEqual(f.update(),[]);
@@ -149,7 +149,7 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);assert.deepEqual(f.update(),[]);
  f.state.enabled=true;
  f.world.leaveWideRoom();assert.equal(f.world.holdWideRoomFrame(),true);
- f.shell.field368=124;assert.deepEqual(f.update(),[],'a room transition does not advance the old foreground');
+ f.shell.field368=62;assert.deepEqual(f.update(),[],'a room transition does not advance the old foreground');
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);
  assert.deepEqual(f.pixel(735,1000),rain);
  f.wide.end();assert.equal(f.world.wideRoomBackground(),null);assert.equal(f.world.wideRoomActive(),false);
