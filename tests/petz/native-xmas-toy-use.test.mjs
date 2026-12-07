@@ -10,6 +10,7 @@ import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.j
 import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
 import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeXmasTree,nativeXmasTreeView} from '../../web/petz/native-xmas-tree.js';
 const cases=[['Xmas Ornament Box',0],['Xmas Light Box',0],['Xmas Tree',0],['Xmas Ornament Box',1],['Xmas Light Box',1]];
 function fixture(name,selector){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,nextUnixTime:()=>123,getNativeNullSprite:()=>null,getShlGlobals:()=>({flag2c:0,flag2d:0}),global66a810:{field4c:null,field50:0},getNativeFamilyRoomPhaseStackBytes:(_a,n)=>new Uint8Array(n),getNativeXmasTreeStackBytes:(_a,n)=>new Uint8Array(n),getNativeXmasBoxStackBytes:(_a,n)=>new Uint8Array(n),getNativeXmasDecorationStackBytes:(_a,n)=>new Uint8Array(n),global66a85c:null,global66a860:0,global66a338:{},global66a088:{fieldc:null}};
@@ -18,6 +19,27 @@ function fixture(name,selector){
  world.resolveReferenceLinkHead=(a,offset)=>a.execution['field'+offset.toString(16)];
  return {heap,world,actor,close(){actor.execution.field3c24=null;createNativeActorDeletion(world).invoke(actor,actor.execution.field0,0,1);world.freeNativePetConstruction(info);assert.equal(heap.stackDiagnostics().frames,0);}};
 }
+for(const name of ['Xmas Ornament Box','Xmas Light Box'])for(const [y,speed] of [[150,50],[160,30]])test(`${name} decoration dropped from the tree reaches inherited physics at speed ${speed}`,()=>{
+ const f=fixture(name,1),s=f.actor.execution,tree=nativeXmasTreeView(f.world.allocateNativePetConstruction(0x3d84)),route=createNativeToyUpdateVirtuals(f.world);
+ tree.execution.field0={tree:true};
+ const registry=f.world.allocateNativePetConstruction(4);f.heap.writePointer(registry,0,f.actor);
+ f.world.global66a810={field4c:registry,field50:1};s.field3694=123;
+ Object.assign(s,{field140:190,field144:y-10,field148:210,field14c:y+10});
+ const stop=Object.assign(Error('physics entry reached'),{nativeCode:9});let entered=0;
+ f.world.getNativeAlpoPhysicsStackBytes=(actor,n)=>{assert.equal(actor,f.actor);assert.equal(n,0x1f4);entered++;throw stop;};
+ const api=createNativeXmasTree(f.world,(actor,table,slot,...args)=>{
+  if(actor===tree){assert.equal(slot,0x28);return{field0:100,field4:20,field8:300,fieldc:300};}
+  return route(actor,table,slot,...args);
+ });
+ try{
+  assert.throws(()=>api.dropBelow(tree,123),error=>error===stop);
+  assert.equal(entered,1);
+  const bytes=f.heap.bytes(f.actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+  assert.equal(data.getFloat64(0x3bd0,true),speed);assert.equal(data.getFloat64(0x3bd8,true),Math.PI/2);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+  assert.throws(()=>route(f.actor,{...s.field0},0x2c0,1),/invokeUnknownNativeToyUpdateVirtual/);
+ }finally{f.world.global66a810={field4c:null,field50:0};f.world.freeNativePetConstruction(registry);f.world.freeNativePetConstruction(tree);if(f.heap.stackDiagnostics().frames===0)f.close();}
+});
 for(const [name,selector] of cases)test(`real ${name} selector ${selector} receives locomotion SetUsed and owns the pending source reference`,()=>{
  const f=fixture(name,selector),s=f.actor.execution;
  try{s.field3c24=null;s.field3b70=7;s.field3b6c=10000;
