@@ -5,7 +5,8 @@ import {runInNewContext} from 'node:vm';
 
 const smoke = readFileSync(new URL('../../desktop/src/smoke.js', import.meta.url), 'utf8');
 
-async function runStartup(bootstrapError) {
+async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
+  bounds = {left: 0, top: 0, width: 1024, height: 742}, loadingUntil = 0} = {}) {
   let start, failure, polls = 0, measured = false;
   const window = {isSecureContext: true, addEventListener(_, callback) { start = callback; }};
   window.top = window;
@@ -13,9 +14,11 @@ async function runStartup(bootstrapError) {
   const document = {querySelector(selector) {
     if (selector.startsWith('script')) return {src: 'http://localhost/releases/app.js'};
     if (selector.startsWith('#bootstrap-status')) return bootstrapError ? {textContent: bootstrapError} : null;
+    if (selector === '[data-wide-room="true"]') return wide ? {querySelector: () => ({offsetHeight: 22})} : null;
+    if (selector === '[data-wide-room-loading="true"]') return polls < loadingUntil ? {} : null;
     if (selector === '[data-game-view]' && polls >= 2) return {getBoundingClientRect() {
       measured = true;
-      return {left: 0, top: 0, width: 1024, height: 742};
+      return bounds;
     }};
     return null;
   }};
@@ -29,8 +32,8 @@ async function runStartup(bootstrapError) {
     throw Error('Reached desktop resources check');
   }
   runInNewContext(smoke.replace('await import(script.src)', 'fixtureGame'), {
-    window, document, location, fixtureGame, URL, fetch, innerWidth: 1024, innerHeight: 742,
-    setTimeout(resolve) { if (++polls > 3) throw Error('Unexpected wait'); resolve(); },
+    window, document, location, fixtureGame, URL, fetch, innerWidth: viewport[0], innerHeight: viewport[1],
+    setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
   });
   await start();
   return {failure, measured, polls};
@@ -44,4 +47,36 @@ test('a bootstrap failure before mount reports the game error', async () => {
   assert.deepEqual(await runStartup('Game configuration unavailable'), {
     failure: 'Error: Game configuration unavailable', measured: false, polls: 0,
   });
+});
+
+for (const [name, wide, viewport, values] of [
+  ['upscaled Classic', false, [2048, 1484], [0, 0, 2048, 1484]],
+  ['full widescreen', true, [1920, 1102], [0, 0, 1920, 1102]],
+  ['cropped widescreen', true, [1280, 800], [0, 0, 1280, 800]],
+  ['scaled widescreen', true, [800, 622], [0, 0, 800, 622]],
+  ['centered widescreen', true, [2401, 1401], [240, 149, 1920, 1102]],
+]) test('packaged frame accepts ' + name, async () => {
+  const [left, top, width, height] = values;
+  const result = await runStartup(undefined, {wide, viewport, bounds: {left, top, width, height}});
+  assert.equal(result.failure, 'Error: Reached desktop resources check');
+  assert.equal(result.measured, true);
+});
+
+test('packaged frame waits for the first complete wide backdrop after gameplay begins', async () => {
+  assert.deepEqual(await runStartup(undefined, {wide: true, viewport: [1280, 800],
+    bounds: {left: 0, top: 0, width: 1280, height: 800}, loadingUntil: 4}),
+  {failure: 'Error: Reached desktop resources check', measured: true, polls: 5});
+});
+
+for (const [name, values] of [
+  ['old Classic aspect ratio', [0, 37, 1280, 927.5]],
+  ['off-center horizontally', [5, 0, 1280, 1002]],
+  ['off-center vertically', [0, 5, 1280, 1002]],
+  ['oversized frame', [0, 0, 1920, 1102]],
+  ['empty frame', [0, 0, 0, 0]],
+]) test('packaged wide frame still rejects ' + name, async () => {
+  const [left, top, width, height] = values;
+  const result = await runStartup(undefined, {wide: true, viewport: [1280, 1002], bounds: {left, top, width, height}});
+  assert.match(result.failure, /Petz frame does not fit.*"layout":"wide"/);
+  assert.match(result.failure, /"expected":\[1280,1002\]/);
 });
