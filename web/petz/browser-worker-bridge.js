@@ -21,7 +21,8 @@ export function browserFrameTransfers(bitmap,motion){
   seen?.add(buffer);
   transfers.push(buffer);
  };
- add(motion.base);add(motion.patch?.owner);for(const layer of motion.patch?.layers??[]){add(layer.mask);add(layer.color);add(layer.under);}
+ add(motion.base);add(motion.patch?.owner);add(motion.patch?.background?.previous);add(motion.patch?.background?.current);
+ for(const layer of motion.patch?.layers??[]){add(layer.mask);add(layer.color);add(layer.under);add(layer.underBackground);}
  return transfers;
 }
 

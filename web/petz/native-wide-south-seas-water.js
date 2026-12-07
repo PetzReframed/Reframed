@@ -138,8 +138,9 @@ export function createWideSouthSeasWater(out,stride,source,lighting='day'){
     return false;
    }};
  }
- return {geometry,update(tick){
-  const state=select(tick);if(state.signature===drawn)return false;drawn=state.signature;out.set(base);
+ return {geometry,update(tick,beforePaint){
+  const state=select(tick);if(state.signature===drawn)return false;
+  beforePaint?.();drawn=state.signature;out.set(base);
   if(!state.a&&!state.b)return true;
   // Each native frame retains its original position in the common 1024-pixel
   // canvas. Only the fixed shoreline translation varies across the room.

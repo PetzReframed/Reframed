@@ -52,7 +52,7 @@ export function browserFramePhase(t,fps=60){
 // loops; both give the same bytes).
 export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,viewportFor=null,packMotionLayers=null}){
  // Inactive (20 presented frames per second) the capture does nothing.
- const frames=createNativeFilmstripFrames({}),anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
+ const frames=createNativeFilmstripFrames({}),anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap(),underlays=new WeakMap();let pending=null,active=true,taken=0;
  const spriteFrame={field0:0,field4:0,field8:0,fieldc:0};
  function releasePending(){
   const rows=pending?.rows;
@@ -150,6 +150,18 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   const pixels=surface.bitmapPixels(handle),origin=surface.bitmapOriginForSurface(destination),left=Math.max(0,(rect.field0+origin.x)|0),top=Math.max(0,(rect.field4+origin.y)|0),right=Math.min(info.width,(rect.field8+origin.x)|0),bottom=Math.min(info.height,(rect.fieldc+origin.y)|0);
   if(left>=right||top>=bottom)return;
   const p={actor,destination,handle,left,top,right,bottom,copy:null,epoch};
+  const state=surfaces.get(handle),background=state?.background;
+  if(background){
+   const width=right-left,height=bottom-top,mask=new Uint8Array(width*height);
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const px=left+x,py=top+y,bx=px-background.left,by=py-background.top;
+    if(bx<0||by<0||bx>=background.width||by>=background.height||state.owner?.[py*info.width+px])continue;
+    const a=row(info,py)+px*3,b=(by*background.width+bx)*3;
+    if(pixels[a]===background.current[b]&&pixels[a+1]===background.current[b+1]&&pixels[a+2]===background.current[b+2])mask[y*width+x]=1;
+   }
+   p.underBackground=mask;
+   underlays.set(actor,{handle,token:background.token,left,top,width,height,mask});
+  }
   const keep=wasm===nativeWasmKernels&&isBrowserBitmapDescription(info)?p:null;
   // The native clip loop only writes its RECT scratch before the first paint
   // or delegated region call. A private, separate bitmap needs no pixel
@@ -342,10 +354,26 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
    }
   }
   const layer={z,left:p.left,top:p.top,width,height,mask,color,under:p.copy,dx,dy,moving,taken:0};
+  if(p.underBackground)layer.underBackground=p.underBackground;
   state.layers.push(layer);layerOf.set(actor,layer);
  }
  // Records the back surface and offset each display shows (from its blits).
  let privateBlit=null;
+ function background(destination,rect,previous,current){
+  if(!active)return;
+  const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle),origin=surface.bitmapOriginForSurface(destination);
+  let state=surfaces.get(handle);
+  if(!state||state.ownerSize!==info.width*info.height){
+   if(state)releasePixels(state.layers);
+   state={owner:null,ownerSize:info.width*info.height,layers:[],depth:0,dirtyStart:Infinity,dirtyEnd:0,dirtyStride:0,dirtyLeft:0,dirtyRight:0};
+   surfaces.set(handle,state);
+  }
+  state.background={token:{},left:rect.field0+origin.x,top:rect.field4+origin.y,width:rect.field8-rect.field0,height:rect.fieldc-rect.field4,previous,current};
+ }
+ function backgroundUnder(actor,handle){
+  const record=underlays.get(actor);
+  return record?.handle===handle&&record.token===surfaces.get(handle)?.background?.token?record:null;
+ }
  function display(canvas,blit){
   if(!blit)return;
   const source=blit.source,dx=blit.x-blit.sourceX,dy=blit.y-blit.sourceY;
@@ -355,7 +383,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
  }
  // Actors retain only the scalar metadata needed by slide after these layers
  // are consumed. Published layer records already own their pixel references.
- function releasePixels(layers){for(const layer of layers)layer.mask=layer.color=layer.under=null;}
+ function releasePixels(layers){for(const layer of layers){layer.mask=layer.color=layer.under=null;if(layer.underBackground)layer.underBackground=null;}}
  // A clip may change static or moving depth. Words outside all painted
  // clips are already zero. For narrow paints avoid clearing the untouched
  // screen-width gap between rows. Dense or mixed layouts keep one bulk fill.
@@ -384,12 +412,12 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
  // overlap them do not slide.
  function take(canvas,exclude=[],areaOf){
   const blit=blits.get(canvas),state=blit&&surfaces.get(blit.source);if(!state)return null;
-  const frame=state.layers,map=state.owner,handle=blit.source;state.depth=0;taken++;
+  const frame=state.layers,map=state.owner,handle=blit.source,background=state.background;state.background=null;state.depth=0;taken++;
   // Static paint can have depth owners even when it queued no sliding layers.
-  if(!frame.length){clearDepth(state);return null;}
+  if(!frame.length&&!background){clearDepth(state);return null;}
   state.layers=[];
   const {dx,dy}=blit;
-  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  let x0=background?.left??Infinity,y0=background?.top??Infinity,x1=background?background.left+background.width:-Infinity,y1=background?background.top+background.height:-Infinity;
   for(const l of frame){
    if(!l.moving)continue;
    const count=exclude.length;
@@ -425,7 +453,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   // A wide sprite clip can contain just a few painted columns. In that
   // case even the interval between its first and last ink spans clean rows
   // of depth words. Use the column-bounded copy below for fixed layouts.
-  const sparsePacked=packed&&height>1&&width>=64&&state.dirtyStride===width&&
+  const sparsePacked=map&&packed&&height>1&&width>=64&&state.dirtyStride===width&&
    (state.dirtyRight-state.dirtyLeft)*4<=width&&state.dirtyEnd-state.dirtyStart>width&&
    Object.getOwnPropertyDescriptor(info,'width')?.value===width&&Number.isInteger(width)&&
    Number.isInteger(start)&&Number.isInteger(height)&&start+width*height<=map.length;
@@ -433,7 +461,8 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   // publication can own it directly; subsequent paints allocate fresh words.
   const wholePrivate=state.privateDepth&&state.owner===map&&state.depth===0&&packed&&start===0&&width===info.width&&height===info.height&&
    map.length>=4096&&map.length===width*height&&map.slice===ownerSlice&&!Object.hasOwn(OwnerWords,Symbol.species);
-  if(wholePrivate){
+  if(!map)patchOwner=new Uint16Array(width*height);
+  else if(wholePrivate){
    patchOwner=map;state.owner=null;state.privateDepth=false;state.dirtyStart=Infinity;state.dirtyEnd=0;
   }else if(packed&&!sparsePacked){
    const end=start+width*height,first=Math.max(start,state.dirtyStart),last=Math.min(end,state.dirtyEnd);
@@ -476,11 +505,12 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
     if(l.left<sourceRight&&l.left+l.width>sourceLeft&&l.top<sourceBottom&&l.top+l.height>sourceTop)
      frame[count++]={...l,left:l.left-x0,top:l.top-y0};
    }
-   l.mask=l.color=l.under=null;
+   l.mask=l.color=l.under=null;if(l.underBackground)l.underBackground=null;
   }
   frame.length=count;
   if(packMotionLayers&&(wasm===null||wasm===nativeWasmKernels))packMotionLayers(frame,patchOwner);
-  return{x:x0+dx,y:y0+dy,width,height,owner:patchOwner,layers:frame};
+  return{x:x0+dx,y:y0+dy,width,height,owner:patchOwner,layers:frame,
+   ...(background?{background:{left:background.left-x0,top:background.top-y0,width:background.width,height:background.height,previous:background.previous,current:background.current}}:{})};
  }
  // Display offset (display - bitmap) and source bitmap of a display's blits.
  const offset=canvas=>{const record=blits.get(canvas)??null;if(record===privateBlit)privateBlit=null;return record;};
@@ -494,11 +524,11 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   for(const state of surfaces.values()){
    // No display needs the depth map while interpolation is off. The next
    // changed paint starts with zero depth and keeps the actor's logical anchor.
-   state.owner=null;state.dirtyStart=Infinity;state.dirtyEnd=0;
+   state.owner=null;state.background=null;state.dirtyStart=Infinity;state.dirtyEnd=0;
    releasePixels(state.layers);state.layers=[];state.depth=0;
   }
  }
- return {before,get beforeClip(){return active?before:null;},sprite,after,display,unbind,retireBitmap,take,offset,slide,setActive};
+ return {before,get beforeClip(){return active?before:null;},get background(){return active?background:null;},backgroundUnder,sprite,after,display,unbind,retireBitmap,take,offset,slide,setActive};
 }
 
 const nativeLayerFilter=Array.prototype.filter;

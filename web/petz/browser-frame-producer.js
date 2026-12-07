@@ -254,6 +254,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     // Keep native erase records in paint order, including culled pets.
     if(!paint||rendered.length===framePhases.length){
      const erase={x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native};
+     if(item.underBackground)erase.underBackground=item.underBackground;
      pets.push({erase,poses:rendered});
      includePoseRect(bounds,erase.x,erase.y,erase.width,erase.height);
     }else{
@@ -290,7 +291,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    }
    const {x0,y0,x1,y1}=bounds;
    if(x0>=x1||y0>=y1)return;
-   const pets=planned.map(({current,job,eraseOnly,dx,dy})=>({key:eraseOnly?undefined:job?job.pet+':'+job.sequence:'here:'+id+':'+(++local),dx,dy,erase:{x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native},poses:[]}));
+   const pets=planned.map(({current,job,eraseOnly,dx,dy,underBackground})=>({key:eraseOnly?undefined:job?job.pet+':'+job.sequence:'here:'+id+':'+(++local),dx,dy,erase:{x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native,...(underBackground?{underBackground}:{})},poses:[]}));
    sendPoseReadback(state,visible,binding,id,framePhases,x0,y0,x1-x0,y1-y0,pets);
    if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
    let here=null;for(let i=0;i<planned.length;i++){const p=planned[i];if(!p.job&&!p.offscreen)(here??=[]).push({actor:p.actor,current:p.current,key:pets[i].key});}if(!here)return;
@@ -323,6 +324,13 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      const binding=bindings.get(backing),id=++frame,framePhases=phases;
      binding.poseFrame=id;
      const planned=poses?(away?planAway(busy,backing,batch):plan(busy,backing,batch)):emptyPosePlan;
+     if(planned.length&&capture?.background){
+      const offset=capture.offset(backing);
+      if(offset)for(const item of planned){
+       const under=capture.backgroundUnder(item.actor,offset.source);
+       if(under)item.underBackground={x:under.left+offset.dx,y:under.top+offset.dy,width:under.width,height:under.height,mask:under.mask};
+      }
+     }
      const taken=capture?.take(backing,planned)??null,patch=phases.length?taken:null;
      let motion=null;
      if(patch){
