@@ -148,6 +148,17 @@ def check_room_crop(page, wait_ticks):
     try:
         page.set_viewport_size({'width':800, 'height':600})
         wait_ticks(5)
+        samples = page.evaluate("""async()=>{
+          const rows=[];
+          for(let i=0;i<24;i++){
+            await new Promise(requestAnimationFrame);
+            const r=document.querySelector('[data-game-view]').getBoundingClientRect(),d=document.documentElement;
+            rows.push({rect:[r.left,r.top,r.width,r.height],overflow:[d.scrollWidth-innerWidth,d.scrollHeight-innerHeight]});
+          }
+          return rows;
+        }""")
+        assert all(max(row['overflow']) <= 1 for row in samples), samples
+        assert all(row['rect'] == samples[0]['rect'] for row in samples), samples
         expected = page.evaluate("""()=>{
           const c=document.querySelector('[data-petz-main-window] [data-desktop-client]');
           const r=c.getBoundingClientRect(),v=document.querySelector('[data-game-view]').getBoundingClientRect();
