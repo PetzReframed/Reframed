@@ -1,7 +1,7 @@
 import {WIDE_ROOM_WIDTH as WIDTH,WIDE_ROOM_HEIGHT as HEIGHT,WIDE_ROOM_WING as WING} from './wide-room-geometry.js';
 
 const TOP=560,SOURCE_WIDTH=1024,SOURCE_TOP=624,SOURCE_HEIGHT=144,DEPTH=436;
-const FRAMES=31,TICKS_PER_FRAME=4,PERIOD=FRAMES*TICKS_PER_FRAME+40;
+const FRAMES=31,TICKS_PER_FRAME=2,PERIOD=FRAMES*TICKS_PER_FRAME+20;
 const SHORE_X=[0,128,256,448,640,832,1024,1216,1472,1664,1919];
 const SHORE_Y=[644,644,646,652,666,692,718,745,785,812,844];
 const TINTS={day:[1,1,1],night:[0.88,0.82,0.74],rain:[0.94,0.91,0.87]}; // BGR
@@ -79,7 +79,9 @@ export function createWideSouthSeasWater(out,stride,source,lighting='day'){
  }
  let selectedTick=null,selected=null,drawn=null;
  function select(tick){
-  tick=Math.trunc(tick);if(tick===selectedTick)return selected;
+  // Presentation may sample between updates. Contact queries retain the
+  // simulation's integer tick without changing the last painted phase.
+  if(tick===selectedTick)return selected;
   selectedTick=tick;
   const phase=((tick%PERIOD)+PERIOD)%PERIOD,frame=phase<FRAMES*TICKS_PER_FRAME?Math.floor(phase/TICKS_PER_FRAME):FRAMES-1;
   const blend=phase<FRAMES*TICKS_PER_FRAME?(phase%TICKS_PER_FRAME)/TICKS_PER_FRAME:0,next=Math.min(frame+1,FRAMES-1);

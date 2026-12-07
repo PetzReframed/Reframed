@@ -31,10 +31,10 @@ const rect=(x,y,w=1,h=1)=>({field0:x-wing,field4:y,field8:x-wing+w,fieldc:y+h});
 test('South Seas native wave enters at the bottom and reaches the diagonal shore on one fixed canvas',()=>{
  const f=fixture(sprite({6:frame({top:760,width:32,height:8}),14:frame({width:1024})}));
  f.effect.update(0);assert.ok(f.out.every(value=>value===baseColor));assert.equal(f.effect.geometry(0),null);
- f.effect.update(24);
+ f.effect.update(12);
  assert.notDeepEqual(f.pixel(0,1079),[31,31,31]);
  assert.deepEqual(f.pixel(1000,1079),[31,31,31],'a small entering native frame is not refitted to the full width');
- f.effect.update(56);
+ f.effect.update(28);
  for(const [x,y] of [[0,644],[128,644],[256,646],[448,652],[640,666],[832,692],[1024,718],[1216,745],[1472,785],[1664,812],[1919,844]]){
   assert.deepEqual(f.pixel(x,y-1),[31,31,31]);
   assert.deepEqual(f.pixel(x,y),composite([180,120,60],140));
@@ -44,23 +44,27 @@ test('South Seas native wave enters at the bottom and reaches the diagonal shore
  assert.deepEqual(f.pixel(0,559),[31,31,31]);
 });
 
-test('South Seas blends adjacent authored frames premultiplied at every original simulation tick',()=>{
+test('South Seas preserves premultiplied blends at twice the speed and samples between simulation updates',()=>{
  const a=frame({bgr:[180,120,60]}),b=frame({bgr:[60,100,180]});
  const f=fixture(sprite({10:a,11:b}));
- f.effect.update(40);assert.deepEqual(f.pixel(0,650),composite([180,120,60],140));
- f.effect.update(41);
+ f.effect.update(20);assert.deepEqual(f.pixel(0,650),composite([180,120,60],140));
+ f.effect.update(20.25);
+ assert.deepEqual(f.pixel(0,650),composite([165,117.5,75],140));
+ f.effect.update(20+1/3);
+ assert.deepEqual(f.pixel(0,650),composite([160,120-20/6,80],140));
+ f.effect.update(20.5);
  assert.deepEqual(f.pixel(0,650),composite([150,115,90],140));
- f.effect.update(42);
+ f.effect.update(21);
  assert.deepEqual(f.pixel(0,650),composite([120,110,120],140));
- assert.equal(f.effect.update(42),false);
- f.effect.update(44);assert.deepEqual(f.pixel(0,650),composite([60,100,180],140));
- const entering=fixture(sprite({11:b}));entering.effect.update(42);
+ assert.equal(f.effect.update(21),false);
+ f.effect.update(22);assert.deepEqual(f.pixel(0,650),composite([60,100,180],140));
+ const entering=fixture(sprite({11:b}));entering.effect.update(21);
  assert.deepEqual(entering.pixel(0,650),composite([60,100,180],70),'an empty preceding frame contributes no RGB');
 });
 
 test('South Seas preserves fractional native coverage while keeping foam denser than the wash',()=>{
  const f=fixture(sprite({14:frame({width:4,pixel:x=>x===3?[245,245,245,3]:[180,120,60,x+1]})}));
- f.effect.update(56);
+ f.effect.update(28);
  for(const [sourceX,alpha] of [[0,47],[1,94],[2,140],[3,235]]){
   const x=Math.ceil(sourceX*1920/1024),bgr=sourceX===3?[245,245,245]:[180,120,60];
   assert.deepEqual(f.pixel(x,650),composite(bgr,alpha));
@@ -68,15 +72,15 @@ test('South Seas preserves fractional native coverage while keeping foam denser 
 });
 
 test('South Seas completely restores exposed sand during empty frames and the following dry pause',()=>{
- const f=fixture();f.effect.update(56);const wet=f.out.slice();
- f.effect.update(112);assert.ok(f.out.every(value=>value===baseColor));assert.equal(f.effect.geometry(112),null);
- assert.equal(f.effect.update(124),false);assert.equal(f.effect.update(163),false);
- f.effect.update(220);assert.deepEqual(f.out,wet,'the next native cycle has the same frame and projection');
+ const f=fixture();f.effect.update(28);const wet=f.out.slice();
+ f.effect.update(56);assert.ok(f.out.every(value=>value===baseColor));assert.equal(f.effect.geometry(56),null);
+ assert.equal(f.effect.update(62),false);assert.equal(f.effect.update(81.5),false);
+ f.effect.update(110);assert.deepEqual(f.out,wet,'both the animation and dry pause complete in half the original time');
 });
 
 test('South Seas hit geometry follows actual visible coverage, including transparent holes and withdrawal',()=>{
  const source=sprite({14:frame({width:32,pixel:(x,y)=>y>=20&&y<30?[255,0,255,0]:[180,120,60,3]})});
- const f=fixture(source),before=f.out.slice(),geometry=f.effect.geometry(56);
+ const f=fixture(source),before=f.out.slice(),geometry=f.effect.geometry(28);
  assert.deepEqual(f.out,before,'geometry queries never paint the background');
  assert.equal(geometry.bounds.field0,-448);
  assert.ok(geometry.crest.every((point,index)=>index===0||point.x>geometry.crest[index-1].x));
@@ -85,15 +89,38 @@ test('South Seas hit geometry follows actual visible coverage, including transpa
  assert.equal(geometry.intersects(rect(0,714)),false,'transparent foam holes do not wet pets');
  assert.equal(geometry.intersects(rect(0,714,1,40)),true,'a rectangle that also touches visible wash intersects');
  assert.equal(geometry.intersects(rect(1000,900)),false,'the rest of the room is outside the native frame');
- assert.equal(f.effect.geometry(112),null);
- f.effect.update(56);assert.deepEqual(f.pixel(0,714),[31,31,31]);assert.notDeepEqual(f.pixel(0,650),[31,31,31]);
+ assert.equal(f.effect.geometry(56),null);
+ f.effect.update(28);assert.deepEqual(f.pixel(0,714),[31,31,31]);assert.notDeepEqual(f.pixel(0,650),[31,31,31]);
+});
+
+test('South Seas integer contact queries do not disturb fractional presentation or retain a stale frame',()=>{
+ const source=sprite({10:frame({width:8}),11:frame({left:16,width:8,bgr:[60,100,180]})}),copy=source.slice();
+ const f=fixture(source),left=rect(0,650),right=rect(30,650);
+ f.effect.update(20.5);
+ const leftQuarter=f.pixel(0,650),rightQuarter=f.pixel(30,650);
+ assert.deepEqual(leftQuarter,composite([180,120,60],105));
+ assert.deepEqual(rightQuarter,composite([60,100,180],35));
+ const current=f.effect.geometry(20);
+ assert.equal(current.intersects(left),true);assert.equal(current.intersects(right),false);
+ assert.deepEqual(f.pixel(0,650),leftQuarter);assert.deepEqual(f.pixel(30,650),rightQuarter);
+ assert.equal(f.effect.update(20.5),false,'querying the integer tick does not repaint an unchanged presentation phase');
+ f.effect.update(21);
+ assert.deepEqual(f.pixel(0,650),composite([180,120,60],70));
+ assert.deepEqual(f.pixel(30,650),composite([60,100,180],70));
+ const next=f.effect.geometry(22);
+ assert.equal(next.intersects(left),false);assert.equal(next.intersects(right),true);
+ assert.equal(f.effect.update(21),false);
+ f.effect.update(22);
+ assert.deepEqual(f.pixel(0,650),[31,31,31]);assert.deepEqual(f.pixel(30,650),composite([60,100,180],140));
+ assert.equal(current.intersects(left),true,'a geometry snapshot retains the frame it describes');
+ assert.deepEqual(source,copy,'presentation and contacts leave all source frames unchanged');
 });
 
 test('South Seas frame crops retain horizontal positions when adjacent frame bounds differ',()=>{
  const narrow=frame({left:100,width:1}),wide=frame({left:50,width:100,
   pixel:x=>x===50?[180,120,60,3]:[255,0,255,0]});
  const f=fixture(sprite({10:narrow,11:wide}));
- for(const tick of [40,42,44]){
+ for(const tick of [20,21,22]){
   f.effect.update(tick);assert.deepEqual(f.pixel(187,650),composite([180,120,60],140));
   assert.deepEqual(f.pixel(190,650),[31,31,31]);
  }
@@ -101,12 +128,12 @@ test('South Seas frame crops retain horizontal positions when adjacent frame bou
 
 test('South Seas lighting changes RGB only, retaining the same translucent wave footprint',()=>{
  const source=sprite({14:frame()}),day=fixture(source),night=fixture(source,'night'),rain=fixture(source,'rain');
- for(const f of [day,night,rain])f.effect.update(56);
+ for(const f of [day,night,rain])f.effect.update(28);
  assert.deepEqual(day.pixel(0,650),composite([180,120,60],140));
  assert.deepEqual(night.pixel(0,650),composite([158,98,44],140));
  assert.deepEqual(rain.pixel(0,650),composite([169,109,52],140));
- assert.deepEqual(day.effect.geometry(56).bounds,night.effect.geometry(56).bounds);
- assert.deepEqual(day.effect.geometry(56).bounds,rain.effect.geometry(56).bounds);
+ assert.deepEqual(day.effect.geometry(28).bounds,night.effect.geometry(28).bounds);
+ assert.deepEqual(day.effect.geometry(28).bounds,rain.effect.geometry(28).bounds);
 });
 
 test('South Seas validates every native frame before changing the destination',()=>{
@@ -121,5 +148,5 @@ test('South Seas validates every native frame before changing the destination',(
  assert.throws(()=>createWideSouthSeasWater(new Uint8Array(4),f.stride,source),/complete room surface/);
  assert.throws(()=>createWideSouthSeasWater(f.out,width*3-1,source),/complete room surface/);
  assert.throws(()=>createWideSouthSeasWater(f.out,f.stride,source,'invalid'),/lighting state/);
- f.effect.update(56);assert.deepEqual(source,copy,'the native SPR is never rewritten');
+ f.effect.update(28);assert.deepEqual(source,copy,'the native SPR is never rewritten');
 });
