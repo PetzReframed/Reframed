@@ -31,11 +31,11 @@ function fixture(){
  const shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));
  Object.assign(shell,{field298:24,field290:1024,field294:768,field2a4:1024,field2a8:768,field2b4:1024,field2b8:768,field368:14});
  const core={},rez={container:'Petz 5 Rez.dll'},beach={container:'Area/Beach.env',sha256:NATIVE_BEACH_MODULE_SHA256},resource={bytes:waveBytes()},leases=[],finds=[];
- const state={failure:null,enabled:true};
+ const state={failure:null,enabled:true,randomDraws:0};
  shell.field518=core;shell.field51c=heap.registerStaticStorage(new Uint8Array(4));heap.writePointer(shell.field51c,0,rez);shell.field520=1;
  const info=heap.registerStaticStorage(new Uint8Array(1064)),header=new DataView(info.buffer);
  header.setUint32(0,40,true);header.setUint16(12,1,true);
- const world={...heap.hostServices,...gdi.hostServices,getShell:()=>shell,getShlGlobals:()=>shell,
+ const world={...heap.hostServices,...gdi.hostServices,getShell:()=>shell,getShlGlobals:()=>shell,nextRandom:()=>{state.randomDraws++;return 0;},
   global662cb0:info,global6626b4:gdi.createMemoryContext(),global6626b8:gdi.createMemoryContext(),global668e20:16,
   initializeNativeScreenSurface464790(){},global663500:{},global66a820:{},restoredRoomSet:{'South Seas Island':{},Beach:{}},
   readNativeAreaHelpOption:(_registry,_key,out)=>{out[0]=0;},getNativeBitmapDibPalette:()=>new Uint8Array(1024),getLastError:()=>0,
@@ -66,7 +66,12 @@ function fixture(){
   return [...heap.bytes(surface.field94).subarray(at,at+3)];
  }
  function update(){const dirty=[];world.updateWideRoomAnimation(rect=>dirty.push(rect));return dirty;}
- return{heap,world,shell,wide,canvas,notifications,art,night,rain,pixel,update,select,state,beach,leases,finds};
+ function startWave(){
+  shell.field368=0;world.updateWideSouthSeasWaveTiming(world.global66a820);
+  shell.field368=120;world.updateWideSouthSeasWaveTiming(world.global66a820);
+  shell.field368=134;update();
+ }
+ return{heap,world,shell,wide,canvas,notifications,art,night,rain,pixel,update,startWave,select,state,beach,leases,finds};
 }
 
 test('South Seas finds Beach waves in their area module outside the shell resource DLL list',()=>{
@@ -76,6 +81,7 @@ test('South Seas finds Beach waves in their area module outside the shell resour
  assert.equal(f.finds.some(([module])=>module===f.beach),false);
  f.finds.length=0;
  assert.equal(f.wide.install('p4-southseas',f.art),true);
+ f.startWave();
  assert.deepEqual(f.finds,[[f.beach,'BEACHWAVES','SPR']]);
  assert.deepEqual(f.canvas,{width:1920,height:1080});
  assert.ok(f.world.wideSouthSeasWaveGeometry());
@@ -108,21 +114,23 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  assert.equal(f.wide.install('p4-southseas',f.art),true);
  assert.deepEqual(f.canvas,{width:1920,height:1080});
  assert.deepEqual(f.pixel(700,550),[97,97,97],'the protected native center stays in the dry portion');
+ assert.deepEqual(f.pixel(735,1000),[110,100,90],'installation waits for the first scheduled wave');
+ f.startWave();
  const day=f.pixel(735,1000);
  assert.notDeepEqual(day,[110,100,90],'direct photo background reads see the active wave before publication');
  assert.equal(f.world.wideSouthSeasWaveModule(),f.beach);assert.ok(f.world.wideSouthSeasWaveGeometry());
  assert.equal(f.world.global668e30.flag10,1);
  assert.deepEqual(f.update(),[],'installation has already painted the current tick');
- f.shell.field368=15;assert.deepEqual(f.update(),[wash],'adjacent authored frames interpolate at the original update rate');
- f.shell.field368=16;assert.deepEqual(f.update(),[wash]);
+ f.shell.field368=135;assert.deepEqual(f.update(),[wash],'adjacent authored frames interpolate at the original update rate');
+ f.shell.field368=136;assert.deepEqual(f.update(),[wash]);
  assert.deepEqual(f.update(),[],'a second presentation of the same tick adds no damage');
  const heldWave=f.pixel(735,1000);
  f.shell.field4fc=3;f.world.updateRestoredWideRoomLighting(f.world.global66a820);
  assert.equal(f.notifications.at(-1)[0],'p4-southseasn');assert.equal(f.world.holdWideRoomFrame(),true);
- f.shell.field368=31;assert.deepEqual(f.update(),[]);
+ f.shell.field368=151;assert.deepEqual(f.update(),[]);
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);
  assert.deepEqual(f.pixel(735,1000),heldWave,'pending lighting leaves the installed wave frozen');
- f.shell.field368=14;
+ f.shell.field368=134;
  f.world.global668e30.flag10=0;
  assert.equal(f.wide.install('p4-southseasn',f.art,undefined,f.night),true);
  assert.equal(f.world.holdWideRoomFrame(),false);assert.equal(f.world.global668e30.flag10,1);
@@ -137,11 +145,12 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  const rain=f.pixel(735,1000);assert.notDeepEqual(rain,night,'rain replaces the previous lighting at the same tick');
  assert.equal(f.world.global668e30.flag10,1);assert.deepEqual(f.update(),[]);
  assert.deepEqual(f.leases.map(({locks,frees})=>[locks,frees]),[[1,1]],'lighting reuses the acquired native source without a live resource lease');
- f.shell.field368=31;assert.deepEqual(f.update(),[wash]);assert.deepEqual(f.update(),[]);
+ f.shell.field368=151;assert.deepEqual(f.update(),[wash]);assert.deepEqual(f.update(),[]);
  assert.deepEqual(f.pixel(735,1000),[110,100,90],'the complete wave exit restores dry shore');
  assert.deepEqual(f.pixel(700,650),[110,100,90],'the authored dry underlay replaces the native image');
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);
- f.shell.field368=65;assert.deepEqual(f.update(),[wash]);
+ f.shell.field368=340;f.world.updateWideSouthSeasWaveTiming(f.world.global66a820);
+ f.shell.field368=354;assert.deepEqual(f.update(),[wash]);
  assert.deepEqual(f.pixel(735,1000),rain,'the next native cycle reaches the shore again');
  const area=f.world.global66a820;f.world.global66a820={};
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);assert.deepEqual(f.update(),[]);
@@ -149,7 +158,7 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);assert.deepEqual(f.update(),[]);
  f.state.enabled=true;
  f.world.leaveWideRoom();assert.equal(f.world.holdWideRoomFrame(),true);
- f.shell.field368=31;assert.deepEqual(f.update(),[],'a room transition does not advance the old foreground');
+ f.shell.field368=371;assert.deepEqual(f.update(),[],'a room transition does not advance the old foreground');
  assert.equal(f.world.wideSouthSeasWaveGeometry(),null);assert.equal(f.world.wideSouthSeasWaveModule(),null);
  assert.deepEqual(f.pixel(735,1000),rain);
  f.wide.end();assert.equal(f.world.wideRoomBackground(),null);assert.equal(f.world.wideRoomActive(),false);
@@ -197,10 +206,11 @@ test('wave presentation receives private consecutive background endpoints withou
  const f=fixture(),destination={},packets=[];
  f.world.nativeFrameMotion={background:(...args)=>packets.push(args)};
  assert.equal(f.wide.install('p4-southseas',f.art),true);
+ f.startWave();
  const old=f.pixel(735,1000),at=((1000-560)*1920+735)*3;
  f.world.updateWideRoomAnimation(()=>{},destination);
  assert.equal(packets.length,0,'a newly installed backdrop primes presentation without blending across the replacement');
- f.shell.field368=15;
+ f.shell.field368=135;
  f.world.updateWideRoomAnimation(()=>{},destination);
  assert.equal(packets.length,1);
  const [surface,rect,previous,current]=packets[0];
@@ -209,17 +219,17 @@ test('wave presentation receives private consecutive background endpoints withou
  assert.equal(previous.length,1920*520*3);assert.equal(current.length,previous.length);
  assert.deepEqual([...previous.subarray(at,at+3)],old);
  assert.deepEqual([...current.subarray(at,at+3)],f.pixel(735,1000));
- assert.equal(f.shell.field368,15,'sampling adds no simulation updates');
+ assert.equal(f.shell.field368,135,'sampling adds no simulation updates');
  const saved=current.slice(at,at+3);
- f.shell.field368=16;f.world.updateWideRoomAnimation(()=>{},destination);
+ f.shell.field368=136;f.world.updateWideRoomAnimation(()=>{},destination);
  assert.equal(packets.length,2);assert.deepEqual(current.subarray(at,at+3),saved,'later paints cannot mutate a published endpoint');
  previous.fill(0);assert.notDeepEqual(f.pixel(735,1000),[0,0,0],'presentation copies never alias the native surface');
  f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'duplicate publication has no new animation');
- f.shell.field368=20;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'skipped ticks do not interpolate across a discontinuity');
- f.shell.field368=21;f.world.updateWideRoomAnimation(()=>{},null);assert.equal(packets.length,2,'a fade or unavailable final surface uses the native endpoint');
- f.shell.field368=22;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'the first unshaded frame cannot interpolate from a faded endpoint');
- f.shell.field368=23;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,3,'normal presentation resumes after two eligible endpoints');
+ f.shell.field368=140;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'skipped ticks do not interpolate across a discontinuity');
+ f.shell.field368=141;f.world.updateWideRoomAnimation(()=>{},null);assert.equal(packets.length,2,'a fade or unavailable final surface uses the native endpoint');
+ f.shell.field368=142;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'the first unshaded frame cannot interpolate from a faded endpoint');
+ f.shell.field368=143;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,3,'normal presentation resumes after two eligible endpoints');
  f.world.nativeFrameMotion.background=null;
- f.shell.field368=24;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,3,'20 FPS needs no presentation copies');
+ f.shell.field368=144;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,3,'20 FPS needs no presentation copies');
  f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
 });

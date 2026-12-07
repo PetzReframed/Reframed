@@ -77,7 +77,9 @@ test('South Seas completely restores exposed sand during empty frames and the fo
  assert.equal(f.effect.update(14,()=>captures++),false);assert.equal(captures,1,'unchanged phases need no endpoint capture');
  f.effect.update(28);assert.ok(f.out.every(value=>value===baseColor));assert.equal(f.effect.geometry(28),null);
  assert.equal(f.effect.update(31,()=>captures++),false);assert.equal(f.effect.update(50.5,()=>captures++),false);assert.equal(captures,1);
- f.effect.update(65);assert.deepEqual(f.out,wet,'the 31-frame animation and 20-tick pause repeat after 51 ticks');
+ assert.equal(f.effect.update(65),false,'elapsed time alone cannot restart the wave');
+ assert.equal(f.effect.geometry(65),null);
+ f.effect.update(14);assert.deepEqual(f.out,wet,'a separately scheduled wave reuses the same native frames');
 });
 
 test('South Seas hit geometry follows actual visible coverage, including transparent holes and withdrawal',()=>{
