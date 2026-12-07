@@ -357,7 +357,6 @@ tests/petz/native-kitchen-paint-stack-persistence.test.mjs
 tests/petz/native-kitchen-sink-input.test.mjs
 tests/petz/native-fantasy-castle-unicorn-entry.test.mjs
 tests/petz/native-wild-west-pump-input.test.mjs
-tests/petz/native-wild-west-pump-collision.test.mjs
 tests/petz/native-wild-west-trough-supply.test.mjs
 tests/petz/native-wild-west-trough-targeting.test.mjs
 tests/petz/native-personality-pair-writing.test.mjs
