@@ -21,8 +21,8 @@ from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
 from tools.babyz.nursery_picture import frame_photo
 from tools.babyz.nursery_preview import (CRIB_FRONT, RESTING_3D_TOYS, STARTUP_PROPS, centering_offset, draw_frame,
-                                        draw_red_picture_frame, draw_resting_toys, first_fill_points, named_frame,
-                                        resting_2d_toy, resting_3d_toy, saved_frame_offset)
+                                        draw_red_picture_frame, draw_resting_toys, draw_shapes, first_fill_points,
+                                        named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy, saved_frame_offset)
 from tools.babyz.page_modules import ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map, module_script
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 
@@ -180,6 +180,7 @@ class SavedToyPlacement(NamedTuple):
     elasticity: int
     gravity: int
     floor_offset: int
+    size: int = -1
 
 
 def saved_toy_placements(data: bytes) -> dict[str, list[SavedToyPlacement]]:
@@ -198,7 +199,8 @@ def saved_toy_placements(data: bytes) -> dict[str, list[SavedToyPlacement]]:
             gravity, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 21)
             floor_offset, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 22)
             elasticity, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 26)
-            instances.append(SavedToyPlacement(session_id, rect, friction, elasticity, gravity, floor_offset))
+            size, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 8)
+            instances.append(SavedToyPlacement(session_id, rect, friction, elasticity, gravity, floor_offset, size))
     return placements
 
 
@@ -214,32 +216,91 @@ def toy_instances(records):
         yield record, suffix
 
 
+# The offer test picks the baby's goal by a toy's size, adjective 8 (babyz/toys.md#the-offer-test), which a saved toy
+# record keeps. The routines that give a new toy its size were not read, so a first-fill toy takes the size that the
+# reference installation's saved room holds for it.
+FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"): 41, ("Nursery", "Rattle"): 50,
+                    ("Playroom", "Rubber Star Ball"): 50, ("Playroom", "Firetruck"): 100, ("Playroom", "Rattle"): 41,
+                    ("Playroom", "Floor Piano"): 100, ("Playroom", "Drum"): 100}
+# The Rattle turns in the hand and on the floor (babyz/toys.md#the-rattle), so its element holds one frame for each
+# roll, 256 to a turn, with its element id and the roll it rests at (Sprite_Rattle::RunUpdate, VA 0x6a81cf).
+TURNING_TOYS = {"Rattle": ("rattle", -64)}
+
+
+def turning_toy_frames(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str,
+                       center: tuple[int, int], saved_rect=None) -> tuple[list[str], tuple[int, int]]:
+    """The frames of a turning toy, one for each roll, and the point of the element that holds them. Each frame is
+    centred on that point, whose rectangle midpoint PopScriptOnHoldPoint keeps when the frame changes (VA 0x4d5ed1),
+    and carries the point of ball 0, at which PutToyInHand holds the toy (VA 0x67c125). The point is the midpoint of
+    the resting frame centred on `center` and clipped into the room, as resting_3d_toy places it. A `saved_rect`
+    places it as the other saved toys are placed."""
+    rest = TURNING_TOYS[toy_name][1]
+    rolls = range(-128, 128)
+    images, point = [], None
+    for roll, pose in zip(rolls, posed_3d_toys(game_dir, colors, toy_name, rolls), strict=True):
+        left, top, right, bottom = pose["bounds"]
+        w, h = right - left, bottom - top
+        pixels = [None] * (w * h)
+        draw_shapes(pixels, w, h, pose["shapes"], colors, (-left, -top))
+        src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+        x, y = -(w // 2), -(h // 2)
+        bx, by = pose["points"][0]
+        visible = "" if roll == rest else ' display="none"'
+        images.append(f'<image data-toy-frame="Turn" data-roll="{roll}" data-hold="{x + bx - left},{y + by - top}" '
+                      f'x="{x}" y="{y}" width="{w}" height="{h}" href="{src}"{visible}/>')
+        if roll == rest:
+            frame = {"left": 0, "top": 0, "right": w, "bottom": h, "width": w, "height": h}
+            if saved_rect is None:
+                rx, ry = centering_offset(frame, center)
+                if w <= width and h <= height:
+                    rx, ry = max(0, min(rx, width - w)), max(0, min(ry, height - h))
+            else:
+                # The host loader restores the saved rectangle (VA 0x5e2d47), drawn at a roll that the record does
+                # not keep. The page shows the resting roll about that rectangle's midpoint.
+                rx, ry = saved_frame_offset(frame, saved_rect, width, height, toy_name, clip_to_playpen=True)
+            point = rx + w // 2, ry + h // 2
+    return images, point
+
+
 def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str, placement=None,
                      instance: str = "", center: tuple[int, int] | None = None, room: str = "Nursery") -> str:
     """A toy the hand carries (web/babyz/intercom.mjs), centred on its Nursery first-fill point or on `center`. A toy of
     another `room` carries that room's name and starts its id with it, so that each room keeps its own toys and the
     house page holds each id once."""
+    size = placement.size if placement is not None else FIRST_FILL_SIZES.get((room, toy_name))
+    settings = "" if size is None else f' data-toy-size="{size}"'
+    if placement is not None:
+        left, top, right, bottom = placement.rect
+        friction, elasticity = placement.friction, placement.elasticity
+        placement_key = f"{left},{top},{right},{bottom},{friction},{elasticity}"
+        if placement.gravity != 50 or placement.floor_offset:
+            placement_key += f",{placement.gravity}"
+        if placement.floor_offset:
+            placement_key += f",{placement.floor_offset}"
+        settings += f' data-placement="{placement_key}" data-gravity="{placement.gravity}"'
+        settings += f' data-floor-offset="{placement.floor_offset}"'
+        settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
+    if toy_name in TURNING_TOYS:
+        toy_id = TURNING_TOYS[toy_name][0]
+        images, (dx, dy) = turning_toy_frames(game_dir, width, height, colors, toy_name, center,
+                                              placement.rect if placement is not None else None)
+        return movable_toy_element(width, height, toy_name, toy_id, instance, room, settings, dx, dy, images)
+    # The Floor Piano also shows a frame for each of its keys (babyz/toys.md#the-floor-piano), and the Drum the frames
+    # of a beat (babyz/toys.md#the-drum).
     toys = {"Intercom": ("intercom", "INTERCOM_X1", (465, 271), ("OnResting", "OnGrabbed", "OnDropped")),
-            "Rubber Star Ball": ("star-ball", "BALL_S1", (198, 271), ("RestingA", "GrabbedA", "DroppedA"))}
+            "Rubber Star Ball": ("star-ball", "BALL_S1", (198, 271), ("RestingA", "GrabbedA", "DroppedA")),
+            "Firetruck": ("firetruck", "TRUK_F1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            "Floor Piano": ("floor-piano", "PIANO_F1", None,
+                            ("RestingA", "GrabbedA", "DroppedA", *(f"Key{key}" for key in range(1, 8)))),
+            "Drum": ("drum", "DRUM_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Beats"))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
     toy = PeFile(game_dir / "Resource/Toyz" / f"{toy_name}.toy")
     frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
     rest = frames[named_frame(frames, name, groups[0])]
     dx, dy = centering_offset(rest, center)
-    settings = ""
     if placement is not None:
-        left, top, right, bottom = placement.rect
-        friction, elasticity = placement.friction, placement.elasticity
-        dx, dy = saved_frame_offset(rest, (left, top, right, bottom), width, height, toy_name, clip_to_playpen=True)
-        placement_key = f"{left},{top},{right},{bottom},{friction},{elasticity}"
-        if placement.gravity != 50 or placement.floor_offset:
-            placement_key += f",{placement.gravity}"
-        if placement.floor_offset:
-            placement_key += f",{placement.floor_offset}"
-        settings = f' data-placement="{placement_key}" data-gravity="{placement.gravity}"'
-        settings += f' data-floor-offset="{placement.floor_offset}"'
-        settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
+        dx, dy = saved_frame_offset(rest, placement.rect, width, height, toy_name, clip_to_playpen=True)
     images = []
     for group in groups:
         for index, frame in enumerate(filmstrip_group(frames, named_frame(frames, name, group))):
@@ -250,6 +311,11 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             visible = "" if group == groups[0] and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
+    return movable_toy_element(width, height, toy_name, toy_id, instance, room, settings, dx, dy, images)
+
+
+def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, instance: str, room: str, settings: str,
+                        dx: int, dy: int, images: list[str]) -> str:
     element = f"{toy_id}{instance}"
     if room != "Nursery":
         element = f"{room.lower().replace(' ', '-')}-{element}"
@@ -259,31 +325,75 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             + "".join(images) + "</g></svg>")
 
 
-def room_ball(game_dir: Path, room: str, point: tuple[int, int], width: int, height: int, colors: list[str],
-              language: str) -> tuple[str, str, str]:
-    """The Rubber Star Ball of a room's first fill beside the Nursery's, carried, thrown and kept as the Nursery's
-    (babyz/toys.md#the-hand-and-a-toy): its layer with the module that binds it, the data block of its sounds and the
-    page lines that play them. The lines listen on the room's own scene, so that on the house page each room plays its
-    own toys."""
-    view = movable_toy_view(game_dir, width, height, colors, "Rubber Star Ball", None, "", point, room)
+def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
+              colors: list[str], language: str) -> tuple[str, str, str]:
+    """The carried toys of a room's first fill, each at its point and in the given draw order, carried, thrown and kept
+    as the Nursery's ball (babyz/toys.md#the-hand-and-a-toy): their layers with the module that binds them, the data
+    block of their sounds and the page lines that play them. The lines listen on the room's own scene, so that on the
+    house page each room plays its own toys."""
+    views = [movable_toy_view(game_dir, width, height, colors, toy, None, "", point, room) for toy, point in toys]
     intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
-    layer = f'{view}\n<script type="module">{intercom.read_text(encoding="utf-8")}</script>'
+    layer = "\n".join(views) + f'\n<script type="module">{intercom.read_text(encoding="utf-8")}</script>'
     resources = game_dir / "Resource"
-    pickup = {}
-    if (resources / "BabyzRez.dll").is_file() and (resources / "BabyzSnd.dll").is_file():
-        pickup = sound_bank(PeFile(resources / "BabyzRez.dll"), PeFile(resources / "BabyzSnd.dll"), language,
-                            "SOUNDS_GLOBAL", {"pickup": STAR_BALL_PICKUP})
-    ball = PeFile(resources / "Toyz/Rubber Star Ball.toy")
-    sounds = {"pickup": pickup, "ball": sound_bank(ball, ball, language, "SOUNDS_BALL_S1", {"drop": [0]})}
+    listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
+    shared = listing.is_file() and waves.is_file()
+    names = [toy for toy, _ in toys]
+    sounds, calls, state = {}, [], ""
+    if "Rubber Star Ball" in names:
+        sounds["pickup"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                       {"pickup": STAR_BALL_PICKUP}) if shared else {})
+        ball = PeFile(resources / "Toyz/Rubber Star Ball.toy")
+        sounds["ball"] = sound_bank(ball, ball, language, "SOUNDS_BALL_S1", {"drop": [0]})
+        calls += [("star-ball-pickup", 'playFoley(toySounds.pickup, "pickup")'),
+                  ("star-ball-drop", 'playFoley(toySounds.ball, "drop", 0)'),
+                  ("star-ball-contact", 'playFoley(toySounds.ball, "drop", 0)')]
+    if {"Firetruck", "Rattle", "Floor Piano", "Drum"} & set(names):
+        sounds["plastic"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                        {"contact": PLASTIC_DROP}) if shared else {})
+    if {"Floor Piano", "Drum"} & set(names):
+        sounds["plasticPickup"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                              {"pickup": PLASTIC_PICKUP}) if shared else {})
+    if "Floor Piano" in names:
+        # Flavor 8's pickup, then a recording of its own for each key, and flavor 8's drop and contact
+        # (babyz/toys.md#the-floor-piano).
+        piano = PeFile(resources / "Toyz/Floor Piano.toy")
+        sounds["piano"] = sound_bank(piano, piano, language, "SOUNDS_PIANO_F1", PIANO_SOUNDS)
+        calls += [("floor-piano-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
+                  ("floor-piano-drop", 'playFoley(toySounds.plastic, "contact")'),
+                  ("floor-piano-contact", 'playFoley(toySounds.plastic, "contact")'),
+                  *((f"floor-piano-key{key}", f'playFoley(toySounds.piano, "key", {key - 1})') for key in range(1, 8))]
+    if "Drum" in names:
+        # Flavor 8's pickup, drop and contact, and its own recording for a beat (babyz/toys.md#the-drum).
+        drum = PeFile(resources / "Toyz/Drum.toy")
+        sounds["drum"] = sound_bank(drum, drum, language, "SOUNDS_DRUM_X1", DRUM_SOUNDS)
+        calls += [("drum-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
+                  ("drum-drop", 'playFoley(toySounds.plastic, "contact")'),
+                  ("drum-contact", 'playFoley(toySounds.plastic, "contact")'),
+                  ("drum-beat", 'playFoley(toySounds.drum, "beat", 0)')]
+    if "Firetruck" in names:
+        truck = PeFile(resources / "Toyz/Firetruck.toy")
+        sounds["firetruck"] = sound_bank(truck, truck, language, "SOUNDS_TRUK_F1", FIRETRUCK_SOUNDS)
+        calls += [("firetruck-pickup", 'playFoley(toySounds.firetruck, "pickup")'),
+                  ("firetruck-drop",
+                   '{ playFoley(toySounds.firetruck, "drop"); playFoley(toySounds.firetruck, "horn"); }'),
+                  ("firetruck-contact", 'playFoley(toySounds.plastic, "contact")')]
+    if "Rattle" in names:
+        rattle = PeFile(resources / "Toyz/Rattle.toy")
+        sounds["rattle"] = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
+        # A shake waits for the last one to finish (babyz/toys.md#the-rattle).
+        state = "  let rattleShake = null;\n"
+        calls += [("rattle-pickup", 'playFoley(toySounds.rattle, "pickup")'),
+                  ("rattle-drop", '{ playFoley(toySounds.rattle, "drop"); playFoley(toySounds.plastic, "contact"); }'),
+                  ("rattle-contact", 'playFoley(toySounds.plastic, "contact")'),
+                  ("rattle-shake",
+                   '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }')]
     slug = room.lower().replace(" ", "-")
     data = f'<script type="application/json" id="{slug}-toy-audio">{json.dumps(sounds)}</script>\n'
+    listeners = "".join(f'  toyScene.addEventListener("babyz-{event}", () => {call});\n' for event, call in calls)
     lines = f"""{{
   const toyScene = document.querySelector('.scene[data-room="{room}"]');
   const toySounds = JSON.parse(document.getElementById("{slug}-toy-audio").textContent);
-  toyScene.addEventListener("babyz-star-ball-pickup", () => playFoley(toySounds.pickup, "pickup"));
-  toyScene.addEventListener("babyz-star-ball-drop", () => playFoley(toySounds.ball, "drop", 0));
-  toyScene.addEventListener("babyz-star-ball-contact", () => playFoley(toySounds.ball, "drop", 0));
-}}"""
+{state}{listeners}}}"""
     return layer, data, lines
 
 
@@ -348,12 +458,16 @@ def held_audio(game_dir: Path, room: PeFile, language: str, load_type: int = 0,
 
 
 def play_foley(room: str) -> str:
-    """The page's player for one recording of a sound bank action, or a random one of its slots."""
+    """The page's player for one recording of a sound bank action, or a random one of its slots. It returns the
+    playing recording."""
     return f"""function playFoley(bank, action, index) {{
   const slots = bank[action];
   if (!slots) return;
   const clip = slots[index ?? ((Math.floor(Math.random() * 32768) >> 2) % slots.length)];
-  if (clip !== null) new Audio(bank.clips[clip]).play().catch(error => console.warn("{room} audio:", error));
+  if (clip === null) return;
+  const audio = new Audio(bank.clips[clip]);
+  audio.play().catch(error => console.warn("{room} audio:", error));
+  return audio;
 }}"""
 
 
@@ -414,6 +528,24 @@ p {{ margin:.4em 0 1em }}
 
 # The Rubber Star Ball's flavor 9 picks its pickup from global slots 26 and 27 (babyz/nursery.md).
 STAR_BALL_PICKUP = range(26, 28)
+# Flavor 8, the Intercom's and the Firetruck's, gives a slow drop and a contact one of global slots 29 to 31
+# (AlpoSprite::PlayFoleySound, VA 0x643899-0x6438c3, 0x643933-0x64395d).
+PLASTIC_DROP = range(29, 32)
+# Flavor 8 gives a pickup one of global slots 42 to 44 (VA 0x643865-0x64388f).
+PLASTIC_PICKUP = range(42, 45)
+# The Floor Piano's play_key plays slot key - 1 of its own list (Floor Piano RVA 0x1840-0x1863,
+# babyz/toys.md#the-floor-piano).
+PIANO_SOUNDS = {"key": range(7)}
+# A beat plays slot 0 of the Drum's own list (Drum RVA 0x151a-0x1534, babyz/toys.md#the-drum).
+DRUM_SOUNDS = {"beat": range(1)}
+# The Firetruck's PlayFoleySound plays its own slots: 5 to 9 for a pickup, and for a slow drop one of 0 to 4 with the
+# horn of slot 10 or 11. A contact goes to AlpoSprite::PlayFoleySound (Firetruck RVA 0x1350-0x1411,
+# babyz/toys.md#the-firetruck).
+FIRETRUCK_SOUNDS = {"pickup": range(5, 10), "drop": range(5), "horn": range(10, 12)}
+# The Rattle's PlayFoleySound plays one of its slots 2 to 5 for a pickup and for a shake, and for a slow drop one of
+# slots 0 and 1 before flavor 8's drop. A contact goes to AlpoSprite::PlayFoleySound (Rattle RVA 0x1290-0x133e,
+# babyz/toys.md#the-rattle).
+RATTLE_SOUNDS = {"pickup": range(2, 6), "drop": range(2)}
 
 
 def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_toys: bool) -> dict:
@@ -422,7 +554,7 @@ def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_to
         actions["spin"] = range(63, 67)
     if movable_toys:
         actions["intercomPickup"] = range(42, 45)
-        actions["intercomDrop"] = range(29, 32)
+        actions["intercomDrop"] = PLASTIC_DROP
         actions["starBallPickup"] = STAR_BALL_PICKUP
     resources = game_dir / "Resource"
     listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
@@ -526,8 +658,12 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                      if play_nursery else "")
     picture_controls = picture_script = ""
     has_picture = first_fill_toys and (toy_placements is None or "Red Picture Frame" in placements)
-    movable_toys = [name for name in ("Rubber Star Ball", "Intercom")
-                    if play_nursery and (toy_placements is None or name in placements)]
+    # The Rattle is carried too, at its first-fill point or at its saved rectangle (babyz/toys.md#the-rattle).
+    # Host::InitFillToyz creates no toy whose module is missing (VA 0x5e3709).
+    movable_toys = [name for name in ("Rubber Star Ball", "Intercom", "Rattle")
+                    if play_nursery and (toy_placements is None or name in placements)
+                    and (name not in TURNING_TOYS or (game_dir / "Resource/Toyz" / f"{name}.toy").is_file())]
+    points = dict(first_fill_points(width, height))
     picture_records = placements.get("Red Picture Frame", [None]) if has_picture else []
     for number, (picture, suffix) in enumerate(toy_instances(picture_records), start=1):
         photo_key = f"babyz:Nursery:picture:red{suffix}"
@@ -560,13 +696,16 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         for toy_name in movable_toys:
             instances = placements.get(toy_name, [None])
             for placement_data, suffix in toy_instances(instances):
-                views.setdefault(toy_name, []).append(
-                    movable_toy_view(game_dir, width, height, colors, toy_name, placement_data, suffix))
+                views.setdefault(toy_name, []).append(movable_toy_view(
+                    game_dir, width, height, colors, toy_name, placement_data, suffix, points[toy_name]))
         if toy_placements is None:
             # A first fill draws each toy in the order Host::FixZOrder gives it (VA 0x5e61fc).
             toys = []
             for creation, (toy_name, center) in enumerate(first_fill_points(width, height)):
-                if toy_name in views:
+                if toy_name in TURNING_TOYS and toy_name in views:
+                    rect = resting_3d_toy(game_dir, colors, toy_name, center, width, height)["rect"]
+                    toys.append((rect[3], creation, views[toy_name][0]))
+                elif toy_name in views:
                     frame, _, dy = resting_2d_toy(game_dir, toy_name, center)
                     toys.append((frame["bottom"] + dy, creation, views[toy_name][0]))
                 elif toy_name in RESTING_3D_TOYS and (toy := resting_3d_toy(game_dir, colors, toy_name, center,
@@ -596,7 +735,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                                      room_pose=room_pose, entry_rotation=entry_rotation,
                                      tear_level=tear_level, look_at_user=look_at_user,
                                      gaze_target=gaze_target, interactive=play_nursery,
-                                     saved_appearance=saved_appearance, crib=play_nursery)
+                                     saved_appearance=saved_appearance, crib=play_nursery,
+                                     reach=bool(movable_toys))
                      if entry_index is not None else "")
     # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
     crib = crib_attribute(pose_view) if play_nursery else ""
@@ -643,8 +783,12 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     if crib:
         crib_sounds = sound_bank(room, room, language, "SOUNDS_AREA_NURSERY_CRIB", CRIB_SOUNDS)
         data += f'<script type="application/json" id="crib-audio">{json.dumps(crib_sounds)}</script>\n'
+    if "Rattle" in movable_toys:
+        rattle = PeFile(game_dir / "Resource/Toyz/Rattle.toy")
+        rattle_sounds = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
+        data += f'<script type="application/json" id="rattle-audio">{json.dumps(rattle_sounds)}</script>\n'
     # The Nursery's own sounds, which follow the baby's in the page's script. Its toys' sounds are played for the
-    # Nursery's scene, so that on the house page another room's toys play their own (room_ball).
+    # Nursery's scene, so that on the house page another room's toys play their own (room_toys).
     lines = """const sounds = JSON.parse(document.getElementById("window-audio").textContent);
 const propSounds = JSON.parse(document.getElementById("prop-audio").textContent);
 const nurseryToys = document.querySelector('.scene[data-room="Nursery"]');
@@ -665,6 +809,21 @@ document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin
         lines += """
 const cribSounds = JSON.parse(document.getElementById("crib-audio").textContent);
 document.addEventListener("babyz-crib-sound", event => playFoley(cribSounds, "crib", event.detail));"""
+    if "Rattle" in movable_toys:
+        # The Rattle's own pickup, drop and shake, and flavor 8's slots, which the Intercom's drop plays too. A shake
+        # waits for the last one to finish (babyz/toys.md#the-rattle).
+        lines += """
+const rattleSounds = JSON.parse(document.getElementById("rattle-audio").textContent);
+let nurseryRattleShake = null;
+nurseryToys.addEventListener("babyz-rattle-pickup", () => playFoley(rattleSounds, "pickup"));
+nurseryToys.addEventListener("babyz-rattle-drop", () => {
+  playFoley(rattleSounds, "drop");
+  playFoley(propSounds, "intercomDrop");
+});
+nurseryToys.addEventListener("babyz-rattle-contact", () => playFoley(propSounds, "intercomDrop"));
+nurseryToys.addEventListener("babyz-rattle-shake", () => {
+  if (nurseryRattleShake?.paused !== false) nurseryRattleShake = playFoley(rattleSounds, "pickup");
+});"""
     scripts = (f'<script type="module">{mobile_script}</script><script type="module">{picture_script}</script>'
                f'<script type="module">{window_script}</script>')
     if house is not None:

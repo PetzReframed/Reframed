@@ -12,6 +12,9 @@ The Babyz tools prepare the Nursery, the Kitchen and the house's other five room
 - [Sleep and the Nursery's crib](sleep.md) traces how the baby is put to bed, falls asleep and wakes, what sleep changes in its energy, how the hand holds a sleeping baby, how it sleeps on the floor and how a baby in its crib stays behind when the player leaves.
 - [Toys: the hand, the offer and the baby's play](toys.md) traces how the hand carries the Nursery's and the Playroom's toys, what the baby does when the hand holds a toy out to it, what the game saves of a toy, and which toys the prepared pages carry.
 - [Babyz browser storage, Back Up and Restore](storage.md) covers what the pages keep in the browser, the backup archive, the checks of Restore and how the pages load the shared backup code.
+- [Voice recognition and the ViaVoice controls](voice-recognition.md) traces what the game needs from IBM ViaVoice, the microphone button, the Voice Rec menu, the words it listens for and how a heard word reaches the baby.
+- [Photos and the Baby Book](photos-and-baby-book.md) traces the camera button, what a photo shows, the photo dialog, Auto Save, the Baby Book's file and pages and how a photo gets into a book.
+- [Songs and the Record Player](songs.md) traces how the game lists the songs and colours their records, how the Record Player plays them, how the baby hears them and what the browser would need to play them.
 
 The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tracks the remaining [Babyz issues](https://github.com/PetzReframed/Reframed/issues?q=is%3Aissue+is%3Aopen+Babyz+in%3Atitle).
 
@@ -53,7 +56,7 @@ The room tools draw the Attic, Back Yard, Clothes Closet, Family Room or Playroo
 
 `--room` takes `Attic`, `Back Yard`, `Clothes Closet`, `Family Room` or `Playroom`. Add `--smaller-layout` to any of them for the first fill of a window 1000 pixels wide or less, or 680 high or less, and `--saved-baby "path/to/adopted.baby"` to the page commands to name and draw that baby. Every room page prepared from one save keeps the same baby in the browser, in the room it was last opened in. The rules behind the drawing, and what the prepared rooms leave out, are described in [Prepared rooms](rooms.md#prepared-rooms).
 
-In the Playroom, press the Rubber Star Ball and drag to carry it, then let go to drop it, or let go while moving it to throw it. It falls, bounces and rolls as the Nursery's ball does, and the browser keeps where it comes to rest, so a reload, and the Playroom of the house page, show it there ([Toys](toys.md#the-prepared-pages)).
+In the Playroom, press the Rubber Star Ball and drag to carry it, then let go to drop it, or let go while moving it to throw it. It falls, bounces and rolls as the Nursery's ball does, and the browser keeps where it comes to rest, so a reload, and the Playroom of the house page, show it there ([Toys](toys.md#the-prepared-pages)). The Firetruck of the larger layout is carried the same way, and it honks when it is put down gently. The Rattle is carried the same way too. It swings as you carry it, rattles when you move it quickly, and spins when you throw it before it settles back on its side. Press the keys of the larger layout's Floor Piano to play them, and keep pressing while you slide along them to play one after another. Press its top edge to carry it the same way ([the Floor Piano](toys.md#the-floor-piano)). Press the top of the Drum to beat it, and press its lower part to carry it the same way ([the Drum](toys.md#the-drum)). Put the baby down on the floor and hold the ball or the Rattle below its face: after a moment the baby may reach for it and fumble it, so that it falls. The Nursery's ball and Rattle and the house page work the same way ([the offer and the reach on the pages](toys.md#the-offer-and-the-reach-on-the-pages)).
 
 ## Prepare and open the house
 
@@ -96,6 +99,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A closed house carries out its last choice](bugs/original/a-closed-house-carries-out-its-last-choice.md) | A house closed before the count of a chosen room ran out moves the player there once it is opened again. |
 | [A sleeping baby never takes its third sleep pose](bugs/original/a-sleeping-baby-never-takes-its-third-sleep-pose.md) | Both draws that choose the sleep of action 576 test a percentage below 0, so a baby never sleeps in that pose. |
 | [An offered big noisy toy never starts the music goal](bugs/original/an-offered-big-noisy-toy-never-starts-the-music-goal.md) | The offer test reads a big toy's nice noisy adjective and drops the value, so it always picks goal 23 and never goal 22. |
+| [A Floor Piano lifted by a key ignores the next press](bugs/original/a-floor-piano-lifted-by-a-key-ignores-the-next-press.md) | A press on its top edge plays the key under it and lifts it, and nothing stops the key, so after the drop the next press on that key plays nothing. |
+| [The photo limit warning names one photo too many](bugs/original/the-photo-limit-warning-names-one-photo-too-many.md) | Auto Save keeps 256 photos by default, and its warning says that no more than 257 can be saved. |
 
 ### Port
 

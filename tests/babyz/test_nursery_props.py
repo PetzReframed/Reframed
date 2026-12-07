@@ -15,7 +15,7 @@ from tools.babyz.ball_raster import (LineFill, Material, Texture, TEXTURE_SHADES
                                      circle_offsets, circle_rows, line_pixels, load_texture, paint_pixels, rect_block,
                                      run_path, run_pixels, svg_runs, texture_turn)
 from tools.babyz.milk_materials import doll_materials, toy_materials
-from tools.babyz.nursery_browser import write_browser_preview
+from tools.babyz.nursery_browser import SavedToyPlacement, movable_toy_view, write_browser_preview
 from tools.babyz.nursery_preview import draw_resting_toys, draw_shapes, first_fill_points, resting_3d_toy
 
 COLORS = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
@@ -456,12 +456,31 @@ class NurseryPropTests(unittest.TestCase):
 
     def test_playable_first_fill_orders_toy_layers_and_exposes_prop_hit_rectangles(self):
         self.write_resting_2d_toys()
+        # The Rattle is carried as the ball and the Intercom are, in its place in the order.
         self.assertEqual(self.playable_layers(480, 275), [
             ("milk-bottle", "img", "Milk Bottle", "239,215,259,251", "translate(249 231)"),
             "Intercom",
-            ("rattle", "img", "Rattle", "350,253,390,275", "translate(359 264)"),
+            "Rattle",
             "Rubber Star Ball",
         ])
+
+    def test_saved_rattle_comes_back_about_its_rectangle_with_its_record(self):
+        # A saved rectangle holds the roll the Rattle was saved at, here upright, 22 by 40 pixels. The page shows the
+        # resting roll, 40 by 22, about that rectangle's midpoint, with the record's size, friction and bounce, and the
+        # placement keeps the browser's record of this toy apart from another import's.
+        placement = SavedToyPlacement(9, (100, 200, 122, 240), 40, 50, 50, 0, 50)
+        group = ET.fromstring(movable_toy_view(self.root, 480, 275, COLORS, "Rattle", placement, "-9", (370, 429)))[0]
+        self.assertEqual((group.get("id"), group.get("transform"), group.get("data-toy-size"),
+                          group.get("data-placement"), group.get("data-friction"), group.get("data-elasticity")),
+                         ("rattle-9", "translate(111 220)", "50", "100,200,122,240,40,50", "40", "50"))
+        # A rectangle of the resting frame's size keeps its place, as the other saved toys do, and an inverted one is
+        # refused.
+        placement = placement._replace(rect=(300, 100, 340, 122))
+        group = ET.fromstring(movable_toy_view(self.root, 480, 275, COLORS, "Rattle", placement, "-9", (370, 429)))[0]
+        self.assertEqual(group.get("transform"), "translate(320 111)")
+        with self.assertRaisesRegex(AssetError, "Unsupported saved draw rectangle for Rattle"):
+            movable_toy_view(self.root, 480, 275, COLORS, "Rattle", placement._replace(rect=(122, 240, 100, 200)),
+                             "-9", (370, 429))
 
     def test_doll_rests_on_its_resting_action_with_moves_projections_and_added_balls(self):
         self.write_dolls()
@@ -530,7 +549,7 @@ class NurseryPropTests(unittest.TestCase):
             ("milk-bottle", "img", "Milk Bottle", "239,215,259,251", "translate(249 231)"),
             "Intercom", "Rubber Star Ball",
             ("pink-rag-doll", "img", "Pink Rag Doll", "821,441,919,544", "translate(852 519)"),
-            ("rattle", "img", "Rattle", "741,559,781,581", "translate(750 570)"),
+            "Rattle",
             ("panda-bear", "img", "Panda Bear", "376,494,474,597", "translate(407 572)"),
         ])
 

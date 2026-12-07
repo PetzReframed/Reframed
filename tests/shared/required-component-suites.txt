@@ -62,6 +62,10 @@ tests/babyz/babyz-backup.test.mjs
 tests/babyz/house-travel.test.mjs
 tests/babyz/nursery-crib.test.mjs
 tests/babyz/room-toys.test.mjs
+tests/babyz/toy-offer.test.mjs
+tests/babyz/rattle.test.mjs
+tests/babyz/floor-piano.test.mjs
+tests/babyz/drum.test.mjs
 tests/oddballz/oddballz-mode1-initialization.test.mjs
 tests/oddballz/oddballz-mode1-owner-construction.test.mjs
 tests/oddballz/oddballz-mode1-physical-owner.test.mjs

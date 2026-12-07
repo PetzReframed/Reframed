@@ -577,6 +577,9 @@ class NurseryInventoryTests(unittest.TestCase):
                                       ("FLM", "INTERCOM_X1"): bytes([1, 0, 253, 0]) * len(labels)})[0])
         group = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Intercom"))[0]
         self.assertEqual(group.get("transform"), "translate(450 267)")
+        # A first-fill toy takes the size, adjective 8, that the reference saved Nursery holds for it
+        # (babyz/toys.md#the-offer-test).
+        self.assertEqual(group.get("data-toy-size"), "100")
         self.assertEqual([(image.get("data-toy-frame"), image.get("x"), image.get("display"))
                           for image in group], [("OnResting", "14", None), ("OnGrabbed", "13", "none"),
                                                 ("OnDropped", "11", "none"), ("OnDropped", "12", "none")])
@@ -584,10 +587,13 @@ class NurseryInventoryTests(unittest.TestCase):
         module_path = rb"\Resource\Toyz\Intercom.toy"
         record[:len(module_path)] = module_path
         struct.pack_into("<4i", record, 0x210, 101, 80, 169, 185)
+        struct.pack_into("<i", record, 0x220 + 4 * 8, 77)
         placement = saved_toy_placements(record)["Intercom"][0]
         restored = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"],
                                                   "Intercom", placement))[0]
         self.assertEqual(restored.get("transform"), "translate(120 128)")
+        # A saved toy keeps the size its record holds.
+        self.assertEqual(restored.get("data-toy-size"), "77")
         struct.pack_into("<4i", record, 0x210, 169, 80, 101, 185)
         with self.assertRaisesRegex(AssetError, "Unsupported saved draw rectangle"):
             movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Intercom",
@@ -601,6 +607,7 @@ class NurseryInventoryTests(unittest.TestCase):
         ball = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Rubber Star Ball"))[0]
         self.assertEqual(ball.get("id"), "star-ball")
         self.assertEqual(ball.get("transform"), "translate(184 267)")
+        self.assertEqual(ball.get("data-toy-size"), "41")
         self.assertEqual([image.get("data-toy-frame") for image in ball], ["RestingA", "GrabbedA", "DroppedA"])
         record = bytearray(736)
         path = rb"\Resource\Toyz\Rubber Star Ball.toy"

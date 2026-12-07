@@ -1,0 +1,168 @@
+// The Playroom's Drum (web/babyz/intercom.mjs, babyz/toys.md#the-drum): a press on its top beats it, a press on its
+// lower part lifts it by Sprite_Drum's hold point, and a press on the rows between them does both.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
+
+const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1};
+const KEY = "babyz:Playroom:toy:playroom-drum";
+// The installed drum's frames as the page holds them, each with its bounds: the resting frame, the grabbed frame, five
+// dropped frames and the four frames of a beat.
+const REST = [245, 280, 311, 342];
+const DROPPED = [[245, 271, 311, 334], [246, 278, 312, 338], [245, 282, 312, 341], [245, 275, 311, 339], REST];
+const FRAMES = [["RestingA", "RestingA", REST], ["GrabbedA", "GrabbedA", [245, 271, 311, 334]],
+                ...DROPPED.map((bounds, index) => ["DroppedA", "DroppedA " + index, bounds]),
+                ...[0, 1, 2, 3].map(index => ["Beats", "Beats " + index, REST])];
+
+// A drum at (0, 0) in a 640 by 480 room whose floor lies at 342 in each of ten 64-pixel columns. At rest it covers
+// (245, 280)-(311, 342): its grab rectangle starts at row 300, a third of its 62 rows down, and its head ends above
+// row 314, a third of the grab rectangle's 42 rows further.
+function drumToy(sounds = []) {
+  const surface = {dataset: {floorCell: "64", roomFloors: Array(10).fill(342).join(","),
+                             roomMaterials: Array(8).fill("d".repeat(10)).join(",")}};
+  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
+                 querySelectorAll: () => []};
+  const frames = FRAMES.map(([group, name, [left, top, right, bottom]]) => {
+    const attributes = {"data-toy-frame": group, x: String(left), y: String(top), width: String(right - left),
+                        height: String(bottom - top)};
+    if (group !== "RestingA") attributes.display = "none";
+    return {name, attributes, getAttribute: key => attributes[key] ?? null,
+            setAttribute: (key, value) => { attributes[key] = String(value); },
+            removeAttribute: key => { delete attributes[key]; }};
+  });
+  return {
+    id: "playroom-drum", dataset: {toyKind: "drum", room: "Playroom"}, frames,
+    transform: "translate(0 0)", ownerDocument: {addEventListener() {}}, closest: () => scene,
+    ownerSVGElement: {viewBox: {baseVal: {width: 640, height: 480}}, getScreenCTM: () => ({inverse() {}}),
+                      createSVGPoint: () => ({matrixTransform() { return this; }})},
+    querySelectorAll: selector => frames.filter(frame =>
+      selector === '[data-toy-frame="' + frame.attributes["data-toy-frame"] + '"]'),
+    setPointerCapture() {}, dispatchEvent(event) { sounds.push(event.type); },
+    setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
+    addEventListener(type, fn) { this[type] = fn; },
+  };
+}
+
+function shown(drum) {
+  return drum.frames.filter(frame => frame.attributes.display !== "none").map(frame => frame.name);
+}
+
+// By default every draw is 16,384 of 32,768, so (16,384 >> 2) % 5 is 1 and (16,384 >> 2) % 11 is 4.
+function clockWith(storage, random = () => 0.5) {
+  const timers = new Set();
+  const clock = {
+    Math: {random}, localStorage: storage, addEventListener() {},
+    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  };
+  const advance = () => {
+    for (const fn of [...timers]) { timers.delete(fn); fn(); }
+  };
+  return {clock, advance, pending: () => timers.size};
+}
+
+function keptIn(records) {
+  return {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+}
+
+const noDraw = () => assert.fail("the drum drew its physics again");
+
+test("a press on its top beats the drum: a beat's frames show once, one in each update, and the last stays", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance, pending} = clockWith(keptIn(records));
+  const drum = drumToy(sounds);
+  bindNurseryToy(drum, clock);
+  assert.deepEqual(shown(drum), ["RestingA"]);
+  drum.pointerdown({...HAND, clientX: 278, clientY: 285});
+  drum.pointerup({...HAND, clientX: 278, clientY: 285});
+  const beaten = shown(drum);
+  for (let update = 0; update < 4; update++) {
+    advance();
+    beaten.push(...shown(drum));
+  }
+  assert.deepEqual(beaten, ["Beats 0", "Beats 1", "Beats 2", "Beats 3", "Beats 3"]);
+  assert.equal(pending(), 0);
+  // Filmstrip::JumpCut starts a beat over from its first frame when the next press comes before its last.
+  drum.pointerdown({...HAND, clientX: 278, clientY: 285});
+  drum.pointerup({...HAND, clientX: 278, clientY: 285});
+  advance();
+  assert.deepEqual(shown(drum), ["Beats 1"]);
+  drum.pointerdown({...HAND, clientX: 278, clientY: 285});
+  drum.pointerup({...HAND, clientX: 278, clientY: 285});
+  assert.deepEqual(shown(drum), ["Beats 0"]);
+  for (let update = 0; update < 3; update++) advance();
+  assert.deepEqual(shown(drum), ["Beats 3"]);
+  assert.equal(pending(), 0);
+  // The drum stays where it lies, and nothing is kept.
+  assert.equal(drum.transform, "translate(0 0)");
+  assert.deepEqual(sounds, ["babyz-drum-beat", "babyz-drum-beat", "babyz-drum-beat"]);
+  assert.equal(records.size, 0);
+});
+
+test("rows 280 to 299 of the resting drum beat it, rows 300 to 313 beat and lift it, and lower rows lift it", () => {
+  for (const row of [280, 299, 300, 313, 314, 341]) {
+    const sounds = [];
+    const drum = drumToy(sounds);
+    bindNurseryToy(drum, clockWith(keptIn(new Map())).clock);
+    drum.pointerdown({...HAND, clientX: 278, clientY: row});
+    const beat = row < 314 ? ["babyz-drum-beat"] : [];
+    if (row < 300) {
+      assert.deepEqual([shown(drum), drum.transform, sounds], [["Beats 0"], "translate(0 0)", beat], String(row));
+    } else {
+      // The hand holds the drum by Sprite_Drum's hold point, (300, 300), and a beat leaves the grabbed frame showing.
+      assert.deepEqual([shown(drum), drum.transform, sounds],
+                       [["GrabbedA"], `translate(-22 ${row - 300})`, ["babyz-drum-pickup", ...beat]], String(row));
+    }
+  }
+});
+
+test("let go, the drum settles through its dropped frames and keeps its place, with friction 61 and bounce 54", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance, pending} = clockWith(keptIn(records));
+  const drum = drumToy(sounds);
+  bindNurseryToy(drum, clock);
+  drum.pointerdown({...HAND, clientX: 278, clientY: 320});
+  drum.pointermove({...HAND, timeStamp: 31, clientX: 298, clientY: 330});
+  drum.pointerup({...HAND, timeStamp: 61, clientX: 298, clientY: 330});
+  // ToySprite::RunClicksDropped shows the five dropped frames once, then the resting frame.
+  const settled = shown(drum);
+  for (let update = 0; update < 5; update++) {
+    advance();
+    settled.push(...shown(drum));
+  }
+  assert.deepEqual(settled, [...DROPPED.map((_, index) => "DroppedA " + index), "RestingA"]);
+  assert.equal(pending(), 0);
+  assert.equal(drum.transform, "translate(-2 30)");
+  assert.deepEqual(sounds, ["babyz-drum-pickup", "babyz-drum-drop"]);
+  // The initializer draws the friction from 60 to 64 and the bounce from 50 to 60, as the Intercom's does.
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [243, 310, 309, 372], friction: 61, elasticity: 54});
+  const reopened = drumToy();
+  bindNurseryToy(reopened, clockWith(keptIn(records), noDraw).clock);
+  assert.equal(reopened.transform, "translate(-2 30)");
+});
+
+test("a press on the top of a settling drum cuts its dropped frames, and its head follows the frame it shows", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance, pending} = clockWith(keptIn(records));
+  const drum = drumToy(sounds);
+  bindNurseryToy(drum, clock);
+  drum.pointerdown({...HAND, clientX: 278, clientY: 320});
+  drum.pointerup({...HAND, clientX: 278, clientY: 320});
+  assert.equal(drum.transform, "translate(-22 20)");
+  advance();
+  // The second dropped frame covers (224, 298)-(290, 358): its grab rectangle starts at row 318 and its head ends above
+  // row 331, so row 305, which lifts the resting drum, only beats this one.
+  assert.deepEqual(shown(drum), ["DroppedA 1"]);
+  drum.pointerdown({...HAND, clientX: 250, clientY: 305});
+  drum.pointerup({...HAND, clientX: 250, clientY: 305});
+  const beaten = shown(drum);
+  for (let update = 0; update < 3; update++) {
+    advance();
+    beaten.push(...shown(drum));
+  }
+  assert.deepEqual(beaten, ["Beats 0", "Beats 1", "Beats 2", "Beats 3"]);
+  assert.equal(pending(), 0);
+  assert.equal(drum.transform, "translate(-22 20)");
+  assert.deepEqual(sounds, ["babyz-drum-pickup", "babyz-drum-drop", "babyz-drum-beat"]);
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [223, 300, 289, 362], friction: 61, elasticity: 54});
+});

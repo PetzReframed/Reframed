@@ -17,7 +17,7 @@ from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_p
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.house_browser import HOUSE_BUTTONS, house_baby, house_layout, placed, write_house_page
 from tools.babyz.page_modules import HOUSE_MODULES, module_sources
-from tools.babyz.room_preview import ROOMS
+from tools.babyz.room_preview import ROOMS, first_fill_points
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
 
 
@@ -137,18 +137,27 @@ class HousePageTests(unittest.TestCase):
 
     def write(self, output: Path, **options) -> None:
         pose = '<section id="pose"><g id="entry-reference-0"></g></section>'
+
+        def undrawn_toys(game_dir, room, module, colors, width, height, larger):
+            # The first-fill toys whose modules exist, in creation order and drawing nothing. The page orders the toys
+            # it carries by their place in this list.
+            return [{"name": toy, "draws": []} for toy, _ in first_fill_points(room, larger)
+                    if (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+
         with (patch("tools.babyz.kitchen_browser.entry_pose_view", return_value=pose) as pose_view,
               patch("tools.babyz.room_browser.entry_pose_view") as room_pose_view,
               patch("tools.babyz.nursery_browser.entry_pose_view") as nursery_pose_view,
-              patch("tools.babyz.room_browser.room_layers", return_value=[]),
+              patch("tools.babyz.room_browser.room_layers", side_effect=undrawn_toys),
               patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
               patch("tools.babyz.nursery_browser.draw_red_picture_frame", return_value=((0, 0, 1, 1), (0, 0, 1, 1))),
               patch("tools.babyz.nursery_browser.movable_toy_view",
                     side_effect=lambda *args: f'<svg class="movable-toy" data-toy="{args[4]}"></svg>')):
             write_house_page(self.root, output, **options)
-        # Only the Kitchen builds the pose view, and every other room shows that one.
+        # Only the Kitchen builds the pose view, and every other room shows that one. It holds the Nursery's crib
+        # and the reach for an offered toy (babyz/toys.md#the-offer-and-the-reach-on-the-pages).
         self.assertEqual(pose_view.call_count, 1)
         self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
+        self.assertEqual((pose_view.call_args.kwargs["crib"], pose_view.call_args.kwargs["reach"]), (True, True))
 
     def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
         output = self.root / "house.html"

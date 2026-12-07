@@ -29,8 +29,8 @@ FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it, and dra
 def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
                        saved_baby: Path | None = None, house: list | None = None, crib: bool = False) -> None:
     """Write the Kitchen's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
-    Kitchen joins it instead. With `crib` its pose view also holds the frames of the Nursery's crib and of sleep, for a
-    page that holds the Nursery too."""
+    Kitchen joins it instead. With `crib` its pose view also holds the frames of the Nursery's crib and of sleep and the
+    reach for an offered toy, for a page that holds the Nursery too."""
     # A saved baby is named and drawn as the Nursery does it, and the two pages keep it under one name.
     baby_name = save = saved_appearance = None
     load_type, portraits = 0, ()
@@ -54,7 +54,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     bottle = bottle_view(game_dir, colors, width, height, dict(first_fill_points(larger)).get("Milk Bottle"))
     seat = chair_seat(layers) if bottle else None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                saved_appearance=saved_appearance, chair=seat is not None, crib=crib)
+                                saved_appearance=saved_appearance, chair=seat is not None, crib=crib, reach=crib)
     feeding = scene_attribute(seat, pose_view)
     # The spoon feeding needs the chair, the bite and layered actions in the pose view, the Spoon and the food closet
     # the hand takes it from. The closet then draws apart from the other props, which it does not overlap, so drawing

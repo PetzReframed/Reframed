@@ -10,7 +10,7 @@ import struct
 from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections, move_specs, numbers, project_ball_specs
 from server.petz.assets import _key_ball_references
 from tools.babyz.ball_raster import Material
-from tools.babyz.entry_animation import LANDING_STATES, entry_animation
+from tools.babyz.entry_animation import LANDING_STATES, PLANNER_STATES, entry_animation
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import attached_position, default_attachments, offset_position, rotate_pair, rotation_coefficients, tear_balls
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -128,10 +128,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
                     interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False,
-                    crib: bool = False) -> str:
+                    crib: bool = False, reach: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), entry_index, load_type,
-                            pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib)
+                            pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
+                            include_reach=reach)
     candidate = entry["candidates"][variant]
     master = lnz_sections(module.get("LNZ", "BABYMASTER"))
     appearance = lnz_sections(module.get("LNZ", "CU"))
@@ -315,9 +316,16 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 if len(moved) > 81:
                     gx, gy, _ = entry_point(moved[81]["position"], scales["points"], trig)
                     hit_attribute += f' data-grab-center="{gx-cx},{gy-cy}"'
+                # The offer measures from universal ball 1, ball 63, and the reach grasps with universal ball 7, ball
+                # 91 (MapFromUBall's table at VA 0x794694, babyz/toys.md#reaching-for-the-toy).
+                if candidate.get("reachGroups") and len(moved) > 91:
+                    hx, hy, _ = entry_point(moved[63]["position"], scales["points"], trig)
+                    ax, ay, _ = entry_point(moved[91]["position"], scales["points"], trig)
+                    hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}" data-hand-ball="{ax-cx},{ay-cy}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
-            # The high chair's and the crib's groups, by their prefix followed by the frame's number.
-            seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {})}
+            # The high chair's, the crib's and the reach's groups, by their prefix followed by the frame's number.
+            seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {}),
+                           **candidate.get("reachGroups", {})}
             chair_group = next((prefix for prefix in seat_groups
                                 if pose_id.startswith(prefix) and pose_id[len(prefix):].isdigit()), None)
             if chair_group:
@@ -331,9 +339,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     hit_attribute += f' data-suckle-ball="{sx-cx},{sy-cy}"'
             elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
                 hit_attribute += f' data-pickup-sequence="{candidate["stateSixPickup"]}"'
-                # The crib's drop pushes the landing behind the queue's transitions, which need its states.
-                if pose_id == "landing-0" and candidate.get("cribGroups"):
+                # The crib's drop pushes the landing behind the queue's transitions, which need its states, and the
+                # reach starts from them.
+                if pose_id == "landing-0" and (candidate.get("cribGroups") or candidate.get("reachGroups")):
                     hit_attribute += f' data-states="{LANDING_STATES[0]},{LANDING_STATES[1]}"'
+            elif pose_id == "planner-0" and candidate.get("reachGroups"):
+                # A fumble's next goal pushes these frames behind the transition from the reach state.
+                hit_attribute += f' data-states="{PLANNER_STATES[0]},{PLANNER_STATES[1]}"'
             elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
                 hit_attribute += ' data-pickup-sequence="held-reference-"'
             elif pose_id.startswith("held-repickup-"):

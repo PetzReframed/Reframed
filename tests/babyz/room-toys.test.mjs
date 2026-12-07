@@ -1,5 +1,6 @@
 // The movable toys of the rooms beside the Nursery (web/babyz/intercom.mjs, babyz/toys.md): the Playroom's Rubber Star
-// Ball keeps its place under the Playroom's name, and a page that holds the module once per room binds each toy once.
+// Ball and Firetruck keep their places under the Playroom's name, and a page that holds the module once per room binds
+// each toy once.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindMovableToys, bindNurseryToy} from "../../web/babyz/intercom.mjs";
@@ -59,6 +60,26 @@ test("the Playroom's ball keeps where it was left under the Playroom's name and 
   const reopened = ballToy("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"});
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept ball drew its physics again")).clock);
   assert.equal(reopened.transform, "translate(72 166)");
+});
+
+test("the Playroom's Firetruck hangs from the ball's anchor and keeps the friction and bounce its module draws", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
+  const truck = ballToy("playroom-firetruck", {toyKind: "firetruck", room: "Playroom"}, sounds);
+  bindNurseryToy(truck, clock);
+  truck.pointerdown({...HAND, clientX: 216, clientY: 244});
+  // ToySprite's hold anchor, (128, 90), which the Intercom's (300, 300) replaces.
+  assert.equal(truck.transform, "translate(88 154)");
+  truck.pointerup({...HAND, clientX: 216, clientY: 244});
+  advance();
+  pagehide();
+  assert.deepEqual(sounds, ["babyz-firetruck-pickup", "babyz-firetruck-drop"]);
+  // Sprite_Truk_F1::InitToyExtraCode draws friction 28 to 32 and elasticity 15 to 25, the lowest with this draw.
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:playroom-firetruck")),
+                   {rect: [88, 154, 124, 190], friction: 28, elasticity: 15});
+  const reopened = ballToy("playroom-firetruck", {toyKind: "firetruck", room: "Playroom"});
+  bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept truck drew its physics again")).clock);
+  assert.equal(reopened.transform, "translate(88 154)");
 });
 
 test("each room keeps its own ball, even under one id", () => {

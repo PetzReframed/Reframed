@@ -13,15 +13,16 @@ from server.petz.ui_assets import sprite_png
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.nursery_browser import (HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
-                                         play_foley, room_ball, room_page, saved_baby_identity, saved_baby_portrait,
+                                         play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
                                          saved_body_and_portraits, storage_panel)
 from tools.babyz.page_modules import ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, room_module
 
-# The first-fill toy these rooms let the hand carry: the Rubber Star Ball, one module whichever room places it, carried
-# as the Nursery's (babyz/toys.md#the-hand-and-a-toy).
-BALL = "Rubber Star Ball"
+# The first-fill toys these rooms let the hand carry, each one module whichever room places it, carried as the
+# Nursery's ball (babyz/toys.md#the-hand-and-a-toy), with the words the instructions call them by.
+CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattle": "the rattle",
+           "Floor Piano": "the piano", "Drum": "the drum"}
 
 
 def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
@@ -41,16 +42,19 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     width, height, indices, colors = indexed_bitmap(module.get("BMP", backdrop_name))
     larger = not smaller_layout and larger_layout(width, height)
     language = next(r.language for r in module.resources if (r.kind, r.name) == ("BMP", backdrop_name))
-    # A first-fill Rubber Star Ball is carried as the Nursery's. Host::InitFillToyz creates no toy whose module is
-    # missing (VA 0x5e3709).
-    ball = next((point for toy, point in first_fill_points(room, larger)
-                 if toy == BALL and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()), None)
+    # A first-fill Rubber Star Ball, Firetruck, Rattle, Floor Piano or Drum is carried as the Nursery's ball.
+    # Host::InitFillToyz creates no toy whose module is missing (VA 0x5e3709). The carried toys keep the order
+    # Host::FixZOrder gives them (VA 0x5e61fc), above the room's image.
+    layers = room_layers(game_dir, room, module, colors, width, height, larger)
+    order = [layer["name"] for layer in layers]
+    carried = sorted(((toy, point) for toy, point in first_fill_points(room, larger)
+                      if toy in CARRIED and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()),
+                     key=lambda toy: order.index(toy[0]))
     toy_layer = toy_data = toy_lines = ""
-    if ball is not None:
-        toy_layer, toy_data, toy_lines = room_ball(game_dir, room, ball, width, height, colors, language)
+    if carried:
+        toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language)
     # The other props and toys do not move, so they share one image above the backdrop.
-    layers = [layer for layer in room_layers(game_dir, room, module, colors, width, height, larger)
-              if ball is None or layer["name"] != BALL]
+    layers = [layer for layer in layers if layer["name"] not in dict(carried)]
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, layers)
     backdrop = image_source(png_image(width, height, indices, colors))
@@ -64,13 +68,28 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                    saved_appearance=saved_appearance)
+                                    saved_appearance=saved_appearance, reach=bool(carried))
     held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}")
     instructions = (f"The {room} as its first visit leaves it, in the {'larger' if larger else 'smaller'} window "
                     "layout. Press the baby near the neck and drag to carry it. Release to let go.")
-    if ball is not None:
-        instructions += (" Press the ball and drag to carry it. Let go to drop it, or let go while you move it to "
-                         "throw it.")
+    if carried:
+        # The hand takes the Floor Piano only by its top and the Drum only by its lower part, and a press on the
+        # piano's keys plays them and one on the drum's top beats it (babyz/toys.md#the-floor-piano,
+        # babyz/toys.md#the-drum).
+        names = [CARRIED[toy] for toy, _ in carried if toy not in ("Floor Piano", "Drum")]
+        if names:
+            *others, last = names
+            named = f"{', '.join(others)} or {last}" if others else last
+            instructions += (f" Press {named} and drag to carry it. Let go to drop it, or let go while you move it to "
+                             "throw it.")
+        if "Rattle" in dict(carried):
+            instructions += " Move the rattle quickly while you carry it to shake it."
+        if "Floor Piano" in dict(carried):
+            instructions += (f" Press the keys of {CARRIED['Floor Piano']} to play them, and keep pressing while you "
+                             "slide along them to play one after another. Press its top edge and drag to carry it.")
+        if "Drum" in dict(carried):
+            instructions += (f" Press the top of {CARRIED['Drum']} to beat it. Press its lower part and drag to carry "
+                             "it.")
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))

@@ -108,6 +108,13 @@ def chair_frames(sources, master, rows=CHAIR_GROUPS, **options):
 
 # Action 20, the landing, plays from the held state 6 to the sitting state 3. The crib's drop plays it too.
 LANDING_STATES = (6, 3)
+# The frames a landing's goal starts: the transition from state 3 to state 24, then action 2 in state 24.
+PLANNER_STATES = (3, 24)
+# The reach for a toy the hand offers (babyz/toys.md#reaching-for-the-toy). State 40 reaches with action 372 for a baby
+# sitting in state 3 or 24 (VA 0x55df3e-0x55df6e), behind transition 371 from state 3, or behind 287 and 371 from state
+# 24. After a fumble the next goal pushes its action behind transition 373 from the reach state 30.
+REACH_GROUPS = (("reach-24-3-", None, 24, 3), ("reach-3-30-", None, 3, 30), ("reach-", 372, 30, 30),
+                ("reach-30-3-", None, 30, 3))
 # The crib's and sleep's page groups (babyz/sleep.md), in the order of CHAIR_GROUPS, with the script of action 2 and of
 # action 483, which have several. BabyStateInCrib, BabyStateSleep and HandleSleepScripts push these actions directly or
 # through the metascripts 566, 572 to 575, 577 and 628, whose first scripts play them (VA 0x5c7fff, 0x5649c3, 0x53e9c8).
@@ -175,7 +182,7 @@ def layered_actions(sources):
 
 def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_type: int,
                     *, pose_variant: int | None = None, include_held: bool = False, include_chair: bool = False,
-                    include_crib: bool = False) -> dict:
+                    include_crib: bool = False, include_reach: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -232,17 +239,21 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     held.extend(pickup)
                             landing, complete_landing = held_motion_prefix(20, sources, start_state=LANDING_STATES[0],
                                                                            end_state=LANDING_STATES[1])
+                            planner = False
                             if complete_landing:
                                 ids.extend(f"landing-{i}" for i in range(len(landing)))
                                 held.extend(landing)
                                 # The Babble and LookAroundAtToys goals drawn after a landing push action 2, the
                                 # core pose 0 action from state 3 (0x5944c0), behind the transition from state 3.
                                 # The original draws its variant from ScriptRand, and the page shows the first.
-                                rise, complete_rise = held_motion_prefix(transition_action(master, 3, 24), sources,
-                                                                         start_state=3, end_state=24)
-                                sit, complete_sit = held_motion_prefix(2, sources, start_state=24, end_state=24,
-                                                                       variant=0)
+                                rise_start, sitting = PLANNER_STATES
+                                rise, complete_rise = held_motion_prefix(transition_action(master, rise_start, sitting),
+                                                                         sources, start_state=rise_start,
+                                                                         end_state=sitting)
+                                sit, complete_sit = held_motion_prefix(2, sources, start_state=sitting,
+                                                                       end_state=sitting, variant=0)
                                 if complete_rise and complete_sit:
+                                    planner = True
                                     ids.extend(f"planner-{i}" for i in range(len(rise) + len(sit)))
                                     held.extend(rise + sit)
                             chair = chair_frames(sources, master) if include_chair else []
@@ -275,6 +286,25 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 for prefix, start, end, frames in crib:
                                     pickup = CRIB_LIFTS.get(end, candidate["stateSixPickup"])
                                     candidate["cribGroups"][prefix] = {"states": (start, end), "pickup": pickup}
+                                    for index, (frame, mask, scuffle, sound) in enumerate(frames):
+                                        if sound:
+                                            sounds[len(held)] = sound
+                                        ids.append(f"{prefix}{index}")
+                                        held.append((frame, mask, scuffle))
+                            # The reach joins when every reach group plays and the frames of the landing's goal, which
+                            # the reach starts from and a fumble returns to, are there. GetNearestActionForCorePose
+                            # picks a baby up with action 17 in states 3, 24 and 30 (case table at VA 0x59450a). The
+                            # crib's transition from state 24 to 3 is the same action, and a page that holds it plays
+                            # that one.
+                            rows = [row for row in REACH_GROUPS
+                                    if row[0] != "reach-24-3-" or "crib-24-3-" not in candidate.get("cribGroups", {})]
+                            reach = (chair_frames(sources, master, rows)
+                                     if include_reach and planner and candidate.get("stateSixPickup") else [])
+                            if reach:
+                                candidate["reachGroups"] = {}
+                                for prefix, start, end, frames in reach:
+                                    candidate["reachGroups"][prefix] = {"states": (start, end),
+                                                                        "pickup": candidate["stateSixPickup"]}
                                     for index, (frame, mask, scuffle, sound) in enumerate(frames):
                                         if sound:
                                             sounds[len(held)] = sound
