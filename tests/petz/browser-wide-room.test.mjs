@@ -670,4 +670,7 @@ for(const desktop of [false,true])test(`cropped room presentation reports the vi
  assert.equal(notices,1);arrange(800,522);assert.equal(notices,1);
  menu.offsetHeight=0;arrange(800,522);assert.equal(owner.viewport().bottom,522);assert.equal(notices,2);
  assert.equal(arrange(1400,900),null);assert.equal(owner.viewport(),null);assert.equal(notices,3);
+ arrange(390,600);
+ assert.notEqual(menu.style.transform,'none');
+ assert.equal(menu.style.zIndex,'1','the scaled menu stacking context stays above the canvas so dropdowns receive taps');
 });

@@ -17,6 +17,11 @@ to use the displayed client transform. The debug viewport outline uses the logic
 than the drawing canvas. Growing the window restores the full bounds, and pending changes wait
 through widescreen room travel before correcting actor positions.
 
+The cropped menu retains a stacking level above the client canvas. At phone sizes its
+inverse scale creates a stacking context. Without that level, the canvas receives taps
+intended for dropdown items even though those items remain visible. The hosted WebKit
+check opens Help and selects Licence with ordinary touch input to cover this interaction.
+
 Focused checks cover Classic and wide bounds, menu visibility, browser and desktop layout, resize
 coalescing, sprite correction, pointer mapping, drawing stride, debug outlines and the packaged
 frame assertion. The [widescreen gameplay check](../../../../../tests/petz/check_browser_widescreen_rooms.py)

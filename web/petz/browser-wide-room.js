@@ -114,8 +114,9 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
    bottom:Math.min(roomHeight,Math.floor((fit.height-menuHeight)/fit.scale)),wide:active});
   // Keep File and the remaining toolbar at the visible left edge when only the
   // margins are clipped. Its popup children use the same origin as their buttons.
+  // Scaling creates a stacking context, so keep its dropdowns above the client canvas.
   if(menu)style(menu,{marginLeft:fit.cropLeft+'px',width:fit.width+'px',transformOrigin:'left bottom',
-   transform:fit.scale===1?'none':`scale(${1/fit.scale})`});
+   transform:fit.scale===1?'none':`scale(${1/fit.scale})`,zIndex:'1'});
   style(page,{maxWidth:'none',margin:'0 auto',padding:'0'});
   if(desktop)style(page,{position:'fixed',inset:'0',overflow:'hidden',background:'#202020'});
   const left=Math.floor((availableWidth-fit.width)/2);
