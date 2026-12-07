@@ -232,7 +232,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     // Add pictures...: a file of the player's, read and checked by the picture picker's reader (a BMP, PNG or JPEG XL file within its bounds) and stored as a frame picture, as one chosen in Select a Picture is.
     add:async file=>{const {picture,upload}=await picker.readBrowserPictureSelection(file,view,i18n),made=await pictures.commit(upload?{picture,upload}:picture);await made.stored;
      const label=data.browserPictureGalleryLabel(file.name.replace(/[.](?:bmp|png|jxl)$/i,''));if(label)await pictures.annotate({id:made.path.slice(made.path.lastIndexOf('\\')+1,-4),label});}, // its file name, without the extension, is the picture's name in the gallery
-    preferences:{get:key=>optionStorage.getItem(key),set:(key,value)=>optionStorage.setItem(key,value)},notify:text=>gameStatus.show(text,'status'),onError:reason=>recovered(reason,'Picture Gallery window')});
+    preferences:{get:key=>optionStorage.getItem(key),set:(key,value)=>optionStorage.setItem(key,value)},notify:text=>gameStatus.show(text,'status',{duration:9000}),onError:reason=>recovered(reason,'Picture Gallery window')});
   });
   // Select a Picture's own window: the game area is inert while the game waits for that box's answer
   // (browser-native-save-boundary.js), so the window lifts that while it answers, as the game's own dialogs do.
