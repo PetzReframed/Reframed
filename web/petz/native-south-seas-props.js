@@ -87,7 +87,23 @@ export function createNativeSouthSeasProps(world){
   if(!world.restoredRoomSet?.['South Seas Island'])return;
   const s=actor.execution,film=s.field3c24,first=frames.find(film,GROUPS[0]);
   const dock=frames.rectangle(film,{},first+frames.count(film,first)-1),own=frames.rectangle(film,{},film.field112);
-  const x=own.field0+Math.round(shellRect()[0]*Math.max(0,Math.min(1,1-own.field0/dock.field0))),dx=x-s.field140;
+  const left=shellRect()[0],place=frame=>frame.field0+Math.round(left*Math.max(0,Math.min(1,1-frame.field0/dock.field0)));
+  let x=place(own);
+  const clock=travelClocks.get(actor),tick=call('getShlGlobals').field368;
+  // Move full frames every game tick while their travel animation is held.
+  // Frames clipped by the original left edge must stay at the new left edge.
+  if(own.field0>0&&clock&&clock.film===film&&clock.phase===(s.field3c60|0)&&clock.left===left&&tick>=clock.tick){
+   const stack=nativeStackStorage(film.field114);
+   if(stack.field98<stack.field90){
+    const nextIndex=stack.words[stack.field98],group=frames.find(film,GROUPS[clock.phase]);
+    if(nextIndex>=group&&nextIndex<group+frames.count(film,group)){
+     const next=frames.rectangle(film,{},nextIndex);
+     const progress=Math.min(1,(clock.credit+(tick-clock.tick)*dock.field0/2)/(dock.field0-left));
+     x=Math.round(x+(place(next)-x)*progress);
+    }
+   }
+  }
+  const dx=x-s.field140;
   if(dx)invoke(actor,s.field0,0x2c,{field0:x,field4:s.field144,field8:s.field148+dx,fieldc:s.field14c});
  }
  // Only arrival and departure cover the added wing. Accumulate native travel

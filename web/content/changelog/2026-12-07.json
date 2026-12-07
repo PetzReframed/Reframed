@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "The Scene menu has Disable Mosquito in South Seas, to keep the Mosquito away."
+    },
+    {
       "type": "tweak",
       "message": "Room geometry debug now combines connected boxes of the same activity into one outline, keeping gaps and obstacles visible."
     },

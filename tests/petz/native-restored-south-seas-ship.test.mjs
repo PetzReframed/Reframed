@@ -97,8 +97,9 @@ test('the restored ship keeps its native frames and dock while the wider voyage 
   assert.deepEqual([row.rect.field4,row.rect.fieldc,row.rect.field8-row.rect.field0],
    [old.rect.field4,old.rect.fieldc,old.rect.field8-old.rect.field0],'translation does not scale the ship or change its height');
   if([1,2,9,10].includes(row.frame))assert.equal(row.rect.field0,-448,'already cropped edge frames stay on the visible edge');
-  if([4,5,6,7].includes(row.frame))assert.deepEqual(row.rect,old.rect,'arrival, waiting and departure share the original dock');
+  if([4,5,6].includes(row.frame))assert.deepEqual(row.rect,old.rect,'arrival and waiting keep the original dock');
  }
+ assert.deepEqual(extended.find(row=>row.frame===7).rect,byFrame.get(7).rect,'departure starts at the original dock');
  assert.ok(extended.find(row=>row.frame===3).rect.field0<0,'the complete ship crosses the added left wing');
  assert.equal(extended.at(-1).rect.field8,extended.at(-1).rect.field0,'the final frame is empty');
  wide.reset();const start=extended.at(-1).tick+40;
@@ -119,6 +120,24 @@ test('widescreen arrival and departure retain average screen speed without slowi
  const starts=rows=>rows.find(row=>row.state===1).tick;
  assert.deepEqual(wide.asked.map(tick=>tick-starts(extended)),classic.asked.map(tick=>tick-starts(normal)),
   'the same departure draws occur at the same offsets in the waiting sequence');
+});
+
+test('full ship frames move between animation advances while edge crops and native frame sizes stay intact',()=>{
+ const f=motionFixture(true,-448,true),rows=voyage(f);
+ for(const [frame,direction,nativeDistance]of [[3,1,209-110],[8,-1,104]]){
+  const moving=rows.filter(row=>row.frame===frame);
+  assert.ok(moving.length>=4,'the animation frame is held across several game ticks');
+  for(let index=1;index<moving.length;index++){
+   const before=moving[index-1],after=moving[index],distance=direction*(after.rect.field0-before.rect.field0);
+   assert.ok(distance>0&&distance<=Math.ceil(nativeDistance/2)+1,'position advances at native speed on odd and even ticks');
+   assert.equal(after.rect.field8-after.rect.field0,before.rect.field8-before.rect.field0,'movement does not stretch the bitmap');
+  }
+ }
+ for(const row of rows.filter(row=>[1,2,9,10].includes(row.frame)))assert.equal(row.rect.field0,-448,'cropped source frames never float away from the edge');
+ const arrival=rows.find(row=>row.frame===4);assert.equal(arrival.rect.field0,209,'interpolation ends at the exact dock');
+ const repeated=motionFixture(true,-448);for(let tick=0;tick<=22;tick++)repeated.step(tick);
+ const odd=repeated.step(23);assert.deepEqual(repeated.step(23),odd,'repeated odd-tick placement does not accumulate movement');
+ const even=repeated.step(24);assert.deepEqual(repeated.step(24),even,'repeated even-tick placement does not advance the frame or position again');
 });
 
 test('a room-size change reanchors the current ship frame without advancing its animation',()=>{

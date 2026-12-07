@@ -71,8 +71,12 @@ native room surfaces:
 
 These checks target the 51-tick cycle and native resource contract. Their execution does
 not establish the appearance of decoded artwork or browser gameplay acceptance.
-Full-room review, native-resolution boundary crops and complete 20 Hz motion
-review in all three lighting states remain separate from synthetic pixel checks.
+A separate bounded diagnostic decoded the installed day, night and rain backdrops
+and rendered the actual Beach wave and Beach Ball sprites through the native
+blitter and presentation compositor. Full scenes and crest crops at the midpoint
+between frames 13 and 14 were visually reviewed. The stationary sprite's pixels
+and final native endpoint remained exact. This is selected-frame evidence, not
+an observation of a complete live wave cycle.
 Browser gameplay acceptance has not been run for this effect and is not
 established by the Beach wave checks below.
 

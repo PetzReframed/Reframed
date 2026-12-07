@@ -1282,12 +1282,12 @@ The menu is described in [The Scene menu](../interface/scene-menu.md).
 
 Component tests (Node), which pass:
 
-- `tests/petz/browser-scene-menu.test.mjs`: the four rows with their commands and keys, the menu's place after Tools
+- `tests/petz/browser-scene-menu.test.mjs`: the five rows with their commands and keys, the menu's place after Tools
   and only where the game gives rows, the greyed-out menu in a room without settings and its change from room to
   room, a row's check box state and tick, a click that changes the setting and closes the menu, a row of a room the
   game has left, and the deployment keys that hide or disable the menu or one row.
 - `tests/petz/native-scene-options.test.mjs`: which room has which row, built from the rooms' own Area tables (the
-  Family Room, the Back Yard, the Kitchen, the Salon, the base Area, the Editor's room with and without a mouse
+  Family Room, the Back Yard, the Kitchen, South Seas, the Salon, the base Area, the Editor's room with and without a mouse
   hole), no Mouse Holes Closed row in a dogs-only installation, the Shell byte and the stored "Cover Mouse Hole"
   option behind that row, the browser settings, the faucet row in both Kitchen room sets, and a listener that hears
   only a change of the rows.
@@ -1298,6 +1298,9 @@ Component tests (Node), which pass:
 - `tests/petz/native-kitchen-faucet-setting.test.mjs`: disabling the idle leak in both Kitchens clears queued drip
   frames, hides an in-progress drip and stops its sound handle. Re-enabling resumes dripping. Manual pouring,
   its sound loop and the restored tap knobs remain functional.
+- `tests/petz/native-south-seas-area.test.mjs`: with Disable Mosquito an entry whose draw is the Mosquito loads no
+  themed toy and makes the same draws, every other toy comes as before, and the room's Mosquito that is out is
+  deleted at the next update while a Beetle is not. The toys are stand-ins, so no Mosquito was built.
 - `tests/petz/browser-gameplay-options.test.mjs` and `tests/petz/browser-general-options-extension.test.mjs`: the Scene
   switches are stored, reset, backed up and handed to the game's worker like the Gameplay toggles, General Options
   has no row for them, and its layout hides Mouse Holes Closed without a gap in the Gameplay group, on a phone too.
@@ -1305,7 +1308,8 @@ Component tests (Node), which pass:
   returns to on after Reset rooms and settings.
 
 Not established: any browser run. The menu's look (the tick, the greyed-out heading, the rows on a phone) has not
-been seen on the page, no Mouse or Cockroach was watched turning back in play, and no ant group was watched leaving.
+been seen on the page, no Mouse or Cockroach was watched turning back in play, no ant group was watched leaving and
+no Mosquito was watched going.
 The browser checks that closed the mouse holes through General Options
 (`check_browser_jukebox_layout.py`, `check_browser_music_box_two_boxes.py`, `check_browser_enchanted_box_jingle.py`,
 `check_browser_native_marble_vase_flowers.py`) now use the menu in a room with mouse holes, and the checks that

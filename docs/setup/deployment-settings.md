@@ -1446,6 +1446,7 @@ hides and never shows one of them.
 | Scene > Disable Ants | `menu.scene.disable_ants` | `command.61221` |
 | Scene > Disable Cockroaches | `menu.scene.disable_cockroaches` | `command.61222` |
 | Scene > Disable Leaking Faucet | `menu.scene.leaking_faucet` | `command.61223` |
+| Scene > Disable Mosquito | `menu.scene.disable_mosquito` | `command.61224` |
 
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 

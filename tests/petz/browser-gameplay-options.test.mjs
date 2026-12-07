@@ -24,7 +24,7 @@ const rowOf=(node,box)=>all(node).find(c=>c.children.includes(box));
 const t=createBrowserI18n().t,LABEL="Don't Show The Happy Pet Certificate";
 const KEY='petz-port.hide-happy-pet-certificate',CONTROL='menu.options.general_options.hide_happy_pet_certificate';
 const TRAVEL_KEY='petz-port.skip-travel-intros',TRAVEL_CONTROL='menu.options.general_options.skip_travel_intros',TRAVEL_LABEL='Skip Travel Intros';
-const ANTS_KEY='petz-port.disable-ants',COCKROACHES_KEY='petz-port.disable-cockroaches',FAUCET_KEY='petz-port.leaking-faucet';
+const ANTS_KEY='petz-port.disable-ants',COCKROACHES_KEY='petz-port.disable-cockroaches',FAUCET_KEY='petz-port.leaking-faucet',MOSQUITO_KEY='petz-port.disable-mosquito';
 
 test('the Gameplay group is one descriptor a toggle; the certificate toggle has its keys, its default and plain words',()=>{
  assert.deepEqual(BROWSER_GAMEPLAY_TOGGLES.map(toggle=>({...toggle})),[
@@ -33,6 +33,7 @@ test('the Gameplay group is one descriptor a toggle; the certificate toggle has 
   {key:'disableAnts',label:'menu.scene.disableAnts',storage:ANTS_KEY,control:'menu.scene.disable_ants',fallback:false,applies:'now',menu:'scene'},
   {key:'disableCockroaches',label:'menu.scene.disableCockroaches',storage:COCKROACHES_KEY,control:'menu.scene.disable_cockroaches',fallback:false,applies:'now',menu:'scene'},
   {key:'leakingFaucet',label:'menu.scene.leakingFaucet',storage:FAUCET_KEY,control:'menu.scene.leaking_faucet',fallback:true,applies:'now',menu:'scene'},
+  {key:'disableMosquito',label:'menu.scene.disableMosquito',storage:MOSQUITO_KEY,control:'menu.scene.disable_mosquito',fallback:false,applies:'now',menu:'scene'},
  ]);
  assert.ok(Object.isFrozen(BROWSER_GAMEPLAY_TOGGLES)&&BROWSER_GAMEPLAY_TOGGLES.every(toggle=>Object.isFrozen(toggle)));
  for(const toggle of BROWSER_GAMEPLAY_TOGGLES){
@@ -55,7 +56,7 @@ test('the setting is off by default, takes the deployment default, keeps a choic
  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)},events=[],settings=createBrowserGameplaySettings({storage});settings.hideCertificate.subscribe(v=>events.push(v));
  settings.hideCertificate.set(true);settings.hideCertificate.set(true);assert.deepEqual(events,[true]);assert.equal(map.get(KEY),'true');
  assert.equal(createBrowserGameplaySettings({storage}).hideCertificate.enabled,true,'kept for the next start');
- assert.deepEqual(browserGameplayValues(settings),{hideCertificate:true,skipTravelIntros:false,disableAnts:false,disableCockroaches:false,leakingFaucet:true});assert.deepEqual(browserGameplayValues(null),{hideCertificate:false,skipTravelIntros:false,disableAnts:false,disableCockroaches:false,leakingFaucet:true});
+ assert.deepEqual(browserGameplayValues(settings),{hideCertificate:true,skipTravelIntros:false,disableAnts:false,disableCockroaches:false,leakingFaucet:true,disableMosquito:false});assert.deepEqual(browserGameplayValues(null),{hideCertificate:false,skipTravelIntros:false,disableAnts:false,disableCockroaches:false,leakingFaucet:true,disableMosquito:false});
  assert.ok(Object.isFrozen(settings));
 });
 
@@ -94,7 +95,7 @@ test('Gameplay stands at the upper left, with the certificate toggle below the o
 
 test('the two Scene switches are off by default, kept under their keys and read live by the game',()=>{
  const map=new Map(),storage={getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)},settings=createBrowserGameplaySettings({storage}),flags=browserGameplayWorldFlags(settings);
- for(const [key,stored] of [['disableAnts',ANTS_KEY],['disableCockroaches',COCKROACHES_KEY]]){
+ for(const [key,stored] of [['disableAnts',ANTS_KEY],['disableCockroaches',COCKROACHES_KEY],['disableMosquito',MOSQUITO_KEY]]){
   assert.equal(flags[key],false);settings[key].set(true);assert.equal(flags[key],true);assert.equal(map.get(stored),'true');
   assert.equal(createBrowserGameplaySettings({storage})[key].enabled,true,'kept for the next start');
   settings[key].set(false);assert.equal(flags[key],false);
@@ -199,7 +200,7 @@ test('the page owns the settings and hands them to either runtime; the worker se
  assert.ok(page.includes('const gameplaySettings=createBrowserGameplaySettings({storage:optionStorage,uiConfiguration});'));assert.ok(page.includes('owners.gameplay=gameplaySettings;'));
  assert.ok(host.includes('gameplay:gameplay?browserGameplayValues(gameplay):null'));assert.ok(host.includes("case 'gameplay':gameplay?.[data.v?.key]?.set(data.v.value===true);break;"));
  const line=worker.split(/\r?\n/).find(l=>l.includes('const gameplay=createBrowserGameplaySettings('));assert.ok(line);
- for(const key of ['hideCertificate','skipTravelIntros','disableAnts','disableCockroaches','leakingFaucet'])for(const start of [false,true]){
+ for(const key of ['hideCertificate','skipTravelIntros','disableAnts','disableCockroaches','leakingFaucet','disableMosquito'])for(const start of [false,true]){
   const posts=[],pageSettings=createBrowserGameplaySettings();pageSettings[key].set(start);
   const make=new Function('createBrowserGameplaySettings','gameplayValues','uiConfiguration','post',line+String.fromCharCode(10)+'return gameplay;');
   const inWorker=make(createBrowserGameplaySettings,browserGameplayValues(pageSettings),{},message=>{posts.push(message);pageSettings[message.v.key].set(message.v.value);});

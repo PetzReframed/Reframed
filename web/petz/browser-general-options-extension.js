@@ -175,12 +175,14 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 // - disableAnts, "Disable Ants": no ants visit (native-backyard-ants.js).
 // - disableCockroaches, "Disable Cockroaches": no cockroach comes out (native-mouse-activity.js).
 // - leakingFaucet: the Kitchen's idle water drips and sounds. "Disable Leaking Faucet" shows its inverse.
+// - disableMosquito, "Disable Mosquito": the South Seas makes no Mosquito (native-south-seas-lifecycle.js).
 export const BROWSER_GAMEPLAY_TOGGLES=Object.freeze([
  Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:false,applies:'now'}),
  Object.freeze({key:'skipTravelIntros',label:'general.gameplay.skipTravelIntros',help:'general.gameplay.skipTravelIntros.help',storage:'petz-port.skip-travel-intros',control:'menu.options.general_options.skip_travel_intros',fallback:false,applies:'now'}),
  Object.freeze({key:'disableAnts',label:'menu.scene.disableAnts',storage:'petz-port.disable-ants',control:'menu.scene.disable_ants',fallback:false,applies:'now',menu:'scene'}),
  Object.freeze({key:'disableCockroaches',label:'menu.scene.disableCockroaches',storage:'petz-port.disable-cockroaches',control:'menu.scene.disable_cockroaches',fallback:false,applies:'now',menu:'scene'}),
  Object.freeze({key:'leakingFaucet',label:'menu.scene.leakingFaucet',storage:'petz-port.leaking-faucet',control:'menu.scene.leaking_faucet',fallback:true,applies:'now',menu:'scene'}),
+ Object.freeze({key:'disableMosquito',label:'menu.scene.disableMosquito',storage:'petz-port.disable-mosquito',control:'menu.scene.disable_mosquito',fallback:false,applies:'now',menu:'scene'}),
 ]);
 const generalToggles=BROWSER_GAMEPLAY_TOGGLES.filter(toggle=>!toggle.menu);
 // The toggles' settings, by key. The page's keep the player's choices in storage, with the deployment default

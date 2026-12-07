@@ -27,12 +27,13 @@ const shown=rows=>rows.map(row=>[row.textContent,row.attributes['aria-checked'],
 
 test('the Scene menu rows have their commands and deployment keys',()=>{
  assert.equal(BROWSER_SCENE_MENU,'menu.scene');
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet']]);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito']]);
  assert.ok(Object.isFrozen(BROWSER_SCENE_ROWS)&&BROWSER_SCENE_ROWS.every(row=>Object.isFrozen(row)));
  assert.deepEqual(browserSceneRowKeys('mouse-holes'),['menu.scene','menu.scene.mouse_holes_closed','command.61220']);
  assert.deepEqual(browserSceneRowKeys('ants'),['menu.scene','menu.scene.disable_ants','command.61221']);
  assert.deepEqual(browserSceneRowKeys('cockroaches'),['menu.scene','menu.scene.disable_cockroaches','command.61222']);
  assert.deepEqual(browserSceneRowKeys('leaking-faucet'),['menu.scene','menu.scene.leaking_faucet','command.61223']);
+ assert.deepEqual(browserSceneRowKeys('mosquito'),['menu.scene','menu.scene.disable_mosquito','command.61224']);
  assert.deepEqual(browserSceneRowKeys('weather'),[]);
 });
 

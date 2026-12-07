@@ -3,8 +3,8 @@
 [Documentation](../../README.md) | [Interface](README.md)
 
 The port adds a Scene menu to the game's menu bar. It holds the settings of the room the game is in: Mouse Holes
-Closed in a room with mouse holes, Disable Ants in the room the ants visit, and Disable Cockroaches and Leaking
-Faucet in the Kitchen. In a room with none of them the menu is greyed out. This page describes the menu, its
+Closed in a room with mouse holes, Disable Ants in the room the ants visit, Disable Cockroaches and Leaking
+Faucet in the Kitchen, and Disable Mosquito in South Seas. In a room with none of them the menu is greyed out. This page describes the menu, its
 rows, where each setting is kept and the deployment keys. What is verified is in
 [Options and window checks](../testing/options-and-windows.md#the-scene-menu).
 
@@ -21,6 +21,7 @@ shows it only where the game gives it rows.
 | Disable Ants | 61221 | The Back Yard. |
 | Disable Cockroaches | 61222 | The Kitchen. |
 | Disable Leaking Faucet | 61223 | The Kitchen in both room sets. |
+| Disable Mosquito | 61224 | South Seas in both room sets. |
 
 Every row is a check box. A click turns the setting over and closes the menu, and the row shows a tick while its
 setting is on. A setting holds for the whole game, not for one room: the row is only shown where the setting has an
@@ -85,6 +86,20 @@ resume. The choice applies in both room sets and is retained across room travel
 and game restarts.
 Opening either tap manually still pours water and plays the running-water sound.
 
+## Disable Mosquito
+
+The Mosquito is one of the themed toys South Seas can make when the game enters it
+([the room's entry](../world/beach-and-south-seas.md)). No other room makes one, so only South Seas has the row. While
+the switch is on:
+
+- An entry whose draw is the Mosquito makes no themed toy for that visit. The draw itself is made as before, so the
+  other toys keep their chances. The port chose this over drawing again, which would change the room's random
+  sequence.
+- The room's Mosquito that is out when the switch is turned on is taken away at the room's next update, as it goes
+  when the game leaves the room. One that a pet or the hand holds goes once it is let go.
+
+A Mosquito asked for through Cheat Options > Rooms > Room items goes the same way while the switch is on.
+
 ## Where the settings are kept
 
 | Setting | Kept in | Carried by Back Up | Reset rooms and settings |
@@ -93,12 +108,13 @@ Opening either tap manually still pours water and plays the running-water sound.
 | Disable Ants | The browser's `petz-port.disable-ants`. | Yes. | Back to off. |
 | Disable Cockroaches | The browser's `petz-port.disable-cockroaches`. | Yes. | Back to off. |
 | Disable Leaking Faucet | The browser's `petz-port.leaking-faucet`, with the inverse checkbox value. | Yes. | Unchecked, allowing leaks. |
+| Disable Mosquito | The browser's `petz-port.disable-mosquito`. | Yes. | Back to off. |
 
-The three browser settings are entries of the port's gameplay toggles (`BROWSER_GAMEPLAY_TOGGLES` in
+The four browser settings are entries of the port's gameplay toggles (`BROWSER_GAMEPLAY_TOGGLES` in
 `web/petz/browser-general-options-extension.js`, marked `menu: 'scene'`). They are stored, handed to the game's
 worker and read by the game like the toggles of General Options' Gameplay group, without a row in that group. The
-game reads them live (`world.nativeGameplay.disableAnts`, `world.nativeGameplay.disableCockroaches` and
-`world.nativeGameplay.leakingFaucet`), so a click
+game reads them live (`world.nativeGameplay.disableAnts`, `world.nativeGameplay.disableCockroaches`,
+`world.nativeGameplay.leakingFaucet` and `world.nativeGameplay.disableMosquito`), so a click
 applies at once.
 
 The stored `leakingFaucet` value and `petz-port.leaking-faucet` retain their
@@ -115,6 +131,7 @@ checkbox is inverted, preserving existing saved choices. The default remains
 | `menu.scene.disable_ants`, `command.61221` | Disable Ants. |
 | `menu.scene.disable_cockroaches`, `command.61222` | Disable Cockroaches. |
 | `menu.scene.leaking_faucet`, `command.61223` | Disable Leaking Faucet. |
+| `menu.scene.disable_mosquito`, `command.61224` | Disable Mosquito. |
 
 A hidden row is left out of the menu, and a room whose only rows are hidden greys the menu out. A disabled row
 shows its tick and cannot be clicked. The General Options keys do not restrict the Mouse Holes Closed row. For

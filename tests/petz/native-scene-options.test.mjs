@@ -7,6 +7,7 @@ import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web
 import {nativeBackYardTables,NATIVE_BACK_YARD_MODULE_SHA256} from '../../web/petz/native-back-yard-construction.js';
 import {nativeKitchenTables,NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
 import {nativeSalonTables,NATIVE_SALON_MODULE_SHA256} from '../../web/petz/native-salon-construction.js';
+import {nativeSouthSeasTables,NATIVE_SOUTH_SEAS_MODULE_SHA256} from '../../web/petz/native-south-seas-construction.js';
 import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
 import {createNativeBackyardAnts} from '../../web/petz/native-backyard-ants.js';
 import {createBrowserGameplaySettings,browserGameplayWorldFlags} from '../../web/petz/browser-general-options-extension.js';
@@ -20,6 +21,7 @@ const TABLES={
  backYard:root(nativeBackYardTables,'Area/Back Yard.env',NATIVE_BACK_YARD_MODULE_SHA256),
  kitchen:root(nativeKitchenTables,'Area/Kitchen.env',NATIVE_KITCHEN_MODULE_SHA256),
  salon:root(nativeSalonTables,'Area/Salon.env',NATIVE_SALON_MODULE_SHA256),
+ southSeas:root(nativeSouthSeasTables,'Area/South Seas.env',NATIVE_SOUTH_SEAS_MODULE_SHA256),
  editor:root(nativeEditorAreaTables,'Area/Editor.env','7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'),
 };
 // species: Shell +278 (0 cats only, 1 dogs only, 2 both). live: the game runs (Shell +2c), so an option is stored.
@@ -48,13 +50,14 @@ test('a room has only the Scene settings that apply there',()=>{
  assert.deepEqual(f.kinds(f.area('familyRoom')),['mouse-holes']);
  assert.deepEqual(f.kinds(f.area('backYard')),['mouse-holes','ants']);
  assert.deepEqual(f.kinds(f.area('kitchen')),['cockroaches','leaking-faucet']);
+ assert.deepEqual(f.kinds(f.area('southSeas')),['mouse-holes','mosquito']);
  assert.deepEqual(f.kinds(f.area('salon')),[]);
  assert.deepEqual(f.kinds(f.area(NATIVE_AREA_TABLES.root)),[],'the base Area answers both with false');
  assert.deepEqual(f.kinds(f.area({})),[],'a class without answers of its own');
  assert.deepEqual(f.kinds(f.area('editor')),[],'a playscene without a mouse hole');
  assert.deepEqual(f.kinds(f.area('editor',{hole:2})),['mouse-holes']);
  // Every kind is a row the menu knows, in the menu's order.
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>row.kind),['mouse-holes','ants','cockroaches','leaking-faucet']);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>row.kind),['mouse-holes','ants','cockroaches','leaking-faucet','mosquito']);
 });
 
 test('a dogs-only installation has no Mouse Holes Closed row, and a game without ants no Disable Ants row',()=>{
@@ -104,6 +107,17 @@ test('Disable Leaking Faucet checks the inverse saved choice in both Kitchens an
   faucet().toggle();assert.equal(f.world.nativeGameplay.leakingFaucet,true);assert.equal(faucet().checked,false);
   f.gameplay.leakingFaucet.set(false);assert.equal(faucet().checked,true,'a saved disabled leak appears checked');
   assert.deepEqual([f.covered(),f.stored,f.gameplay.disableCockroaches.enabled],[0,[],false],'the faucet changes no other Scene setting');
+ }
+});
+
+test('Disable Mosquito is a switch of the South Seas in both room sets, read live by the game',()=>{
+ for(const restored of [false,true]){
+  const f=fixture();f.world.restoredRoomSet=restored?{'South Seas Island':{}}:{};f.options.refresh(f.area('southSeas'));
+  const mosquito=()=>f.options.rows().find(row=>row.kind==='mosquito');
+  assert.equal(mosquito().checked,false);mosquito().toggle();
+  assert.deepEqual([f.gameplay.disableMosquito.enabled,f.world.nativeGameplay.disableMosquito,mosquito().checked],[true,true,true]);
+  mosquito().toggle();assert.deepEqual([f.world.nativeGameplay.disableMosquito,mosquito().checked],[false,false]);
+  assert.deepEqual([f.covered(),f.stored,f.gameplay.disableAnts.enabled],[0,[],false],'it touches no other setting');
  }
 });
 
