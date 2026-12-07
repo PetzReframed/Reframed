@@ -32,8 +32,6 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 | Bug | Summary |
 | --- | --- |
-| [Cropped rooms shook as page scrollbars changed](bugs/port/cropped-room-scrollbar-shake.md) | Excess margin made the visible room size oscillate. |
-| [Cropping a room moved mounted items](bugs/port/cropped-room-mounted-items-moved.md) | Wall decorations and supported items were pulled into the crop. |
 | [Closing Petz Photo leaks its camera icon bitmap](bugs/original/petz-photo-leaks-its-camera-icon.md) | Every Petz Photo dialog leaks its camera icon bitmap. |
 | [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) | The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths. |
 | [Screen saver activation failed on Windows](bugs/port/screen-saver-activation-failed-on-windows.md) | The File command failed to open the saver. |
@@ -50,6 +48,10 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A right-click menu leaves the right button "down"](bugs/original/right-click-menu-leaves-the-button-down.md) | The right button stays recorded as held after a right-click menu. |
 
 ### Port
+
+- [Cropped rooms shook as page scrollbars changed](bugs/port/cropped-room-scrollbar-shake.md)
+- [Cropping a room moved mounted items](bugs/port/cropped-room-mounted-items-moved.md)
+- [Expanding a room exposed the previous room](bugs/port/expanded-room-stale-pixels.md)
 
 [Cropped rooms kept boundaries outside the visible window](bugs/port/cropped-rooms-kept-hidden-boundaries.md)
 describes how room cropping follows the available browser or desktop window.

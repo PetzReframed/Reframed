@@ -140,7 +140,7 @@ def room_switch_diagnostic(page):
             }""")
 
 
-def check_room_crop(page, wait_ticks):
+def check_room_crop(page, wait_ticks, go):
     viewport = page.viewport_size
     inspect = """R=>{const s=R.owners.world.getShlGlobals(),r=s.field2ac;
       return {bounds:[r.left,r.top,r.right,r.bottom],origin:s.field2bc};}"""
@@ -173,11 +173,23 @@ def check_room_crop(page, wait_ticks):
         assert all(abs(a-b) <= 1 for a,b in zip(after['bounds'], expected)), (after, expected)
         assert after['bounds'][2]-after['bounds'][0] < before['bounds'][2]-before['bounds'][0], (before, after)
         assert after['bounds'][3] < before['bounds'][3], (before, after)
+        go('Toy Closet')
+        wait_ticks(5)
     finally:
         page.set_viewport_size(viewport)
         wait_ticks(5)
     assert native(page, inspect) == before, (before, native(page, inspect))
-    print('Room crop follows the visible sides and bottom and restores after resize.', flush=True)
+    sample = """R=>{
+      const c=R.owners.desktopCanvas,ctx=c.getContext('2d'),w=c.width,h=c.height;
+      return [[10,60],[w-10,60],[10,h-100],[w-10,h-100],[w>>1,h-100]]
+        .map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));
+    }"""
+    restored_pixels = native(page, sample)
+    native(page, 'R=>{R.owners.world.global668e30.flag10=1;}')
+    wait_ticks(5)
+    assert native(page, sample) == restored_pixels, 'Expanding the room left stale pixels until a forced redraw'
+    go('Family Room')
+    print('Room crop stays stable and restores the current room pixels after travel and resize.', flush=True)
 
 
 def check_live_room_set(page, cat_name, errors, poll, worker, tour):
@@ -365,12 +377,12 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     if tour:
         from tests.petz.check_browser_restored_room_tour import check_family_window, set_widescreen
         from tests.petz.check_browser_wide_kitchen_fridge import check_wide_kitchen_fridge
-        check_room_crop(page, wait_ticks)
+        check_room_crop(page, wait_ticks, go)
         previous = set_widescreen(page, True)
         # Only the rooms the game offers open the wider view. A stock room that is not offered stays classic.
         if page.evaluate("async()=>(await import('/petz/wide-room-art.js')).wideRoomOffered('familyroom')"):
             page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
-            check_room_crop(page, wait_ticks)
+            check_room_crop(page, wait_ticks, go)
             check_family_window(page, False, wait_ticks)
             set_widescreen(page, False)
             go('Kitchen')

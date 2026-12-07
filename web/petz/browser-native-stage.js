@@ -92,6 +92,9 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
    Object.assign(shell().field2ac,bounds);
    roomApplied=bounds;roomArea=world.global66a820;
    if(sameArea&&before&&Object.keys(bounds).every(key=>before[key]===bounds[key]))return false;
+   // Publication retains pixels outside the logical client. A larger crop must
+   // repaint those pixels even when no actor has dirtied the newly visible area.
+   world.global668e30.flag10=1;
    if(world.global66a820&&world.global66a810){
     world.nativeRoomResize=true;
     try{

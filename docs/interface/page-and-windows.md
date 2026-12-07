@@ -769,6 +769,7 @@ See [the check](../petz/testing/mobile-layout.md#port-windows-under-the-games-di
 
 - [Cropped rooms shook as page scrollbars changed](../petz/interface/bugs/port/cropped-room-scrollbar-shake.md) (port).
 - [Cropping a room moved mounted items](../petz/interface/bugs/port/cropped-room-mounted-items-moved.md) (port).
+- [Expanding a room exposed the previous room](../petz/interface/bugs/port/expanded-room-stale-pixels.md) (port).
 
 - [Cropped rooms kept boundaries outside the visible window](../petz/interface/bugs/port/cropped-rooms-kept-hidden-boundaries.md) (port): The game used hidden room edges after the page cropped its presentation.
 

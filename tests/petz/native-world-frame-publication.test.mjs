@@ -5,6 +5,7 @@ import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage
 import { createNativeWorldFramePublication } from '../../web/petz/native-world-frame-publication.js';
 import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
 import {registerOutdoorWeatherParticle,fitOutdoorWeatherParticle} from '../../web/petz/native-wide-weather.js';
+import {createBrowserNativeStage} from '../../web/petz/browser-native-stage.js';
 
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
@@ -43,6 +44,47 @@ function fixture() {
   const api = createNativeWorldFramePublication(world);
   return { memory, world, alloc, renderer, shell, screen, buffer, regions, vector, api, log };
 }
+
+for(const wide of [false,true])test(`expanding a cropped ${wide?'wide':'classic'} room replaces pixels from the previous room without dirty actors`,()=>{
+ const f=fixture(),left=wide?-448:0,width=wide?1920:1024,height=768;
+ const full={left,top:0,right:left+width,bottom:height};
+ let shown=null,color=1;
+ const logical={field540:{},field2ac:{...full}};
+ Object.assign(f.world,{global668e30:f.renderer.record,wideRoomActive:()=>wide,
+  getShlGlobals:()=>logical,isWindow:()=>true});
+ const stage=createBrowserNativeStage({world:f.world,canvas:{width,height},readViewport:()=>shown});
+ const pixels=new Map([f.buffer,f.screen,f.world.global663500].map(surface=>[surface,new Uint8Array(width*height)]));
+ const paint=(destination,rect,source)=>{
+  const out=pixels.get(destination);
+  for(let y=rect.field4;y<rect.fieldc;y++)for(let x=rect.field0;x<rect.field8;x++){
+   const at=y*width+x-left;out[at]=source?pixels.get(source)[at]:color;
+  }
+ };
+ f.world.invokeNativeFramePublicationVirtual=(receiver,table,slot,rect)=>{
+  if(slot===12){Object.assign(rect,{field0:left,field4:0,field8:left+width,fieldc:height});return rect;}
+ };
+ f.renderer.record.field4={};f.renderer.record.field8=f.buffer;f.renderer.record.flag10=1;
+ f.world.drawNativeFramePublicationBackground=(renderer,destination,rect)=>paint(destination,rect);
+ f.world.copyNativeFramePublicationBuffer=(renderer,destination,rect)=>paint(destination,rect,f.buffer);
+ f.world.blitNativeFramePublicationSurface=(source,destination,rect)=>paint(destination,rect,source);
+ const publish=()=>{
+  const r=logical.field2ac;
+  Object.assign(f.shell,{field2ac:r.left,field2b0:r.top,field2b4:r.right,field2b8:r.bottom});
+  f.api.publish(f.renderer.raw,f.vector);
+ };
+ stage.clientRectangle(full);stage.apply();publish();
+ assert.ok(pixels.get(f.world.global663500).every(pixel=>pixel===1));
+ shown={left:200,top:0,right:width-200,bottom:500,wide};stage.changed();stage.apply();publish();
+ // Enter a different room while small. Its full buffer is ready, but only
+ // the cropped client is copied to the displayed surface.
+ color=2;f.world.global66a820={};f.renderer.record.flag10=1;stage.clientRectangle(full);stage.apply();publish();
+ const displayed=pixels.get(f.world.global663500);
+ assert.equal(displayed[0],1);assert.equal(displayed[300*width+300],2);assert.equal(displayed.at(-1),1);
+ shown=null;stage.changed();assert.equal(stage.apply(),true);publish();
+ assert.ok(displayed.every(pixel=>pixel===2),'both wings and the bottom must display the current room');
+ assert.equal(f.vector.field4,0);
+ stage.changed();assert.equal(stage.apply(),false);assert.equal(f.renderer.record.flag10,0,'unchanged bounds do not force another full redraw');
+});
 
 test('empty publication prepares surface with captured global and clears actual region lengths', () => {
   const f = fixture();
