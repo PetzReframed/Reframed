@@ -101,15 +101,26 @@ not establish rendering of the actual Petz 5 ship.
 A separate bounded diagnostic inspected the actual 101-frame Petz 5 ship and
 rendered it through the native pixel blitter. Frames 16 through 93 contain visible
 pixels. The [movement regression](../../../tests/petz/native-restored-south-seas-ship.test.mjs)
-covers restored-room scheduling, native Classic cadence, widescreen travel time
-proportional to distance, movement between animation advances, unchanged waiting
-turns, repeated voyages and viewport changes without advancing the frame. Existing
-[area checks](../../../tests/petz/native-south-seas-area.test.mjs) and
+covers restored-room scheduling and native Classic cadence. In widescreen it
+covers the native cadence of the cropped edge frames, the dock and the turn
+beyond it, the whole frame nearest the edge at its native distance from it,
+crossing steps held longer in proportion to the added distance, movement on
+every update with no stall or step back inside a crossing, unchanged waiting
+turns, repeated voyages and viewport changes without advancing the frame. Its
+strips are authored, the finest with nine arrival and nine departure frames.
+Existing [area checks](../../../tests/petz/native-south-seas-area.test.mjs) and
 [waiting-loop checks](../../../tests/petz/native-south-seas-ship-wait.test.mjs)
-cover the Petz 5 behavior. The focused movement, area and waiting-loop group
-passed 17 checks. Its optional original-installation waiting-strip case was
-skipped because `PETZ_GAME_DIR` was unset. The separate actual-sprite diagnostic
-establishes the source frame and pixel-blitter evidence described above.
+cover the Petz 5 behavior, and the
+[Disable Ship check](../../../tests/petz/native-south-seas-ship-disable.test.mjs)
+covers the Scene switch. The focused movement, area, waiting-loop and Disable
+Ship group passed 20 checks with `PETZ_GAME_DIR` set, including the waiting-strip
+case that reads the original ship. A separate diagnostic ran the 101 frame
+rectangles of the Petz 5 ship through the placement update by update. In
+widescreen each cropped frame showed for two updates as in Classic, the whole
+ship moved 4 to 10 pixels on every update of a crossing, and a voyage that waits
+three times took 444 updates against 262 in Classic. The separate actual-sprite
+diagnostic establishes the source frame and pixel-blitter evidence described
+above.
 The [backdrop loader](../../../tests/petz/browser-wide-south-seas-water.test.mjs),
 [palette checks](../../../tests/petz/native-wide-beach-lighting.test.mjs) and
 [native integration](../../../tests/petz/native-wide-south-seas-water-integration.test.mjs)
