@@ -56,7 +56,7 @@ test('animated room backgrounds redraw and publish without dirty actors and upda
  const f=fixture(),wash={field0:-448,field4:600,field8:1472,fieldc:1080};
  f.renderer.record.field4={};f.renderer.record.field8=f.buffer;
  let updates=0,changed=true;
- f.world.updateWideRoomAnimation=dirty=>{updates++;f.log.push(['animation']);if(changed)dirty(wash);};
+ f.world.updateWideRoomAnimation=(dirty,destination)=>{assert.equal(destination,f.screen);updates++;f.log.push(['animation']);if(changed)dirty(wash);};
  f.world.drawNativeFramePublicationBackground=(renderer,destination,rect)=>{
   assert.equal(renderer,f.renderer.raw);assert.equal(destination,f.buffer);
   f.log.push(['background',rect.field0,rect.field4,rect.field8,rect.fieldc]);

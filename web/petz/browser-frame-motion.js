@@ -553,6 +553,28 @@ function matchesBgr(rgba,i,bgr,j,desktop){
  return rgba[i]===bgr[j+2]&&rgba[i+1]===bgr[j+1]&&rgba[i+2]===bgr[j];
 }
 
+function backgroundIndex(background,x,y){
+ const left=x-background.left,top=y-background.top;
+ return left<0||top<0||left>=background.width||top>=background.height?-1:(top*background.width+left)*3;
+}
+function putBackground(out,i,background,j,t){
+ for(let channel=0;channel<3;channel++)out[i+2-channel]=Math.round(background.previous[j+channel]*(1-t)+background.current[j+channel]*t);
+ out[i+3]=255;
+}
+function composeBackground(patch,out,t,x=patch.x,y=patch.y,width=patch.width,height=patch.height,desktop=false){
+ const background=patch.background;if(!background)return;
+ const left=Math.max(x,patch.x+background.left),top=Math.max(y,patch.y+background.top);
+ const right=Math.min(x+width,patch.x+background.left+background.width),bottom=Math.min(y+height,patch.y+background.top+background.height);
+ for(let py=top;py<bottom;py++)for(let px=left;px<right;px++){
+  const bx=px-patch.x,by=py-patch.y,owner=by*patch.width+bx;
+  if(bx<0||by<0||bx>=patch.width||by>=patch.height||patch.owner[owner])continue;
+  const i=((py-y)*width+px-x)*4,j=backgroundIndex(background,bx,by);
+  // Cached room props can precede the observed actor draws. Preserve every
+  // pixel that no longer matches the current unobstructed background.
+  if(matchesBgr(out,i,background.current,j,desktop))putBackground(out,i,background,j,t);
+ }
+}
+
 // Native captures and their worker clones have fixed integer geometry and BGR byte
 // planes. Write each opaque RGBA pixel as one word, stepping both rows linearly.
 // Caller-provided accessors, aliased scratch and non-native layouts use the byte path.
@@ -609,6 +631,8 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=fals
  if(scratch)scratch.set(base);
  const {width,height,owner,layers}=patch,progress=Math.min(1,Math.max(0,t));
  if(progress>=1)return out;
+ const background=patch.background;
+ if(background)composeBackground(patch,out,progress,patch.x,patch.y,width,height,desktop);
  let firstDepth,secondDepth,movingDepths,lastFront,lastFrontMoves;
  // Delegated collections may alter the filtered result during a depth read.
  // Keep the original filter and reduce callbacks before any raster work.
@@ -622,7 +646,7 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=fals
  for(let i=1;i<layers.length;i++){
   if(!(layers[i-1].z<layers[i].z)){inPaintOrder=false;break;}
  }
- if(inPaintOrder&&filter===nativeLayerFilter&&packedMotion(out,width,height,owner,layers,progress,desktop))return out;
+ if(!background&&inPaintOrder&&filter===nativeLayerFilter&&packedMotion(out,width,height,owner,layers,progress,desktop))return out;
  // Remove moving actors where they are still topmost, back to front.
  const eraseOrder=inPaintOrder?layers:[...layers].sort((a,b)=>b.z-a.z);
  for(let i=0;i<eraseOrder.length;i++){
@@ -640,7 +664,11 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=fals
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
    const src=y*l.width+x;if(!l.mask[src])continue;
    const dest=(l.top+y)*width+(l.left+x);
-   if(owner[dest]===l.z)putBgr(out,dest*4,l.under,src*3,desktop);
+   if(owner[dest]===l.z){
+    const j=background&&l.underBackground?.[src]?backgroundIndex(background,l.left+x,l.top+y):-1;
+    if(j>=0)putBackground(out,dest*4,background,j,progress);
+    else putBgr(out,dest*4,l.under,src*3,desktop);
+   }
   }
  }
  // Draw them at their interpolated positions, front to back order preserved.
@@ -706,10 +734,12 @@ export function higherBrowserPoseErases(pets,index,t,draws,phasePoses){
  return higher;
 }
 
-export function composeBrowserFramePoses(data,t,scratch=null,desktop=false){
+export function composeBrowserFramePoses(data,t,scratch=null,desktop=false,backgroundPatch=null){
  const out=scratch??new Uint8ClampedArray(data.base);
  if(scratch)scratch.set(data.base);
  if(t>=1)return out;
+ const background=backgroundPatch?.background;
+ if(background)composeBackground(backgroundPatch,out,t,data.x,data.y,data.width,data.height,desktop);
  const index=(x,y)=>((y-data.y)*data.width+(x-data.x))*4;
  const right=data.x+data.width,bottom=data.y+data.height;
  // Both passes and the occlusion check use the same phase from this publication.
@@ -742,6 +772,15 @@ export function composeBrowserFramePoses(data,t,scratch=null,desktop=false){
    let i=index(eraseLeft,y),j=((y-e.y)*e.width+eraseLeft-e.x)*3;
    for(let x=eraseLeft;x<eraseRight;x++,i+=4,j+=3){
     const ink=e.native;
+    if(background&&e.underBackground){
+     const u=e.underBackground,ux=x-u.x,uy=y-u.y;
+     const b=ux>=0&&uy>=0&&ux<u.width&&uy<u.height&&u.mask[uy*u.width+ux]
+      ?backgroundIndex(background,x-backgroundPatch.x,y-backgroundPatch.y):-1;
+     if(b>=0){
+      if(matchesBgr(out,i,ink,j,desktop))putBackground(out,i,background,b,t);
+      continue;
+     }
+    }
     if(desktop){
      if(matchesBgr(out,i,ink,j,true))putBgr(out,i,e.under,j,true);
      continue;

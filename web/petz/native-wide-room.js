@@ -282,8 +282,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
     for(let y=rect.field4;y<height;y++)copy.set(from.subarray((height-1-y)*stride,(height-1-y)*stride+rowSize),(y-rect.field4)*rowSize);
     return copy;
    };
-   const before=capture?pixels():null;
-   const changed=southSeasWater.update(tick);waterTick=tick;
+   let before=null;
+   const changed=southSeasWater.update(tick,capture?()=>{before=pixels();}:undefined);waterTick=tick;
    if(changed){
     dirty(rect);
     if(capture)capture(destination,rect,before,pixels());
