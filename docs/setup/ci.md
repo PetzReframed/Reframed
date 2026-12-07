@@ -69,6 +69,8 @@ Each native runner opens the packaged application before publication. The releas
 and verifies their uploaded SHA-256 digests. A version-tag build uses the corresponding GitHub release. A main
 build uses `desktop-<commit SHA>`. The workflow uses the repository's Actions token. The packages have no Windows
 publisher signature or Apple Developer ID notarization. [Download desktop releases](https://github.com/PetzReframed/Reframed/releases)
+Petz installers and update archives use the `Petz-Reframed` filename prefix. New releases do not publish
+duplicate files under the former `Petz-5-Reframed` name.
 
 ### Desktop updates
 
@@ -78,6 +80,7 @@ package, waits for the game to save the session, then installs the update and re
 Windows runs the NSIS installer in quiet mode. macOS installs the universal application from the
 update archive. Debian and Ubuntu use the Debian package installer. Approve an operating-system permission prompt
 if one appears. Players on an older build that offers **Open release** must install the newer build manually once.
+Older Petz builds that require the former package filename also need one manual installation of the current release.
 The application's identifier and save origin stay the same after installation. Versions are compared as SemVer.
 A tagged 1.x installation, for example, waits for a newer release than 1.x when main is publishing 0.x builds.
 Desktop preparation validates the version before downloading game data and passes it to all six packaging jobs.
