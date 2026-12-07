@@ -198,6 +198,8 @@ test('wave presentation receives private consecutive background endpoints withou
  f.world.nativeFrameMotion={background:(...args)=>packets.push(args)};
  assert.equal(f.wide.install('p4-southseas',f.art),true);
  const old=f.pixel(735,1000),at=((1000-560)*1920+735)*3;
+ f.world.updateWideRoomAnimation(()=>{},destination);
+ assert.equal(packets.length,0,'a newly installed backdrop primes presentation without blending across the replacement');
  f.shell.field368=15;
  f.world.updateWideRoomAnimation(()=>{},destination);
  assert.equal(packets.length,1);
@@ -215,7 +217,9 @@ test('wave presentation receives private consecutive background endpoints withou
  f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'duplicate publication has no new animation');
  f.shell.field368=20;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'skipped ticks do not interpolate across a discontinuity');
  f.shell.field368=21;f.world.updateWideRoomAnimation(()=>{},null);assert.equal(packets.length,2,'a fade or unavailable final surface uses the native endpoint');
+ f.shell.field368=22;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'the first unshaded frame cannot interpolate from a faded endpoint');
+ f.shell.field368=23;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,3,'normal presentation resumes after two eligible endpoints');
  f.world.nativeFrameMotion.background=null;
- f.shell.field368=22;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,2,'20 FPS needs no presentation copies');
+ f.shell.field368=24;f.world.updateWideRoomAnimation(()=>{},destination);assert.equal(packets.length,3,'20 FPS needs no presentation copies');
  f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
 });

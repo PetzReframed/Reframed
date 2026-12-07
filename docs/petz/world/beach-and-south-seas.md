@@ -280,8 +280,10 @@ screen.
 ### Restored widescreen shore wash
 
 The restored South Seas Island reuses the Petz 5 Beach's 31-frame `PropA` wave
-across its full widescreen shore. The sequence spans 124 game ticks, followed by
-40 dry ticks. Adjacent frames blend over four ticks with premultiplied alpha.
+across its full widescreen shore. Like the original Beach, the sequence advances
+one source frame per game tick, spanning 31 ticks (1.55 seconds at normal game
+speed), followed by 20 dry ticks. At 40 or 60 presentation FPS, adjacent frames
+blend between updates without slowing the sequence or advancing the simulation.
 Their native bounds share one fixed projection, preserving the advancing crest,
 breaking foam and retreat instead of fitting each frame separately. Native
 fractional coverage is retained, with translucent wash and denser foam. Night
@@ -301,7 +303,12 @@ The wave does not collect or delete toys. The room's digging, running and rollin
 regions, Classic mode and the travel scene retain their existing behavior.
 
 [native-wide-south-seas-water.js](../../../web/petz/native-wide-south-seas-water.js)
-updates the background at the game tick rate. [Contact handling](../../../web/petz/native-wide-south-seas-wave-contact.js)
+updates the background at the game tick rate. The presentation compositor blends
+private consecutive background snapshots behind stationary objects, moving toys
+and pet poses. Its CPU path also handles these frames when GPU drawing is enabled.
+At 20 FPS, or across a skipped update, room change or lighting replacement, the
+game displays native endpoints without retaining interpolation snapshots.
+[Contact handling](../../../web/petz/native-wide-south-seas-wave-contact.js)
 runs during room simulation. [Asset layout and loading](extended-rooms.md)
 describe the shared native animation and backdrops. [Focused checks and limits](../testing/rooms-beach-south-seas-and-arabia.md#restored-south-seas-shore-wash)
 distinguish component coverage from browser gameplay acceptance.
@@ -314,6 +321,10 @@ waiting and departure sequences, and returns on later cycles. Its native frame
 sizes, vertical positions, dock position and 15% departure choice are retained,
 including the smooth waiting turnaround. The restored room keeps its existing
 ambience.
+
+Widescreen travel takes proportionally longer to cross the added distance,
+preserving the original average sailing speed. The waiting turn and Classic
+room keep their native frame cadence.
 
 In widescreen, the ship uses the coastal night and rain palettes to match the
 installed backdrop. Its original frame shapes and transparency remain intact.

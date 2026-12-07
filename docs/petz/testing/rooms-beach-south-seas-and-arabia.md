@@ -42,7 +42,8 @@ native room surfaces:
   exercise fixed frame placement, entry, retreat, exact dry-ground restoration,
   native fractional coverage, premultiplied blending and lighting. They check
   coverage-based contact including transparent holes and reject malformed runs
-  before drawing.
+  before drawing. Fractional presentation samples do not change integer contact
+  queries or the original Beach's one-frame-per-tick timing.
 - [Loader checks](../../../tests/petz/browser-wide-south-seas-water.test.mjs)
   exercise backdrop-only requests, missing pictures and obsolete asynchronous decodes.
 - [Room delivery checks](../../../tests/petz/native-asset-store-south-seas-beach.test.mjs)
@@ -50,7 +51,13 @@ native room surfaces:
 - [Room integration checks](../../../tests/petz/native-wide-south-seas-water-integration.test.mjs)
   exercise native resource and module validation before background changes,
   resource lease release, immediate drawing for photos, lighting replacement,
-  repeated cycles, stale-room guards and teardown.
+  repeated cycles, stale-room guards and teardown. Consecutive presentation
+  snapshots own their pixels and skip duplicate ticks, discontinuities and fades.
+- [Background composition checks](../../../tests/petz/browser-frame-background.test.mjs)
+  exercise background-only publications, stationary and moving foreground
+  occlusion, pet underlays, viewport offsets and worker transfers.
+  [Display checks](../../../tests/petz/browser-frame-background-display.test.mjs)
+  cover 40/60 FPS phases, delayed pose headers and retirement of old wave frames.
 - [Contact checks](../../../tests/petz/native-wide-south-seas-wave-contact.test.mjs)
   exercise native twentieth-tick cadence, eligible pets, exact water coverage,
   sender retention, reference cleanup and event processing into the wet byte
@@ -62,7 +69,7 @@ native room surfaces:
   exclude obsolete water atlases in
   `RuntimeAssetsTests.test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes`.
 
-These checks target the 164-tick cycle and native resource contract. Their execution does
+These checks target the 51-tick cycle and native resource contract. Their execution does
 not establish the appearance of decoded artwork or browser gameplay acceptance.
 Full-room review, native-resolution boundary crops and complete 20 Hz motion
 review in all three lighting states remain separate from synthetic pixel checks.
@@ -83,12 +90,13 @@ not establish rendering of the actual Petz 5 ship.
 A separate bounded diagnostic inspected the actual 101-frame Petz 5 ship and
 rendered it through the native pixel blitter. Frames 16 through 93 contain visible
 pixels. The [movement regression](../../../tests/petz/native-restored-south-seas-ship.test.mjs)
-covers restored-room scheduling, Classic and widescreen cadence, repeated voyages
-and viewport changes without advancing the frame. Existing
+covers restored-room scheduling, native Classic cadence, widescreen travel time
+proportional to distance, unchanged waiting turns, repeated voyages and viewport
+changes without advancing the frame. Existing
 [area checks](../../../tests/petz/native-south-seas-area.test.mjs) and
 [waiting-loop checks](../../../tests/petz/native-south-seas-ship-wait.test.mjs)
 cover the Petz 5 behavior. The focused movement, area and waiting-loop group
-passed 13 checks. Its optional original-installation waiting-strip case was
+passed 15 checks. Its optional original-installation waiting-strip case was
 skipped because `PETZ_GAME_DIR` was unset. The separate actual-sprite diagnostic
 establishes the source frame and pixel-blitter evidence described above.
 The [backdrop loader](../../../tests/petz/browser-wide-south-seas-water.test.mjs),
