@@ -28,5 +28,6 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 | Bug | Summary |
 | --- | --- |
+| [Compressed packets were missing from the transfer memory budget](bugs/port/compressed-packet-memory-budget.md) | Admission counted reconstructed files without the compressed inputs held alongside them. |
 | [A toy in the air slowed the weather rooms nearly to a stop](bugs/port/things-in-the-air-slowed-the-weather-rooms.md) | Scene order took its slow path while a toy was in the air. |
 | [Part of the Case panel was drawn outside its sliding layer](bugs/port/case-panel-drawn-outside-its-sliding-layer.md) | Motion capture clipped without the native surface origin. |

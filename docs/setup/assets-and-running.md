@@ -568,10 +568,13 @@ bundle side by side; 26,146 byte references of the full bundle are identical).
   manifest, nothing else. (Sharing identical resources between byte files
   would save 4.4 MB, 1.1%, and make one module's file depend on another's.)
 - The loader fetches the strings and packets first, then the byte files four
-  at a time, large and small ones in turn and at most 48 MiB in flight, checks
+  at a time, large and small ones in turn with a 48 MiB admission budget, checks
   each file's size and SHA-256, cuts it into the arrays the packets name and
   lets it go; the array of a whole module is the downloaded file itself. The
-  loading line counts real files and bytes of all transfers together.
+  loading line counts real files and bytes of all transfers together. The budget
+  counts both a JPEG XL packet and its reconstructed file because they coexist
+  during decoding. A file larger than the budget may run alone. Resident assets
+  and codec scratch memory are outside this transfer budget.
 - Equal resources of different modules are one array in the runtime, as they
   were one range of the earlier table: the loader knows a marked reference by
   its content (the `sha256` beside it and its size), any other by its range of

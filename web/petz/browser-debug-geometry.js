@@ -70,7 +70,9 @@ function collect(world,target,ox,oy){
     points:points.map(([x,y])=>[x+ox,y+oy])});
   }
  };
- geometry.rects.push({kind:'room',label:'Room viewport',x:0,y:0,width:target.width,height:target.height});
+ const client=world.getShlGlobals?.()?.field2ac;
+ if(client)add('room','Room viewport',[client.left,client.top,client.right,client.bottom]);
+ else geometry.rects.push({kind:'room',label:'Room viewport',x:0,y:0,width:target.width,height:target.height});
  const area=world.global66a820;if(!area)return geometry;
  // Area::GetAdjRegion: 31 XRegion records, with a live rectangle vector each.
  // A modifier's dynamic region is not represented by these stored rectangles.

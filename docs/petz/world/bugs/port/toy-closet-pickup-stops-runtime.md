@@ -14,12 +14,12 @@ initialization, attachment and sound but omitted the next call, `+180`
 value. The dispatcher now returns that value for its known toy tables.
 Unknown tables and unsupported slots retain their explicit errors.
 
-The four asset-free component tests in
+The asset-free component tests in
 [native-toy-closet-inventory.test.mjs](../../../../../tests/petz/native-toy-closet-inventory.test.mjs)
-pass. They exercise the cursor getter for six constructed toy families and the
-actual shelf-click dispatch for a Milk Bottle and a Flying Disk, including hand
-attachment, room admission and shelf cooldown. The shelf tests replace asset
-initialization but leave the cursor dispatch intact. Both reproduced the missing
-dispatch error before the fix. Unknown-table errors and explicit overrides are
-also checked. Browser gameplay and deployed-build acceptance have not been run
-for this fix.
+exercise the cursor getter and actual shelf-click dispatch across 20 constructed
+toy types, including hand attachment, foley dispatch, room admission and shelf
+cooldown. The shelf tests replace asset initialization and audio playback while
+leaving dispatch intact. The Milk Bottle and Flying Disk cases reproduced the
+missing dispatch error before the fix. Unknown-table errors and explicit
+overrides are also checked. These component tests do not establish browser
+gameplay acceptance.

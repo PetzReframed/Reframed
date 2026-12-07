@@ -24,6 +24,8 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
+- [A missing selected supply-case skin blocked startup](bugs/port/missing-selected-skin-blocks-startup.md) (port): Recover with the default skin when the saved selection cannot be found.
+
 For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 
 ### Original
@@ -46,6 +48,9 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A right-click menu leaves the right button "down"](bugs/original/right-click-menu-leaves-the-button-down.md) | The right button stays recorded as held after a right-click menu. |
 
 ### Port
+
+[Cropped rooms kept boundaries outside the visible window](bugs/port/cropped-rooms-kept-hidden-boundaries.md)
+describes how room cropping follows the available browser or desktop window.
 
 - [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md)
 - [Options panels outside the visible game area](bugs/port/options-panels-outside-visible-area.md)

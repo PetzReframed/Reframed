@@ -484,12 +484,15 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  // v2: byte files are fetched by name, each once, and cut into their arrays as they arrive; the first array that
  // is a whole file is the file itself. Large and small files take turns, so connections waiting for the answers
  // of small files do not leave the line idle.
+ // A JPEG XL packet remains live while its reconstructed file is allocated.
+ // Charge both buffers before starting it, including packets waiting for a codec.
+ const workingBytes=part=>part.size+(part.jxl?.size??0);
  const loading=new Map(),resident=new Map(),uncut=new Set(),queue=[];let active=0,flying=0,turn=false,table=null,tableReady=false;
  const pump=()=>{
   while(queue.length&&active<BYTE_FILE_CONNECTIONS){
-   const large=(turn=!turn)&&(active===0||flying+queue[0].size<=BYTES_IN_FLIGHT),part=large?queue[0]:queue.at(-1);
-   if(active>0&&flying+part.size>BYTES_IN_FLIGHT)break;
-   if(large)queue.shift();else queue.pop();active++;flying+=part.size;const waiting=loading.get(part.name);
+   const large=(turn=!turn)&&(active===0||flying+workingBytes(queue[0])<=BYTES_IN_FLIGHT),part=large?queue[0]:queue.at(-1),weight=workingBytes(part);
+   if(active>0&&flying+weight>BYTES_IN_FLIGHT)break;
+   if(large)queue.shift();else queue.pop();active++;flying+=weight;const waiting=loading.get(part.name);
    transport.fetchChecked(part,'bytes',()=>!uncut.has(part.name),waiting).then(async buffer=>{
     transport.checkAbort();
     if(uncut.delete(part.name)){loading.delete(part.name);waiting.resolve(waiting.stored===true);return;}
@@ -504,7 +507,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
     file.cuts=null; // The descriptor remains available for later lookups. Only successful cuts retire the ranges.
     const stored=waiting.stored===true;
     resident.set(part.name,stored);loading.delete(part.name);waiting.resolve(stored);
-   }).catch(error=>{loading.delete(part.name);uncut.delete(part.name);waiting.reject(error);}).finally(()=>{active--;flying-=part.size;pump();});
+   }).catch(error=>{loading.delete(part.name);uncut.delete(part.name);waiting.reject(error);}).finally(()=>{active--;flying-=weight;pump();});
   }
  };
  // v1: each transported resource owns its buffer; one that lies across two parts is filled from both.

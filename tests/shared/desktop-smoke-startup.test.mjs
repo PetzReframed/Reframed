@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 const smoke = readFileSync(new URL('../../desktop/src/smoke.js', import.meta.url), 'utf8');
 
 async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
-  bounds = {left: 0, top: 0, width: 1024, height: 742}, loadingUntil = 0} = {}) {
+  bounds = {left: 0, top: 0, width: 1024, height: 742}, loadingUntil = 0, clientSize = null} = {}) {
   let start, failure, polls = 0, measured = false;
   const window = {isSecureContext: true, addEventListener(_, callback) { start = callback; }};
   window.top = window;
@@ -14,6 +14,7 @@ async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
   const document = {querySelector(selector) {
     if (selector.startsWith('script')) return {src: 'http://localhost/releases/app.js'};
     if (selector.startsWith('#bootstrap-status')) return bootstrapError ? {textContent: bootstrapError} : null;
+    if (selector === '[data-petz-main-window] [data-desktop-client]' && clientSize) return {clientWidth:clientSize[0],clientHeight:clientSize[1],parentElement:{querySelector:()=>({offsetHeight:22})}};
     if (selector === '[data-wide-room="true"]') return wide ? {querySelector: () => ({offsetHeight: 22})} : null;
     if (selector === '[data-wide-room-loading="true"]') return polls < loadingUntil ? {} : null;
     if (selector === '[data-game-view]' && polls >= 2) return {getBoundingClientRect() {
@@ -79,4 +80,10 @@ for (const [name, values] of [
   const result = await runStartup(undefined, {wide: true, viewport: [1280, 1002], bounds: {left, top, width, height}});
   assert.match(result.failure, /Petz frame does not fit.*"layout":"wide"/);
   assert.match(result.failure, /"expected":\[1280,1002\]/);
+});
+
+for(const wide of [false,true])test(`packaged ${wide?'wide':'Classic'} room crops in a short window`,async()=>{
+ const viewport=wide?[1600,500]:[800,522];
+ const result=await runStartup(undefined,{wide,viewport,clientSize:wide?[1920,1080]:[1020,718],bounds:{left:0,top:0,width:viewport[0],height:viewport[1]}});
+ assert.equal(result.failure,'Error: Reached desktop resources check');assert.equal(result.measured,true);
 });

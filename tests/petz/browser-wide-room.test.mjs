@@ -12,11 +12,13 @@ test('desktop displays native pixels, clipping the added sides equally and the e
  assert.deepEqual(wideRoomPlacement(1024,790,22),{scale:1,cropLeft:448,width:1024,height:790});
 });
 
-test('short desktop fits the classic area, while a phone fits the entire expanded room',()=>{
+test('short desktop and phone crop the room before scaling below the Playpen minimum',()=>{
  const small=wideRoomPlacement(1280,598,22);
- assert.deepEqual(small,{scale:.75,cropLeft:106,width:1280,height:598});
- const phone=wideRoomPlacement(480,600,22,true);
- assert.deepEqual(phone,{scale:.25,cropLeft:0,width:480,height:292});
+ assert.deepEqual(small,{scale:1,cropLeft:320,width:1280,height:598});
+ const phone=wideRoomPlacement(480,600,22);
+ assert.equal(phone.scale,480/556);assert.equal(phone.cropLeft,682);
+ assert.equal(phone.width,480);assert.equal(phone.height,600);
+ assert.deepEqual(wideRoomPlacement(800,522,22,1020,718),{scale:1,cropLeft:110,width:800,height:522});
 });
 
 test('leaving the room during decode prevents an obsolete backdrop from appearing',async()=>{
@@ -652,4 +654,23 @@ test('invalid Beach lighting lookup dimensions fall back without installing a pa
    {width:255,height:1,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(...args)=>{installs.push(args);return false;}});
  owner.frame({key:'p4-beachn',revision:8});await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(installs,[['p4-beachn',null,8]]);assert.equal(owner.active(),false);
+});
+
+for(const desktop of [false,true])test(`cropped room presentation reports the visible physical area in ${desktop?'desktop':'browser'} windows`,()=>{
+ const menu={offsetHeight:22,style:{}},client={clientWidth:1020,clientHeight:718,parentElement:{querySelector:()=>menu},getBoundingClientRect:()=>({left:2,top:48})};
+ const workspace={...roomWorkspace(),querySelector:()=>client,getBoundingClientRect:()=>({left:0,top:0})};
+ let notices=0;
+ const view={__REFRAMED_DESKTOP_PETZ__:desktop},page={ownerDocument:{defaultView:view},style:{}},viewport={style:{}};
+ const owner=createBrowserWideRoom({page,viewport,workspace,setting:{enabled:false,subscribe(){}},refresh(){},onViewport:()=>notices++});
+ const arrange=(width,height)=>owner.arrange({width,height,phone:false,style:(el,values)=>Object.assign(el.style,values)});
+ arrange(800,522);
+ assert.deepEqual(owner.viewport(),{left:110,top:0,right:910,bottom:500,wide:false});
+ assert.equal(workspace.style.left,'-112px');assert.equal(workspace.style.top,'-26px');
+ assert.equal(menu.style.marginLeft,'110px');assert.equal(menu.style.width,'800px');
+ assert.equal(notices,1);arrange(800,522);assert.equal(notices,1);
+ menu.offsetHeight=0;arrange(800,522);assert.equal(owner.viewport().bottom,522);assert.equal(notices,2);
+ assert.equal(arrange(1400,900),null);assert.equal(owner.viewport(),null);assert.equal(notices,3);
+ arrange(390,600);
+ assert.notEqual(menu.style.transform,'none');
+ assert.equal(menu.style.zIndex,'1','the scaled menu stacking context stays above the canvas so dropdowns receive taps');
 });

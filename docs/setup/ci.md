@@ -72,6 +72,32 @@ publisher signature or Apple Developer ID notarization. [Download desktop releas
 Petz installers and update archives use the `Petz-Reframed` filename prefix. New releases do not publish
 duplicate files under the former `Petz-5-Reframed` name.
 
+### Desktop failure diagnostics
+
+Compilation, installer creation and the installed application's smoke check are separate stages.
+A smoke-check failure does not mean that Rust compilation failed. Keep the platform log and identify
+the first failing stage before changing or repeating the build.
+
+The pinned Tauri DMG script retries a busy detach but makes only one `hdiutil create` attempt.
+The [disk-image wrapper](../../tools/shared/retry_hdiutil.py) retries only `create` failures that report
+`Resource busy`, at most four attempts separated by 2, 4 and 8 seconds. Each invocation has a three-minute
+deadline. A retry replaces a partial image from that operation. Other operations and errors retain their
+normal failure behavior, and compilation is not repeated. The
+[focused tests](../../tests/shared/test_hdiutil_retry.py) check the retry limit, error filtering and wrapper
+arguments. They do not establish that macOS can build or mount the resulting image.
+The upstream [pinned bundler script](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.6/crates/tauri-bundler/src/bundle/macos/dmg/bundle_dmg)
+establishes the missing create retry. An operating-system `Resource busy` message does not identify
+which process caused the contention.
+
+On Linux, `SharedBuffer::tryCreateArrayBuffer Unable to create buffer` during startup means WebKit
+failed to allocate an asset response buffer. The JPEG XL loader limits concurrent transfers using both
+the compressed packet and its reconstructed file, which coexist during decoding. Counting only the
+reconstructed size understates that working set. This budget excludes already resident assets and
+codec scratch memory, so it is not a ceiling on the whole application's memory. The
+[loader tests](../../tests/petz/native-application-loader.test.mjs) check admission with compressed
+packets and unchanged concurrency for small plain files. Native Linux smoke checks remain necessary
+to establish that the installed game starts under WebKitGTK.
+
 ### Desktop updates
 
 Automatic update checks default to on. Each packaged game reads its own settings before contacting an update server. With automatic checks off it sends no update request. With the default settings it checks its game-specific feed on GitHub Releases once at startup, in the background. An offline game

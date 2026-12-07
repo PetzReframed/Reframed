@@ -1,8 +1,10 @@
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
+import {createNativeAreaActivation} from './native-area-activation.js';
 
 // The logical desktop the game runs on (port design, docs interface/page-and-windows.md#the-stage), one service
 // for its size in every mode. The page arranges itself by what it reports (onStage).
-// - room: the page's room viewport, 1024 by 768, which nothing here changes.
+// - room: retain the full drawing desktop and align the logical client to the page's centered crop. Apply a
+//   resize at the next update, pulling sprites inside the new visible bounds with the Playpen's clip rule.
 // - monitor (Desktop mode) and showcase (the screen saver's showcase): the size the page gives for that mode, taken as
 //   the Area is entered (resizeFullscreenStage, native-world-renderer-surfaces.js). The screen, the work area and the
 //   main window are all of it, and the main window loses its border and menu bar (setDesktopBounds of
@@ -30,6 +32,7 @@ export const NATIVE_ROOM_STAGE=Object.freeze({width:1024,height:768});
 const METRICS=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8'];
 export function createBrowserNativeStage({world,canvas,windows,placement,readViewport,roomViewport,onStage=()=>{},onWindowGone=()=>{}}){
  let mode='room',desktopViewport=null,windowed=null,applied=null,appliedTo=null,pending=false;
+ let roomClient=null,roomApplied=null,roomArea=null;
  const shell=()=>world.getShlGlobals();
  const gameWindow=()=>{const hwnd=shell()?.field540;return hwnd!==null&&hwnd!==undefined&&hwnd!==0&&world.isWindow?.(hwnd)===true?hwnd:null;};
  const screen=()=>{const s=shell();return{width:s.field290-s.field288,height:s.field294-s.field28c};};
@@ -79,7 +82,25 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
   onStage({mode:'room'});
  }
  function apply(){
-  if(!pending||mode!=='playpen')return false;
+  if(!pending)return false;
+  if(mode==='room'){
+   if(world.holdWideRoomFrame?.())return false;
+   pending=false;
+   if(!roomClient||!gameWindow())return false;
+   const bounds=roomBounds(roomClient),before=roomApplied,sameArea=roomArea===world.global66a820;
+   Object.assign(shell().field2ac,bounds);
+   roomApplied=bounds;roomArea=world.global66a820;
+   if(sameArea&&before&&Object.keys(bounds).every(key=>before[key]===bounds[key]))return false;
+   if(world.global66a820&&world.global66a810){
+    world.nativeRoomResize=true;
+    try{
+     if(world.finalizeNativeAreaScene4ce3a0)world.finalizeNativeAreaScene4ce3a0(world.global66a810);
+     else createNativeAreaActivation(world).finalize(world.global66a810);
+    }finally{world.nativeRoomResize=false;}
+   }
+   return true;
+  }
+  if(mode!=='playpen')return false;
   pending=false;
   const hwnd=gameWindow();if(!hwnd){onWindowGone('apply');return false;}
   const r=readViewport('playpen'),width=r?.right-r?.left,height=r?.bottom-r?.top;
@@ -95,12 +116,22 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
   onStage({mode:'playpen',width,height});
   return true;
  }
+ function roomBounds(rect){
+  const shown=readViewport('room');
+  if(!shown||shown.wide!==(world.wideRoomActive?.()===true)||!(shown.right>shown.left&&shown.bottom>shown.top))return {...rect};
+  return {left:Math.min(rect.right-1,rect.left+shown.left),top:rect.top,
+   right:Math.min(rect.right,rect.left+shown.right),bottom:Math.min(rect.bottom,rect.top+shown.bottom)};
+ }
  return{
   // The work area: the stage of Desktop mode, the showcase or the Playpen, else the room's.
   viewport:()=>desktopViewport??roomViewport(),
   desktopViewport:()=>desktopViewport,
   setDesktop,setPlaypen,apply,
-  changed(){if(mode==='playpen')pending=true;},
+  clientRectangle(rect){
+   if(mode!=='room')return rect;
+   roomClient={...rect};pending=true;return roomBounds(rect);
+  },
+  changed(){if(mode==='playpen'||mode==='room')pending=true;},
   snapshot:()=>({mode,pending,stage:applied?{...applied}:null}),
  };
 }

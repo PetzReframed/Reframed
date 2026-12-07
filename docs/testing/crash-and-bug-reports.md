@@ -12,6 +12,27 @@ Browser checks start their own server and a fresh Edge profile and need a new fo
 not run the game's Close, so none of the crash checks claims that the failed runtime was torn down with no
 owners left, or that unsaved changes are recovered.
 
+## Identifying the running build
+
+The report's `Build` identifies the game that failed. In packaged web and desktop
+builds it is the immutable web-release manifest hash. The separate `Server build`
+identifies the server receiving the report and can be newer than the client.
+It does not prove that the client has updated.
+
+To trace a packaged report, find its hash in the `release` field printed by the
+production workflow's web build. That workflow records its source commit. Desktop
+releases are tagged `desktop-<commit>` unless built from a version tag. The desktop
+package version for a branch run is derived from the workflow run number by
+[package_version](../../tools/shared/desktop_updates.py), not the run database ID:
+`0.<run_number // 65535>.<run_number % 65535>`. The release's `petz-update.json`
+also records the package version.
+
+The desktop export copies that web release unchanged and uses its identifier in
+runtime configuration. An old fingerprint can therefore identify an outdated
+desktop package or an already-open browser page. It does not distinguish those
+two environments by itself. Historical workflow logs are needed to resolve a
+fingerprint that is not available from a retained release manifest.
+
 ## Crash-report storage and upload
 
 `tests/petz/test_crash_reports.py` exercises private configuration, generated filenames,

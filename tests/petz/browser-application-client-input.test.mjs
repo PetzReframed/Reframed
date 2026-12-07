@@ -346,3 +346,14 @@ test('a touch the phone page takes for its two-finger view asks for an abandoned
   assert.deepEqual(calls,[abandoned]);assert.ok(f.received.some(m=>m.message===31));assert.equal(f.captures.size,0);f.bridge.dispose();f.input.dispose();}
  const f=setup(),calls=[];f.input.cancelApplicationPointers=(...a)=>calls.push(a[0]===true);f.event('pointerdown',{pointerType:'touch',pointerId:11,isPrimary:true,buttons:1});f.doc.defaultView.dispatchEvent(new Event('blur'));assert.ok(calls.length>0&&calls.every(abandoned=>!abandoned),'blur stays a plain cancellation');f.bridge.dispose();f.input.dispose();
 });
+
+for(const [scale,crop]of [[1,320],[0.5,682]])test(`a cropped room keeps pointer coordinates aligned at scale ${scale}`,()=>{
+ const f=setup();
+ Object.assign(f.client,{clientWidth:1920,clientHeight:1080,getBoundingClientRect:()=>({left:-crop*scale,top:22,width:1920*scale,height:1080*scale})});
+ try{
+  f.event('mousedown',{clientX:100,clientY:122,buttons:1});f.flush();
+  const message=f.received.at(-1),x=message.lParam&65535,y=message.lParam>>>16;
+  assert.equal(x,100/scale+crop);assert.equal(y,100/scale);
+  assert.equal(x-448,100/scale+crop-448,'subtract the room drawing origin once to obtain its world coordinate');
+ }finally{f.bridge.dispose();f.input.dispose();}
+});

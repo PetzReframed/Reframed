@@ -206,8 +206,9 @@ export function createNativeAlpoDrawPoint(actor, world) {
       // (browser-native-stage.js) and while it is entered (native-playpen-area.js), FixSpritesOffscreen (4ce3a0) holds
       // every sprite, toy and pet, to the client itself, as this clip holds the Case, not to the world boundary 200
       // pixels around it, so a smaller Playpen leaves nothing out of view. Every other clip, there and in every other
-      // room, keeps the boundary: a pet may walk past the edge and back as in the original.
-      if (different && !(isNativePlaypenAreaTable(object(currentScene()).field0) && world.nativePlaypenResize === true)) {
+      // room, keeps the boundary: a pet may walk past the edge and back as in the original. A room's visible crop
+      // uses the same pull-back while nativeRoomResize is set, without changing the drawing surface's origin.
+      if (different && world.nativeRoomResize !== true && !(isNativePlaypenAreaTable(object(currentScene()).field0) && world.nativePlaypenResize === true)) {
         const scene = object(currentScene()); bounds = {};
         sceneBounds(scene, bounds);
       }

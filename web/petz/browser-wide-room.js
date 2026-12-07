@@ -1,20 +1,26 @@
 import {decodeIntroPicture} from './browser-intro-pages.js';
 import {wideRoomArtBase} from './wide-room-art.js';
-import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,wideSnowSmoke,wideYardTwig,wideBeachLighting,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {BROWSER_PLAYPEN_MINIMUM} from '../shared/browser-mobile-layout.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,wideSnowSmoke,wideYardTwig,wideBeachLighting} from './wide-room-geometry.js';
 
-export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,phone=false){
+export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,roomWidth=width,roomHeight=height){
  const artHeight=Math.max(1,availableHeight-menuHeight);
- // Desktops first spend unused space on the side wings and the floor below the
- // original room. Only a viewport smaller than the classic room needs to shrink it.
- const scale=phone?Math.min(1,availableWidth/width,artHeight/height):Math.min(1,availableWidth/CLASSIC_ROOM_WIDTH,artHeight/CLASSIC_ROOM_HEIGHT);
- const shownWidth=Math.min(availableWidth,width*scale);
- const cropLeft=Math.floor((width-shownWidth/scale)/2);
- return {scale,cropLeft,width:shownWidth,height:Math.min(artHeight,height*scale)+menuHeight};
+ // Match the Playpen's minimum client (window minus borders, caption and menu).
+ // Above that minimum, crop the sides equally and the floor from the bottom.
+ const scale=Math.min(1,availableWidth/(BROWSER_PLAYPEN_MINIMUM.width-4),artHeight/(BROWSER_PLAYPEN_MINIMUM.height-50));
+ const shownWidth=Math.min(availableWidth,roomWidth*scale);
+ const cropLeft=Math.floor((roomWidth-shownWidth/scale)/2);
+ return {scale,cropLeft,width:shownWidth,height:Math.min(artHeight,roomHeight*scale)+menuHeight};
 }
 
-export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,install,decode=decodeIntroPicture}){
+export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,install,onViewport=()=>{},decode=decodeIntroPicture}){
  const doc=page.ownerDocument,view=doc.defaultView;
  let selected=null,revision=0,requested=null,request=null,active=false,painted=false,ready=true,traveling=false,installing=false;
+ let visible=null;
+ function reportViewport(next){
+  if(JSON.stringify(next)===JSON.stringify(visible))return;
+  visible=next;onViewport();
+ }
  function clearPresented(){
   delete workspace.dataset.wideRoomPresentedKey;
   delete workspace.dataset.wideRoomPresentedRevision;
@@ -93,24 +99,31 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   }
   const replaced=key===selected&&next!==revision;
   traveling=false;selected=key;revision=next;sync(replaced);
- },active:()=>active,arrange({width:availableWidth,height:availableHeight,phone,style}){
+ },active:()=>active,viewport:()=>visible,arrange({width:availableWidth,height:availableHeight,phone,style}){
   const client=workspace.querySelector('[data-petz-main-window] [data-desktop-client]');
-  if(!active)return null;
+  if(!active&&!client){reportViewport(null);return null;}
+  const roomWidth=active?width:client.clientWidth,roomHeight=active?height:client.clientHeight;
+  if(!(roomWidth>0&&roomHeight>0)){reportViewport(null);return null;}
   const menu=client?.parentElement.querySelector('[data-desktop-menu]');
   const menuHeight=menu?menu.offsetHeight:22;
+  if(!active&&!phone&&availableWidth>=roomWidth&&availableHeight>=roomHeight+menuHeight){reportViewport(null);return null;}
+  if(client){client.scrollLeft=0;client.scrollTop=0;}
   const desktop=view.__REFRAMED_DESKTOP_PETZ__===true;
-  const fit=wideRoomPlacement(availableWidth,Math.max(1,availableHeight-(phone?64:0)),menuHeight,phone);
+  const fit=wideRoomPlacement(availableWidth,Math.max(1,availableHeight-(phone?64:0)),menuHeight,roomWidth,roomHeight);
+  reportViewport({left:fit.cropLeft,top:0,right:fit.cropLeft+Math.min(roomWidth,Math.floor(fit.width/fit.scale)),
+   bottom:Math.min(roomHeight,Math.floor((fit.height-menuHeight)/fit.scale)),wide:active});
   // Keep File and the remaining toolbar at the visible left edge when only the
   // margins are clipped. Its popup children use the same origin as their buttons.
+  // Scaling creates a stacking context, so keep its dropdowns above the client canvas.
   if(menu)style(menu,{marginLeft:fit.cropLeft+'px',width:fit.width+'px',transformOrigin:'left bottom',
-   transform:fit.scale===1?'none':`scale(${1/fit.scale})`});
+   transform:fit.scale===1?'none':`scale(${1/fit.scale})`,zIndex:'1'});
   style(page,{maxWidth:'none',margin:'0 auto',padding:'0'});
   if(desktop)style(page,{position:'fixed',inset:'0',overflow:'hidden',background:'#202020'});
   const left=Math.floor((availableWidth-fit.width)/2);
   style(viewport,{width:fit.width+'px',height:fit.height+'px',overflow:'hidden',margin:desktop?'0':`0 0 8px ${left}px`,background:'ButtonFace'});
   if(desktop)style(viewport,{position:'absolute',left:left+'px',top:Math.floor((availableHeight-fit.height)/2)+'px',right:'auto',bottom:'auto'});
   const box=workspace.getBoundingClientRect(),c=client?.clientWidth&&client.clientHeight?client.getBoundingClientRect():null;
-  style(workspace,{width:(width+4)+'px',height:(height+50)+'px',position:'absolute',
+  style(workspace,{width:(roomWidth+4)+'px',height:(roomHeight+50)+'px',position:'absolute',
    left:((c?box.left-c.left:-2)-fit.cropLeft)*fit.scale+'px',top:((c?box.top-c.top:-26-menuHeight)*fit.scale+menuHeight)+'px',marginTop:'0',
    transformOrigin:'0 0',transform:fit.scale===1?'none':'scale('+fit.scale+')'});
   return {mobile:availableWidth<1056,...fit};
