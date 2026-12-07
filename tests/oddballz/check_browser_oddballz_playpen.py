@@ -1846,14 +1846,14 @@ def sound_options(page):
     panel.wait_for(state='visible', timeout=10000)
     controls = panel.locator('input').evaluate_all("list=>list.map(i=>[i.type,i.getAttribute('aria-label')])")
     assert page.locator('#odd-general-sound, #odd-general-sound-row').count() == 0  # Play Sound Effects is no box of the port
-    assert controls == [['range', 'Master volume'], ['range', 'Oddballz volume'], ['range', 'Toys and effects volume'], ['range', 'Music volume'],
-                        ['checkbox', 'Mute'], ['checkbox', 'Mute when the game is in the background'],
-                        ['checkbox', 'Mute Oddballz in their eggs']], (controls, page_state(page))
+    assert controls == [['range', 'Master Volume'], ['range', 'Oddballz Volume'], ['range', 'Toys And Effects Volume'], ['range', 'Music Volume'],
+                        ['checkbox', 'Mute'], ['checkbox', 'Mute When The Game Is In The Background'],
+                        ['checkbox', 'Mute Oddballz In Their Eggs']], (controls, page_state(page))
     # Oddballz's own box (off by default): it is not ticked here, so every sound of the checks below is as before.
-    assert not panel.get_by_label('Mute Oddballz in their eggs').is_checked(), page_state(page)
+    assert not panel.get_by_label('Mute Oddballz In Their Eggs').is_checked(), page_state(page)
     kept = "()=>JSON.parse(localStorage.getItem('oddballz.sound-output'))"
     for value in ('40', '100'):
-        panel.get_by_label('Music volume').fill(value)
+        panel.get_by_label('Music Volume').fill(value)
         deadline = time.monotonic() + 10
         while (saved := page.evaluate(kept)) != {'version': 2, 'volume': 100, 'muted': False, 'petsVolume': 100, 'effectsVolume': 100, 'musicVolume': int(value)}:
             assert time.monotonic() < deadline, ('the sound level was not kept', value, saved, panel.locator('[role=alert]').all_inner_texts())
@@ -3067,7 +3067,7 @@ def local_files_backup(browser, origin, out):
         page.keyboard.press('Escape'); assert not menu_open(page)
         enter(page); page.wait_for_function(DRAWN, timeout=120000)
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1'], 'a start makes the game database alone'
-        # General Options' Backup reminders (backup-page.js oddballzBackupRemindersOf), a box of that window once the
+        # General Options' Backup Reminders (backup-page.js oddballzBackupRemindersOf), a box of that window once the
         # playpen is up and no row of the Options menu: ticked (the reminders are on by default); unticking it turns
         # them off at once, kept under oddballz.backup-reminders, and ticking it again turns them on. No reminder window
         # is open at a start: the first is an hour of play away, and Oddballz has no debug window to ask for one (the

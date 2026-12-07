@@ -232,5 +232,5 @@ test('Cheat Options has no Close button and keeps one line: the caption\'s X clo
  assert.deepEqual(last.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Refresh','23px','75px'],['Help','23px','75px']]);
  assert.deepEqual([last.style.display,last.style.gap,help.style.marginLeft,last.dataset.windowFooter],['flex','6px','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
  help.fire('click');assert.deepEqual(asked,[['cheat-options',dialog]]);assert.ok(f.overlay(),'Help leaves the window open');
- f.input('Close Window').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+ f.input('Close window').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });

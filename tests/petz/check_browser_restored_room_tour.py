@@ -8,7 +8,6 @@ import time
 from tests.petz.native_application_context import native, answer_certificates, application_worker
 from tests.petz.check_browser_native_goto import AREA, PETS_AT, ROWS
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
-from tests.petz.check_browser_widescreen_rooms import CENTER
 from tests.petz.check_browser_wide_precipitation import check_wide_precipitation
 from tests.petz.check_browser_wide_kitchen_fridge import check_wide_kitchen_fridge
 
@@ -122,14 +121,24 @@ def check_wide_kitchen(page, healthy):
         apply(radios[3 if night else 0])
         key = 'p4-kitchenn' if night else 'p4-kitchen'
         samples = points if night else [[x,y] for x,y in points if y>=768 or x<448 or x>=1472]
-        expected = page.evaluate("""async ([key,points])=>{
+        artwork = page.evaluate("""async ([key,points])=>{
           const {decodeIntroPicture}=await import('/petz/browser-intro-pages.js');
           const url='/content/images/wide-'+key+'.jxl',response=await fetch(url);
           if(!response.ok)throw Error(url+' '+response.status);
           const {width,height,rgba}=await decodeIntroPicture(await response.blob(),url);
           if(width!==1920||height!==1080)throw Error('Unexpected art dimensions '+width+'x'+height);
-          return points.map(([x,y])=>{const i=(y*width+x)*4;return rgba[i]<<16|rgba[i+1]<<8|rgba[i+2];});
+          const protectedRuns=[];
+          if(key==='p4-kitchen')for(let y=0;y<768;y++){
+            let start=-1;
+            for(let x=0;x<=1023;x++){
+              const keep=x<1023&&rgba[(y*width+x+448)*4+3]===0;
+              if(keep&&start<0)start=x;
+              if(!keep&&start>=0){protectedRuns.push([y,start,x]);start=-1;}
+            }
+          }
+          return {protectedRuns,pixels:points.map(([x,y])=>{const i=(y*width+x)*4;return rgba[i]<<16|rgba[i+1]<<8|rgba[i+2];})};
         }""", [key,samples])
+        expected = artwork['pixels']
         deadline = time.monotonic()+60
         while True:
             healthy()
@@ -139,7 +148,18 @@ def check_wide_kitchen(page, healthy):
             assert time.monotonic()<deadline, {'key':key,'observed':actual,'expected':expected}
             page.wait_for_timeout(100)
         if not night:
-            assert native(page,CENTER) is None, 'The daytime Kitchen lost its original Petz 4 centre'
+            assert artwork['protectedRuns'], 'Kitchen artwork has no protected native pixels'
+            mismatch = native(page, """(R,C,G,runs)=>{
+              const {world,heap}=R.owners,wide=world.wideRoomBackground(),source=heap.readPointer(world.global668e30,4);
+              const src=heap.bytes(heap.readPointer(source,0x94)),dst=heap.bytes(wide.field94);
+              const stride=new DataView(heap.bytes(source,28,4).slice().buffer).getInt32(0,true);
+              for(const [y,left,right]of runs)for(let x=left;x<right;x++)for(let c=0;c<3;c++){
+                const a=src[(767-y)*stride+x*3+c],b=dst[(1079-y)*wide.field1c+(448+x)*3+c];
+                if(a!==b)return{x,y,channel:c,expected:a,actual:b};
+              }
+              return null;
+            }""", artwork['protectedRuns'])
+            assert mismatch is None, {'protectedKitchenPixel': mismatch}
             day_pixels = native(page, read_background, points)
         assert page.locator('[data-wide-room=true] [data-petz-main-window] canvas').first.evaluate(
             'canvas=>[canvas.width,canvas.height]') == [1920,1080]

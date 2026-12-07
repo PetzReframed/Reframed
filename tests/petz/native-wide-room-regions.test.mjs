@@ -12,6 +12,7 @@ import {createNativeSnowSprite} from '../../web/petz/native-snow-sprite.js';
 import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 import {createNativeWideRoomRegions,wideRoomRegionAdditions} from '../../web/petz/native-wide-room-regions.js';
 import {createBrowserDebugGeometry} from '../../web/petz/browser-debug-geometry.js';
+import {regionOutlines} from '../../web/petz/browser-debug-region-outlines.js';
 import {createNativeFamilyRoomConstruction,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 import {createNativeFamilyRoomInitialization} from '../../web/petz/native-family-room-initialization.js';
 import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES} from '../../web/petz/native-family-room-picture-frame.js';
@@ -373,9 +374,9 @@ test('debug geometry publishes the actual expanded native regions with the wides
  const canvas={width:1920,height:1080},records=[],debug=createBrowserDebugGeometry(f.world,{client:()=>client,canvas:()=>canvas,overlay:value=>records.push(value)});
  f.api.apply(area,'p4-adoptioncenter');const before=f.saved(area),baseline=f.heap.diagnostics();
  debug.display(canvas,{source,x:0,y:0,sourceX:128,sourceY:128});debug.set(true);
- const actual=records.at(-1).geometry.rects.filter(row=>row.label==='Region 2: Planting seeds').map(row=>[row.x,row.y,row.width,row.height]);
- const expected=f.rows(area,2).map(([left,top,right,bottom])=>[left+448,top,right-left,bottom-top]);
- assert.deepEqual(actual,expected);assert.ok(actual.some(([x,y,width])=>x===0&&y===320&&width===448));
+ const actual=records.at(-1).geometry.polygons.filter(row=>row.label==='Region 2: Planting seeds').map(row=>row.points);
+ const expected=regionOutlines(f.rows(area,2)).filter(row=>!row.hole).map(row=>row.points.map(([x,y])=>[x+448,y]));
+ assert.deepEqual(actual,expected);assert.ok(actual.flat().some(([x,y])=>x===0&&y===320));
  assert.deepEqual(records.at(-1).geometry.rects.filter(row=>/^Ledge [12]$/.test(row.label)).map(row=>[row.label,row.x,row.y,row.width,row.height]),
   [['Ledge 1',1168,191,752,2],['Ledge 2',0,191,488,2]]);
  f.unchanged(area,before);assert.deepEqual(f.heap.diagnostics(),baseline);

@@ -2526,7 +2526,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 if origin and (self.command != 'OPTIONS' or status == 204):
                     self.send_header('Access-Control-Allow-Origin', origin)
                     if self.command == 'OPTIONS':
-                        self.send_header('Access-Control-Allow-Methods', route)
+                        self.send_header('Access-Control-Allow-Methods', 'GET' if route == 'GET' else 'POST')
                         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
             if content_encoding is not None:
                 self.send_header("Content-Encoding", content_encoding)

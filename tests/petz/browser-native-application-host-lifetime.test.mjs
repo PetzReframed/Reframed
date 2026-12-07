@@ -1,3 +1,4 @@
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -95,9 +96,11 @@ test('Debug geometry disposal tolerates the main window and shell already being 
  for(const retired of ['window','shell']){
   let shell={field540:{},field2bc:0,field2c0:0},windowAlive=true;const records=[],painted=[],nodes=[],backing={width:1024,height:768};
   const client={ownerDocument:{createElement(){const node={dataset:{},style:{},setAttribute(){},remove(){this.removed=true;}};nodes.push(node);return node;}},appendChild(node){node.parentNode=this;}};
-  const world={getShlGlobals:()=>shell,global66a820:null},windows={clientElement:()=>client,canvas:()=>{assert.ok(shell,'a cleared shell cannot supply a canvas');return windowAlive?backing:null;}};
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),renderer=heap.registerStaticStorage(new Uint8Array(16)),front=heap.registerStaticStorage(new Uint8Array(0xa0)),bitmap={};
+  heap.writePointer(renderer,12,front);heap.writePointer(front,0x9c,bitmap);
+  const world={getShlGlobals:()=>shell,global66a820:null,global668e30:renderer},windows={clientElement:()=>client,canvas:()=>{assert.ok(shell,'a cleared shell cannot supply a canvas');return windowAlive?backing:null;}};
   const api=construct(createBrowserDebugGeometry,world,windows,{overlay:(target,record)=>records.push([target,record]),invalidate:target=>painted.push(target)});
-  api.display(backing,{x:0,y:0,sourceX:0,sourceY:0});api.set(true);assert.equal(records.length,1);assert.deepEqual(painted,[backing]);
+  api.display(backing,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});api.set(true);assert.equal(records.length,1);assert.deepEqual(painted,[backing]);
   if(retired==='shell')shell=null;else windowAlive=false;
   assert.doesNotThrow(()=>api.dispose());assert.equal(api.shown(),false);assert.equal(nodes[0].removed,true);
   assert.equal(records.length,1,'retired native owners receive no new overlay record');assert.deepEqual(painted,[backing]);
