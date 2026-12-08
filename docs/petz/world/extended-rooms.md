@@ -470,6 +470,7 @@ the larger backdrop loads.
 - [Exiting a widescreen room tried to resize a destroyed window](bugs/port/widescreen-close-retired-window.md)
 
 - [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md)
+- [Restored Wild West props kept daytime colours at night](bugs/port/restored-wild-west-daytime-props-at-night.md)
 - [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
 - [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md)
 - [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)

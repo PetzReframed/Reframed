@@ -155,6 +155,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [Bright block beside the nighttime Family Room window latch](bugs/port/widescreen-family-room-night-window-glare.md)
 - [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md)
 - [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md)
+- [Restored Wild West props kept daytime colours at night](bugs/port/restored-wild-west-daytime-props-at-night.md)
 - [Plan 24 had no docking route for the Wild West trough](bugs/port/wild-west-trough-drinking-dock.md)
 
 | Bug | Summary |
