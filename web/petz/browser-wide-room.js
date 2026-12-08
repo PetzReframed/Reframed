@@ -33,7 +33,7 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   if(active===next)return;
   active=next;
   if(next){workspace.style.setProperty('--room-origin-x',wing+'px');workspace.dataset.wideRoom='true';}
-  else{clearPresented();delete workspace.dataset.wideRoom;workspace.style.removeProperty('--room-origin-x');}
+  else{clearPresented();delete workspace.dataset.wideRoom;delete workspace.dataset.wideRoomReduced;workspace.style.removeProperty('--room-origin-x');}
   refresh();
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_ROOM_RESIZE__===true)
    view.location.assign('/__desktop/room-layout/'+(next?'wide':'classic'));
@@ -110,6 +110,11 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   if(client){client.scrollLeft=0;client.scrollTop=0;}
   const desktop=view.__REFRAMED_DESKTOP_PETZ__===true;
   const fit=wideRoomPlacement(availableWidth,Math.max(1,availableHeight-(phone?64:0)),menuHeight,roomWidth,roomHeight);
+  // Nearest-neighbour scaling (style.css) keeps sprite edges sharp when the room is enlarged, but on a
+  // reduction it drops whole rows and columns and breaks text. Below one screen pixel per room pixel
+  // (a page zoomed out, or a window under the Playpen's minimum) the room is smoothed instead.
+  if(active&&(view.devicePixelRatio||1)*fit.scale<1)workspace.dataset.wideRoomReduced='true';
+  else delete workspace.dataset.wideRoomReduced;
   reportViewport({left:fit.cropLeft,top:0,right:fit.cropLeft+Math.min(roomWidth,Math.floor(fit.width/fit.scale)),
    bottom:Math.min(roomHeight,Math.floor((fit.height-menuHeight)/fit.scale)),wide:active});
   // Keep File and the remaining toolbar at the visible left edge when only the
