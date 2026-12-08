@@ -243,7 +243,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
     if(posterLighting&&nativeKitchenPropKind(actor.execution?.field0)==='westposter'&&film.fieldc===2)return posterLighting(film);
     return beachLighting(film,index);
    }
-   if(beachLighting&&['bhcloud','bhplane','bhwave'].includes(nativeKitchenPropKind(actor.execution?.field0)))return beachLighting(film,index);
+   if(beachLighting&&['p4-beach','p4-southseas'].includes(room)&&['bhcloud','bhplane','bhwave'].includes(nativeKitchenPropKind(actor.execution?.field0)))return beachLighting(film,index);
    if(beachLighting&&room==='p4-southseas'&&nativeKitchenPropKind(actor.execution?.field0)==='ssship')return beachLighting(film,index);
    if(snowGeeseLighting&&['snowgeesens','snowgeeseew'].includes(nativeKitchenPropKind(actor.execution?.field0)))return snowGeeseLighting(film,index);
    if(snowFixtures&&nativeKitchenPropKind(actor.execution?.field0)==='snowtree')return snowFixtures(actor,film,index);
