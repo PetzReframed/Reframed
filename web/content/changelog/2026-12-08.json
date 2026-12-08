@@ -7,6 +7,10 @@
     {
       "type": "fix",
       "message": "The note saying which picture frame shows a picture from the Picture Gallery now goes away after a few seconds instead of staying on screen."
+    },
+    {
+      "type": "fix",
+      "message": "In widescreen playrooms, pets no longer wander off into parts of the room your window doesn't show."
     }
   ]
 }

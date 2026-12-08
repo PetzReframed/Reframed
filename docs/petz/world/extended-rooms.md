@@ -367,6 +367,11 @@ the original edge. It updates the native rectangle vectors, selection weights
 and aggregate bounds together. Gameplay and the debug region overlay therefore
 use the same extended data.
 
+The added rectangles keep only the part of the room the window shows, so pets
+choose spots the player can see. A window that hides part of a wing or of the
+added floor narrows them, a wholly hidden rectangle is left out, and a resize
+fits them again at the next update. The authored rectangles stay exact.
+
 The debug overlay joins touching or overlapping boxes of the same activity into
 one outline per connected area. It keeps gaps, obstacle holes and different
 activity purposes separate. This removes internal divisions caused by small
@@ -468,6 +473,7 @@ the larger backdrop loads.
 - [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
 - [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md)
 - [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
+- [Pets walked out of view in cropped widescreen rooms](bugs/port/widescreen-pets-walked-out-of-view.md)
 - [The widescreen Beach's left floor began at the umbrella's foot](bugs/port/widescreen-beach-left-floor.md)
 - [The floor ran up the walls in the widescreen Arabia room's added sides](bugs/port/widescreen-arabia-wall-floor.md)
 - [The dishwasher's top was not a ledge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-dishwasher-top-no-ledge.md)

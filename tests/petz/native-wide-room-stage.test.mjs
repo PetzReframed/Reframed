@@ -26,7 +26,9 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  surfaces.initializeSurface(source,{field0:0,field4:0,field8:1024,fieldc:768},24,0,1,0);
  const notices=[];let windowAlive=true;
  // The game offers only the restored rooms for now. Offering every room with artwork keeps the stock rooms checked.
- const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>{assert.ok(windowAlive,'a retired window cannot be resized');changes.push(enable);},notify:(...event)=>notices.push(event),offered:wideRoomArtBase});
+ const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>{assert.ok(windowAlive,'a retired window cannot be resized');changes.push(enable);
+  // The window's WM_SIZE (479140) gives the room its new client: the whole wide room, or the 900 by 700 classic window.
+  Object.assign(shell.field2ac,enable?{left:-448,top:0,right:1472,bottom:1080}:{left:0,top:0,right:900,bottom:700});},notify:(...event)=>notices.push(event),offered:wideRoomArtBase});
  Object.assign(world,wide.hostServices);
  const roomArea=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xc8c),'familyRoom');roomArea.field0=NATIVE_AREA_TABLES.root;
  const hidden=createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c));

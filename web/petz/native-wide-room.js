@@ -234,6 +234,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  // wide backdrop and restore native geometry without rebuilding its display.
  return {install,end,dispose(){regions.restore();end(false,world.global66a820,false);},hostServices:{
   restoreWideRoomAreas:regions.restore,
+  fitWideRoomRegions:regions.fit,
   keepWideRoomLedgePosition:actor=>Boolean(enabled()&&(loading||transition||world.global66a138)&&regions.mounted(actor)),
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){

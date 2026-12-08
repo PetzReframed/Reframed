@@ -356,6 +356,45 @@ test('Beach sunbathing keeps its original rug while rolling and running can choo
  assert.deepEqual(f.heap.diagnostics(),baseline);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+test('added floor and sky regions keep to the part of a cropped wide room the window shows, and follow its resizes',()=>{
+ // A 1500 by 800 window shows native x -238..1262 and rows 0..778 of the widescreen Beach.
+ const f=fixture(),area=f.makeArea('beach'),before=f.saved(area),baseline=f.heap.diagnostics();
+ const original=new Map([0,4,6,8].map(index=>[index,f.rows(area,index)])),full={...f.shell.field2ac},crop={left:-238,top:0,right:1262,bottom:778};
+ const added=index=>f.rows(area,index).slice(original.get(index).length);
+ const within=(rows,{left,top,right,bottom})=>rows.every(([l,t,r,b])=>l>=left&&t>=top&&r<=right&&b<=bottom&&l<r&&t<b);
+ Object.assign(f.shell.field2ac,crop);
+ assert.equal(f.api.apply(area,'p4-beach'),true);f.world.global66a820=area;
+ for(const index of[0,4,6,8]){
+  const rows=f.rows(area,index),r=f.region(area,index),weights=f.data(r.fieldc);
+  assert.deepEqual(rows.slice(0,original.get(index).length),original.get(index),`region ${index} keeps its authored rectangles`);
+  assert.ok(added(index).length>0&&within(added(index),crop),`region ${index} adds only terrain the window shows`);
+  assert.equal(r.field4,r.field10);assert.ok(r.field8>=r.field4);assert.ok(r.field14>=r.field10);
+  for(const [i,[left,top,right,bottom]]of rows.entries())assert.equal(weights.getInt32(i*4,true),(right-left)*(bottom-top));
+  assert.deepEqual([r.field1c,r.field20,r.field24,r.field28],[Math.min(...rows.map(r=>r[0])),Math.min(...rows.map(r=>r[1])),Math.max(...rows.map(r=>r[2])),Math.max(...rows.map(r=>r[3]))]);
+ }
+ // The roll that walked to the wide room's left edge in the full window now stops at the visible one.
+ const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,walks=[];
+ s.field0={address:0x5b88c0};
+ f.world.invokeNativeRollOnGroundPlanVirtual=(owner,_table,slot,...args)=>{
+  assert.ok(owner===actor);if(slot===0x740)return;if(slot===0x6b4){walks.push(args);return;}assert.fail(`Unexpected ground activity slot ${slot}`);
+ };
+ const draws=[4,0,0];f.world.nextRandom=()=>{assert.ok(draws.length);return draws.shift();};
+ createNativePlanRollOnGround(f.world).execute(actor,{field4:73,field34:0,field38:0});
+ assert.deepEqual([s.field4b78,s.field4b7c,s.field4b80,s.field4b84],[-238,450,0,778]);assert.deepEqual(walks.at(-1),[-238,450]);
+ f.world.freeNativePetConstruction(f.heap.owner(actor));
+ // A window that shows the whole wide room gives the whole added terrain back, in the same storage.
+ const fitted=f.heap.diagnostics();
+ Object.assign(f.shell.field2ac,full);assert.equal(f.api.fit(),true);
+ for(const index of[0,4,8])assert.equal(contains(added(index),-440,1070),true,`region ${index} reaches the wide room's corner again`);
+ assert.equal(contains(added(6),-440,40),true);assert.deepEqual(f.heap.diagnostics(),fitted);
+ // A window narrower than the original room hides both wings and the added floor.
+ Object.assign(f.shell.field2ac,{left:62,top:0,right:962,bottom:600});assert.equal(f.api.fit(),true);
+ for(const index of[0,4,6,8])assert.deepEqual(f.rows(area,index),original.get(index));
+ assert.equal(f.api.fit(),false,'unchanged bounds keep the fitted regions');
+ f.api.restore();f.unchanged(area,before);assert.equal(f.api.fit(),false,'Classic has nothing to fit');
+ assert.deepEqual(f.heap.diagnostics(),baseline);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 test('restoring after native Snow ground retirement never touches its freed actor',()=>{
  const f=fixture(),area=f.makeArea(true),before=f.saved(area),baseline=f.heap.diagnostics(),snow=createNativeSnowSprite(f.world);
  const actor=snow.construct(f.world.allocateNativePetConstruction(0x3c74));area.fieldae4=actor;
