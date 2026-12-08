@@ -27,7 +27,7 @@ const shown=rows=>rows.map(row=>[row.textContent,row.attributes['aria-checked'],
 
 test('the Scene menu rows have their commands and deployment keys',()=>{
  assert.equal(BROWSER_SCENE_MENU,'menu.scene');
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito'],['ship',61225,'Disable Ship','menu.scene.disableShip']]);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito'],['ship',61225,'Disable Ship','menu.scene.disableShip'],['waves',61226,'Disable Waves','menu.scene.disableWaves']]);
  assert.ok(Object.isFrozen(BROWSER_SCENE_ROWS)&&BROWSER_SCENE_ROWS.every(row=>Object.isFrozen(row)));
  assert.deepEqual(browserSceneRowKeys('mouse-holes'),['menu.scene','menu.scene.mouse_holes_closed','command.61220']);
  assert.deepEqual(browserSceneRowKeys('ants'),['menu.scene','menu.scene.disable_ants','command.61221']);
@@ -114,7 +114,7 @@ test('the deployment hides or disables the menu, a row by its key or its command
 
 test('the game gives the Scene menu its rows and refreshes them in every world update',()=>{
  const app=source('petz/browser-native-application.js'),update=source('petz/native-world-update.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8');
- assert.ok(app.includes('world.nativeSceneOptions=createNativeSceneOptions(world,{gameplay});'));
+ assert.ok(app.includes('world.nativeSceneOptions=createNativeSceneOptions(world,{gameplay,storage:optionStorage});'));
  assert.ok(app.includes('createBrowserApplicationMenuPlatform(ui,{i18n:gameI18n,uiConfiguration,sceneMenu:world.nativeSceneOptions,'));
  assert.ok(app.indexOf('world.nativeSceneOptions=createNativeSceneOptions(')<app.indexOf('sceneMenu:world.nativeSceneOptions'),'made before the menu bar');
  assert.ok(update.includes('world.nativeSceneOptions?.refresh(currentScene(value));'));

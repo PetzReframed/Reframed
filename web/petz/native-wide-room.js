@@ -273,7 +273,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   },
   holdWideRoomFrame:()=>loading||transition,
   updateWideSouthSeasWaveTiming(area){
-   if(area===world.global66a820&&currentWater())waterClock.update(world.getShlGlobals().field368,()=>world.nextRandom());
+   if(area===world.global66a820&&currentWater())return waterClock.update(world.getShlGlobals().field368,()=>world.nextRandom(),world.nativeSceneOptions?.wavesDisabled(area)===true);
+   return false;
   },
   wideSouthSeasWaveGeometry:()=>currentWater()?southSeasWater.geometry(waterClock.phase(world.getShlGlobals().field368)):null,
   wideSouthSeasWaveModule:()=>currentWater()?southSeasResource.module:null,

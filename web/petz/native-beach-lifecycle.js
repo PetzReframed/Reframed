@@ -125,7 +125,7 @@ export function createNativeBeachLifecycle(world){
   if(area.fieldc90!==0)area.fieldc90=Math.max((area.fieldc90-1)|0,0);
   else{area.fieldc90=(1980+rand()%1980)|0;if(rand()%100<25){const fast=Number(rand()%100<50),right=world.restoredRoomSet?.Beach?Number(!(area.flagc88&255)):Number(rand()%100<50);prop(area.fieldc9c,0x2dc,fast,right);if(!fast){rand();sound(area,out,0x105,rand2(-100,100));}}}
   if(tick()%20!==0)return;
-  if(tick()>(area.fieldc84|0)){prop(area.fieldca0,0x2dc,1);sound(area,out,0x106+rand()%5,0);const long=rand()%100<25,r=rand();area.fieldc84=(tick()+Math.imul((long?10:20)+r%20,20))|0;}
+  if(tick()>(area.fieldc84|0)){if(!world.nativeSceneOptions?.wavesDisabled(area)){prop(area.fieldca0,0x2dc,1);sound(area,out,0x106+rand()%5,0);}const long=rand()%100<25,r=rand();area.fieldc84=(tick()+Math.imul((long?10:20)+r%20,20))|0;}
   if(tick()>(area.fieldc80|0)){const n=rand()%6;sound(area,out,0xf0+n,0);area.fieldc80=(tick()+GULL_WAIT[n])|0;}
   if(area.flagc7c&255){if(rand()%100<40){const n=rand()%14;sound(area,out,0xf6+n,rand2(-100,100));}area.flagc7c=Number(rand()%100<90);}else area.flagc7c=Number(rand()%100<5);
   if(rand()%100<10&&rand()%100<5){rand();sound(area,out,0x104,rand2(-100,100));}});}

@@ -114,3 +114,20 @@ test('Scene > Disable Mosquito: an entry whose draw is the Mosquito makes no the
   assert.deepEqual([deleted,area.fieldc90.fieldc===null],gone?[[[true,0x6c,1]],true]:[[],false],container+' '+disableMosquito);
  }
 });
+
+test('restored South Seas plays one ocean sound for a wave start and obeys Area Sounds',()=>{
+ const f=fixture(),area=f.construct(),sounds=[];area.fieldc8c={execution:{field0:{}}};
+ f.world.invokeNativeSouthSeasPropVirtual=(_a,_t,slot)=>assert.equal(slot,0x2dc);
+ const shell=createNativeHeapRecordViews(f.heap,f.world.allocateNativePetConstruction(0x800)).record(0,0x800);
+ shell.field368=21;shell.field2ac={field0:0,field4:0,field8:1024,fieldc:768};
+ Object.assign(f.world,{restoredRoomSet:{'South Seas Island':{}},getShlGlobals:()=>shell,
+  runNativeSouthSeasBaseAreaUpdateTask:()=>undefined,getNativeDownloadAreaSoundStackBytes:n=>new Uint8Array(n),
+  playNativeDownloadAreaSound48c040:(_actor,_out,id,fx)=>sounds.push([id,fx.field0,fx.field4,fx.flagc]),
+ });
+ const life=createNativeSouthSeasLifecycle(f.world);let started=true;
+ f.world.updateWideSouthSeasWaveTiming=()=>{const result=started;started=false;return result;};
+ f.heap.bytes(shell,0x3ed,1)[0]=1;f.world.nextRandom=draws([1]);life.runUpdate(area,()=>{});
+ life.runUpdate(area,()=>{});assert.deepEqual(sounds,[[0xf1,100,0,0]]);
+ f.heap.bytes(shell,0x3ed,1)[0]=0;started=true;f.world.nextRandom=draws([0]);life.runUpdate(area,()=>{});
+ assert.equal(sounds.length,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

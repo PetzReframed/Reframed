@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [World](README.md)
 
-Weather Effects controls natural rain and snow. This page describes which restored rooms can receive precipitation and how the port handles idle weather particles.
+Weather Effects controls natural rain, snow and Wild West sandstorms. This page describes which restored rooms can receive precipitation and how the port handles weather without updating idle particles.
 
 ## Weather in the Petz 4 room set
 
@@ -14,7 +14,37 @@ Six restored playscenes use the weather supported by their Petz 5 counterparts. 
 | Beach, South Seas Island | Rain |
 | Family Room | Rain or snow outside the window |
 
-The Kitchen, the other restored rooms and all five travel scenes stay dry. In the Snow Scene, dragging across the ground to make snowballs works independently of falling snow. The original room modules and their props are compared in [Restored rooms](restored-rooms.md).
+The Kitchen, the other restored rooms and all five travel scenes have no precipitation. Wild West also supports the sandstorms described below. In the Snow Scene, dragging across the ground to make snowballs works independently of falling snow. The original room modules and their props are compared in [Restored rooms](restored-rooms.md).
+
+## Wild West sandstorms
+
+Wild West has a horizontal dust storm in both room sets, in Classic and Widescreen.
+General Options > Weather Effects controls whether it can run. Cheats > Room >
+Weather offers Sandstorm alongside the room's other supported weather. The choice
+is saved for Wild West, and Clear suppresses natural storms. Rain and snow makers
+are stopped while a storm is active.
+
+Natural weather checks have a 25% chance of a storm after a randomized one-to-three
+minute wait. A natural storm lasts 20–40 seconds. Each storm chooses wind from the
+left or right. Leaving the room discards its transient storm, and disabling weather
+clears it on the next game update. A saved forced Sandstorm choice starts a new
+storm on returning to Wild West.
+
+The [sandstorm controller](../../../web/petz/native-sandstorm.js) uses 96 dust streaks, ten soft dust gusts
+and a local random stream seeded once at the start of a storm. Motion advances once
+per original game tick. Rendering reads the current positions without advancing
+randomness or the simulation. The pool does not grow with window size or elapsed
+play time and creates no native actors, filmstrips or full-screen image buffers.
+The combined drawing work is bounded to fewer than 230,000 pixel visits per frame,
+even at maximum particle sizes. Translucent dust blends with the room, and its current and previous rectangles
+are repainted through the regular frame compositor. Resizing uses the live room
+bounds. Foreground sprites and controls are drawn after the dust.
+
+[Focused sandstorm checks](../../../tests/petz/native-sandstorm.test.mjs) cover the
+fixed pool, both wind directions, update/draw separation, clipping, natural timing
+and cleanup. [Room-weather checks](../../../tests/petz/browser-cheat-room-weather.test.mjs)
+cover scoped persistence, native maker shutdown and the Weather Effects gate.
+These component checks do not establish browser visual acceptance.
 
 ## Fast weather (port addition, deliberate deviation)
 

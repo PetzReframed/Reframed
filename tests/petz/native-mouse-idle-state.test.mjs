@@ -75,3 +75,15 @@ test('idle reset dispatch uses inherited ScriptSprite body and retains real type
 
 
 test('canonical Editor gates Mouse species using false imported slot and live signed region count',()=>{const f=fixture();delete f.world.invokeNativeMouseActivationVirtual;const area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0x102c),'editor'),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;area.field0=table;f.world.global66a820=area;const bytes=f.heap.bytes(area,0xd04,4),count=new DataView(bytes.buffer,bytes.byteOffset,4);for(const n of[0,1,-1]){count.setInt32(0,n,true);assert.equal(f.api.invoke(area,table,0xe4),0);assert.equal(f.api.invoke(area,table,0xe8),Number(n!==0));}count.setInt32(0,0,true);for(const species of[0,1]){f.s.flag3d5c=species;f.s.field3d68=17;f.api.execute(f.actor,1,0);assert.equal(f.s.field3d68,17);assert.equal(f.heap.stackDiagnostics().frames,0);}assert.throws(()=>f.api.invoke(area,{...table},0xe4),/virtual/);});
+
+test('per-scene enablement reaches idle logic in rooms whose native gate is disabled',()=>{
+ for(const cockroach of [0,1]){
+  const f=fixture();f.s.flag3d5c=cockroach;f.s.flag3d64=1;f.s.field3d68=0;
+  let closed=false;f.world.nativeSceneOptions={mouseHolesClosed:()=>closed,cockroachesDisabled:()=>closed};
+  const invoke=f.world.invokeNativeMouseActivationVirtual;
+  f.world.invokeNativeMouseActivationVirtual=(a,t,slot,...args)=>{assert.ok(slot!==0xe4&&slot!==0xe8,'scoped settings replace native room gates');return invoke(a,t,slot,...args);};
+  f.api.execute(f.actor,0,0);assert.equal(f.s.field3d68,1);
+  closed=true;f.api.execute(f.actor,0,0);assert.equal(f.s.field3d68,1);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

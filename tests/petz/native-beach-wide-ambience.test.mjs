@@ -150,3 +150,17 @@ for (const wide of [false, true]) for (const atRight of [false, true]) {
     f.check();
   });
 }
+
+for(const restored of [false,true])for(const wide of [false,true]){
+ test(`disabled waves stop and preserve their carried toy in ${restored?'restored':'stock'} ${wide?'wide':'classic'} Beach`,()=>{
+  const f=fixture(restored,wide,'bhwave');let disabled=true;f.world.nativeSceneOptions={wavesDisabled:()=>disabled};
+  f.props.startWave(f.actor,1);assert.ok(!f.belongs(f.area));f.check();
+  disabled=false;f.draws.push(...(restored?[0,0,30,2]:[0]));f.props.startWave(f.actor,1);assert.ok(f.belongs(f.area));
+  const toy=f.props.make(f.state.field0.module,'bhcloud'),allocation=f.heap.owner(toy);
+  f.state.field3cac.fieldc=toy;disabled=true;
+  f.world.nextRandom=()=>assert.fail('disabled wave must not choose or move a toy');
+  f.props.waveAfterUpdate(f.actor);
+  assert.ok(f.belongs(f.crib));assert.equal(f.state.field3cac.fieldc,null);
+  assert.ok(f.heap.bytes(allocation).length>0,'stopping a wave must not delete its carried toy');f.check();
+ });
+}

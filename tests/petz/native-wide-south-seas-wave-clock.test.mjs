@@ -86,3 +86,16 @@ test('South Seas skips missed polls without producing a catch-up burst after a l
  clock.update(100420,random.next);assert.equal(clock.phase(100420),400);assert.equal(random.calls,3);
  clock.update(100440,random.next);assert.equal(clock.phase(100440),0);assert.equal(random.calls,5);
 });
+
+test('wave starts notify once and disabling cancels water and reschedules a full initial delay',()=>{
+ const clock=createWideSouthSeasWaveClock(),random=randomSequence([0,100,0,0,100,0]);
+ assert.equal(clock.update(0,random.next),false);
+ assert.equal(clock.update(120,random.next),true);assert.equal(clock.update(120,random.next),false);
+ assert.equal(clock.phase(121),1);
+ assert.equal(clock.update(121,random.next,true),false);assert.equal(clock.phase(121),31);
+ for(let tick=122;tick<200;tick++)assert.equal(clock.update(tick,random.next,true),false);
+ assert.equal(random.calls,3);
+ assert.equal(clock.update(200,random.next),false);assert.equal(clock.phase(200),31);
+ assert.equal(clock.update(300,random.next),false);
+ assert.equal(clock.update(320,random.next),true);assert.equal(clock.phase(320),0);
+});

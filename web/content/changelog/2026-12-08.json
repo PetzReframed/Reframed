@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Corrected coat textures and markings for Desert Lynx, Egyptian Mau, Honey Bear, Japanese Bobtail and Scottish Fold. New Desert Lynx appearances also have more coat variety."
+    },
+    {
+      "type": "fix",
       "message": "Fixed a crash when an ornament or Christmas light drops away from the Christmas Tree."
     },
     {
@@ -11,6 +15,18 @@
     {
       "type": "fix",
       "message": "In widescreen playrooms, pets no longer wander off into parts of the room your window doesn't show."
+    },
+    {
+      "type": "add",
+      "message": "Mouse holes and cockroaches can be enabled separately in every room through the Scene menu. Each room remembers its own settings, and rooms without them originally start with them disabled."
+    },
+    {
+      "type": "add",
+      "message": "Beach and South Seas now have a Disable Waves option in the Scene menu. South Seas waves also play their ocean sound when they arrive."
+    },
+    {
+      "type": "add",
+      "message": "Wild West can have sandstorms when Weather Effects is enabled. Sand blows from either side, with changing gusts and pauses between storms."
     }
   ]
 }
