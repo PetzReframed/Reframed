@@ -207,6 +207,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A Paint Brush dropped on an empty cabinet cell stopped the game](bugs/port/paint-brush-on-an-empty-cabinet-cell-stopped-the-game.md) | The toy update dispatcher lacked the Hosts' +68. |
 | [A pet carrying the Haunted Box stopped the game](bugs/port/carrying-the-haunted-box-stopped-the-game.md) | Held-sprite drawing and tugging accepted only listed kinds. |
 | [Bumping a Christmas toy stopped the game](bugs/port/bumping-a-christmas-toy-stopped-the-game.md) | The Christmas toys' +274 had no handler. |
+| [Dropping a Christmas decoration stopped the game](bugs/port/christmas-decoration-drop-crash.md) | Tree ejection reached an unhandled inherited physics slot. |
 | [A pet walking toward the Family Room scenery stopped the game](bugs/port/pet-walking-toward-family-room-scenery-stopped-the-game.md) | The locomotion dispatcher lacked the scenery's speed query. |
 | [A Paint Brush put into a Wicker Basket stopped the game](bugs/port/paint-brush-into-a-wicker-basket-stopped-the-game.md) | The Basket's inherited +68 had no dispatch. |
 | [Releasing a toy in a custom playscene stopped the game](bugs/port/releasing-a-toy-in-a-custom-playscene-stopped-the-game.md) | The custom room's event-sound slot was not routed. |

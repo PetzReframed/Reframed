@@ -667,6 +667,7 @@ for(const desktop of [false,true])test(`cropped room presentation reports the vi
  assert.deepEqual(owner.viewport(),{left:110,top:0,right:910,bottom:500,wide:false});
  assert.equal(workspace.style.left,'-112px');assert.equal(workspace.style.top,'-26px');
  assert.equal(menu.style.marginLeft,'110px');assert.equal(menu.style.width,'800px');
+ assert.equal(viewport.style.margin,desktop?'0':'0 0 0 0px','a full-height crop must not add page overflow');
  assert.equal(notices,1);arrange(800,522);assert.equal(notices,1);
  menu.offsetHeight=0;arrange(800,522);assert.equal(owner.viewport().bottom,522);assert.equal(notices,2);
  assert.equal(arrange(1400,900),null);assert.equal(owner.viewport(),null);assert.equal(notices,3);

@@ -18,6 +18,16 @@ test('actual save failure remains an alert and a later successful manual retry r
 test('partial save details remain persistent while successful saves alone expire',async()=>{const partial=saveFixture(()=>({saved:2,cancelled:1}));await partial.run();assert.equal(partial.status.textContent,'Saved 2 pets; 1 could not be saved.');assert.equal(partial.callbacks.size,0);assert.equal(partial.status.style.background,'#d4d0c8');assert.equal(partial.status.style.borderRadius,'0');});
 test('actual import callback preserves persistent idle and reload instructions',async()=>{const body=source.slice(source.indexOf(' const queuedImports=[];'),source.indexOf(' // Each transfer opens'));for(const phase of['idle','playing']){const f=fixture(),commits=[],run=Function('gameStatus','phase','t','storage','nativeUnixTime','browserImportPetKeys','availability','controls','fileInput',"let importing=false,saving=false;"+body+';return importPet;')(f.api,phase,createBrowserI18n().t,async()=>({commit:async row=>commits.push(row)}),()=>123,()=>['import'],{allowed:()=>true},()=>{},{value:'chosen'});assert.equal(await run({name:'literal.pet',arrayBuffer:async()=>Uint8Array.of(1,2).buffer}),true);assert.equal(commits.length,1);assert.equal(f.status.textContent,createBrowserI18n().t(phase==='idle'?'import.idle':'import.reload'));assert.equal(f.callbacks.size,0);assert.equal(f.status.hidden,false);}});
 test('Close and other instructions default to persistent notices',()=>{const f=fixture();f.api.show(createBrowserI18n().t('status.closed'));assert.equal(f.callbacks.size,0);assert.equal(f.status.hidden,false);});
+// Put in a frame... closes the Picture Gallery and says which frame shows the picture. That notice used to stay over
+// the game, through scene changes, because the window's notify gave the status line no duration.
+test('the Picture Gallery notice that a picture is in a frame goes away by itself',()=>{
+ const body=source.slice(source.indexOf(' function openPictureGallery('),source.indexOf(' // After its Reload game')),callback=body.match(/notify:(text=>gameStatus\.show\([^)]*\))/)?.[1];
+ assert.ok(callback,'the Picture Gallery notify callback');
+ const f=fixture(),notify=Function('gameStatus','return '+callback)(f.api),text=createBrowserI18n().t('pictureGallery.putDone',{frame:'Yellow Picture Frame'});
+ notify(text);
+ assert.equal(f.status.textContent,'The picture is in the Yellow Picture Frame.');assert.equal(f.status.role,'status');assert.equal(f.status.hidden,false);assert.equal(f.callbacks.size,1);
+ [...f.callbacks.values()].at(-1)();assert.equal(f.status.hidden,true);
+});
 
 test('legitimate new launch clears old idle instructions but gated or already-playing calls preserve notices',async()=>{
  const handler=source.match(/^ async function launch\([^]*?^ \}/m)?.[0];

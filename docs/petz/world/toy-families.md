@@ -950,6 +950,7 @@ not yet observed.
 
 ## Bugs
 
+- [Dropping a Christmas decoration stopped the game](bugs/port/christmas-decoration-drop-crash.md) (port): Tree ejection did not reach the inherited ornament and light physics handler.
 - [Legacy Easter Basket shifts when restored](bugs/original/easter-basket-shifts-when-restored.md) (original game): Every save and reload moves a resting Easter Basket one pixel right and ten down.
 - [Legacy Easter Basket descends when its Egg is taken](bugs/original/easter-basket-descends-when-its-egg-is-taken.md) (original game): Each refill after its Egg is taken moves the Easter Basket nine pixels down.
 - [A Surprise lid left out of its present can never be put away](bugs/original/surprise-lid-can-never-be-put-away.md) (original game): A lid lifted out of its present is refused by the Case and stays in the room for good.

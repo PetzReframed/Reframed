@@ -120,7 +120,9 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   style(page,{maxWidth:'none',margin:'0 auto',padding:'0'});
   if(desktop)style(page,{position:'fixed',inset:'0',overflow:'hidden',background:'#202020'});
   const left=Math.floor((availableWidth-fit.width)/2);
-  style(viewport,{width:fit.width+'px',height:fit.height+'px',overflow:'hidden',margin:desktop?'0':`0 0 8px ${left}px`,background:'ButtonFace'});
+  // The crop already consumes the available height. Extra margin would create
+  // page scrollbars, changing the visual viewport and repeatedly recropping it.
+  style(viewport,{width:fit.width+'px',height:fit.height+'px',overflow:'hidden',margin:desktop?'0':`0 0 0 ${left}px`,background:'ButtonFace'});
   if(desktop)style(viewport,{position:'absolute',left:left+'px',top:Math.floor((availableHeight-fit.height)/2)+'px',right:'auto',bottom:'auto'});
   const box=workspace.getBoundingClientRect(),c=client?.clientWidth&&client.clientHeight?client.getBoundingClientRect():null;
   style(workspace,{width:(roomWidth+4)+'px',height:(roomHeight+50)+'px',position:'absolute',

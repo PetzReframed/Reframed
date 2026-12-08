@@ -150,7 +150,7 @@ test('stage travel retains mounted toys and native ledges through interstitial r
  assert.equal(heap.stackDiagnostics().frames,0);
 });
 
-test('pending wide artwork preserves offscreen mounted toys during native physics and Classic still recovers them',()=>{
+for(const cropped of [false,true])test(`${cropped?'a room crop':'pending wide artwork'} preserves offscreen mounted toys during native physics and ordinary Classic still recovers them`,()=>{
  const f=fixture(),{heap,world,area,original,wide}=f,alloc=n=>world.allocateNativePetConstruction(n);
  f.data(area.fieldc28).setInt32(0xc,96,true);heap.writePointer(area.fieldc28,8,alloc(128*96));
  world.global6658d0=alloc(0x3000);world.global66a338=null;world.global66ab54=null;
@@ -178,14 +178,16 @@ test('pending wide artwork preserves offscreen mounted toys during native physic
  world.enteringWideRoom(interstitial);world.global66a820=interstitial;
  world.global66a820=area;world.enteringWideRoom(area);f.select();
  assert.equal(f.canvas.width,1024);assert.equal(world.holdWideRoomFrame(),true);
+ if(cropped){world.keepWideRoomLedgePosition=()=>false;world.nativeRoomViewportCropped=true;}
  const allocations=heap.diagnostics(),physics=createNativeAlpoPhysics(world);
  for(let tick=0;tick<3;tick++)for(const [i,actor]of pair.entries()){
-  assert.equal(world.keepWideRoomLedgePosition(actor),true);physics.run(actor,0);
+  assert.equal(world.keepWideRoomLedgePosition(actor),!cropped);physics.run(actor,0);
   assert.deepEqual(draw(actor),before[i].draw);assert.deepEqual(mount(actor),before[i].mount);
   assert.equal(f.data(actor).getFloat64(0x3bd0,true),0);
  }
  assert.deepEqual(heap.diagnostics(),allocations);assert.equal(heap.stackDiagnostics().frames,0);
  // Disabling wide rooms must not suppress the ordinary Classic recovery path.
+ world.nativeRoomViewportCropped=false;
  f.setEnabled(false);
  for(const [i,actor]of pair.entries()){
   assert.equal(world.keepWideRoomLedgePosition(actor),false);physics.run(actor,0);

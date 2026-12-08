@@ -108,7 +108,8 @@ pictures...** and **Details**, and the grid ends under the second separator.
   (`Photos/` and `Frame Pictures/`) offered with a **Save** button; unreadable pictures are left out with a count.
 - **Put in a frame...** asks which picture frame of the room the player is in (or the Wanted Poster) should show
   it, by name and place ("on the wall", "on the floor"), and gives it to that frame through the frame's own Select
-  a Picture, as a picture chosen there would be; the window closes so the frame can be seen. A photo goes in as
+  a Picture, as a picture chosen there would be; the window closes so the frame can be seen, and a notice over the
+  game names the frame for 9 seconds. A photo goes in as
   the BMP the frame reads (a Transparent one on white). Without a running game the window says to start the game,
   and in a room without a frame it says so.
 - **Delete** is disabled for an individual favorite; remove its star before deleting it. Bulk deletion skips
@@ -174,3 +175,7 @@ shows, so one tab's window can still list a picture the other tab has deleted. W
 Gallery...** button: the window opens with its details panel showing **Use this picture** in place of the other
 actions (and without selection, Add pictures... or downloads), and the picture chosen goes to that frame as a file
 chosen from the computer would. Closing the window returns to Select a Picture.
+
+## Bugs
+
+- [The notice that a picture is in a frame never went away](bugs/port/frame-notice-never-went-away.md) (port): The notice after Put in a frame... stayed over the game.

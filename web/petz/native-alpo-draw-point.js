@@ -190,6 +190,10 @@ export function createNativeAlpoDrawPoint(actor, world) {
     if ((Number(enabled) & 255) === 0) return;
     const attachment = s.field3b64;
     if (nil(attachment) || nil(castNativeStartupArea(attachment, world))) return;
+    // Wall decorations disable physics when mounted. Cropping hides them and
+    // ledge occupants without changing their authored/saved room positions.
+    if (world.nativeRoomViewportCropped === true && nil(s.field3c38) &&
+        (s.flag3669 === 0 || !nil(s.field367c))) return;
     // Entry may still have an intro's narrow viewport while wider artwork
     // loads. Retained ledge mounts already belong to the destination room.
     if (world.keepWideRoomLedgePosition?.(actor)) return;

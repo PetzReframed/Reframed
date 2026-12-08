@@ -59,6 +59,7 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
  function setDesktop(active,viewportMode='monitor'){
   if(active===(mode==='monitor'||mode==='showcase'))return;
   if(active){
+   world.nativeRoomViewportCropped=false;
    const monitor=readViewport(viewportMode);
    const width=monitor.right-monitor.left,height=monitor.bottom-monitor.top;
    if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width>32767||height>32767)throw Error('Desktop scene requires a positive monitor size.');
@@ -71,7 +72,7 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
  // Playpen), and the next room places it from there as every room's entry does (MoveMyWindow +58). The WM_SIZE of
  // that restore leaves the Playpen's own sprites where they are (world.nativePlaypenLeave, native-alpo-draw-point.js).
  function setPlaypen(active){
-  if(active){if(mode==='room'){mode='playpen';pending=true;apply();}return;}
+  if(active){if(mode==='room'){world.nativeRoomViewportCropped=false;mode='playpen';pending=true;apply();}return;}
   if(mode!=='playpen')return;
   mode='room';pending=false;
   if(!applied)return;
@@ -91,6 +92,10 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
    Object.assign(shell().field2ac,bounds);
    roomApplied=bounds;roomArea=world.global66a820;
    if(sameArea&&before&&Object.keys(bounds).every(key=>before[key]===bounds[key]))return false;
+   // Publication retains pixels outside the logical client. A larger crop must
+   // repaint those pixels even when no actor has dirtied the newly visible area.
+   if(before&&(bounds.left<before.left||bounds.top<before.top||bounds.right>before.right||bounds.bottom>before.bottom))
+    world.global668e30.flag10=1;
    if(world.global66a820&&world.global66a810){
     world.nativeRoomResize=true;
     try{
@@ -118,9 +123,12 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
  }
  function roomBounds(rect){
   const shown=readViewport('room');
+  world.nativeRoomViewportCropped=false;
   if(!shown||shown.wide!==(world.wideRoomActive?.()===true)||!(shown.right>shown.left&&shown.bottom>shown.top))return {...rect};
-  return {left:Math.min(rect.right-1,rect.left+shown.left),top:rect.top,
+  const bounds={left:Math.min(rect.right-1,rect.left+shown.left),top:rect.top,
    right:Math.min(rect.right,rect.left+shown.right),bottom:Math.min(rect.bottom,rect.top+shown.bottom)};
+  world.nativeRoomViewportCropped=Object.keys(bounds).some(key=>bounds[key]!==rect[key]);
+  return bounds;
  }
  return{
   // The work area: the stage of Desktop mode, the showcase or the Playpen, else the room's.
