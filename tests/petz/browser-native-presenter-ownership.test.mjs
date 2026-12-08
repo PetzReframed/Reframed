@@ -15,7 +15,7 @@ function closeFixture(ownsPresenter,{cleanupError=null,poseCapture=false,motionC
  const dependencies={
   ownsPresenter,wideRoom:owner('wide-room'),debugGeometry:owner('geometry'),presenter:{dispose(){disposed++;events.push('presenter');}},unsubscribeFrameRate:()=>{unsubscribed++;events.push('unsubscribe');},
   messages:{pendingCloseContinuation:()=>null,dispose:()=>events.push('messages')},persistence:{save:async()=>events.push('saved')},
-  saveBoundary:{run:body=>body()},runBrowserNativeCloseConfirmation:async()=>confirmed,world:{nativeBackyardAnts:owner('ants'),nativeNeglectProtection:{close:()=>events.push('neglect')}},app:{},errorDialog:{},
+  saveBoundary:{run:body=>body()},runBrowserNativeCloseConfirmation:async()=>confirmed,world:{nativeSandstorm:owner('sandstorm'),nativeBackyardAnts:owner('ants'),nativeNeglectProtection:{close:()=>events.push('neglect')}},app:{},errorDialog:{},
   petAutosaveController:null,neglectSubscriptions:[],optionCheckpoint:{transactionAsync:body=>body(),commit:()=>events.push('committed')},
   watchPlatform:owner('watch'),worldCheckpoint:{duringConfirmedClose:body=>body()},createNativeApplicationCleanup:()=>({cleanup(){events.push('native');if(cleanupError)throw cleanupError;return{};}}),
   exits:[],pictures:null,photos:null,uploadsKept:null,hostAbout:owner('about'),clientInput:owner('client'),input:owner('input'),loop:owner('loop'),soundOutput:owner('sound'),jukebox:owner('jukebox'),icons:owner('icons'),cursorUrls:[],URL:{revokeObjectURL(){assert.fail('no URLs in fixture');}},
@@ -54,6 +54,8 @@ for(const owned of[true,false])test(`confirmed native Close releases frame-rate 
  const f=closeFixture(owned);
  assert.equal(await f.closeReady(),false);assert.equal(f.state(),'initialized');assert.equal(f.unsubscribed,0);assert.equal(f.disposed,0);assert.deepEqual(f.events,[]);
  f.setConfirmed(true);assert.equal(await f.closeReady(),true);assert.equal(f.state(),'closed');assert.equal(f.unsubscribed,1);assert.equal(f.disposed,Number(owned));
+ assert.equal(f.events.filter(event=>event==='sandstorm').length,1,'confirmed Close releases the storm pool exactly once');
+ assert.ok(f.events.indexOf('sandstorm')<f.events.indexOf('native'),'weather stops before native scene storage is destroyed');
  assert.ok(f.events.indexOf('native')<f.events.indexOf('unbind'));
  if(owned)assert.ok(f.events.indexOf('unbind')<f.events.indexOf('presenter'));
  assert.throws(()=>f.closeReady(),/initialized durable storage/);assert.equal(f.disposed,Number(owned));
@@ -61,6 +63,7 @@ for(const owned of[true,false])test(`confirmed native Close releases frame-rate 
 test('a failed native Close preserves its original failure without invoking successful-close presenter cleanup',async()=>{
  const reason=Error('native cleanup failed'),f=closeFixture(true,{cleanupError:reason});f.setConfirmed(true);
  await assert.rejects(f.closeReady(),error=>error===reason);assert.equal(f.state(),'failed');assert.equal(f.unsubscribed,0);assert.equal(f.disposed,0);
+ assert.equal(f.events.filter(event=>event==='sandstorm').length,1,'weather is already stopped when native cleanup fails');
 });
 
 for(const owned of[true,false])test(`confirmed native Close drops its pose-capture hook with ${owned?'owned':'borrowed'} presenter`,async()=>{
