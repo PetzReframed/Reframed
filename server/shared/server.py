@@ -520,6 +520,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-scene-options.js": ("petz/native-scene-options.js", "text/javascript; charset=utf-8"),
           "/petz/native-scene-lairs.js": ("petz/native-scene-lairs.js", "text/javascript; charset=utf-8"),
           "/petz/native-sandstorm.js": ("petz/native-sandstorm.js", "text/javascript; charset=utf-8"),
+          "/petz/native-sandstorm-tumbleweeds.js": ("petz/native-sandstorm-tumbleweeds.js", "text/javascript; charset=utf-8"),
           "/petz/native-stock-cat-appearance.js": ("petz/native-stock-cat-appearance.js", "text/javascript; charset=utf-8"),
           "/petz/native-backyard-ant-food.js": ("petz/native-backyard-ant-food.js", "text/javascript; charset=utf-8"),
           "/petz/backyard-ant-group.js": ("petz/backyard-ant-group.js", "text/javascript; charset=utf-8"),

@@ -52,6 +52,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [Cropped rooms shook as page scrollbars changed](bugs/port/cropped-room-scrollbar-shake.md)
 - [Cropping a room moved mounted items](bugs/port/cropped-room-mounted-items-moved.md)
 - [Expanding a room exposed the previous room](bugs/port/expanded-room-stale-pixels.md)
+- [Zoomed-out widescreen rooms lost strokes of their text](bugs/port/zoomed-out-wide-room-text-lost-strokes.md)
 
 [Cropped rooms kept boundaries outside the visible window](bugs/port/cropped-rooms-kept-hidden-boundaries.md)
 describes how room cropping follows the available browser or desktop window.

@@ -675,3 +675,22 @@ for(const desktop of [false,true])test(`cropped room presentation reports the vi
  assert.notEqual(menu.style.transform,'none');
  assert.equal(menu.style.zIndex,'1','the scaled menu stacking context stays above the canvas so dropdowns receive taps');
 });
+
+test('a wide room shown below one screen pixel per room pixel is smoothed instead of losing rows and columns',()=>{
+ const workspace={...roomWorkspace(),querySelector:()=>null,getBoundingClientRect:()=>({left:0,top:0})};
+ const view={devicePixelRatio:1},page={ownerDocument:{defaultView:view},style:{}};
+ const owner=createBrowserWideRoom({page,viewport:{style:{}},workspace,setting:{enabled:true,subscribe(){}},refresh(){}});
+ const reduced=(ratio,width,height,phone=false)=>{
+  view.devicePixelRatio=ratio;owner.arrange({width,height,phone,style:(el,values)=>Object.assign(el.style,values)});
+  return workspace.dataset.wideRoomReduced;
+ };
+ assert.equal(reduced(0.9,1914,1014),undefined,'a classic room keeps its own presentation');
+ owner.frame({key:'kitchen',revision:1},false);assert.equal(owner.active(),true);
+ assert.equal(reduced(1,1600,960),undefined,'one screen pixel per room pixel stays exact');
+ assert.equal(reduced(1.25,1536,760),undefined,'an enlarged room keeps nearest-neighbour edges');
+ assert.equal(reduced(2,480,600,true),undefined,'a phone room scaled below the Playpen minimum is still enlarged on a dense screen');
+ assert.equal(reduced(1,480,600,true),'true','the same room on a standard screen is reduced');
+ assert.equal(reduced(0.9,1914,1014),'true','a page zoomed out to 90% would lose every tenth row and column');
+ owner.frame({key:null,revision:2});assert.equal(owner.active(),false);
+ assert.equal(workspace.dataset.wideRoomReduced,undefined,'leaving the wide room clears the flag');
+});

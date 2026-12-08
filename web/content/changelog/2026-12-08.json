@@ -43,6 +43,14 @@
     {
       "type": "fix",
       "message": "Fixed the Wild West weather selector incorrectly reporting that no weather effects are supported. Sandstorm can now be selected there."
+    },
+    {
+      "type": "fix",
+      "message": "Text in widescreen rooms, such as the tips at the bottom of the room and the labels on the Case, no longer loses parts of its letters when the browser is zoomed out."
+    },
+    {
+      "type": "add",
+      "message": "Wild West sandstorms now blow tumbleweeds across the room."
     }
   ]
 }

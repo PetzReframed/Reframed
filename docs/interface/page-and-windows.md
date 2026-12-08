@@ -363,6 +363,9 @@ size it reports:
   When the available window is smaller, the page crops both sides equally and the bottom. The logical
   client follows the visible crop at the next game update, bringing pets and loose toys back into view.
   Drawing coordinates remain unchanged. Below the Playpen's minimum client size, the view also scales down.
+  A widescreen room is scaled without smoothing, which keeps sprite edges sharp on a screen with a fractional
+  display scale. Below one screen pixel per room pixel (a page zoomed out, or a window under the Playpen's
+  minimum) it is smoothed instead, since a reduction without smoothing drops rows and columns and breaks text.
 - **Desktop mode and the screen saver's showcase** take the whole monitor, or the window, once as their Area is
   entered (`resizeFullscreenStage`). The game window loses its border and menu bar there.
 - **The Playpen** takes the space the page has for the game and follows it
@@ -770,6 +773,7 @@ See [the check](../petz/testing/mobile-layout.md#port-windows-under-the-games-di
 - [Cropped rooms shook as page scrollbars changed](../petz/interface/bugs/port/cropped-room-scrollbar-shake.md) (port).
 - [Cropping a room moved mounted items](../petz/interface/bugs/port/cropped-room-mounted-items-moved.md) (port).
 - [Expanding a room exposed the previous room](../petz/interface/bugs/port/expanded-room-stale-pixels.md) (port).
+- [Zoomed-out widescreen rooms lost strokes of their text](../petz/interface/bugs/port/zoomed-out-wide-room-text-lost-strokes.md) (port).
 
 - [Cropped rooms kept boundaries outside the visible window](../petz/interface/bugs/port/cropped-rooms-kept-hidden-boundaries.md) (port): The game used hidden room edges after the page cropped its presentation.
 

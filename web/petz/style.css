@@ -194,8 +194,9 @@ body:has([role=dialog]:is([data-native-dialog-id="2006"],[data-native-dialog-id=
 [data-wide-room-loading] [data-petz-main-window] [data-desktop-client],
 [data-wide-room=true] [data-petz-main-window] [data-desktop-client] > canvas[width="1024"]{visibility:hidden}
 
-/* Keep native sprite edges sharp at fractional operating-system display scales. */
-[data-wide-room=true] [data-petz-main-window] [data-desktop-client] > canvas {image-rendering:pixelated}
+/* Keep native sprite edges sharp at fractional operating-system display scales. A room shown below one
+   screen pixel per room pixel is smoothed instead (browser-wide-room.js), since dropped rows break text. */
+[data-wide-room=true]:not([data-wide-room-reduced]) [data-petz-main-window] [data-desktop-client] > canvas {image-rendering:pixelated}
 
 /* Native overlays publish world coordinates and can stay still across a layout change. */
 [data-wide-room=true] :is([data-case-search],[data-case-menu],[data-camera-options],[data-closet-filter]){translate:var(--room-origin-x) 0}
