@@ -25,4 +25,7 @@ isolation. [Palette tests](../../../../../tests/petz/native-wide-beach-lighting.
 cover indexed coverage, 24-bit portrait rendering and cache invalidation.
 [Picture drawing tests](../../../../../tests/petz/native-family-room-toy-phases.test.mjs)
 verify that the separate portrait passes through the lighting hook without moving.
-These focused checks do not establish browser gameplay acceptance.
+Native-rendered visual review covers 350 frames across 21 sprite groups, the
+full night composition and a populated poster. The authored lookup survives a
+lossless JPEG XL round trip. These checks do not establish browser gameplay
+acceptance.
