@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "fix",
-      "message": "Corrected coat textures and markings for Desert Lynx, Egyptian Mau, Honey Bear, Japanese Bobtail and Scottish Fold. New Desert Lynx appearances also have more coat variety."
+      "message": "Corrected coat textures and markings for Desert Lynx, Egyptian Mau, Honey Bear, Japanese Bobtail and Scottish Fold, including the thick chin outlines on Desert Lynx and Egyptian Mau. New Desert Lynx appearances also have more coat variety."
     },
     {
       "type": "fix",
@@ -27,6 +27,22 @@
     {
       "type": "add",
       "message": "Wild West can have sandstorms when Weather Effects is enabled. Sand blows from either side, with changing gusts and pauses between storms."
+    },
+    {
+      "type": "fix",
+      "message": "Updated the night artwork in the Petz 4 Wild West and Arabia widescreen rooms."
+    },
+    {
+      "type": "add",
+      "message": "The Petz 4 Circus widescreen room now has daytime artwork."
+    },
+    {
+      "type": "fix",
+      "message": "The pump, trough, swinging doors and Wanted Poster in the Petz 4 Wild West widescreen room now match the night lighting, including the picture on the poster."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed the Wild West weather selector incorrectly reporting that no weather effects are supported. Sandstorm can now be selected there."
     }
   ]
 }

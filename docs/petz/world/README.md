@@ -36,6 +36,8 @@ Each playscene has its own props, hosts and activities. These pages describe how
 
 ## Bugs
 
+- [Wild West weather selector rejected sandstorms](bugs/port/wild-west-weather-selector.md)
+
 For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 
 ### Original
