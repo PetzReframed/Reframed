@@ -102,7 +102,7 @@ class RuntimeAssetsTests(unittest.TestCase):
                                                      'wide-p4-snowscenen-fixtures.jxl',
                                                      'wide-p4-backyard-twig.jxl', 'wide-p4-backyardn-twig.jxl',
                                                      'wide-p4-backyardr-twig.jxl', 'wide-p4-beachn-lighting.jxl',
-                                                     'wide-p4-beachr-lighting.jxl'}
+                                                     'wide-p4-beachr-lighting.jxl', 'wide-p4-wildwestn-lighting.jxl'}
             for name in art_files:
                 (art / name).write_bytes(name.encode())
             (art / 'unrelated.jxl').write_bytes(b'unlisted')

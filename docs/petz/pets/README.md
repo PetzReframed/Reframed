@@ -6,6 +6,7 @@ These pages describe how pets choose what to do, respond to the player and each 
 
 | Page | Contents |
 | --- | --- |
+| [Stock breed appearance](breed-appearance.md) | Corrected coat textures, markings and inheritance for the five additional cat breeds. |
 | [Adoption](adoption.md) | The Adoption Center and the adoption workflow: preview pets, slot messages, clothed breeds, the breed list, name suggestions, the starter toy and the Happy Pet Certificate. |
 | [Affinity Goals](affinity.md) | A port addition in Behavior Options: a goal for two buddies of each kind (dogs play chase, cats groom, pigs root, bunnies nap), and the rules for same-sex pairs, pairs of two kinds, courtship in a family, relationships that change and courtship that lasts. The page also describes the original relationship system they change. |
 | [Native behavior-trait values](behavior-traits.md) | Trait tables, needs-related reads, modifiers, associations, relationships and saved behaviour data. |
@@ -28,6 +29,8 @@ These pages describe how pets choose what to do, respond to the player and each 
 | [Tug, pickup and swat plans](tug-plans.md) | How a tug script targets a sprite and steers the pet, what counts as completion of a step and of the plan, and the native tug, pickup and swat acquisition plans. |
 
 ## Bugs
+
+- [Stock cat coats use inconsistent texture and inheritance definitions](bugs/original/stock-cat-coat-definitions.md)
 
 For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 

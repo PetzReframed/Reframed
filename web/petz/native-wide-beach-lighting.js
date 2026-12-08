@@ -45,3 +45,36 @@ export function createWideBeachLighting(rgba){
   latest.set(sprite,{source,descriptors,index,result});return result;
  };
 }
+
+// A Wanted Poster portrait is a rebuilt 24-bit DIB, not indexed game art.
+// Interpolate authored palette deltas in RGB space, retaining its fine colour
+// variation instead of snapping a player's picture to the 256 game colours.
+export function createWidePaletteBitmapLighting(rgba,palette){
+ const latest=new WeakMap(),colors=new Map();
+ function shadeColor(b,g,r){
+  const key=(r<<16)|(g<<8)|b,cached=colors.get(key);if(cached)return cached;
+  let weight=0,db=0,dg=0,dr=0,result;
+  for(let i=0;i<256;i++){
+   if(i===253)continue;
+   const at=i*4,sb=palette[at],sg=palette[at+1],sr=palette[at+2];
+   const distance=(b-sb)**2+(g-sg)**2+(r-sr)**2;
+   if(distance===0){result=[rgba[at+2],rgba[at+1],rgba[at]];break;}
+   const w=1/(distance*distance);weight+=w;
+   db+=(rgba[at+2]-sb)*w;dg+=(rgba[at+1]-sg)*w;dr+=(rgba[at]-sr)*w;
+  }
+  const channel=value=>Math.max(0,Math.min(255,Math.round(value)));
+  result??=[channel(b+db/weight),channel(g+dg/weight),channel(r+dr/weight)];
+  if(colors.size===4096)colors.clear();colors.set(key,result);return result;
+ }
+ return function shade(bitmap){
+  if(bitmap.fieldc!==2||bitmap.field11c.field8!==24)return bitmap;
+  const dib=bitmap.field11c,source=dib.fieldc,cached=latest.get(bitmap),width=dib.field4,height=dib.field0;
+  // PictureFrame::Build replaces the DIB allocation whenever its picture or
+  // dimensions change. One cached projection per bitmap follows that lifetime.
+  if(cached&&cached.source===source&&cached.width===width&&cached.height===height)return cached.result;
+  const pixels=(nativeRuntimeMemoryFor(source)?.bytes(source)??source).slice();
+  for(let offset=0;offset<width*height*3;offset+=3)pixels.set(shadeColor(pixels[offset],pixels[offset+1],pixels[offset+2]),offset);
+  const result={fieldc:2,field112:bitmap.field112,field11c:{field0:height,field4:width,field8:24,fieldc:pixels,field20:dib.field20}};
+  latest.set(bitmap,{source,width,height,result});return result;
+ };
+}

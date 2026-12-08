@@ -49,8 +49,8 @@ export function createNativeAreaWeather(world){
   r.field8=mode==='rain'?2:mode==='snow'?1:0;
  }
  function update(owner){const {bytes,d,record:r}=storage(owner);if(nil(r.field4)&&nil(r.field0))return;
-  const override=world.nativeRoomWeatherMode?.(owner);
-  if(override!=null)setWeather(owner,override);
+  const override=world.nativeRoomWeatherMode?.(owner)??(world.nativeSandstorm?.isActiveFor(owner)?'sandstorm':null);
+  if(override!=null)setWeather(owner,override==='sandstorm'?'clear':override);
   else{
   if(bytes[0xc]||bytes[0xd]){
    let stop=!(shell().field4f8&255);

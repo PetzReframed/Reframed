@@ -320,9 +320,11 @@ holds the pet.
   - Resets `+84(2,5)`, `+bc` and `+d8(0)`.
   - For a cursor grab, sets the input cursor (`45f0f0`, `45eb20`) and the device
     rate to 0.8 (`5be0f0`).
-  - A mouth ball other than ball 3 pauses with `+3a0(50, 666)`. A pet whose
-    `+3ef4` is not its mother pauses with `+3a0(-1, 666)`. A pet in the Case
-    (`+358`) moves to the current scene (`4cdec0`).
+  - A sprite attached (`+330c`) at a ball other than ball 3 is detached with
+    `+3a0(50, 666)` (`DetachSprites`, `4b6ee0`). A pet that carries a sprite
+    (`+3ef4`) detaches it with `+3a0(-1, 666)` unless it is a mother carrying
+    her newborn (`+4900`, `GetDependentID`). A pet in the Case (`+358`) moves to
+    the current scene (`4cdec0`).
   - Stops its own sounds (`48c930`), then picks the first action:
     - 0x80 when it is asleep, Shell `+30` is set and it is not an infant (with
       alert 0x13 when full, and `+3e80 = 100`);
@@ -344,8 +346,9 @@ holds the pet.
   `+410(3,25,0)` roll unless `+75c`, which is `5756d0`: `+414(self,3)` equals
   100), restless (`+2e8(4)` above 50) or calm (`+414(self,2)` of at least 50,
   then a 90% roll).
-  - Infants carried away from their mother by more than twice `+3e04` alert
-    with 0x15 and request 0x79, then fall into state 10.
+  - A mother held more than twice `+3e04` away from her newborn, which she is
+    not carrying, alerts with 0x15 and requests 0x79, then falls into state 10
+    once `+4b68` is at least 1.
   - A pet being carried requests 0x75 or 0xa7.
   - Otherwise there is a 90% or 75% fuss (alerts picked by `490a30`, then 0x78)
     or the `+3e80` counter: every fifth count can add 50, against an age-scaled
@@ -354,7 +357,7 @@ holds the pet.
   - With `+4911` set it adds a 90-update emotion about the cursor (ID 6 or 4)
     to the emotion manager `+3d54`, then alerts and requests 0x7b.
 
-The original compares the mother with `+3ef4` through a temporary `5b6400`
+The original compares the newborn with `+3ef4` through a temporary `5b6400`
 owner link that it unlinks before any other call. The port compares the
 target directly. `tests/petz/native-pet-state9.test.mjs` and
 `tests/petz/test_native_pet_state9.py` cover it.

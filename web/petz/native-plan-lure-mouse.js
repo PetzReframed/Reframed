@@ -31,7 +31,7 @@ export function createNativePlanLureMouse(world){
    case 0:if(!low(v(0x934))){yield* m(0x58);return;}yield* action(0x92,plan.field14,s.field4aec);break;
    case 1:yield* finish();return;
    case 2:{
-    if(shell().flag3ef!==0){yield* jump(56);return;}
+    if(world.nativeSceneOptions?world.nativeSceneOptions.mouseHolesClosed(world.global66a820):shell().flag3ef!==0){yield* jump(56);return;}
     const point={get field0(){return plan.field70;},set field0(x){plan.field70=x;},get field4(){return plan.field74;},set field4(y){plan.field74=y;}};
     if(!low(v(0x93c,point))||!low(v(0x934))){yield* m(0x58);return;}
     const start=centre();plan.field78=start.x;plan.field7c=start.y;v(0x740);

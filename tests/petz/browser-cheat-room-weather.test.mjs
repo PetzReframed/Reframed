@@ -5,6 +5,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
 import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
 import {createNativeAreaWeather} from '../../web/petz/native-area-weather.js';
+import {createNativeSandstorm} from '../../web/petz/native-sandstorm.js';
 import {createNativeWeatherSpriteConstruction} from '../../web/petz/native-weather-sprite-construction.js';
 import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
 
@@ -75,4 +76,44 @@ test('the weather results, reasons and refusals carry the record of their catalo
 test('failed storage leaves policy and native effect unchanged; corrupt stored data is ignored',()=>{
  const f=fixture();f.api.apply({mode:'rain'});const before=f.a.raw.slice();f.storage.setItem=()=>{throw Error('quota');};assert.throws(()=>f.api.apply({mode:'snow'}),/quota/);assert.deepEqual(f.a.raw,before);assert.equal(f.api.snapshot().mode,'rain');
  const api=createBrowserCheatRoomWeather(f.world,{storage:{getItem:()=>'{broken'}});assert.equal(api.snapshot().mode,'natural');
+});
+
+test('Wild West offers sandstorms without allocating rain or snow makers and saves the room override',()=>{
+ const f=fixture(),west=f.room('wildWest',{rain:false,snow:false});f.world.global66a810.field4.fieldc=west.area;
+ assert.deepEqual(f.api.snapshot().choices.map(c=>c.value),['natural','clear','sandstorm']);
+ const before=f.heap.diagnostics();
+ assert.deepEqual(f.api.apply({mode:'sandstorm'}).said.message,{key:'cheats.result.weather.sandstorm',values:{}});
+ assert.equal(f.api.modeForController(west.raw),'sandstorm');assert.deepEqual(f.heap.diagnostics(),before);
+ f.world.nativeSandstorm={active:true};assert.equal(f.api.snapshot().active,'sandstorm');
+ const reloaded=createBrowserCheatRoomWeather(f.world,{storage:f.storage});assert.equal(reloaded.snapshot().mode,'sandstorm');
+ f.world.global66a810.field4.fieldc=f.a.area;assert.equal(f.api.snapshot().mode,'natural');assert.throws(()=>f.api.apply({mode:'sandstorm'}),/supported/);
+});
+
+test('a sandstorm override stops existing rain and snow and never dispatches an unsupported native mode',()=>{
+ const f=fixture(),west=f.room('wildWest');f.world.global66a810.field4.fieldc=west.area;
+ f.api.apply({mode:'rain'});assert.equal(west.raw[0xc],1);
+ f.api.apply({mode:'sandstorm'});assert.equal(west.raw[0xc],0);assert.equal(west.raw[0xd],0);
+ assert.doesNotThrow(()=>west.native.update(west.raw));
+ f.shell.field4f8=0;assert.throws(()=>f.api.apply({mode:'sandstorm'}),/Weather Effects/);
+});
+
+test('Wild West without a precipitation controller offers and runs persisted sandstorm choices',()=>{
+ const f=fixture(),west=f.room('wildWest',{rain:false,snow:false});
+ // Area::enter creates no controller when both precipitation flags are clear.
+ west.area.field9b8=null;f.world.global66a810.field4.fieldc=west.area;
+ Object.assign(f.shell,{field368:1,field2ac:{field0:0,field4:0,field8:1024,fieldc:768}});
+ const storm=createNativeSandstorm(f.world,{surface:{}});f.world.nativeSandstorm=storm;
+ assert.equal(f.api.snapshot().supported,true);
+ assert.deepEqual(f.api.snapshot().choices.map(c=>c.value),['natural','clear','sandstorm']);
+ const allocations=f.heap.diagnostics();f.api.apply({mode:'sandstorm'});
+ assert.equal(f.api.modeForController(null),'sandstorm');storm.update(west.area);
+ assert.equal(storm.active,true);assert.equal(f.api.snapshot().active,'sandstorm');
+ const reload=createBrowserCheatRoomWeather(f.world,{storage:f.storage});
+ assert.equal(reload.snapshot().mode,'sandstorm');assert.equal(reload.modeForController(null),'sandstorm');
+ f.api.apply({mode:'clear'});f.shell.field368++;storm.update(west.area);assert.equal(storm.active,false);
+ f.api.apply({mode:'natural'});assert.equal(f.api.modeForController(null),null);
+ f.shell.field4f8=0;assert.throws(()=>f.api.apply({mode:'sandstorm'}),/Weather Effects/);
+ f.a.area.field9b8=null;f.world.global66a810.field4.fieldc=f.a.area;
+ assert.equal(f.api.snapshot().supported,false);assert.equal(f.api.modeForController(null),null);
+ assert.deepEqual(f.heap.diagnostics(),allocations);storm.dispose();
 });

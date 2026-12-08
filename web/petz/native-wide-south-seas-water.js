@@ -12,12 +12,14 @@ const fail=()=>{throw Error('South Seas water requires the complete native Beach
 // updates draw random values. Rendering, contacts and relighting read the phase.
 export function createWideSouthSeasWaveClock(){
  let due=null,start=null;
- return {update(tick,nextRandom){
+ return {update(tick,nextRandom,disabled=false){
+  if(disabled){due=start=null;return false;}
   if(due===null)due=tick+20*(5+(nextRandom()>>2)%10);
-  if(tick%20!==0||tick<=due)return;
+  if(tick%20!==0||tick<=due)return false;
   start=tick;
   const short=(nextRandom()>>2)%100<25,offset=(nextRandom()>>2)%20;
   due=tick+20*((short?10:20)+offset);
+  return true;
  },phase(tick){return start===null?FRAMES:Math.max(0,tick-start);}};
 }
 

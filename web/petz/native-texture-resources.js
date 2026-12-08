@@ -1,4 +1,5 @@
 import {validateRestoredFamilyRoomArt} from './native-restored-family-room-art.js';
+import {correctNativeStockCatAppearance} from './native-stock-cat-appearance.js';
 import {nativeResourceFailure as fail,nativeResourceName as nameKey,isNativeResourceName,lnzResourceName,nativeLnzInventory as lnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 export {nativeLnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from './native-case-toy-resource-inventory.js';
@@ -113,7 +114,14 @@ export function createNativeResourceModuleRegistry() {
   // A deferred row (a scene packet not fetched yet) has metadata only.
   // Port addition (native-asset-store.js, shadow mode only): told of each row a native call reads.
   let observer = null;
-  const loaded = value => { if (observer !== null) observer(value.resource); return value.bytes ?? fail(`deferred resource ${value.resource.container ?? ""}:${value.resource.type}:${value.resource.name} is not loaded`); };
+  const loaded = (module,value) => {
+    if (observer !== null) observer(value.resource);
+    const source=value.bytes ?? fail(`deferred resource ${value.resource.container ?? ""}:${value.resource.type}:${value.resource.name} is not loaded`);
+    if(value.appearanceBytes)return value.appearanceBytes;
+    const corrected=correctNativeStockCatAppearance(module,value.resource,source);
+    if(corrected!==source)value.appearanceBytes=corrected;
+    return corrected;
+  };
   const lease = handle => {
     const bytes = leases.get(handle);
     if (!bytes) fail("foreign or released resource handle");
@@ -136,9 +144,9 @@ export function createNativeResourceModuleRegistry() {
       const art = state.profile === 'restored' ? row.roomArt : state.profile === null ? row.restoredArt : null;
       return (art?.get(key) ?? row.resources.get(key))?.resource ?? null;
     },
-    sizeofResource(module, resource) { return loaded(resourceRecord(module, resource)).length; },
+    sizeofResource(module, resource) { return loaded(module,resourceRecord(module, resource)).length; },
     loadResource(module, resource) {
-      const source = loaded(resourceRecord(module, resource));
+      const source = loaded(module,resourceRecord(module, resource));
       if (loadedBytes + source.length > TOTAL_LIMIT || leases.size >= 768) fail("loaded resource budget exceeded");
       const bytes = source.slice(), handle = Object.freeze({});
       leases.set(handle, bytes); loadedBytes += bytes.length; loads++;

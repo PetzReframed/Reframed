@@ -272,6 +272,16 @@ test('a room resize pulls pets and toys inside the visible edges while ordinary 
  assert.deepEqual(clipped(table,{rect}),rect);
 });
 
+test('a room crop fits the widescreen activity regions to the visible bounds at the update that applies it',()=>{
+ const f=fixture(),full={left:-448,top:0,right:1472,bottom:1080},fits=[];
+ f.shell.field2ac={...full};f.world.wideRoomActive=()=>true;f.world.global66a820={};f.world.global66a810={};
+ f.world.finalizeNativeAreaScene4ce3a0=()=>fits.push('pull-back');f.world.fitWideRoomRegions=()=>fits.push({...f.shell.field2ac});
+ f.room={left:110,top:0,right:910,bottom:500,wide:true};f.stage.clientRectangle(full);assert.deepEqual(fits,[]);
+ assert.equal(f.stage.apply(),true);assert.deepEqual(fits,[{left:-338,top:0,right:462,bottom:500},'pull-back']);
+ f.room={left:0,top:0,right:1920,bottom:1080,wide:true};f.stage.changed();assert.equal(f.stage.apply(),true);
+ assert.deepEqual(fits.slice(-2),[full,'pull-back']);
+});
+
 test('a pending crop waits through wide room travel instead of moving actors against stale artwork',()=>{
  const f=fixture();f.shell.field2ac={...ROOM};f.room={left:100,top:0,right:900,bottom:500,wide:false};
  let loading=true;f.world.holdWideRoomFrame=()=>loading;

@@ -1,45 +1,64 @@
 import {createNativeMouseActivity} from './native-mouse-activity.js';
-import {createNativeApplicationSettingsSave} from './native-application-settings-save.js';
-import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {nativeSceneOfAreaTable,isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeKitchenAreaTable} from './native-kitchen-construction.js';
 import {isNativeSouthSeasAreaTable} from './native-south-seas-construction.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
+import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {createNativeSceneLairs} from './native-scene-lairs.js';
 
-// Port addition: the rows the Scene menu (shared/browser-application-menu-platform.js BROWSER_SCENE_ROWS) has in the
-// room the game is in. A row is there only where its setting has an effect:
-// - mouse-holes, "Mouse Holes Closed": the original's option (Shell +3ef, stored as "Cover Mouse Hole", General
-//   Options box 0x3fb in the original), in a room whose Area answers +e8 with true (mice live there). A dogs-only
-//   installation (Shell +278 is 1) has no row: no mouse comes there, and the original disables the box.
-// - ants, "Disable Ants" (gameplay.disableAnts): a room the ants visit (native-backyard-ants.js).
-// - cockroaches, "Disable Cockroaches" (gameplay.disableCockroaches): a room whose Area answers +e4 with true.
-// - leaking-faucet, "Disable Leaking Faucet": either Kitchen. The stored leakingFaucet flag stays positive.
-// - mosquito, "Disable Mosquito" (gameplay.disableMosquito): the South Seas of either room set, the room whose themed
-//   toy can be the Mosquito (native-south-seas-lifecycle.js).
-// - ship, "Disable Ship" (gameplay.disableShip): the South Seas of either room set, the room the pirate ship sails
-//   into (native-south-seas-props.js).
-// refresh(area) takes the current scene once in every world update (native-world-update.js). Only it reads the Area, so
-// the menu never asks an Area that a change of rooms has already destroyed. A subscriber hears when the rows change.
-export function createNativeSceneOptions(world,{gameplay}){
- const activity=createNativeMouseActivity(world),listeners=new Set();
- const shell=()=>world.getShlGlobals(),covered=()=>world.getNativeRuntimeMemory().bytes(shell(),0x3ef,1);
- // The base Area answers both with false (4b2670). Only these classes have answers of their own.
- const answers=(area,slot)=>{const table=(area.execution??area).field0;return(isNativeSceneAreaTable(table)||isNativeFamilyRoomAreaTable(table)||isNativeEditorAreaTable(table))&&(Number(activity.invoke(area,table,slot))&255)!==0;};
+export const NATIVE_SCENE_OPTIONS_KEY='petz-port.scene-options';
+const tableOf=area=>(area?.execution??area)?.field0;
+export function nativeSceneOptionsKey(area){
+ const table=tableOf(area),scene=nativeSceneOfAreaTable(table);
+ if(scene)return scene.endsWith('Trn')?null:scene;
+ if(isNativeEditorAreaTable(table)){
+  const record=area.execution??area,heap=nativeRuntimeMemoryFor(record),bytes=heap?heap.bytes(record,0x32a,256):record.field32a;
+  const name=bytes instanceof Uint8Array?String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)<0?bytes.length:bytes.indexOf(0))).trim().toLowerCase():'';
+  return name?'editor:'+name:'editor';
+ }
+ return isNativePlaypenAreaTable(table)?'playpen':isNativeFamilyRoomAreaTable(table)?'familyRoom':isNativeNurseryAreaTable(table)?'nursery':isNativeAdoptionAreaTable(table)?'adoptionCenter':null;
+}
+// Scene choices belong to the room, shared by its classic and extended views.
+// Legacy global choices seed defaults only. New choices never change those globals.
+export function createNativeSceneOptions(world,{gameplay,storage=null}){
+ const activity=createNativeMouseActivity(world),lairs=createNativeSceneLairs(world),listeners=new Set();
+ let saved={},current=null,kinds=[],signature='';
+ try{const value=JSON.parse(storage?.getItem(NATIVE_SCENE_OPTIONS_KEY)??'null');if(value?.version===1&&value.rooms&&typeof value.rooms==='object'&&!Array.isArray(value.rooms))saved=value.rooms;}catch{}
+ const shell=()=>world.getShlGlobals();
+ const answers=(area,slot)=>{const table=tableOf(area);return(isNativeSceneAreaTable(table)||isNativeFamilyRoomAreaTable(table)||isNativeEditorAreaTable(table))&&(Number(activity.invoke(area,table,slot))&255)!==0;};
+ function value(area,key,fallback){const room=nativeSceneOptionsKey(area),selected=room&&saved[room]?.[key];return typeof selected==='boolean'?selected:fallback;}
+ const mouseHolesClosed=area=>value(area,'mouseHolesClosed',!answers(area,0xe8)||Boolean(shell().flag3ef));
+ const cockroachesDisabled=area=>value(area,'disableCockroaches',!answers(area,0xe4)||gameplay.disableCockroaches.enabled===true);
+ const wavesDisabled=area=>value(area,'disableWaves',false);
+ function choose(area,key,enabled){
+  const room=nativeSceneOptionsKey(area);if(!room)return;
+  const next={...saved,[room]:{...saved[room],[key]:enabled}};
+  storage?.setItem(NATIVE_SCENE_OPTIONS_KEY,JSON.stringify({version:1,rooms:next}));saved=next;
+ }
  const switched=setting=>({checked:()=>setting.enabled===true,toggle(){setting.set(!setting.enabled);}});
+ const scoped=(key,read)=>({checked:()=>read(current),toggle(){choose(current,key,!read(current));}});
  const settings={
-  'mouse-holes':{here:area=>shell().field278!==1&&answers(area,0xe8),checked:()=>covered()[0]!==0,toggle(){const cell=covered();cell[0]=cell[0]?0:1;createNativeApplicationSettingsSave(world).saveShellOption(shell(),0x3ef);}},
+  'mouse-holes':{here:area=>Boolean(nativeSceneOptionsKey(area))&&shell().field278!==1,...scoped('mouseHolesClosed',mouseHolesClosed)},
   ants:{here:area=>world.nativeBackyardAnts?.visits(area)===true,...switched(gameplay.disableAnts)},
-  cockroaches:{here:area=>answers(area,0xe4),...switched(gameplay.disableCockroaches)},
-  'leaking-faucet':{here:area=>isNativeKitchenAreaTable((area.execution??area).field0),...switched(gameplay.leakingFaucet),checked:()=>gameplay.leakingFaucet.enabled===false},
-  mosquito:{here:area=>isNativeSouthSeasAreaTable((area.execution??area).field0),...switched(gameplay.disableMosquito)},
-  ship:{here:area=>isNativeSouthSeasAreaTable((area.execution??area).field0),...switched(gameplay.disableShip)},
+  cockroaches:{here:area=>Boolean(nativeSceneOptionsKey(area)),...scoped('disableCockroaches',cockroachesDisabled)},
+  'leaking-faucet':{here:area=>isNativeKitchenAreaTable(tableOf(area)),...switched(gameplay.leakingFaucet),checked:()=>gameplay.leakingFaucet.enabled===false},
+  mosquito:{here:area=>isNativeSouthSeasAreaTable(tableOf(area)),...switched(gameplay.disableMosquito)},
+  ship:{here:area=>isNativeSouthSeasAreaTable(tableOf(area)),...switched(gameplay.disableShip)},
+  waves:{here:area=>['beach','southSeas'].includes(nativeSceneOptionsKey(area)),...scoped('disableWaves',wavesDisabled)},
  };
- let kinds=[];
  const rows=()=>kinds.map(kind=>({kind,checked:settings[kind].checked(),toggle:settings[kind].toggle}));
  function refresh(area){
-  const now=Object.keys(settings).filter(kind=>settings[kind].here(area));
-  if(now.join()===kinds.join())return;
-  kinds=now;for(const listener of [...listeners])listener();
+  current=area;
+  if(nativeSceneOptionsKey(area)&&((shell().field278!==1&&!mouseHolesClosed(area))||!cockroachesDisabled(area)))
+   (world.ensureNativeSceneLairs??lairs.ensure)(area);
+  else lairs.ensure(area,false);
+  kinds=Object.keys(settings).filter(kind=>settings[kind].here(area));
+  const now=nativeSceneOptionsKey(area)+':'+rows().map(row=>row.kind+Number(row.checked)).join();
+  if(now===signature)return;signature=now;for(const listener of [...listeners])listener();
  }
- return{rows,refresh,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}};
+ return{rows,refresh,mouseHolesClosed,cockroachesDisabled,wavesDisabled,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}};
 }

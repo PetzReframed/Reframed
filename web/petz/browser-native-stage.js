@@ -90,6 +90,8 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
    if(!roomClient||!gameWindow())return false;
    const bounds=roomBounds(roomClient),before=roomApplied,sameArea=roomArea===world.global66a820;
    Object.assign(shell().field2ac,bounds);
+   // A widescreen room's added activity regions keep to the visible bounds (native-wide-room-regions.js).
+   world.fitWideRoomRegions?.();
    roomApplied=bounds;roomArea=world.global66a820;
    if(sameArea&&before&&Object.keys(bounds).every(key=>before[key]===bounds[key]))return false;
    // Publication retains pixels outside the logical client. A larger crop must

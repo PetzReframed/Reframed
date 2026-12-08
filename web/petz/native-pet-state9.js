@@ -29,7 +29,7 @@ import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 // 507f90..508e82. Entered from the pet update input phase (4d2860) when the
 // cursor grabs the pet; +3ee4 is the holder (null while the cursor holds it).
 // Pet+3e4 4b78c0 (within 75 of a Door) and Pet+75c 5756d0 (+414(self,3)==100)
-// are implemented here. The original wraps the mother comparison in a temporary
+// are implemented here. The original wraps the newborn comparison in a temporary
 // 5b6400 owner link that is unlinked before any other call; only its target
 // identity is observable, so the comparison reads the target directly.
 export function createNativePetState9(world){
@@ -80,7 +80,8 @@ export function createNativePetState9(world){
  const diameter=(a,ball)=>{const s=a.execution,resource=s.field3080;return world.getNativeState9BallDiameter===undefined?(Math.imul((word(resource,0x9218+Math.imul(ball,4))+word(resource,0x188+Math.imul(ball,4)))|0,s.field31f4)>>8):call('getNativeState9BallDiameter',a,resource,0x31b8,ball);};
  // The +3694 id search over the shared pet list 66a85c/66a860.
  function petById(id){const storage=world.global66a85c??[],list=nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage,count=world.global66a860??list.length;for(let i=0;i<count;i++){const p=list[i];if(p&&((p.execution.field3694<<16)>>16)===id)return p;}return null;}
- const motherDiffers=(a,mother)=>{const t=a.execution.field3ef4;return (nil(mother)?null:mother)!==(nil(t)?null:t);};
+ // Whether a does not carry pet at +3ef4. The pet tested is the newborn whose id a mother holds at +4900 (GetDependentID 4d32a0).
+ const notCarrying=(a,pet)=>{const t=a.execution.field3ef4;return (nil(pet)?null:pet)!==(nil(t)?null:t);};
  function addCursorEmotion(a,id){
   const s=a.execution,heap=nativeRuntimeMemoryFor(a),raw=heap.registerStackStorage(new Uint8Array(0x50)),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world);
   for(let n=0;n<0x50;n+=4)views.pointers.add(n);
@@ -111,7 +112,7 @@ export function createNativePetState9(world){
    if(!nil(s.field3ef4)){
     const id=(s.field4900<<16)>>16;
     if(id===-1)v(a,0x3a0,-1,666);
-    else if(motherDiffers(a,petById(id)))v(a,0x3a0,-1,666);
+    else if(notCarrying(a,petById(id)))v(a,0x3a0,-1,666);
    }
    if(low(v(a,0x358,a)))world.addNativeState9ToCurrent4cdec0===undefined?createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1):call('addNativeState9ToCurrent4cdec0',world.global66a810,a,-1);
    v(a,0xb4,0);createNativeEnchantedBoxDestruction(world).stopMine(a);
@@ -156,8 +157,8 @@ export function createNativePetState9(world){
   if(shell().field30===0){v(a,0x8b8,0x256);return;}
   const id=(s.field4900<<16)>>16;
   if(id!==-1){
-   const mother=petById(id);
-   if(motherDiffers(a,mother)){
+   const newborn=petById(id);
+   if(notCarrying(a,newborn)){
     const other=petById(id),p=v(a,0x318,{},other),q=v(a,0x318,{},a);
     if(nativeRoundedPointDistance({x:q.field0,y:q.field4},{x:p.field0,y:p.field4})>((s.field3e04<<1)|0)){
      v(a,0x820,0x15);v(a,0x8b8,0x79);
