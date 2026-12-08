@@ -630,30 +630,30 @@ test('restored Back Yard waits for the matching twig layer in each lighting stat
  assert.deepEqual(requests.filter(url=>url.endsWith('-twig.jxl')),['p4-backyard','p4-backyardn','p4-backyardr'].map(key=>'/content/images/wide-'+key+'-twig.jxl'));
 });
 
-test('restored Beach installs night and overcast artwork only with its matching lighting lookup',async()=>{
+test('restored Beach and Wild West install artwork only with their matching lighting lookup',async()=>{
  const requests=[],installs=[],backdrop=[],lighting=[];let finishLighting;
  const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async url=>{
   requests.push(url);return {ok:true,blob:async()=>url};
  }}}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},
   decode:async(_blob,url)=>url.endsWith('-lighting.jxl')?new Promise(resolve=>{finishLighting=()=>resolve({width:256,height:1,rgba:lighting});}):
    {width:1920,height:1080,rgba:backdrop},install:(...args)=>{installs.push(args);return true;}});
- for(const [i,key]of ['p4-beachn','p4-beachr'].entries()){
+ for(const [i,key]of ['p4-beachn','p4-beachr','p4-wildwestn'].entries()){
   owner.frame({key,revision:i+1});await new Promise(resolve=>setImmediate(resolve));
   assert.equal(installs.length,i);finishLighting();await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(installs.at(-1),[key,backdrop,i+1,lighting]);
  }
- for(const [i,key]of ['p4-beach','beachn','beachr'].entries()){
-  owner.frame({key,revision:i+3});await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(installs.at(-1),[key,backdrop,i+3]);
+ for(const [i,key]of ['p4-beach','beachn','beachr','p4-wildwest'].entries()){
+  owner.frame({key,revision:i+4});await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(installs.at(-1),[key,backdrop,i+4]);
  }
- assert.deepEqual(requests.filter(url=>url.endsWith('-lighting.jxl')),['p4-beachn','p4-beachr'].map(key=>'/content/images/wide-'+key+'-lighting.jxl'));
+ assert.deepEqual(requests.filter(url=>url.endsWith('-lighting.jxl')),['p4-beachn','p4-beachr','p4-wildwestn'].map(key=>'/content/images/wide-'+key+'-lighting.jxl'));
 });
 
-test('invalid Beach lighting lookup dimensions fall back without installing a partial room',async()=>{
+for(const key of ['p4-beachn','p4-wildwestn'])test(`invalid ${key} lighting lookup dimensions fall back without installing a partial room`,async()=>{
  const installs=[],owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async()=>({ok:true,blob:async()=>({})})}}},
   workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},decode:async(_blob,url)=>url.endsWith('-lighting.jxl')?
    {width:255,height:1,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(...args)=>{installs.push(args);return false;}});
- owner.frame({key:'p4-beachn',revision:8});await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(installs,[['p4-beachn',null,8]]);assert.equal(owner.active(),false);
+ owner.frame({key,revision:8});await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(installs,[[key,null,8]]);assert.equal(owner.active(),false);
 });
 
 for(const desktop of [false,true])test(`cropped room presentation reports the visible physical area in ${desktop?'desktop':'browser'} windows`,()=>{
