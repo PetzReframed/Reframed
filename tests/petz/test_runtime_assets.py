@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -381,8 +382,8 @@ class RuntimeAssetsTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name=='nt','Windows junction test')
     def test_real_windows_directory_junction_is_rejected_and_target_preserved(self):
-        pwsh=Path('C:/Program Files/PowerShell/7/pwsh.exe')
-        if not pwsh.is_file():self.skipTest('PowerShell 7 unavailable')
+        pwsh=shutil.which('pwsh')
+        if not pwsh:self.skipTest('PowerShell 7 unavailable')
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);source=root/'input';self.fixture(source);exported=self.export(source,root/'out')
             target=root/'target';target.mkdir();marker=target/'keep.txt';marker.write_bytes(b'preserve me')

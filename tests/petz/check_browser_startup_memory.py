@@ -23,10 +23,11 @@ import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-import argparse,json,shutil,subprocess,threading,time
+import argparse,json,os,shutil,subprocess,threading,time
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 MB=1048576;LIMIT=1.5
-EDGES=(Path(r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'),Path(r'C:\Program Files\Microsoft\Edge\Application\msedge.exe'))
+# Edge's usual place under either program folder Windows names.
+EDGES=tuple(Path(os.environ[name])/'Microsoft'/'Edge'/'Application'/'msedge.exe' for name in ('ProgramFiles(x86)','ProgramFiles') if os.environ.get(name))
 # Appended to the served app.js: tells the check's server when the game plays (or that it failed to start).
 BEACON="\n{const startupMemoryTimer=setInterval(()=>{try{const s=applicationSession?.snapshot?.();if(s?.phase==='failed'){clearInterval(startupMemoryTimer);fetch('/__startup-memory?failed='+encodeURIComponent(String(s.error?.message??s.error).slice(0,300))).catch(()=>{});}else if(s?.phase==='playing'&&(s.application?.tick??0)>=1){clearInterval(startupMemoryTimer);fetch('/__startup-memory?tick='+s.application.tick).catch(()=>{});}}catch{}},50);}\n"
 
