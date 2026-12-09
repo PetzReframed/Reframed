@@ -4,7 +4,7 @@
 // OK, Cancel restoring changes, X and Escape keeping them, and the "?" of every line.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {createBrowserBehaviorSettings} from '../../web/petz/browser-behavior-options.js';
 import {nativeBehaviorGoals,nativeBehaviorVeto,NATIVE_BEHAVIOR_SPECIES} from '../../web/petz/native-behavior-options.js';
@@ -306,13 +306,14 @@ test('Reset Game removes the stored choice and Back Up carries it, like the othe
  let reloaded=0;assert.equal(await resetBrowserGame({scope:'rooms',storage,close:async()=>true,reload:()=>{reloaded++;}}),true);
  assert.deepEqual([...map],[['unrelated','kept']]);assert.equal(reloaded,1);assert.equal(browserSettingsBackupKey(BROWSER_BEHAVIOR_OPTIONS_KEY),true);
 });
-test('the window is wired: menu row 61207 with the options rows, the page panel, the worker commands, the reset key and the route entries',()=>{
- const menu=source('shared/browser-application-menu-platform.js'),page=source('petz/native-application-page.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),reset=source('petz/browser-game-reset.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8'),cheat=source('petz/browser-cheat-panel.js'),panel=source('petz/browser-behavior-panel.js');
+test('the window is wired: menu row 61207 with the options rows, the page panel, the worker commands, the reset key and the served files',()=>{
+ const menu=source('shared/browser-application-menu-platform.js'),page=source('petz/native-application-page.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),reset=source('petz/browser-game-reset.js'),cheat=source('petz/browser-cheat-panel.js'),panel=source('petz/browser-behavior-panel.js');
  assert.match(menu,/\['hosts',61204,'Hosts Options\.\.\.'\],\['behavior',61207,'Behavior Options\.\.\.'\]/);assert.match(menu,/\['general_options','hosts_options','sound_options','voice_commands','behavior_options','keybind_options','online_options'\]/);
  assert.match(page,/'hosts','behavior','keybind'/);assert.match(page,/behavior:61207/);assert.match(page,/application\.behaviorOptions\.apply\(value\)/);
  assert.match(worker,/behaviorSnapshot:\(\)=>application\.behaviorOptions\.snapshot\(\)/);assert.match(worker,/behaviorApply:value=>application\.behaviorOptions\.apply\(value\)/);assert.match(host,/behaviorOptions:\{snapshot:\(\)=>command\('behaviorSnapshot'\),apply:value=>command\('behaviorApply',value\)\}/);
  assert.match(reset,/key==='petz-port\.behavior-options'/);
- for(const name of ['native-behavior-options.js','browser-behavior-options.js','browser-behavior-panel.js'])assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
+ // The source server answers every file of web/petz at the address of its own path (web_files in server/shared/server.py).
+ for(const name of ['native-behavior-options.js','browser-behavior-options.js','browser-behavior-panel.js'])assert.ok(existsSync(new URL('../../web/petz/'+name,import.meta.url)),name);
  // One tab control: both windows call the shared helper, and neither builds a tab row of its own.
  for(const text of [cheat,panel]){assert.match(text,/classicTabs\(node,p\.body,\{name:'(cheat|behavior)'/);assert.doesNotMatch(text,/setAttribute\('role','tab(list|panel)?'\)/);}
  assert.match(source('shared/browser-classic-dialog-style.js'),/export function classicTabs\(node,parent,\{name,label,keys,text\}\)/);

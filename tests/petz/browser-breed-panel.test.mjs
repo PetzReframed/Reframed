@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {createBrowserApplicationMenuPlatform,BROWSER_BREED_COMMAND,browserBreedKeys,browserBreedState} from '../../web/shared/browser-application-menu-platform.js';
@@ -260,14 +260,16 @@ test('PETZ_UI_HIDDEN and PETZ_UI_DISABLED restrict Tools > Breed by its own keys
  }
  for(const key of ['menu.options','menu.options.cheat_options','command.61202','menu.options.cheat_options.finish_pregnancy'])for(const list of ['hidden','disabled']){assert.deepEqual(state({[list]:[key]}),{hidden:false,allowed:true},key);const f=bar({[list]:[key]});f.header('Tools').fire('click');f.panel().children[0].fire('click');assert.equal(f.opened(),1,key);}
 });
-test('the window is wired: the page\'s gate and panel service, the worker commands, the route entries; the pair cheats are out of the Cheat Options window and Oddballz has no Tools menu',()=>{
- const page=source('petz/native-application-page.js'),app=source('petz/browser-native-application.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8'),cheat=source('petz/browser-cheat-panel.js');
+test('the window is wired: the page\'s gate and panel service, the worker commands, the served files; the pair cheats are out of the Cheat Options window and Oddballz has no Tools menu',()=>{
+ const page=source('petz/native-application-page.js'),app=source('petz/browser-native-application.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),cheat=source('petz/browser-cheat-panel.js');
  assert.match(page,/kind==='breed'\?!browserBreedState\(availability,uiConfiguration\)\.allowed:/);assert.match(page,/breed:\{snapshot:\(\)=>application\.breedOptions\.snapshot\(\),apply:value=>application\.breedOptions\.apply\(value\)\}/);
  assert.match(app,/breed:\(\)=>onOptionsRequest\('breed'\)/);assert.match(app,/allowed:\(\)=>browserBreedState\(cheatPolicy,uiConfiguration\)\.allowed/);assert.match(app,/tool:createBrowserBreedTool\(world,\{live:cheatPets\.live,drive:cheatDrive,kidNames:createBrowserKidNames\(\)\}\)/);assert.match(app,/cheatOptions,breedOptions,/);
  assert.match(worker,/breedSnapshot:\(\)=>application\.breedOptions\.snapshot\(\)/);assert.match(worker,/breedApply:value=>application\.breedOptions\.apply\(value\)/);assert.match(host,/breedOptions:\{snapshot:\(\)=>command\('breedSnapshot'\),apply:value=>command\('breedApply',value\)\}/);
- for(const name of ['browser-breed-options.js','browser-breed-tool.js','browser-breed-panel.js'])assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
- // The kids' names, which the tool's service in the worker fetches (browser-pet-names.js), are served beside the dice's lists.
- assert.ok(server.includes(`"${BROWSER_KID_NAMES_FILE}": ("${BROWSER_KID_NAMES_FILE.slice(1)}", "application/json; charset=utf-8")`),BROWSER_KID_NAMES_FILE);
+ // The source server answers every file of web/petz at the address of its own path (web_files in server/shared/server.py).
+ for(const name of ['browser-breed-options.js','browser-breed-tool.js','browser-breed-panel.js'])assert.ok(existsSync(new URL('../../web/petz/'+name,import.meta.url)),name);
+ // The kids' names, which the tool's service in the worker fetches (browser-pet-names.js), are served beside the dice's lists:
+ // the server answers the files of web/content/pet-names the same way.
+ assert.ok(BROWSER_KID_NAMES_FILE.startsWith('/content/pet-names/')&&existsSync(new URL('../../web'+BROWSER_KID_NAMES_FILE,import.meta.url)),BROWSER_KID_NAMES_FILE);
  assert.doesNotMatch(cheat,/'love'|'make-pregnant'|cheats\.pair|litterSize/);assert.match(cheat,/'finish-pregnancy'/);assert.match(cheat,/'stop-pregnancy'/);assert.match(cheat,/'speed-up-pregnancy'/);
  // The page side loads the light modules only: the tool and its native modules stay in the game's worker.
  assert.doesNotMatch(source('petz/browser-breed-panel.js'),/browser-breed-tool\.js'|native-/);assert.doesNotMatch(source('petz/browser-breed-options.js'),/^import /m);
