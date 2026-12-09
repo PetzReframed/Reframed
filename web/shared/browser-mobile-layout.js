@@ -1,10 +1,10 @@
-import {BROWSER_GAME_TOP} from './browser-game-area.js';
+import {BROWSER_GAME_AREA,BROWSER_GAME_TOP} from './browser-game-area.js';
 import {browserStageLayout} from './browser-stage-layout.js';
 import {fillBrowserGamePage} from './browser-game-page.js';
 // Rooms keep a 1024 by 768 logical desktop. Crop the caption and, when hidden, the 22-pixel menu.
 // stageWidth: the logical desktop's width, which only the Petz Playpen changes (browserPlaypenLayout).
-const SHOWN_HEIGHT=768-BROWSER_GAME_TOP;
-export function browserMobileFit(width,height,shownHeight=SHOWN_HEIGHT,stageWidth=1024){
+const SHOWN_HEIGHT=BROWSER_GAME_AREA.height-BROWSER_GAME_TOP;
+export function browserMobileFit(width,height,shownHeight=SHOWN_HEIGHT,stageWidth=BROWSER_GAME_AREA.width){
  const w=Math.max(1,Number(width)||1),h=Math.max(1,Number(height)||1);
  const scale=Math.min(1,w/stageWidth,h/shownHeight);
  return{scale,width:stageWidth*scale,height:shownHeight*scale};
@@ -28,7 +28,7 @@ const phonePanelWidth=space=>Math.min(PHONE_PANEL_WIDTH,space-2*PHONE_PANEL_MARG
 // (one row of 44-pixel buttons and its margins). On a device that can show the bar, a column beside the
 // game is used instead when that makes the game larger: a phone held sideways, where height is scarce.
 export const BROWSER_TOUCH_COLUMN=148;
-export function browserMobilePlacement(width,height,{bar=false,shownHeight=SHOWN_HEIGHT,stageWidth=1024}={}){
+export function browserMobilePlacement(width,height,{bar=false,shownHeight=SHOWN_HEIGHT,stageWidth=BROWSER_GAME_AREA.width}={}){
  const under=Math.max(120,height-64),below={...browserMobileFit(width,under,shownHeight,stageWidth),side:false,availableHeight:under};
  if(!bar||width-BROWSER_TOUCH_COLUMN-8<1)return below;
  const full=Math.max(120,height-8),beside=browserMobileFit(width-BROWSER_TOUCH_COLUMN-8,full,shownHeight,stageWidth);
@@ -449,7 +449,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    askStage();settleStage();
    return state;
   }
-  const shownHeight=(playpen?playpen.height:768)-gameTop,stageWidth=playpen?playpen.width:1024;
+  const shownHeight=(playpen?playpen.height:BROWSER_GAME_AREA.height)-gameTop,stageWidth=playpen?playpen.width:BROWSER_GAME_AREA.width;
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_MENU_RESIZE__===true&&
      view.__REFRAMED_PETZ_SAVER_WINDOW__!==true&&roomMenuHidden!==hostMenuHidden&&!playpen){
    hostMenuHidden=roomMenuHidden;
@@ -462,14 +462,14 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   }
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
    // Scale the workspace, keeping the page overlays in viewport coordinates.
-   const scale=Math.min(width/1024,height/shownHeight);
+   const scale=Math.min(width/BROWSER_GAME_AREA.width,height/shownHeight);
    if(state?.desktop&&state.scale===scale&&state.roomMenuHidden===roomMenuHidden)return state;
    restore();
    style(page,{position:'fixed',inset:'0',maxWidth:'none',margin:'0',padding:'0',overflow:'hidden',background:'#202020'});
-   style(viewport,{position:'absolute',inset:'0',margin:'auto',width:1024*scale+'px',height:shownHeight*scale+'px',overflow:'hidden'});
+   style(viewport,{position:'absolute',inset:'0',margin:'auto',width:BROWSER_GAME_AREA.width*scale+'px',height:shownHeight*scale+'px',overflow:'hidden'});
    style(workspace,{marginTop:'0',transformOrigin:'0 0',transform:`scale(${scale}) translateY(${-gameTop}px)`});
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
-   state={desktop:true,roomMenuHidden,mobile:false,scale,width:1024*scale,height:shownHeight*scale};return state;
+   state={desktop:true,roomMenuHidden,mobile:false,scale,width:BROWSER_GAME_AREA.width*scale,height:shownHeight*scale};return state;
   }
   const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="128"],[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
   // A browser panel's lists keep their place too: restore() gives their rows the desktop height for a moment, and the
@@ -480,7 +480,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   restore();
   if(width>=1056&&!(view.__REFRAMED_DESKTOP_PETZ__===true&&phone)){
    if(roomMenuHidden)style(workspace,{marginTop:-gameTop+'px'});
-   state={mobile:false,scale:1,width:1024,height:768};
+   state={mobile:false,scale:1,...BROWSER_GAME_AREA};
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;
   }
   // In phone mode the page is a flex box from one arrangement to the next: a column while it is measured (the places a
