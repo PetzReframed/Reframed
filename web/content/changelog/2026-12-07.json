@@ -2,6 +2,18 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Fixed room shaking in smaller browser windows. Wall decorations and items on shelves now keep their room positions when cropped out and reappear in place when the window grows."
+    },
+    {
+      "type": "fix",
+      "message": "Rooms now crop their sides and bottom to fit smaller browser and desktop windows. The room boundaries follow the visible area, and resizing brings pets and loose toys back into view."
+    },
+    {
+      "type": "fix",
+      "message": "The game falls back to the default supply-case skin if a previously selected skin file is missing, allowing startup without resetting your saved data."
+    },
+    {
+      "type": "fix",
       "message": "Fixed an error when exiting the game with Widescreen Playrooms enabled."
     },
     {

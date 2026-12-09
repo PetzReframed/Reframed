@@ -158,7 +158,7 @@ export function createNativeSouthSeasLifecycle(world){
  // every twentieth tick past 50 with no host, MakeHostCharacter; last the ambient sounds.
  function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.['South Seas Island'])nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;
   if(world.runNativeSouthSeasBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSouthSeasBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  world.updateWideSouthSeasWaveTiming?.(area);
+  if(world.updateWideSouthSeasWaveTiming?.(area))frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));
   createWideSouthSeasWaveContact(world).update(area);
   if(world.nativeGameplay?.disableMosquito===true&&area.fieldc90.fieldc?.execution.field0.module?.container==='Toyz/Mosquito.toy')killThemedToy(area); //port addition: Scene > Disable Mosquito
   if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);

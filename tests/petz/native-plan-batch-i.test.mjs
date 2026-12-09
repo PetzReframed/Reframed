@@ -161,3 +161,12 @@ test('Pet+938 reports a scene mouse outside the allowed states and frees its que
  assert.equal(run([1,1],0),0);assert.equal(run([1,2],0),1);assert.equal(run([1,2],1),0);assert.equal(run([3],1),1);assert.equal(run([],0),0);
  assert.deepEqual(heap.diagnostics(),before);
 });
+
+test('lureMouse phase4 follows the room choice instead of the legacy global cover byte',()=>{
+ const open=fixture('lure',4,{shell:{flag3ef:1},returns:{0x93c:()=>0}});
+ open.world.nativeSceneOptions={mouseHolesClosed:()=>false};open.run();
+ assert.deepEqual(managerCalls(open),[[0x58]]);
+ const closed=fixture('lure',4,{shell:{flag3ef:0}});
+ closed.world.nativeSceneOptions={mouseHolesClosed:()=>true};closed.run();
+ assert.deepEqual(managerCalls(closed),[[0x68,'L',56]]);
+});

@@ -24,3 +24,17 @@ test('Disable Cockroaches keeps a cockroach in like a room without cockroaches, 
   assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
+
+test('per-scene gates override legacy global choices without coupling mice and cockroaches',()=>{
+ const f=fixture(),first={},second={};let mice=false,roaches=true;
+ delete f.world.invokeNativeMouseActivityVirtual;
+ f.world.nativeGameplay={disableCockroaches:true};f.shell.flag3ef=1;
+ f.world.nativeSceneOptions={mouseHolesClosed:area=>area===first?mice:true,cockroachesDisabled:area=>area===first?roaches:false};
+ f.world.global66a820=first;
+ assert.equal(f.api.canActivate(f.actor),1);assert.equal(f.api.invoke(f.actor,f.actor.execution.field0,0x43c),0);
+ f.actor.execution.flag3d5c=1;assert.equal(f.api.canActivate(f.actor),0);
+ roaches=false;assert.equal(f.api.canActivate(f.actor),1);
+ f.world.global66a820=second;assert.equal(f.api.canActivate(f.actor),1);
+ f.actor.execution.flag3d5c=0;assert.equal(f.api.canActivate(f.actor),0);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

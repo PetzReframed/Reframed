@@ -81,10 +81,10 @@ test('room/settings reset removes per-room host choices after successful Close',
 
 test('both reset scopes remove room weather and lighting without removing unrelated browser keys',async()=>{
  for(const scope of ['rooms','all']){
-  const f=fixture();for(const key of ['petz-port.room-weather','petz-port.room-lighting','petz-port.room-lighting-other'])f.values.set(key,'saved');
+  const f=fixture();for(const key of ['petz-port.scene-options','petz-port.room-weather','petz-port.room-lighting','petz-port.room-lighting-other'])f.values.set(key,'saved');
   const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};queueMicrotask(()=>request.onupgradeneeded({oldVersion:0}));return request;}};
   await resetBrowserGame({...f,scope,indexedDB,close:async()=>true,reload(){}});
-  assert.equal(f.values.has('petz-port.room-weather'),false);assert.equal(f.values.has('petz-port.room-lighting'),false);assert.equal(f.values.get('petz-port.room-lighting-other'),'saved');
+  assert.equal(f.values.has('petz-port.scene-options'),false);assert.equal(f.values.has('petz-port.room-weather'),false);assert.equal(f.values.has('petz-port.room-lighting'),false);assert.equal(f.values.get('petz-port.room-lighting-other'),'saved');
  }
 });
 

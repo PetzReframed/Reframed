@@ -85,8 +85,8 @@ export function createNativeMouseIdleState(world){
   function clear(link){if(!nil(link.fieldc)){if(link.field4!==link)links.detach(link);link.fieldc=null;}}
   function chance(index,a,b){const table=s.field0,threshold=invoke(actor,table,0x4b0,index,a,b);return low(invoke(actor,table,0x2b8,threshold));}
   function run(){
-   let disabled=false;if(s.flag3d5c){const scene=world.global66a820;disabled=!low(invoke(scene,state(scene).field0,0xe4));}
-   let otherDisabled=false;if(!s.flag3d5c){const scene=world.global66a820;otherDisabled=!low(invoke(scene,state(scene).field0,0xe8));}
+   let disabled=false;if(s.flag3d5c){const scene=world.global66a820;disabled=world.nativeSceneOptions?world.nativeSceneOptions.cockroachesDisabled(scene):!low(invoke(scene,state(scene).field0,0xe4));}
+   let otherDisabled=false;if(!s.flag3d5c){const scene=world.global66a820;otherDisabled=world.nativeSceneOptions?world.nativeSceneOptions.mouseHolesClosed(scene):!low(invoke(scene,state(scene).field0,0xe8));}
    if(disabled||otherDisabled)return;
    if(low(enter)){s.field31f8=0;s.flag3d64=0;s.field3d68=0;clear(s.field3d70);v(0xdc,0,0,0,2500,0);v(0xac,28,-1,0);if(nil(v(0x380,actor,0,0,2,0,32,-1)))s.flag3da0=1;}
    if(low(leave)){s.flag3da0=0;return;}

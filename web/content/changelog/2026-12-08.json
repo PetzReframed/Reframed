@@ -1,0 +1,56 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Corrected coat textures and markings for Desert Lynx, Egyptian Mau, Honey Bear, Japanese Bobtail and Scottish Fold, including the thick chin outlines on Desert Lynx and Egyptian Mau. New Desert Lynx appearances also have more coat variety."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash when an ornament or Christmas light drops away from the Christmas Tree."
+    },
+    {
+      "type": "fix",
+      "message": "The note saying which picture frame shows a picture from the Picture Gallery now goes away after a few seconds instead of staying on screen."
+    },
+    {
+      "type": "fix",
+      "message": "In widescreen playrooms, pets no longer wander off into parts of the room your window doesn't show."
+    },
+    {
+      "type": "add",
+      "message": "Mouse holes and cockroaches can be enabled separately in every room through the Scene menu. Each room remembers its own settings, and rooms without them originally start with them disabled."
+    },
+    {
+      "type": "add",
+      "message": "Beach and South Seas now have a Disable Waves option in the Scene menu. South Seas waves also play their ocean sound when they arrive."
+    },
+    {
+      "type": "add",
+      "message": "Wild West can have sandstorms when Weather Effects is enabled. Sand blows from either side, with changing gusts and pauses between storms."
+    },
+    {
+      "type": "fix",
+      "message": "Updated the night artwork in the Petz 4 Wild West and Arabia widescreen rooms."
+    },
+    {
+      "type": "add",
+      "message": "The Petz 4 Circus widescreen room now has daytime artwork."
+    },
+    {
+      "type": "fix",
+      "message": "The pump, trough, swinging doors and Wanted Poster in the Petz 4 Wild West widescreen room now match the night lighting, including the picture on the poster."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed the Wild West weather selector incorrectly reporting that no weather effects are supported. Sandstorm can now be selected there."
+    },
+    {
+      "type": "fix",
+      "message": "Text in widescreen rooms, such as the tips at the bottom of the room and the labels on the Case, no longer loses parts of its letters when the browser is zoomed out."
+    },
+    {
+      "type": "add",
+      "message": "Wild West sandstorms now blow tumbleweeds across the room."
+    }
+  ]
+}

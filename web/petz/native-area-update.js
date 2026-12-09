@@ -129,8 +129,9 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
   }
   function updateLairPhase(area) {
     const data = raw(area);
-    if (data.getUint8(0x68c) !== raw(shell()).getUint8(0x3ef)) {
-      data.setUint8(0x68c, raw(shell()).getUint8(0x3ef));
+    const covered=world.nativeSceneOptions?Number(world.nativeSceneOptions.mouseHolesClosed(area)):raw(shell()).getUint8(0x3ef);
+    if (data.getUint8(0x68c) !== covered) {
+      data.setUint8(0x68c, covered);
       for (let index = 0; index < data.getInt32(0x684, true); index++) {
         const allocation = pointer(area, 0x680);
         const actor = nativeRuntimeMemoryFor(allocation).pointerWords(allocation)[index];

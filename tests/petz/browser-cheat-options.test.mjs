@@ -131,7 +131,7 @@ test('every cheat sentence names an entry of the catalog, and the English left i
  const needs=JSON.parse(source('browser-cheat-pets.js').match(/NEED_KEYS=Object\.freeze\((\[[^\]]*\])\)/)[1].replaceAll("'",'"'));
  assert.ok(source('browser-cheat-panel.js').includes('const NEEDS='+JSON.stringify(needs).replaceAll('"',"'")+';'),'the window\'s needs');
  const completed=[...needs.map(need=>'cheats.result.need.'+need),...['infant','juvenile','puppy','kitten','piglet','baby-bunny','adult'].map(stage=>'cheats.result.grown.'+stage),
-  ...['natural','clear','rain','snow'].map(mode=>'cheats.result.weather.'+mode),...['nowFemale','nowMale','nowFemaleStopped','nowMaleStopped'].map(key=>'cheats.result.'+key)];
+  ...['natural','clear','rain','snow','sandstorm'].map(mode=>'cheats.result.weather.'+mode),...['nowFemale','nowMale','nowFemaleStopped','nowMaleStopped'].map(key=>'cheats.result.'+key)];
  assert.ok(named.length>70,'the sentences were found');
  for(const key of [...named,...completed])assert.equal(typeof(catalog[key]?.other??catalog[key]),'string',key);
  const said=new Set([...named,...completed]);

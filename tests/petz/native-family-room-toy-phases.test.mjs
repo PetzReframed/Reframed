@@ -186,3 +186,18 @@ test('Bowl head draw +70 reaches Sprite_Bowl +74 like the brush instead of the u
  assert.equal(createNativeFamilyRoomToyPhases(world).invoke(actor,table,0x70,{},-1),undefined);
  assert.equal(createNativeFamilyRoomToyPhases(world).invoke(actor,table,0x70,{},3),undefined);
 });
+
+
+test('Picture draw shades its rebuilt portrait separately without moving or replacing the source bitmap',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
+ const actor=createNativeFamilyRoomPictureFrame(world).construct(world.allocateNativePetConstruction(0x402c),inventory[1]),s=actor.execution,trace=[],projection={};
+ s.field3c68=20;s.field3c70=26;s.field3c6c=30;s.field3c74=31;
+ const original=createNativeTextureBitmapStorage(heap.bytes(heap.owner(actor),0x3ecc,0x150));original.field112=4;
+ world.getNativePictureFrameDrawStackBytes=()=>new Uint8Array(32);
+ world.invokeNativePictureFrameSurfaceVirtual=(_surface,_table,_slot,out)=>Object.assign(out,{field0:0,field4:0,field8:6,fieldc:1});
+ world.drawNativeFamilyRoomToyBase=()=>trace.push('base');
+ world.shadeWideRoomFixture=(receiver,bitmap,index)=>{assert.equal(receiver,actor);assert.equal(bitmap.field112,4);assert.equal(index,4);trace.push('shade');return projection;};
+ world.drawNativeFamilyRoomToyFilmstrip=(bitmap,index,_destination,bounds,clip,color)=>{assert.equal(bitmap,projection);assert.equal(index,4);assert.equal(bounds,clip);assert.deepEqual([bounds.field0,bounds.field4,bounds.field8,bounds.fieldc],[20,30,26,31]);assert.equal(color,-1);trace.push('portrait');};
+ createNativeFamilyRoomToyPhases(world).pictureDraw(actor,{},{},{},0);
+ assert.deepEqual(trace,['base','shade','portrait']);assert.equal(original.field112,4);assert.equal(heap.stackDiagnostics().frames,0);
+});

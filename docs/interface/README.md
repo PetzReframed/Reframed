@@ -21,3 +21,4 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 | [A Repeat mode change reached only one of two Music Boxes](bugs/port/repeat-mode-reached-only-one-music-box.md) | Only the box whose window was open followed a Repeat change. |
 | [A browser too old for the game's scripts showed the loading line for ever](bugs/port/old-browser-showed-the-loading-line-for-ever.md) | Browsers that could not run the game scripts continued to show the loading message. |
 | [Error reports hid the browser's version numbers](bugs/port/error-reports-hid-the-browser-version.md) | Error reports replaced version numbers in the browser’s user agent with `[path]`. |
+| [The notice that a picture is in a frame never went away](bugs/port/frame-notice-never-went-away.md) | The notice after Put in a frame... stayed over the game. |

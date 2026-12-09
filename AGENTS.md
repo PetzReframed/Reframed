@@ -228,7 +228,7 @@ that produced it.
 
 ## Player changelog
 
-- Do not add changelog entries for room visual changes.
+- Include player-visible room artwork and lighting changes in the changelog.
 - Write player-facing notes in `web/content/changelog/YYYY-MM-DD.json`; append
   to the day's changes when needed. Each game combines its own files on request.
   Do not recreate a pending file, version numbers, a tracked combined changelog,

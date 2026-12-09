@@ -164,6 +164,31 @@ It holds the carrying pet on the carried peer at `+4b1c`.
   anchor-minus-ball-3 offset and applies it with `+2c` (`4a8040`). A completed
   script ends the goal with 4 for the action-1 path, otherwise 3.
 
+## A pet picking up another pet
+
+Plan 10 is not the only way one pet lifts another. Both pickup states have a
+branch for a pet target (`+26c`): State 18 (`4fb880`,
+`web/petz/native-pet-state-pickup.js`) and State 24 (`StatePickUpSprite`,
+`4fcc20`, `web/petz/native-pet-state-pickup-sprite.js`). Each attaches the pet
+with `+394(target, ball, 0, action, 0, 1, 0)` and records it with
+`SetPetIAmCarrying` (`+738`, `4f5d20`). The action is 0x24 when the target's
+species adjective (`+18c(1)`) is 0, a cat, and 0x36 otherwise.
+
+The only size check is in State 24: a dependent newborn (`+138`) refuses a
+target whose weight adjective (`+18c(8)`) is 30 or more. Nothing sets a pet's
+weight adjective, so it keeps the constructor's −1, and a puppy may lift an
+adult cat.
+
+A dog reaches these states through its play goal (`GoalPlayWithSprite`,
+`546230`) when the goal's target is a pet. The goal's filter (`545ac0`) has no
+pet check. Two events name a pet as the target: event 21, which a pet's
+investigate plan sends itself about what it investigated (`55d6f0`), and event
+4, which goes to every pet when the player shakes a held sprite (`4cefd0`).
+With the target not held by the cursor, the goal chooses
+[Plan 9 `captureSprite`](plans.md#plan-9-capturesprite-during-dog-play) on a
+draw of 25 or more, otherwise a swat (Plan 96) unless the target is on a
+ledge. The capture then picks the pet up in one of these states.
+
 ## BattEyes, the opposite corner and InBasket
 
 Goal4 BattEyes (`537150..5371db`, descriptor`5be3f8`) selects Plan4, queries the other pet's current goal and toggles a matching mode before copying all three plan arguments. It preserves flag138, captured status and callback/failure ordering. Component tests, central registry dispatch and complete original-body evidence cover it. Plan4's larger paired sequence is a separate executor.

@@ -278,7 +278,8 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
    rectangle(placed);const pr=placed.field8,pl=placed.field0,pb=placed.fieldc,pcx=half(pl+pr),pcy=half(placed.field4+pb),actorLeft=s.field3c68,actorRight=s.field3c70,acx=half(actorRight+actorLeft),actorTop=s.field3c6c,acy=half(s.field3c74+actorTop),dx=(acx-pcx)|0,dy=(acy-pcy)|0;
    placed.field0=(placed.field0+dx)|0;placed.field4=(placed.field4+dy)|0;placed.field8=(placed.field8+dx)|0;placed.fieldc=(placed.fieldc+dy)|0;
    use('drawNativeFamilyRoomToyBase',(a,...args)=>createNativeToyDrawing(world).drawAlpo(a,...args),actor,clip,bounds,destination,flags);
-   use('drawNativeFamilyRoomToyFilmstrip',(f,n,d,b,c,k)=>createNativeTextureDrawing(world).draw(f,n,d,b,c,k),bitmap,bitmap.field112,destination,placed,placed,-1);
+   const shown=world.shadeWideRoomFixture?.(actor,bitmap,bitmap.field112)??bitmap;
+   use('drawNativeFamilyRoomToyFilmstrip',(f,n,d,b,c,k)=>createNativeTextureDrawing(world).draw(f,n,d,b,c,k),shown,bitmap.field112,destination,placed,placed,-1);
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }

@@ -177,6 +177,7 @@ export function createNativeWorldFramePublication(world) {
         }
       }
       world.nativeBackyardAnts?.dirty(rect=>{add(pending,rect);add(background,rect);});
+      world.nativeSandstorm?.dirty(rect=>{add(pending,rect);add(background,rect);});
       if (count(pending) !== 0) {
         for (let i = 0; i < count(background); i++) {
           const rect = at(background, i);
@@ -192,11 +193,13 @@ export function createNativeWorldFramePublication(world) {
         const antClips=[];
         if(world.nativeBackyardAnts)for(let i=0;i<count(pending);i++){const r=at(pending,i);antClips.push({field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc});}
         const ants=world.nativeBackyardAnts?.beginDraw(state.fieldc,antClips);
+        world.nativeSandstorm?.draw(state.fieldc);
+        const tumbleweeds=world.nativeSandstorm?.beginDraw(state.fieldc);
         for (let i = 0; i < vector.field4; i++) {
           const actor = entry(vector, i);
-          if (actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending);}
+          if (actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending);}
         }
-        ants?.finish();
+        ants?.finish();tumbleweeds?.finish();
         // Port addition (Fast weather): the AfterDraw each parked weather particle missed here.
         world.nativeWeatherDormancy?.afterDraw();
         caseControls?.composed(state.fieldc);

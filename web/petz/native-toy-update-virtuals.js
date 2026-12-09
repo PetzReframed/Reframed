@@ -1,4 +1,5 @@
 import {isNativeFrameActorTable} from './native-world-frame-actor-drawing.js';
+import {createNativeAlpoPhysics} from './native-alpo-physics.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePaintCan} from './native-paint-can.js';
 import {nativePaintActorView} from './native-paint-lifecycle.js';
@@ -124,6 +125,7 @@ export function createNativeToyUpdateVirtuals(world){
   if(xmasKind==='xmasbox'&&NATIVE_XMAS_BOX_SLOTS.includes(slot))return createNativeXmasBox(world,virtual).invoke(actor,table,slot,...args);
   if((xmasKind==='xmasornament'||xmasKind==='xmaslight')&&NATIVE_XMAS_DECORATION_SLOTS.includes(slot))return createNativeXmasDecoration(world,virtual).invoke(actor,table,slot,...args);
   if(['xmastree','xmasbox','xmasornament','xmaslight'].includes(xmasKind)){
+   if(slot===0x2c0)return createNativeAlpoPhysics(world).run(actor,...args);
    const s=actor.execution;
    if(slot===0x274)return createNativeToyUse(world,virtual).use(actor,...args); //All five Christmas roots inherit Toy SetUsed 4a88f0, including pet bump reactions.
    if([0x3c,0x40].includes(slot))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);

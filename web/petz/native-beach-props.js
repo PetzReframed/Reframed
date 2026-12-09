@@ -194,7 +194,7 @@ export function createNativeBeachProps(world){
  function planeAfterUpdate(actor){const d=data(actor);polar(actor,d.getFloat64(0x3bd0,true),d.getFloat64(0x3bd8,true));if(outside(actor))toCrib(actor);}
  // Wave Start 10001ab0(count): Sprite_Prop::Start, the crest frame (+3ca8 = frame + count/2 of
  // its sequence, GetCommentCount 4354d0), the carried toy released, SetDrawPoint(0, 0), +13d set, +1f8.
- function startWave(actor,count){actor=view(actor,'bhwave');const s=actor.execution;prop().start(actor,count);
+ function startWave(actor,count){if(world.nativeSceneOptions?.wavesDisabled(world.global66a820))return;actor=view(actor,'bhwave');const s=actor.execution;prop().start(actor,count);
   const frame=(s.field3c24.field112<<16)>>16,n=frames.count(s.field3c24,frame);s.field3ca8=(frame+(((n-(n>>31))|0)>>1))|0;
   const link=s.field3cac;if(!nil(link.fieldc)){if(link.field4!==link)links.detach(link);link.fieldc=null;}
   scratch(actor,8,(h,raw,v)=>{let x=0,y=0;if(world.restoredRoomSet?.Beach){const [left,,right,bottom]=shellRect();x=left+rand()%(right-left);const span=rand()%100<25?50:25;y=Math.max(bottom,500)+rand()%span;}return createNativeAlpoDrawPoint(actor,world).setDrawPoint(v.record(0,8),x,y);});s.flag13d=1;invoke(actor,s.field0,0x1f8);}
@@ -237,6 +237,7 @@ export function createNativeBeachProps(world){
  // - A carried toy sinks (speed up to 4, x by rand2(-1,1)) until its top passes the bottom of
  //   the screen, and is then deleted.
  function waveAfterUpdate(actor){actor=view(actor,'bhwave');const s=actor.execution,shell=call('getShlGlobals');
+  if(world.nativeSceneOptions?.wavesDisabled(world.global66a820)){const link=s.field3cac;if(!nil(link.fieldc)){if(link.field4!==link)links.detach(link);link.fieldc=null;}if(inCurrent(actor))toCrib(actor);return;}
   return scratch(actor,0x80,(h,raw,views)=>{
    if(shell.field368%20===0){const base=createNativeSceneCandidateQuery(world);const pets=areaList(h,views,0x20,{field0:ANY,fieldc:0},(f,t,slot,a)=>{if(t!==ANY)return call('invokeNativeSceneCandidatePredicate',f,t,slot,a);if(slot===0x14)return 1;if(nil(a)||(Number(base.invokeActor(a,0x68))&255))return null;return a;});
     for(const p of pets){if(!(Number(createNativeGoalTargetTypes(world).invoke(p,p.execution.field0,0x10))&255))continue;if(!overlap(waterRect(actor),rect(p)))continue;

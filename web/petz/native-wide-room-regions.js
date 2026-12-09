@@ -226,6 +226,32 @@ export function createNativeWideRoomRegions(world){
   return Boolean(installation&&(installation.wall?.original===ledge||installation.wall?.added===ledge||
    installation.ledges.some(entry=>entry.ledge===ledge)));
  }
+ // Port design: a window smaller than the wide room shows only part of it, and the room's client follows that
+ // crop (browser-native-stage.js). Pets choose where to dig, run around, roll and watch the sky from these
+ // regions, and the original's regions lie inside its client, so each added rectangle keeps only the part the
+ // window shows. The authored rectangles stay exact. A resize fits them again at the next update (fit).
+ function visible(){const r=world.getShlGlobals().field2ac;return [r.left,r.top,r.right,r.bottom];}
+ function write(installation,bounds){
+  const heap=nativeRuntimeMemoryFor(installation.storage);
+  for(const {record,rows,additions,rectangles,weights,capacity}of installation.records){
+   const shown=additions.map(([x0,y0,x1,y1])=>[Math.max(x0,bounds[0]),Math.max(y0,bounds[1]),Math.min(x1,bounds[2]),Math.min(y1,bounds[3])]).filter(valid);
+   const all=[...rows,...shown],count=all.length,rowBytes=heap.bytes(rectangles),weightBytes=heap.bytes(weights);
+   const rowData=new DataView(rowBytes.buffer,rowBytes.byteOffset,rowBytes.byteLength),weightData=new DataView(weightBytes.buffer,weightBytes.byteOffset,weightBytes.byteLength);
+   for(let i=rows.length;i<count;i++){
+    const r=all[i];for(let n=0;n<4;n++)rowData.setInt32(i*16+n*4,r[n],true);
+    weightData.setInt32(i*4,Math.imul(r[2]-r[0],r[3]-r[1]),true);
+   }
+   Object.assign(record,{field0:rectangles,field4:count,field8:capacity,fieldc:weights,field10:count,field14:capacity,
+    field1c:Math.min(...all.map(r=>r[0])),field20:Math.min(...all.map(r=>r[1])),field24:Math.max(...all.map(r=>r[2])),field28:Math.max(...all.map(r=>r[3]))});
+  }
+  installation.bounds=bounds;
+ }
+ function fit(){
+  if(!active)return false;
+  const bounds=visible();
+  if(active.bounds?.every((value,i)=>value===bounds[i]))return false;
+  write(active,bounds);return true;
+ }
  function apply(area,key){
   const base=wideRoomArtBase(key),storage=area?.field668;
   if(active&&active.area===area&&active.storage===storage&&active.key===base)return true;
@@ -259,17 +285,10 @@ export function createNativeWideRoomRegions(world){
    for(const [index,record]of records.entries()){
     const rows=rowsOf(record),additions=wideRoomRegionAdditions(base,index,rows,edge,maskRows);
     if(!additions.length)continue;
-    const saved=Object.fromEntries(savedFields.map(field=>[field,record[field]])),all=[...rows,...additions],count=all.length;
-    const rectangles=allocate(count*16),weights=allocate(count*4),rowBytes=heap.bytes(rectangles),weightBytes=heap.bytes(weights);
-    const rowData=new DataView(rowBytes.buffer,rowBytes.byteOffset,rowBytes.byteLength),weightData=new DataView(weightBytes.buffer,weightBytes.byteOffset,weightBytes.byteLength);
-    rowBytes.set(heap.bytes(saved.field0,0,rows.length*16));weightBytes.set(heap.bytes(saved.fieldc,0,rows.length*4));
-    for(let i=rows.length;i<count;i++){
-     const r=all[i];for(let n=0;n<4;n++)rowData.setInt32(i*16+n*4,r[n],true);
-     weightData.setInt32(i*4,Math.imul(r[2]-r[0],r[3]-r[1]),true);
-    }
-    const replacement={field0:rectangles,field4:count,field8:count,fieldc:weights,field10:count,field14:count,
-     field1c:Math.min(...all.map(r=>r[0])),field20:Math.min(...all.map(r=>r[1])),field24:Math.max(...all.map(r=>r[2])),field28:Math.max(...all.map(r=>r[3]))};
-    pending.records.push({record,saved,replacement});
+    const saved=Object.fromEntries(savedFields.map(field=>[field,record[field]])),capacity=rows.length+additions.length;
+    const rectangles=allocate(capacity*16),weights=allocate(capacity*4);
+    heap.bytes(rectangles).set(heap.bytes(saved.field0,0,rows.length*16));heap.bytes(weights).set(heap.bytes(saved.fieldc,0,rows.length*4));
+    pending.records.push({record,saved,rows,additions,rectangles,weights,capacity});
    }
    const ground=base==='p4-snowscene'?area.fieldae4:null;
    if(ground?.execution)pending.ground={actor:ground,saved:Object.fromEntries(groundFields.map(field=>[field,ground.execution[field]]))};
@@ -280,7 +299,7 @@ export function createNativeWideRoomRegions(world){
    if(profile.length&&nativeRuntimeMemoryFor(area.fieldc28)){
     pending.surface=area.fieldc28;setWideRoomSurfaceHorizons(pending.surface,profile);
    }
-   for(const {record,replacement}of pending.records)Object.assign(record,replacement);
+   write(pending,visible());
    if(pending.ground)Object.assign(pending.ground.actor.execution,{field140:left,field148:right,field14c:WIDE_ROOM_HEIGHT});
    if(base==='p4-adoptioncenter'&&!pending.wall)for(let i=0;i<area.field65c;i++){
     const original=heap.readPointer(area.field658,i*4);
@@ -319,5 +338,5 @@ export function createNativeWideRoomRegions(world){
   }catch(error){restoreActive();throw error;}
   return true;
  }
- return {apply,restore,restoreArea,mounted,leave:()=>restoreActive(true),end:()=>restoreActive()};
+ return {apply,fit,restore,restoreArea,mounted,leave:()=>restoreActive(true),end:()=>restoreActive()};
 }

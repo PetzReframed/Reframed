@@ -21,7 +21,7 @@ function fixture(page={left:0,top:0,right:1280,bottom:746}){
  const canvas={width:1024,height:768},f={events,gone,live,shell,world,canvas,page};
  const windows={setDesktopBounds:(hwnd,bounds)=>events.push(['borderless',hwnd,bounds])};
  const placement={setDesktopBounds:(hwnd,bounds)=>events.push(['window',hwnd,bounds,world.nativePlaypenResize===true,world.nativePlaypenLeave===true])};
- const readViewport=mode=>{events.push(['read',mode]);return mode==='playpen'?f.page:mode==='monitor'?{left:0,top:0,right:1920,bottom:1080}:mode==='showcase'?{left:0,top:0,right:1280,bottom:720}:{left:0,top:0,right:0,bottom:0};};
+ const readViewport=mode=>{events.push(['read',mode]);return mode==='room'?f.room??null:mode==='playpen'?f.page:mode==='monitor'?{left:0,top:0,right:1920,bottom:1080}:mode==='showcase'?{left:0,top:0,right:1280,bottom:720}:{left:0,top:0,right:0,bottom:0};};
  f.stage=createBrowserNativeStage({world,canvas,windows,placement,readViewport,roomViewport:()=>ROOM,onStage:value=>events.push(['stage',value]),onWindowGone:when=>gone.push(when)});
  f.metrics=()=>METRICS.map(key=>shell[key]);
  return f;
@@ -170,12 +170,14 @@ test('the shell timer applies what was asked before the update it starts (404310
 // A sprite's record for AlpoSprite::ClipToPlaypen 4a83a0 (as tests/petz/native-area-world-boundary.test.mjs builds it)
 // in a room whose client the Playpen's stage has just made 796 by 576: a 32 by 32 toy (the AlpoSprite table), or a pet
 // (the exe's Pet table, which the clip takes as it takes a breed's) of a given rectangle.
-function clipped(table,{sprite=NATIVE_ALPO_CONSTRUCTION_VTABLES.root,resizing=false,leaving=false,rect}){
+function clipped(table,{sprite=NATIVE_ALPO_CONSTRUCTION_VTABLES.root,resizing=false,roomResizing=false,leaving=false,cropped=false,physical=true,mounted=false,held=false,rect}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field2ac:{left:0,top:0,right:796,bottom:576}};
- const world={...heap.hostServices,getShlGlobals:()=>shell,getScriptCallbackGlobals:()=>shell,global66ab54:null,nativePlaypenResize:resizing,nativePlaypenLeave:leaving};
+ const world={...heap.hostServices,getShlGlobals:()=>shell,getScriptCallbackGlobals:()=>shell,global66ab54:null,nativePlaypenResize:resizing,nativeRoomResize:roomResizing,nativePlaypenLeave:leaving};
+ world.nativeRoomViewportCropped=cropped;
  const area=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xaf4),'area');area.field0=table;world.global66a820=area;
  const [left,top,right,bottom]=rect;
  const s={field0:sprite,field3b64:area,flag13c:0,flag137:0,flag3665:1,field3bb0:0,field3bb4:0,field3bb8:0,field3bbc:0,field140:left,field144:top,field148:right,field14c:bottom};
+ Object.assign(s,{flag3669:Number(physical),field367c:mounted?{}:null,field3c38:held?{}:null});
  createNativeAlpoDrawPoint({execution:s},world).clip();
  return[s.field140,s.field144,s.field148,s.field14c];
 }
@@ -238,4 +240,68 @@ test('the worker runtime carries the page\'s notice to the game without waiting 
  const onmessage=new Function('application','post','const create=()=>{},bridge=null,self={},publishSnapshot=()=>{},failure=e=>({m:e.message});'+handler+';return self.onmessage;')({stageChanged(){notices++;}},message=>replies.push(message));
  await onmessage({data:sent});
  assert.equal(notices,1);
+});
+
+for(const wide of [false,true])test(`a cropped ${wide?'wide':'classic'} room updates physical bounds without resizing the drawing surfaces`,()=>{
+ const f=fixture(),left=wide?-448:0,full={left,top:0,right:left+(wide?1920:1020),bottom:wide?1080:718};
+ f.shell.field2ac={...full};f.world.wideRoomActive=()=>wide;
+ f.world.global66a820={};f.world.global66a810={};const clips=[];
+ f.world.finalizeNativeAreaScene4ce3a0=manager=>{assert.equal(manager,f.world.global66a810);assert.equal(f.world.nativeRoomResize,true);clips.push({...f.shell.field2ac});};
+ f.room={left:110,top:0,right:910,bottom:500,wide};
+ assert.deepEqual(f.stage.clientRectangle(full),{left:left+110,top:0,right:left+910,bottom:500});
+ assert.equal(f.stage.apply(),true);assert.equal(clips.length,1);
+ assert.equal(f.world.nativeRoomViewportCropped,true);
+ assert.deepEqual(f.shell.field2ac,{left:left+110,top:0,right:left+910,bottom:500});
+ assert.equal(f.world.nativeRoomResize,false);
+ f.stage.changed();assert.equal(f.stage.apply(),false);assert.equal(clips.length,1);
+ // Coalesce changes, including a menu becoming hidden, at the next simulation update.
+ f.room.bottom=522;f.stage.changed();f.room.right=1000;f.stage.changed();
+ assert.equal(f.shell.field2ac.bottom,500);assert.equal(f.stage.apply(),true);
+ assert.deepEqual(f.shell.field2ac,{left:left+110,top:0,right:left+1000,bottom:522});
+ f.room=null;f.stage.changed();assert.equal(f.stage.apply(),true);assert.deepEqual(f.shell.field2ac,full);
+ assert.equal(f.world.nativeRoomViewportCropped,false);
+ assert.deepEqual([f.canvas.width,f.canvas.height],[1024,768]);
+ assert.equal(f.events.some(e=>e[0]==='surfaces'||e[0]==='window'),false);
+ const count=clips.length;f.world.global66a820={};f.stage.clientRectangle(full);assert.equal(f.stage.apply(),true);assert.equal(clips.length,count+1,'a new room applies its own pull-back even with identical bounds');
+});
+
+test('a room resize pulls pets and toys inside the visible edges while ordinary clips keep their native margin',()=>{
+ const table=NATIVE_AREA_TABLES.root,rect=[900,600,932,632];
+ assert.deepEqual(clipped(table,{rect,roomResizing:true}),[764,544,796,576]);
+ assert.deepEqual(petIn(table,[796,516,925,660],{roomResizing:true}),[667,432,796,576]);
+ assert.deepEqual(clipped(table,{rect}),rect);
+});
+
+test('a room crop fits the widescreen activity regions to the visible bounds at the update that applies it',()=>{
+ const f=fixture(),full={left:-448,top:0,right:1472,bottom:1080},fits=[];
+ f.shell.field2ac={...full};f.world.wideRoomActive=()=>true;f.world.global66a820={};f.world.global66a810={};
+ f.world.finalizeNativeAreaScene4ce3a0=()=>fits.push('pull-back');f.world.fitWideRoomRegions=()=>fits.push({...f.shell.field2ac});
+ f.room={left:110,top:0,right:910,bottom:500,wide:true};f.stage.clientRectangle(full);assert.deepEqual(fits,[]);
+ assert.equal(f.stage.apply(),true);assert.deepEqual(fits,[{left:-338,top:0,right:462,bottom:500},'pull-back']);
+ f.room={left:0,top:0,right:1920,bottom:1080,wide:true};f.stage.changed();assert.equal(f.stage.apply(),true);
+ assert.deepEqual(fits.slice(-2),[full,'pull-back']);
+});
+
+test('a pending crop waits through wide room travel instead of moving actors against stale artwork',()=>{
+ const f=fixture();f.shell.field2ac={...ROOM};f.room={left:100,top:0,right:900,bottom:500,wide:false};
+ let loading=true;f.world.holdWideRoomFrame=()=>loading;
+ f.stage.clientRectangle(ROOM);assert.equal(f.stage.apply(),false);assert.equal(f.stage.snapshot().pending,true);
+ loading=false;assert.equal(f.stage.apply(),true);assert.equal(f.shell.field2ac.left,100);
+});
+
+test('cropped rooms keep wall decorations and supported items at their room coordinates across resize and later clips',()=>{
+ const table=NATIVE_AREA_TABLES.root,rect=[1300,100,1332,132];
+ for(const mount of [{physical:false},{mounted:true}])for(const roomResizing of [false,true]){
+  assert.deepEqual(clipped(table,{rect,cropped:true,roomResizing,...mount}),rect);
+  assert.notDeepEqual(clipped(table,{rect,cropped:true,roomResizing,held:true,...mount}),rect,'carried items still follow the live bounds');
+ }
+ assert.notDeepEqual(clipped(table,{rect,cropped:true,roomResizing:true}),rect,'loose toys still return to view');
+});
+
+test('the room crop preservation flag does not carry into Playpen or Desktop mode',()=>{
+ for(const enter of [stage=>stage.setPlaypen(true),stage=>stage.setDesktop(true)]){
+  const f=fixture();f.room={left:100,top:0,right:900,bottom:500,wide:false};
+  f.stage.clientRectangle(ROOM);assert.equal(f.world.nativeRoomViewportCropped,true);
+  enter(f.stage);assert.equal(f.world.nativeRoomViewportCropped,false);
+ }
 });

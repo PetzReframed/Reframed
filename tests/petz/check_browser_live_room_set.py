@@ -140,6 +140,59 @@ def room_switch_diagnostic(page):
             }""")
 
 
+def check_room_crop(page, wait_ticks, go):
+    viewport = page.viewport_size
+    inspect = """R=>{const s=R.owners.world.getShlGlobals(),r=s.field2ac;
+      return {bounds:[r.left,r.top,r.right,r.bottom],origin:s.field2bc};}"""
+    before = native(page, inspect)
+    try:
+        page.set_viewport_size({'width':800, 'height':600})
+        wait_ticks(5)
+        samples = page.evaluate("""async()=>{
+          const rows=[];
+          for(let i=0;i<24;i++){
+            await new Promise(requestAnimationFrame);
+            const r=document.querySelector('[data-game-view]').getBoundingClientRect(),d=document.documentElement;
+            rows.push({rect:[r.left,r.top,r.width,r.height],overflow:[d.scrollWidth-innerWidth,d.scrollHeight-innerHeight]});
+          }
+          return rows;
+        }""")
+        assert all(max(row['overflow']) <= 1 for row in samples), samples
+        assert all(row['rect'] == samples[0]['rect'] for row in samples), samples
+        expected = page.evaluate("""()=>{
+          const c=document.querySelector('[data-petz-main-window] [data-desktop-client]');
+          const r=c.getBoundingClientRect(),v=document.querySelector('[data-game-view]').getBoundingClientRect();
+          const scale=r.width/c.clientWidth;
+          return [Math.round((Math.max(r.left,v.left)-r.left)/scale),0,
+            Math.round((Math.min(r.right,v.right)-r.left)/scale),
+            Math.round((Math.min(r.bottom,v.bottom)-r.top)/scale)];
+        }""")
+        after = native(page, inspect)
+        expected[0] -= after['origin']
+        expected[2] -= after['origin']
+        assert all(abs(a-b) <= 1 for a,b in zip(after['bounds'], expected)), (after, expected)
+        assert after['bounds'][2]-after['bounds'][0] < before['bounds'][2]-before['bounds'][0], (before, after)
+        assert after['bounds'][3] < before['bounds'][3], (before, after)
+        go('Kitchen')
+        wait_ticks(5)
+    finally:
+        page.set_viewport_size(viewport)
+        wait_ticks(5)
+    assert native(page, inspect) == before, (before, native(page, inspect))
+    sample = """R=>{
+      const c=R.owners.desktopCanvas,ctx=c.getContext('2d'),w=c.width,h=c.height;
+      return [[10,60],[w-10,60],[10,h-100],[w-10,h-100],[w>>1,h-100]]
+        .map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));
+    }"""
+    restored_pixels = native(page, sample)
+    native(page, 'R=>{R.owners.world.global668e30.flag10=1;}')
+    wait_ticks(5)
+    assert native(page, sample) == restored_pixels, 'Expanding the room left stale pixels until a forced redraw'
+    go('Family Room')
+    layout = 'widescreen' if before['origin'] else 'Classic'
+    print(f'{layout} room crop stays stable and restores the current room pixels after travel and resize.', flush=True)
+
+
 def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     session = 'entryModule.applicationSession'
     native(page, 'R=>R.start()')
@@ -325,10 +378,12 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
     if tour:
         from tests.petz.check_browser_restored_room_tour import check_family_window, set_widescreen
         from tests.petz.check_browser_wide_kitchen_fridge import check_wide_kitchen_fridge
+        check_room_crop(page, wait_ticks, go)
         previous = set_widescreen(page, True)
         # Only the rooms the game offers open the wider view. A stock room that is not offered stays classic.
         if page.evaluate("async()=>(await import('/petz/wide-room-art.js')).wideRoomOffered('familyroom')"):
             page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
+            check_room_crop(page, wait_ticks, go)
             check_family_window(page, False, wait_ticks)
             set_widescreen(page, False)
             go('Kitchen')
@@ -342,6 +397,17 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
             set_widescreen(page, False)
         if previous:
             set_widescreen(page, True)
+        # Resizing deliberately moves loose toys. Exercise it after the room-set
+        # preservation assertions, which require the original scratching-post position.
+        select('classic', 'restored')
+        expect('restored', 'restored')
+        previous_wide = set_widescreen(page, True)
+        page.locator('[data-wide-room=true]:not([data-wide-room-loading]) [data-petz-main-window] canvas[width="1920"]').first.wait_for()
+        wait_ticks(5)
+        check_room_crop(page, wait_ticks, go)
+        set_widescreen(page, previous_wide)
+        select('restored', 'classic')
+        expect('classic', 'classic')
     assert native(page,CAT_ID,pet_name)==pet_id
     # Closing now must release the parked edition as well as the active room.
     native(page,"""R=>{

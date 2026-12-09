@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [World](README.md)
 
-Weather Effects controls natural rain and snow. This page describes which restored rooms can receive precipitation and how the port handles idle weather particles.
+Weather Effects controls natural rain, snow and Wild West sandstorms. This page describes which restored rooms can receive precipitation and how the port handles weather without updating idle particles.
 
 ## Weather in the Petz 4 room set
 
@@ -14,7 +14,61 @@ Six restored playscenes use the weather supported by their Petz 5 counterparts. 
 | Beach, South Seas Island | Rain |
 | Family Room | Rain or snow outside the window |
 
-The Kitchen, the other restored rooms and all five travel scenes stay dry. In the Snow Scene, dragging across the ground to make snowballs works independently of falling snow. The original room modules and their props are compared in [Restored rooms](restored-rooms.md).
+The Kitchen, the other restored rooms and all five travel scenes have no precipitation. Wild West also supports the sandstorms described below. In the Snow Scene, dragging across the ground to make snowballs works independently of falling snow. The original room modules and their props are compared in [Restored rooms](restored-rooms.md).
+
+## Wild West sandstorms
+
+Wild West has a horizontal dust storm in both room sets, in Classic and Widescreen.
+General Options > Weather Effects controls whether it can run. Cheats > Room >
+Weather offers Sandstorm alongside the room's other supported weather. The choice
+is saved for Wild West, and Clear suppresses natural storms. Rain and snow makers
+are stopped while a storm is active.
+
+Natural weather checks have a 25% chance of a storm after a randomized one-to-three
+minute wait. A natural storm lasts 20–40 seconds. Each storm chooses wind from the
+left or right. Leaving the room discards its transient storm, and disabling weather
+clears it on the next game update. A saved forced Sandstorm choice starts a new
+storm on returning to Wild West.
+
+The [sandstorm controller](../../../web/petz/native-sandstorm.js) uses 96 dust streaks, ten soft dust gusts
+and a local random stream seeded once at the start of a storm. Motion advances once
+per original game tick. Rendering reads the current positions without advancing
+randomness or the simulation. The pool does not grow with window size or elapsed
+play time and creates no native actors, filmstrips or full-screen image buffers.
+The combined drawing work is bounded to fewer than 230,000 pixel visits per frame,
+even at maximum particle sizes. Translucent dust blends with the room, and its current and previous rectangles
+are repainted through the regular frame compositor. Resizing uses the live room
+bounds. Foreground sprites and controls are drawn after the dust.
+
+### Tumbleweeds in a sandstorm
+
+A storm also blows tumbleweeds through the room
+([native-sandstorm-tumbleweeds.js](../../../web/petz/native-sandstorm-tumbleweeds.js)). The first one comes one to
+three seconds after the storm starts, and another one every two to seven seconds, with at most three in the room at
+once. Each enters from just past the upwind edge of the room, rolls downwind at 16 to 26 pixels per game update (up
+to 30% slower between the storm's gusts), and bounces as it goes. It is removed once it has crossed the far edge, so it disappears into that
+edge. When a storm ends on its own, the tumbleweeds already in the room roll out. Disabling weather, choosing other
+weather and leaving the room remove them at once.
+
+They are the game's own Tumbleweedz toy. The storm reads the toy's sprite as the toy does: its module from the toy
+catalog, the sprite named by its string 1002 (`Ball_T2`) and that sprite's `RollingLeft` or `RollingRight` frames,
+which are 8-bit frames drawn in the game palette. Each tumbleweed rolls along a row of the fill rectangle the Wild
+West gives its own Tumbleweedz: from 50 pixels below the floor's top, but no higher than 200 pixels above the room's
+bottom, down to 50 pixels above the bottom. The floor's top is taken at its lowest point across the room, since a
+tumbleweed crosses all of it. Tumbleweeds are drawn among the actors by that row, as the Back Yard ants are, so a pet
+nearer the front covers one and a pet farther back is covered. They take their random numbers from the storm's own
+stream and create no native actors. Their ground contact is their motion anchor for the in-between frames, so the
+changing crop of the rolling frames does not show as movement.
+
+[Focused sandstorm checks](../../../tests/petz/native-sandstorm.test.mjs) cover the
+fixed pool, both wind directions, update/draw separation, clipping, natural timing
+and cleanup, and for tumbleweeds their entry and removal at the room's edges, the limit of three, their rows, their
+order among actors, palette drawing, the motion anchor, their cleanup and the reading of a sprite sequence.
+[Room-weather checks](../../../tests/petz/browser-cheat-room-weather.test.mjs)
+cover scoped persistence, native maker shutdown and the Weather Effects gate.
+These component checks do not establish browser visual acceptance. A manual browser check of a forced sandstorm in
+the Classic and Widescreen Wild West showed tumbleweeds entering at the upwind edge, crossing the street and leaving at
+the far edge, with no page errors over a minute of storm.
 
 ## Fast weather (port addition, deliberate deviation)
 
@@ -133,5 +187,7 @@ outdoor rooms run at 7.7–15.7 updates a second during heavy forced rain and
 snow (both runtimes, no pets; 4.2–7.0 before). That is still below 20.
 
 ## Bugs
+
+- [Wild West weather selector rejected sandstorms](bugs/port/wild-west-weather-selector.md)
 
 - [A toy in the air slowed the weather rooms nearly to a stop](../performance/bugs/port/things-in-the-air-slowed-the-weather-rooms.md) (port): Scene order took its slow path while a toy was in the air.

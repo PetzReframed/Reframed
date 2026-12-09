@@ -104,7 +104,8 @@ export function createNativePetState10(world){
  }
  // 4d32b0: the pet whose +3694 word matches, from the shared pet list 66a85c/66a860.
  function petById(id){const storage=world.global66a85c??[],list=nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage,count=world.global66a860??list.length;for(let i=0;i<count;i++){const p=list[i];if(p&&((p.execution.field3694<<16)>>16)===id)return p;}return null;}
- const motherId=a=>(a.execution.field4900<<16)>>16;
+ // +4900 GetDependentID 4d32a0: on a mother, her newborn's +3694 word; -1 on any other pet.
+ const dependentId=a=>(a.execution.field4900<<16)>>16;
  const same=(x,y)=>(nil(x)?null:x)===(nil(y)?null:y);
  function banner(row){const storage=world.global66a240.execution.field3650;if(world.global647d28===undefined)throw Error('Native dropped state requires global647d28 banner storage.');nativeRuntimeMemoryFor(world.global647d28).bytes(world.global647d28,0,576).set(nativeRuntimeMemoryFor(storage).bytes(storage,row*576,576));}
  // _stricmp(Area +32a, "Nursery") == 0, for the ASCII Area names.
@@ -232,43 +233,43 @@ export function createNativePetState10(world){
     yield* addGoalTask(a,34,99,s.field4aec,empty(),s.field3e04,-1,-1);
    }
    let pressed=false;
-   // 509108: a dependant pet outside the Nursery.
-   if(motherId(a)!==-1&&!nursery()){
+   // 509108: a mother outside the Nursery.
+   if(dependentId(a)!==-1&&!nursery()){
     if(low(v(a,0x3e4))){
-     if(!same(petById(motherId(a)),s.field3ef4)){
+     if(!same(petById(dependentId(a)),s.field3ef4)){
       pressed=true;banner(19);
-      const mother=petById(motherId(a));
-      if(low(v(mother,0x480))){manager(mother,0x34,-1,0);v(mother,0x3a0,-1,0x29a);yield* addGoalTask(mother,68,99,empty(),empty(),5,-1,-1);}
+      const newborn=petById(dependentId(a));
+      if(low(v(newborn,0x480))){manager(newborn,0x34,-1,0);v(newborn,0x3a0,-1,0x29a);yield* addGoalTask(newborn,68,99,empty(),empty(),5,-1,-1);}
       manager(a,0x34,-1,0);v(a,0x3b0);
-      yield* addGoalTask(a,25,99,empty(),petById(motherId(a)),-1,-1,-1);
-      yield* addGoalTask(a,10,100,empty(),petById(motherId(a)),0,1,-1);
+      yield* addGoalTask(a,25,99,empty(),petById(dependentId(a)),-1,-1,-1);
+      yield* addGoalTask(a,10,100,empty(),petById(dependentId(a)),0,1,-1);
      }
     }else{
-     const mother=petById(motherId(a)),p=v(a,0x318,{},mother),q=v(a,0x318,{},a);
-     if(nativeRoundedPointDistance({x:q.field0,y:q.field4},{x:p.field0,y:p.field4})>((s.field3e04<<1)|0))yield* addGoalTask(a,34,99,empty(),petById(motherId(a)),-1,-1,-1);
+     const newborn=petById(dependentId(a)),p=v(a,0x318,{},newborn),q=v(a,0x318,{},a);
+     if(nativeRoundedPointDistance({x:q.field0,y:q.field4},{x:p.field0,y:p.field4})>((s.field3e04<<1)|0))yield* addGoalTask(a,34,99,empty(),petById(dependentId(a)),-1,-1,-1);
     }
    }
-   // 5095cb: a pet that has run away, dropped by the Door.
+   // 5095cb: a dependent newborn (+138 GetIsDependent) dropped by the Door.
    if(low(v(a,0x138))&&low(v(a,0x3e4))&&!low(s.flag490c)){
     banner(18);
     if(low(v(a,0x480))){manager(a,0x34,-1,0);yield* addGoalTask(a,68,99,empty(),empty(),5,-1,-1);}
    }
    // 5096e5: dropped on the Door: it goes through (State 13).
    if(!nursery()&&low(v(a,0x3e4))&&!low(v(a,0x138))&&!pressed&&!low(v(a,0x930))){
-    s.flag214=1;fudgers.setFudgerNow(0x1e0,0x80);v(a,0x4a0,status);if(motherId(a)!==-1)s.flag4b88=1;
+    s.flag214=1;fudgers.setFudgerNow(0x1e0,0x80);v(a,0x4a0,status);if(dependentId(a)!==-1)s.flag4b88=1;
     return yield* newStateTask(a,13);
    }
    // 50978f: dropped on a basket.
    const basket=v(a,0x3f8);
-   if(!nil(basket)&&v(a,0x4ac,basket)!==0&&!low(v(a,0x138))&&motherId(a)===-1){links.assign(s.field4b10,basket);return yield* newStateTask(a,17);}
+   if(!nil(basket)&&v(a,0x4ac,basket)!==0&&!low(v(a,0x138))&&dependentId(a)===-1){links.assign(s.field4b10,basket);return yield* newStateTask(a,17);}
    // 509821: dropped over a ledge.
    const heap=nativeRuntimeMemoryFor(a),raw=heap.registerStackStorage(new Uint8Array(16)),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,4,8,12])views.pointers.add(n);
    try{const found=v(a,0x95c,views.record(0,16));areaCalls.assign(s.field495c,found.fieldc);areaCalls.destroy(found,0);heap.releaseStackStorage(raw);}
    catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
    const ledge=s.field4968;
-   if(!nil(ledge)&&ledge.fieldc<=ledge.field14&&ledge.field10<=ledge.field18&&!low(v(a,0x47c))&&motherId(a)===-1&&low(ledge.flag29)){addOccupant(ledge,a);return yield* newStateTask(a,49);}
-   // 50996f: a dependant dropped with its mother.
-   if(motherId(a)!==-1&&same(petById(motherId(a)),s.field3ef4)){manager(a,0x34,-1,0);yield* addGoalTask(a,10,99,empty(),petById(motherId(a)),1,-1,-1);}
+   if(!nil(ledge)&&ledge.fieldc<=ledge.field14&&ledge.field10<=ledge.field18&&!low(v(a,0x47c))&&dependentId(a)===-1&&low(ledge.flag29)){addOccupant(ledge,a);return yield* newStateTask(a,49);}
+   // 50996f: a mother dropped carrying her newborn.
+   if(dependentId(a)!==-1&&same(petById(dependentId(a)),s.field3ef4)){manager(a,0x34,-1,0);yield* addGoalTask(a,10,99,empty(),petById(dependentId(a)),1,-1,-1);}
    // 509ae2: the landing from the mouse speed and the height above the floor.
    const sh=shell(),speed=nativeRoundedPointDistance({x:sword(sh,0x2f8),y:sword(sh,0x2fc)},{x:sword(sh,0x300),y:sword(sh,0x304)});
    let wall=false,queued=true;

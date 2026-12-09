@@ -57,7 +57,7 @@ and close General Options to switch rooms. Gameplay also contains **Game Speed**
 **Draw name tags on petz**, **Don't show the Happy Pet Certificate**
 and **Skip travel intros**.
 The original's **Mouse Holes Closed** box is not in this window. It is a row of
-[the Scene menu](scene-menu.md#mouse-holes-closed), shown in the rooms that have mouse holes.
+[the Scene menu](scene-menu.md#mouse-holes-closed), saved independently for each playable room.
 See [switching room sets](../world/restored-rooms.md) for what happens to pets
 and room contents when you switch.
 
@@ -296,7 +296,7 @@ the dialog.
   entered later reads from storage (`4ace60`).
 - A box the port layout hides is not applied, as IDOK does not read it back.
   Mouse Holes Closed (`0x3fb`) is one of them: its row in
-  [the Scene menu](scene-menu.md#mouse-holes-closed) makes the same two writes.
+  [the Scene menu](scene-menu.md#mouse-holes-closed) instead saves a room-specific choice.
 - A scroll of the Playpen Wallpaper scroll bar that changes the row writes the
   row's name into `+3f4`, then "Playpen Wallpaper", and reloads the Playpen's
   background when the game is there, as IDOK's `+fc` and `+9c` do. Cancel puts
@@ -326,8 +326,8 @@ WM_INITDIALOG answers TRUE, as the Windows dialog manager does: Cancel here.
 Why this is enough, read in the port's code that follows the original:
 the game keeps updating behind this dialog (below), and each option is
 read where it is used. Mouse Holes Closed, which the Scene menu now changes: the Mouse's roaming state reads
-`+3ef` every update and returns the Mouse to its hole state, and the hole
-state does not release it while the byte is set
+the current room's choice every update and returns the Mouse to its hole state, and the hole
+state does not release it while that choice is closed
 (`native-mouse-state-activation.js`, slots `450` and `44c`); a Mouse in a
 contact or interaction state finishes that first. Day-Night: every Area update
 calls the day/night controller `4acf50`, which reads `+4fc` each time
@@ -491,7 +491,8 @@ These options cannot act yet:
   The Go To "Desktop" row is disabled for the same reason (see
   [Scene travel (Go To)](../world/scene-travel.md#scene-travel-go-to-1)).
 
-Mouse Holes Closed reached one missing body: when `+3ef` changes,
+Mouse Holes Closed reached one missing body: when the effective room choice changes
+(the original global `+3ef` when no per-room settings service is installed),
 Area::RunUpdate (`4ae172..4ae19f`) calls `+2dc` on each actor of the Area's
 `+680` vector, the Family Room's two Lairs. Their table (the Family Room
 module's own `Sprite_Lair` table at RVA `0x7544`, and the EXE one) answers with

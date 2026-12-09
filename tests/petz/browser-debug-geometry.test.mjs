@@ -224,3 +224,10 @@ test('disposal removes the overlay after the client and native shell have been r
  assert.equal(f.records.at(-1).geometry,null);assert.equal(element.hidden,true);assert.equal(element.removed,true);
  assert.equal(f.api.shown(),false);
 });
+
+test('room viewport debug shows the cropped physical bounds inside the full drawing canvas',()=>{
+ const f=fixture();f.shell.field2ac={left:-128,top:0,right:1152,bottom:650};
+ f.show({x:0,y:0,sourceX:0,sourceY:0});f.api.set(true);
+ const room=f.records.at(-1).geometry.rects.find(rect=>rect.kind==='room');
+ assert.deepEqual(room,{kind:'room',label:'Room viewport',x:320,y:0,width:1280,height:650});
+});

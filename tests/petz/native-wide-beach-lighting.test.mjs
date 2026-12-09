@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createWideBeachLighting} from '../../web/petz/native-wide-beach-lighting.js';
+import {createWideBeachLighting,createWidePaletteBitmapLighting} from '../../web/petz/native-wide-beach-lighting.js';
 import {createNativeTextureDrawing} from '../../web/petz/native-texture-drawing.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 
@@ -53,4 +53,18 @@ test('Beach palette frames support heap vectors and follow source, descriptor an
  assert.equal(shade(original,10),original);
  for(const mode of[2,3,5]){const film=picture(mode,[]);assert.equal(shade(film,9),film);}
  heap.hostServices.freeNativePetConstruction(vector);
+});
+
+
+test('portrait lighting interpolates authored deltas without quantizing colours and follows rebuilt DIBs',()=>{
+ const native=new Uint8Array(1024),authored=new Uint8Array(1024);
+ for(let i=0;i<256;i++){native.set([100,110,120,0],i*4);authored.set([100,80,60,255],i*4);}
+ const shade=createWidePaletteBitmapLighting(authored,native),source=Uint8Array.from([101,112,123,102,113,124,100,110,120,101,112,123,102,113,124,100,110,120]);
+ const bitmap={fieldc:2,field112:0,field11c:{field0:1,field4:6,field8:24,fieldc:source,field20:1}},before=source.slice();
+ const shown=shade(bitmap),expected=[61,82,103,62,83,104,60,80,100,61,82,103,62,83,104,60,80,100];
+ assert.deepEqual([...shown.field11c.fieldc],expected);assert.deepEqual(render(shown),expected);
+ assert.deepEqual(source,before);assert.equal(shade(bitmap),shown);assert.equal(shown.field11c.field4,6);assert.equal(shown.field11c.field0,1);
+ bitmap.field11c.fieldc=source.slice();bitmap.field11c.fieldc[0]=102;
+ const replaced=shade(bitmap);assert.notEqual(replaced,shown);assert.equal(replaced.field11c.fieldc[0],62);
+ bitmap.field11c.field8=8;assert.equal(shade(bitmap),bitmap);const indexed={fieldc:1};assert.equal(shade(indexed),indexed);
 });

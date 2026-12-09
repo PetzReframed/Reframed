@@ -22,7 +22,7 @@ export function createNativeMouseStateActivation(world){
  const state=owner=>owner.execution??owner;
  // Mouse Holes Closed (Shell +3ef) as the two states below read it. Port addition: Scene > Disable Cockroaches
  // (world.nativeGameplay.disableCockroaches) is the same for a cockroach (+3d5c): one that is out turns back home.
- const closed=s=>Boolean(call('getShlGlobals').flag3ef)||Boolean(s.flag3d5c)&&world.nativeGameplay?.disableCockroaches===true;
+ const closed=s=>world.nativeSceneOptions?(s.flag3d5c?world.nativeSceneOptions.cockroachesDisabled(world.global66a820):world.nativeSceneOptions.mouseHolesClosed(world.global66a820)):Boolean(call('getShlGlobals').flag3ef)||Boolean(s.flag3d5c)&&world.nativeGameplay?.disableCockroaches===true;
  const invoke=(owner,table,slot,...args)=>{if(world.invokeNativeMouseActivationVirtual!==undefined)return call('invokeNativeMouseActivationVirtual',owner,table,slot,...args);if(table===NATIVE_MOUSE_STATE_MACHINE_TABLE&&slot===0x20)return createNativeMouseStateMachine(world).invoke(owner,table,slot,...args);if(table===NATIVE_MOUSE_SPRITE_TABLES.root){if(slot===0x3a0)return createNativeScriptSpriteAttachment(world).drop(owner,...args);if(slot===0xb4)return createNativeLayeredActions(owner,world).resetLayeredAction(...args);}if(slot===0x6c)return createNativeActorRemoval(world).invoke(owner,table,slot,...args);if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);return createNativeMouseStateActive(world).invoke(owner,table,slot,...args);};
  function change(actor,id){
   if(world.changeNativeMouseEmbeddedState4cbbd0!==undefined)return call('changeNativeMouseEmbeddedState4cbbd0',actor,id);

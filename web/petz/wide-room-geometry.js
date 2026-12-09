@@ -19,9 +19,10 @@ const snowNightFixtures=Object.freeze({...snowSmoke,height:322,file:'p4-snowscen
 const yardTwigs=Object.freeze(Object.fromEntries(['p4-backyard','p4-backyardn','p4-backyardr'].map(key=>
  [key,Object.freeze({x:1440,y:0,width:32,height:48,file:key+'-twig'})])));
 export function wideYardTwig(key){return yardTwigs[key]??null;}
-const beachLighting=Object.freeze(Object.fromEntries(['p4-beachn','p4-beachr'].map(key=>
+const beachLighting=Object.freeze(Object.fromEntries(['p4-beachn','p4-beachr','p4-wildwestn'].map(key=>
  [key,Object.freeze({width:256,height:1,file:key+'-lighting'})])));
-// Both coastlines share the native palette for their moving outdoor fixtures.
+// Both coastlines share native fixture lighting. Wild West supplies its own
+// night lookup for stationary props using the same indexed sprite palette.
 export function wideBeachLighting(key){
  const source=key==='p4-southseasn'?'p4-beachn':key==='p4-southseasr'?'p4-beachr':key;
  return beachLighting[source]??null;

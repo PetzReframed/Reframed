@@ -68,7 +68,7 @@ class XmasDecorationSource(unittest.TestCase):
                     self.assertEqual(target(root,0x1ac),0x4ad580)
                     self.assertEqual(target(host,0x14),0x4c1c60)
 
-    def test_all_christmas_roots_inherit_set_used_and_real_art_has_no_used_group(self):
+    def test_all_christmas_roots_inherit_use_and_physics_and_real_art_has_no_used_group(self):
         from server.petz.assets import PeFile
         game=Path(os.environ['PETZ_GAME_DIR'])
         exe=pefile.PE(str(game/'Petz 5.exe'))
@@ -76,7 +76,7 @@ class XmasDecorationSource(unittest.TestCase):
         for name,roots in [('Xmas Ornament Box',(0x4fd0,0x4c74)),('Xmas Light Box',(0x5fec,0x5c88)),('Xmas Tree',(0x4560,))]:
             path=game/'Resource/Toyz'/(name+'.toy');pe=pefile.PE(str(path));imports={i.address:exports.get(i.ordinal)for m in pe.DIRECTORY_ENTRY_IMPORT for i in m.imports}
             for root in roots:
-                for offset,target in [(0x274,0x4a88f0),(0x220,0x4a86e0)]:
+                for offset,target in [(0x274,0x4a88f0),(0x220,0x4a86e0),(0x2c0,0x4a9ac0)]:
                     pointer=pe.get_dword_at_rva(root+offset);thunk=pe.get_data(pointer-0x10000000,6)
                     self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(imports[struct.unpack('<I',thunk[2:])[0]],target)
             resources=PeFile(path)

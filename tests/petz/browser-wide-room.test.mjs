@@ -12,11 +12,13 @@ test('desktop displays native pixels, clipping the added sides equally and the e
  assert.deepEqual(wideRoomPlacement(1024,790,22),{scale:1,cropLeft:448,width:1024,height:790});
 });
 
-test('short desktop fits the classic area, while a phone fits the entire expanded room',()=>{
+test('short desktop and phone crop the room before scaling below the Playpen minimum',()=>{
  const small=wideRoomPlacement(1280,598,22);
- assert.deepEqual(small,{scale:.75,cropLeft:106,width:1280,height:598});
- const phone=wideRoomPlacement(480,600,22,true);
- assert.deepEqual(phone,{scale:.25,cropLeft:0,width:480,height:292});
+ assert.deepEqual(small,{scale:1,cropLeft:320,width:1280,height:598});
+ const phone=wideRoomPlacement(480,600,22);
+ assert.equal(phone.scale,480/556);assert.equal(phone.cropLeft,682);
+ assert.equal(phone.width,480);assert.equal(phone.height,600);
+ assert.deepEqual(wideRoomPlacement(800,522,22,1020,718),{scale:1,cropLeft:110,width:800,height:522});
 });
 
 test('leaving the room during decode prevents an obsolete backdrop from appearing',async()=>{
@@ -628,28 +630,67 @@ test('restored Back Yard waits for the matching twig layer in each lighting stat
  assert.deepEqual(requests.filter(url=>url.endsWith('-twig.jxl')),['p4-backyard','p4-backyardn','p4-backyardr'].map(key=>'/content/images/wide-'+key+'-twig.jxl'));
 });
 
-test('restored Beach installs night and overcast artwork only with its matching lighting lookup',async()=>{
+test('restored Beach and Wild West install artwork only with their matching lighting lookup',async()=>{
  const requests=[],installs=[],backdrop=[],lighting=[];let finishLighting;
  const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async url=>{
   requests.push(url);return {ok:true,blob:async()=>url};
  }}}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},
   decode:async(_blob,url)=>url.endsWith('-lighting.jxl')?new Promise(resolve=>{finishLighting=()=>resolve({width:256,height:1,rgba:lighting});}):
    {width:1920,height:1080,rgba:backdrop},install:(...args)=>{installs.push(args);return true;}});
- for(const [i,key]of ['p4-beachn','p4-beachr'].entries()){
+ for(const [i,key]of ['p4-beachn','p4-beachr','p4-wildwestn'].entries()){
   owner.frame({key,revision:i+1});await new Promise(resolve=>setImmediate(resolve));
   assert.equal(installs.length,i);finishLighting();await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(installs.at(-1),[key,backdrop,i+1,lighting]);
  }
- for(const [i,key]of ['p4-beach','beachn','beachr'].entries()){
-  owner.frame({key,revision:i+3});await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(installs.at(-1),[key,backdrop,i+3]);
+ for(const [i,key]of ['p4-beach','beachn','beachr','p4-wildwest'].entries()){
+  owner.frame({key,revision:i+4});await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(installs.at(-1),[key,backdrop,i+4]);
  }
- assert.deepEqual(requests.filter(url=>url.endsWith('-lighting.jxl')),['p4-beachn','p4-beachr'].map(key=>'/content/images/wide-'+key+'-lighting.jxl'));
+ assert.deepEqual(requests.filter(url=>url.endsWith('-lighting.jxl')),['p4-beachn','p4-beachr','p4-wildwestn'].map(key=>'/content/images/wide-'+key+'-lighting.jxl'));
 });
 
-test('invalid Beach lighting lookup dimensions fall back without installing a partial room',async()=>{
+for(const key of ['p4-beachn','p4-wildwestn'])test(`invalid ${key} lighting lookup dimensions fall back without installing a partial room`,async()=>{
  const installs=[],owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async()=>({ok:true,blob:async()=>({})})}}},
   workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},decode:async(_blob,url)=>url.endsWith('-lighting.jxl')?
    {width:255,height:1,rgba:[]}:{width:1920,height:1080,rgba:[]},install:(...args)=>{installs.push(args);return false;}});
- owner.frame({key:'p4-beachn',revision:8});await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(installs,[['p4-beachn',null,8]]);assert.equal(owner.active(),false);
+ owner.frame({key,revision:8});await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(installs,[[key,null,8]]);assert.equal(owner.active(),false);
+});
+
+for(const desktop of [false,true])test(`cropped room presentation reports the visible physical area in ${desktop?'desktop':'browser'} windows`,()=>{
+ const menu={offsetHeight:22,style:{}},client={clientWidth:1020,clientHeight:718,parentElement:{querySelector:()=>menu},getBoundingClientRect:()=>({left:2,top:48})};
+ const workspace={...roomWorkspace(),querySelector:()=>client,getBoundingClientRect:()=>({left:0,top:0})};
+ let notices=0;
+ const view={__REFRAMED_DESKTOP_PETZ__:desktop},page={ownerDocument:{defaultView:view},style:{}},viewport={style:{}};
+ const owner=createBrowserWideRoom({page,viewport,workspace,setting:{enabled:false,subscribe(){}},refresh(){},onViewport:()=>notices++});
+ const arrange=(width,height)=>owner.arrange({width,height,phone:false,style:(el,values)=>Object.assign(el.style,values)});
+ arrange(800,522);
+ assert.deepEqual(owner.viewport(),{left:110,top:0,right:910,bottom:500,wide:false});
+ assert.equal(workspace.style.left,'-112px');assert.equal(workspace.style.top,'-26px');
+ assert.equal(menu.style.marginLeft,'110px');assert.equal(menu.style.width,'800px');
+ assert.equal(viewport.style.margin,desktop?'0':'0 0 0 0px','a full-height crop must not add page overflow');
+ assert.equal(notices,1);arrange(800,522);assert.equal(notices,1);
+ menu.offsetHeight=0;arrange(800,522);assert.equal(owner.viewport().bottom,522);assert.equal(notices,2);
+ assert.equal(arrange(1400,900),null);assert.equal(owner.viewport(),null);assert.equal(notices,3);
+ arrange(390,600);
+ assert.notEqual(menu.style.transform,'none');
+ assert.equal(menu.style.zIndex,'1','the scaled menu stacking context stays above the canvas so dropdowns receive taps');
+});
+
+test('a wide room shown below one screen pixel per room pixel is smoothed instead of losing rows and columns',()=>{
+ const workspace={...roomWorkspace(),querySelector:()=>null,getBoundingClientRect:()=>({left:0,top:0})};
+ const view={devicePixelRatio:1},page={ownerDocument:{defaultView:view},style:{}};
+ const owner=createBrowserWideRoom({page,viewport:{style:{}},workspace,setting:{enabled:true,subscribe(){}},refresh(){}});
+ const reduced=(ratio,width,height,phone=false)=>{
+  view.devicePixelRatio=ratio;owner.arrange({width,height,phone,style:(el,values)=>Object.assign(el.style,values)});
+  return workspace.dataset.wideRoomReduced;
+ };
+ assert.equal(reduced(0.9,1914,1014),undefined,'a classic room keeps its own presentation');
+ owner.frame({key:'kitchen',revision:1},false);assert.equal(owner.active(),true);
+ assert.equal(reduced(1,1600,960),undefined,'one screen pixel per room pixel stays exact');
+ assert.equal(reduced(1.25,1536,760),undefined,'an enlarged room keeps nearest-neighbour edges');
+ assert.equal(reduced(2,480,600,true),undefined,'a phone room scaled below the Playpen minimum is still enlarged on a dense screen');
+ assert.equal(reduced(1,480,600,true),'true','the same room on a standard screen is reduced');
+ assert.equal(reduced(0.9,1914,1014),'true','a page zoomed out to 90% would lose every tenth row and column');
+ owner.frame({key:null,revision:2});assert.equal(owner.active(),false);
+ assert.equal(workspace.dataset.wideRoomReduced,undefined,'leaving the wide room clears the flag');
 });

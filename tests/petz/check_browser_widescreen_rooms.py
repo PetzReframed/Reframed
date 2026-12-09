@@ -150,7 +150,20 @@ def run(browser, origin, runtime, out, pet, compare=False):
             state = native(page, WORLD)
             assert state['active'] == enabled, state
             if enabled:
-                assert state['bounds'] == [-448, 0, 1472, 1080] and state['camera'] == [448, 0], state
+                expected = page.evaluate('''()=>{
+                  const view=document.querySelector('[data-game-view]').getBoundingClientRect();
+                  const client=document.querySelector('[data-petz-main-window] [data-desktop-client]');
+                  const box=client.getBoundingClientRect(),sx=client.clientWidth/box.width,sy=client.clientHeight/box.height;
+                  return [Math.round((Math.max(view.left,box.left)-box.left)*sx)-448,0,
+                    Math.round((Math.min(view.right,box.right)-box.left)*sx)-448,
+                    Math.floor((Math.min(view.bottom,box.bottom)-box.top)*sy+0.001)];
+                }''')
+                for _ in range(20):
+                    if state['bounds'] == expected:
+                        break
+                    ticks(1)
+                    state = native(page, WORLD)
+                assert state['bounds'] == expected and state['camera'] == [448, 0], (state, expected)
             else:
                 assert state['bounds'][0] == 0 and state['bounds'][2] <= 1024, state
             return state

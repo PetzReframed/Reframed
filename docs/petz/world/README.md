@@ -36,6 +36,8 @@ Each playscene has its own props, hosts and activities. These pages describe how
 
 ## Bugs
 
+- [Wild West weather selector rejected sandstorms](bugs/port/wild-west-weather-selector.md)
+
 For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 
 ### Original
@@ -110,6 +112,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 
 - [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md)
 - [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
+- [Pets walked out of view in cropped widescreen rooms](bugs/port/widescreen-pets-walked-out-of-view.md)
 - [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
 - [The widescreen Beach's left floor began at the umbrella's foot](bugs/port/widescreen-beach-left-floor.md)
 - [The floor ran up the walls in the widescreen Arabia room's added sides](bugs/port/widescreen-arabia-wall-floor.md)
@@ -154,6 +157,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [Bright block beside the nighttime Family Room window latch](bugs/port/widescreen-family-room-night-window-glare.md)
 - [Beach ambience starts at the old frame](bugs/port/beach-ambience-starts-at-old-frame.md)
 - [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md)
+- [Restored Wild West props kept daytime colours at night](bugs/port/restored-wild-west-daytime-props-at-night.md)
 - [Plan 24 had no docking route for the Wild West trough](bugs/port/wild-west-trough-drinking-dock.md)
 
 | Bug | Summary |
@@ -207,6 +211,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A Paint Brush dropped on an empty cabinet cell stopped the game](bugs/port/paint-brush-on-an-empty-cabinet-cell-stopped-the-game.md) | The toy update dispatcher lacked the Hosts' +68. |
 | [A pet carrying the Haunted Box stopped the game](bugs/port/carrying-the-haunted-box-stopped-the-game.md) | Held-sprite drawing and tugging accepted only listed kinds. |
 | [Bumping a Christmas toy stopped the game](bugs/port/bumping-a-christmas-toy-stopped-the-game.md) | The Christmas toys' +274 had no handler. |
+| [Dropping a Christmas decoration stopped the game](bugs/port/christmas-decoration-drop-crash.md) | Tree ejection reached an unhandled inherited physics slot. |
 | [A pet walking toward the Family Room scenery stopped the game](bugs/port/pet-walking-toward-family-room-scenery-stopped-the-game.md) | The locomotion dispatcher lacked the scenery's speed query. |
 | [A Paint Brush put into a Wicker Basket stopped the game](bugs/port/paint-brush-into-a-wicker-basket-stopped-the-game.md) | The Basket's inherited +68 had no dispatch. |
 | [Releasing a toy in a custom playscene stopped the game](bugs/port/releasing-a-toy-in-a-custom-playscene-stopped-the-game.md) | The custom room's event-sound slot was not routed. |
