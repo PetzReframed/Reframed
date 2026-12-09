@@ -26,7 +26,7 @@ from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAG
 from server.shared.changelog import GAME_ROUTES, game_root
 from server.shared.public_url import with_public_url
 from server.petz.runtime_assets import RuntimeAssets
-from server.shared.server import CHOOSER_STATIC, ODDBALLZ_HELP_PAGE, STATIC, WEB_ROOT, PetzHTTPServer, handler_for, listed_file, redirect_location
+from server.shared.server import CHOOSER_STATIC, ODDBALLZ_HELP_PAGE, STATIC, WEB_ROOT, PetzHTTPServer, handler_for, listed_file, redirect_location, web_files
 
 ROOT = Path(__file__).resolve().parents[2]
 # The pages of Oddballz's book of the Help (web/oddballz/content/help/<name>.md, named by its listed contents.json): one
@@ -267,6 +267,33 @@ class RouteTableTests(unittest.TestCase):
         self.assertEqual([route for route, (name, _) in STATIC.items() if str(name) == 'petz/index.html'], [PETZ_PAGE])
         self.assertTrue(allowed_get(PETZ_PAGE))
         self.assertEqual(list(WEB_ROOT.glob('chooser.*')), [])
+
+    def test_the_route_table_is_listed_from_the_web_folders(self):
+        # A served folder gives each of its files the address of its own path. Pages are left out, the folders below it
+        # are listed only on request, a folder the tree does not hold gives nothing, and a file without a known type
+        # stops the listing with its name.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'game' / 'window').mkdir(parents=True)
+            for name in ('game/module.js', 'game/style.css', 'game/page.html', 'game/window/part.js', 'game/window/kernel.wasm'):
+                (root / name).write_bytes(b'')
+            top = {'/game/module.js': ('game/module.js', 'text/javascript; charset=utf-8'), '/game/style.css': ('game/style.css', 'text/css; charset=utf-8')}
+            self.assertEqual(web_files('game', root=root), top)
+            self.assertEqual(web_files('game', below=True, root=root), {**top, '/game/window/part.js': ('game/window/part.js', 'text/javascript; charset=utf-8'),
+                                                                        '/game/window/kernel.wasm': ('game/window/kernel.wasm', 'application/wasm')})
+            self.assertEqual(web_files('absent', root=root), {})
+            (root / 'game' / 'module.js.orig').write_bytes(b'')
+            with self.assertRaisesRegex(ValueError, r'web/game/module\.js\.orig has no content type'):
+                web_files('game', root=root)
+        # The table of this tree: every file of Petz 5's folder, of the folder both games use and of the codec's folder
+        # is served at its own path with or without the chooser, and no route names a file that is not there.
+        own = {path.relative_to(WEB_ROOT).as_posix() for folder in ('petz', 'shared', 'vendor') for path in (WEB_ROOT / folder).rglob('*')
+               if path.is_file() and path.suffix != '.html'}
+        self.assertGreater(len(own), 1000)
+        for name in own:
+            self.assertEqual(STATIC['/' + name][0], name)
+            self.assertNotIn('/' + name, CHOOSER_STATIC)
+        self.assertEqual([route for route, (name, _) in STATIC.items() if not (WEB_ROOT / name).is_file()], [])
 
     def test_petz_aliases_permanently_redirect_to_the_canonical_page_with_the_exact_query(self):
         for variant in VARIANTS:
