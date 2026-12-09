@@ -524,7 +524,8 @@ price of fewer distinct pictures. Publication is part of the original update (`4
 rectangle to its regions, runs every actor's draw and after-draw, and clears the regions. A skipped picture would
 still have to make all of those stores and keep its changed rectangles for the next picture, which again needs the
 flat renderer's split between a draw's stores and its pixels, and the same for every other kind of sprite. It also
-changes what the player sees, so it is a design decision and not an invisible saving. It was not built.
+changes what the player sees, so it is a design decision and not an invisible saving. The project shows the
+picture of every update, also when updates run late, so it was not built.
 
 ## Where a busy update's time goes
 
