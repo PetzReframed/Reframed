@@ -85,14 +85,13 @@ async function runFamily(context,{nursery:withNursery},body){
 }
 
 // Go To from the Nursery: the SetArea request the menu's scene rows make
-// (4ceb10). The Nursery's own HidePetz (Nursery.env 10002550, its Area +80)
-// lists its pets and then removes each through Pet +6c(1), so the mother and
-// her newborns are put away (the mother's file embeds them) instead of
-// travelling. Area MovePetz (4af810) in the Family Room then meets the null row
-// left by the father, who departed on Nursery entry, and compares the previous
-// scene (66a840, g_Oberon +30) with "Nursery"; the port had no 66a840 and
-// stopped there.
-test('Go To from the Nursery puts the mother and her newborns away',async context=>{
+// (4ceb10). The original Nursery's HidePetz (Nursery.env 10002550, its Area +80)
+// removes each of its pets through Pet +6c(1). The port keeps a family out when
+// the next room is an indoor home room (native-young-pet-rooms.js), so the
+// mother and her newborns arrive in the Family Room and nothing is written.
+// Area MovePetz (4af810) there compares the previous scene (66a840, g_Oberon
+// +30) with "Nursery".
+test('Go To from the Nursery to the Family Room takes the mother and her newborns along',async context=>{
  const outcome=await runFamily(context,{nursery:true},async({world,area,mother,children,live,name,step,manager,written})=>{
   for(let i=0;i<30;i++)await step({x:20,y:20},false);
   const before=written.length;
@@ -103,14 +102,13 @@ test('Go To from the Nursery puts the mother and her newborns away',async contex
  });
  if(outcome===null)return;
  assert.ok(outcome.current,'Go To enters the Family Room');
- assert.deepEqual(outcome.family.filter(([,alive])=>alive),[],'the mother and her newborns are put away on leaving the Nursery');
- assert.ok(outcome.written.includes(`\\Adopted Petz\\${BUILT_PETS.femaleCat.name}.pet`),"the mother's family file is written");
+ assert.ok(outcome.family.every(([,alive])=>alive),'the mother and her newborns travel to the Family Room');
+ assert.deepEqual(outcome.written,[],'no pet file is written');
 });
 
 // StateDropped's mother outcomes (509108..5095cb) need a mother whose newborn
 // depends on her (Pet +4900 GetDependentID set) in a room other than the
-// Nursery. In a complete installation leaving the Nursery puts the family
-// away (above); with no Nursery scene registered the birth itself happens in
+// Nursery. With no Nursery scene registered the birth itself happens in
 // the Family Room. Only Shell mouse fields change afterwards: the mother is
 // carried by the scruff (right button) and released.
 //  - Released more than twice her width (+3e04) from her newborn, away from the
@@ -189,7 +187,9 @@ test('StateDropped sends a mother released far from her newborn after it and let
 // newborn) with 1, -1, -1. The port had neither CarryBaby's attachment slots nor
 // the goal and stopped there. With no Nursery the birth happens in the Family
 // Room; once the mother has come in (+3e0c clear) Go To takes the family to the
-// Back Yard.
+// Back Yard. The Back Yard is no room for young pets, so the trip is made with
+// Parents And Babies In Every Room on (world.nativeGameplay.familiesInAllRooms).
+// Without it Area MovePetz puts the family in the Case.
 test('a mother taken to the Back Yard with her newborn picks it up and queues goal 10 twenty updates later',async context=>{
  const outcome=await runFamily(context,{nursery:false},async owners=>{
   const{world,mother,children,name,step,manager}=owners,m=mother.execution,family=[mother,...children];
@@ -197,6 +197,7 @@ test('a mother taken to the Back Yard with her newborn picks it up and queues go
   assert.equal(m.flag3e0c,0,'the mother has come in');
   const id=(m.field4900<<16)>>16,dependent=children.find(c=>((c.execution.field3694<<16)>>16)===id);
   assert.ok(dependent,'the mother names a newborn (+4900)');
+  world.nativeGameplay={...world.nativeGameplay,familiesInAllRooms:true};
   const yard=await installOriginalScene(owners,'backYard',{toys:['Watering Can','Flowers','Stick']});yard.travel();
   for(let i=0;i<20&&manager.field4.fieldc!==yard.room;i++)await step({x:20,y:20},false);
   assert.equal(manager.field4.fieldc,yard.room,'Go To enters the Back Yard');

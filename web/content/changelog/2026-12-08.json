@@ -70,7 +70,7 @@
     },
     {
       "type": "add",
-      "message": "The Nursery uses the larger room when Widescreen playrooms is ticked. Its wider picture is not finished yet, so you can see where the old room's edges were on the floor and wall."
+      "message": "The Nursery uses the larger room when Widescreen playrooms is ticked."
     }
   ]
 }

@@ -114,7 +114,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
 - [Pets walked out of view in cropped widescreen rooms](bugs/port/widescreen-pets-walked-out-of-view.md)
 - [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
-- [The wide Nursery shows where the original picture ends](bugs/port/wide-nursery-visible-joins.md)
+- [Visible joins in the wide Nursery](bugs/port/wide-nursery-visible-joins.md)
 - [The widescreen Beach's left floor began at the umbrella's foot](bugs/port/widescreen-beach-left-floor.md)
 - [The floor ran up the walls in the widescreen Arabia room's added sides](bugs/port/widescreen-arabia-wall-floor.md)
 - [The dishwasher's top was not a ledge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-dishwasher-top-no-ledge.md)

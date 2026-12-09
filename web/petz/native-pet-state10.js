@@ -109,7 +109,7 @@ export function createNativePetState10(world){
  const dependentId=a=>(a.execution.field4900<<16)>>16;
  const same=(x,y)=>(nil(x)?null:x)===(nil(y)?null:y);
  // The pets out that still depend on this parent: PetzInfo +5bbb2 set and the parent's ID in +4902.
- function youngOf(a){const storage=world.global66a85c??[],list=nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage,count=world.global66a860??list.length,id=a.execution.field3694&65535,found=[];for(let i=0;i<count;i++){const p=list[i];if(p&&p!==a&&low(v(p,0x138))&&(p.execution.field4902&65535)===id)found.push(p);}return found;}
+ function youngOf(a){const storage=world.global66a85c??[],list=nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage,count=world.global66a860??list.length,id=a.execution.field3694&65535,found=[];for(let i=0;i<count;i++){const p=list[i];if(p&&p!==a&&(Number(p.execution.field4b64?.flag5bbb2)&255)!==0&&(p.execution.field4902&65535)===id)found.push(p);}return found;}
  function banner(row){const storage=world.global66a240.execution.field3650;if(world.global647d28===undefined)throw Error('Native dropped state requires global647d28 banner storage.');nativeRuntimeMemoryFor(world.global647d28).bytes(world.global647d28,0,576).set(nativeRuntimeMemoryFor(storage).bytes(storage,row*576,576));}
  // _stricmp(Area +32a, "Nursery") == 0, for the ASCII Area names.
  function nursery(){
