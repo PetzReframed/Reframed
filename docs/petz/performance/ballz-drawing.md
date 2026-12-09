@@ -795,3 +795,48 @@ Scene, inclusive ms per update:
 ### Fuzzy surface lines
 
 The span-backed surface-line path avoids three function allocations per line. Fuzzy lines share a frozen pointer-layout descriptor across draws, so the native record cache can reuse its key. The focused scanline checks passed for row publication, backing changes during fuzz generation, exact raster output and random-number consumption. The allocation reduction is established from the draw path. Its effect on frame time has not been measured.
+
+## Line rows as a pixel stage
+
+The surface line's row loop (`4684a0`, `surface()` in `web/petz/native-ballz-draw-kernel.js`) runs in two stages,
+so that writing a line's pixels is kept apart from everything else the line reads and stores:
+
+- **Collect.** The loop makes its reads as before and in the same order: two scan-row words a row, the pen's +18/+14
+  at the first row and `world.global662cd8` at every row, with the palette taken again when its owner changes.
+  Instead of writing a row, it records it as four integers (start, end, pixel offset and texture offset) in an
+  `Int32Array` of its own.
+- **Render.** `drawNativeLineRows` in `web/petz/native-ballz-line-fill.js` writes the recorded rows in order, each
+  with its left border, middle and right border as the loop wrote them. It reads only the rows, pixels, palette,
+  texture, mode and colours it is given and writes only the rows' pixels. It makes no world read, call, random draw
+  or record access.
+
+The recorded rows are drawn wherever anything else could look at the pixels: before the palette is taken again
+(which can call the world's palette service), before a row that the per-row code draws, at the end of the loop
+(before the texture unlock and the outline edges) and when the loop throws.
+
+**Declines.** A line takes the stage when its row loop is steady (the heap's methods were its own when the pixels
+were acquired, and the pixels are not the pen's allocation), its pixels and texture are plain byte arrays over an
+unshared buffer of fixed length, and neither the scan rows nor the texture lie in the pixels' buffer. Its palette
+must be such an array too, at least 1,024 bytes long and outside the pixels' buffer, and it is checked each time it
+is taken. A row takes the stage when it lies inside the pixels and its texels inside the texture, so each of its
+spans takes the checked path of the span functions and cannot fail. Everything else is drawn by the per-row code,
+after the rows recorded before it: a short, shared or aliased palette, shared pixels, a texture or scan rows in the
+pixels' buffer, and rows past the end of the pixels or the texture.
+
+**Premise.** Writing a row later is exact when nothing between the row and the draw reads or writes the bytes
+involved. In between, the loop only reads the scan rows, which lie in another buffer, checks later rows and reads
+`world.global662cd8`. The stage takes that read to touch no pixel, palette or texture byte, as the row loops already
+take it to leave the pen's bytes alone (see
+[span lookups, row loops and the texture lock](#span-lookups-row-loops-and-the-texture-lock)). A palette getter that
+drew into the same surface in the middle of a line would find that line's earlier rows not yet written. The game's
+world holds the palette as a plain value, which a pet's draw swaps by assignment (`native-pet-palettes.js`).
+
+**Checks.** See [the line pixel stage checks](../testing/performance.md#line-pixel-stage-checks). The seventeenth
+pass's line comparison counts the kernel's own palette fills. The rows that the stage draws are no longer among
+them, so its expected fill lists changed, while its pixels, world reads and state are still compared with the frozen
+seventeenth kernel.
+
+**Gain.** Not measured. The line rows' pixel work is a few percent of a pet draw, and recording a row costs about as
+much as the per-row checks it replaces, so the stage is not expected to save time by itself and could be slightly
+slower. It is the boundary that a later stage needs in order to write pixels elsewhere, such as on a helper thread.
+It needs a timing comparison with the per-row loop before it is kept.

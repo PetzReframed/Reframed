@@ -1523,6 +1523,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-pet-drawing.js": ("petz/native-pet-drawing.js", "text/javascript; charset=utf-8"),
           "/petz/native-ballz-draw-order.js": ("petz/native-ballz-draw-order.js", "text/javascript; charset=utf-8"),
           "/petz/native-ballz-draw-kernel.js": ("petz/native-ballz-draw-kernel.js", "text/javascript; charset=utf-8"),
+          "/petz/native-ballz-line-fill.js": ("petz/native-ballz-line-fill.js", "text/javascript; charset=utf-8"),
           "/petz/native-ballz-drawing.js": ("petz/native-ballz-drawing.js", "text/javascript; charset=utf-8"),
           "/petz/native-ballz-line-drawing.js": ("petz/native-ballz-line-drawing.js", "text/javascript; charset=utf-8"),
           "/petz/native-adoption-area-initialization.js": ("petz/native-adoption-area-initialization.js", "text/javascript; charset=utf-8"),

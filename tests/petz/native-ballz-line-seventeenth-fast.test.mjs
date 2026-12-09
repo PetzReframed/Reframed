@@ -226,7 +226,7 @@ test('uniform solid line rows and horizontal outline edges use one fill and pres
   function draw(kernel, variant) {
     const sc = scene(1, { replace: false });
     const destination = sc.alloc(0xac);
-    const palette = variant === 'outline shared palette' ? sc.heap.registerStackStorage(new Uint8Array(new SharedArrayBuffer(1024))) : sc.alloc(1024);
+    const palette = variant === 'outline shared palette' ? sc.heap.registerStackStorage(new Uint8Array(new SharedArrayBuffer(1024))) : sc.alloc(variant === 'solid short palette' ? 64 : 1024);
     const outlined = variant.startsWith('outline');
     const outlineFault = variant.startsWith('outline short');
     const edgePixels = outlineFault ? sc.alloc(variant.endsWith('reverse') ? 70 : 58).fill(0) : null;
@@ -277,17 +277,22 @@ test('uniform solid line rows and horizontal outline edges use one fill and pres
     }
     return { pixels: Array.from(pixels), log: sc.log, state: snapshot(sc) };
   }
-  for (const variant of ['solid', 'mixed', 'alias', 'short', 'outline alias', 'outline shared pixels', 'outline shared palette', 'outline', 'outline reverse', 'outline short', 'outline short reverse']) {
+  for (const variant of ['solid', 'solid short palette', 'mixed', 'alias', 'short', 'outline alias', 'outline shared pixels', 'outline shared palette', 'outline', 'outline reverse', 'outline short', 'outline short reverse']) {
     const actual = draw(counted, variant);
     assert.deepEqual(actual, draw(OLD, variant), variant);
     const singles = [[54,1],[57,1],[60,1],[63,1],[66,1],[69,1]];
-    let spans = variant === 'solid' ? [[54,6]] : variant === 'short' ? [[54,1],[57,4]] : [[54,1],[57,4],[69,1]];
+    // The row drawn by the line pixel stage (native-ballz-line-fill.js) is not
+    // a fill of the kernel's own: the solid and mixed rows and the outlined row.
+    // A row the stage declines keeps the kernel's fills: a palette under 1,024
+    // bytes (one fill), a palette in the pixels' buffer, a row outside the pixels,
+    // shared storage.
+    let spans = variant === 'solid short palette' ? [[54,6]] : variant === 'short' ? [[54,1],[57,4]] : variant === 'alias' ? [[54,1],[57,4],[69,1]] : [];
     if (['outline alias','outline shared pixels','outline shared palette'].includes(variant)) spans = [[54,6],...singles,...singles];
-    if (variant === 'outline short') spans = [[54,6],[54,1],[57,1]];
-    if (variant === 'outline short reverse') spans = [[54,6],[69,1]];
+    if (variant === 'outline short') spans = [[54,1],[57,1]];
+    if (variant === 'outline short reverse') spans = [[69,1]];
     if (variant === 'outline' || variant === 'outline reverse') {
       assert.deepEqual(actual.pixels.slice(54,72), Array(6).fill([51,62,73]).flat());
-      spans = [[54,6],[54,6],[54,6]];
+      spans = [[54,6],[54,6]];
     }
     assert.deepEqual(counted.fills, spans, variant);
     if (variant === 'short') assert.deepEqual(actual.pixels.slice(54), [81,92,103,81]);

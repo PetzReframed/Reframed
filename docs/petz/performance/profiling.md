@@ -492,7 +492,9 @@ substantially is a second renderer that reads a pet's balls, lines, paint balls 
 rasterizes them in a tight loop (WebAssembly is available, see [WebAssembly pixel kernels](wasm-kernels.md)) and
 then makes the draw's stores: the drawn flags, the line flags, the texture recolour fields and the clothes callbacks
 at their places in the draw order. It needs a pixel comparison against the present kernel over every breed and
-clothes resource before it can replace it. It was not built.
+clothes resource before it can replace it. Only a first step is built: the
+[line pixel stage](ballz-drawing.md#line-rows-as-a-pixel-stage) records the surface line's rows in a flat array and
+writes their pixels apart from the line's reads and stores.
 
 ### In-between poses while the game is busy
 

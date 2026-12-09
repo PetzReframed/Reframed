@@ -23,6 +23,7 @@ import {createNativeClippedCircle} from './native-clipped-circle.js';
 import {createNativeRotatedCircle} from './native-rotated-circle.js';
 import {createNativeHighlightCircle} from './native-highlight-circle.js';
 import {drawNativeBgrEdge,fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,nativeColorTableByte} from './native-palette-spans.js';
+import {drawNativeLineRows} from './native-ballz-line-fill.js';
 import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from './native-draw-spans.js';
 import {nativeSignedRound} from './color-state.js';
 
@@ -425,9 +426,15 @@ function surface(K,destination,lineStack,L){
   // The pen's +18/+14 are read once (see apartRows).
   const steady=apartRows(K,pixelValue,direct,L,L);let selective,shift;
   const uniform=mode===0&&!texture&&leftColor===fill&&rightColor===fill;
+  // Rows the pixel stage can take are collected and drawn after the loop
+  // (see lineJob); each other row draws the collected ones first.
+  const job=steady?lineJob(pixels,rows,texture,mode,fill,leftColor,rightColor):null;
+  try{
   for(let row=height-1;row>=0;row--){const start=rows.getInt32(row*8,true),end=rows.getInt32(row*8+4,true),count=(end-start+1)|0;
    if(!steady||row===height-1){selective=spanByte(L,4+0x18)!==0;shift=spanInt(L,4+0x14);}
-   {const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=bytes(lineGlobal(world,'global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}}const colors=paletteBytes;
+   {const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){if(job!==null)drawLineRows(job,selective,shift);paletteBytes=bytes(lineGlobal(world,'global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;if(job!==null)job.palette=linePalette(paletteBytes,pixels);}}const colors=paletteBytes;
+   if(job!==null&&job.palette!==null&&collectLineRow(job,start,end,count,at,source)){source=(source+textureStride)|0;at=(at+stride)|0;continue;}
+   if(job!==null)drawLineRows(job,selective,shift);
    // A complete solid row can sample its single palette entry once. Keep the
    // original span boundaries for aliasing, shared palettes and partial faults.
    const singleFill=uniform&&count>2&&at+start*3>=0&&at+end*3+3<=pixels.length
@@ -440,6 +447,7 @@ function surface(K,destination,lineStack,L){
    if(bordered&&count>2)fillNativePaletteSpan(pixels,colors,at+end*3,1,rightColor);
    source=(source+textureStride)|0;at=(at+stride)|0;
   }
+  }finally{if(job!==null){drawLineRows(job,selective,shift);releaseLineJob(job);}}
  }
  if(texture)lineVirtual(c,spanPointer(L,0x14),8);
  if(spanInt(L,4+0x38)===1){
@@ -454,6 +462,56 @@ function surface(K,destination,lineStack,L){
   if(freshPolygon&&Q.access===FRAME&&Q.life===FRAME_FREED)K.releasedSurfaceLine=Q;
  }
 }
+
+// The row loop of 4684a0 in two stages: surface collects a line's rows into a
+// job, and drawNativeLineRows (native-ballz-line-fill.js) writes their pixels.
+// Writing a row's pixels later is exact because nothing between the row and
+// the draw reads or writes what the row writes or what the draw reads:
+// - a row's pixel values depend only on the palette, texture and colours; these
+//   and the scan rows lie in other buffers than the pixels;
+// - between a row and the draw the loop only reads the scan rows and
+//   world.global662cd8 (taken, as apartRows takes it, to touch none of these
+//   bytes) and checks later rows;
+// - a collected row lies wholly inside the pixels and its texels inside the
+//   texture, with a whole palette, so its spans take their checked paths and
+//   cannot fail;
+// - a palette reacquisition (which can call the world), a row the per-row code
+//   draws, the end of the loop and an exception draw the collected rows first,
+//   so the pixels are as the per-row loop leaves them wherever anything else
+//   can look.
+// A job's pixels and texture are plain, unshared, fixed-length byte arrays. Its
+// palette is checked to be one at every reacquisition; null sends every row to
+// the per-row code.
+const lineBytes=view=>ordinaryEdgeBytes(view)&&view.buffer instanceof ArrayBuffer&&!view.buffer.resizable;
+// One job waits for the next line. A line drawn while it is in use (from a world
+// read) makes its own.
+let spareLineJob=null;
+function lineJob(pixels,rows,texture,mode,fill,left,right){
+ if(!lineBytes(pixels)||rows.buffer===pixels.buffer||texture!==null&&(!lineBytes(texture)||texture.buffer===pixels.buffer))return null;
+ const job=spareLineJob??{rows:new Int32Array(64),count:0,pixels:null,palette:null,texture:null,mode:0,fill:0,left:0,right:0};spareLineJob=null;
+ job.pixels=pixels;job.palette=null;job.texture=texture;job.mode=mode;job.fill=fill;job.left=left;job.right=right;
+ return job;
+}
+const linePalette=(palette,pixels)=>lineBytes(palette)&&palette.length>=1024&&palette.buffer!==pixels.buffer?palette:null;
+// Records a row the pixel stage can draw and returns true; an empty row writes
+// nothing either way. count is the loop's (end-start+1)|0.
+function collectLineRow(job,start,end,count,at,source){
+ if(start>end)return true;
+ if(!(at+start*3>=0&&at+end*3+3<=job.pixels.length))return false;
+ const texture=job.texture;
+ if(texture!==null){
+  // The texels the row reads: all of it, or those inside its border pixels.
+  let first=start,last=end;
+  if(job.mode===0){if(count<=2)last=start-1;else{first=start+1;last=end-1;}}
+  if(first<=last&&!(source+first>=0&&source+last<texture.length))return false;
+ }
+ let rows=job.rows;const n=job.count*4;
+ if(n===rows.length){const grown=new Int32Array(n*2);grown.set(rows);job.rows=rows=grown;}
+ rows[n]=start;rows[n+1]=end;rows[n+2]=at;rows[n+3]=source;job.count++;
+ return true;
+}
+const drawLineRows=(job,selective,shift)=>{if(job.count!==0){drawNativeLineRows(job,selective,shift);job.count=0;}};
+function releaseLineJob(job){job.pixels=job.palette=job.texture=null;job.count=0;spareLineJob=job;}
 
 // The line surface routine's helpers over its call state c (see surface).
 // A +c virtual's result is read when used: IN_Q for a rectangle that the

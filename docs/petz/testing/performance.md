@@ -497,6 +497,36 @@ restore, and clipped-circle insets. Not detected, and equivalent in context: a p
 write with the same failure, conditions that a later check implies, a head-ball condition the coordinator never
 reaches, and the x87 rounding copy against `Math.round`, which differ only at exact negative halves.
 
+## Line pixel stage checks
+
+`tests/petz/native-ballz-line-fill.test.mjs` is the differential gate of the
+[line pixel stage](../performance/ballz-drawing.md#line-rows-as-a-pixel-stage). It loads the Ballz drawing kernel
+twice from its source, as it is and with the stage switched off so that every row takes the per-row code, with a
+drawing coordinator over each copy. Both copies count the rows that the stage draws. On identical seeded heaps the
+two must give the same outcome or error, pixels, bytes of every allocation and automatic frame, random draws, and
+world reads, writes and calls in order:
+
+- 29 single lines in a world that logs every property read and write: solid, bordered and textured rows in the
+  three row modes, rows of one and two pixels, a thick, fuzzy and tapered pen, a line tall enough to outgrow its row
+  record, short, medium and packed texture spans with selective and shifted recolouring, zero and overlapping
+  strides, palettes republished between reads, taken from the palette service or failing in it, rows past the
+  pixels or the texture, scan rows that the world replaces, and a line drawn into another surface from inside a
+  palette read. Each case also checks that the stage drew rows, or none where it must decline: a palette under
+  1,024 bytes, in the pixels' buffer or shared, shared pixels, and a texture or scan rows in the pixels' buffer.
+- 2,000 seeded surface lines (`4684a0`) and 800 seeded Ballz lines (`45a570`) over random pens, surfaces, strides,
+  textures and palettes. Each sweep must have lines that the stage drew.
+- 240 seeded Ballz scenes drawn through the coordinator on three surface sizes, with plain, republished and service
+  palettes, the service failing at a seeded call in half of them, and the faults of the kernel checks at the shell,
+  texture lock and stack calls.
+
+The switched copy must draw no row through the stage. The Ballz are synthetic. A check over every stock breed and
+clothes resource would build a pet of each breed through the port's adoption, which needs the imported originals
+(`resources/petz`) and the project Python as `tests/petz/native-built-pet-fixture.js` does, and draw each pet's
+world once over each copy of the kernel. It is not written: the world's coordinator would have to load the switched
+copy through a module hook. The [Ballz drawing kernel checks](#ballz-drawing-kernel-checks) and the seventeenth
+pass's [line comparison](performance-update-passes.md#update-cost-seventeenth-pass-checks) draw through the stage
+too.
+
 ## Frame publication kernel checks
 
 The differential gates of the [frame publication kernels](../performance/ballz-drawing.md#frame-publication-kernels).
