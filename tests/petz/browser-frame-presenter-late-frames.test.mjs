@@ -35,7 +35,25 @@ test('a frame that comes 100 ms after the last, without poses, is shown in six p
  const {publish}=fixture(60);
  assert.deepEqual(publish(1000,false,every(1000,4)),['12px','16px','20px','20px'],'the first frame is expected to stay 50 ms');
  assert.deepEqual(publish(1100,false,every(1100,7)),['10px','12px','14px','16px','18px','20px','20px']);
- assert.deepEqual(publish(1150,false,every(1150,4)),['12px','16px','20px','20px'],'on time again: three phases');
+ assert.deepEqual(publish(1200,false,every(1200,7)),['10px','12px','14px','16px','18px','20px','20px'],'late again: six phases');
+});
+
+test('the time a frame is expected to stay is the median of the last five gaps',()=>{
+ const {publish}=fixture(60);
+ // Five frames on time, then one update that takes 150 ms.
+ for(const at of [1000,1050,1100,1150,1200,1250])publish(at,false,[at]);
+ assert.deepEqual(publish(1400,false,every(1400,4)),['12px','16px','20px','20px'],'one late frame does not stretch the frame after it');
+ // The game stays late: the third late gap of five moves the median.
+ publish(1500,false,[1500]);
+ assert.deepEqual(publish(1600,false,every(1600,7)),['10px','12px','14px','16px','18px','20px','20px']);
+ // Back on time: again the third gap of five.
+ publish(1650,false,[1650]);publish(1700,false,[1700]);
+ assert.deepEqual(publish(1750,false,every(1750,4)),['12px','16px','20px','20px']);
+});
+
+test('the first gaps of a canvas count as they are',()=>{
+ const {publish}=fixture(60);publish(1000,false,[1000]);publish(1100,false,[1100]);
+ assert.deepEqual(publish(1150,false,every(1150,5)),['10px','13px','15px','18px','20px'],'the mean of two gaps: 75 ms, five phases');
 });
 
 test('a late frame whose poses may come keeps the phases those poses are drawn for',()=>{

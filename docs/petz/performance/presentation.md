@@ -337,8 +337,7 @@ frames, and the screen showed 26 to 28 new pictures a second. The page thread wa
 
 The presenter now gives a frame as many phases as the selected rate has display frames in the time the frame is
 expected to stay (`browserFrameSteps` in `web/petz/browser-frame-motion.js`), and never fewer than the usual
-ones. That time is the gap to the frame before it, between 16 and 250 ms. A frame 100 ms after the last one is
-shown in six phases at 60 FPS and four at 40 FPS. Only the page changes: the game thread captures and sends the
+ones. A frame expected to stay 100 ms is shown in six phases at 60 FPS and four at 40 FPS. Only the page changes: the game thread captures and sends the
 same motion patch, and the simulation is untouched.
 
 A frame whose pet poses are drawn keeps its usual phases, because those poses are rendered for them. The
@@ -354,8 +353,28 @@ Measured with the worker runtime at 60 FPS over 200 updates, single runs on a ma
 | Four pets, Back Yard in rain, before | 32.7 | 29.2 ms | 11.2 |
 | Four pets, Back Yard in rain, after | 56.5 | 16.7 ms | 11.6 |
 
-`tests/petz/browser-frame-presenter-late-frames.test.mjs` covers the phase count, the pose exception and the
-20 FPS selection. The pictures were not compared by eye in a browser.
+The expected stay is the median of the canvas's last gaps between frames, five at most, between 16 and 250 ms.
+The gap before the frame alone was a poor guess while updates vary: after one long update the next frame was
+planned for the same long time, the frame after it came early, and the moving actors jumped the rest of their way.
+The two estimates were scored on the frame arrival times of one run each, so both saw the same frames:
+
+| Scene | Estimate | Mean error | Frames cut short by over a quarter | Frames held over two display frames |
+| --- | --- | --- | --- | --- |
+| Ten pets, Family Room, 357 frames | Gap before the frame | 14.3 ms | 21 | 18 |
+| Ten pets, Family Room, 357 frames | Median of five gaps | 11.4 ms | 2 | 16 |
+| Four pets, Back Yard in rain, 456 frames | Gap before the frame | 13.2 ms | 29 | 20 |
+| Four pets, Back Yard in rain, 456 frames | Median of five gaps | 11.8 ms | 16 | 29 |
+
+A frame is cut short when the next one comes before its last phase, and held when the next one comes after it. The
+median removes most of the cut frames. It follows a lasting change of the update time two frames later than the last
+gap does, which is where the added held frames in rain come from. A median of three or seven gaps and a trimmed
+mean of five scored within a few frames of it. New pictures a second did not change (55.8 in one ten-pet run each).
+
+An unfinished slide cannot be continued into the next frame on the page alone: the motion patch the game thread
+sends covers exactly the planned travel of its actors, so an actor drawn further back would fall outside it.
+
+`tests/petz/browser-frame-presenter-late-frames.test.mjs` covers the phase count, the pose exception, the
+20 FPS selection and the median. The pictures were not compared by eye in a browser.
 
 ## Pose-level in-between frames
 

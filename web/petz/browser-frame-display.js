@@ -14,6 +14,8 @@
 // A frame that comes later than the game's update interval (a busy game) is shown over the longer time it then
 // stays, in as many phases as the selected frame rate has display frames in that time (browserFrameSteps), so the
 // moving actors still move at that rate. A frame whose pet poses are drawn for the usual phases keeps those.
+// The time a frame is expected to stay is the median of the canvas's last gaps between frames (five at most), so
+// one update that takes unusually long or short does not set the time of the frame after it.
 // stats() counts frames: a frame is what one task (one native update) wrote to
 // a canvas. It is presented when an animation frame draws it and skipped when a
 // newer frame replaces it first. intervals holds the time between successive
@@ -66,9 +68,10 @@ const phaseBytes=Uint8ClampedArray,phaseSet=phaseBytes.prototype.set,phaseWords=
 const nativePhaseUpload=platformFunction(canvasPutImage,'putImageData')&&platformFunction(imageDataConstructor,'ImageData')&&
  platformFunction(phaseBytes,'Uint8ClampedArray')&&platformFunction(phaseWords,'Uint32Array')&&platformFunction(phaseSet,'set');
 const motionPoolLimit=2*1024*1024,motionPoolStep=128*1024,motionPoolMin=64*1024;
+const medianGap=gaps=>{const sorted=gaps.slice().sort((a,b)=>a-b),half=sorted.length>>1;return sorted.length%2?sorted[half]:(sorted[half-1]+sorted[half])/2;};
 export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=null,onRecoveredError=null}={},makeProducer,stockProducer=false){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
- const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
+ const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map(),gaps=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
  const poseCounts={joined:0,dropped:0,phases:0},counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlaid=new WeakMap();
  let overlays=[],spareOverlays=null,nameTags=null,debugGeometry=null;
@@ -419,6 +422,8 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    if(disposed){source.close?.();return;}
    const prior=submitted.get(visible);if(countPublication)published(visible,prior!==undefined);else if(prior!==undefined)counts.skipped++;submitted.set(visible,source);
    const arrival=view.performance.now(),last=arrivals.get(visible);arrivals.set(visible,arrival);
+   let recent=gaps.get(visible);
+   if(last!==undefined){if(!recent)gaps.set(visible,recent=[]);recent.push(arrival-last);if(recent.length>5)recent.shift();}
    // The frame this one replaces passes its overlays on at their own frame's place (this frame shows
    // that frame's end): styles not yet set and each control's last placement, without its slide.
    const before=motions.get(visible)?.overlays;if(before)records=carryBrowserFrameOverlays(before,records);
@@ -426,7 +431,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    if(header&&header.poses.frame<=frame)early.delete(visible);
    const posePublication=header&&header.poses.frame===frame?header.poses:null;
    const bitmapOnly=expectsPoses===false&&!motion&&!records?.length;
-   motions.set(visible,{bitmapOnly,motion,posed:expectsPoses!==false,ownedMotion:owned,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
+   motions.set(visible,{bitmapOnly,motion,posed:expectsPoses!==false,ownedMotion:owned,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,recent?medianGap(recent):50)),overlays:records});
    schedule();
    if(prior&&prior!==source)prior.close?.();
  }
@@ -530,7 +535,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   if(watchedCanvases.delete(visible))visible.removeEventListener('contextrestored',restoredCanvas);
   if(visible){
    const source=submitted.get(visible);
-   submitted.delete(visible);motions.delete(visible);arrivals.delete(visible);shownAt.delete(visible);early.delete(visible);
+   submitted.delete(visible);motions.delete(visible);arrivals.delete(visible);gaps.delete(visible);shownAt.delete(visible);early.delete(visible);
    source?.close?.();
   }
   if(frame&&!pending.size&&!submitted.size&&!motions.size&&!overlays.length&&!waiters.length){view.cancelAnimationFrame(frame);frame=0;}
@@ -546,7 +551,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    producer=null;ownedPoseLink?.fail();ownedPoseLink=null;
    ownedPoseWorker?.terminate();ownedPoseWorker=null;
    for(const source of new Set(submitted.values()))source.close?.();
-   for(const collection of [visibles,pending,submitted,motions,arrivals,snapshots,snapshotRecords,shownAt,marked,early,waiting])collection.clear();
+   for(const collection of [visibles,pending,submitted,motions,arrivals,gaps,snapshots,snapshotRecords,shownAt,marked,early,waiting])collection.clear();
    waiters.length=overlays.length=0;spareOverlays=null;
    gpu?.dispose();gpu=null;
    debugGeometry?.dispose();debugGeometry=null;
