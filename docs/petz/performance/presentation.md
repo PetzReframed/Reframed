@@ -328,6 +328,35 @@ positions. The capture only observes native output; it does not advance animatio
 random generator. The Menorah keeps its original flame animation while its stationary body does not slide with the
 changing flame crop.
 
+### Frames that come late
+
+The phases of a frame were fixed by the selected frame rate and the game speed: two in-between phases and the
+frame itself at 60 FPS. That is one phase per display frame only while updates come every 50 ms. A busy game
+publishes further apart. With ten pets out an update took about 100 ms, each phase then stayed for two display
+frames, and the screen showed 26 to 28 new pictures a second. The page thread was idle for about 90% of that time.
+
+The presenter now gives a frame as many phases as the selected rate has display frames in the time the frame is
+expected to stay (`browserFrameSteps` in `web/petz/browser-frame-motion.js`), and never fewer than the usual
+ones. That time is the gap to the frame before it, between 16 and 250 ms. A frame 100 ms after the last one is
+shown in six phases at 60 FPS and four at 40 FPS. Only the page changes: the game thread captures and sends the
+same motion patch, and the simulation is untouched.
+
+A frame whose pet poses are drawn keeps its usual phases, because those poses are rendered for them. The
+producer plans poses only while an update leaves room in its interval, so a frame that comes late has none and
+its pets slide between their two published pictures as other actors do.
+
+Measured with the worker runtime at 60 FPS over 200 updates, single runs on a machine with other load:
+
+| Scene | New pictures a second | Median time between them | Updates a second |
+| --- | --- | --- | --- |
+| Ten pets, Family Room, before | 26.0 to 27.9 | 33.3 to 37.5 ms | 8.7 to 9.4 |
+| Ten pets, Family Room, after | 57.6 | 16.7 ms | 9.3 |
+| Four pets, Back Yard in rain, before | 32.7 | 29.2 ms | 11.2 |
+| Four pets, Back Yard in rain, after | 56.5 | 16.7 ms | 11.6 |
+
+`tests/petz/browser-frame-presenter-late-frames.test.mjs` covers the phase count, the pose exception and the
+20 FPS selection. The pictures were not compared by eye in a browser.
+
 ## Pose-level in-between frames
 
 `web/petz/browser-ballz-pose-frames.js` draws a pet at a pose interpolated between two published updates, using the

@@ -11,6 +11,9 @@
 // frame's pet poses (composeBrowserFramePoses) when they arrive in time.
 // Phases follow the selected frame rate (20, 40 or 60) by elapsed time, so the
 // cadence is the same on any display refresh rate.
+// A frame that comes later than the game's update interval (a busy game) is shown over the longer time it then
+// stays, in as many phases as the selected frame rate has display frames in that time (browserFrameSteps), so the
+// moving actors still move at that rate. A frame whose pet poses are drawn for the usual phases keeps those.
 // stats() counts frames: a frame is what one task (one native update) wrote to
 // a canvas. It is presented when an animation frame draws it and skipped when a
 // newer frame replaces it first. intervals holds the time between successive
@@ -44,7 +47,7 @@
 // phases (in-between phases shown with at least one pose)}.
 // An overlay record with tags (Draw name tags on petz, browser-pet-name-tags.js) is placed as any record and then
 // handed, with the frame's phase, to browser-name-tag-frames.js, which draws the tags on a canvas of its own.
-import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
+import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases,browserFrameSteps} from './browser-frame-motion.js';
 import {createBrowserNameTagFrames} from './browser-name-tag-frames.js';
 import {createBrowserDebugGeometryFrames} from './browser-debug-geometry-frames.js';
 import {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
@@ -293,7 +296,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   drainDraws(submitted,presentBitmap,time);
   for(const [visible,m] of motions){
    if(submitted.has(visible))continue; // Its base bitmap is still queued.
-   const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,fps);
+   const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,m.posed||m.poses?fps:20*browserFrameSteps(fps/20,m.interval,selected));
    // Resizing the visible canvas clears its pixels even between two callbacks
    // in the same phase. Any waiting CPU pose and toy must be repainted.
    if(m.poseBaseShown&&(visible.width!==m.poseCanvasWidth||visible.height!==m.poseCanvasHeight)){
@@ -423,7 +426,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    if(header&&header.poses.frame<=frame)early.delete(visible);
    const posePublication=header&&header.poses.frame===frame?header.poses:null;
    const bitmapOnly=expectsPoses===false&&!motion&&!records?.length;
-   motions.set(visible,{bitmapOnly,motion,ownedMotion:owned,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
+   motions.set(visible,{bitmapOnly,motion,posed:expectsPoses!==false,ownedMotion:owned,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
    schedule();
    if(prior&&prior!==source)prior.close?.();
  }
