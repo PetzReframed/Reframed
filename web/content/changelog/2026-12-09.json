@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Repainted the widescreen Nursery in daylight and at night to remove the visible center rectangle and mismatched wallpaper and floor joins."
+    }
+  ]
+}

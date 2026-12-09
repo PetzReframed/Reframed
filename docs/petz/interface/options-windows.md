@@ -223,6 +223,11 @@ The adoption catalog switch takes effect on the next game load.
   box, its key, Reset Game and Back Up, the page-to-worker way and the start's
   decision for each combination (`tests/petz/browser-skip-intro-setting.test.mjs`);
   no browser run is recorded.
+- **Parents and babies in every room** is a Gameplay option, off by default. A parent and its young may then be in
+  every room, not only the Nursery and the indoor home rooms ([Go To](../world/scene-travel.md)). It applies to the
+  next room entered and to the next parent taken out of the Case. The choice is saved under
+  `petz-port.families-in-all-rooms`, included in backups and cleared by Reset rooms and settings. Node tests cover
+  the setting and the room rule. No browser run is recorded.
 - **Skip travel intros** is a Gameplay option, off by default. Turn it on to go
   straight to the destination instead of showing its panoramic travel scene.
   It applies to the next trip and is separate from **Skip the intro**, which

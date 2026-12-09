@@ -9,7 +9,7 @@ const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromChar
 // tests/petz/test_native_restored_goto_menu_source.py, read from the executable).
 const MENU_122=[[11000,'Adoption Center'],null,null,null,[11003,'Editor'],[11008,'Custom Scenes'],null,[11019,'Desktop'],null,[11020,'www.petz.com'],[11022,'Petz Publisher'],null,[11021,'Exit']];
 // The installed catalog in its start-up order (_stricmp of the names), each scene with its LoadInfo flags (RCDATA 1003
-// +0x48): 0x40 a travel scene, 0x04 a needed Area, which is no row unless it is the Family Room. The Nursery is no row.
+// +0x48): 0x40 a travel scene, 0x04 a needed Area, which is no row unless it is the Family Room. The Nursery is the last home row (port addition).
 const INSTALLED=[['Adoption Center',5],['Arabia',0x41],['AsianTemple',0x41],['Back Yard',1],['Beach',1],['Circus',0x41],['Editor',5],['Family Room',5],['Fantasy Castle',1],['Haunted Mansion',1],['Kitchen',1],['Nursery',1],['Salon',1],['Snow Scene',0x41],['South Seas',0x41],['Wild West',0x41]];
 // The template's rows after the scenes, with the port's Playpen row above Desktop.
 const FIXED=['-',['Editor',11003],['Custom Scenes',11008],'-',['Playpen',11018],['Desktop',11019],'-',['www.petz.com',11020],['Petz Publisher',11022],'-',['Exit',11021]];
@@ -77,8 +77,10 @@ test('restored Go To excludes the four Petz 5 rooms before counting menu places'
 });
 test('Go To has the home scenes after the first separator and the travel scenes after the second',()=>{
  assert.deepEqual(build(INSTALLED),[['Adoption Center',11000],'-',
-  ['Back Yard',0x2b5e],['Beach',0x2b5f],['Family Room',0x2b60],['Fantasy Castle',0x2b61],['Haunted Mansion',0x2b62],['Kitchen',0x2b63],['Salon',0x2b64],'-',
+  ['Back Yard',0x2b5e],['Beach',0x2b5f],['Family Room',0x2b60],['Fantasy Castle',0x2b61],['Haunted Mansion',0x2b62],['Kitchen',0x2b63],['Salon',0x2b64],['Nursery',0x2b65],'-',
   // A travel row's id is 0x2cec plus its place when it is inserted, and each home row inserted before it moves it on.
+  // The Nursery is inserted after every other scene, so it moves none, and it is not counted with the rows the
+  // screen has room for.
   ['Arabia',0x2cef],['AsianTemple',0x2cf0],['Circus',0x2cf3],['Snow Scene',0x2cf9],['South Seas',0x2cfa],['Wild West',0x2cfb],...FIXED]);
 });
 test('an overflowing Go To ends each group with its More row, between the same separators',()=>{
@@ -89,4 +91,9 @@ test('an overflowing Go To ends each group with its More row, between the same s
 test('a Go To without travel scenes has two separators in a row before Editor',()=>{
  // The Adoption Center, the Editor, the Family Room and the Kitchen alone.
  assert.deepEqual(build([['Adoption Center',5],['Editor',5],['Family Room',5],['Kitchen',1]]),[['Adoption Center',11000],'-',['Family Room',0x2b5e],['Kitchen',0x2b5f],'-',...FIXED]);
+});
+test('the Nursery is the last home row in both room sets, under the Salon or under the Kitchen',()=>{
+ const home=rows=>rows.slice(rows.indexOf('-')+1).slice(0,rows.slice(rows.indexOf('-')+1).indexOf('-')).map(([label])=>label);
+ assert.deepEqual(home(build(INSTALLED)).slice(-2),['Salon','Nursery']);
+ assert.deepEqual(home(build(INSTALLED,768,true)).slice(-2),['Kitchen','Nursery']);
 });

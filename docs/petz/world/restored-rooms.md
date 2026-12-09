@@ -919,7 +919,7 @@ in both room sets, combining the restored closet returns with room cleanup.
   room, its arm 0x2b0a and its row exist already: the port inserts the row into Petz 5's template above Desktop
   ([The Playpen](playpen.md#go-to)). The earlier template has that row itself, so the restored menu needs that
   insertion left out.
-- Petz 5's BuildGotoMenu as it is: its Nursery test keeps Petz 5's Nursery (flags 0x1) out of the restored list too.
+- Petz 5's BuildGotoMenu as it is. Its Nursery test leaves the Nursery out of both passes, and the port then adds the Nursery as the last home row of both room sets, under Kitchen here ([Go To](scene-travel.md)).
 - **The two places:** `web/petz/native-goto-menu.js` takes them from the first separator's own index, as the bytes do
   (`408f36`: `lea eax, [ebx + 2]`, `lea edx, [eax - 1]`, ebx the row's index from 0). With Petz 5's template, whose
   first separator is row 1, the home rows follow that separator from 0x2b5e. With the earlier template, whose first

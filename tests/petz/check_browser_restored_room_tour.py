@@ -469,6 +469,8 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 expected_weather = ['natural', 'clear', 'rain']
                 if destination not in ('Beach', 'South Seas Island'):
                     expected_weather.append('snow')
+            elif destination == 'Wild West':
+                expected_weather = ['natural', 'clear', 'sandstorm']
             if weather != expected_weather:
                 visit_problems.append({'room':destination,'weather':weather,'expected':expected_weather})
             if destination == 'Snow Scene':

@@ -24,7 +24,9 @@ Playpen Wallpaper chooses the wallpaper of the Playpen, the room from Petz 4 tha
 
 Gameplay has Don't show the Happy Pet Certificate. When a pet is perfectly happy, it earns the Happy Pet Certificate. With this box ticked, your pet still earns it, and its Petz Profile still shows it, but the certificate's window and its music don't come, so your game goes on without a stop. Untick the box to see the certificate again.
 
-Under Gameplay, tick **Widescreen playrooms** for extra space in restored Petz 4 rooms. Petz 5 rooms keep their original size for now. Some restored rooms can show night or overcast artwork. If artwork for the current room and lighting is unavailable, the game shows the original room view. Clear the option to use that view throughout. This setting starts on in the desktop app and desktop browsers and off on mobile devices. The game remembers your choice.
+Gameplay also has Parents and babies in every room. A pet with babies can normally be with them only in the Nursery, Family Room, Kitchen, Salon and the closets. Tick this box to bring the family along to every room. To put a family back in the Toy Case, carry the parent to the Case's door and let go. The babies go in too.
+
+Under Gameplay, tick **Widescreen playrooms** for extra space in restored Petz 4 rooms and in the Nursery. The other Petz 5 rooms keep their original size for now. Some restored rooms can show night or overcast artwork. If artwork for the current room and lighting is unavailable, the game shows the original room view. Clear the option to use that view throughout. This setting starts on in the desktop app and desktop browsers and off on mobile devices. The game remembers your choice.
 
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.
 

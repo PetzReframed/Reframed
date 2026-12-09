@@ -8,6 +8,8 @@ import {createNativePetRestoredAdmission} from './native-pet-restored-admission.
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {createNativeCaseRestoredObjects} from './native-case-restored-objects.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
+import {nativeAreaAllowsYoungPets,isNativeFamilyPet} from './native-young-pet-rooms.js';
 //Area::Restore4af810..4af987. The Area receiver is unused. Saved backing
 //allocations survive; rows are destroyed in captured count/backing order.
 //The first Case temporary retires only its neighbors; the second executes
@@ -32,9 +34,16 @@ export function createNativeAreaRestoredPets(world){
  function restore(_area){
   //The native import pointer is captured once before the nonempty loop.
   const compare=global('global66a0ec')>0?(world.global5a7350??compareNursery):undefined;
+  // Port addition: the Nursery no longer puts every pet away when the player leaves it (native-nursery-pet-transfer.js),
+  // so a family can arrive here. A room that is not for young pets puts the parent and its young back in the Case
+  // (Pet +6c, as the Nursery did on leaving) and admits the others. A pet list that names no room is admitted whole.
+  const family=world.global66a0ec>0&&!nil(world.global66a820)&&!nativeAreaAllowsYoungPets(world.global66a820,world);
   for(let i=0;i<world.global66a0ec;i++){
    const actor=row(global('global66a0e8'),i).fieldc;
-   if(!nil(actor)){
+   if(!nil(actor)&&family&&isNativeFamilyPet(actor)){
+    if(world.invokeNativeAreaRestoredPetVirtual!==undefined)call('invokeNativeAreaRestoredPetVirtual',actor,actor.execution.field0,0x6c,1);
+    else createNativeActorRemoval(world).invoke(actor,actor.execution.field0,0x6c,1);
+   }else if(!nil(actor)){
     if(world.addNativeRestoredPetToCurrent===undefined)createNativeSceneMembership(world).addToCurrent(global('global66a810'),actor,-1);
     else call('addNativeRestoredPetToCurrent',global('global66a810'),actor,-1);
     const live=row(global('global66a0e8'),i).fieldc;

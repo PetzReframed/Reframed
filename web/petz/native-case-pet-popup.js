@@ -7,6 +7,7 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeWorldAdmission} from './native-world-admission.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
+import {nativeAreaIsNursery} from './native-young-pet-rooms.js';
 //Case+2d8,4e3420..4e37ab. Builds the original MENUITEMINFOA records and
 //queues command9. Platform menu handles are owned by Shell+75c; failure does
 //not destroy the newly installed menu. Native EH owns only vector/predicate.
@@ -61,9 +62,12 @@ export function createNativeCasePetPopup(world){
    d.setInt32(at(0x10),0,true);d.setInt32(at(0x14),0,true);let descriptorOffset=0;
    const currentDescriptor=()=>memory(world.global66aa00).bytes(world.global66aa00,descriptorOffset,0x430);
    const infoOffset=offset=>{const backing=world.global66aa10;return memory(backing).readPointer(backing,offset+12);};
+   const nursery=nativeAreaIsNursery(world.global66a820);
    if(world.global66aa04>0)do{
     const info=infoOffset(d.getInt32(at(0x14),true));
-    if(memory(info).bytes(info,0x5bbb2,1)[0]===0){
+    // Port addition: in the Nursery the list holds only the pets that keep a litter (a child slot, +5bc10). Any
+    // other pet goes back in the Case on the way in (10002405), so it could not stay.
+    if(memory(info).bytes(info,0x5bbb2,1)[0]===0&&!(nursery&&nil(memory(info).readPointer(info,0x5bc10)))){
      let present=false;const count=vector.field4;
      if(count>0){const row=currentDescriptor(),id=new DataView(row.buffer,row.byteOffset).getUint16(0,true),backing=vector.field0;for(let j=0;j<count;j++){const pet=heap.readPointer(backing,j*4);if((pet.execution.field3694&65535)===id){present=true;break;}}}
      copyText(span(0xdc,256),use('getNativeCasePetDisplayName4db140',name,d.getInt32(at(0x10),true)));
