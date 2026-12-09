@@ -44,6 +44,12 @@ export function createBrowserFontPlatform({surface,payload}={}){
  function selectObject(dc,h){const s=state(dc),entry=handles.get(h);if(!entry||entry.deleted)return null;const old=s.font;const previous=handles.get(old);previous?.selected.delete(dc);if(previous?.pendingDelete&&!previous.selected.size)previous.deleted=true;entry.selected.add(dc);s.font=h;return old;}
  function deleteObject(h){const f=handles.get(h);if(!f||f.deleted)return false;if(f.stock)return true;if(f.selected.size){if(f.pendingDelete)return false;f.pendingDelete=true;return true;}f.deleted=true;return true;}
  function getTextExtentPoint32A(dc,p,count,out){const f=font(dc),t=text(p,count);if(t.length>1&&t.some(c=>complex.has(c)))fail('native bidi/shaping for this ANSI run');out.field0=extent(f,t);out.field4=t.length?f.height:0;return true;}
+ // Port addition: the rectangle, in the coordinates DrawTextA takes, outside which the next draws store nothing.
+ // null clears it. The original draws a sprite's whole text for every changed rectangle that meets it. Its text is
+ // not anti-aliased, so drawing it again stores the same pixels. This font blends with what is there, so a repeat
+ // would darken the edges, and the pixels outside the changed rectangle still hold the text drawn earlier.
+ let textClip=null;
+ function setTextClip(clip){textClip=clip?{field0:clip.field0,field4:clip.field4,field8:clip.field8,fieldc:clip.fieldc}:null;}
  function drawTextA(dc,p,count,rect,flags){
   if(![0,1,2,3,0x24,0x25,0x420,0x425,0x401].includes(flags))fail('recovered DrawText alignment flags');const s=state(dc),f=font(dc),input=text(p,count);if(f.stock===17&&!(flags&1024))fail('DEFAULT_GUI_FONT17 measurement-only; overlapping glyph run rasterization is not recovered');if(rect instanceof Uint8Array){const d=new DataView(rect.buffer,rect.byteOffset,rect.length),view={};for(const [i,key]of['field0','field4','field8','fieldc'].entries())Object.defineProperty(view,key,{get:()=>d.getInt32(i*4,true),set:n=>d.setInt32(i*4,n,true)});rect=view;}if(!input.length)return 0;if(input.some(c=>complex.has(c)))fail('native bidi/shaping for this ANSI run');if(input.includes(9))fail('native tab layout');
   const lines=[[]];for(let i=0;i<input.length;i++){const c=input[i];if(c===13){if(input[i+1]===10)i++;lines.push([]);}else if(c===10)lines.push([]);else if(c===38){if(input[i+1]===38){lines.at(-1).push(38);i++;}else fail('converted mnemonic underline rendering');}else lines.at(-1).push(c);}
@@ -52,15 +58,34 @@ export function createBrowserFontPlatform({surface,payload}={}){
   if(flags&1024){rect.field8=rect.field0+Math.max(...lines.map(l=>extent(f,l)));rect.fieldc=rect.field4+lines.length*f.height;return lines.length*f.height;}
   const o=surface.windowOrigin?.(dc);if(o){const r=rect;rect={field0:r.field0-o.x,field4:r.field4-o.y,field8:r.field8-o.x,fieldc:r.fieldc-o.y};} //logical to device coordinates (SetWindowOrgEx)
   const target=surface.textTarget(dc,rect,!!o),raw=target.raw??null,fg=[s.color&255,(s.color>>>8)&255,(s.color>>>16)&255],bg=[s.background&255,(s.background>>>8)&255,(s.background>>>16)&255];
-  const left=rect.field0,clipTop=rect.field4,right=rect.field8,bottom=rect.fieldc;
+  let left=rect.field0,clipTop=rect.field4,right=rect.field8,bottom=rect.fieldc;
+  // Port addition: a caller's clip (setTextClip) narrows the pixels this draw stores. The text is still laid out in rect.
+  if(textClip){const dx=o?o.x:0,dy=o?o.y:0;left=Math.max(left,textClip.field0-dx);clipTop=Math.max(clipTop,textClip.field4-dy);right=Math.min(right,textClip.field8-dx);bottom=Math.min(bottom,textClip.fieldc-dy);}
   const inside=(x,y)=>x>=0&&y>=0&&x<target.width&&y<target.height&&x>=left&&x<right&&y>=clipTop&&y<bottom;
   for(let line=0;line<lines.length;line++){
    const chars=lines[line],width=extent(f,chars),top=rect.field4+line*f.height+((flags&4)?Math.trunc((rect.fieldc-rect.field4-f.height)/2):0);let x=(flags&2)?rect.field8-width-f.overhang:(flags&1)?rect.field0+Math.trunc((rect.field8-rect.field0-width-f.overhang)/2):rect.field0;
    if(raw){
     // Owned pixel bytes: the same reads, transfer lookups and stores as read/write below.
     const p=raw.bytes,R=raw.r,G=raw.g,B=raw.b,alpha=raw.alpha;
-    if(s.mode===2)for(let yy=top;yy<top+f.height;yy++)for(let xx=x;xx<x+width;xx++)if(inside(xx,yy)){const o=raw.at(xx,yy);p[o+R]=bg[0];p[o+G]=bg[1];p[o+B]=bg[2];if(alpha)p[o+3]=255;}
     const f0=fg[0]*256,f1=fg[1]*256,f2=fg[2]*256;
+    // raw.row(y) and raw.step give raw.at(x,y) as row(y)+x*step, so a row's offset is computed once.
+    const rowAt=raw.row,step=raw.step;
+    if(Number.isInteger(top)&&Number.isInteger(x)&&typeof rowAt==='function'&&Number.isInteger(step)){
+     // The pixels inside() accepts are those of the rectangle x0..x1 by y0..y1, so the loops visit only them.
+     // A clipped draw (the banner is drawn once for every changed rectangle it meets) then costs what it stores.
+     const x0=Math.max(0,Math.ceil(left)),x1=Math.min(target.width,Math.ceil(right)),y0=Math.max(0,Math.ceil(clipTop)),y1=Math.min(target.height,Math.ceil(bottom));
+     if(s.mode===2)for(let yy=Math.max(top,y0),ye=Math.min(top+f.height,y1);yy<ye;yy++)for(let xx=Math.max(x,x0),xe=Math.min(x+width,x1);xx<xe;xx++){const o=raw.at(xx,yy);p[o+R]=bg[0];p[o+G]=bg[1];p[o+B]=bg[2];if(alpha)p[o+3]=255;}
+     for(const c of chars){const g=f.glyphs[c],l=glyphLevels(g),gx=x+g.x,gy=top+g.y;
+      const c0=Math.max(0,x0-gx),c1=Math.min(g.width,x1-gx);
+      if(c0<c1)for(let row=Math.max(0,y0-gy),re=Math.min(g.height,y1-gy);row<re;row++){
+       let o=rowAt(gy+row)+(gx+c0)*step,at=(row*g.width+c0)*3;
+       for(let col=c0;col<c1;col++,o+=step,at+=3){
+        const r=transfer[l[at]+f0+p[o+R]],gr=transfer[l[at+1]+f1+p[o+G]],b=transfer[l[at+2]+f2+p[o+B]];p[o+R]=r;p[o+G]=gr;p[o+B]=b;if(alpha)p[o+3]=255;
+       }
+      }x+=g.advance;}
+     continue;
+    }
+    if(s.mode===2)for(let yy=top;yy<top+f.height;yy++)for(let xx=x;xx<x+width;xx++)if(inside(xx,yy)){const o=raw.at(xx,yy);p[o+R]=bg[0];p[o+G]=bg[1];p[o+B]=bg[2];if(alpha)p[o+3]=255;}
     for(const c of chars){const g=f.glyphs[c],l=glyphLevels(g);for(let row=0;row<g.height;row++)for(let col=0;col<g.width;col++){
      const xx=x+g.x+col,yy=top+g.y+row;if(!inside(xx,yy))continue;const o=raw.at(xx,yy),at=(row*g.width+col)*3;
      const r=transfer[l[at]+f0+p[o+R]],gr=transfer[l[at+1]+f1+p[o+G]],b=transfer[l[at+2]+f2+p[o+B]];p[o+R]=r;p[o+G]=gr;p[o+B]=b;if(alpha)p[o+3]=255;
@@ -75,7 +100,7 @@ export function createBrowserFontPlatform({surface,payload}={}){
   target.commit();return lines.length*f.height+((flags&4)?Math.trunc((rect.fieldc-rect.field4-f.height)/2):0); //DrawText DT_VCENTER returns the offset from rect.top to the drawn text bottom.
  }
  const swap=(dc,key,value)=>{const s=state(dc),old=s[key];s[key]=value;return old;};
- const hostServices={createFontIndirectA,createFontA,getTextExtentPoint32A,drawTextA,setTextColor:(dc,v)=>swap(dc,'color',v>>>0),setBkColor:(dc,v)=>swap(dc,'background',v>>>0),getBkMode:dc=>state(dc).mode,setBkMode(dc,v){if(v!==1&&v!==2)fail('TRANSPARENT or OPAQUE background mode');return swap(dc,'mode',v);},setMapMode(dc,v){if(v!==1)fail('MM_TEXT mapping');return swap(dc,'map',v);}};
+ const hostServices={createFontIndirectA,createFontA,getTextExtentPoint32A,drawTextA,setTextClip,setTextColor:(dc,v)=>swap(dc,'color',v>>>0),setBkColor:(dc,v)=>swap(dc,'background',v>>>0),getBkMode:dc=>state(dc).mode,setBkMode(dc,v){if(v!==1&&v!==2)fail('TRANSPARENT or OPAQUE background mode');return swap(dc,'mode',v);},setMapMode(dc,v){if(v!==1)fail('MM_TEXT mapping');return swap(dc,'map',v);}};
  function releaseContext(dc){const s=states.get(dc),f=s&&handles.get(s.font);f?.selected.delete(dc);if(f?.pendingDelete&&!f.selected.size)f.deleted=true;states.delete(dc);}
  return {hostServices,selectDialogFont,selectObject,deleteObject,releaseContext,isContextActive:dc=>surface.isTextContextActive(dc),owns:h=>!!h&&typeof h==='object'&&handles.has(h),stockFont:stock,systemFont:system,defaultGuiFont:defaultGui};
 }

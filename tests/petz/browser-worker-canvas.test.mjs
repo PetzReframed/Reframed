@@ -30,6 +30,15 @@ test('worker canvas size and context reads make no page call',()=>{
  canvas.width=640;canvas.height=480;assert.equal(canvas.width,640);assert.equal(canvas[WORKER_CANVAS].offscreen.height,480);
  assert.deepEqual(calls,[]);
 });
+// The canvas is read back after every publication, so its context asks the browser to keep it readable
+// (willReadFrequently) whatever options the first caller passes.
+test('worker canvas context is created for frequent readback and keeps the caller options',t=>{
+ const seen=[];t.mock.method(OffscreenCanvas.prototype,'getContext',(kind,options)=>{seen.push([kind,options]);return {fillRect(){}};});
+ const canvases=createBrowserWorkerCanvases({send(){}});
+ canvases.wrap(remoteMirror().mirror).getContext('2d');
+ canvases.wrap(remoteMirror().mirror).getContext('2d',{alpha:false});
+ assert.deepEqual(seen,[['2d',{willReadFrequently:true}],['2d',{alpha:false,willReadFrequently:true}]]);
+});
 test('worker screen photo reads only the requested offscreen rectangle into the native DIB',t=>{
  const reads=[];
  class WorkerContext{
