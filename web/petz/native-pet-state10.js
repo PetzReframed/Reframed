@@ -253,11 +253,11 @@ export function createNativePetState10(world){
     if(low(v(a,0x480))){manager(a,0x34,-1,0);yield* addGoalTask(a,68,99,empty(),empty(),5,-1,-1);}
    }
    // 5096e5: dropped on the Door: it goes through (State 13).
-   // Port addition: a parent also goes through in the Nursery, and its other young out are put away with it
-   // (Pet +6c). State 13 takes the newborn of +4900 along (+4b88).
+   // Port addition: a parent also goes through in the Nursery, and its young that are out are put away with it
+   // (Pet +6c). A newborn it carries (+3ef4) goes along through State 13 instead (+4b88), as in the original.
    if((!nursery()||dependentId(a)!==-1)&&low(v(a,0x3e4))&&!low(v(a,0x138))&&!low(v(a,0x930))){
-    s.flag214=1;fudgers.setFudgerNow(0x1e0,0x80);v(a,0x4a0,status);if(dependentId(a)!==-1)s.flag4b88=1;
-    if(dependentId(a)!==-1)for(const young of youngOf(a))if(!same(young,petById(dependentId(a))))createNativeActorRemoval(world).invoke(young,young.execution.field0,0x6c,1);
+    s.flag214=1;fudgers.setFudgerNow(0x1e0,0x80);v(a,0x4a0,status);
+    if(dependentId(a)!==-1){const carried=nil(s.field3ef4)?null:s.field3ef4;if(carried!==null)s.flag4b88=1;for(const young of youngOf(a))if(!same(young,carried))createNativeActorRemoval(world).invoke(young,young.execution.field0,0x6c,1);}
     return yield* newStateTask(a,13);
    }
    // 50978f: dropped on a basket.
