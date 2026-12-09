@@ -136,6 +136,64 @@ made. Not changed here: the pet update phases are built per host phase; stack wo
 define accessors per element; `dwordRuns` makes three property descriptors per BallState copy. The later allocation
 profile is in [pen rotations and literal runs](ballz-drawing.md#pen-rotations-and-literal-runs).
 
+### Tables of the temporary pointer tokens
+
+A browser trace of ten pets in the Family Room (worker runtime, 60 FPS) shows the game thread's heap growing by
+about 9 MB a second between full collections, with a scavenge about every 0.4 s (median 3 to 4.5 ms) and a full
+collection about every 25 s. The allocation sample of the same room, keeping only what no scavenge collected,
+names `Map.prototype.delete` (106 KB an update) and `Map.prototype.set` (38 KB an update) as its largest single
+source, called from the heap's temporaries.
+
+V8 gives a `Map` a new hash table when removals leave it under a quarter full and when removed entries fill it. Once
+the Map's table is in the old generation, each new table is allocated there too, and the table it replaces stays
+until the next full collection. The heap's references live for the whole session, and a temporary's token is added
+to them and removed again several hundred times an update, so each update left dead tables in the old generation.
+
+The references, the temporaries and a record's temporary slots are kept in `nativeIntKeyTable`
+(`web/shared/native-runtime-memory.js`): an open-addressing table from an int32 key to a value that is never
+undefined. It grows by doubling and never shrinks, and adding or removing an entry allocates nothing. Lookups return
+what the Map returned for every 32-bit key. `values()` has no order, and its one caller drops every value it gets.
+
+| Measure (ten pets, 60 updates sampled) | Map | Table |
+|---|---|---|
+| `Map.prototype.delete`, kept past the scavenges | 105.7 KB an update | 1.1 KB |
+| `Map.prototype.set`, kept past the scavenges | 38.2 KB an update | 7.3 KB |
+| Lookup of a token among 40,000 (Node) | 23 to 36 ns | 21 ns |
+| Add, look up and remove one token (Node) | 72 to 74 ns | 53 ns |
+
+The heap's growth between full collections did not resolve the change: single runs gave 8.9 MB a second before and
+9.1 and 13.4 MB a second in two stretches of one run after, with different pets doing different things. The sample
+that keeps what the scavenges left also counts everything still in the young generation when sampling stops, so its
+totals (0.67 and 0.83 MB an update in the two runs) are not a measure of promotion either. Only the two rows above
+are read from it.
+
+### What the heap holds with pets out
+
+After a forced collection the game thread's JS heap holds 93 MB when the game has started and 251 MB with ten pets
+out, about 16 MB a pet. A sample of the allocations made in between that are still alive attributes the growth:
+
+| Allocated in | Alive with ten pets out |
+|---|---|
+| `createNativeWordArray` (element accessors of Ballz DWORD vectors and stack words) | 80 MB |
+| `aliases` of the Cartesian buffers | 20 MB |
+| `cells` of the raw-frame groups | 16 MB |
+| Resource library storage | 5 MB |
+| LNZ paint storage, records, pointer words, typed-array views (each) | 2 to 3 MB |
+
+A word array defines one accessor pair per DWORD on an ordinary Array, which puts the array's elements in a
+dictionary. The 80 MB are those dictionaries for each pet's script storage, Ballz vectors and stacks. Reading them
+is under 1% of an update's time. A smaller form (accessors shared through a prototype, or one object per vector
+with typed access) changes what `Object.getOwnPropertyDescriptor` and the own-property checks of the Ballz paths
+see, so it was not built here.
+
+### De-optimised code in a busy room
+
+V8's log of de-optimised code for the same room counts about 2,600 events from loading to closing. Most are loop
+replacements while files load. In the measured 200 updates there are about 280, spread over more than a hundred
+code positions with one to five events each, mostly a record or actor shape a function had not met before. No
+function is optimised and de-optimised in a loop, so there is nothing to fix at one place. The long updates of that
+run do not hold a collection either, apart from one full collection of 27 ms.
+
 ## Goal requests
 
 Timers around update phases and traced CPU profiles explain the 230–295 ms updates that are not collections. In

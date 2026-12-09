@@ -436,6 +436,55 @@ function pureAccess(record, published) {
 // a token itself, from 0x80000000 up, is a boxed number that every lookup
 // hashed and compared through its box.
 const tokenKey = value => value >= 0x80000000 ? value - 0x80000000 : -1 - value;
+// A table from an int32 key to a value that is never undefined, with open
+// addressing: adding and removing an entry allocates nothing once the table
+// has grown. It stands in for a Map where entries come and go at a high rate
+// on a table that lives long: the engine makes a Map a new hash table whenever
+// removals leave it under a quarter full or removed entries fill it, and it
+// puts that table in the old generation once the Map's table is there. The
+// tokens of temporaries (several hundred an update) each left such dead tables
+// for the next full collection: about a fifth of what a ten-pet update sent
+// to the old generation. values() is in no particular order.
+export function nativeIntKeyTable() {
+  let keys = new Int32Array(8), values = new Array(8).fill(undefined), mask = 7, shift = 29, size = 0;
+  const home = key => Math.imul(key, 0x9e3779b1) >>> shift;
+  function grow() {
+    const oldKeys = keys, oldValues = values, capacity = (mask + 1) * 2;
+    keys = new Int32Array(capacity); values = new Array(capacity).fill(undefined); mask = capacity - 1; shift--;
+    for (let i = 0; i < oldValues.length; i++) {
+      const value = oldValues[i]; if (value === undefined) continue;
+      let at = home(oldKeys[i]); while (values[at] !== undefined) at = (at + 1) & mask;
+      keys[at] = oldKeys[i]; values[at] = value;
+    }
+  }
+  return {
+    get(key) {
+      for (let at = home(key); ; at = (at + 1) & mask) {
+        const value = values[at];
+        if (value === undefined || keys[at] === key) return value;
+      }
+    },
+    has(key) { return this.get(key) !== undefined; },
+    set(key, value) {
+      let at = home(key);
+      for (; values[at] !== undefined; at = (at + 1) & mask) if (keys[at] === key) { values[at] = value; return; }
+      if ((size + 1) * 2 > mask + 1) { grow(); at = home(key); while (values[at] !== undefined) at = (at + 1) & mask; }
+      keys[at] = key; values[at] = value; size++;
+    },
+    delete(key) {
+      let at = home(key);
+      for (; ; at = (at + 1) & mask) { if (values[at] === undefined) return false; if (keys[at] === key) break; }
+      // Close the gap: move back each later entry of the run whose own place is not after the gap.
+      for (let next = (at + 1) & mask; values[next] !== undefined; next = (next + 1) & mask) {
+        const own = home(keys[next]);
+        if (at <= next ? at < own && own <= next : at < own || own <= next) continue;
+        keys[at] = keys[next]; values[at] = values[next]; at = next;
+      }
+      values[at] = undefined; size--; return true;
+    },
+    values() { return values.filter(value => value !== undefined); },
+  };
+}
 // first: the heap's first synthetic token (createNativeRuntimeMemory's firstToken).
 function releasedTokenSet(next, first) {
   let bits = new Uint8Array(0);
@@ -500,14 +549,14 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   // resizable or growable (such a buffer keeps its record in variable) nor
   // transferred. Locks are counted for every live allocation.
   const totals = { heap: 0, global: 0, locks: 0, bytes: 0, frames: 0, frameBytes: 0 }, variable = new Set();
-  const handles = new WeakMap(), references = new Map(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken, firstToken);
+  const handles = new WeakMap(), references = nativeIntKeyTable(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken, firstToken);
   // pointerWords arrays per value: an attachment of the value under this
   // heap's key when it has attachments, else a WeakMap entry.
   const arrays = new WeakMap(), pointerDataViews = new WeakMap(), POINTER_WORDS = Symbol('pointer words');
   // Unallocated reference-link nodes model automatic C++ temporaries. Their
   // tokens are held only while a tracked heap slot stores them, so a retired
   // temporary (and the sprite at its +c) does not stay reachable forever.
-  const temporaries = new Map();
+  const temporaries = nativeIntKeyTable();
   // A direct-mapped cache in front of references (about 30,000 token lookups
   // an update): slot key & REFERENCE_SLOTS - 1 holds a key and its value only
   // while references holds that same entry; every delete clears its slot. A
@@ -799,7 +848,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     // Slots changed by raw byte copies are not tracked; their holds only stay higher.
     const slot = typedOffset.call(bytes(value)) - typedOffset.call(record.raw) + offset, tracked = record.temporarySlots?.get(slot);
     if (tracked !== undefined) { record.temporarySlots.delete(slot); if (tracked === previous) dropTemporary(previous); }
-    if (state) { state.holds++; (record.temporarySlots ??= new Map()).set(slot, next); }
+    if (state) { state.holds++; (record.temporarySlots ??= nativeIntKeyTable()).set(slot, next); }
   }
   function pointerWords(value, offset = 0, count) {
     const raw = bytes(value);
