@@ -14,6 +14,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 PACKET=re.compile(r'/api/native-application/[a-f0-9]{64}\.(?:bin|json)(?:\?|$)')
 OBSERVE="""window.loadingProbe={images:false,lastImage:null};new MutationObserver(()=>{

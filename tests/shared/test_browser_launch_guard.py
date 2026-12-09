@@ -41,8 +41,8 @@ class Options(unittest.TestCase):
 
 class Installed(unittest.TestCase):
     def test_playwrights_launch_methods_go_through_the_guard(self):
-        try: from playwright._impl._browser_type import BrowserType
-        except ImportError: self.skipTest('Playwright is not installed')
+        BrowserType = guard.launch_class()
+        if BrowserType is None: self.skipTest('Playwright is not installed')
         self.assertTrue(guard.install() and BrowserType._petz_launch_guard)
         saved = {name: BrowserType.__dict__[name] for name in ('launch', 'launch_persistent_context')}; seen = []
         async def recorded(self, *positional, **options): seen.append((self.name, positional, options))
@@ -64,6 +64,16 @@ class Installed(unittest.TestCase):
         self.assertEqual(seen, [('chromium', (), {'channel': 'msedge', 'headless': True, 'args': ['--disable-gpu']}),
                                 ('chromium', ('profile',), {'headless': False, 'args': ['--x', '--disable-gpu']}),
                                 ('webkit', (), {'headless': True}), ('chromium', (), {'channel': 'msedge'})])
+
+    def test_a_python_without_playwright_has_nothing_to_guard(self):
+        with mock.patch.object(guard.importlib.util, 'find_spec', return_value=None):
+            self.assertIsNone(guard.launch_class()); self.assertFalse(guard.install())
+
+    def test_a_playwright_whose_launch_class_is_not_found_is_an_error(self):
+        # The guard once looked in one module only; when Playwright renamed it, every launch went unguarded in silence.
+        with mock.patch.object(guard.importlib.util, 'find_spec', return_value=object()),              mock.patch.object(guard.importlib, 'import_module', side_effect=ImportError('renamed')):
+            with self.assertRaisesRegex(RuntimeError, 'cannot guard this Playwright'): guard.launch_class()
+            with self.assertRaisesRegex(RuntimeError, guard.FLAG): guard.install()
 
 
 class Coverage(unittest.TestCase):

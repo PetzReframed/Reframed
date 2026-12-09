@@ -90,6 +90,12 @@ both switches, the wrapped Playwright methods (with a recorder in place of the b
 `tests/` that launches a browser has one of the two imports, so a new check cannot be added without the guard. It
 starts no browser. A Python without Playwright has nothing to guard and imports the package unchanged.
 
+The guard wraps the class behind `playwright.chromium`, which Playwright keeps in a private module. It looks under
+both names that module has had (`playwright._impl.browser_type` and the earlier `_browser_type`). The guard once
+looked under the earlier name only, and with the pinned Playwright it installed nothing: launches ran as the tests
+wrote them and its Playwright test skipped as if Playwright were absent. An installed Playwright with neither module
+is now an error when `tests` is imported, and the test skips only when Playwright is not installed.
+
 The guard does not replace care on a machine that must not use its GPU: a browser started by other means (a
 subprocess, another tool) is outside it. A `sitecustomize.py` on `PYTHONPATH` that adds the flag to every launch can
 stay as a second layer; the guard then finds the flag's wrapper beneath it and both apply.
