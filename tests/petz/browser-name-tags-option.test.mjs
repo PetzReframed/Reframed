@@ -41,8 +41,8 @@ test('General Options has the box in Gameplay; ticking applies at once and Cance
  const node=createBrowserGeneralOptionsExtension({nameTags:setting})(doc),box=find(node,LABEL);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  const group=node.children.find(c=>c.dataset.optionsGroup==='gameplay'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- // Gameplay reserves its widescreen, name-tag, certificate and travel-intro rows even without their services.
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','65px']);
+ // Gameplay reserves its widescreen, name-tag, certificate, travel-intro and families rows even without their services.
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','78px']);
  assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['gameplay','12px','27px','154px',LABEL]);
  assert.deepEqual(node.focusable(),[box]);
  box.checked=true;box.fire('change');assert.equal(setting.enabled,true);assert.deepEqual(heard,[true],'applies at once');
