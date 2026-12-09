@@ -116,12 +116,13 @@ test('Go To from the Nursery puts the mother and her newborns away',async contex
 //  - Released more than twice her width (+3e04) from her newborn, away from the
 //    Door: goal 34 (goToSprite) at 99 toward the newborn (509527). Her goals'
 //    targets are (Empty, newborn): the newborn is the second target.
-//  - Released by the Door (AreWeNearPetDoor, within 75 of its centre) while not
-//    carrying the newborn (+3ef4): banner row 19; the newborn, when +480
-//    GetIsInfant (age 6..11) holds, gets goal 68 (pause) at 99; she gets goals
-//    25 (enterPetDoor) at 99 and 10 (carryPet) at 100 toward it, and does not go
-//    out through the Door herself (State 13 is skipped).
-test('StateDropped sends a mother released outside the Nursery after her newborn',async context=>{
+//  - Released by the Door (AreWeNearPetDoor, within 75 of its centre): she goes
+//    out through the Door (State 13) and her young go into the Case with her
+//    (port addition, native-pet-state10.js). The original lets her through
+//    only while she carries the newborn (+3ef4). Otherwise it copies banner
+//    row 19, gives the newborn goal 68 when +480 holds and gives her goals 25
+//    and 10 toward it (509108).
+test('StateDropped sends a mother released far from her newborn after it and lets her out through the Door with her young',async context=>{
  const outcome=await runFamily(context,{nursery:false},async({world,heap,area,mother,children,live,name,step,scene})=>{
   const m=mother.execution,family=[mother,...children];
   const relative=a=>{const p=createNativePetRelativePoint(world).relativePoint(a,{},a);return{x:p.field0,y:p.field4};};
@@ -165,12 +166,9 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
   const away=await dropMother('far',far,()=>apart()>m.field3e04*2+20&&!near(mother));
   const afterAway=await follow(150);
   const atDoor=await dropMother('door',doorCentre,()=>near(mother));
-  // She picks the newborn up (goal 10, carryPet); carried away from the Door while carrying it,
-  // she is released again: 50996f adds goal 10 at 99 toward it.
-  const afterDoor=await follow(600,()=>!live(mother)||name(m.field3ef4)!=='none');
-  const carried=live(mother)&&name(m.field3ef4)!=='none'?await dropMother('carrying',{x:600,y:420},()=>!near(mother)&&Math.abs(relative(mother).x-600)<30,12,true):null;
-  const afterCarry=carried?await follow(400,()=>!live(mother)):null;
-  const result={away,afterAway,atDoor,afterDoor,carried,afterCarry,door:doorCentre,doors,family:family.map(a=>live(a)?{who:name(a),state:a.stateMachine.field4,inRoom:a.execution.field3b64===world.global66a820}:{who:name(a),retired:true}),relations:family.map((a,i)=>live(a)?{before:relationsBefore[i],after:relationsOf(heap,a.execution.field4b64)}:null)};
+  // She leaves through the Door. The updates go on until her record is freed.
+  const afterDoor=await follow(600,()=>!live(mother));
+  const result={away,afterAway,atDoor,afterDoor,door:doorCentre,doors,family:family.map(a=>live(a)?{who:name(a),state:a.stateMachine.field4,inRoom:a.execution.field3b64===world.global66a820}:{who:name(a),retired:true}),relations:family.map((a,i)=>live(a)?{before:relationsBefore[i],after:relationsOf(heap,a.execution.field4b64)}:null)};
   context.diagnostic(JSON.stringify(result));return result;
  });
  if(outcome===null)return;
@@ -178,20 +176,10 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
  if(outcome.away.before.distance>outcome.away.before.width*2&&!outcome.away.before.near)assert.ok(outcome.away.added.includes(`mother:34/99>Empty,${outcome.away.newborn}`),'far from her newborn: goal 34 at 99 toward it');
  else assert.ok(!outcome.away.added.some(g=>g.startsWith('mother:34/')),'within twice her width: no goal 34');
  assert.ok(outcome.atDoor.before.near);
- if(outcome.atDoor.before.carrying==='none'){
-  assert.ok(outcome.atDoor.row19,'by the Door: banner row 19');
-  assert.ok(outcome.atDoor.added.includes(`mother:25/99>Empty,${outcome.atDoor.newborn}`)&&outcome.atDoor.added.includes(`mother:10/100>Empty,${outcome.atDoor.newborn}`),'goals 25 at 99 and 10 at 100 toward the newborn');
-  assert.equal(outcome.atDoor.state,10,'she stays in StateDropped rather than leaving through the Door');
- }else{
-  // Carrying her newborn (+3ef4) she skips the mother branch and goes out through the Door (5096e5, State 13).
-  assert.equal(outcome.atDoor.before.carrying,outcome.atDoor.newborn);assert.equal(outcome.atDoor.state,13);assert.deepEqual(outcome.atDoor.added,[]);
- }
- // Carrying her newborn she may already be on her way out through the Door (State 13) before the press.
- if(outcome.carried?.notHeld)assert.ok([13,15].includes(outcome.carried.state)&&outcome.carried.carrying!=='none','she leaves through the Door carrying her newborn');
- else if(outcome.carried){
-  assert.equal(outcome.carried.before.carrying,outcome.carried.newborn,'she carries her newborn when released again');
-  assert.ok(outcome.carried.added.includes(`mother:10/99>Empty,${outcome.carried.newborn}`),'released carrying it: goal 10 at 99 toward it');
- }
+ assert.equal(outcome.atDoor.state,13,'by the Door she goes out through it, carrying her newborn or not');
+ assert.ok(!outcome.atDoor.added.some(g=>g.startsWith('mother:25/')||g.startsWith('mother:10/')),'no goal sends her after the newborn');
+ if(outcome.atDoor.before.carrying==='none')assert.ok(!outcome.atDoor.row19,'banner row 19 is not shown');
+ assert.ok(outcome.family.every(f=>f.retired||!f.inRoom),'the parent and all its young have left the room');
 });
 
 // A mother changing area with her newborn: Area MovePetz (4af810) admits every

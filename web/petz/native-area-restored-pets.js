@@ -37,7 +37,7 @@ export function createNativeAreaRestoredPets(world){
   // Port addition: the Nursery no longer puts every pet away when the player leaves it (native-nursery-pet-transfer.js),
   // so a family can arrive here. A room that is not for young pets puts the parent and its young back in the Case
   // (Pet +6c, as the Nursery did on leaving) and admits the others. A pet list that names no room is admitted whole.
-  const family=world.global66a0ec>0&&!nil(world.global66a820)&&!nativeAreaAllowsYoungPets(world.global66a820);
+  const family=world.global66a0ec>0&&!nil(world.global66a820)&&!nativeAreaAllowsYoungPets(world.global66a820,world);
   for(let i=0;i<world.global66a0ec;i++){
    const actor=row(global('global66a0e8'),i).fieldc;
    if(!nil(actor)&&family&&isNativeFamilyPet(actor)){

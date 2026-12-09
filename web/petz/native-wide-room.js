@@ -30,8 +30,8 @@ export function fillWideRoomPixels(out,stride,center,centerStride,art,key=null){
  if(room==='snowscene')nativeHeight-=2;
  if(room==='southseas')nativeHeight-=1;
  if(room?.startsWith('p4-')&&key!==room)nativeHeight=0;
- // These restored rooms and travel scenes use complete paintings, including their centers.
- if((room==='p4-adoptioncenter'||room==='p4-circus'||room==='p4-circustrn'||room==='p4-snowscene'||room==='p4-snowscenetrn'||room==='p4-wildwest'||room==='p4-wildwesttrn'||room==='p4-southseastrn')&&art)nativeHeight=0;
+ // The Nursery and these restored rooms and travel scenes use complete paintings, including their centers.
+ if((room==='nursery'||room==='p4-adoptioncenter'||room==='p4-circus'||room==='p4-circustrn'||room==='p4-snowscene'||room==='p4-snowscenetrn'||room==='p4-wildwest'||room==='p4-wildwesttrn'||room==='p4-southseastrn')&&art)nativeHeight=0;
  // Kitchen appliances in both room sets and the restored Beach rope cross the room edges. The restored
  // Toy Closet's outermost carpet columns and rows are darker than the carpet beside them,
  // which outlines the classic frame in the wider room, so its artwork replaces them.

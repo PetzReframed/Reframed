@@ -51,6 +51,26 @@
     {
       "type": "add",
       "message": "Wild West sandstorms now blow tumbleweeds across the room."
+    },
+    {
+      "type": "add",
+      "message": "The Nursery is now in the Go To list, under Salon (under Kitchen with the Petz 4 rooms). Pick A Pet there lists your pets that have babies, so more than one family can be in the Nursery."
+    },
+    {
+      "type": "tweak",
+      "message": "A pet with babies no longer has to stay in the Nursery. The family can go with you to the Family Room, Kitchen, Salon, Clothes Closet and Toy Closet. In other rooms the family waits in the Toy Case, and taking the parent out there still brings you to the Nursery."
+    },
+    {
+      "type": "add",
+      "message": "General Options has a new Gameplay box, Parents And Babies In Every Room. Tick it to bring a pet and its babies along to every room, outdoors and on trips too."
+    },
+    {
+      "type": "tweak",
+      "message": "A pet with babies can now be put back in the Toy Case in any room: carry the parent to the Case's door and let go, and the babies go in with it."
+    },
+    {
+      "type": "add",
+      "message": "The Nursery uses the larger room when Widescreen playrooms is ticked. Its wider picture is not finished yet, so you can see where the old room's edges were on the floor and wall."
     }
   ]
 }

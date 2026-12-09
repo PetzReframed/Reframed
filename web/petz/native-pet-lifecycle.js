@@ -268,7 +268,7 @@ export function createNativePetLifecycle(actor, world) {
     if (childSlot(0) === null || integer(state().field4bd0, "lifecycle phase") === 2) return;
     // Port addition: a parent taken out in an indoor home room stays there and its young come out beside it. Anywhere
     // else the game goes to the Nursery, as 4d1334..4d1374 do for every room.
-    if (!nurseryIsCurrent() && !nativeAreaAllowsYoungPets(manager().field4.fieldc)) {
+    if (!nurseryIsCurrent() && !nativeAreaAllowsYoungPets(manager().field4.fieldc, world)) {
       shell().flag19 = 0;
       requestNursery();
     }

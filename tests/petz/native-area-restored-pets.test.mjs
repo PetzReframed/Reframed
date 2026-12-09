@@ -25,3 +25,18 @@ test('known restored pet dispatches its original admission body without a scene-
  const f=fixture(),a=actor();a.execution.field0={address:0x5b7e28};a.execution.flag3e0c=1;append(f,'global66a0e8',0,a);f.w.global66a0ec=1;const seen=[];f.w.addNativeRestoredPetToCurrent=()=>{};f.w.invokeNativePetRestoredAdmissionVirtual=(target,table,slot)=>seen.push([target,table,slot]);
  f.api.restore({});assert.deepEqual(seen,[[a,a.execution.field0,0x3a4]]);assert.equal(f.w.global66a0ec,0);assert.equal(a.head.field4,a.head);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+// Port addition: a room that is not for young pets puts a parent and its young back in the Case (Pet +6c) and admits
+// the other pets. An indoor home room admits them all.
+test('a room that is not for young pets puts the family away and admits the others',()=>{
+ for(const [room,safe] of [['Back Yard',false],['Playpen',false],['Fantasy Castle',false],['Kitchen',true],['Family Room',true]]){
+  const f=fixture(),parent=actor(),young=actor(),other=actor();
+  parent.execution.field4b64={field5bc10:{},flag5bbb2:0};young.execution.field4b64={field5bc10:null,flag5bbb2:1};other.execution.field4b64={field5bc10:null,flag5bbb2:0};
+  f.w.global66a0e8=f.w.allocateNativePetConstruction(48);[parent,young,other].forEach((a,i)=>append(f,'global66a0e8',i,a));f.w.global66a0ec=3;
+  f.w.global66a820={field32a:room};
+  const added=[],calls=[];f.w.addNativeRestoredPetToCurrent=(_manager,who)=>added.push(who);f.w.invokeNativeAreaRestoredPetVirtual=(who,_table,slot,...args)=>calls.push([who,slot,...args]);
+  f.api.restore({});
+  assert.deepEqual(added,safe?[parent,young,other]:[other],room);
+  assert.deepEqual(calls,safe?[[parent,0x91c],[young,0x91c],[other,0x91c]]:[[parent,0x6c,1],[young,0x6c,1],[other,0x91c]],room);
+  assert.equal(f.w.global66a0ec,0,room);
+ }
+});

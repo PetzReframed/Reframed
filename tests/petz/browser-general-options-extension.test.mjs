@@ -226,7 +226,7 @@ async function generalOptionsBoxes(overrides={},roomDownloads=null){
  const setting=enabled=>({enabled,set(value){this.enabled=value;}});
  const out=browserGeneralOptionsLayout(dialog128(),{uiConfiguration,roomDownloads}),shown=c=>Boolean(c.style&0x10000000);
  const node=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate:{fps:20,set(){}},rateOverlay:setting(false),gpuDrawing:{...setting(false),available:true},voiceFeedback:setting(true),
-  onOptionsRequest(){},widescreenPlayrooms:setting(true),gameplay:{hideCertificate:setting(false),skipTravelIntros:setting(false),disableAnts:setting(false),disableCockroaches:setting(false)},nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
+  onOptionsRequest(){},widescreenPlayrooms:setting(true),gameplay:{hideCertificate:setting(false),skipTravelIntros:setting(false),familiesInAllRooms:setting(false),disableAnts:setting(false),disableCockroaches:setting(false)},nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
  const px=element=>['left','top','width','height'].map(key=>Number.parseFloat(element.style[key]));
  const groups=[...out.controls.filter(c=>shown(c)&&(c.style&15)===7).map(c=>({name:c.title.length>1?c.title:c.id,rect:[c.x,c.y,c.width,c.height]})),
   ...node.children.filter(c=>c.getAttribute('role')==='group').map(c=>({name:c.dataset.optionsGroup,rect:px(c)}))];
@@ -262,7 +262,7 @@ test('General Options stands every group on one grid, 4 units apart, and Cancel 
   for(let i=1;i<list.length;i++)assert.equal(list[i].rect[1],list[i-1].rect[1]+list[i-1].rect[3]+4,String(list[i].name));
  }
  const groupRows=group=>rows.filter(row=>inside(row.rect,group.rect)).sort((a,b)=>a.rect[1]-b.rect[1]).map(row=>row.name);
- assert.deepEqual(groupRows(left[0]),['Room Set','Widescreen Playrooms','Draw Name Tags On Petz',"Don't Show The Happy Pet Certificate",'Skip Travel Intros'],'the Scene menu has Mouse Holes Closed, Disable Ants and Disable Cockroaches');
+ assert.deepEqual(groupRows(left[0]),['Room Set','Widescreen Playrooms','Draw Name Tags On Petz',"Don't Show The Happy Pet Certificate",'Skip Travel Intros','Parents And Babies In Every Room'],'the Scene menu has Mouse Holes Closed, Disable Ants and Disable Cockroaches');
  assert.deepEqual(new Set(groupRows(right.at(-1))),new Set(['Backup Reminders','Automatically Save Active Pets','Save Every']));
  assert.equal(boxes.node.focusable()[0],find(boxes.node,'Room Set'));
  const end=list=>list.at(-1).rect[1]+list.at(-1).rect[3],bottom=Math.max(end(left),end(right))+4;
