@@ -51,10 +51,11 @@ test('a tag follows its pet through the frame\'s in-between phases and ends exac
  f.clock.now=1230;presenter.submit(visible,f.bitmap(4),null,4,null);
  for(const time of [1230,1257,1284,1311])f.run(time);
  assert.equal(f.strokes(layer).length,5);assert.equal(layer.calls.filter(call=>call==='clear').length,5);
- // The walk starts from where the tag rests, in both directions, a step of exactly the limit included (this update
- // came 170 ms after the last, so its thirds are that much longer).
+ // The walk starts from where the tag rests, in both directions, a step of exactly the limit included. This update
+ // came 170 ms after the last, and the time it is expected to stay is the median of the gaps so far (50, 100, 80 and
+ // 170 ms): 90 ms, so each third lasts 30 ms.
  f.clock.now=1400;presenter.submit(visible,f.bitmap(5),null,5,[record(4,element,[{id:1,name:'Bo',x:176,y:118}])]);
- for(const time of [1400,1460,1520,1575])f.run(time);
+ for(const time of [1400,1431,1461,1491])f.run(time);
  assert.deepEqual(f.strokes(layer).slice(5),[f.at(192,102),f.at(184,110),f.at(176,118)]);
  assert.equal(f.made.length,1,'one canvas for the window');
  // The game's own canvas got each frame's bitmap and nothing else.
