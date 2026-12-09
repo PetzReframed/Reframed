@@ -38,17 +38,29 @@ test('a frame that comes 100 ms after the last, without poses, is shown in six p
  assert.deepEqual(publish(1200,false,every(1200,7)),['10px','12px','14px','16px','18px','20px','20px'],'late again: six phases');
 });
 
-test('the time a frame is expected to stay is the median of the last five gaps',()=>{
+test('the time a frame is expected to stay is the smaller of the median and the mean of the last five gaps',()=>{
  const {publish}=fixture(60);
  // Five frames on time, then one update that takes 150 ms.
  for(const at of [1000,1050,1100,1150,1200,1250])publish(at,false,[at]);
  assert.deepEqual(publish(1400,false,every(1400,4)),['12px','16px','20px','20px'],'one late frame does not stretch the frame after it');
- // The game stays late: the third late gap of five moves the median.
- publish(1500,false,[1500]);
- assert.deepEqual(publish(1600,false,every(1600,7)),['10px','12px','14px','16px','18px','20px','20px']);
+ // The game stays late: with three late gaps of five the median is 100 ms, and so is the mean (50, 150, 100, 100, 100).
+ publish(1500,false,[1500]);publish(1600,false,[1600]);
+ assert.deepEqual(publish(1700,false,every(1700,7)),['10px','12px','14px','16px','18px','20px','20px']);
  // Back on time: again the third gap of five.
- publish(1650,false,[1650]);publish(1700,false,[1700]);
- assert.deepEqual(publish(1750,false,every(1750,4)),['12px','16px','20px','20px']);
+ publish(1750,false,[1750]);publish(1800,false,[1800]);
+ assert.deepEqual(publish(1850,false,every(1850,4)),['12px','16px','20px','20px']);
+});
+
+test('frames in an uneven rhythm at the usual rate keep the usual phases',()=>{
+ // Two frames 67 ms apart and one 16 ms after them, again and again: 20 frames a second, as the page-thread runtime
+ // gives them. The median of those gaps is 67 ms, which would be three phases at 40 FPS: more pictures than selected.
+ const {publish}=fixture(40);let at=1000;publish(at,false,[at]);
+ for(const gap of [67,67,16,67])publish(at+=gap,false,[at]);
+ // Gaps 67, 67, 16, 67, 67: the mean is 56.8 ms, two phases.
+ at+=67;assert.deepEqual(publish(at,false,every(at,3)),['14px','14px','20px']);
+ for(const gap of [16,67,67])publish(at+=gap,false,[at]);
+ // Gaps 67, 16, 67, 67, 16: the mean is 46.6 ms, two phases.
+ at+=16;assert.deepEqual(publish(at,false,every(at,3)),['14px','14px','20px']);
 });
 
 test('the first gaps of a canvas count as they are',()=>{

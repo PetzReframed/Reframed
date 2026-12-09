@@ -14,8 +14,11 @@
 // A frame that comes later than the game's update interval (a busy game) is shown over the longer time it then
 // stays, in as many phases as the selected frame rate has display frames in that time (browserFrameSteps), so the
 // moving actors still move at that rate. A frame whose pet poses are drawn for the usual phases keeps those.
-// The time a frame is expected to stay is the median of the canvas's last gaps between frames (five at most), so
-// one update that takes unusually long or short does not set the time of the frame after it.
+// The time a frame is expected to stay is taken from the canvas's last gaps between frames (five at most): the
+// smaller of their median and their mean. The median keeps one update that takes unusually long or short from
+// setting the time of the frame after it. The mean keeps frames that come in an uneven rhythm at the usual rate (as
+// the page-thread runtime's do) from being planned as a slow game, which showed more pictures than the selected
+// rate at 40 and fewer at 60.
 // stats() counts frames: a frame is what one task (one native update) wrote to
 // a canvas. It is presented when an animation frame draws it and skipped when a
 // newer frame replaces it first. intervals holds the time between successive
@@ -69,6 +72,7 @@ const nativePhaseUpload=platformFunction(canvasPutImage,'putImageData')&&platfor
  platformFunction(phaseBytes,'Uint8ClampedArray')&&platformFunction(phaseWords,'Uint32Array')&&platformFunction(phaseSet,'set');
 const motionPoolLimit=2*1024*1024,motionPoolStep=128*1024,motionPoolMin=64*1024;
 const medianGap=gaps=>{const sorted=gaps.slice().sort((a,b)=>a-b),half=sorted.length>>1;return sorted.length%2?sorted[half]:(sorted[half-1]+sorted[half])/2;};
+const expectedStay=gaps=>Math.min(medianGap(gaps),gaps.reduce((sum,gap)=>sum+gap,0)/gaps.length);
 export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=null,onRecoveredError=null}={},makeProducer,stockProducer=false){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map(),gaps=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
@@ -431,7 +435,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    if(header&&header.poses.frame<=frame)early.delete(visible);
    const posePublication=header&&header.poses.frame===frame?header.poses:null;
    const bitmapOnly=expectsPoses===false&&!motion&&!records?.length;
-   motions.set(visible,{bitmapOnly,motion,posed:expectsPoses!==false,ownedMotion:owned,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,recent?medianGap(recent):50)),overlays:records});
+   motions.set(visible,{bitmapOnly,motion,posed:expectsPoses!==false,ownedMotion:owned,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,recent?expectedStay(recent):50)),overlays:records});
    schedule();
    if(prior&&prior!==source)prior.close?.();
  }

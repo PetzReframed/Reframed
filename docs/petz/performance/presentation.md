@@ -353,8 +353,9 @@ Measured with the worker runtime at 60 FPS over 200 updates, single runs on a ma
 | Four pets, Back Yard in rain, before | 32.7 | 29.2 ms | 11.2 |
 | Four pets, Back Yard in rain, after | 56.5 | 16.7 ms | 11.6 |
 
-The expected stay is the median of the canvas's last gaps between frames, five at most, between 16 and 250 ms.
-The gap before the frame alone was a poor guess while updates vary: after one long update the next frame was
+The expected stay is taken from the canvas's last gaps between frames, five at most: the smaller of their median and
+their mean, between 16 and 250 ms. The mean is there for frames that come in an uneven rhythm at the usual rate (see
+the hosted comparison below). The gap before the frame alone was a poor guess while updates vary: after one long update the next frame was
 planned for the same long time, the frame after it came early, and the moving actors jumped the rest of their way.
 The two estimates were scored on the frame arrival times of one run each, so both saw the same frames:
 
@@ -377,8 +378,31 @@ The phases need a page thread that is free between frames. On the main-thread ru
 thread, and with ten pets in the Family Room it showed 11.3 pictures a second, one for each update of about 80 ms,
 against 54 to 58 in the worker runtime with updates of 85 to 93 ms (single runs).
 
+**Hosted comparison.** The room measurement workflow (`.github/workflows/petz-room-performance.yml`) ran the Family
+Room on a GitHub runner with one household on both revisions: the one before these changes and the one with the
+median alone. Single runs of 120 updates for each row.
+
+| Runtime, selected rate, pets | Update median | Updates a second | New pictures a second |
+| --- | --- | --- | --- |
+| Worker, 20 FPS, 8 | 53.6 to 42.4 ms | 17.4 to 19.9 | 17.3 to 19.6 |
+| Worker, 40 FPS, 8 | 57.4 to 49.7 ms | 15.8 to 18.3 | 31.4 to 37.3 |
+| Worker, 60 FPS, 8 | 51.2 to 45.4 ms | 17.8 to 19.4 | 51.1 to 55.3 |
+| Worker, 60 FPS, 2 | 20.7 to 18.1 ms | 20.1 to 20.3 | 55.3 to 58.2 |
+| Main, 20 FPS, 8 | 50.2 to 38.0 ms | 18.1 to 19.3 | 18.2 to 19.5 |
+| Main, 60 FPS, 8 | 53.9 to 50.9 ms | 15.6 to 16.8 | 15.7 to 16.8 |
+| Main, 40 FPS, 2 | 20.2 to 17.6 ms | 20.1 to 20.0 | 38.7 to 48.2 |
+| Main, 60 FPS, 2 | 20.2 to 18.5 ms | 20.1 to 20.0 | 51.3 to 42.1 |
+
+The worker rows gained in every lane. The last two rows showed a fault of the median alone. The game kept its 20
+updates a second there, but the page showed more pictures than the selected 40 and fewer than before at 60. The
+main-thread runtime's frames come in an uneven rhythm, so the median of their gaps was longer than the 50 ms the
+frames stay on average, and a frame was planned as if the game were slow: three phases where 40 FPS has two, and at
+60 FPS three phases spread over a time the frame did not stay. The smaller of the median and the mean removes that:
+the mean of such gaps is the usual interval. The hosted comparison has not been repeated with it.
+
 `tests/petz/browser-frame-presenter-late-frames.test.mjs` covers the phase count, the pose exception, the
-20 FPS selection and the median. The pictures were not compared by eye in a browser.
+20 FPS selection, the median and frames in an uneven rhythm at the usual rate. The pictures were not compared by eye
+in a browser.
 
 ## Pose-level in-between frames
 
