@@ -32,7 +32,10 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
   function context(kind,options){
    if(kind!=='2d')throw TypeError('Worker canvases support only 2d contexts.');
    if(state.context)return state.context;
-   const native=offscreen.getContext('2d',options);if(!native)return null;
+   // The frame producer reads this canvas back after every publication for the in-between frames
+   // (browser-frame-producer.js). With willReadFrequently the browser keeps the canvas in memory, so that read is a
+   // copy and not a transfer back from the graphics card, which held the game thread between two updates.
+   const native=offscreen.getContext('2d',{...options,willReadFrequently:true});if(!native)return null;
    const methods=new Map();
    state.context=new Proxy(native,{
     get(target,k){

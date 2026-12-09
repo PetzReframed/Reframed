@@ -187,6 +187,35 @@ the next fell from about 28 ms to 1 to 3.5 ms. A bounded catch-up was tried firs
 schedule, which is the original's. When an update fits in 50 ms the game holds 20 updates per second; one lightly
 loaded run reached 19.6.
 
+### The canvas read for in-between frames
+
+After every publication the frame producer reads the changed part of the worker's canvas back
+(`getImageData` in [`browser-frame-producer.js`](../../../web/petz/browser-frame-producer.js)) as the base that the
+in-between frames are composed over. The browser kept that canvas on the graphics card, so each read was a
+transfer back to memory on the game's thread, between two updates. When an update already takes longer than 50 ms
+this delays the next one directly.
+
+The [worker canvas](../../../web/petz/browser-worker-canvas.js) now creates its 2D context with
+`willReadFrequently`, which keeps the canvas in memory and makes the read a copy. Nothing the game computes or draws
+changes. The display writes into that canvas become synchronous copies inside the update, which is the cost paid
+for it.
+
+Worker profiles of the production page in headless Edge at 60 FPS presentation, 200 updates each, one run per
+row, on a machine with other load. The simulations of two runs differ, so the comparable figures are the read
+itself and the gap between the median update and the median interval between update starts:
+
+| Workload | Read, before | Read, after | Gap, before | Gap, after | Display writes in the update, after |
+| --- | --- | --- | --- | --- | --- |
+| Ten pets, Family Room | 5.3 ms per update | below the profile's top entries | 8.3 ms | 3.6 ms | not separated |
+| Four pets, Back Yard, forced rain | 10.5 ms per update | 1.3 ms per update | 16.4 ms | 4.5 ms | 0.8 ms per update |
+
+With two pets in the Family Room the game held 20 updates a second before and after (median update 24.2 and
+23.9 ms) and the page showed 60 and 64 new frames a second. The page thread's cost of presenting a bitmap that now
+comes from memory was not profiled. The pacing of visible frames stayed the same in all three workloads (median
+frame time 27 to 28 ms with ten pets and in rain, 16.7 ms with two pets).
+`tests/petz/browser-worker-canvas.test.mjs` checks that the context is created with the option and keeps the
+caller's own options.
+
 ## Why frame publication stays inside the update
 
 Frame publication cannot be skipped when an update is late, or moved to another thread:
