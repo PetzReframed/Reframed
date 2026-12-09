@@ -152,7 +152,7 @@ test('StateDropped sends a mother released far from her newborn after it and let
     if(slot===0xc)return createNativeGoalManagerQueries(world).invoke(mg,t,slot,...args);
     return world.callNativePetManagerVirtual(mg,slot,...args);};
    try{await step(point,false);}finally{delete world.invokeNativeState10ManagerVirtual;}
-   return{label,before,state:mother.stateMachine.field4,added,row19:shown().every((b,i)=>b===row(19)[i]),newborn:name(newborn)};
+   return{label,before,state:live(mother)?mother.stateMachine.field4:'left',added,row19:shown().every((b,i)=>b===row(19)[i]),newborn:name(newborn)};
   }
   // Ordinary updates: the mother's distinct state, first goal, carried sprite and distance to the newborn. They stop when she has left
   // through the Door during an update (her record is freed then).
@@ -174,7 +174,7 @@ test('StateDropped sends a mother released far from her newborn after it and let
  if(outcome.away.before.distance>outcome.away.before.width*2&&!outcome.away.before.near)assert.ok(outcome.away.added.includes(`mother:34/99>Empty,${outcome.away.newborn}`),'far from her newborn: goal 34 at 99 toward it');
  else assert.ok(!outcome.away.added.some(g=>g.startsWith('mother:34/')),'within twice her width: no goal 34');
  assert.ok(outcome.atDoor.before.near);
- assert.equal(outcome.atDoor.state,13,'by the Door she goes out through it, carrying her newborn or not');
+ assert.ok(outcome.atDoor.state===13||outcome.atDoor.state==='left','by the Door she goes out through it (State 13, or already gone within the same update), carrying her newborn or not');
  assert.ok(!outcome.atDoor.added.some(g=>g.startsWith('mother:25/')||g.startsWith('mother:10/')),'no goal sends her after the newborn');
  if(outcome.atDoor.before.carrying==='none')assert.ok(!outcome.atDoor.row19,'banner row 19 is not shown');
  assert.ok(outcome.family.every(f=>f.retired||!f.inRoom),'the parent and all its young have left the room');
