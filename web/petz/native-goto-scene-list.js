@@ -40,7 +40,7 @@ export function createNativeGotoSceneList(world){
   {const s=shell();s.field550=(s.field550-1)|0;}
  }
  function init(hwnd,command,b,h,raw){
-  const prefix=b.subarray(0x18,0x4a),label=b.subarray(0x58,0x158),canonical=b.subarray(0x158,0x258);
+  const prefix=b.subarray(0x18,0x4a),label=b.subarray(0x58,0x158);
   use('loadNativeShellString441950',(m,id,out,n)=>createNativeLoadStringA(world).loadStringA(m,id,out,n),shell().field518,0x1c08,prefix,50);
   world.global65953c=call('createSolidBrush',call('getSysColor',5));world.global659540=call('createSolidBrush',call('getSysColor',13));
   let category;

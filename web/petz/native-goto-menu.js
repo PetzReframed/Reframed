@@ -37,7 +37,7 @@ export function createNativeGotoMenu(world){
   const itemInfo=(id,input,index)=>{m.set(0,44);m.set(4,0x3b);m.set(8,0x100);m.set(12,0);m.set(16,id);m.ptr(24,bitmap(input));m.ptr(28,null);m.set(32,v.field4-1);m.set(40,0);};
   const rowAt=i=>Array.isArray(world.global66a578)?world.global66a578[i]:nativeLoadInfoRows(world.global66a578)[i];
   const compare=(a,s)=>{if(world.compareNativeGotoNames!==undefined)return call('compareNativeGotoNames',a,s)===0;const value=text(a);if([...value,s].some(c=>c.charCodeAt(0)>=128))fail('CRT locale case comparison');return value.toLowerCase()===s.toLowerCase();};
-  const selected=(row,second)=>{if(world.restoredRoomSet&&omitRestoredMenuRow(text(row.field102)))return false;write(canonical,text(row.field102));translate(canonical);const area=use('findNativeArea4ced30',(manager,input)=>createNativeAreaLookup(world).find(manager,input),world.global66a810,row.field102);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)!==0&&text(second?row.field102:canonical)!=='Family Room')return false;if(row.field314&0x20)return false;return true;};
+  const listed=(row,second)=>{if(world.restoredRoomSet&&omitRestoredMenuRow(text(row.field102)))return false;write(canonical,text(row.field102));translate(canonical);const area=use('findNativeArea4ced30',(manager,input)=>createNativeAreaLookup(world).find(manager,input),world.global66a810,row.field102);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)!==0&&text(second?row.field102:canonical)!=='Family Room')return false;return !(row.field314&0x20);},nursery=()=>compare(canonical,'Nursery'),selected=(row,second)=>listed(row,second)&&!nursery();
   try{
    const initial=shell(),available=Math.trunc(((initial.field2a8-initial.field2a0-350)|0)/30),halfHome=Math.trunc(available/2),halfTravel=available-halfHome;let home=0,travel=0,overflowHome=false,overflowTravel=false,insertHome=0,insertTravel=0;
    load(0x1c08,prefix,50);clear(menu);menu.field60=call('loadMenuA',shell().field518,122);menu.field5c=call('getSubMenu',menu.field60,0);menu.field64=call('createMenu');
@@ -63,14 +63,16 @@ export function createNativeGotoMenu(world){
    if(home<=halfHome){if(travel>available-home){travel=available-home;overflowTravel=true;}}
    else if(travel<=halfTravel){if(home>available-travel){home=available-travel;overflowHome=true;}}
    else{home=halfHome;travel=halfTravel;overflowHome=true;overflowTravel=true;}
-   // Port addition: the Nursery is a home row. 408db0 leaves it out (409063: _stricmp of the translated name with
-   // "Nursery"). It is inserted after the other scenes, so it is the last home row and no other row's id changes.
-   const catalog=[...Array(world.global66a57c).keys()],nursery=i=>{write(canonical,text(rowAt(i).field102));translate(canonical);return compare(canonical,'Nursery');};
-   for(const i of [...catalog.filter(i=>!nursery(i)),...catalog.filter(nursery)]){const row=rowAt(i);if(!selected(row,true))continue;write(display,text(row.field102));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),display);const index=clone(display);itemInfo(0,row.field102,index);
+   for(let i=0;i<world.global66a57c;i++){const row=rowAt(i);if(!selected(row,true))continue;write(display,text(row.field102));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),display);const index=clone(display);itemInfo(0,row.field102,index);
     if(row.field314&0x40){if(travel!==0){m.set(16,insertTravel+0x2cec);call('insertMenuItemA',menu.field5c,insertTravel,1,m.b);travel--;insertTravel++;}else{const icon=heap.readPointer(m.b,24);if(!nil(icon))call('deleteObject',icon);}}
     else if(home!==0){m.set(16,insertHome+0x2b5c);call('insertMenuItemA',menu.field5c,insertHome,1,m.b);home--;insertHome++;insertTravel++;}
     else{const icon=heap.readPointer(m.b,24);if(!nil(icon))call('deleteObject',icon);}
    }
+   // Port addition: the Nursery is the last home row. 408db0 leaves it out (its _stricmp of the translated name with
+   // "Nursery" after the +314 & 0x20 test). It is inserted after every other scene and outside the count of rows above,
+   // so no other row changes its place, its id or its share of the screen. When the home rows overflow, More Home
+   // Scenes lists it.
+   if(!overflowHome)for(let i=0;i<world.global66a57c;i++){const row=rowAt(i);if(!listed(row,true)||!nursery()||(row.field314&0x40))continue;write(display,text(row.field102));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),display);const index=clone(display);itemInfo(0,row.field102,index);m.set(16,insertHome+0x2b5c);call('insertMenuItemA',menu.field5c,insertHome,1,m.b);insertHome++;insertTravel++;}
    // Original ownership repairs: quota-rejected icons above never enter a menu;
    // overflow replacement must retire the displaced checked/unchecked owners.
    function overflow(handle,index,label,id){m.set(0,44);m.set(4,0x2a);call('getMenuItemInfoA',handle,index,1,m.b);const oldChecked=heap.readPointer(m.b,24),oldUnchecked=heap.readPointer(m.b,28);write(name,text(prefix)+label+'...');strings.assignText(strings.row(v.field0,m.get(32)),name);m.reset(0xa);m.set(16,id);write(name,label);const replacement=bitmap(name);m.ptr(24,replacement);m.ptr(28,null);if(call('setMenuItemInfoA',handle,index,1,m.b)){if(!nil(oldChecked))call('deleteObject',oldChecked);if(!nil(oldUnchecked))call('deleteObject',oldUnchecked);}else if(!nil(replacement))call('deleteObject',replacement);}
