@@ -58,9 +58,9 @@ export function createNativeGotoSceneList(world){
     const source=global('global66a578'),row=Array.isArray(source)?source[i]:nativeLoadInfoRows(source)[i],name=row.field102;
     if(world.restoredRoomSet&&omitRestoredMenuRow(text(name)))continue;
     if(text(name)===text(global('global66a820').field32a))continue;
-    if(home){put(canonical,text(name));use('translateNativeOberonAreaName',(s,p)=>createNativeOberonInitialization(world).translate(s,p),shell(),canonical);}
     const area=find(name);if((use('getNativeGotoAreaHidden',bitmaps.predicate,area)&255)&&text(name)!=='Family Room')continue;
-    if(home){if(row.field314&0x60)continue;const n=text(canonical);if(world.compareNativeGotoNames!==undefined){if(call('compareNativeGotoNames',canonical,'Nursery')===0)continue;}else{if([...n].some(c=>c.charCodeAt(0)>=128))fail('CRT locale case comparison');if(n.toLowerCase()==='nursery')continue;}}
+    // Port addition: the Nursery is listed with the home scenes. The original skips it here as 408db0 does in the menu.
+    if(home){if(row.field314&0x60)continue;}
     else if((row.field314&0x20)||!(row.field314&0x40))continue;
     const out=global('global65887c');put(bytes(out),text(name));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),out);send(hwnd,0x180,0,out);
    }category=home?'Home Scenes':'Travel Scenes';
