@@ -1,7 +1,7 @@
 // Worker side of the page bridge: synchronous proxies of the page roots
 // (container, option storage, viewport, AudioContext), worker canvases and the
 // frame presenter. See browser-native-application-host.js for the page side.
-import {createBrowserRemoteWorkerChannel,createBrowserRemoteSharedWord} from './browser-remote-channel.js';
+import {createBrowserRemoteWorkerChannel,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD} from './browser-remote-channel.js';
 import {createBrowserRemoteWorkerObjects} from './browser-remote-objects.js';
 import {createBrowserWorkerCanvases} from './browser-worker-canvas.js';
 import {createBrowserRemoteAudioContext} from './browser-remote-audio.js';
@@ -75,6 +75,18 @@ function cachedOptionStorage(remote,view){
   setItem(key,value){key=String(key);value=String(value);remote.setItem(key,value);cache.set(key,value);},
   removeItem(key){key=String(key);remote.removeItem(key);cache.set(key,null);},
  });
+}
+// Which window is in front is asked every update. The page counts its focus changes in a shared word
+// (mirrorBrowserFocus), and the answer is kept while that count and the list of windows stay the same, so an
+// update does not wait for the page. The count is read before the page is asked, so a change during the call
+// asks again.
+export function cachedForegroundWindowIndex(remote,focus){
+ let elements=null,count=0,index=-1;
+ return list=>{
+  const now=focus.read();
+  if(elements===null||now!==count||list.length!==elements.length||list.some((element,i)=>element!==elements[i])){index=remote(list);elements=list.slice();count=now;}
+  return index;
+ };
 }
 export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[])=>self.postMessage(message,transfer),packFrameTransfers=false}){
  let objects=null;
@@ -158,7 +170,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);
  return {
   objects,
-  container:root('container'),foregroundWindowIndex:root('foregroundWindowIndex',{f:1}),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
+  container:root('container'),foregroundWindowIndex:roots.foregroundWindowIndex===undefined?undefined:cachedForegroundWindowIndex(root('foregroundWindowIndex',{f:1}),createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_FOCUS_WORD)),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
   audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,flush:objects.flush,state:createBrowserRemoteSharedWord(buffer)}),
   presenter:options=>canvases.presenter({...options,clipMotionToBitmap:true,packMotionLayers:packFrameTransfers?packBrowserWorkerMotionLayers:null}),
   flush:()=>objects.flush(),

@@ -4,7 +4,7 @@
 // remote calls. Canvas pixels arrive as bitmaps and are shown by the frame
 // presenter at the next animation frame. snapshot() returns the worker's most
 // recent published snapshot (at most about one update old).
-import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord} from './browser-remote-channel.js';
+import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD} from './browser-remote-channel.js';
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFrameDisplay} from './browser-frame-display.js';
 import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
@@ -21,6 +21,16 @@ export function browserForegroundWindowIndex(container,elements){
  return elements.findIndex(element=>element===active||element.contains?.(active));
 }
 
+// Counts the changes of the document's focused element in a shared word, so the worker asks which window is in
+// front only after a change (browser-worker-bridge.js). An element removed while it has the focus loses it without
+// an event, so the returned refresh also runs whenever the page hears from the worker.
+export function mirrorBrowserFocus(document,word){
+ let active=document.activeElement;
+ const refresh=()=>{if(document.activeElement!==active){active=document.activeElement;word.write(word.read()+1);}};
+ document.addEventListener('focusin',refresh,true);document.addEventListener('focusout',refresh,true);
+ return Object.assign(refresh,{stop(){document.removeEventListener('focusin',refresh,true);document.removeEventListener('focusout',refresh,true);}});
+}
+
 // Serves a worker's page calls and presents its canvases. roots maps names to
 // page objects the worker receives as proxies (connectBrowserWorkerPage);
 // onMessage receives the worker's other messages. gpuDrawing: the presenter's Use GPU drawing setting; the
@@ -29,12 +39,12 @@ export function browserForegroundWindowIndex(container,elements){
 // started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
 // port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map();let channel=null,refreshAudioState=null;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map();let channel=null,refreshAudioState=null,refreshFocus=null;
  let poseWorker=null,poseAsked=false,disposed=false;
  function endPoseWorker(){const owned=poseWorker;poseWorker=null;owned?.terminate();}
  function dispose(){
   if(disposed)return;disposed=true;worker.onmessage=null;publications.clear();
-  try{if(refreshAudioState!==null){roots.audioContext.removeEventListener('statechange',refreshAudioState);refreshAudioState=null;}}
+  try{refreshFocus?.stop();refreshFocus=null;if(refreshAudioState!==null){roots.audioContext.removeEventListener('statechange',refreshAudioState);refreshAudioState=null;}}
   finally{try{endPoseWorker();}finally{presenter.dispose?.();}}
  }
  try{
@@ -57,10 +67,11 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  }
  // The worker reads the AudioContext state from shared memory; it is refreshed
  // on statechange and whenever the page serves the worker.
- channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();return objects.handle(message,posted);}});
+ channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();refreshFocus?.();return objects.handle(message,posted);}});
  worker.onmessage=({data,isTrusted})=>{
   if(disposed){if(data.k==='frame')data.b?.close?.();return;}
   if(data.k==='poke'){channel.serve();return;}
+  refreshFocus?.();
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
   if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);
@@ -75,6 +86,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // Sound playback helpers for the worker's AudioContext (browser-remote-audio.js).
  if(ids.audioContext!==undefined&&ids.audioSound===undefined)ids.audioSound=objects.register(createBrowserPageSound());
  if(ids.audioContext!==undefined)refreshAudioState=mirrorBrowserAudioState(roots.audioContext,createBrowserRemoteSharedWord(buffer));
+ if(ids.foregroundWindowIndex!==undefined)refreshFocus=mirrorBrowserFocus(roots.container.ownerDocument,createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_FOCUS_WORD));
  return {buffer,roots:ids,presenter,endPoseWorker,dispose};
  }catch(error){try{dispose();}catch{}throw error;}
 }

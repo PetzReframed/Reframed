@@ -26,6 +26,18 @@ on the main thread as before; see
   `focus()` runs focus listeners nested inside the call, as in a browser.
   Property writes are queued in order and delivered before the next read or
   at the end of the worker task. Unsupported values fail explicitly.
+- **Which window is in front.** The game asks for the foreground window at the
+  start of every update (`43e220`, and several toys ask too). A call to the
+  page there waits until the page has finished showing the previous frame.
+  With ten pets out that wait was about 11 ms of every update. The page now
+  counts the changes of its focused element in a shared cell
+  (`mirrorBrowserFocus`), and the worker keeps the last answer while that count
+  and its list of windows stay the same (`cachedForegroundWindowIndex` in
+  `web/petz/browser-worker-bridge.js`). An element removed while it has the
+  focus loses it without an event, so the page also compares the focused
+  element whenever it hears from the worker. In that one case the worker's
+  answer can be one frame old. `tests/petz/browser-foreground-window-cache.test.mjs`
+  covers the count and the cache.
 - **Handle release.** When the worker's proxy for a page object is garbage
   collected, it releases the handle, sending the number of copies of that
   handle it received. The page frees the object only once the worker has seen
