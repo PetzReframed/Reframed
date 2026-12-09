@@ -364,13 +364,21 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn("    needs: [source, image]\n    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft\n", gate)
         self.assertIn("  pull_request:\n    # A draft runs nothing; marking it ready for review starts the checks.\n    types: [opened, synchronize, reopened, ready_for_review]\n", build)
         self.assertIn("  source:\n    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n", build)
-        self.assertIn('    permissions: {}\n', gate)
+        self.assertIn('    permissions:\n      checks: read\n    steps:\n', gate)
         for line in ('SOURCE: ${{ needs.source.result }}', 'IMAGE: ${{ needs.image.result }}', 'IMAGE_NEEDED: ${{ needs.source.outputs.image }}'):
             self.assertIn('          ' + line + '\n', gate)
-        script = [line.strip() for line in gate.split('        run: |\n', 1)[1].splitlines() if line.strip()]
+        first, others = gate.split('        run: |\n', 1)[1].split('      - name: Require every other check of this commit\n', 1)
+        script = [line.strip() for line in first.splitlines() if line.strip()]
         self.assertEqual(script[1:], ['[[ "$SOURCE" == success ]]', 'if [[ "$IMAGE_NEEDED" == false ]]; then', '[[ "$IMAGE" == skipped ]]',
                                       'else', '[[ "$IMAGE" == success ]]', 'fi'])
         self.assertTrue(script[0].startswith('echo '))
+        # A workflow with a path filter cannot be a required check, so the gate reads the other checks of the head
+        # commit: it waits while one runs and fails for any result other than success, skipped or neutral.
+        for text in ('HEAD_SHA: ${{ github.event.pull_request.head.sha }}', 'commits/$HEAD_SHA/check-runs', 'select(.name != "pr-gate")',
+                     'select(.status != "completed")',
+                     'select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")'):
+            self.assertIn(text, others)
+        self.assertEqual(others.count('exit 1'), 2)
         for word in ('continue-on-error', '|| true', 'shell:'):
             self.assertNotIn(word, gate)
 
