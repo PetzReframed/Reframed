@@ -1,5 +1,6 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
@@ -107,6 +108,9 @@ export function createNativePetState10(world){
  // +4900 GetDependentID 4d32a0: on a mother, her newborn's +3694 word; -1 on any other pet.
  const dependentId=a=>(a.execution.field4900<<16)>>16;
  const same=(x,y)=>(nil(x)?null:x)===(nil(y)?null:y);
+ // The pets out that still depend on this parent: PetzInfo +5bbb2 set and the parent's ID in +4902. The list also holds
+ // sprites that are no pets, so each row is checked by its table first.
+ function youngOf(a){const storage=world.global66a85c??[],list=nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage,count=world.global66a860??list.length,id=a.execution.field3694&65535,found=[];for(let i=0;i<count;i++){const p=list[i];if(p&&p!==a&&isNativeBreedVtable(p.execution.field0)&&low(v(p,0x138))&&(p.execution.field4902&65535)===id)found.push(p);}return found;}
  function banner(row){const storage=world.global66a240.execution.field3650;if(world.global647d28===undefined)throw Error('Native dropped state requires global647d28 banner storage.');nativeRuntimeMemoryFor(world.global647d28).bytes(world.global647d28,0,576).set(nativeRuntimeMemoryFor(storage).bytes(storage,row*576,576));}
  // _stricmp(Area +32a, "Nursery") == 0, for the ASCII Area names.
  function nursery(){
@@ -232,19 +236,13 @@ export function createNativePetState10(world){
     manager(a,0x34,-1,0);v(a,0x3a0,5,0x29a);s.flag4b8a=1;
     yield* addGoalTask(a,34,99,s.field4aec,empty(),s.field3e04,-1,-1);
    }
-   let pressed=false;
    // 509108: a mother outside the Nursery.
    if(dependentId(a)!==-1&&!nursery()){
-    if(low(v(a,0x3e4))){
-     if(!same(petById(dependentId(a)),s.field3ef4)){
-      pressed=true;banner(19);
-      const newborn=petById(dependentId(a));
-      if(low(v(newborn,0x480))){manager(newborn,0x34,-1,0);v(newborn,0x3a0,-1,0x29a);yield* addGoalTask(newborn,68,99,empty(),empty(),5,-1,-1);}
-      manager(a,0x34,-1,0);v(a,0x3b0);
-      yield* addGoalTask(a,25,99,empty(),petById(dependentId(a)),-1,-1,-1);
-      yield* addGoalTask(a,10,100,empty(),petById(dependentId(a)),0,1,-1);
-     }
-    }else{
+    // Port addition: a parent released by the Door goes into the Case with its young (the Door outcome below). The
+    // original lets it through only while it carries its newborn. Otherwise it copies banner row 19 and sends the
+    // parent to fetch the newborn (509108), which leaves no way to put a family away now that it may stay outside
+    // the Nursery.
+    if(!low(v(a,0x3e4))){
      const newborn=petById(dependentId(a)),p=v(a,0x318,{},newborn),q=v(a,0x318,{},a);
      if(nativeRoundedPointDistance({x:q.field0,y:q.field4},{x:p.field0,y:p.field4})>((s.field3e04<<1)|0))yield* addGoalTask(a,34,99,empty(),petById(dependentId(a)),-1,-1,-1);
     }
@@ -255,8 +253,11 @@ export function createNativePetState10(world){
     if(low(v(a,0x480))){manager(a,0x34,-1,0);yield* addGoalTask(a,68,99,empty(),empty(),5,-1,-1);}
    }
    // 5096e5: dropped on the Door: it goes through (State 13).
-   if(!nursery()&&low(v(a,0x3e4))&&!low(v(a,0x138))&&!pressed&&!low(v(a,0x930))){
-    s.flag214=1;fudgers.setFudgerNow(0x1e0,0x80);v(a,0x4a0,status);if(dependentId(a)!==-1)s.flag4b88=1;
+   // Port addition: a parent also goes through in the Nursery, and its young that are out are put away with it
+   // (Pet +6c). A newborn it carries (+3ef4) goes along through State 13 instead (+4b88), as in the original.
+   if((!nursery()||dependentId(a)!==-1)&&low(v(a,0x3e4))&&!low(v(a,0x138))&&!low(v(a,0x930))){
+    s.flag214=1;fudgers.setFudgerNow(0x1e0,0x80);v(a,0x4a0,status);
+    if(dependentId(a)!==-1){const carried=nil(s.field3ef4)?null:s.field3ef4;if(carried!==null)s.flag4b88=1;for(const young of youngOf(a))if(!same(young,carried))createNativeActorRemoval(world).invoke(young,young.execution.field0,0x6c,1);}
     return yield* newStateTask(a,13);
    }
    // 50978f: dropped on a basket.

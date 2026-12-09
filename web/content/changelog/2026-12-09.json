@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Repainted the widescreen Nursery in daylight and at night to remove the visible center rectangle and mismatched wallpaper and floor joins."
+    },
+    {
       "type": "tweak",
       "message": "The game keeps up better when a lot is going on, such as rain or snow outdoors or many pets out at once."
     },

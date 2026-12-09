@@ -45,16 +45,24 @@ roles the other way round.
 1. **A host pet by the Door:** a host pet (`+930`) dropped near the Door
    (`+3e4` `AreWeNearPetDoor`: within 75 of its centre) moves the utility
    sprite there (`+984`) and gets goal 34 at priority 99 toward it.
-2. **A mother outside the Nursery** (`+4900` set). By the Door and not
-   carrying her newborn (`+3ef4`), she copies banner row 19, the newborn gets
-   goal 68 (priority 99, `+28` = 5) and she gets goals 25 and 10 with the newborn as the second target
-   (EmptySprite first).
+2. **A mother outside the Nursery** (`+4900` set). In the original, by the
+   Door and not carrying her newborn (`+3ef4`), she copies banner row 19, the
+   newborn gets goal 68 (priority 99, `+28` = 5) and she gets goals 25 and 10
+   with the newborn as the second target (EmptySprite first). She leaves only
+   once she carries it. The port lets her through the Door at once, in the
+   Nursery too, because a family may now be out in several rooms and the Door
+   is the way to put it away
+   ([`native-pet-state10.js`](../../../web/petz/native-pet-state10.js)). She
+   enters State 13 with `+4b88` set, which takes the newborn of `+4900` along,
+   and her other young that are out go into the Case through Pet `+6c(1)`.
+   Banner row 19 and goals 25 and 10 are not used.
    Elsewhere, more than twice her width from the newborn, she gets goal 34
    toward it.
 3. **A dependent newborn by the Door** (`+138`, any room) copies banner row
    18 and, when `+480` holds, gets goal 68.
 4. **The Door:** any other pet dropped near the Door, outside the Nursery, sets
    the drift to 0x80 and enters State 13, which takes it out through the Door.
+   In the Nursery the port applies this to a mother only (rule 2).
    The Help describes this as putting a pet away.
 5. **A basket:** Pet `+3f8` (`4b8310`) finds the first Area child that answers
    `+240` true (predicate `5b63e4`; only `Sprite_Bask` overrides Alpo's false
@@ -331,19 +339,19 @@ basket module imports and the goals the states add.
 
 - The observations use the port; the running original was not compared.
 - In a complete installation the mother outcomes need a room without a
-  Nursery. Leaving the Nursery with Go To puts the family away (Nursery
-  HidePetz `10002550` removes each pet through Pet `+6c(1)`), and a restored
-  mother is sent back to the Nursery. With no Nursery scene registered
+  Nursery. In the original, leaving the Nursery with Go To puts the family away
+  (Nursery HidePetz `10002550` removes each pet through Pet `+6c(1)`), and a
+  restored mother is sent back to the Nursery. The port takes the family along
+  to an indoor home room (see [Scene travel](../world/scene-travel.md)). With no
+  Nursery scene registered
   (`findNursery` `4ced30` null) the birth happens in the current room, and the
   original-resource test (`tests/petz/native-pet-dropped-mother-original.test.mjs`)
   uses that:
-  - Released by the Door, not carrying her newborn, the mother showed banner
-    row 19 and got goals 25 at 99 and 10 at 100 with targets (EmptySprite,
-    newborn). She stayed in State 10, then picked the newborn up.
+  - Released by the Door, carrying her newborn or not, the mother entered
+    State 13 without banner row 19 or goals 25 and 10, and afterwards neither
+    she nor her newborns were in the room.
   - Carried away while holding it and released, she got goal 10 at 99
     (EmptySprite, newborn).
-  - Released by the Door while carrying it, she went out through the Door
-    (State 13).
   - The far drop (goal 34) was not reached: her newborn follows her, and she
     was released 97–101 pixels away (her width is 130; the branch needs more
     than twice that). The newborn's goal 68 (age 6–11) was not observed.

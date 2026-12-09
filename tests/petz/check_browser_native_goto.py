@@ -132,14 +132,16 @@ def expected_goto_groups(scenes, height):
     separators part them: Adoption Center, the home scenes and the travel scenes.
 
     A scene is listed unless its Area is needed (GetIsNeeded 4afc40: Area +53c bit 2,
-    the LoadInfo flags; Family Room is exempt), flagged +314 0x20, or the Nursery.
+    the LoadInfo flags; Family Room is exempt) or flagged +314 0x20. The original also
+    leaves the Nursery out; the port lists it as the last home row.
     The template's first separator is row 1, after Adoption Center, and gives the insert
     places (408f36): home scenes (no 0x40) go from row 2 as 0x2b5c+n and travel scenes
     (0x40) from row 3, after the next separator, as 0x2cec+n (n the place a row is
     inserted at), both in catalog order, within quotas of (height-350)/30 rows split in
     halves. An overflowing group would end in a "Home Scenes..."/"Travel Scenes..." row;
     that branch is not modeled, so it fails."""
-    listed = [(n, f) for n, f in scenes if not (f & 4 and n != 'Family Room') and not f & 0x20 and n.lower() != 'nursery']
+    shown = [(n, f) for n, f in scenes if not (f & 4 and n != 'Family Room') and not f & 0x20]
+    listed = [(n, f) for n, f in shown if n.lower() != 'nursery']
     available = (height - 350) // 30; half_home = available // 2; half_travel = available - half_home
     home = sum(1 for _, f in listed if not f & 0x40); travel = len(listed) - home; over_home = over_travel = False
     if home <= half_home:
@@ -153,6 +155,9 @@ def expected_goto_groups(scenes, height):
             if travel: travels.append([name, str(insert_travel + 0x2cec)]); travel -= 1; insert_travel += 1
         elif home: homes.append([name, str(insert_home + 0x2b5c)]); home -= 1; insert_home += 1; insert_travel += 1
     assert not (over_home or over_travel), {'height': height, 'available': available, 'listed': listed}
+    # Port addition (native-goto-menu.js): the Nursery is the last home row, inserted after every other scene and
+    # outside the quotas, so it moves no other row and changes no other id.
+    homes += [[name, str(insert_home + 0x2b5c)] for name, flags in shown if name.lower() == 'nursery' and not flags & 0x40]
     # Port presentation override (browser-native-popup-platform.js gotoOrder): Fantasy Castle and
     # Haunted Mansion (home rows, no 0x40) are shown in the travel group in label order, ids unchanged.
     for row in [r for r in homes if r[0] in ('Fantasy Castle', 'Haunted Mansion')]:

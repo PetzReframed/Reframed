@@ -125,7 +125,7 @@ its ring before the build blocks the thread. The worker runtime does not wait.
 
 With the original four scenes alone the menu reads: Adoption Center, Family Room,
 Kitchen, Editor, Custom Scenes (submenu with the disabled "No custom scenes"
-row), Desktop, www.petz.com, Petz Publisher, Exit. Nursery is never listed.
+row), Desktop, www.petz.com, Petz Publisher, Exit. The original never lists the Nursery.
 With the current bundle `408db0` builds the rows Adoption Center, separator,
 Back Yard, Beach, Family Room, Fantasy Castle, Haunted Mansion, Kitchen, Salon,
 separator, Arabia, Asian Temple, Circus, Snow, South Seas, Wild West,
@@ -185,48 +185,56 @@ mini-games and themed visits like the travel scenes (read from the installed
 [The Kitchen](kitchen.md#the-kitchen) for the first scene module added after the
 original four.
 
-**The Nursery is never a Go To row.** `408db0` drops it in both of its
-catalog passes, whatever the scene's LoadInfo flags, the pets or the litter:
-after the `+314 & 0x20` test it calls `_stricmp(translated name, "Nursery")`
-(`409149..40915a` for the counting pass, `4092b3..4092c4` for the inserting
-pass) and skips the row on a match. The scene list filled by the dialog
-procedure `410410` (dialog not identified) skips it the same way (`410e1d`,
-after a `+314 & 0x60` test). The port's `selected()` in
-`native-goto-menu.js` makes the same test, so neither a deployment key
-(`PETZ_UI_HIDDEN`) nor the browser's Go To regrouping (`gotoOrder`) is
-involved.
+**The Nursery is the last home row (port addition).** The original never lists it. `408db0` drops it in both of
+its catalog passes, whatever the scene's LoadInfo flags, the pets or the litter: after the `+314 & 0x20` test it calls
+`_stricmp(translated name, "Nursery")` (`409149..40915a` for the counting pass, `4092b3..4092c4` for the inserting
+pass) and skips the row on a match. The scene list filled by the dialog procedure `410410` skips it the same way
+(`410e1d`, after a `+314 & 0x60` test).
 
-**Getting back to the Nursery.** The only way in, after a birth, is the
-mother:
+The port keeps both passes as they are and then inserts the Nursery after every other scene (`native-goto-menu.js`).
+It is the last home row in both room sets, under Salon in the Petz 5 rooms and under Kitchen in the Petz 4 rooms. It
+is outside the count of rows the screen has room for, so no other row changes its place or its command id. Its own id
+is the next home id (`0x2b5c` plus its place). When the home rows overflow, the Nursery is not inserted and More Home
+Scenes lists it (`native-goto-scene-list.js`). The vase's Send list (`native-vase-send.js`) still leaves it out.
 
-1. Leaving the Nursery puts every pet away. The Nursery's HidePetz
-   (`Nursery.env` `10002550`) gives every pet in the scene Pet
-   `+6c(1)`, so the mother and her litter go back into the Case; none stays
-   behind in the Nursery and none follows the player into the next scene.
-2. The Case's pet list (Pick A Pet, `Sprite_Case::PickPetz` `4e3420`, port
-   `native-case-pet-popup.js`) leaves out every dependent pet (PetzInfo
-   `+5bbb2`), so the kittens are not listed; the mother is.
-3. Taking the mother out of the Case in any other scene builds a new pet
-   (`InitPetSprite_SetBaseVariables` `4d0e20` sets `+4bd0 = 0`). Her first
-   update (`PetSprite::RunUpdate` `4d2d90` calls `4d1270`) finds a child in
-   PetzInfo `+5bc10` and `+4bd0 != 2`, clears Shell `+19`, asks for the
-   Nursery (`4ceb10`, `4d1334..4d1374`), restores the children (`4d1590`) and
-   sets `+4bd0 = -1`. The game then travels to the Nursery with the mother and
-   her litter.
-4. In the Nursery, pressing a Case pet slot (`4e17a0` cases 0 and 1,
-   `4e1c91..4e1cac`) does not open the pet list: it shows string `0x20b9`,
-   "Only one mother and her babies allowed in the Nursery at a time. To select
-   another mother you must exit the Nursery and select the mother from any
-   another play scene to return to the Nursery."
+**Families and rooms (port addition).** The original keeps a parent and its litter in the Nursery:
 
-The port follows all four steps (`native-nursery-pet-transfer.js`,
-`native-case-pet-popup.js`, `native-pet-lifecycle.js`, `native-case-phases.js`).
-A one-off check of the production page (both runtimes; its script
-is not tracked) observed them: a birth
-through the Cheat Options, leaving the Nursery through the Case's Go To, the
-Family Room's Go To rows (no Nursery), the Case's pet list (the mother, no
-kittens), and taking the mother out, which returned to the Nursery with the
-litter.
+1. Leaving the Nursery puts every pet away. The Nursery's HidePetz (`Nursery.env` `10002550`) gives every pet in the
+   scene Pet `+6c(1)`, so the mother and her litter go back into the Case.
+2. The Case's pet list (Pick A Pet, `Sprite_Case::PickPetz` `4e3420`, port `native-case-pet-popup.js`) leaves out
+   every dependent pet (PetzInfo `+5bbb2`), so the young are not listed. The mother is.
+3. Taking the mother out of the Case in any other scene builds a new pet (`InitPetSprite_SetBaseVariables` `4d0e20`
+   sets `+4bd0 = 0`). Her first update (`PetSprite::RunUpdate` `4d2d90` calls `4d1270`) finds a child in PetzInfo
+   `+5bc10` and `+4bd0 != 2`, clears Shell `+19`, asks for the Nursery (`4ceb10`, `4d1334..4d1374`), restores the
+   children (`4d1590`) and sets `+4bd0 = -1`. The game then travels to the Nursery with the mother and her litter.
+4. In the Nursery, pressing a Case pet slot (`4e17a0` cases 0 and 1, `4e1c91..4e1cac`) does not open the pet list. It
+   shows string `0x20b9`, "Only one mother and her babies allowed in the Nursery at a time."
+
+The port changes each step. The rooms for young pets are the Nursery and the indoor home rooms: Family Room, Kitchen,
+Salon, Clothes Closet and Toy Closet (`native-young-pet-rooms.js`, by the installed Area name at `+0x32a`). The Back
+Yard, the Beach, the travel scenes, Fantasy Castle, Haunted Mansion, the Adoption Center, the Playpen and the Desktop
+are not. General Options > Gameplay > Parents And Babies In Every Room makes every room one of them
+([options](../interface/options-windows.md)).
+
+- Leaving the Nursery puts no pet away (`native-nursery-pet-transfer.js`). The pets stay in the saved list and go on
+  to the next room.
+- Entering a room (Area's MovePetz `4af810`, `native-area-restored-pets.js`) admits every saved pet when the room is
+  for young pets. Any other room puts a parent (a child slot, `+5bc10`) and its young (`+5bbb2`) back in the Case with
+  Pet `+6c(1)` and admits the other pets.
+- A parent taken out of the Case in a room for young pets stays there, and its young come out beside it (`4d1590`).
+  In any other room the game goes to the Nursery as in step 3 (`native-pet-lifecycle.js`). A litter that falls due
+  still takes the game to the Nursery from every room.
+- A parent released by the Case's Door goes into the Case in every room, the Nursery included, and its young out
+  go with it (`native-pet-state10.js`). The original lets a mother through only while she carries her newborn, and
+  not at all in the Nursery. Otherwise it shows banner row 19 and sends her to fetch the newborn (`509108`). A
+  young pet released there alone still stays out (banner row 18).
+- The Nursery admits any parent with its young and puts every other pet back in the Case on the way in, as the
+  original does (`10002405`). Its Case buttons open Pick A Pet (`native-case-phases.js`), and the list there holds
+  only the pets that keep a litter, so several families can share the Nursery up to the pet limit.
+
+Component tests cover the Go To row and its ids, the room rule, the room entry, the Nursery's exit and its pet list.
+A browser run reached the Nursery through Go To in both room sets. The family rules were not run in a browser with a
+litter: no parent with young was built for that run.
 
 The Case's two slot buttons also travel: with no adopted pets
 (`66aa04 == 0`) they queue the Adoption Center (`4e17a0` -> `4ceb10`).
@@ -306,9 +314,9 @@ The Case's two slot buttons also travel: with no adopted pets
   the Nursery and brings her newborns out (`4d1590`). The world goes to the Nursery a few updates later, with her
   still asking at the Case's Door. If nobody opens it she gives up. Her `+3a4` (ScriptSprite `4b7190`) then also
   sends back the pet whose ID she holds in `+4900`, the last newborn brought out. The other newborns stay alone in
-  the Nursery, where the Case's slot buttons give a message instead of Pick A Pet (`4e17a0`). Going to another room
-  with Go To puts them away (the Nursery's HidePetz, `10002550`); from there Pick A Pet can take her out with her
-  litter, as it does any family in the Case. Seen in
+  the Nursery. In the original the Case's slot buttons give a message there instead of Pick A Pet (`4e17a0`) and
+  going to another room puts the newborns away (the Nursery's HidePetz, `10002550`). In the port Pick A Pet in the
+  Nursery lists her, and taking her out brings her litter to her as it does any family in the Case. Seen in
   two worker runs with a built sow and three piglets, each a first start. In the one recorded update by update she
   was at the Door at update 20 and the Nursery was current at update 24. She went back about 210 updates later, and
   that piglet five updates after her. The port reaches this through its ported routines; it has not been checked

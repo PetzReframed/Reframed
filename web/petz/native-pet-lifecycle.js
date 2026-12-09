@@ -9,6 +9,7 @@ import {createNativeLnzObjectConstruction} from './native-lnz-object-constructio
 import {createNativeLnzDestruction} from './native-lnz-destruction.js';
 import {createNativeGenomeStartup} from './native-genome-startup.js';
 import {createNativePetzInfoOwnedDestruction} from './native-petz-info-owned-destruction.js';
+import {nativeAreaAllowsYoungPets} from './native-young-pet-rooms.js';
 
 // PetSprite 4d1270..4d138d; 4d1390..4d1588; 57eb30..57eb69.
 // RunUpdate's receiver is pet+3430: 4d2db6 subtracts3430, 4d2dbc passes
@@ -265,7 +266,9 @@ export function createNativePetLifecycle(actor, world) {
       return;
     }
     if (childSlot(0) === null || integer(state().field4bd0, "lifecycle phase") === 2) return;
-    if (!nurseryIsCurrent()) {
+    // Port addition: a parent taken out in an indoor home room stays there and its young come out beside it. Anywhere
+    // else the game goes to the Nursery, as 4d1334..4d1374 do for every room.
+    if (!nurseryIsCurrent() && !nativeAreaAllowsYoungPets(manager().field4.fieldc, world)) {
       shell().flag19 = 0;
       requestNursery();
     }

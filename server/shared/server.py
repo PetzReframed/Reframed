@@ -831,6 +831,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-desktop-pixels.js": ("petz/browser-desktop-pixels.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-room-recovery.js": ("petz/native-wide-room-recovery.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-room-regions.js": ("petz/native-wide-room-regions.js", "text/javascript; charset=utf-8"),
+          "/petz/native-young-pet-rooms.js": ("petz/native-young-pet-rooms.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-room-surface-map.js": ("petz/native-wide-room-surface-map.js", "text/javascript; charset=utf-8"),
           "/petz/native-wide-room-lairs.js": ("petz/native-wide-room-lairs.js", "text/javascript; charset=utf-8"),
           "/petz/wide-room-geometry.js": ("petz/wide-room-geometry.js", "text/javascript; charset=utf-8"),

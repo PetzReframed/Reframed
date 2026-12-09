@@ -138,11 +138,6 @@ export function createNativeCasePhases(world,updateScenePhase){
    stage=-1;free();heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)heads.destroyPredicate(predicate);if(stage>=0)free();heap.releaseStackStorage(raw);}throw error;}
  }
- function compareAreaName(scene,_literal){
-  const bytes=nativeRuntimeMemoryFor(scene)?.bytes(scene,0x32a,256);
-  if(!bytes)throw Error('Native Case input requires original Area name storage.');
-  let name='';for(const byte of bytes){if(!byte)return name.toLowerCase()==='nursery'?0:(name.toLowerCase()<'nursery'?-1:1);if(byte>127)throw Error('Native Case input requires CRT _stricmp for non-ASCII Area names.');name+=String.fromCharCode(byte);}throw Error('Native Case input requires terminated Area name.');
- }
  function input(actor){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeCaseInputStackBytes',208);
   if(!(bytes instanceof Uint8Array)||bytes.length!==208)throw Error('Native Case phases require 208-byte input scratch.');
@@ -182,7 +177,9 @@ export function createNativeCasePhases(world,updateScenePhase){
     write(0x3d14+i*4,0);
     if(i===0||i===1){
      const scene=world.global66a820;
-     if(use('compareNativeCaseAreaName',compareAreaName,scene,0x63b2b0)===0){shell().field758=0x20b9;notice(0x40,15,0);continue;}
+     // Port addition: the Nursery's Case buttons open Pick A Pet as in every room, and the list there holds the
+     // pets that keep a litter (native-case-pet-popup.js). The original answers with string 0x20b9 instead, "Only one
+     // mother and her babies allowed in the Nursery at a time" (4e17a0 cases 0 and 1: _stricmp with "Nursery").
      const restrictions=scene.field9d4;if(restrictions!==null&&restrictions.flag14)continue;
      const slot=slots?slots.visible(s,i):i; //the logical slot this button shows
      if(world.global66aa04!==0){if((slots?slots.ref(s,slot):s[i===0?'field3d98':'field3da8']).fieldc!==null)deferred(createNativeWarningMessage(world).warning(0x13,0x1586,0x1589,heap.bytes(call('getNativeApplicationGlobals'),0x167,1),0,0,0,0));else{live(0x2d8,slot);dirty(i);}}

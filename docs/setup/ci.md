@@ -391,7 +391,7 @@ The updated scope rules still need verification on GitHub.
 | `source` | on every supported event except a draft pull request | `contents: read` |
 | `image` | after `source`, when a pull request needs image checks or a manual run uses a branch that cannot publish | `contents: read`, no secrets |
 | `publish` | after `source`, for an image-changing push to the default branch, a version tag, or a manual run on a trusted ref | `contents: read`, `packages: write` |
-| `pr-gate` | on every pull request ready for review, including when an earlier job fails, is cancelled or is skipped | none |
+| `pr-gate` | on every pull request ready for review, including when an earlier job fails, is cancelled or is skipped | `checks: read` |
 | `announce-changelog` | after a successful `publish` and `desktop-release` | `contents: read`, `actions: read` |
 
 `image` and `publish` both call the reusable `game-container.yml`, with `publish: false` and `publish: true`; in any one
@@ -445,13 +445,24 @@ Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`,
 `Dockerfile`, `.dockerignore`, `.gitattributes`, `compose.yaml`, `package.json`, `package-lock.json`, `LICENSE`,
 `game-build.yml`, `game-container.yml`, and any new root file or workflow outside the exceptions.
 
-**The required check is `pr-gate`**, and only it. It is green when `source` succeeded and `image` either succeeded or
-was skipped because the scope step answered no; a failed, cancelled or unexpectedly skipped `image` makes it red.
+**The required check is `pr-gate`**, and only it. Its first step is green when `source` succeeded and `image` either
+succeeded or was skipped because the scope step answered no. A failed, cancelled or unexpectedly skipped `image` makes
+it red. Its second step reads every other check of the pull request's head commit from the checks API. It waits while
+one is queued or running, for at most 70 minutes, and fails when one ended with anything other than success, skipped
+or neutral. That covers the checks of other workflows (`family-room`, `playpen`, `upgrade`, `wiki`, code scanning).
+Those workflows have path filters, so they do not report on every pull request and cannot be required checks
+themselves. Without the second step a pull request set to merge automatically merged as soon as `pr-gate` passed,
+with another workflow's check still red.
+
+The gate reads the checks once they have all ended. When a failed check of another workflow is run again and passes,
+run `pr-gate` again too, or push a new commit. The check list holds the latest run of each check, so the new result
+counts.
+
 Set the `main` branch rule after the first run, when the check name appears in GitHub's list. Require a pull request
 and the `pr-gate` status check. Allow branches behind `main` to avoid restarting the other runs after each merged
 Dependabot pull request. Every image-changing `main` run checks the image before it pushes. Require no approvals
-with one maintainer, and disable force pushes and deletion. `playpen` and `upgrade` come from workflows with path
-filters and must not be required.
+with one maintainer, and disable force pushes and deletion. Checks of workflows with path filters must not be
+required in the rule. The gate covers them.
 
 **Python version.** The image's base (`FROM python:<version>` in the `Dockerfile`) and every workflow's
 `python-version` must be the same version; `tests.shared.test_production_image_inputs` fails and names each file with

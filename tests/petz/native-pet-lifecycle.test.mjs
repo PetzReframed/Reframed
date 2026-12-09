@@ -32,7 +32,7 @@ function fixture() {
   const data = { flag5bbb0: 1, field5bb90: 0, field5bb94: {}, field5bb98: 0,
     flag5bb9c: 1, field5bb8c: 1, field5bc10: null, field9b0: {} };
   const actor = { execution: { field4b64: data, field4bd0: 0, flag4bcd: 1, field3694: 65535 } };
-  const nursery = { field32a: "Nursery" }, previous = { field32a: "Family Room" };
+  const nursery = { field32a: "Nursery" }, previous = { field32a: "Back Yard" };
   const manager = { field4: { fieldc: previous }, field14: { fieldc: previous },
     field34: [{ fieldc: null }, { fieldc: nursery }], field38: 2 };
   const shell = { flag19: 1, field30: 1, field274: 1, field540: {}, field378: 0 };
@@ -154,6 +154,23 @@ test("restoration runs even before requested Nursery becomes current, then termi
   assert.equal(f.state.field4bd0, -1);
   assert.deepEqual(names(f).slice(-2), ["assignPetLifecycleSceneReference", "restorePetLifecycleChildren"]);
   assert.equal(f.data.field5bb94 !== null, true);
+});
+
+// Port addition: the indoor home rooms hold a parent and its young, so the game stays there and the young come out.
+// The other rooms send the game to the Nursery as the original does everywhere.
+test("a parent in a room for young pets brings its young out there, anywhere else the game goes to the Nursery", () => {
+  for (const [room, stays] of [["Family Room", true], ["Kitchen", true], ["Salon", true], ["Clothes Closet", true], ["Toy Closet", true],
+    ["Back Yard", false], ["Playpen", false], ["Fantasy Castle", false], ["Haunted Mansion", false], ["Beach", false], ["", false]]) {
+    const f = fixture();
+    f.manager.field4.fieldc.field32a = room;
+    f.data.field5bc10 = {};
+    f.service("restorePetLifecycleChildren", () => {});
+    f.api.updatePetLifecycle();
+    assert.equal(f.state.field4bd0, -1, room);
+    assert.equal(names(f).includes("assignPetLifecycleSceneReference"), !stays, room);
+    assert.equal(f.shell.flag19, stays ? 1 : 0, room);
+    assert.equal(names(f).at(-1), "restorePetLifecycleChildren", room);
+  }
 });
 
 // Affinity Goals' maleLitter (port addition, petz/pets/affinity.md): 4d1270 returns at once for a male. The port goes on
