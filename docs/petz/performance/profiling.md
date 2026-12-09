@@ -484,6 +484,31 @@ allocating the proxy, then observes one query adapter on the following tick. The
 environment, frame-point virtuals and state machine still construct their own services. The earlier
 profile estimated a few microseconds per factory. There is no new whole-update timing.
 
+### A flat renderer for pet drawing
+
+Worker profiles of the production page with ten pets in the Family Room and with four pets in forced Back Yard rain
+(headless Edge, 60 FPS presentation, 200 updates, `tests.petz.check_browser_many_pets --measure` with
+`--profile-worker`, single runs on a machine with other load) show where a slow update's time goes after the
+changes of these pages:
+
+- Ten pets: a median update of 76 to 79 ms, 11.5 updates a second. Frame publication is 57% of the update and the
+  pets' Ballz draws alone 46%, about 3.7 ms for each pet in each update. The simulation of all sprites is 40%.
+- Four pets in rain: a median update of 58 to 61 ms. Publication is 57%, of which the pets' draws are 19% of the
+  update and the raindrops' draws about 8%.
+- Each pet is painted once per update: a census of the actor draw (`48f780`) counted 2,031 paints for 2,031 draws of
+  moving pets. No pet was drawn twice in the same pose: a hash of the frame's ball positions, sizes and ball state
+  repeated in 0 of 2,233 draws, so a drawn pet cannot be kept and reused.
+- Inside the draw no routine stands out. The largest self times are a few percent each (the record getter 5%, the
+  heap's `word` 3%, `pointerToken` 3%), and lines are half of the pet draw.
+- The longest updates (97 to 158 ms against a median of 77) carry 14 to 18 ms of goal planning and a collection
+  pause.
+
+What would lower the pet draw substantially is a second renderer that reads a pet's balls, lines, paint balls and
+textures once into flat arrays, rasterizes them in a tight loop (WebAssembly is available, see
+[WebAssembly pixel kernels](wasm-kernels.md)) and then makes the draw's stores: the drawn flags, the line flags, the
+texture recolour fields and the clothes callbacks at their places in the draw order. It needs a pixel comparison
+against the present kernel over every breed and clothes resource before it can replace it. It was not built.
+
 ## Measurements on a quiet machine
 
 The reference measurement from before the changes of the `update-cost-*` pages, taken with little

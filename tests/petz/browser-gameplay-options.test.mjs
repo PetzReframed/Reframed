@@ -30,6 +30,7 @@ test('the Gameplay group is one descriptor a toggle; the certificate toggle has 
  assert.deepEqual(BROWSER_GAMEPLAY_TOGGLES.map(toggle=>({...toggle})),[
   {key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:KEY,control:CONTROL,config:'hideHappyPetCertificate',fallback:false,applies:'now'},
   {key:'skipTravelIntros',label:'general.gameplay.skipTravelIntros',help:'general.gameplay.skipTravelIntros.help',storage:TRAVEL_KEY,control:TRAVEL_CONTROL,fallback:false,applies:'now'},
+  {key:'familiesInAllRooms',label:'general.gameplay.familiesInAllRooms',help:'general.gameplay.familiesInAllRooms.help',storage:'petz-port.families-in-all-rooms',control:'menu.options.general_options.families_in_all_rooms',fallback:false,applies:'now'},
   {key:'disableAnts',label:'menu.scene.disableAnts',storage:ANTS_KEY,control:'menu.scene.disable_ants',fallback:false,applies:'now',menu:'scene'},
   {key:'disableCockroaches',label:'menu.scene.disableCockroaches',storage:COCKROACHES_KEY,control:'menu.scene.disable_cockroaches',fallback:false,applies:'now',menu:'scene'},
   {key:'leakingFaucet',label:'menu.scene.leakingFaucet',storage:FAUCET_KEY,control:'menu.scene.leaking_faucet',fallback:true,applies:'now',menu:'scene'},
@@ -57,7 +58,7 @@ test('the setting is off by default, takes the deployment default, keeps a choic
  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)},events=[],settings=createBrowserGameplaySettings({storage});settings.hideCertificate.subscribe(v=>events.push(v));
  settings.hideCertificate.set(true);settings.hideCertificate.set(true);assert.deepEqual(events,[true]);assert.equal(map.get(KEY),'true');
  assert.equal(createBrowserGameplaySettings({storage}).hideCertificate.enabled,true,'kept for the next start');
- assert.deepEqual(browserGameplayValues(settings),{hideCertificate:true,skipTravelIntros:false,disableAnts:false,disableCockroaches:false,leakingFaucet:true,disableMosquito:false,disableShip:false});assert.deepEqual(browserGameplayValues(null),{hideCertificate:false,skipTravelIntros:false,disableAnts:false,disableCockroaches:false,leakingFaucet:true,disableMosquito:false,disableShip:false});
+ assert.deepEqual(browserGameplayValues(settings),{hideCertificate:true,skipTravelIntros:false,familiesInAllRooms:false,disableAnts:false,disableCockroaches:false,leakingFaucet:true,disableMosquito:false,disableShip:false});assert.deepEqual(browserGameplayValues(null),{hideCertificate:false,skipTravelIntros:false,familiesInAllRooms:false,disableAnts:false,disableCockroaches:false,leakingFaucet:true,disableMosquito:false,disableShip:false});
  assert.ok(Object.isFrozen(settings));
 });
 
@@ -86,11 +87,11 @@ test('travel intros default on and the saved skip choice is live and independent
 test('Gameplay stands at the upper left, with the certificate toggle below the other gameplay choices',()=>{
  const settings=createBrowserGameplaySettings(),node=createBrowserGeneralOptionsExtension({gameplay:settings})(doc),box=find(node,LABEL);
  const group=node.children.find(c=>c.dataset.optionsGroup==='gameplay'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','65px']);
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','78px']);
  assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.style.height,row.children[1].textContent],['gameplay','12px','40px','154px','12px',LABEL]);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  assert.equal(box.title,t('general.gameplay.hideCertificate.help'));assert.equal(row.children[1].title,box.title,'its help is the row\'s tooltip');
- assert.deepEqual(node.focusable(),[box,find(node,TRAVEL_LABEL)]);
+ assert.deepEqual(node.focusable(),[box,find(node,TRAVEL_LABEL),find(node,'Parents And Babies In Every Room')]);
  for(const name of ['Disable Ants','Disable Cockroaches','Disable Leaking Faucet'])assert.equal(find(node,name),undefined,name+' is a row of the Scene menu');
 });
 
@@ -128,7 +129,7 @@ test('a tick applies at once; Cancel puts back what the window opened with, a cl
  tick.checked=true;tick.fire('change');again.finish(1,null,{commandId:1});assert.equal(kept.hideCertificate.enabled,true,'the X, Escape and Enter keep it');
  const hidden=createBrowserGeneralOptionsExtension({gameplay:settings,uiConfiguration:{hidden:[CONTROL]}})(doc);
  assert.equal(find(hidden,LABEL),undefined);assert.ok(find(hidden,TRAVEL_LABEL));
- assert.equal(createBrowserGeneralOptionsExtension({gameplay:settings,uiConfiguration:{hidden:[CONTROL,TRAVEL_CONTROL]}})(doc),null);
+ assert.equal(createBrowserGeneralOptionsExtension({gameplay:settings,uiConfiguration:{hidden:[CONTROL,TRAVEL_CONTROL,'menu.options.general_options.families_in_all_rooms']}})(doc),null);
  assert.equal(createBrowserGeneralOptionsExtension({gameplay:settings,uiConfiguration:{hidden:['menu.options.general_options']}})(doc),null);
  const locked=find(createBrowserGeneralOptionsExtension({gameplay:settings,uiConfiguration:{disabled:[CONTROL]}})(doc),LABEL);
  assert.equal(locked.disabled,true);locked.checked=true;locked.fire('change');assert.equal(settings.hideCertificate.enabled,false);
@@ -166,7 +167,7 @@ function fakePhone(width,height){
  return{page,main,viewport,workspace:element(),touchBar:{element:bar,capable:()=>true}};
 }
 
-test('on a phone Gameplay opens the scrolling column with Room set and the three port toggles; the hidden native mouse holes box takes no row',()=>{
+test('on a phone Gameplay opens the scrolling column with Room set and the four port toggles; the hidden native mouse holes box takes no row',()=>{
  const p=fakePhone(412,732),extension=createBrowserGeneralOptionsExtension({gameplay:createBrowserGameplaySettings(),nameTags:{enabled:false,set(){}},uiConfiguration:{roomSet:'restored'},onOptionsRequest(){}})(p.page);
  const client=p.page.createElement('div'),dialog=p.page.createElement('div'),ok=p.page.createElement('button');
  const mouse=p.page.createElement('button');mouse.dataset.nativeControlId=String(0x3fb);
@@ -178,14 +179,14 @@ test('on a phone Gameplay opens the scrolling column with Room set and the three
  try{
   const group=extension.children.find(el=>el.className==='nd-group');
   const rows=extension.children.filter(el=>el.tagName==='LABEL');
-  assert.deepEqual(rows.map(row=>row.children[1].textContent),['Room Set','Draw Name Tags On Petz',LABEL,TRAVEL_LABEL]);
+  assert.deepEqual(rows.map(row=>row.children[1].textContent),['Room Set','Draw Name Tags On Petz',LABEL,TRAVEL_LABEL,'Parents And Babies In Every Room']);
   assert.equal(client.style.overflow,'auto','one scrolling column');
-  assert.deepEqual([group.style.left,group.style.top,group.style.height],['2px','4px','218px']);
+  assert.deepEqual([group.style.left,group.style.top,group.style.height],['2px','4px','266px']);
   for(const [i,row] of rows.entries()){
    assert.deepEqual([row.style.left,row.style.top,row.style.height],['12px',(30+i*48)+'px','44px']);
   }
   assert.deepEqual([mouse.style.display,mouse.style.top],['none','27px']);
-  assert.equal(ok.style.top,'234px');
+  assert.equal(ok.style.top,'282px');
  }finally{layout.dispose();}
 });
 
@@ -201,7 +202,7 @@ test('the page owns the settings and hands them to either runtime; the worker se
  assert.ok(page.includes('const gameplaySettings=createBrowserGameplaySettings({storage:optionStorage,uiConfiguration});'));assert.ok(page.includes('owners.gameplay=gameplaySettings;'));
  assert.ok(host.includes('gameplay:gameplay?browserGameplayValues(gameplay):null'));assert.ok(host.includes("case 'gameplay':gameplay?.[data.v?.key]?.set(data.v.value===true);break;"));
  const line=worker.split(/\r?\n/).find(l=>l.includes('const gameplay=createBrowserGameplaySettings('));assert.ok(line);
- for(const key of ['hideCertificate','skipTravelIntros','disableAnts','disableCockroaches','leakingFaucet','disableMosquito','disableShip'])for(const start of [false,true]){
+ for(const key of ['hideCertificate','skipTravelIntros','familiesInAllRooms','disableAnts','disableCockroaches','leakingFaucet','disableMosquito','disableShip'])for(const start of [false,true]){
   const posts=[],pageSettings=createBrowserGameplaySettings();pageSettings[key].set(start);
   const make=new Function('createBrowserGameplaySettings','gameplayValues','uiConfiguration','post',line+String.fromCharCode(10)+'return gameplay;');
   const inWorker=make(createBrowserGameplaySettings,browserGameplayValues(pageSettings),{},message=>{posts.push(message);pageSettings[message.v.key].set(message.v.value);});

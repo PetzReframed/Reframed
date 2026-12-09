@@ -85,14 +85,13 @@ async function runFamily(context,{nursery:withNursery},body){
 }
 
 // Go To from the Nursery: the SetArea request the menu's scene rows make
-// (4ceb10). The Nursery's own HidePetz (Nursery.env 10002550, its Area +80)
-// lists its pets and then removes each through Pet +6c(1), so the mother and
-// her newborns are put away (the mother's file embeds them) instead of
-// travelling. Area MovePetz (4af810) in the Family Room then meets the null row
-// left by the father, who departed on Nursery entry, and compares the previous
-// scene (66a840, g_Oberon +30) with "Nursery"; the port had no 66a840 and
-// stopped there.
-test('Go To from the Nursery puts the mother and her newborns away',async context=>{
+// (4ceb10). The original Nursery's HidePetz (Nursery.env 10002550, its Area +80)
+// removes each of its pets through Pet +6c(1). The port keeps a family out when
+// the next room is an indoor home room (native-young-pet-rooms.js), so the
+// mother and her newborns arrive in the Family Room and nothing is written.
+// Area MovePetz (4af810) there compares the previous scene (66a840, g_Oberon
+// +30) with "Nursery".
+test('Go To from the Nursery to the Family Room takes the mother and her newborns along',async context=>{
  const outcome=await runFamily(context,{nursery:true},async({world,area,mother,children,live,name,step,manager,written})=>{
   for(let i=0;i<30;i++)await step({x:20,y:20},false);
   const before=written.length;
@@ -103,25 +102,25 @@ test('Go To from the Nursery puts the mother and her newborns away',async contex
  });
  if(outcome===null)return;
  assert.ok(outcome.current,'Go To enters the Family Room');
- assert.deepEqual(outcome.family.filter(([,alive])=>alive),[],'the mother and her newborns are put away on leaving the Nursery');
- assert.ok(outcome.written.includes(`\\Adopted Petz\\${BUILT_PETS.femaleCat.name}.pet`),"the mother's family file is written");
+ assert.ok(outcome.family.every(([,alive])=>alive),'the mother and her newborns travel to the Family Room');
+ assert.deepEqual(outcome.written,[],'no pet file is written');
 });
 
 // StateDropped's mother outcomes (509108..5095cb) need a mother whose newborn
 // depends on her (Pet +4900 GetDependentID set) in a room other than the
-// Nursery. In a complete installation leaving the Nursery puts the family
-// away (above); with no Nursery scene registered the birth itself happens in
+// Nursery. With no Nursery scene registered the birth itself happens in
 // the Family Room. Only Shell mouse fields change afterwards: the mother is
 // carried by the scruff (right button) and released.
 //  - Released more than twice her width (+3e04) from her newborn, away from the
 //    Door: goal 34 (goToSprite) at 99 toward the newborn (509527). Her goals'
 //    targets are (Empty, newborn): the newborn is the second target.
-//  - Released by the Door (AreWeNearPetDoor, within 75 of its centre) while not
-//    carrying the newborn (+3ef4): banner row 19; the newborn, when +480
-//    GetIsInfant (age 6..11) holds, gets goal 68 (pause) at 99; she gets goals
-//    25 (enterPetDoor) at 99 and 10 (carryPet) at 100 toward it, and does not go
-//    out through the Door herself (State 13 is skipped).
-test('StateDropped sends a mother released outside the Nursery after her newborn',async context=>{
+//  - Released by the Door (AreWeNearPetDoor, within 75 of its centre): she goes
+//    out through the Door (State 13) and her young go into the Case with her
+//    (port addition, native-pet-state10.js). The original lets her through
+//    only while she carries the newborn (+3ef4). Otherwise it copies banner
+//    row 19, gives the newborn goal 68 when +480 holds and gives her goals 25
+//    and 10 toward it (509108).
+test('StateDropped sends a mother released far from her newborn after it and lets her out through the Door with her young',async context=>{
  const outcome=await runFamily(context,{nursery:false},async({world,heap,area,mother,children,live,name,step,scene})=>{
   const m=mother.execution,family=[mother,...children];
   const relative=a=>{const p=createNativePetRelativePoint(world).relativePoint(a,{},a);return{x:p.field0,y:p.field4};};
@@ -153,7 +152,7 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
     if(slot===0xc)return createNativeGoalManagerQueries(world).invoke(mg,t,slot,...args);
     return world.callNativePetManagerVirtual(mg,slot,...args);};
    try{await step(point,false);}finally{delete world.invokeNativeState10ManagerVirtual;}
-   return{label,before,state:mother.stateMachine.field4,added,row19:shown().every((b,i)=>b===row(19)[i]),newborn:name(newborn)};
+   return{label,before,state:live(mother)?mother.stateMachine.field4:'left',added,row19:shown().every((b,i)=>b===row(19)[i]),newborn:name(newborn)};
   }
   // Ordinary updates: the mother's distinct state, first goal, carried sprite and distance to the newborn. They stop when she has left
   // through the Door during an update (her record is freed then).
@@ -165,12 +164,9 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
   const away=await dropMother('far',far,()=>apart()>m.field3e04*2+20&&!near(mother));
   const afterAway=await follow(150);
   const atDoor=await dropMother('door',doorCentre,()=>near(mother));
-  // She picks the newborn up (goal 10, carryPet); carried away from the Door while carrying it,
-  // she is released again: 50996f adds goal 10 at 99 toward it.
-  const afterDoor=await follow(600,()=>!live(mother)||name(m.field3ef4)!=='none');
-  const carried=live(mother)&&name(m.field3ef4)!=='none'?await dropMother('carrying',{x:600,y:420},()=>!near(mother)&&Math.abs(relative(mother).x-600)<30,12,true):null;
-  const afterCarry=carried?await follow(400,()=>!live(mother)):null;
-  const result={away,afterAway,atDoor,afterDoor,carried,afterCarry,door:doorCentre,doors,family:family.map(a=>live(a)?{who:name(a),state:a.stateMachine.field4,inRoom:a.execution.field3b64===world.global66a820}:{who:name(a),retired:true}),relations:family.map((a,i)=>live(a)?{before:relationsBefore[i],after:relationsOf(heap,a.execution.field4b64)}:null)};
+  // She leaves through the Door. The updates go on until her record is freed.
+  const afterDoor=await follow(600,()=>!live(mother));
+  const result={away,afterAway,atDoor,afterDoor,door:doorCentre,doors,family:family.map(a=>live(a)?{who:name(a),state:a.stateMachine.field4,inRoom:a.execution.field3b64===world.global66a820}:{who:name(a),retired:true}),relations:family.map((a,i)=>live(a)?{before:relationsBefore[i],after:relationsOf(heap,a.execution.field4b64)}:null)};
   context.diagnostic(JSON.stringify(result));return result;
  });
  if(outcome===null)return;
@@ -178,20 +174,10 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
  if(outcome.away.before.distance>outcome.away.before.width*2&&!outcome.away.before.near)assert.ok(outcome.away.added.includes(`mother:34/99>Empty,${outcome.away.newborn}`),'far from her newborn: goal 34 at 99 toward it');
  else assert.ok(!outcome.away.added.some(g=>g.startsWith('mother:34/')),'within twice her width: no goal 34');
  assert.ok(outcome.atDoor.before.near);
- if(outcome.atDoor.before.carrying==='none'){
-  assert.ok(outcome.atDoor.row19,'by the Door: banner row 19');
-  assert.ok(outcome.atDoor.added.includes(`mother:25/99>Empty,${outcome.atDoor.newborn}`)&&outcome.atDoor.added.includes(`mother:10/100>Empty,${outcome.atDoor.newborn}`),'goals 25 at 99 and 10 at 100 toward the newborn');
-  assert.equal(outcome.atDoor.state,10,'she stays in StateDropped rather than leaving through the Door');
- }else{
-  // Carrying her newborn (+3ef4) she skips the mother branch and goes out through the Door (5096e5, State 13).
-  assert.equal(outcome.atDoor.before.carrying,outcome.atDoor.newborn);assert.equal(outcome.atDoor.state,13);assert.deepEqual(outcome.atDoor.added,[]);
- }
- // Carrying her newborn she may already be on her way out through the Door (State 13) before the press.
- if(outcome.carried?.notHeld)assert.ok([13,15].includes(outcome.carried.state)&&outcome.carried.carrying!=='none','she leaves through the Door carrying her newborn');
- else if(outcome.carried){
-  assert.equal(outcome.carried.before.carrying,outcome.carried.newborn,'she carries her newborn when released again');
-  assert.ok(outcome.carried.added.includes(`mother:10/99>Empty,${outcome.carried.newborn}`),'released carrying it: goal 10 at 99 toward it');
- }
+ assert.ok(outcome.atDoor.state===13||outcome.atDoor.state==='left','by the Door she goes out through it (State 13, or already gone within the same update), carrying her newborn or not');
+ assert.ok(!outcome.atDoor.added.some(g=>g.startsWith('mother:25/')||g.startsWith('mother:10/')),'no goal sends her after the newborn');
+ if(outcome.atDoor.before.carrying==='none')assert.ok(!outcome.atDoor.row19,'banner row 19 is not shown');
+ assert.ok(outcome.family.every(f=>f.retired||!f.inRoom),'the parent and all its young have left the room');
 });
 
 // A mother changing area with her newborn: Area MovePetz (4af810) admits every
@@ -201,7 +187,9 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
 // newborn) with 1, -1, -1. The port had neither CarryBaby's attachment slots nor
 // the goal and stopped there. With no Nursery the birth happens in the Family
 // Room; once the mother has come in (+3e0c clear) Go To takes the family to the
-// Back Yard.
+// Back Yard. The Back Yard is no room for young pets, so the trip is made with
+// Parents And Babies In Every Room on (world.nativeGameplay.familiesInAllRooms).
+// Without it Area MovePetz puts the family in the Case.
 test('a mother taken to the Back Yard with her newborn picks it up and queues goal 10 twenty updates later',async context=>{
  const outcome=await runFamily(context,{nursery:false},async owners=>{
   const{world,mother,children,name,step,manager}=owners,m=mother.execution,family=[mother,...children];
@@ -209,6 +197,7 @@ test('a mother taken to the Back Yard with her newborn picks it up and queues go
   assert.equal(m.flag3e0c,0,'the mother has come in');
   const id=(m.field4900<<16)>>16,dependent=children.find(c=>((c.execution.field3694<<16)>>16)===id);
   assert.ok(dependent,'the mother names a newborn (+4900)');
+  world.nativeGameplay={...world.nativeGameplay,familiesInAllRooms:true};
   const yard=await installOriginalScene(owners,'backYard',{toys:['Watering Can','Flowers','Stick']});yard.travel();
   for(let i=0;i<20&&manager.field4.fieldc!==yard.room;i++)await step({x:20,y:20},false);
   assert.equal(manager.field4.fieldc,yard.room,'Go To enters the Back Yard');

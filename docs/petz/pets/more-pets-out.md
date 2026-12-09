@@ -57,7 +57,8 @@ end goes, or else the pets after the highest empty slot move up one slot.
 Each slot works like the original two: Pick A Pet lists the roster (pets
 already out greyed), an occupied slot shows the pet's icon and name and gives
 the "already out" message when pressed, its species icon opens the Petz
-Profile, and the Nursery's "Only one mother..." message still applies. Pets
+Profile. In the Nursery Pick A Pet lists only the pets that keep a litter
+([Go To](../world/scene-travel.md)). Pets
 taken out through the extra slots are ordinary pets in the room: they travel
 with Go To, mate, nurse, play mini-games and are saved like any other.
 

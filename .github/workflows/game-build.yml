@@ -234,11 +234,14 @@ jobs:
   pr-gate:
     # The one check a pull request needs before merging: it always reports, also when `image` was skipped.
     # A draft is not checked (it cannot be merged); the gate reports once the pull request is ready for review.
+    # It also waits for every other check of the same commit, so a failing check of a workflow with a path
+    # filter (which cannot be a required check itself) keeps the pull request from merging.
     needs: [source, image]
     if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions: {}
+    timeout-minutes: 75
+    permissions:
+      checks: read
     steps:
       - name: Require the source checks and, when they were needed, the image checks
         env:
@@ -252,6 +255,29 @@ jobs:
             [[ "$IMAGE" == skipped ]]
           else
             [[ "$IMAGE" == success ]]
+          fi
+      - name: Require every other check of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # GitHub lists the latest run of each check, so a check that was run again counts with its new result.
+          deadline=$((SECONDS + 4200))
+          while :; do
+            checks=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[] | select(.name != "pr-gate") | {name, status, conclusion}')
+            running=$(jq -r 'select(.status != "completed") | .name' <<<"$checks")
+            [[ -z "$running" ]] && break
+            if (( SECONDS >= deadline )); then
+              echo "Still running: $running"
+              exit 1
+            fi
+            sleep 30
+          done
+          jq -r '.conclusion + " " + .name' <<<"$checks"
+          failed=$(jq -r 'select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name' <<<"$checks")
+          if [[ -n "$failed" ]]; then
+            echo "Not passed: $failed"
+            exit 1
           fi
 
   announce-changelog:

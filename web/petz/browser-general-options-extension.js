@@ -170,6 +170,8 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 //   certificate exactly as before, but its window (dialog 235) and its music do not come (native-happy-pet-certificate.js,
 //   docs petz/pets/adoption.md).
 // - skipTravelIntros skips panoramic scenes on the way to another room. It is independent of the startup Intro pages.
+// - familiesInAllRooms, "Parents And Babies In Every Room": a parent and its young may be in every room, not only
+//   the indoor home rooms (native-young-pet-rooms.js, docs petz/world/scene-travel.md).
 // A toggle with menu:'scene' is kept, carried and read like the others, but its check box is a row of the Scene menu
 // (shared/browser-application-menu-platform.js BROWSER_SCENE_ROWS, native-scene-options.js), not of this group:
 // - disableAnts, "Disable Ants": no ants visit (native-backyard-ants.js).
@@ -180,6 +182,7 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 export const BROWSER_GAMEPLAY_TOGGLES=Object.freeze([
  Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:false,applies:'now'}),
  Object.freeze({key:'skipTravelIntros',label:'general.gameplay.skipTravelIntros',help:'general.gameplay.skipTravelIntros.help',storage:'petz-port.skip-travel-intros',control:'menu.options.general_options.skip_travel_intros',fallback:false,applies:'now'}),
+ Object.freeze({key:'familiesInAllRooms',label:'general.gameplay.familiesInAllRooms',help:'general.gameplay.familiesInAllRooms.help',storage:'petz-port.families-in-all-rooms',control:'menu.options.general_options.families_in_all_rooms',fallback:false,applies:'now'}),
  Object.freeze({key:'disableAnts',label:'menu.scene.disableAnts',storage:'petz-port.disable-ants',control:'menu.scene.disable_ants',fallback:false,applies:'now',menu:'scene'}),
  Object.freeze({key:'disableCockroaches',label:'menu.scene.disableCockroaches',storage:'petz-port.disable-cockroaches',control:'menu.scene.disable_cockroaches',fallback:false,applies:'now',menu:'scene'}),
  Object.freeze({key:'leakingFaucet',label:'menu.scene.leakingFaucet',storage:'petz-port.leaking-faucet',control:'menu.scene.leaking_faucet',fallback:true,applies:'now',menu:'scene'}),

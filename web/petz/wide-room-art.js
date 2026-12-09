@@ -14,8 +14,9 @@ export function wideRoomArtBase(key){
  return match?match[1]??match[2]??match[3]:null;
 }
 
-// For now only the restored rooms open the wider view. The stock rooms keep their wide
-// artwork and the code that draws it, and show the classic room.
+// The restored rooms and the Nursery, which both room sets share, open the wider view. The other stock rooms keep
+// their wide artwork and the code that draws it, and show the classic room.
 export function wideRoomOffered(key){
- return Boolean(wideRoomArtBase(key)?.startsWith('p4-'));
+ const base=wideRoomArtBase(key);
+ return Boolean(base?.startsWith('p4-'))||base==='nursery';
 }

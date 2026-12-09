@@ -13,7 +13,12 @@ export function createNativeBannerDrawing(world){
  const copy=(to,from)=>{for(const k of ['field0','field4','field8','fieldc'])to[k]=from[k];return to;};
  const center=(r,b)=>{const x=(half(b.field0+b.field8)-half(r.field0+r.field8))|0,y=(half(b.field4+b.fieldc)-half(r.field4+r.fieldc))|0;for(const k of ['field0','field8'])r[k]=(r[k]+x)|0;for(const k of ['field4','fieldc'])r[k]=(r[k]+y)|0;};
  function color(r,g,b){const key=((r>>>4)&15)|(g&240)|((b&240)<<4),table=call('getNativeBitmapPaletteLookup');if(!(table instanceof Uint8Array)||table.length!==4096)throw Error('Native Banner drawing requires original4096-byte palette lookup.');return table[key];}
- function draw(actor,_clip,bounds,destination,_flags){
+ // The text is laid out and centered as in the original and stored only inside clip, the changed rectangle this
+ // paint is for (see setTextClip in browser-font-platform.js). The bitmap banner ignores clip as the original does.
+ // A clip that holds all of bounds is a whole paint: the text is drawn as before, also where it reaches past bounds.
+ const whole=r=>[r?.field0,r?.field4,r?.field8,r?.fieldc].every(Number.isInteger);
+ const partial=(clip,bounds)=>whole(clip)&&whole(bounds)&&!(clip.field0<=bounds.field0&&clip.field4<=bounds.field4&&clip.field8>=bounds.field8&&clip.fieldc>=bounds.fieldc)?clip:undefined;
+ function draw(actor,clip,bounds,destination,_flags){
   const heap=nativeRuntimeMemoryFor(actor),s=actor.execution,input=call('getNativeBannerDrawingStackBytes',actor,0x4c);if(!(input instanceof Uint8Array)||input.length!==0x4c)throw Error('Native Banner drawing requires exact scratch.');
   const raw=heap.registerStackStorage(input),v=createNativeHeapRecordViews(heap,raw),adjusted=v.record(12,16),placed=v.record(28,16);
   try{
@@ -24,7 +29,7 @@ export function createNativeBannerDrawing(world){
    if(kind===0||kind===1){
     const age=s.field3eac;if(age>=4||Math.trunc(((age+1)|0)/2)%2!==0){
      if(kind===1){let film=s.field3c24;if(film instanceof Uint8Array)film=createNativeTextureBitmapStorage(film);const bitmap=createNativeTextureBitmap(world);copy(placed,bitmap.rectangle(film,v.record(44,16)));center(placed,adjusted);bitmap.draw(film,(film.field112<<16)>>16,destination,placed,placed,253);}
-     else{const text=heap.bytes(actor,0x3c60,256),api=createNativeSurfaceText(world);copy(placed,api.measure(destination,v.record(60,16),text,0,(-s.field3eb0)|0));center(placed,adjusted);api.draw(destination,text,placed,foreground,-1,0,(-s.field3eb0)|0,0);}
+     else{const text=heap.bytes(actor,0x3c60,256),api=createNativeSurfaceText(world);copy(placed,api.measure(destination,v.record(60,16),text,0,(-s.field3eb0)|0));center(placed,adjusted);api.draw(destination,text,placed,foreground,-1,0,(-s.field3eb0)|0,0,partial(clip,bounds));}
     }
    }
    heap.releaseStackStorage(raw);

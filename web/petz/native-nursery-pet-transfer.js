@@ -40,7 +40,9 @@ export function createNativeNurseryPetTransfer(world){
   let p=predicate(temporary),count;
   try{createNativeHostChildrenQuery(world).query(area,vector,p,16);}catch(e){if(Number.isInteger(e?.nativeCode))frames.destroyPredicate(p);throw e;}frames.destroyPredicate(p);
   p=predicate(temporary);try{count=query.count(area,p,0);}catch(e){if(Number.isInteger(e?.nativeCode))frames.destroyPredicate(p);throw e;}frames.destroyPredicate(p);
-  if(count)for(let i=0;i<world.global66a0ec;i++){const actor=nativeOberonSceneReferences(world.global66a0e8)[i].fieldc;if(!nil(actor))virtual(actor,0x6c,1);}
+  // Port addition: the pets stay in the saved list and go on to the next room. The original puts every one of them
+  // away here (10002550: Pet +6c(1) for each saved pet when the Nursery holds any). The next room now decides:
+  // a room for young pets admits the family, any other puts it back in the Case (native-area-restored-pets.js).
   const adoption=world.global66aac0.fieldc;
   if(!nil(adoption)&&castNativeStartupArea(adoption.execution.field3b64,world)===area)virtual(world.global66aac0.fieldc,0x2d8,call('getNativeAreaSavedObjectsVector'));
   const outer=refs.caseReference(temporary);let matches=false;

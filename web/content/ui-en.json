@@ -98,6 +98,8 @@
   "general.gameplay.roomSet.busy": "The game is busy. Try switching rooms again in a moment.",
   "general.gameplay.hideCertificate": "Don't Show The Happy Pet Certificate",
   "general.gameplay.hideCertificate.help": "Your pet still earns the Happy Pet Certificate, and its Petz Profile still shows it. Only the certificate's window and its music are left out, so your game goes on without a stop.",
+  "general.gameplay.familiesInAllRooms": "Parents And Babies In Every Room",
+  "general.gameplay.familiesInAllRooms.help": "Normally a pet with babies can only be with them in the Nursery, Family Room, Kitchen, Salon and the closets. Tick this to let the family come with you to every room, outdoors and on trips too.",
   "general.gameplay.skipTravelIntros": "Skip Travel Intros",
   "general.gameplay.skipTravelIntros.help": "Go straight to the destination room without its panoramic travel scene. This does not change the startup Intro pages.",
   "backup.reminder": "Keep a copy of your pets and rooms outside this browser. Press Download to make a backup now.",

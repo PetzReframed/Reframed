@@ -466,3 +466,8 @@ md5 `17b4542406738d993a0bd3689ba94f2d`) and at 600 updates (1357 frames, `aa03ef
 Node scene bench (Back Yard 143/`8d164397`/592/`8964f5de`, Snow Scene 242/`4c410035`/792/`488fc880`, Family Room
 241/`7aa2f1aa`/554/`26e62515`). The per-sprite changes were also run against the pose test, the release lockstep
 (300 updates, mutations), `test_build_release` and both audio checks.
+
+## Bugs
+
+- [The banner's text was drawn in full for every changed rectangle](bugs/port/banner-text-redrawn-for-every-changed-rectangle.md)
+- [A toy in the air slowed the weather rooms nearly to a stop](bugs/port/things-in-the-air-slowed-the-weather-rooms.md)
