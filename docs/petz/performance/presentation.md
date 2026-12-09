@@ -373,6 +373,10 @@ mean of five scored within a few frames of it. New pictures a second did not cha
 An unfinished slide cannot be continued into the next frame on the page alone: the motion patch the game thread
 sends covers exactly the planned travel of its actors, so an actor drawn further back would fall outside it.
 
+The phases need a page thread that is free between frames. On the main-thread runtime the game runs on the page
+thread, and with ten pets in the Family Room it showed 11.3 pictures a second, one for each update of about 80 ms,
+against 54 to 58 in the worker runtime with updates of 85 to 93 ms (single runs).
+
 `tests/petz/browser-frame-presenter-late-frames.test.mjs` covers the phase count, the pose exception, the
 20 FPS selection and the median. The pictures were not compared by eye in a browser.
 
