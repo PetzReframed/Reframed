@@ -639,6 +639,15 @@ A pet pose job sends the random values used during its native draw so the worker
 
 The worker marks whether its frame producer plans to send any pet poses for that bitmap. The presenter fixture advances the browser clock through 0, 17, 34 and 51 ms. An effective 20 FPS frame with only a bitmap used to request all four callbacks. It now requests one, draws once and closes the bitmap once. Separate checks cover 40 and 60 FPS, three-times game speed, pending pose headers, motion patches, overlay placement, retirement and out-of-order bitmap delivery. These checks count browser callbacks and drawing operations. Hardware frame times remain unmeasured.
 
+## Worker frames sent as their writes
+
+`tests/petz/browser-frame-writes.test.mjs` runs without game files. It checks the frame transport described in
+[frames sent as their writes](../performance/presentation.md#frames-sent-as-their-writes): a write is copied as
+`putImageData` cuts its dirty rectangle, a record gives a frame its writes only while every change of the canvas is
+one of them, a page canvas equals the worker canvas after sixty frames of arbitrary writes, and the worker presenter
+sends a snapshot first, then writes, and a snapshot again after other drawing, a new size or a new binding. The
+browser comparison of the visible canvas with the game's display canvas was made by hand and is not a kept check.
+
 ## Delivery of room files and moving game controls
 
 The room downloader uses the order already recorded when it builds the asset plan. In a fixture with a room change during a transfer, a shared file, a cached room, a missing file and a second pass, the scheduler formerly enumerated the full room map ten times. It now does so zero times. The test also checks the order of the actual transfers. Download time has not been measured.

@@ -4,11 +4,13 @@
 import {createBrowserRemoteWorkerChannel,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD} from './browser-remote-channel.js';
 import {createBrowserRemoteWorkerObjects} from './browser-remote-objects.js';
 import {createBrowserWorkerCanvases} from './browser-worker-canvas.js';
+import {browserFrameWriteTransfers} from './browser-frame-writes.js';
 import {createBrowserRemoteAudioContext} from './browser-remote-audio.js';
 
-// Motion payload arrays are owned by this published frame.
-export function browserFrameTransfers(bitmap,motion){
- const transfers=[bitmap];
+// Motion payload arrays are owned by this published frame. A frame sent as its writes (an array, with no bitmap)
+// transfers their pixels.
+export function browserFrameTransfers(bitmap,motion,writes){
+ const transfers=Array.isArray(writes)?browserFrameWriteTransfers(writes):[bitmap];
  if(!motion)return transfers;
  // A bitmap, base, owner plane and one moving layer need at most six entries.
  // Use the transfer list itself for these frames. Index larger lists once.
@@ -162,7 +164,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   if(pets)message.p={...header,pets};
   post(message,transfer);
  }
- const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays,expectsPoses)=>post({k:'frame',expectsPoses,i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay)},browserFrameTransfers(bitmap,motion)),sendPoses,sendPose:(_canvas,pose,planes)=>post({k:'pose',p:pose},planes),sendRetire:canvas=>post({k:'frameRetired',i:objects.handleOf(canvas)})});
+ const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays,expectsPoses,writes)=>post({k:'frame',expectsPoses,i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay),...(writes===undefined?null:{w:writes})},browserFrameTransfers(bitmap,motion,writes)),sendPoses,sendPose:(_canvas,pose,planes)=>post({k:'pose',p:pose},planes),sendRetire:canvas=>post({k:'frameRetired',i:objects.handleOf(canvas)})});
  // Queued writes and later() calls left at the end of a task are posted. Releases of page objects are posted as the
  // frames are: the page serves the shared slot as soon as it is written, ahead of frames still queued for it, so a
  // release sent there could free a canvas before the page had taken the last frame that named it.

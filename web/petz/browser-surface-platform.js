@@ -43,6 +43,8 @@ const clampedSet=Uint8ClampedArray.prototype.set,typedArrayPrototype=Object.getP
 const mainDisplayUploadPixels=1024*1024; // Retain at most 4 MiB per bound display.
 // Worker context wrappers forward these operations to the OffscreenCanvas.
 // putImageData copies the supplied bytes before returning.
+// dirty(image, x, y) reports a write made past the wrapper. Returns true when the context's writes are the
+// browser's own putImageData, which the worker's frame transport requires (browser-frame-writes.js).
 export function registerBrowserWorkerDisplayContext(wrapper,native,dirty){
  const prototype=globalThis.OffscreenCanvasRenderingContext2D?.prototype;
  if(!prototype||Object.getPrototypeOf(native)!==prototype||
@@ -54,6 +56,7 @@ export function registerBrowserWorkerDisplayContext(wrapper,native,dirty){
   workerNativeUploads.set(wrapper,{native,dirty,forward:wrapper.putImageData});
  if(typeof native.getImageData==='function'&&native.getImageData===prototype.getImageData)
   workerReadbacks.set(wrapper,{native,read:native.getImageData,forward:wrapper.getImageData});
+ return workerNativeUploads.has(wrapper);
 }
 function nativeDisplayReadback(context){
  const registered=workerReadbacks.get(context);
@@ -95,8 +98,9 @@ function putBorrowedDisplayImage(display,upload,template,rgba,width,height,x,y){
     Object.getOwnPropertyDescriptor(globalThis,'ImageData')?.value!==browserImage||
     Object.getPrototypeOf(template)!==browserImage.prototype)return false;
  const colorSpace=Reflect.apply(imageSpace,template,[]);
+ let image;
  try{
-  const image=new browserImage(rgba,width,height,{colorSpace});
+  image=new browserImage(rgba,width,height,{colorSpace});
   if(Reflect.apply(imageSpace,image,[])!==colorSpace){upload.copyOnly=true;return false;}
   if(display.desktopTransparency)clearDesktopPixels(rgba);
   Reflect.apply(writer.put,target,[image,x,y]);
@@ -106,7 +110,7 @@ function putBorrowedDisplayImage(display,upload,template,rgba,width,height,x,y){
   if(!(error instanceof TypeError)&&error?.name!=='NotSupportedError'&&error?.name!=='InvalidStateError')throw error;
   upload.copyOnly=true;return false;
  }
- worker?.dirty();
+ worker?.dirty(image,x,y);
  upload.image=template;
  return true;
 }

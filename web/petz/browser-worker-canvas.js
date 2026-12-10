@@ -7,13 +7,16 @@ const NO_DRAW=new Set(['measureText','getImageData','isPointInPath','isPointInSt
 import {REMOTE_ATTACH} from './browser-remote-objects.js';
 import {createBrowserFrameProducer,carryBrowserFrameOverlays} from './browser-frame-producer.js';
 import {registerBrowserWorkerDisplayContext} from './browser-surface-platform.js';
+import {createBrowserFrameWriteRecord} from './browser-frame-writes.js';
 export const WORKER_CANVAS=Symbol('worker canvas');
 export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>{},sendRetire=()=>{}}){
- // send(canvas, bitmap, motion, frame, overlays, expectsPoses): deliver a snapshot to the page element
- // of canvas; sendPoses(canvas, poses) delivers that frame's in-between poses, and sendPose(canvas, pose) one
+ // send(canvas, bitmap, motion, frame, overlays, expectsPoses, writes): deliver a frame to the page element of
+ // canvas, as a snapshot (writes true when the page is to keep it for writes that follow, else absent) or, with
+ // bitmap null, as the writes since the frame before (browser-frame-writes.js);
+ // sendPoses(canvas, poses) delivers that frame's in-between poses, and sendPose(canvas, pose) one
  // pose that follows its frame's poses (a pet drawn here while the pose drawing worker draws the others).
  function wrap(mirror){
-  const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null};
+  const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null,recordable:false,record:null};
   let sequence=0,delivered=0;
   function publishAttached(){
    state.scheduled=false;const order=++sequence;
@@ -24,7 +27,9 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     if(order>=delivered)throw error;
    });
   }
-  function dirty(){
+  // With an image and its place: a putImageData call. Without: any other change of the canvas.
+  function dirty(image,x,y,sx,sy,sw,sh){
+   if(state.record){if(image)state.record.wrote(image,x,y,sx,sy,sw,sh);else state.record.drew();}
    if(!state.attached||state.scheduled)return;
    state.scheduled=true;
    queueMicrotask(publishAttached);
@@ -43,7 +48,11 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
      const value=Reflect.get(target,k,target);if(typeof value!=='function')return value;
      let method=methods.get(k);
      if(!method){
-      method=NO_DRAW.has(k)?value.bind(target):(...args)=>{
+      method=NO_DRAW.has(k)?value.bind(target):k==='putImageData'?(...args)=>{
+       const result=value.apply(target,args);
+       dirty(...args);
+       return result;
+      }:(...args)=>{
        const result=value.apply(target,args);
        dirty();
        return result;
@@ -54,7 +63,8 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     },
     set(target,k,value){return Reflect.set(target,k,value,target);},
    });
-   registerBrowserWorkerDisplayContext(state.context,native,dirty);
+   // Only a canvas whose writes are the browser's own putImageData is sent as its writes.
+   state.recordable=registerBrowserWorkerDisplayContext(state.context,native,dirty)===true;
    return state.context;
   }
   // The proxy's target is a local object and every other trap forwards to the
@@ -93,13 +103,23 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     const records=carryBrowserFrameOverlays(pending.get(backing)?.records,overlays);
     const token=records?{records}:null;
     if(token)pending.set(backing,token);
-    return createImageBitmap(backing[WORKER_CANVAS].offscreen).then(image=>{
-     if(!canDeliver(backing,current,frame)){image.close();return;}
+    const state=backing[WORKER_CANVAS];
+    if(state.recordable&&!state.record&&bound.has(backing))state.record=createBrowserFrameWriteRecord(state.offscreen);
+    const record=state.record,writes=record?.take()??null;
+    const deliver=image=>{
      delivered.set(backing,frame);if(token&&pending.get(backing)===token)pending.delete(backing);
-     send(visible,image,motion,frame,records,expectsPoses);
+     send(visible,image,motion,frame,records,expectsPoses,image?(record?true:undefined):writes);
      const room=roomFrames.get(backing);
      if(room&&frame>room.after){roomFrames.delete(backing);room.complete();}
+    };
+    if(writes){deliver(null);return;}
+    record?.snapshot();
+    return createImageBitmap(state.offscreen).then(image=>{
+     record?.settled();
+     if(!canDeliver(backing,current,frame)){image.close();return;}
+     deliver(image);
     },error=>{
+     record?.settled(true);
      // A retired or superseded frame can no longer affect this window.
      if(canDeliver(backing,current,frame))throw error;
     });
@@ -107,7 +127,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
   return Object.freeze({...producer,
    afterRoomFrame(backing,complete){roomFrames.set(backing,{after:latestSnapshot,complete});},
    bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);bound.set(backing,visible);},
-   unbind(backing){const visible=bound.get(backing);roomFrames.delete(backing);pending.delete(backing);delivered.delete(backing);bound.delete(backing);producer.unbind(backing);if(visible)sendRetire(visible);}
+   unbind(backing){const visible=bound.get(backing);if(backing?.[WORKER_CANVAS])backing[WORKER_CANVAS].record=null;roomFrames.delete(backing);pending.delete(backing);delivered.delete(backing);bound.delete(backing);producer.unbind(backing);if(visible)sendRetire(visible);}
   });
  }
 
