@@ -350,3 +350,7 @@ tried on a physical iPhone.
   one-slot picture codec limit to the game worker before asset start-up. A host and worker check reproduces the
   two-slot selection such a device would otherwise get and verifies the one-slot result. Ordinary desktop Macs
   keep two slots. Memory use in physical Safari has not been measured.
+
+## Bugs
+
+- [Rooms on a phone lost their zoom and their sides](bugs/port/phone-rooms-lost-their-zoom-and-sides.md) (port): Rooms outside the Playpen were cropped on a phone and could not be magnified or moved.

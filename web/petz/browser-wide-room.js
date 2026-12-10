@@ -3,8 +3,10 @@ import {wideRoomArtBase} from './wide-room-art.js';
 import {BROWSER_PLAYPEN_MINIMUM} from '../shared/browser-mobile-layout.js';
 import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,wideSnowSmoke,wideYardTwig,wideBeachLighting} from './wide-room-geometry.js';
 
-export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,roomWidth=width,roomHeight=height){
+export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,roomWidth=width,roomHeight=height,phone=false){
  const artHeight=Math.max(1,availableHeight-menuHeight);
+ // A phone shows the whole room: a cropped side would hold things no finger can reach.
+ if(phone){const scale=Math.min(1,availableWidth/roomWidth,artHeight/roomHeight);return {scale,cropLeft:0,width:roomWidth*scale,height:roomHeight*scale+menuHeight};}
  // Match the Playpen's minimum client (window minus borders, caption and menu).
  // Above that minimum, crop the sides equally and the floor from the bottom.
  const scale=Math.min(1,availableWidth/(BROWSER_PLAYPEN_MINIMUM.width-4),artHeight/(BROWSER_PLAYPEN_MINIMUM.height-50));
@@ -106,10 +108,12 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   if(!(roomWidth>0&&roomHeight>0)){reportViewport(null);return null;}
   const menu=client?.parentElement.querySelector('[data-desktop-menu]');
   const menuHeight=menu?menu.offsetHeight:22;
-  if(!active&&!phone&&availableWidth>=roomWidth&&availableHeight>=roomHeight+menuHeight){reportViewport(null);return null;}
+  // A phone keeps its own layout for a room that is not widened (browser-mobile-layout.js): the whole room,
+  // which two fingers and the Zoom button magnify and move. The crop below would replace that view.
+  if(!active&&(phone||availableWidth>=roomWidth&&availableHeight>=roomHeight+menuHeight)){reportViewport(null);return null;}
   if(client){client.scrollLeft=0;client.scrollTop=0;}
   const desktop=view.__REFRAMED_DESKTOP_PETZ__===true;
-  const fit=wideRoomPlacement(availableWidth,Math.max(1,availableHeight-(phone?64:0)),menuHeight,roomWidth,roomHeight);
+  const fit=wideRoomPlacement(availableWidth,Math.max(1,availableHeight-(phone?64:0)),menuHeight,roomWidth,roomHeight,phone);
   // Nearest-neighbour scaling (style.css) keeps sprite edges sharp when the room is enlarged, but on a
   // reduction it drops whole rows and columns and breaks text. Below one screen pixel per room pixel
   // (a page zoomed out, or a window under the Playpen's minimum) the room is smoothed instead.
