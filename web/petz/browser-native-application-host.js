@@ -64,7 +64,8 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  const emptyStyles=Object.freeze([]);
  // A frame of a worker canvas whose writes are recorded (browser-frame-writes.js, data.w): the page keeps that
  // canvas's pixels on a canvas of its own. A snapshot replaces them, a frame's writes are repeated on them, and
- // the frame presenter shows that canvas. Any other frame is shown from its own bitmap.
+ // the frame presenter shows that canvas. Any other frame is shown from its own bitmap: every frame of a canvas
+ // without a record, and the frames of a canvas whose updates rewrite most of it.
  function frameSource(visible,data){
   if(data.w===undefined)return data.b;
   let copy=copies.get(visible);

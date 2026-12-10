@@ -84,27 +84,53 @@ test('a record gives a frame its writes only while every change of the canvas is
  record.settled();assert.equal(record.take().length,1);
  record.snapshot();record.settled(true);assert.equal(record.take(),null,'a snapshot that failed');
  record.snapshot();record.settled();
- for(let i=0;i<4;i++)record.wrote(image(4,4),0,0);
- assert.equal(record.take().length,4,'as many bytes as the canvas holds');
- for(let i=0;i<5;i++)record.wrote(image(4,4),0,0);
- assert.equal(record.take(),null,'more written bytes than the canvas holds: a snapshot is the smaller frame');
+ for(let i=0;i<2;i++)record.wrote(image(4,4),0,0);
+ assert.equal(record.take().length,2,'half the bytes the canvas holds');
 });
 
+test('a frame that writes over half the canvas ends the record until twenty frames in a row are small',()=>{
+ const canvas={width:8,height:8},record=createBrowserFrameWriteRecord(canvas);
+ const large=()=>{for(let i=0;i<3;i++)record.wrote(image(4,4),0,0);};
+ record.snapshot();record.settled();
+ large();assert.equal(record.take(),undefined,'a snapshot the page only shows');
+ record.wrote(image(2,2),0,0);record.drew();
+ assert.equal(record.take(),undefined,'the first small frame');
+ for(let frame=2;frame<20;frame++){record.wrote(image(2,2),0,0);assert.equal(record.take(),undefined,'small frame '+frame);}
+ large();assert.equal(record.take(),undefined,'a large frame starts the count again');
+ for(let frame=1;frame<20;frame++)assert.equal(record.take(),undefined,'small frame '+frame);
+ record.wrote(image(2,2),0,0);
+ assert.equal(record.take(),null,'the twentieth small frame in a row is a snapshot the page keeps');
+ record.snapshot();record.settled();record.wrote(image(2,2),1,1);
+ assert.deepEqual(record.take().map(write=>[write.x,write.y]),[[1,1]],'and the frames after it are writes');
+ large();record.wrote(image(2,2),0.5,0);record.wrote(image(8,8),0,0,8,0,2,2);
+ assert.equal(record.take(),undefined,'while frames are large a write is only counted');
+});
+
+// Frames 10 to 13 rewrite the whole canvas. The frames before them travel as writes, they and the next nineteen as
+// snapshots the page only shows, frame 33 as a snapshot the page keeps, and the rest as writes again.
 test('the page has the worker canvas exactly after any sequence of writes',()=>{
  const next=numbers(20),worker=new Canvas(40,30),page=new Canvas(40,30),record=createBrowserFrameWriteRecord(worker);
  worker.pixels.fill(90);page.pixels.set(worker.pixels);record.snapshot();record.settled();
+ const kinds=[];
  for(let frame=0;frame<60;frame++){
-  for(let count=next(6);count>0;count--){
-   const source=image(1+next(24),1+next(24),frame*7+count),x=next(60)-12,y=next(50)-12;
-   const dirty=next(3)?[]:[next(30)-4,next(30)-4,next(40)-12,next(40)-12];
+  const whole=frame>=10&&frame<14;
+  for(let count=whole?1:next(3);count>0;count--){
+   const source=whole?image(40,30,frame):image(1+next(12),1+next(12),frame*7+count),x=whole?0:next(60)-12,y=whole?0:next(50)-12;
+   const dirty=whole||next(3)?[]:[next(16)-4,next(16)-4,next(24)-8,next(24)-8];
    worker.context.putImageData(source,x,y,...dirty);record.wrote(source,x,y,...dirty);
    source.data.fill(0);
   }
-  const writes=record.take();assert.notEqual(writes,null);
-  assert.equal(browserFrameWriteTransfers(writes).length,writes.length);
-  applyBrowserFrameWrites(page.context,structuredClone(writes),Image);
+  const writes=record.take();
+  if(writes===undefined){kinds.push('shown');continue;}
+  if(writes===null){kinds.push('kept');record.snapshot();page.pixels.set(worker.pixels);record.settled();}
+  else{
+   kinds.push('writes');
+   assert.equal(browserFrameWriteTransfers(writes).length,writes.length);
+   applyBrowserFrameWrites(page.context,structuredClone(writes),Image);
+  }
   assert.deepEqual(page.pixels,worker.pixels,'frame '+frame);
  }
+ assert.deepEqual(kinds,[...Array(10).fill('writes'),...Array(23).fill('shown'),'kept',...Array(26).fill('writes')]);
 });
 
 test('a frame of writes transfers their pixels and no bitmap',()=>{
@@ -124,7 +150,11 @@ function fixture(){
  presenter.setFrameRate(20);presenter.bind(backing,visible);
  const page=new Canvas(16,8);
  // What the page host does with a frame (browser-native-application-host.js).
- function receive({bitmap,writes}){if(bitmap){page.width=bitmap.width;page.height=bitmap.height;page.pixels.set(bitmap.pixels);}else applyBrowserFrameWrites(page.context,writes,Image);}
+ // A snapshot it only shows leaves its copy of the canvas as it was.
+ function receive({bitmap,writes}){
+  if(writes===undefined)return;
+  if(bitmap){page.width=bitmap.width;page.height=bitmap.height;page.pixels.set(bitmap.pixels);}else applyBrowserFrameWrites(page.context,writes,Image);
+ }
  async function frame(draw){draw?.();presenter.invalidate(backing);await Promise.resolve();}
  return {snapshots,sent,backing,visible,context,presenter,page,receive,frame,offscreen:backing[WORKER_CANVAS].offscreen,
   dispose(){presenter.unbind(backing);globalThis.createImageBitmap=original;}};
@@ -161,6 +191,29 @@ test('other drawing and a new size make the next frame a snapshot',async()=>{
   assert.equal(f.snapshots.length,3,'a new size clears the canvas');
   await settle(f.snapshots[2]);for(const sent of f.sent.slice(2))f.receive(sent);
   assert.equal(f.page.width,20);assert.deepEqual(f.page.pixels,f.offscreen.pixels);
+ }finally{f.dispose();}
+});
+
+test('frames that rewrite most of the canvas are snapshots the page only shows',async()=>{
+ const f=fixture();
+ try{
+  await Promise.resolve();await settle(f.snapshots[0]);
+  await f.frame(()=>f.context.putImageData(image(2,2),0,0));assert.equal(f.sent.at(-1).bitmap,null,'a frame of writes');
+  await f.frame(()=>f.context.putImageData(image(16,8,4),0,0));
+  assert.equal(f.snapshots.length,2,'the whole canvas was written');
+  await settle(f.snapshots[1]);
+  assert.deepEqual([Boolean(f.sent.at(-1).bitmap),f.sent.at(-1).writes],[true,undefined],'a bitmap the page shows itself');
+  assert.deepEqual(f.sent.at(-1).bitmap.pixels,f.offscreen.pixels);
+  for(let frame=1;frame<20;frame++){
+   await f.frame(()=>f.context.putImageData(image(2,2,frame),frame%8,0));await settle(f.snapshots.at(-1));
+   assert.equal(f.sent.at(-1).writes,undefined,'small frame '+frame);
+  }
+  await f.frame(()=>f.context.putImageData(image(2,2,7),3,3));await settle(f.snapshots.at(-1));
+  assert.equal(f.sent.at(-1).writes,true,'after twenty small frames the page keeps a snapshot again');
+  const count=f.snapshots.length;
+  await f.frame(()=>f.context.putImageData(image(3,3,9),5,2));
+  assert.equal(f.snapshots.length,count);assert.equal(f.sent.at(-1).bitmap,null,'and the next frame is its writes');
+  f.sent.forEach(f.receive);assert.deepEqual(f.page.pixels,f.offscreen.pixels);
  }finally{f.dispose();}
 });
 

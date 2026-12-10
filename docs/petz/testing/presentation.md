@@ -644,8 +644,10 @@ The worker marks whether its frame producer plans to send any pet poses for that
 `tests/petz/browser-frame-writes.test.mjs` runs without game files. It checks the frame transport described in
 [frames sent as their writes](../performance/presentation.md#frames-sent-as-their-writes): a write is copied as
 `putImageData` cuts its dirty rectangle, a record gives a frame its writes only while every change of the canvas is
-one of them, a page canvas equals the worker canvas after sixty frames of arbitrary writes, and the worker presenter
-sends a snapshot first, then writes, and a snapshot again after other drawing, a new size or a new binding. The
+one of them, a frame that writes over half the canvas ends the record until twenty frames in a row are small, a page
+canvas equals the worker canvas over sixty frames that leave the writes path and return to it, and the worker
+presenter sends a snapshot first, then writes, a snapshot again after other drawing, a new size or a new binding, and
+snapshots the page only shows while frames rewrite most of the canvas. The
 browser comparison of the visible canvas with the game's display canvas was made by hand and is not a kept check.
 
 ## Delivery of room files and moving game controls

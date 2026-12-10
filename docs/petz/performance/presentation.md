@@ -229,10 +229,18 @@ A frame now travels as the pixels the game wrote since the frame before
 `putImageData` call as a copy of its pixels, the frame carries those copies, and the page repeats the writes on a
 canvas of its own that the frame presenter then shows as it showed the bitmap. The page's canvas equals the worker's
 while every change of the worker canvas is a recorded write. The next frame is a snapshot again after a drawing call
-that is not `putImageData`, a new canvas size, an image that cannot be repeated as it is, more written bytes than the
-canvas holds, and while an earlier snapshot is still on its way. The first frame of a window is always a snapshot.
-Only a canvas whose context is the browser's own takes part, and the main-thread runtime and canvases inserted in
-the page keep their snapshots. Nothing the game computes or draws changes.
+that is not `putImageData`, a new canvas size, an image that cannot be repeated as it is, and while an earlier
+snapshot is still on its way. The first frame of a window is always a snapshot. Only a canvas whose context is the
+browser's own takes part, and the main-thread runtime and canvases inserted in the page keep their snapshots. Nothing
+the game computes or draws changes.
+
+Writes pay only while an update writes a small part of the canvas. The worker copies the writes and the page repeats
+them, where a snapshot costs the worker one copy of the canvas. Rain and snow rewrite most of the screen in every
+update. A frame whose writes pass half the canvas's bytes therefore ends the record: from that frame on each frame is
+a snapshot that the page shows from its bitmap, exactly as before this transport, and the writes are counted but not
+copied. After twenty frames in a row under that bound (one second of updates) the next frame is a snapshot the page
+keeps, and the frames after it travel as writes again. The second lets a room that is busy now and then stay on one
+path instead of paying a kept snapshot each time.
 
 What it costs and saves:
 
@@ -248,15 +256,27 @@ household. The whole-update medians of that run do not resolve the change: with 
 45.1 to 52.0, 48.6 to 46.7 and 49.5 to 46.0 ms, and the main-thread lanes, whose code did not change, moved as much
 (38.7 to 50.7 ms in one).
 
+Back Yard rain was measured the same way before the half-canvas rule existed, so every rain frame travelled as its
+writes. The worker profile with eight pets shows no saving: `putImageData` was 164 ms of 8.7 s with snapshots, and
+with writes it was 36 ms beside 131 ms for the copy of the writes, of 9.4 s. All nine worker lanes of that run had
+longer update medians with writes, by 3 to 13 ms, while the main-thread lanes moved both ways. In the profiled lane
+the difference lies in pet logic and motion capture, which differ between any two runs. For the other lanes the cause
+is not established. The page repeats almost a whole screen of writes for every rain frame, on a runner with four
+processors. The half-canvas rule answers this without deciding it: a rain frame now takes the path it took before.
+In a local profile of Back Yard rain with four pets the copy of the writes is absent and `putImageData` is 111 ms of
+10.8 s. In one of the Family Room with eight pets `putImageData` is 9 ms and the copy 18 ms of 9.2 s. The rule has
+not been measured on the hosted runner.
+
 The page now copies its canvas once more for each frame, on the page thread, which the worker runtime leaves mostly
 idle. That cost was not measured, and neither was the page with a GPU.
 
 `tests/petz/browser-frame-writes.test.mjs` checks the copy of a write against `putImageData`'s own cutting rule, the
-rules above for when a frame is a snapshot, that a page canvas equals the worker canvas after sixty frames of
-arbitrary writes, and the worker presenter with a canvas whose writes are the browser's own. In the browser, with the
-game paused, the visible canvas equalled the game's display canvas in sixteen comparisons with four and eight pets out
-at 60 FPS (the comparison of `tests/petz/check_browser_gpu_drawing.py`, made by hand inside the many-pets
-measurement). The rain workload has not been run with it.
+rules above for when a frame is a snapshot and of which kind, that a page canvas equals the worker canvas over sixty
+frames that leave the writes path and return to it, and the worker presenter with a canvas whose writes are the
+browser's own. In the browser, with the game paused, the visible canvas equalled the game's display canvas in sixteen
+comparisons with four and eight pets out at 60 FPS (the comparison of `tests/petz/check_browser_gpu_drawing.py`, made
+by hand inside the many-pets measurement). Those comparisons were made before the half-canvas rule. The return from
+snapshots to writes has been checked only in the Node test, not in a browser.
 
 ## Why frame publication stays inside the update
 

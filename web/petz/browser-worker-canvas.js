@@ -105,21 +105,22 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     if(token)pending.set(backing,token);
     const state=backing[WORKER_CANVAS];
     if(state.recordable&&!state.record&&bound.has(backing))state.record=createBrowserFrameWriteRecord(state.offscreen);
-    const record=state.record,writes=record?.take()??null;
+    // kept: a snapshot the page keeps as its copy of this canvas, which later frames' writes change.
+    const record=state.record,writes=record?.take(),kept=writes===null;
     const deliver=image=>{
      delivered.set(backing,frame);if(token&&pending.get(backing)===token)pending.delete(backing);
-     send(visible,image,motion,frame,records,expectsPoses,image?(record?true:undefined):writes);
+     send(visible,image,motion,frame,records,expectsPoses,image?(kept?true:undefined):writes);
      const room=roomFrames.get(backing);
      if(room&&frame>room.after){roomFrames.delete(backing);room.complete();}
     };
     if(writes){deliver(null);return;}
-    record?.snapshot();
+    if(kept)record.snapshot();
     return createImageBitmap(state.offscreen).then(image=>{
-     record?.settled();
+     if(kept)record.settled();
      if(!canDeliver(backing,current,frame)){image.close();return;}
      deliver(image);
     },error=>{
-     record?.settled(true);
+     if(kept)record.settled(true);
      // A retired or superseded frame can no longer affect this window.
      if(canDeliver(backing,current,frame))throw error;
     });
