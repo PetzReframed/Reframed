@@ -240,8 +240,13 @@ What it costs and saves:
 | --- | --- | --- |
 | Five writes of 158,000 pixels into a 1920 by 768 canvas, headless Chromium without a GPU | 1.1 ms | 0.2 ms |
 | The same into a 1024 by 768 canvas | 0.6 ms | 0.1 ms |
-| `putImageData` in a hosted worker profile, eight pets, Family Room | 3.5 ms per update (7.8% of the update) | not measured |
-| `putImageData` and the copy of the writes in a local worker profile, eight pets | not measured | about 0.3 ms per update |
+| `putImageData` and the copy of the writes in a hosted worker profile, eight pets, Family Room, 60 FPS | 456 ms of 6.1 s (7.4%) | 65 ms of 6.0 s (1.1%): 13 ms and 52 ms |
+| The same in a local worker profile | not measured | about 0.3 ms per update |
+
+The hosted figures are the two revisions in one run of the room measurement workflow, on one runner with one
+household. The whole-update medians of that run do not resolve the change: with eight pets the worker lanes gave
+45.1 to 52.0, 48.6 to 46.7 and 49.5 to 46.0 ms, and the main-thread lanes, whose code did not change, moved as much
+(38.7 to 50.7 ms in one).
 
 The page now copies its canvas once more for each frame, on the page thread, which the worker runtime leaves mostly
 idle. That cost was not measured, and neither was the page with a GPU.
@@ -251,7 +256,7 @@ rules above for when a frame is a snapshot, that a page canvas equals the worker
 arbitrary writes, and the worker presenter with a canvas whose writes are the browser's own. In the browser, with the
 game paused, the visible canvas equalled the game's display canvas in sixteen comparisons with four and eight pets out
 at 60 FPS (the comparison of `tests/petz/check_browser_gpu_drawing.py`, made by hand inside the many-pets
-measurement). The rain workload and a hosted paired measurement have not been run with it.
+measurement). The rain workload has not been run with it.
 
 ## Why frame publication stays inside the update
 
