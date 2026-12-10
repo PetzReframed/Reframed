@@ -1580,11 +1580,11 @@ Every response carries `Permissions-Policy: microphone=(self)`. The page's
 Content-Security-Policy is `script-src 'self' 'wasm-unsafe-eval'`. This lets
 the page and the game worker compile the WebAssembly pixel kernels
 (`native-wasm-kernels.js`); it does not allow `eval` or the Function
-constructor. The two voice worker scripts (`/petz/browser-voice-recognizer-worker.js`
+constructor. The two voice worker scripts (`/shared/browser-voice-recognizer-worker.js`
 and `/voice/engine/moonshine.mjs`) are sent `script-src 'self'
 'wasm-unsafe-eval' 'unsafe-eval'`, because the engine's Emscripten bindings
 also use the Function constructor. The Vosk engine runs inside
-`/petz/browser-voice-recognizer-worker.js` and uses no further worker: that worker
+`/shared/browser-voice-recognizer-worker.js` and uses no further worker: that worker
 runs the engine module from its checked, kept text with the Function
 constructor, under this same policy, so no script is imported from `/voice/vosk/`. A proxy must
 keep these headers. If a proxy

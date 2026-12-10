@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
-import {createBrowserVoiceEngineStore,BrowserVoiceEngineError,BROWSER_VOICE_ENGINE_CACHE} from '../../web/petz/browser-voice-engine-store.js';
+import {createBrowserVoiceEngineStore,BrowserVoiceEngineError,BROWSER_VOICE_ENGINE_CACHE} from '../../web/shared/browser-voice-engine-store.js';
 // The Voice Commands Engine store with a stand-in Cache Storage and server: nothing here needs the real 76 MB files.
 const ORIGIN='https://game.test',sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const body=(name,length)=>Uint8Array.from({length},(_,i)=>(name.length*31+i*7)&255);
@@ -140,7 +140,7 @@ test('the backup and the Local Files store do not know the cache',async()=>{
 });
 
 // The voice controller (browser-voice-capture.js) with a stand-in page, server and recognizer worker.
-const {createBrowserVoiceCommands}=await import('../../web/petz/browser-voice-capture.js');
+const {createBrowserVoiceCommands}=await import('../../web/shared/browser-voice-capture.js');
 function controller({engines,install=null,stored=null,snapshot=()=>({words:[],names:[],focus:null})}){
  const values=new Map(stored?[['petz-port.voice',JSON.stringify(stored)]]:[]),workers=[],calls=[];
  class Worker{constructor(address,options){this.address=address;this.options=options;this.posted=[];this.terminated=false;workers.push(this);}postMessage(message){this.posted.push(message);}terminate(){this.terminated=true;}}

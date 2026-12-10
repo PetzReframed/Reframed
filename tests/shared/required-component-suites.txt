@@ -66,6 +66,7 @@ tests/babyz/toy-offer.test.mjs
 tests/babyz/rattle.test.mjs
 tests/babyz/floor-piano.test.mjs
 tests/babyz/drum.test.mjs
+tests/babyz/records.test.mjs
 tests/oddballz/oddballz-mode1-initialization.test.mjs
 tests/oddballz/oddballz-mode1-owner-construction.test.mjs
 tests/oddballz/oddballz-mode1-physical-owner.test.mjs

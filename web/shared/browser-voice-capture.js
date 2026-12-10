@@ -37,7 +37,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
   if(!response.ok)throw Error(`HTTP ${response.status}`);return validateBrowserVoiceAliases(await response.json());
  }
  function startWorker(engine,info){
-  worker=new view.Worker('/petz/browser-voice-recognizer-worker.js',{type:'module',name:'petz-voice'});
+  worker=new view.Worker('/shared/browser-voice-recognizer-worker.js',{type:'module',name:'petz-voice'});
   ready=new Promise((resolve,reject)=>{
    worker.onmessage=({data})=>{
     if(data.type==='progress')set({progress:data.fraction,phase:data.phase==='download'?'download':null});
@@ -108,7 +108,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
   try{
    await ready;
    stream=await view.navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-   context=new view.AudioContext();await context.audioWorklet.addModule('/petz/browser-voice-capture-worklet.js');
+   context=new view.AudioContext();await context.audioWorklet.addModule('/shared/browser-voice-capture-worklet.js');
    const source=context.createMediaStreamSource(stream),mute=context.createGain();mute.gain.value=0;
    node=new view.AudioWorkletNode(context,'petz-voice-capture',{numberOfInputs:1,numberOfOutputs:1,channelCount:1});
    node.port.onmessage=({data})=>{if(data.type==='level'){if(data.level!==state.level)set({level:data.level});sendLevel(data.level);}else if(data.type==='segment')worker?.postMessage({type:'segment',audio:data.audio},[data.audio.buffer]);};

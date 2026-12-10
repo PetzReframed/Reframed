@@ -7,7 +7,7 @@ import {mountOddballzShell,mountOddballzPlaypen,bindOddballzRestoreColors} from 
 import {ODDBALLZ_DATABASE,ODDBALLZ_STORAGE_FORMAT,ODDBALLZ_STORAGE_PREFIX,oddballzStorageName,openOddballzStorage,resetOddballzStorage} from '../../web/oddballz/storage.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
-import {BROWSER_VOICE_ENGINE_CACHE} from '../../web/petz/browser-voice-engine-store.js';
+import {BROWSER_VOICE_ENGINE_CACHE} from '../../web/shared/browser-voice-engine-store.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 

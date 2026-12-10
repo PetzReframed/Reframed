@@ -7,7 +7,8 @@ import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
 import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
 import {createNativeVoiceRecognition} from '../../web/petz/native-voice-recognition.js';
-import {buildNativeVoiceDictionary,nativeVoiceBaseWords,NATIVE_VOICE_CONCEPTS} from '../../web/petz/native-voice-vocabulary.js';
+import {nativeVoiceBaseWords} from '../../web/shared/native-voice-dictionary.js';
+import {buildNativeVoiceDictionary,NATIVE_VOICE_CONCEPTS} from '../../web/petz/native-voice-vocabulary.js';
 // Concept injection with the built test pets (a male cat and a female cat) in
 // the original Family Room: word ids go through the real world update, the
 // HandleEvents and RunUpdate hooks, the native GoalManager and goal execution.

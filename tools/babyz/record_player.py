@@ -1,0 +1,206 @@
+"""The prepared Family Room's records (babyz/songs.md#the-prepared-family-room): the record cabinet's records, the
+records the hand takes out, puts on the Record Player, sets down and puts back, the player's needle and the songs that
+tools/babyz/render_songs.mjs rendered."""
+
+from base64 import b64encode
+import json
+from pathlib import Path
+
+from server.petz.assets import AssetError, PeFile
+from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
+from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank
+from tools.babyz.nursery_preview import named_frame
+from tools.babyz.room_preview import NEEDLE_CORNER, NEEDLE_FILMSTRIP, first_fill_points, toy_layer
+
+WEB = Path(__file__).resolve().parents[2] / "web/babyz"
+RECORD, PLAYER = "Resource/Toyz/Record.toy", "Resource/Toyz/Record Player.toy"
+CABINET = "FAMILY_ROOM_CLOSET"
+# The colours' suffixes in the order of the pointer table at VA 0x7a3930. Sprite_Record_X1::InitToyResources loads the
+# filmstrip of the record's colour (VA 0x63b018), and SpriteRecordCloset::Draw draws the frame of RECORD_X1_AWAY that
+# the colour names (VA 0x676116).
+COLORS = ("DB", "LB", "MB", "Gy", "DG", "LG", "MG", "DO", "LO", "MO", "P", "DP", "LP", "MP", "DR", "MR", "W", "DY",
+          "LY", "MY")
+AWAY = "RECORD_X1_AWAY"
+# A record shows GrabbedS in the hand, then DroppedS and RestingS on the floor (Sprite_Record_X1::RunClicksGrabbed,
+# VA 0x63bb2e, RunClicksDropped, VA 0x63b93d). On the player it shows Resting (RemInHostExtraCode, VA 0x63b595), then
+# Play, which its RunUpdate pushes again each time the group ends (VA 0x63b3b3).
+HELD_GROUPS = (("grabbed", "GrabbedS"), ("dropped", "DroppedS"), ("resting", "RestingS"))
+PLAYER_GROUPS = (("resting", "Resting"), ("play", "Play"))
+# The needle rests in RestingA and shows Playing while the player plays (stop_playing, VA 0x639633, start_playing,
+# VA 0x6392f8).
+NEEDLE_GROUPS = (("resting", "RestingA"), ("playing", "Playing"))
+# Area_FamilyRoom::InitTempAlpo gives SpriteFamilyRoomRecordCabinet ten columns, two rows and each slot's left, top,
+# right and bottom edges, counted from the top-left of EntireArea (Family Room RVA 0x2a69-0x2d6c), which
+# SpriteContainer::FixRects adds (VA 0x6655fc-0x6657c5). Slot 10 * row + column.
+COLUMNS, ROWS = 10, 2
+SLOT_EDGES = tuple(zip((50, 61, 72, 83, 94, 105, 116, 127, 138, 149) * ROWS,
+                       (10, 10, 11, 11, 14, 14, 14, 14, 14, 14, 96, 96, 97, 97, 98, 98, 99, 99, 100, 100),
+                       (61, 72, 83, 94, 105, 116, 127, 138, 149, 160) * ROWS,
+                       (85, 85, 86, 86, 89, 89, 89, 89, 89, 89, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182)))
+# SpriteRecordCloset::Draw centres a record's away frame on its slot, both middles halved toward zero, then puts its
+# bottom this far above the slot's bottom, from the table at VA 0x6dfbe8 at the slot's number divided by the rows
+# (VA 0x6763c4).
+LIFT = (7, 8, 10, 10, 10, 10, 10, 10, 10, 10)
+# Sprite_Record_Player_X1::Draw puts the record's draw point 25 pixels left of and 17 above the player's
+# (VA 0x63a561-0x63a570).
+RECORD_OFFSET = (-25, -17)
+# A record's GetHoldMagic gives (300, 300) (VA 0x598b90), the frame point AlpoSprite::GetHoldPoint puts at the hand.
+HOLD_MAGIC = (300, 300)
+# A record plays flavor 8's foley, a pickup one of global slots 42 to 44 and a drop one of 29 to 31. The player plays
+# slot (rand >> 2) % 2 of its own list for its foley 5, the scratch of start_playing (PlayFoleySound, VA 0x639f7a), and
+# SpriteCloset::RunAlways plays slot 1 of SOUNDS_CASE when a taken slot's count reaches one (VA 0x660cd4).
+RECORD_SOUNDS = {"pickup": PLASTIC_PICKUP, "drop": PLASTIC_DROP}
+SCRATCH_SOUNDS = {"scratch": range(2)}
+CASE_SOUNDS = {"refill": range(1, 2)}
+
+
+def banner(file: str) -> str:
+    """The banner that names a record's song. The fifth character from the end of the text becomes its closing quote
+    when it is the dot of a three-letter extension (SpriteRecordCloset::check_run_over_rect, VA 0x675aaa,
+    Sprite_Record_X1::update_banner_info, VA 0x63aef5)."""
+    text = f'Song: "{file}"'
+    return text[:-5] + '"' if len(text) > 5 and text[-5] == "." else text
+
+
+def song_files(game_dir: Path) -> list[str]:
+    """The installed songs, every *.mid file of Resource/Songz (FUN_00674b7f, VA 0x674b7f), in name order without
+    regard to case, as render_songs.mjs lists them."""
+    folder = game_dir / "Resource/Songz"
+    files = sorted((path.name for path in folder.iterdir() if path.suffix.lower() == ".mid"), key=str.upper)
+    if not files:
+        raise AssetError(f"{folder} holds no MIDI file")
+    return files
+
+
+def song_audio(songs: Path, file: str) -> str:
+    """The rendered song of a MIDI file as a data URL."""
+    path = songs / f"{file[:-4]}.flac"
+    if not path.is_file():
+        raise AssetError(f"{path} is missing: render the songs with tools/babyz/render_songs.mjs")
+    data = path.read_bytes()
+    if not data.startswith(b"fLaC"):
+        raise AssetError(f"{path} is not a FLAC stream")
+    return "data:audio/flac;base64," + b64encode(data).decode("ascii")
+
+
+def scroll_step(count: int) -> int:
+    """SpriteRecordCloset::LoadToyzData's first scroll step: the steps of `count` songs at ten a step, less the rows
+    but one, halved toward zero (VA 0x675cce)."""
+    return int((-(-count // COLUMNS) - (ROWS - 1)) / 2)
+
+
+def slot_places(area: dict, away: dict) -> tuple[list[tuple[int, int, int, int]], list[tuple[int, int]]]:
+    """The cabinet's slots and the offset that puts a record's away frame in each."""
+    slots, places = [], []
+    for slot, (left, top, right, bottom) in enumerate(SLOT_EDGES):
+        rect = (area["left"] + left, area["top"] + top, area["left"] + right, area["top"] + bottom)
+        slots.append(rect)
+        places.append((int((rect[0] + rect[2]) / 2) - int((away["left"] + away["right"]) / 2),
+                       rect[3] - LIFT[slot // ROWS] - away["bottom"]))
+    return slots, places
+
+
+def centred(frame: dict, point: tuple[int, int]) -> tuple[int, int]:
+    """The offset that puts the middle of a frame, halved toward zero, at a point (AlpoSprite::SetDrawPoint,
+    VA 0x641f9e)."""
+    return point[0] - int((frame["left"] + frame["right"]) / 2), point[1] - int((frame["top"] + frame["bottom"]) / 2)
+
+
+def group_indices(frames: list[dict], name: str, groups) -> dict[str, list[int]]:
+    found = {}
+    for group, comment in groups:
+        start = named_frame(frames, name, comment)
+        found[group] = list(range(start, start + len(filmstrip_group(frames, start))))
+    return found
+
+
+def needleless_player(game_dir: Path, colors: list[str], layers: list[dict], room: str, larger: bool, width: int,
+                      height: int) -> tuple[int, int, int, int]:
+    """Draw the Record Player of a room's layers without its needle, which the records' layer draws above the record
+    on the player, and answer the player's drawn rectangle."""
+    index = next((index for index, layer in enumerate(layers) if layer["name"] == "Record Player"), None)
+    if index is None:
+        raise AssetError(f"The {room} has no Record Player to play the songs")
+    point = dict(first_fill_points(room, larger))["Record Player"]
+    layers[index] = toy_layer(game_dir, colors, "Record Player", point, width, height, with_needle=False)
+    return layers[index]["rect"]
+
+
+def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], width: int, height: int, language: str,
+                 player_rect: tuple[int, int, int, int]) -> tuple[str, str]:
+    """The records' layer of the scene, and the data blocks and scripts that follow the page's script, whose
+    playFoley they use."""
+    record, player = PeFile(game_dir / RECORD), PeFile(game_dir / PLAYER)
+    files = song_files(game_dir)
+    cabinet = frames_of(room, CABINET)
+    area = cabinet[named_frame(cabinet, CABINET, "EntireArea")]
+    aways = frames_of(record, AWAY)
+    away_frames = [aways[named_frame(aways, AWAY, color)] for color in COLORS]
+    if len({bounds(frame) for frame in away_frames}) != 1:
+        raise AssetError(f"The frames of {AWAY} do not share one rectangle")
+    slots, places = slot_places(area, away_frames[0])
+    # Every colour's filmstrip has the same groups at the same rectangles, so the page keeps them once.
+    strips = [frames_of(record, color.upper()) for color in COLORS]
+    first = strips[0]
+    held, on_player = group_indices(first, COLORS[0], HELD_GROUPS), group_indices(first, COLORS[0], PLAYER_GROUPS)
+    shown = sorted({index for group in (*held.values(), *on_player.values()) for index in group})
+    for color, frames in zip(COLORS, strips):
+        if (group_indices(frames, color, HELD_GROUPS) != held or
+                group_indices(frames, color, PLAYER_GROUPS) != on_player or
+                any(bounds(frames[index]) != bounds(first[index]) for index in shown)):
+            raise AssetError(f"The record's {color} filmstrip does not match its {COLORS[0]} filmstrip")
+    left, top, right, bottom = player_rect
+    point = (int((left + right) / 2), int((top + bottom) / 2))
+    record_point = (point[0] + RECORD_OFFSET[0], point[1] + RECORD_OFFSET[1])
+    # The needle's top-right corner keeps its place beside the player's draw point (Sprite_Record_Player_X1::Draw,
+    # VA 0x63a645-0x63a697).
+    corner = (point[0] + NEEDLE_CORNER[0], point[1] + NEEDLE_CORNER[1])
+    needles = frames_of(player, NEEDLE_FILMSTRIP)
+    needle_groups = group_indices(needles, NEEDLE_FILMSTRIP, NEEDLE_GROUPS)
+    data = {
+        "rects": {index: [first[index]["left"], first[index]["top"], first[index]["width"], first[index]["height"]]
+                  for index in shown},
+        "groups": held,
+        "onPlayer": {group: [[index, *centred(first[index], record_point)] for index in indices]
+                     for group, indices in on_player.items()},
+        "needle": {group: [[index, corner[0] - needles[index]["right"], corner[1] - needles[index]["top"]]
+                           for index in indices] for group, indices in needle_groups.items()},
+        "cabinet": list(bounds(area)), "slots": [list(rect) for rect in slots], "columns": COLUMNS,
+        "scroll": scroll_step(len(files)), "player": list(player_rect), "holdMagic": list(HOLD_MAGIC),
+        "colors": len(COLORS), "songs": [{"file": file, "banner": banner(file)} for file in files]}
+    library = "".join(
+        [*(frame_image(frames[index], colors, f'id="record-{color}-{index}"')
+           for color, frames in enumerate(strips) for index in shown),
+         *(frame_image(frame, colors, f'id="record-away-{color}"') for color, frame in enumerate(away_frames)),
+         *(frame_image(needles[index], colors, f'id="record-needle-{index}"')
+           for indices in needle_groups.values() for index in indices)])
+    cabinet_records = "".join(
+        f'<g data-slot="{slot}" display="none" pointer-events="all" cursor="grab" transform="translate({dx} {dy})">'
+        f'<title></title><use/></g>' for slot, (dx, dy) in enumerate(places))
+    loose = "".join(
+        f'<g data-record="{index}" data-audio="{song_audio(songs, file)}" display="none" pointer-events="all" '
+        f'cursor="grab" transform="translate(0 0)"><title></title><use/></g>' for index, file in enumerate(files))
+    [resting_needle, dx, dy], = data["needle"]["resting"]
+    layer = (f'<svg class="closet-contents" id="family-room-records" viewBox="0 0 {width} {height}">'
+             f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g><g data-records="">{loose}</g>'
+             f'<g data-needle="" transform="translate({dx} {dy})"><use href="#record-needle-{resting_needle}"/></g>'
+             '</svg>')
+    resources = game_dir / "Resource"
+    listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
+    shared = listing.is_file() and waves.is_file()
+    sounds = {"record": sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", RECORD_SOUNDS)
+              if shared else {},
+              "player": sound_bank(player, player, language, "SOUNDS_RECORD_PLAYER_X1", SCRATCH_SOUNDS),
+              "cabinet": sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_CASE", CASE_SOUNDS)
+              if shared else {}}
+    module = (WEB / "records.mjs").read_text(encoding="utf-8")
+    scripts = f"""<script type="application/json" id="family-room-record-data">{json.dumps(data)}</script>
+<script type="application/json" id="record-audio">{json.dumps(sounds)}</script>
+<script>
+const recordSounds = JSON.parse(document.getElementById("record-audio").textContent);
+document.addEventListener("babyz-record-pickup", () => playFoley(recordSounds.record, "pickup"));
+document.addEventListener("babyz-record-drop", () => playFoley(recordSounds.record, "drop"));
+document.addEventListener("babyz-record-scratch", () => playFoley(recordSounds.player, "scratch"));
+document.addEventListener("babyz-record-cabinet", () => playFoley(recordSounds.cabinet, "refill", 0));
+</script><script type="module">{module}</script>"""
+    return layer, scripts

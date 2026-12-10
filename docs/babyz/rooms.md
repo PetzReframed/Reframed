@@ -136,7 +136,7 @@ Every closet derives from the shared closet class of `Babyz.exe`. Its constructo
 
 The installation comparison decodes every value of this table and the category counts. The Block (flags `0x1001083`) and the Medicine Dropper (`0x1004001`) carry a category bit and `0x1000000`, so the Playroom toy closet and the medicine cabinet leave them out. The record cabinet's constructor passes its 10 × 2 grid to `SpriteRecordCloset` (VA `0x675220`), which sets the bit and the flag. The bottom clothes and socks closet constructors push no buttons filmstrip. The medicine cabinet constructor also takes the `Medicine_Cabinet_Doors` prop. Six installed clothing modules, the three bubble hats and three bubble pants, carry no closet category bit.
 
-The slot rectangles the rooms pass, as (left, top, right, bottom), are listed below in slot order. They fit inside each closet's `EntireArea` frame when taken relative to its top-left corner. Whether the shared class adds that offset is not established. The installation comparison does not decode these arrays.
+The slot rectangles the rooms pass, as (left, top, right, bottom), are listed below in slot order. They fit inside each closet's `EntireArea` frame when taken relative to its top-left corner. `SpriteContainer::FixRects` adds that corner for the food closet and the record cabinet ([the food closet](kitchen.md#the-food-closet), [the records and the cabinet](songs.md#the-records-and-the-cabinet)). The installation comparison does not decode these arrays.
 
 | Closet | Slot rectangles |
 | --- | --- |
@@ -255,12 +255,12 @@ The [authored room test](../../tests/babyz/test_room_scenes.py) builds the rooms
 
 ### What the prepared rooms leave out
 
-- **Every room.** The closets' contents: each category module's `AwayA` frame in its slot and the `NewLabel` marks, which `SpriteCloset::Draw` draws after `EntireArea`. Their order, `SpriteCloset::toy_can_be_instantiated` and the slot geometry are not established (see [Closets](#closets)). The room sounds other than the baby's. Carrying the toys, apart from the Playroom's Rubber Star Ball, Rattle, Firetruck, Floor Piano and Drum ([Toys](toys.md#the-hand-and-a-toy)).
+- **Every room.** The closets' contents, apart from the Family Room's records on a page prepared with the songs ([the prepared Family Room](songs.md#the-prepared-family-room)): each category module's `AwayA` frame in its slot and the `NewLabel` marks, which `SpriteCloset::Draw` draws after `EntireArea`. Their order, `SpriteCloset::toy_can_be_instantiated` and the slot geometry are not established (see [Closets](#closets)). The room sounds other than the baby's. Carrying the toys, apart from the Playroom's Rubber Star Ball, Rattle, Firetruck, Floor Piano and Drum ([Toys](toys.md#the-hand-and-a-toy)).
 - **Attic.** The storage closet's eleven items.
 - **Back Yard, Clothes Closet and Family Room.** Their tall ledges. A baby let go over one takes the ordinary drop ([pickup and landing](poses-and-saves.md#pickup-and-landing)).
 - **Back Yard.** The bunny, which `RunUpdate` can create after the room is entered (see [Back Yard bunny](#props-built-on-entry)), and the outdoor recordings.
 - **Clothes Closet.** The clothes, diapers, socks and medicine cabinet items of its closets. The reflection of the baby, which the page draws above the room, and of anything that moves.
-- **Family Room.** The clock's face, which `Sprite_Cloc::DrawFace` draws from the time of day after the frame (VA `0x6983ae`), and the `TimeA` frame that the clock module's `Draw` adds from a counter at field `0x453c` (Cuckoo Clock RVA `0x1690–0x16c2`). The records of the record cabinet, which depend on the installed songs (`SpriteRecordCloset::Draw`). The lit fire. The sofa filmstrip, whose user is not established.
+- **Family Room.** The clock's face, which `Sprite_Cloc::DrawFace` draws from the time of day after the frame (VA `0x6983ae`), and the `TimeA` frame that the clock module's `Draw` adds from a counter at field `0x453c` (Cuckoo Clock RVA `0x1690–0x16c2`). Without `--songs`, the records of the record cabinet, which depend on the installed songs ([the prepared Family Room](songs.md#the-prepared-family-room)). The lit fire. The sofa filmstrip, whose user is not established.
 - **Playroom.** The toy closet's nineteen toys.
 
 ## Travel
@@ -271,7 +271,7 @@ None of the room modules constructs a door, navigation or travel sprite, and non
 
 - The baby-facing meaning of each adjacency region row, of the ledge list, of the first two ledge flags and of the `WindowFrameAndSill` records.
 - What goals 31 and 33 do after a drop onto their ledges, and what a tall ledge's turn changes outside the crib.
-- Whether closet slot rectangles are relative to the closet frame, how the shared closet uses each slot's top edge, and the visible effect of the misc closet's top array.
+- Whether the slot rectangles of the closets other than the food closet and the record cabinet are relative to the closet frame, how the shared closet uses each slot's top edge, and the visible effect of the misc closet's top array.
 - Which closet saved the shared `Toy Closet's NameInfo` names and whether all closets share that key.
 - The user of the Family Room's sofa filmstrip, and what `GoalDistantDogBarking` and Back Yard's `PatchDownloadedScripts` change.
 - The schedule of Back Yard's ambient recordings beyond the bunny gate, and where the Clothes Closet's and Playroom's missing bird recordings come from.

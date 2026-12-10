@@ -1,3 +1,4 @@
+from base64 import b64encode
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -113,3 +114,17 @@ class HostedNurseryTests(unittest.TestCase):
             self.assertIn(f'<script type="module" src="./assets/{files[".mjs"].name}">', html)
             with self.assertRaises(FileExistsError):
                 write_hosted_nursery("", output)
+
+    def test_a_rendered_song_becomes_a_flac_file_that_its_record_names(self):
+        # The Family Room's records carry their songs as attribute values (babyz/songs.md#the-prepared-family-room).
+        song = b"fLaC\0\0\0\x22"
+        page = (f'<svg><g data-record="0" data-audio="data:audio/flac;base64,{b64encode(song).decode()}"></g>'
+                f'<g data-record="1" data-audio="data:audio/flac;base64,{b64encode(song).decode()}"></g></svg>')
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "babyz"
+            write_hosted_nursery(page, output)
+            html = (output / "index.html").read_text(encoding="utf-8")
+            asset, = (output / "assets").iterdir()
+            self.assertEqual((asset.name, asset.read_bytes()), (f"{sha256(song).hexdigest()}.flac", song))
+            self.assertEqual(html.count(f'data-audio="./assets/{asset.name}"'), 2)
+            self.assertNotIn("data:audio/flac", html)

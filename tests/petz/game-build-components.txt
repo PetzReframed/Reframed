@@ -804,3 +804,4 @@ tests/petz/browser-backyard-ant-asset-wait.test.mjs
 tests/petz/browser-wide-room.test.mjs
 tests/petz/native-application-main-window.test.mjs
 tests/petz/native-wide-room-input.test.mjs
+tests/babyz/render-songs.test.mjs

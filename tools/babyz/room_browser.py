@@ -17,18 +17,24 @@ from tools.babyz.nursery_browser import (HouseRoom, RoomParts, held_audio, image
                                          saved_body_and_portraits, storage_panel)
 from tools.babyz.page_modules import ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
+from tools.babyz.record_player import needleless_player, records_view
 from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, room_module
 
 # The first-fill toys these rooms let the hand carry, each one module whichever room places it, carried as the
 # Nursery's ball (babyz/toys.md#the-hand-and-a-toy), with the words the instructions call them by.
 CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattle": "the rattle",
            "Floor Piano": "the piano", "Drum": "the drum"}
+RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
+                       "song. Drag the record off the player to stop it, or right-click the player to play the song "
+                       "again once it has ended. Release a record slowly over the cabinet to put it back.")
 
 
 def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
-                    saved_baby: Path | None = None, house: list | None = None, pose_view: str | None = None) -> None:
+                    saved_baby: Path | None = None, house: list | None = None, pose_view: str | None = None,
+                    songs: Path | None = None) -> None:
     """Write the room's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
-    room joins it instead, showing the house's `pose_view`."""
+    room joins it instead, showing the house's `pose_view`. With `songs`, the folder of the songs render_songs.mjs
+    rendered, the Family Room's records play on its Record Player (record_player.py)."""
     # A saved baby is named and drawn as the Nursery does it, and every room's page keeps it under one name.
     baby_name = save = saved_appearance = None
     load_type, portraits = 0, ()
@@ -53,6 +59,13 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     toy_layer = toy_data = toy_lines = ""
     if carried:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language)
+    # The records draw above the room's image and the needle above the record on the player, so with the songs the
+    # player's needle leaves that image.
+    record_layer = record_scripts = ""
+    if room == "Family Room" and songs is not None:
+        record_layer, record_scripts = records_view(
+            game_dir, module, songs, colors, width, height, language,
+            needleless_player(game_dir, colors, layers, room, larger, width, height))
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers if layer["name"] not in dict(carried)]
     foreground = [None] * (width * height)
@@ -64,7 +77,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">',
-        *([toy_layer] if toy_layer else []),
+        *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
@@ -90,13 +103,15 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         if "Drum" in dict(carried):
             instructions += (f" Press the top of {CARRIED['Drum']} to beat it. Press its lower part and drag to carry "
                              "it.")
+    if record_layer:
+        instructions += RECORD_INSTRUCTIONS
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
     scene = f'<div class="scene" data-room="{room}">{content}</div>'
     if house is not None:
-        house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines),
-                               pose_view, held_sounds))
+        house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
+                                         scripts=record_scripts), pose_view, held_sounds))
         return
     main = f"""<main><h1>{room}</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_panel(room, save)}
 {scene}<output id="baby-touch" aria-live="polite"></output>{pose_view}</main>"""
@@ -107,7 +122,7 @@ const heldSounds = JSON.parse(document.getElementById("held-audio").textContent)
 document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
 {toy_lines}
-</script>"""
+</script>{record_scripts}"""
     page = room_page(f"Babyz {room}", width, main, tail, ROOM_MODULES)
     if hosted:
         write_hosted_nursery(page, output)
@@ -126,12 +141,16 @@ def main() -> None:
     parser.add_argument("--smaller-layout", action="store_true",
                         help="Place the first fill of a shell no wider than 1000 or no taller than 680 pixels")
     parser.add_argument("--saved-baby", type=Path, help="Open the room with the name, appearance and child script of a local .baby")
+    parser.add_argument("--songs", type=Path,
+                        help="Play the Family Room's records with the songs tools/babyz/render_songs.mjs rendered here")
     args = parser.parse_args()
     if not args.game_dir:
         parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
+    if args.songs is not None and args.room != "Family Room":
+        parser.error("Only the Family Room plays songs")
     try:
         write_room_page(args.game_dir, args.room, args.output, smaller_layout=args.smaller_layout, hosted=args.hosted,
-                        saved_baby=args.saved_baby)
+                        saved_baby=args.saved_baby, songs=args.songs)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 

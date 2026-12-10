@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {TEST_PETS} from './test-pets.js';
 import {createNativeVoiceRecognition,NATIVE_VOICE_TOY_CLASSES,NATIVE_VOICE_GOALS,NATIVE_VOICE_PLANS,NATIVE_VOICE_NAME_HOLD_UPDATES} from '../../web/petz/native-voice-recognition.js';
-import {createNativeVoiceDictionary,parseNativeVoiceVocabulary,nativeVoiceResourceText,NATIVE_VOICE_CONCEPTS as C} from '../../web/petz/native-voice-vocabulary.js';
+import {createNativeVoiceDictionary,nativeVoiceResourceText} from '../../web/shared/native-voice-dictionary.js';
+import {parseNativeVoiceVocabulary,NATIVE_VOICE_CONCEPTS as C} from '../../web/petz/native-voice-vocabulary.js';
 import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';

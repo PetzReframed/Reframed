@@ -1,6 +1,6 @@
 // The Playroom's Floor Piano (web/babyz/intercom.mjs, babyz/toys.md#the-floor-piano): a press on its keys plays the key
-// under the hand and a slide plays each key the hand reaches, a press on its top quarter lifts it, and the key that
-// lifted it still counts as playing after the drop, as in the original.
+// under the hand and a slide plays each key the hand reaches, and a press on its top quarter lifts it and stops the key
+// it played, which the original leaves playing.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
@@ -17,7 +17,7 @@ const GROUPS = [["RestingA", 1], ["GrabbedA", 7], ["DroppedA", 9],
 function pianoToy(sounds = []) {
   const surface = {dataset: {floorCell: "64", roomFloors: "125,125,125,125", roomMaterials: "dddd,dddd,dddd,dddd"}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
-                 querySelectorAll: () => [], addEventListener(type, fn) { this[type] = fn; }};
+                 querySelectorAll: () => []};
   const frames = GROUPS.flatMap(([group, count]) => Array.from({length: count}, (_, index) => {
     const attributes = {"data-toy-frame": group, x: "49", y: "81", width: "163", height: "44"};
     if (group !== "RestingA") attributes.display = "none";
@@ -35,7 +35,7 @@ function pianoToy(sounds = []) {
       selector === '[data-toy-frame="' + frame.attributes["data-toy-frame"] + '"]'),
     setPointerCapture() {}, dispatchEvent(event) { sounds.push(event.type); },
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
-    addEventListener(type, fn) { this[type] = fn; }, contains(target) { return target === this; },
+    addEventListener(type, fn) { this[type] = fn; },
   };
 }
 
@@ -173,53 +173,29 @@ test("let go, the piano settles through its dropped frames and keeps its place w
   assert.equal(reopened.transform, "translate(20 30)");
 });
 
-test("the key that lifted the piano still counts as playing after the drop, so only another key plays", () => {
+test("the key that lifts the piano stops with the lift, so after the drop the next press on that key plays it", () => {
   const sounds = [];
-  const {clock, advance} = clockWith(keptIn(new Map()), noDraw);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), noDraw);
   const piano = pianoToy(sounds);
   bindNurseryToy(piano, clock);
   piano.pointerdown({...HAND, clientX: 128, clientY: 90});
   piano.pointerup({...HAND, clientX: 128, clientY: 90});
   for (let update = 0; update < 9; update++) advance();
   assert.deepEqual(shown(piano), ["RestingA"]);
+  assert.deepEqual(sounds, ["babyz-floor-piano-pickup", "babyz-floor-piano-key4", "babyz-floor-piano-drop"]);
   sounds.length = 0;
-  // Nothing stopped the fourth key when the hand took the piano: a new press plays nothing, and the hand then plays
-  // only a key other than that one (babyz/bugs/original/a-floor-piano-lifted-by-a-key-ignores-the-next-press.md).
+  // The original leaves the fourth key playing when the hand takes the piano, so a press on it plays nothing. The page
+  // stopped it with the lift (babyz/bugs/original/a-floor-piano-lifted-by-a-key-ignores-the-next-press.md), so the
+  // press plays it and a slide plays the fifth key.
   piano.pointerdown({...HAND, clientX: 130, clientY: 110});
-  advance();
-  assert.deepEqual([shown(piano), sounds], [["RestingA"], []]);
+  assert.deepEqual(shown(piano), ["Key4"]);
   piano.pointermove({...HAND, clientX: 150, clientY: 110});
   advance();
   assert.deepEqual(shown(piano), ["Key5"]);
-  // Letting go stops it, and the next press plays the fourth key again.
   piano.pointerup({...HAND, clientX: 150, clientY: 110});
-  piano.pointerdown({...HAND, clientX: 130, clientY: 110});
-  assert.deepEqual(shown(piano), ["Key4"]);
-  piano.pointerup({...HAND, clientX: 130, clientY: 110});
-  assert.deepEqual(sounds, ["babyz-floor-piano-key5", "babyz-floor-piano-key4"]);
-});
-
-test("a press away from the piano stops the key that lifted it in the next update, unless the hand takes a toy", () => {
-  for (const takes of [false, true]) {
-    const sounds = [];
-    const {clock, advance} = clockWith(keptIn(new Map()), noDraw);
-    const piano = pianoToy(sounds);
-    const scene = piano.closest();
-    bindNurseryToy(piano, clock);
-    piano.pointerdown({...HAND, clientX: 128, clientY: 90});
-    piano.pointerup({...HAND, clientX: 128, clientY: 90});
-    for (let update = 0; update < 9; update++) advance();
-    sounds.length = 0;
-    // Sprite_Piano::RunClicks runs wherever the hand is. A press on the floor stops the fourth key, so the next press
-    // on it plays it again, and a press that takes another toy leaves it playing.
-    scene.pointerdown({...HAND, target: {}});
-    if (takes) scene.dataset.heldToy = "playroom-star-ball";
-    advance();
-    delete scene.dataset.heldToy;
-    piano.pointerdown({...HAND, clientX: 130, clientY: 110});
-    assert.deepEqual([shown(piano), sounds], takes ? [["RestingA"], []] : [["Key4"], ["babyz-floor-piano-key4"]]);
-    piano.pointerup({...HAND, clientX: 130, clientY: 110});
-  }
+  assert.deepEqual(shown(piano), ["RestingA"]);
+  assert.equal(pending(), 0);
+  assert.deepEqual(sounds, ["babyz-floor-piano-key4", "babyz-floor-piano-key5"]);
 });
 
 test("a lift beside the keys plays nothing, and a key pressed while the piano settles cuts its dropped frames", () => {
@@ -247,7 +223,7 @@ test("a lift beside the keys plays nothing, and a key pressed while the piano se
   assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [0, 81, 163, 125], friction: 50, elasticity: 10});
 });
 
-test("a cancelled lift puts the piano back where it lay, at rest, and stops its grabbed frames", () => {
+test("a cancelled lift puts the piano back where it lay, at rest, with its grabbed frames and its key stopped", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records), noDraw);
   const piano = pianoToy(sounds);
@@ -262,4 +238,34 @@ test("a cancelled lift puts the piano back where it lay, at rest, and stops its 
   assert.equal(pending(), 0);
   assert.equal(records.size, 0);
   assert.deepEqual(sounds, ["babyz-floor-piano-pickup", "babyz-floor-piano-key4"]);
+  // The key that the lift played stopped with it, so the next press on that key plays it.
+  piano.pointerdown({...HAND, clientX: 130, clientY: 110});
+  assert.deepEqual(shown(piano), ["Key4"]);
+  piano.pointerup({...HAND, clientX: 130, clientY: 110});
+  assert.deepEqual(shown(piano), ["RestingA"]);
+  assert.deepEqual(sounds, ["babyz-floor-piano-pickup", "babyz-floor-piano-key4", "babyz-floor-piano-key4"]);
+});
+
+test("the keyboard cannot lift the piano while a press plays its keys, and lifts it once the press has ended", () => {
+  const sounds = [];
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), noDraw);
+  const piano = pianoToy(sounds);
+  bindNurseryToy(piano, clock);
+  const enter = {key: "Enter", repeat: false, preventDefault() {}};
+  piano.pointerdown({...HAND, clientX: 130, clientY: 110});
+  // The press keeps the hand busy, so Enter takes nothing, and the slide and the release play and stop the keys on the
+  // piano where it lies (babyz/bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md).
+  piano.keydown(enter);
+  assert.deepEqual(shown(piano), ["Key4"]);
+  assert.equal(piano.closest().dataset.heldToy, undefined);
+  piano.pointermove({...HAND, clientX: 150, clientY: 110});
+  advance();
+  assert.deepEqual(shown(piano), ["Key5"]);
+  piano.pointerup({...HAND, clientX: 150, clientY: 110});
+  assert.deepEqual(shown(piano), ["RestingA"]);
+  assert.equal(pending(), 0);
+  piano.keydown(enter);
+  assert.deepEqual(shown(piano), ["GrabbedA 0"]);
+  assert.equal(piano.closest().dataset.heldToy, piano.id);
+  assert.deepEqual(sounds, ["babyz-floor-piano-key4", "babyz-floor-piano-key5", "babyz-floor-piano-pickup"]);
 });

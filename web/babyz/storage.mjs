@@ -5,8 +5,8 @@
 //   id is the SHA-256 of the save its page was prepared with, so each page finds its own baby. The save is kept whole,
 //   every byte the page does not change as it was.
 // - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs),
-//   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs) and, on the house
-//   page, the room the player is in (house-travel.mjs).
+//   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the colours of the
+//   Family Room's records (records.mjs) and, on the house page, the room the player is in (house-travel.mjs).
 import {readBabySaveParts} from "./save-copy.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";

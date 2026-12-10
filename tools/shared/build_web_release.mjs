@@ -15,7 +15,7 @@ const WORKERS=['browser-rehome-network-worker.js','browser-picture-keep-worker.j
 // The source is web/petz (Petz 5's own modules) and web/shared (those Oddballz uses too); a release is one flat folder of
 // their names. SHARED names the entries that live in web/shared.
 // A web root without those folders (a test's small one) holds every file at its top.
-const SHARED=new Set(['browser-picture-keep-worker.js','browser-native-photo-storage.js','browser-rehome-network-worker.js']);
+const SHARED=new Set(['browser-picture-keep-worker.js','browser-native-photo-storage.js','browser-rehome-network-worker.js','browser-voice-recognizer-worker.js','browser-voice-capture-worklet.js']);
 // Oddballz, the second game (web/oddballz, when the web root has it): compiled by a build of its own into the same
 // release, so Petz 5's files are the bytes they are without it. Each of its files is named oddballz-… (the server
 // leaves those out with the game chooser off); its page is written beside index.html as oddballz.html.
@@ -90,8 +90,8 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
     contents='const releaseStorageImports={'+modules.map(m=>JSON.stringify(m)+':()=>import('+JSON.stringify(m)+')').join(',')+'};\n'+once(contents,'import(module)','releaseStorageImports[module]()',name);transformed.push(name);
    }
    if(name==='browser-voice-capture.js'){
-    contents=once(contents,"new view.Worker('/petz/browser-voice-recognizer-worker.js'","new view.Worker(new URL('./browser-voice-recognizer-worker.js',import.meta.url)",name);transformed.push(name);
-    contents=once(contents,"context.audioWorklet.addModule('/petz/browser-voice-capture-worklet.js')","context.audioWorklet.addModule(new URL('./browser-voice-capture-worklet.js',import.meta.url))",name);
+    contents=once(contents,"new view.Worker('/shared/browser-voice-recognizer-worker.js'","new view.Worker(new URL('./browser-voice-recognizer-worker.js',import.meta.url)",name);transformed.push(name);
+    contents=once(contents,"context.audioWorklet.addModule('/shared/browser-voice-capture-worklet.js')","context.audioWorklet.addModule(new URL('./browser-voice-capture-worklet.js',import.meta.url))",name);
    }
    if(name==='oddballz/app.js'){contents=once(contents,"'./background-ticker-worker.js'","'./oddballz-background-ticker-worker.js'",name);transformed.push(name);}
    if(name==='browser-picture-jxl.js'){for(const file of JXL.filter(f=>f.endsWith('.wasm')))contents=once(contents,"'../vendor/"+file+"'","'./"+file+"'",name);transformed.push(name);}

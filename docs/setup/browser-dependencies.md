@@ -147,6 +147,17 @@ created by that invocation. Both variants reproduce exactly in that
 verification. [Loader and build checks](../testing/environment.md#webassembly-build-and-fallbacks)
 cover hosts that cannot load or compile WebAssembly.
 
+[spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16 (Apache-2.0) is a development
+dependency, pinned in `package.json` and installed by `npm ci`. `tools/babyz/render_songs.mjs` uses it to render the
+Babyz songs, the MIDI files of an installation's `Resource\Songz`, to FLAC for the Family Room's Record Player
+([rendering the songs](../babyz/songs.md#rendering-the-songs)). The project's own encoder,
+`web/shared/browser-sound-flac.js`, writes the FLAC. The package brings fflate and stb-vorbis (Apache-2.0), a
+WebAssembly build of the stb_vorbis decoder, with it. The instruments come from the
+[GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins, under the
+GeneralUser GS License v2.0. `BABYZ_SOUNDFONT` or `--soundfont` names its `GeneralUser-GS.sf2`, which the tool accepts
+only with the SHA-256 `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`. Neither the package nor the
+instrument set is shipped or needed to serve or play the game: a prepared Family Room holds the rendered songs.
+
 ## Production JavaScript bundling
 
 [esbuild 0.28.2](https://github.com/evanw/esbuild/tree/v0.28.2) and
@@ -254,7 +265,7 @@ considered and not used: the fetch reads the primary source directly.
   enabled, keeps it with the engine's files, and unpacks it with the browser's `DecompressionStream`
   (about 0.1 s, about 25 MB of worker memory).
 - **Letter-to-sound for other words:** the project's own rules in
-  `web/petz/browser-voice-matcher.js`. The NRL letter-to-sound rules (1976,
+  `web/shared/browser-voice-matcher.js`. The NRL letter-to-sound rules (1976,
   US Government work) were considered; no permissively licensed copy
   was taken in. Against the dictionary the project's rules give the same
   sounds for 21.6% of a 3,033-word sample and a mean sound similarity of

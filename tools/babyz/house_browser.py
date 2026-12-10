@@ -200,9 +200,10 @@ def house_baby(scene: str) -> str:
     return scene.replace(marker, '<use data-house-baby="" display="none" ')
 
 
-def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, saved_baby: Path | None = None) -> None:
+def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, saved_baby: Path | None = None,
+                     songs: Path | None = None) -> None:
     """The seven rooms in the layout the backdrop's shell takes, each as its own page prepares it, with one baby,
-    one pose view and one set of storage controls."""
+    one pose view and one set of storage controls. With `songs` the Family Room plays its records."""
     rooms = []
     # The Kitchen comes first: its pose view also holds the high chair's frames and the Nursery's crib's, and every
     # room shows that one.
@@ -210,7 +211,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
     write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view)
     for room in ROOMS:
-        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view)
+        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view, songs=songs)
     parts = {entry.parts.room: entry.parts for entry in rooms}
     sizes = {part.size for part in parts.values()}
     if len(sizes) != 1:
@@ -270,11 +271,13 @@ def main() -> None:
                         help="Prepare a static HTTP directory with separately cacheable resources")
     parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
     parser.add_argument("--saved-baby", type=Path, help="Open the house with the name, appearance and child script of a local .baby")
+    parser.add_argument("--songs", type=Path,
+                        help="Play the Family Room's records with the songs tools/babyz/render_songs.mjs rendered here")
     args = parser.parse_args()
     if not args.game_dir:
         parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
     try:
-        write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby)
+        write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby, songs=args.songs)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 

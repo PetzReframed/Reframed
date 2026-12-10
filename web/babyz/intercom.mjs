@@ -577,7 +577,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     next(0);
   }
   function pick(id) {
-    if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]')) return false;
+    // A press that plays the Floor Piano's keys keeps the hand busy, so the keyboard cannot take the piano until the
+    // press ends (babyz/bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md).
+    if (pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
+        scene.querySelector('[data-held="true"]')) return false;
     for (const {id} of pending.values()) clock.clearTimeout(id);
     previousFrame = current;
     previous = toy.getAttribute("transform");
@@ -669,7 +672,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
       }
     }
     if (!pick(event.pointerId)) return;
-    if (key) playKey(key);
+    if (key) {
+      // The original leaves the key that lifts the piano playing, so after the drop a press on that key plays nothing.
+      // The page stops the key once the hand holds the piano, without the cut to the resting frame, so the grabbed
+      // frames still show (babyz/bugs/original/a-floor-piano-lifted-by-a-key-ignores-the-next-press.md).
+      playKey(key);
+      playedKey = 0;
+    }
     if (beating) beat();
     toy.setPointerCapture(event.pointerId);
     if (event.pointerType !== "mouse") handId = null;
@@ -705,19 +714,6 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.addEventListener(type, event => {
       releaseKeys(event.pointerId);
       release(event.pointerId, true);
-    });
-  }
-  if (piano) {
-    // Sprite_Piano::RunClicks runs in every update wherever the hand is. A press away from the piano that leaves the
-    // hand empty stops a key that still counts as playing in the next update, held or let go (Floor Piano RVA
-    // 0x15af-0x16ea, babyz/bugs/original/a-floor-piano-lifted-by-a-key-ignores-the-next-press.md).
-    scene.addEventListener("pointerdown", event => {
-      if (!event.isPrimary || event.button !== 0 || !playedKey || pointer !== null || keysPointer !== null ||
-          toy.contains(event.target)) return;
-      clock.setTimeout(() => {
-        if (playedKey && pointer === null && keysPointer === null && !scene.dataset.heldToy &&
-            !scene.querySelector('[data-held="true"]')) stopKeys();
-      }, 30);
     });
   }
   toy.addEventListener("keydown", event => {

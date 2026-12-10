@@ -14,7 +14,8 @@ from urllib.request import Request, urlopen
 
 import os
 os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/shared/runtime_config.py)
-from deploy.server import GameServer, allowed_get, load_babyz_nursery, production_handler, proxy_client, verify_bundle
+from deploy.server import (GameServer, allowed_get, load_babyz_nursery, production_handler, proxy_client,
+                           requested_part, verify_bundle)
 from server.shared.crash_reports import CrashReportConfig
 from server.petz.rehoming import RehomingConfig
 from server.shared.server import handler_for
@@ -73,10 +74,47 @@ class DeploymentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'hash mismatch'):
                 load_babyz_nursery(root)
 
+    def test_babyz_page_serves_the_rendered_songs_its_records_name(self):
+        # The Family Room's records name their songs, FLAC files (babyz/songs.md#the-prepared-family-room).
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'assets').mkdir()
+            song = b'fLaC\0\0\0\x22'
+            digest = sha256(song).hexdigest()
+            (root / 'assets' / f'{digest}.flac').write_bytes(song)
+            (root / 'index.html').write_bytes(f'<g data-record="0" data-audio="./assets/{digest}.flac"></g>'.encode())
+            routes = load_babyz_nursery(root)
+            self.assertEqual(routes[f'/babyz/assets/{digest}.flac'], (song, 'audio/flac', f'"{digest}"'))
+            # An audio element may ask for a part of the song, which Safari requires the server to answer.
+            base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root/'audio', root/'textures',
+                               font_packet_path=root/'fonts.json', runtime_config={},
+                               crash_report_config=CrashReportConfig(enabled=False, directory=root/'reports'))
+            with GameServer(('127.0.0.1', 0), production_handler(base, babyz_nursery=routes)) as server:
+                thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .01}, daemon=True)
+                thread.start()
+                try:
+                    address = f'http://127.0.0.1:{server.server_port}/babyz/assets/{digest}.flac'
+
+                    def answer(value):
+                        with urlopen(Request(address, headers={'Range': value} if value else {}), timeout=5) as response:
+                            return response.status, response.headers.get('Content-Range'), response.read()
+                    self.assertEqual(answer(None), (200, None, song))
+                    self.assertEqual(answer('bytes=0-1'), (206, 'bytes 0-1/8', song[:2]))
+                    self.assertEqual(answer('bytes=4-'), (206, 'bytes 4-7/8', song[4:]))
+                    self.assertEqual(answer('bytes=-3'), (206, 'bytes 5-7/8', song[5:]))
+                    self.assertEqual(answer('bytes=6-99'), (206, 'bytes 6-7/8', song[6:]))
+                    for whole in ('bytes=9-', 'bytes=0-1,4-5', 'lines=0-1', 'bytes=-'):
+                        self.assertEqual(answer(whole), (200, None, song), whole)
+                finally:
+                    server.shutdown()
+                    thread.join()
+            self.assertEqual([requested_part(value, 8) for value in ('bytes=0-0', 'bytes=7-', 'bytes=-0', 'bytes=3-2', None)],
+                             [(0, 0), (7, 7), None, None, None])
+
     def test_game_routes_and_research_routes_are_separate(self):
         for path in ('/', '/index.html', '/petz', '/petz/', '/api/health', '/api/runtime-config', '/api/native-help',
                      '/petz/browser-native-application-host.js', '/petz/native-wasm-kernels.wasm',
-                     '/petz/browser-voice-recognizer-worker.js', '/content/about.md', '/content/help/welcome.md', '/content/help/contents.json',
+                     '/shared/browser-voice-recognizer-worker.js', '/content/about.md', '/content/help/welcome.md', '/content/help/contents.json',
                      '/content/images/intro.png', '/content/images/petz5-reframed-logo.jxl', '/content/images/Logo.2.JXL', '/voice/vosk/model.tar.gz',
                      '/api/native-application/manifest.json', '/api/rehoming/pets', '/api/rehoming/pets/' + 'a1' * 12 + '/preview',
                      '/api/rehoming/name-rules', '/api/crash-reports'):

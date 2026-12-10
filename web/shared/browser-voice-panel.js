@@ -6,10 +6,10 @@
 // The first time, the status line counts the download of the engine's files, which this browser then keeps
 // (browser-voice-engine-store.js); a reason they could not be kept or fetched is said in the error line.
 // Drawn as a classic dialog like General Options (browser-classic-dialog-style.js).
-import {classicPortPanel,classicPushButton} from '../shared/browser-classic-dialog-style.js';
-import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
+import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {BROWSER_VOICE_ENGINES} from './browser-voice-capture.js';
-import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {createBrowserI18n} from './browser-i18n.js';
 // The reasons with a sentence of their own (voice.error.<code>); any other reads as voice.error.other.
 const REASONS=new Set(['missing','unavailable','storage','download','mismatch','installSwitch']);
 export function createBrowserVoicePanel({container,voice,i18n=createBrowserI18n()}){

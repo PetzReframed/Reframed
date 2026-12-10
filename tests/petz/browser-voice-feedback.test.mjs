@@ -2,7 +2,7 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserVoiceFeedbackText,createBrowserVoiceFeedback} from '../../web/petz/browser-voice-feedback.js';
-import {createBrowserVoiceCommands} from '../../web/petz/browser-voice-capture.js';
+import {createBrowserVoiceCommands} from '../../web/shared/browser-voice-capture.js';
 import {TEST_PETS} from './test-pets.js';
 
 // Concepts and texts as the game's vocabulary summary reports them (synthetic ids).

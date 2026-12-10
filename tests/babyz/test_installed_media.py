@@ -1,5 +1,5 @@
-"""Compare the voice recognition, photo, Baby Book and song pages with a supplied Babyz installation
-(babyz/voice-recognition.md, babyz/photos-and-baby-book.md, babyz/songs.md)."""
+"""Compare the voice recognition, photo, Baby Book, song and doll model pages with a supplied Babyz installation
+(babyz/voice-recognition.md, babyz/photos-and-baby-book.md, babyz/songs.md, babyz/doll-models.md)."""
 
 from hashlib import sha256
 import os
@@ -10,11 +10,15 @@ import unittest
 
 import pefile
 
-from server.petz.assets import PeFile
+from server.petz.assets import AssetError, PeFile, animation_directory, animation_frames, lnz_sections, numbers
+from server.petz.ballz_version_conversion import ballz_version15
+from server.petz.scp import ScpFile, command_table
+from server.petz.textures import indexed_bitmap
 from tools.babyz.house_browser import BAR_FILMSTRIP
 from tools.babyz.kitchen_fridge import frames_of
-from tools.babyz.room_inventory import sound_paths
+from tools.babyz.room_inventory import catalogue, sound_paths
 from tools.petz.assets.kinds import dialogs, menus, strings
+from tools.petz.assets.tables import SCRIPT_COMMANDS, TEXTURE_REMAP, script_commands_bytes, texture_remap_bytes
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
 EXE = "Babyz.exe"
@@ -32,6 +36,12 @@ FINGERPRINTS = {
     RECORD: "37d68a803544e8d7b739769391a5bf3346b5a5f87bdb8e8b107eca2638c56bf4",
     PLAYER: "5b61a80237918509b51e4770e54a7db504e01f115cee7c2ac4fbfca305baf79d",
     README: "bf0750fa3eee93a2aa23924c9b92a0eea00e41a1f5f8691fffaf1dd13bbf8b0a",
+    "Resource/Toyz/Panda Bear.toy": "d186a1e504dae97dee0b2cdcc86a42e0bbfcb373695f7237499cf2a0d4c2a782",
+    "Resource/Toyz/Pink Rag Doll.toy": "543ab7650afcc90f1047543fe43632f39aad05ae63c7bb5c3601663fa0c0d7f4",
+    "Resource/Toyz/Brown Rag Doll.toy": "f06cc8fbe383e56f04de36d7ad0210c0eff22c2c03633aef60e43fbe6e18536a",
+    "Resource/Toyz/Clown Doll.toy": "0ae4cff7deb39b2465dfaa51f206fd8a7f5cc5c00a638495f2dfddec004e947e",
+    "Resource/Toyz/Teddy Bear.toy": "4dd1c58c0d7dbcaeabfeeab660e582fee360aa98182058f40466b01a71210a60",
+    "Resource/Toyz/Big Teddy Bear.toy": "1aa80dd213ef5132f3210f37f1799acc219113ddcb5499d12788450cb14793d4",
 }
 # The InstallShield setup of the ViaVoice engine beside the game.
 VIAVOICE_SETUP = ("vvccr/SETUP.EXE", "vvccr/setup.ins", "vvccr/data1.cab")
@@ -56,6 +66,9 @@ GOAL = "??0GoalToken@@QAE@HHV?$XTSmartPtr@PAVAlpoSprite@@@@0HHH@Z"
 CONCEPT_FOR_WORD = ("?GetConceptForVoiceRecWordIndex@CustomDictionary@@QAE?AW4WordConceptIndex@@W4VoiceRecWordIndex@@"
                     "PAVBabySprite@@@Z")
 GET_CONCEPT = "?GetConcept@CustomDictionary@@QAE_NW4WordConceptIndex@@AAVDictionaryConceptToken@@@Z"
+PARSE_LIST = "?ParseDictionaryConceptTokenFile@CustomDictionary@@QAEXPAD@Z"
+LOAD_FILE = "?XLoadFromFile@XMemory@@QAE?AW4ErrorType@@PBD0I_N@Z"
+LOAD_RESOURCE = "?XReallyLoadFromResource@XMemory@@QAE?AW4ErrorType@@PBD0I@Z"
 OPEN_BOOK_FILE = "?open_baby_book_data_file_for_reading@BabyBook@@AAEXXZ"
 FILE_EXISTS = "?DoesFileExist@XSystem@@SA_NPBD@Z"
 PHOTO_FOLDER = "?get_baby_photo_directory_name@BabyBook@@AAEXPAD@Z"
@@ -71,7 +84,20 @@ GET_DATA = "?GetInstData@CDataFile@@QBE_NPBDPAXKK_N@Z"
 SET_DATA = "?SetInstData@CDataFile@@QBEXPBDPBXKK@Z"
 MUSIC_FILTER = ("?Filter@BabyGoalReactToMusic@@UAEHAAVCharacterSprite@@W4GoalSearchContext@@W4EventName@@AAHAAV?$"
                 "XTSmartPtr@PAVAlpoSprite@@@@4333@Z")
-# The routines and globals the three pages cite or that the cited code calls.
+INIT_DOLL = "?InitDollLnzAndScp@Sprite_Doll@@UAEXPBDI@Z"
+INIT_SCRIPT_SPRITE = "?InitScriptSprite@ScriptSprite@@QAEXPBDABVLinez@@0JW4ScriptSpriteInitMode@@@Z"
+SET_LOWER = "?SetLowerLim@Fudger@@QAEXJ@Z"
+SET_UPPER = "?SetUpperLim@Fudger@@QAEXJ@Z"
+LOAD_DATA = "?_LoadData@XBallzData@@QAEXQADAAVXMemory@@IPBD@Z"
+FIND_RESOURCE = "?XFindNamedResource@XMemory@@SAXPBDPAPAUHINSTANCE__@@PAPAUHRSRC__@@PBQAU2@@Z"
+SCRIPT_DRAW = "?Draw@ScriptSprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z"
+DISPLAY_FRAME = "?DisplayBallzFrame@XBallz@@QAEXPAVXDrawPort@@PBU?$XTRect@HJ@@PAVBallState@@@Z"
+DRAW_POLYGONS = ("?DrawAllPolygons@XBallz@@QAEXPAVXDrawPort@@PBVBallState@@PBVBallFrameEx@@AAV?$pfarray@H$0CIF@@@H"
+                 "ABU?$XTPoint@H@@@Z")
+DRAW_EYELASHES = "?DrawEyelashes@XBallz@@QAEX_NABVCircleRenderBlock@@PAVXDrawPort@@PBVBallState@@@Z"
+SET_ADJECTIVE = "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z"
+PETZ_NEW = "?PetzNew@@YAPAXI@Z"
+# The routines and globals the four pages cite or that the cited code calls.
 EXPORTS = {
     "?OpenEngine@VoiceRec@@QAEHXZ": 0x5067c5,
     CONNECT: 0x506978,
@@ -88,6 +114,12 @@ EXPORTS = {
     WARN_SHUTOFF: 0x509430,
     "?ConstructDictionary@CustomDictionary@@QAEHXZ": 0x44b3dc,
     "?WordConceptIndex2String@CustomDictionary@@QAEPBDW4WordConceptIndex@@@Z": 0x44d069,
+    PARSE_LIST: 0x44c04b,
+    "?String2WordConceptIndex@CustomDictionary@@QAE?AW4WordConceptIndex@@PBD@Z": 0x44d975,
+    "?String2BabyTalkPhoneme@CustomDictionary@@QAE?AW4BabyTalkPhoneme@@PBD@Z": 0x44d01b,
+    "?BabyTalkPhoneme2String@CustomDictionary@@QAEPBDW4BabyTalkPhoneme@@@Z": 0x44cef2,
+    LOAD_FILE: 0x47de64,
+    LOAD_RESOURCE: 0x47e17b,
     GET_CONCEPT: 0x44e369,
     CONCEPT_FOR_WORD: 0x44e3cd,
     "?SetInstPFBool@CDataFile@@QBEXPBD_N@Z": 0x4c9fa2,
@@ -204,6 +236,24 @@ EXPORTS = {
     "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ": 0x639f25,
     "?PlayFoleySound@Sprite_Record_Player_X1@@UAEXW4EFoleySound@@W4EFlavor@@@Z": 0x639f7a,
     "?GetRecordOnPlayer@Sprite_Record_Player_X1@@UAEPAVSprite_Record_X1@@XZ": 0x554cd0,
+    "?RunUpdate@Sprite_Record_Player_X1@@UAEXXZ": 0x639af3,
+    "?Draw@Sprite_Record_Player_X1@@MAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x63a510,
+    "?DoWM_RBUTTONDOWN@PetzApp@@QAEXPAUHWND__@@@Z": 0x50db01,
+    "?PrepareDrawFrame@PetzApp@@QAEX_N@Z": 0x50ae26,
+    "?RunUpdate@Sprite_Record_X1@@UAEXXZ": 0x63b3b3,
+    "?RunClicksDropped@Sprite_Record_X1@@UAEXPBD0@Z": 0x63b93d,
+    "?RunClicksGrabbed@Sprite_Record_X1@@UAEXPBD@Z": 0x63bb2e,
+    "?GetHoldMagic@Sprite_Record_X1@@MBE?AU?$XTPoint@H@@XZ": 0x598b90,
+    "?PlayFoleySound@Sprite_Record_X1@@UAEXW4EFoleySound@@W4EFlavor@@@Z": 0x63bfb2,
+    "?GetHoldPoint@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ": 0x642140,
+    "??0SpriteRecordCloset@@QAE@ABH0PBD11PBH222@Z": 0x675220,
+    "?RunClicks@SpriteRecordCloset@@UAEXXZ": 0x675366,
+    "?Draw@SpriteRecordCloset@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x676116,
+    "?toy_can_be_instantiated@SpriteCloset@@QAE_NAAVLoadInfo@@PAD@Z": 0x6605f7,
+    "?RunAlways@SpriteCloset@@UAEXXZ": 0x660cd4,
+    "?GetDropTest@SpriteCloset@@UBE?AW4EDrop@@ABVAlpoSprite@@@Z": 0x6618b3,
+    "?MoveAlpoInside@SpriteCloset@@UAE_NAAVAlpoSprite@@PAV2@@Z": 0x6615c1,
+    "?FixRects@SpriteContainer@@UAEX_N@Z": 0x6650ae,
     "?play@DirectMusicEngine@@QAEXXZ": 0x4527f9,
     "?initialize_synthesizer@DirectMusicEngine@@IAEJXZ": 0x452878,
     "?load_music_file@DirectMusicEngine@@QAEXPBD0@Z": 0x452c9e,
@@ -211,10 +261,52 @@ EXPORTS = {
     "?PushGroup@Filmstrip@@QAEXF_N@Z": 0x4ab297,
     MUSIC_FILTER: 0x54c61d,
     "?Execute@BabyPlanDanceSingOrListen@@UAEXAAVCharacterSprite@@AAVPlanToken@@@Z": 0x56a592,
+    INIT_DOLL: 0x69c732,
+    "?InitToyLnzAndScp@ToySprite3D@@UAEXPBDI0@Z": 0x67a820,
+    "??0Linez@@QAE@PBVXLibraryList@@@Z": 0x4b71cc,
+    "?LoadLinezFile@Linez@@QAEXPBDPAVXBallz@@I@Z": 0x4bbee5,
+    INIT_SCRIPT_SPRITE: 0x4d0a59,
+    "?InitScriptSprite@ScriptSprite@@QAEXPBDABVLinez@@0J@Z": 0x4d0cea,
+    "?LoadScripts@ScriptSprite@@QAEXPBD0PBEH@Z": 0x4d2d56,
+    SET_LOWER: 0x4ae427,
+    SET_UPPER: 0x4ae43d,
+    "??4BallState@@QAEAAV0@ABV0@@Z": 0x480962,
+    "?PopScript@ScriptSprite@@QAEHXZ": 0x4dd52c,
+    "??0XBallz@@QAE@PBVXLibraryList@@@Z": 0x4834e4,
+    "?InitBallz@XBallz@@QAEXPBDPBVLinez@@0@Z": 0x48402c,
+    "?InitBallzData@XBallzData@@QAEXPBD0PBVLinez@@@Z": 0x482c21,
+    "?DoInitBallz@XBallzDataBase@@QAEXXZ": 0x483224,
+    "?LoadBallzHeader@XBallzDataBase@@QAEXXZ": 0x482e1a,
+    "?_LoadBallzHeader@XBallzData@@QAEXXZ": 0x4812ee,
+    LOAD_DATA: 0x4812a3,
+    "?FirstTimeBallMods@XBallzDataBase@@QAEXXZ": 0x47ff3c,
+    "?SetupBallzCache@XBallz@@QAEXXZ": 0x484656,
+    "?InitAddedBallz@XBallz@@QAEXXZ": 0x4840b9,
+    "?LoadTextures@XBallz@@QAEX_N@Z": 0x4842d1,
+    "?GetRawFramePtr@XBallzData@@QAEPAUBallFrame@@J@Z": 0x481cf2,
+    FIND_RESOURCE: 0x47e465,
+    "?GetExtension@@YAPADPADPBD@Z": 0x4f8772,
+    "?GetFilenameWOExtension@@YAPADPADPBD@Z": 0x4f87b0,
+    "?ModifyRawBallzData@XBallzData@@QAEXH@Z": 0x47fe60,
+    "?CatzModifyRawBallzData@XBallzData@@QAEXH@Z": 0x493570,
+    "?DogzModifyRawBallzData@XBallzData@@QAEXH@Z": 0x49a710,
+    "?BabyModifyRawBallzData@XBallzData@@QAEXH@Z": 0x47faa0,
+    "?Draw@ToySprite3D@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x67d47b,
+    SCRIPT_DRAW: 0x4dc00b,
+    DISPLAY_FRAME: 0x48c419,
+    DRAW_POLYGONS: 0x48bdeb,
+    DRAW_EYELASHES: 0x48fa56,
+    "?InitBallSize@XBallzData@@QAEXAAV?$pfarray@H$0CIF@@@@Z": 0x4824e1,
+    "?CreatePetzPalette@XAbstractDraw@@SAPAUHPALETTE__@@XZ": 0x47ee80,
+    "?theirIdealBitmap@XAbstractDraw@@2UtagBIGBITMAPHEADER@@A": 0x7be918,
+    "?CreateRemap@XTexture@@QAEXXZ": 0x4fc0d7,
+    SET_ADJECTIVE: 0x40f360,
+    PETZ_NEW: 0x4a0bf2,
 }
 # The slots the pages name: the heard phrases' age, the listening context, the reaction to a concept, a sprite's
 # concept and the one found for a concept, the baby's fitness and actions, its control sprite and whether a sprite
-# can be photographed, the player's record and the record's music style and deletion.
+# can be photographed, the player's record and the record's music style and deletion, the record cabinet's slot
+# placement, and a doll's adjective setter, loader, word concept and drawing.
 VTABLES = {
     "??_7BabySprite@@6BXSound@@@": {
         0x44c: "?GetSecondsSinceFrame@CharacterSprite@@UBEHJ@Z",
@@ -234,11 +326,21 @@ VTABLES = {
         0x3f0: "?GetMusicStyle@Sprite_Record_X1@@UAE?AW4EMusicStyle@@XZ",
         0x7c: "?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z",
     },
+    "??_7SpriteFamilyRoomRecordCabinet@@6BXSound@@@": {
+        0x268: "?FixRects@SpriteContainer@@UAEX_N@Z",
+    },
+    "??_7Sprite_Doll@@6BXSound@@@": {
+        0x23c: SET_ADJECTIVE,
+        0x440: INIT_DOLL,
+        0x240: "?GetWordConceptIndex@AlpoSprite@@UBE?BW4WordConceptIndex@@XZ",
+        0x84: "?Draw@ToySprite3D@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z",
+    },
 }
 IMPORTS = {0x6c840c: "strcmp", 0x6c842c: "rand", 0x6c85f0: "EnableMenuItem", 0x6c8010: "RegOpenKeyExA",
            0x6c8014: "RegQueryValueExA", 0x6c84bc: "ShellExecuteA", 0x6c86a8: "DialogBoxParamA",
            0x6c8160: "CreateDirectoryA", 0x6c8384: "fscanf", 0x6c8320: "fprintf", 0x6c85c4: "DestroyWindow",
-           0x6c8714: "PlaySoundA", 0x6c83e4: "fopen", 0x6c85ac: "CreateDialogParamA"}
+           0x6c8714: "PlaySoundA", 0x6c83e4: "fopen", 0x6c85ac: "CreateDialogParamA", 0x6c83e0: "sprintf",
+           0x6c8448: "strncmp", 0x6c8434: "memcpy", 0x6c8400: "strcpy", 0x6c81fc: "FindResourceA"}
 STRCMP = 0x6b4fcc
 CODE = (
     # VoiceRec::OpenEngine opens the engine with SmOpen and registers the game's ten callbacks with SmAddCallback.
@@ -592,6 +694,57 @@ CODE = (
                "00898500feffff6a008b8d00feffffe8571ee7ff8b8df8fdffff8b91544500008b82b44400008985fcfdffff6800377a008b"
                "8dfcfdffffe8831ae7ff0fbfc885c97c1e6a006800377a008b8dfcfdffffe86a1ae7ff508b8dfcfdffffe8821ce7ff6a008b"
                "15108c7c00528b85f8fdffff506a11e83ab6fbff83c4108be55dc3"),
+    # Sprite_Record_Player_X1::RunUpdate pushes event 13 about the player to every character while it plays and the
+    # shell counter at 0x67c is a multiple of 98.
+    (0x639b14, "ff92f403000025ff00000085c07433a158487c008b807c06000099b962000000f7f985d2751c6a008b15108c7c00528b45fc"
+               "2d503b0000506a0de813b1fbff"),
+    # Its RunClicks plays the song again with a free hand, the player in a room, a right press that is new in this
+    # update (shell byte 0x5ec set and 0x5ed clear) inside the player's rectangle, a record on the player at 0x4534 and
+    # GetPlaying false.
+    (0x639b9b, "a174857c008945fc837dfc000f85590100008b0d84857c00894df8837df8000f85460100008b55c881ea503b00008955ec8b"
+               "45ec8b88f0430000894df4837df400742b8b55ec8b82f04300008945f06a0068d0b877006848b777006a008b4df051e8ddb3"
+               "070083c4148945c4eb07c745c400000000837dc4000f84ec0000008b1558487c0033c08a82ec05000085c00f84d60000008b"
+               "0d58487c0033d28a91ed05000085d27405e9bf00000033c0c1e0038b0d58487c008d9401140600008955e48b4dc881e9503b"
+               "00008b45c88b90b0c4ffffff52388945e88b45e48b4de88b103b117c328b45e48b4de88b103b51087d258b45e48b4de88b50"
+               "043b51047c178b45e48b4de88b50043b510c7d09c745c001000000eb07c745c0000000008b45c025ff00000085c074418b4d"
+               "c88b91e40900008955e0837de000742f8b4dc881e9503b00008b45c88b90b0c4ffffff92f403000025ff00000085c0750e8b"
+               "4dc881e9503b0000e8f2f5ffff"),
+    # PetzApp::DoWM_RBUTTONDOWN sets byte 0x21. PrepareDrawFrame moves shell bytes 0x5ec to 0x5f4 up one place and
+    # copies byte 0x21 to 0x5ec.
+    (0x50db55, "8b45fcc6402101"),
+    (0x50ae79, "8b1558487c000355f4a158487c000345f48a88eb050000888aec050000"),
+    (0x50af52, "8b0d58487c008b55b48a42218881ec050000"),
+    # The player's Draw puts the record's draw point 25 pixels left of and 17 above its own (slots +0x40 and +0x44).
+    (0x63a534, "8b91344500008955b4837db4000f84a60000008d45c8508b4da48b118b4da4ff52408b088b5004894df88955fc8b45f883e8"
+               "198945f88b4dfc83e911894dfc8b55b08955a08b45a48b8834450000894da08b55fc528b45f8508d4dc0518b55a08b028b4d"
+               "a0ff5044"),
+    # Sprite_Record_X1::RunUpdate pushes Play again on a player, byte 0x4528 set, once the group has ended.
+    (0x63b4ca, "8b956cffffff33c08a82d809000085c00f84930000008b8d6cffffff8b91640900008b4218898574ffffff8b8d74ffffff8b"
+               "9574ffffff8b819000000033c93b82980000000f9ec181e1ff00000085c97457688c3c7a008d558052ff15e0836c0083c408"
+               "8b856cffffff8b8864090000898d70ffffff8d5580528b8d70ffffffe824fbe6ff0fbfc085c07c1d6a008d4d80518b8d70ff"
+               "ffffe80cfbe6ff508b8d70ffffffe824fde6ff"),
+    # RemInHostExtraCode clears byte 0x4528 when the record leaves a host of type 47. It, RunClicksDropped and
+    # RunClicksGrabbed pick Resting or Dropped on a player and GrabbedS, DroppedS and RestingS elsewhere.
+    (0x63b5db, "83f82f0f85170100008b8558ffffffc6802845000000"),
+    (0x63b781, "8a882845000085c9740cc78554ffffff943c7a00eb0ac78554ffffff9c3c7a00"),
+    (0x63b9af, "8a912845000085d2740cc78568ffffffa83c7a00eb0ac78568ffffffb03c7a00"),
+    (0x63ba79, "8a882845000085c9740cc78564ffffffbc3c7a00eb0ac78564ffffffc43c7a00"),
+    (0x63bbb1, "8a912845000085d2740cc78568ffffffd03c7a00eb0ac78568ffffffd83c7a00"),
+    # A record's InitToyExtraCode sets adjective 7, its flavor, to 8, and its GetHoldMagic gives (300, 300).
+    (0x63bf1c, "6a086a078b45fc8b108b4dfcff923c020000"),
+    (0x598b90, "558bec83ec0c894df4c745f82c010000c745fc2c010000"),
+    # SpriteRecordCloset::RunClicks takes a slot's record only when toy_can_be_instantiated allows the record module
+    # with the song's name and the song's file exists, and sets the slot's count to 14. RunClicks and Draw put the
+    # bottom of a record's away frame the value of the table at 0x6dfbe8 above the slot's bottom, read at the slot's
+    # number divided by the visible steps.
+    (0x675562, "a1488b7c008b088b55f48b0491508b4df469c9380500008b953cffffff8b82840c000003c1508b8d3cffffff81e9503b0000"
+               "e85eb0feff25ff00000085c00f840c0400008b0d488b7c008b118b45f48b0c8251e8fd59fcff"),
+    (0x675757, "8b853cffffff8b88900c00008b55fcc704910e000000"),
+    (0x67594d, "8b45fc99f7bf280a00008b4c0e0c2b0c85e8fb6d00"),
+    (0x67639e, "8b4decc1e1048b9574ffffff8bb2144500008bbd74ffffff8b45ec99f7bf784500008b4c0e0c2b0c85e8fb6d002b4dfc"),
+    (0x6dfbe8, "07000000080000000a0000000a0000000a0000000a0000000a0000000a0000000a0000000a000000"),
+    # SpriteCloset::RunAlways plays slot 1 of the closet's sound list for a slot whose count is 1.
+    (0x660e24, "8b4dbc8b91900c00008b45fc833c8201753d6a006a006a646a006a01"),
     # BabyGoalReactToMusic::Filter answers event 17 or 13 about a sprite that is set, is not the empty sprite and has
     # toy type 47, with priority 99 and value 500.
     (0x54c782, "837d1011740d837d100d740733c0e9e2020000c745ac000000008b45188b480c33d23b4dac0f94c281e2ff00000085d2751b"
@@ -618,6 +771,97 @@ CODE = (
                "018b550c8b42248985c0feffff8b4d0c8b51148995bcfeffff8b85c0feffff508b8dbcfeffff518b55e081e2ff000000f7da"
                "1bd281e21901000081c27e010000528b45ec8b108b4decff9214080000"),
     (STRCMP, "ff250c846c00"),
+    # Sprite_Doll::InitDollLnzAndScp sets adjective 5 to 100 through slot +0x23c and builds \PtzFiles\doll\<name>.lnz,
+    # \PtzFiles\doll\ and \PtzFiles\doll\doll.scp with sprintf. It allocates a Linez of 0x31450 bytes, keeps it at
+    # field 0x4560 and loads the appearance into it, passes the folder, the Linez, the name doll, the size and mode 2
+    # to InitScriptSprite, then loads the script.
+    (0x69c7b0, "6a646a058b85d8fcffff8b108b8dd8fcffffff923c0200008b45085068a42e7b0068ac2e7b008d8df4fcffff51ff15e0836c"
+               "0083c41068c02e7b0068c82e7b008d95f4feffff52ff15e0836c0083c40c68d82e7b0068e02e7b0068e82e7b008d85f4fdff"
+               "ff50ff15e0836c0083c4106850140300e87b44e0ff83c4048985ecfcffffc745fc0000000083bdecfcffff00741d8b8dd8fc"
+               "ffff8b5104528b8decfcffffe875a9e1ff8985d4fcffffeb0ac785d4fcffff000000008b85d4fcffff8985f0fcffffc745fc"
+               "ffffffff8b8dd8fcffff8b95f0fcffff8991604500006a006a008d85f4fcffff508b8dd8fcffff8b8960450000e83bf6e1ff"
+               "6a028b550c5268fc2e7b008b85d8fcffff8b8860450000518d95f4feffff528b8dd8fcffffe88541e3ff6a006a006a008d85"
+               "f4fdffff508b8dd8fcffffe86a64e3ff"),
+    # It limits fudgers 2, 0 and 1, fudger n at field 0x1d0 + 0xb8 * n, to -128 and then to 128.
+    (0x69c8ec, "6a80b90200000069c9b80000008b95d8fcffff8d8c0ad0010000e81c1be1ff6a8033c069c0b80000008b8dd8fcffff8d8c01"
+               "d0010000e8001be1ff6a80ba0100000069d2b80000008b85d8fcffff8d8c10d0010000e8e11ae1ff6880000000b902000000"
+               "69c9b80000008b95d8fcffff8d8c0ad0010000e8d51ae1ff688000000033c069c0b80000008b8dd8fcffff8d8c01d0010000"
+               "e8b61ae1ff6880000000ba0100000069d2b80000008b85d8fcffff8d8c10d0010000e8941ae1ff"),
+    # It copies Linez offsets 0x22fd4 and 0x22fd8 of the appearance to offsets 0x14 and 0x3c of the ball state at field
+    # 0x387c.
+    (0x69c9a9, "8b8dd8fcffff8b91183700008995e8fcffff8b85e8fcffff8b480c8b91840100008995e4fcffff8b85d8fcffff8b8de4fcff"
+               "ff8b91d42f02008990903800008b85d8fcffff8b8818370000898de0fcffff8b95e0fcffff8b420c8b8884010000898ddcfc"
+               "ffff8b95d8fcffff8b85dcfcffff8b88d82f0200898ab8380000"),
+    # After the resting rotation it copies the ball state to the previous one at field 0x371c and pops the first frame.
+    (0x69ca82, "8b85d8fcffff057c380000508b8dd8fcffff81c11c370000e8c33edeff8b8dd8fcffffe8820ae4ff"),
+    # ToySprite3D::InitToyLnzAndScp names the folder by its third argument or else by the toy's name, and passes the
+    # toy's name and mode 2 to InitScriptSprite.
+    (0x67a8b6, "837d1000740b8b45108985d4fcffffeb098b4d08898dd4fcffff"),
+    (0x67a9eb, "6a028b450c508b4d08518b95d8fcffff8b8260450000508d8df4feffff518b8dd8fcffffe84560e5ff"),
+    # ScriptSprite::InitScriptSprite allocates an XBallz of 0xd990 bytes, stores it at field 0x3718 and loads it with
+    # InitBallz. It keeps the mode at field 0x33f4, and mode 2 sets fields 0x33e4 to 1000, 0x33e8 to 1, 0x33ec to 0
+    # and byte 0x33f0 to 1. The overload with four arguments, which it calls last, keeps the size at field 0x3a44.
+    (0x4d0a77, "6890d90000e82302fdff83c4048945ecc745fc00000000837dec0074148b45cc8b4804518b4dece8412afbff"),
+    (0x4d0abc, "8b45cc050c3700008945d4"),
+    (0x4d0b5b, "8b4dd48b55f089510c"),
+    (0x4d0be2, "8b4dcc8b91183700008955d08b4510508b4d0c518b5508528b4dd0e82a34fbff"),
+    (0x4d0c02, "8b45cc8b4d188988f43300008b55188955c0837dc0007477837dc001743e837dc0027405e9970000008b45ccc780e4330000"
+               "e80300008b4dccc781e8330000010000008b55ccc782ec330000000000008b45ccc680f033000001eb64"),
+    (0x4d0cc2, "8b4514508b4d10518b550c528b4508508b4dcce810000000"),
+    (0x4d0d15, "8b4dac8b55148991443a0000"),
+    # XBallz::InitBallz runs InitBallzData, DoInitBallz, SetupBallzCache, InitAddedBallz and LoadTextures(0).
+    # InitBallzData keeps the Linez and copies the folder and the name with strcpy, DoInitBallz loads the header and
+    # runs FirstTimeBallMods, and LoadBallzHeader calls _LoadBallzHeader.
+    (0x48402c, "558bec51894dfc8b450c508b4d10518b5508528b4dfce8daebffff8b4dfce8d5f1ffff8b4dfce8ff0500008b4dfce85a0000"
+               "006a008b4dfce8680200008be55dc20c00"),
+    (0x482c21, "558bec51894dfc8b45fc8b480c8b55108991840100008b4508508b4dfc83c11451e87923230083c4088b550c528b45fc0518"
+               "01000050e86423230083c4088be55dc20c00"),
+    (0x483224, "558bec51894dfc8b4dfce8e7fbffff8b4dfce801cdffff8be55dc3"),
+    (0x482e23, "8b4ddce8c3e4ffff"),
+    # XBallzData::_LoadData joins the folder, the name and the suffix with %s%s%s and loads the path in mode rb.
+    (0x4812a3, "558bec51894dfc8b4514508b4dfc81c118010000518b55fc83c2145268942078008b450850ff15e0836c0083c4146a018b4d"
+               "1051689c2078008b5508528b4d0ce87ccbffff8be55dc21000"),
+    # _LoadBallzHeader loads the suffix .bhd and requires version 14, fewer than 500 groups, a header of 0xd70 bytes
+    # and a frame header of 14 bytes. It keeps offsets 6, 0xc, 8, 0x1b6 and 0x10 at fields 0x150 to 0x160, clears the
+    # groups' slots from offset 0x5a0, reads the groups' ends from offset 0x1b8 and fills a table with 9998.
+    (0x4813c6, "68a02078006a008b954cfeffff8b8264010000508d8de4feffff518b8d4cfeffffe8b7feffff"),
+    (0x4814c6, "8b4dec0fbf510483fa0e747c"),
+    (0x48154e, "8b4dec0fbf91b601000081faf40100007c75"),
+    (0x4815d5, "8b45ec05700d00002b45ec8b4dec0fbf113bd07476"),
+    (0x481660, "8b45ec83c00e2b45ec8b4dec0fbf51023bd07474"),
+    (0x4816e8, "8b45ec0fbf48068b954cfeffff898a500100008b854cfeffff8b4dec8b510c8990540100008b854cfeffff8b4dec8b510889"
+               "90580100008b45ec0fbf88b60100008b954cfeffff898a5c0100008b854cfeffff8b4dec8b5110899060010000"),
+    (0x481770, "c78481a005000000000000"),
+    (0x4819bb, "0fbf844ab8010000"),
+    (0x481c14, "c704880e270000"),
+    # GetRawFramePtr loads a group as its number and .bdt, and requires version 14 and the 41 bytes of the Babyz text
+    # at offset 6.
+    (0x481f0e, "8b85dcfeffff5068682378008d8db8feffff51ff15e0836c0083c40c8d95b8feffff526a028b85dcfeffff8b4dec8b9481a0"
+               "050000528d85e4feffff508b8d6cfeffffe84df3ffff"),
+    (0x4821e0, "8b95b0feffff0fbf420483f80e747e"),
+    (0x48226d, "6a2968502678008b95b0feffff83c20652ff1548846c0083c40c85c0"),
+    # XMemory::XFindNamedResource takes the path's extension and its file name without it.
+    (0x47e47b, "8b4df8518d55b852e8eaa2070083c4088b45f8508d8d38ffffff51e815a30700"),
+    # ModifyRawBallzData jumps on the species through the table at 0x47ff2c. Species 1, 2 and 3 run the Catz, Dogz and
+    # Baby changes.
+    (0x47fe91, "8b45fc8b4818894de8837de8030f87820000008b55e8ff24952cff4700"),
+    (0x47ff2c, "aefe4700fefe47000cff47001aff4700"),
+    (0x47fefe, "8b4d08518b4dece866360100eb1a8b5508528b4dece8f8a70100eb0c8b4508508b4dece87afbffff"),
+    # ScriptSprite::Draw hands the ball state at field 0x387c to DisplayBallzFrame of the XBallz at field 0x3718.
+    (0x4dc014, "8b45f88b8818370000894dfc8b55f881c27c380000528b450c508b4d10518b4dfce8df03fbff"),
+    # BallState::operator= copies 0x160 bytes through the memcpy thunk. The strcpy thunk has the same form.
+    (0x480977, "68600100008b5508528b45cc50e861462300"),
+    (0x6b4fea, "ff2534846c00"),
+    (0x6b4fc0, "ff2500846c00"),
+    # XAbstractDraw::CreatePetzPalette loads \Art\palette.bmp in mode rb and copies the 0x400 bytes after its 0x36-byte
+    # header to 0x7be940, the colour table of theirIdealBitmap. When that load fails it loads \Art\pal.out in mode rt.
+    (0x47ef30, "686020780068642078008b4de4e822efffff85c075426a006a008b4de4e845f9ffff83c00e8985e0fbffff8b4de48b510489"
+               "95b0faffff68000400008b85b0faffff83c036506840e97b00e86a60230083c40ce9f40000006a016a006878207800687c20"
+               "78008b4de4e8c6eeffff"),
+    # AlpoSprite::GetWordConceptIndex answers field 0x3e08.
+    (0x40f577, "8b45fc8b80083e0000"),
+    # The allocator that InitDollLnzAndScp and InitScriptSprite call hands the size to PetzNew.
+    (0x4a0ca4, "558bec8b450850e842ffffff83c4045dc3"),
 )
 # The calls the cited code makes, by call instruction.
 CALLS = {
@@ -654,10 +898,50 @@ CALLS = {
     0x639419: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
     0x639581: "?load_music_file@DirectMusicEngine@@QAEXPBD0@Z", 0x63959e: "?play@DirectMusicEngine@@QAEXXZ",
     0x6395c3: "?Reset@Filmstrip@@QAEX_N@Z", 0x639610: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x639627: PUSH_EVENT,
+    # The player's event 13 and replay, the record's Play group and foley, and the cabinet's two tests of a slot.
+    0x639b4e: PUSH_EVENT, 0x639d01: "?start_playing@Sprite_Record_Player_X1@@QAEXXZ",
+    0x63b56e: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+    0x63bfc4: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+    0x675594: "?toy_can_be_instantiated@SpriteCloset@@QAE_NAAVLoadInfo@@PAD@Z",
+    0x6755b5: "?does_song_file_exist@Sprite_Record_X1@@KA?B_NPBD@Z",
+    # ConstructDictionary names the syllables, loads the global list and each toy's and parses them. The parser reads
+    # each tag and syllable by its name, and XLoadFromFile takes a list from its resource.
+    0x44b5b4: "?BabyTalkPhoneme2String@CustomDictionary@@QAEPBDW4BabyTalkPhoneme@@@Z", 0x44b61b: LOAD_FILE,
+    0x44b633: PARSE_LIST, 0x44b91b: LOAD_FILE, 0x44b9aa: PARSE_LIST,
+    0x44c0a2: "?String2WordConceptIndex@CustomDictionary@@QAE?AW4WordConceptIndex@@PBD@Z",
+    0x44c28c: "?String2BabyTalkPhoneme@CustomDictionary@@QAE?AW4BabyTalkPhoneme@@PBD@Z",
+    0x47debd: LOAD_RESOURCE, 0x47dede: LOAD_RESOURCE,
+    # A doll's loading: InitDollLnzAndScp, ToySprite3D::InitToyLnzAndScp, InitScriptSprite, InitBallz, DoInitBallz,
+    # LoadBallzHeader, _LoadData, _LoadBallzHeader, GetRawFramePtr, XReallyLoadFromResource, XFindNamedResource and
+    # ModifyRawBallzData. Then its drawing: ToySprite3D::Draw, ScriptSprite::Draw and DisplayBallzFrame, the palette's
+    # two loads and the allocator.
+    0x69c852: "??0Linez@@QAE@PBVXLibraryList@@@Z", 0x69c8a5: "?LoadLinezFile@Linez@@QAEXPBDPAVXBallz@@I@Z",
+    0x69c8cf: INIT_SCRIPT_SPRITE, 0x69c8e7: "?LoadScripts@ScriptSprite@@QAEXPBD0PBEH@Z",
+    0x69c906: SET_LOWER, 0x69c922: SET_LOWER, 0x69c941: SET_LOWER,
+    0x69c963: SET_UPPER, 0x69c982: SET_UPPER, 0x69c9a4: SET_UPPER,
+    0x69ca9a: "??4BallState@@QAEAAV0@ABV0@@Z", 0x69caa5: "?PopScript@ScriptSprite@@QAEHXZ",
+    0x67aa0f: INIT_SCRIPT_SPRITE, 0x4d0a9e: "??0XBallz@@QAE@PBVXLibraryList@@@Z",
+    0x4d0bfd: "?InitBallz@XBallz@@QAEXPBDPBVLinez@@0@Z",
+    0x4d0cd5: "?InitScriptSprite@ScriptSprite@@QAEXPBDABVLinez@@0J@Z",
+    0x484042: "?InitBallzData@XBallzData@@QAEXPBD0PBVLinez@@@Z", 0x48404a: "?DoInitBallz@XBallzDataBase@@QAEXXZ",
+    0x484052: "?SetupBallzCache@XBallz@@QAEXXZ", 0x48405a: "?InitAddedBallz@XBallz@@QAEXXZ",
+    0x484064: "?LoadTextures@XBallz@@QAEX_N@Z",
+    0x48322e: "?LoadBallzHeader@XBallzDataBase@@QAEXXZ", 0x483236: "?FirstTimeBallMods@XBallzDataBase@@QAEXXZ",
+    0x482e26: "?_LoadBallzHeader@XBallzData@@QAEXXZ", 0x4812e3: LOAD_FILE, 0x4813e7: LOAD_DATA, 0x481f51: LOAD_DATA,
+    0x47e219: FIND_RESOURCE, 0x47e483: "?GetExtension@@YAPADPADPBD@Z",
+    0x47e496: "?GetFilenameWOExtension@@YAPADPADPBD@Z",
+    0x47ff05: "?CatzModifyRawBallzData@XBallzData@@QAEXH@Z", 0x47ff13: "?DogzModifyRawBallzData@XBallzData@@QAEXH@Z",
+    0x47ff21: "?BabyModifyRawBallzData@XBallzData@@QAEXH@Z",
+    0x67d495: SCRIPT_DRAW, 0x4dc035: DISPLAY_FRAME, 0x48db58: DRAW_POLYGONS,
+    0x48dd4d: DRAW_EYELASHES, 0x48ddfa: DRAW_EYELASHES, 0x48de6e: DRAW_EYELASHES, 0x48dedc: DRAW_EYELASHES,
+    0x47ef3d: LOAD_FILE, 0x47ef99: LOAD_FILE, 0x4a0cab: PETZ_NEW,
 }
 # Calls to routines that the executable does not export: the song table's reader, adder and writer and the adder's
-# name test and colour pick.
-LOCAL_CALLS = {0x5f260f: 0x67436a, 0x5f261a: 0x674b7f, 0x5f2779: 0x675106, 0x674c73: 0x6749dd, 0x674ce7: 0x674a3e}
+# name test and colour pick, the voice list parser's three calls of its token reader at 0x44be3f, the allocations of
+# the Linez and the XBallz, the memcpy of a ball state and of the palette, and InitBallzData's two strcpy.
+LOCAL_CALLS = {0x5f260f: 0x67436a, 0x5f261a: 0x674b7f, 0x5f2779: 0x675106, 0x674c73: 0x6749dd, 0x674ce7: 0x674a3e,
+               0x44c080: 0x44be3f, 0x44c17c: 0x44be3f, 0x44c6e9: 0x44be3f, 0x69c824: 0x4a0ca4, 0x4d0a7c: 0x4a0ca4,
+               0x480984: 0x6b4fea, 0x47ef7b: 0x6b4fea, 0x482c42: 0x6b4fc0, 0x482c57: 0x6b4fc0}
 STRCMP_CALLS = (0x674a1c, 0x6394aa, 0x56ab16, 0x63bfe4, 0x63c003, 0x63c022, 0x63c03c, 0x63c057, 0x63c072, 0x63c08c,
                 0x63c0b1, 0x63c0cc, 0x63c0e6, 0x63c101, 0x63c123)
 # Calls through import slots, by call instruction.
@@ -665,7 +949,10 @@ IMPORT_CALLS = {0x506b66: "EnableMenuItem", 0x50caa0: "RegOpenKeyExA", 0x50cb30:
                 0x50cd39: "ShellExecuteA", 0x51d40f: "DialogBoxParamA", 0x4fd253: "DialogBoxParamA",
                 0x503d09: "CreateDirectoryA", 0x4fcf19: "fscanf", 0x4fd020: "fprintf", 0x5013f8: "DestroyWindow",
                 0x502fd9: "DestroyWindow", 0x63950f: "PlaySoundA", 0x674b42: "rand", 0x674b5e: "rand",
-                0x4fd180: "fopen", 0x4fd1a2: "fopen", 0x505f72: "CreateDialogParamA"}
+                0x4fd180: "fopen", 0x4fd1a2: "fopen", 0x505f72: "CreateDialogParamA", 0x69c7dd: "sprintf",
+                0x69c7f7: "sprintf", 0x69c816: "sprintf", 0x4812c8: "sprintf", 0x481f21: "sprintf",
+                0x48227e: "strncmp", 0x47e4e0: "FindResourceA", 0x47e52b: "FindResourceA", 0x47e5a3: "FindResourceA",
+                0x47e619: "FindResourceA"}
 # The engine's routines that the cited code calls through the executable's SMAPI thunks: OpenEngine's SmOpen and
 # first SmAddCallback, ConnectToEngine's SmConnect and SmSet, TurnMicOn's SmMicOn, SmSet and SmRecognizeNextWord,
 # TurnMicOff's SmMicOff and SmSet and RealMicLevelCB's SmGetAudioLevel.
@@ -683,7 +970,7 @@ LITERALS = {
     0x507468: "VoiceRecMicState", 0x50ca96: r"Software\IBM\VoiceType\Engine\Directories", 0x50cb24: "Bin",
     0x50cbde: "Voice Rec Setup", 0x50cc56: r"%s\smart.exe", 0x50cc79: "Voice Rec Options", 0x50ccf0: "rundll32.exe",
     0x44b613: r"\Art\AutoBuild\voicerec_global.txt", 0x44b8d2: "\\Art\\Sprites\\Toyz\\",
-    0x44b8d7: r"%s%s\voicerec_%s%s", 0x657045: "Mic_%s_L",
+    0x44b8d7: r"%s%s\voicerec_%s%s", 0x44b8bf: ".txt", 0x44b60e: "rt", 0x44b909: "rt", 0x657045: "Mic_%s_L",
     0x503ceb: r"%s\BabyPix\.", 0x503d32: r"%s\BabyPix\babyz%d.bmp", 0x4cd921: "Max Auto Save Photos",
     0x50453e: "Include Background in Photos", 0x5045b6: "Photo Dialog Position", 0x5049e9: "Auto Save Photos",
     0x504a29: "Include Background in Photos", 0x503ddc: "Select Photo Destination", 0x503e01: "Windows Bitmap",
@@ -701,16 +988,25 @@ LITERALS = {
     0x63b0b3: "RECORD", 0x63b0b8: "%s %d's Song File", 0x63b17b: "\\Art\\Sprites\\Toyz\\", 0x63b180: r"%s%s\%s.flm",
     0x63b25a: r"%s%s\%s_Away.flm", 0x675c22: 'Song: "%s"', 0x63af12: 'Song: "%s"',
     0x63944d: r"\Resource\Songz", 0x63949e: "wav", 0x6394ec: r"%s\%s", 0x6395e0: "Playing", 0x63966a: "RestingA",
-    0x63979d: "Playing",
+    0x63979d: "Playing", 0x63b51c: "Play",
     0x63bfd6: "Itsy Bitsy.mid", 0x63bff4: "London Bridge.mid", 0x63c013: "Mary Had.mid", 0x63c02e: "Minuet G.mid",
     0x63c048: "Old MacDonald.mid", 0x63c063: "Pop Goes.mid", 0x63c07e: "Row Row.mid", 0x63c0a2: "Brahms.mid",
     0x63c0bd: "Hush.mid", 0x63c0d8: "Rockabye.mid", 0x63c0f2: "Twinkle.mid", 0x63c114: "Good Fellow.mid",
     0x56ab07: "Travolta",
+    0x69c7cc: "doll", 0x69c7d1: r"\PtzFiles\%s\%s.lnz", 0x69c7e6: "doll", 0x69c7eb: "\\PtzFiles\\%s\\",
+    0x69c800: "doll", 0x69c805: "doll", 0x69c80a: r"\PtzFiles\%s\%s.scp", 0x69c8b0: "doll",
+    0x67a8db: r"\PtzFiles\%s\%s.lnz", 0x67a911: "\\PtzFiles\\%s\\", 0x67a94b: r"\PtzFiles\%s\%s.scp",
+    0x4812bf: "%s%s%s", 0x4812d7: "rb", 0x4813c6: ".bhd", 0x481f15: "%ld.bdt",
+    0x48226f: "PFM_[V1.0] (c) 1999 PF.Magic Inc. Babyz.",
+    0x47ef30: "rb", 0x47ef35: r"\Art\palette.bmp", 0x47ef8c: "rt", 0x47ef91: r"\Art\pal.out",
 }
 # Strings that ConnectToEngine and DoVoiceRec store in locals rather than push: the Family Model's name, the
-# connection's keys and the control panel's command line.
+# connection's keys and the control panel's command line. Then the group names that the record's RemInHostExtraCode,
+# RunClicksDropped and RunClicksGrabbed store, in the order of the ranges above.
 DATA_STRINGS = {0x78b660: "family22", 0x78b67c: "userId", 0x78b684: "enrollId", 0x78b690: "task",
-                0x78c534: "shell32.dll,Control_RunDLL setnote.cpl,@0,2"}
+                0x78c534: "shell32.dll,Control_RunDLL setnote.cpl,@0,2",
+                0x7a3c94: "Resting", 0x7a3c9c: "GrabbedS", 0x7a3ca8: "Dropped", 0x7a3cb0: "DroppedS",
+                0x7a3cbc: "Resting", 0x7a3cc4: "RestingS", 0x7a3cd0: "Resting", 0x7a3cd8: "GrabbedS"}
 # The empty user, enrollment and task of the second connection.
 EMPTY_NAMES = (0x7c5934, 0x7c5938, 0x7c593c)
 # draw_button_bar's meter: the jump at 0x6572c9 goes through the table at 0x657fe1, and each case compares the
@@ -725,6 +1021,10 @@ BOOK_CONCEPTS = ("apple", "egg", "circle", "oval", "square", "star", "triangle",
                  "letterA", "letterB", "letterC", "letterD", "letterE", "blue", "green", "pink", "red", "yellow")
 SPOKEN_CONCEPTS = ("userName", "grandma", "poop", "baby", "babble1", "babble2", "accident", "scare")
 FIRST_TOY_CONCEPT, LAST_TOY_CONCEPT = 88, 116
+# BabyTalkPhoneme2String names the 22 syllables of baby talk, each name 4 bytes after the last from SYLLABLE_NAMES.
+SYLLABLE_NAMES = 0x77cca4
+SYLLABLES = ("ba", "bee", "boo", "da", "dee", "doo", "ga", "gee", "goo", "ka", "kee", "koo", "ma", "mee", "moo", "na",
+             "nee", "no", "pa", "pee", "poo", "ta")
 # Every concept of the global vocabulary and its recognized words, its entries joined.
 GLOBAL_WORDS = {
     "userName": ["mama", "mom", "ma", "mommy", "dada", "dad", "da", "daddy"], "grandma": [],
@@ -848,6 +1148,64 @@ NEEDLE = "RECORD_PLAYER_NEEDLE_X1"
 BANNERS = {RECORD: ("BEVENT_RECORD_X1", "Put this Record on the Record Player to hear some music."),
            PLAYER: ("BEVENT_RECORD_PLAYER_X1", "Put a Record on the Record Player and watch your Babyz dance!")}
 SCRATCHES = ["scratchyrecord01.wav", "scratchyrecord02.wav"]
+# The slot of the closets' sound list that SpriteCloset::RunAlways plays, the record module's LoadInfo record, and its
+# own sound list.
+CASE_SLOT, CASE_SOUND = 1, "caseopen01.wav"
+RECORD_INFO = [{"name": "Sprite_Record_X1", "id": 10063, "flags": 0x200a3}]
+RECORD_LIST = ["b2.wav", "b3.wav", "b4.wav", "b5.wav", "b6.wav", "b6.wav", "b8.wav"]
+# The doll modules: the appearance that InitToyExtraCode pushes, the word concept it stores at field 0x3e08 (the Big
+# Teddy Bear stores none), its call of slot +0x440, the module's main table and its PetzNew of the doll's size.
+DOLLS = {
+    "Panda Bear": ("Panda", 91, 0x1000113a, 0x10002644, 0x10001357),
+    "Pink Rag Doll": ("dolly", 93, 0x1000113a, 0x10002644, 0x10001357),
+    "Brown Rag Doll": ("dolly2", 94, 0x1000113a, 0x10002644, 0x10001357),
+    "Clown Doll": ("clown", 92, 0x1000113a, 0x10002644, 0x10001397),
+    "Teddy Bear": ("BrownTeddy", 89, 0x1000113a, 0x10002644, 0x10001357),
+    "Big Teddy Bear": ("BigWhiteTeddy", None, 0x10001130, 0x1000264c, 0x10001357),
+}
+DOLL_CONCEPTS = {91: "pandaBear", 93: "dollName1", 94: "dollName2", 92: "clownDoll", 89: "teddyBear"}
+# InitToyExtraCode, slot +0x3e8 of the main table, pushes the size and the name kept at DOLL_NAME from DOLL_PUSHES,
+# and five modules store the concept at DOLL_STORE.
+DOLL_EXTRA_CODE, DOLL_PUSHES, DOLL_STORE, DOLL_NAME, DOLL_SIZE = 0x10001120, 0x10001124, 0x10001130, 0x10007304, 0x45cc
+# A doll module holds filmstrips, sounds, texts, strings and its LoadInfo catalogue, and no part of a model.
+DOLL_KINDS = {"FLH", "FLM", "WAV", "TXT", "6", "10"}
+# Each skeleton's balls, frames and groups, the doll's cumulative group ends and the frame files' text, first frame
+# and frame size.
+SKELETONS = {"DOLL": (18, 575, 21), "BABY": (120, 7444, 422)}
+DOLL_GROUP_ENDS = (1, 22, 38, 58, 89, 110, 141, 172, 203, 234, 265, 296, 327, 358, 389, 420, 451, 482, 513, 544, 575)
+FRAME_TEXT = b"PFM_[V1.0] (c) 1999 PF.Magic Inc. Babyz.\0"
+FIRST_FRAME, FRAME_SIZE = 47, 196
+# The rows of each section of the six appearances.
+DOLLY_SECTIONS = {"num ballz": 1, "default scales": 2, "texture list": 5, "ballz info": 18, "add ball": 23,
+                  "project ball": 7, "move": 5, "omissions": 3, "linez": 14, "paint ballz": 2}
+DOLL_SECTIONS = {
+    "PANDA": {"num ballz": 1, "default scales": 2, "texture list": 2, "ballz info": 18, "add ball": 1, "move": 3,
+              "omissions": 2, "linez": 10, "paint ballz": 12},
+    "DOLLY": DOLLY_SECTIONS, "DOLLY2": DOLLY_SECTIONS,
+    "CLOWN": {"num ballz": 1, "default scales": 2, "texture list": 4, "ballz info": 18, "add ball": 17,
+              "project ball": 5, "move": 5, "omissions": 3, "linez": 16, "paint ballz": 3},
+    "BROWNTEDDY": {"num ballz": 1, "default scales": 2, "texture list": 2, "ballz info": 18, "add ball": 1, "move": 3,
+                   "omissions": 2, "linez": 10, "paint ballz": 9},
+    "BIGWHITETEDDY": {"num ballz": 1, "default scales": 2, "texture list": 2, "ballz info": 18, "move": 4,
+                      "omissions": 1, "linez": 9, "paint ballz": 9},
+}
+DOLL_TEXTURES = ("COTTONWHITE", "POLKACLOWN", "PLAIDRED", "TERRYPINK", "BLACKNOISE", "COTTONRED", "PLAIDBLUE",
+                 "TERRYBROWN", "TEDDY1")
+# The appearances that texture a ball of a colour from 150 through 229, which Babyz textures and Petz 5 does not, and
+# those colours.
+BEYOND_PETZ_COLOURS = {"DOLLY": {227}, "DOLLY2": {227}, "CLOWN": {227}}
+UNNAMED_APPEARANCES = ("PIGGY", "SANTA", "WITCH")
+POLYGON_APPEARANCES = ["AB", "ABX", "AG", "AGX", "BB", "BBX", "BG", "BGX", "BRB", "BRBX", "BRG", "BRGX", "CR", "CU",
+                       "SH", "WB", "WBX", "WG", "WGX"]
+EYELASH_APPEARANCES = ["AG", "AGX", "BG", "BGX", "BRG", "BRGX", "WG", "WGX"]
+SPECIES = {"BABYMASTER": ["3"], "BUNNY": ["0"]}
+# The commands of SCP/BABY that Petz 5's table lacks.
+BABY_ONLY_COMMANDS = {"lookAtUserEarCock0", "lookForward0", "playVocalAction2", "playLayeredVocalAction3"}
+SHADE_TABLES = 0x789364
+ROOM_BACKDROPS = {"Attic": "ATTIC", "Back Yard": "BACKYARD", "Clothes Closet": "CLOTHESCLOSET",
+                  "Family Room": "FAMILYROOM", "Kitchen": "KITCHEN", "Nursery": "NURSERY", "Playroom": "PLAYROOM"}
+# Petz 5's tracked program tables.
+PETZ_PROGRAM = Path(__file__).resolve().parents[2] / "resources/petz/program"
 TOKEN = re.compile(r'"([^"]*)"|([^\s",]+)')
 
 
@@ -890,6 +1248,10 @@ def menu_items(items: list) -> list[tuple[int, str]]:
 def string(pe: PeFile, number: int) -> str:
     entries, _note = strings.decode_block(pe.get("6", str(number // 16 + 1)))
     return entries[number % 16]
+
+
+def module_bytes(module: pefile.PE, address: int, size: int) -> bytes:
+    return module.get_data(address - module.OPTIONAL_HEADER.ImageBase, size)
 
 
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
@@ -1058,12 +1420,22 @@ class InstalledMediaTests(unittest.TestCase):
         self.assertEqual(toys["Plane"], toys["Firetruck"])
         self.assertEqual(toys["Train"], toys["Firetruck"])
         self.assertLessEqual(set(words), set(names))
+        # The parser stops a list at a syllable that BabyTalkPhoneme2String does not name, and every baby-talk string of
+        # the installed lists is made of named syllables.
+        self.assertEqual(tuple(self.data_string(SYLLABLE_NAMES + 4 * index) for index in range(len(SYLLABLES))),
+                         SYLLABLES)
+        for stem, listed in [("global", entries), *toys.items()]:
+            for concept, talk, _recognized in listed:
+                for spoken in talk:
+                    self.assertLessEqual(set(spoken.split()), set(SYLLABLES), f"{stem}: {concept}")
 
     def test_camera_songs_records_and_player(self):
         library = PeFile(GAME / LIBRARY)
         listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
         self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][CAMERA_SLOT].strip()).name.lower(),
                          "camera.wav")
+        cases = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CASE"))
+        self.assertEqual(PureWindowsPath(sound_paths(library, cases)[1][CASE_SLOT].strip()).name.lower(), CASE_SOUND)
         songz = GAME / "Resource/Songz"
         self.assertEqual(sorted(path.name for path in songz.iterdir()), list(SONGS))
         for name in SONGS:
@@ -1083,6 +1455,146 @@ class InstalledMediaTests(unittest.TestCase):
         self.assertEqual([row.strip().lower() for row in sound_paths(player, listing)[1] if row.strip()], SCRATCHES)
         recordings = {r.name for r in player.resources if r.kind == "WAV"}
         self.assertLessEqual({PureWindowsPath(name).stem.upper() for name in SCRATCHES}, recordings)
+        # The record module is unique (LoadInfo flag 0x20) and carries the record cabinet's category bit, 0x20000.
+        self.assertEqual(catalogue(record), RECORD_INFO)
+        listing = next(r for r in record.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_X1"))
+        self.assertEqual([row.strip().lower() for row in sound_paths(record, listing)[1] if row.strip()], RECORD_LIST)
+        self.assertEqual({r.name for r in record.resources if r.kind == "WAV"}, {"RECORD_DROP"})
+
+    def test_doll_modules_load_their_models(self):
+        importing = set()
+        for path in sorted((GAME / "Resource/Toyz").glob("*.toy")):
+            module = pefile.PE(str(path))
+            if INIT_DOLL in {item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                             for item in entry.imports if item.name}:
+                importing.add(path.stem)
+        self.assertEqual(importing, set(DOLLS))
+        names = self.concept_names()
+        for stem, (appearance, concept, call, table, allocation) in DOLLS.items():
+            with self.subTest(doll=stem):
+                path = GAME / f"Resource/Toyz/{stem}.toy"
+                module = pefile.PE(str(path))
+                imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                           for item in entry.imports if item.name}
+                size = struct.pack("<I", DOLL_SIZE)
+                self.assertEqual(struct.unpack("<I", module_bytes(module, table + 0x3e8, 4))[0], DOLL_EXTRA_CODE)
+                self.assertEqual(module_bytes(module, DOLL_PUSHES, 10),
+                                 b"\x68" + size + b"\x68" + struct.pack("<I", DOLL_NAME))
+                self.assertEqual(module_bytes(module, DOLL_NAME, len(appearance) + 1), appearance.encode() + b"\0")
+                if concept is not None:
+                    self.assertEqual(module_bytes(module, DOLL_STORE, 10),
+                                     bytes.fromhex("c786083e0000") + struct.pack("<I", concept))
+                    self.assertEqual(names[concept], DOLL_CONCEPTS[concept])
+                # The call of slot +0x440 reaches InitDollLnzAndScp through the module's import table.
+                self.assertEqual(module_bytes(module, call, 6).hex(), "ff9040040000")
+                thunk = module_bytes(module, struct.unpack("<I", module_bytes(module, table + 0x440, 4))[0], 6)
+                self.assertEqual(thunk[:2].hex(), "ff25")
+                self.assertEqual(imports[struct.unpack_from("<I", thunk, 2)[0]], INIT_DOLL)
+                allocated = module_bytes(module, allocation, 11)
+                self.assertEqual(allocated[:7], b"\x68" + size + b"\xff\x15")
+                self.assertEqual(imports[struct.unpack_from("<I", allocated, 7)[0]], PETZ_NEW)
+                self.assertEqual({r.kind for r in PeFile(path).resources}, DOLL_KINDS)
+
+    def test_doll_and_baby_model_parts(self):
+        library = PeFile(GAME / LIBRARY)
+        # The installation holds no PtzFiles folder, so every part loads from the library's resources.
+        self.assertFalse((GAME / "PtzFiles").exists())
+        for name, (balls, frames, groups) in SKELETONS.items():
+            with self.subTest(skeleton=name):
+                header = library.get("BHD", name)
+                self.assertEqual(struct.unpack_from("<4H3I", header), (0xd70, 14, 14, balls, 0, frames, 0))
+                self.assertFalse(any(struct.unpack_from("<200H", header, 0x26)[balls:]))
+                ends = struct.unpack_from("<H500H", header, 0x1b6)
+                self.assertEqual((ends[0], ends[groups]), (groups, frames))
+                self.assertFalse(any(ends[groups + 1:]) or any(header[0x5a0:0xd70]))
+                self.assertEqual(len(header), 0xd70 + 4 * frames)
+                files = sorted(r.name for r in library.resources if r.kind == "BDT" and r.name.startswith(name))
+                self.assertEqual(files, sorted(f"{name}{group}" for group in range(groups)))
+                for group in range(groups):
+                    data = library.get("BDT", f"{name}{group}")
+                    self.assertEqual(struct.unpack_from("<IH", data), (len(data), 14), group)
+                    self.assertEqual(data[6:FIRST_FRAME], FRAME_TEXT, group)
+        # Each doll frame file holds its group's frames from byte 47, one every 196 bytes, with no size changes.
+        header = library.get("BHD", "DOLL")
+        self.assertEqual(struct.unpack_from("<21H", header, 0x1b8), DOLL_GROUP_ENDS)
+        offsets = struct.unpack_from(f"<{DOLL_GROUP_ENDS[-1]}I", header, 0xd70)
+        for group, (first, last) in enumerate(zip((0, *DOLL_GROUP_ENDS), DOLL_GROUP_ENDS)):
+            data = library.get("BDT", f"DOLL{group}")
+            expected = [FIRST_FRAME + FRAME_SIZE * index for index in range(last - first)]
+            self.assertEqual(list(offsets[first:last]), expected, group)
+            self.assertEqual(len(data), FIRST_FRAME + FRAME_SIZE * (last - first), group)
+            changes = {data[offset + FRAME_SIZE - 2:offset + FRAME_SIZE] for offset in expected}
+            self.assertEqual(changes, {b"\0\0"}, group)
+        commands = command_table((GAME / EXE).read_bytes())
+        opcodes = {spec.name: spec.opcode for spec in commands}
+        self.assertEqual((len(commands), opcodes["startPos"], opcodes["sequence2"], opcodes["endPos"]),
+                         (103, 0x40000000, 0x40000036, 0x40000066))
+        doll = ScpFile(library.get("SCP", "DOLL"), commands)
+        self.assertEqual((doll.state_count, doll.start_state, len(doll.actions), len(doll.scripts)), (7, 1, 25, 28))
+        self.assertEqual({step.command for script in doll.scripts.values() for step in script.instructions},
+                         {"frame", "startPos", "sequence2", "endPos"})
+        appearances = {r.name: lnz_sections(library.get("LNZ", r.name)) for r in library.resources if r.kind == "LNZ"}
+        self.assertEqual(len(appearances), 44)
+        self.assertEqual(sorted(name for name, sections in appearances.items() if "polygons" in sections),
+                         POLYGON_APPEARANCES)
+        self.assertEqual(sorted(name for name, sections in appearances.items() if "eyelash info" in sections),
+                         EYELASH_APPEARANCES)
+        self.assertEqual({name: sections["species"] for name, sections in appearances.items() if "species" in sections},
+                         SPECIES)
+        textures, beyond = set(), {}
+        for name, counts in DOLL_SECTIONS.items():
+            sections = appearances[name]
+            self.assertEqual({key: len(rows) for key, rows in sections.items()}, counts, name)
+            self.assertEqual(sections["num ballz"], ["18"], name)
+            for row in sections["texture list"]:
+                texture = PureWindowsPath(row.split()[0])
+                self.assertEqual(str(texture.parent).lower(), r"\art\autobuild", name)
+                textures.add(texture.stem.upper())
+            # [Ballz Info] lists each ball's colour first and its texture last, -1 for none.
+            colours = {values[0] for values in map(numbers, sections["ballz info"])
+                       if values[7] >= 0 and 150 <= values[0] <= 229}
+            if colours:
+                beyond[name] = colours
+        self.assertEqual(textures, set(DOLL_TEXTURES))
+        self.assertEqual(beyond, BEYOND_PETZ_COLOURS)
+        for name in DOLL_TEXTURES:
+            width, height, texels, _ = indexed_bitmap(library.get("BMP", name))
+            self.assertEqual(len(texels), width * height, name)
+        for name in UNNAMED_APPEARANCES:
+            self.assertEqual(appearances[name]["num ballz"], ["18"], name)
+
+    def test_model_parts_against_petz_5_and_the_port_readers(self):
+        library = PeFile(GAME / LIBRARY)
+        petz_commands = command_table(script_commands_bytes((PETZ_PROGRAM / SCRIPT_COMMANDS).read_bytes()))
+        petz_names = {spec.opcode: spec.name for spec in petz_commands}
+        self.assertEqual((len(petz_commands), petz_names[0x40000033], petz_names[0x40000063], petz_names[0x40000036]),
+                         (100, "sequence2", "endPos", "setBlendOffset3"))
+        baby = ScpFile(library.get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
+        self.assertEqual((baby.state_count, len(baby.actions), len(baby.scripts)), (72, 698, 947))
+        used = {step.command for script in baby.scripts.values() for step in script.instructions}
+        self.assertEqual(used - set(petz_names.values()) - {"frame"}, BABY_ONLY_COMMANDS)
+        # The port's readers refuse the doll's skeleton, frames and script.
+        with self.assertRaisesRegex(AssetError, "0x40000066"):
+            ScpFile(library.get("SCP", "DOLL"), petz_commands)
+        header, frames = library.get("BHD", "DOLL"), library.get("BDT", "DOLL0")
+        with self.assertRaises(AssetError):
+            animation_directory(header)
+        with self.assertRaises(AssetError):
+            animation_frames(frames, [FIRST_FRAME], SKELETONS["DOLL"][0])
+        for kind, data in (("BHD", header), ("BDT", frames)):
+            with self.assertRaises(AssetError):
+                ballz_version15(kind, data)
+        # The texture shade tables are Petz 5's, and the palette that CreatePetzPalette copies after the bitmap's
+        # header is the room backdrops'.
+        self.assertEqual(self.code(SHADE_TABLES, 200),
+                         texture_remap_bytes((PETZ_PROGRAM / TEXTURE_REMAP).read_bytes()))
+        palette = PeFile(GAME / EXE).get("BMP", "PALETTE")
+        self.assertEqual((palette[:2], struct.unpack_from("<I", palette, 10)[0]), (b"BM", 0x36 + 0x400))
+        colours = indexed_bitmap(palette)[3]
+        self.assertEqual(len(colours), 256)
+        for room, backdrop in ROOM_BACKDROPS.items():
+            module = PeFile(GAME / f"Resource/Area/{room}.env")
+            self.assertEqual(indexed_bitmap(module.get("BMP", backdrop))[3], colours, room)
 
 
 if __name__ == "__main__":
