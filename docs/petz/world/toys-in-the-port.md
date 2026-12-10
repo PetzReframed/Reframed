@@ -1172,6 +1172,8 @@ Boundaries:
 
 ## Bugs
 
+- [A pet playing with a plush toy stops the game](bugs/port/plush-pet-action-routing.md) (port): The plush plan lacked pet action and trait routes.
+
 - [Olives, popcorn and cotton candy can be taken only at the top of the box](bugs/original/treats-taken-only-at-the-top-of-the-box.md) (original game): A press on the visible olives, popcorn or cotton candy lifts the box instead of taking a treat.
 - [The Music Box ignores the second press of a double-click](bugs/original/music-box-ignores-a-double-click.md) (original game): The second press of a double-click does not operate the Music Box's button.
 - [Dogs do not dance to the Music Box](bugs/original/dogs-do-not-dance-to-the-music-box.md) (original game): A dog's Music Box dance frames are in the Petz 3 format and fail to load.

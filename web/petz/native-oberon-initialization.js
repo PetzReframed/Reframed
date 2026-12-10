@@ -82,6 +82,7 @@ export function createNativeOberonInitialization(world){
  function invoke(area,slot,...args){
   const table=area.field0;
   if(world.invokeNativeOberonAreaVirtual!==undefined)return call('invokeNativeOberonAreaVirtual',area,table,slot,...args);
+  if(table===NATIVE_SPECIAL_AREA_TABLES.transitory&&world.desktopSceneAvailable&&slot===0x70)return createNativeAdoptionAreaLifecycle(world).invoke(area,table,slot,...args);
   if(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.transitory)return createNativeSpecialAreaConstruction(world).invoke(area,table,slot,...args);
   if(isNativePlaypenAreaTable(table))return invokeNativePlaypenArea(world,area,slot,...args);
   if(isNativeNurseryAreaTable(table))return createNativeNurseryLifecycle(world).invoke(area,table,slot,...args);
@@ -104,6 +105,8 @@ export function createNativeOberonInitialization(world){
     }
    }
   }
+  // Desktop's saved native name is Fullscreen. Browser startup has no desktop bridge.
+  if(chosen?.field0===NATIVE_SPECIAL_AREA_TABLES.transitory&&!world.desktopSceneAvailable)chosen=null;
   if(!nil(chosen)&&compare(saved,'Nursery',world.compareNativeAreaNames)!==0){
    try{assign(manager.field4,chosen);assign(manager.field14,chosen);invoke(chosen,0x70);return;}
    catch(error){

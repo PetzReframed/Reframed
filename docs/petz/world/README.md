@@ -36,6 +36,8 @@ Each playscene has its own props, hosts and activities. These pages describe how
 
 ## Bugs
 
+- [A pet playing with a plush toy stops the game](bugs/port/plush-pet-action-routing.md): Missing cat and dog action routes in plush behavior.
+
 - [Wild West weather selector rejected sandstorms](bugs/port/wild-west-weather-selector.md)
 
 For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).

@@ -366,6 +366,7 @@ covers the page (see [testing](../testing/rooms-general.md#scene-module-travel))
 
 ## Bugs
 
+- [Saved Desktop scene stopped startup](bugs/port/saved-desktop-scene-stopped-startup.md) (port): Saved-scene restoration bypassed Desktop entry, and browser startup could select the unavailable Desktop scene.
 - [Go To menus and More Scenes lists leak icon bitmaps](../interface/bugs/original/go-to-menus-leak-icon-bitmaps.md) (original game): The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths.
 - [Go To put the home scenes above their separator](../interface/bugs/port/go-to-put-the-home-scenes-above-their-separator.md) (port): The scene rows were inserted at fixed places instead of after the first separator.
 - [Pet missing after Case admission and Temple travel](bugs/port/pet-missing-after-case-admission-and-temple-travel.md) (port): A check took a pet waiting at the closed Case Door as admitted; travel put it back in the Case.

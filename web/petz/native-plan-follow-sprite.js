@@ -1,3 +1,4 @@
+import {createNativePlanRunAround} from './native-plan-run-around.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePlanInvestigateSprite} from './native-plan-investigate-sprite.js';
@@ -8,7 +9,7 @@ export function createNativePlanFollowSprite(world){
  const low=x=>(Number(x)&255)!==0,known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),fallback=createNativePlanInvestigateSprite(world);
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native follow plan requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native follow plan requires synchronous ${n}.`);return r;};
  const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
- function* ownerTask(a,t,slot,...args){if(world.invokeNativeFollowPlanOwnerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeFollowPlanOwnerVirtual',a,t,slot,...args));if(known(t)&&slot===0x26c)return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args);return yield* fallback.ownerVirtualTask(a,t,slot,...args);}
+ function* ownerTask(a,t,slot,...args){if(world.invokeNativeFollowPlanOwnerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeFollowPlanOwnerVirtual',a,t,slot,...args));if(known(t)&&(slot===0x6d4||slot===0x6d8))return yield* createNativePlanRunAround(world).ownerVirtualTask(a,t,slot,...args);if(known(t)&&(slot===0x26c||slot===0x414))return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args);return yield* fallback.ownerVirtualTask(a,t,slot,...args);}
  const owner=(...args)=>runNativeSynchronousTask(ownerTask(...args));
  const manager=(a,m,t,slot,...args)=>world.invokeNativeFollowPlanManagerVirtual===undefined?fallback.managerVirtual(a,m,t,slot,...args):call('invokeNativeFollowPlanManagerVirtual',a,m,t,slot,...args);
  function* managerTask(a,m,t,slot,...args){return yield* resolveNativeTaskResultTask(world.invokeNativeFollowPlanManagerVirtual===undefined?fallback.managerVirtualTask(a,m,t,slot,...args):call('invokeNativeFollowPlanManagerVirtual',a,m,t,slot,...args));}
