@@ -912,15 +912,16 @@ the game can read after the draw is what the strict path leaves, and every other
 
 **The rule.** The project takes this shortcut because nothing the game reads after a draw depends on the bookkeeping
 it leaves out. A world counts as the page's own when no hook that a draw would call is installed, the heap's methods
-and the world's `globalLock` and `globalUnlock` are the heap's own, the frame providers and `getShell` are those the
-page installed, and the palette and the destination are plain. A draw over it may differ from the strict path in the
-number and order of the world's property reads, in repeated lock and unlock calls of one texture variant within the
-draw, and in repeated record and span lookups. After every draw it leaves every destination pixel, every byte of every
-heap and global allocation that outlives the draw, the scanline globals and the fuzz vectors as the strict path leaves
-them. It makes the same random draws in the same order, issues and releases the same pointer tokens, makes every
-other world call with the same arguments in the same order, and fails where the strict path fails, with the same error
-and the same bytes. A world that logs, hooks or proxies, or that holds another provider, takes the strict path, so the
-existing differential tests of the kernel compare the strict path as before.
+and the world's `globalUnlock` are the heap's own, its `globalLock` is the heap's own or pose capture's lock recorder
+over it, the frame providers and `getShell` are those the page installed, and the palette and the destination are
+plain. A draw over it may differ from the strict path in the number and order of the world's property reads, in
+repeated lock and unlock calls of one texture variant within the draw, and in repeated record and span lookups. After
+every draw it leaves every destination pixel, every byte of every heap and global allocation that outlives the draw,
+the scanline globals and the fuzz vectors as the strict path leaves them. It makes the same random draws in the same
+order, issues and releases the same pointer tokens, makes every other world call with the same arguments in the same
+order, and fails where the strict path fails, with the same error and the same bytes. A world that logs, hooks or
+proxies, or that holds another provider, takes the strict path, so the existing differential tests of the kernel
+compare the strict path as before.
 
 **The gate.** `web/petz/browser-native-application.js` registers its world with `markNativeBallzPageWorld` where it
 gives the frame providers the automatic allocator itself. The registration keeps the world's 12 frame providers of the
@@ -930,7 +931,9 @@ when its world is registered and `pageNow` finds:
 - No hook installed that replaces a kernel routine, a circle, a texture call or the surface line (22 names, the iris
   and whisker hooks among them).
 - The registered providers and `getShell` unchanged.
-- The heap's methods as the draw found them, and the world's `globalLock` and `globalUnlock` the heap's own.
+- The heap's methods as the draw found them, and the world's `globalUnlock` the heap's own.
+- The world's `globalLock` the heap's own, or a lock recorder that `markNativeBallzLockRecorder` registered over the
+  heap's own (see the limits below). A recorder over another function, or a wrapper that is not registered, declines.
 - The palette `global662cd8` an own data property with a value.
 - A plain destination: at least 0xac aligned bytes whose table word resolves to `5aa34c`.
 
@@ -984,11 +987,27 @@ texture variant's build and the growth of the scanline vector) run between the s
   because a lock that could fail makes the deferred unlocks first. The kept lookups are dropped right after it, before
   the variant is built, and nothing in between reads them.
 - While the pose drawing worker draws in-between poses, the game's side records the blocks that a pet's native draw
-  locks: `recordLocks` in `web/petz/browser-ballz-pose-source.js` wraps `globalLock` for that draw, and the draw takes
-  the strict path. That is the case where the page uses the pose worker and its updates leave room to capture poses.
-  Where capture is off, or poses are captured without the worker, the draws take the shortcut. An exact extension is
-  possible, because the recorder notes only the first block each handle returns and the shortcut leaves out only a
-  lock whose handle the same draw has already locked. It is not built.
+  locks. That is the case where the page uses the pose worker and its updates leave room to capture poses.
+  `recordLocks` in `web/petz/browser-ballz-pose-source.js` makes its recorder the world's `globalLock` for the draw:
+  pose capture's `observe` puts it in place before the kernel starts, and its `drawn`, which the coordinator calls in
+  its `finally`, takes it away (`web/petz/browser-ballz-pose-frames.js`). The recorder calls the `globalLock` it wraps
+  with the `this` and handle it was called with and returns the result. It notes a handle's block only at the
+  handle's first lock and does nothing else. It registers itself with `markNativeBallzLockRecorder`, so these draws
+  take the shortcut too. They stay exact because the shortcut leaves out a `globalLock` call only where a lock takes a
+  deferred unlock back. That variant's `GlobalLock` was made in the same draw after the last flush, through the raw
+  memory module, which calls `world.globalLock` on the world with the variant's handle at every lock that makes one,
+  as the strict path does. A handle's first lock in a draw never takes an unlock back, so the recorder sees it at the
+  same point and notes the same block, and its list of new handles keeps the same order. Only a callback or a module
+  can replace `world.globalLock`, as a pet drawn inside another's draw does when it ends its carrier's recording. Each
+  one runs after a flush, and the gate is checked again after it. So a call that the shortcut leaves out would have
+  reached the function that locked its handle since the last flush, and the recorder would only have passed it on to
+  the heap's `GlobalLock`, whose part the texture locks above account for. Unlocks are not recorded.
+- Pose capture reads the heap before and after a pet's draw, never during it. At the start it copies the bytes that
+  the worker's replica needs (`capture`), before the kernel exists, so no unlock is deferred yet. After the draw it
+  reads the texture data and their variants and copies the blocks it has not copied yet (`settle`, from `drawn`),
+  after the ball loop has made its deferred unlocks. During the draw capture runs only the recorder and a random
+  function that notes each value, and neither reads the heap. So capture never sees a deferred unlock, whose variant
+  still has the lock count 1 and the `+4` pointer.
 - The pose worker's replica (`web/petz/browser-ballz-pose-replica.js`) draws over a world of its own, which is not
   registered.
 
@@ -1006,5 +1025,17 @@ shortcut:
 
 A CPU profile of the bench before the shortcut put the texture lock and unlock at 2.6% and 1.8% of a pet draw,
 `intact` at 0.5%, and the Ballz model and frame point lookups at about 2%, so the measured saving is larger than those
-parts alone. The bench has no pose capture. A page that captures poses for the pose worker takes the strict path (see
-the limits above), so this gain does not reach it yet. No browser measurement of the shortcut was made.
+parts alone. These runs have no pose capture.
+
+A page that captures poses for the pose worker draws under pose capture's lock recorder (see the limits above), which
+the bench's `--recorder` option puts around each draw. With it, a tree whose kernel does not take the recorder draws
+on the strict path and the present tree through the shortcut, three runs of each in alternation, with the same
+hashes and the same 25 recorded handles:
+
+| Microseconds per pet draw, lock recorder on | Recorder not accepted | Recorder accepted |
+| --- | --- | --- |
+| Fastest draw | 2,995, 3,053, 3,042 | 2,393, 2,407, 2,365 |
+| Median | 4,006, 4,053, 4,145 | 3,249, 3,261, 3,208 |
+
+That is about 20% of a pet draw. Without the option the two trees do not differ (fastest draw 2,340 and 2,635
+against 2,452 and 2,420). No browser measurement of the shortcut was made.

@@ -5,17 +5,19 @@
 // copies count their kernel draws. In a shortcut draw they also count the
 // deferred unlocks, the locks that take one back, the unlocks made at a flush,
 // the checks that end the shortcut, the fallbacks to module code and the
-// routines it runs. A coordinator (native-ballz-drawing.js) over each copy draws
-// the same seeded Ballz on separate fixtures whose world is made as the page
-// makes its own: the page's stack providers (the automatic allocator itself
-// where the page gives it, and elsewhere a closure that returns fresh bytes,
-// here filled with 0xa5 and kept so that they are compared), no hooks, the
-// heap's own methods, a palette 662cd8 published as one value and a plain
-// destination surface, registered with markNativeBallzPageWorld. The two must
-// give the same outcome or error, pixels, bytes and held pointer tokens of every
-// heap and global allocation, automatic frames, frame and heap counts, scanline
-// rows and row count, fuzz vectors, random draws, callback calls, last errors
-// and next pointer token, over:
+// routines it runs, and whether GlobalLock is a lock recorder where the draw
+// starts and where a lock takes an unlock back. A coordinator
+// (native-ballz-drawing.js) over each copy draws the same seeded Ballz on
+// separate fixtures whose world is made as the page makes its own: the page's
+// stack providers (the automatic allocator itself where the page gives it, and
+// elsewhere a closure that returns fresh bytes, here filled with 0xa5 and kept
+// so that they are compared), no hooks, the heap's own methods, a palette
+// 662cd8 published as one value and a plain destination surface, registered
+// with markNativeBallzPageWorld. The two must give the same outcome or error,
+// pixels, bytes and held pointer tokens of every heap and global allocation,
+// automatic frames, frame and heap counts, scanline rows and row count, fuzz
+// vectors, random draws, callback calls, last errors and next pointer token,
+// over:
 // - Eyes, whiskers, textures, paint, lines of every style and mode, attached
 //   resources and the clip rectangle's restore (state +e8), on four surface
 //   sizes, with the palette published as one value, under 1,024 bytes or in the
@@ -24,20 +26,29 @@
 //   each, so that a draw locks each variant three or more times with nothing
 //   that flushes between the locks, as a pet's textured balls do: with no
 //   callback at all, or with attached resources between the balls.
+// - Pose capture in half the draws, as the page makes it for a pet that the
+//   pose worker draws (observe and drawn in browser-ballz-pose-frames.js):
+//   before the kernel its lock recorder (recordLocks in
+//   browser-ballz-pose-source.js, copied here and registered with
+//   markNativeBallzLockRecorder) becomes GlobalLock and nextRandom notes each
+//   value, and the coordinator's finally puts both back. The handles each
+//   recorder noted, in order and named by their blocks, and the values noted
+//   must be the same too.
 // - Worlds the shortcut declines: not registered, with a hook, a wrapped
-//   GlobalLock, another destination table, behind a proxy, with another
-//   provider or replaced heap methods, or with a palette republished between
-//   reads or served by the palette service.
+//   GlobalLock (in some with a recorder over it), another destination table,
+//   behind a proxy, with another provider or replaced heap methods, or with a
+//   palette republished between reads or served by the palette service.
 // - Faults at the nth callback (a polygon, an ellipse, a virtual call, the clip
 //   restore's frame or a raw memory diagnostic): freed or moved storage,
 //   replaced heap methods, a hook, a wrapped GlobalLock, another palette,
-//   provider or destination table, freed texture blocks and frames released
-//   early.
-// The shortcut must run in most draws and never in the strict copy, and take
-// back more than 100 deferred unlocks. The pet
-// draw bench (benchmark-native-pet-draw.mjs) prints how many of its timed draws
-// took it, and native-ballz-page-shortcut-original.test.mjs draws built pets
-// through both paths.
+//   provider or destination table, freed texture blocks, frames released early
+//   and a lock recorder installed, removed or replaced.
+// The shortcut must run in most draws and never in the strict copy, start
+// every recorded draw it takes under the recorder, and take back more than 100
+// deferred unlocks, more than 50 of them under a recorder. The pet draw bench
+// (benchmark-native-pet-draw.mjs) prints how many of its timed draws took it,
+// and native-ballz-page-shortcut-original.test.mjs draws built pets through both
+// paths.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -66,23 +77,27 @@ const COORDINATOR = readFileSync(new URL('native-ballz-drawing.js', web), 'utf8'
 const OWN = new Set([...readFileSync(new URL('browser-native-application.js', web), 'utf8').matchAll(/\bworld\.getNative(\w+)StackBytes=automaticBytes;/g)].map(m => m[1]));
 // The shortcut's gate. The strict copy's never opens.
 const GATE = ' if(pageWorlds.has(world)&&pageNow(K)){';
-// What a shortcut draw counts: a deferred unlock taken back by the next lock,
-// an unlock deferred, one made at a flush, a check after a callback that ends
-// the shortcut, a fallback to module code, the clip restore, and the mode of
-// each line that reaches its pixel stage.
+// What a shortcut draw counts: a deferred unlock taken back by the next lock
+// (recorded where GlobalLock is then a lock recorder), an unlock deferred, one
+// made at a flush, a check after a callback that ends the shortcut, a fallback
+// to module code, the clip restore, the mode of each line that reaches its
+// pixel stage, and a draw that starts with a lock recorder as GlobalLock
+// (recorders). The shortcut runs only where GlobalLock is the heap's own or a
+// recorder registered over it.
 const STEPS = [
-  ['{E.pending=false;return E.locked;}', '{E.pending=false;steps.reused++;return E.locked;}'],
+  ['{E.pending=false;return E.locked;}', '{E.pending=false;steps.reused++;if(K.world.globalLock!==K.memory.hostServices.globalLock)steps.recorded++;return E.locked;}'],
   ['{E.pending=true;return;}', '{E.pending=true;steps.deferred++;return;}'],
   ['if(E.pending)xUnlock(K,variant);', 'if(E.pending){steps.flushed++;xUnlock(K,variant);}'],
   ['function back(K){if(K.page===true)K.page=pageNow(K);}', 'function back(K){if(K.page===true){K.page=pageNow(K);if(!K.page)steps.backs++;}}'],
   ['function stop(K){if(K.page===true){', 'function stop(K){if(K.page===true){steps.stops++;'],
   ['{effect=true;away(K);effectDraw();back(K);}', '{effect=true;if(K.page===true)steps.effect++;away(K);effectDraw();back(K);}'],
   ['const mode=spanInt(L,4+0x38);', 'const mode=spanInt(L,4+0x38);if(K.page===true)steps.modes[mode]=(steps.modes[mode]??0)+1;'],
+  ['K.held=new Map();nativeBallzShortcutDraws++;}', 'K.held=new Map();nativeBallzShortcutDraws++;if(world.globalLock!==memory.hostServices.globalLock)steps.recorders++;}'],
 ];
 // The kernel routines a shortcut draw runs, counted at their heads.
 const ROUTINES = [['eyes', 'function drawIris(K,h,index,radius){'], ['whiskers', 'function whiskers(K,h,index){'], ['lines', 'function line(K,h,index){'],
   ['paint', 'function paint(K,h,index){'], ['clipped', 'function clipped(K,surface,pen,P){'], ['textures', 'function lockPixels(K,T){']];
-const COUNTS = ['contexts', 'reused', 'deferred', 'flushed', 'backs', 'stops', 'effect', ...ROUTINES.map(([step]) => step)];
+const COUNTS = ['contexts', 'reused', 'deferred', 'flushed', 'backs', 'stops', 'effect', 'recorders', 'recorded', ...ROUTINES.map(([step]) => step)];
 async function copy(name) {
   let source = KERNEL;
   const edits = [[GATE, ` steps.contexts++;if(${name === 'strict' ? 'false' : 'pageWorlds.has(world)&&pageNow(K)'}){`], ...STEPS,
@@ -118,7 +133,7 @@ function fixture(copy, W, H, palette) {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => { const raw = new Uint8Array(n).fill(0xa5); owned.push(raw); return raw; } }), platform = createBrowserSurfacePlatform(heap);
   const alloc = n => heap.hostServices.allocateNativePetConstruction(n), info = alloc(1064); info.fill(0);
   const header = new DataView(info.buffer, info.byteOffset, info.length); header.setUint32(0, 40, true); header.setUint16(12, 1, true);
-  const stacks = [], calls = [], f = { copy, palette, heap, alloc, owned, stacks, calls, inject: null, nth: 0, callbacks: 0, W, H, paletteReads: 0, paletteCalls: 0, paletteFault: 0, registered: true };
+  const stacks = [], calls = [], f = { copy, palette, heap, alloc, owned, stacks, calls, inject: null, nth: 0, callbacks: 0, W, H, paletteReads: 0, paletteCalls: 0, paletteFault: 0, registered: true, unrecord: null };
   const world = { ...heap.hostServices, ...platform.hostServices, global662cb0: info, getShlGlobals: () => null };
   // The clip restore's surface copies select both surfaces into memory contexts.
   world.global6626b4 = world.createCompatibleDC(null); world.global6626b8 = world.createCompatibleDC(null);
@@ -146,7 +161,15 @@ function fixture(copy, W, H, palette) {
   world.reportRawMemoryDiagnostic = (...args) => { calls.push(['diagnostic', ...args]); f.callback(); };
   world.getNativeBallzDrawingCartesian = () => f.frame;
   world.invokeNativeBallzDrawingVirtual = (actor, value, table, slot, destination, part) => { calls.push(['virtual', table?.address, slot, part]); f.callback(); };
-  Object.assign(f, { world, pixels, other, surface: s, table: heap.readPointer(s, 0), lock: world.globalLock, api: copy.createDrawing(world), proxied: copy.createDrawing(new Proxy(world, {})),
+  // Pose capture in a recorded case, as the page's (observe and drawn in
+  // browser-ballz-pose-frames.js): before the kernel a lock recorder becomes
+  // GlobalLock and nextRandom notes each value, and the coordinator's finally,
+  // after the kernel's last flush, puts both back.
+  world.nativeBallzPoseFrames = {
+    observe() { if (!f.recorded) return; f.unrecord = recordLocks(f); world.nextRandom = () => { const value = f.nextRandom(); f.randoms.push(value); return value; }; },
+    drawn() { f.unrecord?.(); f.unrecord = null; world.nextRandom = f.nextRandom; },
+  };
+  Object.assign(f, { world, pixels, other, surface: s, table: heap.readPointer(s, 0), lock: world.globalLock, nextRandom: world.nextRandom, api: copy.createDrawing(world), proxied: copy.createDrawing(new Proxy(world, {})),
     providers: Object.fromEntries(STACKS.map(name => [`getNative${name}StackBytes`, world[`getNative${name}StackBytes`]])),
     modules: { iris: createNativeBallzIris(world), whiskers: createNativeBallzWhiskers(world), circle: createNativeSurfaceCircle(world) },
     methods: { bytes: heap.bytes, readPointer: heap.readPointer, writePointer: heap.writePointer }, images: createNativeTextureImages(world), raw: createNativeRawMemory(world) });
@@ -256,13 +279,25 @@ function scene(f, random, reuse) {
 }
 // Each case starts in the page's world: no hook or virtual call, the page's
 // providers and GlobalLock, the fixture's palette and the plain destination
-// table, registered, drawn without a proxy.
+// table, registered, drawn without a proxy, with nothing noted by pose capture.
 function reset(f) {
   const { world } = f;
   for (const name of HOOKS) delete world[name];
   Object.assign(world, f.providers); world.globalLock = f.lock; f.setPalette(); f.heap.writePointer(f.surface, 0, f.table);
   if (!f.registered) { f.unmark = f.copy.kernel.markNativeBallzPageWorld(world); f.registered = true; }
-  f.drawing = f.api; f.inject = null; f.nth = 0;
+  f.drawing = f.api; f.inject = null; f.nth = 0; f.recorders = []; f.randoms = [];
+}
+// Pose capture's lock recorder (recordLocks in browser-ballz-pose-source.js):
+// GlobalLock called as it was called, with a handle's block noted at its first
+// lock, registered with the copy's kernel. Each one keeps its own blocks and
+// list (the page's share one per pose source), so that a lock left out under a
+// recorder installed in mid-draw would show. Returns the function that puts
+// back the GlobalLock it wraps.
+function recordLocks(f) {
+  const { world } = f, shared = world.globalLock, blocks = new WeakMap(), fresh = [];
+  const recorder = function (handle) { const block = shared.call(this, handle); if (block instanceof Uint8Array && handle !== null && typeof handle === 'object' && !blocks.has(handle)) { blocks.set(handle, block); fresh.push(handle); } return block; };
+  f.copy.kernel.markNativeBallzLockRecorder(recorder, shared); world.globalLock = recorder; f.recorders.push({ blocks, fresh });
+  return () => { world.globalLock = shared; };
 }
 // A hook logs its call and hands it to its module, so that the draw goes on.
 function hook(f, kind) {
@@ -315,10 +350,17 @@ const faults = {
   // had registered it.
   release: f => { const raw = f.stacks.at(-2); if (f.copy === PAGE) f.shared.release = raw !== undefined && nativeRuntimeMemoryFor(raw) !== null; if (f.shared.release) try { f.heap.releaseStackStorage(raw); } catch {} },
   releaseDraw: f => { try { f.heap.releaseStackStorage(f.stacks[0]); } catch {} },
+  // A lock recorder installed where the draw has none, and the draw's removed
+  // (as a pet drawn inside another's draw ends its carrier's recording) or
+  // replaced by another.
+  recorder: f => { if (f.unrecord === null) f.unrecord = recordLocks(f); else { f.unrecord(); f.unrecord = null; } },
+  swap: f => { f.unrecord?.(); f.unrecord = recordLocks(f); },
 };
 // The draw of a case and what it leaves: the last errors are read first, the
 // heap's methods are then its own again, and the next pointer token is that of
-// a probe allocation made last.
+// a probe allocation made last. Pose capture's drawn came before all of these,
+// after the kernel's last flush, where the page settles a captured draw. A lock
+// recorder's handles are named by their blocks, in the order it noted them.
 function run(f) {
   const { heap, world } = f, live = v => { try { return digest(heap.bytes(v)); } catch (error) { return error.message; } };
   f.calls.length = 0; f.stacks.length = 0; f.callbacks = 0; f.paletteReads = 0; f.paletteCalls = 0;
@@ -331,7 +373,8 @@ function run(f) {
   const scan = [world.global665620, world.global66348c, world.global663490, live(world.global663488)];
   const fuzz = [live(world.global6634a0), ...Array.from({ length: 8 }, (_, k) => { const rows = heap.readPointer(world.global6634a0, k * 12); return rows ? live(rows) : null; })];
   const probe = heap.hostServices.allocateNativePetConstruction(4), next = heap.token(probe); heap.hostServices.freeNativePetConstruction(probe);
-  return { outcome, took, ran, lastError, pixels: digest(f.pixels), allocations, stacks: f.stacks.map(digest), frames: heap.stackDiagnostics(), heap: heap.diagnostics(), draws: f.draws(), calls: f.calls, scan, fuzz, next };
+  const recorders = f.recorders.map(({ blocks, fresh }) => fresh.map(handle => f.owned.indexOf(blocks.get(handle))));
+  return { outcome, took, ran, lastError, pixels: digest(f.pixels), allocations, stacks: f.stacks.map(digest), frames: heap.stackDiagnostics(), heap: heap.diagnostics(), draws: f.draws(), calls: f.calls, scan, fuzz, recorders, randoms: f.randoms, next };
 }
 
 test('the Ballz drawing kernel draws a page world through its shortcut as through its strict path', context => {
@@ -339,7 +382,7 @@ test('the Ballz drawing kernel draws a page world through its shortcut as throug
   const random = rng(0x5aa34c), names = Object.keys(faults), cases = 256;
   const sizes = [[96, 80], [160, 112], [128, 96], [224, 168]];
   const palettes = ['plain', 'short', 'alias', 'plain', 'republished', 'plain', 'short', 'alias', 'plain', 'service', 'short', 'plain'];
-  const outcomes = new Map(), unfaulted = new Map(), reuses = new Map(), declined = new Map(); let pair, taken = 0, drawn = 0;
+  const outcomes = new Map(), unfaulted = new Map(), reuses = new Map(), declined = new Map(), changes = new Map(); let pair, taken = 0, drawn = 0, noted = 0;
   for (let n = 0; n < cases; n++) {
     // A fixture pair serves eight successive draws and then retires.
     if (n % 8 === 0) { const [W, H] = sizes[(n >> 3) % sizes.length]; pair = [PAGE, STRICT].map(c => fixture(c, W, H, palettes[(n >> 3) % palettes.length])); }
@@ -350,14 +393,25 @@ test('the Ballz drawing kernel draws a page world through its shortcut as throug
     // resources, except where the palette is under 1,024 bytes: a colour beyond
     // it can end a draw at its first textured ball.
     const reuse = palette === 'short' ? null : n % 8 === 3 ? 'resources' : n % 4 === 1 ? 'quiet' : null;
-    // Every fault meets callbacks one to six. The first quarter of the cases has none.
-    const seed = between(random, 1, 1e9), fault = n < cases / 4 ? 'none' : names[n % names.length], nth = between(random, 1, 6), paletteFault = palette === 'service' && random() < 0.5 ? between(random, 1, 300) : 0, shared = {};
-    const [page, strict] = pair.map(f => { reset(f); f.shared = shared; scene(f, rng(seed), reuse); if (DECLINES.includes(kind)) decline(f, kind, n); f.nth = fault === 'none' ? 0 : nth; f.inject = faults[fault]; f.paletteFault = paletteFault; return run(f); });
-    const label = `case ${n} (${palette} palette, ${kind ?? 'page world'}, ${reuse ?? 'mixed'} scene, ${fault} at callback ${nth}, palette service fault ${paletteFault})`;
+    // Every fault meets callbacks one to six. The first quarter of the cases has
+    // none. From there on a resources scene meets a lock recorder installed,
+    // removed or replaced at its first callback, after one of its textured balls.
+    const seed = between(random, 1, 1e9), fault = n < cases / 4 ? 'none' : reuse === 'resources' ? ['recorder', 'swap'][(n >> 5) & 1] : names[n % names.length], nth = between(random, 1, 6), paletteFault = palette === 'service' && random() < 0.5 ? between(random, 1, 300) : 0, shared = {};
+    const at = fault === 'none' ? 0 : reuse === 'resources' ? 1 : nth;
+    // Pose capture records half the draws, alternately within a pair and from
+    // one pair to the next: the reuse scenes and the declined draw of even pairs,
+    // and the other draws of odd ones.
+    const recorded = (n + (n >> 3)) % 2 === 1, started = PAGE.steps.recorders;
+    const [page, strict] = pair.map(f => { reset(f); f.shared = shared; scene(f, rng(seed), reuse); if (DECLINES.includes(kind)) decline(f, kind, n); f.nth = at; f.inject = faults[fault]; f.paletteFault = paletteFault; f.recorded = recorded; return run(f); });
+    const label = `case ${n} (${palette} palette, ${kind ?? 'page world'}, ${reuse ?? 'mixed'} scene${recorded ? ' with its locks recorded' : ''}, ${fault} at callback ${at}, palette service fault ${paletteFault})`;
     assert.deepEqual({ ...strict, took: 0 }, { ...page, took: 0 }, label);
     assert.equal(strict.took, 0, `${label}: the strict copy takes no shortcut`);
     assert.equal(page.took, kind === null ? page.ran : 0, `${label}: the shortcut draws of the page copy`);
-    taken += page.took;
+    assert.equal(PAGE.steps.recorders - started, recorded && kind === null ? page.ran : 0, `${label}: the shortcut draws that start under the lock recorder`);
+    taken += page.took; noted += page.recorders.reduce((sum, handles) => sum + handles.length, 0);
+    // The shortcut draws in which a lock recorder was installed, removed or
+    // replaced at a callback.
+    if (page.took > 0 && pair[0].inject === null && (fault === 'recorder' || fault === 'swap')) { const change = !recorded ? 'installed' : fault === 'recorder' ? 'removed' : 'replaced'; changes.set(change, (changes.get(change) ?? 0) + 1); }
     if (kind !== null) declined.set(kind, (declined.get(kind) ?? 0) + 1);
     const outcome = page.outcome.error ?? 'drawn';
     if (outcome === 'drawn') drawn++;
@@ -367,7 +421,7 @@ test('the Ballz drawing kernel draws a page world through its shortcut as throug
     if (faults[fault] === null || pair[0].inject !== null) unfaulted.set(outcome, (unfaulted.get(outcome) ?? 0) + 1);
     if (reuse && kind === null) { const key = `${reuse}: ${outcome}`; reuses.set(key, (reuses.get(key) ?? 0) + 1); }
   }
-  context.diagnostic(JSON.stringify({ taken, drawn, declined: [...declined], steps: PAGE.steps, outcomes: [...outcomes], unfaulted: [...unfaulted], reuse: [...reuses] }));
+  context.diagnostic(JSON.stringify({ taken, drawn, declined: [...declined], steps: PAGE.steps, outcomes: [...outcomes], unfaulted: [...unfaulted], reuse: [...reuses], noted, changes: [...changes] }));
   assert.equal(PAGE.kernel.nativeBallzShortcutDraws, taken, 'the counter counts the draws that took the shortcut');
   assert.equal(STRICT.kernel.nativeBallzShortcutDraws, 0, 'the strict copy takes no shortcut');
   assert.deepEqual({ ...STRICT.steps, contexts: 0 }, Object.fromEntries(Object.entries(STRICT.steps).map(([step, value]) => [step, typeof value === 'object' ? {} : 0])), 'the strict copy counts no shortcut step');
@@ -377,6 +431,10 @@ test('the Ballz drawing kernel draws a page world through its shortcut as throug
   // remember the lock, and every later lock takes a deferred unlock back: six to
   // twelve textured balls in one or two variants in each of those draws.
   assert.ok(PAGE.steps.reused > 100, `shortcut draws: ${PAGE.steps.reused} reused`);
+  // The quiet scenes of even pairs are recorded: each lock there that takes a
+  // deferred unlock back leaves a call of the recorder out.
+  assert.ok(PAGE.steps.recorded > 50, `shortcut draws: ${PAGE.steps.recorded} reused under a lock recorder`);
+  for (const change of ['installed', 'removed', 'replaced']) assert.ok(changes.get(change) > 0, `shortcut draws with a lock recorder ${change} at a callback`);
   for (const mode of [-1, 0, 1]) assert.ok(PAGE.steps.modes[mode] > 0, `shortcut draws: ${PAGE.steps.modes[mode] ?? 0} lines of mode ${mode}`);
   for (const kind of [...DECLINES, 'republished', 'service']) assert.ok(declined.get(kind) > 0, `declined: ${kind}`);
   assert.ok(drawn > cases / 5, `${drawn} complete draws`);

@@ -9,6 +9,7 @@
 // not copied at all; the replica draws into a bitmap of its own, which each job names (bitmap.bits, once the draw
 // has asked for it): a pet drawn into another surface later has another.
 import {nativeMemoryStorageInstalled} from './native-memory-storage.js';
+import {markNativeBallzLockRecorder} from './native-ballz-draw-kernel.js';
 
 // An allocation above this size is not copied (the destination's bits are recognised before the limit applies).
 const LIMIT=1<<20;
@@ -21,10 +22,13 @@ const SMALL=1<<16,GLOBALS=['global662cd8','global663328','global663388','global6
 export function createBrowserBallzPoseSource({world,heap,surface}){
  const pets=new WeakMap(),byId=new Map(),blocks=new WeakMap(),pool=[];let nextPet=1,sweep=0,fresh=[];
  // Handles the native draw locks while it runs: the handle's block is what GlobalLock returned. fresh holds the
- // handles first seen since the last settle.
+ // handles first seen since the last settle. The recorder calls GlobalLock as it was called and notes a handle only
+ // at its first lock, so it is registered as a lock recorder: the Ballz drawing kernel's production-world shortcut
+ // takes it for the GlobalLock it wraps (markNativeBallzLockRecorder in native-ballz-draw-kernel.js).
  function recordLocks(){
   const shared=world.globalLock;if(typeof shared!=='function')return ()=>{};
-  world.globalLock=function(handle){const block=shared.call(this,handle);if(block instanceof Uint8Array&&handle!==null&&typeof handle==='object'&&!blocks.has(handle)){blocks.set(handle,block);fresh.push(handle);}return block;};
+  const recorder=function(handle){const block=shared.call(this,handle);if(block instanceof Uint8Array&&handle!==null&&typeof handle==='object'&&!blocks.has(handle)){blocks.set(handle,block);fresh.push(handle);}return block;};
+  markNativeBallzLockRecorder(recorder,shared);world.globalLock=recorder;
   return ()=>{world.globalLock=shared;};
  }
  function pet(actor,ballz){

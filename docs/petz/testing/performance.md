@@ -569,11 +569,13 @@ kernel twice from its source, as it is and with the shortcut's gate switched off
 copy. Both copies count their kernel draws. In a shortcut draw they also count the unlocks deferred, the locks that
 take one back, the unlocks made at a flush, the gate checks that end the shortcut, the fallbacks to module code, the
 clip rectangle's restores, the kernel's eye, whisker, line, paint, clipped circle and texture routines, and the row
-mode of each line. 256 seeded Ballz scenes are drawn over both copies on separate fixtures whose world is made as the
-page makes its own (the page's stack providers, no hooks, the heap's own methods, a plain destination) and registered
-as the page registers it. The two must give the same outcome or error, pixels, bytes and held pointer token of every
-heap and global allocation, automatic frame bytes, stack and heap diagnostics, scanline rows and row count, fuzz
-vectors, random draws, callback calls, last errors and next pointer token. The draws cover:
+mode of each line. They also count the shortcut draws that start under a lock recorder, and the locks that take an
+unlock back while one is the world's `globalLock`. 256 seeded Ballz scenes are drawn over both copies on separate
+fixtures whose world is made as the page makes its own (the page's stack providers, no hooks, the heap's own methods,
+a plain destination) and registered as the page registers it. The two must give the same outcome or error, pixels,
+bytes and held pointer token of every heap and global allocation, automatic frame bytes, stack and heap diagnostics,
+scanline rows and row count, fuzz vectors, random draws, callback calls, last errors and next pointer token. The draws
+cover:
 
 - Eyes, whiskers, textures shared by several balls, paint rows, lines of every style and row mode, attached resources
   and the clip rectangle's restore (state `+e8`), on four surface sizes.
@@ -583,29 +585,43 @@ vectors, random draws, callback calls, last errors and next pointer token. The d
   textures in that texture's one variant, so that a draw locks each variant three or more times, as a pet's textured
   balls do. Two of the three make no callback, so that no fault reaches them. The third draws an attached resource
   after about a quarter of its balls, and each such call flushes the held locks.
-- Worlds that the shortcut declines, in one draw of eight: not registered, with a hook, a wrapped `globalLock`, another
-  destination table, behind a proxy, with another frame provider, or with replaced heap methods. Every draw declines
-  on fixtures whose palette is republished between reads or served by the palette service.
+- Pose capture in half the draws, as the page makes it for a pet that the pose worker draws. The draws alternate
+  within a fixture pair and from one pair to the next, so the reuse scenes of every second pair are recorded. Before
+  the kernel starts, a copy of `recordLocks` (`web/petz/browser-ballz-pose-source.js`), registered with
+  `markNativeBallzLockRecorder`, becomes the world's `globalLock` and `nextRandom` notes each value. The coordinator's
+  `finally` puts both back. The handles each recorder noted, named by their blocks and in the order it noted them,
+  and the values noted must be the same in both copies. Each recorder keeps its own handles, so a lock left out under
+  a recorder installed in mid-draw would show.
+- Worlds that the shortcut declines, in one draw of eight: not registered, with a hook, a wrapped `globalLock` (in some
+  draws with a recorder over it), another destination table, behind a proxy, with another frame provider, or with
+  replaced heap methods. Every draw declines on fixtures whose palette is republished between reads or served by the
+  palette service.
 - From the second quarter of the draws on, a fault at one of the first six callbacks: the Ballz, model, frame, points,
   state or textures freed, the model's backing moved, the heap's `bytes`, `readPointer` or `writePointer` replaced, a
   hook installed, `globalLock` wrapped, the palette, a provider or the destination table replaced, the memory blocks of
-  the texture variants freed, and automatic frames released early.
+  the texture variants freed, automatic frames released early, and a lock recorder installed, removed or replaced.
+  Every reuse scene with attached resources meets that last fault at its first callback.
 
 The switched copy must take no shortcut and count no shortcut step. The current copy must take the shortcut in every
-draw it does not decline, and in more than half of all draws. Every counted step except a fallback must occur, more
-than 100 deferred unlocks must be taken back, lines of each of the three row modes must be drawn through the shortcut,
-every kind of decline must occur, and more than a fifth of the draws must complete. The test's diagnostic line lists
-the counts and the outcomes of all draws, of the draws that no fault reached and of the reuse scenes. The test needs
-no game files. It is one of the required suites of the source job (`tests/shared/required-component-suites.txt`).
+draw it does not decline, and in more than half of all draws. Each recorded draw that it takes must start under the
+recorder. Every counted step except a fallback must occur, more than 100 deferred unlocks must be taken back and more
+than 50 of them under a recorder, and a recorder must be installed, removed and replaced at a callback of a shortcut
+draw. Lines of each of the three row modes must be drawn through the shortcut, every kind of decline must occur, and
+more than a fifth of the draws must complete. The test's diagnostic line lists the counts and the outcomes of all
+draws, of the draws that no fault reached and of the reuse scenes, the number of handles the recorders noted and the
+recorder changes at callbacks. The test needs no game files. It is one of the required suites of the source job
+(`tests/shared/required-component-suites.txt`).
 
 `tests/petz/native-ballz-page-shortcut-original.test.mjs` draws built pets through both paths. The built cat pair, male
 and female, enters a saved-pet world as in `tests/petz/native-ballz-pose-frames-original.test.mjs`, twice, and runs 16
 ordinary updates. After each update each pet is drawn as the [pet draw bench](#pet-draw-bench) draws it, over a world
-that is registered as the page's in the first run and not registered in the second. After every pet draw the two runs
-must have the same outcome, last errors, back surface, Ballz bytes, heap and stack diagnostics, random draws and next
-pointer token, and at the end the same random sequence and `.pet` save bytes. The first run must take the shortcut
-and the second must not. Like the saved-pet world tests it needs the imported originals and the project Python
-(`PETZ_TEST_PYTHON`), and it skips without them. It is in no test list of the source job.
+that is registered as the page's in the first run and not registered in the second. After every second update the
+Ballz draws run under a copy of pose capture's lock recorder, which the coordinator's pose capture calls put in place
+and take away. After every pet draw the two runs must have the same outcome, last errors, back surface, Ballz bytes,
+heap and stack diagnostics, random draws, blocks the recorder noted (by size and bytes, in order) and next pointer
+token, and at the end the same random sequence and `.pet` save bytes. The first run must take the shortcut, also
+under the recorder, and the second must not. Like the saved-pet world tests it needs the imported originals and the
+project Python (`PETZ_TEST_PYTHON`), and it skips without them. It is in no test list of the source job.
 
 ## Pet draw bench
 
@@ -631,6 +647,14 @@ paint, eyes, whiskers and textures with their automatic frames. It does not meas
 publication around a pet draw, pose capture and name tags, other sprites, or a browser. A round redraws one unchanged
 pose with warm caches, where the game draws each pet once per update in a new pose, so the figures rank revisions and
 are no frame budget.
+
+`--recorder`, or `PETZ_PET_DRAW_RECORDER=1`, draws every pet under a copy of pose capture's lock recorder
+(`recordLocks` in `web/petz/browser-ballz-pose-source.js`), as a page draws while its pose worker draws in-between
+poses. The recorder is put in place and taken away outside the timed window. It keeps the handles it has seen over
+the run and empties its list after each draw, as a job's settle does. The script registers it with
+`markNativeBallzLockRecorder` where the drawing kernel has that function. A revision without it draws these through
+the strict path, which `shortcutDraws` shows, so the recorded path can be timed in both revisions. The JSON line then
+also gives the number of handles the recorder noted (`lockRecorder`). Without the option no recorder is installed.
 
 ## Frame publication kernel checks
 

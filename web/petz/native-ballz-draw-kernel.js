@@ -82,7 +82,8 @@ const callIn1=(C,world,n,x)=>{if(typeof world[n]!=='function')C.fail(n);const r=
 // page registers its world with the frame providers and getShell it installed.
 // A draw over a registered world takes the shortcut while pageNow finds it so:
 // none of the hooks below installed, those providers and getShell unchanged, the
-// heap's methods, GlobalLock and GlobalUnlock its own, the palette 662cd8 an own
+// heap's methods and GlobalUnlock its own, GlobalLock its own or a lock recorder
+// registered over it (markNativeBallzLockRecorder), the palette 662cd8 an own
 // data property and the destination a plain surface (5aa34c). Its calls, their
 // arguments and order, writes, random draws, tokens and failures are the strict
 // path's. It skips what only instrumentation sees: hook and palette reads (a
@@ -106,6 +107,32 @@ export let nativeBallzShortcutDraws=0;
 // Registers w as the page's world with the providers it holds now. Returns the
 // function that removes it again.
 export function markNativeBallzPageWorld(w){pageWorlds.set(w,PAGE_PROVIDERS.map(n=>[n,w[n]]));return ()=>{pageWorlds.delete(w);};}
+// Lock recorders, each mapped to the function it wraps: the GlobalLock that pose
+// capture installs for a pet's draw (recordLocks in browser-ballz-pose-source.js).
+// A recorder calls the function it wraps with the this and handle it was called
+// with and returns its result. What it does besides changes nothing a draw reads,
+// and once a call through it has locked a handle, a later call for that handle
+// does nothing besides (recordLocks notes the block of a handle's first lock).
+// pageNow takes a recorder registered over the heap's own GlobalLock as that
+// function. The shortcut leaves out a GlobalLock call only where a lock takes
+// back a deferred unlock (heldLock). Every other lock calls world.globalLock as
+// the strict path does, through the raw memory module, on world and with the
+// variant's handle, so a recorder sees a handle's first lock of a draw where
+// the strict path's sees it. A lock taken back follows a GlobalLock of its
+// variant made that way in the same draw after the last flush. Only a callback
+// or a module can replace world.globalLock: each one runs after a flush (away),
+// and pageNow checks the function again after it (back). So a call left out
+// would have reached the function that locked its handle since the last flush,
+// and a recorder would have done nothing besides calling the heap's GlobalLock,
+// whose part heldLock describes. A recorder over anything else (another
+// recorder, a wrapper that is not registered) declines, as any other GlobalLock
+// does.
+const lockRecorders=new WeakMap();
+// Registers recorder, a function to install as world.globalLock, as a lock
+// recorder over lock.
+export function markNativeBallzLockRecorder(recorder,lock){if(typeof recorder==='function'&&typeof lock==='function')lockRecorders.set(recorder,lock);}
+// Whether lock is the heap's own GlobalLock (own) or a recorder registered over it.
+const ownLock=(lock,own)=>lock===own||typeof own==='function'&&lockRecorders.get(lock)===own;
 // stack is the coordinator's registered 0x294 automatic bytes.
 export function createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack){
  const Z=nativeRuntimeSpan(ballz),S=nativeRuntimeSpan(stack);
@@ -130,7 +157,7 @@ const ownMethods=K=>{const m=K.memory,a=K.methods;return m.bytes===a[0]&&m.creat
 // Whether K's world is as the page registered it (see pageWorlds). It only reads.
 function pageNow(K){
  const w=K.world,services=K.memory.hostServices,providers=pageWorlds.get(w);
- if(providers===undefined||!ownMethods(K)||services===undefined||w.globalLock!==services.globalLock||w.globalUnlock!==services.globalUnlock)return false;
+ if(providers===undefined||!ownMethods(K)||services===undefined||!ownLock(w.globalLock,services.globalLock)||w.globalUnlock!==services.globalUnlock)return false;
  for(const n of PAGE_HOOKS)if(w[n]!==undefined)return false;
  for(const [n,f] of providers)if(w[n]!==f)return false;
  const palette=Object.getOwnPropertyDescriptor(w,'global662cd8');if(palette===undefined||!('value' in palette)||palette.value===undefined)return false;
@@ -1251,7 +1278,8 @@ function unlockPixels(K,T){
 // that could write another lastError value comes after the flush (lockSafe,
 // heldUnlock), so the last value written is the strict path's. Where the strict
 // unlock would not fail, neither does the flush: only this draw's own code ran
-// since its lock found the block, and a callback or module flushes first.
+// since its lock found the block, and a callback or module flushes first. A lock
+// recorder (markNativeBallzLockRecorder) would do nothing for a lock taken back.
 function heldLock(K,variant){
  const E=K.held.get(variant);
  if(E!==undefined&&E.pending){E.pending=false;return E.locked;}
