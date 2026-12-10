@@ -1038,4 +1038,18 @@ hashes and the same 25 recorded handles:
 | Median | 4,006, 4,053, 4,145 | 3,249, 3,261, 3,208 |
 
 That is about 20% of a pet draw. Without the option the two trees do not differ (fastest draw 2,340 and 2,635
-against 2,452 and 2,420). No browser measurement of the shortcut was made.
+against 2,452 and 2,420).
+
+On the page, one hosted run of the room measurement workflow compared the release build with and without the
+shortcut in the Family Room. The worker profile with eight pets shows the shortcut taken: its lock routines appear
+and the checks it leaves out are gone. The time inside the kernel's draw loop is 1,497 ms where the tree without the
+shortcut has 1,679 ms, of 5.8 s each (11%), and the worker's idle time is 727 ms against 485 ms. The two sides
+follow live pets that do different things, so the figure is one sample. The update medians of that run do not
+resolve the change. No picture comparison of the shortcut was made in a browser.
+
+**Tried on top of it, without a gain.** Three more omissions for a shortcut draw were built and compared in the
+same differential test: the palette and the colour map kept between callbacks where a plain value or a heap view
+publishes them, a reused frame read through a `DataView`, and span checks that skip the test for a moved buffer.
+A profile had put the reads they leave out at about 4% of a pet draw. Five runs of each tree in alternation, with
+the lock recorder on, gave fastest draws of 2,364 to 2,677 microseconds with them and 2,372 to 2,667 without, the
+quick runs of both trees within 20 microseconds of each other. They are not in the kernel.
