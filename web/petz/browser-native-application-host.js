@@ -4,9 +4,10 @@
 // remote calls. Canvas pixels arrive as bitmaps and are shown by the frame
 // presenter at the next animation frame. snapshot() returns the worker's most
 // recent published snapshot (at most about one update old).
-import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord} from './browser-remote-channel.js';
+import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD} from './browser-remote-channel.js';
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFrameDisplay} from './browser-frame-display.js';
+import {applyBrowserFrameWrites} from './browser-frame-writes.js';
 import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
 import {createBrowserBallzPoseWorker} from './browser-ballz-pose-link.js';
 import {browserPictureKeepSlots} from '../shared/browser-picture-codec-slots.js';
@@ -21,6 +22,16 @@ export function browserForegroundWindowIndex(container,elements){
  return elements.findIndex(element=>element===active||element.contains?.(active));
 }
 
+// Counts the changes of the document's focused element in a shared word, so the worker asks which window is in
+// front only after a change (browser-worker-bridge.js). An element removed while it has the focus loses it without
+// an event, so the returned refresh also runs whenever the page hears from the worker.
+export function mirrorBrowserFocus(document,word){
+ let active=document.activeElement;
+ const refresh=()=>{if(document.activeElement!==active){active=document.activeElement;word.write(word.read()+1);}};
+ document.addEventListener('focusin',refresh,true);document.addEventListener('focusout',refresh,true);
+ return Object.assign(refresh,{stop(){document.removeEventListener('focusin',refresh,true);document.removeEventListener('focusout',refresh,true);}});
+}
+
 // Serves a worker's page calls and presents its canvases. roots maps names to
 // page objects the worker receives as proxies (connectBrowserWorkerPage);
 // onMessage receives the worker's other messages. gpuDrawing: the presenter's Use GPU drawing setting; the
@@ -29,12 +40,12 @@ export function browserForegroundWindowIndex(container,elements){
 // started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
 // port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map();let channel=null,refreshAudioState=null;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map(),copies=new Map();let channel=null,refreshAudioState=null,refreshFocus=null;
  let poseWorker=null,poseAsked=false,disposed=false;
  function endPoseWorker(){const owned=poseWorker;poseWorker=null;owned?.terminate();}
  function dispose(){
-  if(disposed)return;disposed=true;worker.onmessage=null;publications.clear();
-  try{if(refreshAudioState!==null){roots.audioContext.removeEventListener('statechange',refreshAudioState);refreshAudioState=null;}}
+  if(disposed)return;disposed=true;worker.onmessage=null;publications.clear();copies.clear();
+  try{refreshFocus?.stop();refreshFocus=null;if(refreshAudioState!==null){roots.audioContext.removeEventListener('statechange',refreshAudioState);refreshAudioState=null;}}
   finally{try{endPoseWorker();}finally{presenter.dispose?.();}}
  }
  try{
@@ -51,21 +62,42 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // normal publications require a live remote handle.
  function publication(id){const visible=objects.object(id);publications.set(id,visible);return visible;}
  const emptyStyles=Object.freeze([]);
+ // A frame of a worker canvas whose writes are recorded (browser-frame-writes.js, data.w): the page keeps that
+ // canvas's pixels on a canvas of its own. A snapshot replaces them, a frame's writes are repeated on them, and
+ // the frame presenter shows that canvas. Any other frame is shown from its own bitmap: every frame of a canvas
+ // without a record, and the frames of a canvas whose updates rewrite most of it.
+ function frameSource(visible,data){
+  if(data.w===undefined)return data.b;
+  let copy=copies.get(visible);
+  if(data.b){
+   const bitmap=data.b;
+   try{
+    if(!copy)copies.set(visible,copy=view.document.createElement('canvas'));
+    if(copy.width!==bitmap.width)copy.width=bitmap.width;if(copy.height!==bitmap.height)copy.height=bitmap.height;
+    const context=copy.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(bitmap,0,0);context.globalCompositeOperation='source-over';
+   }finally{bitmap.close();}
+  }else{
+   if(!copy)throw Error('A frame came as its writes before a snapshot of its canvas.');
+   applyBrowserFrameWrites(copy.getContext('2d'),data.w,view.ImageData);
+  }
+  return copy;
+ }
  function overlay(record){
   const element=objects.object(record.element),styles=record.styles;
   return {...record,element,styles:styles===undefined||styles.length===0?emptyStyles:styles.map(([e,k,v])=>[objects.object(e),k,v])};
  }
  // The worker reads the AudioContext state from shared memory; it is refreshed
  // on statechange and whenever the page serves the worker.
- channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();return objects.handle(message,posted);}});
+ channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();refreshFocus?.();return objects.handle(message,posted);}});
  worker.onmessage=({data,isTrusted})=>{
   if(disposed){if(data.k==='frame')data.b?.close?.();return;}
   if(data.k==='poke'){channel.serve();return;}
+  refreshFocus?.();
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
-  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);
+  if(data.k==='frame'){const visible=publication(data.i);presenter.submit(visible,frameSource(visible,data),data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);}
   else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p,true);
-  else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible)presenter.retire(visible);}
+  else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible){copies.delete(visible);presenter.retire(visible);}}
   else if(data.k==='pose')presenter.submitPose(data.p);
   else if(data.k==='poseWorker')startPoseWorker();
   else if(data.k==='release')objects.handle({o:data.o},true);
@@ -75,6 +107,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // Sound playback helpers for the worker's AudioContext (browser-remote-audio.js).
  if(ids.audioContext!==undefined&&ids.audioSound===undefined)ids.audioSound=objects.register(createBrowserPageSound());
  if(ids.audioContext!==undefined)refreshAudioState=mirrorBrowserAudioState(roots.audioContext,createBrowserRemoteSharedWord(buffer));
+ if(ids.foregroundWindowIndex!==undefined)refreshFocus=mirrorBrowserFocus(roots.container.ownerDocument,createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_FOCUS_WORD));
  return {buffer,roots:ids,presenter,endPoseWorker,dispose};
  }catch(error){try{dispose();}catch{}throw error;}
 }

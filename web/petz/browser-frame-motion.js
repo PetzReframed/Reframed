@@ -48,6 +48,10 @@ export function browserFramePhase(t,fps=60){
  return Math.min(1,(Math.floor(Math.max(0,t)*steps)+1)/steps);
 }
 
+// The phases a frame is shown in: usual, the game's own for its update interval; interval, the milliseconds the
+// frame is expected to stay; rate, the selected frame rate. A selection without in-between phases has none.
+export const browserFrameSteps=(usual,interval,rate)=>usual===1?1:Math.max(usual,Math.round(interval*rate/1000));
+
 // wasm: the pixel kernels, used once ready (null or not ready runs the JS
 // loops; both give the same bytes).
 export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,viewportFor=null,packMotionLayers=null}){

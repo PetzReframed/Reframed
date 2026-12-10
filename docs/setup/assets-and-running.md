@@ -67,6 +67,17 @@ source. A running release server picks up edits to `web/` only after a restart.
 opt-in because it is not yet measurably faster in Edge (see the release build
 in game-runtime.md).
 
+The server answers every file of `web/petz/` (with the editor window's folder below it),
+`web/shared/` and `web/vendor/` at the address of its own path, with the content type of its
+extension (`web_files` and `CONTENT_TYPES` in `server/shared/server.py`). A new browser module is
+served because it is in its folder, without a line of its own. A file whose extension has no
+content type stops the server at start-up with the file's name, so a new kind of file is given
+its type and a stray file in a served folder is seen. Pages, the site icons, the editable texts
+and the browser test pages keep their own routes in the same table. The files of `web/games/`
+and `web/oddballz/` are listed the same way and answered only with the game chooser on.
+`test_the_route_table_is_listed_from_the_web_folders` in `tests/shared/test_game_chooser.py`
+checks the listing.
+
 ### Running from a fresh clone
 
 The repository tracks the game's assets as named files, taken from a Petz 5

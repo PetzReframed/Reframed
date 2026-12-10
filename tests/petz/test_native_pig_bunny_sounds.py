@@ -10,6 +10,7 @@ for burp and hiccup, an adult row of Bunny.cat's list.
 """
 import json
 import os
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -21,7 +22,7 @@ from tools.petz.assets.source import game_file
 RESOURCE = Path(os.environ.get("PETZ_GAME_DIR", "")) / "Resource"
 PIG, BUNNY = RESOURCE / "Dogz" / "Pig.dog", RESOURCE / "Catz" / "Bunny.cat"
 ROOT = Path(__file__).parents[2]
-NODE = r"C:\Program Files\nodejs\node.exe"
+NODE = os.environ.get("PETZ_NODE") or shutil.which("node")  # PETZ_NODE names another Node.js program
 DUMP = ("import('./web/petz/native-pig-bunny-sounds.js').then(m=>console.log(JSON.stringify({...Object.fromEntries("
         "Object.entries(m.NATIVE_PIG_BUNNY_SOUND_ROWS).map(([k,v])=>[k,[...v]])),files:m.NATIVE_BUNNY_SOUND_FILES})))")
 
@@ -37,7 +38,7 @@ def wavs(path):
     return {r.name.lower() for r in PeFile(path).resources if r.kind == "WAV"}
 
 
-@unittest.skipUnless(PIG.is_file() and BUNNY.is_file() and Path(NODE).is_file(), "Petz 5 install and Node required")
+@unittest.skipUnless(PIG.is_file() and BUNNY.is_file() and NODE, "Petz 5 install and Node required")
 class PigBunnySoundRows(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

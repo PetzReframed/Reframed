@@ -7,7 +7,7 @@
 // setting's three stored states (never chosen, on, off).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserFrameGpu,browserFrameGpuShelves,browserFrameGpuMotionDraws,browserFrameGpuPoseDraws,browserFrameGpuSample,BROWSER_FRAME_GPU_CHECKS} from '../../web/petz/browser-frame-gpu.js';
 import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
@@ -1034,7 +1034,8 @@ test('the overlay names the backend only when the counters carry a note; both ru
  assert.ok(application.includes('{interpolation:uiConfiguration.frameInterpolation,gpuDrawing,onRecoveredError}')&&application.includes('drawing:presenter.drawing?.()??null'));
  const options=application.match(/createBrowserGeneralOptionsExtension\(\{([^}]+)\}\)/)?.[1].split(',')??[];
  for(const name of ['uiConfiguration','frameRate','rateOverlay','gpuDrawing'])assert.ok(options.includes(name),'General Options receives '+name);
- assert.ok(read('server/shared/server.py').includes('"/petz/browser-frame-gpu.js": ("petz/browser-frame-gpu.js", "text/javascript; charset=utf-8"),')&&read('server/shared/server.py').includes('"/petz/browser-gpu-detection.js": ("petz/browser-gpu-detection.js", "text/javascript; charset=utf-8"),'),'the modules are served');
+ // The source server answers every file of web/petz at the address of its own path (web_files in server/shared/server.py).
+ for(const name of ['browser-frame-gpu.js','browser-gpu-detection.js'])assert.ok(existsSync(new URL('../../web/petz/'+name,import.meta.url)),name);
 });
 
 test('GPU pose verification reuses the CPU reference plane for successive owned frames',()=>{

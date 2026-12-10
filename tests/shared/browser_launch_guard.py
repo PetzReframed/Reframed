@@ -12,8 +12,12 @@ Two environment switches, read at each launch:
 - `PETZ_CHECK_GPU=1`: the machine may use its GPU; every launch is left exactly as the test wrote it;
 - `PETZ_CHECK_WEBKIT=1`: a WebKit or Firefox launch is allowed, as written (Chromium launches still get the flag).
 
-Headless or headed is left as the test asked. A Python without Playwright has nothing to guard.
+Headless or headed is left as the test asked. A Python without Playwright has nothing to guard. A Playwright whose
+launch class is not where the guard looks is an error at import: a guard that silently did nothing would leave every
+launch on the GPU.
 """
+import importlib
+import importlib.util
 import os
 
 GPU_SWITCH = 'PETZ_CHECK_GPU'
@@ -35,10 +39,24 @@ def guarded(engine, options, environ=None):
     return options if FLAG in args else {**options, 'args': [*args, FLAG]}
 
 
+# Playwright keeps the class behind `playwright.chromium` in a private module, which it has renamed once.
+LAUNCH_MODULES = ('playwright._impl.browser_type', 'playwright._impl._browser_type')
+
+
+def launch_class():
+    """Playwright's BrowserType class, or None in a Python without Playwright."""
+    if importlib.util.find_spec('playwright') is None: return None
+    for name in LAUNCH_MODULES:
+        try: return importlib.import_module(name).BrowserType
+        except (ImportError, AttributeError): continue
+    raise RuntimeError('tests/shared/browser_launch_guard.py cannot guard this Playwright: none of ' + ', '.join(LAUNCH_MODULES) +
+                       f' has its BrowserType class, so a launch would not get {FLAG}. Name the module there.')
+
+
 def install():
     """Wraps Playwright's launch methods once; True when the guard is in place."""
-    try: from playwright._impl._browser_type import BrowserType
-    except ImportError: return False
+    BrowserType = launch_class()
+    if BrowserType is None: return False
     if getattr(BrowserType, '_petz_launch_guard', False): return True
     def wrap(method):
         original = getattr(BrowserType, method)

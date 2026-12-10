@@ -49,6 +49,7 @@ Measured:
 | Virtual-time start-up gate, both runtimes | 60,574 draws, display hash 4100639181 |
 | Node, same process | about 400 to 260 ms per update (about 0.65) |
 | Edge, virtual-time gate, 3 alternated rounds | paired ratio 1.005 (no gain) |
+| Edge, ten pets in the Family Room, worker runtime at 60 FPS, one household, 200 updates each | 87.1 ms per update checked, 88.7 ms release (no gain) |
 
 In Edge, the per-name accessors took about 0.6 ms per update off accessor time, within noise. The remaining cost
 appears to be the accessor call itself from megamorphic call sites, not its body. A gain in Edge would need a

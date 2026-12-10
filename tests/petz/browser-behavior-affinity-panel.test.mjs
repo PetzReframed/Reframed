@@ -6,7 +6,7 @@
 // tab, and no Enable all or Disable all of its own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {createBrowserBehaviorSettings,BROWSER_BEHAVIOR_OPTIONS_KEY} from '../../web/petz/browser-behavior-options.js';
 import {NATIVE_BEHAVIOR_SPECIES,NATIVE_AFFINITY_GOALS,nativeAffinityGoal,nativeBehaviorGoals,nativeBehaviorVeto} from '../../web/petz/native-behavior-options.js';
@@ -322,8 +322,9 @@ test('a game value without affinity draws no group and sends none, and the windo
 });
 
 test('the new modules are served and the game reads the rules: the routes, the world property, the window\'s value and the goals\' registration',()=>{
- const server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8'),application=source('petz/browser-native-application.js');
- for(const name of ['native-affinity-rules.js','native-affinity-goals.js','native-affinity-looks.js'])assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
+ const application=source('petz/browser-native-application.js');
+ // The source server answers every file of web/petz at the address of its own path (web_files in server/shared/server.py).
+ for(const name of ['native-affinity-rules.js','native-affinity-goals.js','native-affinity-looks.js'])assert.ok(existsSync(new URL('../../web/petz/'+name,import.meta.url)),name);
  assert.match(application,/world\.nativeAffinityRules=nativeAffinityRules\(world\.nativeBehaviorOptions\.affinity\(\)\)/);assert.match(application,/world\.nativeBehaviorOptions\.subscribe\(publishAffinityRules\)/);
  assert.match(application,/const behaviorSnapshot=\(\)=>\(\{\.\.\.world\.nativeBehaviorOptions\.snapshot\(\),affinity:world\.nativeBehaviorOptions\.affinity\(\),/);
  assert.match(source('petz/native-application-world-initialization.js'),/use\('50bc70',\(\)=>\{initializeNativeBehaviorRegistryEntries\(world\);registerNativeAffinityGoals\(world\);\}\)/);
