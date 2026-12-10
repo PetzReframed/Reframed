@@ -6,7 +6,8 @@ What drawing a pet's balls, lines and textures costs in an update and what was c
 the drawing kernel, the bookkeeping around each primitive, allocations in the pen and in texture runs, and the call
 glue of texture drawing outside the pet. It also states why a pig family gets no in-between poses. Every change here
 is exact: the same pixels, bytes, random draws, calls and failures as the checked code, which stays in the modules as
-the fallback.
+the fallback. Over the page's own world, the [production-world shortcut](#production-world-shortcut) also leaves out
+property reads and repeated texture lock calls that nothing after a draw can see.
 
 All figures come from one development machine that ran other work during the measurements (its load is given where
 it was recorded), so wall times are noisy. The comparisons are therefore of two trees that differ only in the
@@ -155,6 +156,8 @@ release, `getShell`, `nextRandom`, `globalLock`/`globalUnlock` through the raw-m
 unlock, texture variant builds, world hooks and resource virtuals. Pointer stores go through `writePointer`, so
 tokens are made in the same order. A projection whose only use is its pointer token (the pen's `+30` rotation pair
 and the PaintBall `+7c` angles) is made once per owner offset and kept, because tokens are per owner and offset.
+Over the page's own world the [production-world shortcut](#production-world-shortcut) leaves out repeated lock and
+unlock calls of one texture variant.
 
 **Fallbacks.** Each kernel routine decides at entry, before its first write, whether it can run: a world hook for
 it, replaced heap methods or a span that cannot be made sends it to the checked module code. Where that decision
@@ -901,3 +904,107 @@ functions hold 62% of a pet draw and none of them more than 5.2%. The heap's poi
 (`web/shared/native-runtime-memory.js`) hold 16%, and the span functions that write the pixels
 (`web/petz/native-palette-spans.js` and `web/petz/native-draw-spans.js`) about 10%. By routine, with what each
 calls: the line list 36%, the surface circle 30%, the pen 13%, texture preparation 10%, and the iris 6%.
+
+## Production-world shortcut
+
+A kernel draw over the page's own world leaves out bookkeeping that only a test's instrumentation can see. Everything
+the game can read after the draw is what the strict path leaves, and every other world takes the strict path.
+
+**The rule.** The project takes this shortcut because nothing the game reads after a draw depends on the bookkeeping
+it leaves out. A world counts as the page's own when no hook that a draw would call is installed, the heap's methods
+and the world's `globalLock` and `globalUnlock` are the heap's own, the frame providers and `getShell` are those the
+page installed, and the palette and the destination are plain. A draw over it may differ from the strict path in the
+number and order of the world's property reads, in repeated lock and unlock calls of one texture variant within the
+draw, and in repeated record and span lookups. After every draw it leaves every destination pixel, every byte of every
+heap and global allocation that outlives the draw, the scanline globals and the fuzz vectors as the strict path leaves
+them. It makes the same random draws in the same order, issues and releases the same pointer tokens, makes every
+other world call with the same arguments in the same order, and fails where the strict path fails, with the same error
+and the same bytes. A world that logs, hooks or proxies, or that holds another provider, takes the strict path, so the
+existing differential tests of the kernel compare the strict path as before.
+
+**The gate.** `web/petz/browser-native-application.js` registers its world with `markNativeBallzPageWorld` where it
+gives the frame providers the automatic allocator itself. The registration keeps the world's 12 frame providers of the
+Ballz drawing and its `getShell` as they are at that point. `createNativeBallzDrawKernel` takes the shortcut for a draw
+when its world is registered and `pageNow` finds:
+
+- No hook installed that replaces a kernel routine, a circle, a texture call or the surface line (22 names, the iris
+  and whisker hooks among them).
+- The registered providers and `getShell` unchanged.
+- The heap's methods as the draw found them, and the world's `globalLock` and `globalUnlock` the heap's own.
+- The palette `global662cd8` an own data property with a value.
+- A plain destination: at least 0xac aligned bytes whose table word resolves to `5aa34c`.
+
+`pageNow` only reads. It runs again after each world callback and each module the draw runs, and where it no longer
+holds, the rest of the draw takes the strict path. `nativeBallzShortcutDraws` counts the draws that took the shortcut,
+at the cost of one increment a draw. The [pet draw bench](../testing/performance.md#pet-draw-bench) prints how many of
+its timed draws took it.
+
+**What it leaves out.**
+
+- **Hook reads.** A routine that the strict path dispatches on a hook reads none. The gate found none installed, and
+  only a callback could install one. The ball loop still reads the iris and whisker hooks as the coordinator's call
+  reads them.
+- **Palette reads.** A circle body reads `global662cd8` once, and again only after a callback or module. A line reads
+  it once, where the strict path reads it at every row. This is the read that
+  [span lookups, row loops and the texture lock](#span-lookups-row-loops-and-the-texture-lock) left in place, because
+  the kernel's line comparison logs every world read. That comparison does not register its world, so it still sees
+  every read.
+- **Texture locks.** A textured primitive locks its texture's variant, draws from it and unlocks it, and the next one
+  often locks the same variant again. Where a lock made the variant's `GlobalLock` (its count went from 0 to 1), the
+  unlock that would end it is deferred, and the next lock of the variant takes the deferral back. In between, the
+  count stays 1 and the variant's `+4` pointer and the block's lock stay, which is what the strict unlock and lock
+  leave. A deferred unlock is made as the strict path makes it: before a callback or module, before a lock or unlock
+  that could write another last error, when the ball loop ends and when an exception leaves it. So the last error,
+  the bytes and the lock counts after the draw are the strict path's.
+- **Lookups.** The Ballz model and texture list pointers and the frame's points are looked up once and kept until a
+  callback or module runs. The kernel writes neither pointer word, and only a callback can free the Ballz or the frame
+  or replace the heap's methods. The checks that the heap's methods are still its own, which the strict path makes
+  before its span work, are the gate's.
+- **Frames.** Nothing more. The kernel already keeps a frame that nothing else reaches as the provider's own bytes (see
+  [bookkeeping around each primitive](#bookkeeping-around-each-primitive)), and a shortcut draw registers and releases
+  the same frames as the strict path.
+
+**What stays.** Every other world call keeps its arguments and order: the callbacks (polygons, ellipses, virtual
+calls, attached resources and raw-memory diagnostics), `getShell`, `nextRandom`, the frame providers and the palette
+service. So do every pointer store and temporary slot, and every check that can fail. The coordinator around the ball
+loop, the clip rectangle's restore (`459040`) among it, is unchanged.
+
+**Fallbacks.** Where a routine falls back to checked module code (a frame or record without a span, a texture that is
+not canonical, a texture lock that fails with a native error, a receiver with another table), the shortcut ends for
+the rest of the draw (`stop`). Its deferred unlocks are made, its kept lookups dropped, and every later step reads as
+the strict path reads. The modules that a page draw runs in the ordinary way (the rotated and highlight circles, a
+texture variant's build and the growth of the scanline vector) run between the same flush and a new gate check
+(`routine`), as a callback does.
+
+**Limits.**
+
+- The registered providers, `getShell` and `nextRandom` run without a gate check after them. The shortcut takes them
+  to return a value and change nothing that a draw reads, as the page's do.
+- A texture lock that fails reports a raw-memory diagnostic from inside the lock. No unlock is deferred at that point,
+  because a lock that could fail makes the deferred unlocks first. The kept lookups are dropped right after it, before
+  the variant is built, and nothing in between reads them.
+- While the pose drawing worker draws in-between poses, the game's side records the blocks that a pet's native draw
+  locks: `recordLocks` in `web/petz/browser-ballz-pose-source.js` wraps `globalLock` for that draw, and the draw takes
+  the strict path. That is the case where the page uses the pose worker and its updates leave room to capture poses.
+  Where capture is off, or poses are captured without the worker, the draws take the shortcut. An exact extension is
+  possible, because the recorder notes only the first block each handle returns and the shortcut leaves out only a
+  lock whose handle the same draw has already locked. It is not built.
+- The pose worker's replica (`web/petz/browser-ballz-pose-replica.js`) draws over a world of its own, which is not
+  registered.
+
+**Checks.** See [the production-world shortcut checks](../testing/performance.md#production-world-shortcut-checks).
+The other kernel tests do not register their worlds, so they compare the strict path as before.
+
+**Gain.** About 16% of a pet draw in the [pet draw bench](../testing/performance.md#pet-draw-bench), three runs of
+each tree in alternation on one machine, with the same hashes of the back surface and all 400 timed draws through the
+shortcut:
+
+| Microseconds per pet draw | Before the shortcut | With the shortcut |
+| --- | --- | --- |
+| Fastest draw | 2,872, 2,885, 2,877 | 2,414, 2,438, 2,406 |
+| Median | 3,891, 3,910, 3,937 | 3,278, 3,395, 3,245 |
+
+A CPU profile of the bench before the shortcut put the texture lock and unlock at 2.6% and 1.8% of a pet draw,
+`intact` at 0.5%, and the Ballz model and frame point lookups at about 2%, so the measured saving is larger than those
+parts alone. The bench has no pose capture. A page that captures poses for the pose worker takes the strict path (see
+the limits above), so this gain does not reach it yet. No browser measurement of the shortcut was made.

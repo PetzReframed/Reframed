@@ -561,6 +561,52 @@ the back surface after drawing the built cat pair, which two revisions can compa
 [Ballz drawing kernel checks](#ballz-drawing-kernel-checks) also draw eyes and whiskers through the kernel, against the
 checked modules and the kernel before the typed-array push, without the world log.
 
+## Production-world shortcut checks
+
+`tests/petz/native-ballz-page-shortcut.test.mjs` is the differential gate of the
+[production-world shortcut](../performance/ballz-drawing.md#production-world-shortcut). It loads the Ballz drawing
+kernel twice from its source, as it is and with the shortcut's gate switched off, with a drawing coordinator over each
+copy. Both copies count their kernel draws. In a shortcut draw they also count the unlocks deferred, the locks that
+take one back, the unlocks made at a flush, the gate checks that end the shortcut, the fallbacks to module code, the
+clip rectangle's restores, the kernel's eye, whisker, line, paint, clipped circle and texture routines, and the row
+mode of each line. 256 seeded Ballz scenes are drawn over both copies on separate fixtures whose world is made as the
+page makes its own (the page's stack providers, no hooks, the heap's own methods, a plain destination) and registered
+as the page registers it. The two must give the same outcome or error, pixels, bytes and held pointer token of every
+heap and global allocation, automatic frame bytes, stack and heap diagnostics, scanline rows and row count, fuzz
+vectors, random draws, callback calls, last errors and next pointer token. The draws cover:
+
+- Eyes, whiskers, textures shared by several balls, paint rows, lines of every style and row mode, attached resources
+  and the clip rectangle's restore (state `+e8`), on four surface sizes.
+- Palettes published as one value, under 1,024 bytes or in the pixels' buffer.
+- Reuse scenes in three draws of eight, except on fixtures whose palette is under 1,024 bytes, where a colour beyond
+  the palette can end a draw at its first textured ball. Their six to twelve balls each carry one of one or two
+  textures in that texture's one variant, so that a draw locks each variant three or more times, as a pet's textured
+  balls do. Two of the three make no callback, so that no fault reaches them. The third draws an attached resource
+  after about a quarter of its balls, and each such call flushes the held locks.
+- Worlds that the shortcut declines, in one draw of eight: not registered, with a hook, a wrapped `globalLock`, another
+  destination table, behind a proxy, with another frame provider, or with replaced heap methods. Every draw declines
+  on fixtures whose palette is republished between reads or served by the palette service.
+- From the second quarter of the draws on, a fault at one of the first six callbacks: the Ballz, model, frame, points,
+  state or textures freed, the model's backing moved, the heap's `bytes`, `readPointer` or `writePointer` replaced, a
+  hook installed, `globalLock` wrapped, the palette, a provider or the destination table replaced, the memory blocks of
+  the texture variants freed, and automatic frames released early.
+
+The switched copy must take no shortcut and count no shortcut step. The current copy must take the shortcut in every
+draw it does not decline, and in more than half of all draws. Every counted step except a fallback must occur, more
+than 100 deferred unlocks must be taken back, lines of each of the three row modes must be drawn through the shortcut,
+every kind of decline must occur, and more than a fifth of the draws must complete. The test's diagnostic line lists
+the counts and the outcomes of all draws, of the draws that no fault reached and of the reuse scenes. The test needs
+no game files. It is one of the required suites of the source job (`tests/shared/required-component-suites.txt`).
+
+`tests/petz/native-ballz-page-shortcut-original.test.mjs` draws built pets through both paths. The built cat pair, male
+and female, enters a saved-pet world as in `tests/petz/native-ballz-pose-frames-original.test.mjs`, twice, and runs 16
+ordinary updates. After each update each pet is drawn as the [pet draw bench](#pet-draw-bench) draws it, over a world
+that is registered as the page's in the first run and not registered in the second. After every pet draw the two runs
+must have the same outcome, last errors, back surface, Ballz bytes, heap and stack diagnostics, random draws and next
+pointer token, and at the end the same random sequence and `.pet` save bytes. The first run must take the shortcut
+and the second must not. Like the saved-pet world tests it needs the imported originals and the project Python
+(`PETZ_TEST_PYTHON`), and it skips without them. It is in no test list of the source job.
+
 ## Pet draw bench
 
 `tests/petz/benchmark-native-pet-draw.mjs` times the draw of a real pet on the production draw path, to compare two
@@ -569,10 +615,13 @@ saved-pet world as in `tests/petz/native-ballz-pose-frames-original.test.mjs` an
 default). Each pet is then drawn many times in a row (40) in several rounds (5) through
 `createNativePetDrawing(world).invoke` at slot `0x74`, the call a frame makes for a pet. For these draws the world holds
 the page's stack providers, the automatic allocator itself where `web/petz/browser-native-application.js` gives it,
-and none of the hooks that replace part of a draw. The script prints one JSON line: the minimum, quartiles and median
-of the microseconds per pet draw, over all draws and per pet, each round's median, the counts, and SHA-256 hashes of
-the back surface after the updates and after the last draw. Two revisions that draw the same pictures print the same
-hashes.
+and none of the hooks that replace part of a draw. It is registered as the page registers its own world, so a timed
+draw takes the drawing kernel's [production-world shortcut](../performance/ballz-drawing.md#production-world-shortcut)
+where the page's draw would. The script prints one JSON line: the minimum, quartiles and median of the microseconds
+per pet draw, over all draws and per pet, each round's median, the counts, and SHA-256 hashes of the back surface
+after the updates and after the last draw. Among the counts, `shortcutDraws` is the number of timed draws that took
+the shortcut. Fewer than `timedDraws` means that the bench no longer measures the page's draw path. Two revisions
+that draw the same pictures print the same hashes.
 
 Run it as `node --expose-gc tests/petz/benchmark-native-pet-draw.mjs`. `--updates=`, `--draws=` and `--rounds=`, or
 `PETZ_PET_DRAW_UPDATES`, `PETZ_PET_DRAW_COUNT` and `PETZ_PET_DRAW_ROUNDS`, change the counts. Like the saved-pet world

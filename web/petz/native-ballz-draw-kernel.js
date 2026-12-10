@@ -1,4 +1,4 @@
-import {allocateNativeAutomaticBytes,nativeRuntimeSpan,nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeByteDataView,nativeRuntimeAttachments,NativeRuntimeView,nativeRuntimeHeldToken} from '../shared/native-runtime-memory.js';
+import {allocateNativeAutomaticBytes,nativeRuntimeSpan,nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeByteDataView,nativeRuntimeAttachments,NativeRuntimeView,nativeRuntimeHeldToken,nativeRuntimeKnownPointer} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {nativeBallzAccessorsIntact} from './native-ballz-storage.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
@@ -52,6 +52,11 @@ import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 // writes and random draws are those of the checked code, in the same order.
 // Where a routine cannot take its kernel (a world hook is installed, or the
 // heap's methods are replaced), it runs the checked module code instead.
+//
+// A draw over the page's world takes the production-world shortcut (see
+// markNativeBallzPageWorld): the same calls, writes, random draws, tokens and
+// failures, without the world property reads, repeated texture lock and unlock
+// calls and repeated lookups that only instrumentation could see.
 const BALLZ_FIELDS=['field9a20','field184','field150','field9cc','fielda220','field10dc'];
 const ints=v=>ArrayBuffer.isView(v)&&Object.getPrototypeOf(v)===Int32Array.prototype;
 // Each module's checked readers and failure prefix.
@@ -73,6 +78,34 @@ const callIn=(C,world,n,...a)=>{if(typeof world[n]!=='function')C.fail(n);const 
 const callIn0=(C,world,n)=>{if(typeof world[n]!=='function')C.fail(n);const r=world[n]();if(r?.then)C.fail(`synchronous ${n}`);return r;};
 const callIn1=(C,world,n,x)=>{if(typeof world[n]!=='function')C.fail(n);const r=world[n](x);if(r?.then)C.fail(`synchronous ${n}`);return r;};
 
+// The production-world shortcut (docs: petz/performance/ballz-drawing.md). The
+// page registers its world with the frame providers and getShell it installed.
+// A draw over a registered world takes the shortcut while pageNow finds it so:
+// none of the hooks below installed, those providers and getShell unchanged, the
+// heap's methods, GlobalLock and GlobalUnlock its own, the palette 662cd8 an own
+// data property and the destination a plain surface (5aa34c). Its calls, their
+// arguments and order, writes, random draws, tokens and failures are the strict
+// path's. It skips what only instrumentation sees: hook and palette reads (a
+// hook stays absent and the palette the same until a callback runs), repeated
+// lock and unlock calls of one texture variant (heldLock) and repeated Ballz
+// and frame lookups. Before a callback or a module the draw runs, the deferred
+// unlocks are made and the cached lookups dropped (away), and the world is
+// checked again after it (back). A fallback to checked module code ends the
+// shortcut for the draw (stop). getShell, nextRandom and the providers run
+// without a check after them: the page's return a value and change nothing the
+// draw reads.
+const pageWorlds=new WeakMap();
+const PAGE_HOOKS=['drawNativeBallzLines458e30','prepareNativeBallzPen458740','drawNativeSurfaceCircle467500','drawNativeBallzPaint458b70','drawNativeBallzIris459ba0','drawNativeBallzWhiskers458f00',
+ 'drawNativeWhiskerLine467e50','drawNativeWhiskerRaster467bf0','recolorNativeBallzLineTexture492360','drawNativeSurfaceLine4684a0','invokeNativeTextureSurfaceVirtual','drawNativeClippedCircle466920',
+ 'drawNativeRotatedCircle4651e0','drawNativeHighlightCircle467360','drawNativeThinCircle465a70','drawNativeFilledCircle4657c0','drawNativeThickCircle466000','prepareNativeFilledCircleTexture4643d0',
+ 'invokeNativeFilledCircleTextureVirtual','invokeNativeThinCircleTextureVirtual','invokeNativeThickCircleTextureVirtual','invokeNativeClippedCircleTextureVirtual'];
+const PAGE_PROVIDERS=['getShell','getNativeBallzIrisStackBytes','getNativeBallzWhiskersStackBytes','getNativeWhiskerLineStackBytes','getNativeBallzLineDrawingStackBytes','getNativeSurfaceLineStackBytes',
+ 'getNativeBallzPenStackBytes','getNativeBallzPaintStackBytes','getNativeFilledCircleStackBytes','getNativeThinCircleStackBytes','getNativeThickCircleStackBytes','getNativeCircleTextureStackBytes','getNativeClippedCircleStackBytes'];
+// The kernel draws that took the shortcut (the pet draw bench prints them).
+export let nativeBallzShortcutDraws=0;
+// Registers w as the page's world with the providers it holds now. Returns the
+// function that removes it again.
+export function markNativeBallzPageWorld(w){pageWorlds.set(w,PAGE_PROVIDERS.map(n=>[n,w[n]]));return ()=>{pageWorlds.delete(w);};}
 // stack is the coordinator's registered 0x294 automatic bytes.
 export function createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack){
  const Z=nativeRuntimeSpan(ballz),S=nativeRuntimeSpan(stack);
@@ -83,12 +116,37 @@ export function createNativeBallzDrawKernel(world,memory,ballz,frame,destination
  const F=nativeRuntimeSpan(frame),frameDirect=F!==null&&F.bytes===frame&&nativeBallzAccessorsIntact(frame,['field544']);
  // The coordinator's XColor at +40 as a record span (pointers +10, +30, +3c).
  const pen={...S,offset:S.offset+0x40,length:0x40};
- return {world,memory,ballz,Z,S,pen,order,active,shade,frame,frameDirect,destination,spans:new Map(),v0:null,s0:null,v1:null,s1:null,winBytes:null,winBase:0,winSize:0,
-  methods:[memory.bytes,memory.createByteAccess,memory.readPointer,memory.writePointer,memory.bindView],owner:memory.owner,lineDrawing:null,surfaceLine:null,scan:null,textures:null};
+ const K={world,memory,ballz,Z,S,pen,order,active,shade,frame,frameDirect,destination,spans:new Map(),v0:null,s0:null,v1:null,s1:null,winBytes:null,winBase:0,winSize:0,
+  methods:[memory.bytes,memory.createByteAccess,memory.readPointer,memory.writePointer,memory.bindView],owner:memory.owner,lineDrawing:null,surfaceLine:null,scan:null,textures:null,
+  page:false,held:null,epoch:0,model:undefined,list:undefined,points:undefined};
+ if(pageWorlds.has(world)&&pageNow(K)){K.page=true;K.held=new Map();nativeBallzShortcutDraws++;}
+ return K;
 }
 // The heap's methods are still the ones the context was made with (which
-// nativeRuntimeSpan found to be its own).
-const intact=K=>{const m=K.memory,a=K.methods;return m.bytes===a[0]&&m.createByteAccess===a[1]&&m.readPointer===a[2]&&m.writePointer===a[3]&&m.bindView===a[4];};
+// nativeRuntimeSpan found to be its own). A page draw found them so at its
+// last check, and only a callback could have replaced them since.
+const intact=K=>K.page===true||ownMethods(K);
+const ownMethods=K=>{const m=K.memory,a=K.methods;return m.bytes===a[0]&&m.createByteAccess===a[1]&&m.readPointer===a[2]&&m.writePointer===a[3]&&m.bindView===a[4];};
+// Whether K's world is as the page registered it (see pageWorlds). It only reads.
+function pageNow(K){
+ const w=K.world,services=K.memory.hostServices,providers=pageWorlds.get(w);
+ if(providers===undefined||!ownMethods(K)||services===undefined||w.globalLock!==services.globalLock||w.globalUnlock!==services.globalUnlock)return false;
+ for(const n of PAGE_HOOKS)if(w[n]!==undefined)return false;
+ for(const [n,f] of providers)if(w[n]!==f)return false;
+ const palette=Object.getOwnPropertyDescriptor(w,'global662cd8');if(palette===undefined||!('value' in palette)||palette.value===undefined)return false;
+ const S=freshSpan(K,K.destination);if(S===null||S.offset+0xac>S.bytes.length||(S.offset&3)||(S.bytes.byteOffset&3))return false;
+ return nativeRuntimeKnownPointer(K.memory,S.data.getUint32(S.offset,true))?.address===0x5aa34c;
+}
+// Before a callback or a module: the deferred unlocks are made and the cached
+// lookups dropped, so that it finds what the strict path leaves.
+function away(K){if(K.page!==true)return;if(K.held.size!==0)flushHeld(K);K.model=K.list=K.points=undefined;K.epoch++;}
+// After it, the shortcut goes on while the world is as registered.
+function back(K){if(K.page===true)K.page=pageNow(K);}
+// Before a fallback to checked module code: the strict path for the rest of the draw.
+function stop(K){if(K.page===true){away(K);K.page=false;}}
+// A module the page's draws run (the rotated and highlight circles, a variant
+// build, the scanline vector's growth), between away and back.
+function routine(K,run){away(K);try{return run();}finally{back(K);}}
 // The span of a base allocation or a record is also kept for later draws:
 // nativeRuntimeSpan(value) makes an equal span while the value's allocation
 // is live and, for a record, its backing is the one the span holds (a value's
@@ -207,12 +265,17 @@ function framePointer(K,F,raw,o,v,word){
 const zFreed=K=>K.Z.life.freed;
 const zByte=(K,C,o)=>!zFreed(K)&&o>=0&&o<K.Z.length?K.Z.data.getUint8(o):C.b(K.ballz,o);
 const zInt=(K,o)=>zFreed(K)?K.ballz[`field${o.toString(16)}`]:K.Z.data.getInt32(o,true);
-const zModel=K=>zFreed(K)||K.memory.readPointer!==K.methods[2]?K.ballz.field184:K.Z.resolvePointer(K.Z.data.getUint32(0x184,true));
-const zTextures=K=>zFreed(K)||K.memory.readPointer!==K.methods[2]?K.ballz.field10dc:K.Z.resolvePointer(K.Z.data.getUint32(0x10dc,true));
+const zModelNow=K=>zFreed(K)||K.memory.readPointer!==K.methods[2]?K.ballz.field184:K.Z.resolvePointer(K.Z.data.getUint32(0x184,true));
+const zTexturesNow=K=>zFreed(K)||K.memory.readPointer!==K.methods[2]?K.ballz.field10dc:K.Z.resolvePointer(K.Z.data.getUint32(0x10dc,true));
+// A page draw keeps the model, texture list and frame points it read (K.model,
+// K.list, K.points) until away: the kernel writes neither pointer word, and only
+// a callback can free the Ballz or the frame or replace the heap's methods.
+const zModel=K=>K.page===true?(K.model??=zModelNow(K)):zModelNow(K);
+const zTextures=K=>K.page===true?(K.list??=zTexturesNow(K)):zTexturesNow(K);
 const zActive=K=>zFreed(K)?K.ballz.field9cc:K.active;
 const zShade=K=>zFreed(K)?K.ballz.fielda220:K.shade;
 const zOrder=K=>zFreed(K)?K.ballz.field9a20:K.order;
-const framePoints=(K,C,frame)=>frame===K.frame&&K.frameDirect?P(K,C,frame,0x544):frame.field544;
+const framePoints=(K,C,frame)=>frame===K.frame&&K.frameDirect?(K.page===true?(K.points??=P(K,C,frame,0x544)):P(K,C,frame,0x544)):frame.field544;
 const lineDrawing=K=>K.lineDrawing??=createNativeBallzLineDrawing(K.world);
 const surfaceLine=K=>K.surfaceLine??=createNativeSurfaceLine(K.world);
 const shadeColor=(color,value)=>{if(color<10||color>=150)return color;const band=Math.trunc((color-10)/10);return Math.max(band*10+10,Math.min(band*10+19,(color+value)|0));};
@@ -227,39 +290,42 @@ export function drawNativeBallzKernelLoop(K,h){
  const put=(o,v)=>{if(life.freed)S.access();if(slots.size!==0&&slots.has(o))memory.writePointer(stack,o,v);else sd.setInt32(o,v,true);};
  // Coordinator record offsets: offset +1c, point +2c, pen +40, rect +60, flags +94.
  let effect=false,headStarted=false,headCount=0;
+ // A page draw's deferred unlocks are made when the loop ends, also by an exception.
+ try{
  for(let position=0;position<total;position++){
   const index=zOrder(K)[position];let model=zModel(K);
   const category=I(K,C,model,0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
   if(head){headCount++;
-   if(!headStarted){headStarted=true;const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0))invoke(actor,r,0x70,destination,1);}
-   if(headCount===I(K,C,zModel(K),0x70)){const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0))invoke(actor,r,0x70,destination,2);}
+   if(!headStarted){headStarted=true;const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0)){away(K);invoke(actor,r,0x70,destination,1);back(K);}}
+   if(headCount===I(K,C,zModel(K),0x70)){const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0)){away(K);invoke(actor,r,0x70,destination,2);back(K);}}
   }
   const base=zInt(K,0x150);if(index>=base&&zActive(K)[index-base]<=0)continue;
   model=zModel(K);const iris=index===I(K,C,model,0x8a0)||index===I(K,C,model,0x8a4);
   if(index===I(K,C,model,0x8a8)||index===I(K,C,model,0x8ac))continue;
-  if(B(K,C,model,0x35cc+index)){const r=resourceAt(K,C,h,state,index);if(!(r===null||r===0))invoke(actor,r,0x70,destination,0);continue;}
+  if(B(K,C,model,0x35cc+index)){const r=resourceAt(K,C,h,state,index);if(!(r===null||r===0)){away(K);invoke(actor,r,0x70,destination,0);back(K);}continue;}
   const radius=W(K,C,frame,0x144+index*2);if(radius<=0||I(K,C,model,0x74+index*4)===14)continue;
-  if(B(K,C,state,0xe8)&&!effect&&W(K,C,framePoints(K,C,frame),index*10+4)<((I(K,C,state,0xec)+I(K,C,state,0x100))|0)){effect=true;effectDraw();}
+  if(B(K,C,state,0xe8)&&!effect&&W(K,C,framePoints(K,C,frame),index*10+4)<((I(K,C,state,0xec)+I(K,C,state,0x100))|0)){effect=true;away(K);effectDraw();back(K);}
   const points=framePoints(K,C,frame);put(0x2c,(get(0x1c)+W(K,C,points,index*10))|0);put(0x30,(get(0x20)+W(K,C,points,index*10+2))|0);
   put(0x60,(get(0x2c)-radius)|0);put(0x64,(get(0x30)-radius)|0);put(0x68,(get(0x2c)+radius)|0);put(0x6c,(get(0x30)+radius)|0);
-  if(I(K,C,zModel(K),0x87d4+index*40)>0){if(world.drawNativeBallzLines458e30===undefined)lines(K,h,index);else call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);}
+  if(I(K,C,zModel(K),0x87d4+index*40)>0){if(K.page===true||world.drawNativeBallzLines458e30===undefined)lines(K,h,index);else call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);}
   const expansion=I(K,C,state,0x78);if(expansion&&iris){put(0x60,(get(0x60)-expansion)|0);put(0x64,(get(0x64)-expansion)|0);put(0x68,(get(0x68)+expansion)|0);put(0x6c,(get(0x6c)+expansion)|0);}
   model=zModel(K);put(0x5c,I(K,C,model,0xefd4+index*4));let color=I(K,C,model,0xd7d4+index*4);
   if(!iris){const shade=zShade(K)[index];if(color>=10&&color<150){const band=Math.trunc((color-10)/10);color=Math.max(band*10+10,Math.min(band*10+19,(color+shade)|0));}}
   put(0x44,color);model=zModel(K);put(0x48,I(K,C,model,0xe7d4+index*4));put(0x4c,(I(K,C,model,0x1da70+index*4)+I(K,C,model,0x1ca70+index*4))|0);
-  if(world.prepareNativeBallzPen458740===undefined)penPrepare(K,h,index);else call('prepareNativeBallzPen458740',actor,ballz,pen,state,frame,index);
+  if(K.page===true||world.prepareNativeBallzPen458740===undefined)penPrepare(K,h,index);else call('prepareNativeBallzPen458740',actor,ballz,pen,state,frame,index);
   if(B(K,C,call('getShell'),4))pen.field10=0;
-  const rendered=world.drawNativeSurfaceCircle467500===undefined?circle(K,destination,pen,K.pen):call('drawNativeSurfaceCircle467500',destination,pen);
+  const rendered=K.page===true||world.drawNativeSurfaceCircle467500===undefined?circle(K,destination,pen,K.pen):call('drawNativeSurfaceCircle467500',destination,pen);
   if(Number(rendered)&255){
-   if(I(K,C,zModel(K),0x8e8+index*20)>0){if(world.drawNativeBallzPaint458b70===undefined)paint(K,h,index);else h.paint(index);}
+   if(I(K,C,zModel(K),0x8e8+index*20)>0){if(K.page===true||world.drawNativeBallzPaint458b70===undefined)paint(K,h,index);else h.paint(index);}
    // A hook is read three times, as the coordinator's call reads it.
    if(iris){if(world.drawNativeBallzIris459ba0===undefined)drawIris(K,h,index,radius);else callIn(C,world,'drawNativeBallzIris459ba0',actor,ballz,destination,frame,state,index,pen,radius,point);}
    if(I(K,C,zModel(K),0x100d4+index*12)>0){if(world.drawNativeBallzWhiskers458f00===undefined)whiskers(K,h,index);else callIn(C,world,'drawNativeBallzWhiskers458f00',actor,ballz,destination,state,frame,index,offset);}
   }
   drawn[index]=1;
-  const r=resourceAt(K,C,h,state,index);if(!(r===null||r===0))invoke(actor,r,0x70,destination,0);
-  model=zModel(K);if(B(K,C,model,0x87f8+index*40)&&I(K,C,model,0x87d4+index*40)>0){if(world.drawNativeBallzLines458e30===undefined)lines(K,h,index);else call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);}
+  const r=resourceAt(K,C,h,state,index);if(!(r===null||r===0)){away(K);invoke(actor,r,0x70,destination,0);back(K);}
+  model=zModel(K);if(B(K,C,model,0x87f8+index*40)&&I(K,C,model,0x87d4+index*40)>0){if(K.page===true||world.drawNativeBallzLines458e30===undefined)lines(K,h,index);else call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);}
  }
+ }finally{if(K.held?.size>0)flushHeld(K);}
  return effect;
 }
 
@@ -338,7 +404,7 @@ function irisBasis(K,state,frame,index,vector){
 // function check of the other routines.
 function irisCircle(K,surface,pen,X){
  const {world}=K;
- if(world.drawNativeSurfaceCircle467500===undefined)return X===null?circleModule(K).draw(surface,pen):circle(K,surface,pen,X);
+ if(K.page===true||world.drawNativeSurfaceCircle467500===undefined){if(X!==null)return circle(K,surface,pen,X);stop(K);return circleModule(K).draw(surface,pen);}
  const r=world.drawNativeSurfaceCircle467500(surface,pen);if(r?.then)IRIS.fail('synchronous circle');return r;
 }
 
@@ -356,7 +422,7 @@ function whiskers(K,h,index){
  const {world,memory,ballz}=K,C=WHISKERS,{destination,state,frame,offset}=h,S=K.S;
  const raw=callIn(C,world,'getNativeBallzWhiskersStackBytes',0x18);if(!(raw instanceof Uint8Array)||raw.length!==0x18)C.fail('actual24-byte automatic storage');
  const Q=frameSpan(K,raw);
- if(Q===null)return whiskerModule(K).registered(ballz,destination,state,frame,index,offset,memory,raw);
+ if(Q===null){stop(K);return whiskerModule(K).registered(ballz,destination,state,frame,index,offset,memory,raw);}
  let pen=null;const record=()=>pen??=createNativeHeapRecordViews(memory,escape(K,Q,raw)).record(0,24);
  const put=(o,v)=>{if(pen===null)spanSetInt(Q,o,v);else pen[`field${o.toString(16)}`]=v;};
  try{
@@ -364,8 +430,8 @@ function whiskers(K,h,index){
   for(let cursor=I(K,C,zModel(K),0x100d4+index*12)-1;cursor>=0;cursor--){
    const model=zModel(K),id=B(K,C,model,0x100d8+index*12+cursor),row=0x10014+id*12,target=I(K,C,model,row+4);
    put(0xc,(W(K,C,framePoints(K,C,frame),target*10)+offsetInt(S,0))|0);put(0x10,(W(K,C,framePoints(K,C,frame),I(K,C,model,row+4)*10+2)+offsetInt(S,4))|0);put(0x14,I(K,C,model,row+8));
-   if(world.drawNativeWhiskerLine467e50!==undefined)callIn(C,world,'drawNativeWhiskerLine467e50',destination,record());
-   else if(pen!==null)whiskerModule(K).line(destination,pen);
+   if(K.page!==true&&world.drawNativeWhiskerLine467e50!==undefined)callIn(C,world,'drawNativeWhiskerLine467e50',destination,record());
+   else if(pen!==null){stop(K);whiskerModule(K).line(destination,pen);}
    else whiskerLine(K,destination,Q,record);
   }
   frameRelease(K,Q,raw);
@@ -376,7 +442,7 @@ function whiskerLine(K,surface,X,record){
  const {world,memory}=K,C=WHISKERS;
  const raw=callIn(C,world,'getNativeWhiskerLineStackBytes',0x14);if(!(raw instanceof Uint8Array)||raw.length!==0x14)C.fail('actual20-byte automatic storage');
  const L=frameSpan(K,raw);
- if(L===null)return whiskerModule(K).lineRegistered(surface,record(),memory,raw);
+ if(L===null){stop(K);return whiskerModule(K).lineRegistered(surface,record(),memory,raw);}
  try{
   spanSetInt(L,4,spanInt(X,0xc));spanSetInt(L,8,spanInt(X,0x10));spanSetInt(L,0xc,spanInt(X,4));spanSetInt(L,0x10,spanInt(X,8));
   if(spanInt(L,0xc)===spanInt(L,4)&&spanInt(L,0x10)===spanInt(L,8)){frameRelease(K,L,raw);return;}
@@ -385,7 +451,7 @@ function whiskerLine(K,surface,X,record){
    const jitter=((sample>>2)%6)-3,dx=(spanInt(L,0xc)-spanInt(L,4))|0,dy=(spanInt(L,8)-spanInt(L,0x10))|0,denominator=2*Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0),offsetY=nativeSignedRound(Math.imul(dx,jitter)/denominator),offsetX=nativeSignedRound(Math.imul(dy,jitter)/denominator);
    spanSetInt(L,4,(spanInt(L,4)+offsetX)|0);spanSetInt(L,8,(spanInt(L,8)+offsetY)|0);
   }
-  if(world.drawNativeWhiskerRaster467bf0===undefined)whiskerRaster(K,surface,L,raw,spanInt(X,0x14));
+  if(K.page===true||world.drawNativeWhiskerRaster467bf0===undefined)whiskerRaster(K,surface,L,raw,spanInt(X,0x14));
   else{const v=createNativeHeapRecordViews(memory,escape(K,L,raw)),second=v.record(4,8),first=v.record(12,8);callIn(C,world,'drawNativeWhiskerRaster467bf0',surface,first,second,spanInt(X,0x14));}
   frameRelease(K,L,raw);
  }catch(error){frameError(K,L,raw,error,false);throw error;}
@@ -395,7 +461,7 @@ function whiskerLine(K,surface,X,record){
 // its own. The pixel paths are those of the whiskers module.
 function whiskerRaster(K,surface,L,raw,color){
  const {world,memory}=K,C=WHISKERS,S=intact(K)&&memory.owner===K.owner?recordSpan(K,surface,0xa0):null;
- if(S===null){const v=createNativeHeapRecordViews(memory,escape(K,L,raw)),second=v.record(4,8),first=v.record(12,8);return whiskerModule(K).raster(surface,first,second,color);}
+ if(S===null){stop(K);const v=createNativeHeapRecordViews(memory,escape(K,L,raw)),second=v.record(4,8),first=v.record(12,8);return whiskerModule(K).raster(surface,first,second,color);}
  let x=spanInt(L,0xc),y=spanInt(L,0x10),endX=spanInt(L,4),endY=spanInt(L,8);
  const left=(-spanInt(S,0xc))|0,right=(spanInt(S,0x14)-spanInt(S,0xc))|0,top=(-spanInt(S,0x10))|0,bottom=(spanInt(S,0x18)-spanInt(S,0x10))|0;
  if(x<left||x>=right||y<top||y>=bottom||endX<left||endX>=right||endY<top||endY>=bottom)return;
@@ -451,7 +517,7 @@ function line(K,h,index){
  if(raw?.then)C.fail('synchronous getNativeBallzLineDrawingStackBytes');
  if(!(raw instanceof Uint8Array)||raw.length!==0x40)C.fail('explicit64-byte stack');
  const Q=frameSpan(K,raw,false,released);
- if(Q===null)return lineDrawing(K).registered(ballz,destination,frame,offset,model,row,first,second,style,memory,raw);
+ if(Q===null){stop(K);return lineDrawing(K).registered(ballz,destination,frame,offset,model,row,first,second,style,memory,raw);}
  // The pen is Q's bytes from +4 (its fields below are pen offsets plus 4):
  // texture pointer slot +14 and flag byte +1c. No closures are made per line.
  const S=K.S;
@@ -476,13 +542,13 @@ function line(K,h,index){
   const selected=color===-1?first:second;spanSetInt(Q,8,shadeColor(I(K,C,colors,0xd7d4+selected*4),Math.trunc(((zShade(K)[second]+zShade(K)[first])|0)/2)));
   const texture=P(K,C,zTextures(K),selected*4),word=pointerWord;
   if(!(texture===null||texture===0)&&spanInt(Q,8)>=10&&spanInt(Q,8)<150){
-   if(world.recolorNativeBallzLineTexture492360===undefined)recolor(K,texture,spanInt(Q,8));else callIn(C,world,'recolorNativeBallzLineTexture492360',texture,spanInt(Q,8));framePointer(K,Q,raw,0x14,texture,word);
+   if(K.page===true||world.recolorNativeBallzLineTexture492360===undefined)recolor(K,texture,spanInt(Q,8));else callIn(C,world,'recolorNativeBallzLineTexture492360',texture,spanInt(Q,8));framePointer(K,Q,raw,0x14,texture,word);
    let value=Math.imul((I(K,C,texture,0x140)+1)|0,10);if(I(K,C,texture,0x120)<0)value=(value-10)|0;
    spanSetInt(Q,0x18,value);spanSetByte(Q,0x1c,Number(I(K,C,texture,0x120)>=0));
   }else{framePointer(K,Q,raw,0x14,null);spanSetInt(Q,0x18,0);spanSetByte(Q,0x1c,0);}
  }
  spanSetInt(Q,0x10,I(K,C,model,row+8));if(B(K,C,callIn0(C,world,'getShell'),4))framePointer(K,Q,raw,0x14,null);
- if(world.drawNativeSurfaceLine4684a0===undefined)surface(K,destination,raw,Q);else callIn(C,world,'drawNativeSurfaceLine4684a0',destination,penRecord(memory,escape(K,Q,raw)));frameRelease(K,Q,raw);
+ if(K.page===true||world.drawNativeSurfaceLine4684a0===undefined)surface(K,destination,raw,Q);else callIn(C,world,'drawNativeSurfaceLine4684a0',destination,penRecord(memory,escape(K,Q,raw)));frameRelease(K,Q,raw);
  }catch(error){frameError(K,Q,raw,error,false);throw error;}
  finally{
   if(freshPen&&Q.access===FRAME&&Q.life===FRAME_FREED)K.releasedLinePen=Q;
@@ -513,7 +579,7 @@ function surface(K,destination,lineStack,L){
  if(raw?.then)C.fail('synchronous getNativeSurfaceLineStackBytes');
  if(!(raw instanceof Uint8Array)||raw.length!==0x94)C.fail('explicit148-byte stack');
  const Q=frameSpan(K,raw,false,released),S=freshSpan(K,destination);
- if(S===null||S.offset+0x1c>S.bytes.length||L.life.freed||!intact(K)||Q===null){escape(K,Q,raw);return surfaceLine(K).registered(destination,penRecord(memory,escape(K,L,lineStack)),memory,raw);}
+ if(S===null||S.offset+0x1c>S.bytes.length||L.life.freed||!intact(K)||Q===null){stop(K);escape(K,Q,raw);return surfaceLine(K).registered(destination,penRecord(memory,escape(K,L,lineStack)),memory,raw);}
  try{
  // The polygon (Q+34: corners +0..+1c, bounds +20..+2c, thickness +30) is
  // kept in locals: until the polygon call or the bounds adjustment no calls
@@ -563,7 +629,7 @@ function surface(K,destination,lineStack,L){
  if(!(maxX-minX>0||maxY-minY>0)){frameRelease(K,Q,raw);return;}
  // Only a polygon with visible extent needs drawing records and projections.
  const c={K,destination,stack:raw,Q,views:undefined,deferred:undefined,deferredBits:0,surfaceSpan:undefined,textureValue:undefined,textureSpan:undefined,projections:undefined};
- const type=spanInt(L,4+0);if(type!==0){if(type===1||type===2)callIn(C,world,'drawNativeSurfacePolygon43f670',destination,lineRecord(c,0x34,0x34),type===2?-1:spanInt(L,4+4),type===2?244:spanInt(L,4+8));frameRelease(K,Q,raw);return;}
+ const type=spanInt(L,4+0);if(type!==0){if(type===1||type===2){away(K);callIn(C,world,'drawNativeSurfacePolygon43f670',destination,lineRecord(c,0x34,0x34),type===2?-1:spanInt(L,4+4),type===2?244:spanInt(L,4+8));back(K);}frameRelease(K,Q,raw);return;}
  {const bx=spanInt(Q,0x34+0x20),by=spanInt(Q,0x34+0x24);
   spanSetInt(Q,0x34+0,(q0-bx)|0);spanSetInt(Q,0x34+4,(q4-by)|0);spanSetInt(Q,0x34+8,(q8-bx)|0);spanSetInt(Q,0x34+0xc,(qc-by)|0);spanSetInt(Q,0x34+0x10,(q10-bx)|0);spanSetInt(Q,0x34+0x14,(q14-by)|0);spanSetInt(Q,0x34+0x18,(q18-bx)|0);spanSetInt(Q,0x34+0x1c,(q1c-by)|0);}
  if(!(spanPointer(L,0x14)===null||spanPointer(L,0x14)===0)){
@@ -595,7 +661,8 @@ function surface(K,destination,lineStack,L){
   try{
   for(let row=height-1;row>=0;row--){const start=rows.getInt32(row*8,true),end=rows.getInt32(row*8+4,true),count=(end-start+1)|0;
    if(!steady||row===height-1){selective=spanByte(L,4+0x18)!==0;shift=spanInt(L,4+0x14);}
-   {const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){if(job!==null)drawLineRows(job,selective,shift);paletteBytes=bytes(lineGlobal(world,'global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;if(job!==null)job.palette=linePalette(paletteBytes,pixels);}}const colors=paletteBytes;
+   // A page draw reads the palette once a line: the loop makes no call, so it stays the same.
+   if(K.page!==true||paletteBytes===undefined){const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){if(job!==null)drawLineRows(job,selective,shift);paletteBytes=bytes(lineGlobal(world,'global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;if(job!==null)job.palette=linePalette(paletteBytes,pixels);}}const colors=paletteBytes;
    if(job!==null&&job.palette!==null&&collectLineRow(job,start,end,count,at,source)){source=(source+textureStride)|0;at=(at+stride)|0;continue;}
    if(job!==null)drawLineRows(job,selective,shift);
    // A complete solid row can sample its single palette entry once. Keep the
@@ -720,7 +787,7 @@ const lineOutput=(c,at)=>{
 function lineVirtual(c,value,slot,at){
  const {K,Q}=c,world=K.world;
  const R=lineReceiver(c,value);
- if(!R)return lineDispatch(K,lineProject(c,value),value,slot,...(slot===0xc?[lineRecord(c,at,16)]:[]));
+ if(!R){stop(K);return lineDispatch(K,lineProject(c,value),value,slot,...(slot===0xc?[lineRecord(c,at,16)]:[]));}
  const table=spanPointer(R,0);
  if(table?.address===0x5aa34c){
   if(slot===0x10)return spanInt(R,0x1c);if(slot===4)return spanPointer(R,0x94);if(slot===8)return;
@@ -728,7 +795,7 @@ function lineVirtual(c,value,slot,at){
  }
  const out=slot===0xc?lineOutput(c,at):undefined;
  if(table?.address===0x5ab550){
-  if(world.invokeNativeTextureSurfaceVirtual===undefined){
+  if(K.page===true||world.invokeNativeTextureSurfaceVirtual===undefined){
    if((slot===0xc||slot===0x10)&&R.length>=24){
     R.access();const d=R.data,base=R.offset;
     if(slot===0x10)return d.getInt32(base+20,true);
@@ -738,7 +805,7 @@ function lineVirtual(c,value,slot,at){
   }
   return slot===0xc?callIn(SURFACE_LINE,world,'invokeNativeTextureSurfaceVirtual',value,table,slot,out??lineRecord(c,at,16)):callIn(SURFACE_LINE,world,'invokeNativeTextureSurfaceVirtual',value,table,slot);
  }
- return slot===0xc?callIn(SURFACE_LINE,world,'invokeNativeSurfaceLineVirtual',value,table,slot,out??lineRecord(c,at,16)):callIn(SURFACE_LINE,world,'invokeNativeSurfaceLineVirtual',value,table,slot);
+ stop(K);return slot===0xc?callIn(SURFACE_LINE,world,'invokeNativeSurfaceLineVirtual',value,table,slot,out??lineRecord(c,at,16)):callIn(SURFACE_LINE,world,'invokeNativeSurfaceLineVirtual',value,table,slot);
 }
 // The outline edge from corner a to corner b of Q's polygon.
 function lineEdge(c,a,b,color){
@@ -793,7 +860,7 @@ const recordSpan=(K,v,length)=>{const s=freshSpan(K,v);return s!==null&&s.offset
 const recordOf=pen=>ArrayBuffer.isView(pen)?paintView(pen,0x4c,64,[0x10,0x30,0x3c]):pen;
 function circle(K,surface,pen,P){
  const {world}=K,C=SURFACE_CIRCLE,S=recordSpan(K,surface,0x1c);
- if(S===null||P.life.freed||!intact(K))return circleModule(K).draw(surface,recordOf(pen));
+ if(S===null||P.life.freed||!intact(K)){stop(K);return circleModule(K).draw(surface,recordOf(pen));}
  const get=o=>spanInt(P,o),put=(o,v)=>spanSetInt(P,o,v),half=n=>((n-(n>>31))|0)>>1;
  let width=(get(0x28)-get(0x20))|0;
  if(width<=1)return false;
@@ -821,19 +888,19 @@ function circle(K,surface,pen,P){
  const type=get(0);
  if(type===1||type===2){
   const record=recordOf(pen),memory=nativeRuntimeMemoryFor(record),raw=memory.bytes(record,0x20,16),owner=memory.owner(raw);
-  callIn(C,world,'drawNativeSurfaceEllipse43f8e0',surface,createNativeHeapRecordViews(memory,owner).record(memory.bytes(raw).byteOffset-owner.byteOffset,16),type===2?-1:get(4),type===2?244:get(8));
+  away(K);callIn(C,world,'drawNativeSurfaceEllipse43f8e0',surface,createNativeHeapRecordViews(memory,owner).record(memory.bytes(raw).byteOffset-owner.byteOffset,16),type===2?-1:get(4),type===2?244:get(8));back(K);
   return true;
  }
  if(type!==0)return false;
  let result=true;
- if(!nil(parent))result=world.drawNativeClippedCircle466920===undefined?clipped(K,surface,pen,P):Boolean(Number(callIn(C,world,'drawNativeClippedCircle466920',surface,recordOf(pen)))&255);
+ if(!nil(parent))result=K.page===true||world.drawNativeClippedCircle466920===undefined?clipped(K,surface,pen,P):Boolean(Number(callIn(C,world,'drawNativeClippedCircle466920',surface,recordOf(pen)))&255);
  else switch(get(0x1c)){
   case -4:{let n=(128-get(0x34))|0;if(n< -128)n=(n+((((127-n)|0)>>>8)<<8))|0;if(n>128)n=(n+(-(((n+127)|0)>>>8)<<8))|0;put(0x34,n);}
-   result=world.drawNativeRotatedCircle4651e0===undefined?createNativeRotatedCircle(world).draw(surface,recordOf(pen)):Boolean(Number(callIn(C,world,'drawNativeRotatedCircle4651e0',surface,recordOf(pen)))&255);break;
-  case -3:if(world.drawNativeHighlightCircle467360===undefined)(K.highlightCircle??=createNativeHighlightCircle(world)).draw(surface,recordOf(pen));else callIn(C,world,'drawNativeHighlightCircle467360',surface,recordOf(pen));break;
-  case -2:case 0:if(world.drawNativeThinCircle465a70===undefined)body(K,surface,pen,P,THIN_BODY);else callIn(C,world,'drawNativeThinCircle465a70',surface,recordOf(pen));break;
-  case -1:if(world.drawNativeFilledCircle4657c0===undefined)body(K,surface,pen,P,FILLED_BODY);else callIn(C,world,'drawNativeFilledCircle4657c0',surface,recordOf(pen));break;
-  default:if(world.drawNativeThickCircle466000===undefined)body(K,surface,pen,P,THICK_BODY);else callIn(C,world,'drawNativeThickCircle466000',surface,recordOf(pen));break;
+   result=K.page===true||world.drawNativeRotatedCircle4651e0===undefined?routine(K,()=>createNativeRotatedCircle(world).draw(surface,recordOf(pen))):Boolean(Number(callIn(C,world,'drawNativeRotatedCircle4651e0',surface,recordOf(pen)))&255);break;
+  case -3:if(K.page===true||world.drawNativeHighlightCircle467360===undefined)routine(K,()=>(K.highlightCircle??=createNativeHighlightCircle(world)).draw(surface,recordOf(pen)));else callIn(C,world,'drawNativeHighlightCircle467360',surface,recordOf(pen));break;
+  case -2:case 0:if(K.page===true||world.drawNativeThinCircle465a70===undefined)body(K,surface,pen,P,THIN_BODY);else callIn(C,world,'drawNativeThinCircle465a70',surface,recordOf(pen));break;
+  case -1:if(K.page===true||world.drawNativeFilledCircle4657c0===undefined)body(K,surface,pen,P,FILLED_BODY);else callIn(C,world,'drawNativeFilledCircle4657c0',surface,recordOf(pen));break;
+  default:if(K.page===true||world.drawNativeThickCircle466000===undefined)body(K,surface,pen,P,THICK_BODY);else callIn(C,world,'drawNativeThickCircle466000',surface,recordOf(pen));break;
  }
  const table=spanPointer(S,0);
  if(table?.address!==0x5aa34c)callIn(C,world,'invokeNativeSurfaceCircleVirtual',surface,table,8);
@@ -854,7 +921,7 @@ function body(K,surface,pen,P,kind){
  if(raw?.then)C.fail(`synchronous ${kind.name}`);
  if(!(raw instanceof Uint8Array)||raw.length!==kind.size)C.fail(kind.bytes);
  const O=frameSpan(K,raw),S=recordSpan(K,surface,0xac),scratch=raw;
- if(S===null||P.life.freed||!intact(K)||O===null){escape(K,O,scratch);const bodies=K.bodies??=new Map();if(!bodies.has(kind))bodies.set(kind,kind.module(world));return bodies.get(kind).registered(surface,recordOf(pen),memory,raw,scratch);}
+ if(S===null||P.life.freed||!intact(K)||O===null){stop(K);escape(K,O,scratch);const bodies=K.bodies??=new Map();if(!bodies.has(kind))bodies.set(kind,kind.module(world));return bodies.get(kind).registered(surface,recordOf(pen),memory,raw,scratch);}
  try{
   if(kind===FILLED_BODY)filledBody(K,surface,pen,P,S,O,raw,scratch);else if(kind===THIN_BODY)thinBody(K,surface,pen,P,S,O,raw,scratch);else thickBody(K,surface,pen,P,S,O,raw,scratch);
   frameRelease(K,O,scratch);
@@ -873,15 +940,16 @@ const plainRecord=(C,raw,length,pointers)=>{const h=nativeRuntimeMemoryFor(raw);
 // direct: the heap's methods were its own when the pixels were acquired.
 const apartRows=(K,pixelValue,direct,F,G)=>{if(!direct)return false;const s=spanOf(K,pixelValue);return s!==null&&!s.life.freed&&s.bytes!==F.bytes&&s.bytes!==G.bytes;};
 // The published palette, reacquired when its owner changes (the paint loops make no calls).
-function palettes(K,C){let paletteOwner,paletteBytes;return ()=>{const owner=K.world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=C.bytes(bodyGlobal(K,C,'global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteBytes;};}
+// A page draw reads it again only after a callback (K.epoch counts them).
+function palettes(K,C){let paletteOwner,paletteBytes,epoch=-1;return ()=>{if(epoch===K.epoch&&K.page===true)return paletteBytes;const owner=K.world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=C.bytes(bodyGlobal(K,C,'global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}if(K.page===true)epoch=K.epoch;return paletteBytes;};}
 // The body's texture window (4643d0 into its stride output) and +8 release.
 function bodyTexture(K,surface,pen,P,size,O,scratch,kind){
- return K.world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,pen,P,size,O,kind.out,scratch,true):callIn(kind.C,K.world,'prepareNativeFilledCircleTexture4643d0',surface,recordOf(pen),size,createNativeHeapRecordViews(K.memory,escape(K,O,scratch)).record(kind.out,4));
+ return K.page===true||K.world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,pen,P,size,O,kind.out,scratch,true):callIn(kind.C,K.world,'prepareNativeFilledCircleTexture4643d0',surface,recordOf(pen),size,createNativeHeapRecordViews(K.memory,escape(K,O,scratch)).record(kind.out,4));
 }
 function releaseTexture(K,C,kind,P){
  const {world}=K,owner=spanPointer(P,0x10),T=recordSpan(K,owner,4),table=T?spanPointer(T,0):plainRecord(C,owner,4,[0]).field0;
- if(world[kind.texture]!==undefined)callIn(C,world,kind.texture,owner,table,8);
- else if(world.invokeNativeTextureSurfaceVirtual!==undefined)callIn(C,world,'invokeNativeTextureSurfaceVirtual',owner,table,8);
+ if(K.page!==true&&world[kind.texture]!==undefined)callIn(C,world,kind.texture,owner,table,8);
+ else if(K.page!==true&&world.invokeNativeTextureSurfaceVirtual!==undefined)callIn(C,world,'invokeNativeTextureSurfaceVirtual',owner,table,8);
  else textureInvoke(K,owner,table,8);
 }
 function filledBody(K,surface,pen,P,S,O,raw,scratch){
@@ -1011,7 +1079,7 @@ function prepareTexture(K,surface,pen,P,size,O,outAt,scratch,window=false){
  const {world,memory}=K,C=TEXTURE;
  const raw=callIn1(C,world,'getNativeCircleTextureStackBytes',0x24);if(!(raw instanceof Uint8Array)||raw.length!==0x24)C.fail('actual36-byte automatic storage');
  const Out=frameSpan(K,raw),S=recordSpan(K,surface,0x20),stack=raw;
- if(S===null||P.life.freed||!intact(K)||Out===null){escape(K,Out,stack);return (K.texture??=createNativeCircleTexture(world)).registered(surface,recordOf(pen),size,createNativeHeapRecordViews(memory,escape(K,O,scratch)).record(outAt,4),memory,stack);}
+ if(S===null||P.life.freed||!intact(K)||Out===null){stop(K);escape(K,Out,stack);return (K.texture??=createNativeCircleTexture(world)).registered(surface,recordOf(pen),size,createNativeHeapRecordViews(memory,escape(K,O,scratch)).record(outAt,4),memory,stack);}
  try{const result=prepareSpans(K,surface,P,size,O,outAt,S,stack,Out,window);frameRelease(K,Out,stack);return result;}
  catch(error){frameError(K,Out,stack,error,true);throw error;}
 }
@@ -1026,10 +1094,10 @@ const prepRecord=(v,length,pointers=[])=>{const m=nativeRuntimeMemoryFor(v);if(!
 // The texture's +0 table pointer, as record(texture,4,[0]).field0 reads it (a
 // texture with a span reads the same word; the projection is not kept).
 const prepTable=(K,texture)=>{const T=recordSpan(K,texture,4);return T?spanPointer(T,0):prepRecord(texture,4,[0]).field0;};
-const prepVirtual=(K,texture,slot,...args)=>K.world.invokeNativeTextureSurfaceVirtual===undefined?textureInvoke(K,texture,prepTable(K,texture),slot,...args):callIn(TEXTURE,K.world,'invokeNativeTextureSurfaceVirtual',texture,prepTable(K,texture),slot,...args);
+const prepVirtual=(K,texture,slot,...args)=>K.page===true||K.world.invokeNativeTextureSurfaceVirtual===undefined?textureInvoke(K,texture,prepTable(K,texture),slot,...args):callIn(TEXTURE,K.world,'invokeNativeTextureSurfaceVirtual',texture,prepTable(K,texture),slot,...args);
 function prepRead(t,texture,slot){
  const {K,Out}=t;
- if(K.world.invokeNativeTextureSurfaceVirtual===undefined){
+ if(K.page===true||K.world.invokeNativeTextureSurfaceVirtual===undefined){
   const T=recordSpan(K,texture,4);
   if(T){
    const table=spanPointer(T,0);
@@ -1039,7 +1107,7 @@ function prepRead(t,texture,slot){
     spanSetInt(Out,0x14,data.getInt32(at+4,true));spanSetInt(Out,0x18,data.getInt32(at+8,true));spanSetInt(Out,0x1c,data.getInt32(at+12,true));spanSetInt(Out,0x20,data.getInt32(at+16,true));
     return IN_OUT;
    }
-   const receiver=t.textures??=(K.textures??=createNativeTextureSurfaceVirtuals(K.world));
+   stop(K);const receiver=t.textures??=(K.textures??=createNativeTextureSurfaceVirtuals(K.world));
    if(slot===0x10)return receiver.invoke(texture,table,slot);
    return prepRecord(receiver.invoke(texture,table,slot,prepOut(t)),16);
   }
@@ -1112,7 +1180,7 @@ function textureInvoke(K,texture,table,slot,...args){
   const T=freshSpan(K,texture);
   if(T!==null&&T.offset===0&&T.length===0x144&&T.bytes.length===0x144)return slot===4?lockPixels(K,T):unlockPixels(K,T);
  }
- return (K.textures??=createNativeTextureSurfaceVirtuals(K.world)).invoke(texture,table,slot,...args);
+ stop(K);return (K.textures??=createNativeTextureSurfaceVirtuals(K.world)).invoke(texture,table,slot,...args);
 }
 // The texture's data and its variant array, when canonical (checked once per draw).
 function textureData(K,data){
@@ -1134,18 +1202,18 @@ function lockPixels(K,T){
  if(T.life.freed)T.access();
  const plain=d.getUint8(0x138)===0&&d.getInt32(0x13c,true)>=0&&d.getInt32(0x140,true)>=0;
  const data=plain?T.resolvePointer(d.getUint32(0x134,true)):null,D=plain?textureData(K,data):null;
- if(D===null||d.getInt32(0x13c,true)>=10)return images(K).lockPixels(createNativeTextureStorage(raw));
+ if(D===null||d.getInt32(0x13c,true)>=10){stop(K);return images(K).lockPixels(createNativeTextureStorage(raw));}
  if(T.life.freed)T.access();d.setUint8(0x138,1);
  try{
   let cached=variantAt(T,D,data);
-  if(nil(cached)||nil(xLock(K,cached)))images(K).buildVariant(createNativeTextureStorage(raw));
+  if(nil(cached)||nil(K.page===true?heldLock(K,cached):xLock(K,cached)))routine(K,()=>images(K).buildVariant(createNativeTextureStorage(raw)));
   cached=variantAt(T,D,data);
   const result=liveRecord(cached).field4;
   if(T.life.freed)T.access();d.setUint8(0x138,0);
   return result;
  }catch(error){
   if(!Number.isInteger(error?.nativeCode))throw error;
-  const {world}=K,view=createNativeTextureStorage(raw),array=liveRecord(data).field154,index=view.field13c;
+  stop(K);const {world}=K,view=createNativeTextureStorage(raw),array=liveRecord(data).field154,index=view.field13c;
   if(!Array.isArray(array)||index<0||index>=array.length)IMAGES.fail('allocated variant slot');
   const cached=array[index];
   if(!nil(cached)){
@@ -1167,10 +1235,48 @@ function unlockPixels(K,T){
  if(T.life.freed)T.access();
  const index=d.getInt32(0x13c,true),plain=d.getUint8(0x138)===0&&index>=0&&d.getInt32(0x140,true)>=0&&index<10;
  const data=plain?T.resolvePointer(d.getUint32(0x134,true)):null,D=plain?textureData(K,data):null;
- if(D===null)return images(K).unlockPixels(createNativeTextureStorage(T.bytes));
+ if(D===null){stop(K);return images(K).unlockPixels(createNativeTextureStorage(T.bytes));}
  if(D.life.freed)D.access();
- xUnlock(K,D.resolvePointer(D.data.getUint32(0x154+index*4,true)));
+ const variant=D.resolvePointer(D.data.getUint32(0x154+index*4,true));if(K.page===true)heldUnlock(K,variant);else xUnlock(K,variant);
 }
+// Held texture locks in a page draw (K.held: variant XMemory -> {X, pending,
+// locked}). A variant is locked, drawn from and unlocked, and the next textured
+// primitive often locks it again. heldLock remembers a lock that made the
+// variant's GlobalLock (its count went from 0 to 1), and heldUnlock defers the
+// unlock that would end it: the count stays 1 and the +4 pointer and the block's
+// lock stay, and the next heldLock of the variant takes the deferral back, where
+// the strict unlock and lock would have left these same bytes and counts. The
+// deferred unlock is made as xUnlock makes it at the next flush (away, the end of
+// the loop or an exception), with its lastError write: a strict lock or unlock
+// that could write another lastError value comes after the flush (lockSafe,
+// heldUnlock), so the last value written is the strict path's. Where the strict
+// unlock would not fail, neither does the flush: only this draw's own code ran
+// since its lock found the block, and a callback or module flushes first.
+function heldLock(K,variant){
+ const E=K.held.get(variant);
+ if(E!==undefined&&E.pending){E.pending=false;return E.locked;}
+ if(K.held.size!==0&&!lockSafe(K,variant))flushHeld(K);
+ const X=nativeMemoryStorageSpan(variant),first=X!==null&&X.direct()&&!X.life.freed&&X.data.getInt32(12,true)===0,locked=xLock(K,variant);
+ if(first&&!nil(locked)&&X.data.getInt32(12,true)===1)K.held.set(variant,{X,pending:false,locked});
+ return locked;
+}
+// Whether xLock(variant) writes no lastError: it makes no GlobalLock (a nil
+// handle, or a count already positive), or the GlobalLock of a live block of
+// nonzero size (a handle whose token is held is a live block's).
+function lockSafe(K,variant){
+ const X=nativeMemoryStorageSpan(variant);if(X===null||!X.direct()||X.life.freed)return false;
+ const word=X.data.getUint32(24,true);if(word===0||((X.data.getInt32(12,true)+1)|0)>1)return true;
+ const handle=nativeRuntimeKnownPointer(X.memory,word);
+ return handle!==null&&typeof handle==='object'&&K.memory.hostServices.globalSize(handle)>0;
+}
+function heldUnlock(K,variant){
+ const E=K.held.get(variant);
+ if(E!==undefined&&!E.pending&&E.X.direct()&&!E.X.life.freed&&E.X.data.getInt32(12,true)===1){E.pending=true;return;}
+ if(K.held.size!==0)flushHeld(K);
+ xUnlock(K,variant);
+}
+// The deferred unlocks, made now; every remembered lock is forgotten.
+function flushHeld(K){for(const [variant,E] of K.held){K.held.delete(variant);if(E.pending)xUnlock(K,variant);}}
 
 // 458740 on the coordinator's XColor (+40 of its frame).
 const PEN=checked('Native Ballz pen');
@@ -1297,7 +1403,7 @@ function paint(K,h,index){
  const {world,memory:heap,ballz}=K,C=PAINT,{destination,state,frame,pen:parentPen}=h;
  const raw=callIn1(C,world,'getNativeBallzPaintStackBytes',0x30);if(!(raw instanceof Uint8Array)||raw.length!==0x30)C.fail('actual48-byte automatic storage');
  const Q=frameSpan(K,raw),stack=raw;
- if(Q===null)return (K.paintModule??=createNativeBallzPaint(world)).registered(ballz,destination,index,parentPen,state,frame,heap,stack);
+ if(Q===null){stop(K);return (K.paintModule??=createNativeBallzPaint(world)).registered(ballz,destination,index,parentPen,state,frame,heap,stack);}
  // point: the frame's 12-byte record at +24. A row that starts after the
  // heap's methods were replaced is the checked row.
  const pointGet=o=>spanInt(Q,0x24+o),pointSet=(o,v)=>spanSetInt(Q,0x24+o,v);
@@ -1404,7 +1510,7 @@ function paintDraw(K,bytes,R,destination,pointGet,parentPen){
   rs(0,(left+x)|0);rs(8,(right+x)|0);rs(4,(top+y)|0);rs(0xc,(bottom+y)|0);
  }else move(x,y);
  heap.writePointer(bytes,0x88,parentPen);
- if(world.drawNativeSurfaceCircle467500===undefined)circle(K,destination,bytes,derived(R,0x4c,64));else callIn(C,world,'drawNativeSurfaceCircle467500',destination,recordOf(bytes));
+ if(K.page===true||world.drawNativeSurfaceCircle467500===undefined)circle(K,destination,bytes,derived(R,0x4c,64));else callIn(C,world,'drawNativeSurfaceCircle467500',destination,recordOf(bytes));
  heap.writePointer(bytes,0x88,null);
 }
 
@@ -1417,7 +1523,7 @@ function clipped(K,surface,pen,P){
  // The captured parent: the pen's +3c XColor, read before any write.
  let parentValue,PP;
  try{parentValue=S!==null&&!P.life.freed&&intact(K)&&Q!==null?spanPointer(P,0x3c):null;PP=parentValue===null?null:recordSpan(K,parentValue,64);}catch(error){frameError(K,Q,stack,error,false);throw error;}
- if(PP===null){escape(K,Q,stack);return (K.clippedModule??=createNativeClippedCircle(world)).registered(surface,recordOf(pen),heap,raw,stack);}
+ if(PP===null){stop(K);escape(K,Q,stack);return (K.clippedModule??=createNativeClippedCircle(world)).registered(surface,recordOf(pen),heap,raw,stack);}
  const data=v=>viewOf(K,C,v),bytes=C.bytes,pi=o=>spanInt(P,o),si=o=>spanInt(S,o);
  const global=(name,service)=>world[name]===undefined?callIn0(C,world,service):world[name];
  const mapped=n=>nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),n===255?244:n===0?245:n===8?7:n===9?248:n);
@@ -1451,7 +1557,7 @@ function clipped(K,surface,pen,P){
    return offset>0?Math.min((width-offset)|0,parentWidth):Math.min(width,(parentWidth+offset)|0);
   };
   if(!nil(spanPointer(P,0x10))){
-   const pointer=world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,pen,P,size,Q,0x2c,stack,true):callIn(C,world,'prepareNativeFilledCircleTexture4643d0',surface,recordOf(pen),size,createNativeHeapRecordViews(heap,escape(K,Q,stack)).record(0x2c,4));
+   const pointer=K.page===true||world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,pen,P,size,Q,0x2c,stack,true):callIn(C,world,'prepareNativeFilledCircleTexture4643d0',surface,recordOf(pen),size,createNativeHeapRecordViews(heap,escape(K,Q,stack)).record(0x2c,4));
    textureWindow(K,C,pointer);const texture=K.winBytes,textureBase=K.winBase,textureSize=K.winSize;let delta=child.data.getInt16(child.at,true);child.at+=2;let source=delta;destination=(destination+Math.imul(delta,3))|0;
    for(let remaining=size,row=0;remaining>skip;remaining--,row++){
     if(remaining<=end){
@@ -1462,8 +1568,8 @@ function clipped(K,surface,pen,P){
     delta=child.data.getInt16(child.at,true);child.at+=2;destination=(destination+Math.imul(delta,3))|0;source=(source+delta+spanInt(Q,0x2c))|0;
    }
    const owner=spanPointer(P,0x10),T=recordSpan(K,owner,4),table=T?spanPointer(T,0):plainRecord(C,owner,4,[0]).field0;
-   if(world.invokeNativeClippedCircleTextureVirtual!==undefined)callIn(C,world,'invokeNativeClippedCircleTextureVirtual',owner,table,8);
-   else if(world.invokeNativeTextureSurfaceVirtual!==undefined)callIn(C,world,'invokeNativeTextureSurfaceVirtual',owner,table,8);
+   if(K.page!==true&&world.invokeNativeClippedCircleTextureVirtual!==undefined)callIn(C,world,'invokeNativeClippedCircleTextureVirtual',owner,table,8);
+   else if(K.page!==true&&world.invokeNativeTextureSurfaceVirtual!==undefined)callIn(C,world,'invokeNativeTextureSurfaceVirtual',owner,table,8);
    else textureInvoke(K,owner,table,8);
   }else{
    const outlined=size>Math.imul(thickness,2)&&pi(0x1c)!==-1;
@@ -1527,7 +1633,7 @@ export function extendNativeShallowLineRows(edges,x,y,tx,dx,dy,sx,sy){
   x+=sx;y+=sy;error+=dy-dx;visitEdge(edges,x,y);
  }
 }
-const reserveScanRows=(K,vector,count,width)=>(K.scan??=createNativeLineScanlines(K.world)).reserve(vector,count,width);
+const reserveScanRows=(K,vector,count,width)=>routine(K,()=>(K.scan??=createNativeLineScanlines(K.world)).reserve(vector,count,width));
 function raster(K,Q,base,freshPolygon){
  // Up to the fuzz test this makes no closures: the reads, stores and their
  // order are those of the accessor object and once() readers below.

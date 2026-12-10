@@ -8,12 +8,16 @@
 // createNativePetDrawing(world).invoke(pet,table,0x74,bounds,bounds,destination,0), the slot a frame calls: Pet Draw
 // 4d3400, ScriptSprite 481bb0 and Ballz 459140 with the drawing kernel. For the timed draws the world holds the page's
 // stack providers (browser-native-application.js: the automatic allocator itself where the page gives it, fresh
-// zeroed bytes elsewhere) and none of the hooks that replace part of a draw. The fixture's providers and its Ballz draw
-// hook come back afterwards. Around each draw the loop only reads the clock and stores the time.
+// zeroed bytes elsewhere) and none of the hooks that replace part of a draw. It is then registered as the page registers
+// its own world (markNativeBallzPageWorld), so a timed draw takes the drawing kernel's production-world shortcut where a
+// page draw would (docs petz/performance/ballz-drawing.md). The fixture's providers and its Ballz draw hook come back
+// afterwards, unregistered. Around each draw the loop only reads the clock and stores the time. It reads the shortcut
+// counter outside that window.
 //
 // One JSON line: microseconds per pet draw (minimum, first quartile, median, third quartile) over every timed draw and
-// per pet, each round's median, the counts, and SHA-256 hashes of the back surface after the updates and after the last
-// draw. Two revisions that draw the same pictures print the same hashes.
+// per pet, each round's median, the counts (shortcutDraws: the timed draws whose kernel took the shortcut), and SHA-256
+// hashes of the back surface after the updates and after the last draw. Two revisions that draw the same pictures print
+// the same hashes.
 //
 // Measured: the whole pet draw, from the frame and the draw order through balls, lines, paint, eyes, whiskers and
 // textures, with their automatic frames. Not measured: the world update, the frame publication around a pet draw
@@ -34,6 +38,7 @@ import {allocateNativeAutomaticBytes,nativeRuntimeMemoryFor} from '../../web/sha
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativePetDrawing} from '../../web/petz/native-pet-drawing.js';
+import {markNativeBallzPageWorld,nativeBallzShortcutDraws} from '../../web/petz/native-ballz-draw-kernel.js';
 
 const count=(name,variable,fallback,least)=>{const value=Number(process.argv.find(a=>a.startsWith(`--${name}=`))?.slice(name.length+3)??process.env[variable]??fallback);if(!Number.isInteger(value)||value<least)throw new Error(`--${name} (or ${variable}) must be a whole number of at least ${least}.`);return value;};
 const updates=count('updates','PETZ_PET_DRAW_UPDATES',30,0),draws=count('draws','PETZ_PET_DRAW_COUNT',40,1),rounds=count('rounds','PETZ_PET_DRAW_ROUNDS',5,1),stepMs=100;
@@ -49,7 +54,7 @@ const fresh=(...args)=>allocateNativeAutomaticBytes(args.at(-1));
 const pageWorld=[...productionStackNames.map(name=>['getNative'+name+'StackBytes',itself.has(name)?allocateNativeAutomaticBytes:fresh]),
  ...['drawNativeBallz459140','drawNativeBallzLines458e30','prepareNativeBallzPen458740','drawNativeSurfaceCircle467500','drawNativeBallzIris459ba0','drawNativeBallzWhiskers458f00','drawNativeWhiskerLine467e50','drawNativeWhiskerRaster467bf0','drawNativeBallzEffect459040','nativeBallzPoseFrames','nativePetNameTags'].map(name=>[name,undefined])];
 
-let surface=null,result=null,skipped=false;
+let surface=null,result=null,skipped=false,shortcutDraws=0;
 const context={skip(){skipped=true;},diagnostic(){}};
 // The pose test's launch: the next day, which ages the female cat to 51. Her first update earns the Happy Pet
 // Certificate, whose notice goes to the game's window.
@@ -70,15 +75,16 @@ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryPet
  const pets=[['maleCat',maleCat],['femaleCat',femaleCat]].map(([role,actor])=>{const memory=nativeRuntimeMemoryFor(actor);return {role,actor,table:actor.execution.field0,bounds:createNativeHeapRecordViews(memory,memory.owner(actor)).record(0x140,16),times:new Float64Array(rounds*draws)};});
  const kept=pageWorld.map(([name])=>[name,Object.hasOwn(world,name),world[name]]);
  for(const [name,value] of pageWorld)if(value===undefined)delete world[name];else world[name]=value;
+ const unmark=markNativeBallzPageWorld(world);
  try{
   // One untimed draw of each pet must draw balls. A draw clears the drawn flags (Ballz +9014) only after its early
   // returns, so they are cleared here first.
   for(const {role,actor,table,bounds} of pets){const ballz=actor.execution.field3080,flags=heap.bytes(ballz).subarray(0x9014,0x9014+((ballz.field150+ballz.field10c0)|0));flags.fill(0);drawing.invoke(actor,table,0x74,bounds,bounds,destination,0);assert.ok(flags.some(flag=>flag!==0),`${role}: the untimed draw draws balls`);}
   for(let round=0;round<rounds;round++){
-   for(const {actor,table,bounds,times} of pets)for(let i=round*draws,end=i+draws;i<end;i++){const before=performance.now();drawing.invoke(actor,table,0x74,bounds,bounds,destination,0);times[i]=performance.now()-before;}
+   for(const {actor,table,bounds,times} of pets)for(let i=round*draws,end=i+draws;i<end;i++){const shortcuts=nativeBallzShortcutDraws,before=performance.now();drawing.invoke(actor,table,0x74,bounds,bounds,destination,0);times[i]=performance.now()-before;if(nativeBallzShortcutDraws!==shortcuts)shortcutDraws++;}
    globalThis.gc?.();
   }
- }finally{for(const [name,had,value] of kept)if(had)world[name]=value;else delete world[name];}
+ }finally{unmark();for(const [name,had,value] of kept)if(had)world[name]=value;else delete world[name];}
  result={afterUpdates,afterDraws:back(),pets};
  // Teardown writes (pet retirement) need a completion. They are not compared.
  return {commitNativeWrite:async()=>{}};
@@ -89,7 +95,7 @@ else{
  const micro=ms=>Math.round(ms*10000)/10;
  const summary=values=>{const s=Float64Array.from(values).sort(),at=p=>{const x=p*(s.length-1),i=Math.floor(x);return s[i]+(s[Math.min(i+1,s.length-1)]-s[i])*(x-i);};return {min:micro(s[0]),q1:micro(at(0.25)),median:micro(at(0.5)),q3:micro(at(0.75))};};
  const {pets}=result,all=pets.flatMap(pet=>[...pet.times]);
- console.log(JSON.stringify({node:process.version,updates,drawsInARow:draws,rounds,timedDraws:all.length,microsecondsPerPetDraw:summary(all),
+ console.log(JSON.stringify({node:process.version,updates,drawsInARow:draws,rounds,timedDraws:all.length,shortcutDraws,microsecondsPerPetDraw:summary(all),
   pets:Object.fromEntries(pets.map(pet=>[pet.role,summary(pet.times)])),roundMedians:Array.from({length:rounds},(_,r)=>summary(pets.flatMap(pet=>[...pet.times.subarray(r*draws,(r+1)*draws)])).median),
   backAfterUpdates:result.afterUpdates,backAfterDraws:result.afterDraws}));
 }
