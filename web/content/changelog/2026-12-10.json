@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "A pet that walks up to the decorated snowman in the Snow Scene no longer stands frozen staring at it until you pick it up."
+    }
+  ]
+}

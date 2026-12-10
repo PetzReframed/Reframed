@@ -42,12 +42,16 @@ export function createNativeSnowSceneWatchSnowman(world){
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(active)links.destroy(active,0);h.releaseStackStorage(raw);}throw e;}
  }
  function* updateGoals(a){const m=a.execution.field3d50,t=m.field0;if(world.invokeNativeWatchSnowmanManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeWatchSnowmanManagerVirtual',a,m,t,0x14));if(t?.address===0x5bf1ec)return yield* createNativePettingCleanup(a,world).updateGoalsTask(m);return yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',m,0x14));}
+ // Port correction (docs petz/world/bugs/original/watchsnowman-waits-without-a-plan.md): on a failed phase 1 draw
+ // the original returns at 4983 with no plan and no status. UpdateGoals 51b520 then keeps the priority 99 goal on
+ // plan -1, which DispatchPlan 50c160 ignores, and nothing finishes it. The port finishes the goal there (status 5).
+ // The gaze, the draw and Plan 53 are unchanged.
  function* executeGoalTask(d,owner,token){check(d);const a=pet(owner),state=token.field34|0;
   const fail=()=>{token.field34=5;};
   if(state===4){fail();return;}if(state!==0&&state!==3)return;
   const phase=token.field3c|0;
   if(state===3||(phase!==0&&phase!==1)){if(phase!==0){fail();return;}token.field3c=1;const m=a.execution.field3d50;m.field14[0].field34=0;yield* updateGoals(a);return;}
-  if(phase===1){token.flag138=1;yield* resolveNativeTaskResultTask(v(a,0x6c0,token.field14));if((call('nextRandom')>>2)%100<50){token.field44=53;token.field68=461;token.field6c=1;token.field70=0;}return;}
+  if(phase===1){token.flag138=1;yield* resolveNativeTaskResultTask(v(a,0x6c0,token.field14));if((call('nextRandom')>>2)%100<50){token.field44=53;token.field68=461;token.field6c=1;token.field70=0;}else fail();return;}
   token.field44=34;createNativeReferenceLink(world).assign(token.field40?.field8??token.field48,token.field14);token.field68=-4;token.field6c=a.execution.field3e04;token.field70=1;
  }
  return{filter,executeGoalTask,executeGoal:(...args)=>runNativeSynchronousTask(executeGoalTask(...args))};

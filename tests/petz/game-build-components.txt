@@ -410,6 +410,7 @@ tests/petz/native-shell-media-retirement.test.mjs
 tests/petz/native-shell-menu-bitmap.test.mjs
 tests/petz/native-shell-progress.test.mjs
 tests/petz/native-shell-startup-media.test.mjs
+tests/petz/native-snow-scene-watch-snowman-no-plan.test.mjs
 tests/petz/native-snow-selected-slide-call-oracle.test.mjs
 tests/petz/native-snow-selected-slide-launch-cue.test.mjs
 tests/petz/native-snow-selected-slide-observer.test.mjs
