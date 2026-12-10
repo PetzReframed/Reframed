@@ -216,9 +216,12 @@ that produced it.
 - Source unit gates must import without an original installation or assets.
   Reusable browser helpers must not eagerly read original files at import time;
   validate these gates in a sparse, asset-free checkout.
-- When adding browser modules, register their source-server routes in `server/shared/server.py`
-  and run `python -m unittest tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served`.
-  Filesystem imports and a generic static HTTP server do not verify these routes.
+- The source server lists its routes from the web folders (`web_files` in `server/shared/server.py`):
+  a browser module in `web/petz`, `web/shared` or `web/vendor` is served at its own path without a
+  line of its own. A page, a new kind of file or a file of another folder needs its route or its
+  content type there. After adding modules run
+  `python -m unittest tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served`:
+  it follows the start-up imports to served files, which filesystem imports alone do not verify.
 - Validate generated image files as the non-root serving user. Temporary release
   directories and compression files need public read/traverse permissions before
   publication; retain startup diagnostics before CI container cleanup.

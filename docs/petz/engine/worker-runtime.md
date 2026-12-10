@@ -76,7 +76,8 @@ on the main thread as before; see
   held.
 - **Canvases and audio.** Canvases created by worker code are
   `OffscreenCanvas` objects whose page element carries style, layout and
-  events; their pixels reach the page as bitmaps. The `AudioContext` is the
+  events; their pixels reach the page as bitmaps, and a window's display as the pixels written since its last
+  frame while its updates rewrite less than half of it ([frames sent as their writes](../performance/presentation.md#frames-sent-as-their-writes)). The `AudioContext` is the
   live page object, except that buffer samples are written in the worker and
   copied once per buffer.
 - **Visible difference.** Because the page is no longer blocked during

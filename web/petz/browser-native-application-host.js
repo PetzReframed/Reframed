@@ -7,6 +7,7 @@
 import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD} from './browser-remote-channel.js';
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFrameDisplay} from './browser-frame-display.js';
+import {applyBrowserFrameWrites} from './browser-frame-writes.js';
 import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
 import {createBrowserBallzPoseWorker} from './browser-ballz-pose-link.js';
 import {browserPictureKeepSlots} from '../shared/browser-picture-codec-slots.js';
@@ -39,11 +40,11 @@ export function mirrorBrowserFocus(document,word){
 // started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
 // port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map();let channel=null,refreshAudioState=null,refreshFocus=null;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map(),copies=new Map();let channel=null,refreshAudioState=null,refreshFocus=null;
  let poseWorker=null,poseAsked=false,disposed=false;
  function endPoseWorker(){const owned=poseWorker;poseWorker=null;owned?.terminate();}
  function dispose(){
-  if(disposed)return;disposed=true;worker.onmessage=null;publications.clear();
+  if(disposed)return;disposed=true;worker.onmessage=null;publications.clear();copies.clear();
   try{refreshFocus?.stop();refreshFocus=null;if(refreshAudioState!==null){roots.audioContext.removeEventListener('statechange',refreshAudioState);refreshAudioState=null;}}
   finally{try{endPoseWorker();}finally{presenter.dispose?.();}}
  }
@@ -61,6 +62,26 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // normal publications require a live remote handle.
  function publication(id){const visible=objects.object(id);publications.set(id,visible);return visible;}
  const emptyStyles=Object.freeze([]);
+ // A frame of a worker canvas whose writes are recorded (browser-frame-writes.js, data.w): the page keeps that
+ // canvas's pixels on a canvas of its own. A snapshot replaces them, a frame's writes are repeated on them, and
+ // the frame presenter shows that canvas. Any other frame is shown from its own bitmap: every frame of a canvas
+ // without a record, and the frames of a canvas whose updates rewrite most of it.
+ function frameSource(visible,data){
+  if(data.w===undefined)return data.b;
+  let copy=copies.get(visible);
+  if(data.b){
+   const bitmap=data.b;
+   try{
+    if(!copy)copies.set(visible,copy=view.document.createElement('canvas'));
+    if(copy.width!==bitmap.width)copy.width=bitmap.width;if(copy.height!==bitmap.height)copy.height=bitmap.height;
+    const context=copy.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(bitmap,0,0);context.globalCompositeOperation='source-over';
+   }finally{bitmap.close();}
+  }else{
+   if(!copy)throw Error('A frame came as its writes before a snapshot of its canvas.');
+   applyBrowserFrameWrites(copy.getContext('2d'),data.w,view.ImageData);
+  }
+  return copy;
+ }
  function overlay(record){
   const element=objects.object(record.element),styles=record.styles;
   return {...record,element,styles:styles===undefined||styles.length===0?emptyStyles:styles.map(([e,k,v])=>[objects.object(e),k,v])};
@@ -74,9 +95,9 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   refreshFocus?.();
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
-  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);
+  if(data.k==='frame'){const visible=publication(data.i);presenter.submit(visible,frameSource(visible,data),data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);}
   else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p,true);
-  else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible)presenter.retire(visible);}
+  else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible){copies.delete(visible);presenter.retire(visible);}}
   else if(data.k==='pose')presenter.submitPose(data.p);
   else if(data.k==='poseWorker')startPoseWorker();
   else if(data.k==='release')objects.handle({o:data.o},true);

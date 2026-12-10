@@ -13,6 +13,7 @@ terminates only its owned child process tree on timeout.
 """
 import sys,json,time,threading,subprocess,argparse,hashlib,os,signal
 from pathlib import Path
+if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).resolve().parents[2]
 def child(a):
  from playwright.sync_api import sync_playwright

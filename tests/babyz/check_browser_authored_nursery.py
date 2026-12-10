@@ -22,6 +22,7 @@ from tools.babyz.care_fields import read_care_fields
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_browser import image_source, save_copy_panel, saved_baby_identity, saved_body_parts, storage_panel
 from tools.babyz.page_modules import ROOM_MODULES, import_map
+if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 # One red pixel, in a bottom-up 24-bit DIB with a padded scanline.
 PORTRAIT = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0) + b"\0\0\xff\0"

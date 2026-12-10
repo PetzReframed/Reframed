@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserApplicationMenuPlatform,BROWSER_SCENE_MENU,BROWSER_SCENE_ROWS,browserSceneRowKeys} from '../../web/shared/browser-application-menu-platform.js';
 // The Scene menu (port addition, browser-application-menu-platform.js): the main bar's menu of the settings of the room
 // the game is in. The game gives the rows (native-scene-options.js, native-scene-options.test.mjs). Here: the menu's
@@ -113,10 +113,11 @@ test('the deployment hides or disables the menu, a row by its key or its command
 });
 
 test('the game gives the Scene menu its rows and refreshes them in every world update',()=>{
- const app=source('petz/browser-native-application.js'),update=source('petz/native-world-update.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8');
+ const app=source('petz/browser-native-application.js'),update=source('petz/native-world-update.js');
  assert.ok(app.includes('world.nativeSceneOptions=createNativeSceneOptions(world,{gameplay,storage:optionStorage});'));
  assert.ok(app.includes('createBrowserApplicationMenuPlatform(ui,{i18n:gameI18n,uiConfiguration,sceneMenu:world.nativeSceneOptions,'));
  assert.ok(app.indexOf('world.nativeSceneOptions=createNativeSceneOptions(')<app.indexOf('sceneMenu:world.nativeSceneOptions'),'made before the menu bar');
  assert.ok(update.includes('world.nativeSceneOptions?.refresh(currentScene(value));'));
- assert.ok(server.includes('"/petz/native-scene-options.js": ("petz/native-scene-options.js", "text/javascript; charset=utf-8"),'));
+ // The source server answers every file of web/petz at the address of its own path (web_files in server/shared/server.py).
+ assert.ok(existsSync(new URL('../../web/petz/native-scene-options.js',import.meta.url)));
 });

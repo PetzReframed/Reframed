@@ -178,7 +178,7 @@ import {createNativeApplicationUiResources} from './native-application-ui-resour
 import {createBrowserApplicationMenuPlatform,browserLocalFilesKeys,browserBreedState,browserPetEditorState} from '../shared/browser-application-menu-platform.js';
 import {createBrowserCursorPlatform} from './browser-cursor-platform.js';
 import {createBrowserWindowPlatform} from './browser-window-platform.js';
-import {createBrowserNativeStage} from './browser-native-stage.js';
+import {createBrowserNativeStage,NATIVE_ROOM_STAGE} from './browser-native-stage.js';
 import {createBrowserMessagePlatform} from './browser-message-platform.js';
 import {createBrowserApplicationWindowPlatform} from './browser-application-window-platform.js';
 import {createNativeApplicationWindowProcedure} from './native-application-window-procedure.js';
@@ -234,7 +234,7 @@ const zeroDelay=(()=>{let channel=null,next=0;const due=new Map();
  const receive=({data})=>{const fn=due.get(data);if(!fn)return;due.delete(data);if(!due.size)channel.port1.unref?.();fn();};
  return{schedule(fn){if(!channel){channel=new MessageChannel();channel.port1.onmessage=receive;}const id=`zero-delay:${++next}`;due.set(id,fn);channel.port1.ref?.();channel.port2.postMessage(id);return id;},
   cancel(id){if(due.delete(id)&&!due.size)channel.port1.unref?.();}};})();
-const normalRoomViewport=()=>({left:0,top:0,right:1024,bottom:768});
+const normalRoomViewport=()=>({left:0,top:0,right:NATIVE_ROOM_STAGE.width,bottom:NATIVE_ROOM_STAGE.height});
 export async function createBrowserNativeApplication({payload,payloadOwned=false,assets=null,saveData,container,foregroundWindowIndex,optionStorage,audioContext,filesystem,petStorage,playsceneStorage=null,photoStorage=null,uploadStorage=null,onRuntimeConstruction=null,
  onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,onSceneLoad=null,onRecoveredError=null,helpMenu=null,framePresenter=null,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,catsEatFish=null,growWhileAway=null,nameTags=null,skipIntro=null,widescreenPlayrooms=null,gameplay=null,rehome=null,uiConfiguration={},viewport:readViewport=normalRoomViewport,storageNamespace='petz-native.application.v1',
  automaticBytes=allocateNativeAutomaticBytes,unixMilliseconds=()=>Date.now(),monotonicMilliseconds=()=>performance.now(),scheduleTimeout=(fn,ms)=>ms>0?setTimeout(fn,ms):zeroDelay.schedule(fn),cancelTimeout=id=>typeof id==='string'?zeroDelay.cancel(id):clearTimeout(id)}={}){
