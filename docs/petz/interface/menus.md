@@ -1306,6 +1306,8 @@ unchanged, and a press in the game still goes to the game. See
 
 ## Bugs
 
+- [Popups clipped by the visible room](bugs/port/popups-clipped-by-visible-room.md) (port): Colour and Go To menus fitted the full workspace instead of the visible window.
+
 - [A missing selected supply-case skin blocked startup](bugs/port/missing-selected-skin-blocks-startup.md) (port): A saved skin path could bypass the default-skin fallback after its file disappeared.
 - [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md) (port): Two-digit colour labels moved their swatches out of alignment.
 - [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) (original game): The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths.

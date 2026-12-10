@@ -50,7 +50,7 @@ test('switching editions requests its own backdrop and restores classic dimensio
  for(const [key,active] of [['circus',true],['p4-circus',false],['p4-toycloset',true]]){
   owner.frame({key});await new Promise(resolve=>setImmediate(resolve));assert.equal(owner.active(),active);
  }
- assert.deepEqual(fetched,['/content/images/wide-circus.jxl','/content/images/wide-p4-circus.jxl','/content/images/wide-p4-toycloset.jxl']);
+ assert.deepEqual(fetched,['/content/images/wide-circus.jxl','/content/images/wide-p4-circus.jxl','/content/images/wide-p4-circus-fixtures.jxl','/content/images/wide-p4-toycloset.jxl']);
 });
 
 test('startup reserves the wide view before initialization and reveals only the presented revision',async()=>{
@@ -568,6 +568,19 @@ test('each wide Kitchen installs its own open fridge sprite, the restored one pe
   if(index<4)assert.equal(installs.at(-1)[3],index<2?door:restoredDoor);
  }
  assert.deepEqual(fetches.filter(url=>url.endsWith('fridge-door.jxl')),['kitchen','kitchen','p4-kitchen','p4-kitchenn'].map(name=>'/content/images/wide-'+name+'-fridge-door.jxl'));
+});
+
+test('restored Circus waits for the same machine matte in both lighting states',async()=>{
+ const installs=[],requests=[],mask=[],art=[];let finish;
+ const view={fetch:async url=>{requests.push(url);return{ok:true,blob:async()=>url};}};
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},refresh(){},
+  decode:async(_blob,url)=>url.endsWith('-fixtures.jxl')?new Promise(resolve=>{finish=()=>resolve({width:640,height:384,rgba:mask});}):{width:1920,height:1080,rgba:art},
+  install:(...args)=>{installs.push(args);return true;}});
+ for(const [i,key]of ['p4-circus','p4-circusn'].entries()){
+  owner.frame({key,revision:i+1});await new Promise(resolve=>setImmediate(resolve));assert.equal(installs.length,i);
+  finish();await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(installs.at(-1),[key,art,i+1,mask]);
+ }
+ assert.equal(requests.filter(url=>url==='/content/images/wide-p4-circus-fixtures.jxl').length,2);
 });
 
 test('restored Snow installs smoke and night goose colours atomically with their matching backdrop',async()=>{

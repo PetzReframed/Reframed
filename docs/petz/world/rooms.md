@@ -162,6 +162,8 @@ on the real Banner. The option that shows or hides the Banner is described in
 
 ## Bugs
 
+- [Circus machine background patches](bugs/port/circus-machine-background-patches.md): Pump and dial frames carried old tent and floor pixels over the wider room painting.
+
 - [Area backdrop allocations survive scene reload and destruction](bugs/original/area-backdrops-are-never-released.md) (original game): A room's day, night and dusk backdrops are never released.
 - [Removing an absent ledge corrupts the room list](bugs/original/removing-an-absent-ledge-corrupts-the-list.md) (original game): Removing a ledge that is not in the room damages the ledge list.
 - [Wild West pump pushes passing pets down to its base](bugs/original/wild-west-pump-pushes-pets-down.md) (original game): The floor map under the pump pulls a passing pet down by up to 174 pixels.
