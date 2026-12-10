@@ -271,6 +271,26 @@ the worker profile with eight pets, and `putImageData` is 170 ms where the base 
 longer move one way: the update median fell in six of them (by 1 to 11 ms) and rose in two (by 2 and 3 ms), as the
 main-thread lanes do between two runs of the same code.
 
+Two more hosted runs of the Family Room measured the release build, the bundled modules a player loads. Their base
+is a revision without this transport, which also lacks the rule of [Frames that come late](#frames-that-come-late)
+and the heap's token table, so the lanes compare all of that together. In the worker profile with eight pets
+`putImageData` fell from 381 ms to 3 ms beside 18 ms for the copy of the writes, of 5.8 s, in the first run, and
+from 423 ms of 6.4 s to 21 ms beside 38 ms of 6.0 s in the second. With 60 FPS selected the worker runtime showed
+more new pictures a second in all six pairs:
+
+| Pets | First run | Second run |
+| --- | --- | --- |
+| 2 | 54.5 to 56.7 | 54.8 to 56.4 |
+| 4 | 53.7 to 55.9 | 53.8 to 56.1 |
+| 8 | 54.0 to 54.6 | 51.8 to 55.9 |
+
+At 60 FPS the worker's update median fell in five of the six pairs (by 2.0 to 4.4 ms) and rose by 0.1 ms in one. At
+20 and 40 FPS it rose in ten of the twelve pairs, by 0.1 to 4.4 ms, and fell in two. One lane of the unchanged base
+gave 40.4 and 46.9 ms in the two runs, so two runs do not settle whether the lower rates pay a cost in the release
+build. The main-thread lanes swapped direction between the runs: with eight pets at 60 FPS they showed 25.4 to 18.2
+pictures a second in the first and 17.1 to 19.7 in the second. The main-thread profile's time in the actors' storage
+module, which the two revisions share unchanged, moved the same way: 674 to 958 ms, then 917 to 578 ms.
+
 The page now copies its canvas once more for each frame, on the page thread, which the worker runtime leaves mostly
 idle. That cost was not measured, and neither was the page with a GPU.
 
