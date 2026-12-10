@@ -16,9 +16,9 @@
 // moving actors still move at that rate. A frame whose pet poses are drawn for the usual phases keeps those.
 // The time a frame is expected to stay is taken from the canvas's last gaps between frames (five at most): the
 // smaller of their median and their mean. The median keeps one update that takes unusually long or short from
-// setting the time of the frame after it. The mean keeps frames that come in an uneven rhythm at the usual rate (as
-// the page-thread runtime's do) from being planned as a slow game, which showed more pictures than the selected
-// rate at 40 and fewer at 60.
+// setting the time of the frame after it. The mean keeps gaps whose median lies above their average (two long ones
+// and a short one, again and again) from being planned as a slow game. Of two guesses the smaller is the safer one:
+// a frame planned for too short a time rests at its end, one planned for too long is cut by the next frame.
 // stats() counts frames: a frame is what one task (one native update) wrote to
 // a canvas. It is presented when an animation frame draws it and skipped when a
 // newer frame replaces it first. intervals holds the time between successive

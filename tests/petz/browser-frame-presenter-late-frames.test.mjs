@@ -52,8 +52,8 @@ test('the time a frame is expected to stay is the smaller of the median and the 
 });
 
 test('frames in an uneven rhythm at the usual rate keep the usual phases',()=>{
- // Two frames 67 ms apart and one 16 ms after them, again and again: 20 frames a second, as the page-thread runtime
- // gives them. The median of those gaps is 67 ms, which would be three phases at 40 FPS: more pictures than selected.
+ // Two frames 67 ms apart and one 16 ms after them, again and again: 20 frames a second. The median of those gaps is
+ // 67 ms, which would be three phases at 40 FPS: more pictures than selected.
  const {publish}=fixture(40);let at=1000;publish(at,false,[at]);
  for(const gap of [67,67,16,67])publish(at+=gap,false,[at]);
  // Gaps 67, 67, 16, 67, 67: the mean is 56.8 ms, two phases.
