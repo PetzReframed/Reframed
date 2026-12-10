@@ -264,8 +264,12 @@ the difference lies in pet logic and motion capture, which differ between any tw
 is not established. The page repeats almost a whole screen of writes for every rain frame, on a runner with four
 processors. The half-canvas rule answers this without deciding it: a rain frame now takes the path it took before.
 In a local profile of Back Yard rain with four pets the copy of the writes is absent and `putImageData` is 111 ms of
-10.8 s. In one of the Family Room with eight pets `putImageData` is 9 ms and the copy 18 ms of 9.2 s. The rule has
-not been measured on the hosted runner.
+10.8 s. In one of the Family Room with eight pets `putImageData` is 9 ms and the copy 18 ms of 9.2 s.
+
+A second hosted run of Back Yard rain compared the same base with the rule. The copy of the writes is absent from
+the worker profile with eight pets, and `putImageData` is 170 ms where the base has 181 ms. The worker lanes no
+longer move one way: the update median fell in six of them (by 1 to 11 ms) and rose in two (by 2 and 3 ms), as the
+main-thread lanes do between two runs of the same code.
 
 The page now copies its canvas once more for each frame, on the page thread, which the worker runtime leaves mostly
 idle. That cost was not measured, and neither was the page with a GPU.
