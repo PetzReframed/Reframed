@@ -114,6 +114,7 @@ with its own source evidence and regression limits.
 | [Mr Bonez never shows the Yellow tile](../world/bugs/original/mr-bonez-never-shows-the-yellow-tile.md) | Mr Bonez draws colours 0 to 4 only, so the Yellow tile never lights. |
 | [Seed plants request animation groups missing from the original artwork](../world/bugs/original/seed-plants-request-missing-animation-groups.md) | Seed plants ask for animation groups their artwork lacks, so those transitions are skipped. |
 | [WatchSnowman rejects both coal and carrots](../world/bugs/original/watchsnowman-rejects-coal-and-carrots.md) | The Snow Scene's WatchSnowman goal requires a target that is coal and carrot at once. |
+| [WatchSnowman waits without a plan](../world/bugs/original/watchsnowman-waits-without-a-plan.md) | After its approach the goal can be left with no plan and nothing that ends it. |
 | [Kitchen windows leak their auxiliary handle filmstrips](../world/bugs/original/kitchen-windows-leak-handle-filmstrips.md) | Kitchen windows and tap handles leak two handle filmstrips at every visit. |
 | [Area backdrop allocations survive scene reload and destruction](../world/bugs/original/area-backdrops-are-never-released.md) | A room's day, night and dusk backdrops are never released. |
 | [Carrying Case destruction loses downloaded thumbnails](../world/bugs/original/case-destruction-loses-its-thumbnails.md) | The Case's destructor frees the thumbnail array but not the thumbnails. |
