@@ -129,8 +129,9 @@ of a pet draw instead. `web/petz/native-ballz-draw-kernel.js` runs the Ballz dra
 - the XTexture lock and unlock (5ab550 `+4`/`+8`, 492410/492560);
 - the attached-resource count check.
 
-The iris (459ba0), whiskers (458f00), rotated and highlight circles, the clip effect and every world hook run the
-module code.
+The kernel also draws the eyes (the iris 459ba0) and the whiskers (458f00 with the line 467e50 and its raster
+467bf0), as [eyes and whiskers in the kernel](#eyes-and-whiskers-in-the-kernel) describes. Rotated and highlight
+circles, the clip effect and every world hook run the module code.
 
 **Context.** After the draw order is sorted, the coordinator asks for a kernel context. It gets one when the Ballz
 is a base allocation of the drawing heap, its decorating accessors are its own, its `+9a20`, `+9cc` and `+a220`
@@ -438,8 +439,9 @@ Node draw bench: 3.82 → 3.54 ms a pet draw (−7%). Browser, the cat pair in t
 Scene, two interleaved rounds per runtime: the Ballz drawing group went from 8.5 to 7.4 ms per update in the main
 runtime and from about 9.2 to 8.1 in the worker (median; one worker Snow Scene round had a 13.6 ms spike). Measured
 in separate sessions, the group went from 8.3–9.6 ms per update before the changes of this section to 7.4–8.1 with
-the held tokens. Still left: the iris and whiskers draw through the checked circle module, and the heap's pointer
-writes and token lookups.
+the held tokens. Still left: the iris and whiskers draw through the checked circle module (since moved into the
+kernel, see [eyes and whiskers in the kernel](#eyes-and-whiskers-in-the-kernel)), and the heap's pointer writes and
+token lookups.
 
 ## Pen rotations and literal runs
 
@@ -836,7 +838,66 @@ pass's line comparison counts the kernel's own palette fills. The rows that the 
 them, so its expected fill lists changed, while its pixels, world reads and state are still compared with the frozen
 seventeenth kernel.
 
-**Gain.** Not measured. The line rows' pixel work is a few percent of a pet draw, and recording a row costs about as
-much as the per-row checks it replaces, so the stage is not expected to save time by itself and could be slightly
-slower. It is the boundary that a later stage needs in order to write pixels elsewhere, such as on a helper thread.
-It needs a timing comparison with the per-row loop before it is kept.
+**Gain.** None measured. The line rows' pixel work is a few percent of a pet draw, and recording a row costs about as
+much as the per-row checks it replaces. The [pet draw bench](../testing/performance.md#pet-draw-bench) was run in
+alternation on the tree before the stage and the tree with it, three runs of 400 timed draws each. The fastest draw
+was 2.80, 2.87 and 2.94 ms before and 2.98, 2.92 and 3.04 ms with the stage, and the first quartile 3.24 to 3.47 ms
+before and 3.28 to 3.53 ms with it. Runs of one tree differ by about 5%, so the bench shows no gain and cannot rule
+out a loss of a few percent. Both trees print the same surface hashes. The stage is kept as the boundary that a later
+stage needs in order to write pixels elsewhere, such as on a helper thread.
+
+## Eyes and whiskers in the kernel
+
+The kernel also runs the iris and eyelid routine 459ba0 (`drawIris` in `web/petz/native-ballz-draw-kernel.js`), the
+whisker routine 458f00 (`whiskers`), its line 467e50 (`whiskerLine`) and the line's raster 467bf0
+(`whiskerRaster`). Each follows `web/petz/native-ballz-iris.js` or `web/petz/native-ballz-whiskers.js` line by line,
+with the same reads, stores, calls, random draws and failures in the same order, but reads the draw's spans instead
+of checked readers and records.
+
+**Dispatch.** The ball loop reads the iris and whisker hooks as the coordinator's call reads them: once where the
+world has none, and three times where it has one (the test, the function check and the call), with the
+coordinator's failure messages.
+
+**The iris.** Its 0xac-byte frame is registered and its XColor record at +5c is made as the module makes them,
+because each circle receives that record and can pass it on. While the record's pointer slots are the XColor's three
+(+10, +30 and +3c), its other words are written through the record's span. A record store of a heap value adds a
+slot, which a circle hook can make, and from then on the record's own accessors take every store. Without a circle
+hook both circles take the kernel's surface circle 467500: the iris its clipped body, the eyelid the rotated circle
+module. Where the heap's methods are not its own, the XColor has no span, and the record and the checked circle
+module serve.
+
+**The whiskers.** The pen's 24-byte frame and each line's 20-byte frame stay the provider's own bytes, as described
+under [bookkeeping around each primitive](#bookkeeping-around-each-primitive), until a hook, checked code or an
+exception receives them. A line hook receives the pen's record, made at that point. From then on the record takes the
+pen's stores, and a line without a hook is drawn by the whiskers module, because the hook may keep the record or
+store a heap value into it. A raster hook receives records of the line's two points. Without one, the kernel draws the
+line with the module's two pixel paths over a span of the surface while the heap's methods, `owner` among them, are
+its own, and through the module's raster otherwise. As with the kernel's other private frames, a world callback
+cannot release these frames early.
+
+**Fallbacks.** `createNativeBallzWhiskers` also returns `registered` and `lineRegistered`, the module's whisker and
+line routines after their frame is registered. The kernel continues with them where a frame has no span, which is
+when the heap's methods are replaced. The module itself draws as before.
+
+**Limits.** As for the kernel's other frames, each provider call is taken to return a new array. A provider that
+returned an array still in use would make the module's second registration fail, while the kernel would go on. The
+coordinator's point (+2c) and offset (+1c) words are read as numbers, as the ball loop reads them. A hook that stored
+a heap value into one of them would make the coordinator's records read a pointer there, which the kernel does not
+follow. The game installs no such hook.
+
+**Checks.** See [the eyes and whiskers kernel checks](../testing/performance.md#eyes-and-whiskers-kernel-checks).
+The [Ballz drawing kernel checks](../testing/performance.md#ballz-drawing-kernel-checks), whose scenes have eyes and
+whiskers, compare this path with the checked modules and with the kernel before the typed-array push.
+
+**Gain.** None measured. An earlier profile put the iris at about 7% and the whiskers at about 3% of a pet draw (see
+[span lookups, row loops and the texture lock](#span-lookups-row-loops-and-the-texture-lock)). The
+[pet draw bench](../testing/performance.md#pet-draw-bench) was run in alternation on the trees with and without this
+change, 400 timed draws a run. The fastest draw was 2.81 to 2.95 ms in four runs with the change and 2.92 to 3.04 ms
+in three runs without it, and the first quartile 3.22 to 3.51 ms against 3.28 to 3.53 ms. That is inside the 5% by
+which runs of one tree differ. All runs print the same surface hashes.
+
+A CPU profile of the bench with the change shows why a pet draw has no single cost to remove. The kernel's own
+functions hold 62% of a pet draw and none of them more than 5.2%. The heap's pointer and span lookups
+(`web/shared/native-runtime-memory.js`) hold 16%, and the span functions that write the pixels
+(`web/petz/native-palette-spans.js` and `web/petz/native-draw-spans.js`) about 10%. By routine, with what each
+calls: the line list 36%, the surface circle 30%, the pen 13%, texture preparation 10%, and the iris 6%.

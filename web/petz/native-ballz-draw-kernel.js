@@ -26,9 +26,12 @@ import {drawNativeBgrEdge,fillNativePaletteSpan,copyNativeTextureSpan,copyNative
 import {drawNativeLineRows} from './native-ballz-line-fill.js';
 import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from './native-draw-spans.js';
 import {nativeSignedRound} from './color-state.js';
+import {normalizePetzAngle} from './motion.js';
+import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 
 // Ballz drawing kernel: the per-ball loop of 459140, the pen 458740, paint
-// 458b70, the line routines 458e30/45a570/4684a0, the circle routines
+// 458b70, the iris 459ba0, the whiskers 458f00/467e50/467bf0, the line
+// routines 458e30/45a570/4684a0, the circle routines
 // 467500/4657c0/465a70/466000/466920 with texture preparation 4643d0, and the
 // texture lock and unlock 492410/492560, over storage views made once per pet draw.
 //
@@ -249,14 +252,174 @@ export function drawNativeBallzKernelLoop(K,h){
   const rendered=world.drawNativeSurfaceCircle467500===undefined?circle(K,destination,pen,K.pen):call('drawNativeSurfaceCircle467500',destination,pen);
   if(Number(rendered)&255){
    if(I(K,C,zModel(K),0x8e8+index*20)>0){if(world.drawNativeBallzPaint458b70===undefined)paint(K,h,index);else h.paint(index);}
-   if(iris)call('drawNativeBallzIris459ba0',actor,ballz,destination,frame,state,index,pen,radius,point);
-   if(I(K,C,zModel(K),0x100d4+index*12)>0)call('drawNativeBallzWhiskers458f00',actor,ballz,destination,state,frame,index,offset);
+   // A hook is read three times, as the coordinator's call reads it.
+   if(iris){if(world.drawNativeBallzIris459ba0===undefined)drawIris(K,h,index,radius);else callIn(C,world,'drawNativeBallzIris459ba0',actor,ballz,destination,frame,state,index,pen,radius,point);}
+   if(I(K,C,zModel(K),0x100d4+index*12)>0){if(world.drawNativeBallzWhiskers458f00===undefined)whiskers(K,h,index);else callIn(C,world,'drawNativeBallzWhiskers458f00',actor,ballz,destination,state,frame,index,offset);}
   }
   drawn[index]=1;
   const r=resourceAt(K,C,h,state,index);if(!(r===null||r===0))invoke(actor,r,0x70,destination,0);
   model=zModel(K);if(B(K,C,model,0x87f8+index*40)&&I(K,C,model,0x87d4+index*40)>0){if(world.drawNativeBallzLines458e30===undefined)lines(K,h,index);else call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);}
  }
  return effect;
+}
+
+// 459ba0: the iris and eyelid of eye ball index, with the coordinator's pen as
+// the parent and an XColor at +5c of the routine's own 0xac automatic bytes
+// (pointers +10, +30, +3c). The frame and the XColor record are made as the
+// checked code makes them (a circle can pass the record on). The XColor's
+// scalars are written through its span while the record's pointer slots are
+// these three (a record store of a heap value adds one), and both circles
+// take this 467500.
+const irisData=p=>{const h=nativeRuntimeMemoryFor(p);if(!h)IRIS.fail('shared storage');const b=h.bytes(p);return b instanceof Uint8Array?nativeByteDataView(b):new DataView(b.buffer,b.byteOffset,b.length);};
+const IRIS={...checked('Native Ballz iris'),data:irisData,i:(p,o)=>irisData(p).getInt32(o,true),w:(p,o)=>irisData(p).getInt16(o,true)};
+const IRIS_POINTERS=Object.freeze([0x6c,0x8c,0x98]);
+// The coordinator's point record (+2c of its automatic bytes S).
+const pointInt=(S,o)=>{if(S.life.freed)S.access();return S.data.getInt32(0x2c+o,true);};
+const irisAngle=(a,b,tau)=>a===0&&b===0?0:nativeSignedRound(Math.atan2(a,b)*256/tau),irisLength=v=>nativeSignedRound(Math.sqrt((Math.imul(v[0],v[0])+Math.imul(v[1],v[1]))|0));
+function drawIris(K,h,index,radius){
+ const {world,memory:heap}=K,C=IRIS,{destination,frame,state,pen:parent}=h,S=K.S;
+ const raw=world.getNativeBallzIrisStackBytes?.(0xac);if(!(raw instanceof Uint8Array)||raw.length!==0xac)C.fail('getNativeBallzIrisStackBytes(0xac)');
+ const stack=heap.registerStackStorage(raw),views=createNativeHeapRecordViews(heap,stack);for(const o of IRIS_POINTERS)views.pointers.add(o);
+ // X is null where the heap's methods are not its own: the record's
+ // accessors and the checked circle module then serve.
+ const pen=views.record(0x5c,64,{bytes:[0x18]}),X=recordSpan(K,pen,0x40),slots=views.pointers;
+ const set=(o,v)=>{if(X!==null&&slots.size===3)spanSetInt(X,o,v);else pen[`field${o.toString(16)}`]=v;};
+ let model=zModel(K);const right=index===I(K,C,model,0x8a4),iris=I(K,C,model,right?0x8ac:0x8a8);
+ let closure=Math.max(0,Math.min(100,I(K,C,state,right?0x74:0x70))),dx=(W(K,C,framePoints(K,C,frame),iris*10)-W(K,C,framePoints(K,C,frame),index*10))|0,dy=(W(K,C,framePoints(K,C,frame),iris*10+2)-W(K,C,framePoints(K,C,frame),index*10+2))|0;
+ const mode=I(K,C,state,0x88);if(mode===2){dx=0;dy=0;}else{
+  if(mode===1){dx=(dx+I(K,C,state,0x80))|0;dy=(dy+I(K,C,state,0x84))|0;}
+  if(dx||dy){const length=Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0);if(length>radius){dx=Math.trunc(dx*radius/length)|0;dy=Math.trunc(dy*radius/length)|0;}}
+ }
+ set(0,I(K,C,zModel(K),0x3224));set(4,244);set(8,244);set(0xc,0);pen.field10=null;set(0x14,0);if(X!==null)spanSetByte(X,0x18,0);else pen.flag18=0;set(0x1c,-1);
+ set(0x20,0);set(0x24,0);set(0x28,0);set(0x2c,0);pen.field30=null;set(0x34,0);set(0x38,0);pen.field3c=null;
+ const irisRadius=W(K,C,frame,0x144+iris*2),place=(x,y)=>{set(0x20,(pointInt(S,0)+x-irisRadius)|0);set(0x24,(pointInt(S,4)+y-irisRadius)|0);set(0x28,(pointInt(S,0)+x+irisRadius)|0);set(0x2c,(pointInt(S,4)+y+irisRadius)|0);};place(dx,dy);
+ model=zModel(K);set(0x1c,I(K,C,model,0xefd4+iris*4));set(4,I(K,C,model,0xd7d4+iris*4));set(8,I(K,C,model,0xe7d4+iris*4));set(0xc,I(K,C,model,0x1ca70+iris*4));pen.field3c=parent;
+ if(closure===0){irisCircle(K,destination,pen,X);heap.releaseStackStorage(stack);return;}
+ const up=[0,256,0],across=[256,0,0],otherEye=[0,0,0];
+ irisAverage(K,state,frame,up,otherEye);irisAverage(K,state,frame,across,otherEye);
+ const tau=world.global6631a0??6.283185307179586;
+ const tilt=irisAngle(up[2],irisLength(up),tau)<<2,magnitude=Math.abs(tilt);
+ let rotation;
+ if(magnitude<=64)rotation=-irisAngle(up[0],up[1],tau);
+ else if(magnitude>=192)rotation=irisAngle(across[1],across[0],tau);
+ else{
+  const upAngle=irisAngle(up[0],up[1],tau),acrossAngle=irisAngle(across[1],across[0],tau);
+  rotation=Math.trunc(((Math.imul(acrossAngle,magnitude)-Math.imul(upAngle,256-magnitude))|0)/256);
+ }
+ const remaining=100-closure,slant=Math.trunc(Math.imul(index===I(K,C,zModel(K),0x8a4)?I(K,C,state,0x60):(-I(K,C,state,0x64))|0,remaining)/100);
+ if(Math.abs(slant)>9)rotation=(rotation+slant)|0;else{
+  const inclination=irisAngle(across[2],irisLength(across),tau),correction=(Math.trunc(Math.imul(((slant>0?inclination:-inclination)+27)|0,slant)/27)-Math.trunc(inclination/3))|0;rotation=(rotation+correction)|0;
+  if(correction>0)closure=nativeSignedRound((Math.imul(Math.imul(Math.abs(Math.imul(correction,3)),remaining),remaining)*Math.fround(.0000015625)+1)*closure);
+ }
+ closure=Math.max(1,Math.min(100,(closure+Math.trunc(Math.imul(100-closure,tilt)/256))|0));rotation=normalizePetzAngle(rotation);
+ const height=Math.trunc(Math.imul((I(K,C,parent,0x2c)-I(K,C,parent,0x24))|0,closure)/100),radians=rotation*(world.global6631a8??0.02454369260617026),sine=Math.sin(radians),negativeCosine=-Math.cos(radians),shift=-(height-radius+dy*negativeCosine+dx*sine);
+ if(shift<0)place((dx+nativeSignedRound(shift*sine))|0,(dy+nativeSignedRound(shift*negativeCosine))|0);
+ irisCircle(K,destination,pen,X);
+ set(0x20,I(K,C,parent,0x20));set(0x28,I(K,C,parent,0x28));set(0x24,I(K,C,parent,0x24));set(0x2c,I(K,C,parent,0x2c));set(4,I(K,C,zModel(K),0x35c0));set(0xc,0);pen.field3c=null;set(0x38,height);set(8,244);set(0x1c,-4);set(0x34,rotation);
+ irisCircle(K,destination,pen,X);heap.releaseStackStorage(stack);
+}
+// One basis vector averaged over both eyes (other is its scratch).
+function irisAverage(K,state,frame,vector,other){
+ const C=IRIS;
+ other[0]=vector[0];other[1]=vector[1];other[2]=vector[2];
+ irisBasis(K,state,frame,I(K,C,zModel(K),0x8a4),vector);
+ irisBasis(K,state,frame,I(K,C,zModel(K),0x8a0),other);
+ for(let axis=0;axis<3;axis++){const sum=(vector[axis]+other[axis])|0;vector[axis]=((sum-(sum>>31))|0)>>1;}
+}
+function irisBasis(K,state,frame,index,vector){
+ const C=IRIS,p=viewOf(K,C,framePoints(K,C,frame)),at=index*10;
+ rotateNativeAddedOffsetInPlace(vector,p.getInt8(at+6),p.getInt8(at+7),p.getInt8(at+8));
+ const head=NATIVE_HEAD_FLAGS[I(K,C,zModel(K),0x74+index*4)];if(head===undefined)C.fail('native head category');
+ if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0))rotateHeadPointInPlace(vector,I(K,C,state,0x54),I(K,C,state,0x58),I(K,C,state,0x5c));
+ rotateNativeActorPointInPlace(vector,I(K,C,state,0x40),I(K,C,state,0x48),I(K,C,state,0x44),I(K,C,state,0x4c));
+}
+// The iris routine's circle: 467500 when the world has no hook (the checked
+// module where the XColor has no span), else the hook, called without the
+// function check of the other routines.
+function irisCircle(K,surface,pen,X){
+ const {world}=K;
+ if(world.drawNativeSurfaceCircle467500===undefined)return X===null?circleModule(K).draw(surface,pen):circle(K,surface,pen,X);
+ const r=world.drawNativeSurfaceCircle467500(surface,pen);if(r?.then)IRIS.fail('synchronous circle');return r;
+}
+
+// 458f00: the whisker lines of ball index, with their pen in the routine's
+// own 24 automatic bytes, and 467e50/467bf0 for each line, whose two points
+// take 20 automatic bytes (the second at +4, the first at +c). Each frame stays
+// the provider's own bytes (see FRAME) until a hook, the checked code or an
+// exception receives it, and its records are made only then. Once a hook has
+// received the pen's record (and may keep it, or store a heap value into it,
+// which makes that word a pointer slot), the record serves the pen's stores
+// and the module serves its lines.
+const WHISKERS=checked('Native Ballz whiskers',p=>{const b=nativeRuntimeMemoryFor(p)?.bytes(p)??p;if(!(b instanceof Uint8Array))WHISKERS.fail('byte storage');return b;},true);
+const whiskerModule=K=>K.whiskerModule??=createNativeBallzWhiskers(K.world);
+function whiskers(K,h,index){
+ const {world,memory,ballz}=K,C=WHISKERS,{destination,state,frame,offset}=h,S=K.S;
+ const raw=callIn(C,world,'getNativeBallzWhiskersStackBytes',0x18);if(!(raw instanceof Uint8Array)||raw.length!==0x18)C.fail('actual24-byte automatic storage');
+ const Q=frameSpan(K,raw);
+ if(Q===null)return whiskerModule(K).registered(ballz,destination,state,frame,index,offset,memory,raw);
+ let pen=null;const record=()=>pen??=createNativeHeapRecordViews(memory,escape(K,Q,raw)).record(0,24);
+ const put=(o,v)=>{if(pen===null)spanSetInt(Q,o,v);else pen[`field${o.toString(16)}`]=v;};
+ try{
+  put(0,I(K,C,state,4));put(4,(W(K,C,framePoints(K,C,frame),index*10)+offsetInt(S,0))|0);put(8,(W(K,C,framePoints(K,C,frame),index*10+2)+offsetInt(S,4))|0);
+  for(let cursor=I(K,C,zModel(K),0x100d4+index*12)-1;cursor>=0;cursor--){
+   const model=zModel(K),id=B(K,C,model,0x100d8+index*12+cursor),row=0x10014+id*12,target=I(K,C,model,row+4);
+   put(0xc,(W(K,C,framePoints(K,C,frame),target*10)+offsetInt(S,0))|0);put(0x10,(W(K,C,framePoints(K,C,frame),I(K,C,model,row+4)*10+2)+offsetInt(S,4))|0);put(0x14,I(K,C,model,row+8));
+   if(world.drawNativeWhiskerLine467e50!==undefined)callIn(C,world,'drawNativeWhiskerLine467e50',destination,record());
+   else if(pen!==null)whiskerModule(K).line(destination,pen);
+   else whiskerLine(K,destination,Q,record);
+  }
+  frameRelease(K,Q,raw);
+ }catch(error){frameError(K,Q,raw,error,false);throw error;}
+}
+// 467e50 for the whisker pen's span X (record() makes the pen's record).
+function whiskerLine(K,surface,X,record){
+ const {world,memory}=K,C=WHISKERS;
+ const raw=callIn(C,world,'getNativeWhiskerLineStackBytes',0x14);if(!(raw instanceof Uint8Array)||raw.length!==0x14)C.fail('actual20-byte automatic storage');
+ const L=frameSpan(K,raw);
+ if(L===null)return whiskerModule(K).lineRegistered(surface,record(),memory,raw);
+ try{
+  spanSetInt(L,4,spanInt(X,0xc));spanSetInt(L,8,spanInt(X,0x10));spanSetInt(L,0xc,spanInt(X,4));spanSetInt(L,0x10,spanInt(X,8));
+  if(spanInt(L,0xc)===spanInt(L,4)&&spanInt(L,0x10)===spanInt(L,8)){frameRelease(K,L,raw);return;}
+  if(spanInt(X,0)%6===0){
+   const sample=callIn0(C,world,'nextRandom');if(!Number.isInteger(sample)||sample<0||sample>32767)C.fail('CRT rand sample');
+   const jitter=((sample>>2)%6)-3,dx=(spanInt(L,0xc)-spanInt(L,4))|0,dy=(spanInt(L,8)-spanInt(L,0x10))|0,denominator=2*Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0),offsetY=nativeSignedRound(Math.imul(dx,jitter)/denominator),offsetX=nativeSignedRound(Math.imul(dy,jitter)/denominator);
+   spanSetInt(L,4,(spanInt(L,4)+offsetX)|0);spanSetInt(L,8,(spanInt(L,8)+offsetY)|0);
+  }
+  if(world.drawNativeWhiskerRaster467bf0===undefined)whiskerRaster(K,surface,L,raw,spanInt(X,0x14));
+  else{const v=createNativeHeapRecordViews(memory,escape(K,L,raw)),second=v.record(4,8),first=v.record(12,8);callIn(C,world,'drawNativeWhiskerRaster467bf0',surface,first,second,spanInt(X,0x14));}
+  frameRelease(K,L,raw);
+ }catch(error){frameError(K,L,raw,error,false);throw error;}
+}
+// 467bf0 for the line's span L, over a span of the surface (its +0 table and
+// +94 pixels are pointers) while the heap's methods, owner() among them, are
+// its own. The pixel paths are those of the whiskers module.
+function whiskerRaster(K,surface,L,raw,color){
+ const {world,memory}=K,C=WHISKERS,S=intact(K)&&memory.owner===K.owner?recordSpan(K,surface,0xa0):null;
+ if(S===null){const v=createNativeHeapRecordViews(memory,escape(K,L,raw)),second=v.record(4,8),first=v.record(12,8);return whiskerModule(K).raster(surface,first,second,color);}
+ let x=spanInt(L,0xc),y=spanInt(L,0x10),endX=spanInt(L,4),endY=spanInt(L,8);
+ const left=(-spanInt(S,0xc))|0,right=(spanInt(S,0x14)-spanInt(S,0xc))|0,top=(-spanInt(S,0x10))|0,bottom=(spanInt(S,0x18)-spanInt(S,0x10))|0;
+ if(x<left||x>=right||y<top||y>=bottom||endX<left||endX>=right||endY<top||endY>=bottom)return;
+ const height=spanInt(S,0x18);x=(x+spanInt(S,0xc))|0;y=(height-((y+spanInt(S,0x10))|0)-1)|0;endX=(endX+spanInt(S,0xc))|0;endY=(height-((endY+spanInt(S,0x10))|0)-1)|0;
+ const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c){if(slot===8)return;if(slot===4)return spanPointer(S,0x94);if(slot===0x10)return spanInt(S,0x1c);}return callIn(C,world,'invokeNativeWhiskerSurfaceVirtual',surface,table,slot);};
+ const pixels=C.bytes(virtual(4)),stride=virtual(0x10),dx=(endX-x)|0,dy=(endY-y)|0,ax=(Math.abs(dx)*2)|0,ay=(Math.abs(dy)*2)|0,sx=dx>=0?1:-1,sy=dy>=0?1:-1;
+ const palette=C.bytes(world.global662cd8===undefined?callIn0(C,world,'getNativeBitmapDibPalette'):world.global662cd8);
+ if(typeof color==='number'&&Number.isInteger(stride)&&stride>0&&stride<=0x7fffffff&&
+    x>=0&&endX>=0&&y>=0&&endY>=0&&Math.abs(dx)<=0x1fffffff&&Math.abs(dy)<=0x1fffffff&&
+    ArrayBuffer.isView(pixels)&&Object.getPrototypeOf(pixels)===Uint8Array.prototype&&
+    ArrayBuffer.isView(palette)&&Object.getPrototypeOf(palette)===Uint8Array.prototype&&
+    !Object.hasOwn(pixels,'length')&&!Object.hasOwn(pixels,'buffer')&&
+    !Object.hasOwn(palette,'length')&&!Object.hasOwn(palette,'buffer')&&
+    pixels.buffer instanceof ArrayBuffer&&palette.buffer instanceof ArrayBuffer&&pixels.buffer!==palette.buffer){
+  const last=Math.max(y,endY)*stride+Math.max(x,endX)*3,entry=(color&255)*4;
+  if(last<=0x7fffffff&&last+3<=pixels.length&&entry+3<=palette.length){
+   drawNativeBgrEdge(pixels,y*stride+x*3,sy*stride,sx*3,ax,ay,palette[entry],palette[entry+1],palette[entry+2]);
+   virtual(8);return;
+  }
+ }
+ const paint=()=>fillNativePaletteSpan(pixels,palette,(Math.imul(y,stride)+Math.imul(x,3))|0,1,color);
+ if(ax>ay){let error=(ay-(ax>>1))|0;for(;;){paint();if(x===endX)break;if(error>=0){y=(y+sy)|0;error=(error-ax)|0;}x=(x+sx)|0;error=(error+ay)|0;}}
+ else{let error=(ax-(ay>>1))|0;for(;;){paint();if(y===endY)break;if(error>=0){x=(x+sx)|0;error=(error-ay)|0;}y=(y+sy)|0;error=(error+ax)|0;}}
+ virtual(8);
 }
 
 // 458e30 over the coordinator's line flags (+94) and offset (+1c).

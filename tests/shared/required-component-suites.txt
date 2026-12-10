@@ -41,6 +41,8 @@ tests/petz/browser-case-search.test.mjs
 tests/petz/native-doubloon-frames.test.mjs
 tests/petz/native-jewel-visibility-original.test.mjs
 tests/petz/native-ballz-draw-kernel.test.mjs
+tests/petz/native-ballz-line-fill.test.mjs
+tests/petz/native-ballz-eyes-whiskers-kernel.test.mjs
 tests/petz/browser-file-backup-codec.test.mjs
 tests/petz/browser-export-target.test.mjs
 tests/petz/native-startup-resources.test.mjs

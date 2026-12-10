@@ -527,6 +527,62 @@ copy through a module hook. The [Ballz drawing kernel checks](#ballz-drawing-ker
 pass's [line comparison](performance-update-passes.md#update-cost-seventeenth-pass-checks) draw through the stage
 too.
 
+The test needs no game files. It is one of the required suites of the source job
+(`tests/shared/required-component-suites.txt`), as `tests/petz/native-ballz-eyes-whiskers-kernel.test.mjs` is.
+
+## Eyes and whiskers kernel checks
+
+`tests/petz/native-ballz-eyes-whiskers-kernel.test.mjs` is the differential gate of
+[eyes and whiskers in the kernel](../performance/ballz-drawing.md#eyes-and-whiskers-in-the-kernel). It loads the
+Ballz drawing kernel twice from its source, as it is and with its eye and whisker dispatch switched back to the
+coordinator's call, which runs `web/petz/native-ballz-iris.js` and `web/petz/native-ballz-whiskers.js`, with a
+drawing coordinator over each copy. Both copies count the calls of the kernel's eye and whisker routines. 240 seeded
+Ballz scenes are drawn over both copies on separate fixtures whose world logs every property read and write. The two
+must give the same outcome or error, pixels, bytes of every allocation and automatic frame, stack and heap
+diagnostics, random draws, hook calls, scanline state, and world reads and writes in order. The scenes cover:
+
+- Eyes in most scenes, closed, half closed and open, looking ahead, at the iris balls or at the iris balls moved by
+  the state's offset, slanted either way, now and then drawn as ellipses, with the angle globals `6631a0` and
+  `6631a8` absent, doubles or floats.
+- Whiskers on about half the balls, with and without jitter, of zero length and outside the surface, among lines,
+  paint rows, textures and attached resources.
+- Palettes published as one value, republished between reads, absent (the palette service, failing at a seeded call
+  in half of those cases), under 1,024 bytes or in the pixels' buffer, on three surface sizes.
+- A destination whose table is not the plain surface's, served by the world's virtual calls.
+- Hooks for the iris, the whiskers, a whisker line (also one that stores a heap value into the pen it receives, and
+  one that removes itself after its first line), the whisker raster and the surface circle (also one that stores a
+  heap value into an iris pen).
+- The faults of the [Ballz drawing kernel checks](#ballz-drawing-kernel-checks) at the shell, texture lock and stack
+  calls, with stack faults reaching the frames of the eyes and whiskers.
+
+The switched copy must run none of the kernel's eye and whisker routines, and the current copy each of them in more
+than one case in eight. The Ballz are synthetic. On real pets the [pet draw bench](#pet-draw-bench) prints a hash of
+the back surface after drawing the built cat pair, which two revisions can compare. The
+[Ballz drawing kernel checks](#ballz-drawing-kernel-checks) also draw eyes and whiskers through the kernel, against the
+checked modules and the kernel before the typed-array push, without the world log.
+
+## Pet draw bench
+
+`tests/petz/benchmark-native-pet-draw.mjs` times the draw of a real pet on the production draw path, to compare two
+revisions of the [Ballz drawing](../performance/ballz-drawing.md) code. The built cat pair, male and female, enters a
+saved-pet world as in `tests/petz/native-ballz-pose-frames-original.test.mjs` and runs ordinary updates (30 by
+default). Each pet is then drawn many times in a row (40) in several rounds (5) through
+`createNativePetDrawing(world).invoke` at slot `0x74`, the call a frame makes for a pet. For these draws the world holds
+the page's stack providers, the automatic allocator itself where `web/petz/browser-native-application.js` gives it,
+and none of the hooks that replace part of a draw. The script prints one JSON line: the minimum, quartiles and median
+of the microseconds per pet draw, over all draws and per pet, each round's median, the counts, and SHA-256 hashes of
+the back surface after the updates and after the last draw. Two revisions that draw the same pictures print the same
+hashes.
+
+Run it as `node --expose-gc tests/petz/benchmark-native-pet-draw.mjs`. `--updates=`, `--draws=` and `--rounds=`, or
+`PETZ_PET_DRAW_UPDATES`, `PETZ_PET_DRAW_COUNT` and `PETZ_PET_DRAW_ROUNDS`, change the counts. Like the saved-pet world
+tests it needs the imported originals and the project Python (`PETZ_TEST_PYTHON`). Two revisions are compared by
+running the script in two checkouts in alternation. It measures the whole pet draw: the draw order, balls, lines,
+paint, eyes, whiskers and textures with their automatic frames. It does not measure the world update, the frame
+publication around a pet draw, pose capture and name tags, other sprites, or a browser. A round redraws one unchanged
+pose with warm caches, where the game draws each pet once per update in a new pose, so the figures rank revisions and
+are no frame budget.
+
 ## Frame publication kernel checks
 
 The differential gates of the [frame publication kernels](../performance/ballz-drawing.md#frame-publication-kernels).
