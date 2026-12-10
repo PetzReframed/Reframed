@@ -50,6 +50,9 @@ export function createNativeLnzAddedBalls(world) {
       // A shared-heap vector pointer resolves to its raw allocation; read its DWORD slots.
       const heap = nativeRuntimeMemoryFor(pointers);
       if (heap) pointers = heap.pointerWords(pointers);
+      // A texture number past the vector's allocated slots (a hand-edited pet can name one) is a read past the
+      // allocation in the original. Port choice: it is a missing texture, so the ball is drawn without one.
+      if (Array.isArray(pointers) && Number.isInteger(index) && index >= pointers.length) return true;
       return nil(pointer(slot(pointers, index, "texture pointers", Array)[index]));
     };
     for (let ball = 0; ball < total; ball++) {

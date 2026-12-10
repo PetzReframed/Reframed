@@ -57,6 +57,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | Bug | Summary |
 | --- | --- |
 | [A byte from 128 in a pet's LnZ text stopped the port's parser](bugs/port/lnz-byte-from-128-stopped-the-parser.md) | The parser stopped at a byte from 128 in a pet's LnZ text. |
+| [A texture number past a pet's texture list stopped the game](bugs/port/texture-number-past-the-list-stopped-the-game.md) | A hand-edited pet that names a texture number past its list stopped the game when taken out. |
 | [The window's Maximize box stopped the game](bugs/port/maximize-box-stopped-the-game.md) | WM_SIZE had no route to FixSpritesOffscreen. |
 | [A maximized window was shown restored again after every Go To](bugs/port/maximized-window-shown-restored-after-go-to.md) | WM_WINDOWPOSCHANGED was never sent. |
 | [A window resize after a sound's mixer was deleted stopped the game](bugs/port/resize-after-a-mixer-was-deleted-stopped-the-game.md) | XSoundPauseAll dereferenced a stale mixer word. |

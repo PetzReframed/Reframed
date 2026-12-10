@@ -57,6 +57,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 [Cropped rooms kept boundaries outside the visible window](bugs/port/cropped-rooms-kept-hidden-boundaries.md)
 describes how room cropping follows the available browser or desktop window.
 
+- [A long Pick A Pet list flashed and jumped under the pointer](bugs/port/long-pick-a-pet-list-flashed-under-the-pointer.md)
 - [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md)
 - [The Moonshine engine fetch rejected its own notices file](bugs/port/moonshine-engine-fetch-rejected-its-notices.md)
 - [Options panels outside the visible game area](bugs/port/options-panels-outside-visible-area.md)

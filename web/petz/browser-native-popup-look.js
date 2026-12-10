@@ -230,7 +230,10 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
   const state=panels.get(element);if(!state||state.selected===index)return;
   if(state.sub&&index!==state.subIndex&&index!==-1)closeSubmenu(element);
   const previous=state.selected;state.selected=index;
-  if(state.kind==='custom'){layout(element);return;}
+  // The selected Pick A Pet row holds its picture, so the row selected before it gets shorter. In a list that is
+  // scrolled (port addition: the original window never scrolls) a shorter row above would move the rows under the
+  // pointer, which would select another row, and so on. The scroll position follows the row the pointer chose.
+  if(state.kind==='custom'){const top=()=>{let n=0;for(let i=0;i<index;i++)n+=state.rows[i].height??0;return n;},before=mouse?top():null;layout(element);if(before!==null&&top()!==before)element.scrollTop=Math.max(0,(element.scrollTop||0)+top()-before);return;}
   for(const i of [previous,index]){const r=state.rows[i];if(r&&r.kind!=='separator')render(state,r,i===index);}
   onSelected?.(element,index,mouse);
  }

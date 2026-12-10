@@ -28,6 +28,17 @@ test('Pick A Pet shows a saved portrait backdrop as transparent and leaves the b
  assert.equal(picture.data[3],255);
 });
 
+test('a scrolled Pick A Pet list keeps the row under the pointer in place when the row above it gets shorter',()=>{
+ const {doc,container}=dom(),look=createBrowserNativePopupLook({doc,readBitmap:()=>bitmap(40,30)}),panel=look.panel('custom',container,0,0);
+ container.appendChild(panel);
+ for(let i=0;i<4;i++)panel.appendChild(look.row({id:3000+i,itemData:4,text:'Cat',state:0,type:0,checkedBitmap:'shared'}));
+ look.layout(panel);panel.scrollTop=100;
+ panel.children[0].fire('pointerenter');assert.equal(panel.scrollTop,100,'no row above the first');
+ panel.children[2].fire('pointerenter');assert.equal(panel.scrollTop,70,'the first row lost its 30 px picture');
+ panel.children[1].fire('pointerenter');assert.equal(panel.scrollTop,70,'a row below got shorter');
+ panel.scrollTop=10;panel.children[3].fire('pointerenter');assert.equal(panel.scrollTop,0,'the list cannot scroll above its top');
+});
+
 test('406b00 row sizes and the 407fd0 placement of the custom menu',()=>{
  assert.deepEqual(customRowSize(60,null,false),{width:13+10+60,height:19});
  assert.deepEqual(customRowSize(60,{width:100,height:80},false),{width:83,height:19});
