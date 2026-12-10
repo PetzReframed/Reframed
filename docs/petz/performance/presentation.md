@@ -271,25 +271,31 @@ the worker profile with eight pets, and `putImageData` is 170 ms where the base 
 longer move one way: the update median fell in six of them (by 1 to 11 ms) and rose in two (by 2 and 3 ms), as the
 main-thread lanes do between two runs of the same code.
 
-Two more hosted runs of the Family Room measured the release build, the bundled modules a player loads. Their base
-is a revision without this transport, which also lacks the rule of [Frames that come late](#frames-that-come-late)
-and the heap's token table, so the lanes compare all of that together. In the worker profile with eight pets
-`putImageData` fell from 381 ms to 3 ms beside 18 ms for the copy of the writes, of 5.8 s, in the first run, and
-from 423 ms of 6.4 s to 21 ms beside 38 ms of 6.0 s in the second. With 60 FPS selected the worker runtime showed
-more new pictures a second in all six pairs:
+Three more hosted runs of the Family Room measured the release build, the bundled modules a player loads. Their
+base is a revision without this transport, which also lacks the rule of
+[Frames that come late](#frames-that-come-late) and the heap's token table, so the lanes compare all of that
+together. In the worker profile with eight pets `putImageData` fell from 381 ms to 3 ms beside 18 ms for the copy of
+the writes, of 5.8 s, in the first run. In the second it fell from 423 ms of 6.4 s to 21 ms beside 38 ms of 6.0 s,
+and in the third from 441 ms of 6.3 s to 16 ms beside 40 ms of 6.1 s. With 60 FPS selected the worker runtime showed
+more new pictures a second in all nine pairs:
 
-| Pets | First run | Second run |
-| --- | --- | --- |
-| 2 | 54.5 to 56.7 | 54.8 to 56.4 |
-| 4 | 53.7 to 55.9 | 53.8 to 56.1 |
-| 8 | 54.0 to 54.6 | 51.8 to 55.9 |
+| Pets | First run | Second run | Third run |
+| --- | --- | --- | --- |
+| 2 | 54.5 to 56.7 | 54.8 to 56.4 | 53.8 to 56.4 |
+| 4 | 53.7 to 55.9 | 53.8 to 56.1 | 55.3 to 58.1 |
+| 8 | 54.0 to 54.6 | 51.8 to 55.9 | 48.9 to 53.2 |
 
-At 60 FPS the worker's update median fell in five of the six pairs (by 2.0 to 4.4 ms) and rose by 0.1 ms in one. At
-20 and 40 FPS it rose in ten of the twelve pairs, by 0.1 to 4.4 ms, and fell in two. One lane of the unchanged base
-gave 40.4 and 46.9 ms in the two runs, so two runs do not settle whether the lower rates pay a cost in the release
-build. The main-thread lanes swapped direction between the runs: with eight pets at 60 FPS they showed 25.4 to 18.2
-pictures a second in the first and 17.1 to 19.7 in the second. The main-thread profile's time in the actors' storage
-module, which the two revisions share unchanged, moved the same way: 674 to 958 ms, then 917 to 578 ms.
+At 60 FPS the worker's update median fell in seven of the nine pairs (by 1.3 to 4.4 ms), stayed in one and rose by
+0.1 ms in one. At 20 and 40 FPS the medians do not rank the revisions: they rose in eleven of the eighteen pairs (by
+0.1 to 4.4 ms) and fell in seven (by 0.2 to 7.6 ms), and one lane of the unchanged base gave 40.4, 46.9 and 47.6 ms
+in the three runs. The main-thread lanes swapped direction between runs: with eight pets at 60 FPS they showed 25.4
+to 18.2 pictures a second in the first, 17.1 to 19.7 in the second and 21.0 to 19.1 in the third. The main-thread
+profile's time in the actors' storage module, which the two revisions share unchanged, moved with them in the first
+two runs: 674 to 958 ms, then 917 to 578 ms.
+
+Two hosted fixed replays in the release build (one recorded session of two pets, each build measured twice in the
+order first, second, second, first) do not rank the builds either. The mean update of the two builds differed by 0.9
+to 2.1 ms, and the two measurements of one build differed by 0.1 to 5.2 ms.
 
 The page now copies its canvas once more for each frame, on the page thread, which the worker runtime leaves mostly
 idle. That cost was not measured, and neither was the page with a GPU.

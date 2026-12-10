@@ -167,6 +167,13 @@ that keeps what the scavenges left also counts everything still in the young gen
 totals (0.67 and 0.83 MB an update in the two runs) are not a measure of promotion either. Only the two rows above
 are read from it.
 
+The table costs no update time. The seeded two-cat session of
+[the update session fingerprint](../testing/performance.md#update-session-fingerprint) wrote the same identity file
+with the table and with the Maps, and its 300 timed updates took 10.65 and 10.52 s with the table and 11.10 and
+10.67 s with the Maps (Node, one machine, two runs each in alternation). The hosted worker profiles of the room
+measurement show about 80 ms more time in the memory module after the change, of about 6 s. That time is spread
+over functions that do not use the table, and those runs follow live pets that differ between the two sides.
+
 ### What the heap holds with pets out
 
 After a forced collection the game thread's JS heap holds 93 MB when the game has started and 251 MB with ten pets
