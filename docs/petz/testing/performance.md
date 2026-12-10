@@ -623,6 +623,15 @@ token, and at the end the same random sequence and `.pet` save bytes. The first 
 under the recorder, and the second must not. Like the saved-pet world tests it needs the imported originals and the
 project Python (`PETZ_TEST_PYTHON`), and it skips without them. It is in no test list of the source job.
 
+Its second test makes the same comparison for other breeds over six updates. `PETZ_SHORTCUT_BREEDS` lists them as
+species and breed file stem (`cat:Alley Cat,cat:Tabby,dog:Pug`). Two breeds of one species share a world, as the
+male and the female test pet of that species with the listed breed. A Pig or a Bunny has a world of its own with the
+built pair of its kind. Without the variable the test skips, because a world takes close to two minutes. Run over the
+stock breeds a few at a time, 30 of the 32 draw the same through both paths: 12 pet draws for each world, all through
+the shortcut, half of them under the recorder. The fixture does not build the other two, a Bulldog and a Chinchilla
+Persian: loading a clothing section fails during their adoption, before any draw. The sweep does not check which of
+its pets wear clothes.
+
 ## Pet draw bench
 
 `tests/petz/benchmark-native-pet-draw.mjs` times the draw of a real pet on the production draw path, to compare two
