@@ -14,6 +14,9 @@ const kitchenDoor=Object.freeze({width:261,height:366,left:25,file:'kitchen-frid
 const restoredKitchenDoor=Object.freeze({width:236,height:397,left:14,file:'p4-kitchen-fridge-door'});
 const restoredKitchenNightDoor=Object.freeze({...restoredKitchenDoor,file:'p4-kitchenn-fridge-door'});
 const snowSmoke=Object.freeze({width:192,height:320,columns:6,frameWidth:32,frameHeight:80,frames:24,file:'p4-snowscene-smoke'});
+// Five frames each for the pump handle and two dials, in 128px cells with an 8px inset.
+const circusFixtures=Object.freeze({width:640,height:384,file:'p4-circus-fixtures'});
+export function wideCircusFixtures(key){return key==='p4-circus'||key==='p4-circusn'?circusFixtures:null;}
 // The night sheet keeps all smoke cells, followed by 256 authored goose colours.
 const snowNightFixtures=Object.freeze({...snowSmoke,height:322,file:'p4-snowscenen-fixtures',lightingOffset:192*320*4});
 const yardTwigs=Object.freeze(Object.fromEntries(['p4-backyard','p4-backyardn','p4-backyardr'].map(key=>

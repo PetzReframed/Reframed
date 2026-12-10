@@ -4,11 +4,12 @@ import {wideRoomArtBase,wideRoomOffered} from './wide-room-art.js';
 import {recoverWideRoomPositions,restoreWideRoomPositions,noteWideRoomMove,forgetWideRoomLanding} from './native-wide-room-recovery.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
-import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,wideSnowSmoke,wideYardTwig,wideBeachLighting,wideSouthSeasWater,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
+import {WIDE_ROOM_WIDTH as width,WIDE_ROOM_HEIGHT as height,WIDE_ROOM_WING as wing,wideFamilyWindow,wideKitchenDoor,wideSnowSmoke,wideYardTwig,wideBeachLighting,wideSouthSeasWater,wideCircusFixtures,CLASSIC_ROOM_WIDTH,CLASSIC_ROOM_HEIGHT} from './wide-room-geometry.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createWideFixtureLighting} from './native-wide-yard-lighting.js';
 import {createWideBeachLighting,createWidePaletteBitmapLighting} from './native-wide-beach-lighting.js';
 import {createWideSnowFixtureBackdrop,createWideSnowSmoke} from './native-wide-snow-fixtures.js';
+import {createWideCircusFixtures} from './native-wide-circus-fixtures.js';
 import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
 import {createNativeWideRoomRegions} from './native-wide-room-regions.js';
 import {createNativeWideRoomLairs} from './native-wide-room-lairs.js';
@@ -104,7 +105,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  let source=null,room=null,key=null,background=null,previous=null,sizing=false,revision=0;
  let southSeasResource=null,waterPresentationTick=null,waterClock=null;
  const waveContact=createWideSouthSeasWaveContact(world);
- let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,posterLighting=null,snowFixtures=null,snowSmoke=null,snowGeeseLighting=null,southSeasWater=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
+ let fixtureLighting=null,litRoom=null,yardLeafLighting=null,beachLighting=null,posterLighting=null,snowFixtures=null,snowSmoke=null,snowGeeseLighting=null,circusFixtures=null,southSeasWater=null,kitchenDoor=null,doorActor=null,doorBacking=null,familyWindow=null,restoredClock=null,loading=false,transition=false,awaitingFrame=false;
  function lighting(base,area){
   if(!area||!base?.startsWith('p4-')||!enabled()||wideRoomArtBase(base+'n')!==base)return base;
   restoredClock??=createNativeAreaAnimation(world).presentationClock();
@@ -126,7 +127,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   if(enabled()){regions.end();regions.restoreArea(area);}else regions.restore();
   lairs.restore();
   if((loading||transition)&&world.global668e30)world.global668e30.flag10=1;
-  fixtureLighting=litRoom=yardLeafLighting=beachLighting=posterLighting=snowFixtures=snowSmoke=snowGeeseLighting=southSeasWater=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
+  fixtureLighting=litRoom=yardLeafLighting=beachLighting=posterLighting=snowFixtures=snowSmoke=snowGeeseLighting=circusFixtures=southSeasWater=null;kitchenDoor=doorActor=doorBacking=null;familyWindow=null;loading=false;transition=false;awaitingFrame=false;
   if(!previous)return;
   const saved=previous,shell=world.getShlGlobals();
   if(recover&&saved.area===world.global66a820)recoverWideRoomPositions(world,saved.classicRect);
@@ -181,6 +182,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   beachLighting=wideBeachLighting(expected)?createWideBeachLighting(windowPixels):null;
   posterLighting=expected==='p4-wildwestn'?createWidePaletteBitmapLighting(windowPixels,world.getNativeBitmapDibPalette()):null;
   snowFixtures=base==='p4-snowscene'?createWideSnowFixtureBackdrop(out,surface.field1c):null;
+  circusFixtures=wideCircusFixtures(expected)?createWideCircusFixtures(windowPixels):null;
   snowSmoke=base==='p4-snowscene'?createWideSnowSmoke(out,surface.field1c,windowPixels):null;
   const snow=wideSnowSmoke(expected);
   snowGeeseLighting=expected==='p4-snowscenen'?createWideBeachLighting(windowPixels.subarray(snow.lightingOffset,snow.lightingOffset+256*4)):null;
@@ -199,8 +201,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
  function install(expected,art,expectedRevision,windowPixels){
   if(expectedRevision!==undefined&&expectedRevision!==revision)return false;
   if(!art){if(expected===key||expected===null)end();return false;}
-  const fixture=wideFamilyWindow(expected),door=wideKitchenDoor(expected),smoke=wideSnowSmoke(expected),twig=wideYardTwig(expected),light=wideBeachLighting(expected),water=wideSouthSeasWater(expected);
-  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:door?door.width*door.height*4:smoke?smoke.width*smoke.height*4:twig?twig.width*twig.height*4:light?light.width*light.height*4:0;
+  const fixture=wideFamilyWindow(expected),door=wideKitchenDoor(expected),smoke=wideSnowSmoke(expected),twig=wideYardTwig(expected),light=wideBeachLighting(expected),water=wideSouthSeasWater(expected),circus=wideCircusFixtures(expected);
+  const fixtureBytes=fixture?fixture.width*fixture.height*fixture.states*4:door?door.width*door.height*4:smoke?smoke.width*smoke.height*4:twig?twig.width*twig.height*4:light?light.width*light.height*4:circus?circus.width*circus.height*4:0;
   if(!source||source.field14!==CLASSIC_ROOM_WIDTH||source.field18!==CLASSIC_ROOM_HEIGHT||expected!==key||art.length!==width*height*4||(windowPixels?.length??0)!==fixtureBytes)return false;
   // Room delivery loads the Beach packet before this dry shore can be installed.
   if(water&&!loadSouthSeasWave())return false;
@@ -239,6 +241,11 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   keepWideRoomLedgePosition:actor=>Boolean(enabled()&&(loading||transition||world.global66a138)&&regions.mounted(actor)),
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){
+   if(circusFixtures){
+    const area=world.global66a820,parts=[area?.fieldc8c,area?.fieldc90,area?.fieldc94];
+    const row=parts.findIndex(part=>part?.execution===actor.execution);
+    if(row>=0)return circusFixtures(film,index,row);
+   }
    if(beachLighting&&room==='p4-wildwest'&&['westprop','westpump','westhandle','westtrough','westwater','westdoor','westposter'].includes(nativeKitchenPropKind(actor.execution?.field0))){
     if(posterLighting&&nativeKitchenPropKind(actor.execution?.field0)==='westposter'&&film.fieldc===2)return posterLighting(film);
     return beachLighting(film,index);

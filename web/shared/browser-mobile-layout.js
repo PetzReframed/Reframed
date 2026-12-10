@@ -413,8 +413,34 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  doc.addEventListener('lostpointercapture',lost,true);
  doc.addEventListener('pointerdown',down,true);doc.addEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.addEventListener(type,up,true);view.addEventListener('blur',releaseGesture);
  view.addEventListener('pagehide',releaseGesture);doc.addEventListener('visibilitychange',visibilityChanged);
+ // Native popup coordinates belong to the full workspace. A cropped room can
+ // hide either end of that workspace, so fit the rendered menu to the visible
+ // viewport after every layout, including the wide-room and desktop branches.
+ function fitPopups(){
+  const popups=workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]');if(!popups.length)return;
+  const frame=viewport.getBoundingClientRect(),visual=view.visualViewport;
+  const left=Math.max(frame.left,visual?.offsetLeft||0);let top=Math.max(frame.top,visual?.offsetTop||0);
+  for(const bar of viewport.querySelectorAll('[role=menubar]')){const box=bar.getBoundingClientRect();if(box.height>0&&box.top<=frame.top+1)top=Math.max(top,box.bottom);}
+  const right=Math.min(frame.right,(visual?.offsetLeft||0)+(visual?.width??view.innerWidth));
+  const bottom=Math.min(frame.bottom,(visual?.offsetTop||0)+(visual?.height??view.innerHeight));
+  if(right<=left||bottom<=top)return;
+  for(const popup of popups){
+   let box=popup.getBoundingClientRect();
+   if(!(box.width>0&&box.height>0&&popup.offsetWidth>0&&popup.offsetHeight>0))continue;
+   const sx=box.width/popup.offsetWidth,sy=box.height/popup.offsetHeight,computed=view.getComputedStyle(popup);
+   const extraX=computed.boxSizing==='border-box'?0:popup.offsetWidth-parseFloat(computed.width);
+   const extraY=computed.boxSizing==='border-box'?0:popup.offsetHeight-parseFloat(computed.height);
+   style(popup,{maxWidth:Math.max(0,(right-left)/sx-extraX)+'px',maxHeight:Math.max(0,(bottom-top)/sy-extraY)+'px',overflow:'auto'});
+   box=popup.getBoundingClientRect();
+   const x=Math.max(left,Math.min(box.left,right-box.width))-box.left;
+   const y=Math.max(top,Math.min(box.top,bottom-box.height))-box.top;
+   if(x||y){const transform=popup.style.transform;style(popup,{transform:(transform&&transform!=='none'?transform+' ':'')+`translate(${x/sx}px,${y/sy}px)`});}
+  }
+ }
  function refresh(){
-  if(disposed)return;if(refreshing){queue();return state;}refreshing=true;try{return arrange();}finally{refreshing=false;}
+  if(disposed)return;if(refreshing){queue();return state;}refreshing=true;
+  const popupScroll=new Map([...workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]));
+  try{const result=arrange();fitPopups();for(const [popup,top]of popupScroll)popup.scrollTop=top;return result;}finally{refreshing=false;}
  }
  function arrange(){
   const {width,height,pinched}=browserMobileViewport(view);
@@ -475,8 +501,6 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // A browser panel's lists keep their place too: restore() gives their rows the desktop height for a moment, and the
   // layout read before they are restyled would clamp a scroll made at the phone height (Local Files' lists).
   const panelScroll=[...workspace.querySelectorAll('[data-browser-options] .nd-scroll,[data-browser-options] [role=listbox]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]);
-  // A scrolled popup too: restore() gives it its desktop height, where its whole list shows and its scroll is lost.
-  const popupScroll=new Map([...workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]));
   restore();
   if(width>=1056&&!(view.__REFRAMED_DESKTOP_PETZ__===true&&phone)){
    if(roomMenuHidden)style(workspace,{marginTop:-gameTop+'px'});
@@ -564,7 +588,6 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+gameTop-popup.offsetTop}px) scale(${k/fit.scale})`,maxWidth:fit.width/k+'px',maxHeight:frameHeight/k+'px',overflow:'auto'});
    // The limit is the list's own height: the menu's frame around it (its border and padding) has to fit in the frame too.
    const over=popup.offsetHeight-frameHeight/k;if(over>0)style(popup,{maxHeight:Math.max(0,frameHeight/k-over)+'px'});
-   if(popupScroll.has(popup))popup.scrollTop=popupScroll.get(popup);
   }
   report(geometry?zoom.scale>1:null);
   if(playpen){askStage();settleStage();}
@@ -576,7 +599,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  // scroll bar comes and goes meanwhile, which the browser reports on the next frame as a resize of the visual viewport.
  // Answered by arranging again, the page would arrange itself on every frame.
  let arranged=null;const resized=()=>{const now=browserMobileViewport(view);if(arranged&&now.width===arranged.width&&now.height===arranged.height&&now.pinched===arranged.pinched)return;queue();};
- const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true,attributes:true,attributeFilter:['data-room-menu-hidden']});
+ const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true,attributes:true,attributeFilter:['data-room-menu-hidden','data-native-popup-layout']});
  const resize=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;resize?.observe(viewport);
  view.addEventListener('resize',resized);view.visualViewport?.addEventListener('resize',resized);refresh();
  return{refresh,setDesktopScene(active,bounds){desktopScene=active?{width:bounds.right-bounds.left,height:bounds.bottom-bounds.top}:null;refresh();},

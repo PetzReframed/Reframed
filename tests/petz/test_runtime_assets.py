@@ -100,7 +100,7 @@ class RuntimeAssetsTests(unittest.TestCase):
             art_files = runtime.WIDESCREEN_FILES | {'wide-p4-circusn.jxl', 'wide-p4-beachr.jxl', 'wide-p4-toycloset.jxl',
                                                      'wide-familyroom-window.jxl', 'wide-p4-familyroomr-window.jxl',
                                                      'wide-p4-kitchenn-fridge-door.jxl', 'wide-p4-snowscene-smoke.jxl',
-                                                     'wide-p4-snowscenen-fixtures.jxl',
+                                                     'wide-p4-snowscenen-fixtures.jxl', 'wide-p4-circus-fixtures.jxl',
                                                      'wide-p4-backyard-twig.jxl', 'wide-p4-backyardn-twig.jxl',
                                                      'wide-p4-backyardr-twig.jxl', 'wide-p4-beachn-lighting.jxl',
                                                      'wide-p4-beachr-lighting.jxl', 'wide-p4-wildwestn-lighting.jxl'}
