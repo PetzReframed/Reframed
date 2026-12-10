@@ -1306,6 +1306,7 @@ unchanged, and a press in the game still goes to the game. See
 
 ## Bugs
 
+- [A long Pick A Pet list flashed and jumped under the pointer](bugs/port/long-pick-a-pet-list-flashed-under-the-pointer.md) (port): With more pets than fit on the screen the list moved under the pointer and its last pets were hard to reach.
 - [A missing selected supply-case skin blocked startup](bugs/port/missing-selected-skin-blocks-startup.md) (port): A saved skin path could bypass the default-skin fallback after its file disappeared.
 - [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md) (port): Two-digit colour labels moved their swatches out of alignment.
 - [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) (original game): The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths.

@@ -166,7 +166,9 @@ Port corrections, each with its test:
   reuses its views of fixed byte storage (nine DataViews for three draws became four); timed, that gave no
   consistent gain (ratios 0.52, 0.45, 1.47, 1.23).
 - **Line outlines.** A six-pixel Ballz line with two horizontal outlines uses three palette fills on separate
-  buffers, down from thirteen (`tests/petz/native-ballz-line-seventeenth-fast.test.mjs`).
+  buffers, down from thirteen (`tests/petz/native-ballz-line-seventeenth-fast.test.mjs`). The row's own fill is
+  made by the [line pixel stage](../performance/ballz-drawing.md#line-rows-as-a-pixel-stage), so the test counts the
+  kernel's two, one for each outline.
 
 These tests count operations and compare pixels in fixtures. None of them measures the frame time of a live pig.
 

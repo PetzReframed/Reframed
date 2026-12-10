@@ -71,8 +71,9 @@ test("Ballz Info optional texture writes use the actual record and cleanup rejec
   f.api.loadBallInfo(f.lnz, f.section);
   assert.equal(f.lnz.field8dc[0].field0, -1);
   const g = fixture(["1,2,0,3,4,5,6,9"]);
-  assert.throws(() => g.api.loadBallInfo(g.lnz, g.section), /texture pointers/);
-  assert.equal(g.lnz.field8dc[0].field0, 9);
+  // A texture number past the texture vector's slots is a missing texture (port choice, native-lnz-added-balls.js).
+  g.api.loadBallInfo(g.lnz, g.section);
+  assert.equal(g.lnz.field8dc[0].field0, -1);
   assert.equal(g.lnz.fieldd7d4[0], 1);
 });
 test("Color Override routes base and added targets with exact member offsets and fill conversion only", () => {

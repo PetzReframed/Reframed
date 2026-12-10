@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "With a lot of pets, the Pick a Pet list no longer flashes and jumps while you move down it, so you can reach the pets at the bottom."
+    },
+    {
+      "type": "fix",
+      "message": "Taking out a hexed pet that uses a texture number its texture list does not have no longer stops the game. That part of the pet is drawn without a texture."
+    },
+    {
+      "type": "fix",
+      "message": "On a phone, rooms can be zoomed and dragged with two fingers again, and the Zoom button works outside the Playpen. Rooms are no longer cut off at the sides, so the closet arrows can be reached."
+    }
+  ]
+}

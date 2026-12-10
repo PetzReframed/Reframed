@@ -171,5 +171,6 @@ test('texture lookup reads a shared-heap pointer vector through its DWORD slots'
  lnz.field15110[12]=1;lnz.field8dc[0].field0=0;lnz.field8dc[1].field0=1;
  api.copy(lnz,0,1);
  assert.deepEqual(lnz.field8dc.slice(0,3).map(row=>row.field0),[-1,1,1]);
- lnz.field8dc[0].field0=4;assert.throws(()=>api.fixTextures(lnz),/texture pointers\[4\] backing/);
+ // A texture number past the vector's four slots is a missing texture.
+ lnz.field8dc[0].field0=4;api.fixTextures(lnz);assert.equal(lnz.field8dc[0].field0,-1);
 });

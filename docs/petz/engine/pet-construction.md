@@ -1094,5 +1094,6 @@ invalid bounds or invent a centered point when native division would fail.
 
 ## Bugs
 
+- [A texture number past a pet's texture list stopped the game](bugs/port/texture-number-past-the-list-stopped-the-game.md) (port): A hand-edited pet that names a texture number past its list stopped the game when taken out.
 - [XMemory line reading peeks past an unterminated final line](bugs/original/xmemory-line-reading-peeks-past-the-end.md) (original game): Reading an unterminated last line looks one byte past the allocation.
 - [A byte from 128 in a pet's LnZ text stopped the port's parser](bugs/port/lnz-byte-from-128-stopped-the-parser.md) (port): The parser stopped at a byte from 128 in a pet's LnZ text.

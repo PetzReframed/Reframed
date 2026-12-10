@@ -21,6 +21,16 @@ test('short desktop and phone crop the room before scaling below the Playpen min
  assert.deepEqual(wideRoomPlacement(800,522,22,1020,718),{scale:1,cropLeft:110,width:800,height:522});
 });
 
+test('a phone shows the whole room and keeps its own layout for a room that is not widened',()=>{
+ assert.deepEqual(wideRoomPlacement(480,600,22,1920,1080,true),{scale:0.25,cropLeft:0,width:480,height:292});
+ const menu={offsetHeight:22,style:{}},client={clientWidth:1020,clientHeight:718,parentElement:{querySelector:()=>menu},getBoundingClientRect:()=>({left:2,top:48})};
+ const workspace={...roomWorkspace(),querySelector:()=>client,getBoundingClientRect:()=>({left:0,top:0})};
+ const page={ownerDocument:{defaultView:{}},style:{}},owner=createBrowserWideRoom({page,viewport:{style:{}},workspace,setting:{enabled:false,subscribe(){}},refresh(){}});
+ const arrange=phone=>owner.arrange({width:390,height:700,phone,style:(el,values)=>Object.assign(el.style,values)});
+ assert.notEqual(arrange(false),null,'a small window crops the room');assert.notEqual(owner.viewport(),null);
+ assert.equal(arrange(true),null,'the phone layout arranges the room');assert.equal(owner.viewport(),null,'the room keeps its full bounds');
+});
+
 test('leaving the room during decode prevents an obsolete backdrop from appearing',async()=>{
  let fetched=[],finish;
  const doc={defaultView:{fetch:async url=>{fetched.push(url);return {ok:true,blob:async()=>({})};}},
@@ -688,7 +698,7 @@ test('a wide room shown below one screen pixel per room pixel is smoothed instea
  owner.frame({key:'kitchen',revision:1},false);assert.equal(owner.active(),true);
  assert.equal(reduced(1,1600,960),undefined,'one screen pixel per room pixel stays exact');
  assert.equal(reduced(1.25,1536,760),undefined,'an enlarged room keeps nearest-neighbour edges');
- assert.equal(reduced(2,480,600,true),undefined,'a phone room scaled below the Playpen minimum is still enlarged on a dense screen');
+ assert.equal(reduced(2,480,600,true),'true','a phone shows the whole wide room, half a screen pixel per room pixel on a dense screen');
  assert.equal(reduced(1,480,600,true),'true','the same room on a standard screen is reduced');
  assert.equal(reduced(0.9,1914,1014),'true','a page zoomed out to 90% would lose every tenth row and column');
  owner.frame({key:null,revision:2});assert.equal(owner.active(),false);

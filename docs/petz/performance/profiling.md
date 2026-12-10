@@ -492,7 +492,19 @@ substantially is a second renderer that reads a pet's balls, lines, paint balls 
 rasterizes them in a tight loop (WebAssembly is available, see [WebAssembly pixel kernels](wasm-kernels.md)) and
 then makes the draw's stores: the drawn flags, the line flags, the texture recolour fields and the clothes callbacks
 at their places in the draw order. It needs a pixel comparison against the present kernel over every breed and
-clothes resource before it can replace it. It was not built.
+clothes resource before it can replace it.
+
+A count of one pet draw's rows bounds what it can give. A pet draw writes about 1,700 rows of about 15 pixels,
+estimated at 5 to 10% of its time. The rest is the reads, the arithmetic and the stores of each ball and line, and they are spread
+over the kernel with no function above 5% of the draw. Three steps are built. The
+[line pixel stage](ballz-drawing.md#line-rows-as-a-pixel-stage) records the surface line's rows in a flat array and
+writes their pixels apart from the line's reads and stores, and the
+[eyes and whiskers](ballz-drawing.md#eyes-and-whiskers-in-the-kernel) are drawn in the kernel. Neither shows a gain
+in the pet draw bench. The [production-world shortcut](ballz-drawing.md#production-world-shortcut) leaves out
+bookkeeping that only a test's instrumentation can see, and a pet draw in the bench falls by 16%, or 20% while
+poses are captured. What it leaves out is repeated lock and unlock calls of one texture and repeated record and
+span lookups within a draw. Three further omissions of reads were built on top of it and showed no gain. A pet draw at a third less, the size this candidate was first
+written for, is not within reach of a second renderer that keeps the draw's reads and stores.
 
 ### In-between poses while the game is busy
 
@@ -515,6 +527,11 @@ order, and wait for them before a sprite that is not deferred paints inside thei
 shown. It needs draw modes that do not read the pixels under them, the random numbers of a growing fuzz table
 (`global6634a0`) taken while collecting, and the presenter's capture around each draw moved to the copy. It was not
 built.
+
+The same count bounds it too. Only the pixel writes read no game record, and they are 5 to 10% of a pet draw. The
+collecting part, which is the rest of the draw, stays on the game thread. A helper thread could take more only with
+its own copy of the pet's records, as the pose drawing worker has, and the game's draw stores into the records and
+takes random numbers in draw order, which a copy cannot do for it.
 
 ### No picture for an update that runs late
 
