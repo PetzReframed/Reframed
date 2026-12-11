@@ -10,10 +10,21 @@ import struct
 from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections, move_specs, numbers, project_ball_specs
 from server.petz.assets import _key_ball_references
 from tools.babyz.ball_raster import Material
-from tools.babyz.entry_animation import LANDING_STATES, PLANNER_STATES, entry_animation
+from tools.babyz.entry_animation import BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, entry_animation
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import attached_position, default_attachments, offset_position, rotate_pair, rotation_coefficients, tear_balls
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
+
+
+# The baby's voice (babyz/autonomous-play.md#the-babys-voice): entry playback sends each recording of a vocal action as
+# babyz-baby-voice, and every page whose pose view plays the baby takes it here, from the script sound bank that the
+# page declares as heldSounds with its playFoley. A browser starts no audio before the player has acted on the page, so
+# until then the baby's voice is skipped.
+BABY_VOICE_LISTENER = """<script>
+document.addEventListener("babyz-baby-voice", event => {
+  if (navigator.userActivation?.hasBeenActive !== false) playFoley(heldSounds.script ?? {}, event.detail);
+});
+</script>"""
 
 
 def scaled_short(value: int, factor: int, shift: int) -> int:
@@ -323,9 +334,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     ax, ay, _ = entry_point(moved[91]["position"], scales["points"], trig)
                     hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}" data-hand-ball="{ax-cx},{ay-cy}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
-            # The high chair's, the crib's and the reach's groups, by their prefix followed by the frame's number.
+            # The high chair's, the crib's, the reach's and the idle goal's groups, by their prefix followed by the
+            # frame's number.
             seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {}),
-                           **candidate.get("reachGroups", {})}
+                           **candidate.get("reachGroups", {}), **candidate.get("idleGroups", {})}
             chair_group = next((prefix for prefix in seat_groups
                                 if pose_id.startswith(prefix) and pose_id[len(prefix):].isdigit()), None)
             if chair_group:
@@ -346,6 +358,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             elif pose_id == "planner-0" and candidate.get("reachGroups"):
                 # A fumble's next goal pushes these frames behind the transition from the reach state.
                 hit_attribute += f' data-states="{PLANNER_STATES[0]},{PLANNER_STATES[1]}"'
+            elif pose_id == "entry-reference-0" and candidate.get("states"):
+                # The goal drawn after the entry starts from the entry action's end state.
+                hit_attribute += f' data-states="{candidate["states"][0]},{candidate["states"][1]}"'
             elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
                 hit_attribute += ' data-pickup-sequence="held-reference-"'
             elif pose_id.startswith("held-repickup-"):
@@ -372,7 +387,20 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     for name, (count, sounds) in candidate.get("layeredActions", {}).items():
         reference_frames.append(f'<g id="layered-{name}" data-frames="{count}">' + "".join(
             f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}"></g>' for at, slots in sounds) + "</g>")
-    reference_defs = ('<svg width="0" height="0" aria-hidden="true"><defs>' +
+    # The vocal actions in the same form, a frame count for each script and each sound marked with its script, and the
+    # babble's action for each phoneme (babyz/autonomous-play.md#the-babys-voice).
+    for action_id, scripts in candidate.get("vocalActions", {}).items():
+        reference_frames.append(
+            f'<g id="layered-{action_id}" data-frames="{",".join(str(count) for count, _ in scripts)}" data-voice="">'
+            + "".join(f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}" data-script="{index}"></g>'
+                      for index, (_, sounds) in enumerate(scripts) for at, slots in sounds) + "</g>")
+    if candidate.get("vocalActions"):
+        reference_frames.append(f'<g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>')
+    # The idle goal's metascripts and the groups of the actions they play (babyz/autonomous-play.md#metascripts).
+    if candidate.get("scripts"):
+        reference_frames.append(f"<g id=\"baby-scripts\" data-scripts='"
+                                f"{json.dumps(candidate['scripts'], separators=(',', ':'))}'></g>")
+    reference_defs =('<svg width="0" height="0" aria-hidden="true"><defs>' +
                       "".join(reference_frames) + '</defs></svg>') if room_pose else ""
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
     gaze_control = ('<label><input id="pose-gaze" type="checkbox"> Look at me</label>'
@@ -383,4 +411,4 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
 <div><label>Frame <input id="pose-frame" type="range" min="0" max="{len(layers)-1}" value="0"></label>
 <output for="pose-frame" id="pose-number">{first}</output>
 <button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}</section>
-<script type="module">{playback}</script>"""
+<script type="module">{playback}</script>{BABY_VOICE_LISTENER if room_pose and interactive else ""}"""

@@ -212,6 +212,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-picture-keep-worker.js": ("shared/browser-picture-keep-worker.js", "text/javascript; charset=utf-8"),
           "/shared/browser-picture-gallery.js": ("shared/browser-picture-gallery.js", "text/javascript; charset=utf-8"),
           "/shared/browser-picture-gallery-panel.js": ("shared/browser-picture-gallery-panel.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-photo-library.js": ("shared/browser-photo-library.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-game-photo-gallery.js": ("shared/browser-game-photo-gallery.js", "text/javascript; charset=utf-8"),
           "/petz/browser-picture-gallery-runtime.js": ("petz/browser-picture-gallery-runtime.js", "text/javascript; charset=utf-8"),
           "/vendor/jxl_dec.js": ("vendor/jxl_dec.js", "text/javascript; charset=utf-8"),
           "/vendor/jxl_dec.wasm": ("vendor/jxl_dec.wasm", "application/wasm"),

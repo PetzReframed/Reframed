@@ -7,9 +7,11 @@ import json
 from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
+from tools.babyz.closet import Closet, closet_buttons, closet_sounds, scroll_limit
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
 from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank
 from tools.babyz.nursery_preview import named_frame
+from tools.babyz.page_modules import inline_module
 from tools.babyz.room_preview import NEEDLE_CORNER, NEEDLE_FILMSTRIP, first_fill_points, toy_layer
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
@@ -37,6 +39,9 @@ SLOT_EDGES = tuple(zip((50, 61, 72, 83, 94, 105, 116, 127, 138, 149) * ROWS,
                        (10, 10, 11, 11, 14, 14, 14, 14, 14, 14, 96, 96, 97, 97, 98, 98, 99, 99, 100, 100),
                        (61, 72, 83, 94, 105, 116, 127, 138, 149, 160) * ROWS,
                        (85, 85, 86, 86, 89, 89, 89, 89, 89, 89, 178, 178, 179, 179, 180, 180, 181, 181, 182, 182)))
+# The cabinet as a category closet (SpriteRecordCloset, VA 0x675220): its scroll limit and its buttons, whose insets
+# Area_FamilyRoom::InitTempAlpo leaves at 0 (Family Room RVA 0x2dfd).
+CABINET_CLOSET = Closet(CABINET, 0x20000, COLUMNS, ROWS, False, True, (0, 1), SLOT_EDGES)
 # SpriteRecordCloset::Draw centres a record's away frame on its slot, both middles halved toward zero, then puts its
 # bottom this far above the slot's bottom, from the table at VA 0x6dfbe8 at the slot's number divided by the rows
 # (VA 0x6763c4).
@@ -166,7 +171,8 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
         "needle": {group: [[index, corner[0] - needles[index]["right"], corner[1] - needles[index]["top"]]
                            for index in indices] for group, indices in needle_groups.items()},
         "cabinet": list(bounds(area)), "slots": [list(rect) for rect in slots], "columns": COLUMNS,
-        "scroll": scroll_step(len(files)), "player": list(player_rect), "holdMagic": list(HOLD_MAGIC),
+        "scroll": scroll_step(len(files)), "limit": scroll_limit(len(files), CABINET_CLOSET),
+        "player": list(player_rect), "holdMagic": list(HOLD_MAGIC),
         "colors": len(COLORS), "songs": [{"file": file, "banner": banner(file)} for file in files]}
     library = "".join(
         [*(frame_image(frames[index], colors, f'id="record-{color}-{index}"')
@@ -184,7 +190,7 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
     layer = (f'<svg class="closet-contents" id="family-room-records" viewBox="0 0 {width} {height}">'
              f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g><g data-records="">{loose}</g>'
              f'<g data-needle="" transform="translate({dx} {dy})"><use href="#record-needle-{resting_needle}"/></g>'
-             '</svg>')
+             f'{closet_buttons(room, colors, CABINET_CLOSET)}</svg>')
     resources = game_dir / "Resource"
     listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
     shared = listing.is_file() and waves.is_file()
@@ -193,7 +199,6 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
               "player": sound_bank(player, player, language, "SOUNDS_RECORD_PLAYER_X1", SCRATCH_SOUNDS),
               "cabinet": sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_CASE", CASE_SOUNDS)
               if shared else {}}
-    module = (WEB / "records.mjs").read_text(encoding="utf-8")
     scripts = f"""<script type="application/json" id="family-room-record-data">{json.dumps(data)}</script>
 <script type="application/json" id="record-audio">{json.dumps(sounds)}</script>
 <script>
@@ -202,5 +207,6 @@ document.addEventListener("babyz-record-pickup", () => playFoley(recordSounds.re
 document.addEventListener("babyz-record-drop", () => playFoley(recordSounds.record, "drop"));
 document.addEventListener("babyz-record-scratch", () => playFoley(recordSounds.player, "scratch"));
 document.addEventListener("babyz-record-cabinet", () => playFoley(recordSounds.cabinet, "refill", 0));
-</script><script type="module">{module}</script>"""
-    return layer, scripts
+</script>{inline_module(WEB / "records.mjs")}"""
+    # The cabinet's scroll plays the closets' sound (closet.py).
+    return layer, closet_sounds(game_dir, language) + scripts

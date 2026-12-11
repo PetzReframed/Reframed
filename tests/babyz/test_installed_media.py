@@ -17,6 +17,7 @@ from server.petz.textures import indexed_bitmap
 from tools.babyz.house_browser import BAR_FILMSTRIP
 from tools.babyz.kitchen_fridge import frames_of
 from tools.babyz.room_inventory import catalogue, sound_paths
+from tools.babyz.voice_words import CONCEPT_NAMES, HAS_LIST, TOY_FOLDERS, voice_words
 from tools.petz.assets.kinds import dialogs, menus, strings
 from tools.petz.assets.tables import SCRIPT_COMMANDS, TEXTURE_REMAP, script_commands_bytes, texture_remap_bytes
 
@@ -67,6 +68,10 @@ CONCEPT_FOR_WORD = ("?GetConceptForVoiceRecWordIndex@CustomDictionary@@QAE?AW4Wo
                     "PAVBabySprite@@@Z")
 GET_CONCEPT = "?GetConcept@CustomDictionary@@QAE_NW4WordConceptIndex@@AAVDictionaryConceptToken@@@Z"
 PARSE_LIST = "?ParseDictionaryConceptTokenFile@CustomDictionary@@QAEXPAD@Z"
+DEFINE_VOCABULARY = "?DefineVocabulary@VoiceRec@@QAEHW4EVocabType@@V?$pfvector@PADPBD@@@Z"
+PHRASE = "??0VoicePhraseToken@@QAE@W4VoiceRecWordIndex@@J@Z"
+PUSH_PHRASE = "?PushPhrase@VoicePhraseHistory@@QAEXABVVoicePhraseToken@@@Z"
+FIND_DOWNLOADED = "?FindDownloadedFile@DownloadInfo@@QAEXPBD0W4ELoadType@@@Z"
 LOAD_FILE = "?XLoadFromFile@XMemory@@QAE?AW4ErrorType@@PBD0I_N@Z"
 LOAD_RESOURCE = "?XReallyLoadFromResource@XMemory@@QAE?AW4ErrorType@@PBD0I@Z"
 OPEN_BOOK_FILE = "?open_baby_book_data_file_for_reading@BabyBook@@AAEXXZ"
@@ -80,6 +85,11 @@ DRAW_PICTURE = "?DrawPicture@XStage@@QAEPAXABV?$pfvector@PAVAlpoSprite@@PBD@@ABU
 SAVE_PHOTO = "?SavePhoto@BabyPhotos@@QAEXPADPAX@Z"
 ADD_CHOOSER_CLOSED = ("?add_to_baby_book_selection_dialog_window_not_already_open@ChooseBabyBookToAddPhotoDialog@@"
                       "QAE_NXZ")
+BOOK_CONSTRUCTOR = "??0BabyBook@@AAE@XZ"
+BOOK_INIT = "?on_initialize_baby_book_dialog_box@BabyBook@@AAEXPAUHWND__@@@Z"
+GET_DIB = "?GetDIBHandleForBitmapResource@@YAPAXPAUHINSTANCE__@@H_N@Z"
+PAINT_DIB = "?PaintDIBToDlgItemHANDLE@@YA?BU?$XTRect@HJ@@PAXPAUHWND__@@PAUHDC__@@HHW4EStretchType@@_N4HHH@Z"
+GOTO_PAGE = "?goto_baby_book_page@BabyBook@@AAEXH@Z"
 GET_DATA = "?GetInstData@CDataFile@@QBE_NPBDPAXKK_N@Z"
 SET_DATA = "?SetInstData@CDataFile@@QBEXPBDPBXKK@Z"
 MUSIC_FILTER = ("?Filter@BabyGoalReactToMusic@@UAEHAAVCharacterSprite@@W4GoalSearchContext@@W4EventName@@AAHAAV?$"
@@ -107,6 +117,17 @@ EXPORTS = {
     DISCONNECT: 0x507528,
     "?RealMicLevelCB@VoiceRec@@QAEHPAXPAD1@Z": 0x5077b7,
     "?RealRecoWordCB@VoiceRec@@QAEHPAXPAD1@Z": 0x507d74,
+    DEFINE_VOCABULARY: 0x506bc7,
+    "?self@VoiceRec@@SAAAV1@XZ": 0x44fed0,
+    "?s_Self@VoiceRec@@2PAV1@A": 0x7c5930,
+    "?s_AdoptedPetLoadInfo@PetzInfo@@2V?$pfvector_unsafe@VLoadInfo@@@@A": 0x7c75c8,
+    "?HandleEvents@BabySprite@@UAEXXZ": 0x53012b,
+    PHRASE: 0x598d2a,
+    PUSH_PHRASE: 0x598e45,
+    "?LoadAll@DownloadInfo@@SAXXZ": 0x5df2a3,
+    "?SortAndCheckLists@DownloadInfo@@SAXXZ": 0x5df55e,
+    FIND_DOWNLOADED: 0x5def38,
+    "?s_DownloadedToyz@DownloadInfo@@2V1@A": 0x7c71c8,
     "?DoErrorMessage@WarnErr@@SAHIII@Z": 0x508970,
     WARN: 0x508b8c,
     "?WarningMessageNumber@WarnErr@@SAHW4ErrorType@@HIII@Z": 0x508c2c,
@@ -126,9 +147,17 @@ EXPORTS = {
     GET_DATA: 0x4c9d77,
     SET_DATA: 0x4c9a37,
     "?on_pic_button_pressed@Sprite_BBar_X1@@IAEXAB_N@Z": 0x652c2b,
+    "??0Sprite_BBar_X1@@QAE@XZ": 0x650ba7,
+    "?FixRects@Sprite_BBar_X1@@UAEX_N@Z": 0x651bca,
+    "??0CShlGlobals@@QAE@PAUHINSTANCE__@@@Z": 0x4cac6c,
+    "?LoadGlobals@CShlGlobals@@QAEXXZ": 0x4cc46a,
     "?on_mic_button_pressed@Sprite_BBar_X1@@IAEXAB_N@Z": 0x652c4f,
     "?set_mike_level@Sprite_BBar_X1@@QAEXABH@Z": 0x651463,
     "?draw_button_bar@Sprite_BBar_X1@@IAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x656414,
+    "?RunClicks@Sprite_BBar_X1@@UAEXXZ": 0x6555b5,
+    "?switch_state@Sprite_BBar_X1@@IAEXABH0AB_N@Z": 0x5088f0,
+    "?do_depression_detection@Sprite_BBar_X1@@IAE_NAB_N@Z": 0x652efa,
+    "?do_highlighting_detection@Sprite_BBar_X1@@IAE_NAB_N@Z": 0x65427b,
     "?DoDrawFrame@PetModule@@QAEXXZ": 0x611639,
     "?HandleVoiceRec@PetModule@@QAEXXZ": 0x611a74,
     "?Run@Oberon@@QAEXXZ": 0x5f3287,
@@ -148,6 +177,23 @@ EXPORTS = {
     "?ReactToUserTeaching@BabySprite@@UAE_NW4WordConceptIndex@@VVoicePhraseToken@@AAVVocalizationToken@@2@Z":
         0x59b002,
     GOAL: 0x5a9f57,
+    "?Execute@BabyGoalReactToNo@@UAEXAAVCharacterSprite@@AAVGoalToken@@@Z": 0x54cb0b,
+    "?Execute@BabyGoalReactToSound@@UAEXAAVCharacterSprite@@AAVGoalToken@@@Z": 0x54cbbc,
+    "?Execute@BabyGoalTeachingConversation@@UAEXAAVCharacterSprite@@AAVGoalToken@@@Z": 0x54f02c,
+    "?Execute@BabyPlanReactToNo@@UAEXAAVCharacterSprite@@AAVPlanToken@@@Z": 0x574a81,
+    "?Execute@BabyPlanReactToSound@@UAEXAAVCharacterSprite@@AAVPlanToken@@@Z": 0x575278,
+    "?Execute@BabyPlanTeachingConversation@@UAEXAAVCharacterSprite@@AAVPlanToken@@@Z": 0x5777b6,
+    "?HandleRewarded@BabySprite@@UAEXPAVAlpoSprite@@0_N1@Z": 0x5cf0e8,
+    "?HandleDisciplined@BabySprite@@UAEXPAVAlpoSprite@@0_N@Z": 0x5cf52d,
+    "?IncrementSoothed@BabySprite@@UAEXH@Z": 0x52f68f,
+    "?GetAGiggle@BabySprite@@UAEHXZ": 0x435869,
+    "?GetACuriousSound@BabySprite@@UAEHXZ": 0x43584c,
+    "?RequestBabyVocalization@BabySprite@@UAEXHW4DramaVariableIndex@@@Z": 0x434cc7,
+    "?RequestBabyVocalization@BabySprite@@UAEXW4BabySoundType@@W4DramaVariableIndex@@@Z": 0x434d05,
+    "?SetDivertedAttentionToSprite@BabySprite@@UAEXPAVAlpoSprite@@_N@Z": 0x57ed8f,
+    "?GetFreeToAutoLook@CharacterSprite@@UBE?AW4LookMode@@XZ": 0x419a80,
+    "?IsMicOn@CharacterSprite@@UBE_NXZ": 0x5db181,
+    "?percentChance@AlpoSprite@@UBE_NH@Z": 0x4113d0,
     "?GetSecondsSinceFrame@CharacterSprite@@UBEHJ@Z": 0x5d69f0,
     "?InCustomListeningContext@BabySprite@@UAE_NXZ": 0x59ba18,
     "?GetWordConceptIndex@AlpoSprite@@UBE?BW4WordConceptIndex@@XZ": 0x40f570,
@@ -170,6 +216,10 @@ EXPORTS = {
     "?CloseScreenDrawPort@XDrawPort@@SA_NXZ": 0x4789a9,
     "?MakePictureFromRect@XDrawPort@@SAPAXABU?$XTRect@HJ@@@Z": 0x47c3c6,
     "?MakePictureFromBuffer@XDrawPort@@QAEPAXABU?$XTRect@HJ@@@Z": 0x47c946,
+    "?WriteDIB@@YAHPBDPAX@Z": 0x4768dc,
+    "?OpenDIB@@YAPAXPBD@Z": 0x4767b0,
+    "?PaletteSize@@YAGPBX@Z": 0x49a3d3,
+    "?open_baby_book_data_file_for_writing@BabyBook@@AAEXXZ": 0x4fd1b8,
     DRAW_PICTURE: 0x4f66fb,
     "?InitCrib@Sprite_Crib@@UAEXPAVXLibraryList@@@Z": 0x670c08,
     "??0CDlgGlobals@@QAE@XZ": 0x4cd70c,
@@ -216,6 +266,26 @@ EXPORTS = {
     "?get_unique_photo_filename_for_baby@ChooseBabyBookToAddPhotoDialog@@AAEXPAD00@Z": 0x502d0c,
     "?initialize_list_box@ChooseBabyBookToAddPhotoDialog@@AAEXXZ": 0x502a91,
     "?on_multiple_babies_add_photo_button_pressed@ChooseBabyBookToAddPhotoDialog@@AAEXXZ": 0x503141,
+    BOOK_CONSTRUCTOR: 0x5014ca, BOOK_INIT: 0x4fefe5, GET_DIB: 0x523daf, PAINT_DIB: 0x524a10, GOTO_PAGE: 0x4fd08f,
+    "?load_baby_book@BabyBook@@AAEXPAD@Z": 0x4fd293,
+    "?update_background@BabyBook@@AAEXPAUHDC__@@@Z": 0x4fd3c1,
+    "?update_photo_background_cover_page@BabyBook@@AAEXPAUHDC__@@AB_N@Z": 0x4fd9e5,
+    "?update_page_navigation_text_background_area@BabyBook@@AAEXPAUHDC__@@@Z": 0x4fe006,
+    "?update_file_button@BabyBook@@AAEXPAUHDC__@@@Z": 0x4fd438,
+    "?update_quit_button@BabyBook@@AAEXPAUHDC__@@@Z": 0x4fd571,
+    "?update_previous_button@BabyBook@@AAEXPAUHDC__@@@Z": 0x4fd6aa,
+    "?update_next_button@BabyBook@@AAEXPAUHDC__@@@Z": 0x4fd7e3,
+    "?update_bitmapped_buttons@BabyBook@@AAEXHHAB_N@Z": 0x4ff79d,
+    "?on_left_mouse_button_down@BabyBook@@AAEXHH@Z": 0x4ff6d2,
+    "?update_dialog_display_state@BabyBook@@AAEXXZ": 0x4fea08,
+    "?set_no_pages_state@BabyBook@@AAEXXZ": 0x4fe638, "?set_one_page_state@BabyBook@@AAEXXZ": 0x4fe6d9,
+    "?set_first_page_state@BabyBook@@AAEXXZ": 0x4fe825, "?set_last_page_state@BabyBook@@AAEXXZ": 0x4fe8c6,
+    "?set_middle_page_state@BabyBook@@AAEXXZ": 0x4fe967,
+    "?set_edit_control_state@BabyBook@@AAEX_N@Z": 0x4fe5a4,
+    "?on_initialize_choose_baby_book_dialog_box@ChooseBabyBook@@AAEXPAUHWND__@@@Z": 0x501ee4,
+    "?on_choose_baby_book_done_button_pressed@ChooseBabyBook@@AAEXXZ": 0x501f7e,
+    "?initialize_list_box@ChooseBabyBookPageToMoveToDialog@@AAEXXZ": 0x502446,
+    "?on_choose_baby_book_page_ok_button_pressed@ChooseBabyBookPageToMoveToDialog@@AAEXXZ": 0x502620,
     "?Find@FindFiles@@QAEXPBD0H@Z": 0x4ca496,
     "?InitToyResources@Sprite_Record_X1@@UAEXXZ": 0x63b018,
     "?update_banner_info@Sprite_Record_X1@@IAEXXZ": 0x63aef5,
@@ -318,6 +388,18 @@ VTABLES = {
         0x814: "?PlayScript3@BabySprite@@UAEXHPAVAlpoSprite@@0@Z",
         0x174: "?GetControlSprite@ScriptSprite@@UBEPAV1@XZ",
         0x1f4: "?GetPhotable@AlpoSprite@@UBE_NXZ",
+        # The routines that ReactToVoiceInterpretation calls through the slots its CODE entries name.
+        0x394: "?percentChance@AlpoSprite@@UBE_NH@Z",
+        0x87c: "?IncrementSoothed@BabySprite@@UAEXH@Z",
+        0x5d0: "?GetACuriousSound@BabySprite@@UAEHXZ",
+        0x5d4: "?GetAGiggle@BabySprite@@UAEHXZ",
+        0x510: "?GetFreeToAutoLook@CharacterSprite@@UBE?AW4LookMode@@XZ",
+        0x788: "?SetDivertedAttentionToSprite@BabySprite@@UAEXPAVAlpoSprite@@_N@Z",
+        0x5bc: "?RequestBabyVocalization@BabySprite@@UAEXHW4DramaVariableIndex@@@Z",
+        0x5b8: "?RequestBabyVocalization@BabySprite@@UAEXW4BabySoundType@@W4DramaVariableIndex@@@Z",
+        0x8dc: "?HandleRewarded@BabySprite@@UAEXPAVAlpoSprite@@0_N1@Z",
+        0x8e0: "?HandleDisciplined@BabySprite@@UAEXPAVAlpoSprite@@0_N@Z",
+        0x528: "?IsMicOn@CharacterSprite@@UBE_NXZ",
     },
     "??_7Sprite_Record_Player_X1@@6BXSound@@@": {
         0x3f0: "?GetRecordOnPlayer@Sprite_Record_Player_X1@@UAEPAVSprite_Record_X1@@XZ",
@@ -408,6 +490,33 @@ CODE = (
     # draw_button_bar switches on the step less 1 for steps 1 to 8 through the table at 0x657fe1.
     (0x65729b, "8b88b0470000898d80feffff8b9580feffff83ea01899580feffff83bd80feffff070f87080d00008b8580feffffff2485e1"
                "7f6500"),
+    # The bar's constructor puts the microphone (0x45bc, 0x45c0) at 188,45 and the meter (0x45e0, 0x45e4) at 179,52
+    # from a lower-left bar's corner, and the microphone (0x45c4, 0x45c8) at 17,187 and the meter (0x45e8, 0x45ec) at
+    # 23,180 from an upper-left one. The pressed frames' shifts at 0x46b8 to 0x46c4 are 0.
+    (0x650f7b, "c781bc450000bc0000008b55dcc782c04500002d0000008b45dcc780e0450000b30000008b4ddcc781e445000034000000"),
+    (0x651239, "c781c4450000110000008b55dcc782c8450000bb0000008b45dcc780e8450000170000008b4ddcc781ec450000b4000000"),
+    (0x650d0b, "c781b8460000000000008b55dcc782bc46000000000000"),
+    (0x650edf, "c781c0460000000000008b55dcc782c446000000000000"),
+    # FixRects: the microphone's hit rectangle at 0x4750 is the bar's corner plus the microphone's place, 0x23 (35)
+    # pixels square, with the upper-left places and then the lower-left ones.
+    (0x651ee0, "8b4db48b55f00391c44500008b45b48990504700008b4db48b55f40391c84500008b45b48990544700008b4db48b91504700"
+               "0083c2238b45b48990584700008b4db48b915447000083c2238b45b489905c470000"),
+    (0x652236, "8b4db48b55f00391bc4500008b45b48990504700008b4db48b55f40391c04500008b45b48990544700008b4db48b91504700"
+               "0083c2238b45b48990584700008b4db48b915447000083c2238b45b489905c470000"),
+    # RealMicLevelCB turns the engine's level into a meter step: level times 1.0, divided by 10.0, times 1.0 and 8.0
+    # (LEVEL_SCALE), rounded half up through _ftol, 0 for a level of 0 or less, and hands it to set_mike_level.
+    (0x507895, "0fbf45e88945ccdb45ccdc0de8ae6c00dc35c8bc6c00dc0de8ae6c00dc0d30d36c00dd55d8dc1dc88b6c00dfe0f6c441753b"
+               "dd45d8e815d71a008945c8db45c8dc6dd8dc1d98ae6c00dfe0f6c401740ddd45d8e8f7d61a008945e0eb62dd45d8e8ead61a"
+               "0083c0018945e0eb52dd45d8dc1dc88b6c00dfe0f6c401743bdd45d8e8cad61a008945c4db45c4dc65d8dc1d98ae6c00dfe0"
+               "f6c401740ddd45d8e8acd61a008945e0eb17dd45d8e89fd61a0083e8018945e0eb07c745e0000000008b4de0894de48b158c"
+               "867c008955d48d45e450"),
+    # RunClicks: with the shell's left button down (0x5f6) and not just released (0x5f7) it runs the press detection,
+    # and with it up the highlighting. It reads no other button.
+    (0x65570f, "33d28a91f605000085d2742ea158487c0033c98a88f705000085c97402eb19c645f4008d55f4528b4d8881e9503b0000e8b6"
+               "d7ffff8845fceb16c645f0008d45f0508b4d8881e9503b0000e81cebffff"),
+    # do_depression_detection: a press on the microphone switches button 5 to state 2 and calls on_mic_button_pressed.
+    (0x6541d2, "c785d0feffff02000000c785ccfeffff050000008b5508528d85d0feffff508d8dccfeffff518b8da4feffffe8ed46ebffc6"
+               "85c8feffff018d95c8feffff528b8da4feffffe833eaffff"),
     # PetzApp::DoVoiceRec reads Bin under the engine's Directories key, and without the key or the value warns with
     # 0x4f and greys the menu's first three items. For commands 20063 and 20065 it confirms in a box, turns the
     # microphone off, disconnects and runs smart.exe from that folder or the setnote.cpl control panel.
@@ -456,8 +565,161 @@ CODE = (
                "8db8faffff8b91305400008955b4837db400751b8b4508508b8db8faffff8b118b8db8faffffff92e8090000"),
     (0x59a630, "6a248d8dd4fcffffc645fc00e816f90000"),
     (0x59a889, "6a1d8d8d68fbffffc645fc00e8bdf60000"),
+    # It reads the current goal's bytes 0x15d (goals 29 and 36 allowed) and 0x15e (goal 28 allowed), and clears both
+    # when the baby's rectangle (+0x38) lies more than 20 pixels left, right or below the shell's (0x5c0, 0x5c8,
+    # 0x5cc) or when the current goal's priority (+0x38) is 100 or more. A new goal's priority is at least 98.
+    (0x599cb7, "8a805d0100008845c88b8db8faffff8b89fc4500008b95b8faffff8b82fc4500008b10ff520c8a805e0100008845cc8b8db8"
+               "faffff8b118b8db8faffffff52388b08894dd08b50048955d48b4808894dd88b500c8955dca158487c008b4dd02b88c00500"
+               "0083f9ec7c288b1558487c008b45d82b82c805000083f8147f148b0d58487c008b55dc2b91cc05000083fa147e08c645c800"
+               "c645cc008b85b8faffff8b88fc4500008b95b8faffff8b82fc4500008b10ff520c8b40388945c4837dc4647d0f837dc4627d"
+               "07c745c462000000eb08c645c800c645cc00"),
+    # It switches on the concept plus 2 through the table at 0x59ab65, pinned below: -1 ends, and 1, 5 and 6 join
+    # a concept above 7, which acts only above 30.
+    (0x599ff9, "8b55088995acfaffff8b85acfaffff83c0028985acfaffff83bdacfaffff090f87ef0300008b8dacfaffffff248d65ab5900"),
+    # Concepts -2, 0 and 2: with a 25 percent chance IncrementSoothed(1); the sound 0x6f when DramaManager's urgency of
+    # variable 1 is 100, else GetACuriousSound; and, free to look, a look at the sprite at 0x53fc and the sound.
+    (0x59a030, "6a198b95b8faffff8b028b8db8faffffff909403000025ff00000085c074166a018b8db8faffff8b118b8db8faffffff927c"
+               "080000c745bcffffffff6a018b8db8faffff81c1c8750000e8d297ebff8945c0837dc0647509c745bc6f000000eb178b85b8"
+               "faffff8b108b8db8faffffff92d00500008945bc"),
+    (0x59a0a8, "837dbcff74618b85b8faffff8b108b8db8faffffff921005000085c074498b85b8faffff8b88fc530000898d34fbffff6a01"
+               "8b9534fbffff528b85b8faffff8b108b8db8faffffff92880700006a018b45bc508b8db8faffff8b118b8db8faffffff92bc"
+               "050000"),
+    # Concept 3 calls HandleRewarded and concept 4 HandleDisciplined. Both then, free to look, look at the sprite at
+    # 0x53fc: after 3 the baby giggles, after 4 it makes sound type 20.
+    (0x59a114, "33c0837d08030f94c08845b88b4db881e1ff00000085c9742a6a016a008b15108c7c0052a1a0717c00508b8db8faffff8b11"
+               "8b8db8faffffff92dc080000e9ee0100006a00a1108c7c00508b0da0717c00518b95b8faffff8b028b8db8faffffff90e008"
+               "0000"),
+    (0x59a345, "8b85b8faffff8b108b8db8faffffff921005000085c00f848c0000008b85b8faffff8b88fc530000898d18fbffff6a018b95"
+               "18fbffff528b85b8faffff8b108b8db8faffffff92880700008b45b825ff00000085c074336a018b8db8faffff8b118b8db8"
+               "faffffff92d4050000508b85b8faffff8b108b8db8faffffff92bc050000898594faffffeb1e6a016a148b85b8faffff8b10"
+               "8b8db8faffffff92b8050000"),
+    # Concept 7 calls IncrementSoothed(3).
+    (0x59a3f2, "6a038b85b8faffff8b108b8db8faffffff927c080000"),
+    # Goal 36 needs the microphone on (+0x528), and goal 29 needs field 0x75c4 at 0 or less.
+    (0x59a4dd, "ff9228050000"),
+    (0x59a822, "8b85b8faffff83b8c4750000000f8f6e020000"),
+    (0x59ab65, "30a059002ba0590030a059000da4590030a0590014a1590014a159000da459000da45900f2a35900"),
+    # BabyGoalReactToNo::Execute (goal 28) starts plan 31 and BabyGoalReactToSound::Execute (goal 29) plan 32.
+    (0x54cb0b, "558bec83ec08894dfc8b450c8b4834894df8837df800740e837df8027e46837df8047e36eb3e8b550cc6825c010000018b45"
+               "0cc6805d010000008b4d0cc6815e010000008b550cc6825f010000018b450cc740441f000000eb0a8b4d0cc7413405000000"
+               "8be55dc20800"),
+    (0x54cbbc, "558bec83ec08894dfc8b450c8b4834894df8837df800740e837df8027e32837df8047e22eb2a8b550cc6825c010000018b45"
+               "0cc6805f010000018b4d0cc7414420000000eb0a8b550cc74234050000008be55dc20800"),
+    # BabyGoalTeachingConversation::Execute (goal 36) starts plan 40, later adds goal 23 at priority 98 and sets the
+    # baby's field 0x75c4 to 42.
+    (0x54f09d, "8b450cc6805c010000018b4d0cc6815d010000008b550cc6825e010000008b450cc6805f010000018b4d0cc7414428000000"),
+    (0x54f190, "6a626a178d8d88feffffc745fcffffffffe8b1ad0500"),
+    (0x54f438, "c781c47500002a000000"),
+    # VoiceRec::DefinePetNameVocabulary answers 0 and defines no word.
+    (0x50730e, "558bec51894dfc33c08be55dc3"),
+    # RealRecoWordCB, when field 4 is set, keeps at 0x10 the place of the first word of the vocabulary at 0x14
+    # (count 0x18) whose text is the heard word's. Otherwise it keeps 1000 plus the place of the adopted baby
+    # whose name (+2 of a 0x538-byte record of s_AdoptedPetLoadInfo) it is, otherwise, with byte 0xa set,
+    # 10000 plus the place in the vocabulary at 0x20 (count 0x24), and otherwise -2.
+    (0x507f0b, "8b55d0837a04000f8473010000c745f400000000eb098b45f483c0018945f48b4dd08b51188955e88b45f43b45e87d348b4d"
+               "d08b51148b45f48b0c82518b55f86bd2188b45ec8b4c100c51e871d01a0083c40885c0750b8b55d08b45f4894210eb02ebb2"
+               "8b4dd08b51188955e48b45f43b45e40f8507010000c745f400000000eb098b4df483c101894df48b15cc757c008955e08b45"
+               "f43b45e07d418b4df469c9380500008b15c8757c008d440a02508b4df86bc9188b55ec8b440a0c50e8fecf1a0083c40885c0"
+               "75118b4df481c1e80300008b55d0894a10eb02eba5a1cc757c008945dc8b4df43b4ddc0f858f0000008b55d033c08a420a85"
+               "c07479c745f400000000eb098b4df483c101894df48b55d08b42248945d88b4df43b4dd87d398b55d08b42208b4df48b1488"
+               "528b45f86bc0188b4dec8b54010c52e881cf1a0083c40885c075108b45f405102700008b4dd0894110eb02ebad8b55d08b42"
+               "248945d48b4df43b4dd4750a8b55d0c74210feffffffeb0a8b45d0c74010feffffff"),
+    # GetConceptForVoiceRecWordIndex answers 0 for -2 and from 10000 on. From 1000 it answers 1 when the index
+    # less 1000 is the baby's own (slot +0x91c) and 2 otherwise. Any other index is compared with the number (+4)
+    # of each recognized word of each entry of each concept, and the concept of the first that has it is the
+    # answer, -1 without one.
+    (0x44e3cd, "558bec83ec20894de0837d08fe7409817d08102700007c0733c0e90e010000817d08e80300007c34817d08102700007d2b8b"
+               "45082de80300008945f86a018b4d0c8b118b4d0cff921c09000033c93b45f80f95c1418bc1e9d1000000c745fc00000000eb"
+               "098b55fc83c2018955fc8b45e08b4804894dec8b55fc3b55ec0f8da7000000c745f400000000eb098b45f483c0018945f48b"
+               "4dfc6bc9148b55e08b028b4c080c894de88b55f43b55e87d76c745f000000000eb098b45f083c0018945f08b4dfc6bc9148b"
+               "55e08b028b55f46bd21c8b4408088b4c1008894de48b55f03b55e47d3b8b45fc6bc0148b4de08b118b4df46bc91c8b540208"
+               "8b45f06bc03c8b4c0a048b5401043b550875118b45fc6bc0148b4de08b118b440204eb0feb98e967ffffffe93bffffff83c8"
+               "ff8be55dc20800"),
+    # ConstructDictionary reads a downloaded toy's list only when its record's flags (+0x314) hold 0x80.
+    (0x44b673, "8b558c69d238050000a1c8717c0003c28945888b4d888b911403000081e28000000085d20f847c030000"),
+    # It adds the text (+8) of each recognized word to the flat list at 0x28, by concept, entry and word.
+    (0x44bba4, "8b45f06bc0148b8db0fcffff8b118b8d54fdffff6bc91c8b5402088b8550fdffff6bc03c8b4c0a048d540108899544fdffff"
+               "8b85b0fcffff83c0288985dcfcffff8b8ddcfcffff8b510483c2018995e0fcffff8b85dcfcffff8b8de0fcffff3b48087e1e"
+               "8b95e0fcffff528b8ddcfcffffe826e82300508b8ddcfcffffe89ac415008b85dcfcffff8b480483c1018b95dcfcffff894a"
+               "048b85dcfcffff8b48048b95dcfcffff8b028d4c88fc898de4fcffff6a018b95e4fcffff528b8ddcfcffffe82636feff8b85"
+               "e4fcffff8985e8fcffff8b8de8fcffff8b9544fdffff8911"),
+    # It hands the flat list to VoiceRec::self's DefineVocabulary with type 0.
+    (0x44be0f, "6a00e8ba4000008bc8c745fcffffffffe8a3ad0b00"),
+    # DefineVocabulary copies the words of type 0 to 0x14 with their count at 0x18, and type 1 goes to 0x20.
+    (0x506dc1, "83bd34d8ffff00741283bd34d8ffff010f8497000000e96e0100008b9538d8ffff83c21489955cd8ffff8b4510508b8d5cd8"
+               "ffffe886a3f2ff8b8d5cd8ffff8b5104899560d8ffff8b450c898564d8ffff8b8d5cd8ffff8b11899568d8ffff8b8560d8ff"
+               "ff8b8d60d8ffff83e901898d60d8ffff85c07e308b9568d8ffff8b8564d8ffff8b08890a8b9568d8ffff83c204899568d8ff"
+               "ff8b8564d8ffff83c004898564d8ffffebb7e9dc0000008b8d38d8ffff83c120"),
+    # ParseDictionaryConceptTokenFile numbers a kept baby-talk string from the counter at 0x24 and adds one, and a
+    # kept recognized word from the counter at 0x20 (its +4), and copies the word's text to its +8.
+    (0x44c5bd, "8b853cf6ffff8b4824898da8f7ffff8b953cf6ffff8b422483c0018b8d3cf6ffff894124"),
+    (0x44c873, "8b853cf6ffff8b4820898d40f7ffff8b953cf6ffff8b422083c0018b8d3cf6ffff8941208d95f0f7ffff528d8544f7ffff50"
+               "e816872600"),
+    # BabySprite::HandleEvents: event 43 makes a phrase of VoiceRec::s_Self's kept word (0x10) and the shell's
+    # count (0x67c) and pushes it to the heard phrases at 0x5468. Event 42 sets byte 0x51de, and events 44 to 46
+    # push the word 1000 to 1002 (event + 0x3bc).
+    (0x53059f, "837dd42b756e8b0d30597c008b51108995fcfdffffa158487c008b887c060000518b95fcfdffff528d4d9ce85b8706008985"
+               "b4fdffff8b85b4fdffff8985b0fdffffc745fc000000008b8db0fdffff518b8dc8fdffff81c168540000e845880600c745fc"
+               "ffffffffc7459c209c6c00e98bfdffff837dd42a750f8b95c8fdffffc682de51000001eb69837dd42c7c63837dd42e7f5da1"
+               "58487c008b887c060000518b55d481c2bc030000528d4d8ce8d88606008985acfdffff8b85acfdffff8985a8fdffffc745fc"
+               "010000008b8da8fdffff518b8dc8fdffff81c168540000e8c2870600c745fcffffffffc7458c209c6c00"),
+    # DownloadInfo::LoadAll fills s_DownloadedToyz from the Toyz and the Clothes folders.
+    (0x5df2e4, "6a02681ca379006824a37900b9c8717c00e83efcffff6a026834a37900683ca37900b9c8717c00e828fcffff"),
+    # SortAndCheckLists sorts more than one of its 0x538-byte records with qsort and the comparison at 0x5df6d3,
+    # which answers the second record's short id less the first's, so the highest id comes first.
+    (0x5df5b3, "833dcc717c00017e2168d3f65d0068380500008b0dcc717c00518b15c8717c0052ff1570846c00"),
+    (0x5df6d3, "558bec83ec088b45088945fc8b4d0c894df88b55fc0fbf028b4df80fbf112bc2f7d88be55dc3"),
     # Sprite_BBar_X1::on_pic_button_pressed pushes shell request 9 and plays no sound.
     (0x652c2b, "558bec83ec14894decc745f0090000008d45f050b9d4597c00e862c1ebff8be55dc20400"),
+    # The bar's constructor puts the camera button 13 right of and 43 below the lower-left bar's top-left and 17 and 12
+    # on the upright bar, and gives its pressed frame no shift (the fields at 0x464c to 0x4658).
+    (0x650f2d, "c781504500000d0000008b55dcc782544500002b000000"),
+    (0x6511eb, "c78158450000110000008b55dcc7825c4500000c000000"),
+    (0x650cbd, "c7814c460000000000008b55dcc78250460000000000"),
+    (0x650e91, "c78154460000000000008b55dcc78258460000000000"),
+    # draw_button_bar reads the camera's state before the Nav button's.
+    (0x65690b, "8b8870450000"), (0x656b13, "8b9194450000"),
+    # do_depression_detection calls on_pic_button_pressed.
+    (0x653aa3, "e883f1ffff"),
+    # DoPhotoDialog moves to the next baby only for a photo of kind 1 with more than one listed, and the hand plays
+    # foley sound 15 through slot +0x384 of the cursor.
+    (0x505890, "837d08010f85ad0100008b8dc8feffff898d28feffff83bd28feffff010f8e94010000"),
+    (0x505a47, "6aff6a0fa1a0717c008b108b0da0717c00ff9284030000"),
+    # MakePictureFromRect and MakePictureFromBuffer make 8-bit bitmaps with a 40-byte header.
+    (0x47c782, "c78578ffffff28000000"), (0x47c7a7, "66c745860800"), (0x47cb79, "66c745a60800"),
+    # Both allocate the rows (stride times height), 0x428 bytes for the header and palette and 0xfa0 more, with
+    # GlobalAlloc(0x42), GMEM_MOVEABLE and GMEM_ZEROINIT (photos-and-baby-book.md#local-files).
+    (0x47c6d1, "8b45d02b45c88b4da00fafc881c128040000894de88b55e881c2a00f0000526a42ff15a4816c00"),
+    (0x47cab1, "0fafc205280400008945e88b4de881c1a00f0000516a42ff15a4816c00"),
+    # MakePictureFromBuffer's header: 40 bytes, the rectangle's width and height, 1 plane, 8 bits, no compression,
+    # the rows' size, the rest 0. Then 0x400 bytes of palette from 0x7be940.
+    (0x47cb4f, "c74598280000008b55088b45088b4a082b08894d9c8b55088b45088b4a0c2b4804894da066c745a4010066c745a60800c745a8"
+               "000000008b55088b45088b4a0c2b48040faf4dc0894dacc745b000000000c745b400000000c745b800000000c745bc000000"
+               "00"),
+    (0x47cbdc, "c745ec000400008b45ec506840e97b008b4dcc034dd051e8f2832300"),
+    # WriteDIB's file header: "BM", the block's GlobalSize plus 14, two zero words, and the bits' offset, the info
+    # header's size plus 14 plus PaletteSize. Then it writes the 14 bytes and the whole block.
+    (0x47691f, "66c745ec424d8b550c52ff15e8806c0083c00e8945ee66c745f2000066c745f400008b45fc8b308b4dfc51e8843a020083c404"
+               "25ffff00008d54060e8955f6"),
+    # OpenDIB's header reader takes a file with or without "BM", reads 0x28 bytes and goes on only for an info header
+    # of 12 or 40 bytes; any other size answers no bitmap.
+    (0x476e48, "3d424d0000741a"), (0x476e6d, "6a286a018d4dac51ff15d4836c0083c41083f828740733c0"),
+    (0x476ea6, "837d880c7410837d88287405"), (0x476f5f, "33c0"),
+    # The C runtime's start-up sets _fmode from 0x7cb98c, which the file does not store: files open in text mode.
+    (0x6b516a, "ff1530836c008b0d8cb97c008908"),
+    # PhotoDlgProc enables Take Another Photo with a listed baby and the other two take buttons with more than one.
+    (0x5043be, "837de0000f9fc151681c0400008b550852ff156c866c0050ff1570866c0033c0837de0010f9fc050681d0400008b4d0851"
+               "ff156c866c0050ff1570866c0033d2837de0010f9fc252681e040000"),
+    # A take button makes itself the default button (0x401) and keeps kind 0 or, for Take All, 2 at field 0x34.
+    (0x504b4f, "a160487c00c74034000000006a00681c0400006801040000"),
+    (0x504be6, "a160487c00c74034000000006a00681d0400006801040000"),
+    (0x504c7d, "a160487c00c74034020000006a00681e0400006801040000"),
+    # The background box applies at once.
+    (0x504d31, "681f0400008b4d0851ff15fc866c0085c00f95c2a158487c008890a1060000"),
+    # Help opens the help file at the "Camera Button" topic (0x78aa78) through DoHelpThing with 0x101.
+    (0x504d11, "c78550fdffff78aa78008b8550fdffff506801010000"),
+    # CShlGlobals::CShlGlobals starts with Auto Save and the background off.
+    (0x4caf54, "c682a0060000008b85ecfeffffc680a106000000"),
     # BabyPhotos::DoPhotoDialog draws the picture between OpenScreenDrawPort and CloseScreenDrawPort and pushes event
     # 38 to every character.
     (0x505c54, "e82f2cf7ff8b0d58487c0081c1a1060000518d55e4528d85d0feffff508b0d484c7c00e87f0affff8b8dbcfdffff8901e820"
@@ -539,6 +801,13 @@ CODE = (
                "00"),
     # update_photograph draws bitmap 205 for a photo whose file is missing.
     (0x4fdd0d, "6a0068cd0000008b4d08518d95ccfeffff528b8dc0feffffe88bfdffff"),
+    # update_scotch_tape_corners returns at once: no tape is drawn.
+    (0x4fdbfc, "558bec51894dfc8be55dc21400"),
+    # load_baby_book sets the cover, names the book's folders and file and reads the file into the pages it holds,
+    # which it does not clear first.
+    (0x4fd293, "558bec51894dfc8b45fcc7801ca80600ffffffff8b4d08518b55fc83c20252e8097d1b0083c4088b45fc0502010000508b4d"
+               "fce827faffff8b4dfc81c102020000518b4dfce859faffff8b55fc81c202030000528b4dfce8affaffff8b4dfce8b2fbffff"
+               "8b4dfce8c5fbffff8b45fcc7801ca80600ffffffff8be55dc20400"),
     # update_title_text formats string 7869 with "Baby Book" and the baby's name.
     (0x4fe1a6, "558bec81ec88010000898d78feffff68800000008d857cffffff5068bd1e00008b0d58487c008b91c807000052ff15c8866c"
                "008b8578feffff83c0025068c09978008d8d7cffffff518d957cfeffff52ff15e0836c0083c4106a008b450850ff154c806c"
@@ -582,6 +851,27 @@ CODE = (
                "8b551081e2ff00000085d2742b8b45085068049b78008b4dfc8b9108040000c1e2088b45fc8d8c101c04000051ff15e0836c"
                "0083c40ceb298b55085268089b78008b45fc8b8808040000c1e1088b55fc8d840a1c04000050ff15e0836c0083c40c8b4dfc"
                "8b910804000083c2018b45fc8990080400008be55dc20c00"),
+    # on_move_baby_book_page: a book of 100 pages shows warning 0x66 with "100".
+    (0x500af5, "83b8080400006475396a6468189b78008d8deceeffff51ff15e0836c0083c40c6a10688915000068c71500008d95eceeffff"
+               "526a66e8ac810000"),
+    # goto_baby_book_page sets the page when the book has pages and then always sets -1, the cover, so Insert Page
+    # and Move Page show the cover. goto_first_page sets the cover in both branches.
+    (0x4fd08f, "558bec51894dfc8b4dfce8c62500008b45fc83b80804000000740c8b4dfc8b550889911ca806008b45fcc7801ca80600ffff"
+               "ffff8b4dfce8381a00008be55dc20400"),
+    (0x4fd0d1, "558bec51894dfc8b4dfce8842500008b45fc83b80804000000740f8b4dfcc7811ca80600ffffffffeb0d8b55fcc7821ca806"
+               "00ffffffff8b4dfce8f31900008be55dc3"),
+    # update_photograph paints the photo into control 1215 with stretch type 3: its own size in the middle when it
+    # fits, else shrunk to fit with its proportions kept.
+    (0x4fdc8f, "6a006a006a006a006a006a036a0068bf0400008b5508528b85c0feffff8b8820a80600518b95ecfeffff528d85dcfeffff50"
+               "e84a6d0200"),
+    # update_page_navigation_info_text writes in control 1234, centred on one line (DrawText flags 0x25): string
+    # 7870 with the page and the count, 7871 for a book without pages, 7872 on the cover.
+    (0x4fe2c6, "68d2040000"), (0x4fe33b, "68be1e0000"), (0x4fe39d, "6a25"), (0x4fe40c, "68bf1e0000"),
+    (0x4fe450, "6a25"), (0x4fe4ac, "68c01e0000"), (0x4fe4fd, "6a25"),
+    # ChooseBabyBook::on_initialize_choose_baby_book_dialog_box enables OK (1245) and presses it at once when the
+    # list (1243) holds one book.
+    (0x501ee4, "558bec83ec08894df88b45f88b4d0889088b4df8e8a1feffff6a0168dd0400008b4df8e87ffcffff6a006a00688b01000068"
+               "db0400008b55f88b0250ff15e8856c008945fc837dfc0175088b4df8e8470000008be55dc20400"),
     # Oberon::InitOberon keeps the song table at 0x7c8b48, reads it (FUN_0067436a) and adds the new songs
     # (FUN_00674b7f). KillOberon writes it back (FUN_00675106).
     (0x5f2604, "a3488b7c008b0d488b7c00e8561d08008b0d488b7c00e860250800"),
@@ -867,6 +1157,18 @@ CODE = (
 CALLS = {
     0x599db7: GET_CONCEPT, 0x4fcece: OPEN_BOOK_FILE, 0x4fd160: FILE_EXISTS, 0x500f4f: PHOTO_FOLDER,
     0x4fdd25: RESOURCE_PHOTO, 0x4fdd85: TAPE,
+    # SavePhoto writes with WriteDIB, update_photograph reads with OpenDIB, WriteDIB takes the bits' offset from
+    # PaletteSize, and write_out_all_data_to_file opens the book for writing.
+    0x503c03: "?WriteDIB@@YAHPBDPAX@Z", 0x4fdc73: "?OpenDIB@@YAPAXPBD@Z", 0x47694a: "?PaletteSize@@YAGPBX@Z",
+    0x4fcfda: "?open_baby_book_data_file_for_writing@BabyBook@@AAEXXZ",
+    # The bar's RunClicks runs the press or the highlighting detection, a microphone press switches its state and
+    # presses the microphone, and RealMicLevelCB hands the meter step to set_mike_level. ReactToVoiceInterpretation
+    # asks the urgency of drama variable 1, and goal 36 builds goal 23.
+    0x65573f: "?do_depression_detection@Sprite_BBar_X1@@IAE_NAB_N@Z",
+    0x65575a: "?do_highlighting_detection@Sprite_BBar_X1@@IAE_NAB_N@Z",
+    0x6541fe: "?switch_state@Sprite_BBar_X1@@IAEXABH0AB_N@Z", 0x50796a: "?set_mike_level@Sprite_BBar_X1@@QAEXABH@Z",
+    0x654217: "?on_mic_button_pressed@Sprite_BBar_X1@@IAEXAB_N@Z",
+    0x59a07a: "?GetUrgencyOfOccuring@DramaManager@@QAEHW4DramaVariableIndex@@@Z", 0x54f1a1: GOAL,
     0x652c94: CONNECT, 0x652ca1: "?ConstructDictionary@CustomDictionary@@QAEHXZ", 0x652ccc: WARN_SHUTOFF,
     0x652ce2: "?DefinePetNameVocabulary@VoiceRec@@QAEHXZ", 0x652d2b: "?SetInstPFBool@CDataFile@@QBEXPBD_N@Z",
     0x506af5: WARN_SHUTOFF, 0x506b02: CONNECT, 0x506b50: WARN_SHUTOFF,
@@ -892,6 +1194,13 @@ CALLS = {
     0x50302e: "?add_new_page_to_end_of_particular_baby_book@BabyBook@@QAEXPAD00_N@Z",
     0x503094: "?open_baby_book_at_last_page@BabyBook@@QAEXPAD@Z",
     0x4febe7: "?save_current_page_to_memory@BabyBook@@AAEXXZ",
+    # Move Page and Insert Page turn to a page through goto_baby_book_page, the photo is painted with
+    # PaintDIBToDlgItemHANDLE, and the chooser's single book is opened with its OK routine.
+    0x500d19: GOTO_PAGE, 0x500e8c: GOTO_PAGE, 0x4fdcc1: PAINT_DIB,
+    0x4fd2fa: "?read_in_all_data_from_file@BabyBook@@AAEXXZ",
+    0x4fd26b: "?load_baby_book@BabyBook@@AAEXPAD@Z",
+    0x500b2a: "?WarningMessageString@WarnErr@@SAHW4ErrorType@@PBDIII@Z",
+    0x501f32: "?on_choose_baby_book_done_button_pressed@ChooseBabyBook@@AAEXXZ",
     0x6743a2: GET_DATA, 0x6743f5: GET_DATA, 0x674431: GET_DATA, 0x674c23: "?Find@FindFiles@@QAEXPBD0H@Z",
     0x6751bb: SET_DATA, 0x6751d7: SET_DATA, 0x6751f3: SET_DATA,
     0x639326: "?does_song_file_exist@Sprite_Record_X1@@KA?B_NPBD@Z",
@@ -911,6 +1220,10 @@ CALLS = {
     0x44c0a2: "?String2WordConceptIndex@CustomDictionary@@QAE?AW4WordConceptIndex@@PBD@Z",
     0x44c28c: "?String2BabyTalkPhoneme@CustomDictionary@@QAE?AW4BabyTalkPhoneme@@PBD@Z",
     0x47debd: LOAD_RESOURCE, 0x47dede: LOAD_RESOURCE,
+    # ConstructDictionary defines the flat list, HandleEvents makes and pushes the heard phrases, and LoadAll lists
+    # the two folders.
+    0x44be11: "?self@VoiceRec@@SAAAV1@XZ", 0x44be1f: DEFINE_VOCABULARY, 0x5305ca: PHRASE, 0x5305fb: PUSH_PHRASE,
+    0x53064d: PHRASE, 0x53067e: PUSH_PHRASE, 0x5df2f5: FIND_DOWNLOADED, 0x5df30b: FIND_DOWNLOADED,
     # A doll's loading: InitDollLnzAndScp, ToySprite3D::InitToyLnzAndScp, InitScriptSprite, InitBallz, DoInitBallz,
     # LoadBallzHeader, _LoadData, _LoadBallzHeader, GetRawFramePtr, XReallyLoadFromResource, XFindNamedResource and
     # ModifyRawBallzData. Then its drawing: ToySprite3D::Draw, ScriptSprite::Draw and DisplayBallzFrame, the palette's
@@ -937,13 +1250,18 @@ CALLS = {
     0x47ef3d: LOAD_FILE, 0x47ef99: LOAD_FILE, 0x4a0cab: PETZ_NEW,
 }
 # Calls to routines that the executable does not export: the song table's reader, adder and writer and the adder's
-# name test and colour pick, the voice list parser's three calls of its token reader at 0x44be3f, the allocations of
-# the Linez and the XBallz, the memcpy of a ball state and of the palette, and InitBallzData's two strcpy.
+# name test and colour pick, the voice list parser's three calls of its token reader at 0x44be3f and its strcpy of a
+# kept word, the allocations of the Linez and the XBallz, the memcpy of a ball state and of the palette,
+# InitBallzData's two strcpy, and ReactToVoiceInterpretation's call for the addressed baby.
 LOCAL_CALLS = {0x5f260f: 0x67436a, 0x5f261a: 0x674b7f, 0x5f2779: 0x675106, 0x674c73: 0x6749dd, 0x674ce7: 0x674a3e,
-               0x44c080: 0x44be3f, 0x44c17c: 0x44be3f, 0x44c6e9: 0x44be3f, 0x69c824: 0x4a0ca4, 0x4d0a7c: 0x4a0ca4,
-               0x480984: 0x6b4fea, 0x47ef7b: 0x6b4fea, 0x482c42: 0x6b4fc0, 0x482c57: 0x6b4fc0}
+               0x44c080: 0x44be3f, 0x44c17c: 0x44be3f, 0x44c6e9: 0x44be3f, 0x44c8a5: 0x6b4fc0, 0x69c824: 0x4a0ca4,
+               0x4d0a7c: 0x4a0ca4, 0x480984: 0x6b4fea, 0x47ef7b: 0x6b4fea, 0x482c42: 0x6b4fc0, 0x482c57: 0x6b4fc0,
+               0x599ede: 0x611ef0,
+               # OpenDIB's header reader.
+               0x4767ed: 0x476dd8}
+# RealRecoWordCB's three comparisons of the heard word are 0x507f56, 0x507fc9 and 0x508046.
 STRCMP_CALLS = (0x674a1c, 0x6394aa, 0x56ab16, 0x63bfe4, 0x63c003, 0x63c022, 0x63c03c, 0x63c057, 0x63c072, 0x63c08c,
-                0x63c0b1, 0x63c0cc, 0x63c0e6, 0x63c101, 0x63c123)
+                0x63c0b1, 0x63c0cc, 0x63c0e6, 0x63c101, 0x63c123, 0x507f56, 0x507fc9, 0x508046)
 # Calls through import slots, by call instruction.
 IMPORT_CALLS = {0x506b66: "EnableMenuItem", 0x50caa0: "RegOpenKeyExA", 0x50cb30: "RegQueryValueExA",
                 0x50cd39: "ShellExecuteA", 0x51d40f: "DialogBoxParamA", 0x4fd253: "DialogBoxParamA",
@@ -952,7 +1270,10 @@ IMPORT_CALLS = {0x506b66: "EnableMenuItem", 0x50caa0: "RegOpenKeyExA", 0x50cb30:
                 0x4fd180: "fopen", 0x4fd1a2: "fopen", 0x505f72: "CreateDialogParamA", 0x69c7dd: "sprintf",
                 0x69c7f7: "sprintf", 0x69c816: "sprintf", 0x4812c8: "sprintf", 0x481f21: "sprintf",
                 0x48227e: "strncmp", 0x47e4e0: "FindResourceA", 0x47e52b: "FindResourceA", 0x47e5a3: "FindResourceA",
-                0x47e619: "FindResourceA"}
+                0x47e619: "FindResourceA", 0x5df5d4: "qsort",
+                0x47c6f2: "GlobalAlloc", 0x47cac8: "GlobalAlloc", 0x4768f9: "fopen", 0x476929: "GlobalSize",
+                0x47698d: "GlobalSize", 0x47699d: "GlobalSize", 0x4767c0: "fopen", 0x4fd1cd: "fopen",
+                0x6b516a: "__p__fmode"}
 # The engine's routines that the cited code calls through the executable's SMAPI thunks: OpenEngine's SmOpen and
 # first SmAddCallback, ConnectToEngine's SmConnect and SmSet, TurnMicOn's SmMicOn, SmSet and SmRecognizeNextWord,
 # TurnMicOff's SmMicOff and SmSet and RealMicLevelCB's SmGetAudioLevel.
@@ -971,6 +1292,9 @@ LITERALS = {
     0x50cbde: "Voice Rec Setup", 0x50cc56: r"%s\smart.exe", 0x50cc79: "Voice Rec Options", 0x50ccf0: "rundll32.exe",
     0x44b613: r"\Art\AutoBuild\voicerec_global.txt", 0x44b8d2: "\\Art\\Sprites\\Toyz\\",
     0x44b8d7: r"%s%s\voicerec_%s%s", 0x44b8bf: ".txt", 0x44b60e: "rt", 0x44b909: "rt", 0x657045: "Mic_%s_L",
+    0x657119: "Mic_%s_L", 0x657249: "Mic_%s_D",
+    0x44c257: ' "', 0x44c3a7: ' "', 0x5df2e6: "*.toy", 0x5df2eb: r"\Resource\Toyz", 0x5df2fc: "*.clo",
+    0x5df301: r"\Resource\Clothes",
     0x503ceb: r"%s\BabyPix\.", 0x503d32: r"%s\BabyPix\babyz%d.bmp", 0x4cd921: "Max Auto Save Photos",
     0x50453e: "Include Background in Photos", 0x5045b6: "Photo Dialog Position", 0x5049e9: "Auto Save Photos",
     0x504a29: "Include Background in Photos", 0x503ddc: "Select Photo Destination", 0x503e01: "Windows Bitmap",
@@ -981,6 +1305,7 @@ LITERALS = {
     0x4fd011: "%s\n", 0x4fd03a: "%s¤\n", 0x4fd052: "@@@@@@@@\n", 0x4fe1e3: "Baby Book",
     0x502d98: ".bmp", 0x502da6: "%s - %d%s", 0x502dca: "Baby Book", 0x502dd9: r"%s\%s\%s\%s - %d%s",
     0x4fec20: "§%s", 0x4fd171: "w+", 0x4fd194: "r+", 0x4fccdb: "\\BabyPix\\", 0x500f86: "Windows Bitmap",
+    0x500b00: "%d", 0x4fd1bf: "w+", 0x4768f0: "wb", 0x4767b7: "rb",
     0x674398: "Record Color Table Number of Entries", 0x6743eb: "Record Color Table Song Names",
     0x674427: "Record Color Table Colors", 0x6744de: "\\Resource\\Songz\\", 0x674c16: "*.mid",
     0x674c1b: r"\Resource\Songz", 0x6751b1: "Record Color Table Number of Entries",
@@ -999,6 +1324,8 @@ LITERALS = {
     0x4812bf: "%s%s%s", 0x4812d7: "rb", 0x4813c6: ".bhd", 0x481f15: "%ld.bdt",
     0x48226f: "PFM_[V1.0] (c) 1999 PF.Magic Inc. Babyz.",
     0x47ef30: "rb", 0x47ef35: r"\Art\palette.bmp", 0x47ef8c: "rt", 0x47ef91: r"\Art\pal.out",
+    # draw_button_bar's frames of the camera button, lit and pressed.
+    0x6569a3: "Pic_%s_L", 0x656ac1: "Pic_%s_D",
 }
 # Strings that ConnectToEngine and DoVoiceRec store in locals rather than push: the Family Model's name, the
 # connection's keys and the control panel's command line. Then the group names that the record's RemInHostExtraCode,
@@ -1006,12 +1333,18 @@ LITERALS = {
 DATA_STRINGS = {0x78b660: "family22", 0x78b67c: "userId", 0x78b684: "enrollId", 0x78b690: "task",
                 0x78c534: "shell32.dll,Control_RunDLL setnote.cpl,@0,2",
                 0x7a3c94: "Resting", 0x7a3c9c: "GrabbedS", 0x7a3ca8: "Dropped", 0x7a3cb0: "DroppedS",
-                0x7a3cbc: "Resting", 0x7a3cc4: "RestingS", 0x7a3cd0: "Resting", 0x7a3cd8: "GrabbedS"}
+                0x7a3cbc: "Resting", 0x7a3cc4: "RestingS", 0x7a3cd0: "Resting", 0x7a3cd8: "GrabbedS",
+                # The help topic of the photo dialog's Help button.
+                0x78aa78: "Camera Button"}
 # The empty user, enrollment and task of the second connection.
 EMPTY_NAMES = (0x7c5934, 0x7c5938, 0x7c593c)
+# The value the C runtime's start-up gives _fmode (VA 0x6b516a).
+TEXT_MODE = 0x7cb98c
 # draw_button_bar's meter: the jump at 0x6572c9 goes through the table at 0x657fe1, and each case compares the
 # orientation with 1 at +6 and with 3 at +0x15, then pushes the Vert frame at +0xb4 or the Horz frame at +0x173.
 METER_JUMP, METER_TABLE = 0x6572c9, 0x657fe1
+# The doubles RealMicLevelCB scales and rounds the engine's level with.
+LEVEL_SCALE = {0x6caee8: 1.0, 0x6cbcc8: 10.0, 0x6cd330: 8.0, 0x6c8bc8: 0.0, 0x6cae98: 0.5}
 # WordConceptIndex2String compares the concept with its last case at 0x44d078 and jumps through a table at 0x44d088.
 CONCEPT_BOUND, CONCEPT_JUMP = 0x44d078, 0x44d088
 CONCEPT_PREFIX = "eWordConceptIndex_"
@@ -1062,6 +1395,25 @@ TOY_ENTRIES = {
                     ("milkBottle", ["ma ka", "moo moo"], ["milk", "milk bottle", "ma ka", "moo moo"])],
     "Record": [RECORD_WORDS], "Record Player": [RECORD_WORDS],
 }
+# The LoadInfo records whose flags hold 0x80, one in each module with a list and none in a clothing module, in the
+# order SortAndCheckLists gives them: by id, the highest first.
+LIST_ORDER = (
+    ("Firetruck", 10075), ("Train", 10074), ("Record", 10063), ("Record Player", 10062), ("Rattle", 10061),
+    ("Plane", 10055), ("Toy Book", 10049), ("Shape Book", 10048), ("Number Book", 10047), ("Color Book", 10046),
+    ("Alphabet Book", 10045), ("Floor Piano", 10044), ("Milk Bottle", 10043), ("Peas Food Jar", 10040),
+    ("Carrot Food Jar", 10039), ("Banana Food Jar", 10038), ("Veggies Food Bowl", 10035),
+    ("Bowl of Meat With Gravy", 10034), ("Oatmeal Food Bowl", 10033), ("Rubber Ducky", 10031), ("Drum", 10030),
+    ("Brown Rag Doll", 10028), ("Pink Rag Doll", 10027), ("Clown Doll", 10026), ("Panda Bear", 10025),
+    ("Big Teddy Bear", 10024), ("Teddy Bear", 10023), ("Cracker Box", 10018), ("Cookie Jar", 10016),
+    ("Dogz Plush", 10013), ("Catz Plush", 10012), ("Bunny", 10011), ("Flowers", 10008), ("Block", 10006),
+    ("Rubber Star Ball", 10003), ("Rubber Duo Ball", 10002), ("Beach Ball", 10001), ("Red Toy Car", 10000))
+# The dictionary's concepts in the order ConstructDictionary builds it, and its numbers of baby-talk strings and of
+# recognized words. In this order every word's place in the flat list is its number.
+DICTIONARY_CONCEPTS = (*GLOBAL_WORDS, "truck", "record", "rattle", "book", "piano", "milkBottle", "peas", "carrots",
+                       "banana", "veggie", "oatmeal", "rubberDucky", "drum", "dollName2", "dollName1", "clownDoll",
+                       "pandaBear", "teddyBear", "cracker", "cookie", "dogzPlush", "catzPlush", "bunny", "butterfly",
+                       "blocks", "ball", "toycar")
+TALK_COUNT, WORD_COUNT = 53, 125
 # The executable's string table: the photo dialog's text, the camera of an unbought copy, and the Baby Book's
 # caption, title, navigation and file prompt.
 STRINGS = {
@@ -1069,6 +1421,11 @@ STRINGS = {
     7075: "You cannot take photos until you purchase Babyz.",
     7868: "FILL THIS IN!", 7869: "%s for %s", 7870: "Pg %d/%d", 7871: "< Empty Book >", 7872: "Cover Page",
     7874: "Please select file to add to end of babybook",
+    7873: "Please select file to insert into babybook", 7875: "Please specify file to export the photo to",
+    7876: "Please select file to use instead of current photo", 7877: "Last Page",
+    # The captions of the book's warnings and questions.
+    5571: "Confirm deletion of snapshot file from disk", 5572: "Confirm deletion of page", 5573: "Add Page Failed",
+    5575: "Move Page Failed", 5576: "Insert Page Failed",
 }
 # WarnErr::DoErrorMessage shows warning n with string 0x15df + n.
 WARNING_BASE = 0x15df
@@ -1100,19 +1457,23 @@ WARNINGS = {
     0x62: "Are you sure you want to delete this page from the baby book?",
     0x64: ("%s's Baby Book already has a maximum of %s pages in it. The photo was not added to the Baby Book. Please "
            "delete a page from the Baby Book before adding a photo to it."),
+    0x66: ("This Baby Book already has a maximum of %s pages in it. Pages cannot be moved when the Baby Book is full. "
+           "Please delete a page from the Baby Book before moving any of its pages."),
 }
 # Dialogs by number: the caption and the controls the pages name.
 DIALOGS = {
-    128: ("General Options", {1016: "Babyz &Sounds On"}),
+    128: ("General Options", {1016: "Babyz &Sounds On", 1018: "&Auto Save Photos"}),
     135: ("Babyz Photo Shoot", {1052: "Take Another Photo", 1053: "Take Other Babyz Photos",
                                 1054: "Take All Babyz Photos", 1: "Save", 1213: "Put in Babyboo&k",
                                 1214: "Put in new picture frame", 2: "Cancel", 9: "Help",
                                 1055: " &Include background in photo",
                                 1051: " &Auto Save Photos  (Turn this Off in General Options)"}),
-    199: ("", {1220: ""}),
+    199: ("", {1220: "", 1234: "[Naviation Text]", 1236: "[Title]"}),
     201: ("There are multiple Babyz in the picture...", {1233: "Add Photo", 1232: "Cancel"}),
-    203: ("Choose Baby Book", {1245: "OK", 1246: "Cancel"}),
-    204: ("Where do you want to move page to?", {1249: "OK", 1250: "Cancel"}),
+    203: ("Choose Baby Book", {1245: "OK", 1246: "Cancel",
+                               1244: "Please select the baby book you would like to open, from the list below."}),
+    204: ("Where do you want to move page to?", {1249: "OK", 1250: "Cancel",
+                                                 1248: "Please select the location to move the current page to. "}),
     242: ("Voice Recognition Practice Mode", {1266: "Try another word", 1: "Done"}),
 }
 # The practice dialog's prompt, a static control without an id of its own.
@@ -1138,6 +1499,36 @@ BOOK_HANDLERS = {
     20062: "?on_change_photo@BabyBook@@AAEXXZ",
 }
 CAMERA_SLOT = 62
+# The house page's camera lays out the photo dialog from the resource's places (web/babyz/camera-plan.mjs).
+CAMERA_PLAN = Path(__file__).resolve().parents[2] / "web/babyz/camera-plan.mjs"
+# The house page's Baby Book window takes its size, places and bitmaps from the executable
+# (web/babyz/book-plan.mjs). on_initialize_baby_book_dialog_box sizes the window (push height, push width at
+# BOOK_SIZE), then stores 28 numbers 16 bytes apart from BOOK_PLACES, each a mov [reg + offset], imm32: every place's
+# left, top, right and bottom. It moves the control of each place there.
+BOOK_PLAN = Path(__file__).resolve().parents[2] / "web/babyz/book-plan.mjs"
+BOOK_SIZE, BOOK_PLACES, PLACE_STORES = 0x4ff037, 0x4ff112, 28
+PLACES = {0x6a8ac: "close", 0x6a8bc: "file", 0x6a8cc: "next", 0x6a8dc: "previous", 0x6a8ec: "title",
+          0x6a8fc: "caption", 0x6a90c: "photo"}
+# The BabyBook constructor loads sixteen bitmaps 0x25 bytes apart: push number, the call of
+# GetDIBHandleForBitmapResource at +0x12, and mov [ecx + offset], eax at +0x1d.
+BITMAP_LOADS, BITMAP_COUNT, BITMAP_STEP = 0x5014da, 16, 0x25
+# The routines that draw the background, the cover, a page and the page line's background: where each fills a
+# rectangle with four mov [ebp - n], imm32, and where it reads the bitmap's offset.
+BOOK_DRAWS = {"background": (0x4fd3ca, 0x4fd423), "cover": (0x4fd9ee, 0x4fda52), "page": (0x4fd9ee, 0x4fdaa0),
+              "lineBack": (0x4fe00f, 0x4fe068)}
+# Each button's routine draws its place with the bitmap of its state, which the routine compares with 0, 1 and 2
+# (cmp [ebp - 8], n, then a jump to the drawing): resting, lit and pressed, as on_file_button_normal, _highlit and
+# _depressed set them.
+BOOK_BUTTONS = {"file": "?update_file_button@BabyBook@@AAEXPAUHDC__@@@Z",
+                "close": "?update_quit_button@BabyBook@@AAEXPAUHDC__@@@Z",
+                "previous": "?update_previous_button@BabyBook@@AAEXPAUHDC__@@@Z",
+                "next": "?update_next_button@BabyBook@@AAEXPAUHDC__@@@Z"}
+BUTTON_CODE = 0x139
+# The page line stays where dialog 199 places control 1234. The template's 174 by 157 units become the window's 479
+# by 471 pixels with a font 11 pixels wide and 24 high, which converts the control's place.
+PAGE_LINE, FONT_UNITS = 1234, (11, 24)
+# Accelerator table 125: Ctrl+Z (FVIRTKEY, FNOINVERT and FCONTROL) runs Open Baby Book... .
+ACCELERATORS, OPEN_BOOK_KEY = "125", (0x0b, ord("Z"), 20060)
 SONGS = ("Bingo.mid", "Brahms.mid", "Good Fellow.mid", "London Bridge.mid", "Mary Had.mid", "Minuet G.mid",
          "Old MacDonald.mid", "Polly Wolly.mid", "Pop Goes.mid", "Rockabye.mid", "Row Row.mid", "Skip To.mid",
          "Sonatina.mid", "This Old Man.mid", "Twinkle.mid")
@@ -1343,7 +1734,8 @@ class InstalledMediaTests(unittest.TestCase):
             self.assertEqual(slots[struct.unpack_from("<I", thunk, 2)[0]], name, f"{address:#x}")
         # The second connection's names lie in the part of .data that the file does not store, so they start empty.
         data = next(section for section in self.exe.sections if section.Name.rstrip(b"\0") == b".data")
-        for address in EMPTY_NAMES:
+        # So does the _fmode value the C runtime's start-up reads: it is 0, text mode.
+        for address in (*EMPTY_NAMES, TEXT_MODE):
             self.assertGreaterEqual(address - self.base, data.VirtualAddress + data.SizeOfRawData)
             self.assertLess(address - self.base, data.VirtualAddress + data.Misc_VirtualSize)
 
@@ -1361,8 +1753,20 @@ class InstalledMediaTests(unittest.TestCase):
         # dialog shows its prompt, and the executable holds the bitmap of a missing photo.
         self.assertEqual(int(next(control["style"] for control in dialogs.decode(pe.get("5", "135"))["controls"]
                                   if control["id"] == 1052), 16) & 0xf, 1)
-        self.assertEqual(next(control["class"] for control in dialogs.decode(pe.get("5", "199"))["controls"]
-                              if control["id"] == 1220), "Edit")
+        # The camera's dialog takes the dialog's size and every control's place from the resource.
+        plan = CAMERA_PLAN.read_text(encoding="utf-8")
+        places = {int(ident): tuple(map(int, rect.split(", "))) for ident, rect in re.findall(
+            r'\{id: (\d+), name: "\w+",(?: text: "[^"]*",)?\s*rect: \[([\d, ]+)\]\}', plan)}
+        photo = dialogs.decode(pe.get("5", "135"))
+        self.assertEqual(places, {control["id"]: (control["x"], control["y"], control["width"], control["height"])
+                                  for control in photo["controls"]})
+        self.assertEqual(re.search(r"width: (\d+), height: (\d+),\s*controls", plan).groups(),
+                         (str(photo["width"]), str(photo["height"])))
+        caption = next(control for control in dialogs.decode(pe.get("5", "199"))["controls"] if control["id"] == 1220)
+        self.assertEqual(caption["class"], "Edit")
+        # ES_MULTILINE and ES_WANTRETURN: Enter types a line break, CR LF, into the caption
+        # (babyz/photos-and-baby-book.md).
+        self.assertEqual(int(caption["style"], 16) & 0x1004, 0x1004)
         self.assertIn(PRACTICE_PROMPT, {control["text"] for control in dialogs.decode(pe.get("5", "242"))["controls"]})
         self.assertIn(MISSING_PHOTO, {r.name for r in pe.resources if r.kind == "2"})
         bar = menus.decode(pe.get("4", "120"))
@@ -1373,6 +1777,99 @@ class InstalledMediaTests(unittest.TestCase):
         for command, name in BOOK_HANDLERS.items():
             case, = struct.unpack("<I", self.code(MENU_TABLE + 4 * (command - FIRST_COMMAND), 4))
             self.assertEqual(self.called(case + self.code(case, 16).index(b"\xe8")), self.exports[name], command)
+        # The book's two small dialogs take their sizes, texts and places from dialogs 203 and 204, its File menu the
+        # texts of menu 200, and its boxes their captions and prompts from the string table.
+        book = BOOK_PLAN.read_text(encoding="utf-8")
+        for name, number in (("CHOOSE_BOOK", 203), ("MOVE_PAGE", 204)):
+            with self.subTest(dialog=name):
+                block = book[book.index(f"export const {name} = "):]
+                block = block[:block.index("])});")]
+                dialog = dialogs.decode(pe.get("5", str(number)))
+                self.assertEqual(re.search(r'caption: "([^"]*)", width: (\d+), height: (\d+),', block).groups(),
+                                 (dialog["caption"], str(dialog["width"]), str(dialog["height"])))
+                self.assertEqual({int(ident): (text, tuple(map(int, rect.split(", ")))) for ident, text, rect in
+                                  re.findall(r'\{id: (\d+), name: "\w+",(?: text: "([^"]*)",)?\s*rect: \[([\d, ]+)\]\}',
+                                             block)},
+                                 {control["id"]: (control.get("text") or "", (control["x"], control["y"],
+                                                                              control["width"], control["height"]))
+                                  for control in dialog["controls"]})
+        menu = book[book.index("export const BOOK_MENU"):]
+        menu = menu[:menu.index("]);")]
+        self.assertEqual([text for text in re.findall(r'text: "([^"]*)"', menu) if text != "Navigation"],
+                         [text.replace("&", "") for _, text in BOOK_MENU])
+        for number in (5571, 5572, 5573, 5575, 5576, 7873, 7874, 7876):
+            self.assertIn(f'"{STRINGS[number]}"', book, number)
+
+    def test_baby_book_window(self):
+        pe = PeFile(GAME / EXE)
+        plan = BOOK_PLAN.read_text(encoding="utf-8")
+        size = self.code(BOOK_SIZE, 10)
+        self.assertEqual((size[0], size[5]), (0x68, 0x68))
+        (height,), (width,) = struct.unpack_from("<I", size, 1), struct.unpack_from("<I", size, 6)
+        stores = {}
+        for number in range(PLACE_STORES):
+            store = self.code(BOOK_PLACES + 16 * number, 10)
+            self.assertEqual(store[0], 0xc7, number)
+            offset, value = struct.unpack_from("<Ii", store, 2)
+            stores[offset] = value
+        places = {name: [stores.pop(offset + 4 * side) for side in range(4)] for offset, name in PLACES.items()}
+        self.assertEqual(stores, {})
+        loads = {}
+        for number in range(BITMAP_COUNT):
+            load = BITMAP_LOADS + BITMAP_STEP * number
+            self.assertEqual(self.code(load, 1), b"\x68", number)
+            self.assertEqual(self.called(load + 0x12), self.exports[GET_DIB], number)
+            store = self.code(load + 0x1d, 6)
+            self.assertEqual(store[:2].hex(), "8981", number)
+            loads[struct.unpack_from("<I", store, 2)[0]] = struct.unpack_from("<I", self.code(load, 5), 1)[0]
+        drawn = {}
+        for name, (fill, read) in BOOK_DRAWS.items():
+            code = self.code(fill, 28)
+            self.assertEqual([code[7 * side:7 * side + 3].hex() for side in range(4)],
+                             ["c745f0", "c745f4", "c745f8", "c745fc"], name)
+            drawn[name] = {"bitmap": loads[struct.unpack_from("<I", self.code(read, 6), 2)[0]],
+                           "rect": [struct.unpack_from("<i", code, 7 * side + 3)[0] for side in range(4)]}
+        buttons = {}
+        for name, routine in BOOK_BUTTONS.items():
+            code = self.code(self.exports[routine], BUTTON_CODE)
+            self.assertEqual([place for offset, place in PLACES.items() if struct.pack("<I", offset) in code], [name])
+            bitmaps = []
+            for state in range(3):
+                at = code.index(bytes([0x83, 0x7d, 0xf8, state])) + 4
+                self.assertIn(code[at], (0x0f, 0x74), (name, state))
+                branch = (at + 6 + struct.unpack_from("<i", code, at + 2)[0] if code[at] == 0x0f
+                          else at + 2 + struct.unpack_from("<b", code, at + 1)[0])
+                bitmaps.append(min((code.find(struct.pack("<I", offset), branch), bitmap)
+                                   for offset, bitmap in loads.items()
+                                   if code.find(struct.pack("<I", offset), branch) >= 0)[1])
+            buttons[name] = {"rect": places[name], "bitmaps": bitmaps}
+        dialog = dialogs.decode(pe.get("5", "199"))
+
+        def pixels(x: int, y: int) -> list[int]:
+            return [(x * FONT_UNITS[0] + 2) // 4, (y * FONT_UNITS[1] + 4) // 8]
+
+        self.assertEqual(pixels(dialog["width"], dialog["height"]), [width, height])
+        line = next(control for control in dialog["controls"] if control["id"] == PAGE_LINE)
+        places["line"] = pixels(line["x"], line["y"]) + pixels(line["x"] + line["width"], line["y"] + line["height"])
+
+        def numbers_of(text: str) -> list[int]:
+            return [int(number) for number in text.split(", ")]
+
+        self.assertEqual(re.search(r"BOOK_WINDOW = Object\.freeze\(\{width: (\d+), height: (\d+),", plan).groups(), (str(width), str(height)))
+        self.assertEqual({name: {"bitmap": int(bitmap), "rect": numbers_of(rect)} for name, bitmap, rect in re.findall(
+            r"(\w+): \{bitmap: (\d+), rect: \[([\d, ]+)\]\}", plan)}, drawn)
+        self.assertEqual({name: {"rect": numbers_of(rect), "bitmaps": numbers_of(bitmaps)} for name, rect, bitmaps
+                          in re.findall(r"(\w+): \{rect: \[([\d, ]+)\], bitmaps: \[([\d, ]+)\]\}", plan)}, buttons)
+        self.assertEqual({name: numbers_of(rect) for name, rect in re.findall(
+            r"\b(title|caption|photo|line): \[([\d, ]+)\]", plan)},
+            {name: places[name] for name in ("title", "caption", "photo", "line")})
+        self.assertEqual(re.search(r"missing: (\d+)", plan).group(1), MISSING_PHOTO)
+        # Ctrl+Z opens the chooser. Its list is sorted, the list of Move Page is not.
+        table = pe.get("9", ACCELERATORS)
+        self.assertIn(OPEN_BOOK_KEY, [struct.unpack_from("<HHH", table, at) for at in range(0, len(table), 8)])
+        styles = [int(next(control["style"] for control in dialogs.decode(pe.get("5", number))["controls"]
+                            if control["id"] == ident), 16) for number, ident in (("203", 1243), ("204", 1247))]
+        self.assertEqual([style & 2 for style in styles], [2, 0])
 
     def test_microphone_and_meter_frames(self):
         frames = {frame["name"] for frame in frames_of(PeFile(GAME / LIBRARY), BAR_FILMSTRIP)}
@@ -1385,6 +1882,8 @@ class InstalledMediaTests(unittest.TestCase):
             self.assertEqual((self.code(case + 6, 7).hex(), self.code(case + 0x15, 7).hex()),
                              ("83b9c447000001", "83bac447000003"), step)
             self.assertEqual((self.text(case + 0xb4), self.text(case + 0x173)), (f"Vert_{step}", f"Horz_{step}"))
+        self.assertEqual({address: struct.unpack("<d", self.code(address, 8))[0] for address in LEVEL_SCALE},
+                         LEVEL_SCALE)
 
     def test_vocabulary(self):
         library = PeFile(GAME / LIBRARY)
@@ -1428,6 +1927,28 @@ class InstalledMediaTests(unittest.TestCase):
             for concept, talk, _recognized in listed:
                 for spoken in talk:
                     self.assertLessEqual(set(spoken.split()), set(SYLLABLES), f"{stem}: {concept}")
+
+    def test_dictionary_in_the_game_order(self):
+        flagged = []
+        for folder, pattern in TOY_FOLDERS:
+            for path in sorted((GAME / folder).glob(pattern)):
+                flagged += [(path.stem, record["id"]) for record in catalogue(PeFile(path)) or ()
+                            if record["flags"] & HAS_LIST]
+        self.assertEqual(tuple(sorted(flagged, key=lambda record: -record[1])), LIST_ORDER)
+        self.assertEqual({stem for stem, _ in LIST_ORDER}, set(TOY_CONCEPTS))
+        # The port's preparer reads the lists in that order and keeps the names the executable gives.
+        self.assertEqual(CONCEPT_NAMES, tuple(self.concept_names()))
+        converted = voice_words(GAME)
+        self.assertEqual(tuple(converted["syllables"]), SYLLABLES)
+        self.assertEqual(tuple(row["name"] for row in converted["concepts"]), DICTIONARY_CONCEPTS)
+        entries = [entry for row in converted["concepts"] for entry in row["entries"]]
+        talk = [number for entry in entries for number, _ in entry["talk"]]
+        words = [word for entry in entries for word in entry["words"]]
+        self.assertEqual(talk, list(range(TALK_COUNT)))
+        self.assertEqual([number for number, _ in words], list(range(WORD_COUNT)))
+        self.assertEqual(len({text for _, text in words}), WORD_COUNT)
+        self.assertEqual({row["name"]: [text for entry in row["entries"] for _, text in entry["words"]]
+                          for row in converted["concepts"] if row["name"] in GLOBAL_WORDS}, GLOBAL_WORDS)
 
     def test_camera_songs_records_and_player(self):
         library = PeFile(GAME / LIBRARY)
@@ -1595,6 +2116,8 @@ class InstalledMediaTests(unittest.TestCase):
         for room, backdrop in ROOM_BACKDROPS.items():
             module = PeFile(GAME / f"Resource/Area/{room}.env")
             self.assertEqual(indexed_bitmap(module.get("BMP", backdrop))[3], colours, room)
+        # XStage::DrawPicture fills a photo without the background with index 245, white.
+        self.assertEqual(colours[245].lower(), "#ffffff")
 
 
 if __name__ == "__main__":

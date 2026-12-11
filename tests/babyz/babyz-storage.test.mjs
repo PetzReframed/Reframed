@@ -89,7 +89,7 @@ test("a kept baby is its whole save and its room, under its page's name and amon
   assert.deepEqual(babyzEntries(storage).map(([key]) => key),
     ["babyz:Nursery:window:NURSERY_L_WIND", babyzBabyKey(id), "babyz:baby:not-an-id"].sort());
   // Babyz's reset removes its own names; another game's and a look-alike stay.
-  assert.equal(resetBabyzStorage(storage), 3);
+  assert.equal(await resetBabyzStorage(storage), 3);
   assert.deepEqual([...storage.values.keys()], ["petz-port.language", "oddballz.sound-output", "babyz.other"]);
 });
 

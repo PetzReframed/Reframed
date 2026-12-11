@@ -10,6 +10,8 @@
 //   player is back in its room (babyz/sleep.md#the-crib-and-travel).
 // - babyz-room-enter, detail {room}, keeps the baby in that room (storage-page.mjs).
 // - babyz-house-bar-press and babyz-house-room-press play the bar's and the house's sound.
+// - babyz-house-camera-press asks for a photo (camera.mjs), from the bar's camera button, which the camera shows only
+//   where the page keeps photos (Sprite_BBar_X1::on_pic_button_pressed, VA 0x652c2b, plays no sound).
 // Oberon::InitOberon starts in the room the game was left in, which KillOberon keeps under "Oberon's Area"
 // (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
@@ -37,6 +39,10 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   const bar = controls.querySelector(".house-bar"), house = doc.getElementById("house-nav");
   const navButton = doc.getElementById("house-nav-button"), navRect = rectOf(navButton);
   const barImages = Array.from(bar.querySelectorAll("img[data-bar-state]"));
+  const cameraImages = Array.from(bar.querySelectorAll("img[data-camera-state]"));
+  const cameraButton = doc.getElementById("house-camera-button");
+  const cameraRect = cameraButton ? rectOf(cameraButton) : null;
+  const cameraShown = () => Boolean(cameraButton && !cameraButton.hidden);
   const roomImages = Array.from(house.querySelectorAll("img[data-house-state]"));
   const buttons = Array.from(house.querySelectorAll("button[data-room]"),
                              button => ({button, room: button.dataset.room, rect: rectOf(button)}));
@@ -58,7 +64,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   let current = sections.has(kept) ? kept : controls.dataset.firstRoom;
   // The room the baby is in: the player's, unless it stayed behind in its crib.
   let babyRoom = current;
-  let barPointer = null, housePointer = null, pending = null, timer = null;
+  let barPointer = null, cameraPointer = null, housePointer = null, pending = null, timer = null;
 
   function handFree() {
     // The bar and the house act only for a free hand (AlpoSprite::s_UserGrab and s_UserStop empty,
@@ -75,6 +81,13 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   function setBar(state) {
     // draw_button_bar shows the Nav button's lit frame in state 1 and its pressed frame in state 2 (VA 0x656414).
     for (const image of barImages) image.hidden = image.dataset.barState !== String(state);
+  }
+  function setCamera(state) {
+    // And the camera button's the same way.
+    for (const image of cameraImages) image.hidden = image.dataset.cameraState !== String(state);
+  }
+  function lightCamera(point) {
+    if (cameraShown()) setCamera(inside(cameraRect, point ?? [-1, -1]) ? 1 : 0);
   }
   function setButton({button, room}, state) {
     for (const image of roomImages) {
@@ -172,6 +185,14 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     event.stopPropagation();
     if (!event.isPrimary || event.button !== 0 || !handFree()) return;
     const point = roomPoint(event);
+    if (point && cameraShown() && inside(cameraRect, point)) {
+      // do_depression_detection presses the camera button, and on_pic_button_pressed asks for a photo
+      // (VA 0x653aa3, 0x652c2b).
+      cameraPointer = event.pointerId;
+      setCamera(2);
+      doc.dispatchEvent(new CustomEvent("babyz-house-camera-press"));
+      return;
+    }
     if (!point || !inside(navRect, point)) return;
     // do_depression_detection presses the Nav button, and on_house_navigation_button_pressed plays the bar's sound
     // and shows the house (VA 0x652efa, 0x652d6e).
@@ -182,10 +203,16 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   });
   bar.addEventListener("pointermove", event => {
     // do_highlighting_detection lights the button under the pointer while no button is down (VA 0x65427b).
-    if (barPointer === null && handFree()) setBar(inside(navRect, roomPoint(event) ?? [-1, -1]) ? 1 : 0);
+    if (barPointer !== null || cameraPointer !== null || !handFree()) return;
+    const point = roomPoint(event);
+    setBar(inside(navRect, point ?? [-1, -1]) ? 1 : 0);
+    lightCamera(point);
   });
   bar.addEventListener("pointerleave", () => {
-    if (barPointer === null) setBar(0);
+    if (barPointer === null && cameraPointer === null) {
+      setBar(0);
+      lightCamera(null);
+    }
   });
   house.addEventListener("pointerdown", event => {
     // The house lies above the room and takes the presses inside it.
@@ -207,6 +234,10 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       barPointer = null;
       setBar(inside(navRect, roomPoint(event) ?? [-1, -1]) ? 1 : 0);
     }
+    if (event.pointerId === cameraPointer) {
+      cameraPointer = null;
+      lightCamera(roomPoint(event));
+    }
     if (event.pointerId === housePointer) {
       housePointer = null;
       if (!house.hidden) highlight(roomPoint(event));
@@ -222,6 +253,10 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     if (event.detail !== 0 || !handFree()) return;
     doc.dispatchEvent(new CustomEvent("babyz-house-bar-press"));
     open();
+  });
+  cameraButton?.addEventListener("click", event => {
+    if (event.detail !== 0 || !cameraShown() || !handFree()) return;
+    doc.dispatchEvent(new CustomEvent("babyz-house-camera-press"));
   });
   for (const entry of buttons) {
     entry.button.addEventListener("click", event => {

@@ -14,6 +14,7 @@ import pefile
 from server.petz.assets import PeFile
 from tests.babyz.test_house_travel import BAR, HOUSE, Page
 from tests.babyz.test_installed_rooms import immediate
+from tools.babyz.baby_book import BOOK_BITMAPS
 from tools.babyz.house_browser import (BAR_FILMSTRIP, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP, HOUSE_TILE, NAV_BUTTON,
                                        house_layout, write_house_page)
 from tools.babyz.kitchen_fridge import bounds, frames_of
@@ -526,8 +527,20 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual(len(page.having("data-house-baby")), len(HOUSE_BUTTONS))
         self.assertEqual(page.having("id", "room-entry-pose"), [])
         sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
-        self.assertEqual({key: (bank["press"], len(bank["clips"])) for key, bank in sounds.items()},
-                         {"bar": ([0], 1), "house": ([0], 1)})
+        # The bar and the house each have their press, and the camera its shutter.
+        self.assertEqual({key: ({action: slots for action, slots in bank.items() if action != "clips"},
+                                len(bank["clips"])) for key, bank in sounds.items()},
+                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1)})
+        # The Baby Book's bitmaps at the executable's sizes: the missing photo, the background, the cover, a button and
+        # the page line's background.
+        sizes = {int(attrs["data-book-bitmap"]): (int(attrs["width"]), int(attrs["height"]))
+                 for _, attrs in page.having("data-book-bitmap")}
+        self.assertEqual(list(sizes), list(BOOK_BITMAPS))
+        self.assertEqual([sizes[number] for number in (205, 209, 233, 214, 241)],
+                         [(157, 138), (480, 475), (480, 313), (90, 70), (103, 51)])
+        # Local Files' palette: the game's 256 colours, white at 245, the fill of a photo without its background.
+        colors = page.having("id", "babyz-photo-palette")[0][1]["data-palette"].split(",")
+        self.assertEqual((len(colors), colors[245]), (256, "#ffffff"))
 
 
 if __name__ == "__main__":

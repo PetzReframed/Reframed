@@ -192,7 +192,7 @@ The prepared pages draw no clothes and keep no garment records, and the Clothes 
 - Who uses the three bubble hats, and whether ID 15041 belonged to the Bunny Headband that `baby.dat` maps.
 - Who answers event 16, a garment taken off, what baby field `0x46f0` and field `0x93cf0` of the appearance record mean, and what the list after the garment records holds.
 - What the rest of `BabySprite::RunClicks` does with a press after the take-off (VA `0x586fa8`), and why a take-off makes a new head shot.
-- How `HandleBiorhythms` uses the time a diaper got dirty.
+- How a cry about a dirty diaper looks in the running game. `HandleBiorhythms` starts it from the time the diaper got dirty ([the crying stage](autonomous-play.md#the-crying-stage)), but no cry was compared with the original game.
 - What the Red Sunglasses sound like without their sound list.
 
 ## Bugs

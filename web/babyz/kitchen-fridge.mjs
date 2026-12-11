@@ -3,8 +3,11 @@
 // a filled slot of the open refrigerator puts that food in the hand (SpriteCabinet::check_run_clicks_on_rect,
 // Babyz.exe VA 0x65c7ca), which holds it at its hold magic. A gentle release over an empty slot of the open
 // refrigerator puts it back (AlpoSprite::RunClicks, SpriteContainer::GetDropTest, SpriteCabinet::MoveAlpoInside), and
-// any other release sets it down on the floor below. The preparer gives the door's regions, the slots and each food's
-// frame and offset in every slot (tools/babyz/kitchen_fridge.py).
+// any other release sets it down on the floor below. The food closet's slots give the hand a new food, and a gentle
+// release over the open food closet puts a food away (kitchen-closet.mjs). A reload puts each food back in its slot or
+// on the floor where the hand left it (restoreFoods). The preparer gives the door's regions, the slots, each food's
+// frame and offset in every slot and a model of each food the refrigerator does not hold
+// (tools/babyz/kitchen_fridge.py).
 export function inside([left, top, right, bottom], [x, y]) {
   // The original's rectangle tests take the left and top edges and leave out the right and bottom ones.
   return x >= left && x < right && y >= top && y < bottom;
@@ -125,7 +128,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       return previousHand;
     }
     function event(type) {
-      toy.dispatchEvent(new CustomEvent(type, {bubbles: true, detail: {food: toy.id}}));
+      toy.dispatchEvent(new CustomEvent(type, {bubbles: true, detail: {food: toy.dataset.foodKind}}));
     }
     function grab(pointerEvent, point, slot) {
       pointer = pointerEvent.pointerId;
@@ -158,6 +161,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       timer = null;
       shown(toy, false);
     }
+    function putAway() {
+      // The page keeps the food hidden for the food closet to give again as a new food.
+      clock.clearTimeout(timer);
+      timer = null;
+      shown(toy, false);
+      toy.dataset.putAway = "";
+    }
     function settle(translationAt) {
       // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
       const [x, y] = translationAt;
@@ -174,9 +184,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       pointer = null;
       delete scene.dataset.heldToy;
       delete toy.dataset.held;
+      drop(pointerEvent, cancel);
+      // The Kitchen keeps where its foods are once the hand lets go (restoreFoods).
+      saveFoods();
+    }
+    function drop(pointerEvent, cancel) {
       if (cancel) {
         // A cancelled hold puts the food back where it was taken.
-        if (from !== null && !contents[from]) store(from);
+        if (from === "closet") putAway();
+        else if (from !== null && !contents[from]) store(from);
         else {
           place(previous ?? translation());
           clock.clearTimeout(timer);
@@ -196,6 +212,16 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       const slot = slots.findIndex(rect => inside(rect, point));
       if (slow && open && inside(container, drawPoint) && slot >= 0 && !contents[slot]) {
         store(slot);
+        event("babyz-fridge-food-drop");
+        return;
+      }
+      // Then the food closet's drop test, which the closet module answers (SpriteCloset::GetDropTest, VA 0x6618b3).
+      // MoveAlpoInside deletes the food and plays its slow drop (VA 0x6615c1).
+      const detail = {kind: toy.dataset.foodKind, point: drawPoint, scene};
+      const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
+      if (slow) toy.dispatchEvent(ask);
+      if (ask.defaultPrevented) {
+        putAway();
         event("babyz-fridge-food-drop");
         return;
       }
@@ -237,9 +263,105 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       shown(stored, false);
       previous = null;
       grab(pointerEvent, point, slot);
+    }, fromCloset(pointerEvent, point) {
+      // A new food: nothing taken from it and no frame shown yet.
+      delete toy.dataset.putAway;
+      toy.dataset.taken = "0";
+      for (const node of toy.querySelectorAll("[data-food-frame]")) shown(node, false);
+      frame = null;
+      previous = null;
+      grab(pointerEvent, point, "closet");
+    }, entry() {
+      // What the Kitchen keeps of the food: its slot, or its resting rectangle on the floor. A food put away is gone.
+      if (toy.dataset.putAway !== undefined) return null;
+      if (contents.includes(stored)) return {id: toy.id, slot: contents.indexOf(stored)};
+      if (toy.getAttribute("display") === "none") return null;
+      const [x, y] = translation();
+      return {id: toy.id, rect: [x + rest[0], y + rest[1], x + rest[2], y + rest[3]]};
+    }, restore(entry) {
+      // The food leaves its slot for the closet, then takes the kept slot, if empty, or the kept place on the floor,
+      // with nothing taken from it.
+      if (contents.includes(stored)) contents[contents.indexOf(stored)] = null;
+      shown(stored, false);
+      putAway();
+      const {slot, rect} = entry ?? {};
+      if (Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length && !contents[slot]) {
+        delete toy.dataset.putAway;
+        store(slot);
+      } else if (Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
+                 rect[2] - rect[0] === rest[2] - rest[0] && rect[3] - rect[1] === rest[3] - rest[1] &&
+                 rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height) {
+        delete toy.dataset.putAway;
+        place([rect[0] - rest[0], rect[1] - rest[1]]);
+        shown(toy, true);
+        show(resting());
+      }
     }};
   }
-  const foods = new Map(Array.from(doc.querySelectorAll("[data-hold-magic]"), toy => [toy.id, bindFood(toy)]));
+  // A model is never carried itself: the food closet copies it.
+  const foods = new Map(Array.from(doc.querySelectorAll("[data-hold-magic]"))
+    .filter(toy => toy.dataset.foodModel === undefined).map(toy => [toy.id, bindFood(toy)]));
+  const shelves = fridge.querySelector('[data-fridge-shown="open"]');
+  function copy(template, id = null) {
+    // A food of the template's kind with an id of its own, drawn after it, and its stored frames on the shelves.
+    const kind = template.dataset.foodKind, view = template.closest("svg");
+    let number = 1;
+    while (doc.getElementById(`${kind}-closet-${number}`)) number++;
+    const toy = template.cloneNode(true), copied = view.cloneNode(false);
+    toy.id = id ?? `${kind}-closet-${number}`;
+    delete toy.dataset.foodModel;
+    copied.append(toy);
+    view.after(copied);
+    const stored = scene.querySelector(`[data-food="${template.id}"]`).cloneNode(true);
+    stored.dataset.food = toy.id;
+    delete stored.dataset.stored;
+    delete stored.dataset.slot;
+    stored.setAttribute("display", "none");
+    shelves.append(stored);
+    foods.set(toy.id, bindFood(toy));
+    return toy;
+  }
+  // The room's records keep each food's rectangle and the refrigerator's slot records the foods it holds, and a food
+  // put in the closet is deleted (babyz/kitchen.md#saved-records). The page keeps them under one name, written
+  // whenever the hand lets a food go: the foods by id, a copy from the closet among them.
+  const FOODS_KEY = "babyz:Kitchen:foods";
+  function saveFoods() {
+    try {
+      clock.localStorage?.setItem(FOODS_KEY, JSON.stringify(Array.from(foods.values(), food => food.entry())
+        .filter(Boolean)));
+    } catch {
+      // Storage quotas and file-origin restrictions do not affect the current visit.
+    }
+  }
+  function restoreFoods() {
+    let kept = null;
+    try {
+      kept = JSON.parse(clock.localStorage?.getItem(FOODS_KEY) ?? "null");
+    } catch {
+      // A malformed record or blocked local storage leaves the refrigerator's first contents.
+    }
+    if (!Array.isArray(kept)) return;
+    const entries = new Map(kept.filter(entry => typeof entry?.id === "string").map(entry => [entry.id, entry]));
+    for (const id of entries.keys()) {
+      const kind = /^(.+)-closet-\d+$/.exec(id)?.[1];
+      const template = Array.from(scene.querySelectorAll("[data-food-kind]"))
+        .find(node => node.dataset.foodKind === kind);
+      if (template && !foods.has(id)) copy(template, id);
+    }
+    // A reload brings every food back full: the container's constructor zeroes its taken count and no record keeps it
+    // (Sprite_Food_Container, VA 0x69d868).
+    for (const food of foods.values()) food.restore(null);
+    for (const [id, entry] of entries) foods.get(id)?.restore(entry);
+  }
+  restoreFoods();
+  doc.addEventListener("babyz-closet-take", event => {
+    // The food closet makes a new toy of the slot's module in the hand (SpriteCloset::check_run_clicks_on_rect,
+    // VA 0x660ec8): a food it took back before, or a copy of the room's first food of that kind.
+    const kinds = Array.from(scene.querySelectorAll(`[data-food-kind="${event.detail.toy}"]`));
+    if (!kinds.length) return;
+    const toy = kinds.find(node => node.dataset.putAway !== undefined) ?? copy(kinds[0]);
+    foods.get(toy.id).fromCloset(event.detail.pointer, event.detail.point);
+  });
   scene.addEventListener("pointerdown", event => {
     // The baby's own listener, bound before this one, takes a press on the baby first, as the baby stands in front.
     if (!event.isPrimary || event.button !== 0 || event.target.closest?.("input,button,.movable-toy") ||

@@ -3,7 +3,9 @@
 from hashlib import sha256
 import os
 from pathlib import Path
+import re
 import struct
+from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -13,6 +15,7 @@ from server.petz.assets import PeFile, lnz_sections, numbers
 from server.petz.scp import ScpFile, command_table, motion_frames
 from server.petz.textures import indexed_bitmap
 from tools.babyz.ball_raster import TEXTURE_SHADES, run_pixels
+from tools.babyz.nursery_browser import saved_toy_placements, write_browser_preview
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_picture import room_mapping
 from tools.babyz.nursery_preview import first_fill_points, resting_3d_toy
@@ -254,6 +257,18 @@ VTABLES = {
 IMPORTS = {(doll, 0x1000202c): "?InitToyExtraCode@Sprite_Doll@@UAEX_NPAVHost@@@Z" for doll in (PANDA, DOLLY)}
 
 
+# A toy of the Nursery's page: its id, name and translation, in the page's drawing order.
+PAGE_TOY = re.compile(r'<svg class="(?:movable-toy|nursery-prop)"[^>]*><g id="([^"]+)"[^>]*aria-label="([^"]+)"[^>]*'
+                      r'transform="translate\((-?\d+) (-?\d+)\)"')
+
+
+def page_toys(**options):
+    with TemporaryDirectory() as folder:
+        page = Path(folder) / "nursery.html"
+        write_browser_preview(GAME, page, **options)
+        return PAGE_TOY.findall(page.read_text(encoding="utf-8"))
+
+
 def drawn(colors, name, width, height):
     """Each drawn primitive of a resting toy: its data attribute and pixel colors, in document order."""
     toy = resting_3d_toy(GAME, colors, name, dict(first_fill_points(width, height))[name], width, height)
@@ -396,6 +411,26 @@ class InstalledNurseryPropTests(unittest.TestCase):
             with self.subTest(texture=texture):
                 self.assertTrue(used <= allowed)
                 self.assertGreaterEqual(len(used), len(allowed) - 2)
+
+
+    def test_saved_nursery_places_its_first_fill_where_a_fresh_one_does(self):
+        # The reference saved Nursery holds the larger first fill (babyz/rooms.md#saved-room-records). Its records
+        # place every toy where a fresh Nursery does and in the same order, and each toy's id carries its record's
+        # session ID.
+        saved = GAME / "Resource/Keys/Host Nursery's AlpoInfo.lkv"
+        fresh = page_toys(play_nursery=True)
+        self.assertEqual([name for _, name, *_ in fresh], ["Milk Bottle", "Rubber Star Ball", "Intercom",
+                                                           "Pink Rag Doll", "Rattle", "Panda Bear"])
+        records = saved_toy_placements(saved.read_bytes())
+        self.assertEqual([(f"{toy}-{records[name][0].session_id}", name, x, y) for toy, name, x, y in fresh],
+                         page_toys(toy_placements=saved))
+        # The smaller layout leaves out the Panda Bear and puts the Pink Rag Doll and the Rattle elsewhere, which
+        # changes their order.
+        smaller = page_toys(play_nursery=True, smaller_layout=True)
+        self.assertEqual([name for _, name, *_ in smaller], ["Milk Bottle", "Rubber Star Ball", "Intercom", "Rattle",
+                                                             "Pink Rag Doll"])
+        self.assertEqual(smaller[:3], fresh[:3])
+        self.assertEqual(smaller[4][2:], ("493", "464"))
 
 
 if __name__ == "__main__":

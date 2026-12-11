@@ -20,6 +20,7 @@ from tests.babyz.test_room_scenes import COLORS, FAMILY_ROOM
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz import record_player
 from tools.babyz.kitchen_preview import draw_layers
+from tools.babyz.page_modules import inline_module
 from tools.babyz.room_browser import RECORD_INSTRUCTIONS, main as room_browser_main, write_room_page
 from tools.babyz.room_preview import room_layers
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
@@ -149,6 +150,8 @@ class RecordPlayerTests(unittest.TestCase):
         self.assertEqual(data["needle"], {"resting": [[0, 493, 404]], "playing": [[1, 493, 404], [2, 492, 404]]})
         self.assertEqual((data["cabinet"], data["slots"][0], data["slots"][19], data["columns"], data["scroll"]),
                          ([226, 0, 402, 205], [276, 10, 287, 85], [375, 100, 386, 182], 10, 0))
+        # Three songs fill one row of ten, less the second row shown: the cabinet's buttons cannot move it.
+        self.assertEqual(data["limit"], 0)
         self.assertEqual((data["player"], data["holdMagic"], data["colors"]), (list(PLAYER_RECT), [300, 300], 20))
         self.assertEqual(data["songs"],
                          [{"file": file, "banner": record_player.banner(file)} for file in CABINET_ORDER])
@@ -179,8 +182,10 @@ class RecordPlayerTests(unittest.TestCase):
         self.assertEqual([len(sounds[bank]["clips"]) for bank in ("record", "player", "cabinet")], [6, 2, 1])
         self.assertIn('document.addEventListener("babyz-record-cabinet", () => playFoley(recordSounds.cabinet, '
                       '"refill", 0));', scripts)
-        module = (record_player.WEB / "records.mjs").read_text(encoding="utf-8")
-        self.assertTrue(scripts.endswith(f'<script type="module">{module}</script>'))
+        # The module imports the shared closet by its name in the page's import map.
+        module = inline_module(record_player.WEB / "records.mjs")
+        self.assertTrue(scripts.endswith(module))
+        self.assertIn('from "babyz-module/babyz/closet.mjs"', module)
         # Without the shared lists only the player's own scratches remain.
         for name in ("BabyzRez.dll", "BabyzSnd.dll"):
             (self.root / "Resource" / name).unlink()

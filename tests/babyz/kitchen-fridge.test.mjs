@@ -58,8 +58,9 @@ const image = (dataset, [x, y, width, height], display) =>
   new FakeNode("image", {dataset, attributes: {x, y, width, height, ...(display ? {display} : {})}});
 
 // An authored refrigerator: the door's rectangle (10, 20)-(80, 120), six slots in two rows, a bottle in slot 0 and a
-// jar in slot 2 that a slot of the first row shows in its away frame 1 and of the second in frame 2.
-function kitchen() {
+// jar in slot 2 that a slot of the first row shows in its away frame 1 and of the second in frame 2. localStorage is
+// the browser's storage the page keeps its foods in, if any.
+function kitchen(localStorage = undefined) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
   const awayOne = image({awayFrame: "1"}, [170, 60, 10, 10]), awayTwo = image({awayFrame: "2"}, [170, 90, 12, 10], "none");
   const jarStored = new FakeNode("g", {dataset: {stored: "banana-food-jar", slot: "2", food: "banana-food-jar",
@@ -85,7 +86,7 @@ function kitchen() {
                   image({foodFrame: "dropped"}, [267, 276, 43, 48], "none"), image({foodFrame: "dropped"}, [266, 281, 43, 48], "none"),
                   image({foodFrame: "resting"}, [267, 289, 43, 48], "none")];
   const hit = new FakeNode("rect", {attributes: {x: "267", y: "289", width: "43", height: "48"}});
-  const jar = new FakeNode("g", {id: "banana-food-jar", dataset: {holdMagic: "300,300", flavor: "0"},
+  const jar = new FakeNode("g", {id: "banana-food-jar", dataset: {holdMagic: "300,300", flavor: "0", foodKind: "banana-food-jar"},
                              attributes: {display: "none", transform: "translate(0 0)"}, children: [hit, ...frames]});
   const carried = new FakeNode("svg", {attributes: {class: "movable-toy"}, children: [jar]});
   const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, fridge, magnets, pose, carried]});
@@ -95,6 +96,7 @@ function kitchen() {
   const clock = {
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
+    localStorage,
   };
   const events = [];
   for (const type of ["babyz-fridge-door", "babyz-fridge-food-pickup", "babyz-fridge-food-drop"]) {
@@ -249,4 +251,58 @@ test("a cancelled hold returns the food to its slot, and the stored bottle stays
   assert.equal(k.jar.getAttribute("display"), "none");
   assert.equal(k.scene.dataset.heldToy, undefined);
   assert.deepEqual(k.timers, []);
+});
+
+// A model of the browser's storage over the records of `records`, a Map.
+const storage = records => ({getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, String(value))});
+
+test("a reload puts the food back where the hand left it, in a slot or on the floor, or keeps it in the closet", () => {
+  const records = new Map();
+  let k = kitchen(storage(records));
+  k.press([40, 50]);
+  // A cancelled hold leaves the jar in its slot.
+  k.press([62, 40], 1000);
+  k.cancel(1050);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")), [{id: "banana-food-jar", slot: 2}]);
+  // Set down at translate(-150 -136), its resting rectangle (267, 289)-(310, 337) lies at (117, 153)-(160, 201).
+  k.press([62, 40], 1100);
+  k.move([150, 100], 1200);
+  k.release([150, 100], 1300);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")), [{id: "banana-food-jar", rect: [117, 153, 160, 201]}]);
+  // After a reload it rests there, its slot is empty and the bottle stays in slot 0.
+  k = kitchen(storage(records));
+  assert.deepEqual([k.jar.getAttribute("display"), k.jar.getAttribute("transform"), k.visibleFrames()],
+                   [null, "translate(-150 -136)", ["resting"]]);
+  assert.deepEqual([k.jarStored.getAttribute("display"), k.bottleStored.getAttribute("display")], ["none", null]);
+  assert.deepEqual(k.timers, []);
+  k.press([40, 50]);
+  k.press([62, 40], 2000);
+  assert.equal(k.jar.dataset.held, undefined);
+  // From the floor into slot 4, which a reload shows in the second row's frame at that slot's offset.
+  k.pressJar([150, 164], 5000);
+  k.move([50, 80], 5100);
+  k.release([51, 81], 5130);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")), [{id: "banana-food-jar", slot: 4}]);
+  k = kitchen(storage(records));
+  assert.deepEqual([k.jarStored.dataset.slot, k.jarStored.getAttribute("display"), k.jarStored.getAttribute("transform")],
+                   ["4", null, "translate(-85 0)"]);
+  assert.deepEqual([k.awayOne.getAttribute("display"), k.awayTwo.getAttribute("display"), k.jar.getAttribute("display")],
+                   ["none", null, "none"]);
+  k.press([40, 50]);
+  k.press([47, 71], 6000);
+  assert.equal(k.jar.dataset.held, "true");
+  // A food the Kitchen does not keep went into the closet: the jar stays out of the room, for the closet to give
+  // again. A kept slot that is taken, or a rectangle of another size or out of the room, keeps it there too.
+  for (const kept of [[], [{id: "banana-food-jar", slot: 0}], [{id: "banana-food-jar", rect: [117, 153, 161, 201]}],
+                      [{id: "banana-food-jar", rect: [-1, 153, 42, 201]}], [{id: "banana-food-jar", slot: 6}]]) {
+    k = kitchen(storage(new Map([["babyz:Kitchen:foods", JSON.stringify(kept)]])));
+    assert.deepEqual([k.jar.getAttribute("display"), k.jar.dataset.putAway, k.jarStored.getAttribute("display"),
+                      k.bottleStored.getAttribute("display")], ["none", "", "none", null], JSON.stringify(kept));
+  }
+  // A malformed record, or none, leaves the first contents.
+  for (const kept of ["{", "{}", null]) {
+    k = kitchen(storage(new Map(kept === null ? [] : [["babyz:Kitchen:foods", kept]])));
+    assert.deepEqual([k.jarStored.dataset.slot, k.jarStored.getAttribute("display"), k.jar.dataset.putAway],
+                     ["2", null, undefined], String(kept));
+  }
 });

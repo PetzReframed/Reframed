@@ -291,8 +291,8 @@ test("a baby lifted asleep sleeps on in the hand, gains energy, and lands asleep
 
 test("a baby asleep on the floor wakes on its tummy, sits up and goes back to the planner", () => {
   // From the floor sleep: 575's count and stir chance, then the wake's counts of action 573, 572's counts and the
-  // goal the planner draws, Babble for word 0.
-  const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0], energy: 20}));
+  // goal the planner draws, Babble for word 0, and Babble's phoneme.
+  const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0, 0], energy: 20}));
   baby.ticks(36);
   baby.press(785, 280);
   baby.ticks(4);
@@ -496,4 +496,21 @@ test("a reload puts the kept baby's energy and brain value 3 on the Nursery's en
   const again = page();
   assert.deepEqual({...again.nodes["baby-energy"].dataset}, {energy: "22", brain3: "3"});
   assert.equal(again.nodes["baby-energy"].textContent, "Energy: 22");
+});
+
+test("a baby lifted awake from its crib loses the crib's goal and draws the next one an update after its landing", () => {
+  // The crib's sound and action 577's draws, then Babble for word 0 after the landing and its phoneme.
+  const baby = putToBed(nursery({words: [9, 8, 0, 0, 0]}));
+  assert.equal(baby.ticks(26).at(-1), "crib-3-24-0");
+  // BabyStateHeld deletes goal 15, so the landing's hand-off resumes the planner with no goal, and UpdateGoals draws
+  // one in the next update.
+  baby.press(785, 280);
+  baby.move(300, 590);
+  baby.release(300, 590);
+  assert.deepEqual(baby.ticks(26), [...Array.from({length: 25}, (_, i) => `landing-${i + 1}`), "landing-25"]);
+  assert.deepEqual(baby.kinds("resume"), ["inCrib"]);
+  assert.equal(baby.tick(), "planner-0");
+  assert.deepEqual(baby.kinds("resume"), ["inCrib", "babble"]);
+  assert.deepEqual(baby.timers, []);
+  assert.deepEqual(baby.words, []);
 });

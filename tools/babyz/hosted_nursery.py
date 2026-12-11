@@ -6,7 +6,10 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 from tempfile import TemporaryDirectory
+
+from tools.shared.prepare_http_compression import prepare
 
 
 class _InlineAssets(HTMLParser):
@@ -150,4 +153,10 @@ def write_hosted_nursery(page: str, output: Path) -> None:
             url = asset("\n".join(rules).encode(), "css")
             parts[index] = f'<link rel="stylesheet" href="{url}">'
         (stage / "index.html").write_text("".join(parts), encoding="utf-8")
+        # The page's and its text files' gzip and brotli, which the production server sends (deploy/server.py
+        # babyz_compression). Made beside the page, which the tool keeps apart from what it compresses, then moved into
+        # it; the server serves only the files the page names, never this folder. Brotli needs Node.js.
+        sidecars = Path(temp) / "http-compression"
+        prepare(stage, sidecars, "babyz", brotli="node" if shutil.which("node") else None)
+        sidecars.rename(stage / "http-compression")
         stage.rename(output)

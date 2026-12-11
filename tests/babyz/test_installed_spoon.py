@@ -110,7 +110,8 @@ FOOD_CODE = {
     "call": (0x1653, "e8d8feffff"),
 }
 FOLEY = "8b3e6a006a006a646a00ff15a0340010c1f80299b903000000f7f98bce83c2{:02x}528d54241c52ff97800300005f5e83c43cc20800"
-COLOR_AT = {"Veggies Food Bowl": 0x125b, "Banana Food Jar": 0x1267, "Carrot Food Jar": 0x1267}
+COLOR_AT = {"Veggies Food Bowl": 0x125b, "Banana Food Jar": 0x1267, "Carrot Food Jar": 0x1267,
+            "Peas Food Jar": 0x1267, "Bowl of Meat With Gravy": 0x125b, "Oatmeal Food Bowl": 0x125b}
 # The Spoon module's InitToyExtraCode names its model, then calls ClearFood (slot +0x444), and the model's name.
 SPOON_CODE = ((0x1120, "568bf16a0068844500008b066804730010ff90240400008b16b0018bce888681390000888682390000ff9244040000"),
               (0x7304, "53706f6f6e00"))

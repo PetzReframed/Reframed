@@ -1,6 +1,7 @@
-"""The Playroom's Rubber Star Ball, Firetruck, Rattle, Floor Piano and Drum on the room page from authored resources:
-carried as the Nursery's ball, kept under the Playroom's name, with their own sounds (tools/babyz/room_browser.py,
-babyz/toys.md)."""
+"""The Playroom's Rubber Star Ball, Firetruck, Rattle, Floor Piano and Drum, the Family Room's Train and Plane, the
+Clothes Closet's Rubber Ducky and the Back Yard's Beach Ball and Rubber Duo Ball on the room page from authored
+resources: carried as the Nursery's ball, kept under their room's name, with their own sounds and the ground's, and a
+closet's toy that the first fill does not place (tools/babyz/room_browser.py, babyz/toys.md)."""
 
 from html.parser import HTMLParser
 import json
@@ -10,9 +11,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from tests.babyz.test_kitchen_scene import filmstrip
+from tests.babyz.test_kitchen_scene import filmstrip, string_block
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import RATTLE, bitmap, single_pose
+from tests.babyz.test_room_inventory import catalogue
+from tests.babyz.test_room_scenes import FAMILY_ROOM, pixel_filmstrip
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz import room_browser
 from tools.babyz.room_browser import write_room_page
@@ -355,6 +358,360 @@ class RoomToyTests(unittest.TestCase):
                                     ("contact", 'playFoley(toySounds.plastic, "contact")'),
                                     ("beat", 'playFoley(toySounds.drum, "beat", 0)')):
                     self.assertIn(f'toyScene.addEventListener("babyz-drum-{event}", () => {call});', html)
+
+    def plastic_sounds(self):
+        # The global list's plastic drops of slots 29 to 31 and plastic pickups of slots 42 to 44, each with its
+        # recording.
+        rows = (["Sounds root path=."] + ["unused.wav"] * 26 + ["pick1.wav", "pick2.wav", "unused.wav"]
+                + [f"plastic{n}.wav" for n in (1, 2, 3)] + ["unused.wav"] * 10 + [f"lift{n}.wav" for n in (1, 2, 3)])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", "PICK1"): pcm_clip(b"\x03\x04"), ("WAV", "PICK2"): pcm_clip(b"\x05\x06"),
+            **{("WAV", f"PLASTIC{n}"): pcm_clip(bytes([n, 9])) for n in (1, 2, 3)},
+            **{("WAV", f"LIFT{n}"): pcm_clip(bytes([n, 10])) for n in (1, 2, 3)}})[0])
+
+    def test_family_room_carries_its_train_and_plane_of_the_larger_layout_with_flavor_8_sounds(self):
+        # The Family Room's props, and the Train and the Plane, each with its three groups, ten by six pixels, and no
+        # sound list the page plays.
+        (self.root / "Resource/Area/Family Room.env").write_bytes(resource_pe({
+            ("BMP", "FAMILYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "FAMILYROOM"): surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8,
+                                                "lowest": [0] * 8}),
+            **{key: data for name, frames in FAMILY_ROOM.items() for key, data in filmstrip(name, frames).items()}})[0])
+        for name, strip, color in (("Train", "TRAIN_X1", 70), ("Plane", "PLANE_X1", 80)):
+            (self.toys / f"{name}.toy").write_bytes(resource_pe(filmstrip(strip, (
+                ("RestingA", (0, 0, 10, 6), color), ("GrabbedA", (0, 0, 10, 6), color + 1),
+                ("DroppedA", (0, 0, 10, 6), color + 2))))[0])
+        self.plastic_sounds()
+        # Only the larger layout's first fill places them.
+        html, _ = self.page("Family Room")
+        self.assertNotIn('class="movable-toy"', html)
+        (self.root / "family-room.html").unlink()
+        html, drawn = self.page("Family Room", larger=True)
+        tags = Tags(html).tags
+        for name, kind in (("Train", "train"), ("Plane", "plane")):
+            point, = [point for toy, point in ROOMS["Family Room"].larger if toy == name]
+            group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == kind]
+            # SetDrawPoint centres RestingA on the first-fill point, and InitToyExtraCode gives the size 100.
+            self.assertEqual((group["id"], group["data-room"], group["role"], group["aria-label"],
+                              group["data-toy-size"], group["transform"]),
+                             (f"family-room-{kind}", "Family Room", "button", name, "100",
+                              f"translate({point[0] - 5} {point[1] - 3})"))
+        self.assertEqual([attrs["data-toy-frame"] for tag, attrs in tags if tag == "image" and "data-toy-frame" in attrs],
+                         ["RestingA", "GrabbedA", "DroppedA"] * 2)
+        # Host::FixZOrder draws the Plane before the Train by the bottoms of their rectangles, 440 and 516, and neither
+        # is in the room's image.
+        self.assertNotIn("Train", drawn)
+        self.assertNotIn("Plane", drawn)
+        self.assertLess(html.index('id="family-room-plane"'), html.index('id="family-room-train"'))
+        self.assertLess(html.index('id="family-room-train"'), html.index('aria-label="Baby in the Family Room"'))
+        self.assertIn("Press the plane or the train and drag to carry it. Let go to drop it, or let go while you move it "
+                      "to throw it.", html)
+        self.assertIs(self.pose_options["reach"], True)
+        # Without a foley of their own they play flavor 8's plastic pickups, drops and contacts
+        # (babyz/toys.md#the-train-and-the-plane).
+        sounds = json.loads(re.search(r'id="family-room-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual((sounds["plasticPickup"]["pickup"], len(sounds["plasticPickup"]["clips"])), ([0, 1, 2], 3))
+        self.assertEqual((sounds["plastic"]["contact"], len(sounds["plastic"]["clips"])), ([0, 1, 2], 3))
+        self.assertEqual(set(sounds), {"plastic", "plasticPickup"})
+        self.assertIn("""const toyScene = document.querySelector('.scene[data-room="Family Room"]');""", html)
+        for kind in ("train", "plane"):
+            for event, call in (("pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
+                                ("drop", 'playFoley(toySounds.plastic, "contact")'),
+                                ("contact", 'playFoley(toySounds.plastic, "contact")')):
+                self.assertIn(f'toyScene.addEventListener("babyz-{kind}-{event}", () => {call});', html)
+
+    def test_clothes_closet_carries_its_rubber_ducky_with_its_own_squeaks(self):
+        # The Clothes Closet's props, with the mirror's glass over the backdrop, and the Ducky with its hand's groups,
+        # eight by eight pixels, and its own five squeaks.
+        glass = (9, 253, 253, 9)
+        (self.root / "Resource/Area/Clothes Closet.env").write_bytes(resource_pe({
+            ("BMP", "CLOTHESCLOSET"): bitmap(240, 48, [bytes(240)] * 48),
+            ("SRF", "CLOTHESCLOSET"): surface_map({"cellSize": 8, "materials": ["5d" * 15], "horizon": [30] * 30,
+                                                   "lowest": [0] * 30}),
+            **filmstrip("CHANGEROOM_DIAPER_GENIE", (("Closed", (40, 2, 44, 5), 14),)),
+            **filmstrip("CHANGEROOM_CLOTHESCLOS", (("EntireArea", (16, 3, 18, 5), 15),)),
+            **filmstrip("CHANGEROOM_CLOTHESCLOS_BOTTOM", (("EntireArea", (50, 6, 54, 10), 16),)),
+            **filmstrip("CHANGEROOM_MEDCAB", (("CabClosed", (61, 1, 64, 4), 17), ("EntireArea", (60, 1, 66, 4), 5))),
+            **pixel_filmstrip("CHANGEROOM_MIRROR", "EntireArea", (230, 2, 234, 6),
+                              (glass, glass, glass, (9,) * 4))})[0])
+        (self.toys / "Rubber Ducky.toy").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_DUCKY_X1"): "\r\n".join(["Sounds root path=."]
+                                                    + [f"ducky{n}.wav" for n in range(1, 6)]).encode(),
+            **{("WAV", f"DUCKY{n}"): pcm_clip(bytes([n, 11])) for n in range(1, 6)},
+            **filmstrip("DUCKY_X1", (("RestingA", (0, 0, 8, 8), 60), ("GrabbedA", (0, 0, 8, 8), 61),
+                                     ("DroppedA", (0, 0, 8, 8), 62)))})[0])
+        html, drawn = self.page("Clothes Closet", larger=True)
+        tags = Tags(html).tags
+        point, = [point for toy, point in ROOMS["Clothes Closet"].larger if toy == "Rubber Ducky"]
+        group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == "ducky"]
+        # SetDrawPoint centres RestingA on the first-fill point. InitToyExtraCode draws a size of 35 to 45, and the
+        # first fill's Ducky keeps 35 (babyz/toys.md#the-rubber-ducky).
+        self.assertEqual((group["id"], group["data-room"], group["role"], group["aria-label"], group["data-toy-size"],
+                          group["transform"]),
+                         ("clothes-closet-ducky", "Clothes Closet", "button", "Rubber Ducky", "35",
+                          f"translate({point[0] - 4} {point[1] - 4})"))
+        self.assertEqual([attrs["data-toy-frame"] for tag, attrs in tags if tag == "image" and "data-toy-frame" in attrs],
+                         ["RestingA", "GrabbedA", "DroppedA"])
+        self.assertNotIn("Rubber Ducky", drawn)
+        self.assertLess(html.index('id="clothes-closet-ducky"'), html.index('aria-label="Baby in the Clothes Closet"'))
+        self.assertIn("Press the rubber ducky and drag to carry it.", html)
+        self.assertIs(self.pose_options["reach"], True)
+        # Its PlayFoleySound plays one of its five squeaks for a pickup, a drop and a contact alike.
+        sounds = json.loads(re.search(r'id="clothes-closet-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual(set(sounds), {"ducky"})
+        self.assertEqual((sounds["ducky"]["squeak"], len(sounds["ducky"]["clips"])), ([0, 1, 2, 3, 4], 5))
+        for event in ("pickup", "drop", "contact"):
+            self.assertIn(f'toyScene.addEventListener("babyz-ducky-{event}", '
+                          '() => playFoley(toySounds.ducky, "squeak"));', html)
+
+    def test_playroom_closet_gives_a_train_from_a_hidden_model_where_the_first_fill_places_none(self):
+        # The Playroom with its toy closet, and a Train in the closet's catalogue with its away frame.
+        (self.root / "Resource/Area/Playroom.env").write_bytes(resource_pe({
+            ("BMP", "PLAYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "PLAYROOM"): surface_map({"cellSize": 8, "materials": ["5d" * 4], "horizon": [30] * 8,
+                                              "lowest": [0] * 8}),
+            **filmstrip("PLAYROOM_WIND", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("PLAYROOM_STATIC_WINDOW", (("Static_Wind", (8, 0, 12, 4), 3),)),
+            **filmstrip("PLAYROOM_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        (self.toys / "Train.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Train_X1", 10074, 0x1083)), (6, 63): string_block("Train_X1"),
+            **filmstrip("TRAIN_X1_AWAY", (("AwayA", (0, 0, 4, 6), 90),)),
+            **filmstrip("TRAIN_X1", (("RestingA", (0, 0, 10, 6), 70), ("GrabbedA", (0, 0, 10, 6), 71),
+                                     ("DroppedA", (0, 0, 10, 6), 72)))})[0])
+        self.plastic_sounds()
+        html, _ = self.page()
+        tags = Tags(html).tags
+        # The model is hidden, keeps the Playroom's name for the Train and the size InitToyExtraCode gives it, and comes
+        # after the room's own ball.
+        index, (_, group) = next((index, tag) for index, tag in enumerate(tags) if tag[1].get("data-toy-kind") == "train")
+        self.assertEqual((group["id"], group["data-room"], group["data-toy-size"]), ("playroom-train", "Playroom", "100"))
+        self.assertEqual((tags[index - 1][0], tags[index - 1][1]["class"], tags[index - 1][1].get("display")),
+                         ("svg", "movable-toy", "none"))
+        self.assertLess(html.index('id="playroom-star-ball"'), html.index('id="playroom-train"'))
+        self.assertEqual(html.count('data-toy-kind="train"'), 1)
+        # The closet's slot gives the hand a Train, and the closet takes one back.
+        self.assertIn('data-closet-item="train" data-slot="0" data-entry="0" data-takes="train"', html)
+        self.assertIn('data-keeps="train" data-drop="0,0,40,40"', html)
+        self.assertIn("Drag the train out of the closet to take one. Release a toy slowly over the closet to put it "
+                      "back.", html)
+        # Its sounds come with it.
+        self.assertIn('toyScene.addEventListener("babyz-train-pickup", () => playFoley(toySounds.plasticPickup, '
+                      '"pickup"));', html)
+
+    def test_ball_shows_the_rolling_groups_its_filmstrip_names(self):
+        # The ball's three groups and two of its rolling groups, UsedA with two frames and UsedH with one.
+        ball = filmstrip("BALL_S1", (("RestingA", (0, 0, 6, 6), 30, 6), ("GrabbedA", (0, 0, 6, 6), 31, 6),
+                                     ("DroppedA", (0, 0, 6, 6), 32, 6), ("UsedA", (0, 0, 6, 6), 33, 2),
+                                     ("", (0, 0, 6, 6), 34, 4), ("UsedH", (0, 0, 6, 6), 35, 6)))
+        ball["TXT", "SOUNDS_BALL_S1"] = b"Sounds root path=.\r\nball.wav"
+        ball["WAV", "BALL"] = pcm_clip(b"\x01\x02")
+        (self.toys / "Rubber Star Ball.toy").write_bytes(resource_pe(ball)[0])
+        html, _ = self.page()
+        images = [attrs for tag, attrs in Tags(html).tags if tag == "image" and "data-toy-frame" in attrs]
+        # Sprite_Ball::RunUpdate pushes only the rolling groups the filmstrip names, so the element holds those, after
+        # the hand's groups, with the resting frame alone shown (babyz/toys.md#the-roll-of-the-balls).
+        self.assertEqual([(image["data-toy-frame"], image.get("display")) for image in images],
+                         [("RestingA", None), ("GrabbedA", "none"), ("DroppedA", "none"), ("UsedA", "none"),
+                          ("UsedA", "none"), ("UsedH", "none")])
+
+    def test_playroom_closet_gives_a_duo_ball_from_a_hidden_model_that_draws_its_size(self):
+        # The Playroom with its toy closet, and a Rubber Duo Ball in the closet's catalogue with its away frame, its
+        # hand's groups and one rolling group, and its own sound list.
+        (self.root / "Resource/Area/Playroom.env").write_bytes(resource_pe({
+            ("BMP", "PLAYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "PLAYROOM"): surface_map({"cellSize": 8, "materials": ["5d" * 4], "horizon": [30] * 8,
+                                              "lowest": [0] * 8}),
+            **filmstrip("PLAYROOM_WIND", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("PLAYROOM_STATIC_WINDOW", (("Static_Wind", (8, 0, 12, 4), 3),)),
+            **filmstrip("PLAYROOM_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        (self.toys / "Rubber Duo Ball.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Ball_D1", 10040, 0x1083)), (6, 63): string_block("Ball_D1"),
+            ("TXT", "SOUNDS_BALL_D1"): b"Sounds root path=.\r\nball.wav", ("WAV", "BALL"): pcm_clip(b"\x07\x08"),
+            **filmstrip("BALL_D1_AWAY", (("AwayA", (0, 0, 4, 6), 90),)),
+            **filmstrip("BALL_D1", (("RestingA", (0, 0, 6, 6), 80, 6), ("GrabbedA", (0, 0, 6, 6), 81, 6),
+                                    ("DroppedA", (0, 0, 6, 6), 82, 6), ("UsedE", (0, 0, 6, 6), 83, 6)))})[0])
+        html, _ = self.page()
+        tags = Tags(html).tags
+        # The model is hidden, keeps the Playroom's name and carries no size: each copy draws its own
+        # (web/babyz/intercom.mjs). It comes after the room's own ball and holds its rolling group.
+        index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
+                                 if tag[1].get("data-toy-kind") == "duo-ball")
+        self.assertEqual((group["id"], group["data-room"], group.get("data-toy-size")),
+                         ("playroom-duo-ball", "Playroom", None))
+        self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
+        self.assertLess(html.index('id="playroom-star-ball"'), html.index('id="playroom-duo-ball"'))
+        start = html.index('id="playroom-duo-ball"')
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
+                         ["RestingA", "GrabbedA", "DroppedA", "UsedE"])
+        # The closet's slot gives the hand a Duo Ball, and the closet takes one back.
+        self.assertIn('data-closet-item="rubber-duo-ball" data-slot="0" data-entry="0" data-takes="duo-ball"', html)
+        self.assertIn('data-keeps="duo-ball" data-drop="0,0,40,40"', html)
+        self.assertIn("Drag the duo ball out of the closet to take one.", html)
+        # Flavor 9's pickup, the Star Ball's, and its own ball.wav for a slow drop and a contact.
+        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual((sounds["duoBall"]["drop"], len(sounds["duoBall"]["clips"])), ([0], 1))
+        for event, call in (("pickup", 'toySounds.pickup, "pickup"'), ("drop", 'toySounds.duoBall, "drop", 0'),
+                            ("contact", 'toySounds.duoBall, "drop", 0')):
+            self.assertIn(f'toyScene.addEventListener("babyz-duo-ball-{event}", () => playFoley({call}));', html)
+
+    def test_playroom_closet_gives_the_plushes_from_hidden_models_with_cloth_and_their_own_sounds(self):
+        # The Playroom with its toy closet, and the Dogz and Catz Plush in its catalogue, each with its away frame, its
+        # hand's groups and a chewing group, and a list of six recordings.
+        (self.root / "Resource/Area/Playroom.env").write_bytes(resource_pe({
+            ("BMP", "PLAYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "PLAYROOM"): surface_map({"cellSize": 8, "materials": ["5d" * 4], "horizon": [30] * 8,
+                                              "lowest": [0] * 8}),
+            **filmstrip("PLAYROOM_WIND", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("PLAYROOM_STATIC_WINDOW", (("Static_Wind", (8, 0, 12, 4), 3),)),
+            **filmstrip("PLAYROOM_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        for name, film, ident, color in (("Dogz Plush", "CHEW_D1", 10013, 100), ("Catz Plush", "CHEW_C1", 10012, 110)):
+            (self.toys / f"{name}.toy").write_bytes(resource_pe({
+                (10, 1003): catalogue((f"Sprite_{film.title()}", ident, 0x1083)),
+                (6, 63): string_block(film.title()),
+                ("TXT", f"SOUNDS_{film}"): "\r\n".join(["Sounds root path=."]
+                                                       + [f"{film}_{n}.wav" for n in range(6)]).encode(),
+                **{("WAV", f"{film}_{n}"): pcm_clip(bytes([n, color])) for n in range(6)},
+                **filmstrip(f"{film}_AWAY", (("AwayA", (0, 0, 4, 6), color),)),
+                **filmstrip(film, tuple((group, (0, 0, 8, 8), color + number, 6) for number, group
+                                        in enumerate(("GrabbedA", "DroppedA", "RestingA", "ChewA"), start=1)))})[0])
+        # The global list's cloth drops of slots 16 to 22 and cloth pickups of slots 35 to 38, each with its recording,
+        # and the ball's pickups of slots 26 and 27.
+        rows = (["Sounds root path=."] + ["unused.wav"] * 16 + [f"cloth{n}.wav" for n in range(7)] + ["unused.wav"] * 3
+                + ["pick1.wav", "pick2.wav"] + ["unused.wav"] * 7 + [f"lift{n}.wav" for n in range(4)])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", "PICK1"): pcm_clip(b"\x03\x04"), ("WAV", "PICK2"): pcm_clip(b"\x05\x06"),
+            **{("WAV", f"CLOTH{n}"): pcm_clip(bytes([n, 12])) for n in range(7)},
+            **{("WAV", f"LIFT{n}"): pcm_clip(bytes([n, 13])) for n in range(4)}})[0])
+        html, _ = self.page()
+        tags = Tags(html).tags
+        for kind, name in (("dogz-plush", "Dogz Plush"), ("catz-plush", "Catz Plush")):
+            # Each model is hidden, keeps the Playroom's name and has the size 100 its InitToyExtraCode gives it, with
+            # the hand's groups and without the chewing group.
+            index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
+                                     if tag[1].get("data-toy-kind") == kind)
+            self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-toy-size"]),
+                             (f"playroom-{kind}", name, "Playroom", "100"))
+            self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
+            start = html.index(f'id="playroom-{kind}"')
+            self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
+                             ["RestingA", "GrabbedA", "DroppedA"])
+        # The closet shows the higher ID first, and each slot gives the hand a copy, which the closet takes back.
+        self.assertIn('data-closet-item="dogz-plush" data-slot="0" data-entry="0" data-takes="dogz-plush"', html)
+        self.assertIn('data-closet-item="catz-plush" data-slot="1" data-entry="1" data-takes="catz-plush"', html)
+        self.assertIn('data-keeps="catz-plush,dogz-plush" data-drop="0,0,40,40"', html)
+        self.assertIn("Drag the Dogz plush or the Catz plush out of the closet to take one.", html)
+        # Flavor 10's cloth pickup, drop and contact, and the six recordings of each plush's own list, which the movable
+        # toy module asks for by their slot (babyz/toys.md#the-dogz-and-catz-plush).
+        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual((sounds["clothPickup"]["pickup"], len(sounds["clothPickup"]["clips"])), ([0, 1, 2, 3], 4))
+        self.assertEqual((sounds["cloth"]["contact"], len(sounds["cloth"]["clips"])), (list(range(7)), 7))
+        for kind, bank in (("dogz-plush", "dogzPlush"), ("catz-plush", "catzPlush")):
+            self.assertEqual((sounds[bank]["own"], len(sounds[bank]["clips"])), (list(range(6)), 6))
+            for event, call in (("pickup", 'toySounds.clothPickup, "pickup"'), ("drop", 'toySounds.cloth, "contact"'),
+                                ("contact", 'toySounds.cloth, "contact"'),
+                                *((f"own{slot}", f'toySounds.{bank}, "own", {slot}') for slot in range(6))):
+                self.assertIn(f'toyScene.addEventListener("babyz-{kind}-{event}", () => playFoley({call}));', html)
+
+    def back_yard(self, materials: str) -> None:
+        """The Back Yard's backdrop, its surface map of one row of `materials` and its Dino."""
+        (self.root / "Resource/Area/Back Yard.env").write_bytes(resource_pe({
+            ("BMP", "BACKYARD"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "BACKYARD"): surface_map({"cellSize": 8, "materials": [materials], "horizon": [30] * 8,
+                                              "lowest": [0] * 8}),
+            **filmstrip("BACKYARD_DINO", (("Dino", (2, 2, 6, 6), 9),))})[0])
+
+    def test_back_yard_carries_its_beach_ball_and_duo_ball_with_the_sandy_ground_under_them(self):
+        # Sandy ground, material 2, beside a quiet one.
+        self.back_yard("dd22dd22")
+        # The Beach Ball's hand's groups and three of its rolling groups, ten pixels square, and its own list of two
+        # pickups and two drops, each with its recording.
+        (self.toys / "Beach Ball.toy").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_BALL_B2"): "\r\n".join(["Sounds root path=.", "bbgrab1.wav", "bbgrab2.wav", "bbdrop1.wav",
+                                                    "bbdrop2.wav"]).encode(),
+            **{("WAV", name): pcm_clip(bytes([n, 14])) for n, name in enumerate(("BBGRAB1", "BBGRAB2", "BBDROP1",
+                                                                                 "BBDROP2"))},
+            **filmstrip("BALL_B2", (("RestingA", (0, 0, 10, 10), 120, 6), ("GrabbedA", (0, 0, 10, 10), 121, 6),
+                                    ("DroppedA", (0, 0, 10, 10), 122, 6), ("UsedA", (0, 0, 10, 10), 123, 6),
+                                    ("UsedG", (0, 0, 10, 10), 124, 2), ("", (0, 0, 10, 10), 125, 4),
+                                    ("UsedH", (0, 0, 10, 10), 126, 6)))})[0])
+        (self.toys / "Rubber Duo Ball.toy").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_BALL_D1"): b"Sounds root path=.\r\nball.wav", ("WAV", "BALL"): pcm_clip(b"\x07\x08"),
+            **filmstrip("BALL_D1", (("RestingA", (0, 0, 6, 6), 80, 6), ("GrabbedA", (0, 0, 6, 6), 81, 6),
+                                    ("DroppedA", (0, 0, 6, 6), 82, 6)))})[0])
+        # The global list's sandy contacts of slots 70 to 76 and wet ones of slots 77 to 83, each with its recording,
+        # and the ball's pickups of slots 26 and 27.
+        rows = (["Sounds root path=."] + ["unused.wav"] * 26 + ["pick1.wav", "pick2.wav"] + ["unused.wav"] * 42
+                + [f"sandy{n}.wav" for n in range(7)] + [f"wet{n}.wav" for n in range(7)])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", "PICK1"): pcm_clip(b"\x03\x04"), ("WAV", "PICK2"): pcm_clip(b"\x05\x06"),
+            **{("WAV", f"SANDY{n}"): pcm_clip(bytes([n, 15])) for n in range(7)},
+            **{("WAV", f"WET{n}"): pcm_clip(bytes([n, 16])) for n in range(7)}})[0])
+        html, drawn = self.page("Back Yard", larger=True)
+        tags = Tags(html).tags
+        points = dict(ROOMS["Back Yard"].larger)
+        # SetDrawPoint centres RestingA on the first-fill point. The Beach Ball's InitToyExtraCode gives it the size 100
+        # and the gravity 30, and the first fill's Duo Ball keeps the size 39 its own drew
+        # (babyz/toys.md#the-beach-ball).
+        for kind, name, size, gravity, half in (("beach-ball", "Beach Ball", "100", "30", 5),
+                                                ("duo-ball", "Rubber Duo Ball", "39", None, 3)):
+            group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == kind]
+            point = points[name]
+            self.assertEqual((group["id"], group["data-room"], group["role"], group["aria-label"],
+                              group["data-toy-size"], group.get("data-gravity"), group["transform"]),
+                             (f"back-yard-{kind}", "Back Yard", "button", name, size, gravity,
+                              f"translate({point[0] - half} {point[1] - half})"))
+        # The Beach Ball's update shows only UsedG and UsedH of its rolling groups, and Host::FixZOrder draws it before
+        # the Duo Ball by the bottoms of their rectangles, 611 and 633. Neither is in the room's image.
+        self.assertEqual([attrs["data-toy-frame"] for tag, attrs in tags if tag == "image" and "data-toy-frame" in attrs],
+                         ["RestingA", "GrabbedA", "DroppedA", "UsedG", "UsedG", "UsedH",
+                          "RestingA", "GrabbedA", "DroppedA"])
+        self.assertEqual(drawn, ["BACKYARD_DINO"])
+        self.assertLess(html.index('id="back-yard-beach-ball"'), html.index('id="back-yard-duo-ball"'))
+        self.assertLess(html.index('id="back-yard-duo-ball"'), html.index('aria-label="Baby in the Back Yard"'))
+        self.assertIn("Press the beach ball or the duo ball and drag to carry it. Let go to drop it, or let go while "
+                      "you move it to throw it.", html)
+        self.assertIs(self.pose_options["reach"], True)
+        # The Beach Ball's own pickups and drops, the Duo Ball's flavor 9 pickup and ball.wav, and the sandy contacts
+        # that a ball's slow drop or contact plays first on this ground, without the wet ones of a ground the room
+        # lacks (babyz/toys.md#the-ground-under-a-toy).
+        sounds = json.loads(re.search(r'id="back-yard-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual(set(sounds), {"pickup", "duoBall", "beachBall", "ground"})
+        beach = sounds["beachBall"]
+        self.assertEqual((beach["pickup"], beach["drop"], len(beach["clips"])), ([0, 1], [2, 3], 4))
+        self.assertEqual((set(sounds["ground"]), sounds["ground"]["sandy"], len(sounds["ground"]["clips"])),
+                         ({"clips", "sandy"}, list(range(7)), 7))
+        self.assertNotIn("babyz-surface-wet", html)
+        self.assertIn("""const toyScene = document.querySelector('.scene[data-room="Back Yard"]');""", html)
+        for event, call in (("beach-ball-pickup", 'toySounds.beachBall, "pickup"'),
+                            ("beach-ball-drop", 'toySounds.beachBall, "drop"'),
+                            ("beach-ball-contact", 'toySounds.beachBall, "drop"'),
+                            ("duo-ball-pickup", 'toySounds.pickup, "pickup"'),
+                            ("duo-ball-drop", 'toySounds.duoBall, "drop", 0'),
+                            ("surface-sandy", 'toySounds.ground, "sandy"')):
+            self.assertIn(f'toyScene.addEventListener("babyz-{event}", () => playFoley({call}));', html)
+        # Over a ground with no contact of its own the page carries no ground sounds.
+        (self.root / "back-yard.html").unlink()
+        self.back_yard("dd55dd00")
+        html, _ = self.page("Back Yard", larger=True)
+        sounds = json.loads(re.search(r'id="back-yard-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual(set(sounds), {"pickup", "duoBall", "beachBall"})
+        # The movable toy module the page holds names the event, so only a listener would show a ground sound.
+        self.assertNotIn('addEventListener("babyz-surface-', html)
+
+    def test_room_page_hands_the_pose_view_s_script_sounds_to_the_baby_s_sounds(self):
+        # The baby's voice and the other soundPlay commands of the pose view play from the script bank
+        # (tools/babyz/pose_preview.py), as on the Kitchen's page.
+        pose = '<section id="pose"><g data-sound="119"></g><g data-sound="2395,2396"></g></section>'
+        with (patch("tools.babyz.room_browser.entry_pose_view", return_value=pose),
+              patch("tools.babyz.room_browser.held_audio", return_value={}) as held):
+            write_room_page(self.root, "Playroom", self.root / "playroom.html")
+        self.assertEqual(held.call_args.kwargs["script_sounds"], [(119,), (2395, 2396)])
 
     def test_room_without_a_first_fill_ball_or_its_module_draws_every_toy_in_its_image(self):
         (self.toys / "Rubber Star Ball.toy").unlink()

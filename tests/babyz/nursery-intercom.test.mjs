@@ -538,7 +538,7 @@ test("the powered Intercom follows its hand anchor, plays the drop group, and re
   assert.deepEqual(sounds, ["babyz-intercom-pickup", "babyz-intercom-drop"]);
   const star = Object.assign(frame(), {
     ...toy, attrs: {}, id: "star-ball", querySelectorAll: selector =>
-      ({RestingA: [rest], GrabbedA: [grabbed], DroppedA: [dropped[0]]})[selector.split('"')[1]],
+      ({RestingA: [rest], GrabbedA: [grabbed], DroppedA: [dropped[0]]})[selector.split('"')[1]] ?? [],
   });
   bindNurseryToy(star, clock);
   sounds.length = 0;
@@ -549,6 +549,8 @@ test("the powered Intercom follows its hand anchor, plays the drop group, and re
   assert.equal(toy.attrs["aria-pressed"], "false");
   star.pointerup(hand);
   assert.deepEqual(sounds, ["babyz-star-ball-pickup", "babyz-star-ball-drop"]);
-  next();
-  assert.equal(rest.attrs.display, undefined);
+  // With no motion the ball keeps its dropped frame: Sprite_Ball::RunUpdate drops the resting frame still to come at
+  // speed 0 (babyz/toys.md#the-roll-of-the-balls).
+  assert.equal(dropped[0].attrs.display, undefined);
+  assert.equal(rest.attrs.display, "none");
 });

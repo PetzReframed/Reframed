@@ -8,7 +8,15 @@
 // - A babyz-room-enter event, detail {room}, keeps the baby in that room: the house page's way to carry it along.
 // - Back Up downloads the ZIP of backup.mjs, which is loaded at the first press. Restore checks a chosen ZIP, replaces
 //   what this browser keeps of Babyz and loads the page again; the page that starts next says what was restored.
+// - A page the game's server serves (http or https) with IndexedDB keeps photos (photos.mjs): Back Up and Restore carry
+//   them, and the Picture Gallery button opens them. On the house page the bar's camera takes them (camera.mjs) and
+//   the Baby Book shows them (book.mjs), and Local Files takes photos and books in and gives them out
+//   (local-files.mjs). A page opened from disk has none of these.
+import {bindBabyzBook} from "./book.mjs";
+import {bindBabyzCamera} from "./camera.mjs";
 import {editCareFields, readCareFields} from "./care-fields.mjs";
+import {bindBabyzLocalFiles} from "./local-files.mjs";
+import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {decodeBabySave, keepBaby, readKeptBaby} from "./storage.mjs";
 
@@ -28,11 +36,13 @@ function downloadFile(doc, file) {
   view.setTimeout(() => view.URL.revokeObjectURL(url), 60000);
 }
 
-function restored({babies, settings}) {
+function restored({babies, settings, photos}) {
   const parts = [];
   if (babies) parts.push(babies === 1 ? "1 baby" : babies + " babies");
   if (settings) parts.push("the rooms");
-  return "Restored " + parts.join(" and ") + ".";
+  if (photos) parts.push(photos === 1 ? "1 photo" : photos + " photos");
+  if (!parts.length) return "Restored nothing new: this browser already keeps the backup's photos.";
+  return "Restored " + (parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0]) + ".";
 }
 
 function sameBaby(kept, own) {
@@ -40,8 +50,10 @@ function sameBaby(kept, own) {
   return a.name === b.name && a.loadType === b.loadType;
 }
 
-export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () => import("./backup.mjs"),
-  reload = () => doc.location.reload(), download = file => downloadFile(doc, file), now = () => Math.floor(Date.now() / 1000)}) {
+// getIndexedDB answers the browser's IndexedDB; loadShared(name), a module of the game's server's /shared/ (photos.mjs).
+export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = () => null, loadShared,
+  loadBackup = () => import("./backup.mjs"), reload = () => doc.location.reload(), download = file => downloadFile(doc, file),
+  now = () => Math.floor(Date.now() / 1000)}) {
   const section = doc.getElementById("babyz-storage");
   if (!section) return;
   let room = section.dataset.room;
@@ -57,6 +69,15 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
     // Local HTML can run in a browser that disables storage for file origins.
     storage = null;
   }
+  let indexedDB = null;
+  try {
+    indexedDB = getIndexedDB();
+  } catch {
+    // A browser that refuses IndexedDB keeps no photo.
+  }
+  // The photos need the codec's files from the game's server (photos.mjs), so a page opened from disk keeps none.
+  const photos = storage && indexedDB && /^https?:$/.test(doc.location?.protocol ?? "") ?
+    babyzPhotoStore({indexedDB, load: loadShared}) : null;
   let notice = "";
   try {
     const session = getSession();
@@ -131,6 +152,20 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
   const busy = value => { backUp.disabled = restore.disabled = value || !storage; };
   show([notice, said].filter(Boolean).join(" "));
   busy(false);
+  if (photos) {
+    bindBabyzPhotoLibrary(doc, {storage, indexedDB, say: show, load: loadShared});
+    // The Baby Book of the page's baby is kept under the baby's name.
+    const babyName = () => {
+      try {
+        return baby ? readBabySaveParts(baby.save).name : null;
+      } catch {
+        return null;
+      }
+    };
+    const book = bindBabyzBook(doc, {storage, indexedDB, say: show, load: loadShared, download, babyName});
+    bindBabyzCamera(doc, {storage, indexedDB, say: show, load: loadShared, book});
+    bindBabyzLocalFiles(doc, {storage, indexedDB, say: show, load: loadShared, download, books: book !== null});
+  }
   doc.addEventListener("babyz-care-fields", event => {
     if (!baby) return;
     try {
@@ -156,7 +191,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
     show("Preparing the backup…");
     try {
       const {exportBabyzBackup} = await loadBackup();
-      const result = await exportBabyzBackup({storage});
+      const result = await exportBabyzBackup({storage, photos});
       download(result.file);
       const left = result.leftOut === 1 ? " 1 kept baby cannot be read and was left out." :
         result.leftOut ? ` ${result.leftOut} kept babies cannot be read and were left out.` : "";
@@ -176,7 +211,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
     show("Checking the backup…");
     try {
       const {restoreBabyzBackup} = await loadBackup();
-      const result = await restoreBabyzBackup({file, storage});
+      const result = await restoreBabyzBackup({file, storage, photos});
       try {
         getSession().setItem(NOTICE, restored(result));
       } catch {
@@ -191,5 +226,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, loadBackup = () =
 }
 
 if (typeof document !== "undefined") {
-  bindBabyzStorage(document, {getStorage: () => window.localStorage, getSession: () => window.sessionStorage});
+  bindBabyzStorage(document, {getStorage: () => window.localStorage, getSession: () => window.sessionStorage,
+    getIndexedDB: () => window.indexedDB});
 }

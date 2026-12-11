@@ -40,12 +40,18 @@ test("a sprite is in front of the face within 200 pixels of the head and less th
   assert.equal(inFrontOfFace([3, 4], [3, 4]), true);
 });
 
-// The pose view's landing, the frames of the goal drawn after it and the reach (tools/babyz/entry_animation.py
-// REACH_GROUPS): frames, and the states the group plays between, which its first frame carries.
+// The pose view's landing, the frames of the goal drawn after it, action 2 in state 24 as the crib's group plays it
+// and the reach (tools/babyz/entry_animation.py REACH_GROUPS): frames, and the states the group plays between, which
+// its first frame carries. The pose view holds none of the idle goal's metascripts.
 const GROUPS = {
-  "landing-": [2, "6,3"], "planner-": [2, "3,24"], "reach-24-3-": [1, "24,3"], "reach-3-30-": [1, "3,30"],
-  "reach-": [3, "30,30"], "reach-30-3-": [1, "30,3"],
+  "landing-": [2, "6,3"], "planner-": [2, "3,24"], "crib-sit-": [1, "24,24"], "reach-24-3-": [1, "24,3"],
+  "reach-3-30-": [1, "3,30"], "reach-": [3, "30,30"], "reach-30-3-": [1, "30,3"],
 };
+// Babble draws its 5 percent vocalization in each update while action 2 plays, and word 20, a 5, fails it. Babble
+// plays action 2 again each time it ends, here each update once the landing's goal has played.
+const TALK = 20;
+const talk = count => Array(count).fill(TALK);
+const sitting = count => Array(count).fill(["crib-sit-0"]);
 
 // A room 1024 by 768 with its floor at y 600. Every frame has ball 81 at its origin with the hold and grab centers,
 // ball 70 five pixels below it, ball 63 ten pixels above it and ball 91 twenty below it. Let go at (500, 590) the baby
@@ -136,13 +142,14 @@ function floorBaby({words = [], size = "41", reach = true, toyAt = "translate(48
 const quiet = count => Array(count).fill([]);
 
 test("a ball offered in front of the face is reached for, and a fresh baby fumbles it", () => {
-  // Babble after the landing (word 0), the offer test's draw of 75 (word 300), which fails the 75 percent chance of
-  // leaving the offer as it is, and Babble again after the fumble.
-  const baby = floorBaby({words: [0, 300, 0]});
+  // Babble after the landing (word 0) with phoneme 0 (word 0), its vocalization draws, the offer test's draw of 75
+  // (word 300), which fails the 75 percent chance of leaving the offer as it is, and Babble again after the fumble.
+  const baby = floorBaby({words: [0, 0, ...talk(20), 300, 0, 0, ...talk(3)]});
   assert.deepEqual(baby.land(), [["landing-1"], ["planner-0"]]);
   baby.hold();
-  // The goal's frames play out. The ball becomes the offered sprite in update 7, and update 21 tests it.
-  assert.deepEqual(baby.updates(20), [["planner-1"], ...quiet(19)]);
+  // The goal's frames play out, and Babble plays action 2 again. The ball becomes the offered sprite in update 7, and
+  // update 21 tests it.
+  assert.deepEqual(baby.updates(20), [["planner-1"], ...sitting(19)]);
   // State 40 pushes action 372 behind the transitions from state 24 to 3 and from 3 to 30, and its entry pops. The pop
   // of its first update, in the same update, is refused.
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
@@ -155,48 +162,50 @@ test("a ball offered in front of the face is reached for, and a fresh baby fumbl
   assert.deepEqual(baby.update(), ["reach-30-3-0"]);
   assert.deepEqual(baby.kinds("toy-fumble"), [{toy: "star-ball"}]);
   assert.deepEqual(baby.kinds("resume"), ["babble", "babble"]);
-  // The movable toy module lets go of the ball, and the baby plays on without another draw.
+  // The movable toy module lets go of the ball, and Babble plays on, with no draw but its vocalization's.
   baby.letGo();
-  assert.deepEqual(baby.updates(3), [["planner-0"], ["planner-1"], []]);
+  assert.deepEqual(baby.updates(3), [["planner-0"], ["planner-1"], ["crib-sit-0"]]);
   assert.deepEqual(baby.words, []);
 });
 
 test("an offer the test leaves as it is is tested again 7 updates later", () => {
-  // Word 296 draws 74, below 75, so update 21 leaves the offer. Word 300 then starts the reach.
-  const baby = floorBaby({words: [0, 296, 300]});
+  // Word 296 draws 74, below 75, so update 21 leaves the offer, and Babble's draw follows. Word 300 then starts the
+  // reach before Babble draws in update 28.
+  const baby = floorBaby({words: [0, 0, ...talk(20), 296, TALK, ...talk(6), 300]});
   baby.land();
   baby.hold();
   baby.updates(20);
-  assert.deepEqual(baby.update(), []);
-  assert.deepEqual(baby.words, [300]);
-  assert.deepEqual(baby.updates(6), quiet(6));
+  assert.deepEqual(baby.update(), ["crib-sit-0"]);
+  assert.deepEqual(baby.words, [...talk(6), 300]);
+  assert.deepEqual(baby.updates(6), sitting(6));
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
   assert.deepEqual(baby.words, []);
 });
 
 test("a ball beside the head is offered but never tested", () => {
-  // Its draw point (540, 580) lies within 50 pixels of the baby's draw rectangle, at angle -64 from ball 63.
-  const baby = floorBaby({words: [0], toyAt: "translate(522 562)"});
+  // Its draw point (540, 580) lies within 50 pixels of the baby's draw rectangle, at angle -64 from ball 63. Babble
+  // draws its vocalization in each update, and from update 42, the plan's third second, its look as well.
+  const baby = floorBaby({words: [0, 0, ...talk(41 + 2 * 19)], toyAt: "translate(522 562)"});
   baby.land();
   baby.hold();
-  assert.deepEqual(baby.updates(60), [["planner-1"], ...quiet(59)]);
+  assert.deepEqual(baby.updates(60), [["planner-1"], ...sitting(59)]);
   assert.deepEqual(baby.words, []);
 });
 
 test("a toy of size 100 passes the test but starts no reach", () => {
   // Update 21 clears the offer for goal 23, which the page does not play. Update 28 takes the toy as the offered sprite
-  // again, and update 42 tests it.
-  const baby = floorBaby({words: [0, 300, 300], size: "100"});
+  // again, and update 42 tests it, before Babble's vocalization and, in the third second, its look.
+  const baby = floorBaby({words: [0, 0, ...talk(20), 300, ...talk(21), 300, TALK, TALK], size: "100"});
   baby.land();
   baby.hold();
-  assert.deepEqual(baby.updates(41), [["planner-1"], ...quiet(40)]);
-  assert.deepEqual(baby.words, [300]);
-  assert.deepEqual(baby.update(), []);
+  assert.deepEqual(baby.updates(41), [["planner-1"], ...sitting(40)]);
+  assert.deepEqual(baby.words, [300, TALK, TALK]);
+  assert.deepEqual(baby.update(), ["crib-sit-0"]);
   assert.deepEqual(baby.words, []);
 });
 
 test("letting go of the ball ends the reach in the next update", () => {
-  const baby = floorBaby({words: [0, 300, 0]});
+  const baby = floorBaby({words: [0, 0, ...talk(20), 300, 0, 0, ...talk(5)]});
   baby.land();
   baby.hold();
   baby.updates(22);
@@ -205,7 +214,7 @@ test("letting go of the ball ends the reach in the next update", () => {
   // update is refused. Its frames follow the rest of action 372 and the transition back to state 3.
   baby.letGo();
   assert.deepEqual(baby.update(), ["reach-1"]);
-  assert.deepEqual(baby.updates(5), [["reach-2"], ["reach-30-3-0"], ["planner-0"], ["planner-1"], []]);
+  assert.deepEqual(baby.updates(5), [["reach-2"], ["reach-30-3-0"], ["planner-0"], ["planner-1"], ["crib-sit-0"]]);
   assert.deepEqual(baby.kinds("resume"), ["babble", "babble"]);
   assert.deepEqual(baby.kinds("toy-fumble"), []);
   assert.deepEqual(baby.words, []);
@@ -216,7 +225,7 @@ test("letting go of the ball ends the reach in the next update", () => {
 });
 
 test("a ball more than 400 pixels from the baby ends the reach", () => {
-  const baby = floorBaby({words: [0, 300, 0]});
+  const baby = floorBaby({words: [0, 0, ...talk(20), 300, 0, 0, ...talk(4)]});
   baby.land();
   baby.hold();
   baby.updates(22);
@@ -232,7 +241,7 @@ test("a ball more than 400 pixels from the baby ends the reach", () => {
 
 test("a reach that never touches the ball ends after more than 10 seconds of 14 updates", () => {
   // Ball 91 at (500, 610) stays above this ball's rectangle, which starts at y 622.
-  const baby = floorBaby({words: [0, 300, 0], toyAt: "translate(482 622)"});
+  const baby = floorBaby({words: [0, 0, ...talk(20), 300, 0, 0, ...talk(4)], toyAt: "translate(482 622)"});
   baby.land();
   baby.hold();
   baby.updates(20);
@@ -241,13 +250,15 @@ test("a reach that never touches the ball ends after more than 10 seconds of 14 
   assert.deepEqual(baby.updates(153).at(-1), ["reach-1"]);
   assert.deepEqual(baby.kinds("toy-fumble"), []);
   // Update 175 is the 154th, 11 seconds.
-  assert.deepEqual(baby.updates(5), [["reach-2"], ["reach-30-3-0"], ["planner-0"], ["planner-1"], []]);
+  assert.deepEqual(baby.updates(5), [["reach-2"], ["reach-30-3-0"], ["planner-0"], ["planner-1"], ["crib-sit-0"]]);
   assert.deepEqual(baby.words, []);
 });
 
 test("an idle baby reaches from state 3, and the idle goal after the fumble sits it back in state 3", () => {
-  // Word 804 draws 201 of 451, the idle goal, whose action the page does not play: the landing's last frame stays.
-  const baby = floorBaby({words: [804, 300, 804]});
+  // Word 804 draws 201 of 451, the idle goal. Without its metascripts in the pose view the page plays nothing for it:
+  // the landing's last frame stays, the next update finds the script at its end, and the plan succeeds and the next
+  // goal is drawn, the idle goal again.
+  const baby = floorBaby({words: [804, ...Array(20).fill(804), 300, 804, 804, 804]});
   assert.deepEqual(baby.land(), [["landing-1"], []]);
   baby.hold();
   assert.deepEqual(baby.updates(20), quiet(20));
@@ -256,14 +267,15 @@ test("an idle baby reaches from state 3, and the idle goal after the fumble sits
   assert.deepEqual(baby.updates(6), [["reach-0"], ["reach-1"], ["reach-2"], ["reach-0"], ["reach-1"], ["reach-2"]]);
   assert.deepEqual(baby.update(), ["reach-30-3-0"]);
   assert.deepEqual(baby.kinds("toy-fumble"), [{toy: "star-ball"}]);
-  assert.deepEqual(baby.kinds("resume"), ["idle", "idle"]);
+  assert.deepEqual(baby.kinds("resume"), Array(22).fill("idle"));
   baby.letGo();
   assert.deepEqual(baby.updates(2), quiet(2));
   assert.deepEqual(baby.words, []);
 });
 
 test("without the reach in the pose view the landing's goal plays as before and the offer does nothing", () => {
-  const baby = floorBaby({words: [0], reach: false});
+  // Babble's phoneme follows the goal's draw.
+  const baby = floorBaby({words: [0, 0], reach: false});
   assert.deepEqual(baby.land(), [["landing-1"], ["planner-0"]]);
   baby.hold();
   assert.deepEqual(baby.update(), ["planner-1"]);

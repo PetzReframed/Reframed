@@ -11,6 +11,33 @@ export function rand2(low, high, rand15) {
   return high - low < 1 ? low : low + ((rand15() >> 2) % (high - low + 1));
 }
 
+// A drama variable (DramaVariableToken, babyz/autonomous-play.md#drama-variable-1) keeps the shell frames it occurred
+// at, newest first. Its period counts seconds of 14 frames. InitDramaManager gives variable 1 a period of 240 and an
+// urgency draw of rand2(5, 8) (VA 0x45388f, writes at 0x453954-0x453986).
+const DRAMA_ONE = {period: 240, low: 5, high: 8};
+
+export function setJustOccurred(times, now, period) {
+  // SetJustOccured (VA 0x45354e) puts the new frame first and moves the others down one place. It grows the list only
+  // while its oldest frame is not too old, at most 2 periods ago (TooOldToCareAnymore, VA 0x4537e0). Otherwise it
+  // leaves the oldest frame where it is, so the second oldest is lost
+  // (babyz/bugs/original/a-drama-variable-forgets-its-second-oldest-occurrence.md).
+  const count = times.length;
+  const grows = count > 0 && now - times[count - 1] <= period * 28;
+  if (grows) times.push(times[count - 1]);
+  for (let i = grows ? count - 1 : count - 2; i > 0; i--) times[i] = times[i - 1];
+  times[0] = now;
+}
+
+export function urgencyOfOccurring(times, now, period, low, high, rand15) {
+  // GetUrgencyOfOccuring (VA 0x45377a): 100 for a variable that never occurred, and otherwise a draw of rand2(low,
+  // high) less the occurrences of the last period (GetNumTimesOccuredInLastPeriod, VA 0x453711), as a percent of the
+  // draw, or 0 when they reach it.
+  if (!times.length) return 100;
+  const draw = rand2(low, high, rand15);
+  const recent = times.filter(time => now - time < period * 14).length;
+  return recent < draw ? Math.trunc((draw - recent) * 100 / draw) : 0;
+}
+
 export function arrivalUpdates(rand15) {
   // A baby that arrives with the player from another room is not drawn for rand2(3, 6) updates
   // (BabySprite::SwitchToNewEnvironment and BabySprite::Draw, VA 0x58e925-0x58e939, 0x5887a0).
@@ -59,9 +86,9 @@ export function* descentPositions(start, target, updates) {
 }
 
 // The groups an elevated release plays the rest of before the fall: the pickups, the held loops, the lifts out of the
-// high chair and the crib, the shaken baby's action and the loops and transitions of a baby held asleep
-// (babyz/sleep.md).
-const HELD_GROUP = /^((?:held-(?:reference|repickup|still|moving|shaken|asleep-(?:still|moving|rise)|6-62|62-6)|chair-lift|crib-lift-(?:back|tummy|sit))-)(\d+)$/;
+// high chair and the crib, the lifts out of the idle goal's sitting states, the shaken baby's action and the loops and
+// transitions of a baby held asleep (babyz/sleep.md).
+const HELD_GROUP = /^((?:held-(?:reference|repickup|still|moving|shaken|asleep-(?:still|moving|rise)|6-62|62-6)|chair-lift|crib-lift-(?:back|tummy|sit)|idle-lift-[24])-)(\d+)$/;
 
 export function dropFrameIds(currentId, exists, {loop: name = "held-still-", lead = []} = {}) {
   // An awake auto drop appends action 19 to the script queue (Babyz.exe 0x53bf44-0x53bf8a,
@@ -94,6 +121,84 @@ export function transitionPath(steps, from, to) {
     paths = next;
   }
   return [];
+}
+
+export function resolveRand(low, high, rand15) {
+  // A script's rand2 argument: Stack::ResolveRand draws even for a range of one value, and for a low above the high it
+  // takes the high plus the draw modulo the negative span (Babyz.exe 0x4f449d).
+  const span = high - low + 1;
+  const draw = rand15() >> 2;
+  return span < 0 ? high + draw % -span : low + draw % Math.max(span, 1);
+}
+
+export function runMetascript(program, scripts, stored, rand15, voice) {
+  // The commands of a metascript as ScriptSprite::PopScript runs them (babyz/autonomous-play.md#metascripts), from
+  // `program.pos` on, until a play command plays an action or the script ends. `program` is {ops, pos, loops}, the
+  // script's commands as the preparer writes them, the next one's place and the open blocks. `scripts` holds the
+  // metascripts by action and, for an action whose every script the page holds as frames, a list with one entry for
+  // each script. `stored` holds the script each action played last with playActionStore2.
+  //
+  // playAction2, playActionStore2 and playActionRecall2 read the action and the count, and a count above 0 pushes a
+  // new list with that many plays of the action, which runs before the rest of the script (0x4df72c-0x4dffaf). Each
+  // play takes a script of the action through ScriptRand, or the stored one for a recall. The answer is the plays as
+  // [action, script]. The page draws ScriptRand's choice for an action of several scripts in `scripts` from the
+  // generator (babyz/autonomous-play.md#metascripts). startBlockLoop1 opens a block run as many times as its count, and
+  // startBlockChance1 one run once at a percent chance, and a count of 0 skips past the block's end without a draw
+  // (0x4ddfc5-0x4de570, SkipToEndOfLoop at 0x4dc26a). endBlock0 runs the block again until its count runs out
+  // (0x4e049c-0x4e0595). The looks and the fudgers draw their arguments, and lookAtRandomPtEyes0 its point, but the
+  // page aims neither head nor eyes.
+  //
+  // `voice` holds the baby's voice (babyz/autonomous-play.md#the-babys-voice): canTalk() is GetCanIDoVocalScripts
+  // (0x4357b2), and layered(action, count) PushLayeredAction. playVocalAction2 plays as playAction2 when canTalk()
+  // allows it, and playLayeredVocalAction3 resolves its three arguments and then pushes the action on the baby's layer
+  // when canTalk() allows it, without ending the commands (0x4dfa90-0x4dfaa7, 0x4de82e-0x4de86f). Without `voice`
+  // neither plays.
+  const value = argument => Array.isArray(argument) ? resolveRand(argument[1], argument[2], rand15) : argument;
+  const {ops, loops} = program;
+  while (program.pos < ops.length) {
+    const [command, ...args] = ops[program.pos++];
+    if (command === "playLayeredVocalAction3") {
+      const [action, count] = args.map(value);
+      if (voice?.canTalk()) voice.layered(action, count);
+      continue;
+    }
+    if (command.startsWith("playAction") || command === "playVocalAction2") {
+      const action = value(args[0]);
+      const count = value(args[1]);
+      if (count < 1 || command === "playVocalAction2" && !voice?.canTalk()) continue;
+      const recalled = command === "playActionRecall2" ? stored[action] ?? -1 : -1;
+      const variants = scripts[action]?.length ?? 1;
+      const plays = [];
+      for (let n = 0; n < count; n++) {
+        plays.push([action, recalled >= 0 ? recalled : variants > 1 ? (rand15() >> 2) % variants : 0]);
+      }
+      if (command === "playActionStore2") stored[action] = plays.at(-1)[1];
+      return plays;
+    }
+    if (command === "startBlockLoop1" || command === "startBlockChance1") {
+      const count = value(args[0]);
+      const runs = command === "startBlockLoop1" ? count : Number((rand15() >> 2) % 100 < count);
+      if (runs) {
+        loops.push({count: runs, pos: program.pos});
+        continue;
+      }
+      for (let depth = 0; program.pos < ops.length;) {
+        const skipped = ops[program.pos++][0];
+        if (skipped === "endBlock0" && depth-- === 0) break;
+        if (skipped.startsWith("startBlock")) depth++;
+      }
+    } else if (command === "endBlock0") {
+      const loop = loops.at(-1);
+      if (!loop) continue;
+      if (loop.count !== 999) loop.count--;
+      if (loop.count < 1) loops.pop();
+      else program.pos = loop.pos;
+    } else if (command === "lookAtRandomPtEyes0") {
+      rand15();
+      rand15();
+    } else args.forEach(value);
+  }
+  return null;
 }
 
 export function sleepyAt(energy, rand15) {
@@ -145,6 +250,312 @@ export function drawGoal(todo, rand15) {
     if (goal.weight && draw <= goal.weight) return goal;
     draw -= goal.weight;
   }
+}
+
+// The goals the page plays by registry index, with the name its babyz-resume-after-held event gives, and the plan each
+// goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
+const GOAL_IDS = {babble: 0, highchair: 12, idle: 14, inCrib: 15, lookAroundAtToys: 17, sleep: 32};
+const PLAN_OF = {0: 0, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 26: 29, 32: 35};
+
+function emptyGoal() {
+  // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
+  // phoneme, its talk wait and the second of its last look in the token (+0xd4, +0x78, +0x58).
+  return {id: -1, priority: 0, status: 0, sprite: null, ends: false,
+          plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
+                 value: 0, phoneme: 0, talkWait: 0, lookedAt: 0}};
+}
+
+// The plans' percent draws, rand() >> 2 modulo 100.
+const percent = page => (page.random() >> 2) % 100;
+
+// The plans' steps that the page plays. A plan counts 4 x step + phase, the phase 0 when a step starts, 1 while it
+// runs, 2 when it succeeded and 3 when it failed. `start` is true in the Execute that finds the plan's status 0. The
+// crib and the high chair go on when their state reports how a step ended, which those states on the page do not yet
+// do, so their later steps are left out. The last step of Babble, LookAroundAtToys and the idle goal calls
+// HandleRewarded with the goal's sprite and the empty sprite (0x5cf0e8), which changes nothing when both are the empty
+// sprite, and the plan succeeds. The page's drawn goals carry no sprite, and it leaves the reward out.
+const PLANS = {
+  // BabyPlanBabble (0x5688e9). Its first Execute draws one of 22 phonemes, which MapPhonemeToScript turns into the
+  // babble's vocalization, and clears the talk wait and the look time (0x56896c-0x5689fd). Each Execute counts the
+  // talk wait down (0x568a84-0x568a8d). Step 0 tests the turn and goes to step 4, which plays
+  // GetNearestActionForCorePose(0), action 2 from state 3, through PlayScript3 (0x568ab9-0x568af8, 0x568b79-0x568b88);
+  // the page's turn is 0. While the action plays, a 5 percent draw once the wait has run out vocalizes and waits 28
+  // updates, and more than 2 seconds after the last look a 5 percent draw looks at a random point at 10 percent, else
+  // at the user at 50 percent, else at the user with an ear cocked (0x568b96-0x568cbe). When the action ends, it plays
+  // again until the plan has run 5 seconds and a 10 percent draw lets it go on to step 8 (0x568cc9-0x568d0b).
+  0(goals, plan, page, goal, start) {
+    if (start) Object.assign(plan, {phoneme: (page.random() >> 2) % 22, talkWait: 0, lookedAt: 0});
+    goals.free.talk = false;
+    plan.talkWait--;
+    if (plan.step === 0) goals.setupGoToStep(plan, 4);
+    else if (plan.step === 4) page.playScript(2);
+    else if (plan.step === 5) {
+      if (plan.talkWait < 1 && percent(page) < 5) {
+        page.vocalize(plan.phoneme);
+        plan.talkWait = 28;
+      }
+      if (plan.seconds - plan.lookedAt > 2 && percent(page) < 5) {
+        if (percent(page) < 10) page.lookAtRandomPoint();
+        else if (percent(page) < 50) page.lookAtUser();
+        else page.lookAtUserEarCock();
+        plan.lookedAt = plan.seconds;
+      }
+    } else if (plan.step === 6) {
+      if (plan.seconds < 5 || percent(page) < 90) goals.setupGoToStep(plan, 4);
+    } else if (plan.step === 8) goals.planSuccess();
+  },
+  // BabyPlanEmotional (0x56bed8) plays the entry's follow-up action through PlayScript3 in step 4, after the entry
+  // action (0x56c08e), and step 8 succeeds (0x56c0d3-0x56c0ed, babyz/autonomous-play.md#fresh-entry). Each Execute
+  // turns automatic talking off (0x56bf68-0x56bf72).
+  10(goals, plan) {
+    goals.free.talk = false;
+    if (plan.step === 8) goals.planSuccess();
+  },
+  // BabyPlanEnterPlayscene (0x56c1d0) crawls into the room in step 0 and goes to step 4 once the baby's rectangle lies
+  // the drawn inset inside the room's left edge (0x56c4f6-0x56c514), and step 4 succeeds (0x56c55b-0x56c575). The page
+  // has no crawl: its baby is there when it is drawn (babyz/travel.md#arriving).
+  11(goals, plan) {
+    if (plan.step === 1) goals.setupGoToStep(plan, 4);
+    else if (plan.step === 4) goals.planSuccess();
+  },
+  // BabyPlanHighchair (0x56d6ae), BabyPlanInCrib (0x56e5d4) and BabyPlanSleep (0x575f73) start their state in step 0.
+  15(goals, plan, page) {
+    if (plan.step === 0) page.highchair();
+  },
+  17(goals, plan, page) {
+    if (plan.step === 0) page.inCrib();
+  },
+  35(goals, plan, page) {
+    // State 43 ends step 0 with status 3 after action 572 (0x564d7a). Step 4 rewards the baby, which the page leaves
+    // out, and the plan succeeds.
+    if (plan.step === 0) page.sleep();
+    else if (plan.step === 4) goals.planSuccess();
+  },
+  // BabyPlanLookAroundAtToys (0x56effe): the turn test of step 0, then LookAroundAtToys1(2) in step 4
+  // (0x56f074-0x56f0b3, 0x56f114-0x56f11e), and step 8 succeeds (0x56f126-0x56f17d).
+  19(goals, plan, page) {
+    if (plan.step === 0) goals.setupGoToStep(plan, 4);
+    else if (plan.step === 4) page.lookAround(2);
+    else if (plan.step === 8) goals.planSuccess();
+  },
+  // BabyPlanMetascript (0x56f43a) plays the action its goal stored through PlayScript3 in step 0, and step 4 succeeds
+  // (0x56f519-0x56f570). The idle goal's token leaves clear the flag that would start in step 8 (0x56f47f), and the one
+  // at +0x2c, so step 0 sets the look mode to 1 (0x56f4cc-0x56f4df).
+  21(goals, plan, page) {
+    if (plan.step === 0) {
+      goals.free.look = 1;
+      page.playScript(plan.value);
+    } else if (plan.step === 4) goals.planSuccess();
+  },
+  // BabyPlanReachOutForCursorHeldSprite (0x5732d6): step 0 turns the automatic look off (0x5733d1-0x5733db) and calls
+  // ReachOutForCursorHeldSprite1 (0x573529), and step 1 fails the plan after more than 10 seconds since it started
+  // (0x573796) or for a toy out of reach.
+  29(goals, plan, page, goal) {
+    if (plan.step === 0) {
+      goals.free.look = 0;
+      page.reach(goal.sprite);
+    } else if (plan.step === 1 && page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
+  },
+};
+
+export function createGoalManager(page) {
+  // GoalManager (vtable 0x6c9b30) keeps ten goal slots, slot 0 the active goal, each with its plan. A slot keeps its
+  // place: deleting or inserting a goal copies the goals from slot to slot, as CopyGoal does (0x5ab5d2).
+  const slots = Array.from({length: 10}, emptyGoal);
+  let processing = true;
+  // The baby's look mode and whether it may talk on its own, fields 0x4594 and 0x4599 (GetFreeToAutoLook and
+  // GetFreeToAutoTalk, 0x419a80, 0x419ba0), which the plans set. InitBabySprite sets mode 2 and talking on
+  // (0x58512e-0x58516a).
+  const free = {look: 2, talk: true};
+  const assign = (slot, {plan, ...goal}) => {
+    Object.assign(slot, goal);
+    Object.assign(slot.plan, plan);
+  };
+  const clearGoal = index => assign(slots[index], emptyGoal());
+  function deleteGoal(index) {
+    // DeleteGoal moves the goals after the slot up and clears slot 9 (0x5ac299).
+    for (let i = index; i < 9; i++) assign(slots[i], slots[i + 1]);
+    clearGoal(9);
+  }
+  function trimGoals(priority, keep) {
+    // TrimGoals deletes from the first of slots 1-9 at the priority as many times as there are more than it keeps,
+    // one slot further each time, as the goals move up (0x5acd8c).
+    let first = -1, count = 0;
+    for (let i = 1; i < 10; i++) {
+      if (slots[i].priority !== priority) continue;
+      if (first < 0) first = i;
+      count++;
+    }
+    for (let i = first; i < first + count - keep; i++) deleteGoal(i);
+  }
+  function addGoal({id, priority, sprite = null}) {
+    // AddGoal (0x5ab607). An asleep baby takes only priority 100, goal 9 or a goal into an empty manager, priority 0 is
+    // refused, and so is a goal of the same ID and sprite as one at the same or a higher priority. Lower ones go.
+    if (page.asleep() && priority !== 100 && id !== 9 && slots[0].id !== -1) return;
+    if (priority === 0) return;
+    const same = slot => slot.id === id && slot.sprite === sprite;
+    if (slots.some(slot => same(slot) && priority <= slot.priority)) return;
+    for (let i = 0; i < 10; i++) if (same(slots[i])) deleteGoal(i);
+    // The goal goes before the first slot whose priority is lower, or, from priority 98, not higher.
+    let index = 0;
+    const passes = slot => (priority < 98 || priority < slot.priority) && priority <= slot.priority;
+    while (index < 10 && passes(slots[index])) index++;
+    if (index > 9) return;
+    // A running goal it displaces waits with status 2. An active goal whose byte 0x15c is set is replaced, and
+    // otherwise the goals from the slot move down, the one in slot 9 lost.
+    if (slots[index].status === 1) slots[index].status = 2;
+    if (index !== 0 || !slots[0].ends) for (let i = 8; i >= index; i--) assign(slots[i + 1], slots[i]);
+    clearGoal(index);
+    Object.assign(slots[index], {id, priority, sprite});
+    // TrimGoals(50, 2) and TrimGoals(25, 2) (0x5abbca-0x5abbf4).
+    trimGoals(50, 2);
+    trimGoals(25, 2);
+  }
+  function deleteAll(index) {
+    // DeleteAllGoalsBeyondIndex deletes every goal after the slot, from slot 9 up (0x5accfc). The page's baby is never
+    // in a container, which would keep them.
+    for (let i = 9; i > index; i--) if (slots[i].id !== -1) deleteGoal(i);
+  }
+  function execute(goal) {
+    // The goal's Execute through DispatchGoals: at status 0 it sets byte 0x15c and selects its plan, and the status
+    // of a plan that succeeded (3) or failed (4) becomes 5 (BabyGoalBabble::Execute, 0x54321a).
+    if (!(goal.id in PLAN_OF)) return;
+    if (goal.status === 3 || goal.status === 4) goal.status = 5;
+    if (goal.status !== 0) return;
+    goal.ends = true;
+    goal.plan.id = PLAN_OF[goal.id];
+    // BabyGoalIdle stores action 10 for its plan (0x546fb9).
+    if (goal.id === 14) goal.plan.value = 10;
+    const name = Object.keys(GOAL_IDS).find(key => GOAL_IDS[key] === goal.id);
+    if (name) page.started(name);
+  }
+  function update() {
+    // UpdateGoals (0x5ab1f2): with goal processing on, an empty manager draws a new goal (baby slot +0x3d8), and an
+    // active goal at priority 60 or 50 returns to 75. A new goal starts its plan; a goal that waited resumes it.
+    if (!processing) return;
+    const goal = slots[0];
+    if (goal.id === -1) page.generate(manager);
+    else if (goal.priority === 60 || goal.priority === 50) goal.priority = 75;
+    if (goal.status === 0) {
+      const now = page.frames();
+      Object.assign(goal.plan, emptyGoal().plan, {start: now, stepStart: now});
+    } else if (goal.status === 2) {
+      goal.status = 1;
+      if (goal.plan.resume !== -1) goal.plan.step = goal.plan.resume;
+      goal.plan.status = 2;
+    }
+    if (goal.status !== 1) execute(goal);
+    if (goal.status === 0) goal.status = 1;
+    if (goal.status === 5) {
+      // A finished goal is deleted. MaybeAddPauseGoal adds no goal to an empty manager (0x555a3f-0x555a47), and the
+      // goals are updated again, which draws the next one.
+      deleteGoal(0);
+      update();
+    } else if (goal.status === 1) updatePlan(goal.plan);
+  }
+  const phase = step => step % 4;
+  function moveToPhase(plan, to) {
+    plan.step += to - phase(plan.step);
+  }
+  function updatePlan(plan) {
+    // UpdatePlan (0x5adee4) counts the plan's seconds and its step's seconds at 14 updates a second, takes up the
+    // status a state or the plan set, runs the step and moves a starting step to its running phase. A status other
+    // than 1 first frees the baby to look around in mode 2 and to talk (0x5adf3a-0x5adf7c).
+    const now = page.frames();
+    plan.seconds = Math.trunc((now - plan.start) / 14);
+    plan.stepSeconds = Math.trunc((now - plan.stepStart) / 14);
+    if (plan.status !== 1) Object.assign(free, {look: 2, talk: true});
+    if (plan.status === 0) plan.step = 0;
+    else if (plan.status === 2) {
+      plan.status = 1;
+      if (plan.resume === -1) moveToPhase(plan, 0);
+      else Object.assign(plan, {step: plan.resume, stepStart: now, stepSeconds: 0});
+    } else if (plan.status === 3) moveToPhase(plan, 2);
+    else if (plan.status === 4) moveToPhase(plan, 3);
+    else if (plan.status === 5) {
+      // AdvanceToNextStep (0x5ae0d9).
+      Object.assign(plan, {step: plan.step + 4 - phase(plan.step), stepStart: now, stepSeconds: 0});
+      Object.assign(plan, {status: 1, resume: -1});
+    }
+    dispatch(plan);
+    if (phase(plan.step) === 0) moveToPhase(plan, 1);
+  }
+  function dispatch(plan) {
+    // The plan's Execute through DispatchPlans (baby slot +0x3fc). Each starts its status at 1, and while its ID is
+    // unchanged a step that succeeded ends with status 5 and one that failed fails the plan (BabyPlanSleep::Execute,
+    // 0x575f73, and the other plans alike).
+    const run = PLANS[plan.id];
+    if (!run) return;
+    const id = plan.id;
+    const start = plan.status === 0;
+    if (start) plan.status = 1;
+    run(manager, plan, page, slots.find(slot => slot.plan === plan), start);
+    if (plan.id !== id) return;
+    if (phase(plan.step) === 2) {
+      plan.status = 5;
+      updatePlan(plan);
+    } else if (phase(plan.step) === 3) manager.planFailure();
+  }
+  function setPlanStepStatus(status) {
+    // SetPlanStepStatus (0x5ac2fb).
+    slots[0].plan.status = status;
+    update();
+  }
+  function planEnds(status) {
+    // PlanSuccess and PlanFailure (0x5ac328, 0x5ac391).
+    slots[0].status = status;
+    update();
+  }
+  const manager = {
+    slots, addGoal, deleteAll, update, setPlanStepStatus, free,
+    active: () => slots[0],
+    setupGoToStep(plan, step) {
+      // SetupGoToStep (0x5ae165) restarts the step's seconds for another step and runs it at once.
+      if (Math.trunc(step / 4) !== Math.trunc(plan.step / 4)) {
+        Object.assign(plan, {stepStart: page.frames(), stepSeconds: 0});
+      }
+      Object.assign(plan, {step, status: 2, resume: -1});
+      updatePlan(plan);
+    },
+    planSuccess: () => planEnds(3),
+    planFailure: () => planEnds(4),
+    setProcessing(on) {
+      // SetGoalProcessing (0x5acb05): turned on, it deletes an active goal whose byte 0x15c is set and updates the
+      // goals, or restarts the active goal's plan step with status 2.
+      if (on === processing) return;
+      processing = on;
+      if (!on) return;
+      if (slots[0].ends) {
+        deleteGoal(0);
+        update();
+      } else if (slots[0].id !== -1) setPlanStepStatus(2);
+    },
+    held() {
+      // BabyStateHeld turns goal processing off (0x539ccb-0x539ce1). A baby lifted from a seat loses an active goal 12,
+      // the high chair's, and one lifted from a ledge an active goal 15, the crib's (0x53a071-0x53a0ac,
+      // 0x53a183-0x53a1f8). Those goals run only there.
+      manager.setProcessing(false);
+      if (slots[0].id === 12 || slots[0].id === 15) deleteGoal(0);
+    },
+    resumeAfterHeld(off) {
+      // ResumeAfterHeld (0x53dfd9).
+      if (off && !processing) manager.setProcessing(true);
+      else setPlanStepStatus(3);
+    },
+    begin(id, priority) {
+      // Goal 8 at the entry and goal 9 at an arrival, added as their first update leaves them, byte 0x15c set, with
+      // their plan running: plan 10 in step 4, which its turn test chose and which plays the follow-up action, and
+      // plan 11 in step 0, the crawl into the room. Plan 10's step 4 has turned the automatic look off before it played
+      // the follow-up (0x56c058-0x56c062), and its Execute talking (0x56bf68-0x56bf72).
+      addGoal({id, priority});
+      Object.assign(slots[0], {status: 1, ends: true});
+      if (id === 8) Object.assign(free, {look: 0, talk: false});
+      const now = page.frames();
+      const step = id === 8 ? 5 : 1;
+      Object.assign(slots[0].plan, {id: PLAN_OF[id], status: 1, step, start: now, stepStart: now});
+    },
+  };
+  return manager;
 }
 
 export function drawPoint([left, top, right, bottom]) {
@@ -210,12 +621,53 @@ const TRAIT_ZERO = 50;
 // after clearing it (0x5a0130, 0x5a02b7), so every spoonful's Food Blob has flavor 13.
 const SPOONFUL_FLAVOR = 13;
 // The transition groups the pose view may hold: the high chair's between states 42 and 16, those of the crib and of
-// sleep (babyz/sleep.md) and those of the reach for an offered toy (babyz/toys.md), each named by the states it plays
-// between.
+// sleep (babyz/sleep.md), those of the reach for an offered toy (babyz/toys.md) and those between the idle goal's
+// sitting states (babyz/autonomous-play.md#metascripts) and to the actions of the entry's follow-up
+// (babyz/autonomous-play.md#fresh-entry), each named by the states it plays between.
 const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-", "crib-23-49-", "crib-49-23-",
-                     "crib-27-50-", "crib-50-27-", "crib-4-3-", "reach-24-3-", "reach-3-30-", "reach-30-3-"];
+                     "crib-27-50-", "crib-50-27-", "crib-4-3-", "reach-24-3-", "reach-3-30-", "reach-30-3-",
+                     "idle-3-2-", "idle-2-3-", "idle-3-4-", "idle-4-3-", "idle-2-4-", "idle-4-2-", "follow-3-13-",
+                     "follow-13-3-", "follow-2-10-", "follow-10-2-", "follow-2-29-", "follow-29-2-"];
 
-export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding) {
+function babySound(random) {
+  // GetABabyVocalization(token, 0, -1, 0, 0) (0x434849) at development stage 0 of skill 1, a fresh baby's, takes
+  // GetAGenericBabySound, PickFrom5(25, 25, 25, 24, 22) (0x43582f, 0x4f9033), and DumbDownVocalization draws
+  // percentChance(GetTiredLevel()) for a token without a word, which leaves it as it is (0x434a5d).
+  const action = [25, 25, 25, 24, 22][(random() >> 2) % 5];
+  random();
+  return action;
+}
+
+export function createBabyState(doc, random, shown) {
+  // What belongs to the one baby rather than to a room: the shell's count of its updates (g_ShlGlobals + 0x67c), the
+  // script each action played last with playActionStore2, which ScriptSprite keeps at 0x3b1c, and its voice. The house
+  // page keeps one for the baby's place in every room (babyz/travel.md#one-baby-in-every-room).
+  //
+  // The baby's voice, where the pose view holds the vocal actions (babyz/autonomous-play.md#the-babys-voice): the
+  // babble's action for each phoneme, the vocalization that waits to be said (0x7514, -1 for none), the one the baby
+  // says on its own (0x74e8) and the talk wait (0x74e4). InitBabySprite draws the wait, rand2(10, 30), then the
+  // vocalization through GetABabyVocalization(token, 0, -1, 0, 0), and clears the one that waits (0x585a9b-0x585b0a).
+  // The waiting vocalization names the drama variable it marks when it is said (0x753c, -1 for none), and the page
+  // keeps the frames of drama variable 1, the only one it reads. `loud` is whether the microphone's level is 3 or more
+  // (voice.mjs), `soundAt` the update of the last event 42, `heardSound` byte 0x51de, which event 42, a sound without
+  // a word, sets (BabySprite::HandleEvents, VA 0x53061f), and `handled` tells the next update that a heard word was
+  // handled. A heard word goes to `shown()`, the binding of the room the player is in.
+  const babble = doc.getElementById("baby-voice")?.dataset.babble;
+  const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
+                          dramaOne: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false} : null;
+  if (voice) {
+    voice.said = babySound(random);
+    doc.addEventListener("babyz-voice-word", event => {
+      voice.handled = true;
+      shown()?.hear(event.detail.concept);
+    });
+    doc.addEventListener("babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
+  }
+  return {ticks: 0, storedScripts: {}, voice};
+}
+
+export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding,
+                                baby) {
   const status = doc.getElementById("baby-touch");
   if (!status || !roomPose) return;
   const scene = roomPose.closest(".scene");
@@ -281,30 +733,99 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function resumeAfterLanding() {
     // The update after the final landing frame finds the script queue empty (0x4e39b5-0x4e39ed):
     // BabyStateDropped enters BabyStateGimmeSpace (0x53cb6b), which resumes the planner in that
-    // same update (0x53d198-0x53d1e5). Resuming deletes the finished goal and draws a new one at once.
+    // same update (0x53d198-0x53d1e5). Resuming deletes the finished goal and draws a new one at once, whose plan
+    // starts its first action (playScript).
     descentTimer = null;
-    // The prepared room is the shell rectangle at g_ShlGlobals + 0x5c0.
-    const box = roomPose.ownerSVGElement.viewBox.baseVal;
-    const goal = drawGoal(searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height]),
-                          () => Math.floor(clock.Math.random() * 32768));
-    onResume?.(goal.name);
-    // Babble and LookAroundAtToys push action 2 behind its transition from state 3, and the state they
-    // enter pops the first frame in this update (0x539883, 0x53d3bd). The idle goal's action 10 is a
-    // metascript the page does not interpret, so the final landing pose stays. Where the pose view holds the reach,
-    // the floor's updates play them and take an offered toy.
+    // Where the pose view holds the reach, the floor's updates run the goals and take an offered toy.
     if (doc.getElementById("reach-0")) {
-      enterFloor(goal.name !== "idle" && "planner-");
+      enterFloor();
+      goals.resumeAfterHeld(true);
       descentTimer = clock.setTimeout(seatUpdate, 30);
-    } else if (goal.name !== "idle") playFrames("planner-");
+      return;
+    }
+    goals.resumeAfterHeld(true);
+    // A baby lifted from its crib or high chair has lost that goal, and the next update draws one.
+    if (goals.active().id === -1) {
+      descentTimer = clock.setTimeout(() => {
+        descentTimer = null;
+        goals.update();
+      }, 30);
+    }
   }
   function playLanding() {
     playFrames("landing-", resumeAfterLanding);
+  }
+  function entered() {
+    // The update after the entry action's last frame. Plan 10 plays the entry action and its follow-up in state 31,
+    // whose pop finds the queue empty there and ends the step with status 3 (0x539b89-0x539b9f). The plan succeeds,
+    // BabyGoalEmotional::Execute gives the goal status 5 (0x545a4b), and UpdateGoals deletes it and draws the next goal
+    // in the same update. Where the pose view holds the follow-up, state 31 pops it in this update, and the step ends
+    // when the follow-up has played (babyz/autonomous-play.md#fresh-entry). PlayScript3 pushes it with script -1, which
+    // takes ScriptRand, and the page draws the script from its generator. A pickup during the entry stops it, and the
+    // landing ends goal 8 instead. On the house page a room the baby is not in starts no baby.
+    if (goals.active().id !== 8 || seat || heldPointer !== null || roomPose.getAttribute("display") === "none") return;
+    if (doc.getElementById("reach-0")) {
+      enterFloor();
+      if (scripts?.followUp) {
+        const count = scripts.actions[scripts.followUp].length;
+        seat.queue.push(metascript(scripts.followUp, count > 1 ? (random() >> 2) % count : 0));
+        floor();
+      } else goals.setPlanStepStatus(3);
+      descentTimer = clock.setTimeout(seatUpdate, 30);
+      return;
+    }
+    goals.setPlanStepStatus(3);
   }
   // The high chair and the Milk Bottle (babyz/feeding.md). The baby's script queue is seat.queue, one frame per update.
   const random = () => Math.floor(clock.Math.random() * 32768);
   const reduced = () => clock.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const shownId = () => roomPose.getAttribute("href").slice(1);
   const pairOf = (id, key) => doc.getElementById(id).dataset[key].split(",").map(Number);
+  // The goal manager runs once in each of the baby's updates, which the shell counts (g_ShlGlobals + 0x67c), and its
+  // plans start the page's states (babyz/autonomous-play.md#the-goal-manager). InitBabySprite adds goal 8 at
+  // priority 99 (0x5862a2-0x58633e).
+  const goals = createGoalManager({
+    frames: () => baby.ticks,
+    asleep: () => Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep")),
+    started: name => onResume?.(name),
+    generate(manager) {
+      // GenerateNewGoal over the goals the page has, at the filters' priority 75. The prepared room is the shell
+      // rectangle at g_ShlGlobals + 0x5c0.
+      const box = roomPose.ownerSVGElement.viewBox.baseVal;
+      const goal = drawGoal(searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height]), random);
+      if (goal) manager.addGoal({id: GOAL_IDS[goal.name], priority: 75});
+    },
+    playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep,
+    reach: reachFor, reachFails, random,
+    // Babble's vocalization: RequestBabyVocalization(token, 1) copies the babble's token, the action of its phoneme,
+    // with drama variable 1 while no vocalization waits, and DumbDownVocalization draws for it (0x43530f, 0x434a5d,
+    // 0x568bd5-0x568be9). LookAtRandomPoint
+    // draws a point in the baby's draw rectangle and LookAtUserEarCock a head aim, an ear and their sides
+    // (ScriptSprite, 0x4db9f2, 0x4db896), and the page aims no head.
+    vocalize(phoneme) {
+      if (!voice || voice.token !== -1) return;
+      voice.token = voice.babble[phoneme];
+      voice.drama = 1;
+      random();
+    },
+    lookAtRandomPoint() {
+      random();
+      random();
+    },
+    lookAtUser() {},
+    lookAtUserEarCock() {
+      random();
+      rand2(10, 20, random);
+      rand2(0, 15, random);
+      random();
+      rand2(5, 10, random);
+    },
+  });
+  // The baby's update count, stored scripts and voice (createBabyState). A place bound without the pose view keeps
+  // its own and hears every word.
+  baby ??= createBabyState(doc, random, () => binding);
+  const {voice, storedScripts} = baby;
+  goals.begin(8, 99);
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(roomPose.getAttribute("transform")).slice(1).map(Number);
   }
@@ -314,12 +835,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return ids;
   }
   const groupStates = prefix => doc.getElementById(prefix + "0").dataset.states.split(",").map(Number);
+  // The end state of the last action queued, or the neutral state.
+  const queuedEnd = () => seat.queue.findLast(entry => entry.action)?.action.end ?? seat.neutral;
   function push(prefix) {
     // PushScript appends the action behind the transition from the neutral state (babyz/autonomous-play.md). After an
     // action still queued, as the actions of a metascript follow one another, the page takes that action's end state,
     // and after a suppressed transition none.
     const start = groupStates(prefix)[0];
-    const from = seat.queue.length ? seat.queue.at(-1).action.end : seat.neutral;
+    const from = queuedEnd();
     const steps = TRANSITIONS.filter(name => doc.getElementById(name + "0")).map(name => [name, ...groupStates(name)]);
     const path = seat.suppress || from === null || from === start ? [] : transitionPath(steps, from, start);
     seat.suppress = false;
@@ -334,10 +857,44 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ResetStack(0, 5) keeps the rest of the action on screen and drops the actions queued after it.
     seat.queue = seat.queue.filter(entry => entry.action === seat.shown?.action);
   }
+  // The idle goal's metascripts and the groups of the sitting actions they play (babyz/autonomous-play.md#metascripts),
+  // and the group of each script of the actions the entry's follow-up plays (variants). The actions whose every script
+  // the page holds take their script as a metascript does, and the baby keeps the script each played last
+  // (createBabyState).
+  const scripts = JSON.parse(doc.getElementById("baby-scripts")?.dataset.scripts ?? "null");
+  const playable = scripts && {...scripts.variants, ...scripts.actions};
+  const metascript = (action, variant) => ({program: {ops: scripts.actions[action][variant], pos: 0, loops: []}});
+  function expand(plays) {
+    // The plays of a metascript go before the rest of the queue. Each pushes a new list whose neutral state is the
+    // script state, the end state of the action shown last (PushStackList, 0x4d69c8), and its action behind the
+    // transition from there. A metascript's actions start and end in the wildcard state and leave the script state as
+    // it is (actionStart1 and actionDone0, 0x4dd9a8, 0x4ddc5f). The page plays the sitting actions 1, 2 and 3 and the
+    // follow-up's actions by their groups and leaves out the crawl, action 15, which moves the baby.
+    const rest = seat.queue;
+    seat.queue = [];
+    seat.neutral = seat.shown.action.end;
+    for (const [action, variant] of plays) {
+      if (scripts.actions[action]) seat.queue.push(metascript(action, variant));
+      else if (action === 2) push(actionTwo(queuedEnd()));
+      else if (scripts.variants?.[action]) push(scripts.variants[action][variant]);
+      else if (scripts.frames[action]) push(scripts.frames[action]);
+    }
+    seat.queue.push(...rest);
+  }
   function pop() {
     // PopScript shows one frame per update. Finding the queue empty sets the neutral state to the end state of the
-    // last action and lets the state push and pop again in the same update (babyz/autonomous-play.md).
-    const entry = seat.queue.shift();
+    // last action and lets the state push and pop again in the same update (babyz/autonomous-play.md). A metascript's
+    // commands run in the pop until it plays an action, whose frames go before the rest of it, or ends.
+    let entry = seat.queue.shift();
+    while (entry?.program) {
+      const plays = runMetascript(entry.program, playable, storedScripts, random,
+                                  voice && {canTalk, layered: (action, count) => pushLayered(String(action), count)});
+      if (plays) {
+        seat.queue.unshift(entry);
+        expand(plays);
+      }
+      entry = seat.queue.shift();
+    }
     if (!entry) {
       if (seat.shown) seat.neutral = seat.shown.action.end;
       return true;
@@ -418,22 +975,49 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {toy: length(spoonBall(spoon, "mouthBall")),
             hand: held ? length(spoon.dataset.hand.split(",").map(Number)) : Infinity, held};
   }
-  function startLayer(name) {
+  function startLayer(name, variant = 0, count = 1) {
     // PushLayeredScript plays an action on the baby's layer. The page shows its first frame in the update that pushes
     // it, then one frame each update, and plays a soundPlay command's slots with the frame that follows it. It draws
-    // none of the layer's frames.
+    // none of the layer's frames. A vocal action holds a frame count for each script, each of its sounds names its
+    // script, and its sounds go out as the baby's voice.
+    //
+    // While layered frames remain, PushLayeredAction (0x4d8927) appends the new script to the layer's stack through
+    // PushScript (0x4d9e77), so it plays after them, and the new action and its count replace the layer's own at
+    // 0x3414 and 0x3428: the earlier action's plays still to come are lost.
     const node = doc.getElementById("layered-" + name);
-    seat.layer = {frames: Number(node.dataset.frames), shown: 0,
-                  sounds: Array.from(node.children, child => [Number(child.dataset.layerFrame), child.dataset.sound])};
-    layerSounds();
+    const type = node.dataset.voice === undefined ? "script-sound" : "baby-voice";
+    const kept = layerLeft() > 0 ? seat.layer : null;
+    const start = kept ? kept.frames : 0;
+    const sounds = Array.from(node.children)
+      .filter(child => child.dataset.script === undefined || Number(child.dataset.script) === variant)
+      .map(child => [start + Number(child.dataset.layerFrame), child.dataset.sound, type]);
+    const frames = start + Number(node.dataset.frames.split(",")[variant]);
+    seat.layer = kept ? {...kept, name, count, frames, sounds: [...kept.sounds, ...sounds]}
+      : {name, count, frames, shown: 0, sounds};
+    if (!kept) layerSounds();
   }
   function layerSounds() {
-    for (const [at, slots] of seat.layer.sounds) if (at === seat.layer.shown) onFeeding?.("script-sound", slots);
+    for (const [at, slots, type] of seat.layer.sounds) if (at === seat.layer.shown) onFeeding?.(type, slots);
   }
   function advanceLayer() {
     if (!seat.layer) return;
-    if (++seat.layer.shown < seat.layer.frames) layerSounds();
-    else seat.layer = null;
+    if (++seat.layer.shown < seat.layer.frames) {
+      layerSounds();
+      return;
+    }
+    // At the layer's end its count drops, and while plays remain the action plays again with a script drawn anew
+    // (ScriptSprite::PopScript, 0x4e4316-0x4e43a3).
+    const {name, count} = seat.layer;
+    seat.layer = null;
+    if (count > 1) pushLayered(name, count - 1);
+  }
+  function pushLayered(name, count) {
+    // PushLayeredAction(action, -1, count, 0, -1) (0x4d8927): a count below 1 pushes nothing, and the script comes from
+    // ScriptRand, which the page draws from its generator for an action of several scripts.
+    const node = doc.getElementById("layered-" + name);
+    if (count < 1 || !node) return;
+    const variants = node.dataset.frames.split(",").length;
+    startLayer(name, variants > 1 ? (random() >> 2) % variants : 0, count);
   }
   // ScriptSprite::GetLayeredFramesRemaining(0).
   const layerLeft = () => seat.layer ? seat.layer.frames - seat.layer.shown - 1 : 0;
@@ -448,6 +1032,99 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     startLayer("swallow");
     onFeeding?.("meal", {flavor: SPOONFUL_FLAVOR});
+  }
+  // GetCanIDoVocalScripts (0x4357b2): no layered frame left, or the baby not free to talk.
+  const canTalk = () => layerLeft() < 1 || !goals.free.talk;
+  function vocalization() {
+    // The rest of HandleVocalization (0x434098) for a baby on the floor that is not crying, which the page's baby never
+    // is. A vocalization that waits at 0x7514 plays on the layer once no layered frame is left, with a count of 1
+    // (PushLayeredScript, slot +0x8ec), marks the drama variable it names (SetJustOccured, 0x43430c-0x434328), and
+    // the talk wait starts again: rand2(20, 50) at a percentChance(80), else rand2(100, 150) (0x4341ab-0x4341cd,
+    // 0x4342ed-0x434387).
+    if (!voice || seat.chews > 0 || seat.state !== "floor") return;
+    if (voice.token !== -1) {
+      if (layerLeft() > 0) return;
+      pushLayered(String(voice.token), 1);
+      if (voice.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
+      voice.token = -1;
+      voice.drama = -1;
+      voice.wait = (random() >> 2) % 100 < 80 ? rand2(20, 50, random) : rand2(100, 150, random);
+      return;
+    }
+    // Free to talk, the baby counts the talk wait down, and when it runs out (0x43439a-0x4343e5) it may choose a new
+    // vocalization: the word it wants to say, which a fresh baby does not have (SetCurrentWordIWantToSay(-1, 0),
+    // 0x585487-0x585497), a sound about the active goal's sprite, or at a percentChance(3) a sound of its own through
+    // GetABabyVocalization(token, null, 100, 0), whose percentChance(100) draws too, and a talk wait of
+    // rand2(40, 200) (0x434576-0x4345d2). Then the vocalization at 0x74e8 waits to be said (0x4345db-0x434619).
+    // 0x74e8 is never cleared, so the baby says its last sound again each time the wait runs out. The page leaves out
+    // the sound about a sprite, which needs the baby's words for the toys' concepts, and says nothing while the active
+    // goal has one.
+    if (!goals.free.talk || --voice.wait >= 1 || goals.active().sprite) return;
+    if ((random() >> 2) % 100 < 3) {
+      random();
+      voice.said = babySound(random);
+      voice.wait = rand2(40, 200, random);
+    }
+    voice.token = voice.said;
+  }
+  function hearWord(concept) {
+    // ReactToVoiceInterpretation (0x599c76) for the concept of a heard word (voice.mjs), for a baby on the floor. A goal
+    // may start while the active goal's byte 0x15e allows it, which InternalInitialize sets and the entry's goal 8, the
+    // high chair's, the crib's and sleep's clear (0x5aa24c, 0x545a4b, 0x546203, 0x547026, 0x54d70e), the draw
+    // rectangle lies no more than 20 pixels past the shell's left, right or bottom edge and the active goal's priority
+    // is below 100 (0x599cb7-0x599d8d).
+    if (!voice || seat?.state !== "floor") return;
+    const goal = goals.active();
+    const box = roomPose.ownerSVGElement.viewBox.baseVal;
+    const [left, , right, bottom] = drawRect();
+    const mayStart = ![8, 12, 15, 32].includes(goal.id) && goal.priority < 100 && left - box.x >= -20
+      && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
+    // Positive feedback, concept 3: HandleRewarded, then, free to look around, a giggle, PickFrom4(24, 24, 24, 26)
+    // (GetAGiggle, 0x435869), through RequestBabyVocalization(int, 1) (0x434cc7, 0x59a345-0x59a3c7). Negative
+    // feedback, concept 4: HandleDisciplined, then goal 28 where a goal may start, and otherwise, free to look
+    // around, sound type 20, action 112 (0x434d05, 0x59a3cf-0x59a3e1). The page leaves out HandleRewarded,
+    // HandleDisciplined, the look at the sprite at 0x53fc and goal 28, which turns and moves the baby.
+    //
+    // An unrecognized phrase, a general sound or another baby's name, concepts -2, 0 and 2: a percentChance(25) for
+    // IncrementSoothed(1), then action 111 while drama variable 1's urgency is 100, and otherwise a curious sound,
+    // PickFrom5(22, 22, 22, 22, 25) (GetACuriousSound, 0x43584c), which the baby asks for free to look around
+    // (0x59a030-0x59a109). Soothing, and the shh of concept 7 (IncrementSoothed(3), 0x59a3f2-0x59a402), matter only to
+    // a crying baby, which the page's never is, and the page leaves out the look at the sprite at 0x53fc.
+    if (concept === -2 || concept === 0 || concept === 2) {
+      random();
+      const urgency = urgencyOfOccurring(voice.dramaOne, baby.ticks, DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
+                                         random);
+      const action = urgency === 100 ? 111 : [22, 22, 22, 22, 25][(random() >> 2) % 5];
+      if (goals.free.look) requestSound(action);
+    } else if (concept === 3 && goals.free.look) requestSound([24, 24, 24, 26][(random() >> 2) % 4]);
+    else if (concept === 4 && !mayStart && goals.free.look) requestSound(112);
+  }
+  function requestSound(action) {
+    // RequestBabyVocalization(int, 1) and (BabySoundType, 1) (0x434cc7, 0x434d05) set the action and drama variable 1
+    // only while no vocalization waits.
+    if (voice.token !== -1) return;
+    voice.token = action;
+    voice.drama = 1;
+  }
+  function voiceRecognition() {
+    // HandleVoiceRec pushes event 42 while the level is 3 or more, more than 28 frames after the last one (VA
+    // 0x611ab5-0x611af6); the page counts the baby's updates for the frames, and its first event comes at once, as
+    // the original's frame count lies far past 28 by then. HandleVoiceRecognition (0x599b04), which RunUpdate calls
+    // after the goals and before HandleVocalization (call at 0x58807a), reacts as to concept -2 in an update that
+    // handles no word while byte 0x51de is set (0x599c3c-0x599c6c). The page reacts to a heard word when it arrives,
+    // and its next update counts it as handled. The page clears the byte with the reaction, where the original's code
+    // clears it only in InitBabySprite (babyz/bugs/original/one-sound-keeps-the-baby-reacting.md), so a sound brings
+    // one reaction and a lasting sound one every 28 updates.
+    if (!voice) return;
+    if (voice.loud && baby.ticks > voice.soundAt + 28) {
+      voice.heardSound = true;
+      voice.soundAt = baby.ticks;
+    }
+    if (voice.heardSound && !voice.handled) {
+      voice.heardSound = false;
+      hearWord(-2);
+    }
+    voice.handled = false;
   }
   function seatInChair(frameId) {
     // BabyStateHeld tests for a chair before the ordinary drop and enters state 12 (0x53a976-0x53aacf).
@@ -711,8 +1388,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (pop()) {
       // The update that finds action 20 finished adds the ledge's goal 15, BabyGoalInCrib, at priority 100 and
       // resumes the planner, whose plan 17 enters state 26 (VA 0x5c39c2-0x5c3a1f, 0x5c3b01, 0x54706a, 0x56e62d).
-      onResume?.("inCrib");
-      enterCrib();
+      goals.addGoal({id: 15, priority: 100});
+      goals.resumeAfterHeld(true);
       inCrib();
       return;
     }
@@ -887,42 +1564,115 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function sleepOnFloor() {
     // A baby held asleep and put on the floor lands with action 641 and adds goal 32, BabyGoalSleep, at priority 99
-    // with 1 as the token's sleepy value (BabyStateDropped::Execute, VA 0x53c256-0x53c2fc).
+    // with 1 as the token's sleepy value, after deleting every goal (BabyStateDropped::Execute, VA 0x53c256-0x53c2fc).
+    goals.deleteAll(-1);
+    goals.addGoal({id: 32, priority: 99});
     seat = {state: "sleepdrop", queue: [], neutral: null, shown: null, ticks: 0, offered: null, chews: 0, layer: null};
     push("drop-asleep-");
     pop();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
+  function startSleep() {
+    // Plan 35 takes the sleepy value and enters state 43 (VA 0x54d758, 0x575fe2, 0x52d0c6). Sleepy, BabyStateSleep is
+    // asleep at once, keeps action 575 and pushes 485 (VA 0x564a0f-0x564a4f, 0x564bd8-0x564c26).
+    Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, action: 575});
+    push("crib-sleep-tummy-");
+    pop();
+  }
   function floorSleep() {
     // BabyStateSleep's update: at a completed action HandleSleepScripts(true) gives the next action, and its false,
-    // after action 572, ends the plan step (VA 0x564d11-0x564da6). The planner then draws the next goal, and Babble and
-    // LookAroundAtToys push action 2 from the state 24 that 572 ends in.
+    // after action 572, ends the plan step with status 3 (VA 0x564d11-0x564da6). Plan 35 then succeeds, the planner
+    // draws the next goal, and Babble and LookAroundAtToys play action 2 from the state 24 that 572 ends in.
     if (!pop()) return;
     if (sleepScripts(true)) {
       pushAction(seat.action);
       pop();
       return;
     }
-    seat = null;
-    const box = roomPose.ownerSVGElement.viewBox.baseVal;
-    const goal = drawGoal(searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height]), random);
-    onResume?.(goal.name);
-    if (doc.getElementById("reach-0")) enterFloor(goal.name !== "idle" && "crib-sit-");
-    else if (goal.name !== "idle") playFrames("crib-sit-");
+    if (doc.getElementById("reach-0")) enterFloor();
+    else seat = null;
+    goals.setPlanStepStatus(3);
   }
   // The floor (babyz/toys.md#the-offer-and-the-reach-on-the-pages). Where the pose view holds the reach, a baby on the
   // floor under the goal drawn after a landing or a floor sleep plays its frames from the queue, and each update tests
   // a movable toy the hand holds out to it and runs the reach that the offer starts.
-  function enterFloor(prefix) {
+  function enterFloor() {
     // The shown frame is the last of its action, whose end state the drawn goal's action starts from.
     const id = shownId();
     const [start, end] = groupStates(id.replace(/\d+$/, ""));
     seat = {state: "floor", queue: [], neutral: end, shown: {id, action: {start, end, last: id}}, script: end, ticks: 0,
-            offered: null, chews: 0, layer: null, reach: null, popped: -1};
-    if (prefix) {
-      push(prefix);
-      popFloor();
+            offered: null, chews: 0, layer: null, reach: null, look: null, popped: -1};
+  }
+  // Action 2 starts in state 24: from state 24 the page plays its group, the crib's or the idle goal's, or else the
+  // entry's frames when the entry action is action 2, and from any other state the frames of transition 286 and
+  // action 2 ("planner-") behind the transition to state 3.
+  const sitting = scripts?.frames["2"] ?? "crib-sit-";
+  const entrySits = doc.getElementById("entry-reference-0")?.dataset.states === "24,24";
+  const actionTwo = from => from !== 24 ? "planner-"
+    : doc.getElementById(sitting + "0") ? sitting : entrySits ? "entry-reference-" : "planner-";
+  function pushPlay(action) {
+    // PushScript of a plan's action: action 2's frames, or a metascript the pose view holds. Without the idle goal's
+    // metascripts the page plays only the transition from the reach state 30 back to 3 for action 10, with which every
+    // transition BuildTransition chooses from there to the states of its actions begins.
+    if (action === 2) push(actionTwo(queuedEnd()));
+    else if (scripts?.actions[action]) seat.queue.push(metascript(action, 0));
+    else if (seat.shown.action.end === 30) push("reach-30-3-");
+  }
+  function playScript(action) {
+    // PlayScript3 keeps the rest of the shown action, pushes the plan's action and enters state 31, whose entry pops
+    // (ResetStack(0, 5), 0x52cdf1, 0x539883). Without the reach in the pose view the page plays action 2's frames
+    // outside the queue.
+    if (seat?.state !== "floor") {
+      if (action === 2) playFrames(actionTwo(endState(shownId())));
+      return;
     }
+    Object.assign(seat, {reach: null, look: null});
+    keepRest();
+    pushPlay(action);
+    popFloor();
+  }
+  function lookAround(action) {
+    // LookAroundAtToys1 keeps the rest of the shown action and enters state 28 (0x52c448). Its entry takes the toys of
+    // the room, starts at the first with a count of 0 and pushes the action (0x53d2ac-0x53d2fa). Without toys it looks
+    // at a random point, whose two draws the page makes, and otherwise it tracks the first toy with its head, which the
+    // page does not draw (0x53d37c, 0x53d38c). Its update runs in the same call (lookUpdate). The page takes the
+    // movable toys shown in the baby's room for GetAllToys, whose list also holds any other sprite of toy adjectives.
+    if (seat?.state !== "floor") {
+      playScript(action);
+      return;
+    }
+    Object.assign(seat, {reach: null});
+    keepRest();
+    const toys = Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? []);
+    seat.look = {action, toys, index: 0, count: 0};
+    pushPlay(action);
+    if (!toys.length) {
+      random();
+      random();
+    }
+    lookUpdate();
+  }
+  function lookUpdate() {
+    // State 28's update (0x53d3ab-0x53d7ba): each pop it is not refused counts, and from the ninth a 10 percent draw
+    // goes on to the next toy and starts the count again. At a completed action the state plays its action again
+    // unless a percent draw falls below the index times 3 plus 5, at most 100, or no toy is left. It then draws one of
+    // the toys for event 21, which the page does not send, and ends the plan's step with status 3.
+    const look = seat.look;
+    const done = popFloor();
+    if (done === null) return;
+    if (++look.count > 8 && (random() >> 2) % 100 < 10) {
+      look.index++;
+      look.count = 0;
+    }
+    if (!done) return;
+    if (look.index < look.toys.length && (random() >> 2) % 100 >= Math.min(look.index * 3 + 5, 100)) {
+      pushPlay(look.action);
+      popFloor();
+      return;
+    }
+    if (look.toys.length) random();
+    seat.look = null;
+    goals.setPlanStepStatus(3);
   }
   function popFloor() {
     // BabySprite::PopScript pops once per update: after a pop that shows a frame it pops nothing more in that update
@@ -950,23 +1700,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 (0x5566e3-0x556710).
     // The page's baby has no want, crying stage, eating goal or custom listening context, and its movable toys are
     // neither edible nor a spoon or a bottle, so of the tests that leave the offer as it is only percentChance(75)
-    // remains (0x556a39). Otherwise the goals give way to goal 26 for the toy, or to goal 23 for a toy of size 100,
-    // which the page does not play, and the offer is cleared (0x556b8d-0x556e6d).
-    if (seat.reach || !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)))) return;
+    // remains (0x556a39). Otherwise every goal is deleted for goal 26 at priority 99 with the toy (0x556be6-0x556ce5),
+    // or for goal 23 for a toy of size 100, which the page does not play and leaves the goals as they are, and the
+    // offer is cleared (0x556b8d-0x556e6d).
+    if (goals.active().id === 26 || !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)))) return;
     if ((random() >> 2) % 100 < 75) return;
     seat.offered = null;
-    if (Number(toy.dataset.toySize) !== 100) reachFor(toy);
+    if (Number(toy.dataset.toySize) === 100) return;
+    goals.deleteAll(-1);
+    goals.addGoal({id: 26, priority: 99, sprite: toy});
   }
   function reachFor(toy) {
-    // Goal 26 selects plan 29 in the same update, whose first step calls ReachOutForCursorHeldSprite1 (0x573529). The
-    // toy becomes the interactor, ResetStack(0, 5) keeps the rest of the shown action and state 40 starts
-    // (0x52cfa8-0x52d068). Its entry pushes action 372 for a baby sitting in state 3 or 24 (0x55de93-0x55df6e) and
-    // pops as the state's updates do until the reach begins (0x55e1c5-0x55e2ad, 0x55edbd). UpdateState then runs the
-    // state's first update, whose pop is refused in this update. The page always reaches with action 372: it leaves
-    // out the 25 percent chance of action 1, whose reach 268 the pose view does not hold, and the vocalizations and the
-    // head and torso aims with their draws.
+    // Goal 26 selects plan 29 in the update the offer test adds it, whose first step calls
+    // ReachOutForCursorHeldSprite1 (0x573529). The toy becomes the interactor, ResetStack(0, 5) keeps the rest of the
+    // shown action and state 40 starts (0x52cfa8-0x52d068). Its entry pushes action 372 for a baby sitting in state 3
+    // or 24 (0x55de93-0x55df6e) and pops as the state's updates do until the reach begins (0x55e1c5-0x55e2ad,
+    // 0x55edbd). UpdateState then runs the state's first update, whose pop is refused in this update. The page always
+    // reaches with action 372: it leaves out the 25 percent chance of action 1, whose reach 268 the pose view does not
+    // hold, and the vocalizations and the head and torso aims with their draws.
     keepRest();
-    seat.reach = {toy, start: seat.ticks, inReach: false, count: 0};
+    Object.assign(seat, {reach: {toy, inReach: false, count: 0}, look: null});
     push("reach-");
     reachPop(seat.reach);
   }
@@ -989,74 +1742,61 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [left, top, right, bottom] = heldRect(toy);
     return x >= left && x < right && y >= top && y < bottom;
   }
-  function reachFails({toy, start}) {
-    // Plan 29 fails after more than 10 seconds of 14 updates (0x573796), for a toy more than 400 pixels away from draw
-    // point to draw point (GetDistanceToSprite1, 0x5737b7), and for one that neither the hand nor the baby holds
-    // (0x573b4f-0x573bcb). Adjective 35 would exempt a toy from the last two, and every toy of the first fills has -1.
-    if (scene.dataset?.heldToy !== toy.id || Math.trunc((seat.ticks - start) / 14) > 10) return true;
+  function reachFails(toy, seconds) {
+    // Plan 29 fails after more than 10 seconds of 14 updates since it started (0x573796), for a toy more than 400
+    // pixels away from draw point to draw point (GetDistanceToSprite1, 0x5737b7), and for one that neither the hand nor
+    // the baby holds (0x573b4f-0x573bcb). Adjective 35 would exempt a toy from the last two, and every toy of the first
+    // fills has -1.
+    if (scene.dataset?.heldToy !== toy.id || seconds > 10) return true;
     const [bx, by] = drawPoint(drawRect());
     const [tx, ty] = drawPoint(heldRect(toy));
     return Math.round(Math.hypot(tx - bx, ty - by)) > 400;
   }
-  function nextGoal() {
-    // Goal 26 ends with its plan. Its failure status 4 becomes 5 (0x54c5d2), UpdateGoals deletes it, and with no goal
-    // left MaybeAddPauseGoal adds none (0x555a3f-0x555a47) and the next goal is drawn at once (0x5ab540-0x5ab567,
-    // 0x5ab230). The first action of that goal keeps the rest of the shown one: Babble and LookAroundAtToys push
-    // action 2 behind the transitions from the reach state, through PlayScript3 or LookAroundAtToys1 (ResetStack(0, 5),
-    // 0x52c45b). The idle goal's action 10 is a metascript the page does not play. Its variants go on to actions that
-    // start in state 2, 4, 5 or 24, and the transitions BuildTransition chooses from the reach state 30 to each of
-    // those begin with action 373 to state 3. The page plays that transition, and the baby sits on in state 3. The
-    // state the goal enters pops in its entry.
-    seat.reach = null;
-    keepRest();
-    const box = roomPose.ownerSVGElement.viewBox.baseVal;
-    const goal = drawGoal(searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height]), random);
-    onResume?.(goal.name);
-    if (goal.name !== "idle") push("planner-");
-    else if (seat.shown.action.end === 30) push("reach-30-3-");
-    popFloor();
-  }
   function floor() {
-    // seatUpdate ran HandleMiscEnvironment's offer. UpdateGoals then runs plan 29, and the state runs last
-    // (BabySprite::RunUpdate, VA 0x588098, 0x5881df).
+    // seatUpdate ran HandleMiscEnvironment's offer and UpdateGoals, whose plan 29 checks the reach from the update
+    // after the one it started in. Its PlanFailure (0x57380a) ends goal 26 inside UpdateGoals, so the next goal's state
+    // starts and pops there, and the state then runs its first update, whose pop is refused when the first one showed
+    // a frame (BabySprite::RunUpdate, VA 0x588098, 0x5881df).
     const reach = seat.reach;
-    if (!reach) {
-      popFloor();
+    if (seat.look) {
+      lookUpdate();
       return;
     }
-    // Plan 29 checks from the update after the one it started in. Its PlanFailure (0x57380a) ends goal 26 inside
-    // UpdateGoals, so the next goal's state starts and pops there, and UpdateState then runs that state's first update,
-    // whose pop is refused when the first one showed a frame.
-    if (reach.start !== seat.ticks && reachFails(reach)) {
-      nextGoal();
-      popFloor();
+    // State 31's update (BabyStateMetascript, 0x5396d3) ends the plan's step with status 3 when a pop finds the script
+    // at its end (0x539b89-0x539b9f).
+    if (!reach) {
+      if (popFloor()) goals.setPlanStepStatus(3);
       return;
     }
     // State 40 counts the updates it starts in the reach state 30 once the reach has begun, and from the sixth tests
     // the hand (0x55e793-0x55e869). ShouldWeFumbleGrasp answers yes without a draw at development stage 0, which the
     // page's baby has (0x44a0c8). The baby attaches the toy at ball 119 and lets it go at once with
     // DetachSprites(-1, 666), the hand lets go of it, and the plan step's status 4, which SetPlanStepStatus hands to
-    // UpdateGoals at once (0x5ac31f), fails plan 29 and goal 26. The next goal's state pops in its entry, and state 40
-    // returns without a pop of its own (0x55e8a6-0x55edb0).
+    // UpdateGoals at once (0x5ac31f), fails plan 29 and goal 26. Its failure status 4 becomes 5 (0x54c5d2), UpdateGoals
+    // deletes it and draws the next goal, whose state pops in its entry, and state 40 returns without a pop of its own
+    // (0x55e8a6-0x55edb0).
     if (reach.inReach && seat.script === 30 && ++reach.count >= 6 && handInToy(reach.toy)) {
       onFeeding?.("toy-fumble", {toy: reach.toy.id});
-      nextGoal();
+      goals.setPlanStepStatus(4);
       return;
     }
     reachPop(reach);
   }
   function seatUpdate() {
     descentTimer = null;
-    // The page runs the baby's layer, HandleMiscEnvironment's offer and the state before HandleVocalization's chew.
+    // The page runs the baby's layer, HandleMiscEnvironment's offer, UpdateGoals, the state and
+    // HandleVoiceRecognition before HandleVocalization: its chew, or the baby's voice.
     seat.ticks++;
+    baby.ticks++;
     advanceLayer();
     offer();
+    goals.update();
     if (seat.state === "drop") {
       if (pop()) {
-        // The update that finds action 435 finished adds the high chair goal and resumes the planner
-        // (0x5c4670-0x5c48e3). The page starts plan 15 in that update, as a landing's hand-off draws its goal.
-        onResume?.("highchair");
-        enterSeated();
+        // The update that finds action 435 finished adds the high chair's goal 12 at priority 100 and resumes the
+        // planner, whose plan 15 starts in that update (0x5c4670-0x5c48e3).
+        goals.addGoal({id: 12, priority: 100});
+        goals.resumeAfterHeld(true);
         seated();
       } else glide();
     } else if (seat.state === "seated") seated();
@@ -1065,19 +1805,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else if (seat.state === "cribdrop") cribDrop();
     else if (seat.state === "crib") inCrib();
     else if (seat.state === "sleepdrop") {
-      if (pop()) {
-        // The landing's end resumes the planner (VA 0x53cb4d-0x53cb75), whose plan 35 takes the sleepy value and
-        // enters state 43 (VA 0x54d758, 0x575fe2, 0x52d0c6). Sleepy, BabyStateSleep is asleep at once, keeps action 575
-        // and pushes 485 (VA 0x564a0f-0x564a4f, 0x564bd8-0x564c26).
-        onResume?.("sleep");
-        Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, action: 575});
-        push("crib-sleep-tummy-");
-        pop();
-      }
+      // The landing's end resumes the planner (VA 0x53cb4d-0x53cb75), whose plan 35 starts state 43 (startSleep).
+      if (pop()) goals.resumeAfterHeld(true);
     } else if (seat.state === "floor") floor();
     else floorSleep();
     if (!seat) return;
+    voiceRecognition();
     chew();
+    vocalization();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
   function descend(start, target, updates, releaseBall, frameAt, asleep) {
@@ -1179,6 +1914,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // VA 0x53a328-0x53a388, 0x53a3f8). The page keeps them where the pose view holds the frames of a baby held asleep.
     const asleep = Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep"));
     stopDescent();
+    goals.held();
     heldSleep = doc.getElementById("held-asleep-still-0") ? {level: asleep ? 100 : 0, shake: 0, end: 6} : null;
     heldPointer = event.pointerId;
     roomPose.dataset.held = "true";
@@ -1314,8 +2050,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // last room emptied the baby's queue, as BabySprite::ResetCharacter does (VA 0x58e338), and
     // SwitchToNewEnvironment does so again here (VA 0x58e82f). The page has no crawl frames: it shows the entry
     // action's last frame, as after a fresh entry, outside the room while the baby is not drawn and where its crawl
-    // ends once it is.
+    // ends once it is. ResetCharacter deletes every goal (VA 0x58e338). A landing the player left before it ended
+    // never resumed the goals that the lift turned off, and the page turns them on here, as the baby's next landing
+    // would (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md).
     stopDescent();
+    goals.deleteAll(-1);
+    goals.setProcessing(true);
     const updates = arrivalUpdates(random);
     let last = 0;
     while (doc.getElementById("entry-reference-" + (last + 1))) last++;
@@ -1337,20 +2077,53 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       roomPose.setAttribute("transform", `translate(${end[0]} ${end[1]})`);
       roomPose.removeAttribute("display");
+      // RunUpdate then adds goal 9 at priority 99 (VA 0x587cd3, 0x587ce4). The page's baby is already where plan 11's
+      // crawl ends, so the next update ends the plan and draws the next goal: on the floor where the pose view holds
+      // the reach, and otherwise in that one update, as after a lift from the crib.
+      goals.begin(9, 99);
+      if (doc.getElementById("reach-0")) {
+        enterFloor();
+        descentTimer = clock.setTimeout(seatUpdate, 30);
+      } else {
+        descentTimer = clock.setTimeout(() => {
+          descentTimer = null;
+          goals.update();
+        }, 30);
+      }
     }
     descentTimer = clock.setTimeout(reveal, 30);
   }
-  return {stop: stopDescent, arrive, staysBehind, resume};
+  function restart() {
+    // Play entry shows the entry again, and the baby starts over from it with goal 8 as at the page's start, so that
+    // the update after the entry draws its next goal (entered).
+    stopDescent();
+    goals.deleteAll(-1);
+    goals.setProcessing(true);
+    goals.begin(8, 99);
+  }
+  const binding = {stop: stopDescent, arrive, staysBehind, resume, entered, restart, hear: hearWord};
+  return binding;
 }
 
-// PetzApp::Run requests a 30 ms application tick in Babyz.exe at 0x50a9be.
+// PetzApp::Run requests a 30 ms application tick in Babyz.exe at 0x50a9be. Set, `onEnd` runs in the update after the
+// last frame, or 30 ms after `settle`, which shows no frame.
 export function createEntryPlayback(frameCount, display, clock = globalThis) {
   let frame = 0;
   let timer = null;
+  const playback = {play, seek, stop, settle, onEnd: null};
 
   function stop() {
     if (timer !== null) clock.clearTimeout(timer);
     timer = null;
+  }
+
+  function end() {
+    timer = null;
+    playback.onEnd();
+  }
+
+  function finish() {
+    if (playback.onEnd) timer = clock.setTimeout(end, 30);
   }
 
   function advance() {
@@ -1358,6 +2131,7 @@ export function createEntryPlayback(frameCount, display, clock = globalThis) {
     frame += 1;
     display(frame);
     if (frame + 1 < frameCount) timer = clock.setTimeout(advance, 30);
+    else finish();
   }
 
   function play() {
@@ -1365,6 +2139,7 @@ export function createEntryPlayback(frameCount, display, clock = globalThis) {
     frame = 0;
     display(frame);
     if (frameCount > 1) timer = clock.setTimeout(advance, 30);
+    else finish();
   }
 
   function seek(index) {
@@ -1373,7 +2148,12 @@ export function createEntryPlayback(frameCount, display, clock = globalThis) {
     display(frame);
   }
 
-  return {play, seek, stop};
+  function settle() {
+    stop();
+    finish();
+  }
+
+  return playback;
 }
 
 export function playDiaperCue(status, rand15, play) {
@@ -1422,18 +2202,22 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
     doc.getElementById("room-entry-pose")?.setAttribute("href", "#entry-reference-" + index);
   }, clock);
+  // The baby of the room the player is in, and the one baby's update count, scripts and voice, which go with it from
+  // room to room (babyz/travel.md#one-baby-in-every-room).
+  const shownBaby = () => babies.get(doc.getElementById("room-entry-pose"));
+  const state = createBabyState(doc, () => Math.floor(clock.Math.random() * 32768), shownBaby);
   const bind = pose => bindBabyPicking(doc, pose, playback.stop, clock,
                                        () => playDiaperCue(Number(doc.getElementById("held-audio")?.dataset.diaperStatus),
                                          () => Math.floor(clock.Math.random() * 32768),
                                          (group, slot) => doc.dispatchEvent(new CustomEvent("babyz-held-cue-24", {detail: {group, slot}}))),
                                        detail => doc.dispatchEvent(new CustomEvent("babyz-held-scuffle", {detail})),
                                        goal => doc.dispatchEvent(new CustomEvent("babyz-resume-after-held", {detail: {goal}})),
-                                       (type, detail) => doc.dispatchEvent(new CustomEvent("babyz-" + type, {detail})));
+                                       (type, detail) => doc.dispatchEvent(new CustomEvent("babyz-" + type, {detail})),
+                                       state);
   // The house page holds the baby's place in each of its rooms. Every place is bound here, before the rooms' own
   // modules, so that the baby takes a press first in whichever room it is (babyz/travel.md).
   const babies = new Map([[roomPose, bind(roomPose)]]);
   for (const pose of doc.querySelectorAll("use[data-house-baby]")) if (!babies.has(pose)) babies.set(pose, bind(pose));
-  const stopShown = () => babies.get(doc.getElementById("room-entry-pose"))?.stop();
   doc.addEventListener("babyz-baby-leave", event => {
     playback.stop();
     const baby = babies.get(event.detail.baby);
@@ -1443,15 +2227,21 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   });
   doc.addEventListener("babyz-baby-arrive", event => babies.get(event.detail.baby)?.arrive(event.detail.room));
   doc.addEventListener("babyz-baby-return", event => babies.get(event.detail.baby)?.resume());
+  // A frame the slider chooses stays on the baby until Play entry or a pickup starts it again, and Play entry starts
+  // its goals over from the entry (babyz/autonomous-play.md#fresh-entry).
   slider.addEventListener("input", () => {
-    stopShown();
+    shownBaby()?.stop();
     playback.seek(slider.valueAsNumber);
   });
   doc.getElementById("pose-play").addEventListener("click", () => {
-    stopShown();
+    shownBaby()?.restart();
     playback.play();
   });
+  // The update after the entry ends the entry's goal and draws the next one (babyz/autonomous-play.md#fresh-entry).
+  // With reduced motion the entry does not play, and the goals start an update after the page binds.
+  if (babies.get(roomPose)) playback.onEnd = () => babies.get(doc.getElementById("room-entry-pose"))?.entered();
   if (roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
+  else if (roomPose) playback.settle();
 }
 
 if (typeof document !== "undefined") bindEntryPlayback(document);

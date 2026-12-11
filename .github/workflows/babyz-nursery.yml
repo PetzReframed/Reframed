@@ -5,9 +5,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: &nursery_paths
       - 'web/babyz/**'
-      # The storage's Back Up and Restore import the shared backup code and its language catalog.
+      # The storage's Back Up and Restore import the shared backup code and its language catalog, and the photos the
+      # JPEG XL codec.
       - 'web/shared/**'
-      - 'web/vendor/fflate.js'
+      - 'web/vendor/**'
       - 'web/content/ui-en.json'
       - 'deploy/server.py'
       - 'deploy/compression.py'
@@ -19,6 +20,8 @@ on:
       - 'tools/petz/assets/__init__.py'
       - 'tools/petz/assets/kinds/__init__.py'
       - 'tools/petz/assets/kinds/surface_maps.py'
+      # The sound banks' FLAC choice (babyz/README.md#sounds-of-the-prepared-pages).
+      - 'tools/petz/assets/sounds_flac.py'
       - 'tests/babyz/__init__.py'
       - 'tests/babyz/check_browser_authored_nursery.py'
       - 'tests/babyz/test_hosted_nursery.py'
@@ -65,9 +68,10 @@ jobs:
             /tools/petz/__init__.py
             /tools/petz/assets/__init__.py
             /tools/petz/assets/kinds/
+            /tools/petz/assets/sounds_flac.py
             /web/babyz/
             /web/shared/
-            /web/vendor/fflate.js
+            /web/vendor/
             /web/content/ui-en.json
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -83,6 +87,6 @@ jobs:
         run: |
           python -m pip install -r tests/shared/requirements.txt
           python -m playwright install --with-deps --only-shell chromium
-      - name: Check mouse and touch interaction, renamed save downloads, storage and backup
-        timeout-minutes: 2
+      - name: Check mouse and touch interaction, renamed save downloads, storage, backup, the camera, the Baby Book and the closets
+        timeout-minutes: 3
         run: python -m tests.babyz.check_browser_authored_nursery

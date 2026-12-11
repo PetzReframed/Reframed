@@ -6,17 +6,12 @@
 // VA 0x6618b3, MoveAlpoInside, VA 0x6615c1), and any other release sets it down on the floor. A press on the record on
 // the player takes it off and stops the song (Sprite_Record_X1::RemInHostExtraCode, VA 0x63b595), and a right press on
 // the player plays the song again once it has ended (Sprite_Record_Player_X1::RunClicks, VA 0x639b72). The preparer
-// gives the geometry, the frames and the songs (tools/babyz/record_player.py).
-export const COLORS_KEY = "babyz:Family Room:record-colors";
-// SpriteRecordCloset::RunClicks sets the taken slot's count to 14, and SpriteCloset::RunAlways lowers it once an update
-// (VA 0x660cd4).
-export const TAKEN_UPDATES = 14;
-const UPDATE = 30;
+// gives the geometry, the frames and the songs (tools/babyz/record_player.py). The cabinet counts its slots and scrolls
+// with its buttons as every category closet does (closet.mjs).
+import {TAKEN_UPDATES, UPDATE, bindCloset, inside} from "./closet.mjs";
 
-export function inside([left, top, right, bottom], [x, y]) {
-  // The original's rectangle tests take the left and top edges and leave out the right and bottom ones.
-  return x >= left && x < right && y >= top && y < bottom;
-}
+export {inside, TAKEN_UPDATES};
+export const COLORS_KEY = "babyz:Family Room:record-colors";
 
 export function gentle(hand, previous) {
   // AlpoSprite::RunClicks measures the hand's move since the previous update and tries the drop tests only below 30
@@ -71,7 +66,7 @@ export function bindRecords(doc, clock = globalThis) {
   if (!svg || !source) return;
   const scene = svg.closest(".scene");
   const data = JSON.parse(source.textContent);
-  const {rects, groups, onPlayer, needle, cabinet, slots, columns, scroll, player, holdMagic} = data;
+  const {rects, groups, onPlayer, needle, cabinet, slots, columns, scroll, limit, player, holdMagic} = data;
   const files = data.songs.map(song => song.file);
   let saved = null;
   try {
@@ -96,11 +91,13 @@ export function bindRecords(doc, clock = globalThis) {
   });
   const byNode = new Map(records.map(record => [record.node, record]));
   const slotNodes = Array.from(svg.querySelectorAll("[data-slot]"));
-  const counts = slots.map(() => 0);
-  const songAt = slot => records[slot + scroll * columns];
-  slotNodes.forEach((node, slot) => {
-    if (songAt(slot)) node.querySelector("use").setAttribute("href", `#record-away-${songAt(slot).color}`);
-  });
+  // SpriteRecordCloset::RunClicks sets the taken slot's count to 14, and SpriteCloset::RunAlways plays the case sound
+  // for a slot whose count is 1 (VA 0x660cd4). The cabinet starts at the middle of its positions
+  // (SpriteRecordCloset::LoadToyzData, VA 0x675cce).
+  const closet = bindCloset(doc, svg, {
+    slots, columns, limit: limit ?? 0, position: scroll, refresh: () => refreshCabinet(),
+    refill: () => dispatch("babyz-record-cabinet")}, clock);
+  const songAt = slot => records[closet.entryAt(slot)];
   const needleNode = svg.querySelector("[data-needle]"), needleUse = needleNode.querySelector("use");
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
   const floors = surface?.roomFloors?.split(",").map(Number);
@@ -108,7 +105,7 @@ export function bindRecords(doc, clock = globalThis) {
   const {width, height} = svg.viewBox.baseVal;
   const [restX, restY, restWidth, restHeight] = rects[groups.resting[0]];
   const rest = [restX, restY, restX + restWidth, restY + restHeight];
-  let countTimer = null, needleTimer = null, audio = null, onTurntable = null;
+  let needleTimer = null, audio = null, onTurntable = null;
   let held = null, pointer = null, from = null, previous = null, handTick = -1, hand = null, previousHand = null;
 
   function roomPoint(event) {
@@ -136,21 +133,11 @@ export function bindRecords(doc, clock = globalThis) {
     // the player (SpriteCloset::toy_can_be_instantiated, VA 0x6605f7). The banner names the song it shows
     // (SpriteRecordCloset::check_run_over_rect, VA 0x675aaa).
     slotNodes.forEach((node, slot) => {
-      const visible = Boolean(songAt(slot)) && !counts[slot] && songAt(slot).where === "cabinet";
+      const visible = Boolean(songAt(slot)) && !closet.counts[slot] && songAt(slot).where === "cabinet";
       shown(node, visible);
+      if (songAt(slot)) node.querySelector("use").setAttribute("href", `#record-away-${songAt(slot).color}`);
       node.querySelector("title").textContent = visible ? songAt(slot).banner : "";
     });
-  }
-  function countDown() {
-    // SpriteCloset::RunAlways plays the case sound for a slot whose count is 1 and draws the slot again, then lowers
-    // each count.
-    countTimer = null;
-    counts.forEach((count, slot) => {
-      if (count === 1) dispatch("babyz-record-cabinet");
-      counts[slot] = Math.max(count - 1, 0);
-    });
-    refreshCabinet();
-    if (counts.some(Boolean)) countTimer = clock.setTimeout(countDown, UPDATE);
   }
   function place(record, [x, y]) {
     record.at = [x, y];
@@ -335,12 +322,12 @@ export function bindRecords(doc, clock = globalThis) {
       }
     }
     if (!inside(cabinet, point)) return;
-    const slot = slots.findIndex((rect, index) => inside(rect, point) && !counts[index] &&
+    const slot = slots.findIndex((rect, index) => inside(rect, point) && !closet.counts[index] &&
       songAt(index)?.where === "cabinet");
     if (slot < 0) return;
-    counts[slot] = TAKEN_UPDATES;
-    if (countTimer === null) countTimer = clock.setTimeout(countDown, UPDATE);
-    grab(songAt(slot), event, point, "cabinet");
+    const record = songAt(slot);
+    closet.take(slot);
+    grab(record, event, point, "cabinet");
   });
   scene.addEventListener("pointermove", event => {
     if (held === null || event.pointerId !== pointer) return;

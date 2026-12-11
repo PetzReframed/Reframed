@@ -1,16 +1,19 @@
-"""Exercise Babyz pickup, landing, window persistence, save export, storage and backup over HTTP."""
+"""Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
+Baby Book and Local Files over HTTP."""
 
 import argparse
 from base64 import b64decode
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from html import escape
 from io import BytesIO
 import json
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 from threading import Thread
+import time
 from types import SimpleNamespace
 from zipfile import ZipFile
 
@@ -18,10 +21,11 @@ from deploy.server import GameServer, load_babyz_nursery, production_handler
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import handler_for
 from server.petz.textures import png_image
+from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_browser import image_source, save_copy_panel, saved_baby_identity, saved_body_parts, storage_panel
-from tools.babyz.page_modules import ROOM_MODULES, import_map
+from tools.babyz.page_modules import CLOSET_MODULE, ROOM_MODULES, import_map, module_script
 
 # One red pixel, in a bottom-up 24-bit DIB with a padded scanline.
 PORTRAIT = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0) + b"\0\0\xff\0"
@@ -121,6 +125,11 @@ def check_input(browser, url, touch):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        # Counted from the page's start: the update after the entry ends the entry's goal and draws the next one.
+        page.add_init_script("""
+          window.resumes = 0;
+          document.addEventListener('babyz-resume-after-held', () => window.resumes++);
+        """)
         if touch:
             page.add_init_script("""
               window.inputTrace = [];
@@ -142,10 +151,13 @@ def check_input(browser, url, touch):
         }""")
         assert pixels == [12, 34, 56, 255, 210, 43, 65, 255], pixels
         assert page.evaluate("window.crossOriginIsolated")
-        page.evaluate("""() => {
-          window.resumes = 0;
-          document.addEventListener('babyz-resume-after-held', () => window.resumes++);
-        }""")
+        # Polled with page.evaluate: wait_for_function compiles its condition in the page, which the page's script
+        # policy refuses.
+        for _ in range(100):
+            if page.evaluate("window.resumes") == 1:
+                break
+            page.wait_for_timeout(50)
+        assert page.evaluate("window.resumes") == 1, page.evaluate("window.resumes")
         pose = page.locator("#room-entry-pose")
         left = page.get_by_role("checkbox", name="Left window")
         right = page.get_by_role("checkbox", name="Right window")
@@ -179,13 +191,13 @@ def check_input(browser, url, touch):
         expect(pose).to_have_attribute("transform", "translate(120 120)")
         expect(left).to_be_enabled()
         expect(right).to_be_enabled()
-        # The floor test after the descent starts action 20, and the completed landing resumes the planner. Polled with
-        # page.evaluate: wait_for_function compiles its condition in the page, which the page's script policy refuses.
+        # The floor test after the descent starts action 20, and the completed landing resumes the planner, which draws
+        # the next goal.
         for _ in range(100):
-            if page.evaluate("window.resumes") == 1:
+            if page.evaluate("window.resumes") == 2:
                 break
             page.wait_for_timeout(50)
-        assert page.evaluate("window.resumes") == 1, page.evaluate("window.resumes")
+        assert page.evaluate("window.resumes") == 2, page.evaluate("window.resumes")
         expect(pose).to_have_attribute("href", "#landing-1")
         expect(pose).to_have_attribute("transform", "translate(120 120)")
         window = right if touch else left
@@ -314,7 +326,7 @@ def authored_kitchen_server():
     <g data-bottle-pose="whole"><circle r="6" fill="white"/><circle cx="4" cy="-6" r="2" fill="orange"/></g>
     <g data-bottle-pose="suckled" display="none"><circle r="6" fill="white"/></g></g></svg>
   <svg class="movable-toy" viewBox="0 0 320 160"><g id="banana-food-jar" role="img" aria-label="Banana Food Jar"
-       data-hold-magic="300,300" data-flavor="0" display="none" transform="translate(0 0)">
+       data-hold-magic="300,300" data-flavor="0" data-food-kind="banana-food-jar" display="none" transform="translate(0 0)">
     <rect x="290" y="290" width="16" height="16" fill="none" pointer-events="all"/>
     <rect data-food-frame="grabbed" display="none" x="290" y="285" width="16" height="16" fill="khaki"/>
     <rect data-food-frame="grabbed" display="none" x="291" y="285" width="16" height="16" fill="khaki"/>
@@ -737,6 +749,184 @@ def check_goal_start(browser, url):
         context.close()
 
 
+def check_goal_manager(browser, url):
+    """With the reach in the pose view, the floor's updates run the goal manager: the hand-off draws the goal, whose
+    plan starts its action from the baby's script queue, one frame an update."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose = page.locator("#room-entry-pose")
+        page.evaluate("""() => {
+          const room = document.getElementById('room-entry-pose').ownerSVGElement;
+          room.setAttribute('viewBox', '0 0 320 320');
+          room.style.height = '320px';
+          // The landing ends in state 3. Action 2 behind transition 286 runs from state 3 to 24, and a reach frame
+          // makes the page keep the baby on the floor.
+          const landing = document.getElementById('landing-1');
+          document.getElementById('landing-0').dataset.states = '6,3';
+          for (const [id, fill, states] of [['planner-0', 'orange', '3,24'], ['planner-1', 'olive', null],
+                                            ['reach-0', 'gray', '30,30']]) {
+            const frame = landing.cloneNode(true);
+            frame.id = id;
+            frame.removeAttribute('data-cue-mask');
+            if (states) frame.dataset.states = states;
+            frame.firstElementChild.setAttribute('fill', fill);
+            landing.parentNode.append(frame);
+          }
+          window.goals = [];
+          document.addEventListener('babyz-resume-after-held', event => window.goals.push(event.detail.goal));
+          // Word 0 draws 0 of 451, BabyGoalBabble.
+          Math.random = () => 0;
+        }""")
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(160, 150)
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+        page.clock.run_for(29)
+        assert page.evaluate("window.goals") == []
+        # The hand-off update deletes the entry's goal, draws Babble and shows its action's first frame.
+        page.clock.run_for(1)
+        expect(pose).to_have_attribute("href", "#planner-0")
+        assert page.evaluate("window.goals") == ["babble"]
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#planner-1")
+        # The update that finds the action at its end plays it again, as Babble does for its first 5 seconds.
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#planner-0")
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#planner-1")
+        assert page.evaluate("window.goals") == ["babble"]
+        # A second landing ends Babble, whose Execute marked it, and draws the idle goal for word 819, 204 of 451.
+        page.evaluate("() => { Math.random = () => 819 / 32768; }")
+        page.mouse.move(160, 150)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.up()
+        page.clock.run_for(60)
+        expect(pose).to_have_attribute("href", "#landing-1")
+        assert page.evaluate("window.goals") == ["babble", "idle"]
+        # Without the idle goal's metascripts in the pose view its action 10 plays nothing, so the next update ends the
+        # plan and draws the idle goal again.
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+        assert page.evaluate("window.goals") == ["babble", "idle", "idle"]
+    finally:
+        context.close()
+
+
+# The idle goal's metascripts as tools/babyz/entry_animation.py metascripts reads them from the game's scripts, and
+# the groups the pose view gives the sitting actions 1, 2 and 3 (babyz/autonomous-play.md#metascripts).
+IDLE_SCRIPTS = {
+    "actions": {
+        10: [[["cueCode1", 23], ["playAction2", 11, 1], ["playActionStore2", 9, 1],
+              ["playActionRecall2", 9, ["rand2", 1, 2]]]],
+        9: [[["startBlockLoop1", ["rand2", 1, 3]], ["playAction2", 11, 1], ["playAction2", 15, ["rand2", 1, 3]],
+             ["startBlockChance1", 30], ["playAction2", 12, 1], ["playAction2", 3, 1], ["cueCode1", 23],
+             ["playAction2", 3, 1], ["endBlock0"], ["endBlock0"]],
+            *[[["startBlockLoop1", ["rand2", 1, 3]], ["playAction2", 11, 1], ["playAction2", action, 1], ["endBlock0"],
+               ["startBlockChance1", 30], ["playAction2", 12, 1], ["playAction2", action, 1], ["cueCode1", 23],
+               ["playAction2", action, 1], ["endBlock0"]] for action in (2, 1, 3)]],
+        11: [[["lookAtUser0"], ["setFudgerTarget2", 5, 0]],
+             [["lookAtUser0"], ["setFudgerTarget2", 5, ["rand2", -25, 25]]],
+             [["lookAtRandomPtEyes0"], ["setFudgerTarget2", 3, ["rand2", -35, 35]],
+              ["setFudgerTarget2", 4, ["rand2", -25, 25]]]],
+        12: [[["setFudgerTarget2", 16, 100], ["setFudgerTarget2", 15, 100]]],
+    },
+    "frames": {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-"},
+}
+
+
+def check_idle_goal(browser, url):
+    """The idle goal goes on past its first action: its metascripts play the sitting actions one frame an update, and
+    the plan ends when they end."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        # The playback reads the metascripts once, when it binds the baby, so the served page carries them.
+        scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(IDLE_SCRIPTS))}"></g></svg>'
+
+        def with_scripts(route):
+            response = route.fetch()
+            body = response.text().replace('<output id="baby-touch"></output>',
+                                           '<output id="baby-touch"></output>' + scripts, 1)
+            headers = {key: value for key, value in response.headers.items()
+                       if key.lower() not in ("content-encoding", "content-length")}
+            route.fulfill(response=response, headers=headers, body=body)
+
+        page.route(url, with_scripts)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose = page.locator("#room-entry-pose")
+        assert page.evaluate("Boolean(document.getElementById('baby-scripts'))")
+        page.evaluate("""() => {
+          const room = document.getElementById('room-entry-pose').ownerSVGElement;
+          room.setAttribute('viewBox', '0 0 320 320');
+          room.style.height = '320px';
+          // The landing ends in state 3. The transitions between states 3 and 2, the sitting action 1 in state 2, action
+          // 2 from state 3 and a reach frame that keeps the baby on the floor.
+          const landing = document.getElementById('landing-1');
+          document.getElementById('landing-0').dataset.states = '6,3';
+          for (const [id, fill, states] of [['idle-3-2-0', 'orange', '3,2'], ['idle-2-0', 'olive', '2,2'],
+                                            ['idle-2-3-0', 'maroon', '2,3'], ['planner-0', 'gray', '3,24'],
+                                            ['reach-0', 'silver', '30,30']]) {
+            const frame = landing.cloneNode(true);
+            frame.id = id;
+            frame.removeAttribute('data-cue-mask');
+            frame.dataset.states = states;
+            frame.firstElementChild.setAttribute('fill', fill);
+            landing.parentNode.append(frame);
+          }
+          window.goals = [];
+          document.addEventListener('babyz-resume-after-held', event => window.goals.push(event.detail.goal));
+          Math.random = () => 0;
+        }""")
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(160, 150)
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+        # From the hand-off on the page draws these words. Word 819 draws the idle goal, 204 of 451. Action 10 plays
+        # action 11's first script (word 0) and stores action 9's third (word 8), which loops once (word 0) over action
+        # 11 (word 0) and action 1 in state 2, behind the transition from the landing's state 3.
+        page.evaluate("""() => {
+          window.words = [819, 0, 8, 0, 0, 120, 0, 0, 0, 116, 1004, 0, 0];
+          Math.random = () => (window.words.length ? window.words.shift() : 0) / 32768;
+        }""")
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#idle-3-2-0")
+        assert page.evaluate("window.goals") == ["idle"]
+        # Its chance fails for word 120, and the recall plays the stored script once more (words 0, 0 and 0).
+        page.clock.run_for(60)
+        expect(pose).to_have_attribute("href", "#idle-2-0")
+        assert page.evaluate("window.words") == [116, 1004, 0, 0]
+        # Word 116 passes the chance: action 1, the cue and action 1 again. The update that finds the script at its
+        # end ends the plan and draws LookAroundAtToys (word 1004), which in a room without toys looks at a random
+        # point (words 0 and 0) and plays action 2 behind the transition from state 2 to 3.
+        page.clock.run_for(60)
+        expect(pose).to_have_attribute("href", "#idle-2-0")
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#idle-2-3-0")
+        assert page.evaluate("window.goals") == ["idle", "lookAroundAtToys"]
+        assert page.evaluate("window.words") == []
+    finally:
+        context.close()
+
+
 def other_game_backup(mark, member):
     """An archive in the games' container with another game's mark and one of its members."""
     archive = BytesIO()
@@ -837,6 +1027,526 @@ def check_storage(browser, url):
         context.close()
 
 
+# The authored room of the camera check, 64 by 32 room pixels shown at twice their size: a backdrop whose left half is
+# navy and right half red, the baby's pose a yellow 6 by 8 at (24, 8), and a toy's green 4 by 4 picture at (29, 10)
+# that overlaps it. The photo covers (24, 8)-(33, 16) of the room, its right edge rounded up to 36
+# (babyz/photos-and-baby-book.md#the-camera-on-the-house-page).
+CAMERA_ROOM = (64, 32)
+CAMERA_COLORS = {"left": "#0c2238", "right": "#d22b41", "baby": "#ffcc00", "toy": "#22aa44", "white": "#ffffff"}
+CAMERA_PHOTO = (12, 8)
+# Points of the photo and what they show with the background: the baby, the backdrop beside the baby and below the
+# toy, and the toy over the baby and past it.
+CAMERA_POINTS = ((0, 0, "baby"), (6, 0, "left"), (5, 3, "toy"), (8, 3, "toy"), (10, 5, "right"), (7, 7, "left"))
+CAMERA_PIXELS = """(canvas, [points, [width, height]]) => {
+  // The dialog shows a small photo at its own size in the middle of its place.
+  const left = Math.floor((canvas.width - width) / 2), top = Math.floor((canvas.height - height) / 2);
+  const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+  return points.map(([x, y]) => Array.from(data.slice(((top + y) * canvas.width + left + x) * 4,
+    ((top + y) * canvas.width + left + x) * 4 + 3)));
+}"""
+
+
+def camera_expected(background):
+    colors = [CAMERA_COLORS[name if background or name in ("baby", "toy") else "white"]
+              for _, _, name in CAMERA_POINTS]
+    return [[int(color[i:i + 2], 16) for i in (1, 3, 5)] for color in colors]
+
+
+@contextmanager
+def authored_house_server(book=False, local_files=False):
+    """A room of the house page with the bar's camera and the storage panel, served through the production handler
+    with the repository's web folder, whose /shared/ modules and JPEG XL codec the photos need. With `book` the page
+    keeps a baby and carries the Baby Book's bitmaps as tools/babyz/baby_book.py writes them, here each a gray square.
+    With `local_files` it also carries the palette of Local Files, here the grays."""
+    root = Path(__file__).resolve().parents[2]
+    art = ""
+    if book:
+        square = image_source(png_image(2, 2, bytes(4), ["#c0c0c0"]))
+        art = ('<div id="babyz-book-art" hidden>' + "".join(
+            f'<img data-book-bitmap="{number}" width="2" height="2" src="{square}" alt="">' for number in BOOK_BITMAPS)
+            + "</div>")
+    if local_files:
+        art += photo_palette(["#" + f"{index:02x}" * 3 for index in range(256)])
+    width, height = CAMERA_ROOM
+    backdrop = png_image(width, height, bytes(int(x >= width // 2) for _ in range(height) for x in range(width)),
+                         [CAMERA_COLORS["left"], CAMERA_COLORS["right"]])
+    toy = png_image(4, 4, bytes(16), [CAMERA_COLORS["toy"]])
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{import_map(ROOM_MODULES)}
+<title>Authored house camera fixture</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: {2 * width}px; height: {2 * height}px }}
+  .scene > img, .scene > svg {{ position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
+    image-rendering: pixelated; shape-rendering: crispEdges }}
+  .house-controls {{ position: absolute; left: 0; top: {2 * height}px }}
+</style>
+<section class="house-room" data-room="Nursery"><div class="scene">
+  <img class="backdrop" width="{width}" height="{height}" src="{image_source(backdrop)}" alt="Nursery">
+  <svg class="entry-centers" viewBox="0 0 {width} {height}">
+    <g display="none"><rect width="{width}" height="{height}" fill="red"/></g>
+    <use data-house-baby="" href="#camera-pose" transform="translate(24 8)"/></svg>
+  <svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="camera-toy" transform="translate(29 10)">
+    <image x="0" y="0" width="4" height="4" href="{image_source(toy)}"/></g></svg>
+  <div class="house-controls" id="house-controls" data-size="{width},{height}">
+    <button type="button" id="house-camera-button" aria-label="Camera" hidden>Camera</button></div>
+</div></section>
+<svg width="0" height="0" aria-hidden="true"><defs><g id="camera-pose">
+  <rect width="6" height="8" fill="{CAMERA_COLORS["baby"]}"/></g></defs></svg>
+{storage_panel("Nursery", authored_kept_save() if book else None)}{art}
+</html>
+"""
+    with TemporaryDirectory() as temp:
+        route = Path(temp) / "babyz"
+        write_hosted_nursery(page, route)
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
+        base = handler_for(store, runtime_config={}, web_root=root / "web",
+                           crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
+        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route))
+        with GameServer(("127.0.0.1", 0), handler) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                yield f"http://127.0.0.1:{server.server_port}/babyz/"
+            finally:
+                server.shutdown()
+                thread.join()
+
+
+def check_camera(browser, url):
+    """Take a photo without and with the background, save it, find it in the Picture Gallery with the room's pixels
+    and back it up, with no content security policy error on the way. The bar's press is dispatched as house-travel.mjs
+    dispatches it (tests/babyz/house-travel.test.mjs checks the bar)."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 640, "height": 720}, accept_downloads=True)
+    try:
+        page = context.new_page()
+        errors, refused = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda message: refused.append(message.text)
+                if message.type == "error" and "Content Security Policy" in message.text else None)
+        page.goto(url)
+        expect(page.locator("#house-camera-button")).to_be_visible()
+        page.evaluate("""() => {
+          window.shutters = 0;
+          document.addEventListener('babyz-camera-shutter', () => window.shutters++);
+          document.dispatchEvent(new CustomEvent('babyz-house-camera-press'));
+        }""")
+        dialog = page.locator("#babyz-camera")
+        expect(dialog).to_be_visible()
+        expect(dialog.get_by_role("status")).to_have_text(
+            "Do you want to save this photo?\n  It will take 1K of disk space.")
+        preview = dialog.locator("canvas")
+
+        def shown(expected):
+            for _ in range(200):
+                pixels = preview.evaluate(CAMERA_PIXELS, [[point[:2] for point in CAMERA_POINTS], CAMERA_PHOTO])
+                if pixels == expected:
+                    return
+                time.sleep(0.05)
+            raise AssertionError(("the photo differs from the room", pixels, expected))
+
+        # The first photo is of the baby and the toy that joined it, on white.
+        shown(camera_expected(False))
+        assert page.evaluate("window.shutters") == 1
+        dialog.get_by_role("checkbox", name="Include background in photo").check()
+        dialog.get_by_role("button", name="Take Another Photo").click()
+        shown(camera_expected(True))
+        assert page.evaluate("window.shutters") == 2
+        dialog.get_by_role("button", name="Save", exact=True).click()
+        status = page.locator("#babyz-storage-status")
+        expect(status).to_have_text("The photo is kept in the Picture Gallery as babyz0.jxl.")
+        expect(dialog).to_be_hidden()
+        # The Picture Gallery holds the photo with the room's pixels. The JPEG XL decoder may round red down by one.
+        page.get_by_role("button", name="Picture Gallery").click()
+        album = page.locator("#babyz-photos")
+        album.get_by_role("searchbox").fill("babyz0")
+        album.locator('[data-gallery-cell="photo:babyz0.jxl"]').wait_for(state="visible", timeout=10000)
+        grid = album.locator("[data-gallery-grid]")
+        grid.press("Home")
+        grid.press("Space")
+        grid.press("Enter")
+        width, height = CAMERA_PHOTO
+        full = album.locator(f'[data-gallery-big] canvas[width="{width}"][height="{height}"]')
+        full.wait_for(state="visible", timeout=10000)
+        kept = full.evaluate(CAMERA_PIXELS, [[point[:2] for point in CAMERA_POINTS], CAMERA_PHOTO])
+        for got, want in zip(kept, camera_expected(True)):
+            assert got == want or got == [want[0] - 1, *want[1:]], (kept, camera_expected(True))
+        page.locator("#babyz-photos-close").press("Enter")
+        with page.expect_download() as pending:
+            page.get_by_role("button", name="Back Up").click()
+        with ZipFile(BytesIO(pending.value.path().read_bytes())) as archive:
+            photo = archive.read("Babyz/Photos/babyz0.jxl")
+        assert photo[:2] == b"\xff\x0a" or photo[:12] == b"\0\0\0\x0cJXL \r\n\x87\n", photo[:12]
+        assert not refused, refused
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def check_book(browser, url):
+    """Put a photo in the Baby Book of the page's baby, write its caption, reload, open the book with Ctrl+Z and find
+    the photo's pixels and the caption, then back it up, with no content security policy error on the way
+    (babyz/photos-and-baby-book.md#the-baby-book-on-the-pages)."""
+    from playwright.sync_api import expect
+
+    name, _ = saved_baby_identity(authored_kept_save())
+    context = browser.new_context(viewport={"width": 640, "height": 720}, accept_downloads=True)
+    try:
+        page = context.new_page()
+        errors, refused = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda message: refused.append(message.text)
+                if message.type == "error" and "Content Security Policy" in message.text else None)
+        page.goto(url)
+        expect(page.get_by_role("button", name="Baby Book")).to_be_visible()
+        page.evaluate("() => document.dispatchEvent(new CustomEvent('babyz-house-camera-press'))")
+        camera = page.locator("#babyz-camera")
+        expect(camera).to_be_visible()
+        camera.get_by_role("button", name="Put in Babybook").click()
+        book = page.locator("#babyz-book")
+        expect(book).to_be_visible()
+        expect(camera).to_be_hidden()
+        expect(page.locator("#babyz-storage-status")).to_have_text(
+            f"The photo is kept in the Picture Gallery as babyz0.jxl and is the last page of {name}'s Baby Book.")
+
+        def opened(caption):
+            expect(book.get_by_text(f"Baby Book for {name}", exact=True)).to_be_visible()
+            expect(book.get_by_text("Pg 1/1", exact=True)).to_be_visible()
+            expect(book.get_by_role("textbox", name="Caption")).to_have_value(caption)
+            # The photo is drawn at its own size in the middle of the page's photo place. The JPEG XL decoder may
+            # round red down by one.
+            photo = book.get_by_role("img", name="The page's photo")
+            for _ in range(200):
+                pixels = photo.evaluate(CAMERA_PIXELS, [[point[:2] for point in CAMERA_POINTS], CAMERA_PHOTO])
+                if all(got == want or got == [want[0] - 1, *want[1:]]
+                       for got, want in zip(pixels, camera_expected(False))):
+                    return
+                time.sleep(0.05)
+            raise AssertionError(("the book's photo differs from the room", pixels, camera_expected(False)))
+
+        opened("FILL THIS IN!")
+        book.get_by_role("textbox", name="Caption").fill("First bath")
+        page.reload()
+        expect(page.get_by_role("button", name="Baby Book")).to_be_visible()
+        expect(book).to_be_hidden()
+        page.keyboard.press("Control+KeyZ")
+        expect(book).to_be_visible()
+        opened("First bath")
+        book.get_by_role("button", name="Close").click()
+        expect(book).to_be_hidden()
+        with page.expect_download() as pending:
+            page.get_by_role("button", name="Back Up").click()
+        with ZipFile(BytesIO(pending.value.path().read_bytes())) as archive:
+            settings = dict(json.loads(archive.read("Babyz/Settings/storage.json"))["entries"])
+        kept = json.loads(settings["babyz:book:" + name])
+        assert [(entry["photo"]["key"], entry["photo"]["own"], entry["caption"]) for entry in kept["pages"]] == [
+            ("babyz0.jxl", True, "First bath")], kept
+        assert not refused, refused
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def local_files_bitmap(*pixels):
+    """A bottom-up 24-bit Windows bitmap of one row, the pixels given as (red, green, blue)."""
+    row = b"".join(bytes((blue, green, red)) for red, green, blue in pixels)
+    row += bytes(-len(row) % 4)
+    info = struct.pack("<IiiHHIIiiII", 40, len(pixels), 1, 1, 24, 0, len(row), 0, 0, 0, 0)
+    return struct.pack("<2sIHHI", b"BM", 54 + len(row), 0, 0, 54) + info + row
+
+
+def check_local_files(browser, url):
+    """Add a bitmap and a Baby Book with its photo through Local Files, find the bitmap in the Picture Gallery and the
+    book's page with its photo and caption, then download both and compare their bytes, with no content security
+    policy error or page error on the way (babyz/photos-and-baby-book.md#local-files)."""
+    from playwright.sync_api import expect
+
+    name, _ = saved_baby_identity(authored_kept_save())
+    garden, photo = local_files_bitmap((0, 160, 0)), local_files_bitmap((255, 0, 0), (0, 0, 255))
+    book = (f"\xa7{name} - 1.bmp\r\nFirst bath\r\r\nat home\xa4\r\n@@@@@@@@\r\n").encode("cp1252")
+    context = browser.new_context(viewport={"width": 1024, "height": 800}, accept_downloads=True)
+    try:
+        page = context.new_page()
+        errors, refused = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda message: refused.append(message.text)
+                if message.type == "error" and "Content Security Policy" in message.text else None)
+        page.goto(url)
+        opener = page.get_by_role("button", name="Local Files")
+        expect(opener).to_be_visible()
+        window = page.locator('[data-browser-options="local-files"]')
+
+        def open_window():
+            opener.click()
+            expect(window.get_by_role("dialog", name="Local Files")).to_be_visible()
+
+        def download(folder, row):
+            window.locator(f'[data-local-files-folder="{folder}"]').click()
+            window.locator(f'[data-local-files-row="{row}"]').click()
+            with page.expect_download() as pending:
+                window.get_by_role("button", name="Download").click()
+            return pending.value.suggested_filename, pending.value.path().read_bytes()
+
+        open_window()
+        window.locator('input[type="file"]').set_input_files([
+            {"name": "Garden.bmp", "mimeType": "image/bmp", "buffer": garden},
+            {"name": f"{name}.babybook", "mimeType": "application/octet-stream", "buffer": book},
+            {"name": f"{name} - 1.bmp", "mimeType": "image/bmp", "buffer": photo}])
+        added = window.locator('[data-local-files-results] [data-result="added"]')
+        expect(added).to_have_count(2)
+        assert window.locator('[data-local-files-results] [data-result="refused"]').count() == 0
+        window.get_by_role("dialog", name="Local Files").press("Escape")
+        expect(window).to_have_count(0)
+        # The bitmap is a photo of the Picture Gallery under its own name.
+        page.get_by_role("button", name="Picture Gallery").click()
+        album = page.locator("#babyz-photos")
+        album.get_by_role("searchbox").fill("Garden")
+        album.locator('[data-gallery-cell="photo:garden.bmp"]').wait_for(state="visible", timeout=10000)
+        album.get_by_role("button", name="Close window").click()
+        expect(album).to_be_hidden()
+        # The book opens at its page, with the caption's line break and the photo drawn from the bitmap as it came.
+        page.keyboard.press("Control+KeyZ")
+        pages = page.locator("#babyz-book")
+        expect(pages).to_be_visible()
+        expect(pages.get_by_text("Pg 1/1", exact=True)).to_be_visible()
+        expect(pages.get_by_role("textbox", name="Caption")).to_have_value("First bath\nat home")
+        canvas = pages.get_by_role("img", name="The page's photo")
+        expected = [[255, 0, 0], [0, 0, 255]]
+        for _ in range(200):
+            pixels = canvas.evaluate(CAMERA_PIXELS, [[(0, 0), (1, 0)], (2, 1)])
+            if pixels == expected:
+                break
+            time.sleep(0.05)
+        assert pixels == expected, pixels
+        pages.get_by_role("button", name="Close").click()
+        expect(pages).to_be_hidden()
+        # Both go out as they came: the bitmap, and the book's folder with the same file and photo.
+        open_window()
+        assert download("photos", "Garden.bmp") == ("Garden.bmp", garden)
+        archive_name, archive = download("books", name)
+        assert archive_name == f"{name} Baby Book.zip", archive_name
+        with ZipFile(BytesIO(archive)) as zipped:
+            assert zipped.namelist() == [f"Baby Book/{name}/{name}.babybook", f"Baby Book/{name}/{name} - 1.bmp"]
+            assert zipped.read(f"Baby Book/{name}/{name}.babybook") == book
+            assert zipped.read(f"Baby Book/{name}/{name} - 1.bmp") == photo
+        assert not refused, refused
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+# An authored Playroom of 320 by 240 drawn at twice its size: a closet of one column and two rows shown, holding a ball
+# the page carries, a block and a train, so its limit is 2, with its Down and Up buttons, the room's own ball and a
+# hidden train, the model of the closet's trains. The ball's frames put the hold anchor, (128, 90), on the ball's middle,
+# and the train's put its anchor, (300, 300), on the train's middle. The ball has a frame in each rolling group and a
+# fixed friction and bounce, so a thrown copy stops soon, and the room has one floor, at 220, of material d.
+CLOSET_ROOM = (320, 240)
+
+
+@contextmanager
+def authored_closet_server():
+    """A room closet and a movable ball served through the production handler (babyz/rooms.md#the-closets)."""
+    root = Path(__file__).resolve().parents[2]
+    width, height = CLOSET_ROOM
+    backdrop = png_image(width, height, bytes(width * height), ["#e0e0e0"])
+    ball = image_source(png_image(36, 36, bytes(36 * 36), ["#d02020"]))
+    hide = ' display="none"'
+    frames = "".join(f'<image data-toy-frame="{group}" x="110" y="72" width="36" height="36" href="{ball}"'
+                     f'{"" if group == "RestingA" else hide}/>'
+                     for group in ("RestingA", "GrabbedA", "DroppedA", *(f"Used{letter}" for letter in "ABCDEFGH")))
+    train = image_source(png_image(36, 36, bytes(36 * 36), ["#20a020"]))
+    train_frames = "".join(f'<image data-toy-frame="{group}" x="282" y="282" width="36" height="36" href="{train}"'
+                           f'{"" if group == "RestingA" else hide}/>'
+                           for group in ("RestingA", "GrabbedA", "DroppedA"))
+    shapes = {name: image_source(png_image(40, 40, bytes(1600), [color]))
+              for name, color in (("ball", "#d02020"), ("block", "#2020d0"), ("train", "#20a020"))}
+    entries = (("ball", 0, 0, ' data-takes="star-ball"'), ("block", 1, 1, ""), ("block", 0, 1, ""),
+               ("train", 1, 2, ' data-takes="train"'))
+    items = "".join(f'<image data-closet-item="{name}" data-slot="{slot}" data-entry="{entry}"{takes} x="200" '
+                    f'y="{20 + 40 * slot}" width="40" height="40" href="{shapes[name]}"'
+                    f'{"" if slot == entry else hide}/>' for name, slot, entry, takes in entries)
+    buttons = "".join(f'<g data-closet-button="{name}" data-hit="250,{top},270,{top + 20}">'
+                      f'<rect data-button-state="1" x="250" y="{top}" width="20" height="20" fill="#ffff00" '
+                      f'display="none"/><rect data-button-state="2" x="250" y="{top}" width="20" height="20" '
+                      f'fill="#808000" display="none"/></g>' for name, top in (("up", 20), ("down", 60)))
+    intercom = (root / "web/babyz/intercom.mjs").read_text(encoding="utf-8")
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{import_map(ROOM_MODULES)}
+<title>Authored closet fixture</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: {2 * width}px; height: {2 * height}px }}
+  .scene > img, .scene > svg {{ position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block }}
+  .scene .movable-toy {{ pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
+</style>
+<div class="scene">
+  <img class="backdrop" width="{width}" height="{height}" src="{image_source(backdrop)}" alt="Playroom"
+    data-floor-cell="{width}" data-room-floors="220" data-room-materials="d">
+  <svg class="closet-contents" id="playroom-closet" data-room-closet="" viewBox="0 0 {width} {height}"
+    data-slots="200,20,240,60;200,60,240,100" data-columns="1" data-limit="2" data-keeps="star-ball,train"
+    data-drop="200,20,240,100">{items}{buttons}</svg>
+  <svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="playroom-star-ball" data-toy-kind="star-ball"
+    data-room="Playroom" tabindex="0" role="button" aria-label="Rubber Star Ball" aria-pressed="false"
+    data-friction="33" data-elasticity="92" transform="translate(-90 30)">{frames}</g></svg>
+  <svg class="movable-toy" display="none" viewBox="0 0 {width} {height}"><g id="playroom-train" data-toy-kind="train"
+    data-room="Playroom" tabindex="0" role="button" aria-label="Train" aria-pressed="false"
+    transform="translate(0 0)">{train_frames}</g></svg>
+</div>
+<script type="module">{intercom}</script>
+{module_script(CLOSET_MODULE)}
+</html>
+"""
+    with TemporaryDirectory() as temp:
+        route = Path(temp) / "babyz"
+        write_hosted_nursery(page, route)
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
+        base = handler_for(store, runtime_config={}, web_root=root / "web",
+                           crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
+        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route))
+        with GameServer(("127.0.0.1", 0), handler) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                yield f"http://127.0.0.1:{server.server_port}/babyz/"
+            finally:
+                server.shutdown()
+                thread.join()
+
+
+def check_closets(browser, url):
+    """Scroll the authored closet with its buttons, take its ball into the hand and put it back, put the room's own
+    ball back and throw a copy of it out, which rolls and rests on a rolling frame, then reload, which keeps both, and
+    put the copy back. Then take out a train, which the room does not own, from its hidden model, throw it, reload,
+    which keeps it, and put it back. Each release over the closet pauses first, so the hand has moved less than 30
+    since the previous update."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 2 * CLOSET_ROOM[0], "height": 2 * CLOSET_ROOM[1]})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        shown = """() => Array.from(document.querySelectorAll('#playroom-closet [data-closet-item]'))
+          .filter(node => !node.hasAttribute('display')).map(node => node.dataset.closetItem + node.dataset.slot)"""
+        # The display of a toy's drawing: None while shown, "none" while hidden and "gone" without the toy.
+        hidden = """id => {
+          const toy = document.getElementById(id);
+          return toy ? toy.ownerSVGElement.getAttribute('display') : 'gone';
+        }"""
+
+        def gently(x, y):
+            page.mouse.move(2 * x, 2 * y - 2)
+            time.sleep(0.1)
+            page.mouse.move(2 * x, 2 * y)
+            time.sleep(0.1)
+            page.mouse.up()
+
+        assert page.evaluate(shown) == ["ball0", "block1"]
+        # Down moves the closet a row, and Up moves it back.
+        page.mouse.click(2 * 260, 2 * 70)
+        assert page.evaluate(shown) == ["block0", "train1"]
+        page.mouse.click(2 * 260, 2 * 30)
+        assert page.evaluate(shown) == ["ball0", "block1"]
+        # The ball's slot puts a copy of the room's ball in the hand. Released over the closet, it goes back in.
+        page.mouse.move(2 * 220, 2 * 40)
+        page.mouse.down()
+        copy = page.locator("#playroom-star-ball-closet-1")
+        expect(copy).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate(shown) == ["block1"]
+        gently(220, 50)
+        expect(copy).to_have_count(0)
+        # The room's own ball goes back in too, and stays as the model of the next copy.
+        page.mouse.move(2 * 38, 2 * 120)
+        page.mouse.down()
+        expect(page.locator("#playroom-star-ball")).to_have_attribute("aria-pressed", "true")
+        gently(225, 80)
+        assert page.evaluate(hidden, "playroom-star-ball") == "none"
+        # Polled with page.evaluate: wait_for_function compiles its condition in the page, which the page's script
+        # policy refuses.
+        def until(condition, seconds=15):
+            deadline = time.monotonic() + seconds
+            while not condition():
+                assert time.monotonic() < deadline, "timed out"
+                page.wait_for_timeout(20)
+
+        until(lambda: len(page.evaluate(shown)) == 2)
+        page.mouse.move(2 * 220, 2 * 40)
+        page.mouse.down()
+        expect(copy).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(2 * 100, 2 * 150)
+        page.mouse.up()
+        assert page.evaluate(hidden, "playroom-star-ball-closet-1") is None
+        # The thrown copy rolls through its rolling groups and rests on a rolling frame
+        # (babyz/toys.md#the-roll-of-the-balls): its place and frame stop changing for half a second.
+        frame = "id => document.querySelector(`#${id} image:not([display])`).dataset.toyFrame"
+        until(lambda: page.evaluate(frame, "playroom-star-ball-closet-1").startswith("Used"))
+        state = """id => {
+          const toy = document.getElementById(id);
+          return toy.getAttribute('transform') + ' ' + toy.querySelector('image:not([display])').dataset.toyFrame;
+        }"""
+        seen, since = None, time.monotonic()
+
+        def resting():
+            nonlocal seen, since
+            now = page.evaluate(state, "playroom-star-ball-closet-1")
+            if now != seen:
+                seen, since = now, time.monotonic()
+            return time.monotonic() - since > 0.5
+
+        until(resting)
+        assert page.evaluate(frame, "playroom-star-ball-closet-1").startswith("Used")
+        # A reload shows the closet from its first position. The room's own ball stays in the closet, and the copy
+        # comes back where it rests, on its resting frame: the room's record keeps no frame.
+        page.reload()
+        assert page.evaluate(shown) == ["ball0", "block1"]
+        assert page.evaluate(hidden, "playroom-star-ball") == "none"
+        assert page.evaluate(hidden, "playroom-star-ball-closet-1") is None
+        assert page.evaluate(frame, "playroom-star-ball-closet-1") == "RestingA"
+
+        def press(id):
+            box = page.locator(f"#{id} image:not([display])").bounding_box()
+            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            page.mouse.down()
+
+        # Released gently over the closet, the copy goes back in.
+        press("playroom-star-ball-closet-1")
+        expect(copy).to_have_attribute("aria-pressed", "true")
+        gently(225, 80)
+        expect(copy).to_have_count(0)
+        # The train's slot, a row down, puts a copy of the hidden train in the hand, held by its middle. Thrown away
+        # from the closet it stays out, also after a reload, while the model stays hidden.
+        page.mouse.click(2 * 260, 2 * 70)
+        assert page.evaluate(shown) == ["block0", "train1"]
+        page.mouse.move(2 * 220, 2 * 80)
+        page.mouse.down()
+        train = page.locator("#playroom-train-closet-1")
+        expect(train).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(2 * 40, 2 * 200)
+        page.mouse.up()
+        assert page.evaluate(hidden, "playroom-train-closet-1") is None
+        assert page.evaluate(hidden, "playroom-train") == "none"
+        page.reload()
+        assert page.evaluate(hidden, "playroom-train-closet-1") is None
+        assert page.evaluate(hidden, "playroom-train") == "none"
+        # Pressed where it rests and released gently over the closet, it goes back in and stays gone after a reload.
+        press("playroom-train-closet-1")
+        expect(train).to_have_attribute("aria-pressed", "true")
+        gently(225, 80)
+        expect(train).to_have_count(0)
+        page.reload()
+        expect(train).to_have_count(0)
+        assert page.evaluate(hidden, "playroom-train") == "none"
+        assert not errors, errors
+    finally:
+        context.close()
+
+
 def main():
     from playwright.sync_api import sync_playwright
     parser = argparse.ArgumentParser(description=__doc__)
@@ -852,12 +1562,28 @@ def main():
     group.add_argument("--kitchen-only", action="store_true",
                        help="Seat the baby in the high chair, feed it from the bottle and lift it out, then carry a "
                             "food out of the refrigerator and back")
+    group.add_argument("--camera-only", action="store_true",
+                       help="Take a photo of an authored room without and with the background, save it, find it in "
+                            "the Picture Gallery and back it up")
+    group.add_argument("--closets-only", action="store_true",
+                       help="Scroll an authored closet, take a toy out, put toys back and reload")
+    group.add_argument("--book-only", action="store_true",
+                       help="Put a photo in the Baby Book, write its caption, reload, open the book with Ctrl+Z and "
+                            "back it up")
+    group.add_argument("--local-files-only", action="store_true",
+                       help="Add a bitmap and a Baby Book through Local Files, find them, download both and compare")
+    group.add_argument("--goals-only", action="store_true",
+                       help="Run the goal manager on the floor: the drawn goal's action from the script queue and the "
+                            "goal a second landing draws")
+    group.add_argument("--idle-goal-only", action="store_true",
+                       help="Run the idle goal's metascripts on the floor until its plan ends and the next goal starts")
     args = parser.parse_args()
     with authored_nursery_server() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--disable-gpu"])
         try:
             full = not (args.mobile_only or args.landing_only or args.picture_only or args.save_only or args.storage_only
-                        or args.kitchen_only)
+                        or args.kitchen_only or args.camera_only or args.closets_only or args.book_only
+                        or args.goals_only or args.idle_goal_only or args.local_files_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -870,6 +1596,10 @@ def main():
                 check_landing(browser, url)
                 check_elevated_release(browser, url)
                 check_goal_start(browser, url)
+            if full or args.goals_only:
+                check_goal_manager(browser, url)
+            if full or args.idle_goal_only:
+                check_idle_goal(browser, url)
             if full or args.picture_only:
                 check_picture(browser, url)
             if full:
@@ -879,6 +1609,18 @@ def main():
                 with authored_kitchen_server() as kitchen:
                     check_kitchen(browser, kitchen)
                     check_fridge(browser, kitchen)
+            if full or args.camera_only:
+                with authored_house_server() as house:
+                    check_camera(browser, house)
+            if full or args.closets_only:
+                with authored_closet_server() as closets:
+                    check_closets(browser, closets)
+            if full or args.book_only:
+                with authored_house_server(book=True) as house:
+                    check_book(browser, house)
+            if full or args.local_files_only:
+                with authored_house_server(book=True, local_files=True) as house:
+                    check_local_files(browser, house)
         finally:
             browser.close()
 

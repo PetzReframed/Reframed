@@ -208,7 +208,9 @@ def load_babyz_nursery(directory):
     if index.resolve(strict=True) != index:
         raise ValueError('Linked Nursery index')
     page = index.read_bytes()
-    routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"')}
+    # Each route: the body, its media type, its ETag and the file, by which the server finds its prepared gzip and
+    # brotli (babyz_compression).
+    routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"', index)}
     names = set(re.findall(r'"\./assets/([^"]+)"', page.decode('utf-8')))
     for name in names:
         if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav|json|flac)', name):
@@ -220,8 +222,18 @@ def load_babyz_nursery(directory):
         digest, extension = name.split('.')
         if hashlib.sha256(body).hexdigest() != digest:
             raise ValueError(f'Nursery resource hash mismatch: {name}')
-        routes[f'/babyz/assets/{name}'] = (body, types[extension], f'"{digest}"')
+        routes[f'/babyz/assets/{name}'] = (body, types[extension], f'"{digest}"', path)
     return routes
+
+
+def babyz_compression(directory):
+    """The prepared gzip and brotli of the page and its text files, when the prepared directory has them in
+    http-compression/ (tools/babyz/hosted_nursery.py writes them there); () without them. Damaged ones stop the start,
+    as a damaged page does."""
+    sidecars = directory.resolve(strict=True) / 'http-compression'
+    if not (sidecars / 'http-compression.json').is_file():
+        return ()
+    return (CompressionIndex(directory, sidecars, 'babyz'),)
 
 
 def requested_part(header, size):
@@ -342,7 +354,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             parsed = urlsplit(self.path)
             if babyz_nursery and self.command == 'GET' and status in (200, 206) and parsed.path in babyz_nursery:
                 cache = 'no-cache' if parsed.path == '/babyz/' else 'public, max-age=31536000, immutable'
-                return cache, babyz_nursery[parsed.path][2]
+                # A prepared representation has its own validator (send_verified_file).
+                return cache, self.prepared_etag or babyz_nursery[parsed.path][2]
             release_file = releases is not None and releases.resolve(parsed.path) is not None
             if self.command != 'GET' or status != 200 or not (allowed_get(parsed.path) or release_file):
                 return 'no-store', None
@@ -397,7 +410,12 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                     self.send_page_redirect(308, '/babyz/')
                     return
                 if path in babyz_nursery:
-                    body, content_type, _ = babyz_nursery[path]
+                    body, content_type, _, file = babyz_nursery[path]
+                    # The page and its text files go as the bundle files do: brotli or gzip from the startup check
+                    # of the prepared directory's http-compression/, else plain.
+                    if any(index.codings(file) for index in compression):
+                        self.send_verified_file(file, content_type)
+                        return
                     # Safari plays a song from an audio element only when the server answers its byte ranges.
                     part = requested_part(self.headers.get('Range'), len(body)) if content_type.startswith('audio/') else None
                     if part is None:
@@ -563,6 +581,8 @@ def main():
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))
+        if args.babyz_nursery_dir:
+            compression.extend(babyz_compression(args.babyz_nursery_dir))
         voice_dir = load_voice_engine_dir() or (None if prepared is not None else args.assets_dir / 'voice')
         voice_index = voice_compression(voice_dir)
         if voice_index is not None:

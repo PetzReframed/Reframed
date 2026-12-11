@@ -1,0 +1,103 @@
+"""The baby's voice as the preparer reads it, on authored scripts and sound libraries (babyz/autonomous-play.md)."""
+from base64 import b64decode
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+
+from server.petz.assets import PeFile
+from server.petz.scp import Action, Instruction, Script
+from tests.petz.fixtures.resource_pe import resource_pe
+from tools.babyz.entry_animation import VOCAL_ACTIONS, follow_up_groups, metascripts, vocal_actions
+from tools.babyz.nursery_browser import held_audio
+
+
+def script(offset, *ops):
+    items = (("startPos", ()), *ops, ("endPos", ()))
+    return Script(offset, 0, tuple(Instruction(i, None, name, args) for i, (name, args) in enumerate(items)))
+
+
+def pcm_clip(pair: bytes) -> bytes:
+    fmt = struct.pack("<HHIIHH", 1, 1, 8000, 8000, 1, 8)
+    body = b"WAVEfmt " + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(pair)) + pair
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+class BabyVoiceTests(unittest.TestCase):
+    def test_a_vocal_action_counts_each_script_of_the_child_s_record(self):
+        # The master and the child both define every vocal action: the child's two scripts replace the master's one.
+        master = SimpleNamespace(actions={action: Action(action, 1, 1, (), (0,)) for action in VOCAL_ACTIONS},
+                                 scripts={0: script(0, ("lookAtUser0", ()))})
+        child = SimpleNamespace(actions={action: Action(action, 1, 1, (), (0, 1)) for action in VOCAL_ACTIONS},
+                                scripts={0: script(0, ("frame", (4914,)), ("soundPlay1", (118,)),
+                                                   ("sequence2", (4916, 4922))),
+                                         1: script(1, ("soundPlay1", (125,)), ("frame", (4914,)))})
+        sources = [("BABY", master), ("CU", child)]
+        found = vocal_actions(sources)
+        self.assertEqual(list(found), [str(action) for action in VOCAL_ACTIONS])
+        self.assertEqual(found["23"], [(8, ((1, (118,)),)), (1, ((0, (125,)),))])
+        # Played by the master alone, a script with another command leaves the voice out, and so does a missing action.
+        self.assertEqual(vocal_actions([("BABY", master)]), {})
+        del child.actions[112]
+        self.assertEqual(vocal_actions([("CU", child)]), {})
+
+    def test_the_entry_s_follow_up_and_action_66_keep_their_vocal_commands(self):
+        scripts = {0: script(0, ("playLayeredVocalAction3", (23, 1, 0))),
+                   1: script(1, ("playLayeredVocalAction3", (24, 1, 0))),
+                   2: script(2, ("lookAtUser0", ()), ("playAction2", (2, 1)), ("playVocalAction2", (66, 1)),
+                             ("playAction2", (2, 1)))}
+        master = SimpleNamespace(header_words=(0,), scripts=scripts,
+                                 actions={66: Action(66, 0, 0, (), (0, 1)), 73: Action(73, 0, 0, (), (2,))})
+        self.assertEqual(metascripts([("BABY", master)], (66, 73)), {
+            "66": [[["playLayeredVocalAction3", 23, 1, 0]], [["playLayeredVocalAction3", 24, 1, 0]]],
+            "73": [[["lookAtUser0"], ["playAction2", 2, 1], ["playVocalAction2", 66, 1], ["playAction2", 2, 1]]]})
+        self.assertEqual(metascripts([("BABY", master)], (66, 696)), {})
+
+    def test_a_follow_up_s_actions_take_a_group_for_each_script_and_their_transitions(self):
+        # Follow-up 73's second and third scripts play action 46 in state 13 and action 390 in state 3, two scripts
+        # each. The transition table keeps 45 from state 3 to 13 and 47 back, the lowest ID with its third field set.
+        frames = {0: script(0, ("cueCode1", (24,)), ("sequence2", (10, 12))), 1: script(1, ("frame", (20,))),
+                  2: script(2, ("sequence2", (30, 31))), 3: script(3, ("frame", (40,))), 4: script(4, ("frame", (50,))),
+                  5: script(5, ("frame", (60,))), 6: script(6, ("frame", (70,)))}
+        master = SimpleNamespace(scripts=frames, actions={
+            46: Action(46, 13, 13, (0, 0, 0), (0, 1)), 390: Action(390, 3, 3, (0, 0, 0), (2, 3)),
+            45: Action(45, 3, 13, (0, 0, 1), (4,)), 47: Action(47, 13, 3, (0, 0, 1), (5,)),
+            48: Action(48, 13, 3, (0, 0, 1), (6,))})
+        groups, variants = follow_up_groups([("BABY", master)], master, 73)
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in played])
+                          for prefix, start, end, played in groups],
+                         [("follow-46-0-", 13, 13, [10, 11, 12]), ("follow-46-1-", 13, 13, [20]),
+                          ("follow-390-0-", 3, 3, [30, 31]), ("follow-390-1-", 3, 3, [40]),
+                          ("follow-3-13-", 3, 13, [50]), ("follow-13-3-", 13, 3, [60])])
+        self.assertEqual(groups[0][3][0][1], 1 << 24)
+        self.assertEqual(variants, {"46": ["follow-46-0-", "follow-46-1-"],
+                                    "390": ["follow-390-0-", "follow-390-1-"]})
+        # Without a transition back from state 13 the follow-up has no groups, and the preparer leaves it out.
+        for action in (47, 48):
+            del master.actions[action]
+        self.assertEqual(follow_up_groups([("BABY", master)], master, 73), ([], {}))
+
+    def test_the_scripts_sounds_come_from_every_sound_library(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "Resource").mkdir()
+            rows = ["Sounds root path=."] + ["unused.wav"] * 118 + ["cu/cu_delight01.wav", "both.wav", "missing.wav"]
+            (root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+                ("TXT", "CUSND"): "\r\n".join(rows).encode()})[0])
+            second, fourth, other = pcm_clip(bytes([1, 2])), pcm_clip(bytes([3, 4])), pcm_clip(bytes([5, 6]))
+            (root / "Resource/Babyz2Snd.dll").write_bytes(resource_pe({("WAV", "BOTH"): second})[0])
+            (root / "Resource/Babyz4Snd.dll").write_bytes(resource_pe({
+                ("WAV", "CU_DELIGHT01"): fourth, ("WAV", "BOTH"): other})[0])
+            room_path = root / "Resource/Nursery.env"
+            room_path.write_bytes(resource_pe({("TXT", "SOUNDS_AREA_NURSERY"): b"Sounds root path=."})[0])
+            room = PeFile(room_path)
+            bank = held_audio(root, room, room.resources[0].language, script_sounds=[(118,), (119,), (120,)])["script"]
+            # A recording Babyz2Snd.dll lacks comes from Babyz4Snd.dll, and one in both from the first in load order.
+            clips = [b64decode(uri.split(",", 1)[1]) for uri in bank["clips"]]
+            self.assertEqual((bank["118"], bank["119"], bank["120"]), ([0], [1], [None]))
+            self.assertEqual(clips, [fourth, second])
+
+
+if __name__ == "__main__":
+    unittest.main()

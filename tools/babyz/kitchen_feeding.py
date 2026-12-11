@@ -3,11 +3,11 @@ fullness the page shows, and their sounds and modules (babyz/feeding.md#the-feed
 
 import json
 from pathlib import Path
-import re
 
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.care_fields import read_care_fields
-from tools.babyz.nursery_browser import sound_bank
+# The Kitchen page reads the pose view's script sounds through this module.
+from tools.babyz.nursery_browser import script_sounds, sound_bank  # noqa: F401
 from tools.babyz.nursery_preview import resting_3d_toy
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
@@ -28,9 +28,9 @@ BOTTLE_SOUNDS = {"pickup": range(0, 3), "drop": range(3, 6), "popout": range(6, 
 FRESH_CARE = (50, 50, 0)
 INSTRUCTIONS = (" Release the baby above the high chair to seat it, then carry the Milk Bottle to its mouth and hold "
                 "it there to feed it. Lift the baby out to put it back on the floor.")
-SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag the Spoon out of it. Dip the Spoon into a food "
-                      "from the refrigerator set down on the floor, then hold it at the seated baby's mouth until the "
-                      "baby bites.")
+SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag the Spoon or a jar or bowl of food out of "
+                      "it. Release a food slowly over the open closet to put it away. Dip the Spoon into a food set "
+                      "down on the floor, then hold it at the seated baby's mouth until the baby bites.")
 # The Spoon: the hand holds ball 2 (Sprite_Spoon::GetHoldPoint, VA 0x63d727), GetToyDistFromChrzMouth
 # measures from ball 4 (Sprite_Spoon::Sprite_Spoon stores 4 at 0x4528, VA 0x63c5f8) and the dip tests ball 18
 # (Sprite_Spoon::RunUpdate, VA 0x63c774). SetFood morphs added-ball group 1, the four food balls 19 to 22, to 100 and
@@ -110,10 +110,6 @@ def scene_attribute(seat: tuple[int, int] | None, pose_view: str) -> str:
     """The scene's seat, when the pose view holds the chair's frames."""
     return f' data-chair-sit="{seat[0]},{seat[1]}"' if seat and 'id="chair-drop-0"' in pose_view else ""
 
-
-def script_sounds(pose_view: str) -> list[tuple[int, ...]]:
-    """The slot lists of the soundPlay commands that the pose view's frames play."""
-    return sorted({tuple(map(int, slots.split(","))) for slots in re.findall(r' data-sound="([^"]+)"', pose_view)})
 
 
 def care_output(save: bytes | None = None) -> str:

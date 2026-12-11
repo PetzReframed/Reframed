@@ -21,8 +21,8 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.scp import Expression, ScpFile, command_table, motion_frames
 from tools.babyz.entry_animation import transition_action
-from tools.babyz.nursery_browser import (DRUM_SOUNDS, PIANO_SOUNDS, PLASTIC_DROP, PLASTIC_PICKUP, RATTLE_SOUNDS,
-                                         STAR_BALL_PICKUP, filmstrip_group)
+from tools.babyz.nursery_browser import (DRUM_SOUNDS, GROUND_SOUNDS, PIANO_SOUNDS, PLASTIC_DROP, PLASTIC_PICKUP,
+                                         RATTLE_SOUNDS, STAR_BALL_PICKUP, filmstrip_group, room_grounds)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import centering_offset, named_frame
 from tools.babyz.room_browser import write_room_page
@@ -794,6 +794,114 @@ SAVED = {
 }
 PLAYROOM_BALL = (199, 582, 235, 618)
 
+# Sprite_Ball::RunUpdate and the routines the roll of the balls rests on, by virtual address
+# (babyz/toys.md#the-roll-of-the-balls).
+ROLL_CODE = (
+    # Sprite_Ball's static initializer copies pi from 0x6e6b18 to 0x7c93a0, which RunUpdate halves.
+    (0x691a72, "a1186b6e00a3a0937c00"),
+    # Sprite_Ball::Sprite_Ball sets the byte that RunUpdate reads as field 0x9d8 of its Host part, 0x4528 of the toy.
+    (0x691c65, "c6822845000001"),
+    # Sprite_Ball::RunUpdate runs AlpoSprite::RunUpdate. While nothing grabs the ball (slot +0x28c), a speed (0x910)
+    # above 3.0 of a ball that has bounced (GetBounced, slot +0x2a4) resets its filmstrip (0x964). With no frame queued
+    # (0x90 <= 0x98) and a speed above 0.0 in a host that is an Area, it pushes UsedB or UsedA for a heading (0x918)
+    # above pi / 2, UsedD or UsedC above 0, UsedF or UsedE above -pi / 2 and UsedH or UsedG otherwise, the first for a
+    # speed above 5.0, each only when GetCommentIndex finds it, and plays foley type 5 with flavor -1 (slot +0x384).
+    # With frames queued it resets the filmstrip at a speed of 0.0 unless the byte is set, and clears the byte
+    # otherwise. Every path ends in UpdateFilmstripAndRect (slot +0x2d4).
+    (0x691c93, "558bec83ec38894dcc8b4dcce8f0f3faff8b4dcc81e9503b00008b45cc8b90b0c4ffffff928c02000085c00f855e0300008b"
+               "45ccdd8010090000dc1d482b6d00dfe0f6c44175318b4dcc81e9503b00008b55cc8b82b0c4ffffff90a402000025ff000000"
+               "85c074106a008b4dcc8b8964090000e81497e1ff8b55cc8b82640900008b4818894dfc8b55fc8b45fc8b8a9000000033d23b"
+               "88980000000f9ec281e2ff00000085d20f84a20200008b45ccdd8010090000dc1dc88b6c00dfe0f6c4410f85860200008b4d"
+               "cc81e9503b0000894df08b55f08b82f04300008945f8837df800742b8b4df08b91f04300008955f46a0068d0b877006848b7"
+               "77006a008b45f450e84432020083c4148945c8eb07c745c800000000837dc8000f842c0200008b4dccdd05a0937c00dc3510"
+               "af6c00dc9918090000dfe0f6c401745c8b55ccdd8210090000dc1d906f6e00dfe0f6c4417509c745e868087b00eb07c745e8"
+               "70087b008b45cc8b8864090000894dec8b55e8528b4dece86692e1ff0fbfc085c07c176a008b4de8518b4dece85192e1ff50"
+               "8b4dece86c94e1ff8b55ccdd05a0937c00dc3510af6c00dc9a18090000dfe0f6c40175728b45ccdd8018090000dc1dc88b6c"
+               "00dfe0f6c441755c8b4dccdd8110090000dc1d906f6e00dfe0f6c4417509c745e078087b00eb07c745e080087b008b55cc8b"
+               "82640900008945e48b4de0518b4de4e8d891e1ff0fbfd085d27c176a008b45e0508b4de4e8c391e1ff508b4de4e8de93e1ff"
+               "8b4dccdd8118090000dc1dc88b6c00dfe0f6c441747a8b55ccdd05a0937c00d9e0dc3510af6c00dc9a18090000dfe0f6c401"
+               "745c8b45ccdd8010090000dc1d906f6e00dfe0f6c4417509c745d888087b00eb07c745d890087b008b4dcc8b916409000089"
+               "55dc8b45d8508b4ddce84891e1ff0fbfc885c97c176a008b55d8528b4ddce83391e1ff508b4ddce84e93e1ff8b45ccdd05a0"
+               "937c00d9e0dc3510af6c00dc9818090000dfe0f6c401755c8b4dccdd8110090000dc1d906f6e00dfe0f6c4417509c745d098"
+               "087b00eb07c745d0a0087b008b55cc8b82640900008945d48b4dd0518b4dd4e8ce90e1ff0fbfd085d27c176a008b45d0508b"
+               "4dd4e8b990e1ff508b4dd4e8d492e1ff6aff6a058b4dcc81e9503b00008b55cc8b82b0c4ffffff9084030000eb418b4dccdd"
+               "8110090000dc1dc88b6c00dfe0f6c44074218b55cc33c08a82d809000085c075126a008b4dcc8b8964090000e80994e1ffeb"
+               "0a8b55ccc682d8090000008b4dcc81e9503b00008b45cc8b90b0c4ffffff92d40200008be55dc3"),
+    # Filmstrip::Reset empties the queue, 0x98 and 0x90 of its data, and leaves the frame shown.
+    (0x4ab434, "c78298000000000000008b45fcc7809000000000000000"),
+    # AlpoSprite::PlayFoleySound plays PlaySurfaceContactSound (slot +0x388) first for a type 1, takes adjective 7 for a
+    # flavor of -1, and sends flavors 8 to 23 through the tables at 0x643f2a and 0x643f16 ...
+    (0x6437cf, "837d080175148b95a4fdffff8b028b8da4fdffffff9088030000837d0cff75196a078b8da4fdffff8b118b8da4fdffffff92"
+               "3802000089450c8b450c8985a0fdffff8b8da0fdffff83e908898da0fdffff83bda0fdffff0f0f87d40400008b85a0fdffff"
+               "33d28a902a3f6400ff2495163f6400"),
+    # ... and the default branch sends types 0 to 21 through the tables at 0x643fb6 and 0x643f8a.
+    (0x643d01, "8b450889858cfdffff83bd8cfdffff150f87f90100008b958cfdffff33c98a8ab63f6400ff248d8a3f6400"),
+    # The tables: flavor 9 takes entry 4, the default branch at 0x643d01, whose type 5 takes entry 10, the return at
+    # 0x643f10.
+    (0x643f16, "4238640067396400993a6400cd3b6400013d640000040102020304040401040104010402"),
+    (0x643f8a, "2c3d6400673d6400a23d6400dd3d6400183e6400533e6400773e6400af3e6400d03e6400f13e6400103f640000010203040a"
+               "0a0a0a0a0a0a0a0a0a05060a0a070809"),
+    # PlaySurfaceContactSound asks the host (0x7c7420) for the ground under the toy's draw point (slots +0x40 and
+    # +0x74, DownloadArea::GetSurfaceAdjAt), and plays global slot 77 + (rand() >> 2) % 7 for an answer of 0 and
+    # 70 + (rand() >> 2) % 7 for 1 and 2 (babyz/toys.md#the-ground-under-a-toy).
+    (0x643fcc, "558bec83ec44894dc433c0a0a8857c0085c00f84a10000008b0d20747c00894dc88d55f4528b45c48b108b4dc4ff5240508b"
+               "45c88945c08b4dc08b118b4dc0ff52748945fc8b45fc8945bc837dbc00740e837dbc007e62837dbc027e30eb5a6a008b4dc4"
+               "83c10851ff152c846c00c1f80299b907000000f7f983c24d528d55e052b920847c00e8a8e9eaffeb2c6a008b45c483c00850"
+               "ff152c846c00c1f80299b907000000f7f983c246528d55cc52b920847c00e87ae9eaff8be55dc3"),
+    # AlpoInfo::CopyAlpoInfo writes a toy's record: its path, its name, field 0x208, the session ID, the draw rectangle
+    # and the 39 adjectives, and no frame.
+    (0x5e2bf8, "558bec83ec18894de868040100006a008b45e850e897230d0083c40c68040100006a008b4de881c10401000051e87e230d00"
+               "83c40c8b550881c212400000528b45e850e880230d0083c4088b4d0881c1123e0000518b55e881c20401000052e864230d00"
+               "83c4088b45088b8818410000894df88b55e88b45f88982080200008b4d08668b91103e0000668955f48b45e8668b4df46689"
+               "880c0200008b55088b028b4d08ff50388945ec8b4de881c110020000894df08b55f08b45ec8b08890a8b55f08b45ec8b4808"
+               "894a088b55f08b45ec8b4804894a048b55f08b45ec8b480c894a0cc745fc00000000eb098b55fc83c2018955fc837dfc277d"
+               "218b45fc508b4d088b118b4d08ff92380200008b4dfc8b55e889848a20020000ebd08be55dc20400"),
+)
+# The constants RunUpdate compares with, and the type names its dynamic cast reads.
+ROLL_CONSTANTS = {0x6d2b48: 3.0, 0x6c8bc8: 0.0, 0x6e6f90: 5.0, 0x6caf10: 2.0, 0x6e6b18: math.pi}
+ROLL_STRINGS = {0x7b0868: "UsedB", 0x7b0870: "UsedA", 0x7b0878: "UsedD", 0x7b0880: "UsedC", 0x7b0888: "UsedF",
+                0x7b0890: "UsedE", 0x7b0898: "UsedH", 0x7b08a0: "UsedG", 0x77b750: ".?AVHost@@", 0x77b8d8: ".?AVArea@@"}
+# The exported routines at the addresses the code above calls or starts at.
+ROLL_ROUTINES = {0x691c93: "?RunUpdate@Sprite_Ball@@UAEXXZ", 0x691b58: "??0Sprite_Ball@@QAE@XZ",
+                 0x641094: "?RunUpdate@AlpoSprite@@UAEXXZ", 0x4ab41f: "?Reset@Filmstrip@@QAEX_N@Z",
+                 0x4ab073: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z", 0x4ab297: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+                 0x643791: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+                 0x643fcc: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ",
+                 0x5e2bf8: "?CopyAlpoInfo@AlpoInfo@@QAEXABVAlpoSprite@@@Z"}
+# The slots of Sprite_Ball's main table that it calls, and its update in its Host part's table.
+ROLL_SLOTS = {"??_7Sprite_Ball@@6BXSound@@@": {0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ",
+                                               0x2a4: "?GetBounced@AlpoSprite@@UBE_NXZ",
+                                               0x2d4: "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ",
+                                               0x384: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+                                               0x388: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ"},
+              "??_7Sprite_Ball@@6BHost@@@": {0x8: "?RunUpdate@Sprite_Ball@@UAEXXZ"}}
+# The rolling groups of both balls' filmstrips, with their frame counts.
+BALL_ROLLS = {"UsedA": 30, "UsedB": 15, "UsedC": 30, "UsedD": 15, "UsedE": 30, "UsedF": 15, "UsedG": 30, "UsedH": 15}
+# The materials of each room's ground: only the Back Yard's hold one that PlaySurfaceContactSound sounds, 2.
+GROUND_MATERIALS = {"Attic": {"3", "d"}, "Back Yard": {"2", "d", "e"}, "Clothes Closet": {"5", "d"},
+                    "Family Room": {"5", "d"}, "Playroom": {"5", "d"}}
+# DownloadArea's constructor writes the table from a surface map's material to a ground, at 0x0a0c to 0x0a48 of the
+# area, for materials 0 to 15: 0, 1, 2, 0, 0, 0, 5, 0, 0, 0, 0, 1, 3, 0, 0, 0. GetSurfaceAdjAt reads the material under
+# a point (slot +0x70), looks it up and answers 0 for a ground of 3, 1 for 1, 2 and 4, 2 for 5 and 3 for the others
+# (babyz/toys.md#the-ground-under-a-toy).
+GROUND_CODE = (
+    (0x688b27, "c7800c0a0000000000008b4dbcc781100a0000010000008b55bcc782140a0000020000008b45bcc780180a0000000000008b"
+               "4dbcc7811c0a0000000000008b55bcc782200a0000000000008b45bcc780240a0000050000008b4dbcc781280a0000000000"
+               "008b55bcc7822c0a0000000000008b45bcc780300a0000000000008b4dbcc781340a0000000000008b55bcc782380a000001"
+               "0000008b45bcc7803c0a0000030000008b4dbcc781400a0000000000008b55bcc782440a0000000000008b45bcc780480a00"
+               "0000000000"),
+    (0x6894c1, "558bec83ec0c894df48b4508508b4df48b118b4df4ff52708945fc8b45fc8b4df48b94810c0a00008955f8837df803750433"
+               "c0eb2b837df801740c837df8027406837df8047507b801000000eb12837df8057507b802000000eb05b8030000008be55dc2"
+               "0400"),
+)
+GROUND_ROUTINES = {0x6889d5: "??0DownloadArea@@QAE@XZ",
+                   0x6894c1: "?GetSurfaceAdjAt@DownloadArea@@UBE?AW4ESurfaceAdj@@ABU?$XTPoint@H@@@Z"}
+# The Back Yard's Host table keeps DownloadArea's surface routines and Area's physics.
+BACK_YARD_SLOTS = {0x70: "?GetSurfaceAt@DownloadArea@@UBE?AW4ESurface@@ABU?$XTPoint@H@@@Z",
+                   0x74: "?GetSurfaceAdjAt@DownloadArea@@UBE?AW4ESurfaceAdj@@ABU?$XTPoint@H@@@Z",
+                   0x88: "?GetBounceyAt@DownloadArea@@UBENABU?$XTPoint@H@@N@Z",
+                   0xb8: "?DoPhysics@Area@@UBEXPAVAlpoSprite@@@Z"}
+
 
 class Tags(HTMLParser):
     def __init__(self, html: str):
@@ -889,6 +997,70 @@ class InstalledToyTests(unittest.TestCase):
             tables[room] = (slot["routine"], slot["inherited"])
         self.assertEqual(tables["Playroom"], tables["Nursery"])
         self.assertEqual(tables["Playroom"], ("?DoPhysics@Area@@UBEXPAVAlpoSprite@@@Z", True))
+
+    def test_balls_roll_by_sprite_ball_s_update_and_keep_no_frame(self):
+        for address, expected in ROLL_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
+        for address, value in ROLL_CONSTANTS.items():
+            self.assertEqual(struct.unpack("<d", self.code(address, 8))[0], value, hex(address))
+        for address, text in ROLL_STRINGS.items():
+            self.assertEqual(self.text(address), text, hex(address))
+        exe = pefile.PE(str(self.game / "Babyz.exe"))
+        base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for address, name in ROLL_ROUTINES.items():
+            self.assertEqual(exports[name], address, name)
+        for table, slots in ROLL_SLOTS.items():
+            for offset, expected in slots.items():
+                target, = struct.unpack("<I", exe.get_data(exports[table] - base + offset, 4))
+                self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
+        # Both balls' filmstrips hold the eight rolling groups, and every frame of each has one rectangle.
+        for toy, film, rect in (("Rubber Star Ball", "BALL_S1", (111, 70, 147, 106)),
+                                ("Rubber Duo Ball", "BALL_D1", (112, 73, 145, 105))):
+            with self.subTest(toy=toy):
+                module = PeFile(self.game / "Resource/Toyz" / f"{toy}.toy")
+                frames = decode_legacy_filmstrip(module.get("FLH", film), module.get("FLM", film))["frames"]
+                self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, film, group)))
+                                  for group in BALL_ROLLS}, BALL_ROLLS)
+                self.assertEqual({(frame["left"], frame["top"], frame["right"], frame["bottom"]) for frame in frames},
+                                 {rect})
+        # Only the Back Yard's ground holds a material that PlaySurfaceContactSound sounds.
+        for room, materials in GROUND_MATERIALS.items():
+            module = room_module(self.game, room)
+            surface = decode_surface_map(module.get("SRF", room.upper().replace(" ", "")))
+            self.assertEqual(set("".join(surface["materials"])), materials, room)
+
+    def test_ground_under_a_ball_sounds_by_download_area_s_table(self):
+        for address, expected in GROUND_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
+        exe = pefile.PE(str(self.game / "Babyz.exe"))
+        base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for address, name in GROUND_ROUTINES.items():
+            self.assertEqual(exports[name], address, name)
+        module = room_module(self.game, "Back Yard")
+        slots = host_table(module, coff_symbols(module), "Area_BackYard")
+        self.assertEqual({offset: (slots[offset // 4]["routine"], slots[offset // 4]["inherited"])
+                          for offset in BACK_YARD_SLOTS},
+                         {offset: (name, True) for offset, name in BACK_YARD_SLOTS.items()})
+        # Global slots 70 to 76 are the sandy contacts and 77 to 83 the wet ones, each recorded in BabyzSnd.dll.
+        listing = PeFile(self.game / "Resource/BabyzRez.dll")
+        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(
+            listing, next(r for r in listing.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL")))[1]]
+        self.assertEqual({ground: [rows[slot] for slot in slots] for ground, slots in GROUND_SOUNDS.items()},
+                         {"wet": [f"fo_wetcontact0{n}.wav" for n in range(1, 8)],
+                          "sandy": [f"fo_sandycontact0{n}.wav" for n in range(1, 8)]})
+        waves = {r.name.upper() for r in PeFile(self.game / "Resource/BabyzSnd.dll").resources if r.kind == "WAV"}
+        for slots in GROUND_SOUNDS.values():
+            for slot in slots:
+                self.assertIn(PureWindowsPath(rows[slot]).stem.upper(), waves)
+        # Of the rooms that carry toys, only the Back Yard's ground sounds, and only sandy.
+        self.assertEqual({room: list(room_grounds(self.game, room)) for room in GROUND_MATERIALS},
+                         {"Attic": [], "Back Yard": ["sandy"], "Clothes Closet": [], "Family Room": [], "Playroom": []})
 
     def test_firetruck_module_draws_its_physics_and_plays_its_own_sounds(self):
         module = pefile.PE(str(self.game / FIRETRUCK))
@@ -1167,6 +1339,11 @@ class InstalledToyTests(unittest.TestCase):
                     self.assertEqual((group["data-room"], group["data-toy-kind"]), ("Playroom", "star-ball"))
                     # The offer test reads the size the saved Playroom keeps for the ball.
                     self.assertEqual(group["data-toy-size"], str(SAVED["Playroom"]["Rubber Star Ball"][1]))
+                    # Its element holds the hand's groups and the rolling groups (babyz/toys.md#the-roll-of-the-balls).
+                    start = html.index('id="playroom-star-ball"')
+                    self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
+                                     ["RestingA", "GrabbedA", "DroppedA",
+                                      *(group for group, count in BALL_ROLLS.items() for _ in range(count))])
                     dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
                     self.assertEqual((dx, dy), centering_offset(rest, point))
                     if not smaller:
@@ -1208,9 +1385,16 @@ class InstalledToyTests(unittest.TestCase):
                         self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
                                          ["RestingA", *["GrabbedA"] * 7, *["DroppedA"] * 9,
                                           *(f"Key{key}" for key in range(1, 8))])
-                    else:
-                        self.assertNotIn('id="playroom-firetruck"', html)
-                        self.assertNotIn('id="playroom-floor-piano"', html)
+                    # The toy closet gives the hand a Train and a Plane, which the Playroom's first fill does not place,
+                    # and in the smaller layout a Firetruck and a Floor Piano: each comes as a hidden model of the
+                    # closet's copies, with the size 100 that InitToyExtraCode gives it (babyz/rooms.md#the-closets).
+                    models = ("train", "plane") if not smaller else ("firetruck", "floor-piano", "train", "plane")
+                    for toy in models:
+                        start = html.index(f'id="playroom-{toy}"')
+                        self.assertTrue(html[html.rindex("<svg", 0, start):start].startswith(
+                            '<svg class="movable-toy" display="none" '), toy)
+                        self.assertIn('data-toy-size="100"', html[start:html.index(">", start)])
+                        self.assertIn(f'data-takes="{toy}"', html)
                     # Both layouts carry the Rattle, which turns through a frame for each roll. Its resting roll shows
                     # centred on the midpoint of its first-fill rectangle, which the saved larger Playroom keeps.
                     group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-rattle"]
@@ -1241,7 +1425,7 @@ class InstalledToyTests(unittest.TestCase):
                     # ball's, then the Firetruck's and the Rattle's.
                     drawn = [html.index(f'id="playroom-{toy}"')
                              for toy in ("floor-piano", "drum", "star-ball", "firetruck", "rattle")
-                             if f'id="playroom-{toy}"' in html]
+                             if toy not in models]
                     self.assertEqual(drawn, sorted(drawn))
                     sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
                     self.assertEqual((sounds["pickup"]["pickup"], len(sounds["pickup"]["clips"])), ([0, 1], 2))

@@ -1,7 +1,5 @@
-import {openBrowserNativePhotoStorage} from '../shared/browser-native-photo-storage.js';
-import {createBrowserPictureGallery} from '../shared/browser-picture-gallery.js';
+import {createGamePhotoGallery} from '../shared/browser-game-photo-gallery.js';
 import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
-import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {browserPictureJxlLayout} from '../shared/browser-picture-jxl.js';
 import {encodePhotoRgbPng} from '../shared/browser-photo-encoding.js';
 import {ODDBALLZ_GALLERY_DATABASE,listOddballzAutoPhotos,readOddballzAutoPhoto} from './storage.js';
@@ -21,19 +19,14 @@ function archivePng(bytes){
  return encodePhotoRgbPng({width,height,rgb});
 }
 
-// The Playpen has photos only. They use the Petz gallery record and codec in
-// their own database. Release each connection after use so Reset can proceed.
+// The Playpen has photos only: the gallery both games keep such photos in (../shared/browser-game-photo-gallery.js), in
+// Oddballz's own database, numbered oddz<n>.jxl and taken in the Playpen.
 export function createOddballzPhotoGallery({indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper(),now=Date.now,
  BroadcastChannel=globalThis.BroadcastChannel,onArchiveError=error=>console.warn(error)}={}){
- async function use(action){
-  const store=await openBrowserNativePhotoStorage({name:ODDBALLZ_GALLERY_DATABASE,indexedDB,keeper,archiveImports:true});
-  try{return await action(store);}finally{store.close();}
- }
  // Only the first listing opens the old album. Process one original at a time;
  // the receipt survives edits and deletion, and committing it with the new
  // photo prevents duplicate imports from two tabs. Originals stay intact.
- let migration=null;
- async function importArchive(){
+ async function importArchive(use){
   let names;
   try{names=await listOddballzAutoPhotos({indexedDB});}
   catch(error){onArchiveError(error);return false;}
@@ -54,40 +47,6 @@ export function createOddballzPhotoGallery({indexedDB=globalThis.indexedDB,keepe
   }
   return complete;
  }
- async function catalog(){
-  migration??=importArchive();let complete=false;
-  try{complete=await migration;}finally{if(!complete)migration=null;}
-  return use(s=>s.catalog());
- }
- const photos={catalog,read:(key,options)=>use(s=>s.read(key,options)),
-  annotate:update=>use(s=>s.annotate(update))};
- const gallery=createBrowserPictureGallery({keeper,stores:{photos,pictures:{catalog:async()=>[]}}});
- const listeners=new Set();let channel=null;
- function broadcast(){
-  if(!BroadcastChannel)return;
-  try{const sender=channel??new BroadcastChannel(ODDBALLZ_GALLERY_DATABASE);sender.postMessage('changed');if(!channel)sender.close();}catch{}
- }
- function watch(listener){
-  const stop=gallery.watch(listener);listeners.add(listener);
-  if(!channel&&BroadcastChannel)try{channel=new BroadcastChannel(ODDBALLZ_GALLERY_DATABASE);
-   channel.onmessage=event=>{if(event.data==='changed')for(const notify of listeners)notify();};
-  }catch{}
-  return()=>{stop();listeners.delete(listener);if(!listeners.size){channel?.close();channel=null;}};
- }
- async function save(bytes,{limit=258}={}){
-  const seconds=nativeUnixTime(now());
-  const row=await use(s=>s.commitNumbered({prefix:'oddz',limit,bytes,stat:{ctime:seconds,mtime:seconds},room:'Playpen'}));
-  if(!row)return null;
-  broadcast();return{name:row.name,file:row.file};
- }
- async function remove(item){
-  if(item.kind!=='photo')return{ok:false,code:'gone'};
-  try{if(!await use(s=>s.remove({key:item.key,expectedId:item.id})))return{ok:false,code:'gone'};}
-  catch(error){if(error?.code==='favorite')return{ok:false,code:'favorite'};throw error;}
-  broadcast();return{ok:true};
- }
- async function annotate(item,change){
-  await gallery.annotate(item,change);broadcast();
- }
- return{...gallery,save,annotate,remove,watch,close(){channel?.close();channel=null;listeners.clear();}};
+ return createGamePhotoGallery({name:ODDBALLZ_GALLERY_DATABASE,prefix:'oddz',limit:258,room:'Playpen',archiveImports:true,
+  prepare:importArchive,indexedDB,keeper,now,BroadcastChannel});
 }

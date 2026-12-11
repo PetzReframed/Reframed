@@ -1,5 +1,5 @@
-// The babies of the Babyz storage tests (babyz-storage.test.mjs, babyz-backup.test.mjs), built as PetzInfo::SaveAPet
-// writes a save: the header with the baby's name, child type and both checksums, a body laid out as
+// The babies of the Babyz storage tests (babyz-storage.test.mjs, babyz-backup.test.mjs, babyz-photos.test.mjs), built
+// as PetzInfo::SaveAPet writes a save: the header with the baby's name, child type and both checksums, a body laid out as
 // PetzInfoPOD::StreamOut writes it and one or two portraits (babyz/feeding.md#care-fields-in-the-save). The body is
 // counted here without the care-field module: the marker, 74 packed bytes, a 0x960-byte block, then the nine brain
 // values. The rest of the header and a second pfmagic2 inside the body are bytes no reader understands.
