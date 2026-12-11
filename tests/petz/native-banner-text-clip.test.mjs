@@ -21,9 +21,17 @@ function banner({clipService=true}={}){
  s.field3e68=0;s.field3eac=4;heap.bytes(actor,0x3c60,5).set([84,101,115,116,0]);
  // The surface's origin (+c, +10) moves both the text rectangle and the clip.
  const surface=world.allocateNativePetConstruction(0xa4);surface.fill(0);const view=new DataView(surface.buffer,surface.byteOffset,0xa4);view.setInt32(0xc,5,true);view.setInt32(0x10,7,true);
- return{heap,events,draw:clip=>createNativeBannerDrawing(world).draw(actor,clip,rect(-11,-9,90,42),surface,0)};
+ return{heap,events,state:s,draw:clip=>createNativeBannerDrawing(world).draw(actor,clip,rect(-11,-9,90,42),surface,0)};
 }
 const placed=rect(34,13,54,37);
+
+test('a new text tip is visible on every opening frame, including partial repaints',()=>{
+ const f=banner();
+ for(const age of [0,1,2,3,4]){
+  f.state.field3eac=age;f.events.length=0;
+  f.draw(rect(30,10,40,20));assert.deepEqual(f.events,[['clip',rect(35,17,45,27)],['draw',placed],['clip',null]]);
+ }
+});
 
 test('a partial paint clips the banner text to its rectangle, moved by the surface origin, and clears the clip',()=>{
  const f=banner();f.draw(rect(30,10,40,20));

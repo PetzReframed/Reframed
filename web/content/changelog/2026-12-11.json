@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "fix",
-      "message": "Room tips now have white letters with a dark outline like Petz name tags, so they stay readable over patterned floors."
+      "message": "Room tips appear without flashing and stay on screen longer. Their white letters have a dark outline like Petz name tags so they stay readable over patterned floors."
     },
     {
       "type": "add",
