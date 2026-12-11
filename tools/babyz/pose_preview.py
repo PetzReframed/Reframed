@@ -396,6 +396,15 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                       for index, (_, sounds) in enumerate(scripts) for at, slots in sounds) + "</g>")
     if candidate.get("vocalActions"):
         reference_frames.append(f'<g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>')
+    # The commands between the frames of the poop's actions, by action and script, each with the index of the frame it
+    # comes before: a sound's slots, or a vocal action with its count or its rand2 range
+    # (babyz/autonomous-play.md#poop-on-the-pages).
+    for name, events in candidate.get("frameEvents", {}).items():
+        reference_frames.append(f'<g id="events-{name}">' + "".join(
+            f'<g data-at="{at}" data-sound="{",".join(map(str, rest[0]))}"></g>' if kind == "sound" else
+            f'<g data-at="{at}" data-layered-vocal="{rest[0]}" '
+            f'data-count="{",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]}"></g>'
+            for at, kind, *rest in events) + "</g>")
     # The idle goal's metascripts and the groups of the actions they play (babyz/autonomous-play.md#metascripts).
     if candidate.get("scripts"):
         reference_frames.append(f"<g id=\"baby-scripts\" data-scripts='"

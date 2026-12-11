@@ -6,8 +6,9 @@
 //   every byte the page does not change as it was.
 // - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs),
 //   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods
-//   (kitchen-fridge.mjs), the colours of the Family Room's records (records.mjs), the Baby Books (book-plan.mjs) and,
-//   on the house page, the room the player is in (house-travel.mjs). The
+//   (kitchen-fridge.mjs), the colours of the Family Room's records (records.mjs), the Baby Books (book-plan.mjs),
+//   whether a kept baby's diaper is dirty (storage-page.mjs) and, on the house page, the room the player is in
+//   (house-travel.mjs). The
 //   Picture Gallery's choices (babyzPreferences) and the voice option (BABYZ_VOICE_KEY) are kept and backed up with
 //   them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
@@ -23,6 +24,9 @@ export const BABYZ_AREA_KEY = BABYZ_STORAGE_PREFIX + "area";
 export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
 // Whether voice commands are on and with which speech engine, in the form browser-voice-capture.js keeps (voice.mjs).
 export const BABYZ_VOICE_KEY = BABYZ_STORAGE_PREFIX + "voice";
+// Whether the diaper of the baby kept under an id is dirty, "1", or clean, "0", as the original saves its dirty flag
+// beside the poop countdown (babyz/autonomous-play.md#poop-on-the-pages).
+export const babyzDiaperKey = id => BABYZ_STORAGE_PREFIX + "diaper:" + id;
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;

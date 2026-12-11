@@ -1,5 +1,5 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
-Baby Book and Local Files over HTTP."""
+Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge and foods and the baby's voice over HTTP."""
 
 import argparse
 from base64 import b64decode
@@ -9,6 +9,7 @@ from hashlib import sha256
 from html import escape
 from io import BytesIO
 import json
+import math
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
@@ -23,9 +24,12 @@ from server.shared.server import handler_for
 from server.petz.textures import png_image
 from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
+from tools.babyz.entry_animation import BABBLE_ACTIONS, VOCAL_ACTIONS
 from tools.babyz.hosted_nursery import write_hosted_nursery
-from tools.babyz.nursery_browser import image_source, save_copy_panel, saved_baby_identity, saved_body_parts, storage_panel
-from tools.babyz.page_modules import CLOSET_MODULE, ROOM_MODULES, import_map, module_script
+from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
+                                         saved_baby_identity, saved_body_parts, storage_panel)
+from tools.babyz.page_modules import CLOSET_MODULE, ROOM_MODULES, import_map, inline_module, module_script
+from tools.babyz.pose_preview import BABY_VOICE_LISTENER
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 # One red pixel, in a bottom-up 24-bit DIB with a padded scanline.
@@ -1548,6 +1552,537 @@ def check_closets(browser, url):
         context.close()
 
 
+@contextmanager
+def served_page(page):
+    """A page prepared as tools/babyz/hosted_nursery.py prepares it, with its gzip and brotli, served through the
+    production handler on a loopback port."""
+    with TemporaryDirectory() as temp:
+        route = Path(temp) / "babyz"
+        write_hosted_nursery(page, route)
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
+        base = handler_for(store, runtime_config={}, web_root=route,
+                           crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
+        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route), compression=babyz_compression(route))
+        with GameServer(("127.0.0.1", 0), handler) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                yield f"http://127.0.0.1:{server.server_port}/babyz/"
+            finally:
+                server.shutdown()
+                thread.join()
+
+
+def poll(page, condition, seconds=15, message="timed out"):
+    """Wait until condition() holds, polling with page.evaluate: wait_for_function compiles its condition in the page,
+    which the page's script policy refuses."""
+    deadline = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < deadline, message
+        page.wait_for_timeout(20)
+
+
+def authored_tone(frequency, samples=4000, rate=8000):
+    """An 8-bit mono PCM WAV file of a sine tone, the form in which the preparers decode a recording. clip_sources keeps
+    it as FLAC where PETZ_FLAC_TOOLS names the flac program (babyz/README.md#sounds-of-the-prepared-pages)."""
+    data = bytes(128 + round(100 * math.sin(2 * math.pi * frequency * i / rate)) for i in range(samples))
+    fmt = struct.pack("<HHIIHH", 1, 1, rate, rate, 1, 8)
+    body = b"WAVEfmt " + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(data)) + data
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+# The page logs every recording it starts, by its address, before the browser plays it.
+PLAY_LOG = """
+window.plays = [];
+const startPlaying = HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play = function () {
+  window.plays.push(this.src);
+  return startPlaying.call(this);
+};"""
+
+
+def toy_frames(groups, x, y, size, source):
+    """A toy's frames, one image of each group at (x, y), the first shown."""
+    hide = ' display="none"'
+    return [f'<image data-toy-frame="{group}" x="{x}" y="{y}" width="{size}" height="{size}" href="{source}"'
+            f'{"" if index == 0 else hide}/>' for index, group in enumerate(groups)]
+
+
+# An authored Back Yard of 320 by 240 with one floor, at 200, of material 1, which is sandy ground
+# (babyz/toys.md#the-ground-under-a-toy). The Beach Ball and the Rubber Duo Ball rest on it. Their 24-pixel frames put
+# the hold anchor, (128, 90), on the ball's middle. The Beach Ball has only the rolling groups its update shows
+# (babyz/toys.md#the-beach-ball) and its gravity of 30. The Duo Ball has a fixed friction and bounce, so it stops soon.
+YARD = (320, 240)
+YARD_BALLS = {"back-yard-beach-ball": "beach-ball", "back-yard-duo-ball": "duo-ball"}
+
+
+@contextmanager
+def authored_yard_server():
+    root = Path(__file__).resolve().parents[2]
+    width, height = YARD
+    backdrop = png_image(width, height, bytes(width * height), ["#7cae4a"])
+    beach = image_source(png_image(24, 24, bytes(576), ["#f0c020"]))
+    duo = image_source(png_image(24, 24, bytes(576), ["#2050d0"]))
+    still_groups = ("RestingA", "GrabbedA", "DroppedA")
+    balls = [movable_toy_element(width, height, "Beach Ball", "beach-ball", "", "Back Yard", ' data-gravity="30"',
+                                 -60, 98, toy_frames((*still_groups, "UsedG", "UsedH"), 116, 78, 24, beach)),
+             movable_toy_element(width, height, "Rubber Duo Ball", "duo-ball", "", "Back Yard",
+                                 ' data-friction="33" data-elasticity="92"', 40, 98,
+                                 toy_frames((*still_groups, *(f"Used{letter}" for letter in "ABCDEFGH")), 116, 78, 24,
+                                            duo))]
+    intercom = (root / "web/babyz/intercom.mjs").read_text(encoding="utf-8")
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authored Back Yard fixture</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: {width}px; height: {height}px }}
+  .scene > img, .scene > svg {{ position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block }}
+  .scene > img, .scene .movable-toy {{ pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
+</style>
+<div class="scene" data-room="Back Yard">
+  <img class="backdrop" width="{width}" height="{height}" src="{image_source(backdrop)}" alt="Back Yard"
+    data-floor-cell="{width}" data-room-floors="200" data-room-materials="1">
+  {"".join(balls)}
+</div>
+<script type="module">{intercom}</script>
+</html>
+"""
+    with served_page(page) as url:
+        yield url
+
+
+def toy_centre(page, toy_id):
+    box = page.locator(f"#{toy_id} image:not([display])").bounding_box()
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+
+def throw_toy(page, toy_id, move):
+    """Press a toy, move the hand, then move it by `move` again and let go while moving. The release must fall in the
+    30-millisecond tick of the last move, so that the hand's two samples differ by `move` (intercom.mjs sampleHand):
+    the move and the release go out just after a tick has begun."""
+    x, y = toy_centre(page, toy_id)
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y - 60)
+    page.wait_for_timeout(90)
+    page.evaluate("() => new Promise(resolve => setTimeout(resolve, 31 - performance.now() % 30))")
+    page.mouse.move(x + move[0], y - 60 + move[1])
+    page.mouse.up()
+
+
+def still(page, toy_id, seconds=15):
+    """Wait until the toy's place and frame have not changed for half a second."""
+    state = """id => {
+      const toy = document.getElementById(id);
+      return toy.getAttribute('transform') + ' ' + toy.querySelector('[data-toy-frame]:not([display])').dataset.toyFrame;
+    }"""
+    seen, since = None, time.monotonic()
+
+    def resting():
+        nonlocal seen, since
+        now = page.evaluate(state, toy_id)
+        if now != seen:
+            seen, since = now, time.monotonic()
+        return time.monotonic() - since > 0.5
+
+    poll(page, resting, seconds, f"{toy_id} did not come to rest")
+
+
+def translation(page, toy_id):
+    text = page.locator(f"#{toy_id}").get_attribute("transform")
+    return [int(float(value)) for value in text[len("translate("):-1].split()]
+
+
+def check_yard_balls(browser, url):
+    """Throw the Back Yard's Beach Ball and Rubber Duo Ball: each flies, shows its rolling frames, lands on the sandy
+    ground with its contact, rests and keeps its place in babyz:Back Yard:toy:<id>, which a reload restores."""
+    context = browser.new_context(viewport={"width": 360, "height": 280})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.evaluate("""() => {
+          window.yard = [];
+          for (const type of ['babyz-surface-sandy', 'babyz-surface-wet', 'babyz-beach-ball-drop', 'babyz-duo-ball-drop',
+                              'babyz-beach-ball-contact', 'babyz-duo-ball-contact']) {
+            document.addEventListener(type, event => window.yard.push([type, event.target.id]), true);
+          }
+          window.shownFrames = [];
+          new MutationObserver(records => {
+            for (const {target} of records) {
+              if (target.dataset?.toyFrame && !target.hasAttribute('display')) {
+                window.shownFrames.push([target.closest('[data-toy-kind]').id, target.dataset.toyFrame]);
+              }
+            }
+          }).observe(document.querySelector('.scene'), {subtree: true, attributes: true, attributeFilter: ['display']});
+        }""")
+        records = {}
+        for toy_id, kind, move in (("back-yard-beach-ball", "beach-ball", (24, -24)),
+                                   ("back-yard-duo-ball", "duo-ball", (-24, -24))):
+            # A release outside the move's tick is a slow drop, with its drop event: the toy then falls, rests and is
+            # thrown again.
+            for _ in range(3):
+                seen = len(page.evaluate("window.yard"))
+                throw_toy(page, toy_id, move)
+                still(page, toy_id)
+                events = page.evaluate("window.yard")[seen:]
+                if ["babyz-" + kind + "-drop", toy_id] not in events:
+                    break
+            else:
+                raise AssertionError(f"{toy_id}: no release fell in the tick of the last move")
+            # Thrown above the floor, the ball flies and lands on the sandy ground, which plays its contact first.
+            assert ["babyz-surface-sandy", toy_id] in events, events
+            assert ["babyz-" + kind + "-contact", toy_id] in events, events
+            assert not [event for event in events if event[0] == "babyz-surface-wet"], events
+            shown = [frame for toy, frame in page.evaluate("window.shownFrames") if toy == toy_id]
+            assert any(frame.startswith("Used") for frame in shown), shown
+            if kind == "beach-ball":
+                assert {frame for frame in shown if frame.startswith("Used")} <= {"UsedG", "UsedH"}, shown
+            # At rest the room keeps the ball's resting rectangle.
+            x, y = translation(page, toy_id)
+            record = page.evaluate("key => JSON.parse(localStorage.getItem(key))", "babyz:Back Yard:toy:" + toy_id)
+            assert record["rect"] == [x + 116, y + 78, x + 140, y + 102], (record, x, y)
+            records[toy_id] = record["rect"]
+        # A reload shows each ball on its resting frame where it rests.
+        page.reload()
+        for toy_id, rect in records.items():
+            assert translation(page, toy_id) == [rect[0] - 116, rect[1] - 78], (toy_id, rect)
+            frame = page.locator(f"#{toy_id} [data-toy-frame]:not([display])").get_attribute("data-toy-frame")
+            assert frame == "RestingA", (toy_id, frame)
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+# An authored Kitchen of 320 by 160, its floor at 100 of material 0: the refrigerator of authored_kitchen_server with its
+# jar in slot 2, and a food closet at (20, 5)-(80, 60) whose first slot gives a Sponge, a copy of a hidden model, and
+# whose second a jar like the refrigerator's (babyz/kitchen.md#the-prepared-kitchen). The Sponge's frames put its hold
+# anchor, (300, 300), on its middle. Its pickup and slow drop play its own recording and its contact another.
+FOOD_CLOSET_ROOM = (320, 160)
+
+
+@contextmanager
+def authored_food_closet_server():
+    root = Path(__file__).resolve().parents[2]
+    width, height = FOOD_CLOSET_ROOM
+    places = [[1, 113, -75], [1, 128, -75], [1, 141, -75], [2, 113, -42], [2, 128, -42], [2, 141, -42]]
+    sponge = image_source(png_image(24, 24, bytes(576), ["#e8d040"]))
+    shapes = {name: image_source(png_image(20, 20, bytes(400), [color]))
+              for name, color in (("sponge", "#e8d040"), ("jar", "#f0c000"))}
+    items = (f'<image data-closet-item="Sponge" data-slot="0" data-entry="0" data-takes="sponge" x="30" y="10" '
+             f'width="20" height="20" href="{shapes["sponge"]}"/>'
+             f'<image data-closet-item="Banana Food Jar" data-slot="1" data-entry="1" data-takes="banana-food-jar" '
+             f'x="55" y="10" width="20" height="20" href="{shapes["jar"]}"/>')
+    model = movable_toy_element(width, height, "Sponge", "sponge", "", "Kitchen", "", 0, 0,
+                                toy_frames(("RestingA", "GrabbedA", "DroppedA"), 288, 288, 24, sponge), hidden=True)
+    sounds = dict(zip(("sponge", "contact"), clip_sources([authored_tone(660), authored_tone(220)])))
+    toy_sounds = {"sponge": {"clips": [sounds["sponge"]], "own": [0]},
+                  "plastic": {"clips": [sounds["contact"]], "contact": [0]}}
+    modules = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
+                      for name in ("intercom.mjs", "kitchen-fridge.mjs"))
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{import_map((CLOSET_MODULE,))}
+<title>Authored food closet fixture</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: {width}px; height: {height}px; touch-action: none }}
+  .scene > svg {{ position: absolute; inset: 0; display: block; width: 100%; height: 100% }}
+  .scene .movable-toy, .scene .fridge-contents, .scene .closet-contents {{ pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
+</style>
+<div class="scene" data-room="Kitchen">
+  <svg viewBox="0 0 {width} {height}" aria-label="Kitchen"><rect width="{width}" height="{height}" fill="beige"
+      data-floor-cell="{width}" data-room-floors="100" data-room-materials="0"/>
+    <rect data-closet-shown="shut" x="20" y="5" width="60" height="55" fill="peru"/>
+    <rect data-closet-shown="open" display="none" x="20" y="5" width="60" height="55" fill="wheat"/>
+    <g data-fridge-shown="shut"><rect x="190" y="5" width="70" height="70" fill="tan"/></g>
+    <g data-fridge-shown="open" display="none"><rect x="190" y="5" width="70" height="70" fill="white"/></g></svg>
+  <svg class="closet-contents" id="kitchen-closet" viewBox="0 0 {width} {height}" data-open="false"
+       data-opening="20,5,80,60" data-closing="20,5,26,60" data-slots="30,10,50,30;55,10,75,30" data-columns="2"
+       data-limit="1" data-keeps="sponge,banana-food-jar" data-drop="20,5,80,60">
+    <g data-closet-shown="open" display="none">{items}</g></svg>
+  <svg class="fridge-contents" id="kitchen-fridge" viewBox="0 0 {width} {height}" data-open="false"
+       data-container="190,5,260,75" data-opening="208,5,260,75" data-closing="190,5,200,75;250,5,260,75"
+       data-slots="210,10,224,35;225,10,239,35;240,10,250,35;210,40,224,70;225,40,239,70;240,40,250,70">
+    <g data-fridge-shown="open" display="none">
+      <g data-stored="banana-food-jar" data-slot="2" data-food="banana-food-jar"
+         data-places="{json.dumps(places, separators=(",", ":"))}" transform="translate(141 -75)">
+        <rect data-away-frame="1" x="100" y="100" width="8" height="10" fill="gold"/>
+        <rect data-away-frame="2" display="none" x="100" y="100" width="8" height="12" fill="gold"/></g></g></svg>
+  <svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="banana-food-jar" role="img" aria-label="Banana Food Jar"
+       data-hold-magic="300,300" data-flavor="0" data-food-kind="banana-food-jar" display="none" transform="translate(0 0)">
+    <rect x="290" y="290" width="16" height="16" fill="none" pointer-events="all"/>
+    <rect data-food-frame="grabbed" display="none" x="290" y="285" width="16" height="16" fill="khaki"/>
+    <rect data-food-frame="dropped" display="none" x="290" y="288" width="16" height="16" fill="khaki"/>
+    <rect data-food-frame="resting" display="none" x="290" y="290" width="16" height="16" fill="gold"/></g></svg>
+  {model}
+</div>
+<script type="application/json" id="kitchen-toy-audio">{json.dumps(toy_sounds)}</script>
+<script>{play_foley("Kitchen")}
+{{
+  const toyScene = document.querySelector('.scene[data-room="Kitchen"]');
+  const toySounds = JSON.parse(document.getElementById("kitchen-toy-audio").textContent);
+  toyScene.addEventListener("babyz-sponge-pickup", () => playFoley(toySounds.sponge, "own"));
+  toyScene.addEventListener("babyz-sponge-drop", () => playFoley(toySounds.sponge, "own"));
+  toyScene.addEventListener("babyz-sponge-contact", () => playFoley(toySounds.plastic, "contact"));
+}}</script>
+{modules}
+{inline_module(root / "web/babyz/kitchen-closet.mjs")}
+</html>
+"""
+    with served_page(page) as url:
+        yield url
+
+
+def open_food_closet(page):
+    from playwright.sync_api import expect
+    page.mouse.click(50, 45)
+    expect(page.locator("#kitchen-closet")).to_have_attribute("data-open", "true")
+
+
+def gently(page, x, y):
+    """Move the hand to (x, y) and let go there once a 30-millisecond tick has passed: a release under 30 pixels."""
+    page.mouse.move(x, y - 2)
+    page.wait_for_timeout(100)
+    page.mouse.move(x, y)
+    page.wait_for_timeout(100)
+    page.mouse.up()
+
+
+def check_sponge(browser, url):
+    """Take the Sponge from the open food closet, set it down on the floor, where the room keeps its place, then put it
+    back with a gentle release over the closet. Its pickup and drop each start its recording, which the server
+    answers."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 360, "height": 200})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(PLAY_LOG)
+        page.goto(url)
+        page.evaluate("""() => {
+          window.sponge = [];
+          for (const type of ['babyz-sponge-pickup', 'babyz-sponge-drop']) {
+            document.addEventListener(type, event => window.sponge.push([type, event.target.id]), true);
+          }
+        }""")
+        recording = page.evaluate("""() => new URL(JSON.parse(document.getElementById('kitchen-toy-audio').textContent)
+          .sponge.clips[0], location.href).href""")
+        open_food_closet(page)
+        # The Sponge's slot puts a copy of the hidden model in the hand.
+        page.mouse.move(40, 20)
+        page.mouse.down()
+        copy = page.locator("#kitchen-sponge-closet-1")
+        expect(copy).to_have_attribute("aria-pressed", "true")
+        assert page.locator("#kitchen-sponge").evaluate("toy => toy.ownerSVGElement.getAttribute('display')") == "none"
+        # Set down on the floor, it stays there, and the room keeps it with its resting rectangle.
+        gently(page, 120, 92)
+        expect(copy).to_have_attribute("aria-pressed", "false")
+        assert translation(page, "kitchen-sponge-closet-1") == [-180, -208]
+        key = "babyz:Kitchen:toy:kitchen-sponge-closet-1"
+        record = page.evaluate("key => JSON.parse(localStorage.getItem(key))", key)
+        assert record["rect"] == [108, 80, 132, 104], record
+        assert page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:toys'))") == {
+            "away": [], "copies": ["kitchen-sponge-closet-1"]}
+        # Released gently over the open closet, it goes back in: the copy, its record and its place in the room go.
+        x, y = toy_centre(page, "kitchen-sponge-closet-1")
+        page.mouse.move(x, y)
+        page.mouse.down()
+        expect(copy).to_have_attribute("aria-pressed", "true")
+        gently(page, 50, 40)
+        expect(copy).to_have_count(0)
+        assert page.evaluate("key => localStorage.getItem(key)", key) is None
+        assert page.evaluate("() => localStorage.getItem('babyz:Kitchen:toys')") is None
+        events = page.evaluate("window.sponge")
+        sponge = "kitchen-sponge-closet-1"
+        assert events == [["babyz-sponge-pickup", sponge], ["babyz-sponge-drop", sponge]] * 2, events
+        # Each pickup and slow drop starts the Sponge's own recording, which the server answers as its media type.
+        assert page.evaluate("window.plays") == [recording] * 4, page.evaluate("window.plays")
+        response = page.request.get(recording)
+        assert response.ok, response.status
+        assert response.headers["content-type"] == ("audio/flac" if recording.endswith(".flac") else "audio/wav")
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def check_foods_reload(browser, url):
+    """Take a jar from the food closet and set it down on the floor: the Kitchen keeps it, with the refrigerator's own
+    jar in its slot, under babyz:Kitchen:foods, and a reload shows it at the same place on its resting frame."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 360, "height": 200})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        open_food_closet(page)
+        # The jar's slot puts a new jar in the hand at its hold magic, (300, 300).
+        page.mouse.move(65, 20)
+        page.mouse.down()
+        jar = page.locator("#banana-food-jar-closet-1")
+        expect(jar).to_have_attribute("data-held", "true")
+        # Released gently above the floor, it is set down with its resting frame's bottom on the floor at 100.
+        gently(page, 120, 60)
+        expect(jar).not_to_have_attribute("data-held", "true")
+        expect(jar).to_have_attribute("transform", "translate(-180 -205)")
+        resting = page.locator('#banana-food-jar-closet-1 [data-food-frame="resting"]')
+        expect(resting).not_to_have_attribute("display", "none")
+        kept = page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:foods'))")
+        assert kept == [{"id": "banana-food-jar", "slot": 2},
+                        {"id": "banana-food-jar-closet-1", "rect": [110, 85, 126, 101]}], kept
+        page.reload()
+        expect(jar).to_have_attribute("transform", "translate(-180 -205)")
+        expect(jar).not_to_have_attribute("display", "none")
+        expect(resting).not_to_have_attribute("display", "none")
+        expect(page.locator('#kitchen-fridge [data-food="banana-food-jar"]')).to_have_attribute("data-slot", "2")
+        assert page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:foods'))") == kept
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+# The baby's voice on an authored pose view as tools/babyz/pose_preview.py writes it
+# (babyz/autonomous-play.md#the-babys-voice): the entry ends in state 24, the reach and the idle goal's groups keep the
+# baby on the floor, action 2 plays the sitting group, and the entry's follow-up 73 plays action 66, which puts action
+# 23 on the baby's layer. Each vocal action has one script of two frames that says its own slot, named by the action,
+# after its first frame. The giggles 24 and 26 say one recording, the reactions to a sound, 111 and the curious sound
+# 22, another, and the other actions a third.
+VOICE_GROUPS = {"entry-reference-": (1, "24,24"), "held-reference-": (1, None), "landing-": (2, "6,3"),
+                "planner-": (2, "3,24"), "reach-24-3-": (1, "24,3"), "reach-3-30-": (1, "3,30"), "reach-": (3, "30,30"),
+                "reach-30-3-": (1, "30,3"), "idle-3-2-": (1, "3,2"), "idle-2-": (1, "2,2"), "idle-2-3-": (1, "2,3"),
+                "idle-3-4-": (1, "3,4"), "idle-4-": (1, "4,4"), "idle-4-3-": (1, "4,3"), "idle-2-4-": (1, "2,4"),
+                "idle-4-2-": (1, "4,2"), "idle-sit-": (1, "24,24")}
+VOICE_SCRIPTS = {66: [[["playLayeredVocalAction3", 23, 1, 0]], [["playLayeredVocalAction3", 24, 1, 0]]],
+                 73: [[["lookAtUser0"], ["playAction2", 2, ["rand2", 0, 2]], ["playVocalAction2", 66, 1],
+                       ["playAction2", 2, 1]]]}
+GIGGLES, REACTIONS = ("24", "26"), ("111", "22")
+
+
+@contextmanager
+def authored_voice_server():
+    root = Path(__file__).resolve().parents[2]
+    frames = "".join(kitchen_frame(prefix + str(index), "teal", states=None if index else states)
+                     for prefix, (count, states) in VOICE_GROUPS.items() for index in range(count))
+    layered = "".join(f'<g id="layered-{action}" data-frames="2" data-voice=""><g data-layer-frame="1" '
+                      f'data-sound="{action}" data-script="0"></g></g>' for action in VOCAL_ACTIONS)
+    scripts = {"actions": {**IDLE_SCRIPTS["actions"], **VOICE_SCRIPTS}, "frames": IDLE_SCRIPTS["frames"],
+               "followUp": 73}
+    clips = clip_sources([authored_tone(880), authored_tone(330), authored_tone(550)])
+    script = {"clips": clips, **{str(action): [0 if str(action) in GIGGLES else 1 if str(action) in REACTIONS else 2]
+                                 for action in VOCAL_ACTIONS}}
+    playback = (root / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authored baby voice fixture</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ width: 320px }}
+  .scene svg {{ display: block; width: 320px; height: 320px }}
+</style>
+<div class="scene">
+  <svg viewBox="0 0 320 320" aria-label="Nursery"><rect width="320" height="320" fill="beige"/>
+    <defs>{frames}</defs>
+    <use id="room-entry-pose" href="#entry-reference-0" transform="translate(160 150)" data-floor-cell="320"
+         data-room-floors="250"/></svg>
+</div>
+<output id="baby-touch"></output>
+<svg width="0" height="0" aria-hidden="true"><defs>{layered}
+  <g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>
+  <g id="baby-scripts" data-scripts="{escape(json.dumps(scripts))}"></g></defs></svg>
+<svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
+<label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
+<output id="pose-number">0</output>
+<button id="pose-play">Play entry</button>
+<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps({"script": script})}</script>
+<script>{play_foley("Nursery")}
+const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);</script>
+{BABY_VOICE_LISTENER}
+<script type="module">{playback}</script>
+</html>
+"""
+    with served_page(page) as url:
+        yield url
+
+
+def check_baby_voice(browser, url):
+    """The baby's voice while it plays on the floor: the entry's follow-up and the babble say their sounds as
+    babyz-baby-voice. A loud sound without a word makes the baby say one reaction, and a word of praise, concept 3, a
+    giggle, each with its recording."""
+    context = browser.new_context(viewport={"width": 400, "height": 400})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        # Every draw is word 0, which draws Babble after the follow-up and keeps the order of the reactions' choices.
+        page.add_init_script(PLAY_LOG + """
+window.voices = [];
+document.addEventListener('babyz-baby-voice', event => window.voices.push(event.detail), true);
+Math.random = () => 0;""")
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+
+        def voices():
+            return page.evaluate("window.voices")
+
+        def updates(count, until=None):
+            for _ in range(count):
+                page.clock.run_for(30)
+                if until and until():
+                    return True
+            return False
+
+        # The baby talks on its own. That no recording starts before a user activation is not checked here: the
+        # check's own clock and scripts count as an activation in the browser it drives (test_nursery_inventory.py holds the
+        # listener's condition).
+        assert updates(100, lambda: len(voices()) > 0), "the baby said nothing"
+        clips = page.evaluate("""() => JSON.parse(document.getElementById('held-audio').textContent).script.clips
+          .map(clip => new URL(clip, location.href).href)""")
+        page.mouse.click(380, 20)
+        assert page.evaluate("navigator.userActivation.hasBeenActive")
+
+        def send(kind, detail):
+            page.evaluate("([kind, detail]) => document.dispatchEvent(new CustomEvent(kind, {detail}))", [kind, detail])
+
+        def said():
+            # Babble asks for its sound in the goals' part of an update, before the voice handles a sound, and that
+            # vocalization waits until the end of the update, so a reaction asked for in that update is kept out. With
+            # every draw 0 Babble asks at a fixed period, which a fixed spacing of tries can meet every time. A sound
+            # is heard one update after it was asked for, and Babble's talk wait of 28 keeps it from asking in the next
+            # few updates, so a sound or a word sent right after a heard sound finds no vocalization waiting.
+            count = len(voices())
+            assert updates(40, lambda: len(voices()) > count), f"the baby stopped talking: {voices()}"
+
+        # A loud sound for one update gives one event 42, and the baby asks for one reaction, which it says two updates
+        # later. Nothing else in the next 40 updates is a reaction.
+        said()
+        heard = len(voices())
+        send("babyz-voice-sound", {"loud": True})
+        updates(1)
+        send("babyz-voice-sound", {"loud": False})
+        updates(40)
+        reactions = [voice for voice in voices()[heard:] if voice in REACTIONS]
+        assert len(reactions) == 1, voices()
+        assert page.evaluate("window.plays").count(clips[1]) == 1, page.evaluate("window.plays")
+        # Praise, heard when it arrives, makes the baby ask for a giggle while it may look around.
+        said()
+        heard = len(voices())
+        send("babyz-voice-word", {"word": 0, "text": "good", "concept": 3, "name": "good"})
+        assert updates(20, lambda: any(voice in GIGGLES for voice in voices()[heard:])), f"no giggle: {voices()}"
+        updates(2)
+        assert clips[0] in page.evaluate("window.plays"), page.evaluate("window.plays")
+        assert not errors, errors
+    finally:
+        context.close()
+
+
 def main():
     from playwright.sync_api import sync_playwright
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1578,13 +2113,22 @@ def main():
                             "goal a second landing draws")
     group.add_argument("--idle-goal-only", action="store_true",
                        help="Run the idle goal's metascripts on the floor until its plan ends and the next goal starts")
+    group.add_argument("--yard-balls-only", action="store_true",
+                       help="Throw the Back Yard's Beach Ball and Duo Ball onto sandy ground, then reload")
+    group.add_argument("--sponge-only", action="store_true",
+                       help="Take the Sponge from the Kitchen's food closet, set it down and put it back")
+    group.add_argument("--baby-voice-only", action="store_true",
+                       help="Hear the baby's voice, its one reaction to a loud sound and its giggle at praise")
+    group.add_argument("--foods-reload-only", action="store_true",
+                       help="Set a food from the Kitchen's food closet down on the floor and find it there after a reload")
     args = parser.parse_args()
     with authored_nursery_server() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--disable-gpu"])
         try:
             full = not (args.mobile_only or args.landing_only or args.picture_only or args.save_only or args.storage_only
                         or args.kitchen_only or args.camera_only or args.closets_only or args.book_only
-                        or args.goals_only or args.idle_goal_only or args.local_files_only)
+                        or args.goals_only or args.idle_goal_only or args.local_files_only or args.yard_balls_only
+                        or args.sponge_only or args.baby_voice_only or args.foods_reload_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -1622,6 +2166,18 @@ def main():
             if full or args.local_files_only:
                 with authored_house_server(book=True, local_files=True) as house:
                     check_local_files(browser, house)
+            if full or args.yard_balls_only:
+                with authored_yard_server() as yard:
+                    check_yard_balls(browser, yard)
+            if full or args.sponge_only or args.foods_reload_only:
+                with authored_food_closet_server() as kitchen:
+                    if full or args.sponge_only:
+                        check_sponge(browser, kitchen)
+                    if full or args.foods_reload_only:
+                        check_foods_reload(browser, kitchen)
+            if full or args.baby_voice_only:
+                with authored_voice_server() as voice:
+                    check_baby_voice(browser, voice)
         finally:
             browser.close()
 

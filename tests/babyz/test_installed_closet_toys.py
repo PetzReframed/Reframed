@@ -497,8 +497,8 @@ SPONGE_IMPORTS = {0x10003024: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4
                   0x10003468: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x1000346c: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z",
                   0x100034a4: "rand"}
 SPONGE_GROUPS = {"GrabbedA": 8, "DroppedA": 21, "RestingA": 1, "Scrubbing": 15}
-# The Rag, the Cracker Box and the Cookie Jar, which the pages do not carry: their own slots, the names their code
-# reads and the routines cited by their bytes (babyz/toys.md#the-rag-the-cracker-box-and-the-cookie-jar).
+# The Rag, the Cracker Box and the Cookie Jar: their own slots, the names their code reads and the routines cited by
+# their bytes (babyz/toys.md#the-rag, babyz/toys.md#the-cracker-box-and-the-cookie-jar).
 UNCARRIED_SLOTS = {
     "Rag": {0x100035b4: {0x250: 0x10001250, 0x2e8: 0x100011f0, 0x354: 0x100016e0, 0x384: 0x10001640,
                          0x3e8: 0x10001300}, 0x1000357c: {0x8: 0x10001410}},
@@ -510,6 +510,13 @@ UNCARRIED_STRINGS = {"Rag": {0x100084c4: "GrabbedA", 0x100084d0: "Scrubbing"},
                      "Cracker Box": {0x1000a7b4: "\\Resource\\Toyz\\Cracker Box.toy"},
                      "Cookie Jar": {0x1000858c: "RestingA", 0x10008598: "FloorLidOpen",
                                     0x100085a8: "\\Resource\\Toyz\\Cookie Jar.toy"}}
+RAG_IMPORTS = {0x10003020: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+               0x10003024: "?RunUpdate@ToySprite@@UAEXXZ", 0x10003028: "?g_CursorSprite@@3PAVCursorSprite@@A",
+               0x10003008: "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z",
+               0x10003470: "?g_Oberon@@3VOberon@@A", 0x10003474: "??_7ChrzMatch@@6B@",
+               0x1000345c: "?RunClicksGrabbed@ToySprite@@UAEXPBD@Z", 0x10003460: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+               0x10003464: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z", 0x100034a4: "rand"}
+RAG_GROUPS = {"Scrubbing": 10, "DroppedA": 10, "GrabbedA": 1, "RestingA": 1}
 UNCARRIED_CODE = {
     "Rag": (
         # RunClicksGrabbed: ToySprite's, then, with byte 0x3ddc set, a filmstrip and adjective 5 at -1, a reset of the
@@ -518,6 +525,34 @@ UNCARRIED_CODE = {
                      "02000083f8ff75498b8eb44400006a01ff156834001085db7505bbc48400108bbeb4440000558b2d6434001053"
                      "8bcfffd56685c07c106a00538bcfffd5508bcfff15603400108b168bceff92d40200005d8b86903d000085c074"
                      "138bb68c3d00008b3d38340010b98f000000f3a55f5e5bc20400"),
+        # GetHoldMagic answers (300, 300), as the Sponge's does.
+        (0x100011f0, "8b442404b92c0100008bd18908895004c20400"),
+        # InitToyExtraCode, for a new toy only: type 44, adjective 6 at 0 and flavor 8 (SetAdjValue, slot +0x23c),
+        # then each its lowest value plus (rand() >> 2) % 11, but the friction's % 5: the size, 8, from 10, adjective
+        # 9 from 4, the friction, 10, from 80, 19 from 90, 23 from 80, 24 from 40 and the bounce, 26, from 10.
+        (0x10001300, "8a4424045684c08bf10f84fd0000008b0653576a2c6a02ff903c0200008b166a006a068bceff923c0200008b066a086a078b"
+                     "ceff903c0200008b3da43400108b1effd7c1f80299b90b000000f7f98bce83c20a526a08ff933c0200008b1effd7c1f80299"
+                     "b90b000000f7f98bce83c204526a09ff933c0200008b1effd7c1f80299b905000000f7f98bce83c250526a0aff933c020000"
+                     "8b1effd7c1f80299b90b000000f7f98bce83c25a526a13ff933c0200008b1effd7c1f80299b90b000000f7f98bce83c25052"
+                     "6a17ff933c0200008b1effd7c1f80299b90b000000f7f983c228526a188bceff933c0200008b1effd7c1f80299b90b000000"
+                     "f7f98bce83c20a526a1aff933c0200005f5b5ec20800"),
+        # RunUpdate, in the Host part: ToySprite::RunUpdate, then, when the filmstrip's stack has no frame to come, its
+        # count at 0x90 not above its read position at 0x98, and the hand (g_CursorSprite) holds the Rag (slot
+        # +0x28c), the room's characters (ChrzMatch) other than the holder that are shown (slot +0x1c). For each whose
+        # draw rectangle (slot +0x38), with its bottom at the middle when the sprite at its field 0x5444 is of type 3
+        # and less 5 on each side, overlaps the Rag's, edges apart, it pushes Scrubbing and plays foley type 5.
+        (0x10001410, "6aff688124001064a100000000506489250000000083ec24538bd9895c2404ff15243000108b83640900008b40188b889000"
+                     "00008b90980000003bca0f8fd70100008b93b0c4ffff8d8bb0c4ffffff928c0200008b0d283000103b010f85b70100005633"
+                     "f65689742414897424188974241cff155432001083c40489442410568d4c242089742438ff15783400108b15743400108974"
+                     "24288954241ca170340010568d4c24206a088b40108d542418515250c644244801e83404000083c4148d4c241cc644243400"
+                     "ff15443400108b4424148974240c3bc60f8e2001000055578b4424188b93b0c4ffff8d8bb0c4ffff8b3cb0ff928c0200003b"
+                     "f80f84e80000008b078bcfff501c84c00f84d90000008b4c24188b0cb18b11ff52388b188b4c24148b68048b70088b780c8b"
+                     "4424188b04888b884454000085c974198b116a02ff923802000083f803750a8d042f992bc2d1f88bf88b44241083c30583c5"
+                     "0583ee058b90b0c4ffff8d88b0c4ffff83ef05ff523839307d133978047d0e3958087e0939680c7e0433c0eb05b801000000"
+                     "85c00f94c084c074488b7c24108b1d6434001068d08400108bb7640900008bceffd36685c07c146a0068d08400108bceffd3"
+                     "508bceff15603400108b87b0c4ffff8d8fb0c4ffff6aff6a05ff90840300008b5c24108b7424148b44241c463bf089742414"
+                     "0f8ce6feffff5f33f65d8b442410c7442434ffffffff3bc65e740a50ff155434001083c4048b4c24285b64890d0000000083"
+                     "c430c3"),
         # PlayFoleySound is the Sponge's, and SetUsed plays foley type 1.
         (0x10001640, "8b44240483ec2885c056578bf17c6f83f8017e3983f80575658b3e6a006a006a646a00ff15a4340010c1f80299"
                      "b906000000f7f98bce83c205528d54241c52ff97800300005f5e83c428c208008b3e6a006a006a646a00ff15a4"
@@ -538,6 +573,34 @@ UNCARRIED_CODE = {
     "Cookie Jar": (
         # The treat: a new sprite of class 1 of its own module.
         (0x10001750, "6a00683085001068408300106a006a0168a88500106a02ff159c34001083c40c50e82209000083c414c3"),
+        # RunAlways, in the Host part: ToySprite::RunAlways, then, while something holds the jar (slot +0x28c), the
+        # lid flag at field 0x4538 cleared.
+        (0x10001660, "568bf1ff158c3400108b86b0c4ffff8d8eb0c4ffffff908c02000085c07407c686e8090000005ec3"),
+        # FixRects: Sprite_TBox::FixRects, then by the lid flag. Open: the top third shuts the lid, the treat band
+        # starts below it with 3/10 of the height, and the rectangle at 0x443c is empty. Shut: the upper half opens
+        # the lid, the lower half is the rectangle at 0x443c and the band is empty.
+        (0x10001780, "8b4424045356578bf150ff15a03400108a863845000033db3ac30f84ce000000899e4c450000899e50450000899e54450000"
+                     "899e584500008b168bceff52388b08898e3c4500008b50088996444500008b4804898e404500008b500c8996484500008bfa"
+                     "8bd1b8565555552bfaf7ef8bc2c1e81f03d003ca898e48450000899e3c440000899e40440000899e44440000899e48440000"
+                     "8b168bceff52388b08898e284500008b50088996304500008b4804898e2c4500008b500c8996344500008d147fb867666666"
+                     "8b8e48450000f7eac1fa028bc2898e2c450000c1e81f03d05f03d18996344500005e5bc20400899e3c450000899e40450000"
+                     "899e44450000899e484500008b168bceff52388b08898e4c4500008b50088996544500008b4804898e504500008b500c8bc2"
+                     "8996584500002bc18bf9992bc28bced1f803c78986584500008b06ff50388b085f898e3c4400008b50088996444400008b48"
+                     "04898e404400008b500c8996484400008bc28bd18b8e484400002bc2992bc2d1f82bc8898e40440000899e28450000899e2c"
+                     "450000899e30450000899e344500005e5bc20400"),
+        # RunClicks, in the Host part: for a new press (shell bytes 0x5f6 and 0x5f7) while nothing holds the stop, a
+        # press in the lid's rectangle of its state shuts or opens the lid, pushes RestingA or FloorLidOpen, calls slot
+        # +0x58 with 1 and takes the stop. Any other press goes to AlpoSprite::RunClicks.
+        (0x10001930, "a1a83400105356578b500c85d20f85bb0100008b15a43400108b028a90f605000084d20f84a50100008a90f705000084d20f"
+                     "85970100008a91e809000084d28b90140600000f84bf0000003b91ec0900000f8c770100003b91f40900000f8d6b0100008b"
+                     "80180600008b91f00900003bc20f8c570100003b81f80900000f8d4b0100008bb9640900008b1d943400108db1b0c4ffff68"
+                     "8c8500108bcfc6863845000000ffd36685c07c146a00688c8500108bcfffd3508bcfff156c3400108b066a018bceff50588b"
+                     "3da83400103b770c0f84fe000000397f0474088bcfff156430001085f689770c0f84e60000008b86300100008b178b48048d"
+                     "8431300100008bcf50ff52045f5e5bc33b91fc0900000f8cb80000003b91040a00000f8dac0000008b80180600008b91000a"
+                     "00003bc20f8c980000003b81080a00000f8d8c0000008bb9640900008b1d943400108db1b0c4ffff68988500108bcfc68638"
+                     "45000001ffd36685c07c146a0068988500108bcfffd3508bcfff156c3400108b166a018bceff52588b0da83400103b710c74"
+                     "438b41043bc174158b51088950088b41088b510489500489490889490485f689710c74208b96300100008b018b52048d9432"
+                     "3001000052ff50045f5e5bc3ff15903400105f5e5bc3"),
     ),
 }
 
@@ -986,6 +1049,20 @@ class InstalledClosetToyTests(unittest.TestCase):
                 for address, expected in UNCARRIED_CODE[toy]:
                     self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected,
                                      hex(address))
+        # The Rag's imports that its update and grab call, its flags, which hold the food closet's and the medicine
+        # cabinet's categories, its own list of five drops and six wipes, and its groups (babyz/toys.md#the-rag).
+        rag = pefile.PE(str(game / "Resource/Toyz/Rag.toy"))
+        imports = {item.address: item.name.decode() for entry in rag.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual({address: imports.get(address) for address in RAG_IMPORTS}, RAG_IMPORTS)
+        toy = PeFile(game / "Resource/Toyz/Rag.toy")
+        self.assertEqual([record["flags"] for record in catalogue(toy)], [0xC003])
+        own = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RAG_X1"))
+        self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own)[1]],
+                         [*(f"ragdrop{n}.wav" for n in range(1, 6)), *(f"ragwipe{n}.wav" for n in range(1, 7))])
+        frames = decode_legacy_filmstrip(toy.get("FLH", "RAG_X1"), toy.get("FLM", "RAG_X1"))["frames"]
+        self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, "RAG_X1", group)))
+                          for group in RAG_GROUPS}, RAG_GROUPS)
         # The Cracker Box's own list: four drops, then two pickups.
         box = PeFile(game / "Resource/Toyz/Cracker Box.toy")
         own = next(r for r in box.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CRACKER_BOX_X1"))

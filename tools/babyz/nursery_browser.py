@@ -260,8 +260,8 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
 # 0x1356-0x135e, babyz/toys.md#the-beach-ball).
 NEW_TOY_GRAVITY = {"Beach Ball": 30}
 # The size that InitToyExtraCode gives a new toy of these modules (babyz/toys.md), for a toy that a closet gives the
-# hand in a room whose first fill does not place one. A new Rubber Duo Ball draws its size, which the movable toy module
-# draws for each copy (web/babyz/intercom.mjs).
+# hand in a room whose first fill does not place one. A new Rubber Duo Ball and a new Rag draw their size, which the
+# movable toy module draws for each copy (web/babyz/intercom.mjs).
 NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100, "Plane": 100, "Dogz Plush": 100,
                 "Catz Plush": 100, "Sponge": 100}
 # The Rattle turns in the hand and on the floor (babyz/toys.md#the-rattle), so its element holds one frame for each
@@ -353,7 +353,9 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             "Catz Plush": ("catz-plush", "CHEW_C1", None, ("RestingA", "GrabbedA", "DroppedA")),
             # The Sponge's Scrubbing group answers only stains, which the pages do not have
             # (babyz/toys.md#the-sponge).
-            "Sponge": ("sponge", "SPONGE_X1", None, ("RestingA", "GrabbedA", "DroppedA"))}
+            "Sponge": ("sponge", "SPONGE_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            # The Rag's Scrubbing group plays while the hand rubs the baby with it (babyz/toys.md#the-rag).
+            "Rag": ("rag", "RAG_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing"))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
     toy = PeFile(game_dir / "Resource/Toyz" / f"{toy_name}.toy")
@@ -510,6 +512,17 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         calls += [("sponge-pickup", 'playFoley(toySounds.sponge, "own")'),
                   ("sponge-drop", 'playFoley(toySounds.sponge, "own")'),
                   ("sponge-contact", 'playFoley(toySounds.plastic, "contact")')]
+    if "Rag" in names:
+        # The Rag's foley is the Sponge's code: one of its five drops for a pickup and a slow drop, one of its six wipes
+        # for a scrub, and flavor 8's contact (babyz/toys.md#the-rag).
+        rag = PeFile(resources / "Toyz/Rag.toy")
+        sounds["rag"] = sound_bank(rag, rag, language, "SOUNDS_RAG_X1", RAG_SOUNDS)
+        sounds.setdefault("plastic", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                {"contact": PLASTIC_DROP}) if shared else {})
+        calls += [("rag-pickup", 'playFoley(toySounds.rag, "own")'),
+                  ("rag-drop", 'playFoley(toySounds.rag, "own")'),
+                  ("rag-scrub", 'playFoley(toySounds.rag, "wipe")'),
+                  ("rag-contact", 'playFoley(toySounds.plastic, "contact")')]
     if "Rattle" in names:
         rattle = PeFile(resources / "Toyz/Rattle.toy")
         sounds["rattle"] = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
@@ -733,6 +746,9 @@ BEACH_BALL_SOUNDS = {"pickup": range(2), "drop": range(2, 4)}
 # (rand() >> 2) % 6 for type 5, a scrub, and gives the other types to AlpoSprite::PlayFoleySound (Sponge RVA
 # 0x1570-0x1601, babyz/toys.md#the-sponge).
 SPONGE_SOUNDS = {"own": range(5)}
+# The Rag's PlayFoleySound has the Sponge's bytes, and its update plays type 5 for each scrub (Rag RVA 0x1640-0x16d1,
+# 0x15db-0x15eb, babyz/toys.md#the-rag).
+RAG_SOUNDS = {"own": range(5), "wipe": range(5, 11)}
 # PlaySurfaceContactSound plays global slot 77 + (rand() >> 2) % 7 on a wet ground and 70 + (rand() >> 2) % 7 on a
 # sandy one (VA 0x64402b-0x644080).
 GROUND_SOUNDS = {"wet": range(77, 84), "sandy": range(70, 77)}

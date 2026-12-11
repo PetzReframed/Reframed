@@ -6,6 +6,8 @@
 //   those care fields (care-fields.mjs): the feeding loop's way to save what a meal changes, and sleep's to save the
 //   energy.
 // - A babyz-room-enter event, detail {room}, keeps the baby in that room: the house page's way to carry it along.
+// - A babyz-diaper event, detail {status}, keeps whether the baby's diaper is dirty under babyz:diaper:<id>, which the
+//   next load puts on #held-audio.
 // - Back Up downloads the ZIP of backup.mjs, which is loaded at the first press. Restore checks a chosen ZIP, replaces
 //   what this browser keeps of Babyz and loads the page again; the page that starts next says what was restored.
 // - A page the game's server serves (http or https) with IndexedDB keeps photos (photos.mjs): Back Up and Restore carry
@@ -18,7 +20,7 @@ import {editCareFields, readCareFields} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {decodeBabySave, keepBaby, readKeptBaby} from "./storage.mjs";
+import {babyzDiaperKey, decodeBabySave, keepBaby, readKeptBaby} from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
 const NOTICE = "babyz:restore-notice";
@@ -148,6 +150,26 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // A kept save whose fields cannot be read leaves the lines as the page was prepared.
     }
   }
+  // The baby's diaper (entry-playback.mjs, babyz/autonomous-play.md#poop-on-the-pages): the page's movement sounds and
+  // its poop read the status from #held-audio, which starts from what this browser keeps for the baby, and a
+  // babyz-diaper event, detail {status}, keeps the new status.
+  const audio = doc.getElementById("held-audio");
+  if (audio && kept && baby) {
+    try {
+      const dirty = storage.getItem(babyzDiaperKey(baby.id));
+      if (dirty !== null) audio.dataset.diaperStatus = dirty === "1" ? "1" : "0";
+    } catch {
+      // A browser that refuses the read leaves the status the page was prepared with.
+    }
+  }
+  doc.addEventListener("babyz-diaper", event => {
+    if (!kept || !baby) return;
+    try {
+      storage.setItem(babyzDiaperKey(baby.id), event.detail?.status === 1 ? "1" : "0");
+    } catch {
+      // A refused write keeps the status for this visit alone.
+    }
+  });
   const show = text => { status.textContent = text; };
   const busy = value => { backUp.disabled = restore.disabled = value || !storage; };
   show([notice, said].filter(Boolean).join(" "));

@@ -1,6 +1,7 @@
 // The movable toys of the rooms beside the Nursery (web/babyz/intercom.mjs, babyz/toys.md): the Playroom's Rubber Star
 // Ball and Firetruck, the Family Room's Train and Plane, the Clothes Closet's Rubber Ducky and the Kitchen's Sponge
-// keep their places under their room's name, a toy put back in a closet and a closet's copy stay so after a reload, a
+// and Rag keep their places under their room's name, the Rag scrubs the baby it overlaps in the hand, a toy put back
+// in a closet and a closet's copy stay so after a reload, a
 // copy of a hidden model shows while the model stays hidden, a copy starts at rest whatever frame its model shows, and a
 // page that holds the module once per room binds each toy once.
 import assert from "node:assert/strict";
@@ -146,6 +147,89 @@ test("the Kitchen's Sponge from the food closet hangs from (300, 300) and keeps 
   const reopened = ballToy("kitchen-sponge-closet-1", {toyKind: "sponge", room: "Kitchen"});
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept Sponge drew its physics again")).clock);
   assert.equal(reopened.transform, "translate(100 100)");
+});
+
+// A Rag from the Kitchen's food closet with one frame of RestingA, GrabbedA and DroppedA and three of Scrubbing, each 36
+// pixels square, in a room whose baby shows a frame with one ball of radius 20 at (200, 100): the baby's draw rectangle,
+// its balls plus 5 pixels, is (175, 75)-(225, 125).
+function kitchenRag(sounds) {
+  const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
+                                  setAttribute: (key, value) => { attributes[key] = String(value); },
+                                  removeAttribute: key => { delete attributes[key]; }});
+  const pose = element({href: "#entry-reference-3", transform: "translate(200 100)"});
+  const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
+  const scene = {dataset: {}, querySelectorAll: () => [],
+                 querySelector: s => s === "[data-room-floors]" ? surface : s === "#room-entry-pose" ? pose : null};
+  const babyFrame = {dataset: {hitBalls: "[[0,0,0,20]]"}};
+  const groups = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["Scrubbing", 3]];
+  const frames = groups.flatMap(([group, count]) => Array.from({length: count}, (_, index) => ({
+    name: group + " " + index,
+    ...element({"data-toy-frame": group, x: "0", y: "0", width: "36", height: "36",
+                ...(group === "RestingA" ? {} : {display: "none"})})})));
+  const listeners = {};
+  const rag = {
+    ...element({transform: "translate(0 0)"}), id: "kitchen-rag-closet-1", dataset: {toyKind: "rag", room: "Kitchen"},
+    listeners, ownerDocument: {addEventListener() {}, getElementById: id => id === "entry-reference-3" ? babyFrame : null},
+    closest: () => scene, setPointerCapture() {}, addEventListener(type, fn) { listeners[type] = fn; },
+    dispatchEvent(event) { sounds.push(event.type); },
+    querySelectorAll(selector) {
+      const [, key, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
+      return frames.filter(({attributes}) => key in attributes && (value === undefined || attributes[key] === value));
+    },
+    ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
+                      createSVGPoint: () => ({matrixTransform() { return this; }})},
+  };
+  const shown = () => frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
+  return {rag, pose, shown};
+}
+
+test("the Kitchen's Rag scrubs the baby it overlaps in the hand, once each time its Scrubbing frames end", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
+  const {rag, pose, shown} = kitchenRag(sounds);
+  bindNurseryToy(rag, clock);
+  // A new Rag draws its size, 10 to 20, which the offer test reads (babyz/toys.md#the-rag).
+  assert.equal(rag.dataset.toySize, "10");
+  // The hand holds it by (300, 300), the Sponge's anchor. Its drawn rectangle (100, 100)-(136, 136) lies left of the
+  // baby, so its update scrubs nothing.
+  rag.listeners.pointerdown({...HAND, clientX: 400, clientY: 400});
+  assert.deepEqual([rag.attributes.transform, shown()], ["translate(100 100)", ["GrabbedA 0"]]);
+  advance();
+  assert.deepEqual(sounds, ["babyz-rag-pickup"]);
+  // Over the baby, (190, 100)-(226, 136) overlaps the baby's rectangle less 5, (180, 80)-(220, 120): the update pushes
+  // Scrubbing and plays a wipe, and its frames show in the next three updates. The update that shows the last tests
+  // again and scrubs again.
+  rag.listeners.pointermove({...HAND, clientX: 490, clientY: 400});
+  advance();
+  assert.deepEqual([sounds.length, shown()], [2, ["GrabbedA 0"]]);
+  advance();
+  advance();
+  assert.deepEqual([sounds.length, shown()], [2, ["Scrubbing 1"]]);
+  advance();
+  assert.deepEqual([sounds.at(-1), sounds.length, shown()], ["babyz-rag-scrub", 3, ["Scrubbing 2"]]);
+  // With its left edge on the rectangle's right edge, (220, 100)-(256, 136), the Rag ends its frames and keeps the
+  // last.
+  rag.listeners.pointermove({...HAND, clientX: 520, clientY: 400});
+  for (let update = 0; update < 4; update++) advance();
+  assert.deepEqual([sounds.length, shown()], [3, ["Scrubbing 2"]]);
+  // A baby out of sight is scrubbed by nothing, and one in sight again is.
+  rag.listeners.pointermove({...HAND, clientX: 490, clientY: 400});
+  pose.setAttribute("display", "none");
+  advance();
+  assert.equal(sounds.length, 3);
+  pose.removeAttribute("display");
+  advance();
+  assert.equal(sounds.length, 4);
+  // A slow release, in a later 30 ms tick than the last move, ends the scrubbing: the Rag shows its dropped and
+  // resting frames, and keeps its place, its size and the friction 80 to 84 and bounce 10 to 20 it draws.
+  rag.listeners.pointerup({...HAND, timeStamp: 1000, clientX: 490, clientY: 400});
+  advance();
+  advance();
+  pagehide();
+  assert.deepEqual(sounds, ["pickup", "scrub", "scrub", "scrub", "drop"].map(event => "babyz-rag-" + event));
+  assert.deepEqual(shown(), ["RestingA 0"]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:toy:kitchen-rag-closet-1")),
+                   {rect: [190, 100, 226, 136], friction: 80, elasticity: 10, size: 10});
 });
 
 test("a plush plays its own recordings now and then, and keeps quiet as long as the recording asks", () => {

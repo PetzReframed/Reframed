@@ -597,5 +597,54 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn("Drag the sponge out of the open food closet too, and release it slowly over the closet to put "
                       "it back.", html)
 
+    def test_page_gives_the_rag_from_a_hidden_model_with_its_scrubbing_and_sounds(self):
+        self.write_toys()
+        (self.toys / "Spoon.toy").write_bytes(resource_pe(SPOON)[0])
+        # A Rag the food closet lists, with flags of the food closet and the medicine cabinet: its catalogue record,
+        # string 1002, Scrubbing of two frames, DroppedA, GrabbedA and RestingA, each group ending on its flag 4, its
+        # away filmstrip and its eleven recordings, five drops and six wipes.
+        rows = ["Sounds root path=.", *(f"r{slot}.wav" for slot in range(11))]
+        (self.toys / "Rag.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Rag_X1", 10060, 0xC003)), (6, 63): string_block("Rag_X1"),
+            **filmstrip("RAG_X1", (("Scrubbing", (0, 0, 8, 8), 110), ("", (0, 0, 8, 8), 111, 4),
+                                   ("DroppedA", (0, 0, 8, 8), 112, 4), ("GrabbedA", (0, 0, 8, 8), 113, 4),
+                                   ("RestingA", (0, 2, 8, 10), 114, 4))),
+            **filmstrip("RAG_X1_AWAY", (("AwayA", (0, 0, 4, 6), 115, 4),)),
+            ("TXT", "SOUNDS_RAG_X1"): "\r\n".join(rows).encode(),
+            **{("WAV", f"R{slot}"): pcm_clip(bytes([slot, 7])) for slot in range(11)}})[0])
+        surface = surface_map({"cellSize": 8, "materials": ["0" * 50], "horizon": [300] * 50, "lowest": [0] * 50})
+        self.room({("BMP", "KITCHEN"): bitmap(400, 410, [bytes(400)] * 410), ("SRF", "KITCHEN"): surface,
+                   **RIGHT_CABINET})
+        page = self.root / "kitchen.html"
+        pose = '<section><g id="chair-drop-0"></g><g id="layered-bite" data-frames="0"></g></section>'
+        carried = '<svg class="movable-toy" id="spoon-view"></svg>'
+        with (patch("tools.babyz.kitchen_browser.entry_pose_view", return_value=pose),
+              patch("tools.babyz.kitchen_browser.held_audio", return_value={}),
+              patch("tools.babyz.kitchen_browser.spoon_view", return_value=carried)):
+            write_kitchen_page(self.root, page)
+        html = page.read_text(encoding="utf-8")
+        scene = re.search(r'<div class="scene"[^>]*>(.*?)</div>', html, re.S)[1]
+        # The closet gives the Rag from its slot, after the Spoon's, and takes it back.
+        self.assertIn('<use data-closet-item="rag" data-slot="1" data-entry="1" data-takes="rag"', scene)
+        self.assertIn('data-keeps="rag,spoon" data-drop="0,20,10,30">', scene)
+        # The Rag's model, hidden and drawn before the Spoon, in the Kitchen, without a size, which each copy draws,
+        # with its resting, grabbed, dropped and scrubbing frames.
+        self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-rag" '
+                      'data-toy-kind="rag" tabindex="0" role="button" aria-label="Rag" aria-pressed="false" '
+                      'data-room="Kitchen" transform=', scene)
+        self.assertEqual(re.findall(r'data-toy-frame="(\w+)"', scene),
+                         ["RestingA", "GrabbedA", "DroppedA", "Scrubbing", "Scrubbing"])
+        # One of its five drops for a pickup and a slow drop, one of its six wipes for a scrub, and flavor 8's
+        # contact, which the authored installation does not hold.
+        sounds = json.loads(re.search(r'<script type="application/json" id="kitchen-toy-audio">(.*?)</script>',
+                                      html)[1])
+        self.assertEqual((sounds["rag"]["own"], sounds["rag"]["wipe"], len(sounds["rag"]["clips"]), sounds["plastic"]),
+                         ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9, 10], 11, {}))
+        for event, call in (("rag-pickup", 'toySounds.rag, "own"'), ("rag-drop", 'toySounds.rag, "own"'),
+                            ("rag-scrub", 'toySounds.rag, "wipe"'), ("rag-contact", 'toySounds.plastic, "contact"')):
+            self.assertIn(f'toyScene.addEventListener("babyz-{event}", () => playFoley({call}));', html)
+        self.assertIn("Take the rag from the food closet too, and hold it over the baby to give the baby a wipe.", html)
+        self.assertNotIn("Drag the sponge", html)
+
 if __name__ == "__main__":
     unittest.main()

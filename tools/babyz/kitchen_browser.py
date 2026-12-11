@@ -24,6 +24,7 @@ from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 
 SPONGE_INSTRUCTIONS = (" Drag the sponge out of the open food closet too, and release it slowly over the closet to put "
                        "it back.")
+RAG_INSTRUCTIONS = " Take the rag from the food closet too, and hold it over the baby to give the baby a wipe."
 FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it, and drag a food out of the open refrigerator. "
                        "Release it slowly over an empty place on a shelf to put it back.")
 
@@ -94,7 +95,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                     "with its doors shut and one high chair. "
                     "Press the baby near the neck and drag to carry it. Release to let go." +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
-                    (SPONGE_INSTRUCTIONS if carried else ""))
+                    (SPONGE_INSTRUCTIONS if "Sponge" in carried else "") +
+                    (RAG_INSTRUCTIONS if "Rag" in carried else ""))
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))

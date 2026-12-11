@@ -28,8 +28,8 @@ AWAY_OFFSET = 2
 # The page lets the hand take the Spoon and the foods from the closet. The closet needs the Spoon.
 TAKEN = "Spoon"
 # The closet's toys that the hand carries as the other rooms' toys (web/babyz/intercom.mjs): the Sponge, whose update
-# scrubs only stains (babyz/toys.md#the-sponge).
-CARRIED = {toy: TOY_KINDS[toy] for toy in ("Sponge",)}
+# scrubs only stains (babyz/toys.md#the-sponge), and the Rag, whose update scrubs the baby (babyz/toys.md#the-rag).
+CARRIED = {toy: TOY_KINDS[toy] for toy in ("Sponge", "Rag")}
 
 
 def door_regions(rect: tuple[int, int, int, int]):

@@ -103,6 +103,6 @@ jobs:
         run: |
           python -m pip install -r tests/shared/requirements.txt
           python -m playwright install --with-deps --only-shell chromium
-      - name: Check mouse and touch interaction, renamed save downloads, storage, backup, the camera, the Baby Book and the closets
-        timeout-minutes: 3
+      - name: Check mouse and touch interaction, renamed save downloads, storage, backup, the camera, the Baby Book, the closets, the Back Yard's balls, the Sponge, the foods and the baby's voice
+        timeout-minutes: 4
         run: python -m tests.babyz.check_browser_authored_nursery

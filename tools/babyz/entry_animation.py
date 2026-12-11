@@ -126,8 +126,9 @@ IDLE_GROUPS = (("idle-sit-", 2, 24, 24, 0), ("idle-3-2-", None, 3, 2), ("idle-2-
 # The metascripts the idle goal plays, and the commands of theirs the page runs (entry-playback.mjs runMetascript).
 METASCRIPTS = (10, 9, 11, 12)
 METASCRIPT_COMMANDS = ("cueCode1", "playAction2", "playActionStore2", "playActionRecall2", "startBlockLoop1",
-                       "startBlockChance1", "endBlock0", "lookAtUser0", "lookAtRandomPtEyes0", "setFudgerTarget2",
-                       "playVocalAction2", "playLayeredVocalAction3")
+                       "startBlockChance1", "startBlockElse0", "endBlock0", "lookAtUser0", "lookForward0",
+                       "lookAtRandomPtEyes0", "setFudgerTarget2", "playVocalAction2", "playLayeredVocalAction3",
+                       "playLayeredAction3")
 # The entry's follow-up by entry action (InitBabySprite, VA 0x58606c-0x586189) and action 66, the vocal metascript the
 # follow-ups play (babyz/autonomous-play.md#fresh-entry).
 FOLLOW_UPS = {2: 73, 1: 696, 3: 697}
@@ -154,6 +155,16 @@ LIFT_STATES = {10: 2, 29: 2}
 BABBLE_ACTIONS = (27, 120, 28, 29, 126, 132, 30, 138, 33, 144, 150, 156, 31, 162, 168, 174, 180, 186, 192, 198, 204, 210)
 CRY_ACTIONS = (105, 106, 107)
 VOCAL_ACTIONS = (22, 23, 24, 25, 26, 111, 112, *BABBLE_ACTIONS, *CRY_ACTIONS)
+# The poop (babyz/autonomous-play.md#poop-on-the-pages). BabyPlanPoop plays metascript 360 in step 4 for a baby offered
+# no sprite, 661 in step 8 and 362 in step 12 (VA 0x572a78, 0x572d33, 0x572f6f). Besides the sitting actions, action
+# 13, which only aims fudgers, and action 46 of the follow-ups, they play actions 645, 662, 642 and 64 and transition
+# 287 from state 24 to state 3, and they push the vocal actions 21 and 109 and action 361 on the baby's layer. Actions
+# 645 and 662 show the same frames in state 3, and both scripts of 642 the same frames in state 2, each with its own
+# commands between them. Each of these layered actions plays one recording, as a vocal action does.
+POOP_METASCRIPTS = (360, 661, 362, 13)
+POOP_GROUPS = (("poop-sit-", (645, 662), 3), ("poop-642-", (642,), 2), ("poop-64-", (64,), 13))
+POOP_TRANSITION = 287
+POOP_LAYERED = (21, 109, 361)
 # The crib's and sleep's page groups (babyz/sleep.md), in the order of CHAIR_GROUPS, with the script of action 2 and of
 # action 483, which have several. BabyStateInCrib, BabyStateSleep and HandleSleepScripts push these actions directly or
 # through the metascripts 566, 572 to 575, 577 and 628, whose first scripts play them (VA 0x5c7fff, 0x5649c3, 0x53e9c8).
@@ -223,12 +234,12 @@ def layered_actions(sources):
     return found if all(found.values()) else {}
 
 
-def vocal_actions(sources):
-    """Each vocal action's scripts as script_layer gives them, by action ID, or nothing when one of them is missing or
-    holds a command the page does not count. A child script's record of an action replaces the master's (LoadScripts,
-    VA 0x4d3674-0x4d371a), so the last source that defines the action plays it."""
+def vocal_actions(sources, actions=VOCAL_ACTIONS):
+    """Each vocal action's scripts, or those of `actions`, as script_layer gives them, by action ID, or nothing when one
+    of them is missing or holds a command the page does not count. A child script's record of an action replaces the
+    master's (LoadScripts, VA 0x4d3674-0x4d371a), so the last source that defines the action plays it."""
     found = {}
-    for action_id in VOCAL_ACTIONS:
+    for action_id in actions:
         defined = [source for _, source in sources if action_id in source.actions]
         if not defined or not defined[-1].actions[action_id].scripts:
             return {}
@@ -290,6 +301,72 @@ def idle_groups(sources, master, crib_groups):
                if action_id is not None and end != 6}
     lifts = {start: prefixes[prefix] for prefix, _, start, end, *_ in IDLE_GROUPS if end == 6}
     return groups, actions, lifts
+
+
+def frame_events(action_id, sources, start_state, end_state, variant=0):
+    """The frames of one script of an action, in the form held_motion_prefix gives them with `sounds`, and the commands
+    between them that the page plays, each as (the index of the frame it comes before, "sound", slots) for a soundPlay
+    command or (index, "vocal", action, count) for playLayeredVocalAction3, whose count may be ("rand2", low, high). PopScript
+    runs a frame's commands in the pop that shows it. Nothing when the action does not play between the states or the
+    script holds another command."""
+    matches = [source for _, source in sources if action_id in source.actions]
+    if len(matches) != 1:
+        return None
+    source = matches[0]
+    action = source.actions[action_id]
+    if (action.start_state, action.end_state) != (start_state, end_state) or variant >= len(action.scripts):
+        return None
+    script = source.scripts[action.scripts[variant]]
+    frames, events, mask = [], [], 0
+    for op in script.instructions:
+        if op.command in ("startPos", "endPos"):
+            continue
+        if op.command == "cueCode1" and len(op.arguments) == 1 and op.arguments[0] in (0, 24):
+            mask |= 1 << op.arguments[0]
+        elif (op.command == f"soundPlay{len(op.arguments)}" and op.arguments
+              and all(type(slot) is int for slot in op.arguments)):
+            events.append((len(frames), "sound", op.arguments))
+        elif op.command == "playLayeredVocalAction3" and type(op.arguments[0]) is int:
+            count = op.arguments[1]
+            if isinstance(count, Expression):
+                if count.command != "rand2" or not all(type(item) is int for item in count.arguments):
+                    return None
+                count = ("rand2", *count.arguments)
+            events.append((len(frames), "vocal", op.arguments[0], count))
+        elif op.command in ("frame", "sequence2"):
+            for frame in motion_frames(replace(script, instructions=(op,))):
+                frames.append((frame, mask, False, ()))
+                mask = 0
+        else:
+            return None
+    return frames, events
+
+
+def poop_groups(sources):
+    """The poop's groups as chair_frames gives them, the group of each action by action ID, one entry for each script
+    when it has several, and the commands between each script's frames by "<action>-<script>", or nothing when one of
+    them holds a command the page does not play or the actions of a group show other frames."""
+    groups, frames, variants, events = [], {}, {}, {}
+    for prefix, actions, state in POOP_GROUPS:
+        shown = None
+        for action_id in actions:
+            matches = [source for _, source in sources if action_id in source.actions]
+            count = len(matches[0].actions[action_id].scripts) if len(matches) == 1 else 0
+            for variant in range(count):
+                found = frame_events(action_id, sources, state, state, variant)
+                if found is None or not found[0] or shown not in (None, found[0]):
+                    return [], {}, {}, {}
+                shown = found[0]
+                if found[1]:
+                    events[f"{action_id}-{variant}"] = found[1]
+            if not count:
+                return [], {}, {}, {}
+            if count == 1:
+                frames[str(action_id)] = prefix
+            else:
+                variants[str(action_id)] = [prefix] * count
+        groups.append((prefix, state, state, shown))
+    return groups, frames, variants, events
 
 
 def follow_up_groups(sources, master, follow_up):
@@ -456,6 +533,24 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     candidate["scripts"]["variants"] = variants
                                     candidate["vocalActions"] = vocal
                                     idle = idle + follow_groups
+                                    # The poop joins where the follow-up plays action 46, when its metascripts, groups
+                                    # and layered actions are all there. Its transition from state 24 to 3 is the one
+                                    # the crib's or the reach's group plays.
+                                    poop, poop_frames, poop_variants, events = (
+                                        poop_groups(sources) if "46" in variants
+                                        and transition_action(master, 24, 3) == POOP_TRANSITION
+                                        else ([], {}, {}, {}))
+                                    poop_scripts = metascripts(sources, POOP_METASCRIPTS) if poop else {}
+                                    poop_vocal = vocal_actions(sources, POOP_LAYERED) if poop_scripts else {}
+                                    if poop_vocal:
+                                        scripts.update(poop_scripts)
+                                        vocal.update(poop_vocal)
+                                        rise = ("crib-24-3-" if "crib-24-3-" in candidate.get("cribGroups", {})
+                                                else "reach-24-3-")
+                                        sitting.update(poop_frames, **{str(POOP_TRANSITION): rise})
+                                        variants.update(poop_variants)
+                                        candidate["frameEvents"] = events
+                                        idle = idle + poop
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 for prefix, start, end, frames in idle:

@@ -12,7 +12,8 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, CRY_ACTIONS, FOLLOW_UP_GROUPS, FOLLOW_UPS, IDLE_GROUPS,
-                                         VOCAL_ACTIONS, chair_frames, follow_up_groups, metascripts, transition_action,
+                                         POOP_LAYERED,POOP_METASCRIPTS, POOP_TRANSITION, VOCAL_ACTIONS,
+                                         chair_frames, follow_up_groups, metascripts, poop_groups, transition_action,
                                          vocal_actions)
 from tools.babyz.nursery_browser import SOUND_LIBRARIES
 from tools.babyz.nursery_inventory import sound_paths
@@ -296,6 +297,35 @@ class InstalledGoalManagerTests(unittest.TestCase):
         self.assertEqual(self.at(0x5dcb01), [("call", "0x63ec5c")])
         for address, expected in CRY_CODE:
             self.assertEqual(self.at(address), [expected], hex(address))
+
+    def test_the_poop_plan_its_filter_and_the_diaper(self):
+        for offset, target in POOP_SLOTS:
+            self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
+        # BabyPlanPoop's steps 0, 4, 5, 6, 8, 9, 12, 13 and 16 through the jump table at 0x57322a.
+        self.assertEqual(list(self.read(0x57322a, 17)), [0, 9, 9, 9, 1, 2, 3, 9, 4, 5, 9, 9, 6, 7, 9, 9, 8])
+        self.assertEqual(struct.unpack("<10I", self.read(0x573202, 40)),
+                         (0x572909, 0x5729c1, 0x572a83, 0x572ab7, 0x572d00, 0x572d3e, 0x572f3c, 0x5730c8, 0x573111,
+                          0x573178))
+        for address, expected in POOP_CODE:
+            self.assertEqual(self.at(address), [expected], hex(address))
+
+    def test_the_poop_s_metascripts_groups_sounds_and_layered_actions(self):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table((game / "Babyz.exe").read_bytes())
+        master = ScpFile(module.get("SCP", "BABY"), specs)
+        sources = [("BABY", master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
+        self.assertEqual(sorted(metascripts(sources, POOP_METASCRIPTS)), sorted(map(str, POOP_METASCRIPTS)))
+        # BuildTransition from sitting (24) to state 3 plays action 287.
+        self.assertEqual(transition_action(master, 24, 3), POOP_TRANSITION)
+        groups, frames, variants, events = poop_groups(sources)
+        self.assertEqual({prefix: len(shown) for prefix, _, _, shown in groups},
+                         {"poop-sit-": 22, "poop-642-": 24, "poop-64-": 16})
+        self.assertEqual((frames, sorted(variants)), ({"645": "poop-sit-", "64": "poop-64-"}, ["642", "662"]))
+        # The farts are slots 158-161 and 162-165, and the vocal events the layered actions the scripts start.
+        self.assertEqual(events, POOP_EVENTS)
+        self.assertEqual({action: len(scripts) for action, scripts in vocal_actions(sources, POOP_LAYERED).items()},
+                         {"21": 16, "109": 6, "361": 13})
 
     def test_the_vocal_actions_their_recordings_and_the_entry_s_follow_ups(self):
         game = Path(GAME_DIR)
@@ -636,6 +666,79 @@ CRY_CODE = (
     (0x547324, ("cmp", "dword ptr [ecx + 0x5490], -1")), (0x556954, ("cmp", "dword ptr [edx + 0x5490], -1")),
     (0x53a770, ("cmp", "dword ptr [eax + 0x5490], -1")), (0x53ba79, ("cmp", "dword ptr [eax + 0x5490], -1")),
 )
+# The poop and the diaper (babyz/autonomous-play.md#poop-on-the-pages): SetDiaperStatus, GetDiaperStatus,
+# HandleBiorhythms, IsThisWhatIAmCryingAbout and SetCurrentWordIWantToSay.
+POOP_SLOTS = ((0x164, 0x590b8b), (0x160, 0x42d720), (0x694, 0x55a218), (0x5e8, 0x52fa05), (0x614, 0x4357fd))
+POOP_CODE = (
+    # BabyPlanPoop step 0 goes to step 4. Step 4 plays metascript 347 for an offered sprite and otherwise 360 through
+    # PlayScript3. Step 5 fails when the diaper's status is 2.
+    (0x57293a, ("cmp", "dword ptr [ebp - 0x188], 0x3c")), (0x572943, ("push", "4")),
+    (0x5729ce, ("mov", "ecx, dword ptr [eax + 0x5430]")), (0x572a30, ("push", "0x15b")),
+    (0x572a6b, ("push", "0x168")), (0x572a78, ("call", "dword ptr [edx + 0x814]")),
+    (0x572a8b, ("call", "dword ptr [edx + 0x160]")), (0x572a91, ("cmp", "eax, 2")),
+    (0x572aaa, ("call", "dword ptr [edx + 0x58]")),
+    # Step 6: percent below 3 to step 16, before 3 seconds or at percent below 50 back to step 4, else
+    # SetDiaperStatus(1) and at percent below 75 rand2(3, 8) before step 12.
+    (0x572aca, ("cmp", "edx, 3")), (0x572ad9, ("push", "0x10")), (0x572afe, ("cmp", "dword ptr [ecx + 0x3c], 3")),
+    (0x572b17, ("cmp", "edx, 0x32")), (0x572b26, ("push", "4")), (0x572b48, ("push", "1")),
+    (0x572b52, ("call", "dword ptr [edx + 0x164]")), (0x572b6b, ("cmp", "edx, 0x4b")), (0x572ba0, ("push", "8")),
+    (0x572ba2, ("push", "3")), (0x572cd9, ("push", "0xc")),
+    # Step 8 plays metascript 661, step 9 draws rand2(3, 8) 30 frames into the step, step 12 plays metascript 362 with
+    # the word of concept 33 to say and a talk wait of 42, step 13 a vocalization and rand2(5, 7), and step 16 ends with
+    # HandleRewarded and PlanSuccess.
+    (0x572d26, ("push", "0x295")), (0x572d4f, ("cmp", "edx, 0x1e")), (0x572f62, ("push", "0x16a")),
+    (0x572f77, ("push", "0x21")), (0x572f81, ("call", "dword ptr [edx + 0x614]")),
+    (0x572f8a, ("mov", "dword ptr [eax + 0x78], 0x2a")), (0x5730f4, ("call", "dword ptr [eax + 0x5a8]")),
+    (0x5730fa, ("push", "7")), (0x5730fc, ("push", "5")), (0x573159, ("call", "dword ptr [eax + 0x8dc]")),
+    (0x573173, ("call", "dword ptr [edx + 0x54]")),
+    # BabyGoalPoop::Filter: the countdown at 0, no cry, the room's byte, a diaper not 2, the baby 100 inside the room,
+    # and priority 99 with weight 500. Its Execute marks byte 0x15c and selects plan 28.
+    (0x54bb8d, ("cmp", "dword ptr [eax + 0x95458], 0")), (0x54bba0, ("cmp", "dword ptr [ecx + 0x5490], -1")),
+    (0x54bbc9, ("mov", "cl, byte ptr [eax + 0x15f]")), (0x54bbe2, ("call", "dword ptr [eax + 0x160]")),
+    (0x54bbe8, ("cmp", "eax, 2")), (0x54bc13, ("add", "edx, 0x64")), (0x54bc38, ("sub", "edx, 0x64")),
+    (0x54bc5e, ("sub", "edx, 0x64")), (0x54bf0a, ("mov", "dword ptr [ecx], 0x63")),
+    (0x54bf10, ("mov", "dword ptr [ebp - 0x14], 0x1f4")), (0x54bfd4, ("mov", "byte ptr [edx + 0x15c], 1")),
+    (0x54bfde, ("mov", "dword ptr [eax + 0x44], 0x1c")),
+    # SetDiaperStatus(1) keeps the frame and sets the countdown to rand2(30, 90) x 14 x 60.
+    (0x590bb5, ("mov", "byte ptr [eax + 0x9545c], 1")), (0x590bdc, ("mov", "dword ptr [ecx + 0x95460], eax")),
+    (0x590bee, ("push", "0x5a")), (0x590bf0, ("push", "0x1e")), (0x590bfa, ("imul", "eax, eax, 0xe")),
+    (0x590bfd, ("imul", "eax, eax, 0x3c")), (0x590c03, ("mov", "dword ptr [ecx + 0x95458], eax")),
+    (0x590c18, ("mov", "dword ptr [eax + 0x46f0], 1")),
+    # LoadBabyBiorhythms: percentChance(20) for rand2(2, 5) minutes, else rand2(2, 30), and the saved diaper flag
+    # through SetDiaperStatus.
+    (0x58c5dc, ("push", "0x14")), (0x58c5ec, ("call", "dword ptr [edx + 0x394]")), (0x58c60d, ("push", "5")),
+    (0x58c60f, ("push", "2")), (0x58c63f, ("push", "0x1e")), (0x58c641, ("push", "2")),
+    (0x58c657, ("mov", "dword ptr [edx + 0x95458], eax")), (0x58cbba, ("mov", "cl, byte ptr [eax + 0x9545c]")),
+    (0x58cbd5, ("call", "dword ptr [eax + 0x164]")),
+    # RunUpdate calls HandleBiorhythms, which counts the poop down to 0, and its block runs every 140 frames unless
+    # the active goal's byte 0x19 is set.
+    (0x58814c, ("call", "dword ptr [edx + 0x694]")), (0x55a514, ("mov", "dword ptr [edx + 0x95458], 0")),
+    (0x55a524, ("cmp", "dword ptr [eax + 0x46e4], 0")), (0x55a585, ("mov", "cl, byte ptr [eax + 0x19]")),
+    (0x55a5a8, ("mov", "dword ptr [eax + 0x46e4], 0x8c")),
+    # A dirty diaper: percentChance(5) for the word of concept 33 when none waits, after 15 minutes percentChance(5) for
+    # SetCryingStage(0, 33), else a cry about it ends at percentChance(10). Then the poop goal's filter through
+    # GenerateNewGoal.
+    (0x55a96c, ("mov", "dl, byte ptr [ecx + 0x9545c]")), (0x55a980, ("cmp", "dword ptr [eax + 0x74d8], -1")),
+    (0x55a989, ("push", "5")), (0x55a9aa, ("push", "0x21")), (0x55a9ba, ("call", "dword ptr [edx + 0x614]")),
+    (0x55aa0b, ("cmp", "dword ptr [ebp - 0xd0], 0xf")), (0x55aa14, ("push", "5")), (0x55aa33, ("push", "0x21")),
+    (0x55aa35, ("push", "0")), (0x55aa45, ("call", "dword ptr [edx + 0x878]")), (0x55aa4d, ("push", "0x21")),
+    (0x55aa5d, ("call", "dword ptr [edx + 0x5e8]")), (0x55aa6c, ("push", "0xa")), (0x55aa8b, ("push", "-1")),
+    (0x55ab75, ("push", "1")), (0x55ab91, ("call", "dword ptr [eax + 0x3c]")),
+    (0x55ac03, ("call", "dword ptr [edx + 0x3d8]")),
+    # IsThisWhatIAmCryingAbout: a cry whose concept is the argument. PopScript's else block runs when the result its
+    # depth keeps is 0 and keeps its own, and LoadScripts sets the results to -1.
+    (0x52fa11, ("cmp", "dword ptr [eax + 0x5490], -1")), (0x52fa2f, ("cmp", "eax, dword ptr [ebp + 8]")),
+    (0x4de2aa, ("cmp", "dword ptr [eax + edx*4 + 0x3684], 0")),
+    (0x4de2cd, ("mov", "dword ptr [ecx + eax*4 + 0x3684], edx")),
+    (0x4d2df9, ("mov", "dword ptr [eax + edx*4 + 0x3684], 0xffffffff")),
+)
+# The commands between the poop's frames, by "<action>-<script>": the farts (sound slots 158-161 and 162-165) and the
+# layered actions the scripts start, with their counts.
+POOP_EVENTS = {"645-0": [(8, "vocal", 109, 1)],
+               "662-0": [(8, "sound", (158, 159, 160, 161)), (14, "vocal", 21, ("rand2", 0, 1))],
+               "662-1": [(8, "sound", (162, 163, 164, 165)), (14, "vocal", 21, ("rand2", 0, 1))],
+               "642-0": [(7, "sound", (158, 159, 160, 161)), (9, "vocal", 21, 1)],
+               "642-1": [(7, "sound", (162, 163, 164, 165)), (9, "vocal", 21, 1)]}
 
 
 if __name__ == "__main__":

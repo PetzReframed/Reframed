@@ -353,16 +353,16 @@ class InstalledKitchenTests(unittest.TestCase):
                          [(6, "banana-food-jar"), (7, "veggies-food-bowl"), (8, "bowl-of-meat-with-gravy"),
                           (9, "oatmeal-food-bowl"), (10, "cracker-box"), (11, "cookie-jar")])
         self.assertEqual(len(items), 18)
-        # The Spoon's, the Sponge's and the six foods' flags hold the closet's category: a gentle release over
-        # EntireArea puts them back. The slots give them, and the foods the refrigerator does not hold and the Sponge
-        # come as hidden models.
+        # The Spoon's, the Sponge's, the Rag's and the six foods' flags hold the closet's category: a gentle release
+        # over EntireArea puts them back. The slots give them, and the foods the refrigerator does not hold, the Sponge
+        # and the Rag come as hidden models.
         self.assertIn('data-columns="3" data-limit="3" data-keeps="banana-food-jar,bowl-of-meat-with-gravy,'
-                      'carrot-food-jar,oatmeal-food-bowl,peas-food-jar,sponge,spoon,veggies-food-bowl" '
+                      'carrot-food-jar,oatmeal-food-bowl,peas-food-jar,rag,sponge,spoon,veggies-food-bowl" '
                       'data-drop="681,210,923,358">', html)
         self.assertEqual(sorted(set(re.findall(r'<use data-closet-item="[\w-]+" data-slot="\d" '
                                                 r'data-entry="\d+" data-takes="([\w-]+)"', html))),
                          ["banana-food-jar", "bowl-of-meat-with-gravy", "carrot-food-jar", "oatmeal-food-bowl",
-                          "peas-food-jar", "sponge", "spoon", "veggies-food-bowl"])
+                          "peas-food-jar", "rag", "sponge", "spoon", "veggies-food-bowl"])
         # The Sponge's model holds RestingA, the eight frames of GrabbedA and the 21 of DroppedA, with a new Sponge's
         # size, and the page plays one of its five drops for a pickup and a slow drop and flavor 8's contact
         # (babyz/toys.md#the-sponge).
@@ -375,6 +375,17 @@ class InstalledKitchenTests(unittest.TestCase):
         sounds = json.loads(re.search(r'id="kitchen-toy-audio">(.*?)</script>', html)[1])
         self.assertEqual((sounds["sponge"]["own"], len(sounds["sponge"]["clips"]), sounds["plastic"]["contact"]),
                          ([0, 1, 2, 3, 4], 5, [0, 1, 2]))
+        # The Rag's model holds RestingA, GrabbedA, the ten frames of DroppedA and the ten of Scrubbing, without a size,
+        # which each copy draws. The page plays one of its five drops for a pickup and a slow drop, one of its six
+        # wipes for a scrub and flavor 8's contact (babyz/toys.md#the-rag).
+        rag = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-rag" '
+                        r'data-toy-kind="rag" [^>]*data-room="Kitchen" transform="[^"]*">(.*?)</g></svg>', html)[1]
+        frames = re.findall(r'data-toy-frame="(\w+)"', rag)
+        self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")],
+                         [1, 1, 10, 10])
+        self.assertEqual((sounds["rag"]["own"], sounds["rag"]["wipe"], len(sounds["rag"]["clips"])),
+                         ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9, 10], 11))
+        self.assertIn("hold it over the baby to give the baby a wipe.", html)
         self.assertEqual(re.findall(r'data-food-kind="([\w-]+)" data-food-model=""', html),
                          ["peas-food-jar", "bowl-of-meat-with-gravy", "oatmeal-food-bowl"])
         self.assertEqual(len(re.findall(r'<g data-food="(?:peas-food-jar|bowl-of-meat-with-gravy|oatmeal-food-bowl)" '

@@ -166,7 +166,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Sponge keeps ToySprite's grab, release and rest, with its own hold anchor and foley. Its update scrubs only
   // stains, which the pages do not have (babyz/toys.md#the-sponge).
   const sponge = kind === "sponge";
-  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge;
+  // The Rag keeps ToySprite's release and rest, and its own grab does ToySprite's twice. It has the Sponge's hold
+  // anchor and foley, and its update scrubs a baby it overlaps in the hand (babyz/toys.md#the-rag).
+  const rag = kind === "rag";
+  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag;
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The Rattle holds one frame for each roll, and the one it shows first is the roll it rests at
   // (babyz/toys.md#the-rattle).
@@ -181,6 +184,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const dropped = frames(toySprite ? "DroppedA" : "OnDropped");
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
+  const scrubbing = rag ? frames("Scrubbing") : [];
   // A ball rolls through its groups UsedA to UsedH (babyz/toys.md#the-roll-of-the-balls).
   const rolls = ball ? Array.from("ABCDEFGH", letter => frames("Used" + letter)) : [];
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
@@ -214,11 +218,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
   // A Duo Ball that a closet gives the hand is a new toy: its InitToyExtraCode draws its size, adjective 8, as 35 +
   // (rand() >> 2) % 11 before its bounce and friction, and the room's record keeps it (Rubber Duo Ball RVA
-  // 0x1159-0x117c, babyz/toys.md#the-rubber-duo-ball). The offer test reads it from the element.
+  // 0x1159-0x117c, babyz/toys.md#the-rubber-duo-ball). A new Rag draws its size as 10 + (rand() >> 2) % 11 (Rag RVA
+  // 0x1339-0x1356, babyz/toys.md#the-rag). The offer test reads it from the element.
   let drawnSize = null;
-  if (kind === "duo-ball" && toy.dataset.toySize === undefined && toy.id.includes("-closet-")) {
+  const lowestSize = {"duo-ball": 35, rag: 10}[kind];
+  if (lowestSize !== undefined && toy.dataset.toySize === undefined && toy.id.includes("-closet-")) {
     const size = validRect ? saved.size : null;
-    drawnSize = Number.isInteger(size) && size >= 35 && size <= 45 ? size : 35 + draw(11);
+    drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
     toy.dataset.toySize = String(drawnSize);
   }
   function toyPhysics() {
@@ -252,8 +258,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // (Drum RVA 0x1817-0x18c5) and the Train's and the Plane's (RVA 0x1329-0x13dc), and the Firetruck's 28 to 32 and 15
     // to 25 (babyz/toys.md#the-firetruck), as the Rubber Ducky's does (RVA 0x119d-0x11b0, 0x122b-0x1240). A plush's
     // draws friction 28 to 32 and elasticity 25 to 35 (Dogz and Catz Plush RVA 0x12a6-0x12bb, 0x1336-0x134b), and the
-    // Sponge's 80 to 84 and 10 to 20 (Sponge RVA 0x12ba-0x12d1, 0x132e-0x134b).
-    const [low, bounce] = kind === "firetruck" || ducky ? [28, 15] : plush ? [28, 25] : sponge ? [80, 10] : [60, 50];
+    // Sponge's 80 to 84 and 10 to 20 (Sponge RVA 0x12ba-0x12d1, 0x132e-0x134b), as the Rag's does (Rag RVA
+    // 0x1379-0x1390, 0x13ed-0x1404).
+    const [low, bounce] = kind === "firetruck" || ducky ? [28, 15] : plush ? [28, 25] : sponge || rag ? [80, 10]
+      : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
     const friction = Number.isInteger(oldFriction) && oldFriction >= low && oldFriction <= low + 4
       ? oldFriction : low + draw(5);
@@ -394,8 +402,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (turning) return frame.getAttribute("data-hold").split(",").map(Number);
     // AlpoSprite's default GetHoldMagic is (128,90); Intercom overrides it with (300,300), and so do Sprite_Drum
     // (VA 0x598b90) and the Train's and the Plane's own (module RVA 0x11f0, babyz/toys.md#the-train-and-the-plane), and
-    // the Rubber Ducky's (module RVA 0x1410) and the Sponge's (module RVA 0x11f0).
-    return toySprite && !drum && !trainOrPlane && !ducky && !sponge ? [128, 90] : [300, 300];
+    // the Rubber Ducky's (module RVA 0x1410), the Sponge's and the Rag's (module RVA 0x11f0).
+    return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag ? [128, 90] : [300, 300];
   }
   function carry([x, y]) {
     const [holdX, holdY] = holdPoint(current);
@@ -730,6 +738,39 @@ export function bindNurseryToy(toy, clock = globalThis) {
     quietUntil = now + PLUSH_QUIET[kind][slot] * 30;
     toy.dispatchEvent(new Event("babyz-" + kind + "-own" + slot, {bubbles: true}));
   }
+  // The baby the room shows, with the draw rectangle entry playback gives it: the balls of its frame plus five pixels
+  // about its translation (web/babyz/entry-playback.mjs). A room the baby is not in hides it.
+  function babyRect() {
+    const pose = scene.querySelector("#room-entry-pose");
+    if (!pose || pose.getAttribute("display") === "none") return null;
+    const balls = toy.ownerDocument.getElementById(pose.getAttribute("href").slice(1))?.dataset.hitBalls;
+    if (!balls) return null;
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [, bx, by, r] of JSON.parse(balls)) {
+      [left, top] = [Math.min(left, bx - r), Math.min(top, by - r)];
+      [right, bottom] = [Math.max(right, bx + r), Math.max(bottom, by + r)];
+    }
+    const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(pose.getAttribute("transform")).map(Number);
+    return [x + left - 5, y + top - 5, x + right + 5, y + bottom + 5];
+  }
+  // The Rag's update while the hand holds it (Rag RVA 0x1410-0x1638). ToySprite::RunUpdate shows its next frame. With
+  // no frame to come, the stack's read position at 0x98 no longer below its count at 0x90 (Rag RVA 0x1435-0x144c,
+  // Filmstrip::Update VA 0x4ab497), it takes each shown character of the room but its holder whose draw rectangle,
+  // less 5 on each side, overlaps its own, edges apart, pushes Scrubbing and plays foley type 5, one of its six wipes.
+  // A baby in a bathtub, a sprite of type 3 at its field 0x5444, counts only its upper half; the pages have no
+  // bathtub. So the Rag scrubs a baby once in every ten updates, the length of its Scrubbing group.
+  let scrubTimer = null, scrubQueue = [];
+  function scrubTick() {
+    scrubTimer = null;
+    if (scrubQueue.length) show(scrubQueue.shift());
+    const baby = !scrubQueue.length && liftTimer === null ? babyRect() : null;
+    const [left, top, right, bottom] = drawRect();
+    if (baby && left < baby[2] - 5 && top < baby[3] - 5 && right > baby[0] + 5 && bottom > baby[1] + 5) {
+      scrubQueue = [...scrubbing];
+      toy.dispatchEvent(new Event("babyz-" + kind + "-scrub", {bubbles: true}));
+    }
+    scrubTimer = clock.setTimeout(scrubTick, 30);
+  }
   function pick(id) {
     // A press that plays the Floor Piano's keys keeps the hand busy, so the keyboard cannot take the piano until the
     // press ends (babyz/bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md).
@@ -754,6 +795,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       speed = 0;
       if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
     } else lift(0);
+    if (rag) scrubTimer = clock.setTimeout(scrubTick, 30);
     plushFoley();
     toy.dispatchEvent(new Event("babyz-" + kind + "-pickup", {bubbles: true}));
     return true;
@@ -762,6 +804,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (pointer !== id) return;
     if (liftTimer !== null) clock.clearTimeout(liftTimer);
     liftTimer = null;
+    if (scrubTimer !== null) clock.clearTimeout(scrubTimer);
+    scrubTimer = null;
+    scrubQueue = [];
     pointer = null;
     heldAt = null;
     delete scene.dataset.heldToy;
