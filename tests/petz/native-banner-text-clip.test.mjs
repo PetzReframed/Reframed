@@ -15,7 +15,7 @@ function banner({clipService=true}={}){
   getNativeBannerDrawingStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getSysColor:()=>0x123456,getNativeBitmapPaletteLookup:()=>palette,
   global6626b8:{},global662cd8:new Uint8Array(1024),getNativeSurfaceTextStackBytes:n=>new Uint8Array(n),createFontA:height=>({height}),selectObject:()=>({}),
   getTextExtentPoint32A:(_dc,_text,_n,out)=>{out.field0=20;out.field4=24;},deleteObject:()=>{},setTextColor:()=>{},setBkColor:()=>{},getBkMode:()=>2,setBkMode:()=>{},
-  drawTextA:(_dc,_text,_count,bounds)=>events.push(['draw',rect(bounds.field0,bounds.field4,bounds.field8,bounds.fieldc)])};
+  drawTextA:(_dc,_text,_count,bounds,_flags,roomTip)=>{assert.equal(roomTip,true);events.push(['draw',rect(bounds.field0,bounds.field4,bounds.field8,bounds.fieldc)]);}};
  if(clipService)world.setTextClip=clip=>events.push(['clip',clip&&rect(clip.field0,clip.field4,clip.field8,clip.fieldc)]);
  const actor=createNativeBannerSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3ec4)),s=actor.execution;
  s.field3e68=0;s.field3eac=4;heap.bytes(actor,0x3c60,5).set([84,101,115,116,0]);
@@ -80,4 +80,31 @@ for(const topDown of [true,false])for(const mode of [1,2])test(`setTextClip stor
   // Cleared: the next draw is whole again.
   const again=textSide(topDown,mode);again.services.setTextClip(clip);again.services.setTextClip(null);again.draw();assert.deepEqual(again.pixels(),full);
  }
+});
+
+test('room tips stroke the letters on both light and dark tiles and respect partial paints',()=>{
+ const glyph={advance:8,x:0,y:0,width:1,height:1,mask:b64([255,255,255])};
+ const transfer=new Uint8Array(2*65536);
+ for(let fg=0;fg<256;fg++)for(let bg=0;bg<256;bg++){
+  transfer[fg*256+bg]=bg;transfer[65536+fg*256+bg]=fg;
+ }
+ const payload={format:'petz-gdi-font-v1',coverageLevels:[0,255],channelTransfer:b64(transfer),
+  fonts:[{size:-12,requestedFace:'MS Sans Serif',style:0,height:12,overhang:0,glyphs:Array(256).fill(glyph)}]};
+ const w=20,h=12,pixels=new Uint8Array(w*h),target={width:w,height:h,
+  read:(x,y)=>Array(3).fill(pixels[y*w+x]),write:(x,y,rgb)=>{pixels[y*w+x]=rgb[0];},commit(){}};
+ const platform=createBrowserFontPlatform({payload,surface:{validateTextContext(){},textTarget:()=>target}});
+ const dc={},s=platform.hostServices;
+ platform.selectObject(dc,s.createFontA(12,0,0,0,400,0,0,0,0,0,0,0,0,'MS Sans Serif'));
+ s.setBkMode(dc,1);
+ const background=()=>{for(let i=0;i<pixels.length;i++)pixels[i]=i%w<10?255:0;};
+ const draw=()=>s.drawTextA(dc,Uint8Array.of(65,65,0),-1,rect(5,5,21,17),0,true);
+ background();draw();const full=pixels.slice();
+ for(const x of [5,13]){
+  assert.equal(pixels[5*w+x],255);
+  for(const [dx,dy] of [[-2,0],[2,0],[0,-2],[0,2]])assert.equal(pixels[(5+dy)*w+x+dx],28);
+  assert.equal(pixels[5*w+x-3],x<10?255:0);
+ }
+ background();
+ for(const clip of [rect(0,0,12,h),rect(12,0,w,h)]){s.setTextClip(clip);draw();}
+ assert.deepEqual(pixels,full);
 });

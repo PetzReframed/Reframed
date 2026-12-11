@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Room tips now have white letters with a dark outline like Petz name tags, so they stay readable over patterned floors."
+    },
+    {
+      "type": "add",
+      "message": "Set individual breeding mutation chances in Options → Behavior Options → Mutations. The same percentages apply to natural litters and Tools → Breed."
+    },
+    {
       "type": "add",
       "message": "Phones now have a room-view switch: Scale to Screen fits the whole room, while Native Room adapts the original small-room layout to the available space. The choice is saved separately from desktop widescreen settings."
     },

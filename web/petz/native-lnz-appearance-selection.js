@@ -1,3 +1,4 @@
+import {mutationRate} from './native-mutation-rates.js';
 import {recordNativeEyeColorParent} from './native-eye-pair-inheritance.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -33,7 +34,7 @@ export function createNativeLnzAppearanceSelection(world){
  function nearestSize(receiver,allowed=null){const base=receiver.field70.field10;let selected=4,offset=16;if(allowed!==null&&!allowed(4)){const first=[3,5,6,7,8,9,10].find(i=>allowed(i));if(first!==undefined){selected=first;offset=first*4;}}const abs=x=>{const sign=x>>31;return ((x^sign)-sign)|0;};for(let i=3;i<=10;i++){if(allowed!==null&&!allowed(i))continue;const current=receiver['field'+(i*4).toString(16)],best=receiver['field'+offset.toString(16)],a=Math.imul(current,0x1e274),b=Math.imul(best,0x1e274);if(a!==b){const bestSize=read(base,b+0x118fc),target=receiver.field8,bestDistance=abs((bestSize-target)|0),liveTarget=receiver.field8,distance=abs((read(base,a+0x118fc)-liveTarget)|0);if(distance<bestDistance){selected=i;offset=i*4;}}}const result=receiver['field'+(selected*4).toString(16)];receiver.field4=result;return result;}
  function combineValue(_receiver,index,first,second){const random=world.nextRandom;if(typeof random!=='function')fail('nextRandom');const captured=()=>randomSample(()=>random.call(world))>>2;let side=captured()%100<50?0:1,selected=side===0?first:second,split=world.global6413d8;if(!Number.isInteger(split))fail('global6413d8');if(split<0){world.global6413d8=0;split=0;const palette=NATIVE_GENOME_PALETTE_CANDIDATES[0];while(split<93&&palette[split]!==120)split++;world.global6413d8=split;}
   const range=(lo,hi)=>hi<=lo?lo:(lo+((randomSample(()=>call('nextRandom'))>>2)%(((hi-lo)|0)+1)))|0;
-  if(index===12){if((first<split)!==(second<split)){side=first<split?1:0;selected=side===0?first:second;}recordNativeEyeColorParent(_receiver,side);if(captured()%100<20){const delta=range(0,10)-5;if(delta!==0){const value=(selected+delta)|0;if(value!==0)return Math.max(0,Math.min(92,value));}}}
+  if(index===12){if((first<split)!==(second<split)){side=first<split?1:0;selected=side===0?first:second;}recordNativeEyeColorParent(_receiver,side);if(captured()%100<mutationRate(world,'eyeShade')){const delta=range(0,10)-5;if(delta!==0){const value=(selected+delta)|0;if(value!==0)return Math.max(0,Math.min(92,value));}}}
   else if([2,19,20,23,24].includes(index))selected=first<second?range(first,second):range(second,first);return selected;
  }
  const nil=p=>p===null||p===0,lnzViews=new WeakMap();

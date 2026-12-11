@@ -1,4 +1,5 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {BROWSER_NAME_TAG_LOOK} from '../shared/browser-name-tags.js';
 import {decodeNativeBase64} from './native-base64.js';
 
 // Installed Windows GDI fonts converted by native_font_resources.py. Both glyph
@@ -50,18 +51,43 @@ export function createBrowserFontPlatform({surface,payload}={}){
  // would darken the edges, and the pixels outside the changed rectangle still hold the text drawn earlier.
  let textClip=null;
  function setTextClip(clip){textClip=clip?{field0:clip.field0,field4:clip.field4,field8:clip.field8,fieldc:clip.fieldc}:null;}
- function drawTextA(dc,p,count,rect,flags){
+ // Cache the round stroke from the converted glyph's coverage. Both passes use
+ // the original advances, so the outline cannot change wrapping or centering.
+ const tipEdges=new WeakMap(),radius=BROWSER_NAME_TAG_LOOK.outline;
+ function tipEdge(g){
+  let edge=tipEdges.get(g);if(edge)return edge;
+  const width=g.width+2*radius,height=g.height+2*radius,mask=new Uint8Array(width*height*3);
+  for(let y=0;y<g.height;y++)for(let x=0;x<g.width;x++){
+   const src=(y*g.width+x)*3,coverage=Math.max(g.mask[src],g.mask[src+1],g.mask[src+2]);
+   if(!coverage)continue;
+   for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+    if(dx*dx+dy*dy>radius*radius)continue;
+    const at=((y+radius+dy)*width+x+radius+dx)*3;
+    if(mask[at]<coverage)mask[at]=mask[at+1]=mask[at+2]=coverage;
+   }
+  }
+  edge={...g,x:g.x-radius,y:g.y-radius,width,height,mask};tipEdges.set(g,edge);return edge;
+ }
+ function cssChannels(hex){
+  const digits=hex.slice(1);
+  const full=digits.length===3?[...digits].map(d=>d+d).join(''):digits;
+  return [0,2,4].map(start=>parseInt(full.slice(start,start+2),16));
+ }
+ const tipFill=cssChannels(BROWSER_NAME_TAG_LOOK.fill),tipStroke=cssChannels(BROWSER_NAME_TAG_LOOK.edge);
+ function drawTextA(dc,p,count,rect,flags,roomTip=false){
   if(![0,1,2,3,0x24,0x25,0x420,0x425,0x401].includes(flags))fail('recovered DrawText alignment flags');const s=state(dc),f=font(dc),input=text(p,count);if(f.stock===17&&!(flags&1024))fail('DEFAULT_GUI_FONT17 measurement-only; overlapping glyph run rasterization is not recovered');if(rect instanceof Uint8Array){const d=new DataView(rect.buffer,rect.byteOffset,rect.length),view={};for(const [i,key]of['field0','field4','field8','fieldc'].entries())Object.defineProperty(view,key,{get:()=>d.getInt32(i*4,true),set:n=>d.setInt32(i*4,n,true)});rect=view;}if(!input.length)return 0;if(input.some(c=>complex.has(c)))fail('native bidi/shaping for this ANSI run');if(input.includes(9))fail('native tab layout');
   const lines=[[]];for(let i=0;i<input.length;i++){const c=input[i];if(c===13){if(input[i+1]===10)i++;lines.push([]);}else if(c===10)lines.push([]);else if(c===38){if(input[i+1]===38){lines.at(-1).push(38);i++;}else fail('converted mnemonic underline rendering');}else lines.at(-1).push(c);}
   if(flags&32&&lines.length!==1)fail('single-line splash without embedded line breaks');
   // DT_CALCRECT: the widest line and every line's height.
   if(flags&1024){rect.field8=rect.field0+Math.max(...lines.map(l=>extent(f,l)));rect.fieldc=rect.field4+lines.length*f.height;return lines.length*f.height;}
   const o=surface.windowOrigin?.(dc);if(o){const r=rect;rect={field0:r.field0-o.x,field4:r.field4-o.y,field8:r.field8-o.x,fieldc:r.fieldc-o.y};} //logical to device coordinates (SetWindowOrgEx)
-  const target=surface.textTarget(dc,rect,!!o),raw=target.raw??null,fg=[s.color&255,(s.color>>>8)&255,(s.color>>>16)&255],bg=[s.background&255,(s.background>>>8)&255,(s.background>>>16)&255];
-  let left=rect.field0,clipTop=rect.field4,right=rect.field8,bottom=rect.fieldc;
+  const paintBounds=roomTip?{field0:rect.field0-radius,field4:rect.field4-radius,field8:rect.field8+radius,fieldc:rect.fieldc+radius}:rect;
+  const target=surface.textTarget(dc,paintBounds,!!o),raw=target.raw??null,ordinaryFill=[s.color&255,(s.color>>>8)&255,(s.color>>>16)&255],bg=[s.background&255,(s.background>>>8)&255,(s.background>>>16)&255];
+  let left=paintBounds.field0,clipTop=paintBounds.field4,right=paintBounds.field8,bottom=paintBounds.fieldc;
   // Port addition: a caller's clip (setTextClip) narrows the pixels this draw stores. The text is still laid out in rect.
   if(textClip){const dx=o?o.x:0,dy=o?o.y:0;left=Math.max(left,textClip.field0-dx);clipTop=Math.max(clipTop,textClip.field4-dy);right=Math.min(right,textClip.field8-dx);bottom=Math.min(bottom,textClip.fieldc-dy);}
   const inside=(x,y)=>x>=0&&y>=0&&x<target.width&&y<target.height&&x>=left&&x<right&&y>=clipTop&&y<bottom;
+  function paint(stroke,fg){
   for(let line=0;line<lines.length;line++){
    const chars=lines[line],width=extent(f,chars),top=rect.field4+line*f.height+((flags&4)?Math.trunc((rect.fieldc-rect.field4-f.height)/2):0);let x=(flags&2)?rect.field8-width-f.overhang:(flags&1)?rect.field0+Math.trunc((rect.field8-rect.field0-width-f.overhang)/2):rect.field0;
    if(raw){
@@ -75,7 +101,7 @@ export function createBrowserFontPlatform({surface,payload}={}){
      // A clipped draw (the banner is drawn once for every changed rectangle it meets) then costs what it stores.
      const x0=Math.max(0,Math.ceil(left)),x1=Math.min(target.width,Math.ceil(right)),y0=Math.max(0,Math.ceil(clipTop)),y1=Math.min(target.height,Math.ceil(bottom));
      if(s.mode===2)for(let yy=Math.max(top,y0),ye=Math.min(top+f.height,y1);yy<ye;yy++)for(let xx=Math.max(x,x0),xe=Math.min(x+width,x1);xx<xe;xx++){const o=raw.at(xx,yy);p[o+R]=bg[0];p[o+G]=bg[1];p[o+B]=bg[2];if(alpha)p[o+3]=255;}
-     for(const c of chars){const g=f.glyphs[c],l=glyphLevels(g),gx=x+g.x,gy=top+g.y;
+     for(const c of chars){const g=stroke?tipEdge(f.glyphs[c]):f.glyphs[c],l=glyphLevels(g),gx=x+g.x,gy=top+g.y;
       const c0=Math.max(0,x0-gx),c1=Math.min(g.width,x1-gx);
       if(c0<c1)for(let row=Math.max(0,y0-gy),re=Math.min(g.height,y1-gy);row<re;row++){
        let o=rowAt(gy+row)+(gx+c0)*step,at=(row*g.width+c0)*3;
@@ -86,17 +112,20 @@ export function createBrowserFontPlatform({surface,payload}={}){
      continue;
     }
     if(s.mode===2)for(let yy=top;yy<top+f.height;yy++)for(let xx=x;xx<x+width;xx++)if(inside(xx,yy)){const o=raw.at(xx,yy);p[o+R]=bg[0];p[o+G]=bg[1];p[o+B]=bg[2];if(alpha)p[o+3]=255;}
-    for(const c of chars){const g=f.glyphs[c],l=glyphLevels(g);for(let row=0;row<g.height;row++)for(let col=0;col<g.width;col++){
+    for(const c of chars){const g=stroke?tipEdge(f.glyphs[c]):f.glyphs[c],l=glyphLevels(g);for(let row=0;row<g.height;row++)for(let col=0;col<g.width;col++){
      const xx=x+g.x+col,yy=top+g.y+row;if(!inside(xx,yy))continue;const o=raw.at(xx,yy),at=(row*g.width+col)*3;
      const r=transfer[l[at]+f0+p[o+R]],gr=transfer[l[at+1]+f1+p[o+G]],b=transfer[l[at+2]+f2+p[o+B]];p[o+R]=r;p[o+G]=gr;p[o+B]=b;if(alpha)p[o+3]=255;
     }x+=g.advance;}
     continue;
    }
    if(s.mode===2)for(let yy=top;yy<top+f.height;yy++)for(let xx=x;xx<x+width;xx++)if(inside(xx,yy))target.write(xx,yy,bg);
-   for(const c of chars){const g=f.glyphs[c];for(let row=0;row<g.height;row++)for(let col=0;col<g.width;col++){
+   for(const c of chars){const g=stroke?tipEdge(f.glyphs[c]):f.glyphs[c];for(let row=0;row<g.height;row++)for(let col=0;col<g.width;col++){
     const xx=x+g.x+col,yy=top+g.y+row;if(!inside(xx,yy))continue;const old=target.read(xx,yy),at=(row*g.width+col)*3,rgb=old.map((v,channel)=>transfer[levelIndex.get(g.mask[at+channel])*65536+fg[channel]*256+v]);target.write(xx,yy,rgb);
    }x+=g.advance;}
   }
+  }
+  if(roomTip)paint(true,tipStroke);
+  paint(false,roomTip?tipFill:ordinaryFill);
   target.commit();return lines.length*f.height+((flags&4)?Math.trunc((rect.fieldc-rect.field4-f.height)/2):0); //DrawText DT_VCENTER returns the offset from rect.top to the drawn text bottom.
  }
  const swap=(dc,key,value)=>{const s=state(dc),old=s[key];s[key]=value;return old;};

@@ -29,7 +29,7 @@ export function createNativeBannerDrawing(world){
    if(kind===0||kind===1){
     const age=s.field3eac;if(age>=4||Math.trunc(((age+1)|0)/2)%2!==0){
      if(kind===1){let film=s.field3c24;if(film instanceof Uint8Array)film=createNativeTextureBitmapStorage(film);const bitmap=createNativeTextureBitmap(world);copy(placed,bitmap.rectangle(film,v.record(44,16)));center(placed,adjusted);bitmap.draw(film,(film.field112<<16)>>16,destination,placed,placed,253);}
-     else{const text=heap.bytes(actor,0x3c60,256),api=createNativeSurfaceText(world);copy(placed,api.measure(destination,v.record(60,16),text,0,(-s.field3eb0)|0));center(placed,adjusted);api.draw(destination,text,placed,foreground,-1,0,(-s.field3eb0)|0,0,partial(clip,bounds));}
+     else{const text=heap.bytes(actor,0x3c60,256),api=createNativeSurfaceText(world);copy(placed,api.measure(destination,v.record(60,16),text,0,(-s.field3eb0)|0));center(placed,adjusted);api.draw(destination,text,placed,foreground,-1,0,(-s.field3eb0)|0,0,partial(clip,bounds),true);}
     }
    }
    heap.releaseStackStorage(raw);

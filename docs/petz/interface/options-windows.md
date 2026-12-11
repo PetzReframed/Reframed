@@ -467,7 +467,7 @@ does. The port reads them in:
 - Play Environment Sounds: DownloadArea `PlaySoundIndexMaybe`.
 - Front Window: `XSoundPlay` and application activation.
 - Mouse Holes Closed: Area::RunUpdate, the Mouse and PlanLureMouse.
-- Show On-screen Tips: Area::RunUpdate and Alpo physics.
+- Show On-screen Tips: Area::RunUpdate and Alpo physics. Room tips use the game font with white lettering and the same dark outline as pet name tags.
 - Petz Door Locked: the Door's RunUpdate and RunClicks.
 - Startup in Desktop Mode: application startup.
 - Weather: the weather maker (`4f1a70`/`4f1b80`).

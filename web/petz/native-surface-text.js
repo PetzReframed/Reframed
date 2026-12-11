@@ -58,7 +58,7 @@ export function createNativeSurfaceText(world){
  });}
  // clip (port addition, optional): the part of the surface this draw may store, in the coordinates of bounds.
  // It is applied only where the platform offers setTextClip (browser-font-platform.js).
- function draw(owner,text,bounds,foreground,background,style,size,width,clip){return automatic(owner,48,views=>{
+ function draw(owner,text,bounds,foreground,background,style,size,width,clip,roomTip=false){return automatic(owner,48,views=>{
   const rgb=index=>{const palette=bytes(global('global662cd8')),at=Math.imul(index,4);if(at<0||at+3>palette.length)fail('palette color index');const green=palette[at+1],red=palette[at+2],blue=palette[at];return [red,green,blue];};
   const fg=rgb(foreground),bg=background<0?[0,0,0]:rgb(background),rect=views.record(0x20,16),s=surface(owner);
   rect.field0=bounds.field0;rect.field4=bounds.field4;rect.fieldc=bounds.fieldc;rect.field8=bounds.field8;
@@ -74,7 +74,7 @@ export function createNativeSurfaceText(world){
   if(width!==0)shift(rect,0,fit(owner,global(dc),font,style,text,width));
   const clipped=clip&&typeof world.setTextClip==='function';
   if(clipped)world.setTextClip({field0:(clip.field0+x)|0,field4:(clip.field4+y)|0,field8:(clip.field8+x)|0,fieldc:(clip.fieldc+y)|0});
-  try{call('drawTextA',global(dc),text,-1,rect,flags);}finally{if(clipped)world.setTextClip(null);}
+  try{call('drawTextA',global(dc),text,-1,rect,flags,...(roomTip?[true]:[]));}finally{if(clipped)world.setTextClip(null);}
   if(background<0)call('setBkMode',global(dc),oldMode);
   const resetForeground=call('getShlGlobals').field298<=8?0x2ffffff:0xffffff;textColor(global(dc),resetForeground);
   const resetBackground=call('getShlGlobals').field298<=8?0x2000000:0;call('setBkColor',global(dc),resetBackground);

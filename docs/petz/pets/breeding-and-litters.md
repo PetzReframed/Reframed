@@ -307,7 +307,9 @@ then returns to its exact allocation/stack baseline.
 
 ## The litter's LnZ genes
 
-Reframed adds a rare heterochromia mutation to normal offspring appearance.
+**Options → Behavior Options → Mutations** sets the whole-percent chance of each mutation from 0 to 100. These settings apply to ordinary offspring and Tools → Breed when their appearance is generated. Each row explains the trait and its default. A successful gene roll can select the same value again. Cancel restores the settings from when the window opened.
+
+With the default settings, Reframed adds a rare heterochromia mutation to normal offspring appearance.
 When the selected parent's juvenile and adult eyes are both matching pairs,
 and normal mixing produces matching eyes, each offspring has a 1% chance to
 receive a different colour in one eye. The side and new colour stay the same

@@ -1,3 +1,4 @@
+import {mutationRate} from './native-mutation-rates.js';
 import {createNativeLnzSaveReading} from './native-lnz-save-reading.js';
 import {NATIVE_GENOME_PALETTE_CANDIDATES} from './native-genome-phenotypes.js';
 import {randomSample} from './goal-selection.js';
@@ -35,7 +36,7 @@ export function applyNativeEyePairInheritance(world,selection,aggregate,mother,f
  // symmetric. Keep inherited odd eyes intact, including age-specific pairs.
  if(symmetric.length!==2)return;
  const draw=()=>randomSample(()=>world.nextRandom())>>2;
- if(draw()%100!==0)return;
+ if(draw()%100>=mutationRate(world,'heterochromia'))return;
  const side=draw()%2,candidates=NATIVE_GENOME_PALETTE_CANDIDATES[0].filter(v=>symmetric.every(p=>p.base!==v)),chosen=candidates[draw()%candidates.length];
  for(const {target,to,base}of symmetric)writePair(world,target,to,side===0?chosen:base,side===1?chosen:base);
 }

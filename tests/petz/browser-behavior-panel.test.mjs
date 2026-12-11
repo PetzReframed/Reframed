@@ -27,7 +27,7 @@ function fixture({uiConfiguration={},without=[],help=null,fish=false}={}){
  const settings=createBrowserBehaviorSettings({storage}),services={catsEatMice:createBrowserCatsEatMiceSetting({storage}),neglectPutAway:createBrowserNeglectPutAwaySetting({storage}),neglectOffline:createBrowserNeglectOfflineSetting({storage}),growWhileAway:createBrowserGrowWhileAwaySetting({storage})};
  if(fish)services.catsEatFish=createBrowserCatsEatFishSetting({storage});
  for(const name of without)services[name]=null;
- const snapshot=()=>({...settings.snapshot(),switches:Object.fromEntries(Object.entries(services).map(([name,service])=>[name,service?service.enabled===true:null]))}),applied=[];
+ const snapshot=()=>({...settings.snapshot(),mutations:settings.mutations(),switches:Object.fromEntries(Object.entries(services).map(([name,service])=>[name,service?service.enabled===true:null]))}),applied=[];
  const behavior={snapshot:async()=>snapshot(),apply:async value=>{applied.push(JSON.parse(JSON.stringify(value)));settings.apply(value);for(const [name,service] of Object.entries(services))if(service&&typeof value.switches?.[name]==='boolean')service.set(value.switches[name]);return snapshot();},control:key=>({hidden:policy.hidden(key),allowed:policy.allowed(key)})};
  const api=createBrowserOptionsPanels({container:f.container,behavior,help,onError:()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),dialog=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog');
@@ -37,15 +37,15 @@ function fixture({uiConfiguration={},without=[],help=null,fish=false}={}){
  return{...f,api,values,settings,services,behavior,applied,overlay,dialog,every,button,goal,flip,switchBox:name=>every().find(e=>e.dataset.behaviorSwitch===name),tab:key=>every().find(e=>e.dataset.behaviorTab===key),panel:key=>every().find(e=>e.dataset.behaviorPanel===key)};
 }
 
-test('four tabs with the shared tab row, Dogz first; one list of Goals a tab with a box for each goal of that kind',async()=>{
+test('four species tabs and Mutations with the shared tab row, Dogz first; one list of Goals a tab with a box for each goal of that kind',async()=>{
  const f=fixture();await f.api.open('behavior');
  assert.equal(f.overlay().dataset.browserOptions,'behavior');assert.equal(f.dialog().getAttribute('aria-label'),'Behavior Options');
  const tabs=f.every().filter(e=>e.getAttribute('role')==='tab');
- assert.deepEqual(tabs.map(t=>[t.textContent,t.dataset.behaviorTab,t.id,t.getAttribute('aria-controls'),t.className]),[['Dogz','dogz','behavior-tab-dogz','behavior-panel-dogz','nd-push'],['Catz','catz','behavior-tab-catz','behavior-panel-catz','nd-push'],['Pigz','pigz','behavior-tab-pigz','behavior-panel-pigz','nd-push'],['Bunnyz','bunnyz','behavior-tab-bunnyz','behavior-panel-bunnyz','nd-push']]);
+ assert.deepEqual(tabs.map(t=>[t.textContent,t.dataset.behaviorTab,t.id,t.getAttribute('aria-controls'),t.className]),[['Dogz','dogz','behavior-tab-dogz','behavior-panel-dogz','nd-push'],['Catz','catz','behavior-tab-catz','behavior-panel-catz','nd-push'],['Pigz','pigz','behavior-tab-pigz','behavior-panel-pigz','nd-push'],['Bunnyz','bunnyz','behavior-tab-bunnyz','behavior-panel-bunnyz','nd-push'],['Mutations','mutations','behavior-tab-mutations','behavior-panel-mutations','nd-push']]);
  assert.equal(tabs[0].parentElement.getAttribute('role'),'tablist');
  assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(key=>[f.panel(key).hidden,f.tab(key).getAttribute('aria-selected')]),[[false,'true'],[true,'false'],[true,'false'],[true,'false']]);
  f.tab('catz').fire('click');assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(key=>f.panel(key).hidden),[true,false,true,true]);
- f.tab('catz').fire('keydown',{key:'ArrowRight'});assert.equal(f.panel('pigz').hidden,false);f.tab('pigz').fire('keydown',{key:'End'});assert.equal(f.panel('bunnyz').hidden,false);f.tab('bunnyz').fire('keydown',{key:'ArrowRight'});assert.equal(f.panel('dogz').hidden,false);
+ f.tab('catz').fire('keydown',{key:'ArrowRight'});assert.equal(f.panel('pigz').hidden,false);f.tab('pigz').fire('keydown',{key:'End'});assert.equal(f.panel('mutations').hidden,false);f.tab('mutations').fire('keydown',{key:'ArrowRight'});assert.equal(f.panel('dogz').hidden,false);
  for(const species of NATIVE_BEHAVIOR_SPECIES){
   const lists=f.every().filter(e=>e.dataset.behaviorList===species);assert.equal(lists.length,1,'one scrolling list a tab');assert.equal(lists[0].style.overflowY,'auto');
   assert.equal(lists[0].parentElement.tag,'fieldset');assert.equal(lists[0].parentElement.children[0].textContent,'Goals');
@@ -58,7 +58,7 @@ test('four tabs with the shared tab row, Dogz first; one list of Goals a tab wit
  // nor as text (they are in docs/petz/pets/goals.md).
  const chase=f.goal('dogz',20015);assert.equal(chase.parentElement.children[1].textContent,'Chase Sprite');assert.equal(chase.parentElement.title,'GoalChaseSprite');
  assert.ok(!f.every().some(e=>/^Plans: /.test(e.textContent)),'no Plans line, in a list or in a "?" box');
- assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75);assert.equal(f.every().filter(e=>e.tag==='input').length,84+83+87+75+4,'the goal boxes and the four Reframed switches are the only boxes');
+ assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75);assert.equal(f.every().filter(e=>e.type==='checkbox').length,84+83+87+75+4,'the goal boxes and the four Reframed switches are the only boxes');
  f.api.dispose();
 });
 // The goals of toys and rooms and the reactions the game starts are listed too.
@@ -160,7 +160,7 @@ test('Enable all and Disable all are on every tab; Disable all unticks that tab\
   const row=on.parentElement,group=row.parentElement;assert.equal(off.parentElement,row);assert.equal(row.tag,'div');assert.equal(group.tag,'fieldset');assert.equal(group.children[0].textContent,'Goals');
   assert.ok(group.children.indexOf(row)<group.children.indexOf(group.children.find(c=>c.dataset.behaviorList===key)));
  }
- assert.equal(f.every().filter(e=>e.tag==='fieldset').length,5,'four Goals boxes and Extra Options: the buttons added none');
+ assert.equal(f.every().filter(e=>e.tag==='fieldset').length,6,'four Goals boxes, Mutation Chances and Extra Options');
  const before=f.applied.length;inside('catz','Disable All').fire('click');await settle();
  assert.equal(f.applied.length,before+1,'one change, not one a box');
  assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:clearable('catz'),pigz:[],bunnyz:[]});assert.equal(clearable('catz').length,75,'the toy, room and game-started rows are in the list, so the pair sets them too');
@@ -229,8 +229,8 @@ test('Cats hunt and eat mice is a line of the Catz Goals list, in alphabetical o
 // port flag (native-behavior-options.js, native-affinity-rules.js, the switches), and on no line of the game's own.
 test('every line only the port has is marked (Reframed) just before its "?", small grey text the box names as its description; no goal of the game\'s own is marked',async()=>{
  const f=fixture();await f.api.open('behavior');
- const marks=f.every().filter(e=>e.dataset.reframed==='true'&&e.tag==='span');
- assert.deepEqual(marks.map(mark=>mark.parentElement.children[0].dataset.behaviorSwitch).sort(),['catsEatMice','growWhileAway','neglectOffline','neglectPutAway'],'the four switches, and nothing else in a window without Affinity Goals');
+ const marks=f.every().filter(e=>e.dataset.reframed==='true'&&e.tag==='span'&&e.parentElement.tag==='label');
+ assert.deepEqual(marks.map(mark=>mark.parentElement.children[0].dataset.behaviorSwitch).sort(),['catsEatMice','growWhileAway','neglectOffline','neglectPutAway'],'the four switch labels carry the mark');
  for(const mark of marks){
   const row=mark.parentElement,box=row.children[0],help=row.children.at(-1);
   // Text in a span, not a button: nothing to focus or press.
@@ -286,7 +286,7 @@ test('a deployment hides or disables each moved switch by its key; a hidden one 
  assert.equal(hidden.switchBox('catsEatMice'),undefined);assert.equal(hidden.switchBox('neglectOffline'),undefined);assert.ok(hidden.switchBox('neglectPutAway'));
  assert.deepEqual(hidden.every().filter(e=>e.dataset.behaviorReframed).map(g=>g.dataset.behaviorReframed),['all'],'Extra Options only');assert.equal(hidden.every().some(e=>e.dataset.reframed==='true'&&e.parentElement?.children[0]?.dataset?.behaviorSwitch==='catsEatMice'),false,'and no mark left for the hidden line');hidden.api.dispose();
  const none=fixture({uiConfiguration:{hidden:[BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL]}});none.services.catsEatMice.set(true);await none.api.open('behavior');
- assert.equal(none.every().filter(e=>e.dataset.behaviorReframed).length,0);assert.equal(none.every().filter(e=>e.tag==='fieldset').length,4,'the four Goals boxes only');
+ assert.equal(none.every().filter(e=>e.dataset.behaviorReframed).length,0);assert.equal(none.every().filter(e=>e.tag==='fieldset').length,5,'the four Goals boxes and Mutation Chances');
  // A hidden switch keeps its value through a change and Escape.
  none.flip(none.goal('catz',20015),false);await settle();assert.equal(none.services.catsEatMice.enabled,true);none.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(none.services.catsEatMice.enabled,true);assert.deepEqual(none.settings.snapshot().off.catz,[20015]);none.api.dispose();
  const disabled=fixture({uiConfiguration:{disabled:[BROWSER_GROW_WHILE_AWAY_CONTROL]}});await disabled.api.open('behavior');
@@ -384,4 +384,25 @@ test('every fact of the table has its text in the catalog, and every text of the
  const used=new Set(['kinds',...facts,'catsEatMice','catsEatFish','neglectPutAway','neglectOffline','growWhileAway']);
  assert.deepEqual(Object.keys(catalog).filter(key=>key.startsWith('behavior.info.')&&!used.has(key.slice(14))),[]);
  assert.equal(catalog['behavior.infoButton'],'About {name}');
+});
+
+test('mutation rates have individual help, persist across opening Options, and roll back on Cancel',async()=>{
+ const f=fixture();await f.api.open('behavior');f.tab('mutations').fire('click');
+ const inputs=()=>f.every().filter(e=>e.type==='number');
+ assert.equal(inputs().length,10);
+ for(const input of inputs()){
+  const row=input.parentElement,button=row.children.at(-1),details=f.every().find(e=>e.id===button.getAttribute('aria-controls'));
+  assert.equal(row.children[0].getAttribute('for'),input.id);
+  assert.equal(row.dataset.reframed==='true',input.id==='mutation-rate-heterochromia');
+  button.fire('click');assert.equal(details.hidden,false);assert.match(details.children.at(-1).textContent,/Default chance: [0-9]+%/);
+ }
+ const rate=()=>inputs().find(e=>e.id==='mutation-rate-heterochromia');
+ const change=value=>{rate().value=value;rate().fire('change');};
+ assert.equal(f.applied.length,0);assert.equal(rate().value,'1');
+ change('100');await settle();assert.equal(f.settings.mutations().heterochromia,100);
+ f.overlay().fire('keydown',{key:'Escape'});await settle();await f.api.open('behavior');
+ assert.equal(rate().value,'100');change('101');assert.equal(rate().value,'100');
+ change('0');await settle();assert.equal(f.settings.mutations().heterochromia,0);
+ f.button('Cancel').fire('click');await settle();assert.equal(f.settings.mutations().heterochromia,100);
+ f.api.dispose();
 });
