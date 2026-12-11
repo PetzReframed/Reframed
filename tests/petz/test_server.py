@@ -201,7 +201,8 @@ class ServerTests(unittest.TestCase):
                    "/petz/native-application-ui-resources.js", "/petz/native-application-hidden-window.js", "/petz/native-application-icon-resources.js",
                    "/petz/native-application-window-procedure.js", "/petz/browser-cursor-platform.js",
                    "/petz/native-sprite-boundary.js", "/petz/browser-readonly-file-platform.js",
-                   "/petz/native-family-room-behavior-registration.js", "/petz/native-family-room-background.js"]
+                   "/petz/native-family-room-behavior-registration.js", "/petz/native-family-room-background.js",
+                   "/oddballz/phone-view.js"]
         visited = set()
         while pending:
             route = pending.pop()

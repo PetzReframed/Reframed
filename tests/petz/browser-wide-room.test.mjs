@@ -5,6 +5,19 @@ import {createBrowserWideRoom,wideRoomPlacement} from '../../web/petz/browser-wi
 
 const roomWorkspace=()=>({style:{setProperty(){},removeProperty(){}},dataset:{}});
 
+test('native phone mode cancels wide artwork and restores it without changing the saved preference',async()=>{
+ const installs=[],fetches=[],setting={enabled:true,subscribe(){}},workspace=roomWorkspace();let finish;
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:{fetch:async url=>{fetches.push(url);return{ok:true,blob:async()=>({})};}}}},workspace,setting,
+  refresh(){},decode:()=>new Promise(resolve=>{finish=resolve;}),install:(key,pixels)=>{installs.push(key);return Boolean(pixels);}});
+ owner.frame({key:'arabia'});await new Promise(resolve=>setImmediate(resolve));
+ owner.setPhoneNative(true);finish({width:1920,height:1080,rgba:[]});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(owner.active(),false);assert.equal(owner.phoneDimensions(),null);assert.deepEqual(installs,[null]);assert.equal(setting.enabled,true);
+ owner.frame({key:'circus'});await new Promise(resolve=>setImmediate(resolve));assert.equal(fetches.length,1);
+ owner.setPhoneNative(false);await new Promise(resolve=>setImmediate(resolve));finish({width:1920,height:1080,rgba:[]});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(owner.active(),true);assert.equal(installs.at(-1),'circus');assert.equal(setting.enabled,true);
+ owner.phoneViewport(null,0.5);assert.equal(owner.viewport(),null);assert.equal(workspace.dataset.wideRoomReduced,'true');
+});
+
 test('desktop displays native pixels, clipping the added sides equally and the extra floor first',()=>{
  assert.deepEqual(wideRoomPlacement(1920,1102,22),{scale:1,cropLeft:0,width:1920,height:1102});
  assert.deepEqual(wideRoomPlacement(2560,1440,22),{scale:1,cropLeft:0,width:1920,height:1102});

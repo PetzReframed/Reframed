@@ -70,7 +70,8 @@ CARRY = {'desktop': (-25, -8), 'phone': (-5, -12)}
 # all read before the first await, so that they belong to one update.
 LOOK = """async()=>{const canvas=document.getElementById('oddballz-playpen'),box=document.getElementById('oddballz-stage'),note=document.getElementById('oddballz-playpen-note');
  const r=canvas.getBoundingClientRect(),b=box.getBoundingClientRect(),data=canvas.hidden?null:canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,d=canvas.dataset;
- const look={startupSeed:Number(d.startupSeed),hidden:canvas.hidden,note:note.textContent,size:[canvas.width,canvas.height],stage:d.stage??null,zoom:d.zoom??null,shelf:d.shelf??null,creature:d.creature||null,background:d.background??null,
+ const phone=document.querySelector('[data-phone-controls]'),mode=phone&&!phone.hidden?phone.querySelector('[data-phone-room-mode]'):null,bar=mode?phone.getBoundingClientRect():null;
+ const look={phoneMode:mode?(mode.getAttribute('aria-pressed')==='true'?'native':'fit'):null,phoneBar:bar?[bar.left,bar.top,bar.width,bar.height]:null,startupSeed:Number(d.startupSeed),hidden:canvas.hidden,note:note.textContent,size:[canvas.width,canvas.height],stage:d.stage??null,zoom:d.zoom??null,shelf:d.shelf??null,creature:d.creature||null,background:d.background??null,
   updates:d.updates===undefined?null:Number(d.updates),frame:d.frame?Number(d.frame):null,egg:d.egg||null,states:d.states??null,cursor:d.cursor??null,pointer:d.pointer??null,label:canvas.getAttribute('aria-label'),
   box:[Math.floor(b.right)-Math.ceil(b.left),Math.floor(b.bottom)-Math.ceil(b.top)],boxRect:[b.left,b.top,b.width,b.height],rect:[r.left,r.top,r.width,r.height],rendering:getComputedStyle(canvas).imageRendering,
   view:[innerWidth,innerHeight],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],status:(document.querySelector('header,h1,#oddballz-status,#oddballz-storage')?'title area':'')+(document.getElementById('oddballz-milestone')?.textContent??''),sha256:null};
@@ -91,7 +92,8 @@ def send_touch(session, kind, x, y):
 # The page has taken a new window size: the canvas holds the stage the box now gives (the rule written again, on the
 # whole CSS pixels inside the box).
 SETTLED = """([w,h])=>{const r=document.getElementById('oddballz-stage').getBoundingClientRect(),W=Math.floor(r.right)-Math.ceil(r.left),H=Math.floor(r.bottom)-Math.ceil(r.top),z=Math.max(1,Math.min(Math.floor(W/1280),Math.floor(H/960)));
- return innerWidth===w&&innerHeight===h&&document.getElementById('oddballz-playpen').dataset.stage===Math.max(375,Math.floor(W/z))+'x'+Math.max(300,Math.floor(H/z));}"""
+ const mode=document.querySelector('[data-phone-controls]:not([hidden]) [data-phone-room-mode]'),fit=mode?.getAttribute('aria-pressed')==='false';
+ return innerWidth===w&&innerHeight===h&&document.getElementById('oddballz-playpen').dataset.stage===(fit?'640x480':Math.max(375,Math.floor(W/z))+'x'+Math.max(300,Math.floor(H/z))); }"""
 
 
 def item_file(manifest, key):
@@ -254,15 +256,24 @@ def shown(look, name):
     window), shown at the layout's size in the middle of the box's whole pixels, starting on a whole
     pixel of the window; nothing scrolls."""
     stage, zoom, css_width, css_height = layout(*look['box'])
+    if look.get('phoneMode') == 'fit':
+        stage, zoom = (640, 480), 1
+        scale = min(look['box'][0] / 640, look['box'][1] / 480)
+        css_width, css_height = 640 * scale, 480 * scale
+    centered = (lambda value: value) if look.get('phoneMode') else math.floor
     # The page has no title area and shows no development status.
     assert not look['hidden'] and look['note'] == '' and look['status'] == '', (name, look)
     assert look['size'] == list(stage) and look['stage'] == f'{stage[0]}x{stage[1]}' and look['zoom'] == str(zoom), (name, look, stage, zoom)
     bx, by, bw, bh = look['boxRect']; x, y, w, h = look['rect']; unit = 1 / 64 + 1e-6  # the browser lays out in 1/64 CSS pixel
     assert abs(w - css_width) < unit and abs(h - css_height) < unit, (name, look, css_width, css_height)
-    assert abs(x - (math.ceil(bx) + math.floor((look['box'][0] - css_width) / 2))) < unit and abs(y - (math.ceil(by) + math.floor((look['box'][1] - css_height) / 2))) < unit, (name, look)
+    assert abs(x - (math.ceil(bx) + centered((look['box'][0] - css_width) / 2))) < unit and abs(y - (math.ceil(by) + centered((look['box'][1] - css_height) / 2))) < unit, (name, look)
     assert x >= bx - unit and y >= by - unit and x + w <= bx + bw + unit and y + h <= by + bh + unit, (name, look)
     # The box is the whole window but for the menu bar's row on its top edge.
-    assert bx == 0 and abs(bw - look['view'][0]) < unit and abs(by + bh - look['view'][1]) < unit and 0 < by < 48, (name, look)
+    bottom = look['phoneBar'][1] if look.get('phoneBar') else look['view'][1]
+    assert bx == 0 and abs(bw - look['view'][0]) < unit and abs(by + bh - bottom) < unit and 0 < by < 48, (name, look)
+    if look.get('phoneBar'):
+        px, py, pw, ph = look['phoneBar']
+        assert px >= 0 and px + pw <= look['view'][0] + unit and py + ph <= look['view'][1] + unit, (name, look)
     assert look['rendering'] == 'pixelated' and look['scroll'] == look['view'], (name, look)
     return stage
 
@@ -1277,10 +1288,10 @@ def phone_menu_geometry(page):
         # A press on the playpen with a menu open only dismisses the menu. The playpen fills the window under the bar,
         # so in a small window an open menu can lie over its middle: press a place of it that shows.
         point = page.evaluate("""()=>{
-          const c=document.getElementById('oddballz-playpen'),r=c.getBoundingClientRect();
+          const c=document.getElementById('oddballz-playpen'),box=document.getElementById('oddballz-stage'),r=box.getBoundingClientRect();
           for(let row=7;row>=0;row--)for(let column=7;column>=0;column--){
             const x=Math.floor(r.left+(column+.5)*r.width/8),y=Math.floor(r.top+(row+.5)*r.height/8);
-            if(x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&document.elementFromPoint(x,y)===c)return {x,y};
+            if(x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&[c,box].includes(document.elementFromPoint(x,y)))return {x,y};
           }
           return null;
         }""")
