@@ -27,7 +27,9 @@ Focused component checks cover modes, zoom, saved preferences, rotation,
 input cancellation and projection through a scrolled canvas in
 [`oddballz-phone-view.test.mjs`](../../tests/oddballz/oddballz-phone-view.test.mjs)
 and [`oddballz-page-input.test.mjs`](../../tests/oddballz/oddballz-page-input.test.mjs).
-Browser gameplay and physical-phone acceptance of these controls remain pending.
+Hosted browser checks also cover fitted-view geometry, touch lifting and funnel
+return, saved-profile reload, and menu bounds. Physical-phone acceptance and
+browser coverage of switching modes and zoom levels remain pending.
 
 ## Desktop egg profiles
 
@@ -1666,5 +1668,6 @@ Coordinator verification passed for the completed loose-egg tap, sampled touch-d
 
 ## Bugs
 
+- [Fitted phone views need space above the funnel](bugs/port/fitted-phone-view-funnel-clearance.md)
 - [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md)
 - [General Options kept its portrait size after the viewport shrank](bugs/port/general-options-kept-portrait-size.md)

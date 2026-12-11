@@ -4,6 +4,10 @@
 
 How touch input is turned into the game's mouse input, and the layout used on a phone.
 
+## Bugs
+
+- [Phone layout refresh blocked page startup](bugs/port/phone-layout-refresh-blocked-startup.md)
+
 ## Touch gameplay input
 
 Devices whose primary pointer is touch (`(pointer: coarse)`: phones and
