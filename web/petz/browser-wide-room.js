@@ -16,7 +16,8 @@ export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,room
 export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,install,onViewport=()=>{},decode=decodeIntroPicture}){
  const doc=page.ownerDocument,view=doc.defaultView;
  let selected=null,revision=0,requested=null,request=null,active=false,painted=false,ready=true,traveling=false,installing=false;
- let visible=null;
+ let visible=null,phoneNative=false;
+ const allowsWide=()=>setting.enabled&&!phoneNative;
  function reportViewport(next){
   if(JSON.stringify(next)===JSON.stringify(visible))return;
   visible=next;onViewport();
@@ -65,13 +66,13 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   }
  }
  function sync(force=false){
-  if(traveling&&setting.enabled)return;
-  const next=setting.enabled&&wideRoomArtBase(selected)?selected:null;
+  if(traveling&&allowsWide())return;
+  const next=allowsWide()&&wideRoomArtBase(selected)?selected:null;
   if(next===requested&&!force)return;
   clearPresented();request?.abort();request=null;installing=false;
   if(!next){
    // Classic also releases supports retained in rooms that are not current.
-   if((active||requested||!setting.enabled)&&install)void Promise.resolve(install(null,null,setting.enabled&&revision?revision:undefined)).catch(()=>{});
+   if((active||requested||!allowsWide())&&install)void Promise.resolve(install(null,null,allowsWide()&&revision?revision:undefined)).then(()=>refresh(),()=>{});
    requested=null;painted=false;cover(false);show(false);return;
   }
   // The native presenter keeps the last complete wide frame while the next one loads.
@@ -83,7 +84,12 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   void load(next,revision,controller).finally(()=>{if(request===controller)request=null;});
  }
  setting.subscribe(()=>sync(!setting.enabled));
- return {frame({key,revision:next=0,transition=false,presented=false},canInstall=true){
+ return {setPhoneNative(value){if(phoneNative===value)return;phoneNative=value;sync(true);},
+  phoneDimensions:()=>active?{width:width+4,height:height+50}:null,
+  phoneViewport(next,scale=1){
+   if(active&&(view.devicePixelRatio||1)*scale<1)workspace.dataset.wideRoomReduced='true';else delete workspace.dataset.wideRoomReduced;
+   reportViewport(next?{...next,wide:active}:null);
+  },frame({key,revision:next=0,transition=false,presented=false},canInstall=true){
   if(presented){
    if(installing&&active&&requested===key&&next===revision){
     painted=true;installing=false;cover(false);

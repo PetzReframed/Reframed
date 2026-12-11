@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserMobileLayout} from '../../web/shared/browser-mobile-layout.js';
+import {createBrowserPhoneView} from '../../web/petz/browser-phone-view.js';
+import {browserApplicationPoint} from '../../web/petz/browser-application-input-platform.js';
 import {createBrowserGeneralOptionsExtension} from '../../web/petz/browser-general-options-extension.js';
 import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../../web/petz/browser-remote-objects.js';
 // A game page with no window open: just enough DOM for the phone layout to arrange it. The page's style records what it
@@ -24,6 +26,63 @@ function fakePage({width=844,height=390,touch=true}={}){
   frame(){for(const callback of frames.splice(0))callback(0);}};
 }
 const layoutOf=p=>createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,touchBar:p.touchBar});
+
+function roomPhone(wide=false){
+ const p=fakePage({width:390,height:844}),roomView=createBrowserPhoneView(),bounds=[],overrides=[],reports=[],attributes=new Map();
+ const scale=()=>Number(/scale\(([^)]+)\)/.exec(p.workspace.style.transform)?.[1]??1);
+ const client=Object.assign(new EventTarget(),{style:{},children:[],scrollLeft:0,scrollTop:0,contains:node=>node===client,
+  getBoundingClientRect:()=>({left:8,top:8,width:client.clientWidth*scale(),height:client.clientHeight*scale()})});
+ Object.defineProperties(client,{clientWidth:{get:()=>parseFloat(client.style.width)||(wide?1920:1020)},clientHeight:{get:()=>parseFloat(client.style.height)||(wide?1080:718)}});
+ p.workspace.setAttribute=(key,value)=>attributes.set(key,value);p.workspace.removeAttribute=key=>attributes.delete(key);
+ p.workspace.querySelector=s=>s==='[data-native-window-class] > [role=menubar] + div'?client:null;
+ const layout=createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,touchBar:p.touchBar,roomView,onRoomView:value=>reports.push(value),
+  extendedRoom:{setPhoneNative:value=>overrides.push(value),phoneDimensions:()=>wide?{width:1924,height:1130}:null,phoneViewport:value=>bounds.push(value),arrange(){assert.ok(p.view.innerWidth>=1056,'phone used desktop cropping');return null;}}});
+ return{p,layout,roomView,client,bounds,overrides,reports,attributes};
+}
+
+test('phone modes fit the whole room or adapt classic boundaries, with zoom independent of gameplay',()=>{
+ const {p,layout,roomView,client,bounds,overrides,reports,attributes}=roomPhone();
+ try{
+  assert.equal(layout.snapshot().zoom,1);assert.equal(bounds.at(-1),null);assert.equal(overrides.at(-1),false);
+  assert.ok(layout.snapshot().scale*1020<=374);assert.equal(reports.at(-1).mode,'fit');
+  roomView.set('native');const native=bounds.at(-1);
+  assert.equal(overrides.at(-1),true);assert.ok(native.left>0);assert.ok(native.right-native.left>=555&&native.right-native.left<=557);
+  assert.equal(native.top,0);assert.ok(native.bottom<=718);assert.ok(client.scrollLeft>0);
+  layout.setZoomLevel(2);assert.equal(reports.at(-1).zoom,2);assert.ok(attributes.has('data-view-zoom'));
+  p.frame();assert.deepEqual(bounds.at(-1),native,'camera zoom must not move pets or change gameplay edges');
+  layout.setZoomLevel(1);assert.equal(reports.at(-1).zoom,1);
+  p.resize(844,390);p.fire();p.frame();const landscape=bounds.at(-1);
+  assert.ok(landscape.right-landscape.left>native.right-native.left);assert.ok(landscape.bottom<native.bottom);
+  const before=JSON.stringify([landscape,client.scrollLeft,client.scrollTop]);layout.refresh();
+  assert.equal(JSON.stringify([bounds.at(-1),client.scrollLeft,client.scrollTop]),before,'unchanged layout does not drift');
+  layout.setZoomLevel(2);p.resize(1200,900);p.fire();p.frame();assert.equal(reports.at(-1),null);assert.equal(overrides.at(-1),false);
+  p.resize(390,844);p.fire();p.frame();assert.equal(reports.at(-1).zoom,1);assert.deepEqual(bounds.at(-1),native);assert.ok(client.scrollLeft>0);
+  roomView.set('fit');assert.equal(bounds.at(-1),null);assert.equal(client.scrollLeft,0);assert.equal(client.scrollTop,0);assert.equal(layout.snapshot().zoom,1);
+ }finally{layout.dispose();}
+});
+
+test('phone layout reserves wrapped toolbar rows',()=>{
+ const {p,layout}=roomPhone();
+ try{const before=parseFloat(p.viewport.style.height);p.bar.offsetHeight=200;layout.refresh();assert.ok(parseFloat(p.viewport.style.height)<before-100);}
+ finally{layout.dispose();}
+});
+
+test('Scale to Screen includes a complete widescreen room',()=>{
+ const {p,layout,bounds}=roomPhone(true);
+ try{assert.ok(layout.snapshot().scale*1924<=374);assert.equal(p.workspace.style.width,'1924px');assert.equal(layout.snapshot().zoom,1);assert.equal(bounds.at(-1),null);}
+ finally{layout.dispose();}
+});
+
+test('phone cursor projection agrees with scrolled client coordinates in each view and zoom level',()=>{
+ const {layout,roomView,client,attributes}=roomPhone();
+ try{for(const mode of ['fit','native'])for(const level of [1,1.25,2,4]){
+  roomView.set(mode);layout.setZoomLevel(level);
+  const s=layout.snapshot().scale,z=layout.snapshot().zoom,px=50,py=70;
+  const workspace={clientWidth:1024,clientHeight:768,getAttribute:key=>attributes.get(key),getBoundingClientRect:()=>({left:8,top:8-26*s,width:1024*s,height:768*s})};
+  const point=browserApplicationPoint(workspace,{clientX:8+px*s,clientY:8+py*s});
+  assert.equal(point.x,Math.trunc(px/z+client.scrollLeft));assert.equal(point.y,Math.trunc(26+py/z+client.scrollTop));
+ }}finally{layout.dispose();}
+});
 // Rendered popup boxes include the workspace crop and scale, independently of
 // their native positions. CSS max sizes exclude the classic menu's 8px frame.
 function popupIn(p,{x=1100,y=420,width=180,height=720,scale=1,crop=0}={}){

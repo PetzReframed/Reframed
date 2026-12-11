@@ -98,6 +98,15 @@ Phone mode is the fitted small-screen layout (a page narrower than 1056
 pixels) on a device that can show the touch bar. A wide page, and a narrow
 desktop window without touch, are not affected by anything in this section.
 
+**Room view.** The touch bar switches between **Scale to Screen** and
+**Native Room**. Scale to Screen fits the complete selected room without
+cropping, including a widescreen room when enabled. Native Room uses the
+original small-room layout and adjusts its visible sides and lower boundary
+to the available space. Very small screens scale that view to retain a usable
+play area. Rotating the phone updates these boundaries. The choice is saved
+on the device separately from the desktop Widescreen Playrooms preference.
+The room switch is hidden in the Playpen, which already adapts its stage.
+
 **Bar placement.** On an upright phone the bar is held at the bottom of the
 screen, under the thumb, with the fitted game at the top; sideways it is the
 column beside the game. The page does not answer an overscroll (a downward
@@ -117,8 +126,7 @@ bar's 22-pixel row. A dialog the game opens, a port panel (Sound, Cheat, Hosts
 and Debug Options, Voice Commands, Mods, Local Files, the rehoming and vase
 windows, the Licence window) and a popup never cover the menu bar and never
 reach past the stage's edges, so the touch bar stays uncovered: both of its
-rows on a narrow upright phone, where Full screen has a row of its own under
-Lift, Zoom and the two icons, and its column on a phone held sideways. One
+wrapped rows on a narrow upright phone, and its column on a phone held sideways. One
 that is taller than the frame is as tall as the frame less 8-pixel margins,
 and its content scrolls inside it; its title bar, its close button and its
 last buttons (OK, Cancel, Close) stay inside the frame. A menu of the bar is
@@ -133,13 +141,11 @@ of the game) are not part of the game area: they cover the page and are held
 to the screen. See
 [the frame check](../testing/touch-input.md#dialogs-and-panels-inside-the-game-frame-in-phone-mode).
 
-**The magnified view.** The game's picture can be magnified; the whole room
-is the starting view. Two fingers on the picture pinch it larger or smaller
-about the point between them and drag it; the Zoom button on the bar steps
-between the whole room and twice its size about the middle, and is shown
-pressed while the picture is magnified. The limit is the larger of 2 and one
-and a half native pixels per screen pixel (about 4.1 on a 390-pixel-wide
-phone). A pinch that ends within 5% of the whole room returns to it. The
+**The magnified view.** The minus and plus buttons select 100%, 125%, 150%,
+200%, 300% and 400% of the current room view. Tapping the percentage resets
+to 100%. Two fingers on the picture pinch it larger or smaller about the
+point between them and drag it. Zoom changes the camera, not gameplay
+boundaries or object positions. Switching room modes resets zoom. The
 window onto the picture starts as the fitted game and grows with the picture
 into the stage: downward on an upright phone, sideways next to
 the bar's column on a phone held sideways, so a magnified game fills the
@@ -147,8 +153,15 @@ screen. The picture always covers its window. While a finger holds something
 within 28 pixels of the window's edge the view moves that way, 8 pixels a
 frame, and the game is told the finger's new place in the room, so a toy can
 be carried across a magnified room. The view is not remembered across a
-reload, and returns to the whole room when the page stops being a phone
-layout.
+reload. Desktop presentation uses its usual room layout.
+
+The [phone layout component tests](../../../tests/petz/browser-mobile-layout-arrange.test.mjs)
+cover mode changes, rotation, toolbar space and stable gameplay boundaries
+during zoom. [Artwork loading tests](../../../tests/petz/browser-wide-room.test.mjs)
+cover cancellation when Native Room replaces a pending widescreen load.
+The updated [gameplay check](../../../tests/petz/check_browser_phone_zoom.py)
+requires separate browser acceptance. Component checks do not establish
+physical-phone or gameplay acceptance for the new controls.
 
 Hiding the tab or leaving the page ends the active pinch or edge drag and cancels its queued movement. Returning to the same page preserves the zoom and scroll position. A fresh finger can drag immediately. The phone layout DOM tests cover both a hidden tab and a cached page return at twice the normal size.
 

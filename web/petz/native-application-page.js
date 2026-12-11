@@ -30,6 +30,7 @@ import {readBrowserExportTarget,createBrowserExportTargetSelect,exportBrowserFil
 import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,startBrowserBackupDownload,installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
 import {createBrowserBackupReminder,createBackupReminderInterval} from '../shared/browser-backup-reminder.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
+import {createBrowserPhoneView} from './browser-phone-view.js';
 import {createBrowserMobileLayout} from '../shared/browser-mobile-layout.js';
 import {createBrowserAudioUnlock} from './browser-audio-unlock.js';
 import {createBrowserHelpViewer} from '../shared/browser-help-viewer.js';
@@ -261,7 +262,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   void localFilesPanel.then(panel=>{const opening=panel.open(place),holder=workspace.querySelector('[data-browser-options="local-files"]');if(holder){if(owned)holder.dataset.portOwned='true';else delete holder.dataset.portOwned;}return opening;}).catch(reason=>{localFilesPanel=null;gameStatus.show(t('localFiles.error.open',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});
  }
  let mobileLayout=null,wideRooms=null,initialRoomFrame=null;
- const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onChange:()=>{if(mobileLayout){mobileLayout.refresh();syncFileIcons();}},onZoom:()=>mobileLayout?.toggleZoom(),onSave:()=>void saveNow(),onBackUp:()=>void backUpNow(),onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>recovered(reason,'touch bar arrow'));}});if(!showcase)mobileLayout=createBrowserMobileLayout({page,viewport,workspace,extendedRoom:{active:()=>wideRooms?.active(),arrange:args=>wideRooms?.arrange(args)??null},touchBar:{element:touchControls,capable:()=>view.__REFRAMED_DESKTOP_PETZ__===true?mobileControls.visible:mobileControls.capable},onZoom:value=>{mobileControls.setZoom(value);if(mobileLayout)syncFileIcons();},onStage:()=>application?.stageChanged?.()});
+ const phoneView=createBrowserPhoneView({storage:optionStorage});
+ const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onChange:()=>{if(mobileLayout){mobileLayout.refresh();syncFileIcons();}},onRoomMode:value=>phoneView.set(value),onZoomLevel:value=>mobileLayout?.setZoomLevel(value),onSave:()=>void saveNow(),onBackUp:()=>void backUpNow(),onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>recovered(reason,'touch bar arrow'));}});if(!showcase)mobileLayout=createBrowserMobileLayout({page,viewport,workspace,roomView:phoneView,extendedRoom:{active:()=>wideRooms?.active(),arrange:args=>wideRooms?.arrange(args)??null,setPhoneNative:value=>wideRooms?.setPhoneNative(value),phoneDimensions:()=>wideRooms?.phoneDimensions(),phoneViewport:(...args)=>wideRooms?.phoneViewport(...args)},touchBar:{element:touchControls,capable:()=>view.__REFRAMED_DESKTOP_PETZ__===true?mobileControls.visible:mobileControls.capable},onRoomView:value=>{mobileControls.setPhoneView(value);if(mobileLayout)syncFileIcons();},onStage:()=>application?.stageChanged?.()});
  // The save and download icons (port additions; browser-back-up-now.js) of the game's menu bar, and in phone mode the touch bar's.
  installBrowserBackUpNowStyle(doc);mobileControls.save.dataset.portCommand=BROWSER_SAVE_NOW.kind;mobileControls.backUp.dataset.portCommand=BROWSER_BACK_UP_NOW.kind;
  // The port's help pages (web/content/help, listed by its contents.json) are topics of the help window, reread at each
@@ -387,6 +389,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   onViewport:()=>application?.stageChanged?.(),
   install:(key,wings,revision,windowPixels)=>application?.setWideRoom(key,wings,revision,windowPixels),
   refresh:()=>mobileLayout?.refresh()});
+ mobileLayout?.refresh();
  const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage,fallback:uiConfiguration.desktopBuild});
  const gameplaySettings=createBrowserGameplaySettings({storage:optionStorage,uiConfiguration}); //General Options > Gameplay (port settings, each with its deployment default)
  const voiceFeedbackSetting=createBrowserVoiceFeedbackSetting({storage:optionStorage}),voiceFeedbackShown=()=>voiceFeedbackSetting.enabled&&!browserVoiceFeedbackHidden(availability);
