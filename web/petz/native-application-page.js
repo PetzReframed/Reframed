@@ -389,7 +389,6 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   onViewport:()=>application?.stageChanged?.(),
   install:(key,wings,revision,windowPixels)=>application?.setWideRoom(key,wings,revision,windowPixels),
   refresh:()=>mobileLayout?.refresh()});
- mobileLayout?.refresh();
  const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage,fallback:uiConfiguration.desktopBuild});
  const gameplaySettings=createBrowserGameplaySettings({storage:optionStorage,uiConfiguration}); //General Options > Gameplay (port settings, each with its deployment default)
  const voiceFeedbackSetting=createBrowserVoiceFeedbackSetting({storage:optionStorage}),voiceFeedbackShown=()=>voiceFeedbackSetting.enabled&&!browserVoiceFeedbackHidden(availability);
@@ -862,6 +861,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // An error event without an error (a script of another origin: "Script error.") has nothing to report and opens nothing.
  view.addEventListener('error',event=>{if(event.error==null&&/^ResizeObserver loop/.test(String(event.message)))return;const reason=event.error??Error(event.message);if(phase==='playing')runtimeFailed(reason);else if(event.error!=null)recoveredErrors.report(reason,'page error');});
  view.addEventListener('unhandledrejection',event=>{if(phase==='playing')runtimeFailed(event.reason);else recoveredErrors.report(event.reason,'unhandled rejection');});
+ mobileLayout?.refresh();
  controls();
  if(view.__REFRAMED_DESKTOP__===true||uiConfiguration.skipPregame===true)void launch(true);
  return Object.freeze({get runtime(){return application;},get backgroundMute(){return backgroundMute.snapshot();},start:automatic=>launch(automatic),restart:restartGame,switchRoomSet,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,roomSet:activeRoomConfiguration?.roomSet??'classic',restoredFamilyRoom:restoredRoomArt!==null||activeRoomConfiguration?.roomSet==='restored',petLimit:petLimit.snapshot(),loading:progress.hidden?null:label.textContent,application:application?.snapshot()??null})});
