@@ -338,6 +338,21 @@ project artwork kept in `web/icons` and drawn by `tools/petz/make_site_icons.py`
 holds the 28x28 paw as a pixel map in the 16-colour VGA palette; run
 `python tools/petz/make_site_icons.py web/icons` to regenerate every file.
 
+The other games' icons are their programs' own icons in the same frame, so the game
+chooser shows one family of icons. `tools/oddballz/make_site_icons.py` writes
+`web/oddballz/icons/` from the icon of `ODDBALLZ.EXE` in the Oddballz asset tree
+([Oddballz icons](../oddballz/page-and-storage.md)). `tools/babyz/make_site_icons.py`
+writes `web/babyz/icons/` from the icon of `Babyz.exe` (32 by 32 pixels, 256 colours,
+the program's first icon group) in the installation `BABYZ_GAME_DIR` names, or
+`--game-dir`; without either it stops and names the variable. Both use the frame's
+function of the Petz tool, drawn 44 pixels wide around the icon's 32 pixels, and keep
+the icon's own pixels: `icon-192.png` and `icon-512.png` hold it framed, four and
+eleven times as large, and `icon-32.png` and `favicon.ico` hold it alone, since 32
+pixels leave no room for the frame. Babyz has no tracked asset tree, so its written
+files are the icon's tracked form; the chooser's route table (`CHOOSER_STATIC` in
+`server/shared/server.py`) serves `web/babyz/icons/` with the chooser on, from the
+`web/` folder the image holds whole.
+
 | File | Use |
 | --- | --- |
 | `favicon.ico` (16, 32 and 48 pixel pictures), `favicon-16.png`, `favicon-32.png` | Tab icon, linked from `web/petz/index.html`; transparent. The 32-pixel picture is the paw at its own size in a one-pixel frame; the 16-pixel one is the paw at half size. |

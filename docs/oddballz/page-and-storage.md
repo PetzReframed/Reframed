@@ -275,11 +275,16 @@ page opens the database, writes its version record and reads it back. Petz 5's r
 names, and the Oddballz reset removes only them: see
 [Oddballz keeps its own data](#oddballz-keeps-its-own-data). The playpen saves creature profiles, tray state, Egg Info edits and camera photos in Oddballz browser storage.
 
-**Icons.** `web/oddballz/icons/` holds `icon-32.png`, `icon-192.png` and `favicon.ico`, written by
+**Icons.** `web/oddballz/icons/` holds `icon-32.png`, `icon-192.png`, `icon-512.png` and `favicon.ico`, written by
 `python tools/oddballz/make_site_icons.py` from `resources/oddballz/loader/icons/1.ico`, the icon of `ODDBALLZ.EXE`
-(32 by 32 pixels, 16 colours, with its transparency mask; the program's two icons are the same picture). Nothing is
-redrawn: the small file holds the icon's pixels, the large one the same pixels six times as large, the `.ico` the
-small PNG. They are committed web files, as Petz 5's site icons in `web/icons/` are (written by
+(32 by 32 pixels, 16 colours, with its transparency mask; the program's two icons are the same picture). Nothing of
+the icon is redrawn. The large files put it in the frame of Petz Reframed's site icon, so the chooser's icons are one
+family: the frame's function in `tools/petz/make_site_icons.py`, drawn 44 pixels wide where Petz's is 40 around its
+28-pixel paw (the same ring, one clear pixel, then the icon's 32 pixels in their own places), four times as large in
+`icon-192.png` and eleven times in `icon-512.png`, without smoothing. At 32 pixels the frame has no room around the
+icon at its own size, so `icon-32.png` holds the icon's pixels alone and the `.ico` that PNG. The desktop installers
+take `icon-512.png` and `favicon.ico` (`desktop/oddballz.conf.json`); `desktop/icons/oddballz.icns`, the macOS icon,
+is a file of its own that the tool does not write. They are committed web files, as Petz 5's site icons in `web/icons/` are (written by
 `tools/petz/make_site_icons.py`), because a browser needs PNG or ICO for a page icon and the asset tree is not in the
 image. The asset tree itself keeps icons as `.ico` files, not as JPEG XL.
 
