@@ -11,7 +11,8 @@ from 100% to 400%, using the same controls and preference code as Petz in
 [`browser-phone-view.js`](../../web/shared/browser-phone-view.js).
 The choice is saved in Oddballz's own preferences.
 
-Scale to Screen fits the complete compact playpen (375 by 300 game pixels).
+Scale to Screen fits a complete 640 by 480 playpen, leaving space above the Shelf
+for returning a held creature to the funnel.
 Native Room adapts the playpen boundaries to the available area, retaining the
 original minimum size on smaller screens. Rotation updates that layout.
 Zoom changes the displayed canvas size without resizing the simulation or

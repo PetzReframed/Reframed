@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOddballzPhoneView,oddballzPhoneLayout} from '../../web/oddballz/phone-view.js';
+import {oddballzShelfPlace} from '../../web/oddballz/playpen.js';
 
 function fixture({width=390,touch=true,values=new Map()}={}){
  const media=Object.assign(new EventTarget(),{matches:touch}),win=Object.assign(new EventTarget(),{innerWidth:width,navigator:{maxTouchPoints:touch?1:0},matchMedia:()=>media});
@@ -15,7 +16,9 @@ const click=element=>element.dispatchEvent(new Event('click'));
 
 test('Oddballz fits a compact playpen or adapts boundaries without resizing the world for zoom',()=>{
  const fit=oddballzPhoneLayout(390,700,'fit'),native=oddballzPhoneLayout(390,700,'native');
- assert.deepEqual(fit.stage,{width:375,height:300});assert.equal(fit.css.width,390);assert.equal(fit.css.height,312);
+ assert.deepEqual(fit.stage,{width:640,height:480});assert.equal(fit.css.width,390);assert.equal(fit.css.height,292.5);
+ const shelf=oddballzShelfPlace(fit.stage,{width:338,height:320});
+ assert.ok(shelf.y>=80,'the default shelf leaves a reachable return point above its funnel');
  assert.deepEqual(native.stage,{width:390,height:700});assert.equal(native.scale,1);
  for(const mode of ['fit','native'])for(const zoom of [1,1.25,1.5,2,3,4]){
   const plain=oddballzPhoneLayout(320,260,mode),magnified=oddballzPhoneLayout(320,260,mode,zoom);
@@ -47,7 +50,7 @@ test('phone zoom keeps its center, responds to rotation and restores desktop pre
   f.api.place(f.api.layout(390,700),390,700);assert.equal(f.canvas.style.left,'0px');assert.equal(f.box.scrollLeft,195);
   assert.equal(f.box.scrollTop,0,'a picture shorter than the viewport remains centered');
   const before=f.box.scrollLeft;f.api.place(f.api.layout(390,700),390,700);assert.equal(f.box.scrollLeft,before);
-  click(f.plus);click(f.plus);f.api.place(f.api.layout(390,700),390,700);assert.equal(f.box.scrollTop,274,'zoom centers exclude letterboxed space');
+  click(f.plus);click(f.plus);f.api.place(f.api.layout(390,700),390,700);assert.equal(f.box.scrollTop,235,'zoom centers exclude letterboxed space');
   click(f.out);click(f.out);f.api.place(f.api.layout(390,700),390,700);
   f.win.innerWidth=844;f.win.dispatchEvent(new Event('resize'));assert.equal(f.api.layout(844,260).zoom,2);
   click(f.mode);assert.deepEqual(f.api.layout(844,260).stage,{width:844,height:300});assert.equal(f.reset.textContent,'100%');

@@ -93,7 +93,7 @@ def send_touch(session, kind, x, y):
 # whole CSS pixels inside the box).
 SETTLED = """([w,h])=>{const r=document.getElementById('oddballz-stage').getBoundingClientRect(),W=Math.floor(r.right)-Math.ceil(r.left),H=Math.floor(r.bottom)-Math.ceil(r.top),z=Math.max(1,Math.min(Math.floor(W/1280),Math.floor(H/960)));
  const mode=document.querySelector('[data-phone-controls]:not([hidden]) [data-phone-room-mode]'),fit=mode?.getAttribute('aria-pressed')==='false';
- return innerWidth===w&&innerHeight===h&&document.getElementById('oddballz-playpen').dataset.stage===(fit?'375x300':Math.max(375,Math.floor(W/z))+'x'+Math.max(300,Math.floor(H/z))); }"""
+ return innerWidth===w&&innerHeight===h&&document.getElementById('oddballz-playpen').dataset.stage===(fit?'640x480':Math.max(375,Math.floor(W/z))+'x'+Math.max(300,Math.floor(H/z))); }"""
 
 
 def item_file(manifest, key):
@@ -257,9 +257,9 @@ def shown(look, name):
     pixel of the window; nothing scrolls."""
     stage, zoom, css_width, css_height = layout(*look['box'])
     if look.get('phoneMode') == 'fit':
-        stage, zoom = (375, 300), 1
-        scale = min(look['box'][0] / 375, look['box'][1] / 300)
-        css_width, css_height = 375 * scale, 300 * scale
+        stage, zoom = (640, 480), 1
+        scale = min(look['box'][0] / 640, look['box'][1] / 480)
+        css_width, css_height = 640 * scale, 480 * scale
     centered = (lambda value: value) if look.get('phoneMode') else math.floor
     # The page has no title area and shows no development status.
     assert not look['hidden'] and look['note'] == '' and look['status'] == '', (name, look)

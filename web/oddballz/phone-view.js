@@ -2,11 +2,14 @@ import {createBrowserPhoneView,createBrowserPhoneViewControls} from '../shared/b
 import {browserStageLayout} from '../shared/browser-stage-layout.js';
 import {ODDBALLZ_MIN_STAGE} from './playpen.js';
 
-// Fit the original minimum playpen, or let its logical boundaries follow the phone.
+// Leave room above the Shelf for returning a held creature to the funnel.
+// The original minimum window puts the Shelf against the top edge.
+const FIT_STAGE=Object.freeze({width:640,height:480});
+// Fit a complete playpen, or let its logical boundaries follow the phone.
 // Magnification affects only presentation, never the world's size or update rate.
 export function oddballzPhoneLayout(width,height,mode,zoom=1){
  const native=browserStageLayout(width,height,{minimum:ODDBALLZ_MIN_STAGE});
- const stage=mode==='native'?native.stage:{...ODDBALLZ_MIN_STAGE};
+ const stage=mode==='native'?native.stage:{...FIT_STAGE};
  const base=mode==='native'?native.scale:Math.min(width/stage.width,height/stage.height);
  const scale=base*zoom;
  return{stage,zoom,scale,css:{width:stage.width*scale,height:stage.height*scale}};
