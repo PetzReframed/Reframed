@@ -446,6 +446,7 @@
   "mobile.zoomOut": "Zoom Out",
   "mobile.zoomReset": "Reset Zoom",
   "mobile.zoomIn": "Zoom In",
+  "mobile.moveView": "Move View",
   "mobile.fullscreen": "Full screen",
   "fullscreen.leave": "Leave full screen",
   "mobile.arrows": "Arrow keys",

@@ -1,4 +1,4 @@
-import {PHONE_ZOOM_LEVELS} from './browser-phone-view.js';
+import {createBrowserPhoneViewControls} from '../shared/browser-phone-view.js';
 // Page-owned touch controls; gameplay keeps its native left/right button semantics.
 // The bar sits outside the game (browser-mobile-layout.js places it below or beside it), so it never covers
 // the play area. Its labels cannot be selected, and a selected button and a held arrow are shown filled.
@@ -21,25 +21,7 @@ export function createBrowserMobileControls({container,controls,i18n,onArrow=nul
  let zoom=null;const zoomButton=onZoom?make(t('mobile.zoom','Zoom')):null;
  if(zoomButton){show(zoomButton,false);press(zoomButton,false);zoomButton.addEventListener('click',()=>onZoom());}
  function setZoom(value){value=value===null?null:Boolean(value);if(!zoomButton||value===zoom)return;const resized=(value===null)!==(zoom===null);zoom=value;show(zoomButton,zoom!==null);press(zoomButton,zoom===true);if(resized)onChange?.();}
- let phoneView=null;
- const roomButton=onRoomMode?make(''):null,zoomRow=onZoomLevel?doc.createElement('div'):null;
- if(roomButton){roomButton.dataset.phoneRoomMode='true';show(roomButton,false);roomButton.addEventListener('click',()=>onRoomMode(phoneView?.mode==='native'?'fit':'native'));}
- let zoomOut,zoomReset,zoomIn;
- if(zoomRow){
-  zoomRow.dataset.phoneZoom='true';zoomRow.setAttribute('role','group');zoomRow.setAttribute('aria-label',t('mobile.zoom','Zoom'));Object.assign(zoomRow.style,{gap:'4px'});group.appendChild(zoomRow);show(zoomRow,false,'flex');
-  zoomOut=make('−',zoomRow);zoomReset=make('100%',zoomRow);zoomIn=make('+',zoomRow);
-  zoomOut.setAttribute('aria-label',t('mobile.zoomOut','Zoom Out'));zoomReset.setAttribute('aria-label',t('mobile.zoomReset','Reset Zoom'));zoomIn.setAttribute('aria-label',t('mobile.zoomIn','Zoom In'));
-  for(const button of [zoomOut,zoomReset,zoomIn])button.style.minWidth='44px';
-  zoomOut.addEventListener('click',()=>onZoomLevel([...PHONE_ZOOM_LEVELS].reverse().find(n=>n<(phoneView?.zoom??1)-0.01)??1));
-  zoomReset.addEventListener('click',()=>onZoomLevel(1));
-  zoomIn.addEventListener('click',()=>onZoomLevel(PHONE_ZOOM_LEVELS.find(n=>n>(phoneView?.zoom??1)+0.01)??4));
- }
- function setPhoneView(value){
-  const resized=Boolean(phoneView)!==Boolean(value);phoneView=value;
-  if(roomButton){show(roomButton,Boolean(value)&&value.room!==false);roomButton.textContent=t(value?.mode==='native'?'mobile.nativeRoom':'mobile.scaleToScreen',value?.mode==='native'?'Native Room':'Scale to Screen');press(roomButton,value?.mode==='native');}
-  if(zoomRow){show(zoomRow,Boolean(value),'flex');zoomReset.textContent=Math.round((value?.zoom??1)*100)+'%';zoomOut.disabled=(value?.zoom??1)<=1;zoomIn.disabled=(value?.zoom??1)>=4;}
-  if(resized)onChange?.();
- }
+ const {setPhoneView}=createBrowserPhoneViewControls({parent:group,t,onRoomMode,onZoomLevel,onChange});
  // The menu bar's download and save icons (browser-back-up-now.js) are, in phone mode, these two 44-pixel buttons in that
  // order, each a picture span, on a line of their own ([data-mobile-files]) 12 pixels apart: a finger meant for one does
  // not press the other, and the two never wrap apart. They start hidden; the page names them, shows them and keeps their

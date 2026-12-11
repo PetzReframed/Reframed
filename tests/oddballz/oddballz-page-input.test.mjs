@@ -16,6 +16,16 @@ function target(){
 // An event over a dialog's window. No Oddballz dialog is modal (no menu or window stops the
 // game): a dialog owns what happens over it while it is open, and the playpen beside it plays on.
 const over=dialog=>({target:{closest:selector=>dialog.open&&selector.includes('dialog[open]')?dialog:null}});
+
+test('phone view changes cancel captured gameplay and retain projection through zoom and scroll',()=>{
+ const f=fixture();
+ f.canvas.getBoundingClientRect=()=>({left:-100,top:-50,width:800,height:600});
+ f.touch('pointerdown',1,{clientX:100,clientY:100});f.sample();
+ assert.equal(f.pointer.x,100);assert.equal(f.pointer.y,75);assert.equal(f.shell.left[0],1);
+ f.displaced.cancelGesture();f.sample();assert.equal(f.shell.left[0],0);assert.equal(f.captures.size,0);
+ f.touch('pointermove',1,{clientX:300,clientY:200});f.sample();assert.equal(f.shell.left[0],0);
+ f.touch('pointerdown',2,{clientX:300,clientY:200});f.sample();assert.equal(f.pointer.x,200);assert.equal(f.pointer.y,125);assert.equal(f.shell.left[0],1);
+});
 // The Help's layer (web/oddballz/help.js: the viewer both games share, no dialog) as the page finds it while it is open.
 const helpLayer=help=>({querySelector:selector=>help.open&&selector.includes('[data-help-viewer][data-help-open="true"]')?help:null});
 function fixture(onPhysicalMove,eggInfoDialog,eggNameDialog,dialogs={},documentState={},signal){

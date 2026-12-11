@@ -433,6 +433,15 @@ function fixture(){
   open:async()=>bundle,openStorage:options=>openOddballzStorage({...options,indexedDB}),ImageData,ResizeObserver,win:null,gameSpeed,requestFrame:fn=>callbacks.push(fn)}};
 }
 
+test('mounted phone zoom changes canvas presentation without reallocating the game frame',async()=>{
+ const f=fixture();let refresh,zoom=1,placed=0;
+ const phoneView={connect(fn){refresh=fn;},layout(){return{stage:{width:375,height:300},zoom,css:{width:375*zoom,height:300*zoom}};},place(){placed++;}};
+ await mountOddballzPlaypen(f.doc,{...f.options,phoneView});
+ assert.equal(f.canvas.hidden,false);assert.equal(typeof refresh,'function');const allocated=f.images.length;
+ zoom=4;refresh();assert.equal(f.canvas.style.width,'1500px');assert.equal(f.canvas.style.height,'1200px');
+ assert.equal(f.canvas.width,375);assert.equal(f.canvas.height,300);assert.equal(f.images.length,allocated);assert.equal(placed,2);
+});
+
 test('mounted playpen samples its startup seed once across paints and resizes',async t=>{
  let elapsed=0x1234*17+16;
  t.mock.method(performance,'now',()=>elapsed);

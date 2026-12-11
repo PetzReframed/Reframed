@@ -4,6 +4,30 @@
 
 The game chooser, the Oddballz page with its dialogs and Welcome page, Local Files, backup and restore, what is kept between visits and browser support.
 
+## Phone room views
+
+The phone toolbar offers **Scale to Screen**, **Native Room**, and zoom levels
+from 100% to 400%, using the same controls and preference code as Petz in
+[`browser-phone-view.js`](../../web/shared/browser-phone-view.js).
+The choice is saved in Oddballz's own preferences.
+
+Scale to Screen fits the complete compact playpen (375 by 300 game pixels).
+Native Room adapts the playpen boundaries to the available area, retaining the
+original minimum size on smaller screens. Rotation updates that layout.
+Zoom changes the displayed canvas size without resizing the simulation or
+allocating a larger game framebuffer.
+
+When zoomed in, **Move View** allows touch scrolling across the playpen.
+Turn it off to interact again. Oddballz retains its ordinary two-finger lift
+gesture. Changing the view releases held gameplay input before moving the
+canvas. The toolbar sits below the stage and is hidden on desktop layouts.
+
+Focused component checks cover modes, zoom, saved preferences, rotation,
+input cancellation and projection through a scrolled canvas in
+[`oddballz-phone-view.test.mjs`](../../tests/oddballz/oddballz-phone-view.test.mjs)
+and [`oddballz-page-input.test.mjs`](../../tests/oddballz/oddballz-page-input.test.mjs).
+Browser gameplay and physical-phone acceptance of these controls remain pending.
+
 ## Desktop egg profiles
 
 The desktop playpen reads and writes `Profiles/Oddballz.json` in its resource folder. It uses the same format as `Oddballz/Game/saved.json` inside a backup. One checkpoint can update several eggs, their learned behaviors, coats and the shared tray together. The desktop app replaces the file in a single write and checks its revision so a concurrent external edit is preserved. Close the game before making edits for the next visit.
